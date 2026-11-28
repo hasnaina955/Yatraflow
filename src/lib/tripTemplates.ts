@@ -211,18 +211,18 @@ export function templateFromPerHead(t: TripTemplate): number {
 // TRIP_TEMPLATES, so a link can never carry a route, a price or a stop of its own.
 
 /** The query key the create form reads. */
-export const TEMPLATE_QUERY_KEY = 'template'
+export const TEMPLATE_QUERY_PARAM = 'template'
 
 /** The create-form address that opens with this template picked. */
 export function templateHref(id: string): string {
-  return `/new?${TEMPLATE_QUERY_KEY}=${encodeURIComponent(id)}`
+  return `/new?${TEMPLATE_QUERY_PARAM}=${encodeURIComponent(id)}`
 }
 
 /** The template a query names, or null. Only a known id answers: an unknown id,
  *  an empty value and a repeated key with no match are all null. */
 export function templateFromQuery(query: URLSearchParams | string): TripTemplate | null {
   const params = typeof query === 'string' ? new URLSearchParams(query.split('#')[0]) : query
-  const id = params.get(TEMPLATE_QUERY_KEY)
+  const id = params.get(TEMPLATE_QUERY_PARAM)
   if (!id) return null
   return TRIP_TEMPLATES.find(template => template.id === id) ?? null
 }
@@ -232,7 +232,7 @@ export function templateFromQuery(query: URLSearchParams | string): TripTemplate
  *  change cannot apply it again over what the traveller has typed since. */
 export function queryWithoutTemplate(query: URLSearchParams | string): string {
   const params = new URLSearchParams(typeof query === 'string' ? query : query.toString())
-  params.delete(TEMPLATE_QUERY_KEY)
+  params.delete(TEMPLATE_QUERY_PARAM)
   return params.toString()
 }
 

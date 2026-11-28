@@ -76,24 +76,39 @@
    rule rather than a global one. */
 @media (max-width: 720px) {
   .board-head { flex-direction: column; align-items: flex-start; gap: 8px; }
-  .board { height: auto; overflow: visible; border: none; background: transparent; box-shadow: none; }
-  .board-map {
-    position: relative; inset: auto; height: 240px;
-    border-radius: var(--radius-lg); overflow: hidden;
-    border: 1px solid var(--yf-glass-border);
-    box-shadow: var(--shadow-soft); margin-bottom: 12px;
-  }
-  .board-map .map-frame { min-height: 0; }
+  /* Row 02.4: a phone has no map behind the columns. BoardView does not mount
+     it below this width, so there is no `.board-map` rule here to maintain. */
+  .board { height: auto; min-height: 0; overflow: visible; border: none; background: transparent; box-shadow: none; }
   .board-topbar { position: static; inset: auto; flex-direction: column; margin: 0 0 8px; gap: 8px; }
   .board-info { max-width: none; align-self: stretch; }
   .board-pulse { width: 100%; max-width: none; }
   /* column-direction topbar: the desktop equal-size flex basis would become a
      560px height here — stack panels at natural size instead */
   .board-topbar .board-info, .board-topbar .board-pulse { flex: 0 0 auto; }
-  /* No side padding: the first column lines up with the panels above it. */
-  .board-cols { position: static; inset: auto; margin-top: 4px; padding-bottom: 10px; padding-left: 0; padding-right: 0; }
+  /* One day column at a time. The strip scrolls sideways and snaps each column
+     to its left edge; a column is 88% of the strip, so 12% of the next one
+     peeks in and says there is more. The strip has a bounded height, so each
+     column is a fixed card: its head stays put and only its stops scroll.
+     No side padding: the first column lines up with the panels above it.
+     The doubled height line is the `vh` fallback for a browser without `dvh`. */
+  .board-cols {
+    position: static; inset: auto; margin-top: 4px; padding: 0 0 10px;
+    justify-content: flex-start; align-items: stretch;
+    height: calc(100vh - 11rem); height: calc(100dvh - 11rem); min-height: 22rem; max-height: 46rem;
+    scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
+  }
+  /* A carry must be able to cross the seam into the next column, and the
+     browser must not snap the strip back while a finger holds a card. */
+  .board-cols:has(.board-col.drag-live) { scroll-snap-type: none; }
 
-  .board-col { flex: 0 0 206px; height: auto; min-height: 0; }
+  /* No map behind the columns, so no blur to pay for: a plain card surface. */
+  .board-col {
+    flex: 0 0 88%; width: 88%; height: auto; min-height: 0; max-height: none;
+    scroll-snap-align: start; scroll-snap-stop: always;
+    background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  .board-col-header { flex: none; }
+  .board-col-stops { flex: 1 1 auto; overscroll-behavior: contain; }
   .board-col-head { min-height: 52px; }
   .board-col-zone { min-height: 48px; justify-content: center; }
 }

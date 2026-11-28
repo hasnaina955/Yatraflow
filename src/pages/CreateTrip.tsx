@@ -23,7 +23,7 @@ import { InlineIcon, modeIcon, MODE_ICONS } from '../components/icons'
 import { estimateTripStarter, buildOutlineSeedStops, vehicleProfileFor } from '../lib/tripStarter'
 import { transportPolicy } from '../lib/transportPolicy'
 import { sanitizeTankL, sanitizeRentPerDayInr } from '../lib/tripRow'
-import { TRIP_TEMPLATES, applyTemplate, templateFromRange, fmtBand } from '../lib/tripTemplates'
+import { TRIP_TEMPLATES, applyTemplate, templateFromRange, fmtBand, templateFromQuery, queryWithoutTemplate } from '../lib/tripTemplates'
 import { regionFor, regionBand, nationalBand } from '../lib/budgetBenchmarks'
 import { createFunnelOn } from '../lib/featureFlags'
 import { createReadiness, readinessFromDraft, readinessLine } from '../lib/createReadiness'
@@ -36,7 +36,7 @@ import { reviewLines, reviewOptional } from '../lib/createReview'
 import { StepProgress, StepNav, useStepFocus } from '../components/CreateFlowShell'
 import { CreateFlowCalendar } from '../components/CreateFlowCalendar'
 import { CreateFlowBill, CreateFlowTicket } from '../components/CreateFlowTicket'
-import { currentQuery, navigate, onRouteChange } from '../lib/router'
+import { currentQuery, navigate, onRouteChange, replaceRoute } from '../lib/router'
 import { budgetTargetMessage, suggestedBudgetTarget, fuelFallbackNotice, revalidateCommitments, commitmentMoveMessage, composerRowError, ticketFuelSegments } from '../lib/createHonesty'
 import { addCrewFields, isMaskedLabel, normalizeIndianMobile, type CrewEntry } from '../lib/crewInvite'
 import { recordCreateEvent } from '../lib/createEvents'
@@ -729,6 +729,25 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
    *  suggestion chip is still relevant (hidden once the user types a name). */
   const [tplId, setTplId] = useState<string | null>(null)
   const [nameSugSeen, setNameSugSeen] = useState(false)
+  // Home's "Start from a route" opens /new?template=<id>. The id picks one of
+  // TRIP_TEMPLATES and nothing else. It is applied once per arrival, and not at
+  // all while a saved draft is waiting: the draft is the traveller's own work.
+  // The key leaves the address either way, so a reload or a step change cannot
+  // apply it again over what the traveller has typed since.
+  const templateArrival = useRef(false)
+  useEffect(() => {
+    if (templateArrival.current) return
+    const arrived = templateFromQuery(currentQuery())
+    if (!arrived) return
+    templateArrival.current = true
+    const rest = queryWithoutTemplate(currentQuery())
+    replaceRoute(rest ? `/new?${rest}` : '/new')
+    const draftWaiting = createFunnelOn('drafts') && draftIsWorthKeeping(loadDraft())
+    if (!createFunnelOn('templates') || draftWaiting) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the input is the address, not this render
+    pickTemplate(arrived)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per arrival; pickTemplate reads the blank form
+  }, [])
   useEffect(() => {
     if (budgetTouched || suggestedBudget == null) return
     if (f.budgetPerPersonInr === suggestedBudget) return

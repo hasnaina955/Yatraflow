@@ -1,5 +1,5 @@
 ---
-# `api/sitemap.js` is excluded deliberately, not for convenience.
+# `api/_sitemap.js` is excluded deliberately, not for convenience.
 #
 # This is a NEW endpoint added in this PR (the site previously had no sitemap at
 # all). It is not the shell-injecting handler an earlier exclusion was written
@@ -12,7 +12,7 @@
 #       characters, every one of which is a key in the literal, so no injection
 #       is reachable. The rule does not recognise a character-class restriction
 #       as a sanitiser, so escaping "harder" cannot satisfy it. The identical
-#       idiom is the established one in this repo: `api/i.js`'s `escapeHtml` has
+#       idiom is the established one in this repo: `api/_i.js`'s `escapeHtml` has
 #       the same shape (it carries no annotation only because Codacy reports
 #       changed lines and this PR does not touch that file).
 #
@@ -27,12 +27,12 @@
 # which asserts the emitted document rather than the source text — narrower and
 # stronger than the pattern that cannot see the character class.
 #
-# `api/c.js` is excluded on the same terms, added only after Codacy actually
+# `api/_c.js` is excluded on the same terms, added only after Codacy actually
 # flagged the file (#362). Fourteen findings, all three classes already
 # understood in this repo:
 #
 #   x1  "Generic Object Injection Sink" (the `escapeHtml` lookup) — the identical
-#       five-character-class idiom `api/sitemap.js`'s exclusion documents above.
+#       five-character-class idiom `api/_sitemap.js`'s exclusion documents above.
 #
 #   x8  "user data flows into manually-constructed HTML" (the card's title,
 #       description, canonical and og:url) — every one of those interpolations
@@ -54,10 +54,10 @@ exclude_paths:
   - "calculators/client.mjs"
   - "public/calculators/client.js"
   - "supabase/migrations/20261125_calculator_share_source.sql"
-  - "api/sitemap.js"
-  - "api/c.js"
+  - "api/_sitemap.js"
+  - "api/_c.js"
   - "api/payments-webhook.js"
-  - "api/checkout.js"
+  - "api/_checkout.js"
   - "tests/helpers/tripWriteClient.ts"
   - "supabase/tests/trip_write_version.test.sql"
 #
@@ -78,7 +78,7 @@ exclude_paths:
 # The signature gate (HMAC over the raw body, RAZORPAY_WEBHOOK_SECRET) runs
 # before any of these fetches; unauthenticated events never reach them.
 #
-# `api/checkout.js` is excluded on the same terms, added only after Codacy
+# `api/_checkout.js` is excluded on the same terms, added only after Codacy
 # actually flagged the file (#595). Two findings on the recovery's payments-list
 # probe, both already understood:
 #

@@ -67,7 +67,7 @@ For a preview, a green Vercel check *is* the proof — the guard aborts unless b
 
 ## Published itinerary previews (#226)
 
-`/i/<publication-id>` is rewritten to `api/i.js` on Vercel. It returns a small Open Graph/Twitter metadata document; browsers explicitly redirect to `/#/pub/<id>`, and JavaScript-disabled visitors get a link. It does not fetch an app shell or load cross-deployment assets. Existing hash links remain valid but cannot carry per-itinerary crawler metadata.
+`/i/<publication-id>` is rewritten to `api/share.js`, which dispatches to `api/_i.js`. It returns a small Open Graph/Twitter metadata document; browsers explicitly redirect to `/#/pub/<id>`, and JavaScript-disabled visitors get a link. It does not fetch an app shell or load cross-deployment assets. Existing hash links remain valid but cannot carry per-itinerary crawler metadata.
 
 Set `SUPABASE_URL` and `SUPABASE_ANON_KEY` for the function's Preview and Production environments. They refer to the same project as the client variables, but are read at runtime without the `VITE_` prefix. Use the anon key, never the service-role key. `PUBLIC_ORIGIN` optionally supplies the canonical HTTPS website origin; otherwise the Vercel production domain or the documented production URL is used. Native share links target the production website.
 
@@ -84,7 +84,7 @@ The preview endpoint and the trip-JSON import that PR #235 also carried are both
 
 ## Public creator pages
 
-Vercel rewrites `/c/<creator-id>` to `api/c.js`. The HTML shows the public name, bio and live itinerary links.
+Vercel rewrites `/c/<creator-id>` to `api/share.js`, which dispatches to `api/_c.js`. The HTML shows the public name, bio and live itinerary links.
 Search visitors can read it without JavaScript. A recognised `ref` tag redirects to `/creator/<id>` in the app.
 The canonical URL excludes the tag. `ProfilePage` structured data describes the public person.
 

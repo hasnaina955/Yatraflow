@@ -450,7 +450,7 @@ describe('#390 — the cover picker validates what it stores', () => {
     expect(PICKER).toContain(rule)
     // The handler is plain JS outside `src` and must not import client code, so
     // this is a literal pin rather than a shared import.
-    expect(src('../api/i.js')).toContain(rule)
+    expect(src('../api/_i.js')).toContain(rule)
   })
 
   it('says so when no suggested photo is found, instead of clearing silently', () => {

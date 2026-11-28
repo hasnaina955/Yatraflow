@@ -66,10 +66,10 @@ describe('the cover origin', () => {
 
 describe('the handler and the client agree on the scene', () => {
   it('repeats the client region keywords exactly', () => {
-    // api/i.js cannot import client code, so it carries a small copy of the
+    // api/_i.js cannot import client code, so it carries a small copy of the
     // region table. These two lists must not drift.
     const tripsPage = readFileSync(new URL('../src/lib/tripsPage.ts', import.meta.url), 'utf8')
-    const handler = readFileSync(new URL('../api/i.js', import.meta.url), 'utf8')
+    const handler = readFileSync(new URL('../api/_i.js', import.meta.url), 'utf8')
     const rows = (source: string) => [...source.matchAll(/\['([a-z]+)', \[([^\]]+)\]\]/g)]
       .map(match => `${match[1]}:${match[2]}`)
     const client = rows(tripsPage).filter(row => !row.startsWith('es-'))

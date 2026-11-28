@@ -39,7 +39,7 @@ describe('the webhook grant and refund share the order boundary', () => {
   })
 
   it('keeps browser verification on its buyer-scoped claim', () => {
-    const verify = readFileSync('api/payments-verify.js', 'utf8')
+    const verify = readFileSync('api/_payments-verify.js', 'utf8')
     expect(verify).toContain('/rest/v1/rpc/claim_paid_order')
     expect(verify).toContain('authorization: `Bearer ${token}`')
     expect(verify).not.toContain('/rest/v1/entitlements')

@@ -25,14 +25,14 @@ function makeRes() {
 
 async function runPublication(id: string = PUB_ID) {
   const res = makeRes()
-  const { default: handler } = await import('../api/i.js')
+  const { default: handler } = await import('../api/_i.js')
   await handler({ method: 'GET', query: { id } }, res)
   return res
 }
 
 async function runCreator(id: string = CREATOR_ID) {
   const res = makeRes()
-  const { default: handler } = await import('../api/c.js')
+  const { default: handler } = await import('../api/_c.js')
   await handler({ method: 'GET', query: { id } }, res)
   return res
 }
@@ -52,7 +52,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('publication card (api/i.js) cache header', () => {
+describe('publication card (api/_i.js) cache header', () => {
   it('sends the edge cache policy for a found card', async () => {
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify([{
       id: PUB_ID, title: 'Monsoon Escape', route_summary: ['Kochi'], duration_days: 5,
@@ -91,7 +91,7 @@ describe('publication card (api/i.js) cache header', () => {
   })
 })
 
-describe('creator card (api/c.js) cache header', () => {
+describe('creator card (api/_c.js) cache header', () => {
   it('sends the edge cache policy for a found card', async () => {
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify([{ name: 'Asha Menon', creator_bio: null }]), { status: 200 }))
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify([

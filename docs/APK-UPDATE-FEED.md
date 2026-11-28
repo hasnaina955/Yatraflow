@@ -4,7 +4,8 @@ How an installed YatraFlow Android build learns that a newer one exists.
 Reference for the client contract, the route that serves the feed, and the
 activation steps.
 
-**The feed is served, not committed.** `api/android-manifest.js` answers
+**The feed is served, not committed.** `api/meta.js` dispatches to
+`api/_android-manifest.js` for
 `https://www.yatraflow.in/android/manifest.json` from the newest release that
 carries an APK asset, so a release cut is the whole publishing step. The two
 build variables below still have to be set once, and the coordinator approves
@@ -36,8 +37,8 @@ otherwise answer them with `index.html`:
 
 | Path | Answered by | Result |
 |---|---|---|
-| `/android/manifest.json` | `api/android-manifest.js` | the JSON document above |
-| `/android/latest.apk` | the same route, `?apk=1` | a `302` to the release asset |
+| `/android/manifest.json` | `api/meta.js` → `api/_android-manifest.js` | the JSON document above |
+| `/android/latest.apk` | the same dispatch, `?apk=1` | a `302` to the release asset |
 
 The route reads `https://api.github.com/repos/<repo>/releases?per_page=15` and
 takes the newest entry that is not a draft or a prerelease, whose tag is

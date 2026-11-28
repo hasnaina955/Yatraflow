@@ -22,11 +22,11 @@ const UNICODE = 'नमस्ते · ₹18,500/person · Leh → Khardung La �
 
 // The handlers and renderers that used to carry a local escape function.
 const SITES = [
-  '../api/c.js',
-  '../api/i.js',
+  '../api/_c.js',
+  '../api/_i.js',
   '../api/_publicBody.js',
   '../api/_creatorBody.js',
-  '../api/sitemap.js',
+  '../api/_sitemap.js',
 ]
 
 // Matches a declaration such as `function escapeHtml(` or `const escapeXml =`.

@@ -135,19 +135,23 @@
   "rewrites": [
     {
       "source": "/i/:id",
-      "destination": "/api/i?id=:id"
+      "destination": "/api/share?_r=i&id=:id",
+      "transforms": [{ "type": "request.path", "op": "set", "args": "/api/_dispatch/share/i" }]
     },
     {
       "source": "/i/",
-      "destination": "/api/i"
+      "destination": "/api/share?_r=i",
+      "transforms": [{ "type": "request.path", "op": "set", "args": "/api/_dispatch/share/i" }]
     },
     {
       "source": "/c/:id",
-      "destination": "/api/c?id=:id"
+      "destination": "/api/share?_r=c&id=:id",
+      "transforms": [{ "type": "request.path", "op": "set", "args": "/api/_dispatch/share/c" }]
     },
     {
       "source": "/sitemap.xml",
-      "destination": "/api/sitemap"
+      "destination": "/api/meta?_r=sitemap",
+      "transforms": [{ "type": "request.path", "op": "set", "args": "/api/_dispatch/meta/sitemap" }]
     },
     {
       "source": "/mappls/:path*",
@@ -155,11 +159,53 @@
     },
     {
       "source": "/android/manifest.json",
-      "destination": "/api/android-manifest"
+      "destination": "/api/meta?_r=android",
+      "transforms": [{ "type": "request.path", "op": "set", "args": "/api/_dispatch/meta/android" }]
     },
     {
       "source": "/android/latest.apk",
-      "destination": "/api/android-manifest?apk=1"
+      "destination": "/api/meta?_r=android&apk=1",
+      "transforms": [{ "type": "request.path", "op": "set", "args": "/api/_dispatch/meta/android" }]
+    },
+    {
+      "source": "/api/checkout",
+      "destination": "/api/payments?_r=checkout",
+      "transforms": [{ "type": "request.path", "op": "set", "args": "/api/_dispatch/payments/checkout" }]
+    },
+    {
+      "source": "/api/payments-verify",
+      "destination": "/api/payments?_r=verify",
+      "transforms": [{ "type": "request.path", "op": "set", "args": "/api/_dispatch/payments/verify" }]
+    },
+    {
+      "source": "/api/admin-creator-claims",
+      "destination": "/api/creator-claim?_r=admin",
+      "transforms": [{ "type": "request.path", "op": "set", "args": "/api/_dispatch/creator-claim/admin" }]
+    },
+    {
+      "source": "/api/i",
+      "destination": "/api/share?_r=i",
+      "transforms": [{ "type": "request.path", "op": "set", "args": "/api/_dispatch/share/i" }]
+    },
+    {
+      "source": "/api/c",
+      "destination": "/api/share?_r=c",
+      "transforms": [{ "type": "request.path", "op": "set", "args": "/api/_dispatch/share/c" }]
+    },
+    {
+      "source": "/api/join",
+      "destination": "/api/share?_r=join",
+      "transforms": [{ "type": "request.path", "op": "set", "args": "/api/_dispatch/share/join" }]
+    },
+    {
+      "source": "/api/sitemap",
+      "destination": "/api/meta?_r=sitemap",
+      "transforms": [{ "type": "request.path", "op": "set", "args": "/api/_dispatch/meta/sitemap" }]
+    },
+    {
+      "source": "/api/android-manifest",
+      "destination": "/api/meta?_r=android",
+      "transforms": [{ "type": "request.path", "op": "set", "args": "/api/_dispatch/meta/android" }]
     },
     {
       "source": "/pub/:slug",
@@ -170,7 +216,8 @@
           "value": ".*(facebookexternalhit|facebookcatalog|meta-externalagent|meta-externalfetcher|WhatsApp|Twitterbot|LinkedInBot|Slackbot|Slack-ImgProxy|Discordbot|TelegramBot|SkypeUriPreview|Applebot|Pinterestbot|Pinterest/0\\.|redditbot|Embedly).*"
         }
       ],
-      "destination": "/api/i?id=:slug&via=pub"
+      "destination": "/api/share?_r=i&id=:slug&via=pub",
+      "transforms": [{ "type": "request.path", "op": "set", "args": "/api/_dispatch/share/i" }]
     },
     {
       "source": "/faq",
@@ -213,7 +260,8 @@
           "value": ".*(facebookexternalhit|facebookcatalog|meta-externalagent|meta-externalfetcher|WhatsApp|Twitterbot|LinkedInBot|Slackbot|Slack-ImgProxy|Discordbot|TelegramBot|SkypeUriPreview|Applebot|Pinterestbot|Pinterest/0\\.|redditbot|Embedly).*"
         }
       ],
-      "destination": "/api/join?code=:code"
+      "destination": "/api/share?_r=join&code=:code",
+      "transforms": [{ "type": "request.path", "op": "set", "args": "/api/_dispatch/share/join" }]
     },
     {
       "source": "/claim",
@@ -224,7 +272,8 @@
           "value": ".*(facebookexternalhit|facebookcatalog|meta-externalagent|meta-externalfetcher|WhatsApp|Twitterbot|LinkedInBot|Slackbot|Slack-ImgProxy|Discordbot|TelegramBot|SkypeUriPreview|Applebot|Pinterestbot|Pinterest/0\\.|redditbot|Embedly).*"
         }
       ],
-      "destination": "/api/creator-claim?og=1"
+      "destination": "/api/creator-claim?og=1",
+      "transforms": [{ "type": "request.path", "op": "set", "args": "/api/_dispatch/creator-claim/og" }]
     },
     {
       "source": "/((?!api/|i/|c/|sitemap.xml|calculators/|og/|trip-cost-calculators/|goa-trip-cost-calculator/|rajasthan-trip-cost-calculator/|meghalaya-trip-cost-calculator/|ladakh-trip-cost-calculator/|sw.js|manifest.webmanifest|robots.txt).*)",

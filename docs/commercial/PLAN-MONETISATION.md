@@ -43,7 +43,7 @@ An inventory of what already exists, because it determines how cheap Stage 2 is.
 | Component | State | Evidence |
 |---|---|---|
 | Unlock price points | **Chosen** — ₹149 / ₹199 / ₹249 / ₹499 | `src/data/seed.ts` **[MEASURED]** |
-| `premiumPriceInr` on the publication | Ships, and is **the price the paywall charges** — read server-side from the row, `0`/unset meaning entirely free | `src/data/types.ts`, `api/checkout.js` **[MEASURED]** |
+| `premiumPriceInr` on the publication | Ships, and is **the price the paywall charges** — read server-side from the row, `0`/unset meaning entirely free | `src/data/types.ts`, `api/_checkout.js` **[MEASURED]** |
 | Free/paid split per publication | **`freeDayIndexes: number[]`** — which days are free | `src/data/types.ts` **[MEASURED]** |
 | Locked-day UX | Blurred preview of the **first 3 stops** + *"N more stops on this day"* + *"Unlock the full day-by-day plan with stay contacts, timings and budget breakdown"* | `PublicItinerary.tsx` **[MEASURED]** |
 | Unlock CTAs | **Two** — inline on the locked day, and a sticky sidebar button | `PublicItinerary.tsx` **[MEASURED]** |
@@ -56,7 +56,7 @@ An inventory of what already exists, because it determines how cheap Stage 2 is.
 | Fee model | **Decided and shipped 2026-09-21 (I-13)** — a marginal ladder over lifetime gross: 15% to ₹25,000, then 10%. `PLATFORM_FEE_TIERS` is the one seam | `src/lib/earnings.ts` **[MEASURED]** |
 | AI companion | **Fully implemented, flag-gated off** for *"the premium packaging milestone"* | `featureFlags.ts`, `TripWorkspace.tsx:289` **[MEASURED]** |
 | M7 schema contract | `sale_events`, `payouts`, entitlements table, KYC fields, Razorpay ids, webhook log with idempotency keys | `docs/ARCHITECTURE.md` §"Creator earnings contract (M7)" **[MEASURED]** |
-| Payment rail | **Shipped v0.61.0** — order created server-side at the row's own price, signature-verified confirm, idempotent webhook | `api/checkout.js`, `api/payments-verify.js`, `api/payments-webhook.js` **[MEASURED]** |
+| Payment rail | **Shipped v0.61.0** — order created server-side at the row's own price, signature-verified confirm, idempotent webhook | `api/_checkout.js`, `api/_payments-verify.js`, `api/payments-webhook.js` **[MEASURED]** |
 | Entitlements | **Shipped** — `entitlements` + `purchase_orders`, owner-scoped RLS, granted only through the buyer-scoped RPC or the webhook, revoked on refund | `supabase/migrations/20260918_payments_*.sql` **[MEASURED]** |
 | Analytics backend | **No vendor, by design.** Fork/view counts ride the publication row, `computeFunnel()` derives the rates in the admin console, and platform revenue reads through the admin-gated `admin_revenue` RPC. `sale_events` — per-visit events — is still absent, which is what blocks a per-publication funnel (E3/E8) | `src/lib/adminStats.ts`, `20260921_admin_revenue.sql` **[MEASURED]** |
 

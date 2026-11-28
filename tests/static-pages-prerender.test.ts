@@ -318,6 +318,6 @@ describe('the bare shell stays at its own address', () => {
   })
 
   it('builds the invite card from the bare shell', () => {
-    expect(read('api/join.js')).toContain(`/${SHELL_FILE}\``)
+    expect(read('api/_join.js')).toContain(`/${SHELL_FILE}\``)
   })
 })

@@ -12,7 +12,7 @@
 //   3. THE LINK STATE. A default page keeps a clean address, a changed estimate
 //      round-trips, junk is ignored, and every shared Ladakh address from 2026
 //      still opens the numbers it named.
-//   4. THE WIRING. The manifest, vercel.json, api/sitemap.js and public/sw.js
+//   4. THE WIRING. The manifest, vercel.json, api/_sitemap.js and public/sw.js
 //      must agree in BOTH directions, so a new destination cannot ship
 //      unreachable and a dead slug cannot linger.
 import { readFileSync } from 'node:fs'
@@ -604,7 +604,7 @@ describe('calculator routing and discovery wiring', () => {
     rewrites: Array<{ source: string; destination: string }>
   }
   const sw = read('../public/sw.js')
-  const sitemap = read('../api/sitemap.js')
+  const sitemap = read('../api/_sitemap.js')
 
   const paths = [manifest.hub, ...manifest.calculators.map((c: any) => c.slug)]
   const catchAll = vercel.rewrites.find((r) => r.destination === '/app.html')

@@ -52,7 +52,7 @@ failure either.
 One path writes a literal instead:
 
 ```
-api/checkout.js  →  markOrderPaid(…, 'recovered-by-checkout', …)
+api/payments.js → api/_checkout.js → markOrderPaid(…, 'recovered-by-checkout', …)
 ```
 
 That is the **self-heal** branch. It runs when a buyer opens checkout again and

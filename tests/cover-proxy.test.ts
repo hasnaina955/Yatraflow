@@ -206,7 +206,7 @@ describe('the publication card points a Wikimedia cover at our own domain', () =
     )
     vi.stubGlobal('fetch', fetchMock)
     const res = makeRes()
-    const { default: handler } = await import('../api/i.js')
+    const { default: handler } = await import('../api/_i.js')
     await handler({ method: 'GET', query: { id: 'kerala-trip_1' } }, res)
     return res.body as string
   }

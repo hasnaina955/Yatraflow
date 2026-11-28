@@ -238,7 +238,7 @@ The architecture isolates its shortcuts behind small interfaces:
 | OSM Overpass opening hours | Google Places details (**landed** — hours ride the same Places events) | `src/lib/geocode.ts` (`fetchOpeningHours`) |
 | Supabase email/password auth | OAuth (Google, phone OTP) | `store.ts` `login/signup` + Auth page UI — RLS and data model unchanged |
 | Rule-based AI | LLM with engine grounding (**landed**, v0.65) | `src/lib/aiProvider.ts`; `ai.ts` stays the offline fallback |
-| Razorpay checkout | Stripe / Paddle / bundled payments | `src/lib/unlock.ts` + `api/checkout.js`, `api/payments-verify.js`, `api/payments-webhook.js`; `premiumPriceInr` on `PublishedItinerary` is the price the paywall charges |
+| Razorpay checkout | Stripe / Paddle / bundled payments | `src/lib/unlock.ts` + `api/payments.js` (`api/_checkout.js`, `api/_payments-verify.js`) and `api/payments-webhook.js`; `premiumPriceInr` on `PublishedItinerary` is the price the paywall charges |
 | Derived payout runs (no rail) | Scheduled payouts + KYC | Profile's Earnings tab — see "Creator earnings contract (M7)" below |
 
 ### Creator earnings contract (M7)

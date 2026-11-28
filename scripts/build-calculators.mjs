@@ -533,7 +533,7 @@ export async function build({ og = true } = {}) {
 
   const manifest = {
     generated: true,
-    note: 'Written by scripts/build-calculators.mjs. Consumed by api/sitemap.js, public/sw.js and tests/calculators.test.ts.',
+    note: 'Written by scripts/build-calculators.mjs. Consumed by api/_sitemap.js, public/sw.js and tests/calculators.test.ts.',
     hub: 'trip-cost-calculators',
     calculators: dests.map((d) => ({
       key: d.key,

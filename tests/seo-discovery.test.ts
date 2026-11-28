@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
-const sitemapPath = '../api/sitemap.js'
+const sitemapPath = '../api/_sitemap.js'
 
 // The sitemap's static half: the app shell plus the trip cost calculators and
 // their hub. Derived from the manifest so adding a destination moves these
@@ -95,24 +95,24 @@ describe('robots.txt', () => {
 describe('vercel.json', () => {
   it('routes /sitemap.xml to the sitemap handler and keeps the publication rewrite', () => {
     const config = JSON.parse(read('../vercel.json'))
-    expect(config.rewrites).toContainEqual({ source: '/sitemap.xml', destination: '/api/sitemap' })
-    expect(config.rewrites).toContainEqual({ source: '/i/:id', destination: '/api/i?id=:id' })
+    expect(config.rewrites.find((r: { source: string }) => r.source === '/sitemap.xml')?.destination).toBe('/api/meta?_r=sitemap')
+    expect(config.rewrites.find((r: { source: string }) => r.source === '/i/:id')?.destination).toBe('/api/share?_r=i&id=:id')
   })
 
   it('routes the creator card and the id-less publication path in the same change (#362)', () => {
     // A handler without its rewrite is an unreachable surface — the repo rule
     // both sitemap and i.js followed, and /c/<id> follows it here.
     const config = JSON.parse(read('../vercel.json'))
-    expect(config.rewrites).toContainEqual({ source: '/c/:id', destination: '/api/c?id=:id' })
+    expect(config.rewrites.find((r: { source: string }) => r.source === '/c/:id')?.destination).toBe('/api/share?_r=c&id=:id')
     // `/i/:id` does not match `/i/` (no id segment), so without this the bare
     // path served the app shell instead of the handler's 404.
-    expect(config.rewrites).toContainEqual({ source: '/i/', destination: '/api/i' })
+    expect(config.rewrites.find((r: { source: string }) => r.source === '/i/')?.destination).toBe('/api/share?_r=i')
   })
 
   it('the handlers share one canonical-origin resolver (#362)', () => {
     // Four surfaces used to mint addresses and disagreed; the two handlers and
     // the creator card now read the same module, pinned by the import.
-    for (const path of ['../api/i.js', '../api/sitemap.js', '../api/c.js']) {
+    for (const path of ['../api/_i.js', '../api/_sitemap.js', '../api/_c.js']) {
       expect(read(path)).toMatch(/import \{ resolveOrigin \} from '\.\/_origin\.js'/)
     }
     expect(read('../api/_origin.js')).toMatch(/export function resolveOrigin\(/)
@@ -329,7 +329,7 @@ describe('sitemap handler in node', () => {
 // #362 — the creator card handler. Executed, not string-matched: the repo rule
 // is that a handler is pinned by running it, because the metadata is the
 // product.
-const creatorPath = '../api/c.js'
+const creatorPath = '../api/_c.js'
 const CREATOR_ID = '11111111-1111-4111-8111-111111111111'
 
 async function runCreator(query: Record<string, unknown> = { id: CREATOR_ID }, method = 'GET') {
@@ -434,7 +434,7 @@ describe('creator card handler in node', () => {
 
   it('escapes profile-controlled text instead of emitting raw markup', async () => {
     // The behavioural pin for what Codacy's taint rules gesture at in
-    // api/c.js (see .codacy.yml): the name and bio are the only user data the
+    // api/_c.js (see .codacy.yml): the name and bio are the only user data the
     // card renders, and they go through the escaper. This asserts the EMITTED
     // document, which is what actually matters and is narrower than the pattern
     // that cannot see the escape call — the same argument the sitemap's origin

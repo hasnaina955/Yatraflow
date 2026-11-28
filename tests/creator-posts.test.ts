@@ -212,7 +212,7 @@ describe('reads and writes', () => {
 
 describe('tagged link and landing', () => {
   it('mints the creator page address with the post tag', () => {
-    // The creator card, so a crawler reads the creator's own card (api/c.js).
+    // The creator card, so a crawler reads the creator's own card (api/_c.js).
     expect(creatorPostShareUrl('creator-1', ID, 'https://app.example.test/', false))
       .toBe(`https://app.example.test/c/creator-1?src=post&p=${ID}`)
     expect(creatorPostShareUrl('creator-1', ID, 'http://localhost:5173', true))

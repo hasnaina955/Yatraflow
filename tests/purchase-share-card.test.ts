@@ -35,7 +35,7 @@ function codeOf(source: string): string {
 
 const sql = read('../supabase/migrations/20260921_purchase_share_card.sql')
 const sqlCode = codeOf(sql)
-const handler = read('../api/i.js')
+const handler = read('../api/_i.js')
 const action = read('../src/lib/purchaseShare.ts')
 const shelf = read('../src/pages/Purchases.tsx')
 const reveal = read('../src/components/UnlockReveal.tsx')
@@ -87,7 +87,7 @@ describe('I-21 — the claim is the server’s to make', () => {
     expect(handler).toMatch(/if \(!response\.ok\) return false/)
     // Strictly literal true: an error object or a string must not read as yes.
     expect(handler).toMatch(/return \(await response\.json\(\)\) === true/)
-    // `\r?\n`: api/i.js is CRLF, and a bare `\n` pattern silently never
+    // `\r?\n`: api/_i.js is CRLF, and a bare `\n` pattern silently never
     // matches it (AGENTS §3).
     expect(handler).toMatch(/\} catch \{\r?\n    return false\r?\n  \}/)
   })

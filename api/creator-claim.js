@@ -2,6 +2,8 @@ import { resolveOrigin } from './_origin.js'
 import { escapeHtml } from './_escape.js'
 import { extractBearerToken, getAuthUser, hashClaimToken, isMasterAdmin, isUuid, isValidTokenFormat } from './_auth.js'
 import { claimConfig, claimError, claimFetch, claimHeaders, claimJson, claimUnavailable, isRecord, serviceHeaders } from './_creatorClaim.js'
+import { routeParam, runtimeRouteParam } from './_route.js'
+import handleAdminCreatorClaims from './_admin-creator-claims.js'
 
 function og(req, res) {
   claimHeaders(res)
@@ -123,7 +125,12 @@ async function redeem(req, res) {
 
 export default function handler(req, res) {
   claimHeaders(res)
-  if ((req.method === 'GET' || req.method === 'HEAD') && req.query?.og === '1') return og(req, res)
+  const runtimeRoute = runtimeRouteParam(req)
+  const route = routeParam(req)
+  if (runtimeRoute === 'admin') return handleAdminCreatorClaims(req, res)
+  if ((req.method === 'GET' || req.method === 'HEAD')
+    && (runtimeRoute === 'og' || req.query?.og === '1')) return og(req, res)
+  if (route === 'admin') return handleAdminCreatorClaims(req, res)
   if (req.method === 'POST') {
     if (req.body?.action === 'preview') return preview(req, res)
     if (req.body?.action === 'redeem') return redeem(req, res)

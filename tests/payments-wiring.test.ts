@@ -280,7 +280,7 @@ describe('the public page wires the real unlock flow', () => {
 })
 
 describe('the api functions stay client-import-free', () => {
-  it.each(['../api/checkout.js', '../api/payments-verify.js', '../api/payments-webhook.js'])('%s imports no client code', path => {
+  it.each(['../api/_checkout.js', '../api/_payments-verify.js', '../api/payments-webhook.js'])('%s imports no client code', path => {
     const source = read(path)
     expect(source).not.toMatch(/from\s+'\.\.\/src\//)
     expect(source).not.toMatch(/require\(['"]\.\.\/src/)

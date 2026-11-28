@@ -36,6 +36,7 @@ import {
   paidGuidePriceFor, invitesStopCount, inviteReadOnlyFacts,
 } from './lib/inviteLandingCopy'
 import { createFunnelOn } from './lib/featureFlags'
+import { createPanelKey } from './lib/tripTemplates'
 import { currentQuery, currentRoute, navigate as navigateRoute, onRouteChange, replaceRoute, settleLegacyHash } from './lib/router'
 import { appLink } from './lib/appLink'
 import { App as CapApp } from '@capacitor/app'
@@ -533,15 +534,11 @@ export default function App() {
   // segment still matches the switch. Pages read their own params from the
   // address via lib/router's currentQuery().
   const parts = routeParts(route)
-  // A guided step changes the address while keeping the live form mounted.
-  // Other query values still identify a new page, including future seed inputs.
-  const routePanelKey = parts[0] === CREATE_SEGMENT && createFunnelOn('guided')
-    ? (() => {
-      const [path, query = ''] = route.split('?')
-      const params = new URLSearchParams(query)
-      params.delete('step')
-      return params.toString() ? `${path}?${params}` : path
-    })()
+  // A guided step and the one-time template input change the address while
+  // keeping the live form mounted (createPanelKey). Other query values still
+  // identify a new page, including future seed inputs.
+  const routePanelKey = parts[0] === CREATE_SEGMENT
+    ? createPanelKey(route, createFunnelOn('guided'))
     : route
 
   // One title per route. `index.html` carries a single static title, so every

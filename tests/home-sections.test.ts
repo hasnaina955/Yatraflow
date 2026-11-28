@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { capHomeSections, splitHomeTrips } from '../src/lib/homeSections'
 import { boughtFromLabel, forkedPubIds } from '../src/lib/homeProvenance'
 import {
-  TRIP_TEMPLATES, queryWithoutTemplate, templateFromQuery, templateFromRange, templateHref, templateRouteCards,
+  TRIP_TEMPLATES, createPanelKey, queryWithoutTemplate, templateFromQuery, templateFromRange, templateHref, templateRouteCards,
 } from '../src/lib/tripTemplates'
 
 // Noon on Sat 28 Nov 2026, local time: the same clock the app's own date rule reads.
@@ -221,5 +221,28 @@ describe('the Home parts stay read-only', () => {
   it('Home reads the entitlements only through the forked-trip key, and shows the route card only on a ready, empty read', () => {
     expect(bought).toMatch(/if \(!meId \|\| !key\) return/)
     expect(home).toMatch(/trips\.length === 0 && tripsRead === 'ready' && !retrying && createFunnelOn\('templates'\)/)
+  })
+})
+
+describe('createPanelKey (27e: the form stays mounted after a template arrival)', () => {
+  // Capy on #1083: replaceRoute clears ?template= without telling App, so the
+  // first Next went /new?template=x -> /new?step=when and remounted the form.
+  it('gives the arrival and every guided step the same page key', () => {
+    const arrival = createPanelKey('/new?template=goa-weekend', true)
+    expect(arrival).toBe('/new')
+    expect(createPanelKey('/new?step=when', true)).toBe(arrival)
+    expect(createPanelKey('/new?step=crew', true)).toBe(arrival)
+    expect(createPanelKey('/new', true)).toBe(arrival) // Back to the first step
+  })
+  it('ignores the template with the guided flow off too, and keeps the step then', () => {
+    expect(createPanelKey('/new?template=goa-weekend', false)).toBe('/new')
+    expect(createPanelKey('/new?step=when', false)).toBe('/new?step=when')
+  })
+  it('keeps every other query value as page identity', () => {
+    expect(createPanelKey('/new?template=goa-weekend&seed=x&step=when', true)).toBe('/new?seed=x')
+  })
+  it('is what App keys the Create page on', () => {
+    const app = readFileSync('src/App.tsx', 'utf8').replace(/\r\n/g, '\n')
+    expect(app).toContain("? createPanelKey(route, createFunnelOn('guided'))")
   })
 })

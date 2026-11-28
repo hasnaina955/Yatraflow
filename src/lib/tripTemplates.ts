@@ -236,6 +236,21 @@ export function queryWithoutTemplate(query: URLSearchParams | string): string {
   return params.toString()
 }
 
+/** The Create page's identity for App's route-panel key. `template` is a
+ *  one-time input: Create trip reads it, then clears it with replaceRoute,
+ *  which App does not see. So the key must ignore it, or the first guided
+ *  step (/new?template=x to /new?step=when) remounts the form and loses the
+ *  picked route. A guided `step` changes the address but not the page. Every
+ *  other query value still identifies a new page. */
+export function createPanelKey(route: string, guided: boolean): string {
+  const [path, query = ''] = route.split('?')
+  const params = new URLSearchParams(query)
+  params.delete(TEMPLATE_QUERY_PARAM)
+  if (guided) params.delete('step')
+  const rest = params.toString()
+  return rest ? `${path}?${rest}` : path
+}
+
 /** A Home route card: the template's own stops and its engine-computed figure. */
 export interface TemplateRouteCard {
   id: string

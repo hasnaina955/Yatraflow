@@ -10,6 +10,7 @@
 // user has already typed when applied (see applyTemplate's merge rules).
 
 import { estimateTripStarter, type StarterBill } from './tripStarter'
+import { formatInrShort } from './engine'
 import type { StayStyle, TravelStyle, TransportMode } from '../data/types'
 
 /** Fields of the create form a template may pre-fill. Mirrors the page's `f`
@@ -202,6 +203,80 @@ export function templateBudget(t: TripTemplate): number {
 /** Kept for callers that want the single loaded-tier figure. */
 export function templateFromPerHead(t: TripTemplate): number {
   return templateFromRange(t).low
+}
+
+// ---- Home hand-off: "Start from a route" opens the create form prefilled ----
+// The native Home lists these same templates and sends the traveller to
+// `/new?template=<id>`. The id is the whole contract: the form looks it up in
+// TRIP_TEMPLATES, so a link can never carry a route, a price or a stop of its own.
+
+/** The query key the create form reads. */
+export const TEMPLATE_QUERY_PARAM = 'template'
+
+/** The create-form address that opens with this template picked. */
+export function templateHref(id: string): string {
+  return `/new?${TEMPLATE_QUERY_PARAM}=${encodeURIComponent(id)}`
+}
+
+/** The template a query names, or null. Only a known id answers: an unknown id,
+ *  an empty value and a repeated key with no match are all null. */
+export function templateFromQuery(query: URLSearchParams | string): TripTemplate | null {
+  const params = typeof query === 'string' ? new URLSearchParams(query.split('#')[0]) : query
+  const id = params.get(TEMPLATE_QUERY_PARAM)
+  if (!id) return null
+  return TRIP_TEMPLATES.find(template => template.id === id) ?? null
+}
+
+/** The query without the template key, as a string with no leading `?`. The
+ *  form removes the key once it has applied the template, so a reload or a step
+ *  change cannot apply it again over what the traveller has typed since. */
+export function queryWithoutTemplate(query: URLSearchParams | string): string {
+  const params = new URLSearchParams(typeof query === 'string' ? query : query.toString())
+  params.delete(TEMPLATE_QUERY_PARAM)
+  return params.toString()
+}
+
+/** The Create page's identity for App's route-panel key. `template` is a
+ *  one-time input: Create trip reads it, then clears it with replaceRoute,
+ *  which App does not see. So the key must ignore it, or the first guided
+ *  step (/new?template=x to /new?step=when) remounts the form and loses the
+ *  picked route. A guided `step` changes the address but not the page. Every
+ *  other query value still identifies a new page. */
+export function createPanelKey(route: string, guided: boolean): string {
+  const [path, query = ''] = route.split('?')
+  const params = new URLSearchParams(query)
+  params.delete(TEMPLATE_QUERY_PARAM)
+  if (guided) params.delete('step')
+  const rest = params.toString()
+  return rest ? `${path}?${rest}` : path
+}
+
+/** A Home route card: the template's own stops and its engine-computed figure. */
+export interface TemplateRouteCard {
+  id: string
+  /** "Kochi → Munnar → Alleppey": the start and the outbound stops, city names. */
+  title: string
+  /** "Kerala Backwaters · 6 days · ~₹13k/person". No price part when the engine has none. */
+  meta: string
+  href: string
+}
+
+/** The cards the empty Home shows. Nothing here is typed by hand: the title comes
+ *  from the template's stops, and the figure is the low end of `templateFromRange`
+ *  (what the form loads). A template the engine cannot price shows no figure. */
+export function templateRouteCards(templates: readonly TripTemplate[] = TRIP_TEMPLATES): TemplateRouteCard[] {
+  return templates.map(t => {
+    const city = (name: string) => name.split(',')[0].trim()
+    const { low } = templateFromRange(t)
+    const parts = [t.name, `${t.prefill.days} days`]
+    if (low > 0) parts.push(`~${formatInrShort(low)}/person`)
+    return {
+      id: t.id,
+      title: [t.prefill.startLocation, ...t.prefill.destinations].map(city).join(' → '),
+      meta: parts.join(' · '),
+      href: templateHref(t.id),
+    }
+  })
 }
 
 /** Minimal local day-add (no imports from weather.ts - keeps this module

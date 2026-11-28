@@ -149,11 +149,12 @@ describe('legacy hash → real path (#426)', () => {
     for (const { scheme, segment } of LEGACY_SCHEMES) {
       // Either the router resolves the segment today, or a serverless function
       // answers that path: `/c/<id>` is the creator page's share address and has
-      // its own function (api/c.js), exactly as `/i/<id>` does for a publication.
+      // its own function (api/_c.js), exactly as `/i/<id>` does for a publication.
       // Anything else would redirect a live link onto the router's `default:` —
       // the landing page — which is the #398 failure with a worse blast radius.
       const servedInApp = handled.has(segment)
-      const servedByFunction = existsSync(new URL(`../api/${segment}.js`, import.meta.url))
+      const apiEntrypoint = segment === 'i' || segment === 'c' ? 'share' : segment
+      const servedByFunction = existsSync(new URL(`../api/${apiEntrypoint}.js`, import.meta.url))
       expect(
         servedInApp || servedByFunction,
         `#/${scheme}/… maps to /${segment}/… but nothing serves it`,

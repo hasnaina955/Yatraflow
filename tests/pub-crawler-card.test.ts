@@ -45,7 +45,7 @@ function makeRes() {
 
 async function runCard(query: Record<string, string>) {
   const res = makeRes()
-  const { default: handler } = await import('../api/i.js')
+  const { default: handler } = await import('../api/_i.js')
   await handler({ method: 'GET', query }, res)
   return res
 }
@@ -79,7 +79,7 @@ describe('vercel.json — crawler card at /pub/<id>', () => {
     expect(pub).toBeDefined()
     expect(catchAll).toBeDefined()
     expect(config.rewrites.indexOf(pub!)).toBeLessThan(config.rewrites.indexOf(catchAll!))
-    expect(pub!.destination).toBe('/api/i?id=:slug&via=pub')
+    expect(pub!.destination).toBe('/api/share?_r=i&id=:slug&via=pub')
   })
 
   it('gates that rewrite on the crawler user-agent header', () => {
@@ -111,7 +111,7 @@ describe('vercel.json — crawler card at /pub/<id>', () => {
   })
 })
 
-describe('api/i.js — /pub card address', () => {
+describe('api/_i.js — /pub card address', () => {
   it('advertises the copied /pub/<id> link for via=pub', async () => {
     const res = await runCard({ id: PUB_ID, via: 'pub' })
     expect(res.statusCode).toBe(200)

@@ -49,6 +49,7 @@ import { normalizeInterests, myCrewPreference, upsertCrewPreference, removeCrewP
 import { crewPreferenceRowToEntry, submitCrewPreferences } from './crewPreferenceWire'
 import { MISSING_BACKEND_MESSAGE, describeAuthFailure } from '../lib/authErrors'
 import { nextOrderInDay, renumberDay } from '../lib/stopOrder'
+import { stopStatusActivity } from '../lib/stopStatusLog'
 import {
   submitCollabCommand, submitCollabTransition, suggestionRowToEntry, decisionRowToEntry,
   type AcceptanceOutcome, type DecisionResolutionOutcome, type CollabOutcome, type CollabCommand,
@@ -71,6 +72,7 @@ import {
 import {
   beginLedger, settleLedger, applyLedger, ledgerHasPending, type FieldLedger,
 } from './fieldIntents'
+import { CLAIM_TOKEN_KEY } from '../lib/claimToken'
 
 export { reviewedSocialLinks } from '../lib/publicProfile'
 import type { RealtimeChannel, RealtimePostgresChangesPayload, SupabaseClient } from '@supabase/supabase-js'
@@ -776,7 +778,7 @@ export async function login(email: string, password: string): Promise<{ ok: bool
 /** Email/password sign up via Supabase Auth. Profile row is created by the DB trigger.
  *  `needsConfirmation` is true when the account exists but has no session yet,
  *  because Supabase waits for the email link. That is a success, not an error. */
-export async function signup(name: string, email: string, password: string): Promise<{ ok: boolean; error?: string; needsConfirmation?: boolean }> {
+export async function signup(name: string, email: string, password: string, emailRedirectTo?: string): Promise<{ ok: boolean; error?: string; needsConfirmation?: boolean }> {
   const cleanEmail = email.trim().toLowerCase()
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) return { ok: false, error: 'Enter a valid email address.' }
   if (password.length < 8) return { ok: false, error: 'Password must be at least 8 characters.' }
@@ -784,7 +786,7 @@ export async function signup(name: string, email: string, password: string): Pro
   try {
     const { data, error } = await supabase.auth.signUp({
       email: cleanEmail, password,
-      options: { data: { name: name.trim() } },
+      options: { data: { name: name.trim() }, ...(emailRedirectTo ? { emailRedirectTo } : {}) },
     })
     if (error) return { ok: false, error: describeAuthFailure(error, { configured: true }) }
     // Supabase may need email confirmation. The account exists, but there is no session yet.
@@ -796,6 +798,7 @@ export async function signup(name: string, email: string, password: string): Pro
 }
 
 export async function logout(): Promise<void> {
+  try { if (typeof window !== 'undefined') window.localStorage.removeItem(CLAIM_TOKEN_KEY) } catch { /* Storage may be unavailable. */ }
   // #393: the sign-out INSTANT used to render the departing account's rows
   // until the async auth event's hydrate(null) landed — Account A's trips (and
   // their Trash) still on screen while signed out, for a frame or a round
@@ -6455,11 +6458,12 @@ export function setStopStatus(tripId: ID, status: ItineraryStop['status'], stopI
   const dayIdx = t.days.find(d => d.stops.some(x => x.id === stopId))?.index
   if (dayIdx === undefined) { commit(); return }
   const before = t.days.find(d => d.index === dayIdx)!.stops.find(x => x.id === stopId)!
+  const entry = stopStatusActivity(before.title, status, dayIdx)
   mutateTrip(tripId, draft => {
     const day = draft.days.find(d => d.index === dayIdx)!
     const s = day.stops.find(x => x.id === stopId)!
     s.status = status
-  }, { log: `marked “${before.title}” as ${status}`, target: `Day ${dayIdx + 1}` })
+  }, { log: entry.verb, target: entry.target })
   // Persist the POST-mutation cache reference. The old pre-mutation snapshot
   // was only ever safe while the flush re-read the cache at fire time; since
   // B0 the coalescer persists the call-time snapshot verbatim, so a stale

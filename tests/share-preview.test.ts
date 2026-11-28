@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
-const apiPath = '../api/i.js'
+const apiPath = '../api/_i.js'
 const shareUrlPath = '../src/lib/shareUrl.ts'
 const fetchMock = vi.fn<typeof fetch>()
 // The trip read for the page body (#691) is not a card read; the call-count pins below ignore it.
@@ -534,7 +534,7 @@ describe('the legacy-hash bridge (#426 slice 2)', () => {
 
   it('maps by identity onto the route the router serves — creator is NOT /c (#426 slice 2)', async () => {
     // `#/creator/<id>` becomes the page the router itself renders. Sending a
-    // browser to `/c/<id>` would hand it to api/c.js and back here in a loop;
+    // browser to `/c/<id>` would hand it to api/_c.js and back here in a loop;
     // the crawler card keeps /c and the app page keeps /creator until slice 3.
     const { replaceState, route } = await settle('https://app.example.test/#/creator/u_9')
     expect(replaceState).toHaveBeenCalledExactlyOnceWith({ restored: true }, '', '/creator/u_9')
@@ -623,7 +623,7 @@ describe('public share source wiring', () => {
 
   it('rewrites /i/:id to the handler and forwards the id', () => {
     const config = JSON.parse(read('../vercel.json'))
-    expect(config.rewrites).toContainEqual({ source: '/i/:id', destination: '/api/i?id=:id' })
+    expect(config.rewrites.find((r: { source: string }) => r.source === '/i/:id')?.destination).toBe('/api/share?_r=i&id=:id')
   })
 
   it('answers every other path with the app shell, after the explicit rewrites (#426)', () => {
@@ -703,7 +703,7 @@ describe('publishing uses a cover the handler will actually serve', () => {
     // the pin is by LITERAL rather than by sharing (#390 added the picker as a
     // third site; #354 moved the first two into `lib/publishRules`).
     const rule = String.raw`/^https:\/\/\S+$/`
-    expect(read('../api/i.js')).toContain(rule)
+    expect(read('../api/_i.js')).toContain(rule)
     expect(rules).toContain(rule)
     expect(picker).toContain(rule)
   })
@@ -1020,7 +1020,7 @@ describe('the default share card agrees everywhere it is written', () => {
       ? new Response(JSON.stringify([{ name: 'Asha', creator_bio: 'Hill roads', creator_available: true }]))
       : new Response(JSON.stringify([])))
     const res = makeRes()
-    const { default: handler } = await import('../api/c.js')
+    const { default: handler } = await import('../api/_c.js')
     await handler({ method: 'GET', query: { id: '1250e5c4-7d87-4813-8843-8ee16c45d757' } }, res)
     expect(res.statusCode).toBe(200)
     expect(tag(res.body, 'property', 'og:image')).toBe(`https://www.yatraflow.in${card.DEFAULT_CARD_PATH}`)
@@ -1134,7 +1134,7 @@ describe('a post-tagged creator link previews as the creator card (G8)', () => {
       ? new Response(JSON.stringify([{ name: 'Asha', creator_bio: 'Hill roads', creator_available: true }]))
       : new Response(JSON.stringify([])))
     const res = makeRes()
-    const { default: handler } = await import('../api/c.js')
+    const { default: handler } = await import('../api/_c.js')
     await handler({ method: 'GET', query: { id: CREATOR, ...query } }, res)
     return res
   }
@@ -1170,7 +1170,7 @@ describe('a post-tagged creator link previews as the creator card (G8)', () => {
 
   it('checks a post id with the same rule as the client', () => {
     const client = /const UUID_RE = (\/.+\/i)/.exec(read('../src/lib/creatorPosts.ts'))?.[1]
-    const handler = /const POST_ID_RE = (\/.+\/i)/.exec(read('../api/c.js'))?.[1]
+    const handler = /const POST_ID_RE = (\/.+\/i)/.exec(read('../api/_c.js'))?.[1]
     expect(client).toBeTruthy()
     expect(handler).toBe(client)
   })

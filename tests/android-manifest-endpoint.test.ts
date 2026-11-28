@@ -3,7 +3,7 @@
 // The failure this pins: a static `public/android/manifest.json` has to be
 // rewritten on every release, and the tag workflow cannot commit one. So the
 // feed went stale, and the installed app kept saying the check was not
-// configured. `api/android-manifest.js` derives the document from the newest
+// configured. `api/_android-manifest.js` derives the document from the newest
 // release that carries an APK asset, which makes a release cut the only step.
 //
 // Four things are load-bearing and only one of them is obvious: the order of the
@@ -53,7 +53,7 @@ function stubReleases(body: unknown, status = 200) {
 
 async function run(req: Record<string, unknown> = {}) {
   const res = makeRes()
-  const { default: handler } = await import('../api/android-manifest.js')
+  const { default: handler } = await import('../api/_android-manifest.js')
   await handler({ method: 'GET', headers: {}, ...req }, res)
   return { res, json: res.body ? JSON.parse(res.body) : undefined }
 }
@@ -209,13 +209,13 @@ describe('vercel.json routes the feed ahead of the SPA catch-all', () => {
   it('sends the manifest path to the handler', () => {
     const at = indexOf('/android/manifest.json')
     expect(at).toBeGreaterThanOrEqual(0)
-    expect(config.rewrites[at].destination).toBe('/api/android-manifest')
+    expect(config.rewrites[at].destination).toBe('/api/meta?_r=android')
   })
 
   it('sends the download path to the handler, flagged', () => {
     const at = indexOf('/android/latest.apk')
     expect(at).toBeGreaterThanOrEqual(0)
-    expect(config.rewrites[at].destination).toBe('/api/android-manifest?apk=1')
+    expect(config.rewrites[at].destination).toBe('/api/meta?_r=android&apk=1')
   })
 
   it('places both ahead of the catch-all that answers the app shell', () => {

@@ -4,7 +4,7 @@
 // pins the whole attribution chain:
 //
 //   * ONE vocabulary across the THREE places that cannot import each other —
-//     src/lib/shareUrl.ts (the app), api/i.js (plain JS outside src) and the
+//     src/lib/shareUrl.ts (the app), api/_i.js (plain JS outside src) and the
 //     SQL CHECK constraints (the NEWEST migration defining them + schema.sql).
 //     A new ref value is added in all of them or not at all, and this file is
 //     what says so. Newest-wins: #228 widened the list in a later file, so the
@@ -46,8 +46,8 @@ function codeOf(source: string): string {
 }
 
 const shareUrlSrc = read('../src/lib/shareUrl.ts')
-const handlerSrc = codeOf(read('../api/i.js'))
-const creatorHandlerSrc = codeOf(read('../api/c.js'))
+const handlerSrc = codeOf(read('../api/_i.js'))
+const creatorHandlerSrc = codeOf(read('../api/_c.js'))
 const migrationSrc = codeOf(read('../supabase/migrations/20260929_pub_events_share_source.sql'))
 /** The newest migration defining the share-attribution CHECKs — the vocabulary
  *  pin reads the last word. #228's allowlist widened the list in a later file;
@@ -75,14 +75,14 @@ describe('one vocabulary, three places that cannot import each other', () => {
     expect(csv(m![1])).toEqual(expected)
   })
 
-  it('api/i.js mirrors it (it is plain JS outside src — it cannot import the client)', () => {
+  it('api/_i.js mirrors it (it is plain JS outside src — it cannot import the client)', () => {
     const m = /const SHARE_SOURCES = \[([^\]]*)\]/.exec(handlerSrc)
     expect(m, 'SHARE_SOURCES const exists in the handler').not.toBeNull()
     expect(csv(m![1])).toEqual(expected)
   })
 
-  it('api/c.js mirrors it too — the creator card passes the ref through', () => {
-    // Two API files carry a copy of this list (api/i.js and api/c.js) besides
+  it('api/_c.js mirrors it too — the creator card passes the ref through', () => {
+    // Two API files carry a copy of this list (api/_i.js and api/_c.js) besides
     // the app's own. A copy left behind drops the value on that route. That
     // reads as "no traffic", not as "no code".
     const m = /const SHARE_SOURCES = \[([^\]]*)\]/.exec(creatorHandlerSrc)

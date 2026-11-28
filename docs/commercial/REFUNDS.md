@@ -29,7 +29,7 @@ the entitlement.
   entity's running total), never a sum of refund events — webhook deliveries
   can be missed.
 - The threshold compares against the ORDER's own `amount_inr`, never the
-  event's captured amount — the same trust boundary `api/checkout.js` applies
+  event's captured amount — the same trust boundary `api/_checkout.js` applies
   to prices.
 - One decision point: the webhook cannot revoke or record directly; it calls
   `apply_order_refund` with the figures and reports the outcome

@@ -104,7 +104,7 @@ describe('cover upload rules', () => {
   it('never deletes the object it supersedes', () => {
     // Not a style preference. A cover URL escapes the trip that owns it:
     // `duplicateTrip`/`importTrip` copy it onto every fork and publishing stamps
-    // it onto `published_itineraries.cover_image_url`, which `api/i.js` serves as
+    // it onto `published_itineraries.cover_image_url`, which `api/_i.js` serves as
     // og:image. A fork belongs to someone else, so a delete here cannot know what
     // still points at the object — and the replacing creator's screen keeps
     // working while every fork and share card 404s. Orphans cost ~$0.02/GB-month.
@@ -180,7 +180,7 @@ describe('collecting the covers a publication still links to a third party', () 
 
 describe('#360 — the publications whose hero and crawler card disagree', () => {
   // A pre-cover-requirement row stores NO cover: the public page renders a
-  // live Wikipedia suggestion in its hero while `api/i.js` serves the brand
+  // live Wikipedia suggestion in its hero while `api/_i.js` serves the brand
   // card to every crawler. `unclaimedCovers` is blind to those rows
   // (`isSuggestedCover(null)` is false), so this second selector exists for
   // the owner-side sweep to converge them: resolve the hero's own suggestion,
@@ -217,7 +217,7 @@ describe('#360 — the publications whose hero and crawler card disagree', () =>
     const store = readFileSync(new URL('../src/store/store.ts', import.meta.url), 'utf8')
     // #914 — the app picked a destination photo for every coverless row and
     // stored it. That is the behaviour this task removes: a null cover shows
-    // generated artwork, and `api/i.js` serves generated artwork on the card.
+    // generated artwork, and `api/_i.js` serves generated artwork on the card.
     // Only the sweep that takes ownership of an existing suggestion remains.
     expect(store).toMatch(/for \(const pub of unclaimedCovers\(cache\.published, userId\)\)/)
     expect(store).not.toMatch(/coverlessPublications/)
@@ -235,10 +235,10 @@ describe('#360 — the publications whose hero and crawler card disagree', () =>
   })
 
   it('the handler still reads only the stored column — both sides read the one URL', () => {
-    // The agreement is structural: api/i.js is untouched, so a row that has
+    // The agreement is structural: api/_i.js is untouched, so a row that has
     // been converged serves its stored cover to crawler and hero alike, and a
     // row that has not behaves exactly as it does today.
-    const handler = readFileSync(new URL('../api/i.js', import.meta.url), 'utf8')
+    const handler = readFileSync(new URL('../api/_i.js', import.meta.url), 'utf8')
     expect(handler).toMatch(/publication\.cover_image_url/)
     expect(handler).not.toMatch(/fetchFirstAvailableThumb|useDestinationCover/)
   })

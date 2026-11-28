@@ -25,7 +25,7 @@ import { useTimeFormat, formatHM } from '../lib/timefmt'
 import { stopPresentation } from '../lib/stopKind'
 import { stopInitialValues, stopLegContext, stopEditorKey, stopDayIndex, type StopEditorTarget } from '../lib/stopForm'
 import { setStopStatus, useDb } from '../store/store'
-import { useReorder, Modal, toast } from './ui'
+import { useReorder, useMedia, Modal, toast } from './ui'
 import { refuseWhileStaged, removeStopWithUndo } from '../lib/mutationLifecycle'
 import { healthBandClass } from '../lib/healthBand'
 import { boardLoadWord, hasBoardLoadLocation } from '../lib/boardLoad'
@@ -35,18 +35,21 @@ import { warningDigest, warningLines, worstSeverity } from '../lib/warningDigest
 import { isAlreadyAdded, placeIdentity } from '../lib/placeIdentity'
 import { kmFromStartForHit } from '../lib/providers/hits'
 import { glideOffsetPx, insertionIndexFor, rowLayoutBoxes, cancelRowSettle, cancelListSettles, settleRow } from '../lib/touchDnd'
-import { TripMap } from './TripMap'
+import { BOARD_PHONE_QUERY, boardIsPhone, boardPeekActive, showBoardMap } from '../lib/boardLayout'
 import { StopEditor, type StopFormValues } from './StopEditor'
 import { useStopConflict } from './useStopConflict'
 import { RemoteEditBanner } from './RemoteEditBanner'
+import { useTabAdd } from '../lib/universalAddStore'
 
 /** One shared empty list: `?? []` in a prop position mints a NEW array every
  *  render and would defeat the column memo (#372). */
 const NO_WARNINGS: ScheduleWarning[] = []
 /** The map is the heaviest child of the board and reads only trip + focus —
  *  memoized so a drag, the editor opening or the map-focus toggle cannot
- *  re-render it (#372). */
-const MemoTripMap = React.memo(TripMap)
+ *  re-render it (#372). It is also a lazy chunk (as in the Map tab): a phone
+ *  never mounts the map (row 02.4), so it never requests the code either. */
+const LazyTripMap = React.lazy(() => import('./TripMap').then(m => ({ default: m.TripMap })))
+const MemoTripMap = React.memo(LazyTripMap)
 
 export function BoardView({ trip, editable, applyChange, health, totals, onOpenOverview, legCorrections, previewOpen, road, dayFocus, onDayFocusChange }: {
   trip: Trip
@@ -97,12 +100,21 @@ export function BoardView({ trip, editable, applyChange, health, totals, onOpenO
   // owns the board; a 48px sliver of each column stays visible (and Escape or
   // the same button brings everything back with a staggered settle). Transient.
   const [mapFocus, setMapFocus] = useState(false)
+  // Row 02.4: below tablet width the Board is columns only. `phone` follows the
+  // viewport live (rotate a tablet, resize a window); the first render already
+  // reads the real width, so a phone never mounts the map for one frame.
+  const phone = useMedia(BOARD_PHONE_QUERY, boardIsPhone())
+  const showMap = showBoardMap(phone)
+  const peek = boardPeekActive(mapFocus, phone)
+  // A peek request must not survive a trip through phone width and back.
+  // (Adjusted during render, the React-sanctioned way, not in an effect.)
+  if (phone && mapFocus) setMapFocus(false)
   useEffect(() => {
-    if (!mapFocus) return
+    if (!peek) return
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMapFocus(false) }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [mapFocus])
+  }, [peek])
 
   /** Same-day reorder from a board column — the shared stopOrder rule the
       Timeline's drag uses, in its ACTIVE-list form: the Board hides rejected
@@ -237,6 +249,16 @@ export function BoardView({ trip, editable, applyChange, health, totals, onOpenO
    *  its siblings. */
   const handleAdd = useCallback((dayIndex: number) => openEditorTarget({ mode: 'add', dayIndex }), [openEditorTarget])
   const handleEdit = useCallback((stopId: string) => openEditorTarget({ mode: 'edit', stopId }), [openEditorTarget])
+  // #1064: the universal Add control opens this Board's own "Add a stop", for
+  // the focused day. On the whole route ('all'), publish no day so the label
+  // stays "Add stop", and fall back to Day 1 when clicked.
+  const boardAddDay = focusedDay === 'all' ? null : focusedDay
+  useTabAdd({
+    tripId: trip.id,
+    tab: 'board',
+    stopDay: editable ? boardAddDay : null,
+    handlers: editable ? { 'add-stop': dayIndex => handleAdd(dayIndex ?? boardAddDay ?? 0) } : {},
+  })
   const toggleDayFocus = useCallback((dayIndex: number) => {
     setFocusedDay(focusedDay === dayIndex ? 'all' : dayIndex)
   }, [focusedDay])
@@ -277,22 +299,25 @@ export function BoardView({ trip, editable, applyChange, health, totals, onOpenO
 
   const fitToTrip = useCallback(() => setFocusedDay('all'), [])
   return (
-    <div className={`board-tab${mapFocus ? ' board--mapfocus' : ''}`}>
+    <div className={`board-tab${peek ? ' board--mapfocus' : ''}`}>
       {/* ---- slim board header (above the map board, normal flow) ---- */}
       <div className="row-between board-head">
         <div>
           <h2>Trip board</h2>
-          <p className="muted small">{editable ? 'Drag to move · Click a day to focus' : 'Click a day to focus'}</p>
+          <p className="muted small">{editable ? (showMap ? 'Drag to move · Click a day to focus' : 'Hold and drag to move · Tap a day to highlight') : (showMap ? 'Click a day to focus' : 'Tap a day to highlight')}</p>
         </div>
         {editable && (
           <div style={{ display: 'flex', gap: 8 }}>
-            <button type="button" className={`btn btn-sm ${mapFocus ? 'btn-primary' : 'btn-outline'}`}
-              onClick={() => setMapFocus(f => !f)} aria-pressed={mapFocus}
-              title={mapFocus ? 'Bring the day columns back' : 'Slide the columns aside and read the map full-bleed (Esc)'}>
-              {mapFocus
-                ? <><InlineIcon icon={ArrowLeft} size={13} gap={4} />Show days</>
-                : <><InlineIcon icon={MapIcon} size={13} gap={4} />View map</>}
-            </button>
+            {/* The peek toggle needs the map, so a phone (no map) has no button. */}
+            {showMap && (
+              <button type="button" className={`btn btn-sm ${peek ? 'btn-primary' : 'btn-outline'}`}
+                onClick={() => setMapFocus(f => !f)} aria-pressed={peek}
+                title={peek ? 'Bring the day columns back' : 'Slide the columns aside and read the map full-bleed (Esc)'}>
+                {peek
+                  ? <><InlineIcon icon={ArrowLeft} size={13} gap={4} />Show days</>
+                  : <><InlineIcon icon={MapIcon} size={13} gap={4} />View map</>}
+              </button>
+            )}
             <button className="btn btn-primary btn-sm" onClick={() => handleAdd(focusedDay === 'all' ? 0 : focusedDay)}>
               <InlineIcon icon={Plus} size={13} gap={4} />Add a stop
             </button>
@@ -301,20 +326,28 @@ export function BoardView({ trip, editable, applyChange, health, totals, onOpenO
       </div>
 
       <div className="board">
-        {/* pinned route map — the existing component, no second map system (§8 guardrail) */}
-        <div className="board-map">
-          <MemoTripMap trip={trip} focusDay={focusedDay} showToolbar={false}
-            mainRouteGeometry={airGeometry ?? roadView.geometry} returnRouteGeometry={mapReturnGeometry}
-            allowSelfMeasurement={false} />
-        </div>
+        {/* pinned route map — the existing component, no second map system (§8 guardrail).
+            Tablet width and up only (row 02.4): on a phone it is not mounted, so
+            no map code, tile or listener loads behind the columns. */}
+        {showMap && (
+          <div className="board-map">
+            <React.Suspense fallback={null}>
+              <MemoTripMap trip={trip} focusDay={focusedDay} showToolbar={false}
+                mainRouteGeometry={airGeometry ?? roadView.geometry} returnRouteGeometry={mapReturnGeometry}
+                allowSelfMeasurement={false} />
+            </React.Suspense>
+          </div>
+        )}
 
         {/* floating info card (normal-flow top bar above the columns; the map still
             paints behind everything, so nothing can cover a column) */}
         <div className="board-topbar">
           {/* One home per fact: the page head owns the title and the help
               line, the add zones own "Impact preview before saving". This
-              panel keeps only the route controls and the road-failed state. */}
-          <div className="glass board-info">
+              panel keeps only the route controls and the road-failed state.
+              "Fit route" is a map action, so a phone drops it; the panel then
+              shows only when the road note or the retry has something to say. */}
+          {(showMap || roadUnmeasured) && <div className="glass board-info">
             {roadUnmeasured && (
               <span className="small board-road-note">
                 <InlineIcon icon={TriangleAlert} size={12} gap={3} />
@@ -331,9 +364,9 @@ export function BoardView({ trip, editable, applyChange, health, totals, onOpenO
                   <InlineIcon icon={RefreshCw} size={12} gap={4} />Retry road measurement
                 </button>
               )}
-              <button type="button" className="board-fit" onClick={fitToTrip}><InlineIcon icon={LocateFixed} size={13} gap={4} />Fit route</button>
+              {showMap && <button type="button" className="board-fit" onClick={fitToTrip}><InlineIcon icon={LocateFixed} size={13} gap={4} />Fit route</button>}
             </div>
-          </div>
+          </div>}
 
           {/* Trip Pulse — health, decisions, budget (doc §6.4) */}
           <div className="glass board-pulse">
@@ -386,6 +419,7 @@ export function BoardView({ trip, editable, applyChange, health, totals, onOpenO
                 loadLabel={loadLabel} date={visitDateForDay(trip.startDate, day.index)}
                 warnings={warn.byDay.get(day.index) ?? NO_WARNINGS}
                 focused={focusedDay === day.index}
+                hasMap={showMap}
                 onToggleFocus={toggleDayFocus}
                 onMoveStopIn={handleMoveStopInto}
                 onReorder={reorderWithinDay}
@@ -427,7 +461,7 @@ export function BoardView({ trip, editable, applyChange, health, totals, onOpenO
 // handlers, booleans and the day object itself (immutable between writes) — so
 // a column bails out unless ITS day, focus or warnings changed. The map is
 // memoized separately above.
-const BoardColumn = React.memo(function BoardColumn({ day, allDays, editable, transportMode, flightJourney, flight, loadLabel, date, warnings, focused, onToggleFocus, onMoveStopIn, onReorder, onDelete, onStatus, onAdd, onEdit }: {
+const BoardColumn = React.memo(function BoardColumn({ day, allDays, editable, transportMode, flightJourney, flight, loadLabel, date, warnings, focused, hasMap, onToggleFocus, onMoveStopIn, onReorder, onDelete, onStatus, onAdd, onEdit }: {
   day: Trip['days'][number]
   allDays: Trip['days']
   editable: boolean
@@ -438,6 +472,9 @@ const BoardColumn = React.memo(function BoardColumn({ day, allDays, editable, tr
   date: string | null
   warnings: ScheduleWarning[]
   focused: boolean
+  /** False on a phone, where the Board has no map: the day button then only
+   *  highlights the column (and the shared day focus), so its title says so. */
+  hasMap: boolean
   onToggleFocus: (dayIndex: number) => void
   onMoveStopIn: (stopId: string, fromDay: number, toDay: number, position: number | null) => void
   onReorder: (dayIndex: number, fromIdx: number, toIdx: number) => void
@@ -616,7 +653,9 @@ const BoardColumn = React.memo(function BoardColumn({ day, allDays, editable, tr
     <div style={{ "--board-day-color": dayColor(day.index) } as React.CSSProperties} className={`board-col${focused ? ' board-col--focused' : ''}${dragging !== null ? ' drag-live' : ''}`} role="listitem">
       <div className="board-col-header">
       <button type="button" className="board-col-head" onClick={() => onToggleFocus(day.index)}
-        aria-pressed={focused} title={focused ? `Show the whole route again` : `Focus the map on Day ${day.index + 1}`}>
+        aria-pressed={focused} title={hasMap
+          ? (focused ? `Show the whole route again` : `Focus the map on Day ${day.index + 1}`)
+          : (focused ? `Clear the highlight on Day ${day.index + 1}` : `Highlight Day ${day.index + 1}`)}>
         <span className="board-col-day"><i style={{ backgroundColor: dayColor(day.index) }} />Day {day.index + 1}{date && <span className="board-col-date">{new Date(`${date}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' })}</span>}</span>
         {day.title && <span className="board-col-subtitle" title={day.title}>{day.title}</span>}
         {loadLabel && <span className={`board-col-load load-${loadLabel.includes('long') ? 'long' : loadLabel.includes('full') ? 'full' : loadLabel.includes('light') ? 'light' : 'stay'}`}><span className="board-load-track"><span className="board-load-fill" /></span>{loadLabel}</span>}

@@ -116,9 +116,9 @@ const fetchMock = vi.fn(async (input: string | URL, init: RequestInit = {}) => {
 
 const webhook = (await import('../api/payments-webhook.js')).default as
   (req: unknown, res: unknown) => Promise<unknown>
-const verify = (await import('../api/payments-verify.js')).default as
+const verify = (await import('../api/_payments-verify.js')).default as
   (req: unknown, res: unknown) => Promise<unknown>
-const checkout = (await import('../api/checkout.js')).default as
+const checkout = (await import('../api/_checkout.js')).default as
   (req: unknown, res: unknown) => Promise<unknown>
 
 function makeRes() {

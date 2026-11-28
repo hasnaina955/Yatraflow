@@ -300,9 +300,9 @@ export const NO_PROBE_SURFACE = {
     // constraint, and the columns are probed by the 20260929 migration that
     // created them. What makes the widening covered instead of unverified is
     // the three-way vocabulary pin in tests/share-attribution.test.ts, which
-    // reads the NEWEST constraint definition and asserts shareUrl.ts, api/i.js
+    // reads the NEWEST constraint definition and asserts shareUrl.ts, api/_i.js
     // and schema.sql all agree with it.
-    reason: 'CHECK constraints only — widens the share-attribution vocabulary; the check cannot see a constraint and the columns are probed by the 20260929 migration; the new values are pinned against shareUrl.ts, api/i.js and schema.sql by tests/share-attribution.test.ts',
+    reason: 'CHECK constraints only — widens the share-attribution vocabulary; the check cannot see a constraint and the columns are probed by the 20260929 migration; the new values are pinned against shareUrl.ts, api/_i.js and schema.sql by tests/share-attribution.test.ts',
   },
   '20261002_claim_paid_order_marker_guard.sql': {
     // Redefines `claim_paid_order` again (#560): the soft-unpublish gate joins

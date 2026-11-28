@@ -16,6 +16,52 @@ All notable changes to YatraFlow. Format loosely follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.92.0] - 2026-11-28
+
+### Added
+
+- **Home splits your trips into Upcoming and Earlier.** Upcoming holds a trip that is live now or starts today or later, nearest start first. Earlier holds trips that ended, newest end first. A trip with no dates sits last in Earlier. The date rule is the same one My trips uses, so the two pages agree.
+
+- **An empty Home offers "Start from a route".** Each row is one of the create form's own route templates. It shows the stops, the days and the price that the engine computes. A row opens the create form with that template loaded. A saved draft is never replaced, and the template leaves the address after it loads.
+
+- **A trip you copied from a bought itinerary says "Bought from" and the creator's first name.** The label shows only when you hold the entitlement for that itinerary. A free copy, a refunded plan, a missing creator name or a failed read shows no label.
+
+- **IndexNow can verify the site.** The key file is at the site root, so Bing and other IndexNow engines accept URL pings for www.yatraflow.in.
+
+- **The phone web app now has the bottom tab bar, with Add in the centre.** At phone width, a signed-in user sees Home, My trips, Add, Explore and Profile at the bottom. Profile shows the same unread badge as the native app. The bar moves away while the keyboard, a sheet or a dialog is open. On the full-screen Map the bar moves away, and the round Add button stays. Pages get bottom space, so the bar does not cover the last row. The menu does not repeat the links that are in the bar. When it has nothing more to show, the menu button goes. The native app bar moves away in the same cases. Desktop and signed-out pages do not change. (#1064)
+
+- **Creator profile claim links.** A master admin can import private trips and send a claim link. The creator can view the trips before sign-in, then confirm ownership and open Creator Hub. Admin accounts cannot claim a profile. The link expires and can be used once. The link keeps its token in the URL fragment. After email confirmation, the creator returns to the claim page. A link preview shows a generic card.
+
+- **One Add control on phones adds what fits the screen.** The native app shows a raised "+" in the centre of the bottom bar, with a caption under it. The phone web app shows the same control in the centre of its bottom bar. The label follows the screen: Plan a trip, Add stop, Add place, Add expense, Add decision or Invite people. A long press, the chevron or the keyboard opens a menu with the other actions. The menu scrolls on short screens. A viewer sees only the actions that the role permits. On the full-screen phone map, the control shows a round "+" button above the peek sheet handle. The control hides while a sheet, a dialog or the keyboard is open. Desktop does not change. (#1064)
+
+- **Phone Overview day cards show the day type, km and drive time, and a summary tile shows the trip totals.** The km and the time come from the same engine values as the Timeline day header. A km value that the road did not measure shows a tilde. A day title shows after its place, with a dash. The summary tile shows the trip km, drive time and cost. It also counts the days to check and shows one chip for each day. (#1062)
+
+- **Home has a "Got an invite?" card for a pasted link or a join code.** One field takes a full invite link or a bare code, and Join opens the existing invite page. A value that is not an invite shows its own error under the field. The card reads and writes nothing. The invite page does the lookup and shows a dead link and a failed read apart.
+
+### Changed
+
+- **Vercel deploys six consolidated API functions while keeping existing endpoint URLs and contracts.**
+
+- **The app Home shows the painted region art on trip covers and row thumbnails.** The live-trip cover and each trip row use the same artwork as My trips and Explore. A cover that the planner set still comes first. A chosen emoji shows only when no artwork is available. Row thumbnails load lazily.
+
+- **The phone Board shows only the day columns.** The map behind the columns loads from tablet width (721px) up. A phone never loads the map code or its tiles. On a phone the day columns scroll sideways and snap one at a time. Each column is 88% wide, so the next column shows. The day head stays in view while the stops scroll. The View map and Fit route controls leave the phone Board with the map.
+
+- **On phones and wide native tablets the Add control replaces the timeline Add button and the Chakra button.** When Chakra is on, Ask Chakra is in the Add menu, so tablets show one Chakra button. (#1064)
+
+- **For creators, Creator hub moves to the top of Profile so Add stays in the centre.** The native bottom bar keeps four destinations around the centre slot, and Profile highlights when Creator hub is open. (#1064)
+
+### Fixed
+
+- **Skip road measurement retry when both Google Routes and OpenStreetMap fail in transport.** A page load sends only one Google Routes request if network errors or quota limits stop both providers. The app falls back to haversine estimates and does not try again.
+
+- **The activity log names stop status changes from the Stop actions sheet.** For example, the log shows "marked “Rohtang Pass” as confirmed" for Day 3. Keep and direct changes use the same text.
+
+- **Keyboard focus stays visible on the phone Map.** The map fits the available screen height. The day menu returns focus after it closes. The map pans to show a focused pin. The sheet and map controls stay in view. When the day strip is visible, it scrolls to show the focused chip.
+
+- **A form label now points to the field id when the field sets its own id.** Screen readers read the label name, and a click on the label focuses the field.
+
+- **The Android Back button now closes the open Add menu before it leaves the screen.** Focus returns to the button that opened the menu, and a second Back press walks history as before. (#1064)
+
 ## [0.91.0] - 2026-11-27
 
 ### Added

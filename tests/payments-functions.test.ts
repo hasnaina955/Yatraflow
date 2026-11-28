@@ -4,7 +4,7 @@ import { Readable } from 'node:stream'
 
 // Contract tests for the three payments functions. They are plain JS (the
 // api/ convention — no client imports), so these exercise them the same way
-// tests/share-preview.test.ts exercises api/i.js: direct handler invocation
+// tests/share-preview.test.ts exercises api/_i.js: direct handler invocation
 // with stubbed fetch and env.
 
 const fetchMock = vi.fn<typeof fetch>()
@@ -57,7 +57,7 @@ afterEach(() => {
 describe('POST /api/checkout', () => {
   async function run(body: unknown, authHeader: string | null = 'Bearer session-token', method = 'POST') {
     const res = makeRes()
-    const { default: handler } = await import('../api/checkout.js')
+    const { default: handler } = await import('../api/_checkout.js')
     const req: Record<string, unknown> = { method, body, headers: {} as Record<string, string> }
     if (authHeader) (req.headers as Record<string, string>).authorization = authHeader
     await handler(req, res)
@@ -725,7 +725,7 @@ describe('POST /api/checkout', () => {
 describe('POST /api/payments-verify', () => {
   async function run(body: unknown, authHeader: string | null = 'Bearer session-token') {
     const res = makeRes()
-    const { default: handler } = await import('../api/payments-verify.js')
+    const { default: handler } = await import('../api/_payments-verify.js')
     const req: Record<string, unknown> = { method: 'POST', body, headers: {} as Record<string, string> }
     if (authHeader) (req.headers as Record<string, string>).authorization = authHeader
     await handler(req, res)

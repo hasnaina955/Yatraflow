@@ -5,7 +5,7 @@
 // The server copies of the invite-code rules agree with src/lib/inviteCode.ts.
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import handler, { inviteHead, renderInvitePage } from '../api/join.js'
+import handler, { inviteHead, renderInvitePage } from '../api/_join.js'
 import { headTags } from '../api/_headTemplate.js'
 import { dayCountForRange as serverDayCount } from '../api/_dayCount.js'
 import { looksLikeInviteCode as serverLooks, normalizeInviteCode as serverNormalize } from '../api/_inviteCode.js'
@@ -247,7 +247,7 @@ describe('the rewrite and the cache for /join', () => {
     const index = vercel.rewrites.findIndex(rule => rule.source === '/join/:code')
     const catchAll = vercel.rewrites.findIndex(rule => rule.source.startsWith('/((?!'))
     expect(index).toBeGreaterThanOrEqual(0)
-    expect(vercel.rewrites[index].destination).toBe('/api/join?code=:code')
+    expect(vercel.rewrites[index].destination).toBe('/api/share?_r=join&code=:code')
     expect(index).toBeLessThan(catchAll)
   })
 
@@ -278,7 +278,7 @@ describe('the card is for the link-preview bots, and every other visitor gets th
     expect(join?.has).toEqual(pub?.has)
     expect(join?.has).toHaveLength(1)
     expect(join?.has?.[0]).toMatchObject({ type: 'header', key: 'user-agent' })
-    expect(join?.destination).toBe('/api/join?code=:code')
+    expect(join?.destination).toBe('/api/share?_r=join&code=:code')
   })
 
   it.each([
@@ -328,7 +328,7 @@ describe('the card never fails: a throw answers the static generic page with the
       ...(await importOriginal<Record<string, unknown>>()),
       applyHead: () => { throw new Error('template unavailable') },
     }))
-    const { default: guarded } = await import('../api/join.js')
+    const { default: guarded } = await import('../api/_join.js')
     stubFetch()
     const res = makeRes()
     await guarded({ method: 'GET', query: { code: CODE } }, res)

@@ -157,7 +157,7 @@ afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals() })
 
 async function run(query: Record<string, string> = {}) {
   const res = makeRes()
-  const { default: handler } = await import('../api/i.js')
+  const { default: handler } = await import('../api/_i.js')
   await handler({ method: 'GET', query: { id: PUB_ID, ...query } }, res)
   return res
 }
@@ -194,7 +194,7 @@ describe('/i/<id> handler', () => {
     expect(fetchMock.mock.calls.some(call => String(call[0]).includes('get_public_trip'))).toBe(false)
     fetchMock.mockClear()
     const res = makeRes()
-    const { default: handler } = await import('../api/i.js')
+    const { default: handler } = await import('../api/_i.js')
     await handler({ method: 'HEAD', query: { id: PUB_ID } }, res)
     expect(fetchMock.mock.calls.some(call => String(call[0]).includes('get_public_trip'))).toBe(false)
   })

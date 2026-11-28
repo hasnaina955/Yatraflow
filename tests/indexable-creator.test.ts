@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CREATOR_PAGE_CLASS, CREATOR_PAGE_STYLE, creatorJsonLd, renderCreatorBody } from '../api/_creatorBody.js'
-import handler from '../api/c.js'
+import handler from '../api/_c.js'
 import { SHARE_SOURCES } from '../src/lib/shareUrl'
 
 const ID = '11111111-1111-4111-8111-111111111111'

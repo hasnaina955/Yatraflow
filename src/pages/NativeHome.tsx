@@ -21,6 +21,8 @@ import { StateBlock } from '../components/page/StateBlock'
 import { PageHeader } from '../components/page/PageHeader'
 import { Avatar } from '../components/ui'
 import { TripArt, TripArtSprite } from '../components/trips/TripArt'
+import { RegionArt } from '../components/RegionArt'
+import { homeCoverFor } from '../lib/homeCover'
 import { countdownText, heroPlace, regionFor, statusOf } from '../lib/tripsPage'
 import { dayStrip } from '../lib/tripDayStrip'
 import { DayStrip } from '../components/trips/DayStrip'
@@ -65,16 +67,25 @@ function HomeTripRow({ trip, onNavigate, boughtFrom }: { trip: Trip; onNavigate:
   const phase = tripPhase(trip)
   const totals = computeTotals(trip)
   const crew = (trip.members ?? []).length
+  const cover = homeCoverFor(trip)
   return (
     <button className="nh-trip-row yf-surface" onClick={() => onNavigate(`/trip/${trip.id}`)}>
       {/* The region motif is the row's thumb. A trip with its own cover image
           keeps that image, so the art never hides a cover the planner set. */}
       <span className="nh-trip-thumb">
-        {trip.coverImageUrl
-          ? <img className="nh-trip-cover" src={trip.coverImageUrl} alt="" loading="lazy" />
-          : trip.coverEmoji
-            ? <span className="nh-trip-emoji">{trip.coverEmoji}</span>
-            : <TripArt region={regionFor(trip)} />}
+        {cover.kind === 'user'
+          ? <img className="nh-trip-cover" src={cover.url} alt="" loading="lazy" />
+          : cover.kind === 'emoji'
+            ? <span className="nh-trip-emoji">{cover.emoji}</span>
+            : (
+              <RegionArt
+                id={cover.kind === 'art' ? cover.id : null}
+                ratio="1:1"
+                sizes="48px"
+                scrim={false}
+                fallback={<TripArt region={regionFor(trip)} />}
+              />
+            )}
       </span>
       <span className="nh-trip-body">
         <span className="nh-trip-name">{trip.name}</span>
@@ -103,10 +114,23 @@ function LiveTripHero({ trip, onNavigate }: { trip: Trip; onNavigate: (r: string
   const dayNumber = Number(/^Day (\d+)/.exec(countdown ?? '')?.[1])
   const day = trip.days.find(item => item.index === dayNumber - 1)
   const next = nextStoredStop(day?.stops ?? [], now)
+  const cover = homeCoverFor(trip)
   return (
     <section className="nh-hero yf-surface" aria-label={`Live trip: ${trip.name}`}>
       <div className="nh-hero-cover">
-        {trip.coverImageUrl ? <img src={trip.coverImageUrl} alt="" /> : <TripArt region={regionFor(trip)} />}
+        {cover.kind === 'user'
+          ? <img src={cover.url} alt="" />
+          : cover.kind === 'emoji'
+            ? <span className="nh-hero-emoji" aria-hidden="true">{cover.emoji}</span>
+            : (
+              <RegionArt
+                id={cover.kind === 'art' ? cover.id : null}
+                ratio="21:9"
+                sizes="(min-width: 672px) 608px, calc(100vw - 32px)"
+                eager
+                fallback={<TripArt region={regionFor(trip)} />}
+              />
+            )}
         <span className="nh-hero-live mt-tag--live"><span className="mt-tag-dot" />Live now{countdown && ` · ${countdown}`}</span>
       </div>
       <div className="nh-hero-body">

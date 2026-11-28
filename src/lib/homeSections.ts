@@ -3,7 +3,7 @@
 // from the My trips page, so Home and My trips cannot disagree about whether a
 // trip has ended. Node-testable: no React, no store.
 //
-//   Upcoming  a trip that is live now, or starts today or later.
+//   The Upcoming section: a trip that is live now, or starts today or later.
 //             Nearest start first, so a live trip leads.
 //   Earlier   a trip that ended before today, newest end first. A trip with no
 //             usable dates has no end to sort by. It follows the ended trips,

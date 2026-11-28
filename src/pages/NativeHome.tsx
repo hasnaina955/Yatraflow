@@ -21,10 +21,16 @@ import { StateBlock } from '../components/page/StateBlock'
 import { PageHeader } from '../components/page/PageHeader'
 import { Avatar } from '../components/ui'
 import { TripArt, TripArtSprite } from '../components/trips/TripArt'
+import { RegionArt } from '../components/RegionArt'
+import { homeCoverFor } from '../lib/homeCover'
 import { countdownText, heroPlace, regionFor, statusOf } from '../lib/tripsPage'
 import { dayStrip } from '../lib/tripDayStrip'
 import { DayStrip } from '../components/trips/DayStrip'
 import { JoinInviteCard } from '../components/home/JoinInviteCard'
+import { StartFromRoute } from '../components/home/StartFromRoute'
+import { useBoughtFrom } from '../components/home/useBoughtFrom'
+import { capHomeSections, splitHomeTrips } from '../lib/homeSections'
+import { createFunnelOn } from '../lib/featureFlags'
 
 /** Exported for the pin test: the greeting is a pure read of the clock. */
 export function greeting(): string {
@@ -57,20 +63,29 @@ export function NativeHomeStartupPage() {
   return <div className="app-home yf-page page-enter"><NativeHomeSkeleton /></div>
 }
 
-function HomeTripRow({ trip, onNavigate }: { trip: Trip; onNavigate: (r: string) => void }) {
+function HomeTripRow({ trip, onNavigate, boughtFrom }: { trip: Trip; onNavigate: (r: string) => void; boughtFrom?: string | null }) {
   const phase = tripPhase(trip)
   const totals = computeTotals(trip)
   const crew = (trip.members ?? []).length
+  const cover = homeCoverFor(trip)
   return (
     <button className="nh-trip-row yf-surface" onClick={() => onNavigate(`/trip/${trip.id}`)}>
       {/* The region motif is the row's thumb. A trip with its own cover image
           keeps that image, so the art never hides a cover the planner set. */}
       <span className="nh-trip-thumb">
-        {trip.coverImageUrl
-          ? <img className="nh-trip-cover" src={trip.coverImageUrl} alt="" loading="lazy" />
-          : trip.coverEmoji
-            ? <span className="nh-trip-emoji">{trip.coverEmoji}</span>
-            : <TripArt region={regionFor(trip)} />}
+        {cover.kind === 'user'
+          ? <img className="nh-trip-cover" src={cover.url} alt="" loading="lazy" />
+          : cover.kind === 'emoji'
+            ? <span className="nh-trip-emoji">{cover.emoji}</span>
+            : (
+              <RegionArt
+                id={cover.kind === 'art' ? cover.id : null}
+                ratio="1:1"
+                sizes="48px"
+                scrim={false}
+                fallback={<TripArt region={regionFor(trip)} />}
+              />
+            )}
       </span>
       <span className="nh-trip-body">
         <span className="nh-trip-name">{trip.name}</span>
@@ -86,6 +101,8 @@ function HomeTripRow({ trip, onNavigate }: { trip: Trip; onNavigate: (r: string)
             <><span aria-hidden>·</span><span><InlineIcon icon={Users} size={12} gap={2} />{crew}</span></>
           )}
         </span>
+        {/* 27d: where the trip came from. Only a trip forked from a plan this user bought. */}
+        {boughtFrom && <span className="nh-trip-bought">{boughtFrom}</span>}
       </span>
     </button>
   )
@@ -97,10 +114,23 @@ function LiveTripHero({ trip, onNavigate }: { trip: Trip; onNavigate: (r: string
   const dayNumber = Number(/^Day (\d+)/.exec(countdown ?? '')?.[1])
   const day = trip.days.find(item => item.index === dayNumber - 1)
   const next = nextStoredStop(day?.stops ?? [], now)
+  const cover = homeCoverFor(trip)
   return (
     <section className="nh-hero yf-surface" aria-label={`Live trip: ${trip.name}`}>
       <div className="nh-hero-cover">
-        {trip.coverImageUrl ? <img src={trip.coverImageUrl} alt="" /> : <TripArt region={regionFor(trip)} />}
+        {cover.kind === 'user'
+          ? <img src={cover.url} alt="" />
+          : cover.kind === 'emoji'
+            ? <span className="nh-hero-emoji" aria-hidden="true">{cover.emoji}</span>
+            : (
+              <RegionArt
+                id={cover.kind === 'art' ? cover.id : null}
+                ratio="21:9"
+                sizes="(min-width: 672px) 608px, calc(100vw - 32px)"
+                eager
+                fallback={<TripArt region={regionFor(trip)} />}
+              />
+            )}
         <span className="nh-hero-live mt-tag--live"><span className="mt-tag-dot" />Live now{countdown && ` · ${countdown}`}</span>
       </div>
       <div className="nh-hero-body">
@@ -138,16 +168,16 @@ export function NativeHomePage({ me, onNavigate }: {
   // Same membership rule as the trips page. Read on every render, not memoised:
   // every hydrate writes sliceReads, so the page re-renders and a retry shows its rows.
   const trips = tripsForUser(meId)
-    .slice()
-    .sort((a, b) => {
-      // Live first, then upcoming (soonest first), then the rest by recency.
-      const phase = (t: Trip) => ({ live: 0, upcoming: 1, other: 2 })[tripPhase(t)]
-      if (phase(a) !== phase(b)) return phase(a) - phase(b)
-      if (tripPhase(a) === 'upcoming') return Date.parse(a.startDate!) - Date.parse(b.startDate!)
-      return b.updatedAt - a.updatedAt
-    })
   const firstName = me.profile.name.split(' ')[0]
-  const liveTrip = trips.find(t => tripPhase(t) === 'live')
+  // The live trip leads as the hero; of two live trips, the one edited last.
+  const liveTrip = trips
+    .filter(t => tripPhase(t) === 'live')
+    .sort((a, b) => b.updatedAt - a.updatedAt)[0]
+  // 27c: the rest split into Upcoming (live or starting today or later, nearest
+  // first) and Earlier (ended, newest first). The rule is `lib/homeSections`.
+  const sections = capHomeSections(splitHomeTrips(trips.filter(t => t.id !== liveTrip?.id)), 6)
+  // 27d: "Bought from <creator>". Reads entitlements only when a trip was forked.
+  const boughtFrom = useBoughtFrom(trips, meId)
 
   return (
     <div className="app-home yf-page page-enter">
@@ -205,7 +235,12 @@ export function NativeHomePage({ me, onNavigate }: {
           actions={<button className="btn btn-primary" onClick={retryTrips} disabled={retrying}>{retrying ? 'Trying…' : 'Try again'}</button>}
         />
       )}
-      {trips.length === 0 && tripsRead === 'ready' && !retrying && (
+      {/* 27e: with the create form's route templates on, the empty Home offers
+          them as prefilled starts. With them off, the plain empty state stays. */}
+      {trips.length === 0 && tripsRead === 'ready' && !retrying && createFunnelOn('templates') && (
+        <StartFromRoute onNavigate={onNavigate} />
+      )}
+      {trips.length === 0 && tripsRead === 'ready' && !retrying && !createFunnelOn('templates') && (
         <StateBlock
           kind="empty"
           icon={<Sparkles size={26} aria-hidden />}
@@ -220,11 +255,23 @@ export function NativeHomePage({ me, onNavigate }: {
             <p className="small muted" role="status">Couldn’t refresh your trips. Showing what was loaded. <button className="btn btn-outline btn-sm" onClick={retryTrips} disabled={retrying}>{retrying ? 'Trying…' : 'Try again'}</button></p>
           )}
           {liveTrip && <LiveTripHero trip={liveTrip} onNavigate={onNavigate} />}
-          {trips.length > (liveTrip ? 1 : 0) && <h2 className="nh-section">Your trips</h2>}
-          <div className="nh-trips">
-            {trips.filter(t => t.id !== liveTrip?.id).slice(0, 6).map(t => <HomeTripRow key={t.id} trip={t} onNavigate={onNavigate} />)}
-          </div>
-          {trips.length > 6 && (
+          {sections.upcoming.length > 0 && (
+            <section className="nh-group-block" aria-labelledby="nh-upcoming">
+              <h2 className="nh-group" id="nh-upcoming">Upcoming</h2>
+              <div className="nh-trips">
+                {sections.upcoming.map(t => <HomeTripRow key={t.id} trip={t} onNavigate={onNavigate} boughtFrom={boughtFrom(t)} />)}
+              </div>
+            </section>
+          )}
+          {sections.earlier.length > 0 && (
+            <section className="nh-group-block" aria-labelledby="nh-earlier">
+              <h2 className="nh-group" id="nh-earlier">Earlier</h2>
+              <div className="nh-trips">
+                {sections.earlier.map(t => <HomeTripRow key={t.id} trip={t} onNavigate={onNavigate} boughtFrom={boughtFrom(t)} />)}
+              </div>
+            </section>
+          )}
+          {sections.hidden > 0 && (
             <button className="btn btn-outline nh-more" onClick={() => onNavigate('/trips')}>
               All {trips.length} trips
             </button>

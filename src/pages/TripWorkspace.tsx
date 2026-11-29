@@ -494,6 +494,15 @@ export function TripWorkspace({ tripId, initialTab, onNavigate }: { tripId: stri
     return () => { cancelled = true }
   }, [trip, readState, tripId, me, identityGeneration])
   const [tab, setTabState] = useState<TabKey>(() => sanitizeTab(initialTab))
+  // #1087: the panel key no longer carries the tab, so a navigate to another
+  // tab of this trip (for example the Overview next step to the timeline)
+  // keeps this workspace mounted. Follow the route's tab when it changes
+  // (state adjusted during render, React's pattern for a prop change).
+  const [tabFromRoute, setTabFromRoute] = useState(initialTab)
+  if (tabFromRoute !== initialTab) {
+    setTabFromRoute(initialTab)
+    setTabState(sanitizeTab(initialTab))
+  }
   // W10: the Map tab owns the whole phone screen. This attribute is the one
   // switch the stylesheet reads, and it is true only for map + phone.
   const phoneMapFullscreen = useMedia('(max-width: 760px)') && tab === 'map'

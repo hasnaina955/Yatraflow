@@ -254,5 +254,9 @@ describe('tripPanelKey and in-trip tab route sync (#1087)', () => {
     // Only setTab notifies App; legacy slug self-heal on mount stays silent.
     expect(ws).toContain("replaceRoute('/' + seg.join('/'), { notify: true })")
     expect(ws).toContain("replaceRoute('/' + seg.join('/'))")
+    // The key keeps the workspace mounted across a same-trip navigate, so the
+    // workspace must follow the route's tab (Overview next step to timeline).
+    expect(ws).toContain('if (tabFromRoute !== initialTab) {')
+    expect(ws).toContain('setTabState(sanitizeTab(initialTab))')
   })
 })

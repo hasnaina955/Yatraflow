@@ -405,7 +405,7 @@ export function BoardView({ trip, editable, applyChange, health, totals, onOpenO
         </div>
 
         {/* floating day columns — near-opaque so cards stay readable (§3.1) */}
-        <div className="board-cols" role="list" aria-label="Trip days">
+        <div className="board-cols" data-yf-hscroll role="list" aria-label="Trip days">
           {days.map(day => {
             const journey = journeys.get(day.index)
             const loadLabel = (hasBoardLoadLocation(day.stops) || (isAirMode(trip.transportMode) && flightForDay(trip, day.index))) ? boardLoadWord({
@@ -650,7 +650,11 @@ const BoardColumn = React.memo(function BoardColumn({ day, allDays, editable, tr
   useLayoutEffect(() => () => cancelListSettles(listId), [listId])
 
   return (
-    <div style={{ "--board-day-color": dayColor(day.index) } as React.CSSProperties} className={`board-col${focused ? ' board-col--focused' : ''}${dragging !== null ? ' drag-live' : ''}`} role="listitem">
+    <div style={{ "--board-day-color": dayColor(day.index) } as React.CSSProperties}
+      className={`board-col${focused ? ' board-col--focused' : ''}${dragging !== null ? ' drag-live' : ''}`}
+      data-yf-hcol
+      {...(editable && dragging === null ? dayDropHandlers(ordered.length) : {})}
+      role="listitem">
       <div className="board-col-header">
       <button type="button" className="board-col-head" onClick={() => onToggleFocus(day.index)}
         aria-pressed={focused} title={hasMap

@@ -326,7 +326,11 @@
 .nh-hero-live { position: absolute; top: 12px; left: 12px; display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--bg); color: var(--text); font-weight: 700; font-size: var(--text-xs); }
 .nh-hero-body { display: grid; gap: 10px; padding: 14px; }
 .nh-hero-body h2, .nh-hero-body p { margin: 0; }
-.nh-hero-next { padding: 10px; border-radius: var(--radius-sm); background: var(--bg-soft); }
+.nh-hero-next { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--teal-soft); }
+.nh-hero-next svg { flex: none; color: var(--ink-teal); }
+.nh-hero-next-body { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 13px; line-height: 1.4; }
+.nh-hero-next-title { font-weight: 700; color: var(--text); }
+.nh-hero-next-meta { color: var(--text-2); }
 .nh-hero-open { min-height: 44px; }
 .nh-skeletons { display: grid; gap: 8px; margin-top: var(--space-4); }
 .nh-skeletons span { height: 72px; border-radius: var(--radius-sm); background: var(--bg-soft); }

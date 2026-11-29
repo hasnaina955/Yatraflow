@@ -737,7 +737,7 @@ export default function App() {
         page = <Suspense fallback={lazyRouteFallback}><TripCreatedPage tripId={parts[1] ?? ''} onNavigate={navigate} /></Suspense>
         break
       case 'trip':
-        page = <Suspense fallback={lazyRouteFallback}><TripWorkspace tripId={parts[1] ?? ''} initialTab={parts[2]} onNavigate={navigate} /></Suspense>
+        page = <Suspense fallback={lazyRouteFallback}><TripWorkspace tripId={parts[1] ?? ''} initialTab={parts[2]} route={route} onNavigate={navigate} /></Suspense>
         break
       case 'explore':
         page = <Suspense fallback={lazyRouteFallback}><ExplorePage onNavigate={navigate} /></Suspense>

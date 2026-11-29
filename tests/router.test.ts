@@ -258,5 +258,8 @@ describe('tripPanelKey and in-trip tab route sync (#1087)', () => {
     // workspace must follow the route's tab (Overview next step to timeline).
     expect(ws).toContain('if (tabFromRoute !== initialTab) {')
     expect(ws).toContain('setTabState(sanitizeTab(initialTab))')
+    // The ?day=&stop= deep link re-arms on each route change, not only on mount.
+    expect(app).toContain('initialTab={parts[2]} route={route}')
+    expect(ws).toContain('parse on mount and on each route change; tripId only stamps the guard\n  }, [route])')
   })
 })

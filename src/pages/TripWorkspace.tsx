@@ -477,7 +477,7 @@ function sanitizeTab(s: string | undefined): TabKey {
 }
 
 
-export function TripWorkspace({ tripId, initialTab, onNavigate }: { tripId: string; initialTab?: string; onNavigate: (route: string) => void }) {
+export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripId: string; initialTab?: string; route?: string; onNavigate: (route: string) => void }) {
   const db = useDb()
   const me = currentUser(db)
   const trip = tripById(tripId)
@@ -779,7 +779,8 @@ export function TripWorkspace({ tripId, initialTab, onNavigate }: { tripId: stri
   // Deep link from the featured next step (?day=&stop=): a one-shot request,
   // armed only on a timeline address and validated against this trip before
   // it can open or scroll anything. A request for another trip reads as
-  // nothing (this workspace outlives trips).
+  // nothing (this workspace outlives trips). It re-arms on each route change
+  // (#1087): a same-trip navigate keeps this workspace mounted.
   const deepLinkRef = useRef<{ tripId: string; dayIndex: number; stopId: string | null } | null>(null)
   useEffect(() => {
     if (routeParts(currentRoute())[2] !== 'timeline') return
@@ -788,8 +789,8 @@ export function TripWorkspace({ tripId, initialTab, onNavigate }: { tripId: stri
     const dayIndex = Number(dayRaw)
     if (!Number.isInteger(dayIndex) || dayIndex < 0) return
     deepLinkRef.current = { tripId, dayIndex, stopId: currentQuery().get('stop') }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- parse once on mount; tripId only stamps the guard
-  }, [])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- parse on mount and on each route change; tripId only stamps the guard
+  }, [route])
   useEffect(() => {
     const req = deepLinkRef.current
     if (!req || !trip) return

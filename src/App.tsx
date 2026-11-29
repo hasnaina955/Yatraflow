@@ -28,7 +28,7 @@ import { analyticsBeforeSend } from './lib/analyticsPrivacy'
 import { scrollBehavior } from './lib/motion'
 import { canonicalPath, isPrivateRoute, pageMeta, routeParts } from './lib/pageTitle'
 import { PUBLIC_ORIGIN } from './lib/shareUrl'
-import { CREATE_SEGMENT, CREATE_PATH, needsSignupForCreate, signupThenCreatePath } from './lib/routes'
+import { CREATE_SEGMENT, CREATE_PATH, needsSignupForCreate, signupThenCreatePath, tripPanelKey } from './lib/routes'
 import { stashCalcPrefillFromSearch } from './lib/calcPrefill'
 import { normalizeInviteCode, inviteRoute } from './lib/inviteCode'
 import {
@@ -37,7 +37,7 @@ import {
 } from './lib/inviteLandingCopy'
 import { createFunnelOn } from './lib/featureFlags'
 import { createPanelKey } from './lib/tripTemplates'
-import { currentQuery, currentRoute, navigate as navigateRoute, onRouteChange, replaceRoute, settleLegacyHash } from './lib/router'
+import { currentQuery, currentRoute, isReplacingRoute, navigate as navigateRoute, onRouteChange, replaceRoute, settleLegacyHash } from './lib/router'
 import { appLink } from './lib/appLink'
 import { App as CapApp } from '@capacitor/app'
 import { isNative } from './lib/native'
@@ -379,7 +379,7 @@ export default function App() {
       if (event?.type === 'popstate' && nextRoute === route) return
       setRoute(nextRoute)
       setMobileNav(false)
-      window.scrollTo({ top: 0, behavior: scrollBehavior() })
+      if (!isReplacingRoute()) window.scrollTo({ top: 0, behavior: scrollBehavior() })
     })
   }, [route])
 
@@ -535,11 +535,12 @@ export default function App() {
   // address via lib/router's currentQuery().
   const parts = routeParts(route)
   // A guided step and the one-time template input change the address while
-  // keeping the live form mounted (createPanelKey). Other query values still
-  // identify a new page, including future seed inputs.
+  // keeping the live form mounted (createPanelKey). In-trip tab switches share
+  // one trip panel key (tripPanelKey) so switching tabs keeps the workspace
+  // mounted. Other query values still identify a new page.
   const routePanelKey = parts[0] === CREATE_SEGMENT
     ? createPanelKey(route, createFunnelOn('guided'))
-    : route
+    : tripPanelKey(route)
 
   // One title per route. `index.html` carries a single static title, so every
   // route shared it: four open tabs all read the same thing, and a bookmark of

@@ -507,17 +507,16 @@ export function TripWorkspace({ tripId, initialTab, onNavigate }: { tripId: stri
     }
   }, [])
   /** F-21: the active tab rides the URL as /trip/<id>/<tab> (no segment =
-      Overview). replaceRoute, not navigate, so switching tabs writes no extra
-      history entry and doesn't trip App's scroll-reset; browser Back still
-      leaves the trip rather than cycling tabs — a tab is a view preference,
-      not a navigation step. */
+      Overview). replaceRoute with notify, not navigate, so switching tabs
+      updates App's route without writing a history entry or tripping App's
+      scroll-reset; browser Back still leaves the trip rather than cycling tabs. */
   function setTab(t: TabKey) {
     setTabState(t)
     const seg = routeParts(currentRoute())
     if (t === 'overview') seg.splice(2)
     else if (seg.length >= 3) seg[2] = t
     else seg.push(t)
-    replaceRoute('/' + seg.join('/'))
+    replaceRoute('/' + seg.join('/'), { notify: true })
   }
   // #87: the tab bar had role="tab" + aria-selected but every tab stayed in
   // the tab order and arrows did nothing — now the shared roving-tabindex

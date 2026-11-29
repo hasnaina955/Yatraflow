@@ -86,15 +86,31 @@ export function navigate(to: string): void {
   for (const listener of listeners) listener()
 }
 
+let notifyingReplace = false
+
+/** True while a notifying `replaceRoute` is delivering to subscribers, so the
+ *  app shell can sync `route` without running its page-change scroll reset. */
+export function isReplacingRoute(): boolean {
+  return notifyingReplace
+}
+
 /** Rewrite the address for the CURRENT route without adding a history entry —
  *  a view preference (the workspace's tab, Explore's filters) must not make
- *  Back cycle through states. Native form is the hash. */
-export function replaceRoute(to: string): void {
+ *  Back cycle through states. Native form is the hash. Pass `{ notify: true }`
+ *  when the shell's `route` state must also follow the replaced path. */
+export function replaceRoute(to: string, options?: { notify?: boolean }): void {
   if (nativeRouting()) {
     history.replaceState(null, '', `#${to}`)
-    return
+  } else {
+    history.replaceState(history.state, '', to)
   }
-  history.replaceState(history.state, '', to)
+  if (!options?.notify) return
+  notifyingReplace = true
+  try {
+    for (const listener of listeners) listener()
+  } finally {
+    notifyingReplace = false
+  }
 }
 
 /** Subscribe to route changes: real navigations (this module's `navigate`) and

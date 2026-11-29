@@ -10,11 +10,11 @@
 // This component never mounts on the web: App.tsx picks it only when
 // isNative && me, so the landing page's SEO/marketing job stays untouched.
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { InlineIcon } from '../components/icons'
-import { Bell, Compass, Plus, Sparkles, TriangleAlert, Users, Wallet } from 'lucide-react'
+import { ChevronRight, Compass, Plus, Sparkles, TriangleAlert, Users, Wallet } from 'lucide-react'
 import type { ItineraryStop, Trip } from '../data/types'
-import { useUsers, useSessionUserId, useNotifications, useSliceReads, tripsForUser, rereadTrips } from '../store/store'
+import { useUsers, useSessionUserId, useSliceReads, tripsForUser, rereadTrips } from '../store/store'
 import { collectWarnings, computeTotals, formatInrShort } from '../lib/engine'
 import { sliceState } from '../lib/readState'
 import { StateBlock } from '../components/page/StateBlock'
@@ -69,7 +69,7 @@ function HomeTripRow({ trip, onNavigate, boughtFrom }: { trip: Trip; onNavigate:
   const crew = (trip.members ?? []).length
   const cover = homeCoverFor(trip)
   return (
-    <button className="nh-trip-row yf-surface" onClick={() => onNavigate(`/trip/${trip.id}`)}>
+    <button className="nh-trip-row yf-surface is-interactive" onClick={() => onNavigate(`/trip/${trip.id}`)}>
       {/* The region motif is the row's thumb. A trip with its own cover image
           keeps that image, so the art never hides a cover the planner set. */}
       <span className="nh-trip-thumb">
@@ -81,7 +81,7 @@ function HomeTripRow({ trip, onNavigate, boughtFrom }: { trip: Trip; onNavigate:
               <RegionArt
                 id={cover.kind === 'art' ? cover.id : null}
                 ratio="1:1"
-                sizes="48px"
+                sizes="64px"
                 scrim={false}
                 fallback={<TripArt region={regionFor(trip)} />}
               />
@@ -104,6 +104,7 @@ function HomeTripRow({ trip, onNavigate, boughtFrom }: { trip: Trip; onNavigate:
         {/* 27d: where the trip came from. Only a trip forked from a plan this user bought. */}
         {boughtFrom && <span className="nh-trip-bought">{boughtFrom}</span>}
       </span>
+      <ChevronRight className="nh-trip-chevron" size={16} aria-hidden />
     </button>
   )
 }
@@ -144,15 +145,14 @@ function LiveTripHero({ trip, onNavigate }: { trip: Trip; onNavigate: (r: string
   )
 }
 
-export function NativeHomePage({ me, onNavigate }: {
+export function NativeHomePage({ me, onNavigate, bell }: {
   me: { id: string; profile: { name: string } }
   onNavigate: (r: string) => void
+  bell?: ReactNode
 }) {
 
   const users = useUsers()
   const meId = useSessionUserId()
-  const notifs = useNotifications()
-  const unread = notifs.filter(n => !n.read).length
   // #704: the page says what the trips read did. It never infers success from
   // an empty array. The store publishes the trips verdict, failed memberships included.
   const sliceReads = useSliceReads()
@@ -198,13 +198,8 @@ export function NativeHomePage({ me, onNavigate }: {
         )}
         actions={(
           <div className="app-home-avatar-row">
-            {unread > 0 && (
-              <button className="app-home-bell" onClick={() => onNavigate('/profile')} aria-label={`${unread} unread notifications`}>
-                <Bell size={17} aria-hidden />
-                <span className="app-home-bell-count">{unread}</span>
-              </button>
-            )}
-            <Avatar user={{ profile: { name: me.profile.name, avatarUrl: users.find(u => u.id === meId)?.profile.avatarUrl } }} size="lg" />
+            {bell}
+            <Avatar user={{ profile: { name: me.profile.name, avatarUrl: users.find(u => u.id === meId)?.profile.avatarUrl } }} size="lg" tone="sea" />
           </div>
         )}
       />

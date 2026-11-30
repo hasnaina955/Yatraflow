@@ -12,11 +12,13 @@
 
 import { useState } from 'react'
 import { InlineIcon } from '../components/icons'
-import { Bell, Compass, Plus, Sparkles, TriangleAlert, Users, Wallet } from 'lucide-react'
-import type { ItineraryStop, Trip } from '../data/types'
+import { Bell, Clock, Compass, Plus, Sparkles, TriangleAlert, Users, Wallet } from 'lucide-react'
+import type { Trip } from '../data/types'
 import { useUsers, useSessionUserId, useNotifications, useSliceReads, tripsForUser, rereadTrips } from '../store/store'
-import { collectWarnings, computeTotals, formatInrShort } from '../lib/engine'
+import { collectWarnings, computeTotals, fmtDur, formatInrShort } from '../lib/engine'
 import { sliceState } from '../lib/readState'
+import { liveTripNextStop } from '../lib/homeNextStop'
+import { formatHM, useTimeFormat } from '../lib/timefmt'
 import { StateBlock } from '../components/page/StateBlock'
 import { PageHeader } from '../components/page/PageHeader'
 import { Avatar } from '../components/ui'
@@ -46,12 +48,6 @@ export function greeting(): string {
 export function tripPhase(t: Pick<Trip, 'startDate' | 'endDate'>, now = new Date()): 'live' | 'upcoming' | 'other' {
   const status = statusOf({ startDate: t.startDate, endDate: t.endDate || t.startDate }, now)
   return status === 'live' || status === 'upcoming' ? status : 'other'
-}
-
-export function nextStoredStop<T extends Pick<ItineraryStop, 'arrivalTime'>>(stops: readonly T[], now: Date): T | undefined {
-  const clock = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
-  return stops.filter(stop => stop.arrivalTime && stop.arrivalTime >= clock)
-    .sort((a, b) => (a.arrivalTime ?? '').localeCompare(b.arrivalTime ?? ''))[0]
 }
 
 export function NativeHomeSkeleton({ retrying = false }: { retrying?: boolean }) {
@@ -108,12 +104,12 @@ function HomeTripRow({ trip, onNavigate, boughtFrom }: { trip: Trip; onNavigate:
   )
 }
 
-function LiveTripHero({ trip, onNavigate }: { trip: Trip; onNavigate: (r: string) => void }) {
+function LiveTripHero({ trip, scheduleReady, onNavigate }: { trip: Trip; scheduleReady: boolean; onNavigate: (r: string) => void }) {
+  const timeFormat = useTimeFormat()
   const now = new Date()
   const countdown = countdownText({ ...trip, endDate: trip.endDate || trip.startDate }, now)
-  const dayNumber = Number(/^Day (\d+)/.exec(countdown ?? '')?.[1])
-  const day = trip.days.find(item => item.index === dayNumber - 1)
-  const next = nextStoredStop(day?.stops ?? [], now)
+  const next = scheduleReady ? liveTripNextStop(trip, now) : null
+  const nextName = next ? (next.stop.title || next.stop.locationName) : ''
   const cover = homeCoverFor(trip)
   return (
     <section className="nh-hero yf-surface" aria-label={`Live trip: ${trip.name}`}>
@@ -136,7 +132,18 @@ function LiveTripHero({ trip, onNavigate }: { trip: Trip; onNavigate: (r: string
       <div className="nh-hero-body">
         <h2>{trip.name}</h2>
         {heroPlace(trip) && <p>{heroPlace(trip)}</p>}
-        {next && <p className="nh-hero-next">Next · {next.title || next.locationName} · {next.arrivalTime}</p>}
+        {next && (
+          <div className="nh-hero-next">
+            <Clock size={16} aria-hidden />
+            <div className="nh-hero-next-body">
+              <strong className="nh-hero-next-title">{next.tomorrow ? 'Tomorrow' : 'Next'} · {nextName}</strong>
+              <span className="nh-hero-next-meta">
+                {formatHM(next.plannedTime, timeFormat)}
+                {next.driveMinutes != null ? ` · ${fmtDur(next.driveMinutes)} drive` : ''}
+              </span>
+            </div>
+          </div>
+        )}
         <DayStrip cells={dayStrip(trip, collectWarnings(trip))} />
         <button className="btn btn-primary nh-hero-open" onClick={() => onNavigate(`/trip/${trip.id}`)}>Open trip</button>
       </div>
@@ -254,7 +261,7 @@ export function NativeHomePage({ me, onNavigate }: {
           {tripsRead === 'failed' && (
             <p className="small muted" role="status">Couldn’t refresh your trips. Showing what was loaded. <button className="btn btn-outline btn-sm" onClick={retryTrips} disabled={retrying}>{retrying ? 'Trying…' : 'Try again'}</button></p>
           )}
-          {liveTrip && <LiveTripHero trip={liveTrip} onNavigate={onNavigate} />}
+          {liveTrip && <LiveTripHero trip={liveTrip} scheduleReady={tripsRead === 'ready' && !retrying} onNavigate={onNavigate} />}
           {sections.upcoming.length > 0 && (
             <section className="nh-group-block" aria-labelledby="nh-upcoming">
               <h2 className="nh-group" id="nh-upcoming">Upcoming</h2>

@@ -1,6 +1,6 @@
 // ============ Keyboard-only hiding for visible-but-covered layers ============
 //
-// Setting `inert` blocks touch and mouse along with keyboard and screen readers.
+// The `inert` attribute blocks touch and mouse along with keyboard and screen readers.
 // When a partial cover leaves a visible strip of map above a full phone sheet,
 // we hide the map from keyboard and assistive tech only so touch panning and
 // pin taps on the visible strip continue to work.
@@ -30,7 +30,7 @@ export type KeyboardHideObserverFactory = (
   onMutations: (mutations: Iterable<{ addedNodes: Iterable<KeyboardHideElement> }>) => void,
 ) => KeyboardHideObserver
 
-/** Return whether an element should be moved out of the keyboard tab order. */
+/** Return true when the element must leave the keyboard tab order. */
 export function shouldHideElement(el: KeyboardHideElement): boolean {
   if (el.hasAttribute(KEYBOARD_HIDE_ATTR)) return false
   return el.getAttribute('tabindex') !== '-1'

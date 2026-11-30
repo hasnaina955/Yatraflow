@@ -4,11 +4,13 @@
 // is pinned here is the seam itself: which address is read, what navigation
 // writes, who gets told, and what the boot bridge does to an address that
 // still carries its route in a fragment.
+import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   currentQuery,
   currentRoute,
   forceNativeRouting,
+  isReplacingRoute,
   legacyHashRoute,
   navigate,
   onRouteChange,
@@ -16,6 +18,7 @@ import {
   routeHref,
   settleLegacyHash,
 } from '../src/lib/router'
+import { tripPanelKey } from '../src/lib/routes'
 
 function stubAddress(url: string) {
   const address = new URL(url)
@@ -126,6 +129,47 @@ describe('navigate and replaceRoute (web)', () => {
     off()
   })
 
+  it('replaceRoute with notify fires the route listener once without adding a history entry', () => {
+    stubWindow()
+    const address = stubAddress('https://app.example.test/trip/abc/timeline')
+    const { pushes, replaces } = stubHistory(address)
+    const seen: Array<{ route: string; replacing: boolean }> = []
+    const off = onRouteChange(() => {
+      seen.push({ route: currentRoute(), replacing: isReplacingRoute() })
+    })
+    try {
+      replaceRoute('/trip/abc/map', { notify: true })
+      expect(pushes).toEqual([])
+      expect(replaces).toEqual(['/trip/abc/map'])
+      expect(seen).toEqual([{ route: '/trip/abc/map', replacing: true }])
+      expect(isReplacingRoute()).toBe(false)
+    } finally {
+      off()
+    }
+  })
+
+  it('a navigate inside a notifying replace is a real page change, not a replace', () => {
+    stubWindow()
+    const address = stubAddress('https://app.example.test/trip/abc/timeline')
+    stubHistory(address)
+    const seen: Array<{ route: string; replacing: boolean }> = []
+    let redirected = false
+    const off = onRouteChange(() => {
+      seen.push({ route: currentRoute(), replacing: isReplacingRoute() })
+      if (!redirected) { redirected = true; navigate('/explore') }
+    })
+    try {
+      replaceRoute('/trip/abc/map', { notify: true })
+      expect(seen).toEqual([
+        { route: '/trip/abc/map', replacing: true },
+        { route: '/explore', replacing: false },
+      ])
+      expect(isReplacingRoute()).toBe(false)
+    } finally {
+      off()
+    }
+  })
+
   it('the browser speaking (popstate) notifies the subscribers', () => {
     const win = stubWindow()
     stubAddress('https://app.example.test/explore')
@@ -170,6 +214,30 @@ describe('navigate (native)', () => {
     expect(fired).toHaveBeenCalledOnce()
     off()
   })
+
+  it('replaceRoute with notify writes the hash form and fires the listener once', () => {
+    forceNativeRouting(true)
+    stubWindow()
+    stubAddress('https://localhost/index.html#/trip/abc/timeline')
+    const replaces: string[] = []
+    const push = vi.fn()
+    vi.stubGlobal('history', {
+      state: null,
+      pushState: push,
+      replaceState: (_s: unknown, _t: string, url: string) => { replaces.push(url) },
+    })
+    const seen: boolean[] = []
+    const off = onRouteChange(() => seen.push(isReplacingRoute()))
+    try {
+      replaceRoute('/trip/abc/map', { notify: true })
+      expect(replaces).toEqual(['#/trip/abc/map'])
+      expect(push).not.toHaveBeenCalled()
+      expect(seen).toEqual([true])
+      expect(isReplacingRoute()).toBe(false)
+    } finally {
+      off()
+    }
+  })
 })
 
 describe('routeHref', () => {
@@ -204,5 +272,45 @@ describe('settleLegacyHash (web)', () => {
   it('delegates the mapping to legacyHashRoute — one parse, both callers', () => {
     expect(legacyHashRoute('#/trip/abc')).toBe('/trip/abc')
     expect(legacyHashRoute('#/garbage')).toBeNull()
+  })
+})
+
+describe('tripPanelKey and in-trip tab route sync (#1087)', () => {
+  it('keeps the same panel key across tabs inside one trip so the workspace does not remount', () => {
+    // Strip the tab segment (and query) from the panel key: before this fix
+    // routePanelKey used the full route, which would remount TripWorkspace
+    // when replaceRoute notifies App on a tab switch.
+    const timelineKey = tripPanelKey('/trip/abc/timeline')
+    const mapKey = tripPanelKey('/trip/abc/map')
+    expect(timelineKey).toBe(mapKey)
+    expect(timelineKey).toBe('/trip/abc')
+    expect(tripPanelKey('/trip/abc')).toBe(timelineKey)
+    expect(tripPanelKey('/trip/abc/timeline?day=0&stop=s1')).toBe(timelineKey)
+    expect(tripPanelKey('/trip/def/map')).toBe('/trip/def')
+    expect(tripPanelKey('/explore?style=beach')).toBe('/explore?style=beach')
+  })
+
+  it('wires App routePanelKey and TripWorkspace setTab to keep App in sync without remounting', () => {
+    const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
+    const ws = readFileSync(new URL('../src/pages/TripWorkspace.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
+    expect(app).toContain(': tripPanelKey(route)')
+    expect(app).toContain('if (!isReplacingRoute()) window.scrollTo(')
+    // Signed-out /new redirect keeps plain replaceRoute + explicit setRoute.
+    expect(app).toContain('replaceRoute(signupThenCreatePath())')
+    // Only setTab notifies App; legacy slug self-heal on mount stays silent.
+    expect(ws).toContain("replaceRoute('/' + seg.join('/'), { notify: true })")
+    expect(ws).toContain("replaceRoute('/' + seg.join('/'))")
+    // The key keeps the workspace mounted across a same-trip navigate, so the
+    // workspace must follow the route's tab (Overview next step to timeline).
+    expect(ws).toContain('if (tabFromRoute !== initialTab) {')
+    expect(ws).toContain('setTabState(sanitizeTab(initialTab))')
+    // The ?day=&stop= deep link re-arms on each route change, not only on mount.
+    expect(app).toContain('initialTab={parts[2]} route={route}')
+    expect(ws).toContain('parse on mount and on each route change; tripId only stamps the guard\n  }, [route])')
+    // Each route change disarms first, so a request from a tab the user left
+    // cannot fire later; the consumer also re-runs on the route, so a re-armed
+    // request fires while the trip is already loaded.
+    expect(ws).toContain("deepLinkRef.current = null\n    if (routeParts(currentRoute())[2] !== 'timeline') return")
+    expect(ws).toContain('}, [trip, route])')
   })
 })

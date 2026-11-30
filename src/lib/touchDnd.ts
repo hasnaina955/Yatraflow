@@ -37,6 +37,11 @@ export const MOUSE_START_PX = 8
 /** viewport edge zones that auto-scroll while dragging */
 export const EDGE_ZONE_PX = 90
 export const EDGE_SCROLL_SPEED = 14
+/** horizontal edge zones on a scrollable board strip while touch-dragging */
+export const HORIZONTAL_EDGE_ZONE_PX = 60
+export const HORIZONTAL_EDGE_SCROLL_SPEED = 10
+/** dwell time before stepping one column under prefers-reduced-motion */
+export const REDUCED_MOTION_DWELL_MS = 450
 /** ms without a move event before the warp eases back to rest */
 export const WARP_CALM_MS = 90
 
@@ -72,6 +77,59 @@ export function edgeScrollDelta(y: number, viewportH: number, zone = EDGE_ZONE_P
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
+
+export type ScrollerRect = { left: number; right: number }
+
+/**
+ * Horizontal scroll delta (px per frame) for a touch pointer at `x` inside a
+ * horizontal scroller spanning `[rect.left, rect.right]`: negative scrolls
+ * left, positive scrolls right, 0 outside the edge zones.
+ */
+export function horizontalEdgeScrollDelta(
+  rect: ScrollerRect,
+  x: number,
+  zone = HORIZONTAL_EDGE_ZONE_PX,
+  speed = HORIZONTAL_EDGE_SCROLL_SPEED,
+): number {
+  const width = rect.right - rect.left
+  if (!Number.isFinite(x) || width <= 0 || zone <= 0 || speed <= 0) return 0
+  const effectiveZone = Math.min(zone, width / 2)
+  const fromLeft = x - rect.left
+  if (fromLeft < effectiveZone) {
+    const ratio = clamp(1 - fromLeft / effectiveZone, 0, 1)
+    return -Math.max(1, Math.round(speed * ratio))
+  }
+  const fromRight = rect.right - x
+  if (fromRight < effectiveZone) {
+    const ratio = clamp(1 - fromRight / effectiveZone, 0, 1)
+    return Math.max(1, Math.round(speed * ratio))
+  }
+  return 0
+}
+
+/**
+ * Next horizontal scrollLeft when jumping one column (snap offset) under
+ * reduced motion. `snapOffsets` are column left positions within the scroller.
+ */
+export function nextHorizontalSnapScroll(
+  scrollLeft: number,
+  maxScrollLeft: number,
+  snapOffsets: readonly number[],
+  direction: -1 | 1,
+): number {
+  const bound = Math.max(0, maxScrollLeft)
+  const cur = clamp(scrollLeft, 0, bound)
+  if (bound === 0 || snapOffsets.length === 0) return cur
+  const sorted = [...new Set(snapOffsets.map(o => clamp(Math.round(o), 0, bound)))].sort((a, b) => a - b)
+  if (direction > 0) {
+    const next = sorted.find(o => o > cur + 2)
+    return next ?? (cur < bound - 2 ? bound : cur)
+  }
+  for (let i = sorted.length - 1; i >= 0; i--) {
+    if (sorted[i] < cur - 2) return sorted[i]
+  }
+  return cur > 2 ? 0 : cur
+}
 
 /**
  * Live glide offset (px) for sibling row `index` while a drag holds row
@@ -211,8 +269,13 @@ type Active = {
   srcId: string
   srcIdx: number
   payload: string
+  pointerType: string
   target: { id: string; index: number } | null
   element: HTMLElement
+  hScroller: HTMLElement | null
+  scrollLeft0: number
+  dwellSide: -1 | 0 | 1
+  dwellSince: number
   lastX: number
   lastY: number
   /** pointer timestamp of the previous move event (velocity denominator) */
@@ -283,10 +346,11 @@ function onBlur() {
 }
 
 /** Set --carry-x/--carry-y so the row sits exactly under the finger. Runs on
-    every pointer event AND every rAF (window autoscroll moves the origin). */
+    every pointer event AND every rAF (autoscroll moves the origin). */
 function updateCarry() {
   if (!active) return
-  const x = active.lastX - active.grabDX - active.originLeft
+  const hDrift = active.hScroller ? active.hScroller.scrollLeft - active.scrollLeft0 : 0
+  const x = active.lastX - active.grabDX - (active.originLeft - hDrift)
   const y = active.lastY - active.grabDY - (active.originTop - (window.scrollY - active.scrollY0))
   const el = active.element.style
   el.setProperty('--carry-x', `${(Math.round(x * 10) / 10).toFixed(1)}px`)
@@ -348,13 +412,51 @@ function hitTest(x: number, y: number) {
   if (next) instances.get(next.id)?.onDragOver(next.index, next.id !== active.srcId, x, centreY)
 }
 
-function frame() {
+function stepHorizontalScroll(now: number): void {
+  if (!active || active.pointerType === 'mouse' || !active.hScroller) return
+  const scroller = active.hScroller
+  const maxScroll = Math.max(0, scroller.scrollWidth - scroller.clientWidth)
+  if (maxScroll <= 0) {
+    active.dwellSide = 0
+    active.dwellSince = 0
+    return
+  }
+  const rect = scroller.getBoundingClientRect()
+  const delta = horizontalEdgeScrollDelta(rect, active.lastX)
+  if (delta === 0) {
+    active.dwellSide = 0
+    active.dwellSince = 0
+    return
+  }
+  const dir: -1 | 1 = delta < 0 ? -1 : 1
+  if (prefersReducedMotion()) {
+    if (active.dwellSide !== dir) {
+      active.dwellSide = dir
+      active.dwellSince = now
+      return
+    }
+    if (now - active.dwellSince < REDUCED_MOTION_DWELL_MS) return
+    active.dwellSince = now
+    const offsets = Array.from(scroller.querySelectorAll<HTMLElement>('[data-yf-hcol]'))
+      .map(col => clamp(Math.round(col.getBoundingClientRect().left - rect.left + scroller.scrollLeft), 0, maxScroll))
+    const nextLeft = nextHorizontalSnapScroll(scroller.scrollLeft, maxScroll, offsets, dir)
+    if (nextLeft !== scroller.scrollLeft) scroller.scrollLeft = nextLeft
+    return
+  }
+  active.dwellSide = 0
+  active.dwellSince = 0
+  const nextLeft = clamp(scroller.scrollLeft + delta, 0, maxScroll)
+  if (nextLeft !== scroller.scrollLeft) scroller.scrollLeft = nextLeft
+}
+
+function frame(now = performance.now()) {
   if (!active) return
   const delta = edgeScrollDelta(active.lastY, window.innerHeight)
   if (delta !== 0) {
     window.scrollBy(0, delta)
     active.lastY += delta
   }
+  stepHorizontalScroll(now)
   updateCarry()
   hitTest(active.lastX, active.lastY)
   active.raf = window.requestAnimationFrame(frame)
@@ -362,17 +464,22 @@ function frame() {
 
 function activate() {
   if (!pending) return
-  const { srcId, srcIdx, payload, element, startX, startY } = pending
+  const { srcId, srcIdx, payload, element, startX, startY, pointerType } = pending
   element.classList.remove('yf-pressing')
   const rect = cancelRowSettle(element) ?? element.getBoundingClientRect()
   // Disable glide before reading the untransformed slot; the grab offset keeps
   // the interrupted visual position, while carry offsets use the layout origin.
   element.classList.add('is-carried')
   const origin = element.getBoundingClientRect()
+  const hScroller = pointerType !== 'mouse' ? element.closest<HTMLElement>('[data-yf-hscroll]') : null
   active = {
-    srcId, srcIdx, payload,
+    srcId, srcIdx, payload, pointerType,
     target: null,
     element,
+    hScroller,
+    scrollLeft0: hScroller?.scrollLeft ?? 0,
+    dwellSide: 0,
+    dwellSince: 0,
     lastX: startX, lastY: startY, lastT: performance.now(),
     raf: 0, calmTimer: 0,
     originLeft: origin.left, originTop: origin.top, scrollY0: window.scrollY,
@@ -394,7 +501,8 @@ function activate() {
     list (released on its own slot, or cancelled). Real commits settle via
     the owner's FLIP pass instead, starting from consumeCarryRect(). */
 function springBack(cur: Active, carriedRect: { left: number; top: number }) {
-  const dx = carriedRect.left - cur.originLeft
+  const hDrift = cur.hScroller ? cur.hScroller.scrollLeft - cur.scrollLeft0 : 0
+  const dx = carriedRect.left - (cur.originLeft - hDrift)
   const dy = carriedRect.top - (cur.originTop - (window.scrollY - cur.scrollY0))
   if (!prefersReducedMotion() && (Math.abs(dx) > 1 || Math.abs(dy) > 1)) {
     settleRow(cur.element, dx, dy, cur.srcId)

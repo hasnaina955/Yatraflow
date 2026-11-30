@@ -73,6 +73,8 @@ export function currentQuery(): URLSearchParams {
   return new URLSearchParams(location.search)
 }
 
+let notifyingReplace = false
+
 /** Move to another route in the same document. On the web this is history
  *  routing: one `pushState` and the subscribers re-render — the browser's own
  *  address bar does the navigating, so Back behaves like Back. The native
@@ -83,18 +85,40 @@ export function navigate(to: string): void {
     return
   }
   history.pushState(history.state, '', to)
-  for (const listener of listeners) listener()
+  // A navigate from inside a notifying replace is a real page change, so the
+  // replace flag must not hide it from the shell's scroll reset.
+  const replacing = notifyingReplace
+  notifyingReplace = false
+  try {
+    for (const listener of listeners) listener()
+  } finally {
+    notifyingReplace = replacing
+  }
+}
+
+/** True while a notifying `replaceRoute` is delivering to subscribers, so the
+ *  app shell can sync `route` without running its page-change scroll reset. */
+export function isReplacingRoute(): boolean {
+  return notifyingReplace
 }
 
 /** Rewrite the address for the CURRENT route without adding a history entry —
  *  a view preference (the workspace's tab, Explore's filters) must not make
- *  Back cycle through states. Native form is the hash. */
-export function replaceRoute(to: string): void {
+ *  Back cycle through states. Native form is the hash. Pass `{ notify: true }`
+ *  when the shell's `route` state must also follow the replaced path. */
+export function replaceRoute(to: string, options?: { notify?: boolean }): void {
   if (nativeRouting()) {
     history.replaceState(null, '', `#${to}`)
-    return
+  } else {
+    history.replaceState(history.state, '', to)
   }
-  history.replaceState(history.state, '', to)
+  if (!options?.notify) return
+  notifyingReplace = true
+  try {
+    for (const listener of listeners) listener()
+  } finally {
+    notifyingReplace = false
+  }
 }
 
 /** Subscribe to route changes: real navigations (this module's `navigate`) and

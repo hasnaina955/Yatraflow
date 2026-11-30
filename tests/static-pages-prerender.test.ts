@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest'
 import { applyHead, headTags, jsonForScript, singleHeadTags } from '../api/_headTemplate.js'
 import { DEFAULT_ORIGIN } from '../api/_origin.js'
 import { HOME_PAGE, STATIC_PAGES } from '../src/prerender/static-pages'
-import { ABOUT_DESCRIPTION, FOR_CREATORS_DESCRIPTION, pageMeta, SITE_DESCRIPTION } from '../src/lib/pageTitle'
+import { ABOUT_DESCRIPTION, CREATORS_DESCRIPTION, EXPLORE_DESCRIPTION, FOR_CREATORS_DESCRIPTION, pageMeta, SITE_DESCRIPTION } from '../src/lib/pageTitle'
 import { appLink } from '../src/lib/appLink'
 import {
   assertPrerenderedHome, assertPrerenderedPage, homeHead, homeJsonLd, pageHead, SHELL_FILE, SHELL_MARKER,
@@ -110,9 +110,9 @@ describe('JSON-LD inside a script element cannot end the element', () => {
   })
 })
 
-describe('the four pages render in node, with their own copy', () => {
-  it('lists exactly the four copy pages, each with a slug and a title and description', () => {
-    expect(STATIC_PAGES.map(page => page.slug)).toEqual(['faq', 'how-it-works', 'about', 'for-creators'])
+describe('the copy and listing pages render in node, with their own copy', () => {
+  it('lists the four copy pages and the two listing pages, each with a slug and a title and description', () => {
+    expect(STATIC_PAGES.map(page => page.slug)).toEqual(['faq', 'how-it-works', 'about', 'for-creators', 'explore', 'creators'])
     for (const page of STATIC_PAGES) {
       expect(page.title.length).toBeGreaterThan(0)
       expect(page.description.length).toBeGreaterThan(0)
@@ -148,6 +148,22 @@ describe('the four pages render in node, with their own copy', () => {
     expect(ABOUT_DESCRIPTION).toBe('YatraFlow helps groups plan Indian trips together, with every stop, hour and rupee in one shared plan. See what it does today and what comes next.')
     expect(FOR_CREATORS_DESCRIPTION).toBe('Turn your India travel content into timed itineraries that your audience can copy and change. See what YatraFlow gives creators today and what is next.')
   })
+
+  it('gives explore and creators their own descriptions, not the site description', () => {
+    expect(pageMeta(['explore']).description).toBe(EXPLORE_DESCRIPTION)
+    expect(pageMeta(['creators']).description).toBe(CREATORS_DESCRIPTION)
+    expect(EXPLORE_DESCRIPTION).not.toBe(SITE_DESCRIPTION)
+    expect(CREATORS_DESCRIPTION).not.toBe(SITE_DESCRIPTION)
+  })
+
+  it('gives each listing page plain links a crawler can follow', () => {
+    const explore = renderToStaticMarkup(createElement(STATIC_PAGES.find(page => page.slug === 'explore')!.component))
+    expect(explore).toContain('href="/trip-cost-calculators/"')
+    expect(explore).toContain('href="/creators"')
+    const creators = renderToStaticMarkup(createElement(STATIC_PAGES.find(page => page.slug === 'creators')!.component))
+    expect(creators).toContain('href="/explore"')
+    expect(creators).toContain('href="/for-creators"')
+  })
 })
 
 describe('the head the driver writes for each page', () => {
@@ -156,8 +172,13 @@ describe('the head the driver writes for each page', () => {
       const head = pageHead(page)
       expect(head.canonical).toBe(`${DEFAULT_ORIGIN}/${page.slug}`)
       expect(head.url).toBe(head.canonical)
-      expect(head.image.url).toBe(`${DEFAULT_ORIGIN}/og/${pageCards[page.slug].file}`)
-      expect(head.image.alt).toBe(pageCards[page.slug].headline)
+      if (page.siteCard) {
+        expect(head.image.url).toBe(`${DEFAULT_ORIGIN}/og-default.png`)
+      } else {
+        const card = pageCards[page.slug as keyof typeof pageCards] as { file: string; headline: string }
+        expect(head.image.url).toBe(`${DEFAULT_ORIGIN}/og/${card.file}`)
+        expect(head.image.alt).toBe(card.headline)
+      }
       expect(head.image.width).toBe(1200)
       expect(head.image.height).toBe(630)
     }
@@ -224,7 +245,7 @@ describe('the wiring that runs the prerender', () => {
     const sources = vercel.rewrites.map(rule => rule.source)
     const catchAll = sources.findIndex(source => source.startsWith('/((?!'))
     expect(catchAll).toBe(vercel.rewrites.length - 1)
-    for (const slug of ['faq', 'how-it-works', 'about', 'for-creators']) {
+    for (const slug of ['faq', 'how-it-works', 'about', 'for-creators', 'explore', 'creators']) {
       for (const source of [`/${slug}`, `/${slug}/`]) {
         const index = vercel.rewrites.findIndex(rule => rule.source === source)
         expect(index, source).toBeGreaterThanOrEqual(0)
@@ -237,7 +258,7 @@ describe('the wiring that runs the prerender', () => {
   it('adds no trailing-slash redirect for the copy pages', () => {
     const vercel = JSON.parse(read('vercel.json')) as { redirects?: { source: string }[] }
     const redirected = (vercel.redirects ?? []).map(rule => rule.source)
-    for (const slug of ['faq', 'how-it-works', 'about', 'for-creators']) {
+    for (const slug of ['faq', 'how-it-works', 'about', 'for-creators', 'explore', 'creators']) {
       expect(redirected).not.toContain(`/${slug}`)
       expect(redirected).not.toContain(`/${slug}/`)
     }

@@ -207,7 +207,7 @@ describe('the prerendered copy pages never take the shell key (#1042)', () => {
         status: 200,
         headers: { 'content-type': 'text/html; charset=utf-8' },
       })
-    for (const pathname of ['/index.html', '/faq', '/faq/index.html', '/how-it-works/index.html', '/about/index.html', '/for-creators/index.html']) {
+    for (const pathname of ['/index.html', '/faq', '/faq/index.html', '/how-it-works/index.html', '/about/index.html', '/for-creators/index.html', '/explore', '/creators/index.html']) {
       await runNavigate(pathname)
     }
 

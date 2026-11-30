@@ -1,0 +1,146 @@
+// ============ Google OAuth (web + Android Capacitor) ============
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { readFileSync } from 'node:fs'
+import {
+  NATIVE_OAUTH_REDIRECT_URL,
+  OAUTH_NEXT_STORAGE_KEY,
+  consumeOAuthNext,
+  parseOAuthCallbackUrl,
+  readWebOAuthError,
+  stashOAuthNext,
+  webOAuthRedirectUrl,
+  type OAuthStorage,
+} from '../src/lib/oauthCallback'
+
+const source = (rel: string) =>
+  readFileSync(new URL(rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
+
+function memoryStorage(): OAuthStorage {
+  const map = new Map<string, string>()
+  return {
+    getItem: key => map.get(key) ?? null,
+    setItem: (key, val) => { map.set(key, val) },
+    removeItem: key => { map.delete(key) },
+  }
+}
+
+describe('oauthCallback helpers', () => {
+  it('builds web redirect URLs with validated next paths', () => {
+    expect(webOAuthRedirectUrl('https://www.yatraflow.in', '/trips')).toBe('https://www.yatraflow.in/auth')
+    expect(webOAuthRedirectUrl('https://www.yatraflow.in', '/join/ABC123')).toBe(
+      'https://www.yatraflow.in/auth?next=%2Fjoin%2FABC123',
+    )
+    expect(webOAuthRedirectUrl('https://www.yatraflow.in', 'https://evil.example')).toBe(
+      'https://www.yatraflow.in/auth',
+    )
+  })
+
+  it('stashes and consumes the post-login route safely', () => {
+    const store = memoryStorage()
+    stashOAuthNext(store, '/new')
+    expect(store.getItem(OAUTH_NEXT_STORAGE_KEY)).toBe('/new')
+    expect(consumeOAuthNext(store)).toBe('/new')
+    expect(store.getItem(OAUTH_NEXT_STORAGE_KEY)).toBeNull()
+    expect(consumeOAuthNext(store)).toBe('/trips')
+  })
+
+  it('parses native PKCE deep links and ignores unrelated URLs', () => {
+    expect(parseOAuthCallbackUrl('https://www.yatraflow.in/auth?code=123')).toEqual({ matched: false })
+    expect(parseOAuthCallbackUrl('app.yatraflow.mobile://trip/abc')).toEqual({ matched: false })
+    expect(parseOAuthCallbackUrl(`${NATIVE_OAUTH_REDIRECT_URL}?code=pkce-code-1`)).toEqual({
+      matched: true,
+      code: 'pkce-code-1',
+    })
+    expect(parseOAuthCallbackUrl(`${NATIVE_OAUTH_REDIRECT_URL}?error=access_denied&error_description=User+denied`)).toEqual({
+      matched: true,
+      error: 'User denied',
+    })
+  })
+
+  it('reads web OAuth errors cleanly', () => {
+    expect(readWebOAuthError('?code=abc', '')).toBeNull()
+    expect(readWebOAuthError('?error=access_denied', '')).toBe('Google sign-in was cancelled.')
+    expect(readWebOAuthError('', '#error_description=Bad+request')).toBe('Bad request')
+  })
+})
+
+describe('store Google OAuth actions', () => {
+  beforeEach(() => {
+    vi.resetModules()
+  })
+
+  it('uses browser redirect on web and Chrome Custom Tabs on native', async () => {
+    const signInWithOAuth = vi.fn().mockResolvedValue({
+      data: { url: 'https://accounts.google.com/o/oauth2/v2/auth' },
+      error: null,
+    })
+    const exchangeCodeForSession = vi.fn().mockResolvedValue({ error: null })
+    const openAuthBrowser = vi.fn().mockResolvedValue(true)
+    const closeAuthBrowser = vi.fn().mockResolvedValue(undefined)
+
+    vi.doMock('../src/lib/supabase', () => ({
+      isSupabaseConfigured: true,
+      supabaseSessionKey: 'sb-test-auth-token',
+      supabase: {
+        auth: {
+          signInWithOAuth,
+          exchangeCodeForSession,
+          setSession: vi.fn(),
+          getSession: vi.fn().mockResolvedValue({ data: { session: null } }),
+          onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
+        },
+      },
+    }))
+
+    vi.doMock('../src/lib/native', () => ({
+      isNative: true,
+      isAndroid: true,
+      openAuthBrowser,
+      closeAuthBrowser,
+    }))
+
+    const store = await import('../src/store/store')
+    const start = await store.loginWithGoogle('/join/TRIP1')
+    expect(start).toEqual({ ok: true, redirected: true })
+    expect(signInWithOAuth).toHaveBeenCalledWith({
+      provider: 'google',
+      options: {
+        redirectTo: NATIVE_OAUTH_REDIRECT_URL,
+        skipBrowserRedirect: true,
+      },
+    })
+    expect(openAuthBrowser).toHaveBeenCalledWith('https://accounts.google.com/o/oauth2/v2/auth')
+
+    const callbackUrl = `${NATIVE_OAUTH_REDIRECT_URL}?code=native-code-42`
+    const first = await store.completeNativeOAuthCallback(callbackUrl)
+    expect(first).toEqual({ handled: true, ok: true, next: '/trips' })
+    expect(closeAuthBrowser).toHaveBeenCalledTimes(1)
+    expect(exchangeCodeForSession).toHaveBeenCalledWith('native-code-42')
+
+    const duplicate = await store.completeNativeOAuthCallback(callbackUrl)
+    expect(duplicate).toEqual({ handled: false })
+    expect(exchangeCodeForSession).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('Google OAuth wiring pins', () => {
+  it('gates Google sign-in on 18+ confirmation in Auth.tsx', () => {
+    const auth = source('../src/pages/Auth.tsx')
+    const gate = auth.indexOf('if (!adultConfirmed)')
+    const call = auth.indexOf('await loginWithGoogle(')
+    expect(gate).toBeGreaterThan(-1)
+    expect(call).toBeGreaterThan(-1)
+    expect(gate).toBeLessThan(call)
+  })
+
+  it('registers Android deep-link intent filter and PKCE flow', () => {
+    const manifest = source('../android/app/src/main/AndroidManifest.xml')
+    const supabaseSrc = source('../src/lib/supabase.ts')
+    const appSrc = source('../src/App.tsx')
+    expect(manifest).toContain('android:scheme="app.yatraflow.mobile"')
+    expect(manifest).toContain('android:host="auth"')
+    expect(manifest).toContain('android:pathPrefix="/callback"')
+    expect(supabaseSrc).toContain("flowType: 'pkce'")
+    expect(appSrc).toContain('registerOAuthDeepLink(')
+  })
+})

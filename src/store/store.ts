@@ -49,6 +49,11 @@ import { checkNewOptionLabel, normalizeOptionLabel } from '../lib/decisionOption
 import { normalizeInterests, myCrewPreference, upsertCrewPreference, removeCrewPreference, replaceTripPreferences } from '../lib/crewPreferences'
 import { crewPreferenceRowToEntry, submitCrewPreferences } from './crewPreferenceWire'
 import { MISSING_BACKEND_MESSAGE, describeAuthFailure } from '../lib/authErrors'
+import { isNative, openAuthBrowser, closeAuthBrowser } from '../lib/native'
+import {
+  NATIVE_OAUTH_REDIRECT_URL, browserOAuthStorage, consumeOAuthNext, parseOAuthCallbackUrl,
+  stashOAuthNext, webOAuthRedirectUrl,
+} from '../lib/oauthCallback'
 import { nextOrderInDay, renumberDay } from '../lib/stopOrder'
 import { stopStatusActivity } from '../lib/stopStatusLog'
 import {
@@ -795,6 +800,75 @@ export async function signup(name: string, email: string, password: string, emai
     return { ok: true }
   } catch (e) {
     return { ok: false, error: describeAuthFailure(e, { configured: true }) }
+  }
+}
+
+const handledNativeOAuthUrls = new Set<string>()
+
+/** Start Google OAuth via Supabase on web or Chrome Custom Tabs on native. */
+export async function loginWithGoogle(nextPath?: string): Promise<{ ok: boolean; error?: string; redirected?: boolean }> {
+  if (!isSupabaseConfigured) return { ok: false, error: MISSING_BACKEND_MESSAGE }
+  try {
+    const redirectTo = isNative
+      ? NATIVE_OAUTH_REDIRECT_URL
+      : webOAuthRedirectUrl(window.location.origin, nextPath)
+    if (isNative) stashOAuthNext(browserOAuthStorage(), nextPath)
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo,
+        ...(isNative ? { skipBrowserRedirect: true } : {}),
+      },
+    })
+    if (error) {
+      if (isNative) consumeOAuthNext(browserOAuthStorage())
+      return { ok: false, error: describeAuthFailure(error, { configured: true }) }
+    }
+    if (isNative) {
+      if (!data?.url) {
+        consumeOAuthNext(browserOAuthStorage())
+        return { ok: false, error: 'Could not start Google sign-in.' }
+      }
+      const opened = await openAuthBrowser(data.url)
+      if (!opened) {
+        consumeOAuthNext(browserOAuthStorage())
+        return { ok: false, error: 'Could not open browser for Google sign-in.' }
+      }
+    }
+    return { ok: true, redirected: true }
+  } catch (e) {
+    if (isNative) consumeOAuthNext(browserOAuthStorage())
+    return { ok: false, error: describeAuthFailure(e, { configured: true }) }
+  }
+}
+
+/** Complete a native OAuth deep-link callback once and exchange the PKCE code. */
+export async function completeNativeOAuthCallback(rawUrl: string): Promise<{ handled: boolean; ok?: boolean; error?: string; next?: string }> {
+  const parsed = parseOAuthCallbackUrl(rawUrl)
+  if (!parsed.matched) return { handled: false }
+  if (handledNativeOAuthUrls.has(rawUrl)) return { handled: false }
+  handledNativeOAuthUrls.add(rawUrl)
+  await closeAuthBrowser()
+  const next = consumeOAuthNext(browserOAuthStorage())
+  if (parsed.error) return { handled: true, ok: false, error: parsed.error }
+  if (!isSupabaseConfigured) return { handled: true, ok: false, error: MISSING_BACKEND_MESSAGE }
+  try {
+    if (parsed.code) {
+      const { error } = await supabase.auth.exchangeCodeForSession(parsed.code)
+      if (error) return { handled: true, ok: false, error: describeAuthFailure(error, { configured: true }) }
+      return { handled: true, ok: true, next }
+    }
+    if (parsed.accessToken && parsed.refreshToken) {
+      const { error } = await supabase.auth.setSession({
+        access_token: parsed.accessToken,
+        refresh_token: parsed.refreshToken,
+      })
+      if (error) return { handled: true, ok: false, error: describeAuthFailure(error, { configured: true }) }
+      return { handled: true, ok: true, next }
+    }
+    return { handled: true, ok: false, error: 'Google sign-in did not return a session.' }
+  } catch (e) {
+    return { handled: true, ok: false, error: describeAuthFailure(e, { configured: true }) }
   }
 }
 

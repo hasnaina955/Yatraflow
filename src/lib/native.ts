@@ -10,6 +10,7 @@
 // unchanged from before this file existed.
 
 import { Capacitor } from '@capacitor/core'
+import { Browser } from '@capacitor/browser'
 import { Clipboard } from '@capacitor/clipboard'
 import { Directory, Filesystem } from '@capacitor/filesystem'
 import { Geolocation, type Position as NativePosition } from '@capacitor/geolocation'
@@ -204,6 +205,25 @@ export function nativeWatch(
     { enableHighAccuracy: true, timeout: 15_000, maximumAge: 5_000 },
   )
   return { stop: () => navigator.geolocation.clearWatch(wid) }
+}
+
+/** Open an OAuth login URL in the system browser sheet on native devices. */
+export async function openAuthBrowser(url: string): Promise<boolean> {
+  if (!isNative) return false
+  try {
+    await Browser.open({ url, presentationStyle: 'popover' })
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Close the system browser sheet after a native OAuth callback returns. */
+export async function closeAuthBrowser(): Promise<void> {
+  if (!isNative) return
+  try {
+    await Browser.close()
+  } catch { /* Browser sheet may already be closed. */ }
 }
 
 // ---------- helpers ----------

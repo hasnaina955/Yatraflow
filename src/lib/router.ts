@@ -73,6 +73,8 @@ export function currentQuery(): URLSearchParams {
   return new URLSearchParams(location.search)
 }
 
+let notifyingReplace = false
+
 /** Move to another route in the same document. On the web this is history
  *  routing: one `pushState` and the subscribers re-render — the browser's own
  *  address bar does the navigating, so Back behaves like Back. The native
@@ -83,10 +85,16 @@ export function navigate(to: string): void {
     return
   }
   history.pushState(history.state, '', to)
-  for (const listener of listeners) listener()
+  // A navigate from inside a notifying replace is a real page change, so the
+  // replace flag must not hide it from the shell's scroll reset.
+  const replacing = notifyingReplace
+  notifyingReplace = false
+  try {
+    for (const listener of listeners) listener()
+  } finally {
+    notifyingReplace = replacing
+  }
 }
-
-let notifyingReplace = false
 
 /** True while a notifying `replaceRoute` is delivering to subscribers, so the
  *  app shell can sync `route` without running its page-change scroll reset. */

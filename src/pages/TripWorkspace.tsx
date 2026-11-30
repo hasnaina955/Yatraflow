@@ -783,6 +783,9 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
   // (#1087): a same-trip navigate keeps this workspace mounted.
   const deepLinkRef = useRef<{ tripId: string; dayIndex: number; stopId: string | null } | null>(null)
   useEffect(() => {
+    // A route that is not a timeline deep link disarms an older request, so a
+    // request from a tab the user left cannot fire when the trip loads later.
+    deepLinkRef.current = null
     if (routeParts(currentRoute())[2] !== 'timeline') return
     const dayRaw = currentQuery().get('day')
     if (dayRaw == null) return
@@ -805,7 +808,9 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
     if (stopId && trip.days.some(d => d.index === req.dayIndex && d.stops.some(s => s.id === stopId))) {
       setTimelineFocusStop(stopId)
     }
-  }, [trip])
+    // The route re-runs this read: a same-trip navigate re-arms the request
+    // while the trip is already loaded, so the trip alone does not change.
+  }, [trip, route])
   // #425 PR 1: the shared focus contract lives in lib/tripFocus. The workspace
   // owns the CURRENT focus for the surfaces it hosts; raising a day focus
   // validates the request against THIS trip before it can open anything

@@ -148,6 +148,28 @@ describe('navigate and replaceRoute (web)', () => {
     }
   })
 
+  it('a navigate inside a notifying replace is a real page change, not a replace', () => {
+    stubWindow()
+    const address = stubAddress('https://app.example.test/trip/abc/timeline')
+    stubHistory(address)
+    const seen: Array<{ route: string; replacing: boolean }> = []
+    let redirected = false
+    const off = onRouteChange(() => {
+      seen.push({ route: currentRoute(), replacing: isReplacingRoute() })
+      if (!redirected) { redirected = true; navigate('/explore') }
+    })
+    try {
+      replaceRoute('/trip/abc/map', { notify: true })
+      expect(seen).toEqual([
+        { route: '/trip/abc/map', replacing: true },
+        { route: '/explore', replacing: false },
+      ])
+      expect(isReplacingRoute()).toBe(false)
+    } finally {
+      off()
+    }
+  })
+
   it('the browser speaking (popstate) notifies the subscribers', () => {
     const win = stubWindow()
     stubAddress('https://app.example.test/explore')
@@ -191,6 +213,30 @@ describe('navigate (native)', () => {
     expect(address.hash).toBe('#/trips')
     expect(fired).toHaveBeenCalledOnce()
     off()
+  })
+
+  it('replaceRoute with notify writes the hash form and fires the listener once', () => {
+    forceNativeRouting(true)
+    stubWindow()
+    stubAddress('https://localhost/index.html#/trip/abc/timeline')
+    const replaces: string[] = []
+    const push = vi.fn()
+    vi.stubGlobal('history', {
+      state: null,
+      pushState: push,
+      replaceState: (_s: unknown, _t: string, url: string) => { replaces.push(url) },
+    })
+    const seen: boolean[] = []
+    const off = onRouteChange(() => seen.push(isReplacingRoute()))
+    try {
+      replaceRoute('/trip/abc/map', { notify: true })
+      expect(replaces).toEqual(['#/trip/abc/map'])
+      expect(push).not.toHaveBeenCalled()
+      expect(seen).toEqual([true])
+      expect(isReplacingRoute()).toBe(false)
+    } finally {
+      off()
+    }
   })
 })
 
@@ -261,5 +307,10 @@ describe('tripPanelKey and in-trip tab route sync (#1087)', () => {
     // The ?day=&stop= deep link re-arms on each route change, not only on mount.
     expect(app).toContain('initialTab={parts[2]} route={route}')
     expect(ws).toContain('parse on mount and on each route change; tripId only stamps the guard\n  }, [route])')
+    // Each route change disarms first, so a request from a tab the user left
+    // cannot fire later; the consumer also re-runs on the route, so a re-armed
+    // request fires while the trip is already loaded.
+    expect(ws).toContain("deepLinkRef.current = null\n    if (routeParts(currentRoute())[2] !== 'timeline') return")
+    expect(ws).toContain('}, [trip, route])')
   })
 })

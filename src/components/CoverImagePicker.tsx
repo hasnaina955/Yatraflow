@@ -8,6 +8,7 @@ import { coverPlanFor } from '../lib/regionArt'
 import { artIdFromCoverUrl } from '../lib/artCover'
 import { regionFor } from '../lib/tripsPage'
 import { CoverMedia } from './CoverMedia'
+import { isCommitEnter } from '../lib/imeEnter'
 
 /**
  * Owner-facing control to set / change / clear a trip's cover image.
@@ -221,7 +222,7 @@ export function CoverImagePicker({ trip, editable, error: externalError, default
               aria-invalid={showError ? true : undefined}
               aria-describedby={showError ? 'cover-picker-error' : undefined}
               onChange={e => { setCustom(e.target.value); if (error) setError(null) }}
-              onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); onCustom() } }}
+              onKeyDown={e => { if (isCommitEnter(e)) { e.preventDefault(); onCustom() } }}
             />
             <button type="button" className="btn btn-outline btn-sm" onClick={onCustom}>Set</button>
           </div>

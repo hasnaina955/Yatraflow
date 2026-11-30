@@ -68,6 +68,7 @@ import { TripArt, TripArtSprite } from '../components/trips/TripArt'
 import { regionFor as artRegionFor } from '../lib/tripsPage'
 import { isChosenCoverEmoji, coverPlanFor } from '../lib/regionArt'
 import { CoverMedia } from '../components/CoverMedia'
+import { isCommitEnter } from '../lib/imeEnter'
 
 interface CommitDraft {
   title: string
@@ -1660,13 +1661,13 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                       <input id="ct-crew-name" className="input" value={crewName} autoComplete="off" maxLength={100}
                         placeholder="e.g. Ammu" aria-invalid={crewFeedback?.field === 'name'} aria-describedby="ct-crew-help ct-crew-feedback"
                         onChange={e => { setCrewName(e.target.value); setCrewFeedback(null) }}
-                        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addCrewMember() } }} />
+                        onKeyDown={e => { if (isCommitEnter(e)) { e.preventDefault(); addCrewMember() } }} />
                     </label>
                     <label htmlFor="ct-crew-mobile">Mobile number
                       <input id="ct-crew-mobile" className="input" type="tel" inputMode="tel" value={crewMobile} autoComplete="off" maxLength={24}
                         placeholder="e.g. +91 98450 21234" aria-invalid={crewFeedback?.field === 'mobile'} aria-describedby="ct-crew-help ct-crew-feedback"
                         onChange={e => { setCrewMobile(e.target.value); setCrewFeedback(null) }}
-                        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addCrewMember() } }} />
+                        onKeyDown={e => { if (isCommitEnter(e)) { e.preventDefault(); addCrewMember() } }} />
                     </label>
                     <button type="button" className="btn btn-outline btn-sm" onClick={addCrewMember}
                       disabled={crew.length >= crewLimit || (!crewName.trim() && !crewMobile.trim())}>Add crew member</button>

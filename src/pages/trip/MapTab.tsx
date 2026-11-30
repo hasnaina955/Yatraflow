@@ -1695,7 +1695,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
       const rawTarget = opener?.isConnected && opener.getClientRects().length
         ? opener
         : listRef.current?.querySelector<HTMLElement>('.maplibregl-canvas') ?? null
-      const target = rawTarget && !rawTarget.closest('[inert]')
+      const target = rawTarget && !rawTarget.closest('[aria-hidden="true"]')
         ? rawTarget
         : listRef.current?.querySelector<HTMLElement>('.mv2-lenses > button') ?? null
       target?.focus({ preventScroll: true })

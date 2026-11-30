@@ -34,6 +34,7 @@ import {
 } from '../lib/liveLocation'
 import { loadFlag, saveFlag } from '../lib/uiPrefs'
 import { normalizeMapTarget, validMapCoordinate, type MapTarget } from '../lib/mapTarget'
+import { hideFromKeyboard } from '../lib/keyboardHide'
 import { visibleMapPadding, type MapInsets } from '../lib/mapVisiblePadding'
 import { stayFrameAction, stayRingsDependencyKey } from '../lib/map/stayRings'
 import { WORKSPACE_MAP_STYLES } from '../lib/workspaceMapStyles'
@@ -1015,20 +1016,17 @@ export function TripMap({ trip, onOpenStop, nearbyPois = [], onAddNearby, focusD
   const effectiveMapInert = Boolean(mapInert && !expanded)
   const onBeforeMapInertRef = useRef(onBeforeMapInert)
   useIsoLayoutEffect(() => { onBeforeMapInertRef.current = onBeforeMapInert })
-  // Move focus into the covering sheet before setting inert so the browser
-  // never drops activeElement onto document.body.
+  // Move focus into the covering sheet before hiding the map from keyboard
+  // and screen readers so focus never lands on document.body. Touch and mouse
+  // keep working on the visible map strip above the full sheet.
   useIsoLayoutEffect(() => {
     const frame = mapFrameRef.current
-    if (!frame) return
-    if (effectiveMapInert) {
-      const active = document.activeElement
-      if (active instanceof Node && frame.contains(active)) {
-        onBeforeMapInertRef.current?.()
-      }
-      frame.inert = true
-      return
+    if (!frame || !effectiveMapInert) return
+    const active = document.activeElement
+    if (active instanceof Node && frame.contains(active)) {
+      onBeforeMapInertRef.current?.()
     }
-    frame.inert = false
+    return hideFromKeyboard(frame)
   }, [effectiveMapInert])
   const cameraPadding = useCallback(() => {
     const { size, insets } = measureFrame()

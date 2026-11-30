@@ -16,6 +16,22 @@ All notable changes to YatraFlow. Format loosely follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.92.1] - 2026-11-30
+
+### Added
+
+- **Live trips show the next scheduled stop on the native Home hero card.** It reads planned arrival and drive times from the trip schedule. After the last stop, it shows tomorrow's first stop and hides while loading. (#1084)
+
+### Fixed
+
+- **Phone Home aligns the header bell and avatar, adds row chevrons, and sizes row art to 64 px.** The header keeps the app shell bell and avatar on the top row without a second notification read. Each trip row adds a decorative chevron and 64 px lazy row art. (#1086)
+
+- **Phone Board drags now scroll day columns sideways.** A touch near an edge scrolls the strip and stops on exit. Reduced motion jumps one column per hold (#1085).
+
+- **In-trip tab switches now update the shell route state.** `TripWorkspace` passes `{ notify: true }` to `replaceRoute` on tab changes without a scroll reset. `tripPanelKey` keeps the workspace mounted across tabs. A link to another tab of the same trip now opens that tab. A `?day=&stop=` timeline link opens its day and stop on a loaded trip. A timeline link from a tab that the user left before the trip loaded no longer opens later (#1087).
+
+- **A full-height phone Map sheet hides the map from keyboard and screen readers while keeping touch active.** When the sheet is full height, keyboard users and screen readers skip the map frame. Touch still works on the visible strip above the sheet. If a pin holds focus, focus moves to the sheet handle first. Half and peek heights restore the map pins to the tab order (#1088).
+
 ## [0.92.0] - 2026-11-28
 
 ### Added

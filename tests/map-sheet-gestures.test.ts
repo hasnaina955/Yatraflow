@@ -24,6 +24,7 @@ import {
   cycleSheetSnap,
   endSheetGesture,
   expandSheetSnap,
+  mapLayerInertForSnap,
   sheetSnapForDrag,
   sheetSnapForKey,
   type SheetGestureState,
@@ -267,5 +268,34 @@ describe('the CSS keeps the approved sheet geometry', () => {
 
   it('rides the named motion token, not a raw millisecond value', () => {
     expect(css).toContain('transition: height var(--motion-med) var(--ease-resize);')
+  })
+})
+
+describe('map layer inertness (#1088)', () => {
+  const mapTabSource = readFileSync(join(root, 'src', 'pages', 'trip', 'MapTab.tsx'), 'utf8').replace(/\r\n/g, '\n')
+  const tripMapSource = readFileSync(join(root, 'src', 'components', 'TripMap.tsx'), 'utf8').replace(/\r\n/g, '\n')
+
+  it('marks the map layer inert only at full phone sheet height', () => {
+    expect(mapLayerInertForSnap('full')).toBe(true)
+    expect(mapLayerInertForSnap('half')).toBe(false)
+    expect(mapLayerInertForSnap('peek')).toBe(false)
+  })
+
+  it('keeps the map interactive on desktop or when no sheet is open', () => {
+    expect(mapLayerInertForSnap('full', false, true)).toBe(false)
+    expect(mapLayerInertForSnap('full', true, false)).toBe(false)
+  })
+
+  it('wires the rule from MapTab into TripMap and moves focus before inert', () => {
+    expect(mapTabSource).toContain('mapLayerInertForSnap(snap, phoneSheet, deckOpen || stopCardOpen)')
+    expect(mapTabSource).toContain('mapInert={mapLayerInert}')
+    expect(mapTabSource).toContain('onBeforeMapInert={moveFocusFromInertMap}')
+    expect(tripMapSource).toContain('const effectiveMapInert = Boolean(mapInert && !expanded)')
+    expect(tripMapSource).toContain('className="map-frame" ref={mapFrameRef}')
+    const effectStart = tripMapSource.indexOf('if (effectiveMapInert)')
+    const focusCall = tripMapSource.indexOf('onBeforeMapInertRef.current?.()', effectStart)
+    const inertSet = tripMapSource.indexOf('frame.inert = true', effectStart)
+    expect(focusCall).toBeGreaterThan(effectStart)
+    expect(inertSet).toBeGreaterThan(focusCall)
   })
 })

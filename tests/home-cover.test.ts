@@ -38,7 +38,7 @@ describe('Home slots', () => {
     expect(src).toContain("import { RegionArt } from '../components/RegionArt'")
     expect(src.match(/<RegionArt/g)?.length).toBe(2)
     expect(src.match(/fallback=\{<TripArt region=\{regionFor\(trip\)\} \/>\}/g)?.length).toBe(2)
-    expect(src).toContain('sizes="48px"')
+    expect(src).toContain('sizes="64px"')
     // Only the hero is eager; the row thumb keeps RegionArt's lazy default.
     expect(src.match(/\beager\b/g)?.length).toBe(1)
   })

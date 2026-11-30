@@ -362,7 +362,12 @@ export default function App() {
   const [menuPos, setMenuPos] = useState({ top: 0, right: 0 })
   const syncNotifPos = () => {
     const el = notifRef.current
-    if (el) { const r = el.getBoundingClientRect(); setNotifPos({ top: r.bottom + 8, right: window.innerWidth - r.right }) }
+    if (el) {
+      const r = el.getBoundingClientRect()
+      const popW = Math.min(360, window.innerWidth * 0.92)
+      const right = Math.max(8, Math.min(window.innerWidth - r.right, window.innerWidth - popW - 8))
+      setNotifPos({ top: r.bottom + 8, right })
+    }
   }
   const syncMenuPos = () => {
     const el = menuRef.current
@@ -655,6 +660,42 @@ export default function App() {
     if (!ready || !sessionUserId) return
     void collectUnclaimedCovers().catch(() => {})
   }, [ready, sessionUserId])
+  // Same filter+sort as notificationsFor(), but derived from the subscribed
+  // notifications slice so the bell stays live without a full-cache subscription.
+  const notifs = notificationPanel.rows
+  const unread = notifs.filter(n => !n.read).length
+  function retryNotifications() { void resumeSync() }
+  const notificationBell = me ? (
+    <div style={{ position: 'relative' }} ref={notifRef}>
+      <button className="icon-btn" onClick={() => { syncNotifPos(); setNotifOpen(o => !o) }} aria-label={`Notifications (${unread} unread)`} aria-expanded={notifOpen} aria-controls="notif-pop">
+        <Bell size={18} aria-hidden />{unread > 0 && <span className="notif-badge">{unread}</span>}
+      </button>
+      {notifOpen && createPortal(
+        <div className="notif-pop popover" id="notif-pop" ref={notifPopRef} tabIndex={-1} style={{ top: notifPos.top, right: notifPos.right }}>
+          <div className="row-between" style={{ padding: '10px 14px', borderBottom: '1px solid var(--line)' }}>
+            <b>Notifications</b>
+            {unread > 0 && <button className="btn btn-ghost btn-sm" onClick={() => markAllNotificationsRead(me.id)}>Mark all read</button>}
+          </div>
+          <NotificationPanelContent
+            model={notificationPanel}
+            showAll={notifShowAll}
+            onRetry={retryNotifications}
+            onOpenTrip={tripId => { setNotifOpen(false); navigate(`/trip/${tripId}`) }}
+          />
+          {/* #84: the old panel truncated at 12 with no recovery path.
+              Honest count + in-place expansion; the list is already
+              fully loaded in the store, so this is pure disclosure. */}
+          {notifs.length > 12 && (
+            <button className="notif-showall" onClick={() => setNotifShowAll(v => !v)}>
+              {notifShowAll ? 'Show recent only' : `Show all ${notifs.length} notifications`}
+            </button>
+          )}
+        </div>,
+        document.body
+      )}
+    </div>
+  ) : null
+
   const bareRoute = parts[0] === undefined || parts[0] === ''
   // The web paints its landing instantly while the store hydrates (no spinner
   // in front of the marketing home). The shell never shows that page - not
@@ -723,7 +764,7 @@ export default function App() {
         // The shell gets a task-first home; the website keeps the landing
         // (SEO, first-time visitors, the Plan Bench calculator).
         page = isNative && me
-          ? <NativeHomePage me={me} onNavigate={navigate} />
+          ? <NativeHomePage me={me} onNavigate={navigate} bell={notificationBell} />
           : <LandingPage onNavigate={navigate} />
         break
       case 'trips':
@@ -784,14 +825,10 @@ export default function App() {
         // drop a signed-in user onto the marketing landing (website chrome
         // reads as "the app came back as a website"). The bottom nav's Home
         // is the honest fallback; the web keeps the landing for its SEO job.
-        page = isNative && me ? <NativeHomePage me={me} onNavigate={navigate} /> : <LandingPage onNavigate={navigate} />
+        page = isNative && me ? <NativeHomePage me={me} onNavigate={navigate} bell={notificationBell} /> : <LandingPage onNavigate={navigate} />
     }
   }
 
-  // Same filter+sort as notificationsFor(), but derived from the subscribed
-  // notifications slice so the bell stays live without a full-cache subscription.
-  const notifs = notificationPanel.rows
-  const unread = notifs.filter(n => !n.read).length
   // #1064: the universal Add control, drawn in the native BottomNav centre slot.
   // On the full-screen Map (phone web and the native shell) the bar hides, so
   // the slot hides with it (out of the tab order); the pill below draws the
@@ -803,7 +840,6 @@ export default function App() {
   const trayEmpty = tabBar && !me?.profile.isCreator
   const barHide = tabBarHide({ native: isNative, mapFullscreen, overlayOpen: bodyLocked || mobileNav, keyboardOpen: keyboardUp })
   const addSlot = <UniversalAdd variant="nav" route={route} signedIn onNavigate={navigate} appOverlay={notifOpen || menuOpen || mobileNav || mapFullscreen} />
-  function retryNotifications() { void resumeSync() }
 
   // ---- Browser push (local Notification API, no service worker) ----
   // In-app bell is the source of truth; this effect mirrors NEW unread rows
@@ -896,36 +932,7 @@ export default function App() {
             <button className="theme-toggle" onClick={toggleTheme} aria-label="Toggle dark mode" title="Toggle dark mode">
               {dark ? <Sun size={18} aria-hidden /> : <Moon size={18} aria-hidden />}
             </button>
-            {me && (
-              <div style={{ position: 'relative' }} ref={notifRef}>
-                  <button className="icon-btn" onClick={() => { syncNotifPos(); setNotifOpen(o => !o) }} aria-label={`Notifications (${unread} unread)`} aria-expanded={notifOpen} aria-controls="notif-pop">
-                    <Bell size={18} aria-hidden />{unread > 0 && <span className="notif-badge">{unread}</span>}
-                  </button>
-              {notifOpen && createPortal(
-                <div className="notif-pop popover" id="notif-pop" ref={notifPopRef} tabIndex={-1} style={{ top: notifPos.top, right: notifPos.right }}>
-                  <div className="row-between" style={{ padding: '10px 14px', borderBottom: '1px solid var(--line)' }}>
-                    <b>Notifications</b>
-                    {unread > 0 && <button className="btn btn-ghost btn-sm" onClick={() => markAllNotificationsRead(me.id)}>Mark all read</button>}
-                  </div>
-                  <NotificationPanelContent
-                    model={notificationPanel}
-                    showAll={notifShowAll}
-                    onRetry={retryNotifications}
-                    onOpenTrip={tripId => { setNotifOpen(false); navigate(`/trip/${tripId}`) }}
-                  />
-                  {/* #84: the old panel truncated at 12 with no recovery path.
-                      Honest count + in-place expansion; the list is already
-                      fully loaded in the store, so this is pure disclosure. */}
-                  {notifs.length > 12 && (
-                    <button className="notif-showall" onClick={() => setNotifShowAll(v => !v)}>
-                      {notifShowAll ? 'Show recent only' : `Show all ${notifs.length} notifications`}
-                    </button>
-                  )}
-                </div>,
-                document.body
-              )}
-            </div>
-          )}
+            {notificationBell}
           {me && (
             <div style={{ position: 'relative' }} ref={menuRef}>
               <button className="avatar-btn" onClick={() => { syncMenuPos(); setMenuOpen(o => !o) }} aria-label="Account menu" aria-expanded={menuOpen} aria-controls="user-menu">

@@ -359,13 +359,14 @@ describe('map layer keyboard hiding (#1088)', () => {
     const wrapper = makeEl(false, {}, [pinPlain, pinZero, pinNegative, canvas])
     const frame = makeEl(false, {}, [wrapper])
 
-    let mutationHandler: ((mutations: Iterable<{ addedNodes: Iterable<KeyboardHideElement> }>) => void) | null = null
+    // A holder object: TS narrows a closure-assigned `let` to `null` at the call site.
+    const observed: { handler: ((mutations: Iterable<{ addedNodes: Iterable<KeyboardHideElement> }>) => void) | null } = { handler: null }
     let observedTarget: KeyboardHideElement | null = null
     let observedOptions: { childList: boolean; subtree: boolean } | null = null
     let disconnected = false
 
     const restore = hideFromKeyboard(frame, onMutations => {
-      mutationHandler = onMutations
+      observed.handler = onMutations
       const observer: KeyboardHideObserver = {
         observe(target, options) {
           observedTarget = target
@@ -402,7 +403,7 @@ describe('map layer keyboard hiding (#1088)', () => {
     const lateContainer = makeEl(false, {}, [latePin])
     const textNode = {} as KeyboardHideElement
     wrapper.children.push(lateContainer)
-    mutationHandler?.([{ addedNodes: [textNode, lateContainer] }])
+    observed.handler?.([{ addedNodes: [textNode, lateContainer] }])
 
     expect(latePin.getAttribute(KEYBOARD_HIDE_ATTR)).toBe('2')
     expect(latePin.getAttribute('tabindex')).toBe('-1')

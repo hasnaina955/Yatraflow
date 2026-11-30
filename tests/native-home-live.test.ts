@@ -67,7 +67,9 @@ const baseTrip: Trip = {
   transportMode: 'car',
   travelStyle: 'balanced',
   travellers: 2,
-  budgetInr: 25000,
+  budgetPerPersonInr: 12500,
+  expenses: [],
+  coverEmoji: '🌴',
   days: [
     { id: 'd0', index: 0, stops: [] },
     { id: 'd1', index: 1, stops: [] },

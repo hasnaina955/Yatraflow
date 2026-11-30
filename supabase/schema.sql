@@ -490,6 +490,10 @@ begin
 end;
 $$;
 
+-- A trigger function is not API surface: EXECUTE is checked only when the
+-- trigger is created, so no API role needs it (20261201_trigger_fn_grant_lockdown.sql).
+revoke all on function public.handle_new_user() from public, anon, authenticated;
+
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users

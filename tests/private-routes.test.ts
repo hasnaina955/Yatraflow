@@ -26,16 +26,19 @@ describe('the route helpers name the private pages and the canonical pages', () 
     },
   )
 
-  it('names the home page and the four copy pages as their own canonical', () => {
+  it('names the home page, the four copy pages and the two listing pages as their own canonical', () => {
     expect(canonicalPath(routeParts('/'))).toBe('/')
     expect(canonicalPath(routeParts('/faq'))).toBe('/faq')
     expect(canonicalPath(routeParts('/how-it-works'))).toBe('/how-it-works')
     expect(canonicalPath(routeParts('/about'))).toBe('/about')
     expect(canonicalPath(routeParts('/for-creators'))).toBe('/for-creators')
+    expect(canonicalPath(routeParts('/explore'))).toBe('/explore')
+    expect(canonicalPath(routeParts('/explore?q=goa&sort=newest'))).toBe('/explore')
+    expect(canonicalPath(routeParts('/creators'))).toBe('/creators')
   })
 
   it('names no canonical for any other route, so none inherits the home page', () => {
-    for (const route of ['/trip/abc', '/trips', '/new', '/explore', '/creators', '/pub/abc', '/faq/x?section=codes']) {
+    for (const route of ['/trip/abc', '/trips', '/new', '/pub/abc', '/creator/x', '/faq/x?section=codes']) {
       const expected = route.startsWith('/faq') ? '/faq' : null
       expect(canonicalPath(routeParts(route)), route).toBe(expected)
     }

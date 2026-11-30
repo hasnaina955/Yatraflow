@@ -14,10 +14,11 @@ import { FaqPage } from '../pages/FaqPage'
 import { ForCreatorsPage } from '../pages/ForCreatorsPage'
 import { HowItWorksPage } from '../pages/HowItWorksPage'
 import { LandingPage } from '../pages/Landing'
+import { CreatorsIntro, ExploreIntro } from '../pages/ListingIntros'
 import { faqJsonLd } from '../lib/faqContent'
 import { pageMeta, SITE_DESCRIPTION } from '../lib/pageTitle'
 
-export type StaticPageSlug = 'faq' | 'how-it-works' | 'about' | 'for-creators'
+export type StaticPageSlug = 'faq' | 'how-it-works' | 'about' | 'for-creators' | 'explore' | 'creators'
 
 export interface StaticPage {
   /** The route without a trailing slash. `/faq` is written to dist/faq/index.html. */
@@ -29,6 +30,9 @@ export interface StaticPage {
   description: string
   /** FAQPage data, for the one page that carries a schema. */
   jsonLd?: Record<string, unknown>
+  /** True for a page with no card of its own in scripts/page-cards.json. It uses
+   *  the site card (og-default.png), the same card the shell names. */
+  siteCard?: true
 }
 
 /** The title and description one route carries. Throws when a page has none, so a
@@ -44,6 +48,11 @@ export const STATIC_PAGES: readonly StaticPage[] = [
   { slug: 'how-it-works', component: HowItWorksPage, ...metaFor('how-it-works') },
   { slug: 'about', component: AboutPage, ...metaFor('about') },
   { slug: 'for-creators', component: ForCreatorsPage, ...metaFor('for-creators') },
+  // The two listing pages. Their live lists load after boot, so the static body is
+  // an intro with plain links (src/pages/ListingIntros.tsx). Before this they served
+  // the bare shell, which gave a crawler no heading and the home page's description.
+  { slug: 'explore', component: ExploreIntro, ...metaFor('explore'), siteCard: true },
+  { slug: 'creators', component: CreatorsIntro, ...metaFor('creators'), siteCard: true },
 ]
 
 /** The home page, as the build prerenders it into dist/index.html. The driver

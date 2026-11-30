@@ -252,6 +252,22 @@
       "destination": "/for-creators/index.html"
     },
     {
+      "source": "/explore",
+      "destination": "/explore/index.html"
+    },
+    {
+      "source": "/explore/",
+      "destination": "/explore/index.html"
+    },
+    {
+      "source": "/creators",
+      "destination": "/creators/index.html"
+    },
+    {
+      "source": "/creators/",
+      "destination": "/creators/index.html"
+    },
+    {
       "source": "/join/:code",
       "has": [
         {

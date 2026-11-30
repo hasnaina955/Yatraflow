@@ -2,8 +2,10 @@
 import { describe, it, expect } from 'vitest'
 import {
   LONG_PRESS_MS, MOVE_CANCEL_PX, MOUSE_START_PX, EDGE_ZONE_PX, EDGE_SCROLL_SPEED,
+  HORIZONTAL_EDGE_ZONE_PX, HORIZONTAL_EDGE_SCROLL_SPEED,
   encodeDropKey, parseDropKey, longPressActivated, movedPx,
-  edgeScrollDelta, isInteractiveTarget, warpFor, glideOffsetPx, insertionIndexFor,
+  edgeScrollDelta, horizontalEdgeScrollDelta, nextHorizontalSnapScroll,
+  isInteractiveTarget, warpFor, glideOffsetPx, insertionIndexFor,
 } from '../src/lib/touchDnd'
 
 describe('drop keys', () => {
@@ -183,6 +185,64 @@ describe('insertionIndexFor (the drop-zone reading)', () => {
     expect(insertionIndexFor(boxes, 206, 1, 0.1)).toBe(2) // C's boundary → 212
     expect(insertionIndexFor(boxes, 212, 1, 0.1)).toBe(2)
     expect(insertionIndexFor(boxes, 213, 1, 0.1)).toBe(3)
+  })
+})
+
+describe('horizontalEdgeScrollDelta', () => {
+  const rect = { left: 16, right: 374 } // 358px scroller on a 390px phone
+
+  it('returns 0 in the middle and at the exact zone boundary', () => {
+    expect(horizontalEdgeScrollDelta(rect, 195)).toBe(0)
+    expect(horizontalEdgeScrollDelta(rect, rect.left + HORIZONTAL_EDGE_ZONE_PX)).toBe(0)
+    expect(horizontalEdgeScrollDelta(rect, rect.right - HORIZONTAL_EDGE_ZONE_PX)).toBe(0)
+  })
+
+  it('scrolls left near the left edge, faster closer to the edge', () => {
+    const inner = horizontalEdgeScrollDelta(rect, rect.left + HORIZONTAL_EDGE_ZONE_PX - 1)
+    const edge = horizontalEdgeScrollDelta(rect, rect.left)
+    const past = horizontalEdgeScrollDelta(rect, 0)
+    expect(inner).toBeLessThan(0)
+    expect(edge).toBe(-HORIZONTAL_EDGE_SCROLL_SPEED)
+    expect(past).toBe(-HORIZONTAL_EDGE_SCROLL_SPEED)
+    expect(Math.abs(edge)).toBeGreaterThan(Math.abs(inner))
+  })
+
+  it('scrolls right near the right edge, faster closer to the edge', () => {
+    const inner = horizontalEdgeScrollDelta(rect, rect.right - HORIZONTAL_EDGE_ZONE_PX + 1)
+    const edge = horizontalEdgeScrollDelta(rect, rect.right)
+    const past = horizontalEdgeScrollDelta(rect, 390)
+    expect(inner).toBeGreaterThan(0)
+    expect(edge).toBe(HORIZONTAL_EDGE_SCROLL_SPEED)
+    expect(past).toBe(HORIZONTAL_EDGE_SCROLL_SPEED)
+    expect(edge).toBeGreaterThan(inner)
+  })
+
+  it('handles narrow scrollers and degenerate inputs without overlap', () => {
+    const narrow = { left: 0, right: 80 }
+    expect(horizontalEdgeScrollDelta(narrow, 40, 60, 10)).toBe(0)
+    expect(horizontalEdgeScrollDelta(narrow, 39, 60, 10)).toBeLessThan(0)
+    expect(horizontalEdgeScrollDelta(narrow, 41, 60, 10)).toBeGreaterThan(0)
+    expect(horizontalEdgeScrollDelta({ left: 100, right: 100 }, 50)).toBe(0)
+    expect(horizontalEdgeScrollDelta(rect, Number.NaN)).toBe(0)
+  })
+})
+
+describe('nextHorizontalSnapScroll (reduced-motion column jump)', () => {
+  const offsets = [0, 327, 654, 938]
+  const maxScroll = 938
+
+  it('steps one column right per dwell until the last column', () => {
+    expect(nextHorizontalSnapScroll(0, maxScroll, offsets, 1)).toBe(327)
+    expect(nextHorizontalSnapScroll(327, maxScroll, offsets, 1)).toBe(654)
+    expect(nextHorizontalSnapScroll(654, maxScroll, offsets, 1)).toBe(938)
+    expect(nextHorizontalSnapScroll(938, maxScroll, offsets, 1)).toBe(938)
+  })
+
+  it('steps one column left per dwell back to the first column', () => {
+    expect(nextHorizontalSnapScroll(938, maxScroll, offsets, -1)).toBe(654)
+    expect(nextHorizontalSnapScroll(654, maxScroll, offsets, -1)).toBe(327)
+    expect(nextHorizontalSnapScroll(327, maxScroll, offsets, -1)).toBe(0)
+    expect(nextHorizontalSnapScroll(0, maxScroll, offsets, -1)).toBe(0)
   })
 })
 

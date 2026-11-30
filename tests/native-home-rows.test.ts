@@ -4,6 +4,7 @@
 // the rules pinned here are the ones NativeHome.tsx follows. The row order is
 // the page's promise: live first, then upcoming, then the rest.
 import { describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { greeting, tripPhase } from '../src/pages/NativeHome'
 import type { Trip } from '../src/data/types'
 
@@ -106,5 +107,33 @@ describe('greeting', () => {
     } finally {
       spy.mockRestore()
     }
+  })
+})
+
+describe('#1086 phone home header, row chevron, and 64 px art', () => {
+  const home = readFileSync(new URL('../src/pages/NativeHome.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
+  const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
+  const css = readFileSync(new URL('../src/styles/legacy/12-pages.css', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
+
+  it('reuses the app shell notification bell without adding a second notification subscription', () => {
+    expect(home).not.toContain('useNotifications')
+    expect(home).toContain('{bell}')
+    expect(app).toContain('bell={notificationBell}')
+    expect(app.match(/useNotifications\(/g)?.length ?? 0).toBe(1)
+  })
+
+  it('renders a decorative chevron on each trip row and 64 px lazy row art', () => {
+    expect(home).toContain('<ChevronRight className="nh-trip-chevron" size={16} aria-hidden />')
+    expect(home).toContain('sizes="64px"')
+    expect(home).toContain('loading="lazy"')
+    expect(css).toMatch(/\.nh-trip-thumb\s*\{[^}]*width:\s*64px;\s*height:\s*64px/)
+  })
+
+  it('keeps the avatar row on the header top row and uses motion tokens with reduced-motion opt-out', () => {
+    expect(css).toContain('.app-home-header .yf-header-row { flex-direction: row;')
+    expect(css).toMatch(/\.nh-trip-row\s*\{[^}]*var\(--motion-fast\)\s+var\(--ease-paper\)/)
+    expect(css).toMatch(/\.nh-trip-row:active\s*\{[^}]*var\(--motion-instant\)\s+var\(--ease-paper\)/)
+    expect(css).toContain('.nh-trip-row:hover .nh-trip-chevron')
+    expect(css).toContain('.nh-trip-row:hover,\n  .nh-trip-row:active,\n  .nh-trip-row:hover .nh-trip-chevron { transform: none; }')
   })
 })

@@ -290,9 +290,13 @@
 .app-home .yf-header-title,
 .app-home .yf-header-title em { font-family: var(--font-body); font-weight: 800; letter-spacing: -.01em; }
 
-/* The greeting row holds the bell and the avatar. The shared header puts its
-   actions there, so this row only needs to lay them out. */
-.app-home .app-home-avatar-row { display: flex; align-items: center; gap: 12px; }
+/* The greeting row holds the bell and the avatar on the right, even on a phone. */
+.app-home-header .yf-header-row { flex-direction: row; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.app-home-header .yf-header-actions { flex-direction: row; flex: none; align-items: center; justify-content: flex-end; }
+.app-home .app-home-avatar-row { display: flex; align-items: center; gap: 8px; }
+.app-home .app-home-avatar-row .icon-btn { border: 1px solid var(--line); background: var(--card); color: var(--text); transition: background var(--motion-fast) var(--ease-paper), color var(--motion-fast) var(--ease-paper); }
+.app-home .app-home-avatar-row .icon-btn:hover { background: var(--bg-soft); color: var(--text); }
+.app-home .app-home-avatar-row .avatar { width: 40px; height: 40px; --avatar-ring: 0 0 0 2px var(--bg); }
 
 /* The two primary actions take the page skin. The primary action keeps the
    teal fill the shell used, so the row still reads as one call to action. */
@@ -303,17 +307,20 @@
    ring are the ones an interactive surface uses. The rows also settle in
    behind the header, one step after it, on the tokens MOTION-TOKENS.md names
    for a page entrance. */
-.nh-trip-row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 14px; text-align: left; animation: cardIn var(--motion-med) var(--ease-out) var(--stagger-step) backwards; }
-.nh-trip-row:active { transform: translateY(1px); }
+.nh-trip-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; text-align: left; animation: cardIn var(--motion-med) var(--ease-out) var(--stagger-step) backwards; transition: transform var(--motion-fast) var(--ease-paper); }
+.nh-trip-row:hover { transform: translateY(-2px); }
+.nh-trip-row:active { transform: translateY(1px); transition: transform var(--motion-instant) var(--ease-paper); }
 
 /* The row thumb: the region motif, a cover the planner set, or the emoji.
-   It is square and clipped, so every row's art lines up. */
-.nh-trip-thumb { position: relative; flex: none; display: grid; place-items: center; width: 48px; height: 48px; overflow: hidden; border-radius: var(--radius-sm); background: var(--bg-soft); }
+   It is square and clipped, so every row's art lines up at 64px. */
+.nh-trip-thumb { position: relative; flex: none; display: grid; place-items: center; width: 64px; height: 64px; overflow: hidden; border-radius: 14px; background: var(--bg-soft); }
 .nh-trip-cover { width: 100%; height: 100%; object-fit: cover; }
-.nh-trip-emoji { font-size: 22px; line-height: 1; }
-.nh-trip-body { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.nh-trip-emoji { font-size: 26px; line-height: 1; }
+.nh-trip-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .nh-trip-name { font-weight: 700; color: var(--text); }
 .nh-trip-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12.5px; color: var(--text-2); }
+.nh-trip-chevron { flex: none; color: var(--text-3); transition: transform var(--motion-fast) var(--ease-paper), color var(--motion-fast) var(--ease-paper); }
+.nh-trip-row:hover .nh-trip-chevron { transform: translateX(2px); color: var(--text-2); }
 
 /* The live dot is the row's one status mark, so it is not colour alone: the
    words "Live now" sit beside it. */
@@ -326,7 +333,11 @@
 .nh-hero-live { position: absolute; top: 12px; left: 12px; display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--bg); color: var(--text); font-weight: 700; font-size: var(--text-xs); }
 .nh-hero-body { display: grid; gap: 10px; padding: 14px; }
 .nh-hero-body h2, .nh-hero-body p { margin: 0; }
-.nh-hero-next { padding: 10px; border-radius: var(--radius-sm); background: var(--bg-soft); }
+.nh-hero-next { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--teal-soft); }
+.nh-hero-next svg { flex: none; color: var(--ink-teal); }
+.nh-hero-next-body { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 13px; line-height: 1.4; }
+.nh-hero-next-title { font-weight: 700; color: var(--text); }
+.nh-hero-next-meta { color: var(--text-2); }
 .nh-hero-open { min-height: 44px; }
 .nh-skeletons { display: grid; gap: 8px; margin-top: var(--space-4); }
 .nh-skeletons span { height: 72px; border-radius: var(--radius-sm); background: var(--bg-soft); }
@@ -380,7 +391,14 @@
 .nh-trip-row:nth-child(6) { animation-delay: calc(var(--stagger-step) * 6); }
 
 @media (prefers-reduced-motion: reduce) {
+  .app-home .app-home-avatar-row .icon-btn,
+  .nh-trip-row,
+  .nh-trip-row:active,
+  .nh-trip-chevron { transition: none; }
   .nh-trip-row { animation: none; }
+  .nh-trip-row:hover,
+  .nh-trip-row:active,
+  .nh-trip-row:hover .nh-trip-chevron { transform: none; }
 }
 
 /* ===== P12: Timeline and map - the last ad-hoc states and the static steps ===== */

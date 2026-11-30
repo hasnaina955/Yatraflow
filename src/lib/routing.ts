@@ -341,6 +341,22 @@ function cacheSet(key: string, leg: RoadLeg): void {
   }
 }
 
+/**
+ * The measured legs this tab already holds for a chain, read without a fetch
+ * and without moving anything in the LRU order. A leg the cache does not know
+ * comes back `undefined`. This is how a list page (My Trips, Home) reuses the
+ * road the workspace measured, so a trip card and the trip itself show the
+ * same km and hours instead of a straight-line guess next to a road number.
+ */
+export function peekMeasuredLegs(points: LatLng[], mode: string): (RoadLeg | undefined)[] {
+  const out: (RoadLeg | undefined)[] = []
+  for (let i = 0; i < points.length - 1; i++) {
+    const key = legCacheKey(points[i], points[i + 1], mode)
+    out.push(key === UNCACHEABLE_SENTINEL ? undefined : legCache.get(key))
+  }
+  return out
+}
+
 /** Test seam: drop every cached leg (routing-routes tests re-stub fetch). */
 export function clearRouteCacheForTests(): void {
   legCache.clear()

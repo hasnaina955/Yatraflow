@@ -15,7 +15,8 @@ import { InlineIcon } from '../components/icons'
 import { ChevronRight, Clock, Compass, Plus, Sparkles, TriangleAlert, Users, Wallet } from 'lucide-react'
 import type { Trip } from '../data/types'
 import { useUsers, useSessionUserId, useSliceReads, tripsForUser, rereadTrips } from '../store/store'
-import { collectWarnings, computeTotals, fmtDur, formatInrShort } from '../lib/engine'
+import { collectWarnings, fmtDur, formatInrShort } from '../lib/engine'
+import { cardTotals } from '../lib/tripRoad'
 import { sliceState } from '../lib/readState'
 import { liveTripNextStop } from '../lib/homeNextStop'
 import { formatHM, useTimeFormat } from '../lib/timefmt'
@@ -61,7 +62,7 @@ export function NativeHomeStartupPage() {
 
 function HomeTripRow({ trip, onNavigate, boughtFrom }: { trip: Trip; onNavigate: (r: string) => void; boughtFrom?: string | null }) {
   const phase = tripPhase(trip)
-  const totals = computeTotals(trip)
+  const { totals } = cardTotals(trip)
   const crew = (trip.members ?? []).length
   const cover = homeCoverFor(trip)
   return (

@@ -27,6 +27,8 @@ export interface UpNextCardProps {
   budget: ReactNode
   /** Planned road distance of the whole trip, in km. */
   distanceKm: number
+  /** False while the km rests on the straight-line estimate (not yet road-measured this session). */
+  distanceMeasured?: boolean
   /** One cell per day, from the engine's warnings. */
   dayCells: DayCell[]
   /** The engine's score from the same estimated warnings as the strip. */
@@ -36,7 +38,7 @@ export interface UpNextCardProps {
   onDelete: (trip: Trip) => void
 }
 
-export function UpNextCard({ trip, today, budget, distanceKm, dayCells, health, users, meId, onDelete }: UpNextCardProps) {
+export function UpNextCard({ trip, today, budget, distanceKm, distanceMeasured = true, dayCells, health, users, meId, onDelete }: UpNextCardProps) {
   const timeFormat = useTimeFormat()
   const status = statusOf(trip, today)
   const countdown = countdownText(trip, today)
@@ -103,7 +105,7 @@ export function UpNextCard({ trip, today, budget, distanceKm, dayCells, health, 
             <Planners trip={trip} users={users} meId={meId} />
             {plannerCount > 1 && <span>{plannerCount} planners</span>}
           </div>
-          <p className="mt-feat-cost">{budget} · {kmText(distanceKm)}</p>
+          <p className="mt-feat-cost">{budget} · {kmText(distanceKm, !distanceMeasured)}</p>
         </div>
         <div className="mt-feat-actions">
           {trip.members?.some(m => m.userId === meId && m.role === 'owner') && <button type="button" className="icon-btn mt-del" aria-label={`Delete ${trip.name}`} onClick={() => onDelete(trip)}>

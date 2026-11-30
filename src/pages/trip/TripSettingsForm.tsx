@@ -797,7 +797,7 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
     lateDays = new Set([...dayMarks.late].filter(k => !leavingDays.includes(k)).concat(enteringDays))
     setDayMarks({ live: new Set(gridKeys), late: lateDays })
   }
-  const tripTotals = computeTotals(trip)
+  const tripTotals = computeTotals(trip, legCorrections)
   /** What the plan already costs each head, read from the engine's own total
    *  and split by the party being drafted. The budget dial is read against
    *  this, so "over target" is a measurement, not a warning we invented. */

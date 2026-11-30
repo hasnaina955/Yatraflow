@@ -15,8 +15,8 @@
 // optional return-to-start and trailing destination), so the Map tab's legs are
 // a strict prefix — `outboundCount` marks the split. Nothing here is React or
 // I/O beyond the injected measure; it is all pure and node-testable.
-import { isRoundTrip, legKey, type EngineAssumptions, type LegEstimate } from './engine'
-import { routePath, type RoadLeg } from './routing'
+import { computeTotals, getAssumptions, isRoadMeasuredMode, isRoundTrip, legKey, type EngineAssumptions, type LegEstimate, type TripTotals } from './engine'
+import { peekMeasuredLegs, routePath, type RoadLeg } from './routing'
 import type { RoutePathResult } from './routing'
 import type { Trip } from '../data/types'
 
@@ -440,5 +440,39 @@ export function mapRoadViewFromLegs(
     totalKm: legsView.reduce((sum, l) => sum + l.distanceKm, 0),
     totalMin: legsView.reduce((sum, l) => sum + l.durationMinutes, 0),
     dayRoadKm: dayIndexes.map(idx => perDay.get(idx) ?? 0),
+  }
+}
+
+/**
+ * A trip's totals for a surface OUTSIDE the workspace (My Trips cards, Home
+ * rows). The workspace measures the real road (useTripRoad) and passes those
+ * legs to computeTotals; a list page used to call computeTotals(trip) bare, so
+ * its km, drive time and per-person budget came from the straight-line
+ * estimate and disagreed with the same trip opened. This reads the same road
+ * legs from the session cache, without any fetch, so both sides agree once the
+ * trip has been measured in this tab.
+ *
+ * `measured` is false when any leg still rests on the straight-line estimate,
+ * so the caller can mark the figure as approximate. A trip the road router
+ * does not describe (flights, trains) never had road corrections in the
+ * workspace either, so it counts as measured: both sides use the engine.
+ */
+export function cardTotals(trip: Trip): { totals: TripTotals; measured: boolean } {
+  if (!isRoadMeasuredMode(trip.transportMode)) return { totals: computeTotals(trip), measured: true }
+  const chain = buildRoadChain(trip)
+  if (chain.points.length < 2) return { totals: computeTotals(trip), measured: true }
+  const hits = peekMeasuredLegs(chain.points, getAssumptions(trip).mode)
+  const corrections: Record<string, LegEstimate> = {}
+  hits.forEach((leg, i) => {
+    if (!leg) return
+    const est: LegEstimate = { distanceKm: leg.distanceKm, durationMinutes: leg.durationMinutes }
+    corrections[legKey(chain.points[i], chain.points[i + 1])] = est
+    const rk = legKey(chain.points[i + 1], chain.points[i])
+    if (!corrections[rk]) corrections[rk] = est
+  })
+  const any = Object.keys(corrections).length > 0
+  return {
+    totals: computeTotals(trip, any ? corrections : undefined),
+    measured: hits.every(Boolean),
   }
 }

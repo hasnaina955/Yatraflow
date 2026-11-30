@@ -4,7 +4,8 @@ import { useArrival } from '../lib/useArrival'
 import { ChevronDown, Compass, Plus, Rocket, ShoppingBag, Trash2, X } from 'lucide-react'
 import { InlineIcon } from '../components/icons'
 import { useTrips, useTrashedTrips, useUsers, useSessionUserId, useSliceReads, useTrashLoaded, useTrashFailed, tripsForUser, trashTrip, restoreTrashedTrip, restoreTrashedTripById, permanentlyDeleteTrip, fetchTrashedTrips, rereadTrips, addDemoTrips, duplicateTripPersisted } from '../store/store'
-import { collectWarnings, computeTotals, formatInrShort, scoreWarnings } from '../lib/engine'
+import { collectWarnings, formatInrShort, scoreWarnings, type TripTotals } from '../lib/engine'
+import { cardTotals } from '../lib/tripRoad'
 import { cap } from '../lib/labels'
 import { toast, undoToast, ConfirmDialog } from '../components/ui'
 import { loadDraft, saveDraft, clearDraft, draftIsWorthKeeping, draftAgeLabel, type StoredDraft } from '../lib/createDraft'
@@ -38,7 +39,7 @@ type SortKey = 'recent' | 'soonest' | 'name' | 'budget-asc' | 'budget-desc' | 'l
 
 /** The per-person figure is an unmeasured estimate until the workspace measures
  *  the real road, so it keeps the "~" marker. The cards receive this as text. */
-function BudgetText({ totals }: { totals: ReturnType<typeof computeTotals> }) {
+function BudgetText({ totals }: { totals: TripTotals }) {
   return <>~{formatInrShort(totals.costPerPersonInr)}/person</>
 }
 
@@ -147,7 +148,7 @@ export function TripsListPage({ onNavigate }: { onNavigate: (r: string) => void 
       ].join(' ').toLowerCase()
       return hay.includes(needle)
     })
-    const budgetOf = (t: Trip) => computeTotals(t).costPerPersonInr
+    const budgetOf = (t: Trip) => cardTotals(t).totals.costPerPersonInr
     return filtered.sort((a, b) => {
       switch (sortKey) {
         case 'soonest': return compareSoonest(a, b)
@@ -176,7 +177,8 @@ export function TripsListPage({ onNavigate }: { onNavigate: (r: string) => void 
   const isSearching = q.trim() !== ''
   const upNext = isSearching ? null : pickUpNext(mine, today)
   const upNextIsOutsideFilters = upNext !== null && !trips.includes(upNext)
-  const upNextTotals = upNext ? computeTotals(upNext) : null
+  const upNextCard = upNext ? cardTotals(upNext) : null
+  const upNextTotals = upNextCard?.totals ?? null
   // Trips that ended leave the grid for Memories. The filters and the search
   // still reach both groups, so "Past trips" in the When select shows them.
   const split = splitByMemory(trips, today)
@@ -195,10 +197,13 @@ export function TripsListPage({ onNavigate }: { onNavigate: (r: string) => void 
     for (const t of mine) if (whenBucket(t, checkToday) !== 'past') checks.set(t.id, collectWarnings(t))
     return checks
   }, [mine, todayStart])
-  const memoryCards = memoryTrips.map(t => ({ trip: t, distanceKm: computeTotals(t).totalDistanceKm }))
+  const memoryCards = memoryTrips.map(t => {
+    const card = cardTotals(t)
+    return { trip: t, distanceKm: card.totals.totalDistanceKm, distanceMeasured: card.measured }
+  })
   const pastAll = useMemo(() => splitByMemory(mine, new Date(todayStart)).past, [mine, todayStart])
   const travel = useMemo(
-    () => travelSoFar({ trips: pastAll, meId, kmOf: t => computeTotals(t as Trip).totalDistanceKm }),
+    () => travelSoFar({ trips: pastAll, meId, kmOf: t => cardTotals(t as Trip).totals.totalDistanceKm }),
     [pastAll, meId],
   )
   const [copyingId, setCopyingId] = useState<string | null>(null)
@@ -424,6 +429,7 @@ export function TripsListPage({ onNavigate }: { onNavigate: (r: string) => void 
                 today={today}
                 budget={<BudgetText totals={upNextTotals} />}
                 distanceKm={upNextTotals.totalDistanceKm}
+                distanceMeasured={upNextCard?.measured ?? true}
                 dayCells={dayStrip(upNext, tripChecks.get(upNext.id) ?? [])}
                 health={scoreWarnings(tripChecks.get(upNext.id) ?? [])}
                 users={users}
@@ -511,7 +517,7 @@ export function TripsListPage({ onNavigate }: { onNavigate: (r: string) => void 
               // and they replay the staggered entrance (cardIn) instead of snapping.
               <div key={layout} ref={attachGrid} className={`mt-grid${layout === 'list' ? ' is-list' : ''}`}>
                 {tripEntries.map(({ item: t, key, exiting }, i) => {
-                  const totals = computeTotals(t)
+                  const { totals } = cardTotals(t)
                   return (
                     <TripCard
                       key={key}

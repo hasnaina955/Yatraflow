@@ -20,6 +20,8 @@ const TILTS = ['-1.5deg', '1.2deg', '-0.8deg', '1.6deg']
 export interface MemoryCard {
   trip: Trip
   distanceKm: number
+  /** False while the km rests on the straight-line estimate. */
+  distanceMeasured?: boolean
 }
 
 export function MemoriesSection({ titleId, memories, today, travel, copyingId, onPlanAgain }: {
@@ -36,7 +38,7 @@ export function MemoriesSection({ titleId, memories, today, travel, copyingId, o
     <section aria-labelledby={titleId} className="mt-memories">
       <SectionHead id={titleId} title={<>Memories <span className="mt-count">{memories.length}</span></>} />
       <ul className="mt-pc-grid">
-        {memories.map(({ trip, distanceKm }, index) => (
+        {memories.map(({ trip, distanceKm, distanceMeasured = true }, index) => (
           <li key={trip.id} className="mt-pc" style={{ '--mt-tilt': TILTS[index % TILTS.length], '--mt-i': staggerStep(index) } as CSSProperties}>
             <TripCover trip={trip} status={statusOf(trip, today)} sizes={GRID_SIZES} showTag={false}>
               <span className="mt-pc-mark">{postmark(trip)}</span>
@@ -44,7 +46,7 @@ export function MemoriesSection({ titleId, memories, today, travel, copyingId, o
             <div className="mt-pc-body">
               <h3 className="mt-pc-title">{trip.name}</h3>
               <p className="mt-pc-when">{rangeText(trip, today)}</p>
-              <p className="mt-pc-facts">{daysText(trip.days.length)} · {stopCountText(activityStopCount(trip))} · {kmText(distanceKm)}</p>
+              <p className="mt-pc-facts">{daysText(trip.days.length)} · {stopCountText(activityStopCount(trip))} · {kmText(distanceKm, !distanceMeasured)}</p>
               <div className="mt-pc-actions">
                 <a className="mt-pc-link" {...appLink(`/trip/${trip.id}`)}>Open</a>
                 <button type="button" className="mt-pc-link" disabled={copyingId !== null} onClick={() => { onPlanAgain(trip) }}>

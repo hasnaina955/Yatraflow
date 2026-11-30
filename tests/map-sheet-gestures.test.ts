@@ -24,10 +24,21 @@ import {
   cycleSheetSnap,
   endSheetGesture,
   expandSheetSnap,
+  mapLayerInertForSnap,
   sheetSnapForDrag,
   sheetSnapForKey,
   type SheetGestureState,
 } from '../src/lib/mapSheetGesture'
+import {
+  KEYBOARD_HIDE_ATTR,
+  KEYBOARD_HIDE_SELECTOR,
+  hideElementFromKeyboard,
+  hideFromKeyboard,
+  restoreElementForKeyboard,
+  shouldHideElement,
+  type KeyboardHideElement,
+  type KeyboardHideObserver,
+} from '../src/lib/keyboardHide'
 import { readCssSource } from '../scripts/css-source-graph.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -267,5 +278,154 @@ describe('the CSS keeps the approved sheet geometry', () => {
 
   it('rides the named motion token, not a raw millisecond value', () => {
     expect(css).toContain('transition: height var(--motion-med) var(--ease-resize);')
+  })
+})
+
+describe('map layer keyboard hiding (#1088)', () => {
+  const mapTabSource = readFileSync(join(root, 'src', 'pages', 'trip', 'MapTab.tsx'), 'utf8').replace(/\r\n/g, '\n')
+  const tripMapSource = readFileSync(join(root, 'src', 'components', 'TripMap.tsx'), 'utf8').replace(/\r\n/g, '\n')
+  const keyboardHideSource = readFileSync(join(root, 'src', 'lib', 'keyboardHide.ts'), 'utf8').replace(/\r\n/g, '\n')
+
+  it('marks the map layer inert only at full phone sheet height', () => {
+    expect(mapLayerInertForSnap('full')).toBe(true)
+    expect(mapLayerInertForSnap('half')).toBe(false)
+    expect(mapLayerInertForSnap('peek')).toBe(false)
+  })
+
+  it('keeps the map interactive on desktop or when no sheet is open', () => {
+    expect(mapLayerInertForSnap('full', false, true)).toBe(false)
+    expect(mapLayerInertForSnap('full', true, false)).toBe(false)
+  })
+
+  it('wires the rule from MapTab into TripMap without setting inert', () => {
+    expect(mapTabSource).toContain('mapLayerInertForSnap(snap, phoneSheet, deckOpen || stopCardOpen)')
+    expect(mapTabSource).toContain('mapInert={mapLayerInert}')
+    expect(mapTabSource).toContain('onBeforeMapInert={moveFocusFromInertMap}')
+    expect(mapTabSource).toContain("closest('[aria-hidden=\"true\"]')")
+    expect(mapTabSource).not.toContain("closest('[inert]')")
+    expect(tripMapSource).toContain('const effectiveMapInert = Boolean(mapInert && !expanded)')
+    expect(tripMapSource).toContain('className="map-frame" ref={mapFrameRef}')
+    expect(tripMapSource).not.toMatch(/\.inert\b/)
+    expect(keyboardHideSource).toContain("root.setAttribute('aria-hidden', 'true')")
+    expect(keyboardHideSource).toContain("data-yf-kb-tabindex")
+    expect(keyboardHideSource).toContain('observer?.disconnect()')
+
+    const effectStart = tripMapSource.indexOf('if (!frame || !effectiveMapInert) return')
+    const focusCall = tripMapSource.indexOf('onBeforeMapInertRef.current?.()', effectStart)
+    const hideCall = tripMapSource.indexOf('return hideFromKeyboard(frame)', effectStart)
+    expect(effectStart).toBeGreaterThan(-1)
+    expect(focusCall).toBeGreaterThan(effectStart)
+    expect(hideCall).toBeGreaterThan(focusCall)
+  })
+
+  it('hides focusable elements with aria-hidden and stored tabindex, and restores them cleanly', () => {
+    type FakeNode = KeyboardHideElement & {
+      attrs: Map<string, string>
+      children: FakeNode[]
+      focusable: boolean
+    }
+    const makeEl = (focusable: boolean, initialAttrs: Record<string, string> = {}, children: FakeNode[] = []): FakeNode => {
+      const attrs = new Map(Object.entries(initialAttrs))
+      const el: FakeNode = {
+        attrs,
+        children,
+        focusable,
+        getAttribute: name => attrs.get(name) ?? null,
+        setAttribute: (name, value) => { attrs.set(name, value) },
+        removeAttribute: name => { attrs.delete(name) },
+        hasAttribute: name => attrs.has(name),
+        matches: selector => selector === KEYBOARD_HIDE_SELECTOR && el.focusable,
+        querySelectorAll: selector => {
+          const out: FakeNode[] = []
+          const walk = (nodes: FakeNode[]) => {
+            for (const child of nodes) {
+              if (selector === KEYBOARD_HIDE_SELECTOR ? child.focusable : selector === `[${KEYBOARD_HIDE_ATTR}]` ? child.hasAttribute(KEYBOARD_HIDE_ATTR) : false) {
+                out.push(child)
+              }
+              walk(child.children)
+            }
+          }
+          walk(el.children)
+          return out
+        },
+      }
+      return el
+    }
+
+    const pinPlain = makeEl(true)
+    const pinZero = makeEl(true, { tabindex: '0' })
+    const pinNegative = makeEl(true, { tabindex: '-1' })
+    const canvas = makeEl(true, { tabindex: '0' })
+    const wrapper = makeEl(false, {}, [pinPlain, pinZero, pinNegative, canvas])
+    const frame = makeEl(false, {}, [wrapper])
+
+    let mutationHandler: ((mutations: Iterable<{ addedNodes: Iterable<KeyboardHideElement> }>) => void) | null = null
+    let observedTarget: KeyboardHideElement | null = null
+    let observedOptions: { childList: boolean; subtree: boolean } | null = null
+    let disconnected = false
+
+    const restore = hideFromKeyboard(frame, onMutations => {
+      mutationHandler = onMutations
+      const observer: KeyboardHideObserver = {
+        observe(target, options) {
+          observedTarget = target
+          observedOptions = options
+        },
+        disconnect() {
+          disconnected = true
+        },
+      }
+      return observer
+    })
+
+    expect(frame.getAttribute('aria-hidden')).toBe('true')
+    expect(observedTarget).toBe(frame)
+    expect(observedOptions).toEqual({ childList: true, subtree: true })
+
+    // Plain button: stored as absence, now tabindex="-1".
+    expect(pinPlain.getAttribute(KEYBOARD_HIDE_ATTR)).toBe('__none__')
+    expect(pinPlain.getAttribute('tabindex')).toBe('-1')
+    // Explicit tabindex="0": stored as "0", now tabindex="-1".
+    expect(pinZero.getAttribute(KEYBOARD_HIDE_ATTR)).toBe('0')
+    expect(pinZero.getAttribute('tabindex')).toBe('-1')
+    expect(canvas.getAttribute(KEYBOARD_HIDE_ATTR)).toBe('0')
+    expect(canvas.getAttribute('tabindex')).toBe('-1')
+    // Already tabindex="-1": excluded from modification.
+    expect(pinNegative.hasAttribute(KEYBOARD_HIDE_ATTR)).toBe(false)
+    expect(pinNegative.getAttribute('tabindex')).toBe('-1')
+    // Already-hidden element is skipped if queried again.
+    expect(shouldHideElement(pinPlain)).toBe(false)
+    expect(hideElementFromKeyboard(pinPlain)).toBe(false)
+
+    // Newly added pin while sheet is full gets hidden too.
+    const latePin = makeEl(true, { tabindex: '2' })
+    const lateContainer = makeEl(false, {}, [latePin])
+    const textNode = {} as KeyboardHideElement
+    wrapper.children.push(lateContainer)
+    mutationHandler?.([{ addedNodes: [textNode, lateContainer] }])
+
+    expect(latePin.getAttribute(KEYBOARD_HIDE_ATTR)).toBe('2')
+    expect(latePin.getAttribute('tabindex')).toBe('-1')
+
+    // Restore disconnects observer, removes aria-hidden, and restores tabindexes.
+    restore()
+    expect(disconnected).toBe(true)
+    expect(frame.hasAttribute('aria-hidden')).toBe(false)
+
+    expect(pinPlain.hasAttribute('tabindex')).toBe(false)
+    expect(pinPlain.hasAttribute(KEYBOARD_HIDE_ATTR)).toBe(false)
+    expect(pinZero.getAttribute('tabindex')).toBe('0')
+    expect(pinZero.hasAttribute(KEYBOARD_HIDE_ATTR)).toBe(false)
+    expect(canvas.getAttribute('tabindex')).toBe('0')
+    expect(canvas.hasAttribute(KEYBOARD_HIDE_ATTR)).toBe(false)
+    expect(latePin.getAttribute('tabindex')).toBe('2')
+    expect(latePin.hasAttribute(KEYBOARD_HIDE_ATTR)).toBe(false)
+    // Pre-existing tabindex="-1" stays "-1".
+    expect(pinNegative.getAttribute('tabindex')).toBe('-1')
+    expect(pinNegative.hasAttribute(KEYBOARD_HIDE_ATTR)).toBe(false)
+
+    // Calling restoreElementForKeyboard on an unmarked element is a no-op.
+    restoreElementForKeyboard(pinNegative)
+    expect(pinNegative.getAttribute('tabindex')).toBe('-1')
   })
 })

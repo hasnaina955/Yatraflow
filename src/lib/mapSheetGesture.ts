@@ -51,6 +51,15 @@ export function cycleSheetSnap(snap: SheetSnap): SheetSnap {
 }
 
 /**
+ * Whether the map layer behind the phone sheet is inert. Only a
+ * full-height phone sheet covers the map canvas and pins; half and peek keep
+ * the map interactive, as do desktop layouts and a closed sheet.
+ */
+export function mapLayerInertForSnap(snap: SheetSnap, phoneSheet = true, sheetOpen = true): boolean {
+  return phoneSheet && sheetOpen && snap === 'full'
+}
+
+/**
  * The snap a key asks for, or null for every key this control does not own.
  * Null is the contract that keeps the page's own scroll keys working.
  */

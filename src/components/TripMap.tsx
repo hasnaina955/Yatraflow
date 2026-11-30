@@ -2,7 +2,7 @@
 // Real slippy-map rendering via mapcn (MapLibre GL): OpenFreeMap basemaps that follow
 // light/dark theme, numbered stop markers in timeline order, and a polyline
 // connecting each day's stops. Distances/durations still come from the engine.
-import { useId, useMemo, useState, useEffect, useRef, useCallback, Fragment, type ComponentProps, type FocusEvent } from 'react'
+import { useId, useLayoutEffect, useMemo, useState, useEffect, useRef, useCallback, Fragment, type ComponentProps, type FocusEvent } from 'react'
 import { useInView, usePageVisible } from './ui'
 import { PillNav } from './PillNav'
 import type { Trip } from '../data/types'
@@ -34,6 +34,7 @@ import {
 } from '../lib/liveLocation'
 import { loadFlag, saveFlag } from '../lib/uiPrefs'
 import { normalizeMapTarget, validMapCoordinate, type MapTarget } from '../lib/mapTarget'
+import { hideFromKeyboard } from '../lib/keyboardHide'
 import { visibleMapPadding, type MapInsets } from '../lib/mapVisiblePadding'
 import { stayFrameAction, stayRingsDependencyKey } from '../lib/map/stayRings'
 import { WORKSPACE_MAP_STYLES } from '../lib/workspaceMapStyles'
@@ -600,7 +601,9 @@ export interface PreviewRoadView {
   legOutMeasured: boolean | null
 }
 
-export function TripMap({ trip, onOpenStop, nearbyPois = [], onAddNearby, focusDay, onDayFilterChange, tripReadinessRows = [], showToolbar = true, enableMapViewModes = false, dedicated = false, activeHitId = null, onActivateHit, onOpenInTimeline, onOpenInBoard, onDeleteStop, mainRouteGeometry = null, returnRouteGeometry = null, allowSelfMeasurement = true, clockMilestones = null, onOpenHaltDay, onShowReturnChange, slotPins = [], onOpenSlot, hitCosts, searchHitIds, legCorrections, mapTarget = null, onMapTargetConsumed, workspaceChrome = false, overlayInsets, instantTarget = false, journeyCursor = null, selectedDay = null, ghostRoad = null, previewRoad = null, stayRings = [], frameStayRing = false, gapRings = [], onGapRing, pickBands, pickTags, routeMarks = [], pickLetters, warningMarks = [], stopWarning = null, corridorDay = null, onBlankMapClick }: {
+const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
+
+export function TripMap({ trip, onOpenStop, nearbyPois = [], onAddNearby, focusDay, onDayFilterChange, tripReadinessRows = [], showToolbar = true, enableMapViewModes = false, dedicated = false, activeHitId = null, onActivateHit, onOpenInTimeline, onOpenInBoard, onDeleteStop, mainRouteGeometry = null, returnRouteGeometry = null, allowSelfMeasurement = true, clockMilestones = null, onOpenHaltDay, onShowReturnChange, slotPins = [], onOpenSlot, hitCosts, searchHitIds, legCorrections, mapTarget = null, onMapTargetConsumed, workspaceChrome = false, overlayInsets, instantTarget = false, journeyCursor = null, selectedDay = null, ghostRoad = null, previewRoad = null, stayRings = [], frameStayRing = false, gapRings = [], onGapRing, pickBands, pickTags, routeMarks = [], pickLetters, warningMarks = [], stopWarning = null, corridorDay = null, onBlankMapClick, mapInert = false, onBeforeMapInert }: {
   trip: Trip
   onOpenStop?: (stopId: string) => void
   /** potential POIs to show as gold "idea" markers */
@@ -719,6 +722,10 @@ export function TripMap({ trip, onOpenStop, nearbyPois = [], onAddNearby, focusD
   overlayInsets?: MapInsets
   instantTarget?: boolean
   journeyCursor?: { coordinate: { lat: number; lng: number }; label: string } | null
+  /** True when a full-height overlay sheet hides the map layer behind it. */
+  mapInert?: boolean
+  /** Runs before the map layer becomes inert while holding keyboard focus. */
+  onBeforeMapInert?: () => void
 }) {
   const [dayFilter, setDayFilter] = useState<number | 'all'>('all')
   // The settled map zoom. Other days' base tags appear only at zoom 9 or more.
@@ -1005,6 +1012,22 @@ export function TripMap({ trip, onOpenStop, nearbyPois = [], onAddNearby, focusD
       Math.max(0, mapBox.top + insets.top - pin.top + margin)
     if (dx || dy) map.panBy([dx, dy], { duration: 0 })
   }
+  const mapFrameRef = useRef<HTMLDivElement | null>(null)
+  const effectiveMapInert = Boolean(mapInert && !expanded)
+  const onBeforeMapInertRef = useRef(onBeforeMapInert)
+  useIsoLayoutEffect(() => { onBeforeMapInertRef.current = onBeforeMapInert })
+  // Move focus into the covering sheet before hiding the map from keyboard
+  // and screen readers so focus never lands on document.body. Touch and mouse
+  // keep working on the visible map strip above the full sheet.
+  useIsoLayoutEffect(() => {
+    const frame = mapFrameRef.current
+    if (!frame || !effectiveMapInert) return
+    const active = document.activeElement
+    if (active instanceof Node && frame.contains(active)) {
+      onBeforeMapInertRef.current?.()
+    }
+    return hideFromKeyboard(frame)
+  }, [effectiveMapInert])
   const cameraPadding = useCallback(() => {
     const { size, insets } = measureFrame()
     return workspaceChrome ? firstFitPadding(size, insets) : visibleMapPadding(size, insets)
@@ -2159,7 +2182,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = [], onAddNearby, focusD
         </div>
       )}
 
-      <div className="map-frame" onFocusCapture={revealPhoneMarker}>
+      <div className="map-frame" ref={mapFrameRef} onFocusCapture={revealPhoneMarker}>
         {!canDrawRoute ? (
           <div className="tm-state">
             <StateBlock kind="empty" size="compact" icon={<MapIcon size={38} aria-hidden />}

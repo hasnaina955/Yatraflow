@@ -65,6 +65,7 @@ import { addFixOffer, detailAddPreview, detailPreviewView } from './map/detailPr
 import { kindWordOf } from '../../components/map/placeCardFacts'
 import { MapPickCard } from '../../components/map/MapPickCard'
 import { MapItinerary, MapJourneyRibbon, MapPhoneDay, MapSheetHandle, type ItineraryStayView, type ItineraryWindowRow, type SheetSnap, type SheetSnapSource } from '../../components/map/MapWorkspaceChrome'
+import { mapLayerInertForSnap } from '../../lib/mapSheetGesture'
 import { clockTicks, pickBandTag, tickText, windowLabel, type RouteMark, type TickAnchor } from '../../lib/map/routeMarks'
 import { pointAtKm } from '../../lib/geo'
 import { aroundKmText, dayEndTown, daysCaptionText, picksText, stayRailSub, stayRailTitle, windowAroundKm, windowAtMin } from '../../components/map/railModel'
@@ -1691,9 +1692,12 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     // the stop row that opened it, never to the page top.
     requestAnimationFrame(() => {
       const opener = stopOpener.current
-      const target = opener?.isConnected && opener.getClientRects().length
+      const rawTarget = opener?.isConnected && opener.getClientRects().length
         ? opener
         : listRef.current?.querySelector<HTMLElement>('.maplibregl-canvas') ?? null
+      const target = rawTarget && !rawTarget.closest('[aria-hidden="true"]')
+        ? rawTarget
+        : listRef.current?.querySelector<HTMLElement>('.mv2-lenses > button') ?? null
       target?.focus({ preventScroll: true })
     })
   }, [])
@@ -2050,6 +2054,20 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   // #1064: the universal Add control's Add place puts the cursor in the map's
   // own search. It hides on phones while a map sheet or the keyboard is open.
   const mapSheetOpen = phoneSheet && ((deckOpen && (snap !== 'peek' || sheetTab === 'needs' || !!selectedHit)) || stopCardOpen)
+  const mapLayerInert = mapLayerInertForSnap(snap, phoneSheet, deckOpen || stopCardOpen)
+  const moveFocusFromInertMap = useCallback(() => {
+    const root = listRef.current
+    if (!root) return
+    const sheet = [...root.querySelectorAll<HTMLElement>(':scope > .poi-col, :scope > .mv2-detail')]
+      .find(el => !el.hasAttribute('hidden') && el.getClientRects().length > 0 && getComputedStyle(el).display !== 'none')
+    if (!sheet) return
+    const target =
+      sheet.querySelector<HTMLElement>('.mv2-sheet-handle')
+      ?? sheet.querySelector<HTMLElement>('h2, h3, [role="heading"]')
+      ?? sheet
+    if (target.tabIndex < 0 && !target.hasAttribute('tabindex')) target.tabIndex = -1
+    target.focus({ preventScroll: true })
+  }, [])
   useTabAdd({
     tripId: trip.id,
     tab: 'map',
@@ -2476,6 +2494,8 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
               {...(fixStopWarning ? { stopWarning: fixStopWarning } : {})}
               {...(edit.previewRoad ? { previewRoad: edit.previewRoad } : {})}
               corridorDay={lens === 'drive' ? activeDayIndex : null}
+              mapInert={mapLayerInert}
+              onBeforeMapInert={moveFocusFromInertMap}
             />
 
           </div>

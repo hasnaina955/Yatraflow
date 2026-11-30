@@ -477,7 +477,7 @@ function sanitizeTab(s: string | undefined): TabKey {
 }
 
 
-export function TripWorkspace({ tripId, initialTab, onNavigate }: { tripId: string; initialTab?: string; onNavigate: (route: string) => void }) {
+export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripId: string; initialTab?: string; route?: string; onNavigate: (route: string) => void }) {
   const db = useDb()
   const me = currentUser(db)
   const trip = tripById(tripId)
@@ -494,6 +494,15 @@ export function TripWorkspace({ tripId, initialTab, onNavigate }: { tripId: stri
     return () => { cancelled = true }
   }, [trip, readState, tripId, me, identityGeneration])
   const [tab, setTabState] = useState<TabKey>(() => sanitizeTab(initialTab))
+  // #1087: the panel key no longer carries the tab, so a navigate to another
+  // tab of this trip (for example the Overview next step to the timeline)
+  // keeps this workspace mounted. Follow the route's tab when it changes
+  // (state adjusted during render, React's pattern for a prop change).
+  const [tabFromRoute, setTabFromRoute] = useState(initialTab)
+  if (tabFromRoute !== initialTab) {
+    setTabFromRoute(initialTab)
+    setTabState(sanitizeTab(initialTab))
+  }
   // W10: the Map tab owns the whole phone screen. This attribute is the one
   // switch the stylesheet reads, and it is true only for map + phone.
   const phoneMapFullscreen = useMedia('(max-width: 760px)') && tab === 'map'
@@ -507,17 +516,16 @@ export function TripWorkspace({ tripId, initialTab, onNavigate }: { tripId: stri
     }
   }, [])
   /** F-21: the active tab rides the URL as /trip/<id>/<tab> (no segment =
-      Overview). replaceRoute, not navigate, so switching tabs writes no extra
-      history entry and doesn't trip App's scroll-reset; browser Back still
-      leaves the trip rather than cycling tabs — a tab is a view preference,
-      not a navigation step. */
+      Overview). replaceRoute with notify, not navigate, so switching tabs
+      updates App's route without writing a history entry or tripping App's
+      scroll-reset; browser Back still leaves the trip rather than cycling tabs. */
   function setTab(t: TabKey) {
     setTabState(t)
     const seg = routeParts(currentRoute())
     if (t === 'overview') seg.splice(2)
     else if (seg.length >= 3) seg[2] = t
     else seg.push(t)
-    replaceRoute('/' + seg.join('/'))
+    replaceRoute('/' + seg.join('/'), { notify: true })
   }
   // #87: the tab bar had role="tab" + aria-selected but every tab stayed in
   // the tab order and arrows did nothing — now the shared roving-tabindex
@@ -771,7 +779,8 @@ export function TripWorkspace({ tripId, initialTab, onNavigate }: { tripId: stri
   // Deep link from the featured next step (?day=&stop=): a one-shot request,
   // armed only on a timeline address and validated against this trip before
   // it can open or scroll anything. A request for another trip reads as
-  // nothing (this workspace outlives trips).
+  // nothing (this workspace outlives trips). It re-arms on each route change
+  // (#1087): a same-trip navigate keeps this workspace mounted.
   const deepLinkRef = useRef<{ tripId: string; dayIndex: number; stopId: string | null } | null>(null)
   useEffect(() => {
     if (routeParts(currentRoute())[2] !== 'timeline') return
@@ -780,8 +789,8 @@ export function TripWorkspace({ tripId, initialTab, onNavigate }: { tripId: stri
     const dayIndex = Number(dayRaw)
     if (!Number.isInteger(dayIndex) || dayIndex < 0) return
     deepLinkRef.current = { tripId, dayIndex, stopId: currentQuery().get('stop') }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- parse once on mount; tripId only stamps the guard
-  }, [])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- parse on mount and on each route change; tripId only stamps the guard
+  }, [route])
   useEffect(() => {
     const req = deepLinkRef.current
     if (!req || !trip) return

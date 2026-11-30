@@ -42,6 +42,16 @@ export function creatorClaimEmailRedirect(next: string, origin: string): string 
   return next === '/claim' ? `${origin}/claim` : undefined
 }
 
+/** The Trip workspace's identity for App's route-panel key (#1087). Switching
+ *  tabs inside one trip replaces the address with `/trip/<id>/<tab>`, so the
+ *  key must strip the tab and query to keep the workspace mounted. */
+export function tripPanelKey(route: string): string {
+  const path = route.split('?')[0].split('#')[0]
+  const [head, id] = path.split('/').filter(Boolean)
+  if (head === 'trip' && id) return `/trip/${id}`
+  return route
+}
+
 /** Every first segment the router resolves (`App.tsx`'s pre-switch gates and
  *  `switch`, including '' for the bare route). The legacy-hash bridge maps an
  *  old `#/seg/…` bookmark onto `/{seg}/…` when — and only when — the head is

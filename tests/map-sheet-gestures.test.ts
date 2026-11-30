@@ -30,8 +30,8 @@ import {
   type SheetGestureState,
 } from '../src/lib/mapSheetGesture'
 import {
-  KEYBOARD_HIDE_ATTR,
-  KEYBOARD_HIDE_SELECTOR,
+  TAB_HIDE_ATTR,
+  TAB_HIDE_SELECTOR,
   hideElementFromKeyboard,
   hideFromKeyboard,
   restoreElementForKeyboard,
@@ -334,12 +334,12 @@ describe('map layer keyboard hiding (#1088)', () => {
         setAttribute: (name, value) => { attrs.set(name, value) },
         removeAttribute: name => { attrs.delete(name) },
         hasAttribute: name => attrs.has(name),
-        matches: selector => selector === KEYBOARD_HIDE_SELECTOR && el.focusable,
+        matches: selector => selector === TAB_HIDE_SELECTOR && el.focusable,
         querySelectorAll: selector => {
           const out: FakeNode[] = []
           const walk = (nodes: FakeNode[]) => {
             for (const child of nodes) {
-              if (selector === KEYBOARD_HIDE_SELECTOR ? child.focusable : selector === `[${KEYBOARD_HIDE_ATTR}]` ? child.hasAttribute(KEYBOARD_HIDE_ATTR) : false) {
+              if (selector === TAB_HIDE_SELECTOR ? child.focusable : selector === `[${TAB_HIDE_ATTR}]` ? child.hasAttribute(TAB_HIDE_ATTR) : false) {
                 out.push(child)
               }
               walk(child.children)
@@ -384,15 +384,15 @@ describe('map layer keyboard hiding (#1088)', () => {
     expect(observedOptions).toEqual({ childList: true, subtree: true })
 
     // Plain button: stored as absence, now tabindex="-1".
-    expect(pinPlain.getAttribute(KEYBOARD_HIDE_ATTR)).toBe('__none__')
+    expect(pinPlain.getAttribute(TAB_HIDE_ATTR)).toBe('__none__')
     expect(pinPlain.getAttribute('tabindex')).toBe('-1')
     // Explicit tabindex="0": stored as "0", now tabindex="-1".
-    expect(pinZero.getAttribute(KEYBOARD_HIDE_ATTR)).toBe('0')
+    expect(pinZero.getAttribute(TAB_HIDE_ATTR)).toBe('0')
     expect(pinZero.getAttribute('tabindex')).toBe('-1')
-    expect(canvas.getAttribute(KEYBOARD_HIDE_ATTR)).toBe('0')
+    expect(canvas.getAttribute(TAB_HIDE_ATTR)).toBe('0')
     expect(canvas.getAttribute('tabindex')).toBe('-1')
     // Already tabindex="-1": excluded from modification.
-    expect(pinNegative.hasAttribute(KEYBOARD_HIDE_ATTR)).toBe(false)
+    expect(pinNegative.hasAttribute(TAB_HIDE_ATTR)).toBe(false)
     expect(pinNegative.getAttribute('tabindex')).toBe('-1')
     // Already-hidden element is skipped if queried again.
     expect(shouldHideElement(pinPlain)).toBe(false)
@@ -405,7 +405,7 @@ describe('map layer keyboard hiding (#1088)', () => {
     wrapper.children.push(lateContainer)
     observed.handler?.([{ addedNodes: [textNode, lateContainer] }])
 
-    expect(latePin.getAttribute(KEYBOARD_HIDE_ATTR)).toBe('2')
+    expect(latePin.getAttribute(TAB_HIDE_ATTR)).toBe('2')
     expect(latePin.getAttribute('tabindex')).toBe('-1')
 
     // Restore disconnects observer, removes aria-hidden, and restores tabindexes.
@@ -414,16 +414,16 @@ describe('map layer keyboard hiding (#1088)', () => {
     expect(frame.hasAttribute('aria-hidden')).toBe(false)
 
     expect(pinPlain.hasAttribute('tabindex')).toBe(false)
-    expect(pinPlain.hasAttribute(KEYBOARD_HIDE_ATTR)).toBe(false)
+    expect(pinPlain.hasAttribute(TAB_HIDE_ATTR)).toBe(false)
     expect(pinZero.getAttribute('tabindex')).toBe('0')
-    expect(pinZero.hasAttribute(KEYBOARD_HIDE_ATTR)).toBe(false)
+    expect(pinZero.hasAttribute(TAB_HIDE_ATTR)).toBe(false)
     expect(canvas.getAttribute('tabindex')).toBe('0')
-    expect(canvas.hasAttribute(KEYBOARD_HIDE_ATTR)).toBe(false)
+    expect(canvas.hasAttribute(TAB_HIDE_ATTR)).toBe(false)
     expect(latePin.getAttribute('tabindex')).toBe('2')
-    expect(latePin.hasAttribute(KEYBOARD_HIDE_ATTR)).toBe(false)
+    expect(latePin.hasAttribute(TAB_HIDE_ATTR)).toBe(false)
     // Pre-existing tabindex="-1" stays "-1".
     expect(pinNegative.getAttribute('tabindex')).toBe('-1')
-    expect(pinNegative.hasAttribute(KEYBOARD_HIDE_ATTR)).toBe(false)
+    expect(pinNegative.hasAttribute(TAB_HIDE_ATTR)).toBe(false)
 
     // Calling restoreElementForKeyboard on an unmarked element is a no-op.
     restoreElementForKeyboard(pinNegative)

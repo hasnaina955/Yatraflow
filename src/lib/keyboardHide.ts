@@ -5,10 +5,10 @@
 // we hide the map from keyboard and assistive tech only so touch panning and
 // pin taps on the visible strip continue to work.
 
-export const KEYBOARD_HIDE_SELECTOR =
+export const TAB_HIDE_SELECTOR =
   'button, a[href], input, select, textarea, summary, [tabindex], canvas'
 
-export const KEYBOARD_HIDE_ATTR = 'data-yf-kb-tabindex'
+export const TAB_HIDE_ATTR = 'data-yf-kb-tabindex'
 
 const NO_TABINDEX = '__none__'
 
@@ -32,7 +32,7 @@ export type KeyboardHideObserverFactory = (
 
 /** Return true when the element must leave the keyboard tab order. */
 export function shouldHideElement(el: KeyboardHideElement): boolean {
-  if (el.hasAttribute(KEYBOARD_HIDE_ATTR)) return false
+  if (el.hasAttribute(TAB_HIDE_ATTR)) return false
   return el.getAttribute('tabindex') !== '-1'
 }
 
@@ -40,21 +40,21 @@ export function shouldHideElement(el: KeyboardHideElement): boolean {
 export function hideElementFromKeyboard(el: KeyboardHideElement): boolean {
   if (!shouldHideElement(el)) return false
   const prev = el.getAttribute('tabindex')
-  el.setAttribute(KEYBOARD_HIDE_ATTR, prev === null ? NO_TABINDEX : prev)
+  el.setAttribute(TAB_HIDE_ATTR, prev === null ? NO_TABINDEX : prev)
   el.setAttribute('tabindex', '-1')
   return true
 }
 
 /** Restore an element's saved tabindex and remove the tracking attribute. */
 export function restoreElementForKeyboard(el: KeyboardHideElement): void {
-  if (!el.hasAttribute(KEYBOARD_HIDE_ATTR)) return
-  const prev = el.getAttribute(KEYBOARD_HIDE_ATTR)
+  if (!el.hasAttribute(TAB_HIDE_ATTR)) return
+  const prev = el.getAttribute(TAB_HIDE_ATTR)
   if (prev === null || prev === NO_TABINDEX) {
     el.removeAttribute('tabindex')
   } else {
     el.setAttribute('tabindex', prev)
   }
-  el.removeAttribute(KEYBOARD_HIDE_ATTR)
+  el.removeAttribute(TAB_HIDE_ATTR)
 }
 
 function isElementLike(node: unknown): node is KeyboardHideElement {
@@ -75,10 +75,10 @@ export function hideFromKeyboard(
   const hidden = new Set<KeyboardHideElement>()
 
   const hideMatches = (container: KeyboardHideElement, includeSelf: boolean) => {
-    if (includeSelf && container.matches?.(KEYBOARD_HIDE_SELECTOR)) {
+    if (includeSelf && container.matches?.(TAB_HIDE_SELECTOR)) {
       if (hideElementFromKeyboard(container)) hidden.add(container)
     }
-    for (const el of container.querySelectorAll?.(KEYBOARD_HIDE_SELECTOR) ?? []) {
+    for (const el of container.querySelectorAll?.(TAB_HIDE_SELECTOR) ?? []) {
       if (hideElementFromKeyboard(el)) hidden.add(el)
     }
   }
@@ -109,7 +109,7 @@ export function hideFromKeyboard(
     for (const el of hidden) {
       restoreElementForKeyboard(el)
     }
-    for (const el of root.querySelectorAll?.(`[${KEYBOARD_HIDE_ATTR}]`) ?? []) {
+    for (const el of root.querySelectorAll?.(`[${TAB_HIDE_ATTR}]`) ?? []) {
       restoreElementForKeyboard(el)
     }
     hidden.clear()

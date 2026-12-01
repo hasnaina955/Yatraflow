@@ -88,6 +88,7 @@ const AdminPage = lazy(() => import('./pages/AdminPage').then(m => ({ default: m
 const ClaimProfilePage = lazy(() => import('./pages/ClaimProfilePage').then(m => ({ default: m.ClaimProfilePage })))
 const DMCAPage = lazy(() => import('./pages/DMCAPage').then(m => ({ default: m.DMCAPage })))
 const FaqPage = lazy(() => import('./pages/FaqPage').then(m => ({ default: m.FaqPage })))
+const UpdatesPage = lazy(() => import('./pages/UpdatesPage').then(m => ({ default: m.UpdatesPage })))
 const HowItWorksPage = lazy(() => import('./pages/HowItWorksPage').then(m => ({ default: m.HowItWorksPage })))
 const AboutPage = lazy(() => import('./pages/AboutPage').then(m => ({ default: m.AboutPage })))
 // The creator pitch page is public, so a DM or comment reply links it directly.
@@ -724,6 +725,9 @@ export default function App() {
     page = <Suspense fallback={lazyRouteFallback}><FaqPage /></Suspense>
   } else if (parts[0] === 'how-it-works') {
     page = <Suspense fallback={lazyRouteFallback}><HowItWorksPage /></Suspense>
+  } else if (parts[0] === 'updates') {
+    // Static copy: it reads no store data, so it answers for signed-out visitors too.
+    page = <Suspense fallback={lazyRouteFallback}><UpdatesPage /></Suspense>
   } else if (parts[0] === 'dmca') {
     // A policy page answers for signed-out visitors too, so it sits pre-switch
     // beside share/join/invite rather than inside the signed-in switch.
@@ -1045,6 +1049,7 @@ export default function App() {
                 <h2 className="footer-group-title">Help</h2>
                 <ul className="footer-group-list">
                   <li><a className="footer-link" {...appLink('/faq')}>FAQ</a></li>
+                  <li><a className="footer-link" {...appLink('/updates')}>What’s new</a></li>
                   <li><a className="footer-link" href={feedbackHref()}>Send feedback</a></li>
                 </ul>
               </div>

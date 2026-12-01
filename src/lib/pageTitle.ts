@@ -14,6 +14,7 @@
 // the page that already has the record refines the title itself.
 
 import { FAQ_DESCRIPTION, FAQ_TITLE } from './faqContent'
+import { UPDATES_DESCRIPTION, UPDATES_TITLE } from './updatesContent'
 import { BRAND_LINE_MAIN, BRAND_LINE_SUPPORT, HOW_IT_WORKS_DESCRIPTION, HOW_IT_WORKS_TITLE } from './howItWorksContent'
 
 export const SITE = 'YatraFlow'
@@ -37,6 +38,7 @@ const STATIC: Record<string, string> = {
   invite: `Join a trip · ${SITE}`,
   share: `A shared trip · ${SITE}`,
   faq: FAQ_TITLE,
+  updates: UPDATES_TITLE,
   'how-it-works': HOW_IT_WORKS_TITLE,
 }
 
@@ -64,6 +66,7 @@ export const CREATORS_DESCRIPTION =
  *  the site description that index.html ships. */
 const DESCRIPTIONS: Record<string, string> = {
   faq: FAQ_DESCRIPTION,
+  updates: UPDATES_DESCRIPTION,
   'how-it-works': HOW_IT_WORKS_DESCRIPTION,
   about: ABOUT_DESCRIPTION,
   'for-creators': FOR_CREATORS_DESCRIPTION,

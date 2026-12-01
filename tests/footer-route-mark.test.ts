@@ -40,10 +40,11 @@ describe('footer route mark (P1)', () => {
     expect(footer).toContain('FAQ')
     expect(footer).toContain('appLink(\'/about\')')
     // The creator page is also an in-app route, so it renders through appLink
-    // and keeps a real path in href. Seven anchors: four internal routes, one
-    // feedback and two static calculator pages, the hub and Ladakh.
+    // and keeps a real path in href. Eight anchors: five internal routes (the
+    // What's new link to /updates included), one feedback and two static
+    // calculator pages, the hub and Ladakh.
     expect(footer).toContain("appLink('/for-creators')")
-    expect(footer.match(/<a\s/g)?.length).toBe(7)
+    expect(footer.match(/<a\s/g)?.length).toBe(8)
   })
 
   it('groups the links under one labelled footer nav, with a real heading on each group', () => {

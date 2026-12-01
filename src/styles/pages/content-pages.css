@@ -30,6 +30,20 @@
 }
 .faq-answer { margin: 0; max-width: 72ch; color: var(--text-2); font-size: 15px; line-height: 1.55; text-wrap: pretty; }
 
+/* ---------- What's new ---------- */
+.updates-releases { display: flex; flex-direction: column; gap: 12px; }
+.updates-item { padding: 16px 18px; }
+.updates-meta {
+  display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 6px;
+  color: var(--text-2); font-size: 13px; font-weight: 700;
+}
+.updates-title {
+  margin: 0 0 8px; color: var(--text); font-size: 17px; font-weight: 800;
+  line-height: 1.3; letter-spacing: -.01em;
+}
+.updates-bullets { margin: 0; padding-left: 20px; max-width: 72ch; color: var(--text-2); font-size: 15px; line-height: 1.55; }
+.updates-bullets li + li { margin-top: 4px; }
+
 /* ---------- How it works ---------- */
 .hiw-page { padding-top: 22px; padding-bottom: 32px; }
 .hiw-steps {

@@ -284,8 +284,9 @@ export function PhoneDrawer({
               <span>Notifications</span>
               {unread > 0 && (
                 <span className="drawer-item-trail">
-                  <span className="count-pill" aria-label={`${unread} unread`}>
-                    {unread > 99 ? '99+' : unread}
+                  <span className="count-pill">
+                    <span aria-hidden="true">{unread > 99 ? '99+' : unread}</span>
+                    <span className="sr-only">{`${unread} unread`}</span>
                   </span>
                 </span>
               )}
@@ -347,7 +348,7 @@ export function PhoneAccountPopover({
       return
     }
     wasOpen.current = true
-    popRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true })
+    popRef.current?.querySelector<HTMLElement>('.popover-item')?.focus({ preventScroll: true })
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault()
@@ -369,8 +370,8 @@ export function PhoneAccountPopover({
         ref={popRef}
         id="phone-account-popover"
         className={`profile-popover${open ? ' is-open' : ''}`}
-        role="menu"
-        aria-label="Account menu"
+        role="group"
+        aria-label="Account"
         aria-hidden={!open}
         inert={!open ? true : undefined}
       >
@@ -381,13 +382,12 @@ export function PhoneAccountPopover({
         <button
           type="button"
           className="popover-item"
-          role="menuitem"
           onClick={() => { onClose(); onNavigate('/profile') }}
         >
           <Settings size={18} aria-hidden="true" />
           <span>Profile &amp; settings</span>
         </button>
-        <a className="popover-item" role="menuitem" href={feedbackHref()} onClick={onClose}>
+        <a className="popover-item" href={feedbackHref()} onClick={onClose}>
           <MessageSquare size={18} aria-hidden="true" />
           <span>Send feedback</span>
         </a>
@@ -395,7 +395,6 @@ export function PhoneAccountPopover({
         <button
           type="button"
           className="popover-item popover-item--risk"
-          role="menuitem"
           onClick={() => { onClose(); onLogout() }}
         >
           <LogOut size={18} aria-hidden="true" />

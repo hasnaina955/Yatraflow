@@ -1,59 +1,14 @@
 /* ============ Universal Add (#1064) ============
    Owner of the ua-* family: src/components/UniversalAdd.tsx. One control, two
-   skins: the native centre slot of .bottom-nav, and the phone web pill.
+   skins: the detached Add button beside the .bottom-nav tab pill (ua-opt3), and
+   the phone web pill (ua-pill).
    Motion is tokens only, and every token reads 0ms under reduced motion
    (tokens.css), so each change below is instant there. The reduced-motion
    block at the end also drops the keyframes, so nothing waits on them.
    Hidden is opacity plus pointer-events, never display or visibility: a dialog
    that focused the button before it opened must be able to focus it again. */
 
-/* ---- the native centre slot ---- */
-/* BottomNav adds one column for the slot, third from the start. The slot column
-   is wider because its caption is the longest text in the bar ("Add expense"
-   is 70px at 11px). */
-.bottom-nav[data-centre='true'] { grid-template-columns: 1fr 1fr 1.5fr 1fr 1fr; }
-.bottom-nav[data-centre='true'] .bottom-nav-item { min-width: 0; }
-.bottom-nav[data-centre='true'] .bottom-nav-label {
-  max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-
-.ua-slot {
-  position: relative;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  transition: opacity var(--motion-fast) var(--ease-paper);
-}
-/* The raised disc sits mostly above the bar: its lower 14px sit in the bar's
-   58px row, which leaves the caption under it a full 44px target. */
-.ua-fab {
-  position: absolute;
-  left: calc(50% - 26px);
-  top: -38px;
-  width: 52px;
-  height: 52px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 3px solid var(--app-bar, var(--pw-card));
-  border-radius: 50%;
-  background: var(--pw-sea-700);
-  color: var(--pw-on-sea);
-  box-shadow: var(--glow-sea);
-  cursor: pointer;
-  transition: transform var(--motion-instant) var(--ease-paper), background-color var(--motion-fast) var(--ease-paper);
-}
-html[data-theme='dark'] .ua-fab { border-color: var(--app-bar-dark, var(--pw-card)); }
-.ua-fab:active:not(:disabled) { transform: scale(.96); }
-.ua-fab:disabled {
-  background: var(--pw-sunken);
-  color: var(--text-3);
-  box-shadow: none;
-  cursor: default;
-}
-.ua-fab:focus-visible, .ua-caption:focus-visible { outline: 2px solid var(--teal-deep); outline-offset: 2px; }
+.ua-caption:focus-visible { outline: 2px solid var(--teal-deep); outline-offset: 2px; }
 .ua-caption {
   width: 100%;
   min-width: 0;
@@ -79,7 +34,6 @@ button.ua-caption { cursor: pointer; }
   transition: width var(--motion-med) var(--ease-paper);
 }
 .ua-caption-chev { flex: none; }
-.ua-slot[data-state='hidden'] { opacity: 0; pointer-events: none; }
 
 /* ---- the phone web pill ---- */
 .ua-pill {
@@ -214,7 +168,7 @@ button.ua-caption { cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) {
   .ua-menu, .ua-label-in, .ua-label-out { animation: none; }
-  .ua-slot, .ua-fab, .ua-pill, .ua-pill-main, .ua-pill-more, .ua-pill-label, .ua-caption-label, .ua-menu-item, .ua-opt3, .ua-opt3-main, .ua-opt3-label, .ua-opt3-more { transition: none; }
+  .ua-pill, .ua-pill-main, .ua-pill-more, .ua-pill-label, .ua-caption-label, .ua-menu-item, .ua-opt3, .ua-opt3-main, .ua-opt3-label, .ua-opt3-more { transition: none; }
 }
 
 /* ---- Option 3 detached Add control ---- */
@@ -339,4 +293,25 @@ button.ua-caption { cursor: pointer; }
 .ua-opt3-more:focus-visible {
   outline: 2px solid var(--pw-on-sea);
   outline-offset: -4px;
+}
+
+/* Narrow phones (360px and under): the extended Add collapses to the round
+   icon-only button. The label stays in the DOM at zero width, so the button
+   keeps its full accessible name; the menu chevron is removed from view. */
+@media (max-width: 360px) {
+  .ua-opt3[data-extended='true'] {
+    width: 56px;
+    border-radius: 50%;
+  }
+  .ua-opt3[data-extended='true'] .ua-opt3-main {
+    padding: 0;
+    gap: 0;
+  }
+  .ua-opt3[data-extended='true'] .ua-opt3-label {
+    width: 0;
+    opacity: 0;
+  }
+  .ua-opt3[data-extended='true'] .ua-opt3-more {
+    display: none;
+  }
 }

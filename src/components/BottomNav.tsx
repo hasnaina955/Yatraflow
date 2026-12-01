@@ -8,18 +8,18 @@
 //
 // Four destinations for everyone: Home, My trips, Explore and Profile. A
 // creator reaches Creator hub from a row at the top of Profile, so the bottom
-// bar stays five columns with the universal Add slot in the centre.
+// bar keeps four tabs. The universal Add control sits beside the tab pill.
 //
 // Row 27a: App.tsx mounts it when showTabBar() says so (src/lib/phoneChrome.ts):
 // signed in, in the native shell or on the website at phone width. Desktop web
 // keeps the pill nav. Both skins step aside (`hide`) for the full-screen Map,
 // a sheet or dialog, and the keyboard. It hides with opacity, transform and
 // pointer-events only, never display or inert: a dialog that focused the Add
-// button in the centre slot must be able to focus it again on close.
+// button must be able to focus it again on close.
 //
-// #1064: the centre slot. Between My trips and Explore sits the universal Add
-// control (UniversalAdd), passed in as `centre`. It is not a destination, so it
-// stays out of navDestinations() and areaOf(); `data-centre` adds its column.
+// #1064: the Add control. The universal Add control (UniversalAdd), passed in
+// as `centre`, is a separate button next to the tab pill, not a tab. It is not
+// a destination, so it stays out of navDestinations() and areaOf().
 //
 // It is NOT an overlay: it does not join App.tsx's registerAndroidBack
 // overlay-close contract, because closing "nothing" is the right answer for

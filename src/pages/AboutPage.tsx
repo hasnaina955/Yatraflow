@@ -238,10 +238,6 @@ export function AboutPage() {
                 Tourism boards, gear makers, stay networks and travel brands get a transparent window into who plans real trips.
                 Route coverage, forks and structured portfolios back it, not surface impressions.
               </AboutCard>
-              <AboutCard icon={Wallet} title="Direct creator tools come only after the payout infrastructure is final.">
-                Compliance and payouts are not ready, so nothing here promises income today.
-                Once they are ready, a creator's YatraFlow storefront can carry paid plans.
-              </AboutCard>
             </div>
           </div>
         </div>

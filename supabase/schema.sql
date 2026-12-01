@@ -1552,6 +1552,38 @@ $$;
 revoke execute on function public.get_public_trip(text) from public, anon;
 grant execute on function public.get_public_trip(text) to anon, authenticated;
 
+-- #1103: the seller flag for the public page. Same body as
+-- migrations/20261201a_public_trip_seller_flag.sql, in plpgsql. The seller allowlist from
+-- 20261201_yatraflow_only_seller.sql is not mirrored in this file yet. plpgsql resolves
+-- seller_is_approved when the function runs, so this file still loads.
+drop function if exists public.get_public_seller_approved(text);
+create or replace function public.get_public_seller_approved(p_pub_id text)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_pub public.published_itineraries;
+begin
+  select * into v_pub from public.published_itineraries
+    where id = p_pub_id limit 1;
+  if not found then
+    return null;
+  end if;
+  if not public.publication_is_listed(v_pub.id) then
+    return null;
+  end if;
+  if coalesce(v_pub.premium_price_inr, 0) < 1 then
+    return null;
+  end if;
+  return public.seller_is_approved(v_pub.creator_id);
+end;
+$$;
+revoke execute on function public.get_public_seller_approved(text) from public, anon;
+grant execute on function public.get_public_seller_approved(text) to anon, authenticated;
+
 -- ============================================================
 -- join_trip(p_code): the server path for joining a trip.
 --

@@ -212,11 +212,14 @@ describe('native home live trip', () => {
     expect(home).toContain('formatHM(next.plannedTime, timeFormat)')
   })
 
-  it('formats unread badges and places them on Profile', () => {
+  it('formats unread counts and moves the indicator to the menu button and drawer', () => {
     expect(badgeText(0)).toBeNull()
     expect(badgeText(3)).toBe('3')
     expect(badgeText(12)).toBe('9+')
     const nav = readFileSync('src/components/BottomNav.tsx', 'utf8').replace(/\r\n/g, '\n')
-    expect(nav).toContain("to === '/profile' && badge && <span className=\"bottom-nav-badge\"")
+    const chrome = readFileSync('src/components/PhoneChrome.tsx', 'utf8').replace(/\r\n/g, '\n')
+    expect(nav).not.toContain('bottom-nav-badge')
+    expect(chrome).toContain('className="unread-dot"')
+    expect(chrome).toContain('className="count-pill"')
   })
 })

@@ -105,6 +105,8 @@ export function UniversalAdd({ variant, route, signedIn, appOverlay, onNavigate,
   })
   const primary = ctx.primary
   const hasMenu = ctx.menu.length > 1
+  const isTripPage = tripIdOfRoute(route) !== null
+  const extended = variant === 'nav' && isTripPage && ctx.state === 'ready' && !!primary
   const mapFab = variant === 'pill' && !!scope?.mapFullscreen
 
   const pillRef = useRef<HTMLDivElement>(null)
@@ -170,10 +172,10 @@ export function UniversalAdd({ variant, route, signedIn, appOverlay, onNavigate,
   const closeMenu = useCallback((refocus: boolean) => {
     setMenuOpen(false)
     if (refocus) {
-      const target = openerRef.current === moreRef.current && compact ? mainRef.current : (openerRef.current ?? mainRef.current)
+      const target = openerRef.current === moreRef.current && (!extended || compact) ? mainRef.current : (openerRef.current ?? mainRef.current)
       target?.focus({ preventScroll: true })
     }
-  }, [compact, setMenuOpen])
+  }, [compact, extended, setMenuOpen])
   const openMenu = useCallback((opener: HTMLButtonElement | null) => {
     if (!hasMenu) return
     openerRef.current = opener
@@ -188,14 +190,12 @@ export function UniversalAdd({ variant, route, signedIn, appOverlay, onNavigate,
   useLayoutEffect(() => {
     if (!menuOpen) return
     const place = () => {
-      const anchor = (variant === 'nav' ? mainRef.current : mainRef.current?.parentElement) ?? null
+      const anchor = mainRef.current?.parentElement ?? mainRef.current ?? null
       const menu = menuRef.current
       if (!anchor || !menu) return
       const r = anchor.getBoundingClientRect()
       const w = menu.offsetWidth
-      const left = variant === 'nav'
-        ? Math.min(Math.max(8, r.left + r.width / 2 - w / 2), window.innerWidth - w - 8)
-        : Math.max(8, r.right - w)
+      const left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8))
       menu.style.setProperty('--ua-menu-left', `${left}px`)
       menu.style.setProperty('--ua-menu-bottom', `${window.innerHeight - r.top + MENU_GAP}px`)
     }
@@ -293,9 +293,13 @@ export function UniversalAdd({ variant, route, signedIn, appOverlay, onNavigate,
     const pill = pillRef.current
     if (!mapFab) {
       pill?.style.removeProperty('--ua-map-bottom')
+      document.documentElement.style.removeProperty('--phone-fab-clearance')
       return
     }
-    if (hidden) return
+    if (hidden) {
+      document.documentElement.style.removeProperty('--phone-fab-clearance')
+      return
+    }
     let ro: ResizeObserver | null = null
     let wsMo: MutationObserver | null = null
     let hostMo: MutationObserver | null = null
@@ -328,12 +332,15 @@ export function UniversalAdd({ variant, route, signedIn, appOverlay, onNavigate,
       }
       if (!sheet) {
         node.style.removeProperty('--ua-map-bottom')
+        document.documentElement.style.removeProperty('--phone-fab-clearance')
         return
       }
       const handle = sheet.querySelector<HTMLElement>('.mv2-sheet-handle') ?? sheet
       const rect = handle.getBoundingClientRect()
       if (rect.height === 0 && rect.top === 0) return
-      node.style.setProperty('--ua-map-bottom', `${mapFabBottom(window.innerHeight, rect.top)}px`)
+      const fabBottom = mapFabBottom(window.innerHeight, rect.top)
+      node.style.setProperty('--ua-map-bottom', `${fabBottom}px`)
+      document.documentElement.style.setProperty('--phone-fab-clearance', `${fabBottom + 56 + 12}px`)
     }
     measure()
     const host = document.querySelector('.yf-workspace')
@@ -356,6 +363,7 @@ export function UniversalAdd({ variant, route, signedIn, appOverlay, onNavigate,
       observedSheet?.removeEventListener('transitionend', measure)
       window.removeEventListener('resize', measure)
       window.visualViewport?.removeEventListener('resize', measure)
+      document.documentElement.style.removeProperty('--phone-fab-clearance')
     }
   }, [mapFab, hidden])
   useEffect(() => {
@@ -390,26 +398,42 @@ export function UniversalAdd({ variant, route, signedIn, appOverlay, onNavigate,
 
   if (variant === 'nav') {
     return (
-      <div className="ua-slot" data-state={state} aria-hidden={hidden || undefined}>
-        <button ref={mainRef} type="button" className="ua-fab"
+      <div
+        className="ua-opt3"
+        data-state={state}
+        data-extended={extended ? 'true' : undefined}
+        aria-hidden={hidden || undefined}
+      >
+        <button
+          ref={mainRef}
+          type="button"
+          className="ua-opt3-main"
           disabled={ctx.state === 'none'}
           tabIndex={hidden ? -1 : undefined}
-          aria-label={primary ? primary.label : 'Add (nothing to add on this screen)'}
-          onClick={onMainClick} {...pressHandlers}>
-          <Plus size={26} strokeWidth={2.4} aria-hidden />
+          aria-label={!extended ? (primary ? primary.label : 'Add (nothing to add on this screen)') : undefined}
+          aria-haspopup={!extended && hasMenu ? 'menu' : undefined}
+          aria-expanded={!extended && hasMenu ? menuOpen : undefined}
+          aria-controls={!extended && hasMenu && menuOpen ? menuId : undefined}
+          onClick={onMainClick}
+          {...pressHandlers}
+        >
+          <Plus size={extended ? 20 : 24} strokeWidth={2.4} aria-hidden />
+          <AddLabel className="ua-opt3-label" text={extended && primary ? primary.label : ''} />
         </button>
-        {primary && (hasMenu ? (
-          <button ref={moreRef} type="button" className="ua-caption"
-            tabIndex={hidden ? -1 : undefined}
-            aria-haspopup="menu" aria-expanded={menuOpen} aria-controls={menuOpen ? menuId : undefined}
-            aria-label="More ways to add"
-            onClick={() => { if (menuOpen) closeMenu(true); else openMenu(moreRef.current) }}>
-            <AddLabel className="ua-caption-label" text={primary.label} lines />
-            <ChevronUp size={12} strokeWidth={2.6} aria-hidden className="ua-caption-chev" />
-          </button>
-        ) : (
-          <span className="ua-caption" aria-hidden="true"><AddLabel className="ua-caption-label" text={primary.label} lines /></span>
-        ))}
+        <button
+          ref={moreRef}
+          type="button"
+          className="ua-opt3-more"
+          tabIndex={hidden || !extended || !hasMenu ? -1 : undefined}
+          aria-hidden={!extended || !hasMenu || undefined}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          aria-controls={menuOpen ? menuId : undefined}
+          aria-label="More ways to add"
+          onClick={() => { if (menuOpen) closeMenu(true); else openMenu(moreRef.current) }}
+        >
+          <ChevronUp size={16} strokeWidth={2.6} aria-hidden />
+        </button>
         {menu}
       </div>
     )

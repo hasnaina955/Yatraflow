@@ -67,7 +67,7 @@ describe('bottom navigation is the phone primary nav (shell and phone web)', () 
     // Row 27a: signed in, native shell or phone web. #1064: the centre slot
     // carries the universal Add control.
     expect(app).toContain('const tabBar = showTabBar({ native: isNative, phoneWidth: phoneWeb, signedIn: !!me })')
-    expect(app).toContain('{tabBar && <BottomNav route={route} onNavigate={navigate} unread={unread} centre={addSlot} web={!isNative} hide={barHide} />}')
+    expect(app).toContain('{tabBar && <BottomNav route={route} onNavigate={navigate} unread={unread} centre={addSlot} web={!isNative} hide={barHide} noFade={noBarFade} />}')
     // The web pill draws only the round Add on the full-screen phone Map.
     expect(app).toContain('<UniversalAdd variant="pill" mapOnly')
   })
@@ -107,27 +107,21 @@ describe('bottom navigation is the phone primary nav (shell and phone web)', () 
     expect(app.slice(elementEnd, elementEnd + 40)).toMatch(/<\/footer>\s*\)/)
   })
 
-  it('gates the hamburger and its tray identically — no dead control in the shell', () => {
+  it('gates the hamburger, card drawer and fallback tray identically — no dead control in the shell', () => {
     expect(css).toContain('html.native-shell .nav-links { display: none; }')
-    // The tray renders only on the web (`mobileNav && !isNative`); the button
-    // must carry the same platform gate. Until the 2026-09-22 APK audit it did
-    // not: the signed-out shell (landing/auth keep the topnav) showed a menu
-    // button whose tap toggled state that rendered nothing.
-    expect(app).toContain('{mobileNav && !isNative && (')
-    expect(app).toMatch(/\{!isNative && !trayEmpty && \(\s*<button\s+className="mobile-nav-btn"/)
-    // Row 27a: with the bottom tab bar on, the tray drops what the bar holds,
-    // and an empty tray takes its button with it.
-    expect(app).toContain('const trayEmpty = tabBar && !me?.profile.isCreator')
-    const trayAt27a = app.indexOf('<div className="mobile-menu"')
-    const tray27a = app.slice(trayAt27a, app.indexOf('<OfflineBanner', trayAt27a))
-    expect(tray27a).toContain('{me && !tabBar && <>')
-    expect(tray27a).toMatch(/\{!tabBar && <a className=\{`nav-link \$\{route === '\/explore'/)
-    expect(tray27a).toMatch(/\{me && !tabBar && <a className=\{`nav-link \$\{route === '\/profile'/)
-    expect(tray27a).toMatch(/\{me\?\.profile\.isCreator && <a className=\{`nav-link \$\{route === '\/creator-hub'/)
-    // the tray keeps every destination the pill carried
-    // Routes are paths now (#426 slice 2): the tray's appLink destinations.
+    // Signed-in phone web gets the card drawer; signed-out/tablet web keeps
+    // the fallback tray; native shell renders neither.
+    expect(app).toContain('{mobileNav && !isNative && !showPhoneChrome && (')
+    expect(app).toContain('{showPhoneChrome && me && (')
+    expect(app).toMatch(/\{!isNative && \(\s*<button\s+className="mobile-nav-btn"/)
+    const drawer = source('src/components/PhoneChrome.tsx')
+    expect(drawer).toContain('My trips')
+    expect(drawer).toContain('Plan a trip')
+    expect(drawer).toContain('Explore')
+    expect(drawer).toContain('Creator hub')
+    // the tray and drawer keep every destination reachable
     for (const dest of ['/trips', '/new', '/explore', '/creator-hub', '/profile']) {
-      expect(appResolved, `${dest} must stay reachable`).toContain(dest)
+      expect(appResolved + drawer, `${dest} must stay reachable`).toContain(dest)
     }
   })
 
@@ -207,15 +201,15 @@ describe('bottom chrome offset', () => {
     // which only applies while that bar is in the DOM and not stepped aside for
     // the Map. A fifth (or a reordering) would let a shell value leak out.
     const defs = [...css.matchAll(/--shell-nav-h:\s*([^;]+);/g)].map(m => m[1].trim())
-    expect(defs, 'web default 0px, shell 58px, shell Map 0px, web bar 58px').toEqual(['0px', '58px', '0px', '58px'])
-    expect(rules(css, 'html.native-shell').join('\n')).toContain('--shell-nav-h: 58px;')
-    expect(css).toContain("html:has(.bottom-nav[data-web='true']:not([data-hide='map'])) { --shell-nav-h: 58px; }")
+    expect(defs, 'web default 0px, shell 88px, shell Map 0px, web bar 88px').toEqual(['0px', '88px', '0px', '88px'])
+    expect(rules(css, 'html.native-shell').join('\n')).toContain('--shell-nav-h: 88px;')
+    expect(css).toContain("html:has(.bottom-nav[data-web='true']:not([data-hide='map'])) {\n  --shell-nav-h: 88px;")
     expect(css).toContain('--bottom-ui-offset: calc(var(--shell-nav-h) + var(--safe-bottom));')
   })
 
   const lifted: Array<[string, string]> = [
     ['.app-shell', 'padding-bottom: var(--bottom-ui-offset)'],
-    ['.toast-zone', 'bottom: calc(18px + var(--bottom-ui-offset) + var(--dock-h))'],
+    ['.toast-zone', 'bottom: calc(18px + max(var(--bottom-ui-offset), var(--phone-fab-clearance)) + var(--dock-h))'],
     ['.ai-fab', 'bottom: calc(18px + var(--bottom-ui-offset))'],
     ['.bench-dock', 'bottom: calc(12px + var(--bottom-ui-offset))'],
     ['.ts-savebar', 'padding: 8px 0 calc(8px + var(--bottom-ui-offset))'],
@@ -235,10 +229,10 @@ describe('bottom chrome offset', () => {
     }
   })
 
-  it('sizes the nav itself to exactly one offset', () => {
+  it('sizes the nav itself to the safe area and the nav glass rung', () => {
     const nav = rules(css, '.bottom-nav').join('\n')
-    expect(nav).toContain('height: calc(var(--shell-nav-h) + var(--safe-bottom))')
-    expect(nav).toContain('padding-bottom: var(--safe-bottom)')
+    const wrap = rules(css, '.bar-opt3-wrap').join('\n')
+    expect(wrap).toContain('padding: 16px 14px calc(16px + var(--safe-bottom))')
     expect(nav).toContain('z-index: var(--z-nav-glass)')
   })
 })

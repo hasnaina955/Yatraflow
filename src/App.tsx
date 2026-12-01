@@ -19,6 +19,7 @@ import { requestTripJoin } from './lib/joinRequests'
 import { authNext } from './lib/authNext'
 import { Avatar, BrandMark, ToastZone, useClickOutside, toast, usePhoneWidth } from './components/ui'
 import { BottomNav } from './components/BottomNav'
+import { PhoneAccountPopover, PhoneDrawer, PhoneTopHeader } from './components/PhoneChrome'
 import { UniversalAdd } from './components/UniversalAdd'
 import { OfflineBanner } from './components/OfflineBanner'
 import { UpdateNotice } from './components/UpdateNotice'
@@ -349,6 +350,10 @@ export default function App() {
   // same bottom tab bar as native, with the universal Add in its centre slot.
   // Desktop web gets neither.
   const phoneWeb = usePhoneWidth() && !isNative
+  const showPhoneChrome = phoneWeb && !!me
+  const [phoneScrolled, setPhoneScrolled] = useState(false)
+  const mobileNavBtnRef = useRef<HTMLButtonElement>(null)
+  const phoneAvatarBtnRef = useRef<HTMLButtonElement>(null)
   const addSnapshot = useAddSnapshot()
   const bodyLocked = useBodyLocked()
   const keyboardUp = useKeyboardUp()
@@ -387,6 +392,17 @@ export default function App() {
       if (!isReplacingRoute()) window.scrollTo({ top: 0, behavior: scrollBehavior() })
     })
   }, [route])
+
+  useEffect(() => {
+    if (!showPhoneChrome) return
+    const read = () => setPhoneScrolled(window.scrollY > 18)
+    const frame = requestAnimationFrame(read)
+    window.addEventListener('scroll', read, { passive: true })
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', read)
+    }
+  }, [showPhoneChrome, route])
 
   // Boot the store once: subscribes to Supabase auth changes and hydrates the
   // session's data into the cache. Without this, `me` stays null forever and
@@ -512,11 +528,14 @@ export default function App() {
   const prevNotifOpen = useRef(false)
   const prevMenuOpen = useRef(false)
   useEffect(() => {
-    if (prevNotifOpen.current && !notifOpen) { notifRef.current?.focus({ preventScroll: true }); setNotifShowAll(false) }
+    if (prevNotifOpen.current && !notifOpen) {
+      ;(notifRef.current ?? mobileNavBtnRef.current)?.focus({ preventScroll: true })
+      setNotifShowAll(false)
+    }
     prevNotifOpen.current = notifOpen
-    if (prevMenuOpen.current && !menuOpen) menuRef.current?.focus({ preventScroll: true })
+    if (prevMenuOpen.current && !menuOpen && !showPhoneChrome) menuRef.current?.focus({ preventScroll: true })
     prevMenuOpen.current = menuOpen
-  }, [notifOpen, menuOpen, notifRef, menuRef])
+  }, [notifOpen, menuOpen, notifRef, menuRef, showPhoneChrome])
 
   // Escape closes any open popover (UI audit F-10) - outside-click alone
   // leaves keyboard users stranded.
@@ -666,34 +685,41 @@ export default function App() {
   const notifs = notificationPanel.rows
   const unread = notifs.filter(n => !n.read).length
   function retryNotifications() { void resumeSync() }
+  const notifPopover = me && notifOpen ? createPortal(
+    <div
+      className="notif-pop popover"
+      id="notif-pop"
+      ref={notifPopRef}
+      tabIndex={-1}
+      data-phone-notif={showPhoneChrome ? 'true' : undefined}
+      style={{ top: notifPos.top, right: notifPos.right }}
+    >
+      <div className="row-between" style={{ padding: '10px 14px', borderBottom: '1px solid var(--line)' }}>
+        <b>Notifications</b>
+        {unread > 0 && <button className="btn btn-ghost btn-sm" onClick={() => markAllNotificationsRead(me.id)}>Mark all read</button>}
+      </div>
+      <NotificationPanelContent
+        model={notificationPanel}
+        showAll={notifShowAll}
+        onRetry={retryNotifications}
+        onOpenTrip={tripId => { setNotifOpen(false); navigate(`/trip/${tripId}`) }}
+      />
+      {/* #84: the old panel truncated at 12 with no recovery path.
+          Honest count + in-place expansion; the list is already
+          fully loaded in the store, so this is pure disclosure. */}
+      {notifs.length > 12 && (
+        <button className="notif-showall" onClick={() => setNotifShowAll(v => !v)}>
+          {notifShowAll ? 'Show recent only' : `Show all ${notifs.length} notifications`}
+        </button>
+      )}
+    </div>,
+    document.body,
+  ) : null
   const notificationBell = me ? (
     <div style={{ position: 'relative' }} ref={notifRef}>
       <button className="icon-btn" onClick={() => { syncNotifPos(); setNotifOpen(o => !o) }} aria-label={`Notifications (${unread} unread)`} aria-expanded={notifOpen} aria-controls="notif-pop">
         <Bell size={18} aria-hidden />{unread > 0 && <span className="notif-badge">{unread}</span>}
       </button>
-      {notifOpen && createPortal(
-        <div className="notif-pop popover" id="notif-pop" ref={notifPopRef} tabIndex={-1} style={{ top: notifPos.top, right: notifPos.right }}>
-          <div className="row-between" style={{ padding: '10px 14px', borderBottom: '1px solid var(--line)' }}>
-            <b>Notifications</b>
-            {unread > 0 && <button className="btn btn-ghost btn-sm" onClick={() => markAllNotificationsRead(me.id)}>Mark all read</button>}
-          </div>
-          <NotificationPanelContent
-            model={notificationPanel}
-            showAll={notifShowAll}
-            onRetry={retryNotifications}
-            onOpenTrip={tripId => { setNotifOpen(false); navigate(`/trip/${tripId}`) }}
-          />
-          {/* #84: the old panel truncated at 12 with no recovery path.
-              Honest count + in-place expansion; the list is already
-              fully loaded in the store, so this is pure disclosure. */}
-          {notifs.length > 12 && (
-            <button className="notif-showall" onClick={() => setNotifShowAll(v => !v)}>
-              {notifShowAll ? 'Show recent only' : `Show all ${notifs.length} notifications`}
-            </button>
-          )}
-        </div>,
-        document.body
-      )}
     </div>
   ) : null
 
@@ -837,9 +863,7 @@ export default function App() {
   // Map's round Add instead. The web menu tray hides it too, as it hid the old pill.
   const mapFullscreen = (phoneWeb || isNative) && !!tripScopeOf(addSnapshot, tripIdOfRoute(route))?.mapFullscreen
   const tabBar = showTabBar({ native: isNative, phoneWidth: phoneWeb, signedIn: !!me })
-  // Row 27a: with the bar on, the tray holds only Creator hub. With no hub,
-  // the tray is empty, so the menu button hides too (no dead control).
-  const trayEmpty = tabBar && !me?.profile.isCreator
+  const noBarFade = (parts[0] === 'trip' && parts[2] === 'map') || (bareRoute && !isNative) || parts[0] === 'pub'
   const barHide = tabBarHide({ native: isNative, mapFullscreen, overlayOpen: bodyLocked || mobileNav, keyboardOpen: keyboardUp })
   const addSlot = <UniversalAdd variant="nav" route={route} signedIn onNavigate={navigate} appOverlay={notifOpen || menuOpen || mobileNav || mapFullscreen} />
 
@@ -885,7 +909,24 @@ export default function App() {
           creator hub, logout) relocate to the Profile page, reachable from the
           bottom nav. Signed-out users (login entry) and the web keep it. */}
       {(!isNative || !me) && (
-      <nav className="topnav" aria-label="Site header">
+      <nav
+        className="topnav"
+        aria-label="Site header"
+        data-phone-chrome={showPhoneChrome ? 'true' : undefined}
+        data-scrolled={showPhoneChrome && phoneScrolled ? 'true' : undefined}
+      >
+        {showPhoneChrome && me ? (
+          <PhoneTopHeader
+            me={me}
+            unread={unread}
+            drawerOpen={mobileNav}
+            popoverOpen={menuOpen}
+            onToggleDrawer={() => { setMenuOpen(false); setMobileNav(o => !o) }}
+            onTogglePopover={() => { setMobileNav(false); setMenuOpen(o => !o) }}
+            menuBtnRef={mobileNavBtnRef}
+            avatarBtnRef={phoneAvatarBtnRef}
+          />
+        ) : (
         <div className="container topnav-inner">
           <a className="brand" {...appLink('/')} aria-label="YatraFlow home">
             <BrandMark size={32} />
@@ -919,7 +960,7 @@ export default function App() {
             {/* Web-only, like its tray below (`mobileNav && !isNative`): the
                 signed-out shell keeps the topnav, and an ungated button there
                 toggles state that renders nothing — a dead control. */}
-            {!isNative && !trayEmpty && (
+            {!isNative && (
               <button
                 className="mobile-nav-btn"
                 onClick={() => setMobileNav(o => !o)}
@@ -969,10 +1010,43 @@ export default function App() {
           )}
         </div>
       </div>
+        )}
       </nav>
       )}
 
-      {mobileNav && !isNative && (
+      {showPhoneChrome && me && (
+        <>
+          <PhoneDrawer
+            open={mobileNav}
+            route={route}
+            me={me}
+            unread={unread}
+            dark={dark}
+            onClose={() => setMobileNav(false)}
+            onNavigate={navigate}
+            onOpenNotifications={() => {
+              setMobileNav(false)
+              setNotifPos({ top: 54, right: 12 })
+              setNotifOpen(true)
+            }}
+            onToggleTheme={toggleTheme}
+            onLogout={() => { logout(); setMobileNav(false); navigate('/') }}
+            returnFocusRef={mobileNavBtnRef}
+          />
+          <PhoneAccountPopover
+            open={menuOpen}
+            me={me}
+            onClose={() => setMenuOpen(false)}
+            onNavigate={navigate}
+            onLogout={() => { logout(); setMenuOpen(false); navigate('/') }}
+            returnFocusRef={phoneAvatarBtnRef}
+          />
+        </>
+      )}
+
+      {notifPopover}
+
+      {mobileNav && !isNative && !showPhoneChrome && (
         <div className="mobile-menu" id="mobile-menu" onClick={() => setMobileNav(false)}>
           {/* The hamburger tray is where Log in lives at the narrowest widths:
               the reflow rung (≤350px) hides the chrome pair from .nav-right so
@@ -1072,7 +1146,7 @@ export default function App() {
           tabs, with Creator hub and relocated controls on Profile.
           A plain bar, not an overlay: registerAndroidBack above still closes
           only the real overlays, so back walks history while this is mounted. */}
-      {tabBar && <BottomNav route={route} onNavigate={navigate} unread={unread} centre={addSlot} web={!isNative} hide={barHide} />}
+      {tabBar && <BottomNav route={route} onNavigate={navigate} unread={unread} centre={addSlot} web={!isNative} hide={barHide} noFade={noBarFade} />}
       {/* #1064 / row 27a: on the full-screen Map (phone web and the native shell)
           the bar steps aside, and the same control floats as the 56px round Add.
           It draws nothing on any other screen (mapOnly). Signed out, nothing is drawn. */}

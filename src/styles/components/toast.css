@@ -9,7 +9,7 @@
    The dark rules sit after .ok and .err on purpose: the neutral dark rule has
    the same specificity as the semantic ones, so it must not win. */
 
-.toast-zone { position: fixed; bottom: calc(18px + var(--bottom-ui-offset) + var(--dock-h)); left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: var(--z-toast); pointer-events: none; padding: 0 14px; }
+.toast-zone { position: fixed; bottom: calc(18px + max(var(--bottom-ui-offset), var(--phone-fab-clearance)) + var(--dock-h)); left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: var(--z-toast); pointer-events: none; padding: 0 14px; }
 
 /* The entrance rises 8px and fades. The 3px overshoot is a bounded second
    translate in these keyframes, not a bounce on the pill: the settle easing is

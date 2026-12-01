@@ -104,61 +104,37 @@ html.native-shell .nav-links { display: none; }
    scroll-padding-bottom lives on the global `html` rule — the token already
    resolves correctly there, so it needs no shell-only copy. */
 html.native-shell {
-  --shell-nav-h: 58px;
+  --shell-nav-h: 88px;
+  --phone-fab-clearance: var(--bottom-ui-offset);
 }
-/* Row 27a: on the native full-screen Map the bar steps aside (data-hide='map'),
+/* On the native full-screen Map the bar steps aside (data-hide='map'),
    so the offset drops back to the safe area, as the web rule below does. */
-html.native-shell:has(.bottom-nav[data-hide='map']) { --shell-nav-h: 0px; }
+html.native-shell:has(.bottom-nav[data-hide='map']) { --shell-nav-h: 0px; --phone-fab-clearance: 0px; }
 
 .bottom-nav {
   position: fixed; left: 0; right: 0; bottom: 0;
-  /* 58px of row + the gesture bar. box-sizing is border-box, so padding-bottom
-     would otherwise eat into the row — 24px on an Android 15 gesture inset
-     leaves 34px, under the 48px floor. Add it to the height instead. */
-  height: calc(var(--shell-nav-h) + var(--safe-bottom));
-  padding-bottom: var(--safe-bottom);
   z-index: var(--z-nav-glass); /* above --z-dock; below the overlays that own the bottom edge */
-  display: grid; grid-template-columns: repeat(4, 1fr); align-items: stretch;
-  background: var(--yf-nav-glass);
-  border-top: 1px solid var(--yf-glass-border);
-  -webkit-backdrop-filter: blur(var(--yf-blur-nav)) saturate(1.2);
-  backdrop-filter: blur(var(--yf-blur-nav)) saturate(1.2);
-  /* Row 27a: both skins animate the step-aside (data-hide), so the transition
-     lives on the shared bar, not on the web skin only. */
   transition: transform var(--motion-fast) var(--ease-paper), opacity var(--motion-fast) var(--ease-paper);
 }
 .bottom-nav-item {
-  /* Icon over an 11px label, four equal columns. min-height states the
-     Material 48px floor instead of leaving it implied by --shell-nav-h. */
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-  min-height: 48px; padding: 0; border: none; background: none;
-  color: var(--text-3);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-height: 44px; padding: 0; border: 0; background: transparent;
+  color: var(--pw-ink-3);
 }
-.bottom-nav-item:active { background: var(--bg-soft, rgba(0, 0, 0, .04)); }
-/* Same active ink as .tab-btn.active; --teal-deep re-points in dark mode. */
-.bottom-nav-item.active { color: var(--teal-deep); }
+.bottom-nav-item.active { color: var(--pw-sea-900); }
 .bottom-nav-label { font-size: var(--text-xs); font-weight: 600; line-height: 1.2; }
 .bottom-nav-icon { position: relative; display: inline-flex; }
-.bottom-nav-badge { position: absolute; top: -6px; left: 100%; min-width: 19px; height: 19px; padding: 0 3px; display: grid; place-items: center; border-radius: 999px; background: var(--color-destructive); color: white; font-size: 11px; font-weight: 700; animation: bottom-nav-pop var(--motion-fast) var(--ease-settle) both; }
-@keyframes bottom-nav-pop { from { transform: scale(.7); } to { transform: scale(1); } }
-@media (prefers-reduced-motion: reduce) { .bottom-nav-badge { animation: none; } }
 
-/* Row 27a: the same bar on the website at phone width (App.tsx, showTabBar).
+/* The same bar on the website at phone width (App.tsx, showTabBar).
    data-web marks it; data-hide says why it steps aside. Its row height feeds
-   --bottom-ui-offset like the shell, so .app-shell pads every page clear of it
-   and the toast, dock and sticky bars ride above it. On the full-screen Map
-   the bar is gone and the Map owns the bottom edge, so the offset drops back
-   to the safe area. A sheet or the keyboard keeps the 58px: the page must not
-   reflow under a dialog or while the user types. */
-html:has(.bottom-nav[data-web='true']:not([data-hide='map'])) { --shell-nav-h: 58px; }
-/* Near-opaque, like the shell bar: content scrolls under it. */
-.bottom-nav[data-web='true'] {
-  background: var(--app-bar, rgba(250, 247, 242, 0.92));
+   --bottom-ui-offset and --phone-fab-clearance so pages, toasts and map
+   controls clear it. */
+html:has(.bottom-nav[data-web='true']:not([data-hide='map'])) {
+  --shell-nav-h: 88px;
+  --phone-fab-clearance: var(--bottom-ui-offset);
 }
-html[data-theme='dark'] .bottom-nav[data-web='true'] { background: var(--app-bar-dark, rgba(12, 20, 32, 0.92)); }
 /* Hidden is opacity, transform and pointer-events, never display: the Add
-   button in the centre slot must stay focusable from script for a dialog's
-   focus return. */
+   button must stay focusable from script for a dialog's focus return. */
 .bottom-nav[data-hide] {
   opacity: 0;
   transform: translateY(100%);

@@ -1,10 +1,10 @@
 -- ============================================================================
--- PRIVACY CONTRACT TEST (#1015): public rows never expose home address,
+-- PRIVACY CONTRACT TEST (#1015, #1109): public rows never expose home address,
 -- home coordinates, day-0 start anchors, unapproved fields, or free stop notes.
 -- ============================================================================
 -- Runs on the isolated database seeded by tests/paid-access-matrix-db.test.ts
--- after 20261128a_public_trip_privacy.sql. Every probe is a DO-block assertion;
--- a clean run ends with one PASS row.
+-- after 20261201b_public_place_last_segment.sql. Every probe is a DO-block
+-- assertion; a clean run ends with one PASS row.
 -- ============================================================================
 
 do $$
@@ -110,7 +110,7 @@ begin
   select to_jsonb(r) into v_row from public.get_public_trip(v_pub_priced) r;
   execute 'reset role';
 
-  if (v_row ->> 'start_location') is distinct from 'Bengaluru, Karnataka' then
+  if (v_row ->> 'start_location') is distinct from 'Karnataka' then
     raise exception 'expected coarsened start_location for anon, got %', v_row ->> 'start_location';
   end if;
   if v_row -> 'start_location_coords' <> 'null'::jsonb then
@@ -132,7 +132,7 @@ begin
   select to_jsonb(r) into v_row from public.get_public_trip(v_pub_free) r;
   execute 'reset role';
 
-  if (v_row ->> 'start_location') is distinct from 'Bengaluru, Karnataka'
+  if (v_row ->> 'start_location') is distinct from 'Karnataka'
      or v_row -> 'start_location_coords' <> 'null'::jsonb then
     raise exception 'free guide leaked start_location/coords to outsider';
   end if;
@@ -147,7 +147,7 @@ begin
   select to_jsonb(r) into v_row from public.get_public_trip(v_pub_priced) r;
   execute 'reset role';
 
-  if (v_row ->> 'start_location') is distinct from 'Bengaluru, Karnataka'
+  if (v_row ->> 'start_location') is distinct from 'Karnataka'
      or v_row -> 'start_location_coords' <> 'null'::jsonb then
     raise exception 'buyer received raw home start_location or coords';
   end if;
@@ -170,6 +170,41 @@ begin
   if (v_row ->> 'start_location') is distinct from '42 MG Road, Indiranagar, Bengaluru, Karnataka, 560038, India'
      or (v_row -> 'start_location_coords' ->> 'lat') is distinct from '12.971601' then
     raise exception 'owner lost own start_location or coords';
+  end if;
+
+  -- 5. Rule A (#1109): coarsen_public_place keeps only the last place segment
+  --    and hides single-part labels. The helper stays closed to anon/authenticated.
+  if has_function_privilege('anon', 'public.coarsen_public_place(text)', 'execute')
+     or has_function_privilege('authenticated', 'public.coarsen_public_place(text)', 'execute') then
+    raise exception 'coarsen_public_place must not be executable by anon or authenticated';
+  end if;
+  if public.coarsen_public_place('Flat 3B, Palm Grove, Kochi') is distinct from 'Kochi'
+     or public.coarsen_public_place('Palm Grove, Kochi, Kerala, India') is distinct from 'Kerala'
+     or public.coarsen_public_place('Palm Grove') is distinct from ''
+     or public.coarsen_public_place('12 MG Road, Bengaluru 560001') is distinct from 'Bengaluru'
+     or public.coarsen_public_place('Kochi, India') is distinct from ''
+     or public.coarsen_public_place(null) is distinct from '' then
+    raise exception 'coarsen_public_place drifted from Rule A';
+  end if;
+
+  -- Multi-part building/address in get_public_trip reveals only the last place.
+  update public.trips set start_location = 'Flat 3B, Palm Grove, Kochi' where id = v_trip_id;
+  perform set_config('request.jwt.claim.sub', '', true);
+  execute 'set local role anon';
+  select to_jsonb(r) into v_row from public.get_public_trip(v_pub_free) r;
+  execute 'reset role';
+  if (v_row ->> 'start_location') is distinct from 'Kochi' then
+    raise exception 'expected Kochi for Flat 3B, Palm Grove, Kochi, got %', v_row ->> 'start_location';
+  end if;
+
+  -- Single-part POI pick in get_public_trip is hidden.
+  update public.trips set start_location = 'Palm Grove' where id = v_trip_id;
+  perform set_config('request.jwt.claim.sub', '', true);
+  execute 'set local role anon';
+  select to_jsonb(r) into v_row from public.get_public_trip(v_pub_free) r;
+  execute 'reset role';
+  if (v_row ->> 'start_location') is distinct from '' then
+    raise exception 'expected hidden start_location for single-part Palm Grove, got %', v_row ->> 'start_location';
   end if;
 
   delete from public.entitlements where pub_id in (v_pub_priced, v_pub_free);

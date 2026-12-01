@@ -115,15 +115,17 @@ describe('startPlaces and filterByStart', () => {
     expect(places.reduce((sum, place) => sum + place.count, 0)).toBe(3)
   })
 
-  it('case 4: a route with an empty routeSummary is counted under no place', () => {
+  it('case 4: a route with an empty routeSummary or empty start is counted under no place', () => {
     const pubs = [
       pub({ id: 'a', routeSummary: ['Kochi'] }),
       pub({ id: 'b', routeSummary: ['Munnar'] }),
       pub({ id: 'c', routeSummary: [] }),
+      pub({ id: 'd', routeSummary: ['', 'Alleppey'] }),
     ]
     const places = startPlaces(pubs)
+    expect(places.map(place => place.place)).toEqual(['Kochi', 'Munnar'])
     expect(places.reduce((sum, place) => sum + place.count, 0)).toBe(2)
-    expect(filterByStart(pubs, null).map(p => p.id)).toEqual(['a', 'b', 'c'])
+    expect(filterByStart(pubs, null).map(p => p.id)).toEqual(['a', 'b', 'c', 'd'])
   })
 
   it('case 4: the filter returns the same objects, in a stable order', () => {

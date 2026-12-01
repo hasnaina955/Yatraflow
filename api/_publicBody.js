@@ -9,6 +9,7 @@
 // locked. It never prints notes, times, costs, links or place ids.
 
 import { escapeHtml } from './_escape.js'
+import { coarsenPublicRouteSummary } from './_publicPlace.js'
 
 export const LOCKED_MARKER = 'Locked —'
 
@@ -90,7 +91,7 @@ export function renderBodyHTML(publication, trip, appHref) {
   if (Number.isFinite(Number(publication?.duration_days)) && Number(publication.duration_days) > 0) {
     facts.push(Number(publication.duration_days) === 1 ? '1 day' : `${Number(publication.duration_days)} days`)
   }
-  const route = publication?.route_summary
+  const route = coarsenPublicRouteSummary(publication?.route_summary)
   const routeText = Array.isArray(route) ? route.map(item => text(item, 80)).filter(Boolean).join(' → ') : text(route, 300)
   if (routeText) facts.push(routeText)
   // The free view of the public page shows these, so a crawler may read them

@@ -20,9 +20,10 @@ const CHAIN = [
   'supabase/migrations/20261127a_paid_access_boundary.sql',
   'supabase/migrations/20261127c_gate_091_paid_access_fixes.sql',
   'supabase/migrations/20261128a_public_trip_privacy.sql',
+  'supabase/migrations/20261201b_public_place_last_segment.sql',
 ]
 const NEW = 'supabase/migrations/20261127c_gate_091_paid_access_fixes.sql'
-const PRIVACY_MIGRATION = 'supabase/migrations/20261128a_public_trip_privacy.sql'
+const PRIVACY_MIGRATION = 'supabase/migrations/20261201b_public_place_last_segment.sql'
 
 const id = (n: number) => `2611a000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const U = {
@@ -93,7 +94,8 @@ async function freshDb(chain: string[] = CHAIN): Promise<PGlite> {
     );
     create table public.published_itineraries (
       id text primary key, trip_id uuid references public.trips (id) on delete cascade,
-      creator_id uuid, premium_price_inr integer, free_day_indexes jsonb, unpublished_at bigint
+      creator_id uuid, premium_price_inr integer, free_day_indexes jsonb, unpublished_at bigint,
+      route_summary jsonb not null default '[]'::jsonb
     );
     create table public.purchase_orders (
       id uuid primary key default gen_random_uuid(), user_id uuid, pub_id text not null,
@@ -997,18 +999,48 @@ describe('#1015 public trip privacy contract on a real database', () => {
     try {
       await seedTrips(db)
       await seedMoney(db)
-      // Re-run 20261128a to confirm idempotency and single function definition.
+      // Re-run 20261201b to confirm idempotency and single function definition.
       await db.exec(readFileSync(resolve(process.cwd(), PRIVACY_MIGRATION), 'utf8'))
-      const procs = await db.query<{ n: number }>(
-        `select count(*)::int as n from pg_proc where pronamespace = 'public'::regnamespace and proname = 'get_public_trip'`,
+      const procs = await db.query<{ proname: string; n: number }>(
+        `select proname, count(*)::int as n from pg_proc
+         where pronamespace = 'public'::regnamespace and proname in ('get_public_trip', 'coarsen_public_place')
+         group by proname order by proname`,
       )
-      expect(procs.rows[0].n).toBe(1)
+      expect(procs.rows).toEqual([
+        { proname: 'coarsen_public_place', n: 1 },
+        { proname: 'get_public_trip', n: 1 },
+      ])
 
       const results = await db.exec(
         readFileSync(resolve(process.cwd(), 'supabase/tests/public_trip_privacy.test.sql'), 'utf8'),
       )
       const last = results[results.length - 1].rows[0] as { result: string }
       expect(last.result).toMatch(/^PASS: /)
+
+      // Backfill updates raw start addresses in route_summary and stays idempotent on re-run.
+      await db.query(
+        `update public.trips set start_location = 'Palm Grove', destinations = '["Munnar"]'::jsonb where id = $1`,
+        [T.free],
+      )
+      await db.query(
+        `update public.published_itineraries set route_summary = '["Flat 3B, Palm Grove, Kochi", "Munnar"]'::jsonb where id = $1`,
+        [PUB.listed],
+      )
+      await db.query(
+        `update public.published_itineraries set route_summary = '["Palm Grove", "Munnar"]'::jsonb where id = $1`,
+        [PUB.free],
+      )
+      const migrationSql = readFileSync(resolve(process.cwd(), PRIVACY_MIGRATION), 'utf8')
+      await db.exec(migrationSql)
+      await db.exec(migrationSql)
+      const summaries = await db.query<{ id: string; route_summary: string[] }>(
+        `select id, route_summary from public.published_itineraries where id in ($1, $2) order by id`,
+        [PUB.free, PUB.listed],
+      )
+      expect(summaries.rows).toEqual([
+        { id: PUB.free, route_summary: ['Munnar'] },
+        { id: PUB.listed, route_summary: ['Kochi', 'Munnar'] },
+      ])
     } finally {
       await db.close()
     }

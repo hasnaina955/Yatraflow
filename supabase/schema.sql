@@ -1259,6 +1259,41 @@ $$;
 revoke execute on function public.get_invite_trip(uuid) from public, anon;
 grant execute on function public.get_invite_trip(uuid) to anon, authenticated;
 
+create or replace function public.coarsen_public_place(p_place text)
+returns text
+language plpgsql
+immutable
+set search_path = ''
+as $$
+declare
+  v_seg text;
+  v_real_parts int := 0;
+  v_last text := '';
+begin
+  if p_place is null then
+    return '';
+  end if;
+  for v_seg in
+    select pg_catalog.btrim(pg_catalog.regexp_replace(s, '\m\d{6}\M', '', 'g'))
+    from pg_catalog.unnest(pg_catalog.string_to_array(p_place, ',')) as s
+  loop
+    v_seg := pg_catalog.btrim(pg_catalog.regexp_replace(v_seg, '\s+', ' ', 'g'));
+    continue when v_seg = '';
+    continue when pg_catalog.lower(v_seg) = 'india';
+    v_real_parts := v_real_parts + 1;
+    continue when v_seg ~* '^(\#|no\.?\s*\d|[0-9])';
+    continue when v_seg ~* '\m(flat|apt|apartment|house|plot|door|floor|building|bldg|tower|wing|suite|road|rd|street|st|lane|ln|avenue|ave|marg|cross|main|sector|block|phase|colony|enclave|layout|extn|pin|pincode|home)\M';
+    v_last := v_seg;
+  end loop;
+  if v_real_parts <= 1 then
+    return '';
+  end if;
+  return v_last;
+end;
+$$;
+revoke all on function public.coarsen_public_place(text) from public, anon, authenticated;
+grant execute on function public.coarsen_public_place(text) to service_role;
+
 drop function if exists public.get_public_trip(text);
 create or replace function public.get_public_trip(p_pub_id text)
 returns setof public.trips
@@ -1276,9 +1311,6 @@ declare
   v_free int[];
   v_raw_start text;
   v_raw_start_coords jsonb;
-  v_place_segs text[];
-  v_seg text;
-  v_seg_count int;
   v_days jsonb;
   v_day jsonb;
   v_stops jsonb;
@@ -1365,30 +1397,11 @@ begin
   v_priced := public.trip_has_priced_publication(v_trip.id);
   v_keep_notes := (v_level = 'buyer' and v_priced);
 
-  -- #1015: coarsen the owner's start location to at most city/region and drop
-  -- exact start coordinates for every non-crew reader (outsiders and buyers).
+  -- #1015 / #1109: coarsen the owner's start location to only its last place
+  -- segment and drop exact start coordinates for every non-crew reader.
   v_raw_start := coalesce(v_trip.start_location, '');
   v_raw_start_coords := to_jsonb(v_trip.start_location_coords);
-  v_place_segs := '{}';
-  for v_seg in
-    select btrim(regexp_replace(s, '\m\d{6}\M', '', 'g'))
-    from unnest(string_to_array(v_raw_start, ',')) as s
-  loop
-    v_seg := btrim(regexp_replace(v_seg, '\s+', ' ', 'g'));
-    continue when v_seg = '';
-    continue when lower(v_seg) = 'india';
-    continue when v_seg ~* '^(\#|no\.?\s*\d|[0-9])';
-    continue when v_seg ~* '\m(flat|apt|apartment|house|plot|door|floor|building|bldg|tower|wing|suite|road|rd|street|st|lane|ln|avenue|ave|marg|cross|main|sector|block|phase|colony|enclave|layout|extn|pin|pincode|home)\M';
-    v_place_segs := array_append(v_place_segs, v_seg);
-  end loop;
-  v_seg_count := coalesce(array_length(v_place_segs, 1), 0);
-  if v_seg_count = 0 then
-    v_trip.start_location := '';
-  elsif v_seg_count = 1 then
-    v_trip.start_location := v_place_segs[1];
-  else
-    v_trip.start_location := v_place_segs[v_seg_count - 1] || ', ' || v_place_segs[v_seg_count];
-  end if;
+  v_trip.start_location := public.coarsen_public_place(v_raw_start);
   v_trip.start_location_coords := null;
 
   -- The crew ledger never leaves. Fixed commitments keep only the fields that

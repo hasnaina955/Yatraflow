@@ -75,6 +75,13 @@ describe('the body never prints locked content', () => {
     expect(ld).not.toMatch(/aggregateRating|offers|price/i)
     expect(JSON.parse(ld)['@type']).toBe('TouristTrip')
   })
+  it('coarsens element 0 of route_summary and never prints a raw home address (#1109)', () => {
+    const out = renderBodyHTML({ ...priced, route_summary: ['Flat 3B, Palm Grove, Kochi', 'Munnar'] }, trip, '/pub/x')
+    expect(out).not.toContain('Flat 3B')
+    expect(out).not.toContain('Palm Grove')
+    expect(out).toContain('Kochi → Munnar')
+  })
+
   it('escapes markup in titles', () => {
     const out = renderBodyHTML({ ...priced, title: '<script>x</script>' }, trip, '/pub/x')
     expect(out).not.toContain('<script>')

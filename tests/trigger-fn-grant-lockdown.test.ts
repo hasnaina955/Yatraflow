@@ -29,7 +29,7 @@ describe('trigger function grant lockdown', () => {
 
   it('leaves the public RLS helpers callable (policies for the public role use them)', () => {
     for (const fn of ['is_member', 'is_editor', 'is_admin', 'is_disabled', 'can_read_publication']) {
-      expect(lockdown).not.toMatch(new RegExp(`function public\\.${fn}\\(`))
+      expect(lockdown).not.toContain(`function public.${fn}(`)
     }
   })
 

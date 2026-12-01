@@ -28,7 +28,7 @@ import { analyticsBeforeSend } from './lib/analyticsPrivacy'
 import { scrollBehavior } from './lib/motion'
 import { canonicalPath, isPrivateRoute, pageMeta, routeParts } from './lib/pageTitle'
 import { PUBLIC_ORIGIN } from './lib/shareUrl'
-import { CREATE_SEGMENT, CREATE_PATH, needsSignupForCreate, signupThenCreatePath, tripPanelKey } from './lib/routes'
+import { CREATE_SEGMENT, CREATE_PATH, ROUTED_SEGMENTS, needsSignupForCreate, signupThenCreatePath, tripPanelKey } from './lib/routes'
 import { stashCalcPrefillFromSearch } from './lib/calcPrefill'
 import { normalizeInviteCode, inviteRoute } from './lib/inviteCode'
 import {
@@ -705,7 +705,7 @@ export default function App() {
   // never the website's home. That ready-gate exclusion used to be
   // unconditional, so every launch flashed the marketing landing + its
   // website chrome before NativeHome arrived.
-  if (parts[0] === 'claim' && route.split('?')[0] === '/claim') {
+  if (parts[0] === 'claim' && /^\/claim\/?$/.test(route.split('?')[0].split('#')[0])) {
     page = <Suspense fallback={lazyRouteFallback}><ClaimProfilePage /></Suspense>
   } else if (!ready && parts[0] !== 'auth' && parts[0] !== 'share' && !STATIC_COPY_SEGMENTS.has(parts[0] ?? '') && (!bareRoute || isNative)) {
     if (isNative && bareRoute) page = <NativeHomeStartupPage />
@@ -757,7 +757,8 @@ export default function App() {
     // segments stay reachable, exactly as they do for an account with no row.
     page = <ProfileLookupPage state={profileState} />
   } else {
-    switch (parts[0]) {
+    const head = parts[0]
+    switch (!head || ROUTED_SEGMENTS.includes(head) ? head : null) {
       case undefined:
       case '':
         // In the installed app the marketing landing is the wrong front

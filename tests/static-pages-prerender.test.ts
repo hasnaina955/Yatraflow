@@ -294,6 +294,30 @@ describe('the prerendered home page', () => {
     for (const node of schema['@graph']) expect(node.url).toBe(`${DEFAULT_ORIGIN}/`)
   })
 
+  it('gives the Organization a description and its public profiles, with no X profile', () => {
+    const schema = homeJsonLd() as { '@graph': { '@type': string; description?: string; sameAs?: string[] }[] }
+    const org = schema['@graph'].find(node => node['@type'] === 'Organization')
+    expect(org?.description).toMatch(/trip planning app for groups in India/)
+    expect(org?.sameAs).toEqual([
+      'https://www.instagram.com/yatraflow.in/',
+      'https://www.threads.com/@yatraflow.in',
+    ])
+  })
+
+  it('uses the word Free in the shell noscript only for the Ladakh calculator', () => {
+    const noscript = /<noscript>([\s\S]*?)<\/noscript>/.exec(read('index.html'))?.[1] ?? ''
+    expect(noscript).toContain('href="/trip-cost-calculators/"')
+    const free = [...noscript.matchAll(/free/gi)]
+    expect(free).toHaveLength(1)
+    expect(noscript).toMatch(/<a href="\/ladakh-trip-cost-calculator\/">Free Ladakh trip cost calculator<\/a>/)
+  })
+
+  it('points the About page calculators link at the hub', () => {
+    const about = read('src/pages/AboutPage.tsx')
+    expect(about).toContain('href="/trip-cost-calculators/"')
+    expect(about).not.toMatch(/free trip cost calculators/i)
+  })
+
   it('passes the checks when the landing page is rendered into the shell', () => {
     const html = applyHead(SHELL, homeHead(HOME_PAGE), renderToStaticMarkup(createElement(HOME_PAGE.component)))
     expect(() => assertPrerenderedHome(html)).not.toThrow()

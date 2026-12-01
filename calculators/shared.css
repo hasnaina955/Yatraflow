@@ -152,6 +152,18 @@ ul.break .bar .hi { background: repeating-linear-gradient(45deg, var(--teal) 0 2
 
 /* Below the tool */
 section.below { margin: 36px 0 }
+/* Quick answers and the packing list (Ladakh). Static text, so no motion. */
+section.quick { margin: 0 0 24px; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--card) }
+section.quick h3 { font: 700 18px/1.3 var(--display); margin: 18px 0 8px }
+section.quick h2 + h3 { margin-top: 0 }
+.quick-answer { margin: 0 0 12px; max-width: 66ch; color: var(--ink) }
+.quick-figs, .quick-lines { margin: 0 0 8px; padding: 0; list-style: none }
+.quick-figs li, .quick-lines li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 8px 0; border-bottom: 1px solid var(--line) }
+.quick-figs li span, .quick-lines li span { color: var(--ink2) }
+.quick-figs b, .quick-lines b { font: 700 16px var(--display); font-variant-numeric: tabular-nums }
+.quick-figs b { font-size: 20px }
+.pack { margin: 0; padding-left: 22px; max-width: 66ch; color: var(--ink2) }
+.pack li { margin-bottom: 6px }
 details.faq { border-bottom: 1px solid var(--line) }
 details.faq summary { cursor: pointer; font-weight: 700; padding: 14px 0; min-height: 44px }
 details.faq p { margin: 0 0 14px; color: var(--ink2); max-width: 66ch }

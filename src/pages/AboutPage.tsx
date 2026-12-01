@@ -314,8 +314,8 @@ export function AboutPage() {
               Start planning a group trip
               <span className="btn-trail-icon" aria-hidden="true"><InlineIcon icon={ArrowRight} size={15} gap={0} /></span>
             </a>
-            <a className="btn btn-outline btn-lg" href="/ladakh-trip-cost-calculator/">
-              <InlineIcon icon={Calculator} size={15} gap={6} />Try our free trip cost calculators
+            <a className="btn btn-outline btn-lg" href="/trip-cost-calculators/">
+              <InlineIcon icon={Calculator} size={15} gap={6} />Try our trip cost calculators
             </a>
             <a className="btn btn-saffron btn-lg" {...appLink('/explore')}>
               <InlineIcon icon={Compass} size={15} gap={6} />Explore routes and creator storefronts

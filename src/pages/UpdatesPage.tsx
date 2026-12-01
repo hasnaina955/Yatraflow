@@ -104,7 +104,7 @@ export function UpdatesPage() {
                 >
                   <div className="updates-track">
                     <time className="updates-date" dateTime={entry.date}>{formatUpdateDate(entry.date)}</time>
-                    <span className="updates-version">v{entry.version}</span>
+                    <span className="updates-version"><span className="sr-only">Version </span>{entry.version}</span>
                   </div>
                   <span className="updates-spine" aria-hidden="true">
                     <span className="updates-node" />

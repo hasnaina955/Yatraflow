@@ -37,7 +37,7 @@ export const FAQ_SECTIONS: readonly FaqSection[] = [
       },
       {
         question: 'Is YatraFlow free?',
-        answer: 'Planning is free: unlimited trips, unlimited crew, the budget, the votes, the settle-up. Some creator guides are paid, and the creator sets that price. There’s no subscription.',
+        answer: 'Planning is free: unlimited trips, unlimited crew, the budget, the votes, the settle-up. There’s no subscription.',
       },
       {
         question: 'Is this a booking site?',
@@ -109,15 +109,11 @@ export const FAQ_SECTIONS: readonly FaqSection[] = [
   },
   {
     id: 'creators-and-paid-guides',
-    heading: 'Creators and paid guides',
+    heading: 'Creator guides',
     entries: [
       {
         question: 'What’s a creator guide?',
-        answer: 'A trip a creator published with some days locked. You see the free days in full and the locked days as counts, so you know what you’re buying before you pay.',
-      },
-      {
-        question: 'Do creators get paid?',
-        answer: 'Not automatically yet. Creators can price a guide and travellers can unlock it, but payouts are still being finished, so we tell creators to start with free routes. We’d rather say that plainly than imply money is moving.',
+        answer: 'A trip plan a creator published on their storefront. Selling plans is coming soon.',
       },
     ],
   },

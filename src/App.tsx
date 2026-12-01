@@ -705,7 +705,7 @@ export default function App() {
   // never the website's home. That ready-gate exclusion used to be
   // unconditional, so every launch flashed the marketing landing + its
   // website chrome before NativeHome arrived.
-  if (parts[0] === 'claim' && route.split('?')[0] === '/claim') {
+  if (parts[0] === 'claim' && /^\/claim\/?$/.test(route.split('?')[0].split('#')[0])) {
     page = <Suspense fallback={lazyRouteFallback}><ClaimProfilePage /></Suspense>
   } else if (!ready && parts[0] !== 'auth' && parts[0] !== 'share' && !STATIC_COPY_SEGMENTS.has(parts[0] ?? '') && (!bareRoute || isNative)) {
     if (isNative && bareRoute) page = <NativeHomeStartupPage />

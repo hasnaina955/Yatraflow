@@ -194,7 +194,7 @@ describe('POST /api/checkout', () => {
     })
     const res = await run({ pubId: 'kerala-trip_1' })
     expect(res.statusCode).toBe(403)
-    expect(JSON.parse(res.body)).toEqual({ error: 'Selling is paused until compliance is sorted.', code: 'seller_not_approved' })
+    expect(JSON.parse(res.body)).toEqual({ error: 'This plan is not for sale yet.', code: 'seller_not_approved' })
     expect(fetchMock.mock.calls.filter(c => String(c[0]) === 'https://api.razorpay.com/v1/orders')).toHaveLength(0)
     expect(fetchMock.mock.calls.filter(c => String(c[0]).includes('/rest/v1/purchase_orders') && (c[1] as RequestInit | undefined)?.method === 'POST')).toHaveLength(0)
   })

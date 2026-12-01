@@ -364,6 +364,26 @@ a.cr-rank:focus-visible {
   }
 }
 
+/* The creator-sales notice. It is a `.hub-note` callout, so the body keeps the
+   page's note size. The heading is a lead line at one step above the body, in
+   the same weight as the page's other card titles, and the box keeps the page's
+   normal section gap above the tab bar that follows it. */
+.hub-note.cr-sales-notice {
+  margin-block: var(--space-7);
+}
+.cr-sales-notice__title {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: -.01em;
+  color: var(--pw-ink);
+}
+.cr-sales-notice > p {
+  margin: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   a.cr-rank,
   a.cr-rank:hover,

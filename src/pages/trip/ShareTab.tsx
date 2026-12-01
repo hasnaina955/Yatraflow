@@ -188,12 +188,12 @@ function PublicationForm({ trip, pub, draft, live = true, isOwner, creatorId, on
   const [tips, setTips] = useState(() => (draft?.travelTips ?? pub?.travelTips ?? DEFAULT_TRAVEL_TIPS).join('\n'))
   const [cta, setCta] = useState(draft?.subscriberCta ?? pub?.subscriberCta ?? '')
   // #1095: only an approved seller can set a price. The server decides, and this
-  // form asks once. Loading, failed and paused are three different messages.
+  // form asks once. Loading, failed and closed are three different messages.
   const [sellerState, setSellerState] = useState<SellerState>('reading')
   useEffect(() => {
     let current = true
     void readSellerApproved().then(ok => {
-      if (current) setSellerState(ok === null ? 'failed' : ok ? 'approved' : 'paused')
+      if (current) setSellerState(ok === null ? 'failed' : ok ? 'approved' : 'closed')
     })
     return () => { current = false }
   }, [])
@@ -474,7 +474,7 @@ function PublicationForm({ trip, pub, draft, live = true, isOwner, creatorId, on
             ? 'Checking whether selling is open…'
             : sellerState === 'failed'
               ? 'Could not check whether selling is open. Reload to try again.'
-              : 'Selling is paused until compliance is sorted.'}
+              : 'Selling plans is coming soon.'}
         </p>
       )}
       {canPrice && <SegmentedTabs semantics="toggle" className="shr-seg" label="Free or Premium"

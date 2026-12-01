@@ -132,8 +132,8 @@ export class PublishRejected extends Error {
   }
 }
 
-export type SellerState = 'reading' | 'failed' | 'approved' | 'paused'
+export type SellerState = 'reading' | 'failed' | 'approved' | 'closed'
 
 export function sellerAllowsPublish(state: SellerState, currentPrice?: number): boolean {
-  return state === 'approved' || (state === 'paused' && (currentPrice ?? 0) <= 0)
+  return state === 'approved' || (state === 'closed' && (currentPrice ?? 0) <= 0)
 }

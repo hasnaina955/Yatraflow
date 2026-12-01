@@ -523,10 +523,10 @@ describe('seller approval before publishing', () => {
     expect(sellerAllowsPublish('failed', price)).toBe(false)
   })
 
-  it('lets paused sellers publish free guides only', () => {
-    expect(sellerAllowsPublish('paused')).toBe(true)
-    expect(sellerAllowsPublish('paused', 0)).toBe(true)
-    expect(sellerAllowsPublish('paused', 499)).toBe(false)
+  it('lets sellers outside the list publish free guides only', () => {
+    expect(sellerAllowsPublish('closed')).toBe(true)
+    expect(sellerAllowsPublish('closed', 0)).toBe(true)
+    expect(sellerAllowsPublish('closed', 499)).toBe(false)
     expect(sellerAllowsPublish('approved', 499)).toBe(true)
   })
 })

@@ -107,7 +107,7 @@ export function ForCreatorsPage() {
           <CreatorSalesNotice />
           <div className="fcr-hero__actions">
             <a className="btn btn-primary btn-lg btn-trail" {...appLink(storefrontPath)}>
-              Start your free storefront
+              Start your storefront
               <span className="btn-trail-icon" aria-hidden="true"><InlineIcon icon={ArrowRight} size={15} gap={0} /></span>
             </a>
             <a className="btn btn-outline btn-lg" {...appLink(RANKINGS)}>See creator rankings</a>
@@ -119,7 +119,7 @@ export function ForCreatorsPage() {
               portfolio of your routes, states covered and real trip usage, which followers and brands
               can see.
             </p>
-            <p className="fcr-reassure">Free to publish · Zero posting obligation · You keep full credit and control.</p>
+            <p className="fcr-reassure">Zero posting obligation · You keep full credit and control.</p>
           </div>
         </div>
 
@@ -237,7 +237,7 @@ export function ForCreatorsPage() {
         </ol>
         <div className="fcr-cta">
           <a className="btn btn-primary btn-lg btn-trail" {...appLink(storefrontPath)}>
-            Start your free storefront
+            Start your storefront
             <span className="btn-trail-icon" aria-hidden="true"><InlineIcon icon={ArrowRight} size={15} gap={0} /></span>
           </a>
           <p className="fcr-cta__note">

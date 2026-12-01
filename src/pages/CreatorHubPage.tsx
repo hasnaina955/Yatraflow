@@ -32,7 +32,7 @@ import {
   projectEarnings, deriveActualSales, deriveLedgerRead, salesLedgerView, payoutStatus, payoutWalk, payoutPeriodStatus,
   PAYOUT_MINIMUM_INR, PLATFORM_FEE_SUMMARY, type ActualSales, type SaleRow,
 } from '../lib/earnings'
-import { CREATOR_SALES_PAUSED, CreatorSalesNotice } from '../components/CreatorSalesNotice'
+import { CREATOR_SELLING_LOCKED, CreatorSalesNotice } from '../components/CreatorSalesNotice'
 import { fetchCreatorSales, fetchCreatorFunnel, type FunnelDailyRow } from '../lib/unlock'
 import {
   buildDailySeries, buildPubFunnels, describePreLog, formatPct, funnelBarPos, funnelBarScale, FUNNEL_WINDOWS,
@@ -104,7 +104,7 @@ function useStableNow(): [number, () => void] {
  *  panel the tab controls. */
 export const HUB_TABS = [
   { key: 'overview', label: 'Overview', id: 'hub-tab-overview', controls: 'hub-panel-overview' },
-  ...(!CREATOR_SALES_PAUSED ? [{ key: 'earnings', label: 'Earnings', id: 'hub-tab-earnings', controls: 'hub-panel-earnings' }] : []),
+  ...(!CREATOR_SELLING_LOCKED ? [{ key: 'earnings', label: 'Earnings', id: 'hub-tab-earnings', controls: 'hub-panel-earnings' }] : []),
   { key: 'profile', label: 'Profile', id: 'hub-tab-profile', controls: 'hub-panel-profile' },
 ]
 
@@ -264,7 +264,7 @@ export function CreatorHubPage({ onNavigate, followsApi, postsApi = creatorPosts
   if (!me) return null
   const hour = new Date(headerNow).getHours()
   const greeting = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'
-  const nextPayout = CREATOR_SALES_PAUSED || sales === null ? null : payoutStatus(payoutWalk(sales.rows, headerNow).balanceInr, headerNow)
+  const nextPayout = CREATOR_SELLING_LOCKED || sales === null ? null : payoutStatus(payoutWalk(sales.rows, headerNow).balanceInr, headerNow)
 
   return (
     <div className="container yf-page hub-page page-enter">
@@ -348,7 +348,7 @@ export function CreatorHubPage({ onNavigate, followsApi, postsApi = creatorPosts
                 windowLabel={FUNNEL_WINDOWS.find(w => w.days === funnelDays)?.label ?? `${funnelDays} days`}
                 retry={() => setPostAttempt(n => n + 1)} />} />
             </section>
-          ) : !CREATOR_SALES_PAUSED && hubTab === 'earnings' ? (
+          ) : !CREATOR_SELLING_LOCKED && hubTab === 'earnings' ? (
             <section role="tabpanel" id="hub-panel-earnings" aria-labelledby="hub-tab-earnings">
             <EarningsTab myPubs={myPubs} sales={sales} salesError={salesError} salesAt={salesAt}
               salesReading={salesReading}
@@ -721,7 +721,7 @@ export function HubOverview({ followerCount = { kind: 'reading' }, onRetryFollow
       <div className="hub-strip cr-tilegrid cr-hub-kpis">
         {([
           ['views', 'Route views'], ['forks', 'Forks'], ['unlocks', 'Unlocks'], ['net', 'Earned net'],
-        ] as const).filter(([key]) => !CREATOR_SALES_PAUSED || key !== 'net').map(([key, label]) => {
+        ] as const).filter(([key]) => !CREATOR_SELLING_LOCKED || key !== 'net').map(([key, label]) => {
           const read = key === 'views' || key === 'forks' ? trafficRead : unlockRead
           const delta = windows.delta?.[key]
           return (

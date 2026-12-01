@@ -297,6 +297,29 @@ export function BoardView({ trip, editable, applyChange, health, totals, onOpenO
     setEditorTarget(null)
   }, [editorTarget, applyChange, trip, identity])
 
+  const colsRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const colsEl = colsRef.current
+    if (!colsEl) return
+    const measure = () => {
+      const paddingBottom = parseFloat(getComputedStyle(colsEl).paddingBottom) || 0
+      for (const col of colsEl.querySelectorAll<HTMLElement>('.board-col')) {
+        const header = col.querySelector<HTMLElement>('.board-col-header')
+        if (!header) continue
+        const colHeight = col.getBoundingClientRect().height
+        const headerHeight = header.getBoundingClientRect().height
+        const peekY = Math.max(0, Math.floor(colHeight - headerHeight - col.clientTop + paddingBottom - 1))
+        col.style.setProperty('--board-peek-y', `${peekY}px`)
+      }
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(measure)
+    ro.observe(colsEl)
+    for (const col of colsEl.querySelectorAll<HTMLElement>('.board-col')) ro.observe(col)
+    return () => ro.disconnect()
+  }, [days])
+
   const fitToTrip = useCallback(() => setFocusedDay('all'), [])
   return (
     <div className={`board-tab${peek ? ' board--mapfocus' : ''}`}>
@@ -405,7 +428,7 @@ export function BoardView({ trip, editable, applyChange, health, totals, onOpenO
         </div>
 
         {/* floating day columns — near-opaque so cards stay readable (§3.1) */}
-        <div className="board-cols" data-yf-hscroll role="list" aria-label="Trip days">
+        <div ref={colsRef} className="board-cols" data-yf-hscroll role="list" aria-label="Trip days">
           {days.map(day => {
             const journey = journeys.get(day.index)
             const loadLabel = (hasBoardLoadLocation(day.stops) || (isAirMode(trip.transportMode) && flightForDay(trip, day.index))) ? boardLoadWord({

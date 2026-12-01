@@ -1196,6 +1196,10 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      get_public_seller_approved: {
+        Args: { p_pub_id: string }
+        Returns: boolean
+      }
       get_public_trip: {
         Args: { p_pub_id: string }
         Returns: {

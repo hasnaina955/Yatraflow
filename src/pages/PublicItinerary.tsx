@@ -14,7 +14,8 @@ import { SocialIcon } from '../components/creator/SocialIcon'
 import { nativeCopyText, openExternal } from '../lib/native'
 import type { Trip, PublishedItinerary } from '../data/types'
 import type { Entitlement } from '../lib/payments'
-import { useDb, currentUser, userById, registerPubView, fetchPublicTrip } from '../store/store'
+import { useDb, currentUser, userById, registerPubView, fetchPublicTrip, fetchPublicSellerApproved } from '../store/store'
+import { isNotForSale } from '../lib/sellerApproval'
 import { forkPublication } from '../lib/forkPub'
 import { emptyLockedDay, fullPlanRead, hasWireLockedDay, isWireLocked, lockedDayCounts, lockedDayTitle, numberedSummary, planStopCount, readableDayStart, wireLockedSummary } from '../lib/lockedDay'
 import { describePreviewSplit } from '../lib/previewSplit'
@@ -136,6 +137,8 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
   // cached row they didn't fetch themselves.
   const [fetched, setFetched] = useState<Trip | null>(null)
   const [miss, setMiss] = useState(false)
+  // #1103: the server's seller answer, tagged with the guide it was read for.
+  const [sellerApproval, setSellerApproval] = useState<{ pubId: string; approved: boolean | undefined } | null>(null)
   // #552 — the arrival ref is read ONCE, here at first render, and then taken
   // back out of the address bar (the effect below): with hash navigation
   // nothing else ever clears the query, and a sticky `ref` handed every later
@@ -358,6 +361,17 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
     return () => { alive = false }
   }, [pub, fetched, miss])
 
+  // #1103: the seller answer is its own read. A failure here leaves the buy button in place.
+  const sellerPubId = pub?.id
+  useEffect(() => {
+    if (!sellerPubId) return
+    let alive = true
+    void fetchPublicSellerApproved(sellerPubId).then(approved => {
+      if (alive) setSellerApproval({ pubId: sellerPubId, approved })
+    })
+    return () => { alive = false }
+  }, [sellerPubId])
+
   // ---- practical evidence, computed from the real trip (no schema fields).
   // Every hook lives ABOVE the early return: the on-demand fetch means the
   // first render can legitimately lack the trip, and hooks after a
@@ -406,6 +420,9 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
    *  plan, so a price tag over the locked pages would be the exact
    *  contradiction the gate exists to prevent. */
   const mayShowPriceCta = (!meId || entitlementRead === 'ready') && !tripReReadFailed
+  // #1103: the server says this seller is not approved. Only an explicit false hides the buy button.
+  const sellerApproved = sellerApproval && sellerApproval.pubId === pub?.id ? sellerApproval.approved : undefined
+  const notForSale = isNotForSale({ priced: !!pub?.premiumPriceInr, unlocked, sellerApproved })
   // #359 — asking again is a NEW question, so it takes a new attempt number; the
   // derived `entitlementsReading` flips true on its own and the button's own
   // label says "Checking…" rather than re-rendering the alert it was pressed
@@ -514,7 +531,7 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
     // section that would hold it is skipped for the same reason.
     const lede = planLede(orderedDays.length, kinds)
     // The buy promise is made only where a purchase is on offer right now.
-    const canBuy = !!pub.premiumPriceInr && mayShowPriceCta
+    const canBuy = !!pub.premiumPriceInr && mayShowPriceCta && !notForSale
     const closing = canBuy ? undefined : 'Their names stay hidden on this page.'
     const lockedLine = lockedRuns
       .map(r => lockedRunLine(r.first + 1, r.last + 1, countKinds(r.cats), closing))
@@ -529,7 +546,7 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
     // The ticket the plate shows if the photo fails to load.
     const coverFallback = chooseCover({ ...coverBase, coverImageUrl: undefined }, kinds, cap(trip.transportMode))
     return { cards, kinds, lede, lockedLine, weeks: foldWeeks(cards.length, 14), cover, coverFallback: coverFallback.kind === 'ticket' ? coverFallback : undefined, allFree: orderedDays.every(d => free.has(d.index)) }
-  }, [pub, trip, orderedDays, unlocked, mayShowPriceCta])
+  }, [pub, trip, orderedDays, unlocked, mayShowPriceCta, notForSale])
 
   // ---- Per-day facts for the trip-kit views. A second memo, so the storefront
   // memo above keeps the dependencies it is tested with. A day this viewer may
@@ -721,7 +738,7 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
   // SAME one the locked days and the take-this-trip card use (price, unlocked,
   // mayShowPriceCta); the cover adds a placement, not a rule.
   const pitch = pub.subscriberCta ? truncatePitch(pub.subscriberCta, 140) : ''
-  const showUnlockCta = price !== undefined && !unlocked && mayShowPriceCta
+  const showUnlockCta = price !== undefined && !unlocked && mayShowPriceCta && !notForSale
   const stickyMode: 'unlock' | 'fork' | null = showUnlockCta ? 'unlock' : (price === undefined || unlocked) ? 'fork' : null
   const heroShowsPitch = showUnlockCta || price === undefined || unlocked
   const forkLabel = me ? 'Fork to my trips' : 'Log in to fork'
@@ -994,7 +1011,7 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
               ? purchaseLoadNotice
               : <UnlockCheckState read={entitlementRead} onRetry={retryEntitlements} />) : undefined,
           } : undefined}
-          asideLabel={price === undefined || unlocked ? 'Take this plan' : 'Buy this plan'}
+          asideLabel={price === undefined || unlocked || notForSale ? 'Take this plan' : 'Buy this plan'}
           tabs={null}
           aside={
             <BuyCard
@@ -1011,10 +1028,13 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
               quote={!gateNotice && pitch ? pitch : undefined}
               quoteBy={!gateNotice && pitch && creator ? `${creator.profile.name}, who made this plan` : undefined}
             >
-              {showUnlockCta && <>
+              {showUnlockCta && (
                 <button className="btn btn-saffron btn-lg" disabled={buying} onClick={unlockThis}>
                   <InlineIcon icon={Lock} size={15} gap={5} />{buying ? 'Opening payments…' : <>Unlock full plan · {formatInr(price)}</>}
                 </button>
+              )}
+              {notForSale && <p className="pi-buy-note">Not for sale right now.</p>}
+              {showUnlockCta && <>
                 <button className="btn btn-outline" onClick={copyThis}>
                   <InlineIcon icon={GitFork} size={14} gap={4} />{me ? 'Fork the free preview' : 'Log in to fork'}
                 </button>

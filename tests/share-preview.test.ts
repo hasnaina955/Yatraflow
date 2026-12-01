@@ -84,8 +84,8 @@ describe('share preview handler in node', () => {
     const res = await runHandler()
     const title = 'Tom &amp; Jerry&#39;s &quot;Monsoon&quot; Escape — 5-Day India Plan'
     // The creator's tagline leads, and the plan's own numbers follow it.
-    // Bare one-part start ('Kochi') is hidden at the read boundary (#1109).
-    const description = 'Kochi &amp; back via &quot;Munnar&quot; tea hills · ₹12,500/person est. · 5 days · Munnar'
+    // Known one-part start ('Kochi') stays visible (#1109).
+    const description = 'Kochi &amp; back via &quot;Munnar&quot; tea hills · ₹12,500/person est. · 5 days · Kochi → Munnar'
     const canonical = `https://www.yatraflow.in/i/${publication.id}`
     expect(res.statusCode).toBe(200)
     expect(res.headers['content-type']).toBe('text/html; charset=utf-8')
@@ -119,16 +119,21 @@ describe('share preview handler in node', () => {
     respond([{ ...publication, tagline: null }])
     const res = await runHandler()
     expect(res.statusCode).toBe(200)
-    expect(res.body).toContain('content="₹12,500/person est. · 5 days · Munnar. Open free preview or fork for your crew."')
+    expect(res.body).toContain('content="₹12,500/person est. · 5 days · Kochi → Munnar. Open free preview or fork for your crew."')
   })
 
-  it('coarsens a raw multi-part start address and hides a single-part start at the read boundary (#1109)', async () => {
+  it('coarsens a raw multi-part start address, keeps a known start, and hides an unknown single-part start (#1109)', async () => {
     respond([{ ...publication, tagline: null, route_summary: ['Flat 3B, Palm Grove, Kochi', 'Munnar'] }])
     const multi = await runHandler()
     expect(multi.statusCode).toBe(200)
     expect(multi.body).not.toContain('Flat 3B')
     expect(multi.body).not.toContain('Palm Grove')
     expect(multi.body).toContain('content="₹12,500/person est. · 5 days · Kochi → Munnar. Open free preview or fork for your crew."')
+
+    respond([{ ...publication, tagline: null, route_summary: ['Kochi', 'Munnar', 'Thekkady'] }])
+    const known = await runHandler()
+    expect(known.statusCode).toBe(200)
+    expect(known.body).toContain('content="₹12,500/person est. · 5 days · Kochi → Munnar → Thekkady. Open free preview or fork for your crew."')
 
     respond([{ ...publication, tagline: null, route_summary: ['Palm Grove', 'Munnar'] }])
     const single = await runHandler()
@@ -381,7 +386,7 @@ describe('the buyer’s card (I-21)', () => {
     const res = await runHandler('GET', publication.id, { buyer: BUYER })
     expect(res.statusCode).toBe(200)
     expect(res.body).toContain('I bought Tom &amp; Jerry&#39;s &quot;Monsoon&quot; Escape — YatraFlow')
-    expect(res.body).toContain('Bought on YatraFlow · ₹12,500/person est. · 5 days · Munnar')
+    expect(res.body).toContain('Bought on YatraFlow · ₹12,500/person est. · 5 days · Kochi → Munnar')
     // The creator's own pitch belongs on the creator's card.
     expect(res.body).not.toContain('tea hills')
     expect(res.body).toContain('<meta name="twitter:title" content="I bought')

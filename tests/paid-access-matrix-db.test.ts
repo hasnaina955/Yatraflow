@@ -1017,29 +1017,56 @@ describe('#1015 public trip privacy contract on a real database', () => {
       const last = results[results.length - 1].rows[0] as { result: string }
       expect(last.result).toMatch(/^PASS: /)
 
-      // Backfill updates raw start addresses in route_summary and stays idempotent on re-run.
+      // Backfill updates raw start addresses, keeps known starts, and stays idempotent on re-run.
       await db.query(
         `update public.trips set start_location = 'Palm Grove', destinations = '["Munnar"]'::jsonb where id = $1`,
         [T.free],
       )
       await db.query(
-        `update public.published_itineraries set route_summary = '["Flat 3B, Palm Grove, Kochi", "Munnar"]'::jsonb where id = $1`,
-        [PUB.listed],
+        `update public.trips set start_location = 'Kochi', destinations = '["Munnar"]'::jsonb where id = $1`,
+        [T.listed],
+      )
+      await db.query(
+        `update public.trips set start_location = 'Kolkata, India', destinations = '["Darjeeling"]'::jsonb where id = $1`,
+        [T.unpub],
+      )
+      await db.query(
+        `update public.trips set start_location = 'Shimla', destinations = '["Manali"]'::jsonb where id = $1`,
+        [T.private],
       )
       await db.query(
         `update public.published_itineraries set route_summary = '["Palm Grove", "Munnar"]'::jsonb where id = $1`,
         [PUB.free],
       )
+      await db.query(
+        `update public.published_itineraries set route_summary = '["Kochi", "Munnar"]'::jsonb where id = $1`,
+        [PUB.listed],
+      )
+      await db.query(
+        `update public.published_itineraries set route_summary = '["Kolkata, India", "Darjeeling"]'::jsonb where id = $1`,
+        [PUB.unpub],
+      )
+      await db.query(
+        `update public.published_itineraries set route_summary = '["Shimla", "Manali"]'::jsonb where id = $1`,
+        [PUB.private],
+      )
+      await db.query(
+        `update public.published_itineraries set route_summary = '["Flat 3B, Palm Grove, Kochi", "Munnar"]'::jsonb where id = $1`,
+        [PUB.trash],
+      )
       const migrationSql = readFileSync(resolve(process.cwd(), PRIVACY_MIGRATION), 'utf8')
       await db.exec(migrationSql)
       await db.exec(migrationSql)
       const summaries = await db.query<{ id: string; route_summary: string[] }>(
-        `select id, route_summary from public.published_itineraries where id in ($1, $2) order by id`,
-        [PUB.free, PUB.listed],
+        `select id, route_summary from public.published_itineraries where id in ($1, $2, $3, $4, $5) order by id`,
+        [PUB.free, PUB.listed, PUB.private, PUB.trash, PUB.unpub],
       )
       expect(summaries.rows).toEqual([
         { id: PUB.free, route_summary: ['Munnar'] },
         { id: PUB.listed, route_summary: ['Kochi', 'Munnar'] },
+        { id: PUB.private, route_summary: ['Shimla', 'Manali'] },
+        { id: PUB.trash, route_summary: ['Kochi', 'Munnar'] },
+        { id: PUB.unpub, route_summary: ['Kolkata', 'Darjeeling'] },
       ])
     } finally {
       await db.close()

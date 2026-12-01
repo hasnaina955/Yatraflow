@@ -172,19 +172,28 @@ begin
     raise exception 'owner lost own start_location or coords';
   end if;
 
-  -- 5. Rule A (#1109): coarsen_public_place keeps only the last place segment
-  --    and hides single-part labels. The helper stays closed to anon/authenticated.
+  -- 5. Known-place rule (#1109): coarsen_public_place keeps the last place segment
+  --    for multi-part labels and keeps single-part labels only when known.
+  --    The helper stays closed to anon/authenticated; get_public_trip keeps its grants.
   if has_function_privilege('anon', 'public.coarsen_public_place(text)', 'execute')
      or has_function_privilege('authenticated', 'public.coarsen_public_place(text)', 'execute') then
     raise exception 'coarsen_public_place must not be executable by anon or authenticated';
+  end if;
+  if not has_function_privilege('anon', 'public.get_public_trip(text)', 'execute')
+     or not has_function_privilege('authenticated', 'public.get_public_trip(text)', 'execute') then
+    raise exception 'get_public_trip must stay executable by anon and authenticated';
   end if;
   if public.coarsen_public_place('Flat 3B, Palm Grove, Kochi') is distinct from 'Kochi'
      or public.coarsen_public_place('Palm Grove, Kochi, Kerala, India') is distinct from 'Kerala'
      or public.coarsen_public_place('Palm Grove') is distinct from ''
      or public.coarsen_public_place('12 MG Road, Bengaluru 560001') is distinct from 'Bengaluru'
-     or public.coarsen_public_place('Kochi, India') is distinct from ''
+     or public.coarsen_public_place('Kochi, India') is distinct from 'Kochi'
+     or public.coarsen_public_place('Kochi') is distinct from 'Kochi'
+     or public.coarsen_public_place('Kolkata, India') is distinct from 'Kolkata'
+     or public.coarsen_public_place('Shimla') is distinct from 'Shimla'
+     or public.coarsen_public_place('  kochi  ') is distinct from 'kochi'
      or public.coarsen_public_place(null) is distinct from '' then
-    raise exception 'coarsen_public_place drifted from Rule A';
+    raise exception 'coarsen_public_place drifted from known-place rule';
   end if;
 
   -- Multi-part building/address in get_public_trip reveals only the last place.
@@ -197,7 +206,17 @@ begin
     raise exception 'expected Kochi for Flat 3B, Palm Grove, Kochi, got %', v_row ->> 'start_location';
   end if;
 
-  -- Single-part POI pick in get_public_trip is hidden.
+  -- Single-part known city in get_public_trip stays visible.
+  update public.trips set start_location = 'Kochi' where id = v_trip_id;
+  perform set_config('request.jwt.claim.sub', '', true);
+  execute 'set local role anon';
+  select to_jsonb(r) into v_row from public.get_public_trip(v_pub_free) r;
+  execute 'reset role';
+  if (v_row ->> 'start_location') is distinct from 'Kochi' then
+    raise exception 'expected Kochi for single-part Kochi, got %', v_row ->> 'start_location';
+  end if;
+
+  -- Single-part unknown POI pick in get_public_trip is hidden.
   update public.trips set start_location = 'Palm Grove' where id = v_trip_id;
   perform set_config('request.jwt.claim.sub', '', true);
   execute 'set local role anon';

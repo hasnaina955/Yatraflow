@@ -1,5 +1,5 @@
 -- ============================================================================
--- #1109 — Public place coarsening (Rule A: last place segment only) and
+-- #1109 — Public place coarsening (known-place rule) and
 -- backfill of published_itineraries.route_summary.
 --
 -- Adds `public.coarsen_public_place(text)`, updates `public.get_public_trip(text)`
@@ -17,6 +17,30 @@ declare
   v_seg text;
   v_real_parts int := 0;
   v_last text := '';
+  v_known_places constant text[] := array[
+    'agartala', 'agatti', 'ahmedabad', 'aizawl', 'ajmer', 'amritsar',
+    'andaman and nicobar islands', 'andhra pradesh', 'arunachal pradesh', 'assam', 'aurangabad', 'belagavi',
+    'bengaluru', 'bhavnagar', 'bhopal', 'bhubaneswar', 'bhuj', 'bihar',
+    'bikaner', 'chandigarh', 'chennai', 'chhattisgarh', 'chipi', 'coimbatore',
+    'cooch behar', 'dadra and nagar haveli and daman and diu', 'darbhanga', 'dehradun', 'delhi', 'deoghar',
+    'dharamshala', 'dibrugarh', 'dimapur', 'diu', 'durgapur', 'gaya',
+    'goa', 'gujarat', 'guwahati', 'gwalior', 'haryana', 'himachal pradesh',
+    'hubballi', 'hyderabad', 'imphal', 'indore', 'jabalpur', 'jaipur',
+    'jaisalmer', 'jalgaon', 'jammu', 'jammu and kashmir', 'jamnagar', 'jamshedpur',
+    'jharkhand', 'jharsuguda', 'jodhpur', 'jorhat', 'kadapa', 'kalaburagi',
+    'kandla', 'kannur', 'karnataka', 'kerala', 'khajuraho', 'kochi',
+    'kolhapur', 'kolkata', 'kozhikode', 'kullu', 'kurnool', 'ladakh',
+    'lakshadweep', 'leh', 'ludhiana', 'madhya pradesh', 'madurai', 'maharashtra',
+    'mangaluru', 'manipur', 'meghalaya', 'mizoram', 'mopa', 'mumbai',
+    'mysuru', 'nagaland', 'nagpur', 'nashik', 'odisha', 'pantnagar',
+    'pasighat', 'patna', 'porbandar', 'port blair', 'puducherry', 'pune',
+    'punjab', 'puttaparthi', 'raipur', 'rajahmundry', 'rajasthan', 'rajkot',
+    'ranchi', 'salem', 'shillong', 'shimla', 'shirdi', 'sikkim',
+    'silchar', 'siliguri', 'srinagar', 'surat', 'tamil nadu', 'telangana',
+    'tezu', 'thiruvananthapuram', 'thoothukudi', 'tiruchirappalli', 'tirupati', 'tripura',
+    'udaipur', 'uttar pradesh', 'uttarakhand', 'vadodara', 'vasco da gama', 'vijayawada',
+    'visakhapatnam', 'west bengal'
+  ];
 begin
   if p_place is null then
     return '';
@@ -33,7 +57,13 @@ begin
     continue when v_seg ~* '\m(flat|apt|apartment|house|plot|door|floor|building|bldg|tower|wing|suite|road|rd|street|st|lane|ln|avenue|ave|marg|cross|main|sector|block|phase|colony|enclave|layout|extn|pin|pincode|home)\M';
     v_last := v_seg;
   end loop;
-  if v_real_parts <= 1 then
+  if v_real_parts = 0 or v_last = '' then
+    return '';
+  end if;
+  if v_real_parts = 1 then
+    if pg_catalog.lower(v_last) = any (v_known_places) then
+      return v_last;
+    end if;
     return '';
   end if;
   return v_last;
@@ -42,7 +72,6 @@ $$;
 revoke all on function public.coarsen_public_place(text) from public, anon, authenticated;
 grant execute on function public.coarsen_public_place(text) to service_role;
 
-drop function if exists public.get_public_trip(text);
 create or replace function public.get_public_trip(p_pub_id text)
 returns setof public.trips
 language plpgsql
@@ -337,6 +366,7 @@ set route_summary = case
 end
 where jsonb_typeof(p.route_summary) = 'array'
   and jsonb_array_length(p.route_summary) > 0
+  and (p.route_summary ->> 0) is distinct from public.coarsen_public_place(p.route_summary ->> 0)
   and (
     (p.route_summary ->> 0) ~ '(,|\m\d{6}\M)'
     or (p.route_summary ->> 0) ~* '^(\#|no\.?\s*\d|[0-9])'

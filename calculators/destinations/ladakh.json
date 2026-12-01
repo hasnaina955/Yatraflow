@@ -249,6 +249,26 @@
       }
     }
   ],
+  "quickAnswer": {
+    "riders": 2,
+    "sectionTitle": "Quick answers",
+    "title": "Ladakh bike trip cost for 2 riders",
+    "answer": "{riders} riders can plan for about {group} for the whole trip on the {route}, or about {perPerson} each. This is an estimate for the default settings listed below, not a quote.",
+    "hinglishTitle": "Bike se Ladakh jane me kitna kharcha aata hai?",
+    "hinglishAnswer": "{riders} riders ke liye {route} par lagbhag {group} kharcha aata hai, yaani har rider ka lagbhag {perPerson}. Yeh sirf estimate hai, quote nahi."
+  },
+  "packList": {
+    "title": "What to pack for a Ladakh bike trip",
+    "items": [
+      "Riding gloves",
+      "Thermal layers",
+      "Rain cover",
+      "Tyre inflator",
+      "Power bank",
+      "First-aid kit",
+      "ID copies and permits"
+    ]
+  },
   "faqs": [
     {
       "q": "How much does a Ladakh bike trip cost?",

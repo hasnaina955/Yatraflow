@@ -75,7 +75,8 @@ describe('911-W9-phone attribution', () => {
 
   it('keeps the control above the sheet', () => {
     expect(phoneBlock()).toMatch(
-      /\.mv2-workspace \.maplibregl-ctrl-bottom-right \{ bottom: calc\(var\(--mv2-sheet-height\) \+ 8px\); \}/,
+      // Above the sheet, and never under the phone Add button (--phone-fab-clearance).
+      /\.mv2-workspace \.maplibregl-ctrl-bottom-right \{ bottom: max\(calc\(var\(--mv2-sheet-height\) \+ 8px\), var\(--phone-fab-clearance\)\); \}/,
     )
   })
 })

@@ -292,7 +292,7 @@
       "transforms": [{ "type": "request.path", "op": "set", "args": "/api/_dispatch/creator-claim/og" }]
     },
     {
-      "source": "/((?!api/|i/|c/|sitemap.xml|calculators/|og/|trip-cost-calculators/|goa-trip-cost-calculator/|rajasthan-trip-cost-calculator/|meghalaya-trip-cost-calculator/|ladakh-trip-cost-calculator/|sw.js|manifest.webmanifest|robots.txt)(?:trips|new|trip|created|pub|creator-hub|creator|profile|purchases|auth|admin|claim|share|join|invite|dmca)(?:/.*)?)",
+      "source": "/((?!api/|i/|c/|sitemap.xml|calculators/|og/|trip-cost-calculators/|goa-trip-cost-calculator/|rajasthan-trip-cost-calculator/|meghalaya-trip-cost-calculator/|ladakh-trip-cost-calculator/|sw.js|manifest.webmanifest|robots.txt)(?:trips|new|creator-hub|profile|purchases|auth|admin|dmca|claim(?!/)|(?:created|pub|creator|share|join|invite)/[^/]+|trip/[^/]+(?:/(?:overview|board|map|timeline|group|budget|share|settings|suggestions|decisions))?))",
       "destination": "/app.html"
     }
   ]

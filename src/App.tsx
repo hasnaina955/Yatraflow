@@ -28,7 +28,7 @@ import { analyticsBeforeSend } from './lib/analyticsPrivacy'
 import { scrollBehavior } from './lib/motion'
 import { canonicalPath, isPrivateRoute, pageMeta, routeParts } from './lib/pageTitle'
 import { PUBLIC_ORIGIN } from './lib/shareUrl'
-import { CREATE_SEGMENT, CREATE_PATH, needsSignupForCreate, signupThenCreatePath, tripPanelKey } from './lib/routes'
+import { CREATE_SEGMENT, CREATE_PATH, ROUTED_SEGMENTS, needsSignupForCreate, signupThenCreatePath, tripPanelKey } from './lib/routes'
 import { stashCalcPrefillFromSearch } from './lib/calcPrefill'
 import { normalizeInviteCode, inviteRoute } from './lib/inviteCode'
 import {
@@ -757,7 +757,8 @@ export default function App() {
     // segments stay reachable, exactly as they do for an account with no row.
     page = <ProfileLookupPage state={profileState} />
   } else {
-    switch (parts[0]) {
+    const head = parts[0]
+    switch (!head || ROUTED_SEGMENTS.includes(head) ? head : null) {
       case undefined:
       case '':
         // In the installed app the marketing landing is the wrong front

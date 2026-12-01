@@ -6,6 +6,7 @@
 // a timeline spine. On a desktop a jump rail lists the months, each with a count.
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, Check, Plus, type LucideIcon } from 'lucide-react'
+import { PageHeader } from '../components/page/PageHeader'
 import { appLink } from '../lib/appLink'
 import { feedbackHref } from '../lib/feedback'
 import {
@@ -55,16 +56,16 @@ export function UpdatesPage() {
 
   return (
     <div className="container page-enter yf-page updates-page" ref={pageRef}>
-      <header className="updates-header">
-        <div>
-          <h1 className="updates-h1">What’s new</h1>
-          <p className="updates-lede">Recent YatraFlow releases, in plain words. The newest is first.</p>
-        </div>
-        <p className="updates-count">
-          <span className="updates-count-dot" aria-hidden="true" />
-          {releaseCount(UPDATES_ENTRIES.length)}
-        </p>
-      </header>
+      <PageHeader
+        headline={{ lead: 'What’s new' }}
+        lede="Recent YatraFlow releases, in plain words. The newest is first."
+        actions={(
+          <p className="updates-count">
+            <span className="updates-count-dot" aria-hidden="true" />
+            {releaseCount(UPDATES_ENTRIES.length)}
+          </p>
+        )}
+      />
 
       <div className="updates-layout">
         <nav className="updates-rail" aria-label="Jump to">

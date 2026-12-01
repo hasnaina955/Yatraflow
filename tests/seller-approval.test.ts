@@ -73,9 +73,9 @@ describe('#1103 pins', () => {
   it('explains a not-for-sale guide on every card and never calls it free', () => {
     const page = read('src/pages/PublicItinerary.tsx')
     // The buy card, the take-this-trip card and the ride aside.
-    expect(page.match(/\{notForSale && <p className="pi-buy-note">Not for sale right now\.<\/p>\}/g)?.length).toBe(3)
+    expect(page.match(/\{notForSale && !gateNotice && <p className="pi-buy-note">Not for sale right now\.<\/p>\}/g)?.length).toBe(3)
     expect(page).toContain('gateNotice || notForSale ? undefined :')
     expect(page).toContain("gateNotice || notForSale ? ''")
-    expect(page).toContain("notForSale ? 'Fork the free preview' : 'Fork this trip'")
+    expect(page).toContain("notForSale ? (pub.freeDayIndexes.length > 0 ? 'Fork the free preview' : 'Fork the day outline') : 'Fork this trip'")
   })
 })

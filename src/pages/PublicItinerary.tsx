@@ -1033,15 +1033,15 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
                   <InlineIcon icon={Lock} size={15} gap={5} />{buying ? 'Opening payments…' : <>Unlock full plan · {formatInr(price)}</>}
                 </button>
               )}
-              {notForSale && <p className="pi-buy-note">Not for sale right now.</p>}
+              {notForSale && !gateNotice && <p className="pi-buy-note">Not for sale right now.</p>}
               {notForSale && !gateNotice && (
                 <button className="btn btn-outline" onClick={copyThis}>
-                  <InlineIcon icon={GitFork} size={14} gap={4} />{me ? 'Fork the free preview' : 'Log in to fork'}
+                  <InlineIcon icon={GitFork} size={14} gap={4} />{me ? (pub.freeDayIndexes.length > 0 ? 'Fork the free preview' : 'Fork the day outline') : 'Log in to fork'}
                 </button>
               )}
               {showUnlockCta && <>
                 <button className="btn btn-outline" onClick={copyThis}>
-                  <InlineIcon icon={GitFork} size={14} gap={4} />{me ? 'Fork the free preview' : 'Log in to fork'}
+                  <InlineIcon icon={GitFork} size={14} gap={4} />{me ? (pub.freeDayIndexes.length > 0 ? 'Fork the free preview' : 'Fork the day outline') : 'Log in to fork'}
                 </button>
                 {firstOpenPos >= 0 && (
                   <button type="button" className="pi-link" onClick={() => openDay(cards[firstOpenPos].summary.index)}>
@@ -1246,12 +1246,12 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
                       )}
                     </> : !gateNotice && (
                       <button className="btn fork-btn btn-lg" onClick={copyThis}>
-                        <InlineIcon icon={GitFork} size={15} gap={5} />{me ? (notForSale ? 'Fork the free preview' : 'Fork this trip') : 'Log in to fork'}
+                        <InlineIcon icon={GitFork} size={15} gap={5} />{me ? (notForSale ? (pub.freeDayIndexes.length > 0 ? 'Fork the free preview' : 'Fork the day outline') : 'Fork this trip') : 'Log in to fork'}
                       </button>
                     )}
                   </div>
                   {showUnlockCta && <p className="hint-text">One-time payment. No subscription.</p>}
-                  {notForSale && <p className="pi-buy-note">Not for sale right now.</p>}
+                  {notForSale && !gateNotice && <p className="pi-buy-note">Not for sale right now.</p>}
                   {/* #359 — the failed/in-flight read replaces the price button
                       rather than sitting under it, here as in the buy card: a
                       buyer must not meet "Unlock for ₹499" for their own plan. */}
@@ -1268,7 +1268,7 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
                   <div className="pi-take-more">
                     {showUnlockCta && (
                       <button type="button" className="pi-take-link" onClick={copyThis}>
-                        <GitFork size={14} aria-hidden />{me ? 'Fork the free preview' : 'Log in to fork the free preview'}
+                        <GitFork size={14} aria-hidden />{me ? (pub.freeDayIndexes.length > 0 ? 'Fork the free preview' : 'Fork the day outline') : 'Log in to fork the free preview'}
                       </button>
                     )}
                     <button type="button" className="pi-take-link" onClick={saveThis} aria-pressed={savedFlag}>
@@ -1343,7 +1343,7 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
                       <InlineIcon icon={Lock} size={15} gap={5} />{buying ? 'Opening payments…' : <>Unlock all {cards.length} days</>}
                     </button>
                   </>}
-                  {notForSale && <p className="pi-buy-note">Not for sale right now.</p>}
+                  {notForSale && !gateNotice && <p className="pi-buy-note">Not for sale right now.</p>}
                   <ul className="pi-aside-includes">
                     <li><Clock size={16} aria-hidden />A clock time for each place</li>
                     <li><Car size={16} aria-hidden />Driving time between places</li>
@@ -1351,7 +1351,7 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
                   </ul>
                   {gateNotice && !tripReReadFailed && <UnlockCheckState read={entitlementRead} onRetry={retryEntitlements} />}
                   {!showUnlockCta && <button className="btn fork-btn btn-lg" onClick={copyThis}>
-                    <InlineIcon icon={GitFork} size={15} gap={5} />{me ? (notForSale ? 'Fork the free preview' : 'Fork this trip') : 'Log in to fork'}
+                    <InlineIcon icon={GitFork} size={15} gap={5} />{me ? (notForSale ? (pub.freeDayIndexes.length > 0 ? 'Fork the free preview' : 'Fork the day outline') : 'Fork this trip') : 'Log in to fork'}
                   </button>}
                 </div>
                 <RideElevation key={pub.id} trip={trip} freeIndexes={unlocked ? orderedDays.filter(day => !isWireLocked(day)).map(day => day.index) : pub.freeDayIndexes} />

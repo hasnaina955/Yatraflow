@@ -856,7 +856,7 @@ html.native-shell .app-shell:not(:has(> .topnav)) > main {
   position: fixed;
   left: calc(14px + var(--safe-area-inset-left, env(safe-area-inset-left, 0px)));
   right: calc(14px + var(--safe-area-inset-right, env(safe-area-inset-right, 0px)));
-  bottom: calc(14px + var(--bottom-ui-offset) + var(--dock-h));
+  bottom: calc(14px + max(var(--bottom-ui-offset), var(--phone-fab-clearance)) + var(--dock-h));
   z-index: var(--z-toast);
   display: flex;
   align-items: flex-start;

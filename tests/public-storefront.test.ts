@@ -577,6 +577,8 @@ describe('page storefront dataflow (the actual page callback)', () => {
       lockedDayCounts, numberedSummary, readableDayStart, wireLockedSummary,
       // The page's closure variables.
       trip, pub, orderedDays: trip.days, unlocked, mayShowPriceCta: true,
+      // #1103: this harness has no seller answer, so the page's notForSale is false.
+      notForSale: false,
     }
     const names = Object.keys(scope)
     const run = new Function(...names, callback) as (...args: unknown[]) => StorefrontResult

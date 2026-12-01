@@ -1,7 +1,8 @@
-// ============ What's new page: route, footer link, entry order and copy rules ============
+// ============ What's new page: route, footer link, entry order, kind tags and copy rules ============
 // The page lists recent releases for travellers. These tests pin how a reader
 // reaches it (the route, the title, the footer link), that the entries run newest
-// first, and that the copy makes no free, earnings or payout claim.
+// first, that every bullet carries a valid kind with a text label, and that the
+// copy makes no free, earnings or payout claim.
 import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -9,7 +10,8 @@ import { describe, expect, it } from 'vitest'
 import { UpdatesPage } from '../src/pages/UpdatesPage'
 import { pageMeta, isPrivateRoute, routeParts } from '../src/lib/pageTitle'
 import {
-  UPDATES_DESCRIPTION, UPDATES_ENTRIES, UPDATES_TITLE, formatUpdateDate,
+  UPDATE_KIND_LABEL, UPDATES_DESCRIPTION, UPDATES_ENTRIES, UPDATES_TITLE, formatUpdateDate,
+  groupUpdatesByMonth,
 } from '../src/lib/updatesContent'
 
 const read = (rel: string) => readFileSync(new URL('../' + rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
@@ -17,7 +19,13 @@ const read = (rel: string) => readFileSync(new URL('../' + rel, import.meta.url)
 const app = read('src/App.tsx')
 const routes = read('src/lib/routes.ts')
 const contentSource = read('src/lib/updatesContent.ts')
+const pageSource = read('src/pages/UpdatesPage.tsx')
+const css = read('src/styles/pages/content-pages.css')
+const releaseCss = css.slice(css.indexOf("/* ---------- What's new"), css.indexOf('/* ---------- How it works'))
 const markup = renderToStaticMarkup(createElement(UpdatesPage))
+const visibleText = markup.replace(/<[^>]+>/g, ' ')
+const allBullets = UPDATES_ENTRIES.flatMap(entry => entry.bullets)
+const KINDS = ['new', 'better', 'fixed'] as const
 
 /** Compare two dotted versions numerically: positive when a is newer than b. */
 function compareVersions(a: string, b: string): number {
@@ -87,6 +95,13 @@ describe('the entries', () => {
     expect(copy).not.toMatch(/payout/i)
   })
 
+  it('carries no free, earnings or payout claim in any text the page shows', () => {
+    const copy = [UPDATES_TITLE, UPDATES_DESCRIPTION, ...UPDATES_ENTRIES.flatMap(entry => [entry.title, ...entry.bullets.map(bullet => bullet.text)]), visibleText].join('\n')
+    expect(copy).not.toMatch(/free/i)
+    expect(copy).not.toMatch(/\bearn/i)
+    expect(copy).not.toMatch(/payout/i)
+  })
+
   it('renders every title once, under the page heading', () => {
     expect(markup).toContain('<h1')
     expect(markup).toContain('What’s new')
@@ -102,5 +117,102 @@ describe('the entries', () => {
 
   it('keeps the source free of em dashes, as the copy gate requires', () => {
     expect(contentSource).not.toContain('—')
+    expect(pageSource).not.toContain('—')
+  })
+})
+
+describe('the kind tags', () => {
+  it('gives every bullet a valid kind and a non-empty text', () => {
+    for (const entry of UPDATES_ENTRIES) {
+      for (const bullet of entry.bullets) {
+        expect(KINDS, `${entry.version}: ${bullet.text}`).toContain(bullet.kind)
+        expect(bullet.text.trim().length, entry.version).toBeGreaterThan(0)
+      }
+    }
+  })
+
+  it('tags the three fixes the copy names as fixed', () => {
+    const kindOf = (phrase: string) => allBullets.find(bullet => bullet.text.includes(phrase))?.kind
+    expect(kindOf('Invite previews no longer show trip details to people who are not signed in')).toBe('fixed')
+    expect(kindOf('A downloaded trip file no longer includes the join code or the crew list')).toBe('fixed')
+    expect(kindOf('A removed trip member needs an owner to restore their access')).toBe('fixed')
+  })
+
+  it('renders a text label on every chip, beside its icon, so colour is not the only cue', () => {
+    expect(markup.split('class="updates-chip ').length - 1).toBe(allBullets.length)
+    for (const kind of KINDS) {
+      expect(markup, kind).toMatch(
+        new RegExp(`updates-chip updates-chip--${kind}"[^>]*>(?:<svg[\\s\\S]*?</svg>)?${UPDATE_KIND_LABEL[kind]}</span>`),
+      )
+    }
+  })
+})
+
+describe('the layout', () => {
+  it('has one h1 and one h2 per release, so the heading order holds', () => {
+    expect(markup.match(/<h1\b/g)?.length).toBe(1)
+    expect(markup.match(/<h2\b/g)?.length).toBe(UPDATES_ENTRIES.length)
+  })
+
+  it('makes the newest release the featured card, with a Latest badge', () => {
+    expect(markup.match(/updates-item updates-item--featured/g)?.length).toBe(1)
+    expect(markup).toContain('>Latest<')
+  })
+
+  it('computes the release count and each month count from the data', () => {
+    expect(visibleText).toContain(`${UPDATES_ENTRIES.length} releases`)
+    for (const month of groupUpdatesByMonth(UPDATES_ENTRIES)) {
+      expect(markup).toContain(`<span>${month.label}</span><span class="updates-month-count">${month.count}</span>`)
+    }
+  })
+
+  it('keeps each release id, so existing deep links still land', () => {
+    for (const entry of UPDATES_ENTRIES) {
+      expect(markup).toContain(`id="v${entry.version}"`)
+    }
+  })
+
+  it('lists months only in the jump rail, each linking to its newest release', () => {
+    const months = groupUpdatesByMonth(UPDATES_ENTRIES)
+    expect(markup.match(/class="updates-month(?: updates-month--active)?"/g)?.length).toBe(months.length)
+    for (const month of months) {
+      expect(markup).toContain(`href="#v${month.firstVersion}"`)
+    }
+  })
+
+  it('closes with a band that links to /faq through appLink and sends feedback through feedbackHref', () => {
+    expect(markup).toContain('>Questions or feedback?<')
+    expect(markup).toContain('>Send feedback<')
+    expect(pageSource).toContain("{...appLink('/faq')}")
+    expect(pageSource).toContain('feedbackHref()')
+  })
+})
+
+describe('the jump rail months', () => {
+  it('groups releases by month, newest month first, with a count for each', () => {
+    const sample = [
+      { version: '1.2.0', date: '2026-12-02', title: 'a', bullets: [] },
+      { version: '1.1.0', date: '2026-11-30', title: 'b', bullets: [] },
+      { version: '1.0.1', date: '2026-11-02', title: 'c', bullets: [] },
+    ]
+    expect(groupUpdatesByMonth(sample)).toEqual([
+      { key: '2026-12', label: 'December 2026', count: 1, firstVersion: '1.2.0' },
+      { key: '2026-11', label: 'November 2026', count: 2, firstVersion: '1.1.0' },
+    ])
+  })
+})
+
+describe('motion on the tokens', () => {
+  it('runs the jump links on the fast token and the active month on the med glide', () => {
+    expect(releaseCss).toMatch(
+      /\.updates-month \{[^}]*transition: background-color var\(--motion-fast\) var\(--ease-paper\), color var\(--motion-fast\) var\(--ease-paper\);/,
+    )
+    expect(releaseCss).toMatch(
+      /\.updates-month--active,\s*\.updates-month--active:hover \{[^}]*transition: background-color var\(--motion-med\) var\(--ease-glide\), color var\(--motion-med\) var\(--ease-glide\);/,
+    )
+  })
+
+  it('declares no raw duration in the What’s new rules', () => {
+    expect(releaseCss).not.toMatch(/\d(?:\.\d+)?m?s\b/)
   })
 })

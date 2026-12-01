@@ -91,7 +91,7 @@ describe('FAQ schema matches the visible list', () => {
 describe('FAQ page metadata', () => {
   it('carries the approved title and description', () => {
     expect(FAQ_TITLE).toBe('YatraFlow FAQ · Is it free, who can join, offline use and your data')
-    expect(FAQ_DESCRIPTION).toContain('how creator guides are priced')
+    expect(FAQ_DESCRIPTION).toContain('what a creator guide is')
   })
 
   it('is the title and description the router applies to /faq', () => {

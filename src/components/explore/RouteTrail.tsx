@@ -3,11 +3,13 @@
 // A route that ends where it starts is a loop, and its last dot is hollow.
 import { Repeat, Route } from 'lucide-react'
 import { routeTrail } from '../../lib/explorePage'
+import { visibleRoutePlaces } from '../../lib/publicPlace'
 
 export function RouteTrail({ routeSummary }: { routeSummary: string[] }) {
-  const { stops, hidden } = routeTrail(routeSummary)
+  const places = visibleRoutePlaces(routeSummary)
+  const { stops, hidden } = routeTrail(places)
   if (stops.length === 0) return null
-  const isLoop = routeSummary.length > 1 && routeSummary[0] === routeSummary[routeSummary.length - 1]
+  const isLoop = places.length > 1 && places[0] === places[places.length - 1]
   return (
     <div className="ex-route">
       {/* The heading names the kind only, and a screen reader hears it. The look

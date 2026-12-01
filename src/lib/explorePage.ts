@@ -6,6 +6,7 @@ import type { PublishedItinerary, CachedUser } from '../data/types'
 import { formatInrShort } from './engine'
 import { FEATURED_MIN_VIEWS, trendingPubs } from './discovery'
 import { livePubs } from './livePubs'
+import { visibleRoutePlaces } from './publicPlace'
 
 /** Views a plan needs to be featured when it has no fork yet. One value,
  *  owned by `discovery.ts`, so the featured card and the trending shelf
@@ -38,11 +39,12 @@ export function pickFeatured(pubs: PublishedItinerary[]): PublishedItinerary | u
  * out. An empty route gives no stops. `max` is at least 1; a NaN `max` means 5.
  */
 export function routeTrail(routeSummary: string[], max = 5): { stops: string[]; hidden: number } {
-  const total = routeSummary.length
+  const clean = visibleRoutePlaces(routeSummary)
+  const total = clean.length
   if (total === 0) return { stops: [], hidden: 0 }
   const cap = Math.max(1, Math.floor(Number.isNaN(max) ? 5 : max))
-  if (total <= cap) return { stops: [...routeSummary], hidden: 0 }
-  if (cap === 1) return { stops: [routeSummary[0]], hidden: total - 1 }
+  if (total <= cap) return { stops: clean, hidden: 0 }
+  if (cap === 1) return { stops: [clean[0]], hidden: total - 1 }
   const middleSlots = cap - 2
   const middleCount = total - 2
   const middle: string[] = []
@@ -50,9 +52,9 @@ export function routeTrail(routeSummary: string[], max = 5): { stops: string[]; 
     const offset = middleSlots === 1
       ? Math.floor((middleCount - 1) / 2)
       : Math.round((slot * (middleCount - 1)) / (middleSlots - 1))
-    middle.push(routeSummary[1 + offset])
+    middle.push(clean[1 + offset])
   }
-  const stops = [routeSummary[0], ...middle, routeSummary[total - 1]]
+  const stops = [clean[0], ...middle, clean[total - 1]]
   return { stops, hidden: total - stops.length }
 }
 
@@ -70,7 +72,7 @@ export function matchesQuery(
   const needle = query.trim().toLowerCase()
   if (needle === '') return true
   return pub.title.toLowerCase().includes(needle)
-    || pub.routeSummary.join(' ').toLowerCase().includes(needle)
+    || visibleRoutePlaces(pub.routeSummary).join(' ').toLowerCase().includes(needle)
     || (creatorName?.toLowerCase().includes(needle) ?? false)
 }
 
@@ -102,9 +104,8 @@ export function placeTiles(pubs: PublishedItinerary[], users: CachedUser[] = [],
   const tallies = new Map<string, PlaceTally>()
   for (const pub of livePubs(pubs)) {
     const keysInPlan = new Set<string>()
-    for (const raw of pub.routeSummary) {
-      const spelling = raw.trim()
-      if (spelling === '') continue
+    for (const raw of visibleRoutePlaces(pub.routeSummary)) {
+      const spelling = raw
       const key = spelling.toLowerCase()
       const tally = tallies.get(key) ?? { count: 0, spellings: new Map<string, number>() }
       tallies.set(key, tally)
@@ -172,7 +173,7 @@ export function cardColumns(pub: PublishedItinerary): { label: string; value: st
   return [
     { label: 'Days', value: dayCount(pub.durationDays) },
     { label: 'Budget', value: `~${formatInrShort(pub.estimatedBudgetPerPersonInr)}/person` },
-    { label: 'Places', value: String(pub.routeSummary.length) },
+    { label: 'Places', value: String(visibleRoutePlaces(pub.routeSummary).length) },
     { label: 'Forks', value: String(pub.copies) },
   ]
 }

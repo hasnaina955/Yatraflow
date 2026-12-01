@@ -9,7 +9,6 @@
 // locked. It never prints notes, times, costs, links or place ids.
 
 import { escapeHtml } from './_escape.js'
-import { coarsenPublicRouteSummary } from './_publicPlace.js'
 
 export const LOCKED_MARKER = 'Locked —'
 
@@ -17,6 +16,13 @@ function text(value, max = 600) {
   if (typeof value !== 'string') return ''
   const clean = value.replace(/\s+/g, ' ').trim()
   return clean.length > max ? `${Array.from(clean).slice(0, max - 1).join('')}…` : clean
+}
+
+/** Keep only non-empty trimmed string items from a stored route_summary array;
+ *  non-arrays fail closed to []. */
+export function cleanRouteSummary(raw) {
+  if (!Array.isArray(raw)) return []
+  return raw.map(item => text(item, 80)).filter(Boolean)
 }
 
 /** The cover URL when the column holds an https string, else ''.
@@ -91,8 +97,7 @@ export function renderBodyHTML(publication, trip, appHref) {
   if (Number.isFinite(Number(publication?.duration_days)) && Number(publication.duration_days) > 0) {
     facts.push(Number(publication.duration_days) === 1 ? '1 day' : `${Number(publication.duration_days)} days`)
   }
-  const route = coarsenPublicRouteSummary(publication?.route_summary)
-  const routeText = Array.isArray(route) ? route.map(item => text(item, 80)).filter(Boolean).join(' → ') : text(route, 300)
+  const routeText = cleanRouteSummary(publication?.route_summary).join(' → ')
   if (routeText) facts.push(routeText)
   // The free view of the public page shows these, so a crawler may read them
   // too (#700). A field with no value prints nothing at all.

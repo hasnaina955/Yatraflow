@@ -2325,9 +2325,16 @@ function rowToNotification(row: unknown): Notification {
 }
 function rowToPublished(row: unknown): PublishedItinerary {
   const r = row as any
+  const rawRoute = Array.isArray(r.route_summary) ? r.route_summary : []
+  const routeSummary = rawRoute.length === 0
+    ? []
+    : [
+        typeof rawRoute[0] === 'string' ? rawRoute[0] : '',
+        ...rawRoute.slice(1).filter((item: unknown): item is string => typeof item === 'string'),
+      ]
   return {
     id: r.id, tripId: r.trip_id, creatorId: r.creator_id, title: r.title, tagline: r.tagline,
-    coverImageUrl: r.cover_image_url, routeSummary: r.route_summary ?? [], durationDays: r.duration_days,
+    coverImageUrl: r.cover_image_url, routeSummary, durationDays: r.duration_days,
     estimatedBudgetPerPersonInr: r.estimated_budget_per_person_inr, travelStyle: r.travel_style,
     bestSeason: r.best_season, travelTips: r.travel_tips ?? [], warningsAndAssumptions: r.warnings_and_assumptions ?? [],
     freeDayIndexes: r.free_day_indexes ?? [], premiumPriceInr: r.premium_price_inr, subscriberCta: r.subscriber_cta,

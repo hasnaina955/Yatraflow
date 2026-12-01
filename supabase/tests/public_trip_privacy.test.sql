@@ -172,8 +172,8 @@ begin
     raise exception 'owner lost own start_location or coords';
   end if;
 
-  -- 5. Known-place rule (#1109): coarsen_public_place keeps the last place segment
-  --    for multi-part labels and keeps single-part labels only when known.
+  -- 5. Known-place rule (#1109): coarsen_public_place returns the last place
+  --    segment only when it matches a known state, UT, or airport city.
   --    The helper stays closed to anon/authenticated; get_public_trip keeps its grants.
   if has_function_privilege('anon', 'public.coarsen_public_place(text)', 'execute')
      or has_function_privilege('authenticated', 'public.coarsen_public_place(text)', 'execute') then
@@ -184,6 +184,8 @@ begin
     raise exception 'get_public_trip must stay executable by anon and authenticated';
   end if;
   if public.coarsen_public_place('Flat 3B, Palm Grove, Kochi') is distinct from 'Kochi'
+     or public.coarsen_public_place('Flat 3B, Palm Grove') is distinct from ''
+     or public.coarsen_public_place('Palm Grove, Munnar') is distinct from ''
      or public.coarsen_public_place('Palm Grove, Kochi, Kerala, India') is distinct from 'Kerala'
      or public.coarsen_public_place('Palm Grove') is distinct from ''
      or public.coarsen_public_place('12 MG Road, Bengaluru 560001') is distinct from 'Bengaluru'

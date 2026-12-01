@@ -15,7 +15,6 @@ set search_path = ''
 as $$
 declare
   v_seg text;
-  v_real_parts int := 0;
   v_last text := '';
   v_known_places constant text[] := array[
     'agartala', 'agatti', 'ahmedabad', 'aizawl', 'ajmer', 'amritsar',
@@ -52,21 +51,14 @@ begin
     v_seg := pg_catalog.btrim(pg_catalog.regexp_replace(v_seg, '\s+', ' ', 'g'));
     continue when v_seg = '';
     continue when pg_catalog.lower(v_seg) = 'india';
-    v_real_parts := v_real_parts + 1;
     continue when v_seg ~* '^(\#|no\.?\s*\d|[0-9])';
     continue when v_seg ~* '\m(flat|apt|apartment|house|plot|door|floor|building|bldg|tower|wing|suite|road|rd|street|st|lane|ln|avenue|ave|marg|cross|main|sector|block|phase|colony|enclave|layout|extn|pin|pincode|home)\M';
     v_last := v_seg;
   end loop;
-  if v_real_parts = 0 or v_last = '' then
-    return '';
+  if v_last <> '' and pg_catalog.lower(v_last) = any (v_known_places) then
+    return v_last;
   end if;
-  if v_real_parts = 1 then
-    if pg_catalog.lower(v_last) = any (v_known_places) then
-      return v_last;
-    end if;
-    return '';
-  end if;
-  return v_last;
+  return '';
 end;
 $$;
 revoke all on function public.coarsen_public_place(text) from public, anon, authenticated;
@@ -346,34 +338,21 @@ $$;
 revoke execute on function public.get_public_trip(text) from public, anon;
 grant execute on function public.get_public_trip(text) to anon, authenticated;
 
--- Idempotent backfill of existing published_itineraries.route_summary rows
--- (jsonb array where element 0 is the start place). It replaces element 0
--- and never removes it: a hidden start becomes ''. Readers find the start by
--- position, so a removed slot would make the first destination the start.
+-- Idempotent backfill of existing published_itineraries.route_summary rows.
+-- Only rows whose element 0 matches the linked trip's raw start_location
+-- (trimmed) provably have a start slot. Those rows replace element 0 with
+-- coarsen_public_place(element 0), keeping slot 0 as '' when hidden.
 update public.published_itineraries p
 set route_summary = jsonb_set(
   p.route_summary, '{0}', to_jsonb(public.coarsen_public_place(p.route_summary ->> 0))
 )
--- AND and OR do not short-circuit in a fixed order in SQL. CASE guards every
--- jsonb_array_length call, so a scalar route_summary or destinations value
--- skips the row and does not abort the migration.
-where case when jsonb_typeof(p.route_summary) = 'array'
-    then jsonb_array_length(p.route_summary) > 0 else false end
-  and (p.route_summary ->> 0) is distinct from public.coarsen_public_place(p.route_summary ->> 0)
-  and (
-    (p.route_summary ->> 0) ~ '(,|\m\d{6}\M)'
-    or (p.route_summary ->> 0) ~* '^(\#|no\.?\s*\d|[0-9])'
-    or (p.route_summary ->> 0) ~* '\m(flat|apt|apartment|house|plot|door|floor|building|bldg|tower|wing|suite|road|rd|street|st|lane|ln|avenue|ave|marg|cross|main|sector|block|phase|colony|enclave|layout|extn|pin|pincode|home)\M'
-    or lower(btrim(p.route_summary ->> 0)) = 'india'
-    or btrim(p.route_summary ->> 0) = ''
-    or exists (
-      select 1
-      from public.trips t
-      where t.id = p.trip_id
-        and btrim(coalesce(t.start_location, '')) <> ''
-        and (p.route_summary ->> 0) = t.start_location
-        and case when jsonb_typeof(t.destinations) = 'array'
-          then jsonb_array_length(p.route_summary) > jsonb_array_length(t.destinations)
-          else true end
-    )
-  );
+from public.trips t
+where t.id = p.trip_id
+  -- CASE guards jsonb_array_length so non-array route_summary values skip safely.
+  and case when jsonb_typeof(p.route_summary) = 'array'
+      then jsonb_array_length(p.route_summary) > 0
+       and jsonb_typeof(p.route_summary -> 0) = 'string'
+      else false end
+  and btrim(coalesce(t.start_location, '')) <> ''
+  and btrim(p.route_summary ->> 0) = btrim(t.start_location)
+  and (p.route_summary ->> 0) is distinct from public.coarsen_public_place(p.route_summary ->> 0);

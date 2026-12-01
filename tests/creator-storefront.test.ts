@@ -126,6 +126,7 @@ describe('startPlaces and filterByStart', () => {
     expect(places.map(place => place.place)).toEqual(['Kochi', 'Munnar'])
     expect(places.reduce((sum, place) => sum + place.count, 0)).toBe(2)
     expect(filterByStart(pubs, null).map(p => p.id)).toEqual(['a', 'b', 'c', 'd'])
+    expect(filterByStart(pubs, '')).toEqual([])
   })
 
   it('case 4: the filter returns the same objects, in a stable order', () => {

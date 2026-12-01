@@ -60,7 +60,7 @@ export interface StartPlace {
 export function startPlaces(pubs: PublishedItinerary[]): StartPlace[] {
   const tallies = new Map<string, { place: string; count: number }>()
   for (const pub of livePubs(pubs)) {
-    const raw = pub.routeSummary[0]?.trim() ?? ''
+    const raw = typeof pub.routeSummary?.[0] === 'string' ? pub.routeSummary[0].trim() : ''
     if (raw === '') continue
     const key = raw.toLowerCase()
     const tally = tallies.get(key)
@@ -76,8 +76,9 @@ export function startPlaces(pubs: PublishedItinerary[]): StartPlace[] {
 export function filterByStart(pubs: PublishedItinerary[], place: string | null): PublishedItinerary[] {
   const live = livePubs(pubs)
   if (place === null) return live
-  const key = place.toLowerCase()
-  return live.filter(pub => (pub.routeSummary[0]?.trim() ?? '').toLowerCase() === key)
+  const key = place.trim().toLowerCase()
+  if (!key) return []
+  return live.filter(pub => (typeof pub.routeSummary?.[0] === 'string' ? pub.routeSummary[0].trim() : '').toLowerCase() === key)
 }
 
 /** The route the storefront leads with: the most forked live route, ties

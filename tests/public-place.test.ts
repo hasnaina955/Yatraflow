@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { INDIA_STATES } from '../src/data/indiaStates'
 import { INDIAN_AIRPORTS } from '../src/lib/air'
 import knownPublicPlaces from '../src/data/knownPublicPlaces.json'
-import { coarsenPublicPlace } from '../src/lib/publicPlace'
-import { coarsenPublicPlace as coarsenPublicPlaceApi, coarsenPublicRouteSummary } from '../api/_publicPlace.js'
+import { coarsenPublicPlace, visibleRoutePlaces } from '../src/lib/publicPlace'
+import * as publicPlaceApi from '../api/_publicPlace.js'
+const coarsenPublicPlaceApi = publicPlaceApi.coarsenPublicPlace
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 
@@ -28,7 +29,11 @@ describe('coarsenPublicPlace (#1015, #1109)', () => {
     expect(extractSqlKnownPlaces(read('../supabase/schema.sql'))).toEqual(knownPublicPlaces)
   })
 
-  it('returns the last non-street place segment for multi-part addresses', () => {
+  it('keeps known places as the last segment and hides unknown places including multi-part buildings (HIGH 2, MED 5)', () => {
+    expect(coarsenPublicPlace('Flat 3B, Palm Grove')).toBe('')
+    expect(coarsenPublicPlace('Palm Grove, Munnar')).toBe('')
+    expect(coarsenPublicPlace('Hill Road, Munnar')).toBe('')
+    expect(coarsenPublicPlace('Old Town, Munnar')).toBe('')
     expect(coarsenPublicPlace('Flat 3B, Palm Grove, Kochi')).toBe('Kochi')
     expect(coarsenPublicPlace('Palm Grove, Kochi, Kerala, India')).toBe('Kerala')
     expect(coarsenPublicPlace('12 MG Road, Bengaluru 560001')).toBe('Bengaluru')
@@ -54,13 +59,17 @@ describe('coarsenPublicPlace (#1015, #1109)', () => {
     expect(coarsenPublicPlace(null)).toBe('')
     expect(coarsenPublicPlace(undefined)).toBe('')
     expect(coarsenPublicPlace(123 as unknown as string)).toBe('')
+    expect(coarsenPublicPlace({ secret: 'Kochi' } as unknown as string)).toBe('')
   })
 
-  it('matches the api/_publicPlace.js helper and satisfies idempotency across all examples and known places', () => {
+  it('matches the api/_publicPlace.js helper and is strictly idempotent across all examples and known places', () => {
     const samples = [
+      'Flat 3B, Palm Grove',
       'Flat 3B, Palm Grove, Kochi',
       'Palm Grove, Kochi, Kerala, India',
       'Palm Grove',
+      'Palm Grove, Munnar',
+      'Hill Road, Munnar',
       '12 MG Road, Bengaluru 560001',
       'Kochi, India',
       'Kochi',
@@ -75,15 +84,14 @@ describe('coarsenPublicPlace (#1015, #1109)', () => {
       null,
       undefined,
       123,
+      { raw: 'Kochi' },
     ]
     for (const sample of samples) {
       const tsOut = coarsenPublicPlace(sample as string | null | undefined)
       const jsOut = coarsenPublicPlaceApi(sample)
       expect(jsOut).toBe(tsOut)
-      const secondTs = coarsenPublicPlace(tsOut)
-      const secondJs = coarsenPublicPlaceApi(jsOut)
-      expect(secondTs === tsOut || secondTs === '').toBe(true)
-      expect(secondJs === jsOut || secondJs === '').toBe(true)
+      expect(coarsenPublicPlace(tsOut)).toBe(tsOut)
+      expect(coarsenPublicPlaceApi(jsOut)).toBe(jsOut)
     }
 
     for (const place of knownPublicPlaces) {
@@ -95,31 +103,12 @@ describe('coarsenPublicPlace (#1015, #1109)', () => {
     }
   })
 
-  it('coarsenPublicRouteSummary keeps slot 0, coarsens only a raw start, and never removes a destination', () => {
-    const cases: Array<[unknown, unknown]> = [
-      [['Kochi', 'Munnar', 'Thekkady'], ['Kochi', 'Munnar', 'Thekkady']],
-      [['Flat 3B, Palm Grove, Kochi', 'Munnar'], ['Kochi', 'Munnar']],
-      [['Hill Road, Munnar', 'Alleppey'], ['Munnar', 'Alleppey']],
-      // A start that coarsening already exposed ('Munnar') is not coarsened again.
-      [['Munnar', 'Alleppey'], ['Munnar', 'Alleppey']],
-      [['', 'Leh, Ladakh'], ['', 'Leh, Ladakh']],
-      [['12 MG Road, Bengaluru 560038', 'Munnar'], ['Bengaluru', 'Munnar']],
-      [['123 Secret Home Street', 'Munnar'], ['', 'Munnar']],
-      [['India', 'Munnar'], ['', 'Munnar']],
-      [[560038, 'Kochi'], ['', 'Kochi']],
-      [[null, 'Kochi'], ['', 'Kochi']],
-      [[], []],
-      ['Delhi & Agra', 'Delhi & Agra'],
-      [null, null],
-    ]
-    for (const [input, expected] of cases) {
-      const once = coarsenPublicRouteSummary(input)
-      expect(once).toEqual(expected)
-      expect(coarsenPublicRouteSummary(once)).toEqual(once)
-      if (Array.isArray(input)) {
-        expect((once as unknown[]).length).toBe(input.length)
-        expect((once as unknown[]).slice(1)).toEqual(input.slice(1))
-      }
-    }
+  it('removes coarsenPublicRouteSummary from api/_publicPlace.js and filters empty or non-string route entries in visibleRoutePlaces', () => {
+    expect('coarsenPublicRouteSummary' in publicPlaceApi).toBe(false)
+    expect(visibleRoutePlaces(['', 'Munnar', 'Thekkady'])).toEqual(['Munnar', 'Thekkady'])
+    expect(visibleRoutePlaces(['Kochi', 'Munnar'])).toEqual(['Kochi', 'Munnar'])
+    expect(visibleRoutePlaces(['  ', null, { secret: 'x' }, 123, 'Alleppey'])).toEqual(['Alleppey'])
+    expect(visibleRoutePlaces('Delhi & Agra' as unknown as string[])).toEqual([])
+    expect(visibleRoutePlaces(null)).toEqual([])
   })
 })

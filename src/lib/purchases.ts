@@ -13,6 +13,7 @@
 
 import { computeTotals } from './engine'
 import { isRefunded, orderMoneyAt, type Entitlement, type PurchaseOrder } from './payments'
+import { visibleRoutePlaces } from './publicPlace'
 import type { PublishedItinerary, Trip, CachedUser } from '../data/types'
 
 /** Text from a stored field, or undefined when it is missing or blank. */
@@ -234,7 +235,7 @@ export function buildPurchaseShelf(
       amountPaidInr: amountReadable ? (input.amountClaim as number) : 0,
       grantedAt: dateReadable ? (input.moneyAt as number) : Number.NaN,
       durationDays: pub?.durationDays ?? 0,
-      places: pub?.routeSummary.length ?? 0,
+      places: visibleRoutePlaces(pub?.routeSummary).length,
       // `refreshed_at` is when the creator last synced the page with its
       // itinerary. Rows published before v0.37 have none and fall back to
       // `published_at`, which is always at or before the purchase — so an absent

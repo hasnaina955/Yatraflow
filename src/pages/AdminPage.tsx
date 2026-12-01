@@ -30,6 +30,7 @@ import { deriveCreateFunnel } from '../lib/createEvents'
 import { formatInr } from '../lib/engine'
 import type { Trip, CachedUser, PrivateUser } from '../data/types'
 import { appLink } from '../lib/appLink'
+import { visibleRoutePlaces } from '../lib/publicPlace'
 import { AdminCreatorHandoffPanel } from '../components/admin/AdminCreatorHandoffPanel'
 
 type AdminTab = 'overview' | 'users' | 'trips' | 'invites' | 'content' | 'claims' | 'analytics' | 'audit'
@@ -596,7 +597,7 @@ function ContentTab() {
               const creator = db.users.find(u => u.id === p.creatorId)
               return (
                 <tr key={p.id}>
-                  <td><a {...appLink(`/pub/${p.id}`)}>{p.title}</a><br /><span className="muted small">{p.routeSummary.join(' → ')}</span></td>
+                  <td><a {...appLink(`/pub/${p.id}`)}>{p.title}</a><br /><span className="muted small">{visibleRoutePlaces(p.routeSummary).join(' → ')}</span></td>
                   {/* #561 — live vs withdrawn, labelled not filtered: #350's
                       whole point is that the history survives, and a withdrawn
                       row is exactly the row an operator is looking for. */}

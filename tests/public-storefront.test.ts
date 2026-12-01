@@ -274,6 +274,19 @@ describe('chooseCover', () => {
     expect(plan.kind).toBe('ticket')
     expect((plan as { routeLine: string }).routeLine).toBe('Round trip from Bangalore')
   })
+  it('treats an empty start slot as no start in the ticket caption (LOW 6)', () => {
+    const single = chooseCover({ ...pub, routeSummary: ['', 'Munnar'] }, KINDS, 'road')
+    expect(single.kind).toBe('ticket')
+    expect((single as { routeLine: string }).routeLine).toBe('Munnar')
+
+    const multi = chooseCover({ ...pub, routeSummary: ['', 'Munnar', 'Thekkady'] }, KINDS, 'road')
+    expect(multi.kind).toBe('ticket')
+    expect((multi as { routeLine: string }).routeLine).toBe('Munnar to Thekkady')
+
+    const empty = chooseCover({ ...pub, routeSummary: [''] }, KINDS, 'road')
+    expect(empty.kind).toBe('ticket')
+    expect((empty as { routeLine: string }).routeLine).toBe('')
+  })
 })
 
 describe('lockedRunLine', () => {

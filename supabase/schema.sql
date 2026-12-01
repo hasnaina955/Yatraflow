@@ -1267,7 +1267,6 @@ set search_path = ''
 as $$
 declare
   v_seg text;
-  v_real_parts int := 0;
   v_last text := '';
   v_known_places constant text[] := array[
     'agartala', 'agatti', 'ahmedabad', 'aizawl', 'ajmer', 'amritsar',
@@ -1304,21 +1303,14 @@ begin
     v_seg := pg_catalog.btrim(pg_catalog.regexp_replace(v_seg, '\s+', ' ', 'g'));
     continue when v_seg = '';
     continue when pg_catalog.lower(v_seg) = 'india';
-    v_real_parts := v_real_parts + 1;
     continue when v_seg ~* '^(\#|no\.?\s*\d|[0-9])';
     continue when v_seg ~* '\m(flat|apt|apartment|house|plot|door|floor|building|bldg|tower|wing|suite|road|rd|street|st|lane|ln|avenue|ave|marg|cross|main|sector|block|phase|colony|enclave|layout|extn|pin|pincode|home)\M';
     v_last := v_seg;
   end loop;
-  if v_real_parts = 0 or v_last = '' then
-    return '';
+  if v_last <> '' and pg_catalog.lower(v_last) = any (v_known_places) then
+    return v_last;
   end if;
-  if v_real_parts = 1 then
-    if pg_catalog.lower(v_last) = any (v_known_places) then
-      return v_last;
-    end if;
-    return '';
-  end if;
-  return v_last;
+  return '';
 end;
 $$;
 revoke all on function public.coarsen_public_place(text) from public, anon, authenticated;

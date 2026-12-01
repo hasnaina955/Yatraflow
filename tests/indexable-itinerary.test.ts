@@ -75,11 +75,26 @@ describe('the body never prints locked content', () => {
     expect(ld).not.toMatch(/aggregateRating|offers|price/i)
     expect(JSON.parse(ld)['@type']).toBe('TouristTrip')
   })
-  it('coarsens element 0 of route_summary and never prints a raw home address (#1109)', () => {
-    const out = renderBodyHTML({ ...priced, route_summary: ['Flat 3B, Palm Grove, Kochi', 'Munnar'] }, trip, '/pub/x')
-    expect(out).not.toContain('Flat 3B')
-    expect(out).not.toContain('Palm Grove')
-    expect(out).toContain('Kochi → Munnar')
+  it('trusts stored route_summary strings, skips an empty start slot, and fails closed on malformed data (HIGH 3, LOW 6)', () => {
+    const clean = renderBodyHTML({ ...priced, route_summary: ['Kochi', 'Munnar'] }, trip, '/pub/x')
+    expect(clean).toContain('Kochi → Munnar')
+
+    const noStart = renderBodyHTML({ ...priced, route_summary: ['', 'Munnar'] }, trip, '/pub/x')
+    expect(noStart).toContain('4 days · Munnar')
+    expect(noStart).not.toContain('→ Munnar')
+
+    const legacy = renderBodyHTML({ ...priced, route_summary: ['Leh, Ladakh', 'Manali'] }, trip, '/pub/x')
+    expect(legacy).toContain('Leh, Ladakh → Manali')
+
+    const odd = renderBodyHTML({ ...priced, route_summary: [{ address: 'Flat 3B, Palm Grove' }, 560038, 'Munnar'] }, trip, '/pub/x')
+    expect(odd).not.toContain('Flat 3B')
+    expect(odd).not.toContain('560038')
+    expect(odd).not.toContain('[object Object]')
+    expect(odd).toContain('4 days · Munnar')
+
+    const strRoute = renderBodyHTML({ ...priced, route_summary: 'Flat 3B, Palm Grove' }, trip, '/pub/x')
+    expect(strRoute).not.toContain('Flat 3B')
+    expect(strRoute).not.toContain('Palm Grove')
   })
 
   it('escapes markup in titles', () => {

@@ -12,7 +12,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { PGlite } from '@electric-sql/pglite'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { coarsenPublicRouteSummary } from '../api/_publicPlace.js'
 
 const CHAIN = [
   'supabase/migrations/20261126b_paywall_visibility_authorship.sql',
@@ -1018,9 +1017,10 @@ describe('#1015 public trip privacy contract on a real database', () => {
       const last = results[results.length - 1].rows[0] as { result: string }
       expect(last.result).toMatch(/^PASS: /)
 
-      // Backfill updates raw start addresses, keeps known starts, and stays idempotent on re-run.
+      // Backfill updates raw start addresses matching trips.start_location, keeps known starts,
+      // and stays idempotent on re-run (#1109).
       await db.query(
-        `update public.trips set start_location = 'Palm Grove', destinations = '["Munnar"]'::jsonb where id = $1`,
+        `update public.trips set start_location = 'Palm Grove', destinations = '["Munnar", "Alleppey"]'::jsonb where id = $1`,
         [T.free],
       )
       await db.query(
@@ -1034,6 +1034,10 @@ describe('#1015 public trip privacy contract on a real database', () => {
       await db.query(
         `update public.trips set start_location = 'Shimla', destinations = '["Manali"]'::jsonb where id = $1`,
         [T.private],
+      )
+      await db.query(
+        `update public.trips set start_location = 'Flat 3B, Palm Grove, Kochi', destinations = '["Munnar"]'::jsonb where id = $1`,
+        [T.trash],
       )
       await db.query(
         `update public.published_itineraries set route_summary = '["Palm Grove", "Munnar"]'::jsonb where id = $1`,
@@ -1057,6 +1061,8 @@ describe('#1015 public trip privacy contract on a real database', () => {
       )
       const migrationSql = readFileSync(resolve(process.cwd(), PRIVACY_MIGRATION), 'utf8')
       await db.exec(migrationSql)
+      // Owner changes start_location to 'Kochi' before run 2 (HIGH 1 lifecycle).
+      await db.query(`update public.trips set start_location = 'Kochi' where id = $1`, [T.free])
       await db.exec(migrationSql)
       const summaries = await db.query<{ id: string; route_summary: string[] }>(
         `select id, route_summary from public.published_itineraries where id in ($1, $2, $3, $4, $5) order by id`,
@@ -1071,43 +1077,49 @@ describe('#1015 public trip privacy contract on a real database', () => {
         { id: PUB.unpub, route_summary: ['Kolkata', 'Darjeeling'] },
       ])
 
-      // Backfill twice, then read twice: every destination survives, and odd
-      // shapes do not throw. Each round reuses the five seeded rows.
-      const rounds: Array<Array<[string, string, unknown]>> = [
+      // Run the backfill twice and compare both runs across odd shapes.
+      const rounds: Array<Array<[string, string, string, string, unknown]>> = [
         [
-          [PUB.free, '["Hill Road, Munnar", "Alleppey", "Kochi"]', ['Munnar', 'Alleppey', 'Kochi']],
-          [PUB.listed, '["", "Leh, Ladakh"]', ['', 'Leh, Ladakh']],
-          [PUB.unpub, '[560038, "Kochi"]', ['', 'Kochi']],
-          [PUB.private, '[null, "Kochi"]', [null, 'Kochi']],
-          [PUB.trash, '"Delhi & Agra"', 'Delhi & Agra'],
+          // HIGH 1 (already changed start before backfill): slot 0 != raw start, so untouched across both runs.
+          [PUB.free, T.free, 'Kochi', '["Palm Grove", "Munnar"]', ['Palm Grove', 'Munnar']],
+          // MED 4: legacy route with no start slot keeps 'Leh, Ladakh' intact across both runs.
+          [PUB.listed, T.listed, 'Kochi', '["Leh, Ladakh", "Manali"]', ['Leh, Ladakh', 'Manali']],
+          // MED 5: non-known multi-part start becomes '' on run 1 and stays '' on run 2.
+          [PUB.unpub, T.unpub, 'Hill Road, Munnar', '["Hill Road, Munnar", "Alleppey"]', ['', 'Alleppey']],
+          // HIGH 2: building last part becomes '' on run 1 and stays '' on run 2.
+          [PUB.private, T.private, 'Flat 3B, Palm Grove', '["Flat 3B, Palm Grove", "Munnar"]', ['', 'Munnar']],
+          // Non-array scalar is skipped without aborting migration.
+          [PUB.trash, T.trash, 'Kochi', '"Delhi & Agra"', 'Delhi & Agra'],
         ],
         [
-          [PUB.free, '[]', []],
-          [PUB.listed, '["12 MG Road, Bengaluru 560038", "Munnar"]', ['Bengaluru', 'Munnar']],
-          [PUB.unpub, '["Munnar", "Alleppey"]', ['Munnar', 'Alleppey']],
-          [PUB.private, '["India", "Manali"]', ['', 'Manali']],
-          [PUB.trash, '[{"a": 1}, "Kochi"]', [{ a: 1 }, 'Kochi']],
+          [PUB.free, T.free, 'Kochi', '[]', []],
+          [PUB.listed, T.listed, '12 MG Road, Bengaluru 560038', '["12 MG Road, Bengaluru 560038", "Munnar"]', ['Bengaluru', 'Munnar']],
+          [PUB.unpub, T.unpub, 'Kochi', '[560038, "Kochi"]', [560038, 'Kochi']],
+          [PUB.private, T.private, 'Kochi', '[{"a": 1}, "Kochi"]', [{ a: 1 }, 'Kochi']],
+          [PUB.trash, T.trash, 'Kochi', '{"raw": "Flat 3B, Palm Grove"}', { raw: 'Flat 3B, Palm Grove' }],
         ],
       ]
       for (const round of rounds) {
-        for (const [pub, json] of round) {
+        for (const [pub, tripId, rawStart, json] of round) {
+          await db.query(`update public.trips set start_location = $2 where id = $1`, [tripId, rawStart])
           await db.query(`update public.published_itineraries set route_summary = $2::jsonb where id = $1`, [pub, json])
         }
         await db.exec(migrationSql)
-        await db.exec(migrationSql)
-        for (const [pub, , expected] of round) {
+        const afterRun1 = new Map<string, unknown>()
+        for (const [pub] of round) {
           const row = await db.query<{ route_summary: unknown }>(
             `select route_summary from public.published_itineraries where id = $1`, [pub],
           )
-          const stored = row.rows[0].route_summary
-          expect(stored, pub).toEqual(expected)
-          const once = coarsenPublicRouteSummary(stored)
-          const twice = coarsenPublicRouteSummary(once)
-          expect(twice, pub).toEqual(once)
-          if (Array.isArray(stored)) {
-            expect((once as unknown[]).length, pub).toBe(stored.length)
-            expect((once as unknown[]).slice(1), pub).toEqual(stored.slice(1))
-          }
+          afterRun1.set(pub, row.rows[0].route_summary)
+        }
+        await db.exec(migrationSql)
+        for (const [pub, , , , expected] of round) {
+          const row = await db.query<{ route_summary: unknown }>(
+            `select route_summary from public.published_itineraries where id = $1`, [pub],
+          )
+          const afterRun2 = row.rows[0].route_summary
+          expect(afterRun1.get(pub), `${pub} after run 1`).toEqual(expected)
+          expect(afterRun2, `${pub} after run 2`).toEqual(afterRun1.get(pub))
         }
       }
     } finally {

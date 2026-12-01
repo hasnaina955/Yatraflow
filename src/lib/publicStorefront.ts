@@ -3,6 +3,7 @@
 // title, no location name and no coordinate (#774, see lib/lockedDay). Pace word and cover rules follow
 // the prototype: p7-look-inside (NOTES.md).
 import type { ItineraryDay, PublishedItinerary } from '../data/types'
+import { visibleRoutePlaces } from './publicPlace'
 
 export type StorefrontKind =
   'sight' | 'nature' | 'food' | 'temple' | 'museum' | 'beach' | 'market' | 'outdoors' | 'evening' | 'stay' | 'travel'
@@ -231,10 +232,11 @@ export type CoverPlan =
 
 /** The prototype routeBits(): "Round trip from A", "A to B", or one place. */
 function routeLineOf(routeSummary: readonly string[]): string {
-  if (!routeSummary?.length) return ''
-  const first = routeSummary[0]
-  const last = routeSummary[routeSummary.length - 1]
-  if (routeSummary.length === 1) return first
+  const places = visibleRoutePlaces(routeSummary)
+  if (places.length === 0) return ''
+  const first = places[0]
+  const last = places[places.length - 1]
+  if (places.length === 1) return first
   if (first === last) return `Round trip from ${first}`
   return `${first} to ${last}`
 }

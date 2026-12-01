@@ -2024,7 +2024,7 @@ begin
   if not exists (
     select 1 from pg_policies
     where schemaname = 'public' and tablename = 'approved_sellers' and policyname = 'admin read'
-      and cmd = 'SELECT' and position('is_admin' in qual) > 0
+      and cmd = 'SELECT' and permissive = 'PERMISSIVE' and position('is_admin' in qual) > 0
   ) then
     raise exception '#1095: approved_sellers admin read must be a SELECT policy that calls is_admin()';
   end if;
@@ -2063,12 +2063,13 @@ begin
     select 1 from pg_trigger
     where tgrelid = 'public.published_itineraries'::regclass
       and tgname = 'publication_price_seller_guard' and not tgisinternal
+      and tgenabled <> 'D' and (tgtype & 22) = 22
   ) then
     raise exception '#1095: published_itineraries must carry publication_price_seller_guard';
   end if;
   select pg_get_functiondef('public.guard_publication_price_seller()'::regprocedure) into v_src;
   if position('seller_is_approved' in v_src) = 0 or position('premium_price_inr' in v_src) = 0 then
-    raise exception '#1095: the price guard must check seller_is_approved for a new or higher price';
+    raise exception '#1095: the price guard must check seller_is_approved for any change to a price above zero';
   end if;
   if has_function_privilege('anon', 'public.guard_publication_price_seller()', 'EXECUTE')
     or has_function_privilege('authenticated', 'public.guard_publication_price_seller()', 'EXECUTE') then

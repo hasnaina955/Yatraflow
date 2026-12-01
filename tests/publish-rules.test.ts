@@ -14,7 +14,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import {
-  publishValidation, PUBLISH_FIELD_ORDER, PUBLISH_FIELD_LABELS,
+  sellerAllowsPublish, publishValidation, PUBLISH_FIELD_ORDER, PUBLISH_FIELD_LABELS,
   PublishRejected, MAX_PREMIUM_PRICE_INR,
 } from '../src/lib/publishRules'
 import { artCoverUrl } from '../src/lib/artCover'
@@ -405,7 +405,7 @@ describe('#389 — the publish form reports a rule against its own field', () =>
     // alert and a pending or kept one as a status. `state-block.test.ts` pins
     // that table, so the two counts here are the form's own messages only: the
     // write-failure banner is the single assertive beat the form still has.
-    expect(SHARE.match(/role="status"/g) ?? []).toHaveLength(3)
+    expect(SHARE.match(/role="status"/g) ?? []).toHaveLength(4)
     expect(SHARE.match(/role="alert"/g) ?? []).toHaveLength(1)
     expect(SHARE).toContain('role="alert">{saveErr}</p>')
     expect(SHARE).toContain('kind="failed" size="compact" title="Couldn’t check if this trip is on Explore."')
@@ -514,5 +514,19 @@ describe('#592 — a charged plan at ₹0 does not exist', () => {
     expect(SHARE).toContain('const entirelyFree = !premium')
     expect(RULES).toContain('Price must be at least ₹1 to charge for a plan.')
     expect(PAGE).toContain('const price = pub.premiumPriceInr || undefined')
+  })
+})
+
+describe('seller approval before publishing', () => {
+  it.each([undefined, 0, 499])('blocks pending and failed seller checks at price %s', price => {
+    expect(sellerAllowsPublish('reading', price)).toBe(false)
+    expect(sellerAllowsPublish('failed', price)).toBe(false)
+  })
+
+  it('lets paused sellers publish free guides only', () => {
+    expect(sellerAllowsPublish('paused')).toBe(true)
+    expect(sellerAllowsPublish('paused', 0)).toBe(true)
+    expect(sellerAllowsPublish('paused', 499)).toBe(false)
+    expect(sellerAllowsPublish('approved', 499)).toBe(true)
   })
 })

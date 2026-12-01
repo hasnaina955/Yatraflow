@@ -21,7 +21,7 @@ import { publishablePlannedKm } from '../../lib/creatorFacts'
 import { publishableStateCodes } from '../../lib/routeStates'
 import { netOfFeeInr, PLATFORM_FEE_SUMMARY } from '../../lib/earnings'
 import {
-  publishValidation, PUBLISH_FIELD_ORDER, PUBLISH_FIELD_LABELS, PublishRejected, type PublishField,
+  sellerAllowsPublish, type SellerState, publishValidation, PUBLISH_FIELD_ORDER, PUBLISH_FIELD_LABELS, PublishRejected, type PublishField,
 } from '../../lib/publishRules'
 import { takePublishDraft } from '../../lib/publishDraft'
 import { publishFormKey, publishFormMount } from '../../lib/publishFormKey'
@@ -189,7 +189,7 @@ function PublicationForm({ trip, pub, draft, live = true, isOwner, creatorId, on
   const [cta, setCta] = useState(draft?.subscriberCta ?? pub?.subscriberCta ?? '')
   // #1095: only an approved seller can set a price. The server decides, and this
   // form asks once. Loading, failed and paused are three different messages.
-  const [sellerState, setSellerState] = useState<'reading' | 'failed' | 'approved' | 'paused'>('reading')
+  const [sellerState, setSellerState] = useState<SellerState>('reading')
   useEffect(() => {
     let current = true
     void readSellerApproved().then(ok => {
@@ -227,10 +227,13 @@ function PublicationForm({ trip, pub, draft, live = true, isOwner, creatorId, on
   // #704: a form can stay open while the status is pending or failed. An unread
   // status cannot say whether the trip already has a publication, so submit waits
   // for a read that succeeded. The reason is shown beside the button.
-  const publishReady = publishRead === 'ready'
+  const sellerReady = sellerAllowsPublish(sellerState, pub?.premiumPriceInr)
+  const publishReady = publishRead === 'ready' && sellerReady
   const publishBlockedReason = publishRead === 'failed'
     ? 'Publishing is paused until this trip’s Explore status loads. Try again above.'
-    : 'Publishing waits until this trip’s publish status has loaded.'
+    : publishRead !== 'ready'
+      ? 'Publishing waits until this trip’s publish status has loaded.'
+      : 'You cannot publish this plan with the current seller status.'
 
   const priceNum = price.trim() === '' ? 0 : Number(price)
   // Free means Premium is off. publishValidation refuses a Premium price of 0.

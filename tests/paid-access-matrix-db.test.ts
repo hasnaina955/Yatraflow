@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { PGlite } from '@electric-sql/pglite'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { coarsenPublicRouteSummary } from '../api/_publicPlace.js'
 
 const CHAIN = [
   'supabase/migrations/20261126b_paywall_visibility_authorship.sql',
@@ -1061,13 +1062,54 @@ describe('#1015 public trip privacy contract on a real database', () => {
         `select id, route_summary from public.published_itineraries where id in ($1, $2, $3, $4, $5) order by id`,
         [PUB.free, PUB.listed, PUB.private, PUB.trash, PUB.unpub],
       )
+      // Slot 0 stays: a hidden start becomes '' and no destination moves (#1109).
       expect(summaries.rows).toEqual([
-        { id: PUB.free, route_summary: ['Munnar'] },
+        { id: PUB.free, route_summary: ['', 'Munnar'] },
         { id: PUB.listed, route_summary: ['Kochi', 'Munnar'] },
         { id: PUB.private, route_summary: ['Shimla', 'Manali'] },
         { id: PUB.trash, route_summary: ['Kochi', 'Munnar'] },
         { id: PUB.unpub, route_summary: ['Kolkata', 'Darjeeling'] },
       ])
+
+      // Backfill twice, then read twice: every destination survives, and odd
+      // shapes do not throw. Each round reuses the five seeded rows.
+      const rounds: Array<Array<[string, string, unknown]>> = [
+        [
+          [PUB.free, '["Hill Road, Munnar", "Alleppey", "Kochi"]', ['Munnar', 'Alleppey', 'Kochi']],
+          [PUB.listed, '["", "Leh, Ladakh"]', ['', 'Leh, Ladakh']],
+          [PUB.unpub, '[560038, "Kochi"]', ['', 'Kochi']],
+          [PUB.private, '[null, "Kochi"]', [null, 'Kochi']],
+          [PUB.trash, '"Delhi & Agra"', 'Delhi & Agra'],
+        ],
+        [
+          [PUB.free, '[]', []],
+          [PUB.listed, '["12 MG Road, Bengaluru 560038", "Munnar"]', ['Bengaluru', 'Munnar']],
+          [PUB.unpub, '["Munnar", "Alleppey"]', ['Munnar', 'Alleppey']],
+          [PUB.private, '["India", "Manali"]', ['', 'Manali']],
+          [PUB.trash, '[{"a": 1}, "Kochi"]', [{ a: 1 }, 'Kochi']],
+        ],
+      ]
+      for (const round of rounds) {
+        for (const [pub, json] of round) {
+          await db.query(`update public.published_itineraries set route_summary = $2::jsonb where id = $1`, [pub, json])
+        }
+        await db.exec(migrationSql)
+        await db.exec(migrationSql)
+        for (const [pub, , expected] of round) {
+          const row = await db.query<{ route_summary: unknown }>(
+            `select route_summary from public.published_itineraries where id = $1`, [pub],
+          )
+          const stored = row.rows[0].route_summary
+          expect(stored, pub).toEqual(expected)
+          const once = coarsenPublicRouteSummary(stored)
+          const twice = coarsenPublicRouteSummary(once)
+          expect(twice, pub).toEqual(once)
+          if (Array.isArray(stored)) {
+            expect((once as unknown[]).length, pub).toBe(stored.length)
+            expect((once as unknown[]).slice(1), pub).toEqual(stored.slice(1))
+          }
+        }
+      }
     } finally {
       await db.close()
     }

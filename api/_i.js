@@ -219,7 +219,8 @@ function renderPublication(publication, id, buyer = null, ref = null, trip = nul
   if (stops > 0) facts.push(`${stops} timed ${stops === 1 ? 'stop' : 'stops'}`)
   else if (Number.isFinite(days) && days > 0) facts.push(`${Math.round(days)} ${Math.round(days) === 1 ? 'day' : 'days'}`)
   const route = coarsenPublicRouteSummary(publication?.route_summary)
-  if (Array.isArray(route) && route.length) facts.push(route.join(' → '))
+  const routeParts = Array.isArray(route) ? route.filter(item => item != null && String(item).trim()) : []
+  if (routeParts.length) facts.push(routeParts.join(' → '))
   else if (typeof route === 'string' && route) facts.push(route)
   // A buyer's card leads with the fact that was verified and then the plan's
   // own numbers; the creator's tagline belongs on the creator's card. No

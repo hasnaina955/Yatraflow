@@ -135,11 +135,18 @@ describe('share preview handler in node', () => {
     expect(known.statusCode).toBe(200)
     expect(known.body).toContain('content="₹12,500/person est. · 5 days · Kochi → Munnar → Thekkady. Open free preview or fork for your crew."')
 
-    respond([{ ...publication, tagline: null, route_summary: ['Palm Grove', 'Munnar'] }])
-    const single = await runHandler()
-    expect(single.statusCode).toBe(200)
-    expect(single.body).not.toContain('Palm Grove')
-    expect(single.body).toContain('content="₹12,500/person est. · 5 days · Munnar. Open free preview or fork for your crew."')
+    // Publish and the backfill store a hidden start as '' in slot 0. The card
+    // skips the empty slot and keeps every destination.
+    respond([{ ...publication, tagline: null, route_summary: ['', 'Munnar', 'Thekkady'] }])
+    const hidden = await runHandler()
+    expect(hidden.statusCode).toBe(200)
+    expect(hidden.body).toContain('content="₹12,500/person est. · 5 days · Munnar → Thekkady. Open free preview or fork for your crew."')
+
+    respond([{ ...publication, tagline: null, route_summary: ['123 Secret Home Street', 'Munnar'] }])
+    const streetOnly = await runHandler()
+    expect(streetOnly.statusCode).toBe(200)
+    expect(streetOnly.body).not.toContain('Secret Home')
+    expect(streetOnly.body).toContain('content="₹12,500/person est. · 5 days · Munnar. Open free preview or fork for your crew."')
   })
 
   it('supports a string route summary', async () => {

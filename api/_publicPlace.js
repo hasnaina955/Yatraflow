@@ -32,11 +32,25 @@ export function coarsenPublicPlace(place) {
   return last
 }
 
-/** Coarsen element 0 of a stored route_summary array at the public read boundary. */
+/** True when a stored start still looks like a raw address. Same test as the
+ *  backfill guard in 20261201b. A clean, already coarsened name is not raw. */
+export function looksLikeRawPlace(place) {
+  if (typeof place !== 'string') return true
+  return /,|\b\d{6}\b/.test(place)
+    || STREET_PREFIX_RE.test(place)
+    || STREET_KEYWORD_RE.test(place)
+    || place.trim().toLowerCase() === 'india'
+    || place.trim() === ''
+}
+
+/** Coarsen element 0 of a stored route_summary array at the public read boundary.
+ *  Slot 0 is always the start, so this never removes an element: a hidden start
+ *  becomes ''. A clean start is not coarsened again, because coarsening is not
+ *  idempotent ('Hill Road, Munnar' gives 'Munnar', and 'Munnar' gives ''). */
 export function coarsenPublicRouteSummary(route) {
   if (!Array.isArray(route)) return route
   if (route.length === 0) return []
-  const rest = route.slice(1)
-  const start = coarsenPublicPlace(route[0])
-  return start ? [start, ...rest] : rest
+  const first = route[0]
+  if (!looksLikeRawPlace(first)) return [...route]
+  return [coarsenPublicPlace(first), ...route.slice(1)]
 }

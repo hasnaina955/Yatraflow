@@ -95,12 +95,31 @@ describe('coarsenPublicPlace (#1015, #1109)', () => {
     }
   })
 
-  it('coarsenPublicRouteSummary keeps known starts on re-read and drops only unknown element 0', () => {
-    const alreadyCoarsened = ['Kochi', 'Munnar', 'Thekkady']
-    expect(coarsenPublicRouteSummary(alreadyCoarsened)).toEqual(alreadyCoarsened)
-    expect(coarsenPublicRouteSummary(coarsenPublicRouteSummary(alreadyCoarsened))).toEqual(alreadyCoarsened)
-    expect(coarsenPublicRouteSummary(['Flat 3B, Palm Grove, Kochi', 'Munnar'])).toEqual(['Kochi', 'Munnar'])
-    expect(coarsenPublicRouteSummary(['Palm Grove', 'Munnar', 'Thekkady'])).toEqual(['Munnar', 'Thekkady'])
-    expect(coarsenPublicRouteSummary([])).toEqual([])
+  it('coarsenPublicRouteSummary keeps slot 0, coarsens only a raw start, and never removes a destination', () => {
+    const cases: Array<[unknown, unknown]> = [
+      [['Kochi', 'Munnar', 'Thekkady'], ['Kochi', 'Munnar', 'Thekkady']],
+      [['Flat 3B, Palm Grove, Kochi', 'Munnar'], ['Kochi', 'Munnar']],
+      [['Hill Road, Munnar', 'Alleppey'], ['Munnar', 'Alleppey']],
+      // A start that coarsening already exposed ('Munnar') is not coarsened again.
+      [['Munnar', 'Alleppey'], ['Munnar', 'Alleppey']],
+      [['', 'Leh, Ladakh'], ['', 'Leh, Ladakh']],
+      [['12 MG Road, Bengaluru 560038', 'Munnar'], ['Bengaluru', 'Munnar']],
+      [['123 Secret Home Street', 'Munnar'], ['', 'Munnar']],
+      [['India', 'Munnar'], ['', 'Munnar']],
+      [[560038, 'Kochi'], ['', 'Kochi']],
+      [[null, 'Kochi'], ['', 'Kochi']],
+      [[], []],
+      ['Delhi & Agra', 'Delhi & Agra'],
+      [null, null],
+    ]
+    for (const [input, expected] of cases) {
+      const once = coarsenPublicRouteSummary(input)
+      expect(once).toEqual(expected)
+      expect(coarsenPublicRouteSummary(once)).toEqual(once)
+      if (Array.isArray(input)) {
+        expect((once as unknown[]).length).toBe(input.length)
+        expect((once as unknown[]).slice(1)).toEqual(input.slice(1))
+      }
+    }
   })
 })

@@ -380,7 +380,9 @@ function PublicationForm({ trip, pub, draft, live = true, isOwner, creatorId, on
         // original shipped a link that previewed as the brand card (#360).
         coverImageUrl: cover,
         tagline: tagline.trim() || defaultTagline,
-        routeSummary: [coarsenPublicPlace(trip.startLocation), ...trip.destinations].filter(Boolean),
+        // Slot 0 is always the start, '' when hidden (#1109). Readers find the
+        // start by position, so a dropped slot turns a destination into a start.
+        routeSummary: [coarsenPublicPlace(trip.startLocation), ...trip.destinations],
         durationDays: trip.days.length,
         plannedKm: publishablePlannedKm(computeTotals(trip, legCorrections).totalDistanceKm),
         // G3b: the shape module loads here only, so the storefront never carries

@@ -347,25 +347,18 @@ revoke execute on function public.get_public_trip(text) from public, anon;
 grant execute on function public.get_public_trip(text) to anon, authenticated;
 
 -- Idempotent backfill of existing published_itineraries.route_summary rows
--- (jsonb array where element 0 is the start place).
+-- (jsonb array where element 0 is the start place). It replaces element 0
+-- and never removes it: a hidden start becomes ''. Readers find the start by
+-- position, so a removed slot would make the first destination the start.
 update public.published_itineraries p
-set route_summary = case
-  when public.coarsen_public_place(p.route_summary ->> 0) <> '' then
-    jsonb_build_array(public.coarsen_public_place(p.route_summary ->> 0))
-    || coalesce((
-      select jsonb_agg(e.elem order by e.ord)
-      from jsonb_array_elements(p.route_summary) with ordinality as e(elem, ord)
-      where e.ord > 1
-    ), '[]'::jsonb)
-  else
-    coalesce((
-      select jsonb_agg(e.elem order by e.ord)
-      from jsonb_array_elements(p.route_summary) with ordinality as e(elem, ord)
-      where e.ord > 1
-    ), '[]'::jsonb)
-end
-where jsonb_typeof(p.route_summary) = 'array'
-  and jsonb_array_length(p.route_summary) > 0
+set route_summary = jsonb_set(
+  p.route_summary, '{0}', to_jsonb(public.coarsen_public_place(p.route_summary ->> 0))
+)
+-- AND and OR do not short-circuit in a fixed order in SQL. CASE guards every
+-- jsonb_array_length call, so a scalar route_summary or destinations value
+-- skips the row and does not abort the migration.
+where case when jsonb_typeof(p.route_summary) = 'array'
+    then jsonb_array_length(p.route_summary) > 0 else false end
   and (p.route_summary ->> 0) is distinct from public.coarsen_public_place(p.route_summary ->> 0)
   and (
     (p.route_summary ->> 0) ~ '(,|\m\d{6}\M)'
@@ -379,9 +372,8 @@ where jsonb_typeof(p.route_summary) = 'array'
       where t.id = p.trip_id
         and btrim(coalesce(t.start_location, '')) <> ''
         and (p.route_summary ->> 0) = t.start_location
-        and (
-          jsonb_typeof(t.destinations) <> 'array'
-          or jsonb_array_length(p.route_summary) > jsonb_array_length(t.destinations)
-        )
+        and case when jsonb_typeof(t.destinations) = 'array'
+          then jsonb_array_length(p.route_summary) > jsonb_array_length(t.destinations)
+          else true end
     )
   );

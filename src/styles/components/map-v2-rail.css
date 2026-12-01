@@ -881,7 +881,7 @@
   }
   .mv2-workspace .poi-col > .mv2-lens-scope-band[hidden] { display: none; }
   .mv2-workspace[data-snap='peek'] .mv2-peek { display: flex; flex-direction: column; align-items: stretch; min-height: 0; gap: var(--space-3); padding: var(--space-2) var(--space-4) var(--space-4); }
-  .mv2-workspace .maplibregl-ctrl-bottom-right { bottom: calc(var(--mv2-sheet-height) + 8px); }
+  .mv2-workspace .maplibregl-ctrl-bottom-right { bottom: max(calc(var(--mv2-sheet-height) + 8px), var(--phone-fab-clearance)); }
 }
 
 /* 911-W8-edit: the stop edit card, to the add-edit board.
@@ -998,7 +998,7 @@
 @media (max-width: 760px) {
   .yf-workspace[data-map-fullscreen='true'][data-map-active='true'] { width: 100%; max-width: none; height: 100%; overflow: clip; padding: 0; }
   html:has(.yf-workspace[data-map-fullscreen='true']) { scrollbar-gutter: auto; }
-  .app-shell:has(.yf-workspace[data-map-fullscreen='true']) { height: 100dvh; min-height: 0; }
+  .app-shell:has(.yf-workspace[data-map-fullscreen='true']) { height: 100dvh; min-height: 0; padding-bottom: 0; }
   .app-shell:has(.yf-workspace[data-map-fullscreen='true']) > main { min-height: 0; }
   .app-shell:has(.yf-workspace[data-map-fullscreen='true']) > main > .route-panel { height: 100%; }
   .app-shell:has(.yf-workspace[data-map-fullscreen='true']) > .footer { display: none; }

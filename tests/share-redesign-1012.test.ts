@@ -152,7 +152,7 @@ describe('Share tab: round 2 (REVIEW-1)', () => {
   it('Free or Premium is a toggle on the shr-seg glider, with no raw Premium price for Free', () => {
     expect(tab).toMatch(/<SegmentedTabs semantics="toggle" className="shr-seg"/)
     expect(tab).toContain('const entirelyFree = !premium')
-    expect(tab).toContain("{premium && (\n        <Field label=\"Premium price (₹)\"")
+    expect(tab).toContain("{canPrice && premium && (\n        <Field label=\"Premium price (₹)\"")
   })
 
   it('the reader copy sits behind More details, which the CTA error opens', () => {

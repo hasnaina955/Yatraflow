@@ -193,6 +193,7 @@ describe('the head the driver writes for each page', () => {
     for (const page of STATIC_PAGES) {
       const html = applyHead(SHELL, pageHead(page), renderToStaticMarkup(createElement(page.component)))
       expect(() => assertPrerenderedPage(html, page), page.slug).not.toThrow()
+      if (page.slug === 'for-creators') expect(html).toContain('Creator sales are paused')
     }
   })
 

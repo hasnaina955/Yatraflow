@@ -295,13 +295,14 @@ describe('the prerendered home page', () => {
     for (const node of schema['@graph']) expect(node.url).toBe(`${DEFAULT_ORIGIN}/`)
   })
 
-  it('gives the Organization a description and its public profiles, with no X profile', () => {
+  it('gives the Organization a description and its public profiles, including X', () => {
     const schema = homeJsonLd() as { '@graph': { '@type': string; description?: string; sameAs?: string[] }[] }
     const org = schema['@graph'].find(node => node['@type'] === 'Organization')
     expect(org?.description).toMatch(/trip planning app for groups in India/)
     expect(org?.sameAs).toEqual([
       'https://www.instagram.com/yatraflow.in/',
       'https://www.threads.com/@yatraflow.in',
+      'https://x.com/YatraFlow',
     ])
   })
 

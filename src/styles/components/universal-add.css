@@ -295,23 +295,15 @@ button.ua-caption { cursor: pointer; }
   outline-offset: -4px;
 }
 
-/* Narrow phones (360px and under): the extended Add collapses to the round
-   icon-only button. The label stays in the DOM at zero width, so the button
-   keeps its full accessible name; the menu chevron is removed from view. */
 @media (max-width: 360px) {
-  .ua-opt3[data-extended='true'] {
-    width: 56px;
-    border-radius: 50%;
-  }
+  /* Narrow phones (360px and under): drop the label only. It stays in the DOM
+     at zero width, so the button keeps its accessible name. The "+" keeps the primary action and
+     the chevron keeps the menu, so no action is lost. */
   .ua-opt3[data-extended='true'] .ua-opt3-main {
-    padding: 0;
     gap: 0;
   }
   .ua-opt3[data-extended='true'] .ua-opt3-label {
     width: 0;
     opacity: 0;
-  }
-  .ua-opt3[data-extended='true'] .ua-opt3-more {
-    display: none;
   }
 }

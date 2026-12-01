@@ -58,4 +58,24 @@ describe('#1103 pins', () => {
     expect(page).toContain('fetchPublicSellerApproved(sellerPubId)')
     expect(page).toContain('const canBuy = !!pub.premiumPriceInr && mayShowPriceCta && !notForSale')
   })
+
+  it('mirrors the revoke and grant lines in schema.sql', () => {
+    const schema = read('supabase/schema.sql')
+    expect(schema).toContain('revoke execute on function public.get_public_seller_approved(text) from public, anon;')
+    expect(schema).toContain('grant execute on function public.get_public_seller_approved(text) to anon, authenticated;')
+  })
+
+  it('treats a failed seller read as no answer, never as not for sale', () => {
+    const store = read('src/store/store.ts')
+    expect(store).toMatch(/get_public_seller_approved[\s\S]{0,120}if \(rpc\.error\) return undefined/)
+  })
+
+  it('explains a not-for-sale guide on every card and never calls it free', () => {
+    const page = read('src/pages/PublicItinerary.tsx')
+    // The buy card, the take-this-trip card and the ride aside.
+    expect(page.match(/\{notForSale && <p className="pi-buy-note">Not for sale right now\.<\/p>\}/g)?.length).toBe(3)
+    expect(page).toContain('gateNotice || notForSale ? undefined :')
+    expect(page).toContain("gateNotice || notForSale ? ''")
+    expect(page).toContain("notForSale ? 'Fork the free preview' : 'Fork this trip'")
+  })
 })

@@ -1015,9 +1015,9 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
           tabs={null}
           aside={
             <BuyCard
-              price={showUnlockCta ? formatInr(price) : gateNotice ? undefined : unlocked && price !== undefined ? 'Yours' : 'Free'}
+              price={showUnlockCta ? formatInr(price) : gateNotice || notForSale ? undefined : unlocked && price !== undefined ? 'Yours' : 'Free'}
               note={showUnlockCta ? 'one payment · no subscription'
-                : gateNotice ? ''
+                : gateNotice || notForSale ? ''
                 : unlocked && price !== undefined ? (isMyPub ? 'your own plan' : 'full plan unlocked')
                 : storefront?.allFree === false ? 'free to fork' : 'every day is open to read'}
               split={showUnlockCta ? orderedDays.map(d => (pub.freeDayIndexes.includes(d.index) ? 'open' : 'locked')) : undefined}
@@ -1034,6 +1034,11 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
                 </button>
               )}
               {notForSale && <p className="pi-buy-note">Not for sale right now.</p>}
+              {notForSale && !gateNotice && (
+                <button className="btn btn-outline" onClick={copyThis}>
+                  <InlineIcon icon={GitFork} size={14} gap={4} />{me ? 'Fork the free preview' : 'Log in to fork'}
+                </button>
+              )}
               {showUnlockCta && <>
                 <button className="btn btn-outline" onClick={copyThis}>
                   <InlineIcon icon={GitFork} size={14} gap={4} />{me ? 'Fork the free preview' : 'Log in to fork'}
@@ -1241,11 +1246,12 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
                       )}
                     </> : !gateNotice && (
                       <button className="btn fork-btn btn-lg" onClick={copyThis}>
-                        <InlineIcon icon={GitFork} size={15} gap={5} />{me ? 'Fork this trip' : 'Log in to fork'}
+                        <InlineIcon icon={GitFork} size={15} gap={5} />{me ? (notForSale ? 'Fork the free preview' : 'Fork this trip') : 'Log in to fork'}
                       </button>
                     )}
                   </div>
                   {showUnlockCta && <p className="hint-text">One-time payment. No subscription.</p>}
+                  {notForSale && <p className="pi-buy-note">Not for sale right now.</p>}
                   {/* #359 — the failed/in-flight read replaces the price button
                       rather than sitting under it, here as in the buy card: a
                       buyer must not meet "Unlock for ₹499" for their own plan. */}
@@ -1337,6 +1343,7 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
                       <InlineIcon icon={Lock} size={15} gap={5} />{buying ? 'Opening payments…' : <>Unlock all {cards.length} days</>}
                     </button>
                   </>}
+                  {notForSale && <p className="pi-buy-note">Not for sale right now.</p>}
                   <ul className="pi-aside-includes">
                     <li><Clock size={16} aria-hidden />A clock time for each place</li>
                     <li><Car size={16} aria-hidden />Driving time between places</li>
@@ -1344,7 +1351,7 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
                   </ul>
                   {gateNotice && !tripReReadFailed && <UnlockCheckState read={entitlementRead} onRetry={retryEntitlements} />}
                   {!showUnlockCta && <button className="btn fork-btn btn-lg" onClick={copyThis}>
-                    <InlineIcon icon={GitFork} size={15} gap={5} />{me ? 'Fork this trip' : 'Log in to fork'}
+                    <InlineIcon icon={GitFork} size={15} gap={5} />{me ? (notForSale ? 'Fork the free preview' : 'Fork this trip') : 'Log in to fork'}
                   </button>}
                 </div>
                 <RideElevation key={pub.id} trip={trip} freeIndexes={unlocked ? orderedDays.filter(day => !isWireLocked(day)).map(day => day.index) : pub.freeDayIndexes} />

@@ -1998,3 +1998,80 @@ begin
     raise exception '#1012: trip_access_state must return inviteRole';
   end if;
 end $$;
+
+-- ---- YatraFlow-only seller (#1095, 20261201) ----
+-- approved_sellers is a server-side allowlist. RLS is on. The one policy is the
+-- admin read. anon has no privilege. authenticated can only select, and RLS
+-- limits that to admins. The source checks assert positive tokens only.
+do $$
+declare
+  v_role text;
+  v_privilege text;
+  v_src text;
+begin
+  if to_regclass('public.approved_sellers') is null then
+    raise exception '#1095: approved_sellers must exist -- apply 20261201_yatraflow_only_seller.sql';
+  end if;
+  if not (select c.relrowsecurity from pg_class c where c.oid = 'public.approved_sellers'::regclass) then
+    raise exception '#1095: approved_sellers must have row level security on';
+  end if;
+  if exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'approved_sellers' and policyname <> 'admin read'
+  ) then
+    raise exception '#1095: approved_sellers must carry no policy except admin read';
+  end if;
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'approved_sellers' and policyname = 'admin read'
+      and cmd = 'SELECT' and position('is_admin' in qual) > 0
+  ) then
+    raise exception '#1095: approved_sellers admin read must be a SELECT policy that calls is_admin()';
+  end if;
+  foreach v_role in array array['anon', 'authenticated'] loop
+    foreach v_privilege in array array['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER'] loop
+      if has_table_privilege(v_role, 'public.approved_sellers', v_privilege) then
+        raise exception '#1095: % must not have % on approved_sellers', v_role, v_privilege;
+      end if;
+    end loop;
+  end loop;
+  if has_table_privilege('anon', 'public.approved_sellers', 'SELECT') then
+    raise exception '#1095: anon must not read approved_sellers';
+  end if;
+  if exists (select 1 from pg_publication_tables where schemaname = 'public' and tablename = 'approved_sellers') then
+    raise exception '#1095: approved_sellers must not be in a realtime publication';
+  end if;
+  -- the readers
+  if has_function_privilege('anon', 'public.checkout_offer(text,uuid)', 'EXECUTE')
+    or has_function_privilege('authenticated', 'public.checkout_offer(text,uuid)', 'EXECUTE') then
+    raise exception '#1095: checkout_offer must stay service role only';
+  end if;
+  if has_function_privilege('anon', 'public.seller_is_approved(uuid)', 'EXECUTE')
+    or has_function_privilege('authenticated', 'public.seller_is_approved(uuid)', 'EXECUTE') then
+    raise exception '#1095: seller_is_approved(uuid) must not be callable by a client';
+  end if;
+  if has_function_privilege('anon', 'public.is_approved_seller()', 'EXECUTE')
+    or not has_function_privilege('authenticated', 'public.is_approved_seller()', 'EXECUTE') then
+    raise exception '#1095: is_approved_seller() must be callable by authenticated and not by anon';
+  end if;
+  select pg_get_functiondef('public.checkout_offer(text,uuid)'::regprocedure) into v_src;
+  if position('seller_approved' in v_src) = 0 or position('seller_is_approved' in v_src) = 0 then
+    raise exception '#1095: checkout_offer must return seller_approved';
+  end if;
+  -- the write guard
+  if not exists (
+    select 1 from pg_trigger
+    where tgrelid = 'public.published_itineraries'::regclass
+      and tgname = 'publication_price_seller_guard' and not tgisinternal
+  ) then
+    raise exception '#1095: published_itineraries must carry publication_price_seller_guard';
+  end if;
+  select pg_get_functiondef('public.guard_publication_price_seller()'::regprocedure) into v_src;
+  if position('seller_is_approved' in v_src) = 0 or position('premium_price_inr' in v_src) = 0 then
+    raise exception '#1095: the price guard must check seller_is_approved for a new or higher price';
+  end if;
+  if has_function_privilege('anon', 'public.guard_publication_price_seller()', 'EXECUTE')
+    or has_function_privilege('authenticated', 'public.guard_publication_price_seller()', 'EXECUTE') then
+    raise exception '#1095: the price guard must not be callable by a client';
+  end if;
+end $$;

@@ -68,7 +68,7 @@ describe('POST /api/checkout', () => {
   // guide by someone else, read for an ordinary buyer.
   const pubRow = {
     publication_found: true, buyer_found: true, buyer_disabled: false, listed: true,
-    price_inr: 500, creator_id: 'creator-1', trip_id: 'trip-1', buyer_is_creator: false,
+    price_inr: 500, creator_id: 'creator-1', trip_id: 'trip-1', buyer_is_creator: false, seller_approved: true,
   }
 
   function stubHappyPath() {
@@ -177,6 +177,26 @@ describe('POST /api/checkout', () => {
       throw new Error('unexpected')
     })
     expect((await run({ pubId: 'kerala-trip_1' })).statusCode).toBe(403)
+  })
+
+  it.each([
+    ['a creator who is not on the seller allowlist', { seller_approved: false }],
+    ['an offer with no seller_approved field (fails closed)', { seller_approved: undefined }],
+    ['a seller_approved value that is not the boolean true', { seller_approved: 'true' }],
+  ])('refuses the order for %s (#1095)', async (_name, patch) => {
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes('/auth/v1/user')) return jsonResponse({ id: 'buyer-1' })
+      if (url.includes('/rest/v1/rpc/checkout_offer')) return jsonResponse({ ...pubRow, ...patch })
+      if (url.includes('/rest/v1/entitlements')) return jsonResponse([])
+      if (url.includes('status=in.(pending,paid)')) return jsonResponse([])
+      throw new Error(`unexpected fetch ${url}`)
+    })
+    const res = await run({ pubId: 'kerala-trip_1' })
+    expect(res.statusCode).toBe(403)
+    expect(JSON.parse(res.body)).toEqual({ error: 'Selling is paused until compliance is sorted.', code: 'seller_not_approved' })
+    expect(fetchMock.mock.calls.filter(c => String(c[0]) === 'https://api.razorpay.com/v1/orders')).toHaveLength(0)
+    expect(fetchMock.mock.calls.filter(c => String(c[0]).includes('/rest/v1/purchase_orders') && (c[1] as RequestInit | undefined)?.method === 'POST')).toHaveLength(0)
   })
 
   it('refuses a new order on an unlisted guide: private, trashed or unpublished (spec 3.6, step 6)', async () => {
@@ -620,6 +640,32 @@ describe('POST /api/checkout', () => {
       expect(res.statusCode).toBe(410)
       const body = JSON.parse(res.body)
       expect(body.error).toBe('This guide is no longer for sale')
+      expect(body.orderId).toBeUndefined()
+      expect(res.body).not.toContain('order_EXISTING')
+    })
+    it('refuses to reuse an existing order if the seller left the allowlist during the gateway probe (#1095)', async () => {
+      let offerReads = 0
+      fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.includes('/auth/v1/user')) return jsonResponse({ id: 'buyer-1' })
+        if (url.includes('/rest/v1/rpc/checkout_offer')) {
+          offerReads += 1
+          return jsonResponse(offerReads === 1 ? pubRow : { ...pubRow, seller_approved: false })
+        }
+        if (url.includes('/rest/v1/entitlements')) return jsonResponse([])
+        if (url.includes('/rest/v1/purchase_orders') && url.includes('select=razorpay_order_id')) {
+          return jsonResponse([{ razorpay_order_id: 'order_EXISTING', amount_inr: 500, status: 'pending' }])
+        }
+        if (url === 'https://api.razorpay.com/v1/orders/order_EXISTING') {
+          return jsonResponse({ id: 'order_EXISTING', status: 'created' })
+        }
+        throw new Error(`unexpected fetch ${url}`)
+      })
+      const res = await run({ pubId: 'kerala-trip_1' })
+      expect(offerReads).toBe(2)
+      expect(res.statusCode).toBe(403)
+      const body = JSON.parse(res.body)
+      expect(body.code).toBe('seller_not_approved')
       expect(body.orderId).toBeUndefined()
       expect(res.body).not.toContain('order_EXISTING')
     })
@@ -1251,5 +1297,34 @@ describe('20261127c SQL pins: lock, clock, recheck, revoke', () => {
     expect(sql).toContain('drop policy if exists "published read" on public.published_itineraries;')
     expect(sql).toContain('for select using (public.can_read_publication(id));')
     expect(sql).not.toMatch(/for\s+select\s+using\s*\(\s*true\s*\)/i)
+  })
+})
+
+describe('20261201 seller allowlist SQL pins (#1095)', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/20261201_yatraflow_only_seller.sql', import.meta.url), 'utf8')
+    .replace(/\r\n/g, '\n')
+
+  it('creates an allowlist no client can write, and seeds nothing', () => {
+    expect(sql).toContain('create table if not exists public.approved_sellers')
+    expect(sql).toContain('alter table public.approved_sellers enable row level security;')
+    expect(sql).toContain('revoke all on public.approved_sellers from public, anon, authenticated;')
+    expect(sql).toContain('grant select on public.approved_sellers to authenticated;')
+    expect(sql).toContain('drop policy if exists "admin read" on public.approved_sellers;')
+    expect(sql).toContain('using (public.is_admin());')
+    expect(sql).not.toMatch(/^insert into public\.approved_sellers/mi)
+  })
+
+  it('returns seller_approved from checkout_offer and keeps it service-role only', () => {
+    expect(sql).toContain("'seller_approved', public.seller_is_approved(p.creator_id)")
+    expect(sql).toContain('revoke all on function public.checkout_offer(text, uuid) from public, anon, authenticated;')
+    expect(sql).toContain('grant execute on function public.checkout_offer(text, uuid) to service_role;')
+  })
+
+  it('guards a new or higher price with a BEFORE INSERT OR UPDATE trigger that fails closed', () => {
+    expect(sql).toContain('before insert or update on public.published_itineraries')
+    expect(sql).toContain('and not public.seller_is_approved(new.creator_id) then')
+    expect(sql).toContain('new.premium_price_inr is distinct from old.premium_price_inr')
+    expect(sql).toContain("tg_op = 'INSERT'")
+    expect(sql).not.toMatch(/^\s*(update|delete)\s+/mi)
   })
 })

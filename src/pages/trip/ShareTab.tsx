@@ -6,7 +6,7 @@ import { scrollBehavior } from '../../lib/motion'
 import { InlineIcon } from '../../components/icons'
 import { CalendarDays, ChevronRight, Download, Link2, Lock } from 'lucide-react'
 import type { Trip, PublishedItinerary } from '../../data/types'
-import { useDb, userById, setMemberRole, removeMember, restoreMember, readMemberAccess, publishItinerary, unpublishItinerary, ensureInviteCode, rereadPublicSlices, setInviteRole, resetInviteLink, type InviteLinkOutcome } from '../../store/store'
+import { useDb, userById, setMemberRole, removeMember, restoreMember, readMemberAccess, publishItinerary, readSellerApproved, unpublishItinerary, ensureInviteCode, rereadPublicSlices, setInviteRole, resetInviteLink, type InviteLinkOutcome } from '../../store/store'
 import type { AccessMember, MemberAccessState } from '../../lib/memberAccess'
 import { encodeTripSnapshot, snapshotUrl, downloadTripJson } from '../../lib/snapshot'
 import { ImportTripButton } from '../../components/ImportTripButton'
@@ -187,6 +187,17 @@ function PublicationForm({ trip, pub, draft, live = true, isOwner, creatorId, on
   const [bestSeason, setBestSeason] = useState(draft?.bestSeason ?? pub?.bestSeason ?? '')
   const [tips, setTips] = useState(() => (draft?.travelTips ?? pub?.travelTips ?? DEFAULT_TRAVEL_TIPS).join('\n'))
   const [cta, setCta] = useState(draft?.subscriberCta ?? pub?.subscriberCta ?? '')
+  // #1095: only an approved seller can set a price. The server decides, and this
+  // form asks once. Loading, failed and paused are three different messages.
+  const [sellerState, setSellerState] = useState<'reading' | 'failed' | 'approved' | 'paused'>('reading')
+  useEffect(() => {
+    let current = true
+    void readSellerApproved().then(ok => {
+      if (current) setSellerState(ok === null ? 'failed' : ok ? 'approved' : 'paused')
+    })
+    return () => { current = false }
+  }, [])
+  const canPrice = sellerState === 'approved'
   // #1012 R2: Free or Premium is a choice of its own. A saved price above zero opens on Premium.
   const [premium, setPremium] = useState(() => Number(price) > 0)
   // The reader-facing copy sits behind "More details". It opens when any of it differs from the default.
@@ -223,7 +234,7 @@ function PublicationForm({ trip, pub, draft, live = true, isOwner, creatorId, on
 
   const priceNum = price.trim() === '' ? 0 : Number(price)
   // Free means Premium is off. publishValidation refuses a Premium price of 0.
-  const entirelyFree = !premium
+  const entirelyFree = !premium || !canPrice
   const allIndexes = trip.days.map(d => d.index)
   const hasPremiumDay = !entirelyFree && free.size < trip.days.length
   // The publication's cover defaults to the generated scene that fits the
@@ -454,10 +465,19 @@ function PublicationForm({ trip, pub, draft, live = true, isOwner, creatorId, on
       {/* Free or Premium. The control is two pressed buttons, so its glider moves
           between them. Premium opens the price field, and Free clears the price. */}
       <div className="ts-subhead"><b>Access</b></div>
-      <SegmentedTabs semantics="toggle" className="shr-seg" label="Free or Premium"
+      {!canPrice && (
+        <p className="hint-text ts-note" role="status" aria-live="polite">
+          {sellerState === 'reading'
+            ? 'Checking whether selling is open…'
+            : sellerState === 'failed'
+              ? 'Could not check whether selling is open. Reload to try again.'
+              : 'Selling is paused until compliance is sorted.'}
+        </p>
+      )}
+      {canPrice && <SegmentedTabs semantics="toggle" className="shr-seg" label="Free or Premium"
         value={premium ? 'premium' : 'free'} onChange={key => (key === 'premium' ? choosePremium() : chooseFree())}
-        items={[{ key: 'free', label: 'Free' }, { key: 'premium', label: premium && priceNum > 0 ? `Premium · ${formatInr(priceNum)}` : 'Premium' }]} />
-      {premium && (
+        items={[{ key: 'free', label: 'Free' }, { key: 'premium', label: premium && priceNum > 0 ? `Premium · ${formatInr(priceNum)}` : 'Premium' }]} />}
+      {canPrice && premium && (
         <Field label="Premium price (₹)" error={errs.price} hint={priceNum > 0
           // The floor, not the rate: a price seen alone can only promise the least
           // a creator keeps. Floored, because formatInr rounds up.

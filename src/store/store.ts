@@ -913,6 +913,20 @@ async function disabledOnServer(credentials: Credentials): Promise<boolean> {
   return data
 }
 
+/**
+ * #1095: can the signed-in account set a price? The server keeps the allowlist.
+ * null means the read failed, so the caller can tell a refusal from a failure.
+ */
+export async function readSellerApproved(): Promise<boolean | null> {
+  try {
+    const { data, error } = await supabase.rpc('is_approved_seller')
+    if (error || typeof data !== 'boolean') return null
+    return data
+  } catch {
+    return null
+  }
+}
+
 interface OwnedSignOut {
   id: number
   owner: Owner

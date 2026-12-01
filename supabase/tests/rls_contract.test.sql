@@ -2063,7 +2063,7 @@ begin
     select 1 from pg_trigger
     where tgrelid = 'public.published_itineraries'::regclass
       and tgname = 'publication_price_seller_guard' and not tgisinternal
-      and tgenabled <> 'D' and (tgtype & 22) = 22
+      and tgenabled <> 'D' and (tgtype & 23) = 23
   ) then
     raise exception '#1095: published_itineraries must carry publication_price_seller_guard';
   end if;

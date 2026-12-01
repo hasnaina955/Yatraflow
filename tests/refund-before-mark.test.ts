@@ -18,7 +18,7 @@ const PUB = 'kerala-trip_1'
 const BUYER = 'buyer-rbm'
 const OFFER = {
   buyer_found: true, buyer_disabled: false, publication_found: true, listed: true,
-  price_inr: 500, creator_id: 'creator-rbm', trip_id: 'trip-rbm', buyer_is_creator: false,
+  price_inr: 500, creator_id: 'creator-rbm', trip_id: 'trip-rbm', buyer_is_creator: false, seller_approved: true,
 }
 
 type Row = {

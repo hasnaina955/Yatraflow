@@ -16,6 +16,8 @@ import { markOrderPaid } from './_order-mark.js'
 // fetches. 401 unauthenticated · 403 not allowed to buy · 404 unknown pub ·
 // 409 already unlocked · 503 upstream/misconfigured.
 
+// #1095: creator selling is not open yet. Only allowlisted sellers can have a priced guide sold.
+const SELLER_NOT_OPEN = 'This plan is not for sale yet.'
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/
 
 function json(res, status, body) {
@@ -357,6 +359,11 @@ export default async function handler(req, res) {
     if (!Number.isInteger(price) || price < 1) {
       return json(res, 403, { error: 'this itinerary is free — fork it instead' })
     }
+    // #1095: YatraFlow is the only seller. A creator not on the allowlist has
+    // no sale, so this fails closed on a missing or false field.
+    if (offer.seller_approved !== true) {
+      return json(res, 403, { error: SELLER_NOT_OPEN, code: 'seller_not_approved' })
+    }
     // The creator does not buy their own publication.
     if (offer.buyer_is_creator === true) {
       return json(res, 403, { error: 'this is your own publication' })
@@ -381,6 +388,9 @@ export default async function handler(req, res) {
       const recheck = await fetchCheckoutOffer(supabaseUrl, serviceKey, userId, pubId, signal)
       if (recheck.buyer_found !== true || recheck.buyer_disabled === true) {
         return json(res, 403, { error: 'this account cannot buy right now' })
+      }
+      if (recheck.seller_approved !== true) {
+        return json(res, 403, { error: SELLER_NOT_OPEN, code: 'seller_not_approved' })
       }
       if (recheck.buyer_is_creator === true) {
         return json(res, 403, { error: 'this is your own publication' })

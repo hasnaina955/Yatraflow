@@ -84,18 +84,6 @@
   border-radius: 999px;
 }
 
-.slim-brand-mark {
-  width: 24px;
-  height: 24px;
-  border-radius: 8px;
-  background: var(--pw-sea-700);
-  color: var(--pw-on-sea);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-}
-
 .slim-avatar-btn {
   width: 44px;
   height: 44px;

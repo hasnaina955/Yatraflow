@@ -5,6 +5,7 @@ import {
   Plus, Settings, Sparkles, Sun, Tent, X,
 } from 'lucide-react'
 import type { PrivateUser } from '../data/types'
+import { BrandMark } from './ui'
 import { appLink } from '../lib/appLink'
 import { feedbackHref } from '../lib/feedback'
 import { CREATE_PATH } from '../lib/routes'
@@ -54,12 +55,7 @@ export function PhoneTopHeader({
       </button>
 
       <a className="slim-brand" {...appLink('/')} aria-label="YatraFlow home">
-        <span className="slim-brand-mark" aria-hidden="true">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M12 2.5C7.8 2.5 4.5 5.8 4.5 10c0 5.3 7.5 11.5 7.5 11.5S19.5 15.3 19.5 10c0-4.2-3.3-7.5-7.5-7.5z" />
-            <circle cx="12" cy="10" r="2.7" />
-          </svg>
-        </span>
+        <BrandMark size={24} />
         <span>YatraFlow</span>
       </a>
 

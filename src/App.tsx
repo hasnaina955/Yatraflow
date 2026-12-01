@@ -151,7 +151,7 @@ const GUEST_ROUTE_SEGMENTS = new Set(['pub', 'creator', 'explore', 'creators', '
 
 /** Routes that are static copy: they read no store data, so they paint before
  *  the hydrate settles instead of showing the loading block. The build prerenders
- *  these four pages (scripts/prerender-static-pages.mjs), so the loader must not
+ *  four of them (scripts/prerender-static-pages.mjs; /updates is not prerendered yet), so the loader must not
  *  replace their text after boot. */
 const STATIC_COPY_SEGMENTS = new Set(['faq', 'how-it-works', 'about', 'for-creators', 'updates'])
 

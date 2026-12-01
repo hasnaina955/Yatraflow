@@ -1,6 +1,7 @@
 import { readFileSync, existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { pathToRegexp } from 'path-to-regexp'
 import { ROUTED_SEGMENTS } from '../src/lib/routes'
 import { WORKSPACE_TABS } from '../src/lib/workspaceHeader'
 
@@ -11,7 +12,11 @@ const vercel = JSON.parse(read('../vercel.json')) as { rewrites: Rewrite[] }
 const catchAll = vercel.rewrites.find(r => r.destination === '/app.html')
 
 /** The route a Vercel rewrite source matches, built the way the platform anchors it. */
-const matcher = (source: string) => new RegExp(`^${source}/?$`)
+const matcher = (source: string) => pathToRegexp(source, [], {
+  strict: true,
+  sensitive: true,
+  delimiter: '/',
+})
 
 const routeExamples: Readonly<Record<string, string>> = {
   created: '/created/trip-id',
@@ -27,12 +32,14 @@ describe('unknown paths return a real 404 (#1100)', () => {
   it('serves every app route through its static rewrite or the app shell', () => {
     expect(catchAll).toBeDefined()
     const catchRe = matcher(catchAll!.source)
-    const staticPaths = new Set(vercel.rewrites
+    const staticPaths = vercel.rewrites
       .filter(r => r.destination.endsWith('/index.html'))
-      .map(r => r.source))
+      .map(r => matcher(r.source))
     for (const head of ROUTED_SEGMENTS) {
       const path = routeExamples[head] ?? `/${head}`
-      expect(catchRe.test(path) || staticPaths.has(path), path).toBe(true)
+      for (const candidate of [path, `${path}/`]) {
+        expect(catchRe.test(candidate) || staticPaths.some(rule => rule.test(candidate)), candidate).toBe(true)
+      }
     }
   })
 
@@ -40,8 +47,7 @@ describe('unknown paths return a real 404 (#1100)', () => {
     const catchRe = matcher(catchAll!.source)
     const tabs = [...WORKSPACE_TABS.map(([key]) => key), 'suggestions', 'decisions']
     const paths = [
-      ...tabs.map(tab => `/trip/trip-id/${tab}`),
-      '/trips/',
+      ...tabs.flatMap(tab => [`/trip/trip-id/${tab}`, `/trip/trip-id/${tab}/`]),
       '/auth?code=example',
       '/claim?token=example',
     ]
@@ -55,11 +61,11 @@ describe('unknown paths return a real 404 (#1100)', () => {
     for (const path of [
       '/nope', '/wp-login.php', '/admin.php', '/.env', '/tripsx', '/newsletter', '/explore/x', '/faq/x', '/about/us',
       '/ladakh', '/goa-trip-cost-calculator/x', '/api/unknown',
-      '/claim/anything', '/claim/', '/auth/anything', '/admin/anything',
+      '/claim/anything', '/claim//', '/auth/anything', '/admin/anything',
       '/new/anything', '/trips/anything', '/profile/anything', '/purchases/anything',
       '/creator-hub/anything', '/dmca/anything',
       ...Object.entries(routeExamples).flatMap(([head, path]) => [`/${head}`, `${path}/extra`]),
-      '/trip/id/map/extra', '/trip//map',
+      '/trip/id/unknown-tab', '/trip/id/map/extra', '/trip//map',
     ]) {
       expect(catchRe.test(path), path).toBe(false)
     }

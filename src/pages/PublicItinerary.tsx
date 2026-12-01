@@ -1246,7 +1246,7 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
                       )}
                     </> : !gateNotice && (
                       <button className="btn fork-btn btn-lg" onClick={copyThis}>
-                        <InlineIcon icon={GitFork} size={15} gap={5} />{me ? (notForSale ? (pub.freeDayIndexes.length > 0 ? 'Fork the free preview' : 'Fork the day outline') : 'Fork this trip') : 'Log in to fork'}
+                        <InlineIcon icon={GitFork} size={15} gap={5} />{notForSale && me ? (pub.freeDayIndexes.length > 0 ? 'Fork the free preview' : 'Fork the day outline') : <>{me ? 'Fork this trip' : 'Log in to fork'}</>}
                       </button>
                     )}
                   </div>
@@ -1351,7 +1351,7 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
                   </ul>
                   {gateNotice && !tripReReadFailed && <UnlockCheckState read={entitlementRead} onRetry={retryEntitlements} />}
                   {!showUnlockCta && <button className="btn fork-btn btn-lg" onClick={copyThis}>
-                    <InlineIcon icon={GitFork} size={15} gap={5} />{me ? (notForSale ? (pub.freeDayIndexes.length > 0 ? 'Fork the free preview' : 'Fork the day outline') : 'Fork this trip') : 'Log in to fork'}
+                    <InlineIcon icon={GitFork} size={15} gap={5} />{notForSale && me ? (pub.freeDayIndexes.length > 0 ? 'Fork the free preview' : 'Fork the day outline') : <>{me ? 'Fork this trip' : 'Log in to fork'}</>}
                   </button>}
                 </div>
                 <RideElevation key={pub.id} trip={trip} freeIndexes={unlocked ? orderedDays.filter(day => !isWireLocked(day)).map(day => day.index) : pub.freeDayIndexes} />

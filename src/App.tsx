@@ -152,7 +152,7 @@ const GUEST_ROUTE_SEGMENTS = new Set(['pub', 'creator', 'explore', 'creators', '
  *  the hydrate settles instead of showing the loading block. The build prerenders
  *  these four pages (scripts/prerender-static-pages.mjs), so the loader must not
  *  replace their text after boot. */
-const STATIC_COPY_SEGMENTS = new Set(['faq', 'how-it-works', 'about', 'for-creators'])
+const STATIC_COPY_SEGMENTS = new Set(['faq', 'how-it-works', 'about', 'for-creators', 'updates'])
 
 /** Whether the profile lookup takes the page from the route. A failed lookup takes it on the
  *  bare route too, so its Try again is never hidden behind the landing. A reading lookup does

@@ -1,3 +1,5 @@
+import { routeHeads } from './routeTable'
+
 // ============ Route constants ============
 // The create-trip route, in the three forms this app needs it. Those forms used
 // to be three independent string literals — a hash in the bench CTA, a bare
@@ -62,34 +64,10 @@ export function tripPanelKey(route: string): string {
  *  fails the gate rather than stranding the bookmark. `creator` keeps its own
  *  case in the switch, so the bridge maps `#/creator/<id>` to `/creator/<id>`;
  *  the crawler-facing card lives at `/c/<id>` and stays slice 3's reconciliation. */
-export const ROUTED_SEGMENTS: readonly string[] = [
-  'claim',
-  'pub',
-  'trips',
-  'share',
-  'join',
-  'invite',
-  'creator',
-  'explore',
-  'creators',
-  'auth',
-  CREATE_SEGMENT,
-  'created',
-  'trip',
-  'profile',
-  'purchases',
-  'creator-hub',
-  'admin',
-  'dmca',
-  // Public static page: it reads no store data and carries its own SEO title.
-  'updates',
-  // Static crawler-readable copy. Both answer for signed-out visitors and
-  // carry their own SEO title, so they are real routes rather than anchors.
-  'faq',
-  'how-it-works',
-  'about',
-  'for-creators',
-]
+// Derived from the route table (lib/routeTable.ts), so a route added there is
+// known to the router's switch guard and the hash bridge at once. The static
+// copy pages (faq, how-it-works, about, for-creators) are table entries too.
+export const ROUTED_SEGMENTS: readonly string[] = routeHeads()
 
 // ============ Real paths, and the legacy hashes that must reach them (#426)
 //

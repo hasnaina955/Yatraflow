@@ -20,7 +20,7 @@ export interface FaqSection {
 
 export const FAQ_TITLE = 'YatraFlow FAQ · Is it free, who can join, offline use and your data'
 export const FAQ_DESCRIPTION =
-  'Straight answers about YatraFlow: free group planning, who needs an account, offline use, what we do with your trip data, and how creator guides are priced.'
+  'Straight answers about YatraFlow: free group planning, who needs an account, offline use, what we do with your trip data, and what a creator guide is.'
 
 /** The intro line, split around its "mail us" link. */
 export const FAQ_INTRO_LEAD = 'The questions people ask before they invite their friends. If yours isn’t here, '

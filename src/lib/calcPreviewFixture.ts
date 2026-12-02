@@ -367,9 +367,12 @@ export function buildCalcPreview(input: {
   const rentalTransport = pricing.rentPerDayInr ? pricing.rentPerDayInr * days : 0
   const transportInr = roadTransport + rentalTransport
   const rentNote = pricing.rentPerDayInr ? ` + ₹${pricing.rentPerDayInr.toLocaleString('en-IN')}/day rent` : ''
+  const fuelPriceNote = pricing.fuelPriceIsUserSet
+    ? `₹${pricing.fuelPricePerL}/L`
+    : `₹${pricing.fuelPricePerL}/L assumed`
   const transportSource = pricing.kmPerLiter && pricing.fuelPricePerL
-    ? `Fuel rate (${pricing.kmPerLiter} km/L at ₹${pricing.fuelPricePerL}/L)${rentNote}`
-    : `Blended ${mode} rate (₹${perKmRate}/km)${rentNote}`
+    ? `Estimated ${approxRoadKm} km between stops (${pricing.kmPerLiter} km/L at ${fuelPriceNote})${rentNote}`
+    : `Estimated ${approxRoadKm} km between stops at blended ${mode} rate (₹${perKmRate}/km)${rentNote}`
 
   const nights = Math.max(0, days - 1)
   const rooms = Math.ceil(people / 2)

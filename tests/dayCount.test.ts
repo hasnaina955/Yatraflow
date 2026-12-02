@@ -14,7 +14,7 @@ import { readFile } from 'node:fs/promises'
 import { describe, expect, it, vi } from 'vitest'
 import { dayCountForRange, localMidnightMs } from '../src/lib/dayCount'
 import { isoDay } from '../src/components/DateRangeCalendar'
-import { estimateTripStarter } from '../src/lib/tripStarter'
+import { estimateTripStarter, buildOutlineSeedStops } from '../src/lib/tripStarter'
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
 
@@ -160,6 +160,32 @@ describe('the store applies max(1, …) at its own boundary', () => {
 
   it('a valid range still builds the inclusive span', () => {
     expect(createTrip('owner-376', input()).days.length).toBe(4)
+  })
+
+  it('a dateless plan with plannedDays 8 saves 8 days and keeps every seed bucket', () => {
+    const seed = buildOutlineSeedStops({
+      dests: [
+        { name: 'Manali', lat: 32.2432, lng: 77.1892 },
+        { name: 'Leh', lat: 34.1526, lng: 77.5771 },
+        { name: 'Diskit', lat: 34.545, lng: 77.5494 },
+        { name: 'Pangong', lat: 33.9125, lng: 78.4422 },
+      ],
+      returnCount: 0,
+      dayCount: 8,
+    })
+    expect(seed).toBeDefined()
+    const trip = createTrip('owner-376', input({
+      startDate: '',
+      endDate: '',
+      plannedDays: 8,
+      destinations: ['Manali', 'Leh', 'Diskit', 'Pangong'],
+    }), seed)
+    expect(trip.days).toHaveLength(8)
+    seed!.forEach((bucket, dayIdx) => {
+      for (const s of bucket) {
+        expect(trip.days[dayIdx].stops.some(saved => saved.title === s.title)).toBe(true)
+      }
+    })
   })
 })
 

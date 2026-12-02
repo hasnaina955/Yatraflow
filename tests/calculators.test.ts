@@ -364,6 +364,49 @@ describe('calculator hand-off', () => {
     expect(text).toContain('Planning estimate')
     expect(text).toContain('https://www.yatraflow.in/goa-trip-cost-calculator/')
   })
+
+  it('carries route, rented mode, rental rate, mileage and fuelPrice in each calculator CTA', () => {
+    // Ladakh rented bikes -> mode=rented-motorcycle, rental=2000, mileage=30, fuelPrice=105, route=manali
+    const ladakhDest = byKey.ladakh
+    const ladakhRentInput = { ...engine.defaultInputs(ladakhDest), bike: 'rent' }
+    const ladakhUrl = new URL(engine.prefillPath(ladakhDest, ladakhRentInput, engine.calculate(ladakhDest, ladakhRentInput)), 'https://www.yatraflow.in')
+    expect(ladakhUrl.searchParams.get('mode')).toBe('rented-motorcycle')
+    expect(ladakhUrl.searchParams.get('rental')).toBe('2000')
+    expect(ladakhUrl.searchParams.get('mileage')).toBe('30')
+    expect(ladakhUrl.searchParams.get('fuelPrice')).toBe('105')
+    expect(ladakhUrl.searchParams.get('route')).toBe('manali')
+
+    // Goa train + scooty rental -> route=north-4, rental=500; self-drive -> mileage=15, fuelPrice=104
+    const goaDest = byKey.goa
+    const goaDefaultInput = engine.defaultInputs(goaDest)
+    const goaUrl = new URL(engine.prefillPath(goaDest, goaDefaultInput, engine.calculate(goaDest, goaDefaultInput)), 'https://www.yatraflow.in')
+    expect(goaUrl.searchParams.get('route')).toBe('north-4')
+    expect(goaUrl.searchParams.get('rental')).toBe('500')
+    const goaDriveInput = { ...goaDefaultInput, transport: 'self-drive', route: 'south-4' }
+    const goaDriveUrl = new URL(engine.prefillPath(goaDest, goaDriveInput, engine.calculate(goaDest, goaDriveInput)), 'https://www.yatraflow.in')
+    expect(goaDriveUrl.searchParams.get('route')).toBe('south-4')
+    expect(goaDriveUrl.searchParams.get('mileage')).toBe('15')
+    expect(goaDriveUrl.searchParams.get('fuelPrice')).toBe('104')
+
+    // Meghalaya rented bikes -> mode=rented-motorcycle, rental=1500, mileage=35, fuelPrice=105, route=classic-5
+    const meghDest = byKey.meghalaya
+    const meghBikeInput = { ...engine.defaultInputs(meghDest), transport: 'bikes' }
+    const meghUrl = new URL(engine.prefillPath(meghDest, meghBikeInput, engine.calculate(meghDest, meghBikeInput)), 'https://www.yatraflow.in')
+    expect(meghUrl.searchParams.get('mode')).toBe('rented-motorcycle')
+    expect(meghUrl.searchParams.get('rental')).toBe('1500')
+    expect(meghUrl.searchParams.get('mileage')).toBe('35')
+    expect(meghUrl.searchParams.get('fuelPrice')).toBe('105')
+    expect(meghUrl.searchParams.get('route')).toBe('classic-5')
+
+    // Rajasthan own-car -> mode=car, mileage=14, fuelPrice=113, route=circuit-7
+    const rajDest = byKey.rajasthan
+    const rajDefaultInput = engine.defaultInputs(rajDest)
+    const rajUrl = new URL(engine.prefillPath(rajDest, rajDefaultInput, engine.calculate(rajDest, rajDefaultInput)), 'https://www.yatraflow.in')
+    expect(rajUrl.searchParams.get('mode')).toBe('car')
+    expect(rajUrl.searchParams.get('mileage')).toBe('14')
+    expect(rajUrl.searchParams.get('fuelPrice')).toBe('113')
+    expect(rajUrl.searchParams.get('route')).toBe('circuit-7')
+  })
 })
 
 describe('calculator pages', () => {

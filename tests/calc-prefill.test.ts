@@ -648,4 +648,26 @@ describe('F-07 & Gate conditions 4-6: normaliseFields clamps and URL builder', (
     expect(canPreviewCalcSearch('?ref=calculator&calc=andaman&dest=Andaman')).toBe(false)
     expect(canPreviewCalcSearch('?calc=ladakh')).toBe(false)
   })
+
+  it('preserves peopleOverLimit when re-normalised, rejects bad shapes/unknown slugs and omits unknown slugs from banner', () => {
+    installStorage()
+    const bigGroup = prefillFromSearch('?ref=calculator&calc=ladakh&dest=Ladakh&people=40', NOW)!
+    expect(bigGroup.people).toBeNull()
+    expect(bigGroup.peopleOverLimit).toBe(40)
+    expect(normaliseFields(bigGroup as unknown as Record<string, unknown>).peopleOverLimit).toBe(40)
+    stashCalcPrefill(bigGroup)
+    expect(readCalcPrefill(NOW + 1)?.peopleOverLimit).toBe(40)
+
+    // Unknown slug stays out of the carrier and out of the signup banner
+    clearCalcPrefill()
+    expect(stashCalcPrefillFromSearch('?ref=calculator&calc=andaman&dest=Andaman', NOW)).toBe(false)
+    expect(readCalcPrefill(NOW + 1)).toBeNull()
+    expect(calcPrefillBannerText(row({ calc: null, dest: 'Andaman' }))).toBeNull()
+
+    // Bad shapes rejected before reading fields
+    expect(parseCalcPrefill(JSON.stringify([1, 2, 3]), NOW)).toBeNull()
+    expect(parseCalcPrefill(JSON.stringify({ v: 1, at: NOW, calc: 'goa', stops: 'bad-not-array' }), NOW)).toBeNull()
+    expect(parseCalcPrefill(JSON.stringify({ v: 1, at: NOW, calc: 'andaman', dest: 'Andaman' }), NOW)).toBeNull()
+    vi.unstubAllGlobals()
+  })
 })

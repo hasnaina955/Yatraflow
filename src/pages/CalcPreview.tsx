@@ -12,7 +12,7 @@ import {
   prefillFromSearch,
   stashCalcPrefill,
   type CalcPrefill,
-} from '../lib/calcPrefill'
+} from '../lib/calcPrefillCore'
 import { buildCalcPreview, type BuiltCalcPreview } from '../lib/calcPreviewFixture'
 import { cap, modeLabel } from '../lib/labels'
 import { currentQuery } from '../lib/router'
@@ -169,10 +169,11 @@ export function CalcPreviewPage({ onNavigate, searchOverride }: { onNavigate: (r
             <span className="cpv-money-group">
               Group total ({preview.people} {preview.people === 1 ? 'person' : 'people'}): {formatInr(preview.cost.previewGroupTotalInr)}
             </span>
+            <span className="cpv-money-group">Excludes travel to {preview.dest}.</span>
           </div>
           <dl className="cpv-cost-rows">
             <div>
-              <dt><strong>Transport</strong><small>Source: {preview.cost.transportSource}</small></dt>
+              <dt><strong>Local travel between stops</strong><small>Source: {preview.cost.transportSource}</small></dt>
               <dd>{formatInr(preview.cost.transportInr)}</dd>
             </div>
             <div>

@@ -32,23 +32,6 @@ export function draftStorageKey(scope?: string | null): string {
   return clean ? `${DRAFT_KEY}.${clean}` : DRAFT_KEY
 }
 
-/** True when a stored draft belongs to the same destination/calculator arrival
- *  (F-08 / Gate condition 9: prevent a stale Ladakh draft from colliding with Goa). */
-export function draftMatchesDestination(
-  draft: StoredDraft | null,
-  target: { calc?: string | null; dest?: string | null },
-): boolean {
-  if (!draft) return false
-  const wantCalc = draftScopeFor(target.calc)
-  const wantDest = draftScopeFor(target.dest)
-  if (!wantCalc && !wantDest) return true
-  const f = draft.form as Record<string, unknown>
-  const name = typeof f.name === 'string' ? f.name.toLowerCase() : ''
-  const destNames = draft.dests.map(d => d.name.toLowerCase())
-  const tokens = [wantCalc, wantDest].filter((t): t is string => Boolean(t))
-  return tokens.some(tok => name.includes(tok) || destNames.some(dn => dn.includes(tok)))
-}
-
 export interface DraftDest {
   name: string
   lat?: number

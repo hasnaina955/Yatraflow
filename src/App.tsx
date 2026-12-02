@@ -39,7 +39,7 @@ import {
 import { createFunnelOn } from './lib/featureFlags'
 import { createPanelKey } from './lib/tripTemplates'
 import { currentQuery, currentRoute, isReplacingRoute, navigate as navigateRoute, onRouteChange, replaceRoute, settleLegacyHash } from './lib/router'
-import { appLink } from './lib/appLink'
+import { appLink, shouldHandleAppLink } from './lib/appLink'
 import { App as CapApp } from '@capacitor/app'
 import { isNative } from './lib/native'
 import { supabaseSessionKey } from './lib/supabase'
@@ -655,6 +655,13 @@ export default function App() {
   // the signup form. `needsSignupForCreate` owns that gate.
   const calcPreviewArrival = ready && sessionUserId === null && parts[0] === CREATE_SEGMENT && canPreviewCalcSearch(currentQuery().toString())
   const signedOutCreate = needsSignupForCreate(ready, sessionUserId, parts[0]) && !calcPreviewArrival
+  const previewLoginPath = `/auth?mode=login&next=${encodeURIComponent(CREATE_PATH)}` as const
+  const previewSignupPath = signupThenCreatePath()
+  function handlePreviewAuthClick(event: MouseEvent<HTMLAnchorElement>) {
+    if (!calcPreviewArrival) return
+    if (!shouldHandleAppLink(event, event.currentTarget.target, event.currentTarget.hasAttribute('download'))) return
+    stashCalcPrefillFromSearch(currentQuery().toString())
+  }
   useEffect(() => {
     if (!signedOutCreate) return
     // A calculator CTA carries the visitor's estimate in the query; keep it
@@ -1014,8 +1021,8 @@ export default function App() {
               "Log in". */}
           {!me && !sessionUserId && parts[0] !== 'auth' && (
             <>
-              <a className="btn btn-outline btn-sm" {...appLink('/auth')}>Log in</a>
-              <a className="btn btn-primary btn-sm" {...appLink('/auth?mode=signup')}>Start planning free</a>
+              <a className="btn btn-outline btn-sm" {...appLink(calcPreviewArrival ? previewLoginPath : '/auth')} onClickCapture={handlePreviewAuthClick}>Log in</a>
+              <a className="btn btn-primary btn-sm" {...appLink(calcPreviewArrival ? previewSignupPath : '/auth?mode=signup')} onClickCapture={handlePreviewAuthClick}>Start planning free</a>
             </>
           )}
         </div>
@@ -1062,7 +1069,7 @@ export default function App() {
               the reflow rung (≤350px) hides the chrome pair from .nav-right so
               the primary CTA fits 320px, and this tray keeps Log in reachable
               (review finding 1). */}
-          {!me && !sessionUserId && <a className="nav-link" {...appLink('/auth')}>Log in</a>}
+          {!me && !sessionUserId && <a className="nav-link" {...appLink(calcPreviewArrival ? previewLoginPath : '/auth')} onClickCapture={handlePreviewAuthClick}>Log in</a>}
           {/* Row 27a: with the bottom tab bar on screen, the tray drops the
               links the bar already holds (My trips, Explore, Profile, and Add
               for Plan a trip). The tray keeps only what the bar does not. */}

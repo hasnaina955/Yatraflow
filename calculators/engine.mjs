@@ -528,10 +528,26 @@ export function prefillPath(dest, input, res) {
   if (days > 0) p.set('days', String(days))
   if (res.people > 0) p.set('people', String(res.people))
   const modeOption = dest.groups.map((g) => g.options.find((o) => o.value === input[g.key])).find(Boolean)
-  if (modeOption?.appMode) p.set('mode', modeOption.appMode)
+  const rentalLine = dest.lines.find((l) => l.kind === 'unit-day' && l.key !== 'suv' && lineActive(l, input))
+  const isRentedMoto = modeOption?.appMode === 'motorcycle' && Boolean(rentalLine)
+  const mode = isRentedMoto ? 'rented-motorcycle' : modeOption?.appMode
+  if (mode) p.set('mode', mode)
   const stayTier = dest.stays[input.stay]
   if (stayTier?.style) p.set('stay', stayTier.style)
   p.set('budget', String(midPerPerson(res)))
+  if (rentalLine) {
+    const [lo, hi] = ordered(input[`${rentalLine.key}Low`], input[`${rentalLine.key}High`])
+    const midRent = Math.round((lo + hi) / 2)
+    if (midRent > 0) p.set('rental', String(midRent))
+  }
+  const fuelLine = dest.lines.find((l) => l.kind === 'km' && lineActive(l, input))
+  if (fuelLine) {
+    const mileage = num(input.mileage)
+    const fuelPrice = num(input.fuelPrice)
+    if (mileage > 0) p.set('mileage', String(mileage))
+    if (fuelPrice > 0) p.set('fuelPrice', String(fuelPrice))
+  }
+  if (input.route && dest.routes?.[input.route]) p.set('route', input.route)
   return `/new?${p.toString()}`
 }
 

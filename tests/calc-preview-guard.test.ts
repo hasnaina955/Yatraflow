@@ -35,7 +35,6 @@ import {
   loadDraft,
   clearDraft,
   draftScopeFor,
-  draftMatchesDestination,
   type DraftStore,
 } from '../src/lib/createDraft'
 
@@ -44,8 +43,7 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
 const BANNED_MODULE_PATTERNS: RegExp[] = [
   /(^|\/)geocode(\.[^/]+)?$/,
   /(^|\/)routing(\.[^/]+)?$/,
-  /(^|\/)providers\/google(\.[^/]+)?$/,
-  /(^|\/)providers\/free(\.[^/]+)?$/,
+  /(^|\/)providers(\/|$)/,
   /(^|\/)store\/store(\.[^/]+)?$/,
   /(^|\/)supabase(\.[^/]+)?$/,
   /(^|\/)createDraft(\.[^/]+)?$/,
@@ -82,13 +80,20 @@ function resolveImportFile(fromAbs: string, spec: string, virtualFiles?: Record<
   return null
 }
 
-function collectValueSpecifiers(filePath: string, sourceText: string): string[] {
+function collectValueSpecifiers(filePath: string, sourceText: string): {
+  specs: string[]
+  unsafeDynamicImports: string[]
+} {
   const sf = ts.createSourceFile(filePath, sourceText, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
   const specs: string[] = []
+  const unsafeDynamicImports: string[] = []
   function visit(node: ts.Node) {
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
       const clause = node.importClause
-      if (clause && !clause.isTypeOnly) {
+      if (!clause) {
+        // Side-effect import (e.g. `import './x'`) executes at runtime.
+        specs.push(node.moduleSpecifier.text)
+      } else if (!clause.isTypeOnly) {
         const hasNamedValue = clause.namedBindings
           ? ts.isNamespaceImport(clause.namedBindings) || clause.namedBindings.elements.some(el => !el.isTypeOnly)
           : false
@@ -97,25 +102,36 @@ function collectValueSpecifiers(filePath: string, sourceText: string): string[] 
         }
       }
     } else if (ts.isExportDeclaration(node) && !node.isTypeOnly && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
-      specs.push(node.moduleSpecifier.text)
+      const clause = node.exportClause
+      const hasValueExport = !clause
+        || ts.isNamespaceExport(clause)
+        || (ts.isNamedExports(clause) && clause.elements.some(el => !el.isTypeOnly))
+      if (hasValueExport) {
+        specs.push(node.moduleSpecifier.text)
+      }
     } else if (
       ts.isCallExpression(node)
       && node.expression.kind === ts.SyntaxKind.ImportKeyword
-      && node.arguments.length === 1
-      && ts.isStringLiteral(node.arguments[0])
+      && node.arguments.length >= 1
     ) {
-      specs.push(node.arguments[0].text)
+      const arg0 = node.arguments[0]
+      if (ts.isStringLiteral(arg0) || ts.isNoSubstitutionTemplateLiteral(arg0)) {
+        specs.push(arg0.text)
+      } else {
+        unsafeDynamicImports.push(sf.text.slice(node.getStart(sf), node.getEnd()))
+      }
     }
     ts.forEachChild(node, visit)
   }
   visit(sf)
-  return specs
+  return { specs, unsafeDynamicImports }
 }
 
 export interface WalkResult {
   visited: string[]
   bannedImports: { from: string; target: string }[]
   bannedCalls: { file: string; call: string }[]
+  unsafeDynamicImports: { file: string; expr: string }[]
 }
 
 function walkValueImports(entryRel: string, virtualFiles?: Record<string, string>): WalkResult {
@@ -124,6 +140,7 @@ function walkValueImports(entryRel: string, virtualFiles?: Record<string, string
   const visited: string[] = []
   const bannedImports: { from: string; target: string }[] = []
   const bannedCalls: { file: string; call: string }[] = []
+  const unsafeDynamicImports: { file: string; expr: string }[] = []
 
   while (queue.length > 0) {
     const abs = queue.shift()!
@@ -137,7 +154,11 @@ function walkValueImports(entryRel: string, virtualFiles?: Record<string, string
       if (re.test(text)) bannedCalls.push({ file: rel, call: label })
     }
 
-    for (const spec of collectValueSpecifiers(abs, text)) {
+    const collected = collectValueSpecifiers(abs, text)
+    for (const expr of collected.unsafeDynamicImports) {
+      unsafeDynamicImports.push({ file: rel, expr })
+    }
+    for (const spec of collected.specs) {
       const targetAbs = resolveImportFile(abs, spec, virtualFiles)
       const targetRel = targetAbs ? relRepo(targetAbs) : spec
       if (BANNED_MODULE_PATTERNS.some(re => re.test(targetRel))) {
@@ -148,34 +169,50 @@ function walkValueImports(entryRel: string, virtualFiles?: Record<string, string
     }
   }
 
-  return { visited, bannedImports, bannedCalls }
+  return { visited, bannedImports, bannedCalls, unsafeDynamicImports }
 }
 
 describe('Gate condition 1: CalcPreview value-import graph guard', () => {
   it('walks value imports from src/pages/CalcPreview.tsx with zero banned modules or calls', () => {
     const result = walkValueImports('src/pages/CalcPreview.tsx')
     expect(result.visited.length).toBeGreaterThan(5)
+    expect(result.visited.some(f => /(^|\/)providers(\/|$)/.test(f))).toBe(false)
     expect(result.bannedImports).toEqual([])
     expect(result.bannedCalls).toEqual([])
+    expect(result.unsafeDynamicImports).toEqual([])
   })
 
-  it('fires on a known-bad entry that value-imports geocode or a transitive fetch(', () => {
+  it('catches side-effect imports, template dynamic imports, dynamic imports with options and providers/*, while skipping inline type-only re-exports', () => {
     const badResult = walkValueImports('src/pages/__bad_preview_probe.tsx', {
       'src/pages/__bad_preview_probe.tsx': [
-        "import { geocodePlace } from '../lib/geocode'",
-        "import { helper } from './__bad_helper'",
-        'export const bad = [geocodePlace, helper]',
+        "import '../lib/geocode'",
+        "import '../lib/providers/hits'",
+        "export { type PlaceHit } from '../lib/providers/hits'",
+        'export async function loadMod(x: string) {',
+        '  const a = await import(`../lib/routing`)',
+        '  const b = await import(`../lib/${x}`)',
+        "  const c = await import('../lib/providers/free', { with: { type: 'json' } })",
+        '  const d = await import(x, { with: { type: "json" } })',
+        '  return [a, b, c, d]',
+        '}',
       ].join('\n'),
-      'src/pages/__bad_helper.ts': 'export async function helper() { return fetch("/x") }',
     })
-    expect(badResult.bannedImports).toContainEqual({
-      from: 'src/pages/__bad_preview_probe.tsx',
-      target: 'src/lib/geocode.ts',
+    expect(badResult.bannedImports).toEqual([
+      { from: 'src/pages/__bad_preview_probe.tsx', target: 'src/lib/geocode.ts' },
+      { from: 'src/pages/__bad_preview_probe.tsx', target: 'src/lib/providers/hits.ts' },
+      { from: 'src/pages/__bad_preview_probe.tsx', target: 'src/lib/routing.ts' },
+      { from: 'src/pages/__bad_preview_probe.tsx', target: 'src/lib/providers/free.ts' },
+    ])
+    expect(badResult.unsafeDynamicImports).toEqual([
+      { file: 'src/pages/__bad_preview_probe.tsx', expr: 'import(`../lib/${x}`)' },
+      { file: 'src/pages/__bad_preview_probe.tsx', expr: 'import(x, { with: { type: "json" } })' },
+    ])
+
+    const typeOnlySafe = walkValueImports('src/pages/__type_only_probe.ts', {
+      'src/pages/__type_only_probe.ts': "export { type PlaceHit } from '../lib/providers/hits'\nexport const ok = 1\n",
     })
-    expect(badResult.bannedCalls).toContainEqual({
-      file: 'src/pages/__bad_helper.ts',
-      call: 'fetch(',
-    })
+    expect(typeOnlySafe.bannedImports).toEqual([])
+    expect(typeOnlySafe.unsafeDynamicImports).toEqual([])
   })
 })
 
@@ -221,12 +258,21 @@ describe('Gate conditions 2, 3, 4, 8, 11 & R6: static fixtures and CalcPreview s
     expect(loadedHtml).toContain('Car (assumed)')
     expect(loadedHtml).toContain('Comfort stay (assumed)')
     expect(loadedHtml).toContain('Preview estimate per person')
+    expect(loadedHtml).toContain('Excludes travel to Ladakh.')
+    expect(loadedHtml).toContain('Local travel between stops')
     expect(loadedHtml).not.toContain('Engine estimate')
     expect(loadedHtml).toContain(`Shared meal baseline (₹${MEALS_PER_HEAD_DAY}/person/day)`)
     expect(loadedHtml).toContain('Road span: ≈ ')
     expect(loadedHtml).not.toContain('Approximate road span')
     expect(loadedHtml).toContain('Calculator budget target:')
     expect(loadedHtml).toContain('Start planning free')
+
+    // Item 8: fallback fuel price marked as assumed when mileage given without fuelPrice
+    const assumedFuelHtml = renderToStaticMarkup(createElement(CalcPreviewPage, {
+      onNavigate: () => {},
+      searchOverride: '?ref=calculator&calc=ladakh&dest=Ladakh&days=8&people=2&mode=motorcycle&mileage=30&route=manali',
+    }))
+    expect(assumedFuelHtml).toContain('assumed)')
 
     const ladakh = buildCalcPreview({
       calc: 'ladakh', days: 8, people: 2, mode: 'rented-motorcycle', stay: 'comfort',
@@ -361,13 +407,16 @@ describe('D5 & Gate condition 9: per-destination create drafts', () => {
     expect(loadDraft({ store, scope: 'ladakh' })).toBeNull()
   })
 
-  it('detects destination mismatch for F-08', () => {
-    expect(draftScopeFor('Goa')).toBe('goa')
-    const ladakhDraft = {
-      v: 1, savedAt: new Date().toISOString(),
-      form: { name: '8-day Ladakh trip' }, dests: [{ name: 'Leh' }], returnCount: 0,
-    }
-    expect(draftMatchesDestination(ladakhDraft, { calc: 'ladakh', dest: 'Ladakh' })).toBe(true)
-    expect(draftMatchesDestination(ladakhDraft, { calc: 'goa', dest: 'Goa' })).toBe(false)
+  it('routes preview header auth chrome through the hand-off and gates printed bills on billPriced', () => {
+    const appSrc = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
+    expect(appSrc).toContain("appLink(calcPreviewArrival ? previewLoginPath : '/auth')")
+    expect(appSrc).toContain("appLink(calcPreviewArrival ? previewSignupPath : '/auth?mode=signup')")
+    expect(appSrc).toContain('onClickCapture={handlePreviewAuthClick}')
+    expect(appSrc).toContain('stashCalcPrefillFromSearch(currentQuery().toString())')
+
+    const createSrc = readFileSync(new URL('../src/pages/CreateTrip.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
+    expect(createSrc).toContain('{billPrinted && billPriced && <div className="gcf-printed-bill"')
+    expect(createSrc).toContain('{billPrinted && billPriced && (')
+    expect(createSrc).toContain('clearDraft({ scope: loadedDraftScopeRef.current ?? draftScopeRef.current })')
   })
 })

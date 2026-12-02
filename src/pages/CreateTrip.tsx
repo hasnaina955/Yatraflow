@@ -27,7 +27,7 @@ import { TRIP_TEMPLATES, applyTemplate, templateFromRange, fmtBand, templateFrom
 import { regionFor, regionBand, nationalBand } from '../lib/budgetBenchmarks'
 import { createFunnelOn } from '../lib/featureFlags'
 import { createReadiness, readinessFromDraft, readinessLine } from '../lib/createReadiness'
-import { saveDraft, loadDraft, clearDraft, draftIsWorthKeeping, draftAgeLabel, draftScopeFor, draftMatchesDestination, maskPhone, type StoredDraft } from '../lib/createDraft'
+import { saveDraft, loadDraft, clearDraft, draftIsWorthKeeping, draftAgeLabel, draftScopeFor, maskPhone, type StoredDraft } from '../lib/createDraft'
 import { unpickedStopErrors } from '../lib/createSubmit'
 import { validateCreate, stepOfError, stepNumber, firstErrorStep, type CreateStep, CREATE_ACTION_LABEL, CREATE_ACTION_BUSY_LABEL } from '../lib/createSteps'
 import { stepFromQuery, stepHref } from '../lib/createStepUrl'
@@ -242,6 +242,8 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
   const calcSlugRef = useRef<string | null>(null)
   /** Destination-scoped draft key suffix (D5 / F-08). */
   const draftScopeRef = useRef<string | null>(null)
+  /** Exact scope key passed to loadDraft(), used verbatim on discard/finish cleanup. */
+  const loadedDraftScopeRef = useRef<string | null>(null)
   const [initialCalcMeta] = useState(() => {
     const search = typeof location === 'undefined' ? '' : location.search
     const p = prefillFromSearch(search) ?? readCalcPrefill()
@@ -407,6 +409,7 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
   // date range cannot split-brain two surfaces into different answers.
   // 0 means "Pick your dates" on every one of them.
   const dayCount = bill.days
+  const billPriced = bill.days > 0 && bill.perHead != null && bill.perHead > 0
   // #378: pinned plans were indexed against the day count at add time and
   // never re-checked — a shortened trip left rows pointing at days that no
   // longer exist. One revalidation, HERE on the day-count change, so the
@@ -520,18 +523,10 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
     const search = typeof location === 'undefined' ? '' : location.search
     const arrived = prefillFromSearch(search) ?? readCalcPrefill()
     const scope = draftScopeFor(arrived?.calc ?? arrived?.dest) ?? draftScopeRef.current
-    const found = loadDraft({ scope }) ?? (arrived?.calc ? loadDraft() : null)
-    if (draftIsWorthKeeping(found)) {
-      if (arrived && (arrived.calc || arrived.dest) && !draftMatchesDestination(found, arrived)) {
-        clearDraft({ scope })
-        if (scope) clearDraft()
-        setDraftDecided(true)
-      } else {
-        setDraft(found)
-      }
-    } else {
-      setDraftDecided(true)
-    }
+    loadedDraftScopeRef.current = scope
+    const found = loadDraft({ scope })
+    if (draftIsWorthKeeping(found)) setDraft(found)
+    else { setDraftDecided(true) }
   }, [])
 
   // The first step records once after the signed-in page mounts.
@@ -637,7 +632,7 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
   function discardDraft() {
     haptic(HAPTIC.toggle)
     recordCreateEvent('draft_discarded', undefined, { userId: me?.id })
-    clearDraft({ scope: draftScopeRef.current })
+    clearDraft({ scope: loadedDraftScopeRef.current ?? draftScopeRef.current })
     setDraft(null)
     setDraftDecided(true)
   }
@@ -1067,8 +1062,9 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
     recordCreateEvent('submitted', { days: trip.days.length, travellers: trip.travellers, mode: trip.transportMode, calcSlug: calcSlugRef.current ?? undefined }, { tripId: trip.id, userId: me?.id })
     haptic(HAPTIC.success)
     clearCalcPrefill()
-    clearDraft()
-    if (draftScopeRef.current) clearDraft({ scope: draftScopeRef.current })
+    const activeScope = loadedDraftScopeRef.current ?? draftScopeRef.current
+    if (activeScope) clearDraft({ scope: activeScope })
+    else clearDraft()
     replaceRoute('/new')
     if (createFunnelOn('moment')) {
       // P6 - hand the moment-after screen what it needs to speak truthfully:
@@ -2075,12 +2071,12 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
             onPeek={() => setTicketOpen(true)} />}
           {guided && step === 'review' && <div className="gcf-review-actions">
             <p className="hint-text">Creates the trip and opens your rough day plan.</p>
-            <button type="button" className="btn btn-outline" disabled={!bill.perHead} onClick={() => {
+            <button type="button" className="btn btn-outline" disabled={!billPriced} onClick={() => {
               setBillPrinted(value => !value)
               requestAnimationFrame(() => document.querySelector<HTMLElement>('.gcf-printed-bill')?.focus())
-            }}><Printer size={16} aria-hidden />{billPrinted ? 'Hide the rough bill' : 'Print the rough bill'}</button>
+            }}><Printer size={16} aria-hidden />{billPrinted && billPriced ? 'Hide the rough bill' : 'Print the rough bill'}</button>
             <button type="button" className="btn btn-ghost" onClick={() => onNavigate('/trips')}>Cancel</button>
-            {billPrinted && <div className="gcf-printed-bill" role="region" aria-label="Rough trip bill" tabIndex={-1}>
+            {billPrinted && billPriced && <div className="gcf-printed-bill" role="region" aria-label="Rough trip bill" tabIndex={-1}>
               <h3>Rough trip bill</h3>
               <div className="bill-row"><span>Transport</span><b><Money v={bill.transportCost} animate={!reduced} /></b></div>
               <div className="bill-row"><span>Stay</span><b><Money v={bill.stayCost} animate={!reduced} /></b></div>
@@ -2175,12 +2171,12 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
               {submitting ? CREATE_ACTION_BUSY_LABEL : <>{CREATE_ACTION_LABEL} <ArrowRight size={16} aria-hidden /></>}
             </button>
             <div className="tk-subrow">
-              <button type="button" className="tk-cancel" onClick={printBill} disabled={!bill.perHead}>
-                {billPrinted ? 'Hide the rough bill' : 'Print the rough bill'}
+              <button type="button" className="tk-cancel" onClick={printBill} disabled={!billPriced}>
+                {billPrinted && billPriced ? 'Hide the rough bill' : 'Print the rough bill'}
               </button>
               <button type="button" className="tk-cancel" onClick={() => onNavigate('/trips')}>Cancel</button>
             </div>
-              {billPrinted && (
+              {billPrinted && billPriced && (
                 <>
                   <div className="bill-printer" role="region" aria-label="Rough trip bill" ref={billRef} tabIndex={-1}>
                     <div className="bill-slot" aria-hidden="true"><span></span></div>

@@ -51,7 +51,7 @@ const SECTIONS = [
   ['display', 'Display and appearance', SlidersHorizontal],
   ['notify', 'Notifications', Bell],
   ['accounts', 'Connected accounts', Link2],
-  ['creator', 'Creator hub and payouts', CreditCard],
+  ['creator', 'Creator hub', CreditCard],
   ['ai', 'AI companion', Bot, 'ai'],
   ['install', 'Install and updates', Download, 'install'],
   ['data', 'About your data', ShieldCheck],
@@ -590,9 +590,9 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
             </Surface>
           </Section>
 
-          <Section id="creator" label="Creator hub and payouts" accent="marigold">
+          <Section id="creator" label="Creator hub" accent="marigold">
             <Surface className="prof-panel">
-              <PanelHead icon={CreditCard} title="Creator hub and payouts"
+              <PanelHead icon={CreditCard} title="Creator hub"
                 mark={<Chip tone={me.profile.isCreator ? 'ok' : 'info'}>{me.profile.isCreator ? 'Enabled' : 'Off'}</Chip>} />
               <p className="hint-text prof-hint">
                 {me.profile.isCreator

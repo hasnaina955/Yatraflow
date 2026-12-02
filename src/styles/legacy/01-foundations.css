@@ -60,8 +60,7 @@ html.native-shell .atmos {
    desktop mode — apply the same budget there, unconditionally.
    (.native-shell is <html>; the descendant selectors stay simple.) */
 html.native-shell .topnav,
-html.native-shell .glass,
-html.native-shell .bottom-nav {
+html.native-shell .glass {
   -webkit-backdrop-filter: blur(var(--yf-blur-chip)) saturate(1.1);
   backdrop-filter: blur(var(--yf-blur-chip)) saturate(1.1);
 }
@@ -74,15 +73,6 @@ html.native-shell .topnav {
   background: var(--app-bar, rgba(250, 247, 242, 0.92));
 }
 html.native-shell[data-theme='dark'] .topnav {
-  background: var(--app-bar-dark, rgba(12, 20, 32, 0.92));
-}
-/* The bottom navigation is the same chrome as the top bar and reads the same
-   way: content scrolls under it, so 58% glass would smear the row behind it.
-   Same near-opaque pair, opposite edge. */
-html.native-shell .bottom-nav {
-  background: var(--app-bar, rgba(250, 247, 242, 0.92));
-}
-html.native-shell[data-theme='dark'] .bottom-nav {
   background: var(--app-bar-dark, rgba(12, 20, 32, 0.92));
 }
 

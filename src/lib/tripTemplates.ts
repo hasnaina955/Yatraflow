@@ -45,6 +45,8 @@ export interface TripTemplate {
   seasonNote: string
   /** CSS gradient for the card cover (token-pairable, no external art). */
   coverGradient: string
+  /** The painted scene id for the card cover, from src/assets/art/manifest.json. */
+  artId: string
   prefill: TemplatePrefill
 }
 
@@ -76,6 +78,7 @@ export const TRIP_TEMPLATES: readonly TripTemplate[] = [
     routeLine: 'Kochi \u00B7 Munnar \u00B7 Alleppey',
     seasonNote: 'Best: Nov-Mar',
     coverGradient: 'linear-gradient(120deg,#BFE3DB,#DCEFE9)',
+    artId: 'dest-alappuzha-v2',
     prefill: {
       name: 'Kerala Backwaters',
       startLocation: 'Kochi, Kerala',
@@ -95,6 +98,7 @@ export const TRIP_TEMPLATES: readonly TripTemplate[] = [
     routeLine: 'Jaipur \u00B7 Jodhpur \u00B7 Udaipur',
     seasonNote: 'Best: Oct-Mar',
     coverGradient: 'linear-gradient(120deg,#F6EAD6,#F2D8B8)',
+    artId: 'dest-jaipur-v2',
     prefill: {
       name: 'Rajasthan Forts',
       startLocation: 'Jaipur, Rajasthan',
@@ -114,6 +118,7 @@ export const TRIP_TEMPLATES: readonly TripTemplate[] = [
     routeLine: 'Manali \u00B7 Spiti \u00B7 Kasol',
     seasonNote: 'Best: Jun-Sep',
     coverGradient: 'linear-gradient(120deg,#DDE8F5,#E8F3FC)',
+    artId: 'dest-manali-v2',
     prefill: {
       name: 'Himalayan Loop',
       startLocation: 'Manali, Himachal Pradesh',
@@ -133,6 +138,7 @@ export const TRIP_TEMPLATES: readonly TripTemplate[] = [
     routeLine: 'Panaji \u00B7 Palolem \u00B7 Gokarna',
     seasonNote: 'Best: Nov-Feb',
     coverGradient: 'linear-gradient(120deg,#F9E2C8,#F6D5B0)',
+    artId: 'dest-goa-v2',
     prefill: {
       name: 'Goa Long Weekend',
       startLocation: 'Panaji, Goa',

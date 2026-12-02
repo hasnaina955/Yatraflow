@@ -25,6 +25,7 @@ import type { ShareSource } from '../lib/shareUrl'
 import { dayCountForRange } from '../lib/dayCount'
 import { validHM } from '../lib/timefmt'
 import { amountRefusal, amountVerdict } from '../lib/expenseAmount'
+import { parseSellerApproved } from '../lib/sellerApproval'
 import { attachDnaAccount, detachDnaAccount } from '../lib/tripDna'
 import { clearSnapshot, loadSnapshot, saveSnapshot } from '../lib/offlineCache'
 import { randomToken } from '../lib/randomId'
@@ -911,6 +912,20 @@ async function disabledOnServer(credentials: Credentials): Promise<boolean> {
   const { data, error } = await pinBearer(supabase.rpc('is_disabled'), credentials.bearer)
   if (error || typeof data !== 'boolean') return false
   return data
+}
+
+/**
+ * #1095: can the signed-in account set a price? The server keeps the allowlist.
+ * null means the read failed, so the caller can tell a refusal from a failure.
+ */
+export async function readSellerApproved(): Promise<boolean | null> {
+  try {
+    const { data, error } = await supabase.rpc('is_approved_seller')
+    if (error || typeof data !== 'boolean') return null
+    return data
+  } catch {
+    return null
+  }
 }
 
 interface OwnedSignOut {
@@ -2515,6 +2530,22 @@ export async function readSharedTrip(tripId: ID, allowInvitePreview = false): Pr
 export async function fetchSharedTrip(tripId: ID, allowInvitePreview = false): Promise<Trip | null> {
   const result = await readSharedTrip(tripId, allowInvitePreview)
   return result.kind === 'found' ? result.trip : null
+}
+
+/**
+ * #1103: the server's seller answer for a listed, priced guide, as true or false.
+ * Undefined when the answer is absent: the migration is not applied, the guide is
+ * free or unlisted, or the call failed. Read apart from fetchPublicTrip, so a failure
+ * here never fails the trip render.
+ */
+export async function fetchPublicSellerApproved(pubId: string): Promise<boolean | undefined> {
+  try {
+    const rpc = await supabase.rpc('get_public_seller_approved', { p_pub_id: pubId })
+    if (rpc.error) return undefined
+    return parseSellerApproved(rpc.data)
+  } catch {
+    return undefined
+  }
 }
 
 /**

@@ -501,7 +501,7 @@
 
 @media (max-width: 720px) {
   /* Cover the gaps around the floating bar as the trip header scrolls away. */
-  .app-shell:has(> .topnav):has(.yf-workspace)::before {
+  .app-shell:has(> .topnav:not([data-phone-chrome='true'])):has(.yf-workspace)::before {
     content: '';
     position: fixed;
     inset: 0 0 auto;

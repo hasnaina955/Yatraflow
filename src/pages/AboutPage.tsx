@@ -238,10 +238,6 @@ export function AboutPage() {
                 Tourism boards, gear makers, stay networks and travel brands get a transparent window into who plans real trips.
                 Route coverage, forks and structured portfolios back it, not surface impressions.
               </AboutCard>
-              <AboutCard icon={Wallet} title="Direct creator tools come only after the payout infrastructure is final.">
-                Compliance and payouts are not ready, so nothing here promises income today.
-                Once they are ready, a creator's YatraFlow storefront can carry paid plans.
-              </AboutCard>
             </div>
           </div>
         </div>
@@ -314,8 +310,8 @@ export function AboutPage() {
               Start planning a group trip
               <span className="btn-trail-icon" aria-hidden="true"><InlineIcon icon={ArrowRight} size={15} gap={0} /></span>
             </a>
-            <a className="btn btn-outline btn-lg" href="/ladakh-trip-cost-calculator/">
-              <InlineIcon icon={Calculator} size={15} gap={6} />Try our free trip cost calculators
+            <a className="btn btn-outline btn-lg" href="/trip-cost-calculators/">
+              <InlineIcon icon={Calculator} size={15} gap={6} />Try our trip cost calculators
             </a>
             <a className="btn btn-saffron btn-lg" {...appLink('/explore')}>
               <InlineIcon icon={Compass} size={15} gap={6} />Explore routes and creator storefronts

@@ -91,12 +91,20 @@ describe('the web bar', () => {
     expect(html).not.toContain('data-web')
   })
 
-  it('shows the needs-you badge from the same unread count', () => {
-    expect(render({ web: true, unread: 3 })).toContain('<span class="bottom-nav-badge" aria-hidden="true">3</span>')
+  it('omits the unread badge from the Profile tab (Pick 5 moves unread to menu dot and drawer)', () => {
+    const html = render({ web: true, unread: 3 })
+    expect(html).not.toContain('bottom-nav-badge')
+    expect(html).toContain('bar-opt3-pill')
+    expect(html).toContain('bar-opt3-glider')
+  })
+
+  it('omits the top fade on Map and cover/hero routes when noFade is true (F1)', () => {
+    expect(render({ web: true, noFade: true })).toContain('data-no-fade="true"')
+    expect(render({ web: true, noFade: false })).not.toContain('data-no-fade')
   })
 
   it('hides with opacity and transform, not display, and clears the page', () => {
-    expect(css).toContain("html:has(.bottom-nav[data-web='true']:not([data-hide='map'])) { --shell-nav-h: 58px; }")
+    expect(css).toContain("html:has(.bottom-nav[data-web='true']:not([data-hide='map'])) {\n  --shell-nav-h: 88px;")
     const rule = css.slice(css.indexOf('.bottom-nav[data-hide] {'))
     const body = rule.slice(0, rule.indexOf('}'))
     expect(body).toContain('opacity: 0;')
@@ -109,6 +117,6 @@ describe('the web bar', () => {
 
   it('animates both skins and drops the native page offset on the full-screen Map', () => {
     expect(css).toMatch(/\.bottom-nav \{[^}]*transition: transform var\(--motion-fast\) var\(--ease-paper\)/)
-    expect(css).toContain("html.native-shell:has(.bottom-nav[data-hide='map']) { --shell-nav-h: 0px; }")
+    expect(css).toContain("html.native-shell:has(.bottom-nav[data-hide='map']) { --shell-nav-h: 0px; --phone-fab-clearance: 0px; }")
   })
 })

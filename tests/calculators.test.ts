@@ -673,3 +673,62 @@ describe('calculator routing and discovery wiring', () => {
     expect(read('../index.html')).toContain('href="/goa-trip-cost-calculator/"')
   })
 })
+
+describe('Ladakh quick answers and packing list (#1100)', () => {
+  const ladakh = byKey.ladakh
+  const html = committed(ladakh.slug)
+  const input = { ...engine.defaultInputs(ladakh), people: 2, units: 2 }
+  const res = engine.calculate(ladakh, input)
+  const section = /<section class="quick"[\s\S]*?<\/section>/.exec(html)?.[0] ?? ''
+  const visible = (s: string) => s.replace(/<[^>]+>/g, '')
+
+  it('shows the 2 rider block with figures the engine computes, marked as an estimate', () => {
+    expect(section).toContain('<h3>Ladakh bike trip cost for 2 riders</h3>')
+    const text = visible(section)
+    expect(text).toContain(engine.formatRange(res.group))
+    expect(text).toContain(engine.formatRange(res.perPerson))
+    expect(text).toMatch(/estimate/i)
+    expect(text).toContain('Default settings.')
+    expect(text).toContain('Route: Manali–Leh loop')
+    expect(text).toContain('Stay: Homestay')
+    expect(text).toContain('Food: Dhabas')
+  })
+
+  it('shows the Hinglish answer under its own H3, from the same figures', () => {
+    expect(section).toContain('<h3>Bike se Ladakh jane me kitna kharcha aata hai?</h3>')
+    const hinglish = visible(section.slice(section.indexOf('Bike se Ladakh')))
+    expect(hinglish).toContain(engine.formatRange(res.group))
+    expect(hinglish).toContain(engine.formatRange(res.perPerson))
+  })
+
+  it('keeps the rupee figures of the block out of the source file', () => {
+    const json = JSON.stringify(ladakh.quickAnswer)
+    expect(json).not.toMatch(/₹|\d{2,}/)
+  })
+
+  it('lists the gear with no links, prices or brands', () => {
+    const pack = /<section class="below" aria-labelledby="packTitle">[\s\S]*?<\/section>/.exec(html)?.[0] ?? ''
+    expect(pack).toContain('<h2 id="packTitle">What to pack for a Ladakh bike trip</h2>')
+    const items = [...pack.matchAll(/<li>([^<]*)<\/li>/g)].map((m) => m[1])
+    expect(items).toEqual([
+      'Riding gloves', 'Thermal layers', 'Rain cover', 'Tyre inflator', 'Power bank', 'First-aid kit', 'ID copies and permits',
+    ])
+    expect(pack).not.toMatch(/<a |₹|href=/)
+  })
+
+  it('does not use free, verified or earnings words in the new blocks', () => {
+    const pack = /<section class="below" aria-labelledby="packTitle">[\s\S]*?<\/section>/.exec(html)?.[0] ?? ''
+    expect(visible(section + pack)).not.toMatch(/\b(free|verified|earn|earnings|income|payout)\b/i)
+  })
+
+  it('leaves the other calculator pages without the new blocks', () => {
+    for (const slug of DEST_SLUGS.filter((s) => s !== ladakh.slug)) {
+      expect(committed(slug), slug).not.toContain('class="quick"')
+      expect(committed(slug), slug).not.toContain('packTitle')
+    }
+  })
+
+  it('keeps the committed page equal to a fresh render', () => {
+    expect(html).toBe(PAGES[ladakh.slug])
+  })
+})

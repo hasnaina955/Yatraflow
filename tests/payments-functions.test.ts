@@ -1304,6 +1304,14 @@ describe('20261201 seller allowlist SQL pins (#1095)', () => {
   const sql = readFileSync(new URL('../supabase/migrations/20261201_yatraflow_only_seller.sql', import.meta.url), 'utf8')
     .replace(/\r\n/g, '\n')
 
+  it('rechecks seller approval inside the pending order guard', () => {
+    const start = sql.indexOf('create or replace function public.guard_pending_purchase_order(')
+    const end = sql.indexOf('$$;', start)
+    expect(start).toBeGreaterThan(-1)
+    expect(end).toBeGreaterThan(start)
+    expect(sql.slice(start, end)).toContain('or not public.seller_is_approved(v_pub.creator_id)')
+  })
+
   it('creates an allowlist no client can write, and seeds nothing', () => {
     expect(sql).toContain('create table if not exists public.approved_sellers')
     expect(sql).toContain('alter table public.approved_sellers enable row level security;')

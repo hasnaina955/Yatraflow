@@ -19,6 +19,13 @@ describe('creator write column contracts', () => {
     expect(callEndIndex).toBeGreaterThan(callStartIndex)
     expect(store.slice(callStartIndex + callStart.length, callEndIndex)).not.toContain(';')
   })
+  it('sends null for a free publication price', () => {
+    const start = store.indexOf("from('published_itineraries').upsert({")
+    const end = store.indexOf("} satisfies Database['public']['Tables']['published_itineraries']['Insert'])", start)
+    expect(start).toBeGreaterThanOrEqual(0)
+    expect(end).toBeGreaterThan(start)
+    expect(store.slice(start, end)).toContain('premium_price_inr: p.premiumPriceInr || null')
+  })
   it('checks the follow insert with the compiler', () => {
     expect(follows).toContain("insert({ follower, creator } satisfies Database['public']['Tables']['creator_follows']['Insert'])")
   })

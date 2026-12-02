@@ -29,6 +29,7 @@ import { CreateFlowBill, CreateFlowTicket } from '../src/components/CreateFlowTi
 import { coverPlanFor } from '../src/lib/regionArt'
 import { validateCreate, type CreateInput } from '../src/lib/createSteps'
 import { createReadiness } from '../src/lib/createReadiness'
+import { calcDraftScope, prefillFromSearch } from '../src/lib/calcPrefillCore'
 import { reviewLines } from '../src/lib/createReview'
 import {
   saveDraft,
@@ -95,7 +96,7 @@ function collectValueSpecifiers(filePath: string, sourceText: string): {
         specs.push(node.moduleSpecifier.text)
       } else if (!clause.isTypeOnly) {
         const hasNamedValue = clause.namedBindings
-          ? ts.isNamespaceImport(clause.namedBindings) || clause.namedBindings.elements.some(el => !el.isTypeOnly)
+          ? ts.isNamespaceImport(clause.namedBindings) || clause.namedBindings.elements.length === 0 || clause.namedBindings.elements.some(el => !el.isTypeOnly)
           : false
         if (clause.name || hasNamedValue) {
           specs.push(node.moduleSpecifier.text)
@@ -105,7 +106,7 @@ function collectValueSpecifiers(filePath: string, sourceText: string): {
       const clause = node.exportClause
       const hasValueExport = !clause
         || ts.isNamespaceExport(clause)
-        || (ts.isNamedExports(clause) && clause.elements.some(el => !el.isTypeOnly))
+        || (ts.isNamedExports(clause) && (clause.elements.length === 0 || clause.elements.some(el => !el.isTypeOnly)))
       if (hasValueExport) {
         specs.push(node.moduleSpecifier.text)
       }
@@ -214,9 +215,21 @@ describe('Gate condition 1: CalcPreview value-import graph guard', () => {
     expect(typeOnlySafe.bannedImports).toEqual([])
     expect(typeOnlySafe.unsafeDynamicImports).toEqual([])
   })
+
+  it('follows empty import and export clauses at runtime', () => {
+    const result = walkValueImports('src/pages/__empty_probe.ts', {
+      'src/pages/__empty_probe.ts': "import {} from '../lib/geocode'\nexport {} from '../lib/routing'\n",
+    })
+    expect(result.bannedImports.map(item => item.target)).toEqual(['src/lib/geocode.ts', 'src/lib/routing.ts'])
+  })
 })
 
 describe('Gate conditions 2, 3, 4, 8, 11 & R6: static fixtures and CalcPreview states', () => {
+  it('prices Goa scooty rent for the party without an arrival fare', () => {
+    const preview = buildCalcPreview({ calc: 'goa', days: 4, people: 4, mode: 'train', localMode: 'scooty', stay: 'comfort', route: null, stops: null, mileage: null, fuelPrice: null, rental: 500 })
+    expect(preview?.cost.transportInr).toBe(4000)
+    expect(preview?.cost.transportSource).toContain('Scooty rental')
+  })
   it('provides reviewed approximate town coordinates for all 4 calculator slugs', () => {
     for (const slug of ['ladakh', 'goa', 'meghalaya', 'rajasthan'] as const) {
       const resolved = resolveFixtureStops(slug)
@@ -407,6 +420,17 @@ describe('D5 & Gate condition 9: per-destination create drafts', () => {
     expect(loadDraft({ store, scope: 'ladakh' })).toBeNull()
   })
 
+  it('keeps the Goa draft when an unknown slug names Goa', () => {
+    const store = memStore()
+    saveDraft({ form: { name: 'Goa draft' }, dests: [], returnCount: 0 }, { store, scope: 'goa' })
+    const scope = calcDraftScope(prefillFromSearch('?ref=calculator&calc=unknown&dest=Goa'))
+    expect(scope).toBeNull()
+    expect(loadDraft({ store, scope })).toBeNull()
+    saveDraft({ form: { name: 'Legacy draft' }, dests: [], returnCount: 0 }, { store, scope })
+    clearDraft({ store, scope })
+    expect(loadDraft({ store, scope: 'goa' })?.form.name).toBe('Goa draft')
+  })
+
   it('routes preview header auth chrome through the hand-off and gates printed bills on billPriced', () => {
     const appSrc = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
     expect(appSrc).toContain("appLink(calcPreviewArrival ? previewLoginPath : '/auth')")
@@ -417,6 +441,6 @@ describe('D5 & Gate condition 9: per-destination create drafts', () => {
     const createSrc = readFileSync(new URL('../src/pages/CreateTrip.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
     expect(createSrc).toContain('{billPrinted && billPriced && <div className="gcf-printed-bill"')
     expect(createSrc).toContain('{billPrinted && billPriced && (')
-    expect(createSrc).toContain('clearDraft({ scope: loadedDraftScopeRef.current ?? draftScopeRef.current })')
+    expect(createSrc).toContain('clearDraft({ scope: initialCalcMeta.scope })')
   })
 })

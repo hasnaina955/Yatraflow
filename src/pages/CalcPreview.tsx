@@ -11,6 +11,7 @@ import {
   calcPartyLimitText,
   prefillFromSearch,
   stashCalcPrefill,
+  calcAuthPath,
   type CalcPrefill,
 } from '../lib/calcPrefillCore'
 import { buildCalcPreview, type BuiltCalcPreview } from '../lib/calcPreviewFixture'
@@ -32,6 +33,7 @@ function resolvePreviewState(search: string): PreviewState {
     days: prefill.days,
     people: prefill.people ?? prefill.peopleOverLimit,
     mode: prefill.mode,
+    localMode: prefill.localMode,
     stay: prefill.stay,
     route: prefill.route,
     stops: prefill.stops,
@@ -92,12 +94,12 @@ export function CalcPreviewPage({ onNavigate, searchOverride }: { onNavigate: (r
 
   function saveAndSignUp() {
     stashCalcPrefill(prefill)
-    onNavigate(signupThenCreatePath())
+    onNavigate(calcAuthPath(prefill, 'signup'))
   }
 
   function logInToSave() {
     stashCalcPrefill(prefill)
-    onNavigate(`/auth?mode=login&next=${encodeURIComponent('/new')}`)
+    onNavigate(calcAuthPath(prefill, 'login'))
   }
 
   return (

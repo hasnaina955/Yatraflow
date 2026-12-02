@@ -295,6 +295,7 @@ export function buildCalcPreview(input: {
   days: number | null
   people: number | null
   mode: TransportMode | null
+  localMode?: 'scooty' | 'car' | 'cabs' | null
   stay: StayStyle | null
   route: string | null
   stops: readonly string[] | null
@@ -365,12 +366,16 @@ export function buildCalcPreview(input: {
   const perKmRate = pricing.inrPerKm ?? MODE_COST_PER_KM[mode] ?? MODE_COST_PER_KM.car
   const roadTransport = Math.round(approxRoadKm * perKmRate)
   const rentalTransport = pricing.rentPerDayInr ? pricing.rentPerDayInr * days : 0
-  const transportInr = roadTransport + rentalTransport
+  const transportInr = input.localMode === 'scooty' && input.rental != null
+    ? input.rental * days * Math.ceil(people / 2)
+    : roadTransport + rentalTransport
   const rentNote = pricing.rentPerDayInr ? ` + ₹${pricing.rentPerDayInr.toLocaleString('en-IN')}/day rent` : ''
   const fuelPriceNote = pricing.fuelPriceIsUserSet
     ? `₹${pricing.fuelPricePerL}/L`
     : `₹${pricing.fuelPricePerL}/L assumed`
-  const transportSource = pricing.kmPerLiter && pricing.fuelPricePerL
+  const transportSource = input.localMode === 'scooty' && input.rental != null
+    ? `Scooty rental (₹${input.rental.toLocaleString('en-IN')}/day, one for two people)`
+    : pricing.kmPerLiter && pricing.fuelPricePerL
     ? `Estimated ${approxRoadKm} km between stops (${pricing.kmPerLiter} km/L at ${fuelPriceNote})${rentNote}`
     : `Estimated ${approxRoadKm} km between stops at blended ${mode} rate (₹${perKmRate}/km)${rentNote}`
 

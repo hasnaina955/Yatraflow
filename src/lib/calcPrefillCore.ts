@@ -5,6 +5,16 @@
 import { STAY_STYLES, TRANSPORT_MODES, type StayStyle, type TransportMode } from '../data/types'
 import { CREW_MAX } from './crew'
 import { allowedRoutesForSlug, matchFixtureStopKey } from './calcPreviewFixture'
+import calculatorTemplate from '../../calculators/template.html?raw'
+
+function templateBand(name: 'mileage' | 'fuel'): [number, number] {
+  const match = calculatorTemplate.match(new RegExp(`data-${name}-band="(\\d+),(\\d+)"`))
+  if (!match) throw new Error(`Missing calculator ${name} band`)
+  return [Number(match[1]), Number(match[2])]
+}
+
+export const CALC_MILEAGE_BAND = templateBand('mileage')
+export const CALC_FUEL_BAND = templateBand('fuel')
 
 export const CALC_PREFILL_KEY = 'yf.pending-calc-prefill'
 export const CALC_PREFILL_TTL_MS = 30 * 60 * 1000
@@ -35,6 +45,8 @@ export interface CalcPrefill {
    *  it as its own count. It says so instead (see calcPartyLimitText). */
   peopleOverLimit: number | null
   mode: TransportMode | null
+  arrivalMode: 'train' | 'flight' | 'self-drive' | null
+  localMode: 'scooty' | 'car' | 'cabs' | null
   stay: StayStyle | null
   budget: number | null
   /** F-07 fields: daily vehicle rent (₹/day), mileage (km/L), fuel price (₹/L),
@@ -107,6 +119,8 @@ function emptyFields(): CalcPrefillFields {
     people: null,
     peopleOverLimit: null,
     mode: null,
+    arrivalMode: null,
+    localMode: null,
     stay: null,
     budget: null,
     rental: null,
@@ -138,11 +152,13 @@ export function normaliseFields(src: Record<string, unknown>): CalcPrefillFields
     people: intInBand(rawPeople, 1, CREW_MAX),
     peopleOverLimit: intInBand(rawPeople, CREW_MAX + 1, CALC_PEOPLE_MAX),
     mode,
+    arrivalMode: calc === 'goa' ? oneOf(src.arrivalMode, ['train', 'flight', 'self-drive'] as const) : null,
+    localMode: calc === 'goa' ? oneOf(src.localMode, ['scooty', 'car', 'cabs'] as const) : null,
     stay: oneOf(src.stay, STAY_STYLES),
     budget: snapBudget(intInBand(src.budget, 0, 1000000)),
     rental,
-    mileage: numInBand(src.mileage, 2, 80, 1),
-    fuelPrice: numInBand(src.fuelPrice ?? src.fuel, 50, 250, 1),
+    mileage: numInBand(src.mileage, ...CALC_MILEAGE_BAND, 1),
+    fuelPrice: numInBand(src.fuelPrice ?? src.fuel, ...CALC_FUEL_BAND, 1),
     route: normaliseRoute(calc, src.route),
     stops: normaliseStops(calc, src.stops),
   }
@@ -187,7 +203,9 @@ export function prefillFromSearch(search: string, now = Date.now()): CalcPrefill
       dest: params.get('dest'),
       days: params.get('days'),
       people: params.get('people'),
-      mode: params.get('mode'),
+      mode: params.get('calcMode') ?? params.get('mode'),
+      arrivalMode: params.get('arrivalMode'),
+      localMode: params.get('localMode'),
       rent: params.get('rent'),
       stay: params.get('stay'),
       budget: params.get('budget'),
@@ -211,6 +229,8 @@ export function buildCalcPrefillPath(raw: Partial<CalcPrefill> | Record<string, 
   const headcount = fields.people ?? fields.peopleOverLimit
   if (headcount != null) p.set('people', String(headcount))
   if (fields.mode) p.set('mode', fields.mode)
+  if (fields.arrivalMode) p.set('arrivalMode', fields.arrivalMode)
+  if (fields.localMode) p.set('localMode', fields.localMode)
   if (fields.stay) p.set('stay', fields.stay)
   if (fields.budget != null) p.set('budget', String(fields.budget))
   if (fields.rental != null) p.set('rental', String(fields.rental))
@@ -219,6 +239,27 @@ export function buildCalcPrefillPath(raw: Partial<CalcPrefill> | Record<string, 
   if (fields.route) p.set('route', fields.route)
   if (fields.stops && fields.stops.length > 0) p.set('stops', fields.stops.join(','))
   return `/new?${p.toString()}`
+}
+
+/** Carry only validated calculator fields alongside the fixed auth destination. */
+export function calcAuthPath(p: CalcPrefill, mode: 'login' | 'signup'): `/${string}` {
+  const query = new URLSearchParams(buildCalcPrefillPath(p).split('?')[1])
+  const transport = query.get('mode')
+  if (transport) { query.delete('mode'); query.set('calcMode', transport) }
+  return `/auth?mode=${mode}&next=%2Fnew&${query.toString()}`
+}
+
+/** An auth page can use only a carrier that matches its own calculator query. */
+export function calcPrefillForAuth(search: string): CalcPrefill | null {
+  const current = prefillFromSearch(search)
+  const stored = readCalcPrefill()
+  if (!current?.calc) {
+    clearCalcPrefill()
+    return null
+  }
+  if (stored && buildCalcPrefillPath(stored) !== buildCalcPrefillPath(current)) clearCalcPrefill()
+  stashCalcPrefill(current)
+  return current
 }
 
 /** Confirmation redirect URL for calculator signups. Undefined when no known slug is present. */
@@ -231,6 +272,11 @@ export function calcPrefillEmailRedirect(p: CalcPrefill | null, origin: string):
 export function canPreviewCalcSearch(search: string): boolean {
   const p = prefillFromSearch(search)
   return Boolean(p && p.calc)
+}
+
+/** A draft scope comes from the validated slug, never the destination text. */
+export function calcDraftScope(p: CalcPrefill | null): string | null {
+  return p?.calc ?? null
 }
 
 /** Store the pending row in sessionStorage and a short-TTL localStorage copy.

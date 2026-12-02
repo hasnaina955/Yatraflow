@@ -11,7 +11,7 @@ import {
   readCalcPrefill, clearCalcPrefill, calcPrefillBannerText, calcPrefillTripName, calcPartyLimitText,
   calcDestHit, calcDestStop, calcDestNote, stageCalcDest,
   CALC_PIN_TIMEOUT_MS, withCalcPinTimeout, calcDestAction,
-  normaliseFields, buildCalcPrefillPath, calcPrefillEmailRedirect, canPreviewCalcSearch,
+  normaliseFields, buildCalcPrefillPath, calcPrefillEmailRedirect, canPreviewCalcSearch, calcAuthPath, calcPrefillForAuth, CALC_MILEAGE_BAND, CALC_FUEL_BAND,
   type CalcPrefill, type CalcDestOutcome, type CalcDestAction,
 } from '../src/lib/calcPrefill'
 import type { PlaceHit } from '../src/lib/providers/hits'
@@ -27,7 +27,7 @@ const CALC_QUERY = '?ref=calculator&calc=goa&dest=Goa&days=4&people=4&mode=train
 
 const row = (over: Partial<CalcPrefill> = {}): CalcPrefill => ({
   v: 1, at: NOW, calc: 'goa', dest: 'Goa', days: 4, people: 4, peopleOverLimit: null,
-  mode: 'train', stay: 'comfort', budget: 18500,
+  mode: 'train', arrivalMode: null, localMode: null, stay: 'comfort', budget: 18500,
   rental: null, mileage: null, fuelPrice: null, route: null, stops: null,
   ...over,
 })
@@ -47,11 +47,41 @@ function installStorage() {
   return store
 }
 
+describe('calculator auth context', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('keeps validated fields in a new-tab auth URL and clears stale carriers', () => {
+    installStorage()
+    const current = prefillFromSearch(`${CALC_QUERY}&arrivalMode=train&localMode=scooty&rental=500`)
+    expect(current).not.toBeNull()
+    const href = calcAuthPath(current!, 'signup')
+    expect(href).toContain('next=%2Fnew')
+    expect(prefillFromSearch(href.split('?')[1])?.localMode).toBe('scooty')
+    expect(prefillFromSearch(href.split('?')[1])?.mode).toBe('train')
+    stashCalcPrefill(row({ at: Date.now(), calc: 'ladakh' }))
+    expect(calcPrefillForAuth(href.split('?')[1])?.calc).toBe('goa')
+    expect(readCalcPrefill()?.calc).toBe('goa')
+    expect(calcPrefillForAuth('?next=%2Fnew&ref=calculator&calc=unknown&dest=Goa')).toBeNull()
+    expect(readCalcPrefill()).toBeNull()
+  })
+})
+
+it('uses the calculator template fuel bands at the normalisation boundary', () => {
+  const template = readFileSync(new URL('../calculators/template.html', import.meta.url), 'utf8')
+  expect(template).toContain(`data-mileage-band="${CALC_MILEAGE_BAND.join(',')}"`)
+  expect(template).toContain(`data-fuel-band="${CALC_FUEL_BAND.join(',')}"`)
+  for (const [key, [min, max]] of Object.entries({ mileage: CALC_MILEAGE_BAND, fuelPrice: CALC_FUEL_BAND })) {
+    expect(normaliseFields({ [key]: min })[key as 'mileage' | 'fuelPrice']).toBe(min)
+    expect(normaliseFields({ [key]: max })[key as 'mileage' | 'fuelPrice']).toBe(max)
+    expect(normaliseFields({ [key]: max + 1 })[key as 'mileage' | 'fuelPrice']).toBeNull()
+  }
+})
+
 describe('prefillFromSearch — the calculator’s own query', () => {
   it('round-trips the documented CTA into the exact field values', () => {
     expect(prefillFromSearch(CALC_QUERY, NOW)).toEqual({
       v: 1, at: NOW, calc: 'goa', dest: 'Goa', days: 4, people: 4, peopleOverLimit: null,
-      mode: 'train', stay: 'comfort', budget: 18500,
+      mode: 'train', arrivalMode: null, localMode: null, stay: 'comfort', budget: 18500,
       rental: null, mileage: null, fuelPrice: null, route: null, stops: null,
     })
   })
@@ -118,7 +148,7 @@ describe('prefillFromSearch — the calculator’s own query', () => {
   it('accepts an empty query under the right ref without inventing values', () => {
     expect(prefillFromSearch('?ref=calculator', NOW)).toEqual({
       v: 1, at: NOW, calc: null, dest: null, days: null, people: null, peopleOverLimit: null,
-      mode: null, stay: null, budget: null,
+      mode: null, arrivalMode: null, localMode: null, stay: null, budget: null,
       rental: null, mileage: null, fuelPrice: null, route: null, stops: null,
     })
   })

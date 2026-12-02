@@ -27,7 +27,7 @@ import { TRIP_TEMPLATES, applyTemplate, templateFromRange, fmtBand, templateFrom
 import { regionFor, regionBand, nationalBand } from '../lib/budgetBenchmarks'
 import { createFunnelOn } from '../lib/featureFlags'
 import { createReadiness, readinessFromDraft, readinessLine } from '../lib/createReadiness'
-import { saveDraft, loadDraft, clearDraft, draftIsWorthKeeping, draftAgeLabel, draftScopeFor, maskPhone, type StoredDraft } from '../lib/createDraft'
+import { saveDraft, loadDraft, clearDraft, draftIsWorthKeeping, draftAgeLabel, maskPhone, type StoredDraft } from '../lib/createDraft'
 import { unpickedStopErrors } from '../lib/createSubmit'
 import { validateCreate, stepOfError, stepNumber, firstErrorStep, type CreateStep, CREATE_ACTION_LABEL, CREATE_ACTION_BUSY_LABEL } from '../lib/createSteps'
 import { stepFromQuery, stepHref } from '../lib/createStepUrl'
@@ -55,7 +55,7 @@ import { useTimeFormat, formatHM, validHM } from '../lib/timefmt'
 import { cap, modeLabel } from '../lib/labels'
 import { readBenchPrefill } from '../lib/planBench'
 import {
-  readCalcPrefill, clearCalcPrefill, prefillFromSearch, calcPrefillTripName, calcPartyLimitText,
+  readCalcPrefill, clearCalcPrefill, prefillFromSearch, calcPrefillTripName, calcPartyLimitText, calcDraftScope,
   calcDestAction, calcDestHit, calcDestNote, calcDestStop, stageCalcDest, withCalcPinTimeout,
   type CalcDestOutcome, type CalcDestPhase,
 } from '../lib/calcPrefill'
@@ -240,14 +240,10 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
   const [budgetTouched, setBudgetTouched] = useState(false)
   /** The calculator slug this form was pre-filled from, if any (see below). */
   const calcSlugRef = useRef<string | null>(null)
-  /** Destination-scoped draft key suffix (D5 / F-08). */
-  const draftScopeRef = useRef<string | null>(null)
-  /** Exact scope key passed to loadDraft(), used verbatim on discard/finish cleanup. */
-  const loadedDraftScopeRef = useRef<string | null>(null)
   const [initialCalcMeta] = useState(() => {
     const search = typeof location === 'undefined' ? '' : location.search
     const p = prefillFromSearch(search) ?? readCalcPrefill()
-    return p && p.calc ? { arrived: true, days: p.days, scope: draftScopeFor(p.calc ?? p.dest) } : { arrived: false, days: null as number | null, scope: null as string | null }
+    return p && p.calc ? { arrived: true, days: p.days, scope: calcDraftScope(p) } : { arrived: false, days: null as number | null, scope: calcDraftScope(p) }
   })
   const calcArrival = initialCalcMeta.arrived
   const calcDays = initialCalcMeta.days
@@ -304,7 +300,6 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
     // Kept for the submit event: which calculator priced this trip is the one
     // attribution fact the row does not already carry.
     calcSlugRef.current = p.calc
-    draftScopeRef.current = draftScopeFor(p.calc ?? p.dest)
     // Same reason as the bench above, but only when a figure was stated: with
     // no budget in the query the smart-budget pre-fill stays free to work.
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the input is the stashed row, not this render
@@ -520,14 +515,10 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
   const [drawerOpen, setDrawerOpen] = useState(false)
   useEffect(() => {
     if (!createFunnelOn('drafts')) { setDraftDecided(true); return }
-    const search = typeof location === 'undefined' ? '' : location.search
-    const arrived = prefillFromSearch(search) ?? readCalcPrefill()
-    const scope = draftScopeFor(arrived?.calc ?? arrived?.dest) ?? draftScopeRef.current
-    loadedDraftScopeRef.current = scope
-    const found = loadDraft({ scope })
+    const found = loadDraft({ scope: initialCalcMeta.scope })
     if (draftIsWorthKeeping(found)) setDraft(found)
     else { setDraftDecided(true) }
-  }, [])
+  }, [initialCalcMeta.scope])
 
   // The first step records once after the signed-in page mounts.
   // Metadata excludes private contents. Event failure must not block creation.
@@ -553,10 +544,10 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
       // `label` rides along so a resumed phone-only entry keeps its identity
       // through every later autosave. saveDraft writes the mask into `label` and
       // null into `phone`, so the stored copy never holds a number.
-      saveDraft({ form: f as unknown as Record<string, unknown>, dests, returnCount, crew: crew.map(c => ({ name: c.name, phone: c.phone, label: c.label })), step }, { scope: draftScopeRef.current })
+      saveDraft({ form: f as unknown as Record<string, unknown>, dests, returnCount, crew: crew.map(c => ({ name: c.name, phone: c.phone, label: c.label })), step }, { scope: initialCalcMeta.scope })
     }, 800)
     return () => clearTimeout(t)
-  }, [f, dests, returnCount, crew, step, draftDecided])
+  }, [f, dests, returnCount, crew, step, draftDecided, initialCalcMeta.scope])
 
   /** P5: who can be invited - the party minus the planner, capped at four so the
    *  create flow never turns into an address book (more live on the Share tab). */
@@ -632,7 +623,7 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
   function discardDraft() {
     haptic(HAPTIC.toggle)
     recordCreateEvent('draft_discarded', undefined, { userId: me?.id })
-    clearDraft({ scope: loadedDraftScopeRef.current ?? draftScopeRef.current })
+    clearDraft({ scope: initialCalcMeta.scope })
     setDraft(null)
     setDraftDecided(true)
   }
@@ -1062,9 +1053,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
     recordCreateEvent('submitted', { days: trip.days.length, travellers: trip.travellers, mode: trip.transportMode, calcSlug: calcSlugRef.current ?? undefined }, { tripId: trip.id, userId: me?.id })
     haptic(HAPTIC.success)
     clearCalcPrefill()
-    const activeScope = loadedDraftScopeRef.current ?? draftScopeRef.current
-    if (activeScope) clearDraft({ scope: activeScope })
-    else clearDraft()
+    clearDraft({ scope: initialCalcMeta.scope })
     replaceRoute('/new')
     if (createFunnelOn('moment')) {
       // P6 - hand the moment-after screen what it needs to speak truthfully:

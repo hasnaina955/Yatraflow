@@ -30,7 +30,7 @@ import { scrollBehavior } from './lib/motion'
 import { canonicalPath, isPrivateRoute, pageMeta, routeParts } from './lib/pageTitle'
 import { PUBLIC_ORIGIN } from './lib/shareUrl'
 import { CREATE_SEGMENT, CREATE_PATH, ROUTED_SEGMENTS, needsSignupForCreate, signupThenCreatePath, tripPanelKey } from './lib/routes'
-import { canPreviewCalcSearch, stashCalcPrefillFromSearch } from './lib/calcPrefill'
+import { canPreviewCalcSearch, stashCalcPrefillFromSearch, prefillFromSearch, calcAuthPath } from './lib/calcPrefill'
 import { normalizeInviteCode, inviteRoute } from './lib/inviteCode'
 import {
   recipientInviteCopy, inviteConfirmCopy, expiredInviteCopy, alreadyMemberCopy,
@@ -655,8 +655,9 @@ export default function App() {
   // the signup form. `needsSignupForCreate` owns that gate.
   const calcPreviewArrival = ready && sessionUserId === null && parts[0] === CREATE_SEGMENT && canPreviewCalcSearch(currentQuery().toString())
   const signedOutCreate = needsSignupForCreate(ready, sessionUserId, parts[0]) && !calcPreviewArrival
-  const previewLoginPath = `/auth?mode=login&next=${encodeURIComponent(CREATE_PATH)}` as const
-  const previewSignupPath = signupThenCreatePath()
+  const previewPrefill = prefillFromSearch(currentQuery().toString())
+  const previewLoginPath = previewPrefill?.calc ? calcAuthPath(previewPrefill, 'login') : '/auth'
+  const previewSignupPath = previewPrefill?.calc ? calcAuthPath(previewPrefill, 'signup') : signupThenCreatePath()
   function handlePreviewAuthClick(event: MouseEvent<HTMLAnchorElement>) {
     if (!calcPreviewArrival) return
     if (!shouldHandleAppLink(event, event.currentTarget.target, event.currentTarget.hasAttribute('download'))) return

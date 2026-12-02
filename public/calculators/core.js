@@ -532,6 +532,10 @@ export function prefillPath(dest, input, res) {
   const isRentedMoto = modeOption?.appMode === 'motorcycle' && Boolean(rentalLine)
   const mode = isRentedMoto ? 'rented-motorcycle' : modeOption?.appMode
   if (mode) p.set('mode', mode)
+  if (dest.key === 'goa') {
+    if (['train', 'flight', 'self-drive'].includes(input.transport)) p.set('arrivalMode', input.transport)
+    if (['scooty', 'car', 'cabs'].includes(input.local)) p.set('localMode', input.local)
+  }
   const stayTier = dest.stays[input.stay]
   if (stayTier?.style) p.set('stay', stayTier.style)
   p.set('budget', String(midPerPerson(res)))

@@ -6,7 +6,7 @@ import { scrollBehavior } from '../../lib/motion'
 import { InlineIcon } from '../../components/icons'
 import { CalendarDays, ChevronRight, Download, Link2, Lock } from 'lucide-react'
 import type { Trip, PublishedItinerary } from '../../data/types'
-import { useDb, userById, setMemberRole, removeMember, restoreMember, readMemberAccess, publishItinerary, unpublishItinerary, ensureInviteCode, rereadPublicSlices, setInviteRole, resetInviteLink, type InviteLinkOutcome } from '../../store/store'
+import { useDb, userById, setMemberRole, removeMember, restoreMember, readMemberAccess, publishItinerary, readSellerApproved, unpublishItinerary, ensureInviteCode, rereadPublicSlices, setInviteRole, resetInviteLink, type InviteLinkOutcome } from '../../store/store'
 import type { AccessMember, MemberAccessState } from '../../lib/memberAccess'
 import { encodeTripSnapshot, snapshotUrl, downloadTripJson } from '../../lib/snapshot'
 import { ImportTripButton } from '../../components/ImportTripButton'
@@ -19,9 +19,10 @@ import { tripInviteMessage } from '../../lib/inviteShareText'
 import { computeTotals, formatInr, type LegEstimate } from '../../lib/engine'
 import { publishablePlannedKm } from '../../lib/creatorFacts'
 import { publishableStateCodes } from '../../lib/routeStates'
+import { coarsenPublicPlace } from '../../lib/publicPlace'
 import { netOfFeeInr, PLATFORM_FEE_SUMMARY } from '../../lib/earnings'
 import {
-  publishValidation, PUBLISH_FIELD_ORDER, PUBLISH_FIELD_LABELS, PublishRejected, type PublishField,
+  sellerAllowsPublish, type SellerState, publishValidation, PUBLISH_FIELD_ORDER, PUBLISH_FIELD_LABELS, PublishRejected, type PublishField,
 } from '../../lib/publishRules'
 import { takePublishDraft } from '../../lib/publishDraft'
 import { publishFormKey, publishFormMount } from '../../lib/publishFormKey'
@@ -187,6 +188,17 @@ function PublicationForm({ trip, pub, draft, live = true, isOwner, creatorId, on
   const [bestSeason, setBestSeason] = useState(draft?.bestSeason ?? pub?.bestSeason ?? '')
   const [tips, setTips] = useState(() => (draft?.travelTips ?? pub?.travelTips ?? DEFAULT_TRAVEL_TIPS).join('\n'))
   const [cta, setCta] = useState(draft?.subscriberCta ?? pub?.subscriberCta ?? '')
+  // #1095: only an approved seller can set a price. The server decides, and this
+  // form asks once. Loading, failed and closed are three different messages.
+  const [sellerState, setSellerState] = useState<SellerState>('reading')
+  useEffect(() => {
+    let current = true
+    void readSellerApproved().then(ok => {
+      if (current) setSellerState(ok === null ? 'failed' : ok ? 'approved' : 'closed')
+    })
+    return () => { current = false }
+  }, [])
+  const canPrice = sellerState === 'approved'
   // #1012 R2: Free or Premium is a choice of its own. A saved price above zero opens on Premium.
   const [premium, setPremium] = useState(() => Number(price) > 0)
   // The reader-facing copy sits behind "More details". It opens when any of it differs from the default.
@@ -216,14 +228,17 @@ function PublicationForm({ trip, pub, draft, live = true, isOwner, creatorId, on
   // #704: a form can stay open while the status is pending or failed. An unread
   // status cannot say whether the trip already has a publication, so submit waits
   // for a read that succeeded. The reason is shown beside the button.
-  const publishReady = publishRead === 'ready'
+  const sellerReady = sellerAllowsPublish(sellerState, pub?.premiumPriceInr)
+  const publishReady = publishRead === 'ready' && sellerReady
   const publishBlockedReason = publishRead === 'failed'
     ? 'Publishing is paused until this trip’s Explore status loads. Try again above.'
-    : 'Publishing waits until this trip’s publish status has loaded.'
+    : publishRead !== 'ready'
+      ? 'Publishing waits until this trip’s publish status has loaded.'
+      : 'You cannot publish this plan with the current seller status.'
 
   const priceNum = price.trim() === '' ? 0 : Number(price)
   // Free means Premium is off. publishValidation refuses a Premium price of 0.
-  const entirelyFree = !premium
+  const entirelyFree = !premium || !canPrice
   const allIndexes = trip.days.map(d => d.index)
   const hasPremiumDay = !entirelyFree && free.size < trip.days.length
   // The publication's cover defaults to the generated scene that fits the
@@ -365,7 +380,7 @@ function PublicationForm({ trip, pub, draft, live = true, isOwner, creatorId, on
         // original shipped a link that previewed as the brand card (#360).
         coverImageUrl: cover,
         tagline: tagline.trim() || defaultTagline,
-        routeSummary: [trip.startLocation, ...trip.destinations],
+        routeSummary: [coarsenPublicPlace(trip.startLocation), ...trip.destinations].filter(Boolean),
         durationDays: trip.days.length,
         plannedKm: publishablePlannedKm(computeTotals(trip, legCorrections).totalDistanceKm),
         // G3b: the shape module loads here only, so the storefront never carries
@@ -454,10 +469,19 @@ function PublicationForm({ trip, pub, draft, live = true, isOwner, creatorId, on
       {/* Free or Premium. The control is two pressed buttons, so its glider moves
           between them. Premium opens the price field, and Free clears the price. */}
       <div className="ts-subhead"><b>Access</b></div>
-      <SegmentedTabs semantics="toggle" className="shr-seg" label="Free or Premium"
+      {!canPrice && (
+        <p className="hint-text ts-note" role="status" aria-live="polite">
+          {sellerState === 'reading'
+            ? 'Checking whether selling is open…'
+            : sellerState === 'failed'
+              ? 'Could not check whether selling is open. Reload to try again.'
+              : 'Selling plans is coming soon.'}
+        </p>
+      )}
+      {canPrice && <SegmentedTabs semantics="toggle" className="shr-seg" label="Free or Premium"
         value={premium ? 'premium' : 'free'} onChange={key => (key === 'premium' ? choosePremium() : chooseFree())}
-        items={[{ key: 'free', label: 'Free' }, { key: 'premium', label: premium && priceNum > 0 ? `Premium · ${formatInr(priceNum)}` : 'Premium' }]} />
-      {premium && (
+        items={[{ key: 'free', label: 'Free' }, { key: 'premium', label: premium && priceNum > 0 ? `Premium · ${formatInr(priceNum)}` : 'Premium' }]} />}
+      {canPrice && premium && (
         <Field label="Premium price (₹)" error={errs.price} hint={priceNum > 0
           // The floor, not the rate: a price seen alone can only promise the least
           // a creator keeps. Floored, because formatInr rounds up.
@@ -797,12 +821,11 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
   // render is React's pattern for state that follows a prop. An effect would cost a render.
   if (joinBaseline === null && members.length > 0) setJoinBaseline(new Set(members.map(m => m.userId)))
 
-  // #1012: what the public copy leaves out. Only the two items the publish path
-  // was checked against are listed (docs HIDDEN-AUDIT).
+  // #1012 / #1015: what the public copy leaves out.
   const hiddenCard = (
     <div className="shr-hidden-card">
       <span className="shr-field-label">Hidden from the public copy</span>
-      <span className="small">Crew names, and the booking reference on each flight.</span>
+      <span className="small">Crew names, your street address and start pin, expenses, booking details, and stop notes on free previews.</span>
     </div>
   )
 

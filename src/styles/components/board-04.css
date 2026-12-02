@@ -35,7 +35,7 @@
     transform var(--motion-slow) var(--ease-glide);
 }
 
-.board--mapfocus .board-col { transform: translateY(88%); }
+.board--mapfocus .board-col { transform: translateY(var(--board-peek-y, 0px)); }
 
 /* Column slide stagger: two thirds of --stagger-step (40ms at 60ms) per
    column. The token is 0ms under reduced motion, so the delay is too. */

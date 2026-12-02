@@ -10,6 +10,7 @@ import {
   ArrowRight, Link2, MessageCircle, Route, Store, Trophy,
   type LucideIcon,
 } from 'lucide-react'
+import { CreatorSalesNotice } from '../components/CreatorSalesNotice'
 import { InlineIcon } from '../components/icons'
 import { PageHeader } from '../components/page/PageHeader'
 import { appLink } from '../lib/appLink'
@@ -59,10 +60,6 @@ const NEXT = [
     title: 'Discovery for travel brands on real data',
     body: 'Stay networks, tourism boards, bike and gear brands, and travel partners get a transparent way to find creators by the routes and Indian states that drive trip planning, not by view counts alone.',
   },
-  {
-    title: 'Direct creator monetization',
-    body: 'This is not live yet. The itinerary unlock flow already exists in the product. We are finalizing compliant Indian payout infrastructure, and we will not promise an amount or a date before it ships.',
-  },
 ]
 
 /** The three starting routes, each shown on the region art it belongs to. */
@@ -107,9 +104,10 @@ export function ForCreatorsPage() {
             headline={{ lead: 'Turn the trips you post into plans your followers can actually follow.' }}
             lede={'Your best Reels take days on the road to shoot, and then they vanish down an algorithm feed while people keep commenting \u201citinerary please\u201d.'}
           />
+          <CreatorSalesNotice />
           <div className="fcr-hero__actions">
             <a className="btn btn-primary btn-lg btn-trail" {...appLink(storefrontPath)}>
-              Start your free storefront
+              Start your storefront
               <span className="btn-trail-icon" aria-hidden="true"><InlineIcon icon={ArrowRight} size={15} gap={0} /></span>
             </a>
             <a className="btn btn-outline btn-lg" {...appLink(RANKINGS)}>See creator rankings</a>
@@ -121,7 +119,7 @@ export function ForCreatorsPage() {
               portfolio of your routes, states covered and real trip usage, which followers and brands
               can see.
             </p>
-            <p className="fcr-reassure">Free to publish · Zero posting obligation · You keep full credit and control.</p>
+            <p className="fcr-reassure">Zero posting obligation · You keep full credit and control.</p>
           </div>
         </div>
 
@@ -239,7 +237,7 @@ export function ForCreatorsPage() {
         </ol>
         <div className="fcr-cta">
           <a className="btn btn-primary btn-lg btn-trail" {...appLink(storefrontPath)}>
-            Start your free storefront
+            Start your storefront
             <span className="btn-trail-icon" aria-hidden="true"><InlineIcon icon={ArrowRight} size={15} gap={0} /></span>
           </a>
           <p className="fcr-cta__note">

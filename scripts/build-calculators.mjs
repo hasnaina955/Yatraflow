@@ -17,7 +17,7 @@ import { dirname, join } from 'node:path'
 
 import {
   defaultInputs, calculate, formatRange, renderHeroHTML, renderBreakdownHTML, statusText,
-  prefillPath, shareText, webApplicationJsonLd, faqJsonLd, renderJsonLd,
+  prefillPath, shareText, webApplicationJsonLd, faqJsonLd, renderJsonLd, rangeHTML,
 } from '../calculators/engine.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -219,6 +219,70 @@ function ratesHTML(dest, input) {
   return fieldsets.join('\n')
 }
 
+/** The "N riders" answer block (Ladakh only): one plain answer line, the engine's own
+ *  figures for the default settings, and a Hinglish answer under its own heading. Every
+ *  rupee amount is read from calculate(), never typed. A destination without a
+ *  `quickAnswer` block gets an empty string, so its page stays unchanged. */
+function quickAnswerHTML(dest) {
+  const q = dest.quickAnswer
+  if (!q) return ''
+  const input = { ...defaultInputs(dest), people: q.riders }
+  if (dest.units) input.units = q.riders
+  const res = calculate(dest, input)
+  const route = dest.routes[input.route]
+  const fill = (tpl) =>
+    esc(tpl)
+      .replace(/\{riders\}/g, String(q.riders))
+      .replace(/\{route\}/g, esc(route.label))
+      .replace(/\{group\}/g, formatRange(res.group))
+      .replace(/\{perPerson\}/g, formatRange(res.perPerson))
+  const picked = dest.groups
+    .map((g) => ({ g, o: g.options.find((opt) => opt.value === input[g.key]) }))
+    .filter((x) => x.o)
+    .map((x) => `${esc(x.g.legend)}: ${esc(x.o.label)}`)
+  const settings = [
+    `Route: ${esc(route.label)}, ${input.kmLow.toLocaleString('en-IN')} km, ${res.days} days, ${res.nights} nights`,
+    `Riders: ${res.people}${dest.units ? `, ${esc(dest.units.label)}: ${input.units}` : ''}`,
+    ...picked,
+    `Stay: ${esc(dest.stays[input.stay].label)}`,
+    `Food: ${esc(dest.foods[input.food].label)}`,
+    `Fuel: ${input.mileage} km per litre at ₹${input.fuelPrice} per litre`,
+  ]
+  const lines = res.rows
+    .filter((r) => r.active)
+    .map((r) => `        <li><span>${esc(r.name)}</span> <b>${rangeHTML({ low: r.low, high: r.high })}</b></li>`)
+    .join('\n')
+  return (
+    `\n    <section class="quick" aria-labelledby="quickTitle">\n` +
+    `      <h2 id="quickTitle">${esc(q.sectionTitle)}</h2>\n` +
+    `      <h3>${esc(q.title)}</h3>\n` +
+    `      <p class="quick-answer">${fill(q.answer)}</p>\n` +
+    `      <ul class="quick-figs">\n` +
+    `        <li><span>Per rider (estimate)</span> <b>${rangeHTML(res.perPerson)}</b></li>\n` +
+    `        <li><span>Group of ${res.people} (estimate)</span> <b>${rangeHTML(res.group)}</b></li>\n` +
+    `      </ul>\n` +
+    `      <p class="hint">Group total by line, estimate:</p>\n` +
+    `      <ul class="quick-lines">\n${lines}\n      </ul>\n` +
+    `      <p class="hint">Default settings. ${settings.join('. ')}. Amounts are rounded to the nearest ₹100.</p>\n` +
+    `      <h3>${esc(q.hinglishTitle)}</h3>\n` +
+    `      <p class="quick-answer" lang="hi-Latn">${fill(q.hinglishAnswer)}</p>\n` +
+    `    </section>`
+  )
+}
+
+/** The packing checklist (Ladakh only). Plain list items: no links, no prices. */
+function packListHTML(dest) {
+  const p = dest.packList
+  if (!p) return ''
+  const items = p.items.map((i) => `        <li>${esc(i)}</li>`).join('\n')
+  return (
+    `\n    <section class="below" aria-labelledby="packTitle">\n` +
+    `      <h2 id="packTitle">${esc(p.title)}</h2>\n` +
+    `      <ul class="pack">\n${items}\n      </ul>\n` +
+    `    </section>`
+  )
+}
+
 function faqsHTML(dest) {
   return dest.faqs
     .map((f) => `      <details class="faq">\n        <summary>${esc(f.q)}</summary>\n        <p>${esc(f.a)}</p>\n      </details>`)
@@ -347,6 +411,8 @@ export function renderCalculator(dest, bySlug, estimates) {
     .replace('{{optionals}}', optionalsHTML(dest, input))
     .replace('{{rates}}', ratesHTML(dest, input))
     .replace('{{faqs}}', faqsHTML(dest))
+    .replace('{{quick}}', quickAnswerHTML(dest))
+    .replace('{{pack}}', packListHTML(dest))
     .replace('{{sources}}', sourcesHTML(dest))
     .replace('{{siblings}}', siblingsHTML(dest, bySlug, estimates))
     .replace(
@@ -375,8 +441,8 @@ export function renderHub(dests, estimates) {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>India Trip Cost Calculators 2026–27 (Free, No Signup) | YatraFlow</title>
-<meta name="description" content="Free India trip cost calculators for Goa, Rajasthan, Meghalaya and Ladakh: transport, stays, food and entry fees in rupees, per person and for the group. No signup.">
+<title>India Trip Cost Calculators 2026–27 (No Signup) | YatraFlow</title>
+<meta name="description" content="India trip cost calculators for Goa, Rajasthan, Meghalaya and Ladakh: transport, stays, food and entry fees in rupees, per person and for the group. No signup.">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FAF7F2">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0C1420">
@@ -386,15 +452,15 @@ export function renderHub(dests, estimates) {
 <link rel="stylesheet" href="/calculators/shared.css">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="YatraFlow">
-<meta property="og:title" content="India Trip Cost Calculators 2026–27 (Free, No Signup)">
-<meta property="og:description" content="Free India trip cost calculators for Goa, Rajasthan, Meghalaya and Ladakh: transport, stays, food and entry fees in rupees. No signup.">
+<meta property="og:title" content="India Trip Cost Calculators 2026–27 (No Signup)">
+<meta property="og:description" content="India trip cost calculators for Goa, Rajasthan, Meghalaya and Ladakh: transport, stays, food and entry fees in rupees. No signup.">
 <meta property="og:url" content="${ORIGIN}/trip-cost-calculators/">
 <meta property="og:image" content="${ORIGIN}/og-default.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="India Trip Cost Calculators (Free, No Signup)">
-<meta name="twitter:description" content="Free India trip cost calculators for Goa, Rajasthan, Meghalaya and Ladakh. No signup.">
+<meta name="twitter:title" content="India Trip Cost Calculators (No Signup)">
+<meta name="twitter:description" content="India trip cost calculators for Goa, Rajasthan, Meghalaya and Ladakh. No signup.">
 <meta name="twitter:image" content="${ORIGIN}/og-default.png">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/icons/favicon-96.png" sizes="96x96" type="image/png">
@@ -413,7 +479,7 @@ ${renderJsonLd({
   <header class="top"><a href="${ORIGIN}/"><svg width="24" height="24" viewBox="4.25 5.5 55.5 56.5" aria-hidden="true" focusable="false"><path d="M15 6C15 26 32 24 32 40" fill="none" stroke="#0B6B63" stroke-width="11"/><path d="M49 6C49 26 32 24 32 40V46" fill="none" stroke="#0D8D82" stroke-width="11"/><circle cx="32" cy="56" r="5.5" fill="#F59E2D"/></svg>YatraFlow</a></header>
   <main>
     <h1>India trip cost calculators</h1>
-    <p class="lead">Free calculators for the trips Indian groups actually plan right now. Each one prices the transport, the stays, the food and the fees for your own dates and group size, shows a low to high range, and needs no signup.</p>
+    <p class="lead">Calculators for the trips Indian groups actually plan right now. Each one prices the transport, the stays, the food and the fees for your own dates and group size, shows a low to high range, and needs no signup.</p>
     <p class="fresh">Prices checked November 2026. Planning estimates, not quotes.</p>
     <ul class="hub-list">
 ${cards}

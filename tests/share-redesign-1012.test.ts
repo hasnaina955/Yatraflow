@@ -109,9 +109,8 @@ describe('Share tab: danger zone, record and marigold', () => {
 })
 
 describe('Share tab: hidden-from-public card', () => {
-  it('lists only the two items the audit proved (HIDDEN-AUDIT.md)', () => {
-    expect(tab).toContain('Crew names, and the booking reference on each flight.')
-    expect(tab).not.toMatch(/home address|phone number|private note/i)
+  it('lists the fields hidden from public copies (#1012, #1015)', () => {
+    expect(tab).toContain('Crew names, your street address and start pin, expenses, booking details, and stop notes on free previews.')
   })
 })
 
@@ -152,7 +151,7 @@ describe('Share tab: round 2 (REVIEW-1)', () => {
   it('Free or Premium is a toggle on the shr-seg glider, with no raw Premium price for Free', () => {
     expect(tab).toMatch(/<SegmentedTabs semantics="toggle" className="shr-seg"/)
     expect(tab).toContain('const entirelyFree = !premium')
-    expect(tab).toContain("{premium && (\n        <Field label=\"Premium price (₹)\"")
+    expect(tab).toContain("{canPrice && premium && (\n        <Field label=\"Premium price (₹)\"")
   })
 
   it('the reader copy sits behind More details, which the CTA error opens', () => {

@@ -68,6 +68,7 @@ import { TripArt, TripArtSprite } from '../components/trips/TripArt'
 import { regionFor as artRegionFor } from '../lib/tripsPage'
 import { isChosenCoverEmoji, coverPlanFor } from '../lib/regionArt'
 import { CoverMedia } from '../components/CoverMedia'
+import { RegionArt } from '../components/RegionArt'
 import { isCommitEnter } from '../lib/imeEnter'
 
 interface CommitDraft {
@@ -1172,7 +1173,12 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                   onClick={() => pickTemplate(t)}
                   aria-pressed={tplId === t.id}>
                   <span className="tpl-cov">
-                    <TripArt region={artRegionFor({ destinations: t.prefill.destinations })} />
+                    <RegionArt
+                      id={t.artId}
+                      ratio="21:9"
+                      sizes="(max-width: 640px) 62vw, 240px"
+                      fallback={<TripArt region={artRegionFor({ destinations: t.prefill.destinations })} />}
+                    />
                     <span className="days">{t.prefill.days} days</span>
                   </span>
                   <span className="tpl-bd">

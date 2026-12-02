@@ -45,9 +45,7 @@ describe('/about route', () => {
 })
 
 describe('/about copy stays inside the locked claims', () => {
-  // The three things the marketing constraints forbid on a public page. The
-  // roadmap paragraph names the payout rail only to say it is not ready, so a
-  // bare "payout" word is allowed; a promise of money is not.
+  // The three things the marketing constraints forbid on a public page.
   const forbidden: [string, RegExp][] = [
     ['a sale or a seller', /\b(sell|sells|selling|sold|buyer|buyers|buy now)\b/i],
     ['revenue', /\b(revenue|earn(?:ings)?|paid out|payouts? run|weekly payout)\b/i],
@@ -58,7 +56,9 @@ describe('/about copy stays inside the locked claims', () => {
     expect(about).not.toMatch(pattern)
   })
 
-  it('states plainly that the creator tools come after the payout rail exists', () => {
-    expect(about).toMatch(/nothing here promises income today/)
+  it('makes no payout or income promise in its rendered copy', () => {
+    // The payout card is removed (A-030). Comments are not rendered, so the scan skips them.
+    const rendered = about.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+    expect(rendered).not.toMatch(/payout|\bearn|income/i)
   })
 })

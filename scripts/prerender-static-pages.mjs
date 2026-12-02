@@ -84,6 +84,15 @@ export function pageHead(page) {
   }
 }
 
+/** What the Organization schema says YatraFlow is. No count, rank or price claim. */
+export const ORGANIZATION_DESCRIPTION =
+  'YatraFlow is a trip planning app for groups in India. A group plans the stops, the drive hours and the budget in rupees in one shared plan.'
+/** The public profiles of YatraFlow. No X profile is listed: the repo names no X handle (#1100). */
+export const ORGANIZATION_SAME_AS = [
+  'https://www.instagram.com/yatraflow.in/',
+  'https://www.threads.com/@yatraflow.in',
+]
+
 /** The Organization and WebSite schema for the home page. Every URL is absolute
  *  and names the production origin. */
 export function homeJsonLd() {
@@ -97,6 +106,8 @@ export function homeJsonLd() {
         name: 'YatraFlow',
         url: home,
         logo: `${DEFAULT_ORIGIN}/icons/icon-512.png`,
+        description: ORGANIZATION_DESCRIPTION,
+        sameAs: ORGANIZATION_SAME_AS,
       },
       {
         '@type': 'WebSite',

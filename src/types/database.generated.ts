@@ -1196,6 +1196,10 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      get_public_seller_approved: {
+        Args: { p_pub_id: string }
+        Returns: boolean
+      }
       get_public_trip: {
         Args: { p_pub_id: string }
         Returns: {
@@ -1310,6 +1314,7 @@ export type Database = {
       }
       invite_first_name: { Args: { p_name: string }; Returns: string }
       is_admin: { Args: never; Returns: boolean }
+      is_approved_seller: { Args: never; Returns: boolean }
       is_disabled: { Args: never; Returns: boolean }
       is_editor: { Args: { trip: string }; Returns: boolean }
       is_member: { Args: { trip: string }; Returns: boolean }

@@ -5,7 +5,7 @@
 import { resolveOrigin } from './_origin.js'
 import { escapeHtml } from './_escape.js'
 import { artCardImage, defaultCard, fitOg, ogImageTags, twitterImageTags, OG_DESCRIPTION_MAX, OG_TITLE_MAX } from './_shareCard.js'
-import { planBody, renderBodyHTML, touristTripJsonLd } from './_publicBody.js'
+import { cleanRouteSummary, planBody, renderBodyHTML, touristTripJsonLd } from './_publicBody.js'
 import pilotCampaigns from '../src/data/growthCampaigns.json' with { type: 'json' }
 import artManifest from '../src/assets/art/manifest.json' with { type: 'json' }
 
@@ -50,15 +50,16 @@ const ART_REGION_KEYWORDS = [
  *  renamed or removed scene cannot produce a URL here.
  */
 function artSceneId(publication) {
-  const route = Array.isArray(publication?.route_summary) ? publication.route_summary : []
-  const destinations = route.length > 1 ? route.slice(1) : route
-  const words = destinations.flatMap(name => String(name).toLowerCase().split(/[^\p{L}]+/u))
+  const raw = Array.isArray(publication?.route_summary) ? publication.route_summary : []
+  const visible = cleanRouteSummary(raw)
+  const destinations = raw.length > 1 ? cleanRouteSummary(raw.slice(1)) : visible
+  const words = destinations.flatMap(name => name.toLowerCase().split(/[^\p{L}]+/u))
   for (const [region, keywords] of ART_REGION_KEYWORDS) {
     if (!words.some(word => keywords.includes(word))) continue
     const ids = artManifest.regions?.[region]
     if (Array.isArray(ids) && ids.length > 0) return ids[0]
   }
-  const family = route.length >= 2 ? artManifest.fallbacks?.road : artManifest.fallbacks?.city
+  const family = visible.length >= 2 ? artManifest.fallbacks?.road : artManifest.fallbacks?.city
   return (Array.isArray(family) && family[0]) || artManifest.regions?.generic?.[0] || null
 }
 
@@ -215,9 +216,8 @@ function renderPublication(publication, id, buyer = null, ref = null, trip = nul
   const stops = timedStopCount(publication, trip)
   if (stops > 0) facts.push(`${stops} timed ${stops === 1 ? 'stop' : 'stops'}`)
   else if (Number.isFinite(days) && days > 0) facts.push(`${Math.round(days)} ${Math.round(days) === 1 ? 'day' : 'days'}`)
-  const route = publication?.route_summary
-  if (Array.isArray(route) && route.length) facts.push(route.join(' → '))
-  else if (typeof route === 'string' && route) facts.push(route)
+  const routeParts = cleanRouteSummary(publication?.route_summary)
+  if (routeParts.length) facts.push(routeParts.join(' → '))
   // A buyer's card leads with the fact that was verified and then the plan's
   // own numbers; the creator's tagline belongs on the creator's card. No
   // amount paid and no buyer's name — see the migration header.

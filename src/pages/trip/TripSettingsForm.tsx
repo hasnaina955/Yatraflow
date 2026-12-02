@@ -37,6 +37,7 @@ import { RemoteEditBanner } from '../../components/RemoteEditBanner'
 import { Surface } from '../../components/page/Surface'
 import { StateBlock } from '../../components/page/StateBlock'
 import { watchSectionHash } from '../../lib/sectionNavigation'
+import { isCommitEnter } from '../../lib/imeEnter'
 
 /** The allowance the "drive after dinner" toggle turns on when a trip has none
  *  (#122's dhaba case: dinner at X, two more hours to Y). */
@@ -797,7 +798,7 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
     lateDays = new Set([...dayMarks.late].filter(k => !leavingDays.includes(k)).concat(enteringDays))
     setDayMarks({ live: new Set(gridKeys), late: lateDays })
   }
-  const tripTotals = computeTotals(trip)
+  const tripTotals = computeTotals(trip, legCorrections)
   /** What the plan already costs each head, read from the engine's own total
    *  and split by the party being drafted. The budget dial is read against
    *  this, so "over target" is a measurement, not a warning we invented. */
@@ -1137,7 +1138,7 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
                             onChange={e => setRenameDraft(e.target.value)}
                             onBlur={() => commitRename(i)}
                             onKeyDown={e => {
-                              if (e.key === 'Enter') commitRename(i)
+                              if (isCommitEnter(e)) commitRename(i)
                               if (e.key === 'Escape') { setRenamingDest(null); setRenameDraft('') }
                             }}
                           />

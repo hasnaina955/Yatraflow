@@ -1,0 +1,171 @@
+// ============ What's new content ============
+// The one list behind /updates. One entry per release, newest first. Each entry
+// is written for travellers: a version, its date, a one-line title and two to
+// four short bullets. Each bullet has a kind, which the page shows as a labelled chip:
+//   new    a capability that did not exist before;
+//   better an existing thing that works more clearly or more completely;
+//   fixed  a bug, privacy or safety fix.
+// Internal, CI, test and refactor work is left out.
+//
+// Copy carries no em dash, because the app's copy gate forbids it in source literals.
+
+export type UpdateKind = 'new' | 'better' | 'fixed'
+
+export interface UpdateBullet {
+  kind: UpdateKind
+  text: string
+}
+
+export interface UpdateEntry {
+  /** The release version, without its leading v. */
+  version: string
+  /** The release date, ISO (YYYY-MM-DD). */
+  date: string
+  title: string
+  bullets: readonly UpdateBullet[]
+}
+
+export const UPDATES_TITLE = 'What’s new · YatraFlow'
+export const UPDATES_DESCRIPTION =
+  'Recent YatraFlow releases in plain words, newest first, for planning a trip with your group.'
+
+// List a release here, not in UPDATES_ENTRIES, when no traveller can see its change.
+export const UPDATES_SKIPPED_VERSIONS: readonly string[] = []
+
+/** The text label a reader sees on each bullet. It sits beside an icon, so colour is never the only cue. */
+export const UPDATE_KIND_LABEL: Record<UpdateKind, string> = {
+  new: 'New',
+  better: 'Better',
+  fixed: 'Fixed',
+}
+
+/** Every release on the page, newest first. */
+export const UPDATES_ENTRIES: readonly UpdateEntry[] = [
+  {
+    version: '0.93.0',
+    date: '2026-12-02',
+    title: 'A What’s new page, a clearer calculator and a real 404',
+    bullets: [
+      { kind: 'new', text: 'A new What’s new page lists recent releases in plain words. A link to it sits in the footer, beside FAQ.' },
+      { kind: 'new', text: 'A wrong link now shows a short 404 page with a way back to Home, Explore and the calculators.' },
+      { kind: 'better', text: 'The trip cost calculators put planning and share actions beside the estimate, with stepper controls and a mobile action bar.' },
+      { kind: 'fixed', text: 'A published itinerary no longer shows an exact start address, a home pin or a stop note from the preview.' },
+    ],
+  },
+  {
+    version: '0.92.1',
+    date: '2026-11-30',
+    title: 'Home shows the next stop on a live trip',
+    bullets: [
+      { kind: 'new', text: 'On the app Home, a live trip shows its next stop with the planned arrival time.' },
+      { kind: 'new', text: 'After the last stop, Home shows the first stop of the next day.' },
+      { kind: 'better', text: 'On a phone, a drag near the edge of the Board scrolls the day columns sideways.' },
+      { kind: 'fixed', text: 'A link to another tab of the same trip opens that tab. A link to a day and stop on the timeline opens that day and stop.' },
+    ],
+  },
+  {
+    version: '0.92.0',
+    date: '2026-11-28',
+    title: 'Home splits trips into Upcoming and Earlier',
+    bullets: [
+      { kind: 'better', text: 'Upcoming holds trips that are live now or start today or later, nearest start first.' },
+      { kind: 'better', text: 'Earlier holds trips that have ended, newest end first. A trip with no dates goes last.' },
+      { kind: 'new', text: 'Home has a “Got an invite?” card for a pasted link or a join code.' },
+      { kind: 'new', text: 'The phone web app has a bottom tab bar, with Add in the centre.' },
+    ],
+  },
+  {
+    version: '0.91.0',
+    date: '2026-11-27',
+    title: 'Phone stops open in one sheet, and invite previews are safer',
+    bullets: [
+      { kind: 'better', text: 'Phone stops open in one bottom sheet, which shows the stop status and its actions.' },
+      { kind: 'new', text: 'The Timeline flags early arrivals.' },
+      { kind: 'fixed', text: 'Chat apps show a general invite card for a shared invite link. Invite previews no longer show trip details to people who are not signed in.' },
+      { kind: 'better', text: 'Visitors find How it works and the calculators from the home page, the top menu and the footer.' },
+    ],
+  },
+  {
+    version: '0.90.0',
+    date: '2026-11-26',
+    title: 'New FAQ, How it works and About pages',
+    bullets: [
+      { kind: 'new', text: 'The FAQ page answers the questions people ask before they invite their friends.' },
+      { kind: 'new', text: 'How it works walks you from a rough budget to a settled trip.' },
+      { kind: 'new', text: 'The About page tells the YatraFlow story.' },
+      { kind: 'better', text: 'An invite link now explains the trip before it asks anyone to join.' },
+    ],
+  },
+  {
+    version: '0.89.0',
+    date: '2026-11-21',
+    title: 'Chakra marks key moments and My trips has a new look',
+    bullets: [
+      { kind: 'new', text: 'Chakra marks the night halt, the day’s warnings, the budget cap and the offline banner.' },
+      { kind: 'better', text: 'Chakra is now the face of the AI companion.' },
+      { kind: 'better', text: 'My trips has a new look. Cards across the app lift and settle when you hover over them.' },
+      { kind: 'fixed', text: 'A downloaded trip file no longer includes the join code or the crew list.' },
+    ],
+  },
+  {
+    version: '0.88.1',
+    date: '2026-11-18',
+    title: 'Removed members need an owner to restore access',
+    bullets: [
+      { kind: 'fixed', text: 'A removed trip member needs an owner to restore their access.' },
+      { kind: 'fixed', text: 'Existing trip members keep their access when someone new joins through an invite.' },
+    ],
+  },
+]
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const MONTHS_LONG = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+]
+
+/** The release date as a reader sees it, for example 30 Nov 2026. */
+export function formatUpdateDate(iso: string): string {
+  const [year, month, day] = iso.split('-').map(Number)
+  return `${day} ${MONTHS[month - 1]} ${year}`
+}
+
+/** The month a release falls in, as a reader sees it, for example November 2026. */
+export function formatUpdateMonth(iso: string): string {
+  const [year, month] = iso.split('-').map(Number)
+  return `${MONTHS_LONG[month - 1]} ${year}`
+}
+
+/** The year and month of a release as YYYY-MM. Releases in one month share a key. */
+export function updateMonthKey(iso: string): string {
+  return iso.slice(0, 7)
+}
+
+export interface UpdateMonth {
+  key: string
+  label: string
+  /** How many releases fall in this month. */
+  count: number
+  /** The version of the newest release in this month, the target of its jump link. */
+  firstVersion: string
+}
+
+/** Group the releases by month, in the order the entries give (newest first). Every count comes from the entries. */
+export function groupUpdatesByMonth(entries: readonly UpdateEntry[]): UpdateMonth[] {
+  const months = new Map<string, UpdateMonth>()
+  for (const entry of entries) {
+    const key = updateMonthKey(entry.date)
+    const seen = months.get(key)
+    if (seen) {
+      seen.count += 1
+    } else {
+      months.set(key, {
+        key,
+        label: formatUpdateMonth(entry.date),
+        count: 1,
+        firstVersion: entry.version,
+      })
+    }
+  }
+  return [...months.values()]
+}

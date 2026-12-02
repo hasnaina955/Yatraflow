@@ -40,6 +40,7 @@ export const LINES = {
   'how-it-works': { lines: ['How YatraFlow', 'works'] },
   about: { lines: ['About', 'YatraFlow'] },
   'for-creators': { lines: ['YatraFlow', 'for creators'] },
+  updates: { lines: ['What’s new', 'on YatraFlow'] },
   // The invite art has its orbit close to the text, so its headline sets smaller.
   invite: { lines: ["You're invited", 'to plan', 'a trip'], size: 68 },
 }

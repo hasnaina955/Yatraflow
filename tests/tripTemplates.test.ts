@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest'
 import { TRIP_TEMPLATES, TEMPLATE_COORDS, templateFromPerHead, templateFromRange, templateBudget, applyTemplate } from '../src/lib/tripTemplates'
 import { estimateTripStarter } from '../src/lib/tripStarter'
 import { STAY_RATE_PER_NIGHT } from '../src/lib/rates'
+import { artEntryFor } from '../src/lib/regionArt'
 import { TRAVEL_STYLES, TRANSPORT_MODES, STAY_STYLES } from '../src/data/types'
 
 describe('trip templates - the warm start', () => {
@@ -10,6 +11,12 @@ describe('trip templates - the warm start', () => {
     expect(TRIP_TEMPLATES.map(t => t.id)).toEqual([
       'kerala-backwaters', 'rajasthan-forts', 'himalayan-loop', 'goa-weekend',
     ])
+  })
+
+  it('every template names a painted scene that exists in the art manifest', () => {
+    for (const t of TRIP_TEMPLATES) {
+      expect(artEntryFor(t.artId), t.id).toBeDefined()
+    }
   })
 
   it('every template validates: days >= 1, 1 <= travellers <= 30, modes and styles in vocabulary', () => {

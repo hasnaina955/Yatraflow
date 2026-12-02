@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Build-time prerender of the four static copy pages (#1042): /faq, /how-it-works,
-// /about and /for-creators, and of the home page. Runs after `vite build`, so it
+// Build-time prerender of the five static copy pages (#1042): /faq, /how-it-works,
+// /about, /for-creators and /updates, of the two listing pages /explore and /creators (an
+// intro with plain links, as their lists load after boot), and of the home page. Runs after `vite build`, so it
 // can read the hashed shell (dist/index.html) and keep its script and stylesheet tags.
 //
 //   1. Bundle src/prerender/static-pages.tsx with Vite's SSR build into a temp
@@ -55,9 +56,17 @@ export function shouldSkipPrerender(env = process.env) {
 
 /** The head one prerendered page carries. Every URL is absolute, and it names the
  *  production origin, so a preview build never writes its own address as canonical. */
-export function pageHead(page) {
+/** The card one page names: its own card from page-cards.json, or the site card for a
+ *  page that asks for it. A page with neither fails the build. */
+export function pageCard(page) {
+  if (page.siteCard) return { url: `${DEFAULT_ORIGIN}/${HOME_CARD.file}`, alt: HOME_CARD.alt }
   const card = pageCards[page.slug]
   if (!card) throw new Error(`/${page.slug} has no card in scripts/page-cards.json`)
+  return { url: `${DEFAULT_ORIGIN}/og/${card.file}`, alt: card.headline }
+}
+
+export function pageHead(page) {
+  const card = pageCard(page)
   const url = `${DEFAULT_ORIGIN}/${page.slug}`
   return {
     title: page.title,
@@ -65,15 +74,25 @@ export function pageHead(page) {
     canonical: url,
     url,
     image: {
-      url: `${DEFAULT_ORIGIN}/og/${card.file}`,
+      url: card.url,
       width: CARD_WIDTH,
       height: CARD_HEIGHT,
       type: 'image/png',
-      alt: card.headline,
+      alt: card.alt,
     },
     ...(page.jsonLd ? { jsonLd: page.jsonLd, jsonLdAttr: 'data-faq-schema' } : {}),
   }
 }
+
+/** What the Organization schema says YatraFlow is. No count, rank or price claim. */
+export const ORGANIZATION_DESCRIPTION =
+  'YatraFlow is a trip planning app for groups in India. A group plans the stops, the drive hours and the budget in rupees in one shared plan.'
+/** The public profiles of YatraFlow: Instagram, Threads and X. */
+export const ORGANIZATION_SAME_AS = [
+  'https://www.instagram.com/yatraflow.in/',
+  'https://www.threads.com/@yatraflow.in',
+  'https://x.com/YatraFlow',
+]
 
 /** The Organization and WebSite schema for the home page. Every URL is absolute
  *  and names the production origin. */
@@ -88,6 +107,8 @@ export function homeJsonLd() {
         name: 'YatraFlow',
         url: home,
         logo: `${DEFAULT_ORIGIN}/icons/icon-512.png`,
+        description: ORGANIZATION_DESCRIPTION,
+        sameAs: ORGANIZATION_SAME_AS,
       },
       {
         '@type': 'WebSite',
@@ -146,7 +167,7 @@ export function assertPrerenderedPage(html, page) {
   assertPage(html, {
     label: `/${page.slug}`,
     canonical: `${DEFAULT_ORIGIN}/${page.slug}`,
-    image: `${DEFAULT_ORIGIN}/og/${pageCards[page.slug].file}`,
+    image: pageCard(page).url,
     schemaAttr: page.jsonLd ? 'data-faq-schema' : null,
   })
 }

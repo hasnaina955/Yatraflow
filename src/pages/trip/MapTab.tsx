@@ -111,6 +111,7 @@ import { projectOntoPolyline } from '../../lib/providers/hits'
 import { fetchDailyWeather, forecastAvailable, isoAddDays, todayISO } from '../../lib/weather'
 import { useWeatherRefreshTick } from '../../hooks/useWeatherRefresh'
 import { useTabAdd } from '../../lib/universalAddStore'
+import { isCommitEnter } from '../../lib/imeEnter'
 // MapLibre is heavy (~1MB) — load it only when the Map tab is actually opened.
 const TripMap = React.lazy(() => import('../../components/TripMap').then(m => ({ default: m.TripMap })))
 
@@ -2304,7 +2305,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
                               disabled={quotaOut}
                               value={slotSearch?.key === slot.key ? slotSearch.q : ''}
                               onChange={e => { setSlotSearchScope(searchScopeNow); setSlotSearch({ key: slot.key, q: e.target.value, busy: false, hits: [], err: null }) }}
-                              onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void runSlotSearch(slot) } }}
+                              onKeyDown={e => { if (isCommitEnter(e)) { e.preventDefault(); void runSlotSearch(slot) } }}
                             />
                             <button
                               type="button"

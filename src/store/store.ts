@@ -25,6 +25,7 @@ import type { ShareSource } from '../lib/shareUrl'
 import { dayCountForRange } from '../lib/dayCount'
 import { validHM } from '../lib/timefmt'
 import { amountRefusal, amountVerdict } from '../lib/expenseAmount'
+import { parseSellerApproved } from '../lib/sellerApproval'
 import { attachDnaAccount, detachDnaAccount } from '../lib/tripDna'
 import { clearSnapshot, loadSnapshot, saveSnapshot } from '../lib/offlineCache'
 import { randomToken } from '../lib/randomId'
@@ -911,6 +912,20 @@ async function disabledOnServer(credentials: Credentials): Promise<boolean> {
   const { data, error } = await pinBearer(supabase.rpc('is_disabled'), credentials.bearer)
   if (error || typeof data !== 'boolean') return false
   return data
+}
+
+/**
+ * #1095: can the signed-in account set a price? The server keeps the allowlist.
+ * null means the read failed, so the caller can tell a refusal from a failure.
+ */
+export async function readSellerApproved(): Promise<boolean | null> {
+  try {
+    const { data, error } = await supabase.rpc('is_approved_seller')
+    if (error || typeof data !== 'boolean') return null
+    return data
+  } catch {
+    return null
+  }
 }
 
 interface OwnedSignOut {
@@ -2310,9 +2325,16 @@ function rowToNotification(row: unknown): Notification {
 }
 function rowToPublished(row: unknown): PublishedItinerary {
   const r = row as any
+  const rawRoute = Array.isArray(r.route_summary) ? r.route_summary : []
+  const routeSummary = rawRoute.length === 0
+    ? []
+    : [
+        typeof rawRoute[0] === 'string' ? rawRoute[0] : '',
+        ...rawRoute.slice(1).filter((item: unknown): item is string => typeof item === 'string'),
+      ]
   return {
     id: r.id, tripId: r.trip_id, creatorId: r.creator_id, title: r.title, tagline: r.tagline,
-    coverImageUrl: r.cover_image_url, routeSummary: r.route_summary ?? [], durationDays: r.duration_days,
+    coverImageUrl: r.cover_image_url, routeSummary, durationDays: r.duration_days,
     estimatedBudgetPerPersonInr: r.estimated_budget_per_person_inr, travelStyle: r.travel_style,
     bestSeason: r.best_season, travelTips: r.travel_tips ?? [], warningsAndAssumptions: r.warnings_and_assumptions ?? [],
     freeDayIndexes: r.free_day_indexes ?? [], premiumPriceInr: r.premium_price_inr, subscriberCta: r.subscriber_cta,
@@ -2515,6 +2537,22 @@ export async function readSharedTrip(tripId: ID, allowInvitePreview = false): Pr
 export async function fetchSharedTrip(tripId: ID, allowInvitePreview = false): Promise<Trip | null> {
   const result = await readSharedTrip(tripId, allowInvitePreview)
   return result.kind === 'found' ? result.trip : null
+}
+
+/**
+ * #1103: the server's seller answer for a listed, priced guide, as true or false.
+ * Undefined when the answer is absent: the migration is not applied, the guide is
+ * free or unlisted, or the call failed. Read apart from fetchPublicTrip, so a failure
+ * here never fails the trip render.
+ */
+export async function fetchPublicSellerApproved(pubId: string): Promise<boolean | undefined> {
+  try {
+    const rpc = await supabase.rpc('get_public_seller_approved', { p_pub_id: pubId })
+    if (rpc.error) return undefined
+    return parseSellerApproved(rpc.data)
+  } catch {
+    return undefined
+  }
 }
 
 /**
@@ -2967,12 +3005,12 @@ function buildNewTrip(ownerId: ID, input: NewTripInput, seedStops?: ItinerarySto
   // the route and estimates are grounded even before the user adds places in
   // between. Only created when a real geocoded place was picked.
   const startAnchor = input.startLocationCoords
-    ? autoAnchor(input.startLocationCoords, input.startLocation)
+    ? autoAnchor(input.startLocationCoords, input.startLocation, 'start')
     : null
   const dests = input.destinations
   const lastIdx = dests.length - 1
   const endAnchor = lastIdx >= 0 && input.destinationCoords?.[lastIdx]
-    ? autoAnchor(input.destinationCoords[lastIdx]!, dests[lastIdx])
+    ? autoAnchor(input.destinationCoords[lastIdx]!, dests[lastIdx], 'end')
     : null
 
   // User-seeded per-day stops land between the anchors.
@@ -3063,12 +3101,12 @@ async function retryTripSave(trip: Trip, ownerId: ID, label: string): Promise<bo
 }
 
 /** A zero-dwell, auto anchor stop for a trip start/end point. */
-function autoAnchor(coords: LatLngPoint, name: string): ItineraryStop {
+function autoAnchor(coords: LatLngPoint, name: string, role: 'start' | 'end'): ItineraryStop {
   return {
     id: uid('st'), title: name, category: 'travel', locationName: name,
     lat: coords.lat, lng: coords.lng, visitMinutes: 0,
     entryFeeInrPerPerson: 0, transportCostInrTotal: 0,
-    priority: 'must-do', status: 'confirmed', orderInDay: 1, auto: true,
+    priority: 'must-do', status: 'confirmed', orderInDay: 1, auto: true, autoRole: role,
   }
 }
 
@@ -8107,7 +8145,7 @@ export async function publishItinerary(pub: Omit<PublishedItinerary, 'id' | 'pub
     cover_image_url: p.coverImageUrl, route_summary: p.routeSummary, duration_days: p.durationDays,
     estimated_budget_per_person_inr: p.estimatedBudgetPerPersonInr, travel_style: p.travelStyle,
     best_season: p.bestSeason, travel_tips: p.travelTips, warnings_and_assumptions: p.warningsAndAssumptions,
-    free_day_indexes: p.freeDayIndexes, premium_price_inr: p.premiumPriceInr || undefined, subscriber_cta: p.subscriberCta,
+    free_day_indexes: p.freeDayIndexes, premium_price_inr: p.premiumPriceInr || null, subscriber_cta: p.subscriberCta,
     ...(hasRefreshedCol ? { refreshed_at: p.refreshedAt } : {}),
     ...(hasUnpublishedCol ? { unpublished_at: null } : {}),
     ...columnPatch,

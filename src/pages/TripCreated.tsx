@@ -32,6 +32,7 @@ import { PageHeader } from '../components/page/PageHeader'
 import { Mascot } from '../components/mascot/Mascot'
 import { createdReadView, createdInviteUrl, createdCanSend, inviteRowStatus, windowDidOpen, clipboardDidCopy, shareDidSend, inviteReadError, type InviteRowStatus } from '../lib/createdStates'
 import { useReveal } from '../hooks/useReveal'
+import { isCommitEnter } from '../lib/imeEnter'
 
 /** What a row records about its send. `inviteRowStatus` reads these to decide the
  *  row's status, so "opened" means the window really opened and "copied" means
@@ -644,7 +645,7 @@ export function TripCreatedPage({ tripId, onNavigate }: { tripId: string; onNavi
             <input
               value={crewInput}
               onChange={e => { setCrewInput(e.target.value) }}
-              onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addExtra() } }}
+              onKeyDown={e => { if (isCommitEnter(e)) { e.preventDefault(); addExtra() } }}
               placeholder="Name or mobile - e.g. Ammu 98450 21234"
               aria-label="Add a crew member by name or mobile number"
               maxLength={40}

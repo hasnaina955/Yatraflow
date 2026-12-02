@@ -26,7 +26,7 @@ try {
   if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t
 } catch (e) { /* storage blocked: the OS preference still applies */ }
 
-const state = { nightsTouched: false }
+const state = { nightsTouched: false, view: 'person', tierDefaults: {} }
 
 /** DOM id -> input key, for the controls that are not a cost line's rate.
  *  One map, because an id that silently does not resolve to a key wipes the
@@ -214,19 +214,22 @@ function render() {
     if (field) field.hidden = !activeFor(line)
   }
 
-  const hero = renderHeroHTML(res)
+  const hero = state.view === 'group' ? renderHeroHTML({ ...res, perPerson: res.group, group: res.perPerson }).replace('Per person', 'Group').replace('for ' + res.people + (res.people === 1 ? ' person' : ' people'), 'per person') : renderHeroHTML(res)
+  $('resultMeta').textContent = `${cfg.routes[input.route].label} · ${res.days} days · ${res.people} ${res.people === 1 ? 'person' : 'people'}`
+  document.querySelector('.result-label').textContent = state.view === 'group' ? 'Cost for group' : 'Cost per person'
   if (hero !== lastHero) {
     for (const el of document.querySelectorAll('[data-hero]')) { el.innerHTML = hero; flash(el) }
     lastHero = hero
   }
   $('miniRange').textContent = formatRange(res.perPerson)
-  morphBreakdown(renderBreakdownHTML(res, cfg))
+  const rows = state.view === 'person' ? res.rows.map((row) => ({ ...row, low: row.low / res.people, high: row.high / res.people })) : res.rows
+  morphBreakdown(renderBreakdownHTML({ ...res, rows }, cfg))
   showMessages(Object.fromEntries(RAW_IDS.map((id) => [id, val(id)])))
   showEdited(input)
 
   const query = serializeInputs(cfg, input)
-  $('cta').setAttribute('href', prefillPath(cfg, input, res))
-  $('wa').setAttribute('href', 'https://wa.me/?text=' + encodeURIComponent(shareText(cfg, input, res, pageUrl(query))))
+  for (const el of document.querySelectorAll('[data-cta]')) el.href = prefillPath(cfg, input, res)
+  for (const el of document.querySelectorAll('[data-wa]')) el.href = 'https://wa.me/?text=' + encodeURIComponent(shareText(cfg, input, res, pageUrl(query)))
 
   clearTimeout(statusTimer)
   statusTimer = setTimeout(() => { $('status').textContent = statusText(res) }, 600)
@@ -252,8 +255,11 @@ form.addEventListener('change', (e) => {
   for (const tier of cfg.tiers) {
     if (t.name === 'g-' + tier.key) {
       const rate = tierChange(cfg, { key: tier.key, tier: tier.tier }, t.value)
-      $(tier.key + 'Low').value = rate.low
-      $(tier.key + 'High').value = rate.high
+      const low = $(tier.key + 'Low'), high = $(tier.key + 'High')
+      const old = state.tierDefaults[tier.key]
+      if (!old || (Number(low.value) === Number(old.low) && Number(high.value) === Number(old.high))) { low.value = rate.low; high.value = rate.high }
+      state.tierDefaults[tier.key] = rate
+      $(tier.key + 'Reset').hidden = Number(low.value) === Number(rate.low) && Number(high.value) === Number(rate.high)
     }
   }
   syncGliders()
@@ -266,21 +272,50 @@ $('days').addEventListener('input', () => {
 })
 form.addEventListener('input', render)
 
-// Pinned bar: only while neither result block is on screen.
+for (const tier of cfg.tiers) {
+  state.tierDefaults[tier.key] = tierChange(cfg, tier, radio('g-' + tier.key))
+  const button = document.createElement('button')
+  button.type = 'button'; button.id = tier.key + 'Reset'; button.textContent = 'Reset to tier default'; button.hidden = true
+  form.querySelector(`[name="g-${tier.key}"]`).closest('fieldset').append(button)
+  button.addEventListener('click', () => { const rate = state.tierDefaults[tier.key]; $(tier.key + 'Low').value = rate.low; $(tier.key + 'High').value = rate.high; button.hidden = true; render() })
+}
+for (const button of document.querySelectorAll('[data-step]')) button.addEventListener('click', () => {
+  const input = $(button.dataset.step); input.stepUp(Number(button.dataset.delta)); input.dispatchEvent(new Event('input', { bubbles: true })); input.dispatchEvent(new Event('change', { bubbles: true })); $('status').textContent = `${button.dataset.step}: ${input.value}`
+})
+document.querySelector('.break-toggle').addEventListener('change', (event) => { state.view = event.target.value; document.querySelector('.break-toggle').style.setProperty('--i', state.view === 'group' ? 1 : 0); render() })
+for (const button of document.querySelectorAll('.copy')) button.addEventListener('click', async () => {
+  const url = pageUrl(serializeInputs(cfg, readInputs()))
+  try { await navigator.clipboard.writeText(url) } catch {
+    const field = document.createElement('textarea'); field.value = url; document.body.append(field); field.select(); const ok = document.execCommand('copy'); field.remove(); if (!ok) return
+  }
+  const original = button.innerHTML
+  $('status').textContent = 'Link copied'
+  button.textContent = 'Copied'; flash(button); setTimeout(() => { button.innerHTML = original }, 2000)
+})
+
+// Pinned bar: only while neither action row is on screen.
 const mini = $('mini')
+mini.inert = true
 if ('IntersectionObserver' in window) {
   const seen = new Set()
   const io = new IntersectionObserver((entries) => {
-    for (const e of entries) e.isIntersecting ? seen.add(e.target.id) : seen.delete(e.target.id)
-    mini.hidden = seen.size > 0
+    for (const e of entries) e.isIntersecting ? seen.add(e.target) : seen.delete(e.target)
+    const visible = seen.size === 0
+    mini.classList.toggle('visible', visible)
+    mini.setAttribute('aria-hidden', String(!visible))
+    mini.inert = !visible
   })
-  io.observe($('summary'))
-  io.observe($('result'))
+  for (const row of document.querySelectorAll('.actions')) io.observe(row)
 } else {
-  mini.hidden = false
+  mini.classList.add('visible')
+  mini.setAttribute('aria-hidden', 'false')
+  mini.inert = false
 }
 
 // An opened link restores its numbers.
-if (location.search) writeInputs(parseInputs(cfg, location.search))
+if (location.search) {
+  writeInputs(parseInputs(cfg, location.search))
+  for (const tier of cfg.tiers) state.tierDefaults[tier.key] = tierChange(cfg, tier, radio('g-' + tier.key))
+}
 routeHint()
 render()

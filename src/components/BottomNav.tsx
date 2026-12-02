@@ -8,24 +8,24 @@
 //
 // Four destinations for everyone: Home, My trips, Explore and Profile. A
 // creator reaches Creator hub from a row at the top of Profile, so the bottom
-// bar stays five columns with the universal Add slot in the centre.
+// bar keeps four tabs. The universal Add control sits beside the tab pill.
 //
 // Row 27a: App.tsx mounts it when showTabBar() says so (src/lib/phoneChrome.ts):
 // signed in, in the native shell or on the website at phone width. Desktop web
 // keeps the pill nav. Both skins step aside (`hide`) for the full-screen Map,
 // a sheet or dialog, and the keyboard. It hides with opacity, transform and
 // pointer-events only, never display or inert: a dialog that focused the Add
-// button in the centre slot must be able to focus it again on close.
+// button must be able to focus it again on close.
 //
-// #1064: the centre slot. Between My trips and Explore sits the universal Add
-// control (UniversalAdd), passed in as `centre`. It is not a destination, so it
-// stays out of navDestinations() and areaOf(); `data-centre` adds its column.
+// #1064: the Add control. The universal Add control (UniversalAdd), passed in
+// as `centre`, is a separate button next to the tab pill, not a tab. It is not
+// a destination, so it stays out of navDestinations() and areaOf().
 //
 // It is NOT an overlay: it does not join App.tsx's registerAndroidBack
 // overlay-close contract, because closing "nothing" is the right answer for
 // a navigation bar — back should walk history, not hide the nav.
 
-import { Fragment, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import type { TabBarHide } from '../lib/phoneChrome'
 import { Compass, House, Tent, User } from 'lucide-react'
 
@@ -72,52 +72,61 @@ export function badgeText(unread: number): string | null {
   return unread > 9 ? '9+' : String(Math.floor(unread))
 }
 
-export function BottomNav({ route, onNavigate, unread = 0, centre, web = false, hide = null }: {
+export function BottomNav({ route, onNavigate, unread = 0, centre, web = false, hide = null, noFade = false }: {
   route: string
   onNavigate: (r: string) => void
   unread?: number
-  /** The universal Add slot (#1064), drawn right after My trips. */
+  /** The universal Add control, detached on the right of the split pill. */
   centre?: ReactNode
   /** The website skin (row 27a): the bar can step aside, see `hide`. */
   web?: boolean
   /** Why the bar is out of the way (map, overlay or keyboard), or null when it
    *  shows. Both skins step aside: the native shell bar too (row 27a). */
   hide?: TabBarHide
+  /** Omit the top paper fade on Map and full-bleed cover or hero pages. */
+  noFade?: boolean
 }) {
+  void unread
   const current = areaOf(route)
   const items = navDestinations()
-  const badge = badgeText(unread)
+  const activeIdx = items.findIndex(({ to }) => current === areaOf(to))
   return (
     <nav
-      className="bottom-nav"
+      className="bottom-nav bar-opt3-wrap"
       role="navigation"
       aria-label="Primary"
-      data-centre={centre ? 'true' : undefined}
       data-web={web ? 'true' : undefined}
       data-hide={hide ? hide : undefined}
+      data-no-fade={noFade ? 'true' : undefined}
       aria-hidden={hide ? true : undefined}
     >
-      {items.map(({ to, label, title, Icon }) => {
-        // areaOf() never returns null for a destination, so a null `current`
-        // (any route the nav does not own) leaves every item unlit.
-        const active = current === areaOf(to)
-        return (
-          <Fragment key={to}>
+      <div className="bar-opt3-pill">
+        <div
+          className="bar-opt3-glider"
+          aria-hidden="true"
+          style={activeIdx >= 0 ? { transform: `translateX(${activeIdx * 100}%)`, opacity: 1 } : { opacity: 0 }}
+        />
+        {items.map(({ to, label, title, Icon }) => {
+          // areaOf() never returns null for a destination, so a null `current`
+          // (any route the nav does not own) leaves every item unlit.
+          const active = current === areaOf(to)
+          return (
             <button
+              key={to}
               type="button"
-              className={`bottom-nav-item${active ? ' active' : ''}`}
+              className={`bottom-nav-item bar-opt3-tab${active ? ' active is-active' : ''}`}
               aria-current={active ? 'page' : undefined}
               tabIndex={hide ? -1 : undefined}
-              aria-label={to === '/profile' && badge ? `${label}, ${unread} unread` : title}
+              aria-label={title}
               onClick={() => onNavigate(to)}
             >
-              <span className="bottom-nav-icon"><Icon size={22} aria-hidden />{to === '/profile' && badge && <span className="bottom-nav-badge" aria-hidden>{badge}</span>}</span>
+              <span className="bottom-nav-icon"><Icon size={20} aria-hidden /></span>
               <span className="bottom-nav-label">{label}</span>
             </button>
-            {to === '/trips' && centre}
-          </Fragment>
-        )
-      })}
+          )
+        })}
+      </div>
+      {centre}
     </nav>
   )
 }

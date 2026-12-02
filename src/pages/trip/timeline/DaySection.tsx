@@ -268,6 +268,7 @@ import { TravelPanel } from './TravelPanel'
 import type { TimelineAddAvailability } from './timelineAddAvailability'
 import type { JourneyDay, JourneyStatus } from '../journey/journeyDays'
 import type { JourneyRow } from '../../../lib/journeyProjection'
+import { isCommitEnter } from '../../../lib/imeEnter'
 
 /** Compact forecast chip for a single trip day (Timeline day headers). */
 function DayWeatherChip({ day, startDate }: { day: Trip['days'][number]; startDate: string }) {
@@ -997,7 +998,7 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
                 onChange={e => setTitleDraft(e.target.value)}
                 onBlur={() => { setEditingTitle(false); if (titleDraft.trim() !== (day.title ?? '')) onRenameDay(day.index, titleDraft) }}
                 onKeyDown={e => {
-                  if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+                  if (isCommitEnter(e)) (e.target as HTMLInputElement).blur()
                   if (e.key === 'Escape') { setTitleDraft(day.title ?? ''); setEditingTitle(false) }
                 }}
               />

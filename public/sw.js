@@ -112,7 +112,7 @@ function isBareAppShell(html) {
   )
 }
 
-/** The prerendered copy pages (#1042) and the home page. Each is its own HTML document, not the
+/** The prerendered copy pages (#1042), the two listing pages and the home page. Each is its own HTML document, not the
  *  app shell. A successful navigation to one must not overwrite the SHELL key,
  *  or the offline fallback would open that page at every address. The navigation
  *  itself still goes to the network first. Exact pathnames, with and without the
@@ -124,6 +124,9 @@ const OWN_HTML = new Set([
   '/how-it-works', '/how-it-works/', '/how-it-works/index.html',
   '/about', '/about/', '/about/index.html',
   '/for-creators', '/for-creators/', '/for-creators/index.html',
+  '/updates', '/updates/', '/updates/index.html',
+  '/explore', '/explore/', '/explore/index.html',
+  '/creators', '/creators/', '/creators/index.html',
 ])
 
 /** True for a navigation whose response is that page's own HTML, not the shell:

@@ -236,9 +236,11 @@ export function calculate(dest, input) {
   }
 }
 
-/** The mid figure the trip hand-off carries as a starting budget. */
+/** The mid figure the trip hand-off carries as a starting budget. It rounds to
+ *  the nearest 500 rupees, because the /new budget field accepts only steps of
+ *  500. A figure to the nearest 100 blocked every visitor at that step. */
 export function midPerPerson(res) {
-  return round100((res.perPerson.low + res.perPerson.high) / 2)
+  return Math.round((res.perPerson.low + res.perPerson.high) / 2 / 500) * 500
 }
 
 // ---------------- Field messages ----------------

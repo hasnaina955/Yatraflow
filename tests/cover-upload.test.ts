@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   COVER_COPY_TIMEOUT_MS, COVER_MAX_EDGE, COVER_MAX_INPUT_BYTES, COVER_MAX_PICK_BYTES, COVER_TYPES,
-  apiFileTitle, coverFileError, coverObjectPath, coverRandomName, coverlessPublications,
+  apiFileTitle, coverCandidates, coverFileError, coverObjectPath, coverRandomName, coverlessPublications,
   directFileUrlFromApi, fitCoverSize, isSuggestedCover, ownSuggestedCover, unclaimedCovers,
 } from '../src/lib/coverUpload'
 import { wikimediaFileName } from '../src/lib/tripThumb'
@@ -188,6 +188,11 @@ describe('#360 — the publications whose hero and crawler card disagree', () =>
   const pub = (id: string, creatorId: string, coverImageUrl?: string | null, routeSummary: string[] = ['Kochi', 'Munnar']) =>
     ({ id, creatorId, coverImageUrl, routeSummary, title: id })
   const MINE = 'uid-me'
+
+  it('coverCandidates skips an empty start slot and falls back to title when no place remains (LOW 6)', () => {
+    expect(coverCandidates({ routeSummary: ['', 'Munnar'], title: 'Hills' })).toEqual(['Munnar'])
+    expect(coverCandidates({ routeSummary: [''], title: 'Hills' })).toEqual(['Hills'])
+  })
 
   it('selects my own coverless rows — null and empty alike', () => {
     const nullCover = pub('p1', MINE, null)

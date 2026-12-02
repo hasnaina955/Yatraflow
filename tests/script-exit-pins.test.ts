@@ -34,6 +34,9 @@ const ALLOWED: Record<string, string[]> = {
     'process.exit(1);',
   ],
   'seedCreatorFixture.mjs': ['process.exit(2)', 'process.exit(2)', 'process.exit(2)', 'process.exit(2)'],
+  // The route probe exits 1 when a case fails, 0 when every case behaves. It is
+  // the script's own verdict, like css-ownership.
+  'probe-routes.mjs': ['process.exit(results.some((r) => !r.ok) ? 1 : 0)'],
   'uiAntipatterns.mjs': [
     'process.exit(2)',
     'process.exit(2)',

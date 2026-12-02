@@ -51,6 +51,8 @@ A missing or repeated Unreleased heading stops assembly before any write.
 Malformed notes, reused IDs, duplicate bullets, and conflict markers also stop assembly.
 Review pending claims against the batch commits before release.
 Update package versions, the roadmap snapshot, and README highlights with the release.
+Add each release to `src/lib/updatesContent.ts` in traveller wording, with a kind (new, better or fixed) for each bullet.
+For a release with no change a traveller sees, add its version to `UPDATES_SKIPPED_VERSIONS` instead.
 Run `npm run verify` and the release checks. The user reviews the changelog diff before a push to `main`.
 
 Tag the promotion merge commit in the same pass as the merge. Use a lightweight tag named `vX.Y.Z`. Nothing in the gate reads tags, so check the tag by hand.

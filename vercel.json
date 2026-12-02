@@ -252,6 +252,30 @@
       "destination": "/for-creators/index.html"
     },
     {
+      "source": "/updates",
+      "destination": "/updates/index.html"
+    },
+    {
+      "source": "/updates/",
+      "destination": "/updates/index.html"
+    },
+    {
+      "source": "/explore",
+      "destination": "/explore/index.html"
+    },
+    {
+      "source": "/explore/",
+      "destination": "/explore/index.html"
+    },
+    {
+      "source": "/creators",
+      "destination": "/creators/index.html"
+    },
+    {
+      "source": "/creators/",
+      "destination": "/creators/index.html"
+    },
+    {
       "source": "/join/:code",
       "has": [
         {
@@ -276,7 +300,7 @@
       "transforms": [{ "type": "request.path", "op": "set", "args": "/api/_dispatch/creator-claim/og" }]
     },
     {
-      "source": "/((?!api/|i/|c/|sitemap.xml|calculators/|og/|trip-cost-calculators/|goa-trip-cost-calculator/|rajasthan-trip-cost-calculator/|meghalaya-trip-cost-calculator/|ladakh-trip-cost-calculator/|sw.js|manifest.webmanifest|robots.txt).*)",
+      "source": "/((?!api/|i/|c/|sitemap.xml|calculators/|og/|trip-cost-calculators/|goa-trip-cost-calculator/|rajasthan-trip-cost-calculator/|meghalaya-trip-cost-calculator/|ladakh-trip-cost-calculator/|sw.js|manifest.webmanifest|robots.txt)(?:trips|new|creator-hub|profile|purchases|auth|admin|dmca|claim|(?:created|pub|creator|share|join|invite)/[^/]+|trip/[^/]+(?:/(?:overview|board|map|timeline|group|budget|share|settings|suggestions|decisions))?)/?)",
       "destination": "/app.html"
     }
   ]

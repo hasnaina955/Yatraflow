@@ -118,11 +118,11 @@ async function fetchPublicationRows(url, key) {
 
 function renderSitemap(rows, creators, origin) {
   // The listed URLs are the surfaces that carry content a crawler can read:
-  // the shell, the publication cards (`/i/<id>`) and the creator cards
-  // (`/c/<id>`), both server-rendered with their own tags. The app's real
-  // paths (`/pub/<id>`, `/explore`, ...) serve the client-rendered shell —
-  // nothing per-URL for a crawler — and robots.txt keeps them out of the
-  // index (#426 slice 3).
+  // the home page, the copy and listing pages, the publication cards (`/i/<id>`)
+  // and the creator cards (`/c/<id>`), each with its own tags. The app's
+  // per-record paths (`/pub/<id>`, `/creator/<id>`, ...) serve the
+  // client-rendered shell, and robots.txt keeps them out of the index
+  // (#426 slice 3).
   const entries = [`  <url>\n    <loc>${escapeXml(`${origin}/`)}</loc>\n  </url>`,
     // The static trip cost calculators (public/*-trip-cost-calculator/) and their
     // hub: real crawlable pages with their own titles, descriptions and
@@ -134,8 +134,13 @@ function renderSitemap(rows, creators, origin) {
     // time, so its text is in the HTML a crawler receives.
     `  <url>\n    <loc>${escapeXml(`${origin}/about`)}</loc>\n  </url>`,
     `  <url>\n    <loc>${escapeXml(`${origin}/faq`)}</loc>\n  </url>`,
+    `  <url>\n    <loc>${escapeXml(`${origin}/updates`)}</loc>\n  </url>`,
     `  <url>\n    <loc>${escapeXml(`${origin}/how-it-works`)}</loc>\n  </url>`,
     `  <url>\n    <loc>${escapeXml(`${origin}/for-creators`)}</loc>\n  </url>`,
+    // The two listing pages. Each is prerendered with its own title, description,
+    // canonical and an intro with plain links; the live list loads after boot.
+    `  <url>\n    <loc>${escapeXml(`${origin}/explore`)}</loc>\n  </url>`,
+    `  <url>\n    <loc>${escapeXml(`${origin}/creators`)}</loc>\n  </url>`,
   ]
   // Ordered by recency, not arrival: an updated classic belongs above a newer
   // row nobody has touched since it published.

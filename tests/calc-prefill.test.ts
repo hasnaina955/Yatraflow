@@ -22,11 +22,11 @@ const NOW = Date.parse('2026-11-25T10:00:00Z')
 
 /** The documented CTA, verbatim — the byte-for-byte contract with the
  *  calculator pages. */
-const CALC_QUERY = '?ref=calculator&calc=goa&dest=Goa&days=4&people=4&mode=train&stay=comfort&budget=18400'
+const CALC_QUERY = '?ref=calculator&calc=goa&dest=Goa&days=4&people=4&mode=train&stay=comfort&budget=18500'
 
 const row = (over: Partial<CalcPrefill> = {}): CalcPrefill => ({
   v: 1, at: NOW, calc: 'goa', dest: 'Goa', days: 4, people: 4, peopleOverLimit: null,
-  mode: 'train', stay: 'comfort', budget: 18400, ...over,
+  mode: 'train', stay: 'comfort', budget: 18500, ...over,
 })
 
 /** A stand-in sessionStorage that survives for one test only. */
@@ -48,7 +48,7 @@ describe('prefillFromSearch — the calculator’s own query', () => {
   it('round-trips the documented CTA into the exact field values', () => {
     expect(prefillFromSearch(CALC_QUERY, NOW)).toEqual({
       v: 1, at: NOW, calc: 'goa', dest: 'Goa', days: 4, people: 4, peopleOverLimit: null,
-      mode: 'train', stay: 'comfort', budget: 18400,
+      mode: 'train', stay: 'comfort', budget: 18500,
     })
   })
 
@@ -63,7 +63,21 @@ describe('prefillFromSearch — the calculator’s own query', () => {
     const p = prefillFromSearch(`${CALC_QUERY}#/new`, NOW)
     expect(p?.calc).toBe('goa')
     expect(p?.days).toBe(4)
-    expect(p?.budget).toBe(18400)
+    expect(p?.budget).toBe(18500)
+  })
+
+  // F-01: a link from an older calculator page carries a budget to the nearest
+  // 100. The /new budget field accepts only steps of 500, so the parser snaps it.
+  it.each([
+    ['18400', 18500],
+    ['18200', 18000],
+    ['18750', 19000],
+    ['0', 0],
+    ['1000000', 1000000],
+  ])('snaps an old-link budget of %s to the nearest 500 (%i)', (raw, want) => {
+    const params = new URLSearchParams(CALC_QUERY)
+    params.set('budget', raw)
+    expect(prefillFromSearch(`?${params.toString()}`, NOW)?.budget).toBe(want)
   })
 
   it.each([
@@ -88,7 +102,7 @@ describe('prefillFromSearch — the calculator’s own query', () => {
     if (field !== 'calc') expect(p!.calc).toBe('goa')
     if (field !== 'days') expect(p!.days).toBe(4)
     if (field !== 'people') expect(p!.people).toBe(4)
-    if (field !== 'budget') expect(p!.budget).toBe(18400)
+    if (field !== 'budget') expect(p!.budget).toBe(18500)
   })
 
   it('accepts a missing calc slug — the row exists, the slug is null', () => {
@@ -246,7 +260,7 @@ describe('the stash — stored once, read twice', () => {
   it('is idempotent — the same query twice leaves one identical row', () => {
     stashCalcPrefillFromSearch(CALC_QUERY, NOW)
     stashCalcPrefillFromSearch(CALC_QUERY, NOW)
-    expect(readCalcPrefill(NOW)?.budget).toBe(18400)
+    expect(readCalcPrefill(NOW)?.budget).toBe(18500)
   })
 
   it('read does NOT clear — Auth reads it, then CreateTrip reads it again', () => {

@@ -20,6 +20,11 @@
     "file": "page-for-creators.png",
     "headline": "YatraFlow for creators"
   },
+  "updates": {
+    "source": "og-updates.png",
+    "file": "page-updates.png",
+    "headline": "What’s new on YatraFlow"
+  },
   "invite": {
     "source": "og-invite.png",
     "file": "invite.png",

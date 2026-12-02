@@ -82,7 +82,7 @@ button.mv2-stack:focus-visible { outline: 2px solid var(--pw-ink); outline-offse
 .mv2-workspace .yf-maplibre .yf-map-ctrls button::after { content: none; }
 /* On a phone the two-line attribution sits over the key button. Lift the key above it. */
 @media (max-width: 760px) {
-  .mv2-workspace .map-legend { bottom: calc(var(--mv2-sheet-height, 0px) + 132px); }
+  .mv2-workspace .map-legend { bottom: max(calc(var(--mv2-sheet-height, 0px) + 132px), calc(var(--phone-fab-clearance) + 12px)); }
 }
 
 /* ---- Lens marks (map v2 wave 2): stay ring chips, open-part rings and pick bands.

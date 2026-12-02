@@ -14,6 +14,7 @@
 // the page that already has the record refines the title itself.
 
 import { FAQ_DESCRIPTION, FAQ_TITLE } from './faqContent'
+import { UPDATES_DESCRIPTION, UPDATES_TITLE } from './updatesContent'
 import { BRAND_LINE_MAIN, BRAND_LINE_SUPPORT, HOW_IT_WORKS_DESCRIPTION, HOW_IT_WORKS_TITLE } from './howItWorksContent'
 
 export const SITE = 'YatraFlow'
@@ -37,6 +38,7 @@ const STATIC: Record<string, string> = {
   invite: `Join a trip · ${SITE}`,
   share: `A shared trip · ${SITE}`,
   faq: FAQ_TITLE,
+  updates: UPDATES_TITLE,
   'how-it-works': HOW_IT_WORKS_TITLE,
 }
 
@@ -52,13 +54,24 @@ export const ABOUT_DESCRIPTION =
 export const FOR_CREATORS_DESCRIPTION =
   'Turn your India travel content into timed itineraries that your audience can copy and change. See what YatraFlow gives creators today and what is next.'
 
+/** The Explore page's meta description (draft copy, for owner review). */
+export const EXPLORE_DESCRIPTION =
+  'Browse timed India itineraries from travellers and creators. See every stop, drive hour and rupee, then copy a route and change it for your group.'
+
+/** The creator rankings page's meta description (draft copy, for owner review). */
+export const CREATORS_DESCRIPTION =
+  'See which Indian travel creators publish the routes that travellers copy and use most. The ranking counts real forks of each route, not follower counts.'
+
 /** Route head -> the meta description a page carries. Every other route keeps
  *  the site description that index.html ships. */
 const DESCRIPTIONS: Record<string, string> = {
   faq: FAQ_DESCRIPTION,
+  updates: UPDATES_DESCRIPTION,
   'how-it-works': HOW_IT_WORKS_DESCRIPTION,
   about: ABOUT_DESCRIPTION,
   'for-creators': FOR_CREATORS_DESCRIPTION,
+  explore: EXPLORE_DESCRIPTION,
+  creators: CREATORS_DESCRIPTION,
 }
 
 /** The app's own pages: a signed-in account's screens, and the share, invite and
@@ -75,8 +88,10 @@ export function isPrivateRoute(parts: string[]): boolean {
 }
 
 /** The path a route names as its own canonical address, or null when the route
- *  names none. The home page and the copy pages name themselves. Every other route
- *  names none, so no page inherits the home page's canonical (#1042). */
+ *  names none. The home page, the copy pages and the two listing pages (/explore
+ *  and /creators) name themselves. A query such as /explore?q=goa names the bare
+ *  page. Every other route names none, so no page inherits the home page's
+ *  canonical (#1042). */
 export function canonicalPath(parts: string[]): string | null {
   const head = parts[0] ?? ''
   if (!head) return '/'

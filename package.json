@@ -1,6 +1,6 @@
 {
   "name": "yatraflow",
-  "version": "0.92.1",
+  "version": "0.93.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -22,6 +22,7 @@
     "check:motion": "npm run build && node scripts/browser-motion-check.mjs",
     "probe:landing-overflow": "node scripts/landing-overflow-probe.mjs",
     "probe:next-step": "node scripts/next-step-probe.mjs",
+    "probe:routes": "node scripts/probe-routes.mjs",
     "lint": "eslint src",
     "lint:ratchet": "node scripts/lint-ratchet.mjs",
     "lint:ste": "node scripts/lint-ste.mjs",
@@ -69,6 +70,7 @@
     "@vitejs/plugin-react": "^6.3.0",
     "eslint": "^10.15.0",
     "eslint-plugin-react-hooks": "^7.1.1",
+    "path-to-regexp": "6.3.0",
     "playwright-core": "^1.65.1",
     "postcss": "^8.5.33",
     "sharp": "0.35.5",

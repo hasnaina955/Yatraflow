@@ -17,6 +17,8 @@
 //      unreachable and a dead slug cannot linger.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { prefillFromSearch } from '../src/lib/calcPrefill'
+import { guidedConstraintErrors } from '../src/lib/createGuidedGuards'
 
 // The generators ship as plain ESM outside src/, so they are loaded by a
 // variable path — the same pattern seo-discovery.test.ts uses for api/*.js.
@@ -331,7 +333,25 @@ describe('calculator hand-off', () => {
     expect(['car', 'train', 'flight', 'taxi', 'motorcycle', 'bus']).toContain(url.searchParams.get('mode'))
     expect(['budget', 'comfort', 'luxury']).toContain(url.searchParams.get('stay'))
     expect(Number(url.searchParams.get('budget'))).toBeGreaterThan(0)
-    expect(Number(url.searchParams.get('budget')) % 100).toBe(0)
+    expect(Number(url.searchParams.get('budget')) % 500).toBe(0)
+  })
+
+  // F-01 (2 Dec 2026): the hand-off carried a budget to the nearest 100, and the
+  // /new budget field accepts only steps of 500. Every visitor stopped at Step 5.
+  // Check the whole path: calculator link, the app's prefill parser, Step 5 guard.
+  it.each(DESTINATIONS.map((d) => [d.key, d] as const))('%s: the prefilled budget passes the /new Step 5 guard', (_key, dest) => {
+    const base = engine.defaultInputs(dest)
+    const variants = [base, ...[1, 2, 3, 5, 7].map((people) => ({ ...base, people }))]
+    for (const input of variants) {
+      const path = engine.prefillPath(dest, input, engine.calculate(dest, input))
+      const prefill = prefillFromSearch(new URL(path, 'https://www.yatraflow.in').search)
+      expect(prefill?.budget, `${dest.key} people=${input.people}`).not.toBeNull()
+      const errors = guidedConstraintErrors({
+        fuelControls: false, rental: false, fuelEconomy: '', fuelPrice: '', tankL: '', rentPerDay: '',
+        travellers: 2, budgetPerPersonInr: prefill!.budget!,
+      })
+      expect(errors.budgetPerPersonInr, `${dest.key} people=${input.people}`).toBeUndefined()
+    }
   })
 
   it('shares a group-chat message with the numbers and the reproducing link', () => {
@@ -405,7 +425,7 @@ describe('calculator pages', () => {
     expect(html).toContain(`<!--gen:hero-->\n${engine.renderHeroHTML(res)}\n<!--/gen:hero-->`)
     expect(html).toContain(`<!--gen:breakdown-->\n${engine.renderBreakdownHTML(res, dest)}\n<!--/gen:breakdown-->`)
     expect(html).toContain(`<!--gen:status-->${engine.statusText(res)}<!--/gen:status-->`)
-    expect(html.match(/<!--gen:hero-->/g)).toHaveLength(2) // the summary and the full card
+    expect(html.match(/<!--gen:hero-->/g)).toHaveLength(1) // one result card
     expect(res.perPerson.low).toBeGreaterThan(0)
   })
 
@@ -454,13 +474,13 @@ describe('calculator pages', () => {
     expect(html).not.toContain('<style>') // the stylesheet is shared and cached, not inlined
   })
 
-  it.each(DESTINATIONS.map((d) => [d.key, d] as const))('%s: has one CTA with the prefill address, plus the WhatsApp share', (_key, dest) => {
+  it.each(DESTINATIONS.map((d) => [d.key, d] as const))('%s: has result actions with prefill and sharing links', (_key, dest) => {
     const html = committed(dest.slug)
-    expect(html.match(/class="cta"/g)).toHaveLength(1)
+    expect(html.match(/data-cta/g)).toHaveLength(2)
     expect(html).toContain(`href="https://www.yatraflow.in/new?ref=calculator&amp;calc=${dest.key}`)
-    expect(html.match(/id="wa"/g)).toHaveLength(1)
+    expect(html.match(/data-wa/g)).toHaveLength(2)
     expect(html).toContain('href="https://wa.me/?text=')
-    expect(html).toContain('Share estimate on WhatsApp')
+    expect(html).toContain('WhatsApp</a>')
     expect(html).toContain('Plan this trip with your group')
   })
 
@@ -484,13 +504,18 @@ describe('calculator pages', () => {
     }
   })
 
-  it.each(DESTINATIONS.map((d) => [d.key, d] as const))('%s: has no button element, no inline script and no raw animation durations', (_key, dest) => {
+  it.each(DESTINATIONS.map((d) => [d.key, d] as const))('%s: has accessible controls and no inline script', (_key, dest) => {
     const html = committed(dest.slug)
-    expect(html).not.toContain('<button')
-    // Only the JSON config and the module import; no inline behaviour.
+    expect(html).toContain('aria-label="Decrease days"')
+    expect(html).toContain('Copy link')
+    expect(html).toContain('role="radiogroup" aria-label="Cost view"')
+    expect(html.indexOf('id="kmField"')).toBeGreaterThan(html.indexOf('id="rates"'))
+    const escapedLead = dest.lead.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+    expect(html).toContain(`<p class="lead">${escapedLead}</p>`)
+    // Only the JSON config, the theme script and the module import; no inline behaviour.
     const scripts = [...html.matchAll(/<script([^>]*)>/g)].map((m) => m[1])
     for (const attrs of scripts) {
-      expect(attrs).toMatch(/type="application\/ld\+json"|type="application\/json"|defer src="\/_vercel\/insights\/script\.js"|type="module" src="\/calculators\/client\.js"/)
+      expect(attrs).toMatch(/type="application\/ld\+json"|type="application\/json"|defer src="\/_vercel\/insights\/script\.js"|src="\/calculators\/theme\.js"|type="module" src="\/calculators\/client\.js"/)
     }
   })
 
@@ -671,5 +696,64 @@ describe('calculator routing and discovery wiring', () => {
     expect(read('../src/App.tsx')).toContain('href="/trip-cost-calculators/"')
     expect(read('../index.html')).toContain('href="/trip-cost-calculators/"')
     expect(read('../index.html')).toContain('href="/goa-trip-cost-calculator/"')
+  })
+})
+
+describe('Ladakh quick answers and packing list (#1100)', () => {
+  const ladakh = byKey.ladakh
+  const html = committed(ladakh.slug)
+  const input = { ...engine.defaultInputs(ladakh), people: 2, units: 2 }
+  const res = engine.calculate(ladakh, input)
+  const section = /<section class="quick"[\s\S]*?<\/section>/.exec(html)?.[0] ?? ''
+  const visible = (s: string) => s.replace(/<[^>]+>/g, '')
+
+  it('shows the 2 rider block with figures the engine computes, marked as an estimate', () => {
+    expect(section).toContain('<h3>Ladakh bike trip cost for 2 riders</h3>')
+    const text = visible(section)
+    expect(text).toContain(engine.formatRange(res.group))
+    expect(text).toContain(engine.formatRange(res.perPerson))
+    expect(text).toMatch(/estimate/i)
+    expect(text).toContain('Default settings.')
+    expect(text).toContain('Route: Manali–Leh loop')
+    expect(text).toContain('Stay: Homestay')
+    expect(text).toContain('Food: Dhabas')
+  })
+
+  it('shows the Hinglish answer under its own H3, from the same figures', () => {
+    expect(section).toContain('<h3>Bike se Ladakh jane me kitna kharcha aata hai?</h3>')
+    const hinglish = visible(section.slice(section.indexOf('Bike se Ladakh')))
+    expect(hinglish).toContain(engine.formatRange(res.group))
+    expect(hinglish).toContain(engine.formatRange(res.perPerson))
+  })
+
+  it('keeps the rupee figures of the block out of the source file', () => {
+    const json = JSON.stringify(ladakh.quickAnswer)
+    expect(json).not.toMatch(/₹|\d{2,}/)
+  })
+
+  it('lists the gear with no links, prices or brands', () => {
+    const pack = /<section class="below" aria-labelledby="packTitle">[\s\S]*?<\/section>/.exec(html)?.[0] ?? ''
+    expect(pack).toContain('<h2 id="packTitle">What to pack for a Ladakh bike trip</h2>')
+    const items = [...pack.matchAll(/<li>([^<]*)<\/li>/g)].map((m) => m[1])
+    expect(items).toEqual([
+      'Riding gloves', 'Thermal layers', 'Rain cover', 'Tyre inflator', 'Power bank', 'First-aid kit', 'ID copies and permits',
+    ])
+    expect(pack).not.toMatch(/<a |₹|href=/)
+  })
+
+  it('does not use free, verified or earnings words in the new blocks', () => {
+    const pack = /<section class="below" aria-labelledby="packTitle">[\s\S]*?<\/section>/.exec(html)?.[0] ?? ''
+    expect(visible(section + pack)).not.toMatch(/\b(free|verified|earn|earnings|income|payout)\b/i)
+  })
+
+  it('leaves the other calculator pages without the new blocks', () => {
+    for (const slug of DEST_SLUGS.filter((s) => s !== ladakh.slug)) {
+      expect(committed(slug), slug).not.toContain('class="quick"')
+      expect(committed(slug), slug).not.toContain('packTitle')
+    }
+  })
+
+  it('keeps the committed page equal to a fresh render', () => {
+    expect(html).toBe(PAGES[ladakh.slug])
   })
 })

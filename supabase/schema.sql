@@ -490,6 +490,10 @@ begin
 end;
 $$;
 
+-- A trigger function is not API surface: EXECUTE is checked only when the
+-- trigger is created, so no API role needs it (20261201_trigger_fn_grant_lockdown.sql).
+revoke all on function public.handle_new_user() from public, anon, authenticated;
+
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
@@ -1255,7 +1259,112 @@ $$;
 revoke execute on function public.get_invite_trip(uuid) from public, anon;
 grant execute on function public.get_invite_trip(uuid) to anon, authenticated;
 
-drop function if exists public.get_public_trip(text);
+create or replace function public.coarsen_public_place(p_place text)
+returns text
+language plpgsql
+immutable
+set search_path = ''
+as $$
+declare
+  v_seg text;
+  v_last text := '';
+  v_known_places constant text[] := array[
+    'agartala', 'agatti', 'ahmedabad', 'aizawl', 'ajmer', 'amritsar',
+    'andaman and nicobar islands', 'andhra pradesh', 'arunachal pradesh', 'assam', 'aurangabad', 'belagavi',
+    'bengaluru', 'bhavnagar', 'bhopal', 'bhubaneswar', 'bhuj', 'bihar',
+    'bikaner', 'chandigarh', 'chennai', 'chhattisgarh', 'chipi', 'coimbatore',
+    'cooch behar', 'dadra and nagar haveli and daman and diu', 'darbhanga', 'dehradun', 'delhi', 'deoghar',
+    'dharamshala', 'dibrugarh', 'dimapur', 'diu', 'durgapur', 'gaya',
+    'goa', 'gujarat', 'guwahati', 'gwalior', 'haryana', 'himachal pradesh',
+    'hubballi', 'hyderabad', 'imphal', 'indore', 'jabalpur', 'jaipur',
+    'jaisalmer', 'jalgaon', 'jammu', 'jammu and kashmir', 'jamnagar', 'jamshedpur',
+    'jharkhand', 'jharsuguda', 'jodhpur', 'jorhat', 'kadapa', 'kalaburagi',
+    'kandla', 'kannur', 'karnataka', 'kerala', 'khajuraho', 'kochi',
+    'kolhapur', 'kolkata', 'kozhikode', 'kullu', 'kurnool', 'ladakh',
+    'lakshadweep', 'leh', 'ludhiana', 'madhya pradesh', 'madurai', 'maharashtra',
+    'mangaluru', 'manipur', 'meghalaya', 'mizoram', 'mopa', 'mumbai',
+    'mysuru', 'nagaland', 'nagpur', 'nashik', 'odisha', 'pantnagar',
+    'pasighat', 'patna', 'porbandar', 'port blair', 'puducherry', 'pune',
+    'punjab', 'puttaparthi', 'raipur', 'rajahmundry', 'rajasthan', 'rajkot',
+    'ranchi', 'salem', 'shillong', 'shimla', 'shirdi', 'sikkim',
+    'silchar', 'siliguri', 'srinagar', 'surat', 'tamil nadu', 'telangana',
+    'tezu', 'thiruvananthapuram', 'thoothukudi', 'tiruchirappalli', 'tirupati', 'tripura',
+    'udaipur', 'uttar pradesh', 'uttarakhand', 'vadodara', 'vasco da gama', 'vijayawada',
+    'visakhapatnam', 'west bengal'
+  ];
+begin
+  if p_place is null then
+    return '';
+  end if;
+  for v_seg in
+    select pg_catalog.btrim(pg_catalog.regexp_replace(s, '\m\d{6}\M', '', 'g'))
+    from pg_catalog.unnest(pg_catalog.string_to_array(p_place, ',')) as s
+  loop
+    v_seg := pg_catalog.btrim(pg_catalog.regexp_replace(v_seg, '\s+', ' ', 'g'));
+    continue when v_seg = '';
+    continue when pg_catalog.lower(v_seg) = 'india';
+    continue when v_seg ~* '^(\#|no\.?\s*\d|[0-9])';
+    continue when v_seg ~* '\m(flat|apt|apartment|house|plot|door|floor|building|bldg|tower|wing|suite|road|rd|street|st|lane|ln|avenue|ave|marg|cross|main|sector|block|phase|colony|enclave|layout|extn|pin|pincode|home)\M';
+    v_last := v_seg;
+  end loop;
+  if v_last <> '' and pg_catalog.lower(v_last) = any (v_known_places) then
+    return v_last;
+  end if;
+  return '';
+end;
+$$;
+revoke all on function public.coarsen_public_place(text) from public, anon, authenticated;
+grant execute on function public.coarsen_public_place(text) to service_role;
+
+-- #1109 follow-up: enforce the start-slot rule on every publication write, so a
+-- previous-version client or an undo cannot store a raw start in slot 0.
+-- The rule assumes slot 0 IS the start, which the share form always writes
+-- ('' when hidden). A summary with no start slot, such as ["Munnar"], loses its
+-- first entry to this rule. That shape comes only from a very old client or a
+-- manual write, and the readers already treat slot 0 as the start.
+create or replace function public.coarsen_public_route_summary()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if jsonb_typeof(new.route_summary) = 'array'
+     and jsonb_array_length(new.route_summary) > 0
+     and jsonb_typeof(new.route_summary -> 0) = 'string'
+     and nullif(btrim(new.route_summary ->> 0), '') is not null then
+    new.route_summary := jsonb_set(
+      new.route_summary, '{0}',
+      to_jsonb(public.coarsen_public_place(new.route_summary ->> 0))
+    );
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.coarsen_public_route_summary() from public, anon, authenticated;
+
+drop trigger if exists published_itineraries_coarsen_start on public.published_itineraries;
+create trigger published_itineraries_coarsen_start
+  before insert or update of route_summary on public.published_itineraries
+  for each row
+  execute function public.coarsen_public_route_summary();
+
+-- ---------------------------------------------- legacy anchor backfill
+-- A trip created before this release has an unmarked start anchor. If the owner
+-- later edited the start, the old text/pin match misses it and the old address
+-- stays readable. Tag the first auto stop of day 0 as the start anchor. The
+-- conditions are narrow on purpose: an auto stop, in day 0, at position 0, with
+-- no role yet. A user's own stop is never auto, so it is never tagged.
+update public.trips t
+   set days = jsonb_set(
+         t.days, '{0,stops,0}',
+         (t.days -> 0 -> 'stops' -> 0) || '{"autoRole":"start"}'::jsonb
+       )
+ where jsonb_typeof(t.days -> 0 -> 'stops') = 'array'
+   and jsonb_array_length(t.days -> 0 -> 'stops') > 0
+   and (t.days -> 0 -> 'stops' -> 0 ->> 'auto') = 'true'
+   and (t.days -> 0 -> 'stops' -> 0 ->> 'autoRole') is null;
+
 create or replace function public.get_public_trip(p_pub_id text)
 returns setof public.trips
 language plpgsql
@@ -1268,15 +1377,21 @@ declare
   v_trip public.trips;
   v_level text;
   v_priced boolean;
+  v_keep_notes boolean;
   v_free int[];
+  v_raw_start text;
+  v_raw_start_coords jsonb;
   v_days jsonb;
   v_day jsonb;
   v_stops jsonb;
   v_stop jsonb;
+  v_open_stops jsonb;
+  v_safe_stop jsonb;
   v_locked_days jsonb;
   v_categories jsonb;
   v_category text;
   v_day_idx int;
+  v_day_open boolean;
   v_stop_count int;
   v_known_categories constant text[] := array[
     'sightseeing', 'food', 'nature', 'beach', 'temple', 'adventure',
@@ -1350,6 +1465,14 @@ begin
   end if;
 
   v_priced := public.trip_has_priced_publication(v_trip.id);
+  v_keep_notes := (v_level = 'buyer' and v_priced);
+
+  -- #1015 / #1109: coarsen the owner's start location to only its last place
+  -- segment and drop exact start coordinates for every non-crew reader.
+  v_raw_start := coalesce(v_trip.start_location, '');
+  v_raw_start_coords := to_jsonb(v_trip.start_location_coords);
+  v_trip.start_location := public.coarsen_public_place(v_raw_start);
+  v_trip.start_location_coords := null;
 
   -- The crew ledger never leaves. Fixed commitments keep only the fields that
   -- a buyer needs to plan the day; notes and references are dropped.
@@ -1374,13 +1497,6 @@ begin
     v_trip.fixed_commitments := '[]'::jsonb;
   end if;
 
-  -- A buyer, or a free guide, reads every day as the creator wrote it.
-  if v_level = 'buyer' or not v_priced then
-    return next v_trip;
-    return;
-  end if;
-
-  -- A priced guide, for an outsider: free days open, the other days are counted.
   v_free := '{}';
   if v_pub.premium_price_inr is not null and jsonb_typeof(v_pub.free_day_indexes) = 'array' then
     select coalesce(array_agg(value::int), '{}') into v_free
@@ -1410,9 +1526,82 @@ begin
         then (v_day ->> 'index')::int
       else null end;
 
-    -- A free day leaves as the creator wrote it.
-    if v_day_idx is not null and v_day_idx = any (v_free) then
-      v_locked_days := v_locked_days || jsonb_build_array(v_day);
+    v_day_open := (v_level = 'buyer')
+      or (not v_priced)
+      or (v_day_idx is not null and v_day_idx = any (v_free));
+
+    if v_day_open then
+      v_open_stops := '[]'::jsonb;
+      v_stops := v_day -> 'stops';
+      if jsonb_typeof(v_stops) = 'array' then
+        for v_stop_pos in 0 .. jsonb_array_length(v_stops) - 1 loop
+          v_stop := v_stops -> v_stop_pos;
+          continue when jsonb_typeof(v_stop) is distinct from 'object';
+          -- Drop any day-0 auto start anchor. The role marker is the durable
+          -- identity: an owner who edits the start text or clears the pin leaves
+          -- the ORIGINAL anchor in day 0 still holding the old home address and
+          -- coordinates, so a match against the CURRENT start misses it. Trips
+          -- created before the marker fall back to the text/pin match.
+          if (v_stop -> 'auto') = 'true'::jsonb
+             and coalesce(v_day_idx, v_pos) = 0
+             and (
+               (v_stop ->> 'autoRole') = 'start'
+               or (
+                 (v_stop ->> 'autoRole') is null
+                 and (
+                   (nullif(btrim(v_raw_start), '') is not null
+                    and (v_stop ->> 'locationName' = v_raw_start or v_stop ->> 'title' = v_raw_start))
+                   or (v_raw_start_coords is not null
+                       and jsonb_typeof(v_raw_start_coords) = 'object'
+                       and (v_stop ->> 'lat') = (v_raw_start_coords ->> 'lat')
+                       and (v_stop ->> 'lng') = (v_raw_start_coords ->> 'lng'))
+                 )
+               )
+             ) then
+            continue;
+          end if;
+          v_safe_stop := jsonb_strip_nulls(jsonb_build_object(
+            'id', v_stop -> 'id',
+            'title', v_stop -> 'title',
+            'category', v_stop -> 'category',
+            'locationName', v_stop -> 'locationName',
+            'placeId', v_stop -> 'placeId',
+            'eLoc', v_stop -> 'eLoc',
+            'placeSource', v_stop -> 'placeSource',
+            'exposure', v_stop -> 'exposure',
+            'lat', v_stop -> 'lat',
+            'lng', v_stop -> 'lng',
+            'description', v_stop -> 'description',
+            'visitMinutes', v_stop -> 'visitMinutes',
+            'openTime', v_stop -> 'openTime',
+            'closeTime', v_stop -> 'closeTime',
+            'entryFeeInrPerPerson', v_stop -> 'entryFeeInrPerPerson',
+            'transportCostInrTotal', v_stop -> 'transportCostInrTotal',
+            'priority', v_stop -> 'priority',
+            'notes', case when v_keep_notes then v_stop -> 'notes' else null end,
+            'slotKey', v_stop -> 'slotKey',
+            'sourceUrl', v_stop -> 'sourceUrl',
+            'status', v_stop -> 'status',
+            'orderInDay', v_stop -> 'orderInDay',
+            'auto', v_stop -> 'auto',
+            'weatherSensitive', v_stop -> 'weatherSensitive',
+            'departTime', v_stop -> 'departTime',
+            'arrivalTime', v_stop -> 'arrivalTime',
+            'legDistanceKm', v_stop -> 'legDistanceKm',
+            'legTravelMinutes', v_stop -> 'legTravelMinutes'
+          ));
+          v_open_stops := v_open_stops || jsonb_build_array(v_safe_stop);
+        end loop;
+      end if;
+
+      v_locked_days := v_locked_days || jsonb_build_array(jsonb_strip_nulls(jsonb_build_object(
+        'id', v_day -> 'id',
+        'index', v_day -> 'index',
+        'title', v_day -> 'title',
+        'startTime', v_day -> 'startTime',
+        'coverImageUrl', v_day -> 'coverImageUrl',
+        'stops', v_open_stops
+      )));
       continue;
     end if;
 
@@ -1458,6 +1647,38 @@ end;
 $$;
 revoke execute on function public.get_public_trip(text) from public, anon;
 grant execute on function public.get_public_trip(text) to anon, authenticated;
+
+-- #1103: the seller flag for the public page. Same body as
+-- migrations/20261201a_public_trip_seller_flag.sql, in plpgsql. The seller allowlist from
+-- 20261201_yatraflow_only_seller.sql is not mirrored in this file yet. plpgsql resolves
+-- seller_is_approved when the function runs, so this file still loads.
+drop function if exists public.get_public_seller_approved(text);
+create or replace function public.get_public_seller_approved(p_pub_id text)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_pub public.published_itineraries;
+begin
+  select * into v_pub from public.published_itineraries
+    where id = p_pub_id limit 1;
+  if not found then
+    return null;
+  end if;
+  if not public.publication_is_listed(v_pub.id) then
+    return null;
+  end if;
+  if coalesce(v_pub.premium_price_inr, 0) < 1 then
+    return null;
+  end if;
+  return public.seller_is_approved(v_pub.creator_id);
+end;
+$$;
+revoke execute on function public.get_public_seller_approved(text) from public, anon;
+grant execute on function public.get_public_seller_approved(text) to anon, authenticated;
 
 -- ============================================================
 -- join_trip(p_code): the server path for joining a trip.

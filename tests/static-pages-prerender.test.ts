@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest'
 import { applyHead, headTags, jsonForScript, singleHeadTags } from '../api/_headTemplate.js'
 import { DEFAULT_ORIGIN } from '../api/_origin.js'
 import { HOME_PAGE, STATIC_PAGES } from '../src/prerender/static-pages'
-import { ABOUT_DESCRIPTION, FOR_CREATORS_DESCRIPTION, pageMeta, SITE_DESCRIPTION } from '../src/lib/pageTitle'
+import { ABOUT_DESCRIPTION, CREATORS_DESCRIPTION, EXPLORE_DESCRIPTION, FOR_CREATORS_DESCRIPTION, pageMeta, SITE_DESCRIPTION } from '../src/lib/pageTitle'
 import { appLink } from '../src/lib/appLink'
 import {
   assertPrerenderedHome, assertPrerenderedPage, homeHead, homeJsonLd, pageHead, SHELL_FILE, SHELL_MARKER,
@@ -110,9 +110,9 @@ describe('JSON-LD inside a script element cannot end the element', () => {
   })
 })
 
-describe('the four pages render in node, with their own copy', () => {
-  it('lists exactly the four copy pages, each with a slug and a title and description', () => {
-    expect(STATIC_PAGES.map(page => page.slug)).toEqual(['faq', 'how-it-works', 'about', 'for-creators'])
+describe('the copy and listing pages render in node, with their own copy', () => {
+  it('lists the five copy pages and the two listing pages, each with a slug and a title and description', () => {
+    expect(STATIC_PAGES.map(page => page.slug)).toEqual(['faq', 'how-it-works', 'about', 'for-creators', 'updates', 'explore', 'creators'])
     for (const page of STATIC_PAGES) {
       expect(page.title.length).toBeGreaterThan(0)
       expect(page.description.length).toBeGreaterThan(0)
@@ -148,6 +148,22 @@ describe('the four pages render in node, with their own copy', () => {
     expect(ABOUT_DESCRIPTION).toBe('YatraFlow helps groups plan Indian trips together, with every stop, hour and rupee in one shared plan. See what it does today and what comes next.')
     expect(FOR_CREATORS_DESCRIPTION).toBe('Turn your India travel content into timed itineraries that your audience can copy and change. See what YatraFlow gives creators today and what is next.')
   })
+
+  it('gives explore and creators their own descriptions, not the site description', () => {
+    expect(pageMeta(['explore']).description).toBe(EXPLORE_DESCRIPTION)
+    expect(pageMeta(['creators']).description).toBe(CREATORS_DESCRIPTION)
+    expect(EXPLORE_DESCRIPTION).not.toBe(SITE_DESCRIPTION)
+    expect(CREATORS_DESCRIPTION).not.toBe(SITE_DESCRIPTION)
+  })
+
+  it('gives each listing page plain links a crawler can follow', () => {
+    const explore = renderToStaticMarkup(createElement(STATIC_PAGES.find(page => page.slug === 'explore')!.component))
+    expect(explore).toContain('href="/trip-cost-calculators/"')
+    expect(explore).toContain('href="/creators"')
+    const creators = renderToStaticMarkup(createElement(STATIC_PAGES.find(page => page.slug === 'creators')!.component))
+    expect(creators).toContain('href="/explore"')
+    expect(creators).toContain('href="/for-creators"')
+  })
 })
 
 describe('the head the driver writes for each page', () => {
@@ -156,8 +172,13 @@ describe('the head the driver writes for each page', () => {
       const head = pageHead(page)
       expect(head.canonical).toBe(`${DEFAULT_ORIGIN}/${page.slug}`)
       expect(head.url).toBe(head.canonical)
-      expect(head.image.url).toBe(`${DEFAULT_ORIGIN}/og/${pageCards[page.slug].file}`)
-      expect(head.image.alt).toBe(pageCards[page.slug].headline)
+      if (page.siteCard) {
+        expect(head.image.url).toBe(`${DEFAULT_ORIGIN}/og-default.png`)
+      } else {
+        const card = pageCards[page.slug as keyof typeof pageCards] as { file: string; headline: string }
+        expect(head.image.url).toBe(`${DEFAULT_ORIGIN}/og/${card.file}`)
+        expect(head.image.alt).toBe(card.headline)
+      }
       expect(head.image.width).toBe(1200)
       expect(head.image.height).toBe(630)
     }
@@ -172,6 +193,7 @@ describe('the head the driver writes for each page', () => {
     for (const page of STATIC_PAGES) {
       const html = applyHead(SHELL, pageHead(page), renderToStaticMarkup(createElement(page.component)))
       expect(() => assertPrerenderedPage(html, page), page.slug).not.toThrow()
+      if (page.slug === 'for-creators') expect(html).toContain('Selling your plans is coming soon')
     }
   })
 
@@ -224,7 +246,7 @@ describe('the wiring that runs the prerender', () => {
     const sources = vercel.rewrites.map(rule => rule.source)
     const catchAll = sources.findIndex(source => source.startsWith('/((?!'))
     expect(catchAll).toBe(vercel.rewrites.length - 1)
-    for (const slug of ['faq', 'how-it-works', 'about', 'for-creators']) {
+    for (const slug of ['faq', 'how-it-works', 'about', 'for-creators', 'updates', 'explore', 'creators']) {
       for (const source of [`/${slug}`, `/${slug}/`]) {
         const index = vercel.rewrites.findIndex(rule => rule.source === source)
         expect(index, source).toBeGreaterThanOrEqual(0)
@@ -237,7 +259,7 @@ describe('the wiring that runs the prerender', () => {
   it('adds no trailing-slash redirect for the copy pages', () => {
     const vercel = JSON.parse(read('vercel.json')) as { redirects?: { source: string }[] }
     const redirected = (vercel.redirects ?? []).map(rule => rule.source)
-    for (const slug of ['faq', 'how-it-works', 'about', 'for-creators']) {
+    for (const slug of ['faq', 'how-it-works', 'about', 'for-creators', 'updates', 'explore', 'creators']) {
       expect(redirected).not.toContain(`/${slug}`)
       expect(redirected).not.toContain(`/${slug}/`)
     }
@@ -271,6 +293,31 @@ describe('the prerendered home page', () => {
     expect(schema['@context']).toBe('https://schema.org')
     expect(schema['@graph'].map(node => node['@type'])).toEqual(['Organization', 'WebSite'])
     for (const node of schema['@graph']) expect(node.url).toBe(`${DEFAULT_ORIGIN}/`)
+  })
+
+  it('gives the Organization a description and its public profiles, including X', () => {
+    const schema = homeJsonLd() as { '@graph': { '@type': string; description?: string; sameAs?: string[] }[] }
+    const org = schema['@graph'].find(node => node['@type'] === 'Organization')
+    expect(org?.description).toMatch(/trip planning app for groups in India/)
+    expect(org?.sameAs).toEqual([
+      'https://www.instagram.com/yatraflow.in/',
+      'https://www.threads.com/@yatraflow.in',
+      'https://x.com/YatraFlow',
+    ])
+  })
+
+  it('uses the word Free in the shell noscript only for the Ladakh calculator', () => {
+    const noscript = /<noscript>([\s\S]*?)<\/noscript>/.exec(read('index.html'))?.[1] ?? ''
+    expect(noscript).toContain('href="/trip-cost-calculators/"')
+    const free = [...noscript.matchAll(/free/gi)]
+    expect(free).toHaveLength(1)
+    expect(noscript).toMatch(/<a href="\/ladakh-trip-cost-calculator\/">Free Ladakh trip cost calculator<\/a>/)
+  })
+
+  it('points the About page calculators link at the hub', () => {
+    const about = read('src/pages/AboutPage.tsx')
+    expect(about).toContain('href="/trip-cost-calculators/"')
+    expect(about).not.toMatch(/free trip cost calculators/i)
   })
 
   it('passes the checks when the landing page is rendered into the shell', () => {

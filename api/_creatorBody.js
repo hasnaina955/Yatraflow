@@ -1,5 +1,6 @@
 // Pure public-profile rendering. Select fields explicitly, even from wider rows.
 import { escapeHtml } from './_escape.js'
+import { guidePath, isPublicGuideId } from '../src/lib/guideAddress.js'
 
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/
 
@@ -33,7 +34,8 @@ export function renderCreatorBody(profile, publications, appHref) {
     const title = text(publication?.title)
     if (typeof id !== 'string' || !ID_RE.test(id) || !title) return []
     const tagline = text(publication?.tagline)
-    return [`<li><h3><a href="/i/${encodeURIComponent(id)}">${escapeHtml(title)}</a></h3>` +
+    const href = isPublicGuideId(id) ? guidePath(id, title) : `/i/${encodeURIComponent(id)}`
+    return [`<li><h3><a href="${escapeHtml(href)}">${escapeHtml(title)}</a></h3>` +
       `${tagline ? `<p>${escapeHtml(tagline)}</p>` : ''}</li>`]
   })
   const catalogue = publications === null

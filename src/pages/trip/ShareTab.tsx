@@ -35,6 +35,7 @@ import type { PublicationDraft } from '../../lib/itinerarySpec'
 import { Avatar, Chip, ConfirmDialog, CopyButton, Field, FormErrorSummary, Modal, toast, undoToast, useMedia } from '../../components/ui'
 import { StateBlock } from '../../components/page/StateBlock'
 import { JoinRequests } from './JoinRequests'
+import { RoutePostcardExport } from './RoutePostcardExport'
 import { Surface } from '../../components/page/Surface'
 import { PrintExport } from '../../components/PrintExport'
 import { SegmentedTabs } from '../../components/page/SegmentedTabs'
@@ -55,7 +56,7 @@ function mailtoUrl(subject: string, body: string): string {
 
 // ================= Snapshot (export / import / URL share) =================
 
-function SnapshotCard({ trip, me, onNavigate, legCorrections, publication }: {
+function SnapshotCard({ trip, me, onNavigate, legCorrections, publication, postcard }: {
   trip: Trip
   me: { id: string }
   onNavigate: (r: string) => void
@@ -63,6 +64,7 @@ function SnapshotCard({ trip, me, onNavigate, legCorrections, publication }: {
   /** The trip's publication row, when it has one — carried in the exported
    *  file's `publication` block so a shared file keeps its shelf metadata. */
   publication?: Record<string, unknown>
+  postcard?: ReactNode
 }) {
   const [link, setLink] = useState('')
   // #391 — the encode is async and can reject (`CompressionStream` is
@@ -101,6 +103,7 @@ function SnapshotCard({ trip, me, onNavigate, legCorrections, publication }: {
         the link, so no server keeps a copy.
       </p>
       <div className="shr-take-list">
+        {postcard}
         <button type="button" className="shr-take-row" title="Stop events use India time and include directions for mapped stops. The file also includes flights and standalone commitments."
           onClick={() => downloadTripIcs(trip, legCorrections)}>
           <span className="shr-take-icon"><InlineIcon icon={CalendarDays} size={16} gap={0} /></span>
@@ -1062,6 +1065,11 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
           onNavigate={onNavigate}
           legCorrections={legCorrections}
           publication={pub ? { ...pub } as unknown as Record<string, unknown> : undefined}
+          postcard={isOwner && <RoutePostcardExport
+            key={JSON.stringify([trip.id, me.id, pub?.id, pub?.title, pub?.refreshedAt, pub?.freeDayIndexes, pub?.premiumPriceInr, pubLive, publishRead])}
+            publication={pubLive && publishRead === 'ready' ? pub : null}
+            sourceReady={publishRead === 'ready'}
+          />}
         />
       </>
     ),

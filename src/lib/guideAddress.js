@@ -84,6 +84,9 @@ export function legacyTripRedirectPath(pathname, search = '') {
   const parts = pathname.split('/').filter(Boolean)
   if (parts[0] !== 'trip' || !parts[1] || !isPrivateTripId(parts[1])) return null
   if (parts.length === 2) return `/mytrips/${parts[1]}${search}`
-  if (parts.length === 3 && WORKSPACE_TABS.has(parts[2])) return `/mytrips/${parts[1]}/${parts[2]}${search}`
+  // The retired tab names land on Group in one step. TripWorkspace also heals
+  // them on mount, but this redirect is computed from the route before that runs.
+  const tab = parts[2] === 'suggestions' || parts[2] === 'decisions' ? 'group' : parts[2]
+  if (parts.length === 3 && WORKSPACE_TABS.has(parts[2])) return `/mytrips/${parts[1]}/${tab}${search}`
   return null
 }

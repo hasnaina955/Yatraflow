@@ -125,8 +125,16 @@ describe('workspace and guide path builders and legacy redirect map (#1125)', ()
     expect(legacyTripRedirectPath(`/trip/${tripUuid}/timeline`, '?day=2&stop=st_1'))
       .toBe(`/mytrips/${tripUuid}/timeline?day=2&stop=st_1`)
     for (const tab of TRIP_TAB_SEGMENTS) {
-      expect(legacyTripRedirectPath(`/trip/${tripUuid}/${tab}`)).toBe(`/mytrips/${tripUuid}/${tab}`)
+      const landed = tab === 'suggestions' || tab === 'decisions' ? 'group' : tab
+      expect(legacyTripRedirectPath(`/trip/${tripUuid}/${tab}`)).toBe(`/mytrips/${tripUuid}/${landed}`)
     }
+  })
+
+  it('sends the retired suggestions and decisions tabs straight to group', () => {
+    // App computes this redirect from the route before TripWorkspace heals the tab,
+    // so the redirect itself must land on group (Neon review of #1125).
+    expect(legacyTripRedirectPath(`/trip/${tripUuid}/suggestions`, '?x=1')).toBe(`/mytrips/${tripUuid}/group?x=1`)
+    expect(legacyTripRedirectPath(`/trip/${tripUuid}/decisions`)).toBe(`/mytrips/${tripUuid}/group`)
   })
 
   it('does not redirect public guides, unknown tabs, or already-migrated paths', () => {

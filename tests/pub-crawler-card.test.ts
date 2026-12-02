@@ -20,10 +20,10 @@ const config = JSON.parse(read('../vercel.json')) as { rewrites: Rewrite[] }
 // The crawler list is built from this string literal only. The handler never
 // builds a RegExp from a request value; neither does this test.
 // No inline `(?i)` flag: Vercel's matcher is not documented to accept one, so each
-// name carries the casing its crawler really sends. Search indexers (Googlebot,
-// Bingbot) are left out on purpose: they run script and read the app, and the
-// sitemap already lists the full-body `/i/<id>` card for them.
-const CRAWLER_NAMES = 'facebookexternalhit|facebookcatalog|meta-externalagent|meta-externalfetcher|WhatsApp|Twitterbot|LinkedInBot|Slackbot|Slack-ImgProxy|Discordbot|TelegramBot|SkypeUriPreview|Applebot|Pinterestbot|Pinterest/0\\.|redditbot|Embedly'
+// name carries the casing its crawler really sends. Search and AI indexers are
+// included since #1125: an old `/pub/<id>` link must 301 them to the readable
+// `/trip/<slug>-<id>` address, which is the canonical the sitemap lists.
+const CRAWLER_NAMES = 'facebookexternalhit|facebookcatalog|meta-externalagent|meta-externalfetcher|WhatsApp|Twitterbot|LinkedInBot|Slackbot|Slack-ImgProxy|Discordbot|TelegramBot|SkypeUriPreview|Applebot|Pinterestbot|Pinterest/0\\.|redditbot|Embedly|Googlebot|bingbot|Google-InspectionTool|DuckDuckBot|Baiduspider|YandexBot|Slurp|GPTBot|OAI-SearchBot|ChatGPT-User|PerplexityBot|ClaudeBot'
 const crawlerRe = new RegExp(CRAWLER_NAMES)
 const CRAWLER_HEADER = `.*(${CRAWLER_NAMES}).*`
 
@@ -98,13 +98,18 @@ describe('vercel.json — crawler card at /pub/<id>', () => {
     ]) {
       expect(crawlerRe.test(agent), agent).toBe(true)
     }
-    // A person is never sent the card: a browser, an in-app Pinterest browser, and
-    // the two search indexers, which read the app and the sitemap's /i/ cards.
+    // Search and AI indexers reach the server too, so an old /pub/ link 301s them (#1125).
+    for (const agent of [
+      'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
+      'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)',
+    ]) {
+      expect(crawlerRe.test(agent), agent).toBe(true)
+    }
+    // A person is never sent the card: a desktop browser or an in-app Pinterest browser.
     for (const agent of [
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
       'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 [Pinterest/iOS]',
-      'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
-      'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)',
     ]) {
       expect(crawlerRe.test(agent), agent).toBe(false)
     }

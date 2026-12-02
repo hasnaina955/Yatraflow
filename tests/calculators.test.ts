@@ -17,6 +17,8 @@
 //      unreachable and a dead slug cannot linger.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { prefillFromSearch } from '../src/lib/calcPrefill'
+import { guidedConstraintErrors } from '../src/lib/createGuidedGuards'
 
 // The generators ship as plain ESM outside src/, so they are loaded by a
 // variable path — the same pattern seo-discovery.test.ts uses for api/*.js.
@@ -331,7 +333,25 @@ describe('calculator hand-off', () => {
     expect(['car', 'train', 'flight', 'taxi', 'motorcycle', 'bus']).toContain(url.searchParams.get('mode'))
     expect(['budget', 'comfort', 'luxury']).toContain(url.searchParams.get('stay'))
     expect(Number(url.searchParams.get('budget'))).toBeGreaterThan(0)
-    expect(Number(url.searchParams.get('budget')) % 100).toBe(0)
+    expect(Number(url.searchParams.get('budget')) % 500).toBe(0)
+  })
+
+  // F-01 (2 Dec 2026): the hand-off carried a budget to the nearest 100, and the
+  // /new budget field accepts only steps of 500. Every visitor stopped at Step 5.
+  // Check the whole path: calculator link, the app's prefill parser, Step 5 guard.
+  it.each(DESTINATIONS.map((d) => [d.key, d] as const))('%s: the prefilled budget passes the /new Step 5 guard', (_key, dest) => {
+    const base = engine.defaultInputs(dest)
+    const variants = [base, ...[1, 2, 3, 5, 7].map((people) => ({ ...base, people }))]
+    for (const input of variants) {
+      const path = engine.prefillPath(dest, input, engine.calculate(dest, input))
+      const prefill = prefillFromSearch(new URL(path, 'https://www.yatraflow.in').search)
+      expect(prefill?.budget, `${dest.key} people=${input.people}`).not.toBeNull()
+      const errors = guidedConstraintErrors({
+        fuelControls: false, rental: false, fuelEconomy: '', fuelPrice: '', tankL: '', rentPerDay: '',
+        travellers: 2, budgetPerPersonInr: prefill!.budget!,
+      })
+      expect(errors.budgetPerPersonInr, `${dest.key} people=${input.people}`).toBeUndefined()
+    }
   })
 
   it('shares a group-chat message with the numbers and the reproducing link', () => {

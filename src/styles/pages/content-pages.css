@@ -3,8 +3,8 @@
    ----------------------------------------------------------------------------
    The FAQ list, the how-it-works steps, and the invite recipient's layout.
    Owner: docs/css-ownership.json (id: content-pages). Tokens only: no literal
-   colour, no raw duration, no animation here. The page cascade already gives
-   each page its entrance, so this file declares none.
+   colour and no raw duration. The What's new rail declares the only transitions
+   in this file, both on the motion tokens.
    ============================================================================ */
 
 /* ---------- FAQ ---------- */
@@ -29,6 +29,152 @@
   line-height: 1.3; letter-spacing: -.01em;
 }
 .faq-answer { margin: 0; max-width: 72ch; color: var(--text-2); font-size: 15px; line-height: 1.55; text-wrap: pretty; }
+
+/* ---------- What's new ----------
+   A phone reads one column: each date sits above its title, and the kind chips
+   sit inline. From 720px a jump rail sits left of the timeline, and each entry
+   has a track for its date and version, a spine, then a prose column of about
+   38rem. The two transitions below run on the motion tokens, so reduced motion
+   zeroes them. */
+.updates-page { padding-top: 22px; padding-bottom: 32px; }
+.updates-count {
+  display: none; align-items: center; gap: 7px; flex-shrink: 0; margin: 0;
+  padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--radius-pill);
+  background: var(--card); color: var(--text-2); font-size: 12.5px; font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.updates-count-dot { width: 7px; height: 7px; border-radius: var(--radius-pill); background: var(--teal-deep); }
+
+.updates-layout { display: block; }
+.updates-rail { display: none; }
+.updates-timeline { min-width: 0; }
+.updates-releases { display: flex; flex-direction: column; }
+.updates-release { display: block; scroll-margin-top: 88px; }
+
+.updates-track { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; }
+.updates-date {
+  color: var(--text-2); font-size: 13.5px; font-weight: 600; white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.updates-release--featured .updates-date { color: var(--text); font-weight: 700; }
+.updates-version {
+  display: inline-flex; align-items: center; padding: 3px 7px; border: 1px solid var(--line);
+  border-radius: 6px; background: var(--card-soft); color: var(--text-3);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px; font-weight: 500; line-height: 1;
+}
+.updates-spine { display: none; }
+
+.updates-item { padding: 20px 2px; }
+.updates-release:not(.updates-release--featured) { border-top: 1px solid var(--line); padding-top: 16px; }
+.updates-item--featured {
+  padding: 18px 16px 20px; border: 1px solid var(--line); border-radius: 18px;
+  background: var(--card); box-shadow: var(--shadow-card);
+}
+.updates-latest {
+  display: inline-flex; align-items: center; gap: 6px; margin: 0 0 10px; padding: 3px 10px;
+  border-radius: var(--radius-pill); background: var(--warn-soft); color: var(--ink-amber);
+  font-size: 11px; font-weight: 700; line-height: 1.2; letter-spacing: .05em; text-transform: uppercase;
+}
+.updates-latest-dot { width: 6px; height: 6px; border-radius: var(--radius-pill); background: var(--warn); }
+
+.updates-title {
+  margin: 0 0 12px; color: var(--text); font-family: var(--font-body); font-weight: 800;
+  font-size: 18px; line-height: 1.3; letter-spacing: -.01em; text-wrap: balance;
+}
+.updates-release--featured .updates-title {
+  margin-bottom: 12px; font-size: 22px; line-height: 1.3;
+}
+
+.updates-bullets { display: flex; flex-direction: column; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.updates-bullet {
+  max-width: 64ch; color: var(--text-2); font-size: 14px; line-height: 1.52; text-wrap: pretty;
+}
+.updates-release--featured .updates-bullet { color: var(--text); }
+.updates-chip {
+  display: inline-flex; align-items: center; gap: 4px; height: 20px; margin-right: 8px;
+  padding: 0 8px; border-radius: 7px; font-size: 11px; font-weight: 700; line-height: 1;
+  letter-spacing: .01em; white-space: nowrap; vertical-align: 1px;
+}
+.updates-chip--new { background: var(--teal-soft); color: var(--ink-teal); }
+.updates-chip--better { background: var(--warn-soft); color: var(--ink-amber); }
+.updates-chip--fixed { background: var(--gray-200); color: var(--text-2); }
+
+/* Jump rail: months only, each with its count. Desktop only. */
+.updates-rail-label {
+  margin: 0 0 8px; color: var(--text-3); font-size: 11px; font-weight: 700;
+  letter-spacing: .08em; text-transform: uppercase;
+}
+.updates-months { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.updates-month {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 12px; border-radius: var(--radius-sm); color: var(--text-2);
+  font-size: 13px; font-weight: 600; text-decoration: none;
+  transition: background-color var(--motion-fast) var(--ease-paper), color var(--motion-fast) var(--ease-paper);
+}
+.updates-month:hover { background: var(--card-soft); color: var(--text); }
+.updates-month:focus-visible { outline: 2px solid var(--teal-deep); outline-offset: 2px; }
+.updates-month--active,
+.updates-month--active:hover {
+  background: var(--teal-soft); color: var(--ink-teal); font-weight: 700;
+  transition: background-color var(--motion-med) var(--ease-glide), color var(--motion-med) var(--ease-glide);
+}
+.updates-month-count { font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* Closing band: a phone stacks it; the desktop puts it beside the prose column. */
+.updates-close {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-top: 16px;
+  padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--card-soft);
+}
+.updates-close-title {
+  margin: 0; color: var(--text); font-size: 16px; font-weight: 800; line-height: 1.3;
+}
+.updates-close-sub { margin: 3px 0 0; color: var(--text-2); font-size: 13.5px; }
+.updates-close-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+@media (min-width: 720px) {
+  .updates-page { padding-top: 40px; padding-bottom: 56px; }
+  .updates-count { display: inline-flex; }
+  .updates-timeline { --upd-track: clamp(92px, 11vw, 116px); }
+  .updates-layout {
+    display: grid; grid-template-columns: clamp(136px, 15vw, 176px) minmax(0, 1fr);
+    column-gap: clamp(24px, 3vw, 40px); align-items: start;
+  }
+  .updates-rail { display: flex; flex-direction: column; position: sticky; top: 88px; }
+  .updates-release {
+    display: grid; grid-template-columns: var(--upd-track) 24px minmax(0, 38rem);
+  }
+  .updates-release:not(.updates-release--featured) { border-top: 0; padding-top: 0; }
+  .updates-release--featured + .updates-release { margin-top: 12px; }
+  .updates-release:not(.updates-release--featured) .updates-item { border-top: 1px solid var(--line); }
+  .updates-track {
+    grid-column: 1; grid-row: 1; flex-direction: column; flex-wrap: nowrap; align-items: flex-end;
+    gap: 6px; margin: 0; padding: 22px 12px 0 0; text-align: right;
+  }
+  .updates-spine {
+    grid-column: 2; grid-row: 1; position: relative; display: flex; justify-content: center;
+  }
+  .updates-spine::before {
+    content: ''; position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line);
+  }
+  .updates-release:last-child .updates-spine::before { bottom: auto; height: 36px; }
+  .updates-node {
+    position: relative; z-index: 1; margin-top: 26px; width: 11px; height: 11px;
+    border: 2px solid var(--text-3); border-radius: var(--radius-pill); background: var(--bg);
+  }
+  .updates-release--featured .updates-node {
+    width: 13px; height: 13px; margin-top: 22px; border: 3px solid var(--teal-soft);
+    background: var(--teal-deep); box-shadow: 0 0 0 1px var(--teal-deep);
+  }
+  .updates-item { grid-column: 3; grid-row: 1; min-width: 0; padding: 22px 0 24px; }
+  .updates-item--featured { padding: 22px 26px 24px; }
+  .updates-bullet { font-size: 15px; line-height: 1.56; }
+  .updates-chip { height: 22px; margin-right: 8px; padding: 0 8px; font-size: 11.5px; }
+  .updates-close {
+    flex-direction: row; flex-wrap: wrap; justify-content: space-between; gap: 20px;
+    margin-top: 12px; margin-left: calc(var(--upd-track) + 24px); padding: 20px 24px; border-radius: 18px;
+  }
+}
 
 /* ---------- How it works ---------- */
 .hiw-page { padding-top: 22px; padding-bottom: 32px; }

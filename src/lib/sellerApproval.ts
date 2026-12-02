@@ -20,3 +20,13 @@ export function parseSellerApproved(data: unknown): boolean | undefined {
 export function isNotForSale(p: { priced: boolean; unlocked: boolean; sellerApproved: boolean | undefined }): boolean {
   return p.priced && !p.unlocked && p.sellerApproved !== true
 }
+
+/**
+ * Whether the page can say "Not for sale right now." A pending read and a failed read also
+ * hide the button, but they are not the same fact: saying the guide is not for sale while
+ * the answer is still in flight would tell an approved seller's buyer something untrue.
+ * Only a resolved false earns the sentence.
+ */
+export function isConfirmedNotForSale(sellerApproved: boolean | undefined): boolean {
+  return sellerApproved === false
+}

@@ -15,7 +15,7 @@ import { nativeCopyText, openExternal } from '../lib/native'
 import type { Trip, PublishedItinerary } from '../data/types'
 import type { Entitlement } from '../lib/payments'
 import { useDb, currentUser, userById, registerPubView, fetchPublicTrip, fetchPublicSellerApproved } from '../store/store'
-import { isNotForSale } from '../lib/sellerApproval'
+import { isConfirmedNotForSale, isNotForSale } from '../lib/sellerApproval'
 import { forkPublication } from '../lib/forkPub'
 import { emptyLockedDay, fullPlanRead, hasWireLockedDay, isWireLocked, lockedDayCounts, lockedDayTitle, numberedSummary, planStopCount, readableDayStart, wireLockedSummary } from '../lib/lockedDay'
 import { describePreviewSplit } from '../lib/previewSplit'
@@ -424,6 +424,8 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
   // missing answer keeps it hidden, so the buyer never reaches a purchase checkout refuses.
   const sellerApproved = sellerApproval && sellerApproval.pubId === pub?.id ? sellerApproval.approved : undefined
   const notForSale = isNotForSale({ priced: !!pub?.premiumPriceInr, unlocked, sellerApproved })
+  // P2-2: the sentence is only true once the server has said false.
+  const confirmedNotForSale = notForSale && isConfirmedNotForSale(sellerApproved)
   // #359 — asking again is a NEW question, so it takes a new attempt number; the
   // derived `entitlementsReading` flips true on its own and the button's own
   // label says "Checking…" rather than re-rendering the alert it was pressed
@@ -1034,7 +1036,7 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
                   <InlineIcon icon={Lock} size={15} gap={5} />{buying ? 'Opening payments…' : <>Unlock full plan · {formatInr(price)}</>}
                 </button>
               )}
-              {notForSale && !gateNotice && <p className="pi-buy-note">Not for sale right now.</p>}
+              {confirmedNotForSale && !gateNotice && <p className="pi-buy-note">Not for sale right now.</p>}
               {notForSale && !gateNotice && (
                 <button className="btn btn-outline" onClick={copyThis}>
                   <InlineIcon icon={GitFork} size={14} gap={4} />{me ? (pub.freeDayIndexes.length > 0 ? 'Fork the free preview' : 'Fork the day outline') : 'Log in to fork'}
@@ -1252,7 +1254,7 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
                     )}
                   </div>
                   {showUnlockCta && <p className="hint-text">One-time payment. No subscription.</p>}
-                  {notForSale && !gateNotice && <p className="pi-buy-note">Not for sale right now.</p>}
+                  {confirmedNotForSale && !gateNotice && <p className="pi-buy-note">Not for sale right now.</p>}
                   {/* #359 — the failed/in-flight read replaces the price button
                       rather than sitting under it, here as in the buy card: a
                       buyer must not meet "Unlock for ₹499" for their own plan. */}
@@ -1344,7 +1346,7 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
                       <InlineIcon icon={Lock} size={15} gap={5} />{buying ? 'Opening payments…' : <>Unlock all {cards.length} days</>}
                     </button>
                   </>}
-                  {notForSale && !gateNotice && <p className="pi-buy-note">Not for sale right now.</p>}
+                  {confirmedNotForSale && !gateNotice && <p className="pi-buy-note">Not for sale right now.</p>}
                   <ul className="pi-aside-includes">
                     <li><Clock size={16} aria-hidden />A clock time for each place</li>
                     <li><Car size={16} aria-hidden />Driving time between places</li>

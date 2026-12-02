@@ -23,6 +23,10 @@
 -- ============================================================================
 begin;
 
+-- The rule assumes slot 0 IS the start, which the share form always writes
+-- ('' when hidden). A summary with no start slot, such as ["Munnar"], loses its
+-- first entry to this rule. That shape comes only from a very old client or a
+-- manual write, and the readers already treat slot 0 as the start.
 create or replace function public.coarsen_public_route_summary()
 returns trigger
 language plpgsql
@@ -56,5 +60,22 @@ create trigger published_itineraries_coarsen_start
   before insert or update of route_summary on public.published_itineraries
   for each row
   execute function public.coarsen_public_route_summary();
+
+
+-- ---------------------------------------------- legacy anchor backfill
+-- A trip created before this release has an unmarked start anchor. If the owner
+-- later edited the start, the old text/pin match misses it and the old address
+-- stays readable. Tag the first auto stop of day 0 as the start anchor. The
+-- conditions are narrow on purpose: an auto stop, in day 0, at position 0, with
+-- no role yet. A user's own stop is never auto, so it is never tagged.
+update public.trips t
+   set days = jsonb_set(
+         t.days, '{0,stops,0}',
+         (t.days -> 0 -> 'stops' -> 0) || '{"autoRole":"start"}'::jsonb
+       )
+ where jsonb_typeof(t.days -> 0 -> 'stops') = 'array'
+   and jsonb_array_length(t.days -> 0 -> 'stops') > 0
+   and (t.days -> 0 -> 'stops' -> 0 ->> 'auto') = 'true'
+   and (t.days -> 0 -> 'stops' -> 0 ->> 'autoRole') is null;
 
 commit;

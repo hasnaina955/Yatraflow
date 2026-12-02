@@ -241,7 +241,7 @@ begin
     where id = v_trip_id;
   perform set_config('request.jwt.claim.sub', '', true);
   execute 'set local role anon';
-  select to_jsonb(r) into v_row from public.get_public_trip(v_pub_free) r;
+  select to_jsonb(r) into v_row from public.get_public_trip(v_pub_priced) r;
   execute 'reset role';
   if v_row::text like '%12.971601%' or v_row::text like '%77.594601%' then
     raise exception 'stale start anchor leaked old home coordinates after a start edit: %', v_row -> 'days';
@@ -259,7 +259,7 @@ begin
     where id = v_trip_id;
   perform set_config('request.jwt.claim.sub', '', true);
   execute 'set local role anon';
-  select to_jsonb(r) into v_row from public.get_public_trip(v_pub_free) r;
+  select to_jsonb(r) into v_row from public.get_public_trip(v_pub_priced) r;
   execute 'reset role';
   if v_row::text like '%9.931233%' or v_row::text like '%76.267303%' then
     raise exception 'legacy start anchor leaked coordinates when it matched the current pin: %', v_row -> 'days';

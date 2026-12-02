@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { isNotForSale, parseSellerApproved } from '../src/lib/sellerApproval'
+import { isConfirmedNotForSale, isNotForSale, parseSellerApproved } from '../src/lib/sellerApproval'
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // Source-scan tests read LF text only (CRLF is converted first).
@@ -32,6 +32,12 @@ describe('isNotForSale', () => {
 
   it('hides the buy button while the answer is pending or missing, because only an explicit true buys', () => {
     expect(isNotForSale({ priced: true, unlocked: false, sellerApproved: undefined })).toBe(true)
+  })
+
+  it('says "not for sale" only for a resolved false, never while the read is pending or failed', () => {
+    expect(isConfirmedNotForSale(false)).toBe(true)
+    expect(isConfirmedNotForSale(true)).toBe(false)
+    expect(isConfirmedNotForSale(undefined)).toBe(false)
   })
 
   it('never hides a free guide or a guide the viewer has unlocked', () => {
@@ -65,7 +71,7 @@ describe('#1103 pins', () => {
     expect(schema).toContain('grant execute on function public.get_public_seller_approved(text) to anon, authenticated;')
   })
 
-  it('treats a failed seller read as no answer, never as not for sale', () => {
+  it('treats a failed seller read as no answer, which hides the button without claiming the guide is unsellable', () => {
     const store = read('src/store/store.ts')
     expect(store).toMatch(/get_public_seller_approved[\s\S]{0,120}if \(rpc\.error\) return undefined/)
   })
@@ -73,7 +79,7 @@ describe('#1103 pins', () => {
   it('explains a not-for-sale guide on every card and never calls it free', () => {
     const page = read('src/pages/PublicItinerary.tsx')
     // The buy card, the take-this-trip card and the ride aside.
-    expect(page.match(/\{notForSale && !gateNotice && <p className="pi-buy-note">Not for sale right now\.<\/p>\}/g)?.length).toBe(3)
+    expect(page.match(/\{confirmedNotForSale && !gateNotice && <p className="pi-buy-note">Not for sale right now\.<\/p>\}/g)?.length).toBe(3)
     expect(page).toContain('gateNotice || notForSale ? undefined :')
     expect(page).toContain("gateNotice || notForSale ? ''")
     expect(page).toContain("notForSale && me ? (pub.freeDayIndexes.length > 0 ? 'Fork the free preview' : 'Fork the day outline') : <>{me ? 'Fork this trip' : 'Log in to fork'}</>")

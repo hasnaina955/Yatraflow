@@ -576,6 +576,13 @@
       "variables": []
     },
     {
+      "id": "admin",
+      "file": "src/styles/pages/admin.css",
+      "owned": [],
+      "configClasses": [],
+      "variables": []
+    },
+    {
       "id": "group-input",
       "file": "src/styles/pages/group-input.css",
       "owned": [

@@ -5,8 +5,8 @@
 // every destructive button calls an audited SECURITY DEFINER RPC via the
 // store. Destructive actions confirm first; trip delete confirms by typing
 // the trip name (no undo — cascades take the collab layer).
-import { useEffect, useMemo, useState } from 'react'
-import { Eye, EyeOff, ShieldAlert, Trash2, UserX, Users } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { ClipboardCopy, Eye, EyeOff, ShieldAlert, Trash2, UserX, Users } from 'lucide-react'
 import { PillNav } from '../components/PillNav'
 import { Avatar, Chip, ConfirmDialog, EmptyState, Modal } from '../components/ui'
 import { PageHeader } from '../components/page/PageHeader'
@@ -24,7 +24,11 @@ import {
   platformRevenue, type PlatformRevenue, type PlatformSale,
 } from '../lib/adminStats'
 import { fetchAdminRevenue, fetchAdminShareAttribution, type ShareAttributionRow } from '../lib/unlock'
-import { SHARE_SOURCE_LABELS } from '../lib/shareUrl'
+import { nativeCopyText } from '../lib/native'
+import {
+  ADMIN_ATTRIBUTION_DAYS, ADMIN_ATTRIBUTION_NOTE, ADMIN_LIFETIME_NOTE,
+  adminForkRatio, adminPercent, adminShareSource, adminWeekDate, formatAdminFunnelSnapshot,
+} from '../lib/adminFunnelSnapshot'
 import { fetchCreateFunnelEvents } from '../lib/createFunnelRead'
 import { deriveCreateFunnel } from '../lib/createEvents'
 import { formatInr } from '../lib/engine'
@@ -32,6 +36,9 @@ import type { Trip, CachedUser, PrivateUser } from '../data/types'
 import { appLink } from '../lib/appLink'
 import { visibleRoutePlaces } from '../lib/publicPlace'
 import { AdminCreatorHandoffPanel } from '../components/admin/AdminCreatorHandoffPanel'
+import { AdminListSelect } from '../components/admin/AdminListSelect'
+import { AdminUserDetails } from '../components/admin/AdminUserDetails'
+import { compareAdminNames, countOwnedTrips } from '../lib/adminDirectory'
 
 type AdminTab = 'overview' | 'users' | 'trips' | 'invites' | 'content' | 'claims' | 'analytics' | 'audit'
 
@@ -63,29 +70,13 @@ export function AdminPage({ onNavigate }: { onNavigate: (r: string) => void }) {
   if (!isAdmin) return null
 
   return (
-    <div className="container yf-page form-page page-enter">
-      {/* R21 lists Admin among the pages that keep a Sora h1, and the shared
-          PageHeader renders the serif one. The header component wins here, so
-          the ruling and this page disagree; the user settles it. */}
+    <div className="container yf-page form-page page-enter adm-page">
       <PageHeader
-        kicker="Admin"
         headline={{ lead: 'Master admin' }}
-        lede={<>
-          Full-control console. Every destructive action is audit-logged.
-          {/* #367: the hatch boundary, said where admins will see it. Direct
-              writes through the workspace's own UI are the documented escape
-              hatch (admin FOR ALL policies) and only the console's RPC actions
-              land in the audit log. */}
-          {' '}Actions taken here are logged. Actions taken through the regular workspace are not.
-        </>}
+        lede="The audit log records console actions. Changes made in the regular workspace are outside that log."
       />
-      {/* #87: the section switch. R16 gives the tablist variant the glass
-          tabbar, and the keyboard contract comes with the component. */}
-      <SegmentedTabs semantics="tablist" className="tabbar adm-tabs" label="Admin sections"
-        items={ADMIN_TABS} value={tab} onChange={(key) => { setTab(key as AdminTab) }} />
-      {/* The panel's own 18px offset is gone: it collapsed into the tabbar's
-          20px bottom margin, so the gap the operator sees is the design
-          system's own step. */}
+      <SegmentedTabs semantics="tablist" className="tabbar yf-tabbar adm-tabs" label="Admin sections"
+        ink items={ADMIN_TABS} value={tab} onChange={(key) => { setTab(key as AdminTab) }} />
       <div id="admin-panel" role="tabpanel" aria-labelledby={`admin-tab-${tab}`}>
         {tab === 'overview' && <OverviewTab />}
         {tab === 'users' && <UsersTab />}
@@ -96,6 +87,23 @@ export function AdminPage({ onNavigate }: { onNavigate: (r: string) => void }) {
         {tab === 'analytics' && <AnalyticsTab />}
         {tab === 'audit' && <AuditTab />}
       </div>
+    </div>
+  )
+}
+
+function AdminCell({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
+  return (
+    <td role="cell" className={className}>
+      <span className="adm-cell-label" aria-hidden>{label}</span>
+      <div className="adm-cell-value">{children}</div>
+    </td>
+  )
+}
+
+function AnalyticsTable({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="adm-table-scroll" role="region" aria-label={label} tabIndex={0}>
+      <table className="compare-table" aria-label={label}>{children}</table>
     </div>
   )
 }
@@ -119,19 +127,22 @@ function OverviewTab() {
   const tiles: [string, string][] = [
     ['Users', String(o.totalUsers)],
     ['Trips', String(o.totalTrips)],
-    ['Private / public', `${o.privateTrips} / ${o.publicTrips}`],
-    ['Published', String(o.publishedCount)],
+    ['Published itineraries', String(o.publishedCount)],
     ['Explore views', String(o.totalViews)],
+    ['Private / public trips', `${o.privateTrips} / ${o.publicTrips}`],
     ['Forks', String(o.totalCopies)],
     ['Open suggestions', String(o.openSuggestions)],
     ['Open decisions', String(o.openDecisions)],
-    ['Avg crew / trip', o.avgMembersPerTrip.toFixed(1)],
-    ['Activity 7d (prev)', `${o.activityLast7d} (${o.activityPrev7d})`],
+    ['Average crew size', o.avgMembersPerTrip.toFixed(1)],
+    ['Activity, last 7 days (prior 7)', `${o.activityLast7d} (${o.activityPrev7d})`],
     ['Creators', String(o.creators)],
     ['Disabled', String(o.disabledUsers)],
   ]
+  const recent = useMemo(() => [...db.activity].sort((a, b) => b.at - a.at).slice(0, 5), [db.activity])
+  const activityRead = sliceState(db.sliceReads, 'activity')
   return (
-    <>
+    <div className="adm-overview">
+      <h2 className="adm-card-title">Platform overview</h2>
       {feedsRead === 'failed' && (
         <StateBlock kind="failed" size="compact" title="Couldn’t load overview figures."
           body="Nothing has been lost."
@@ -140,19 +151,51 @@ function OverviewTab() {
             {readRetrying ? 'Trying…' : 'Try again'}
           </button>} />
       )}
-      <div className="creator-stats" role="group" aria-label="App overview">
-        {tiles.map(([label, value]) => (
-          <div key={label} className="stat-tile"><div className="stat-label">{label}</div><div className="stat-value">{feedsRead === 'ready' ? value : feedsRead === 'reading' ? 'Loading…' : 'Unavailable'}</div></div>
+      <dl className="adm-metrics" aria-label="Platform counts">
+        {tiles.map(([label, value], index) => (
+          <div key={label} className={index < 4 ? 'adm-metric adm-metric-lead' : 'adm-metric'}>
+            <dt>{label}</dt>
+            <dd>{feedsRead === 'ready' ? value : feedsRead === 'reading' ? 'Loading…' : 'Unavailable'}</dd>
+          </div>
         ))}
-      </div>
-    </>
+      </dl>
+      <section className="adm-activity">
+        <h3 className="adm-card-subtitle">Recent trip activity</h3>
+        {activityRead === 'reading' && <p className="muted" role="status">Loading trip activity…</p>}
+        {activityRead === 'failed' && <p className="muted" role="status">Trip activity is unavailable.</p>}
+        {activityRead === 'ready' && (recent.length ? (
+          <ul className="adm-activity-list">
+            {recent.map(entry => (
+              <li key={entry.id}>
+                <span><strong>{db.users.find(user => user.id === entry.actorId)?.profile.name ?? 'Unknown account'}</strong>
+                  {' '}{entry.verb}{entry.target ? ` ${entry.target}` : ''}</span>
+                <time dateTime={new Date(entry.at).toISOString()}>{new Date(entry.at).toLocaleString()}</time>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="muted">No recent trip activity.</p>)}
+      </section>
+    </div>
   )
 }
+
+const userSorts = [['newest', 'Newest accounts'], ['oldest', 'Oldest accounts'], ['name', 'Name A–Z'], ['trips', 'Most owned trips']] as const
+const userFilters = [['all', 'All accounts'], ['enabled', 'Enabled'], ['disabled', 'Disabled'], ['creator', 'Creators']] as const
+const tripSorts = [['updated', 'Recently updated'], ['created', 'Recently created'], ['name', 'Name A–Z'], ['crew', 'Largest crew']] as const
+const inviteSorts = [['joins', 'Most joins in 30 days'], ['updated', 'Recently updated'], ['name', 'Name A–Z'], ['crew', 'Largest crew']] as const
+const contentSorts = [['newest', 'Newest publications'], ['oldest', 'Oldest publications'], ['title', 'Title A–Z'], ['views', 'Most views'], ['forks', 'Most forks']] as const
+const contentFilters = [['all', 'All publications'], ['live', 'Live'], ['withdrawn', 'Withdrawn']] as const
+const auditSorts = [['newest', 'Newest first'], ['oldest', 'Oldest first'], ['action', 'Action A–Z']] as const
+type Choice<Options extends ReadonlyArray<readonly [string, string]>> = Options[number][0]
 
 function UsersTab() {
   const db = useDb()
   const meId = useSessionUserId()
   const [q, setQ] = useState('')
+  const [sort, setSort] = useState<Choice<typeof userSorts>>('newest')
+  const [filter, setFilter] = useState<Choice<typeof userFilters>>('all')
+  const [selectedUserId, setSelectedUserId] = useState<string | null>(null)
+  const closeDetails = useCallback(() => setSelectedUserId(null), [])
   const [confirmDisable, setConfirmDisable] = useState<CachedUser | null>(null)
   // Type-to-confirm delete (same pattern as the Trips tab's trip deletion —
   // ConfirmDialog has no child slot, so this is a Modal). `force` is the
@@ -167,81 +210,92 @@ function UsersTab() {
   // that table only renders private rows (an admin hydrates them directly), so
   // this narrowed local is the one place the address is read.
   const deleteTargetEmail = privateUser(deleteTarget) ? deleteTarget.email : ''
+  const accounts = useMemo(() => db.users.filter(privateUser), [db.users])
+  const ownedCounts = useMemo(() => countOwnedTrips(db.trips), [db.trips])
+  const tripsReady = sliceState(db.sliceReads, 'trips') === 'ready'
   const users = useMemo(() => {
     const needle = q.trim().toLowerCase()
-    // #800: the console's search covers the account email, which lives only on a
-    // PRIVATE row. An admin hydrates those rows directly (see hydrate's admin
-    // branch), so the search runs over the private subset; a public card matches
-    // on name alone and never leaks an address into the needle.
-    const list = needle
-      ? db.users.filter(u => privateUser(u)
-        ? `${u.profile.name} ${u.email}`.toLowerCase().includes(needle)
-        : u.profile.name.toLowerCase().includes(needle))
-      : db.users
-    return [...list].sort((a, b) => (privateUser(b) ? b.createdAt : 0) - (privateUser(a) ? a.createdAt : 0))
-  }, [db.users, q])
-  const ownedCount = (id: string) => db.trips.filter(t => (t.members ?? []).some(m => m.userId === id && m.role === 'owner')).length
-  // The user list is a read like any other: a failed read leaves no rows, and
-  // "no users match" over it would read as an empty console.
-  //
-  // #800 F1: this table renders PRIVATE rows (email, joined date, flags), and
-  // the private bulk read is `admin profiles`. The old code followed `profiles`
-  // here, so a public catalogue that succeeded while the private read failed
-  // rendered a ready table with only the rows it happened to have. The private
-  // verdict wins when it exists; `profiles` is only the fallback for a read that
-  // never asked for the bulk.
-  //
-  // The fallback used to run after an admin SUCCESS too, which is the other half
-  // of the same mistake: a complete private table read as failed because the
-  // public catalogue broke. This console issues the bulk read on every hydrate,
-  // so its verdict is the one this table follows — full stop.
+    return accounts.filter(account => {
+      const disabled = Boolean(account.profile.isDisabled)
+      if (filter === 'enabled' && disabled) return false
+      if (filter === 'disabled' && !disabled) return false
+      if (filter === 'creator' && !account.profile.isCreator) return false
+      return !needle || `${account.profile.name} ${account.email} ${account.id}`.toLowerCase().includes(needle)
+    }).sort((a, b) => {
+      if (sort === 'name') return compareAdminNames(a.profile.name, b.profile.name) || b.createdAt - a.createdAt
+      if (sort === 'oldest') return a.createdAt - b.createdAt
+      if (sort === 'trips' && tripsReady) {
+        return (ownedCounts.get(b.id) ?? 0) - (ownedCounts.get(a.id) ?? 0) || b.createdAt - a.createdAt
+      }
+      return b.createdAt - a.createdAt
+    })
+  }, [accounts, filter, ownedCounts, q, sort, tripsReady])
+  const selectedUser = accounts.find(account => account.id === selectedUserId)
+  // Only the private account read can certify an empty directory.
   const adminProfilesRead = sliceState(db.sliceReads, 'admin profiles')
   const usersView = rowsView(adminProfilesRead, users.length)
   const [readRetrying, setReadRetrying] = useState(false)
+  const retryUsers = () => {
+    setReadRetrying(true)
+    void resumeSync().finally(() => setReadRetrying(false))
+  }
 
   return (
-    <div>
-      <input className="input adm-user-search" type="search" value={q} onChange={e => setQ(e.target.value)}
-        placeholder="Search name or email…" aria-label="Search users" />
+    <div className="adm-operation">
+      <h2 className="adm-card-title">Users</h2>
+      <div className="adm-list-toolbar">
+        <input className="input adm-list-search" type="search" value={q} onChange={e => setQ(e.target.value)}
+          placeholder="Name, email, or account ID" aria-label="Search users" />
+        <AdminListSelect label="Status" name="Filter users" value={filter} options={userFilters} onChange={setFilter} />
+        <AdminListSelect label="Sort by" name="Sort users" value={sort} options={userSorts} onChange={setSort} />
+      </div>
+      {sort === 'trips' && !tripsReady && <p className="hint-text">Trip counts are unavailable. Showing newest accounts first.</p>}
       {usersView !== 'failed' && usersView !== 'reading' && (
-        <p className="sr-only" role="status">{users.length} users</p>
+        <p className="adm-list-count" role="status">{users.length} of {accounts.length} users</p>
+      )}
+      {usersView === 'kept' && (
+        <StateBlock kind="kept" size="compact" title="Couldn’t refresh users." body="Showing the last loaded rows."
+          actions={<button type="button" className="btn btn-outline btn-sm" disabled={readRetrying} onClick={retryUsers}>
+            {readRetrying ? 'Trying…' : 'Try again'}
+          </button>} />
       )}
       {usersView === 'failed' ? (
         <StateBlock kind="failed" size="compact" title="Couldn’t load users." body="Nothing has been lost."
-          actions={<button type="button" className="btn btn-outline btn-sm" disabled={readRetrying}
-            // #800 F1: the retry must re-issue the read that failed. This table
-            // renders PRIVATE rows, so `rereadTrips` (a public slice) never
-            // reached them; `resumeSync` re-issues the authorized reads under the
-            // same generation, including the private bulk.
-            onClick={() => { setReadRetrying(true); void resumeSync().finally(() => setReadRetrying(false)) }}>
+          actions={<button type="button" className="btn btn-outline btn-sm" disabled={readRetrying} onClick={retryUsers}>
             {readRetrying ? 'Trying…' : 'Try again'}
           </button>} />
       ) : usersView === 'reading' ? (
         <StateBlock kind="loading" size="compact" title="Loading users…" />
       ) : usersView === 'empty' ? (
-        <EmptyState icon={<Users size={38} aria-hidden />} title="No users match" body="Clear the search to see everyone." />
+        <EmptyState icon={<Users size={38} aria-hidden />} title="No users match" body="Clear the search or change the status filter." />
       ) : (
-        <table className="compare-table" tabIndex={0} aria-label="Users">
-          <thead><tr><th>Account</th><th className="num">Trips</th><th>Flags</th><th>Joined</th><th>Actions</th></tr></thead>
-          <tbody>
-            {users.map(u => (privateUser(u) ? (
-              <tr key={u.id} style={u.profile.isDisabled ? { opacity: 0.6 } : undefined}>
-                <td>
+        <table className="compare-table adm-records" role="table" aria-label="Users">
+          <thead role="rowgroup"><tr role="row"><th role="columnheader">Account</th><th role="columnheader" className="num">Owned trips</th><th role="columnheader">Flags</th><th role="columnheader">Joined</th><th role="columnheader">Actions</th></tr></thead>
+          <tbody role="rowgroup">
+            {users.map(u => (
+              <tr role="row" key={u.id} style={u.profile.isDisabled ? { opacity: 0.6 } : undefined}>
+                <AdminCell label="Account">
                   <span className="adm-user-identity">
                     <Avatar user={u} size="sm" />
-                    <span>{u.profile.name}<br /><span className="muted small">{u.email}</span></span>
+                    <span>
+                      <button type="button" className="adm-user-link" aria-label={`View account details for ${u.profile.name}`}
+                        onClick={() => setSelectedUserId(u.id)}>
+                        {u.profile.name}
+                      </button>
+                      <span className="muted small">{u.email}</span>
+                    </span>
                   </span>
-                </td>
-                <td className="num">{ownedCount(u.id)}</td>
-                <td>
+                </AdminCell>
+                <AdminCell label="Owned trips" className="num">{tripsReady ? ownedCounts.get(u.id) ?? 0 : 'Unavailable'}</AdminCell>
+                <AdminCell label="Flags">
                   <span className="adm-user-badges">
                     {u.profile.isCreator && <Chip tone="ok">Creator</Chip>}
                     {u.profile.isDisabled && <Chip tone="danger">Disabled</Chip>}
                     {u.id === meId && <Chip tone="info">You</Chip>}
                   </span>
-                </td>
-                <td className="small muted">{new Date(u.createdAt).toLocaleDateString()}</td>
-                <td>
+                </AdminCell>
+                <AdminCell label="Joined" className="small muted">{new Date(u.createdAt).toLocaleDateString()}</AdminCell>
+                <AdminCell label="Actions">
                   <span className="adm-user-actions">
                     <button className="btn btn-outline btn-sm" disabled={busy}
                       onClick={() => { setBusy(true); void adminSetCreator(u.id, !u.profile.isCreator).finally(() => setBusy(false)) }}>
@@ -267,12 +321,13 @@ function UsersTab() {
                       </button>
                     )}
                   </span>
-                </td>
+                </AdminCell>
               </tr>
-            ) : null))}
+            ))}
           </tbody>
         </table>
       )}
+      {selectedUser && <AdminUserDetails user={selectedUser} onClose={closeDetails} />}
       <ConfirmDialog
         open={!!confirmDisable}
         title={`Disable ${confirmDisable?.profile.name ?? ''}?`}
@@ -301,7 +356,7 @@ function UsersTab() {
         </p>
         {(() => {
           const pubs = deleteTarget ? db.published.filter(p => p.creatorId === deleteTarget.id).length : 0
-          const owned = deleteTarget ? db.trips.filter(t => (t.members ?? []).some(m => m.userId === deleteTarget.id && m.role === 'owner')).length : 0
+          const owned = deleteTarget ? ownedCounts.get(deleteTarget.id) ?? 0 : 0
           return (
             <p className="muted small">
               {owned} owned trip{owned === 1 ? '' : 's'}
@@ -346,6 +401,7 @@ function UsersTab() {
 function TripsTab() {
   const db = useDb()
   const [q, setQ] = useState('')
+  const [sort, setSort] = useState<Choice<typeof tripSorts>>('updated')
   const [vis, setVis] = useState<'all' | 'private' | 'public'>('all')
   const [busy, setBusy] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<Trip | null>(null)
@@ -355,8 +411,12 @@ function TripsTab() {
     return db.trips
       .filter(t => (vis === 'all' || t.visibility === vis))
       .filter(t => !needle || `${t.name} ${t.startLocation} ${t.destinations.join(' ')}`.toLowerCase().includes(needle))
-      .sort((a, b) => b.updatedAt - a.updatedAt)
-  }, [db.trips, q, vis])
+      .sort((a, b) => {
+        if (sort === 'name') return compareAdminNames(a.name, b.name) || b.updatedAt - a.updatedAt
+        if (sort === 'crew') return (b.members?.length ?? 0) - (a.members?.length ?? 0) || b.updatedAt - a.updatedAt
+        return sort === 'created' ? b.createdAt - a.createdAt : b.updatedAt - a.updatedAt
+      })
+  }, [db.trips, q, sort, vis])
   const ownerOf = (t: Trip) => db.users.find(u => u.id === (t.members ?? []).find(m => m.role === 'owner')?.userId)
   // Same rule as the user list: a failed trips read is failed, even with a
   // search typed, and kept rows stay on screen with their note.
@@ -368,9 +428,10 @@ function TripsTab() {
   }
 
   return (
-    <div>
-      <div className="adm-trip-filter-toolbar">
-        <input className="input adm-trip-search" type="search" value={q} onChange={e => setQ(e.target.value)}
+    <div className="adm-operation">
+      <h2 className="adm-card-title">Trips</h2>
+      <div className="adm-list-toolbar adm-trip-filter-toolbar">
+        <input className="input adm-list-search" type="search" value={q} onChange={e => setQ(e.target.value)}
           placeholder="Search trips…" aria-label="Search trips" />
         <PillNav className="filter-pillbar" role="group" aria-label="Visibility filter" activeKey={vis}>
           {([['all', 'All'], ['private', 'Private'], ['public', 'Public']] as const).map(([k, label]) => (
@@ -378,9 +439,10 @@ function TripsTab() {
               onClick={() => setVis(k)} aria-pressed={vis === k}>{label}</button>
           ))}
         </PillNav>
+        <AdminListSelect label="Sort by" name="Sort trips" value={sort} options={tripSorts} onChange={setSort} />
       </div>
       {tripsView !== 'failed' && tripsView !== 'reading' && (
-        <p className="sr-only" role="status">{trips.length} trips</p>
+        <p className="adm-list-count" role="status">{trips.length} of {db.trips.length} trips</p>
       )}
       {tripsView === 'failed' ? (
         <StateBlock kind="failed" size="compact" title="Couldn’t load trips." body="Nothing has been lost."
@@ -399,17 +461,17 @@ function TripsTab() {
                 {readRetrying ? 'Trying…' : 'Try again'}
               </button>} />
           )}
-          <table className="compare-table" tabIndex={0} aria-label="Trips">
-        <thead><tr><th>Trip</th><th>Owner</th><th className="num">Crew</th><th>Visibility</th><th>Updated</th><th>Actions</th></tr></thead>
-        <tbody>
+          <table className="compare-table adm-records" role="table" aria-label="Trips">
+        <thead role="rowgroup"><tr role="row"><th role="columnheader">Trip</th><th role="columnheader">Owner</th><th role="columnheader" className="num">Crew</th><th role="columnheader">Visibility</th><th role="columnheader">Updated</th><th role="columnheader">Actions</th></tr></thead>
+        <tbody role="rowgroup">
           {trips.map(t => (
-            <tr key={t.id}>
-              <td><a {...appLink(`/trip/${t.id}`)}>{t.name}</a><br /><span className="muted small">{t.days.length}d · {t.destinations.join(' → ') || t.startLocation}</span></td>
-              <td className="small">{ownerOf(t)?.profile.name ?? 'Not available'}{privateUser(ownerOf(t)) && <><br /><span className="muted small">{(ownerOf(t) as PrivateUser).email}</span></>}</td>
-              <td className="num">{t.members?.length ?? 0}</td>
-              <td><Chip tone={t.visibility === 'public' ? 'ok' : 'info'}>{t.visibility}</Chip></td>
-              <td className="small muted">{new Date(t.updatedAt).toLocaleDateString()}</td>
-              <td>
+            <tr role="row" key={t.id}>
+              <AdminCell label="Trip"><a {...appLink(`/trip/${t.id}`)}>{t.name}</a><br /><span className="muted small">{t.days.length}d · {t.destinations.join(' → ') || t.startLocation}</span></AdminCell>
+              <AdminCell label="Owner" className="small">{ownerOf(t)?.profile.name ?? 'Not available'}{privateUser(ownerOf(t)) && <><br /><span className="muted small">{(ownerOf(t) as PrivateUser).email}</span></>}</AdminCell>
+              <AdminCell label="Crew" className="num">{t.members?.length ?? 0}</AdminCell>
+              <AdminCell label="Visibility"><Chip tone={t.visibility === 'public' ? 'ok' : 'info'}>{t.visibility}</Chip></AdminCell>
+              <AdminCell label="Updated" className="small muted">{new Date(t.updatedAt).toLocaleDateString()}</AdminCell>
+              <AdminCell label="Actions">
                 <span className="adm-trip-actions">
                   <button className="btn btn-outline btn-sm" disabled={busy}
                     onClick={() => { setBusy(true); void adminSetTripVisibility(t.id, t.visibility === 'public' ? 'private' : 'public').finally(() => setBusy(false)) }}>
@@ -420,7 +482,7 @@ function TripsTab() {
                     <Trash2 size={13} aria-hidden />
                   </button>
                 </span>
-              </td>
+              </AdminCell>
             </tr>
           ))}
         </tbody>
@@ -461,24 +523,46 @@ function TripsTab() {
 
 function InvitesTab() {
   const db = useDb()
+  const [q, setQ] = useState('')
+  const [sort, setSort] = useState<Choice<typeof inviteSorts>>('joins')
+  const [limit, setLimit] = useState(50)
   const [busy, setBusy] = useState(false)
   const [confirmKick, setConfirmKick] = useState<{ trip: Trip; user: CachedUser } | null>(null)
   // No invite-link table exists (links are capability URLs: #/invite/:tripId),
   // so member-join velocity IS the invite signal — rank by joins in 30d.
-  const rows = useMemo(() => db.trips
-    .map(t => ({ trip: t, joins30d: recentJoins(t.members ?? []) }))
-    .sort((a, b) => b.joins30d - a.joins30d || b.trip.updatedAt - a.trip.updatedAt)
-    .slice(0, 50), [db.trips])
+  const rows = useMemo(() => {
+    const needle = q.trim().toLowerCase()
+    return db.trips
+      .filter(trip => !needle || trip.name.toLowerCase().includes(needle))
+      .map(trip => ({ trip, joins30d: recentJoins(trip.members ?? []) }))
+      .sort((a, b) => {
+        const updated = b.trip.updatedAt - a.trip.updatedAt
+        if (sort === 'name') return compareAdminNames(a.trip.name, b.trip.name) || updated
+        if (sort === 'crew') return (b.trip.members?.length ?? 0) - (a.trip.members?.length ?? 0) || updated
+        return sort === 'joins' ? b.joins30d - a.joins30d || updated : updated
+      })
+  }, [db.trips, q, sort])
   const nameOf = (id: string) => db.users.find(u => u.id === id)
   // The invite ranking reads trips: no trips read, no ranking.
   const tripsView = rowsView(sliceState(db.sliceReads, 'trips'), rows.length)
   const [readRetrying, setReadRetrying] = useState(false)
 
   return (
-    <div>
+    <div className="adm-operation">
+      <h2 className="adm-card-title">Invites</h2>
       <p className="hint-text adm-invite-ranking-intro">
-        Ranked by member joins in the last 30 days, so unusual invite spread surfaces first.
+        Joins count current members who joined in the last 30 days.
       </p>
+      <div className="adm-list-toolbar">
+        <input className="input adm-list-search" type="search" value={q}
+          onChange={e => { setQ(e.target.value); setLimit(50) }}
+          placeholder="Search by trip name" aria-label="Search invites by trip" />
+        <AdminListSelect label="Sort by" name="Sort invites" value={sort} options={inviteSorts}
+          onChange={value => { setSort(value); setLimit(50) }} />
+      </div>
+      {(tripsView === 'rows' || tripsView === 'kept') && (
+        <p className="adm-list-count" role="status">{Math.min(limit, rows.length)} of {rows.length} matching trips</p>
+      )}
       {tripsView === 'failed' ? (
         <StateBlock kind="failed" size="compact" title="Couldn’t load trips." body="Nothing has been lost."
           actions={<button type="button" className="btn btn-outline btn-sm" disabled={readRetrying}
@@ -488,7 +572,8 @@ function InvitesTab() {
       ) : tripsView === 'reading' ? (
         <StateBlock kind="loading" size="compact" title="Loading trips…" />
       ) : tripsView === 'empty' ? (
-        <EmptyState icon={<Users size={38} aria-hidden />} title="No trips yet" body="Invite activity appears here once trips exist." />
+        <EmptyState icon={<Users size={38} aria-hidden />} title={q.trim() ? 'No trips match' : 'No trips yet'}
+          body={q.trim() ? 'Clear the search to see all trips.' : 'Invite activity appears here once trips exist.'} />
       ) : (
         <>
           {tripsView === 'kept' && (
@@ -498,20 +583,20 @@ function InvitesTab() {
                 {readRetrying ? 'Trying…' : 'Try again'}
               </button>} />
           )}
-          <table className="compare-table" tabIndex={0} aria-label="Invites">
-        <thead><tr><th>Trip</th><th className="num">Joins 30d</th><th className="num">Crew</th><th>Members</th></tr></thead>
-        <tbody>
-          {rows.map(({ trip: t, joins30d }) => (
-            <tr key={t.id}>
-              <td><a {...appLink(`/trip/${t.id}`)}>{t.name}</a><br /><span className="muted small">{t.visibility}</span></td>
-              <td className="num">{joins30d}</td>
-              <td className="num">{t.members?.length ?? 0}</td>
-              <td>
+          <table className="compare-table adm-records" role="table" aria-label="Invites">
+        <thead role="rowgroup"><tr role="row"><th role="columnheader">Trip</th><th role="columnheader" className="num">Joins 30d</th><th role="columnheader" className="num">Crew</th><th role="columnheader">Members</th></tr></thead>
+        <tbody role="rowgroup">
+          {rows.slice(0, limit).map(({ trip: t, joins30d }) => (
+            <tr role="row" key={t.id}>
+              <AdminCell label="Trip"><a {...appLink(`/trip/${t.id}`)}>{t.name}</a><br /><span className="muted small">{t.visibility}</span></AdminCell>
+              <AdminCell label="Joins in 30 days" className="num">{joins30d}</AdminCell>
+              <AdminCell label="Crew" className="num">{t.members?.length ?? 0}</AdminCell>
+              <AdminCell label="Members">
                 <span className="adm-invite-members">
                   {(t.members ?? []).slice(0, 8).map(m => {
                     const u = nameOf(m.userId)
                     return (
-                      <span key={m.userId} className="chip" title={`${u?.profile.name ?? m.userId} · ${m.role}`}>
+                      <span key={m.userId} className="chip adm-member-tag" title={`${u?.profile.name ?? m.userId} · ${m.role}`}>
                         {u?.profile.name ?? 'Unknown'}
                         <button className="icon-btn adm-remove-member-button"
                           aria-label={`Remove ${u?.profile.name ?? 'member'} from ${t.name}`}
@@ -524,11 +609,13 @@ function InvitesTab() {
                   })}
                   {(t.members?.length ?? 0) > 8 && <span className="small muted num">+{(t.members?.length ?? 0) - 8}</span>}
                 </span>
-              </td>
+              </AdminCell>
             </tr>
           ))}
         </tbody>
       </table>
+      {rows.length > limit && <button type="button" className="btn btn-outline adm-list-more"
+        onClick={() => setLimit(value => value + 50)}>Show more trips</button>}
         </>
       )}
       <ConfirmDialog
@@ -552,9 +639,25 @@ function InvitesTab() {
 
 function ContentTab() {
   const db = useDb()
+  const [q, setQ] = useState('')
+  const [sort, setSort] = useState<Choice<typeof contentSorts>>('newest')
+  const [filter, setFilter] = useState<Choice<typeof contentFilters>>('all')
   const [busy, setBusy] = useState(false)
   const [confirmUnpub, setConfirmUnpub] = useState<Trip | null>(null)
-  const pubs = useMemo(() => [...db.published].sort((a, b) => b.publishedAt - a.publishedAt), [db.published])
+  const creatorNames = useMemo(() => new Map(db.users.map(user => [user.id, user.profile.name])), [db.users])
+  const pubs = useMemo(() => {
+    const needle = q.trim().toLowerCase()
+    return db.published
+      .filter(row => filter === 'all' || (filter === 'withdrawn') === Boolean(row.unpublishedAt))
+      .filter(row => !needle || `${row.title} ${creatorNames.get(row.creatorId) ?? ''}`.toLowerCase().includes(needle))
+      .sort((a, b) => {
+        const newest = b.publishedAt - a.publishedAt
+        if (sort === 'title') return compareAdminNames(a.title, b.title) || newest
+        if (sort === 'views') return b.views - a.views || newest
+        if (sort === 'forks') return b.copies - a.copies || newest
+        return sort === 'oldest' ? -newest : newest
+      })
+  }, [creatorNames, db.published, filter, q, sort])
   const tripOf = (tripId: string) => db.trips.find(t => t.id === tripId)
   // A failed published read keeps its rows; only a read that succeeded with
   // none may say nothing is published here.
@@ -562,7 +665,8 @@ function ContentTab() {
   const [readRetrying, setReadRetrying] = useState(false)
 
   return (
-    <div>
+    <div className="adm-operation">
+      <h2 className="adm-card-title">Published itineraries</h2>
       {/* #561 — the hint described the DELETE-based unpublish that died with
           #350, and contradicted its own dialog below. It now states the shipped
           policy — parity with ShareTab's and the creator hub's copy. */}
@@ -571,6 +675,15 @@ function ContentTab() {
         selling. The trip itself is not touched, the creator keeps its sales history, and anyone who already
         unlocked it keeps the full plan.
       </p>
+      <div className="adm-list-toolbar">
+        <input className="input adm-list-search" type="search" value={q} onChange={e => setQ(e.target.value)}
+          placeholder="Itinerary title or creator" aria-label="Search publications" />
+        <AdminListSelect label="Status" name="Filter publications" value={filter} options={contentFilters} onChange={setFilter} />
+        <AdminListSelect label="Sort by" name="Sort publications" value={sort} options={contentSorts} onChange={setSort} />
+      </div>
+      {(pubsView === 'rows' || pubsView === 'kept') && (
+        <p className="adm-list-count" role="status">{pubs.length} of {db.published.length} publications</p>
+      )}
       {pubsView === 'failed' ? (
         <StateBlock kind="failed" size="compact" title="Couldn’t load published itineraries." body="Nothing has been lost."
           actions={<button type="button" className="btn btn-outline btn-sm" disabled={readRetrying}
@@ -580,7 +693,8 @@ function ContentTab() {
       ) : pubsView === 'reading' ? (
         <StateBlock kind="loading" size="compact" title="Loading published itineraries…" />
       ) : pubsView === 'empty' ? (
-        <EmptyState icon={<Eye size={38} aria-hidden />} title="Nothing published" body="Published itineraries appear here for moderation." />
+        <EmptyState icon={<Eye size={38} aria-hidden />} title={db.published.length ? 'No publications match' : 'Nothing published'}
+          body={db.published.length ? 'Clear the search or change the status filter.' : 'Published itineraries appear here for moderation.'} />
       ) : (
         <>
           {pubsView === 'kept' && (
@@ -590,27 +704,27 @@ function ContentTab() {
                 {readRetrying ? 'Trying…' : 'Try again'}
               </button>} />
           )}
-          <table className="compare-table" tabIndex={0} aria-label="Published itineraries">
-          <thead><tr><th>Itinerary</th><th>State</th><th>Creator</th><th className="num">Views</th><th className="num">Forks</th><th>Published</th><th>Actions</th></tr></thead>
-          <tbody>
+          <table className="compare-table adm-records" role="table" aria-label="Published itineraries">
+          <thead role="rowgroup"><tr role="row"><th role="columnheader">Itinerary</th><th role="columnheader">State</th><th role="columnheader">Creator</th><th role="columnheader" className="num">Views</th><th role="columnheader" className="num">Forks</th><th role="columnheader">Published</th><th role="columnheader">Actions</th></tr></thead>
+          <tbody role="rowgroup">
             {pubs.map(p => {
-              const creator = db.users.find(u => u.id === p.creatorId)
+              const creator = creatorNames.get(p.creatorId)
               return (
-                <tr key={p.id}>
-                  <td><a {...appLink(`/pub/${p.id}`)}>{p.title}</a><br /><span className="muted small">{visibleRoutePlaces(p.routeSummary).join(' → ')}</span></td>
+                <tr role="row" key={p.id}>
+                  <AdminCell label="Itinerary"><a {...appLink(`/pub/${p.id}`)}>{p.title}</a><br /><span className="muted small">{visibleRoutePlaces(p.routeSummary).join(' → ')}</span></AdminCell>
                   {/* #561 — live vs withdrawn, labelled not filtered: #350's
                       whole point is that the history survives, and a withdrawn
                       row is exactly the row an operator is looking for. */}
-                  <td className="small">
+                  <AdminCell label="State" className="small">
                     {p.unpublishedAt
                       ? <Chip tone="info">Unpublished {new Date(p.unpublishedAt).toLocaleDateString()}</Chip>
                       : <Chip tone="ok">Live</Chip>}
-                  </td>
-                  <td className="small">{creator?.profile.name ?? 'Not available'}</td>
-                  <td className="num">{p.views}</td>
-                  <td className="num">{p.copies}</td>
-                  <td className="small muted">{new Date(p.publishedAt).toLocaleDateString()}</td>
-                  <td>
+                  </AdminCell>
+                  <AdminCell label="Creator" className="small">{creator ?? 'Not available'}</AdminCell>
+                  <AdminCell label="Views" className="num">{p.views}</AdminCell>
+                  <AdminCell label="Forks" className="num">{p.copies}</AdminCell>
+                  <AdminCell label="Published" className="small muted">{new Date(p.publishedAt).toLocaleDateString()}</AdminCell>
+                  <AdminCell label="Actions">
                     {tripOf(p.tripId) ? (
                       p.unpublishedAt ? (
                         // #561 — an action that re-stamps an already-stamped row
@@ -627,7 +741,7 @@ function ContentTab() {
                     ) : (
                       <span className="small muted">Trip gone</span>
                     )}
-                  </td>
+                  </AdminCell>
                 </tr>
               )
             })}
@@ -676,7 +790,7 @@ function AnalyticsTab() {
   useEffect(() => {
     let live = true
     setAttr({ phase: 'loading' })
-    fetchAdminShareAttribution()
+    fetchAdminShareAttribution(ADMIN_ATTRIBUTION_DAYS)
       .then(rows => { if (live) setAttr({ phase: 'ready', rows }) })
       .catch((err: unknown) => {
         if (!live) return
@@ -741,23 +855,54 @@ function AnalyticsTab() {
     [revenue, pubTitle],
   )
   const maxBar = Math.max(1, ...growth.map(g => Math.max(g.signups, g.trips)))
-  const pct = (n: number) => `${n.toFixed(1)}%`
+  const pct = adminPercent
   // The funnel tiles, the raw totals and the growth series all come from the
   // hydrated cache, so a failed feed makes them unknown, not 0.0%. The three
   // network reads below carry their own loading and error branches.
   const feedsRead = combinedReadState(
-    ['profiles', 'trips', 'suggested itineraries'].map(s => sliceState(db.sliceReads, s)),
+    ['profiles', 'admin profiles', 'trips', 'suggested itineraries'].map(s => sliceState(db.sliceReads, s)),
   )
   const [readRetrying, setReadRetrying] = useState(false)
+  const [copyState, setCopyState] = useState<{ kind: 'idle' | 'copying' | 'copied' } | { kind: 'fallback'; text: string }>({ kind: 'idle' })
   const retryFeeds = () => {
     setReadRetrying(true)
-    void rereadTrips().finally(() => setReadRetrying(false))
+    void resumeSync().finally(() => setReadRetrying(false))
   }
   const cacheFigure = (value: string) => (
     feedsRead === 'ready' ? value : feedsRead === 'reading' ? 'Loading…' : 'Unavailable'
   )
+  const views = db.published.reduce((sum, publication) => sum + publication.views, 0)
+  const forks = db.published.reduce((sum, publication) => sum + publication.copies, 0)
+  const snapshotReady = feedsRead === 'ready' || attr.phase === 'ready'
+
+  async function copySnapshot() {
+    const text = formatAdminFunnelSnapshot({
+      capturedAt: Date.now(),
+      lifetime: feedsRead === 'ready' ? { views, forks } : null,
+      growth: feedsRead === 'ready' ? growth : null,
+      attribution: attr.phase === 'ready' ? attr.rows ?? [] : null,
+    })
+    setCopyState({ kind: 'copying' })
+    const copied = await nativeCopyText(text)
+    setCopyState(copied ? { kind: 'copied' } : { kind: 'fallback', text })
+  }
+
   return (
-    <div>
+    <div className="adm-analytics">
+      <div className="adm-section-head">
+        <h2 className="adm-card-title">Lifetime funnel activity</h2>
+        <button type="button" className="btn btn-primary adm-copy" disabled={!snapshotReady || copyState.kind === 'copying'}
+          onClick={() => void copySnapshot()}>
+          <ClipboardCopy size={16} aria-hidden /> Copy funnel snapshot
+        </button>
+      </div>
+      <span className="adm-copy-status" role="status">
+        {copyState.kind === 'copied' && 'Funnel snapshot copied.'}
+        {copyState.kind === 'fallback' && 'Clipboard unavailable. Select and copy the snapshot below.'}
+      </span>
+      {copyState.kind === 'fallback' && (
+        <textarea aria-label="Funnel snapshot" className="textarea adm-snapshot" rows={6} value={copyState.text} readOnly />
+      )}
       {feedsRead === 'failed' && (
         <StateBlock kind="failed" size="compact" title="Couldn’t load the cached figures."
           body="The reads below are unaffected. Nothing has been lost."
@@ -769,29 +914,29 @@ function AnalyticsTab() {
         <div className="stat-tile"><div className="stat-label">Accounts owning any trip</div><div className="stat-value">{cacheFigure(pct(funnel.activationPct))}</div></div>
         <div className="stat-tile"><div className="stat-label">Trips with two member IDs</div><div className="stat-value">{cacheFigure(pct(funnel.collabPct))}</div></div>
         <div className="stat-tile"><div className="stat-label">Trips published</div><div className="stat-value">{cacheFigure(pct(funnel.publishPct))}</div></div>
-        <div className="stat-tile"><div className="stat-label">Fork/view activity ratio</div><div className="stat-value">{cacheFigure(pct(funnel.viewToCopyPct))}</div></div>
+        <div className="stat-tile"><div className="stat-label">Fork/view activity ratio</div><div className="stat-value">{cacheFigure(adminForkRatio(views, forks))}</div></div>
       </div>
       <p className="hint-text adm-funnel-raw-totals">
-        Raw: {cacheFigure(String(db.published.reduce((s, p) => s + p.views, 0)))} views · {cacheFigure(String(db.published.reduce((s, p) => s + p.copies, 0)))} forks.
-        {' '}These cached lifetime figures include demo and imported trips. Membership alone does not prove a collaborative action.
+        Raw: {cacheFigure(String(views))} views · {cacheFigure(String(forks))} forks.
+        {' '}{ADMIN_LIFETIME_NOTE} Membership alone does not prove a collaborative action.
       </p>
       <Surface as="section" className="adm-section">
       <h2 className="adm-card-title">Growth: last 12 weeks</h2>
       {feedsRead === 'reading' && <StateBlock kind="loading" size="compact" title="Loading growth…" />}
       {feedsRead === 'failed' && (
-        <StateBlock kind="kept" size="compact" title="Couldn’t refresh growth." body="The bars below may be older than now."
+        <StateBlock kind="kept" size="compact" title="Couldn’t refresh growth." body="Weekly counts are unavailable."
           actions={<button type="button" className="btn btn-outline btn-sm" disabled={readRetrying} onClick={retryFeeds}>
             {readRetrying ? 'Trying…' : 'Try again'}
           </button>} />
       )}
       {feedsRead === 'ready' && (
         <>
-      <table className="compare-table" tabIndex={0} aria-label="Growth: last 12 weeks">
+      <AnalyticsTable label="Growth: last 12 weeks">
         <thead><tr><th>Week of</th><th className="num">Signups</th><th className="num">Trips</th><th>Trend</th></tr></thead>
         <tbody>
           {growth.map(g => (
             <tr key={g.week}>
-              <td className="small">{new Date(g.week).toLocaleDateString()}</td>
+              <td className="small">{adminWeekDate(g.week)}</td>
               <td className="num">{g.signups}</td>
               <td className="num">{g.trips}</td>
               <td>
@@ -804,16 +949,16 @@ function AnalyticsTab() {
             </tr>
           ))}
         </tbody>
-      </table>
+      </AnalyticsTable>
       <p className="hint-text adm-signup-trip-chart-legend">
-        Teal bar = signups, saffron = trips.
+        Weeks start on Monday (UTC). Teal shows signups. Saffron shows trips.
       </p>
         </>
       )}
       </Surface>
 
       <Surface as="section" className="adm-section">
-      <h2 className="adm-card-title">Share attribution: how readers arrived</h2>
+      <h2 className="adm-card-title">Share attribution · Last {ADMIN_ATTRIBUTION_DAYS} days</h2>
       {attr.phase === 'loading' && <p className="hint-text">Reading the funnel log…</p>}
       {attr.phase === 'error' && (
         <>
@@ -833,24 +978,23 @@ function AnalyticsTab() {
       )}
       {attr.phase === 'ready' && (attr.rows ?? []).length > 0 && (
         <>
-          <table className="compare-table" tabIndex={0} aria-label="Share attribution: how readers arrived">
+          <AnalyticsTable label="Share attribution: how readers arrived">
             <thead><tr><th>Route in</th><th className="num">Views</th><th className="num">Forks</th><th className="num">Fork/view ratio</th><th>Last seen</th></tr></thead>
             <tbody>
               {(attr.rows ?? []).map(row => (
                 <tr key={row.source}>
-                  <td>{SHARE_SOURCE_LABELS[row.source] ?? row.source}</td>
+                  <td>{adminShareSource(row.source)}</td>
                   <td className="num">{row.views}</td>
                   <td className="num">{row.forks}</td>
-                  <td className="num">{row.views === 0 ? 'Not available' : pct((row.forks / row.views) * 100)}</td>
+                  <td className="num">{adminForkRatio(row.views, row.forks)}</td>
                   <td className="small">{row.lastAt ? new Date(row.lastAt).toLocaleDateString() : 'Not available'}</td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </AnalyticsTable>
           <p className="hint-text adm-attribution-explanation">
             Route in is the link tag or the surface where a fork started. Missing tags remain unattributed.
-            {' '}Views and forks count separate publication sessions. Their ratio is not a visitor conversion rate.
-            {' '}Card forks need no publication visit. Analytics failures can also lose events. Ratios can exceed 100%.
+            {' '}{ADMIN_ATTRIBUTION_NOTE} Missing events can affect counts. Ratios can exceed 100%.
           </p>
         </>
       )}
@@ -883,7 +1027,7 @@ function AnalyticsTab() {
             <div className="stat-tile"><div className="stat-label">Creator net</div><div className="stat-value">{formatInr(books.sales.netInr)}</div></div>
             <div className="stat-tile"><div className="stat-label">Sales</div><div className="stat-value">{books.sales.rows.length}</div></div>
           </div>
-          <table className="compare-table" tabIndex={0} aria-label="Platform revenue by week">
+          <AnalyticsTable label="Platform revenue by week">
             <thead><tr><th>Week of</th><th className="num">Sales</th><th className="num">Gross</th><th className="num">Fee</th><th className="num">Net</th></tr></thead>
             <tbody>
               {books.periods.map(p => (
@@ -896,7 +1040,7 @@ function AnalyticsTab() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </AnalyticsTable>
           <p className="hint-text adm-payout-explanation">
             Weeks are the payout runs creators are told about. The fee is the 15% / 10% ladder
             charged to each of {books.creators} {books.creators === 1 ? 'creator' : 'creators'}
@@ -905,10 +1049,9 @@ function AnalyticsTab() {
             revoked, so refunded money leaves these totals.
           </p>
 
-          {/* R13: the 18px step is off the spacing ladder, so it stays inline
-              until the page gets its real pass. */}
+          {/* R13: the 18px step is off the spacing ladder. It separates the two revenue tables. */}
           <h3 className="adm-card-subtitle" style={{ marginTop: 18 }}>By publication</h3>
-          <table className="compare-table" tabIndex={0} aria-label="Revenue by publication">
+          <AnalyticsTable label="Revenue by publication">
             <thead><tr><th>Plan</th><th>Creator</th><th className="num">Sales</th><th className="num">Gross</th><th className="num">Fee</th><th className="num">Net</th></tr></thead>
             <tbody>
               {books.publications.map(p => (
@@ -922,7 +1065,7 @@ function AnalyticsTab() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </AnalyticsTable>
           <p className="hint-text adm-payout-explanation">
             The same rows as the weekly table, grouped by plan instead of by date, and they add up
             to the tiles above. Each fee is its own sale's slice of that creator's ladder, not a
@@ -954,14 +1097,14 @@ function AnalyticsTab() {
             <div className="stat-tile"><div className="stat-label">Submit/start event ratio</div><div className="stat-value">{cfStats.counts.started ? pct(cfStats.conversionPct) : 'Not available'}</div></div>
             <div className="stat-tile"><div className="stat-label">Drafts resumed</div><div className="stat-value">{cfStats.counts.draft_resumed}</div></div>
           </div>
-          <table className="compare-table" tabIndex={0} aria-label="Create funnel events, last 30 days">
+          <AnalyticsTable label="Create funnel events, last 30 days">
             <thead><tr><th>Event</th><th className="num">Count</th></tr></thead>
             <tbody>
               {(Object.entries(cfStats.counts) as [string, number][]).filter(([, n]) => n > 0).map(([ev, n]) => (
                 <tr key={ev}><td className="small">{ev === 'moment_invite_sent' ? 'Share destination opened' : ev}</td><td className="num">{n}</td></tr>
               ))}
             </tbody>
-          </table>
+          </AnalyticsTable>
           <p className="hint-text adm-cancellation-funnel-explanation">
             Top abandonment stage: {cfStats.topAbandonStage ?? 'Not available'}.
             {cfStats.templates.length > 0 && ` Template picks: ${cfStats.templates.slice(0, 5).map(t => `${t.templateId} (${t.picks})`).join(', ')}.`}
@@ -979,9 +1122,31 @@ function AnalyticsTab() {
 
 function AuditTab() {
   const audit = useAdminAudit()
-  const auditFailed = useAdminAuditFailed()
   const db = useDb()
-  const actorName = (id: string) => db.users.find(u => u.id === id)?.profile.name ?? id.slice(0, 8)
+  const auditRead = sliceState(db.sliceReads, 'audit')
+  const auditFailed = useAdminAuditFailed() || auditRead === 'failed'
+  const [q, setQ] = useState('')
+  const [sort, setSort] = useState<Choice<typeof auditSorts>>('newest')
+  const [refreshing, setRefreshing] = useState(false)
+  const users = useMemo(() => new Map(db.users.map(user => [user.id, user.profile.name])), [db.users])
+  const actorName = (id: string) => users.get(id) ?? id.slice(0, 8)
+  const rows = useMemo(() => {
+    const needle = q.trim().toLowerCase()
+    return audit
+      .filter(row => {
+        const target = row.targetType === 'user' && row.targetId ? users.get(row.targetId) : ''
+        return !needle || [row.action, row.actorId, users.get(row.actorId), row.targetType, row.targetId, target]
+          .some(value => value?.toLowerCase().includes(needle))
+      })
+      .sort((a, b) => {
+        if (sort === 'action') return compareAdminNames(a.action, b.action) || b.at - a.at
+        return sort === 'oldest' ? a.at - b.at : b.at - a.at
+      })
+  }, [audit, q, sort, users])
+  const refreshAudit = () => {
+    setRefreshing(true)
+    void refreshAdminAuditNow().finally(() => setRefreshing(false))
+  }
   // #367: focus-poll — the realtime channel carries live rows, but a socket
   // gap (laptop sleep) is replayed for trips only, so returning to the tab
   // re-reads. A failed read surfaces a Retry instead of the friendly empty
@@ -993,7 +1158,17 @@ function AuditTab() {
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [])
   return (
-    <div>
+    <div className="adm-operation">
+      <h2 className="adm-card-title">Audit log</h2>
+      <div className="adm-list-toolbar">
+        <input className="input adm-list-search" type="search" value={q} onChange={e => setQ(e.target.value)}
+          placeholder="Action, actor, or target" aria-label="Search audit log" />
+        <AdminListSelect label="Sort by" name="Sort audit log" value={sort} options={auditSorts} onChange={setSort} />
+        <button type="button" className="btn btn-outline" disabled={refreshing} onClick={refreshAudit}>
+          {refreshing ? 'Refreshing…' : 'Refresh log'}
+        </button>
+      </div>
+      {audit.length > 0 && <p className="adm-list-count" role="status">{rows.length} of {audit.length} recent actions</p>}
       {auditFailed && (
         <div className="warn-item sev-mid adm-audit-failure-notice" role="status" >
           <span className="warn-icon"><ShieldAlert size={13} aria-hidden /></span>
@@ -1001,26 +1176,29 @@ function AuditTab() {
             <div className="warn-title">The audit log couldn't be read.</div>
             <div className="warn-fix">Rows shown below may be out of date. Nothing was lost.</div>
           </div>
-          <button type="button" className="btn btn-outline" onClick={() => void refreshAdminAuditNow()}>Retry</button>
+          <button type="button" className="btn btn-outline" disabled={refreshing} onClick={refreshAudit}>Retry</button>
         </div>
       )}
       {/* #367: an empty log and a broken read must not render identically. Over
           a failure the notice above is the answer; "no admin actions yet" would
           say the console is clean when it simply could not be read. */}
-      {audit.length === 0 && !auditFailed ? (
-        <EmptyState icon={<ShieldAlert size={38} aria-hidden />} title="No admin actions yet"
-          body="Every disable, visibility flip, removal, unpublish and delete lands here with who did it and when." />
-      ) : audit.length > 0 ? (
-        <table className="compare-table" tabIndex={0} aria-label="Audit log">
-          <thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Target</th><th>Detail</th></tr></thead>
-          <tbody>
-            {audit.map(e => (
-              <tr key={e.id}>
-                <td className="small muted">{new Date(e.at).toLocaleString()}</td>
-                <td className="small">{actorName(e.actorId)}</td>
-                <td><Chip tone="info">{e.action}</Chip></td>
-                <td className="small muted">{e.targetType ?? 'Not available'}{e.targetId ? ` · ${e.targetId.slice(0, 8)}` : ''}</td>
-                <td className="small muted">{formatAuditDetail(e.detail)}</td>
+      {audit.length === 0 && auditRead === 'reading' && !auditFailed ? (
+        <StateBlock kind="loading" size="compact" title="Loading the audit log…" />
+      ) : rows.length === 0 && (!auditFailed || audit.length > 0) ? (
+        <EmptyState icon={<ShieldAlert size={38} aria-hidden />} title={audit.length ? 'No matching actions' : 'No admin actions yet'}
+          body={audit.length ? 'Clear the search to see the recent log.'
+            : 'Every disable, visibility flip, removal, unpublish and delete lands here with who did it and when.'} />
+      ) : rows.length > 0 ? (
+        <table className="compare-table adm-records" role="table" aria-label="Audit log">
+          <thead role="rowgroup"><tr role="row"><th role="columnheader">When</th><th role="columnheader">Actor</th><th role="columnheader">Action</th><th role="columnheader">Target</th><th role="columnheader">Detail</th></tr></thead>
+          <tbody role="rowgroup">
+            {rows.map(e => (
+              <tr role="row" key={e.id}>
+                <AdminCell label="When" className="small muted">{new Date(e.at).toLocaleString()}</AdminCell>
+                <AdminCell label="Actor" className="small">{actorName(e.actorId)}</AdminCell>
+                <AdminCell label="Action"><Chip tone="info">{e.action}</Chip></AdminCell>
+                <AdminCell label="Target" className="small muted">{e.targetType ?? 'Not available'}{e.targetId ? ` · ${e.targetId.slice(0, 8)}` : ''}</AdminCell>
+                <AdminCell label="Detail" className="small muted">{formatAuditDetail(e.detail)}</AdminCell>
               </tr>
             ))}
           </tbody>
@@ -1040,9 +1218,3 @@ function formatAuditDetail(detail: Record<string, unknown>): string {
   }
   return parts.join(' · ') || 'Not available'
 }
-
-
-
-
-
-

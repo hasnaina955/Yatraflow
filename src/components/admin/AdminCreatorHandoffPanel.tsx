@@ -8,6 +8,8 @@ import { claimError, record } from '../../lib/creatorClaim'
 import { Surface } from '../page/Surface'
 import { StateBlock } from '../page/StateBlock'
 import { Chip, ConfirmDialog, Field } from '../ui'
+import { AdminListSelect } from './AdminListSelect'
+import { compareAdminNames } from '../../lib/adminDirectory'
 
 const API = '/api/admin-creator-claims'
 
@@ -55,6 +57,9 @@ function rowStatus(row: ClaimRow): ClaimRow['status'] {
   return row.status
 }
 
+const claimSorts = [['recent', 'Newest first'], ['expiry', 'Expires first'], ['name', 'Name A–Z']] as const
+const claimFilters = [['all', 'All invitations'], ['unclaimed', 'Unclaimed'], ['claimed', 'Claimed'], ['revoked', 'Revoked'], ['expired', 'Expired']] as const
+
 export function AdminCreatorHandoffPanel() {
   const [name, setName] = useState('')
   const [avatarUrl, setAvatarUrl] = useState('')
@@ -73,6 +78,8 @@ export function AdminCreatorHandoffPanel() {
   const inFlight = useRef(false)
   const [list, setList] = useState<{ kind: 'loading' | 'failed' } | { kind: 'ready'; rows: ClaimRow[] }>({ kind: 'loading' })
   const [listRetry, setListRetry] = useState(0)
+  const [sort, setSort] = useState<(typeof claimSorts)[number][0]>('recent')
+  const [filter, setFilter] = useState<(typeof claimFilters)[number][0]>('all')
   const [revoke, setRevoke] = useState<ClaimRow | null>(null)
   const [revoking, setRevoking] = useState(false)
   const [listError, setListError] = useState<string | null>(null)
@@ -171,6 +178,14 @@ export function AdminCreatorHandoffPanel() {
     }
   }
 
+  const rows = list.kind === 'ready' ? list.rows
+    .filter(row => filter === 'all' || rowStatus(row) === filter)
+    .sort((a, b) => {
+      const expiry = Date.parse(a.expires_at) - Date.parse(b.expires_at)
+      if (sort === 'name') return compareAdminNames(a.target_name, b.target_name)
+      return sort === 'expiry' ? expiry : 0
+    }) : []
+
   return <div className="claim-stack">
     <Surface className="adm-section claim-stack">
       <h2 className="adm-card-title">Create a creator invitation</h2>
@@ -223,11 +238,18 @@ export function AdminCreatorHandoffPanel() {
       {listError && <p className="err-text" role="alert">{listError}</p>}
       {list.kind === 'loading' && <StateBlock kind="loading" size="compact" title="Loading invitations" />}
       {list.kind === 'failed' && <StateBlock kind="failed" size="compact" title="We could not load invitations" actions={<button className="btn btn-outline" onClick={refreshList}>Try again</button>} />}
-      {list.kind === 'ready' && (list.rows.length ? list.rows.map(row => <div key={row.id} className="claim-card claim-list-row">
+      {list.kind === 'ready' && list.rows.length > 0 && (
+        <div className="adm-list-toolbar">
+          <AdminListSelect label="Status" name="Filter creator invitations" value={filter} options={claimFilters} onChange={setFilter} />
+          <AdminListSelect label="Sort by" name="Sort creator invitations" value={sort} options={claimSorts} onChange={setSort} />
+          <p className="adm-list-count" role="status">{rows.length} of {list.rows.length} invitations</p>
+        </div>
+      )}
+      {list.kind === 'ready' && (rows.length ? rows.map(row => <div key={row.id} className="claim-card claim-list-row">
         <div><strong>{row.target_name}</strong><p className="muted">Expires {new Date(row.expires_at).toLocaleDateString()}</p></div>
         <Chip tone={rowStatus(row) === 'claimed' ? 'ok' : undefined}>{rowStatus(row)}</Chip>
         {row.status === 'unclaimed' && <button className="btn btn-outline btn-sm" disabled={revoking} onClick={() => setRevoke(row)}>Revoke</button>}
-      </div>) : <StateBlock kind="empty" size="compact" title="No invitations yet" />)}
+      </div>) : <StateBlock kind="empty" size="compact" title={list.rows.length ? "No invitations match" : "No invitations yet"} />)}
     </Surface>
     <ConfirmDialog open={revoke !== null} title="Revoke this invitation?" body="This deletes the unclaimed trips and disables the link. You cannot undo this." danger
       confirmLabel="Revoke invitation" onClose={() => setRevoke(null)} onConfirm={() => { if (revoke) void revokeClaim(revoke.id) }} />

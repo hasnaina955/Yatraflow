@@ -102,7 +102,7 @@
   <header class="top"><a href="https://www.yatraflow.in/"><svg width="24" height="24" viewBox="4.25 5.5 55.5 56.5" aria-hidden="true" focusable="false"><path d="M15 6C15 26 32 24 32 40" fill="none" stroke="#0B6B63" stroke-width="11"/><path d="M49 6C49 26 32 24 32 40V46" fill="none" stroke="#0D8D82" stroke-width="11"/><circle cx="32" cy="56" r="5.5" fill="#F59E2D"/></svg>YatraFlow</a><nav><a href="/trip-cost-calculators/">All calculators</a><a href="#how">How it works</a><a href="/">Open app</a></nav></header>
   <main>
     <div class="page-header">
-      <div class="header-copy"><div class="header-chips"><p class="season">Peak November–February</p><span class="free-chip">Free, no signup</span></div><h1>Rajasthan trip cost calculator</h1><p class="lead">Estimate your Rajasthan trip costs per person and for your group.</p><p class="fresh">Prices checked November 2026. Planning estimate, not a quote.</p></div>
+      <div class="header-copy"><div class="header-chips"><p class="season">Peak November–February</p><span class="free-chip">Free, no signup</span></div><h1>Rajasthan trip cost calculator</h1><p class="lead">Jaipur to Jodhpur to Jaisalmer to Udaipur is a lot of driving and a lot of ticket windows. Pick how you travel and where you sleep and see what a Rajasthan circuit costs in rupees, per person and for the whole group.</p><p class="fresh">Prices checked November 2026. Planning estimate, not a quote.</p></div>
       <div class="destination-art"><img src="/art/dest-jaipur-v2.webp" alt=""></div>
     </div>
     <div class="layout">
@@ -132,11 +132,6 @@
             <label class="card-opt"><input type="radio" name="route" value="desert-4"><span class="body"><b>Desert loop</b><span class="meta">Jaipur–Jodhpur–Jaisalmer · 4 days</span></span></label>
             <label class="card-opt"><input type="radio" name="route" value="custom"><span class="body"><b>Custom</b><span class="meta">Your km, your days</span></span></label>
         </div><p class="hint" id="routeHint">The classic winter loop across the four cities, about 1,500 km with the local sightseeing drives.</p>
-            <div class="field" id="kmField">
-              <label for="km">Distance, km</label>
-              <input type="number" id="km" inputmode="numeric" min="0" step="50" value="1500" placeholder="1500" aria-describedby="m-km">
-              <p class="msg" id="m-km" hidden></p>
-            </div>
         </fieldset>
         <div class="choices">        <fieldset>
           <legend>Getting around</legend>
@@ -172,6 +167,11 @@
           <p class="hint">One night at Sam or Khuri with dinner, music and a camel ride. Fewer nights in a haveli, one in the dunes.</p>
         </fieldset>
         <details class="rates" id="rates"><summary>Adjust prices and rates<span class="edited" id="edited" hidden>(edited)</span></summary>
+            <div class="field" id="kmField">
+              <label for="km">Distance, km</label>
+              <input type="number" id="km" inputmode="numeric" min="0" step="50" value="1500" placeholder="1500" aria-describedby="m-km">
+              <p class="msg" id="m-km" hidden></p>
+            </div>
           <fieldset id="fuelField">
             <legend>Fuel and distance <a class="tag asm" href="#src-assume">assumption</a></legend>
             <div class="row">
@@ -334,7 +334,7 @@
       </form>
       <section class="panel result summary" id="summary" aria-label="Estimate at a glance">
         <div class="result-head"><span class="result-label">Cost per person</span>
-        <div class="break-toggle seg" data-seg style="--n:2;--i:0"><span class="glider" aria-hidden="true"></span><label class="opt"><input type="radio" name="view" value="person" checked><span>Per person</span></label><label class="opt"><input type="radio" name="view" value="group"><span>Group</span></label></div>
+        <div class="break-toggle seg" role="radiogroup" aria-label="Cost view" data-seg style="--n:2;--i:0"><span class="glider" aria-hidden="true"></span><label class="opt"><input type="radio" name="view" value="person" checked><span>Per person</span></label><label class="opt"><input type="radio" name="view" value="group"><span>Group</span></label></div>
         </div>
         <div data-hero><!--gen:hero-->
 <p class="who">Per person</p><p class="big"><span class="amt">₹15,100</span> – <span class="amt">₹25,100</span></p><p class="group"><span class="amt">₹60,300</span> – <span class="amt">₹1,00,300</span> for 4 people</p>

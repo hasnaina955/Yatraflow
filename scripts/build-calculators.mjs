@@ -379,7 +379,7 @@ export function renderCalculator(dest, bySlug, estimates) {
     .replace(/\{\{title\}\}/g, esc(dest.title))
     .replace(/\{\{slug\}\}/g, dest.slug)
     .replace(/\{\{h1\}\}/g, esc(dest.h1))
-    .replace(/\{\{lead\}\}/g, `Estimate your ${esc(dest.dest)} trip costs per person and for your group.`)
+    .replace(/\{\{lead\}\}/g, esc(dest.lead))
     .replace(/\{\{art\}\}/g, ({ goa: '/art/dest-goa-v2.webp', rajasthan: '/art/dest-jaipur-v2.webp', meghalaya: '/art/dest-cherrapunji-v2.webp', ladakh: '/art/dest-leh-v2.webp' })[dest.key])
     .replace(/\{\{season\}\}/g, esc(dest.season))
     .replace(/\{\{pricesChecked\}\}/g, esc(dest.pricesChecked))

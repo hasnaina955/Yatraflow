@@ -64,22 +64,22 @@
         <fieldset class="route-field"><legend>Route</legend><div class="routes">
 {{routes}}
         </div><p class="hint" id="routeHint">{{routeHint}}</p>
-            <div class="field" id="kmField">
-              <label for="km">{{fuelLabel}}</label>
-              <input type="number" id="km" inputmode="numeric" min="0" step="50" value="{{kmValue}}" placeholder="{{kmPlaceholder}}" aria-describedby="m-km">
-              <p class="msg" id="m-km" hidden></p>
-            </div>
         </fieldset>
         <div class="choices">{{groups}}
 {{tiers}}</div>
 {{optionals}}
         <details class="rates" id="rates"><summary>Adjust prices and rates<span class="edited" id="edited" hidden>(edited)</span></summary>
+            <div class="field" id="kmField">
+              <label for="km">{{fuelLabel}}</label>
+              <input type="number" id="km" inputmode="numeric" min="0" step="50" value="{{kmValue}}" placeholder="{{kmPlaceholder}}" aria-describedby="m-km">
+              <p class="msg" id="m-km" hidden></p>
+            </div>
 {{rates}}
         </details>
       </form>
       <section class="panel result summary" id="summary" aria-label="Estimate at a glance">
         <div class="result-head"><span class="result-label">Cost per person</span>
-        <div class="break-toggle seg" data-seg style="--n:2;--i:0"><span class="glider" aria-hidden="true"></span><label class="opt"><input type="radio" name="view" value="person" checked><span>Per person</span></label><label class="opt"><input type="radio" name="view" value="group"><span>Group</span></label></div>
+        <div class="break-toggle seg" role="radiogroup" aria-label="Cost view" data-seg style="--n:2;--i:0"><span class="glider" aria-hidden="true"></span><label class="opt"><input type="radio" name="view" value="person" checked><span>Per person</span></label><label class="opt"><input type="radio" name="view" value="group"><span>Group</span></label></div>
         </div>
         <div data-hero><!--gen:hero-->
 {{hero}}

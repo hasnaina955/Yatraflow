@@ -289,6 +289,7 @@ for (const button of document.querySelectorAll('.copy')) button.addEventListener
     const field = document.createElement('textarea'); field.value = url; document.body.append(field); field.select(); const ok = document.execCommand('copy'); field.remove(); if (!ok) return
   }
   const original = button.innerHTML
+  $('status').textContent = 'Link copied'
   button.textContent = 'Copied'; flash(button); setTimeout(() => { button.innerHTML = original }, 2000)
 })
 

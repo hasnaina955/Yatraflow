@@ -508,6 +508,10 @@ describe('calculator pages', () => {
     const html = committed(dest.slug)
     expect(html).toContain('aria-label="Decrease days"')
     expect(html).toContain('Copy link')
+    expect(html).toContain('role="radiogroup" aria-label="Cost view"')
+    expect(html.indexOf('id="kmField"')).toBeGreaterThan(html.indexOf('id="rates"'))
+    const escapedLead = dest.lead.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+    expect(html).toContain(`<p class="lead">${escapedLead}</p>`)
     // Only the JSON config and the module import; no inline behaviour.
     const scripts = [...html.matchAll(/<script([^>]*)>/g)].map((m) => m[1])
     for (const attrs of scripts) {

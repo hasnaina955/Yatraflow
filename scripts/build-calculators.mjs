@@ -55,7 +55,7 @@ function unitsFieldHTML(dest, input) {
   return (
     `            <div class="field">\n` +
     `              <label for="units">${esc(dest.units.label)}</label>\n` +
-    `              <input type="number" id="units" inputmode="numeric" min="${dest.units.min ?? 0}" step="1" value="${input.units}" aria-describedby="m-units">\n` +
+    `              <div class="stepper"><button type="button" data-step="units" data-delta="-1" aria-label="Decrease ${esc(dest.units.label)}">−</button><input type="number" id="units" inputmode="numeric" min="${dest.units.min ?? 0}" step="1" value="${input.units}" aria-describedby="m-units"><button type="button" data-step="units" data-delta="1" aria-label="Increase ${esc(dest.units.label)}">+</button></div>\n` +
     `              <p class="msg" id="m-units" hidden></p>\n` +
     `            </div>`
   )
@@ -330,7 +330,7 @@ export function runtimeConfig(dest) {
     fuel: dest.fuel,
     units: dest.units ? { label: dest.units.label, param: dest.units.param, default: dest.units.default } : null,
     routes: Object.fromEntries(
-      Object.entries(dest.routes).map(([k, r]) => [k, { days: r.days, km: r.km, kmHigh: r.kmHigh, note: r.note }]),
+      Object.entries(dest.routes).map(([k, r]) => [k, { label: r.label, days: r.days, km: r.km, kmHigh: r.kmHigh, note: r.note }]),
     ),
     // `param`/`token` ride along: the browser serialises and parses the address
     // bar through this config, so a dropped param means a shared link silently
@@ -380,6 +380,7 @@ export function renderCalculator(dest, bySlug, estimates) {
     .replace(/\{\{slug\}\}/g, dest.slug)
     .replace(/\{\{h1\}\}/g, esc(dest.h1))
     .replace(/\{\{lead\}\}/g, esc(dest.lead))
+    .replace(/\{\{art\}\}/g, ({ goa: '/art/dest-goa-v2.webp', rajasthan: '/art/dest-jaipur-v2.webp', meghalaya: '/art/dest-cherrapunji-v2.webp', ladakh: '/art/dest-leh-v2.webp' })[dest.key])
     .replace(/\{\{season\}\}/g, esc(dest.season))
     .replace(/\{\{pricesChecked\}\}/g, esc(dest.pricesChecked))
     .replace(/\{\{description\}\}/g, esc(dest.description))
@@ -431,7 +432,7 @@ export function renderHub(dests, estimates) {
   const cards = dests
     .map(
       (d) =>
-        `      <li><a class="hub-card" href="/${d.slug}/"><b>${esc(d.dest)}</b>` +
+        `      <li><a class="hub-card" href="/${d.slug}/"><img src="${({ goa: "/art/dest-goa-v2.webp", rajasthan: "/art/dest-jaipur-v2.webp", meghalaya: "/art/dest-cherrapunji-v2.webp", ladakh: "/art/dest-leh-v2.webp" })[d.key]}" alt=""><b>${esc(d.dest)}</b>` +
         `<p>${esc(d.hubBlurb)}</p>` +
         `<p class="est">${esc(estimates[d.slug])}<span>per person, default trip · ${esc(d.season)}</span></p></a></li>`,
     )
@@ -476,7 +477,7 @@ ${renderJsonLd({
 </head>
 <body>
 <div class="wrap">
-  <header class="top"><a href="${ORIGIN}/"><svg width="24" height="24" viewBox="4.25 5.5 55.5 56.5" aria-hidden="true" focusable="false"><path d="M15 6C15 26 32 24 32 40" fill="none" stroke="#0B6B63" stroke-width="11"/><path d="M49 6C49 26 32 24 32 40V46" fill="none" stroke="#0D8D82" stroke-width="11"/><circle cx="32" cy="56" r="5.5" fill="#F59E2D"/></svg>YatraFlow</a></header>
+  <header class="top"><a href="${ORIGIN}/"><svg width="24" height="24" viewBox="4.25 5.5 55.5 56.5" aria-hidden="true" focusable="false"><path d="M15 6C15 26 32 24 32 40" fill="none" stroke="#0B6B63" stroke-width="11"/><path d="M49 6C49 26 32 24 32 40V46" fill="none" stroke="#0D8D82" stroke-width="11"/><circle cx="32" cy="56" r="5.5" fill="#F59E2D"/></svg>YatraFlow</a><nav><a href="/trip-cost-calculators/">All calculators</a><a href="#how">How it works</a><a href="/">Open app</a></nav></header>
   <main>
     <h1>India trip cost calculators</h1>
     <p class="lead">Calculators for the trips Indian groups actually plan right now. Each one prices the transport, the stays, the food and the fees for your own dates and group size, shows a low to high range, and needs no signup.</p>
@@ -484,7 +485,8 @@ ${renderJsonLd({
     <ul class="hub-list">
 ${cards}
     </ul>
-    <section class="below">
+    <section class="below"><h2>Planning somewhere else?</h2><a class="cta" href="/new">Start planning free</a></section>
+    <section class="below" id="how">
       <h2>Why the range, not one number</h2>
       <p class="lead" style="max-width:66ch">One number would pretend to know things nobody knows yet: what your room actually costs in the week you travel, what the pump price is that month, and how far you really drive. Each calculator uses the cheaper figure for every line at the low end and the dearer one at the high end, so your real spend has a good chance of landing between them. Every line is editable, and every page's link keeps your numbers so you can send it to the group.</p>
       <p class="lead" style="max-width:66ch">When the group is ready, each calculator hands your route, days, party size and budget straight into a YatraFlow plan, so nobody retypes anything.</p>

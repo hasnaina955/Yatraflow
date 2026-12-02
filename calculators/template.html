@@ -34,74 +34,63 @@
 </head>
 <body>
 <div class="wrap">
-  <header class="top"><a href="https://www.yatraflow.in/"><svg width="24" height="24" viewBox="4.25 5.5 55.5 56.5" aria-hidden="true" focusable="false"><path d="M15 6C15 26 32 24 32 40" fill="none" stroke="#0B6B63" stroke-width="11"/><path d="M49 6C49 26 32 24 32 40V46" fill="none" stroke="#0D8D82" stroke-width="11"/><circle cx="32" cy="56" r="5.5" fill="#F59E2D"/></svg>YatraFlow</a></header>
+  <header class="top"><a href="https://www.yatraflow.in/"><svg width="24" height="24" viewBox="4.25 5.5 55.5 56.5" aria-hidden="true" focusable="false"><path d="M15 6C15 26 32 24 32 40" fill="none" stroke="#0B6B63" stroke-width="11"/><path d="M49 6C49 26 32 24 32 40V46" fill="none" stroke="#0D8D82" stroke-width="11"/><circle cx="32" cy="56" r="5.5" fill="#F59E2D"/></svg>YatraFlow</a><nav><a href="/trip-cost-calculators/">All calculators</a><a href="#how">How it works</a><a href="/">Open app</a></nav></header>
   <main>
-    <h1>{{h1}}</h1>
-    <p class="lead">{{lead}}</p>
-    <p class="season">{{season}}</p>
-    <p class="fresh">Prices checked {{pricesChecked}}. Planning estimate, not a quote.</p>{{quick}}
-
-    <section class="panel summary" id="summary" aria-label="Estimate at a glance">
-      <div data-hero><!--gen:hero-->
-{{hero}}
-<!--/gen:hero--></div>
-      <a class="jump" href="#result">See the breakdown</a>
-    </section>
-
+    <div class="page-header">
+      <div class="header-copy"><div class="header-chips"><p class="season">{{season}}</p><span class="free-chip">Free, no signup</span></div><h1>{{h1}}</h1><p class="lead">{{lead}}</p><p class="fresh">Prices checked {{pricesChecked}}. Planning estimate, not a quote.</p></div>
+      <div class="destination-art"><img src="{{art}}" alt=""></div>
+    </div>
     <div class="layout">
       <form class="panel" id="calc" autocomplete="off" onsubmit="return false">
-        <fieldset>
-          <legend>Route</legend>
-          <div class="routes">
+        <div class="counts">
+            <div class="field">
+              <label for="days">Days</label>
+              <div class="stepper"><button type="button" data-step="days" data-delta="-1" aria-label="Decrease days">−</button><input type="number" id="days" inputmode="numeric" min="1" step="1" value="{{days}}" aria-describedby="m-days"><button type="button" data-step="days" data-delta="1" aria-label="Increase days">+</button></div>
+              <p class="msg" id="m-days" hidden></p>
+            </div>
+            <div class="field">
+              <label for="nights">Nights</label>
+              <div class="stepper"><button type="button" data-step="nights" data-delta="-1" aria-label="Decrease nights">−</button><input type="number" id="nights" inputmode="numeric" min="0" step="1" value="{{nights}}" aria-describedby="m-nights"><button type="button" data-step="nights" data-delta="1" aria-label="Increase nights">+</button></div>
+              <p class="msg" id="m-nights" hidden></p>
+            </div>
+            <div class="field">
+              <label for="people">People</label>
+              <div class="stepper"><button type="button" data-step="people" data-delta="-1" aria-label="Decrease people">−</button><input type="number" id="people" inputmode="numeric" min="1" step="1" value="{{people}}" aria-describedby="m-people"><button type="button" data-step="people" data-delta="1" aria-label="Increase people">+</button></div>
+              <p class="msg" id="m-people" hidden></p>
+            </div>
+{{unitsField}}
+        </div>
+        <p class="note" id="peopleNote" hidden></p>
+        <fieldset class="route-field"><legend>Route</legend><div class="routes">
 {{routes}}
-          </div>
-          <p class="hint" id="routeHint">{{routeHint}}</p>
-          <div class="row three" id="routeRow">
+        </div><p class="hint" id="routeHint">{{routeHint}}</p>
+        </fieldset>
+        <div class="choices">{{groups}}
+{{tiers}}</div>
+{{optionals}}
+        <details class="rates" id="rates"><summary>Adjust prices and rates<span class="edited" id="edited" hidden>(edited)</span></summary>
             <div class="field" id="kmField">
               <label for="km">{{fuelLabel}}</label>
               <input type="number" id="km" inputmode="numeric" min="0" step="50" value="{{kmValue}}" placeholder="{{kmPlaceholder}}" aria-describedby="m-km">
               <p class="msg" id="m-km" hidden></p>
             </div>
-            <div class="field">
-              <label for="days">Days</label>
-              <input type="number" id="days" inputmode="numeric" min="1" step="1" value="{{days}}" aria-describedby="m-days">
-              <p class="msg" id="m-days" hidden></p>
-            </div>
-            <div class="field">
-              <label for="nights">Nights</label>
-              <input type="number" id="nights" inputmode="numeric" min="0" step="1" value="{{nights}}" aria-describedby="m-nights">
-              <p class="msg" id="m-nights" hidden></p>
-            </div>
-          </div>
-        </fieldset>
-
-        <fieldset>
-          <legend>Group</legend>
-          <div class="row">
-            <div class="field">
-              <label for="people">People</label>
-              <input type="number" id="people" inputmode="numeric" min="1" step="1" value="{{people}}" aria-describedby="m-people">
-              <p class="msg" id="m-people" hidden></p>
-            </div>
-{{unitsField}}
-          </div>
-          <p class="note" id="peopleNote" hidden></p>
-        </fieldset>
-{{groups}}
-{{tiers}}
-{{optionals}}
-        <details class="rates" id="rates">
-          <summary>Adjust prices and rates<span class="edited" id="edited" hidden>(edited)</span></summary>
 {{rates}}
         </details>
       </form>
-
-      <section class="panel result" id="result" aria-labelledby="resultTitle">
-        <h2 id="resultTitle">Your estimate</h2>
+      <section class="panel result summary" id="summary" aria-label="Estimate at a glance">
+        <div class="result-head"><span class="result-label">Cost per person</span>
+        <div class="break-toggle seg" role="radiogroup" aria-label="Cost view" data-seg style="--n:2;--i:0"><span class="glider" aria-hidden="true"></span><label class="opt"><input type="radio" name="view" value="person" checked><span>Per person</span></label><label class="opt"><input type="radio" name="view" value="group"><span>Group</span></label></div>
+        </div>
         <div data-hero><!--gen:hero-->
 {{hero}}
 <!--/gen:hero--></div>
+        <p class="result-meta" id="resultMeta"></p>
         <p class="note warn" id="fuelNote" hidden>Fuel is not counted yet. Enter a mileage to add it.</p>
+        <div class="actions">
+          <a class="cta" data-cta href="{{ctaHref}}">Plan this trip with your group <span aria-hidden="true">→</span></a>
+          <a class="share" data-wa href="{{waHref}}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M12.04 2C6.6 2 2.2 6.4 2.2 11.84a9.78 9.78 0 0 0 1.34 4.94L2 22l5.36-1.4a9.9 9.9 0 0 0 4.68 1.19h.01c5.43 0 9.84-4.4 9.84-9.84S17.47 2 12.04 2Zm0 17.97a8.2 8.2 0 0 1-4.16-1.14l-.3-.18-3.09.81.83-3.02-.19-.31a8.13 8.13 0 0 1-1.25-4.3c0-4.5 3.67-8.16 8.17-8.16a8.16 8.16 0 0 1 0 16.3Zm4.48-6.11c-.25-.12-1.46-.72-1.68-.8-.23-.09-.39-.13-.55.12-.16.25-.63.8-.78.96-.14.16-.29.18-.53.06-.25-.12-1.04-.38-1.98-1.22-.73-.65-1.22-1.46-1.36-1.7-.15-.25-.02-.38.11-.5.11-.11.25-.29.37-.44.12-.14.16-.25.25-.41.08-.16.04-.31-.02-.43-.06-.12-.55-1.33-.76-1.82-.2-.48-.4-.41-.55-.42h-.47c-.16 0-.41.06-.63.31-.21.25-.82.8-.82 1.96s.84 2.27.96 2.43c.12.16 1.65 2.52 4 3.53.56.24 1 .38 1.34.49.56.18 1.07.15 1.48.09.45-.07 1.46-.6 1.67-1.18.21-.58.21-1.07.15-1.18-.06-.1-.22-.16-.47-.28Z"/></svg>WhatsApp</a>
+          <button class="share copy" type="button">Copy link</button>
+        </div>
         <ul class="break" id="breakdown">
 <!--gen:breakdown-->
 {{breakdown}}
@@ -109,15 +98,12 @@
         </ul>
         <p class="legend"><b>Solid bar</b> is the low figure. <b>Striped bar</b> is the extra up to the high figure.</p>
         <p class="honest">These are planning estimates built from the sources and assumptions listed below. They are not quotes. Amounts are rounded to the nearest ₹100.</p>
-        <div class="actions">
-          <a class="cta" id="cta" href="{{ctaHref}}">Plan this trip with your group</a>
-          <a class="share" id="wa" href="{{waHref}}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M12.04 2C6.6 2 2.2 6.4 2.2 11.84a9.78 9.78 0 0 0 1.34 4.94L2 22l5.36-1.4a9.9 9.9 0 0 0 4.68 1.19h.01c5.43 0 9.84-4.4 9.84-9.84S17.47 2 12.04 2Zm0 17.97a8.2 8.2 0 0 1-4.16-1.14l-.3-.18-3.09.81.83-3.02-.19-.31a8.13 8.13 0 0 1-1.25-4.3c0-4.5 3.67-8.16 8.17-8.16a8.16 8.16 0 0 1 0 16.3Zm4.48-6.11c-.25-.12-1.46-.72-1.68-.8-.23-.09-.39-.13-.55.12-.16.25-.63.8-.78.96-.14.16-.29.18-.53.06-.25-.12-1.04-.38-1.98-1.22-.73-.65-1.22-1.46-1.36-1.7-.15-.25-.02-.38.11-.5.11-.11.25-.29.37-.44.12-.14.16-.25.25-.41.08-.16.04-.31-.02-.43-.06-.12-.55-1.33-.76-1.82-.2-.48-.4-.41-.55-.42h-.47c-.16 0-.41.06-.63.31-.21.25-.82.8-.82 1.96s.84 2.27.96 2.43c.12.16 1.65 2.52 4 3.53.56.24 1 .38 1.34.49.56.18 1.07.15 1.48.09.45-.07 1.46-.6 1.67-1.18.21-.58.21-1.07.15-1.18-.06-.1-.22-.16-.47-.28Z"/></svg>Share estimate on WhatsApp</a>
-        </div>
-        <p class="keeps">This page's link keeps your numbers, so you can copy it from the address bar. Everything here needs no signup.</p>
       </section>
+    <section class="below teaser" id="how"><p class="teaser-eyebrow">What you get in YatraFlow</p><h2>Plan Indian trips together — not in a chaotic group chat.</h2><p>Every stop, hour and rupee in one plan your group can actually follow.</p><a href="/">How it works</a><div class="teaser-tiles"><article><h3>Shared plan</h3><p>Days, stops, drive times and a budget in one place.</p></article><article><h3>Timed decisions</h3><p>A vote closes at a set time. Late votes are refused.</p></article><article><h3>Map checks</h3><p>Four lenses check the route: Drive, Stay, Gap and Fix.</p></article><article><h3>Invites</h3><p>Invite by WhatsApp, email or QR code. You choose who edits.</p></article></div></section>
     </div>
     <p class="sr-only" role="status" id="status"><!--gen:status-->{{status}}<!--/gen:status--></p>
 
+{{quick}}
     <section class="below" aria-labelledby="faqTitle">
       <h2 id="faqTitle">{{faqTitle}}</h2>
 {{faqs}}
@@ -146,7 +132,7 @@
     <a href="https://www.yatraflow.in/">YatraFlow</a>: plan trips together. This calculator gives planning estimates, not quotes.
   </footer>
 </div>
-<a class="mini" id="mini" href="#result" hidden><span>Per person</span><span id="miniRange"></span></a>
+<div class="mini" id="mini" aria-hidden="true"><span id="miniRange"></span><a data-wa href="{{waHref}}" aria-label="Share on WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 11.5a8 8 0 0 1-12 7L3 20l1.5-4.5A8 8 0 1 1 20 11.5Z"/><path d="M8.5 8.5c1 3 3 5 6.5 6l1-1.5-2-1-1 1c-1.3-.6-2.4-1.7-3-3l1-1-1-2Z"/></svg></a><button class="copy" type="button" aria-label="Copy link"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 13a4 4 0 0 0 6 .3l2-2a4 4 0 0 0-5.7-5.6l-1.1 1.1M14 11a4 4 0 0 0-6-.3l-2 2a4 4 0 1 0 5.7 5.6l1.1-1.1"/></svg></button><a data-cta href="{{ctaHref}}">Plan</a></div>
 {{cfg}}
 <script type="module" src="/calculators/client.js"></script>
 </body>

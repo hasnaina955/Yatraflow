@@ -425,7 +425,7 @@ describe('calculator pages', () => {
     expect(html).toContain(`<!--gen:hero-->\n${engine.renderHeroHTML(res)}\n<!--/gen:hero-->`)
     expect(html).toContain(`<!--gen:breakdown-->\n${engine.renderBreakdownHTML(res, dest)}\n<!--/gen:breakdown-->`)
     expect(html).toContain(`<!--gen:status-->${engine.statusText(res)}<!--/gen:status-->`)
-    expect(html.match(/<!--gen:hero-->/g)).toHaveLength(2) // the summary and the full card
+    expect(html.match(/<!--gen:hero-->/g)).toHaveLength(1) // one result card
     expect(res.perPerson.low).toBeGreaterThan(0)
   })
 
@@ -474,13 +474,13 @@ describe('calculator pages', () => {
     expect(html).not.toContain('<style>') // the stylesheet is shared and cached, not inlined
   })
 
-  it.each(DESTINATIONS.map((d) => [d.key, d] as const))('%s: has one CTA with the prefill address, plus the WhatsApp share', (_key, dest) => {
+  it.each(DESTINATIONS.map((d) => [d.key, d] as const))('%s: has result actions with prefill and sharing links', (_key, dest) => {
     const html = committed(dest.slug)
-    expect(html.match(/class="cta"/g)).toHaveLength(1)
+    expect(html.match(/data-cta/g)).toHaveLength(2)
     expect(html).toContain(`href="https://www.yatraflow.in/new?ref=calculator&amp;calc=${dest.key}`)
-    expect(html.match(/id="wa"/g)).toHaveLength(1)
+    expect(html.match(/data-wa/g)).toHaveLength(2)
     expect(html).toContain('href="https://wa.me/?text=')
-    expect(html).toContain('Share estimate on WhatsApp')
+    expect(html).toContain('WhatsApp</a>')
     expect(html).toContain('Plan this trip with your group')
   })
 
@@ -504,9 +504,14 @@ describe('calculator pages', () => {
     }
   })
 
-  it.each(DESTINATIONS.map((d) => [d.key, d] as const))('%s: has no button element, no inline script and no raw animation durations', (_key, dest) => {
+  it.each(DESTINATIONS.map((d) => [d.key, d] as const))('%s: has accessible controls and no inline script', (_key, dest) => {
     const html = committed(dest.slug)
-    expect(html).not.toContain('<button')
+    expect(html).toContain('aria-label="Decrease days"')
+    expect(html).toContain('Copy link')
+    expect(html).toContain('role="radiogroup" aria-label="Cost view"')
+    expect(html.indexOf('id="kmField"')).toBeGreaterThan(html.indexOf('id="rates"'))
+    const escapedLead = dest.lead.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+    expect(html).toContain(`<p class="lead">${escapedLead}</p>`)
     // Only the JSON config and the module import; no inline behaviour.
     const scripts = [...html.matchAll(/<script([^>]*)>/g)].map((m) => m[1])
     for (const attrs of scripts) {

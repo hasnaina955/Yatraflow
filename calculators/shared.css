@@ -147,6 +147,8 @@ ul.break .bar .hi { background: repeating-linear-gradient(45deg, var(--teal) 0 2
 
 /* Pinned bar, phones only */
 .mini { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; gap: 12px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--line); font: 700 15px var(--display); color: var(--ink); text-decoration: none; z-index: 5; min-height: 48px; font-variant-numeric: tabular-nums }
+/* `.mini` sets display: flex after the generic [hidden] rule, so it needs its own. */
+.mini[hidden] { display: none }
 .mini:hover { color: var(--ink) }
 .mini span:first-child { font-weight: 600; font-family: var(--body); color: var(--ink2) }
 
@@ -175,7 +177,7 @@ details.faq p { margin: 0 0 14px; color: var(--ink2); max-width: 66ch }
 .siblings a { display: block; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); color: var(--ink); text-decoration: none; transition: border-color var(--motion-fast) var(--ease-out) }
 .siblings a:hover { border-color: var(--teal) }
 .siblings b { font: 700 16px var(--display); display: block }
-.siblings span { font-size: 14px; color: var(--ink2) }
+.siblings span { display: block; margin-top: 2px; font-size: 14px; color: var(--ink2) }
 .hub-link { display: inline-block; margin-top: 14px; font-weight: 600 }
 footer { border-top: 1px solid var(--line); padding: 20px 0 90px; color: var(--ink3); font-size: 14px }
 

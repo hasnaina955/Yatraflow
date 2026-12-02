@@ -2,7 +2,7 @@
 // The static destination calculators (public/<slug>/calculator/) price a trip
 // on their own page and then send the visitor into the app with one link:
 //
-//   /new?ref=calculator&calc=goa&dest=Goa&days=4&people=4&mode=train&stay=comfort&budget=18400
+//   /new?ref=calculator&calc=goa&dest=Goa&days=4&people=4&mode=train&stay=comfort&budget=18500
 //
 // That query is the whole contract. A signed-out visitor is diverted to
 // sign-up first (App.tsx's CalcPrefillGate), so the query cannot survive the
@@ -65,6 +65,14 @@ function intInBand(v: unknown, lo: number, hi: number): number | null {
   return Number.isInteger(n) && n >= lo && n <= hi ? n : null
 }
 
+/** The /new budget field takes steps of 500 (createGuidedGuards). A link from an
+ *  older calculator page carries a figure to the nearest 100, so the value is
+ *  rounded to the nearest 500 here. Otherwise Step 5 rejects the prefilled value. */
+export const CALC_BUDGET_STEP = 500
+function snapBudget(n: number | null): number | null {
+  return n === null ? null : Math.round(n / CALC_BUDGET_STEP) * CALC_BUDGET_STEP
+}
+
 /** One of a closed vocabulary, or null. */
 function oneOf<T extends string>(v: unknown, vocabulary: readonly T[]): T | null {
   return typeof v === 'string' && (vocabulary as readonly string[]).includes(v) ? (v as T) : null
@@ -87,7 +95,7 @@ function normaliseFields(src: Record<string, unknown>): CalcPrefillFields {
     peopleOverLimit: intInBand(src.people, CREW_MAX + 1, CALC_PEOPLE_MAX),
     mode: oneOf(src.mode, TRANSPORT_MODES),
     stay: oneOf(src.stay, STAY_STYLES),
-    budget: intInBand(src.budget, 0, 1000000),
+    budget: snapBudget(intInBand(src.budget, 0, 1000000)),
   }
 }
 

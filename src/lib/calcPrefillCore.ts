@@ -7,7 +7,7 @@ import { CREW_MAX } from './crew'
 import { allowedRoutesForSlug, matchFixtureStopKey } from './calcPreviewFixture'
 import calculatorTemplate from '../../calculators/template.html?raw'
 
-function templateBand(name: 'mileage' | 'fuel'): [number, number] {
+function templateBand(name: 'mileage' | 'fuel' | 'rental' | 'cab'): [number, number] {
   const match = calculatorTemplate.match(new RegExp(`data-${name}-band="(\\d+),(\\d+)"`))
   if (!match) throw new Error(`Missing calculator ${name} band`)
   return [Number(match[1]), Number(match[2])]
@@ -15,6 +15,8 @@ function templateBand(name: 'mileage' | 'fuel'): [number, number] {
 
 export const CALC_MILEAGE_BAND = templateBand('mileage')
 export const CALC_FUEL_BAND = templateBand('fuel')
+export const CALC_RENTAL_BAND = templateBand('rental')
+export const CALC_CAB_BAND = templateBand('cab')
 
 export const CALC_PREFILL_KEY = 'yf.pending-calc-prefill'
 export const CALC_PREFILL_TTL_MS = 30 * 60 * 1000
@@ -52,6 +54,7 @@ export interface CalcPrefill {
   /** F-07 fields: daily vehicle rent (₹/day), mileage (km/L), fuel price (₹/L),
    *  calculator route key, and canonical fixture stop keys. */
   rental: number | null
+  cabRate: number | null
   mileage: number | null
   fuelPrice: number | null
   route: string | null
@@ -124,6 +127,7 @@ function emptyFields(): CalcPrefillFields {
     stay: null,
     budget: null,
     rental: null,
+    cabRate: null,
     mileage: null,
     fuelPrice: null,
     route: null,
@@ -138,7 +142,7 @@ function isPlainRecord(v: unknown): v is Record<string, unknown> {
 export function normaliseFields(src: Record<string, unknown>): CalcPrefillFields {
   if (!isPlainRecord(src)) return emptyFields()
   const calc = oneOf(src.calc, CALC_PREFILL_SLUGS)
-  const rental = intInBand(src.rental, 200, 100000)
+  const rental = intInBand(src.rental, ...CALC_RENTAL_BAND)
   const rawMode = oneOf(src.mode, TRANSPORT_MODES)
   const rentFlag = src.rent === '1' || src.rent === true || src.rent === 1
   const mode: TransportMode | null = rawMode === 'motorcycle' && (rentFlag || (rental != null && rental > 0))
@@ -153,10 +157,11 @@ export function normaliseFields(src: Record<string, unknown>): CalcPrefillFields
     peopleOverLimit: intInBand(rawPeople, CREW_MAX + 1, CALC_PEOPLE_MAX),
     mode,
     arrivalMode: calc === 'goa' ? oneOf(src.arrivalMode, ['train', 'flight', 'self-drive'] as const) : null,
-    localMode: calc === 'goa' ? oneOf(src.localMode, ['scooty', 'car', 'cabs'] as const) : null,
+    localMode: calc === 'goa' ? oneOf(src.localMode, ['scooty', 'car', 'cabs'] as const) : calc === 'rajasthan' ? oneOf(src.localMode, ['cabs'] as const) : null,
     stay: oneOf(src.stay, STAY_STYLES),
     budget: snapBudget(intInBand(src.budget, 0, 1000000)),
     rental,
+    cabRate: intInBand(src.cabRate, ...CALC_CAB_BAND),
     mileage: numInBand(src.mileage, ...CALC_MILEAGE_BAND, 1),
     fuelPrice: numInBand(src.fuelPrice ?? src.fuel, ...CALC_FUEL_BAND, 1),
     route: normaliseRoute(calc, src.route),
@@ -210,6 +215,7 @@ export function prefillFromSearch(search: string, now = Date.now()): CalcPrefill
       stay: params.get('stay'),
       budget: params.get('budget'),
       rental: params.get('rental'),
+      cabRate: params.get('cabRate'),
       mileage: params.get('mileage'),
       fuelPrice: params.get('fuelPrice') ?? params.get('fuel'),
       route: params.get('route'),
@@ -234,6 +240,7 @@ export function buildCalcPrefillPath(raw: Partial<CalcPrefill> | Record<string, 
   if (fields.stay) p.set('stay', fields.stay)
   if (fields.budget != null) p.set('budget', String(fields.budget))
   if (fields.rental != null) p.set('rental', String(fields.rental))
+  if (fields.cabRate != null) p.set('cabRate', String(fields.cabRate))
   if (fields.mileage != null) p.set('mileage', String(fields.mileage))
   if (fields.fuelPrice != null) p.set('fuelPrice', String(fields.fuelPrice))
   if (fields.route) p.set('route', fields.route)

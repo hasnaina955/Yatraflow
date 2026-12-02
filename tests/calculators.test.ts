@@ -16,9 +16,11 @@
 //      must agree in BOTH directions, so a new destination cannot ship
 //      unreachable and a dead slug cannot linger.
 import { readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
 import { describe, expect, it } from 'vitest'
-import { prefillFromSearch } from '../src/lib/calcPrefill'
+import { prefillFromSearch, CALC_MILEAGE_BAND, CALC_FUEL_BAND, CALC_RENTAL_BAND, CALC_CAB_BAND } from '../src/lib/calcPrefill'
 import { guidedConstraintErrors } from '../src/lib/createGuidedGuards'
+import { buildCalcPreview } from '../src/lib/calcPreviewFixture'
 
 // The generators ship as plain ESM outside src/, so they are loaded by a
 // variable path — the same pattern seo-discovery.test.ts uses for api/*.js.
@@ -51,6 +53,49 @@ function committed(slug: string): string {
 }
 
 describe('calculator model', () => {
+  it('sets each calculator rate input to the normaliser bands', () => {
+    const source = read('../calculators/client.mjs')
+    const init = source.slice(source.indexOf('const cfg ='), source.indexOf('const val ='))
+    const template = read('../calculators/template.html')
+    const dataset = Object.fromEntries(['mileage', 'fuel', 'rental', 'cab'].map(name => [name + 'Band', template.match(new RegExp(`data-${name}-band="([^"]+)"`))![1]]))
+    for (const dest of DESTINATIONS) {
+      const fields = new Map<string, { min?: string; max?: string }>()
+      const form = { dataset }
+      const document = { getElementById: (id: string) => {
+        if (id === 'calc-cfg') return { textContent: JSON.stringify(build.runtimeConfig(dest)) }
+        if (id === 'calc') return form
+        if (!fields.has(id)) fields.set(id, {})
+        return fields.get(id)
+      } }
+      runInNewContext(init, { document })
+      const expected: Record<string, number[]> = { mileage: CALC_MILEAGE_BAND, fuel: CALC_FUEL_BAND }
+      for (const line of dest.lines) {
+        const band = line.kind === 'unit-day' && line.key !== 'suv' ? CALC_RENTAL_BAND : line.key === 'localCabs' ? CALC_CAB_BAND : null
+        if (band) for (const suffix of ['Low', 'High']) expected[line.key + suffix] = band
+      }
+      for (const [id, band] of Object.entries(expected)) expect([Number(fields.get(id)?.min), Number(fields.get(id)?.max)], `${dest.key}:${id}`).toEqual(band)
+    }
+  })
+  it('round-trips all local transport rates, including edited Goa rentals', () => {
+    for (const [local, expected, basis] of [['scooty', 4000, 'Scooty rental ₹500/day × 2 × 4 days'], ['car', 6000, 'Car rental ₹1,500/day × 1 × 4 days'], ['cabs', 11200, 'Local cabs ₹700/person/day × 4 × 4 days']] as const) {
+      const dest = byKey.goa
+      const input = { ...engine.defaultInputs(dest), local }
+      const p = prefillFromSearch(engine.prefillPath(dest, input, engine.calculate(dest, input)).split('?')[1])!
+      const preview = buildCalcPreview({ ...p, people: p.people ?? p.peopleOverLimit })
+      expect(preview?.cost.transportInr).toBe(expected)
+      expect(preview?.cost.transportSource).toBe(basis)
+    }
+    const goa = byKey.goa
+    const edited = { ...engine.defaultInputs(goa), scootyLow: 100, scootyHigh: 200 }
+    const p = prefillFromSearch(engine.prefillPath(goa, edited, engine.calculate(goa, edited)).split('?')[1])!
+    expect(p.rental).toBe(150)
+    expect(buildCalcPreview({ ...p, people: p.people ?? p.peopleOverLimit })?.cost.transportInr).toBe(1200)
+    const rajasthan = byKey.rajasthan
+    const train = { ...engine.defaultInputs(rajasthan), transport: 'train' }
+    const r = prefillFromSearch(engine.prefillPath(rajasthan, train, engine.calculate(rajasthan, train)).split('?')[1])!
+    expect(r.localMode).toBe('cabs')
+    expect(buildCalcPreview({ ...r, people: r.people ?? r.peopleOverLimit })?.cost.transportInr).toBe(r.cabRate! * r.days! * r.people!)
+  })
   it('prices the Ladakh default exactly as the page it replaces did', () => {
     const r = engine.calculate(byKey.ladakh, engine.defaultInputs(byKey.ladakh))
     const row = (key: string) => r.rows.find((x: any) => x.key === key)

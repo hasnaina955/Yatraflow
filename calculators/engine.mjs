@@ -536,13 +536,19 @@ export function prefillPath(dest, input, res) {
     if (['train', 'flight', 'self-drive'].includes(input.transport)) p.set('arrivalMode', input.transport)
     if (['scooty', 'car', 'cabs'].includes(input.local)) p.set('localMode', input.local)
   }
+  const cabLine = dest.lines.find((l) => l.key === 'localCabs' && lineActive(l, input))
+  if (cabLine) {
+    const [lo, hi] = ordered(input[`${cabLine.key}Low`], input[`${cabLine.key}High`])
+    p.set('localMode', 'cabs')
+    p.set('cabRate', String(Math.round((lo + hi) / 2)))
+  }
   const stayTier = dest.stays[input.stay]
   if (stayTier?.style) p.set('stay', stayTier.style)
   p.set('budget', String(midPerPerson(res)))
   if (rentalLine) {
     const [lo, hi] = ordered(input[`${rentalLine.key}Low`], input[`${rentalLine.key}High`])
     const midRent = Math.round((lo + hi) / 2)
-    if (midRent > 0) p.set('rental', String(midRent))
+    p.set('rental', String(midRent))
   }
   const fuelLine = dest.lines.find((l) => l.kind === 'km' && lineActive(l, input))
   if (fuelLine) {

@@ -302,6 +302,7 @@ export function buildCalcPreview(input: {
   mileage: number | null
   fuelPrice: number | null
   rental: number | null
+  cabRate?: number | null
 }): BuiltCalcPreview | null {
   const resolved = resolveFixtureStops(input.calc, input.route, input.stops)
   if (!resolved || resolved.stops.length === 0) return null
@@ -317,6 +318,8 @@ export function buildCalcPreview(input: {
   const mode: TransportMode = input.mode ?? 'car'
   const stay: StayStyle = input.stay ?? 'comfort'
   const stops = resolved.stops
+  if ((input.localMode === 'scooty' || input.localMode === 'car') && input.rental == null) return null
+  if (input.localMode === 'cabs' && input.cabRate == null) return null
 
   const assumptions = getAssumptions({
     transportMode: mode,
@@ -366,15 +369,16 @@ export function buildCalcPreview(input: {
   const perKmRate = pricing.inrPerKm ?? MODE_COST_PER_KM[mode] ?? MODE_COST_PER_KM.car
   const roadTransport = Math.round(approxRoadKm * perKmRate)
   const rentalTransport = pricing.rentPerDayInr ? pricing.rentPerDayInr * days : 0
-  const transportInr = input.localMode === 'scooty' && input.rental != null
-    ? input.rental * days * Math.ceil(people / 2)
-    : roadTransport + rentalTransport
+  const localRate = input.localMode === 'cabs' ? input.cabRate : input.rental
+  const localUnits = input.localMode === 'scooty' ? Math.ceil(people / 2) : input.localMode === 'cabs' ? people : 1
+  const transportInr = input.localMode && localRate != null ? localRate * days * localUnits : roadTransport + rentalTransport
   const rentNote = pricing.rentPerDayInr ? ` + ₹${pricing.rentPerDayInr.toLocaleString('en-IN')}/day rent` : ''
   const fuelPriceNote = pricing.fuelPriceIsUserSet
     ? `₹${pricing.fuelPricePerL}/L`
     : `₹${pricing.fuelPricePerL}/L assumed`
-  const transportSource = input.localMode === 'scooty' && input.rental != null
-    ? `Scooty rental (₹${input.rental.toLocaleString('en-IN')}/day, one for two people)`
+  const localLabel = input.localMode === 'scooty' ? 'Scooty rental' : input.localMode === 'car' ? 'Car rental' : 'Local cabs'
+  const transportSource = input.localMode && localRate != null
+    ? `${localLabel} ₹${localRate.toLocaleString('en-IN')}/${input.localMode === 'cabs' ? 'person/day' : 'day'} × ${localUnits} × ${days} days`
     : pricing.kmPerLiter && pricing.fuelPricePerL
     ? `Estimated ${approxRoadKm} km between stops (${pricing.kmPerLiter} km/L at ${fuelPriceNote})${rentNote}`
     : `Estimated ${approxRoadKm} km between stops at blended ${mode} rate (₹${perKmRate}/km)${rentNote}`

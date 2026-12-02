@@ -17,6 +17,10 @@ const cfg = JSON.parse(document.getElementById('calc-cfg').textContent)
 const $ = (id) => document.getElementById(id)
 const form = $('calc')
 const fuelBands = { mileage: form.dataset.mileageBand.split(',').map(Number), fuel: form.dataset.fuelBand.split(',').map(Number) }
+for (const line of cfg.lines) {
+  const band = line.kind === 'unit-day' && line.key !== 'suv' ? form.dataset.rentalBand : line.key === 'localCabs' ? form.dataset.cabBand : null
+  if (band) for (const suffix of ['Low', 'High']) fuelBands[line.key + suffix] = band.split(',').map(Number)
+}
 for (const [id, [min, max]] of Object.entries(fuelBands)) {
   $(id).min = String(min)
   $(id).max = String(max)
@@ -149,7 +153,7 @@ function readInputs() {
     if (line.optional) input[`${line.key}On`] = $(`${line.key}On`).checked
     if (line.addOn) input[`${line.key}AddOn`] = $(`${line.key}AddOn`).checked
   }
-  for (const id of lineInputIds) input[id] = val(id)
+  for (const id of lineInputIds) input[id] = fuelBands[id] ? bounded(id) : val(id)
   return input
 }
 

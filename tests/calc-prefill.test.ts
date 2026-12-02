@@ -11,7 +11,7 @@ import {
   readCalcPrefill, clearCalcPrefill, calcPrefillBannerText, calcPrefillTripName, calcPartyLimitText,
   calcDestHit, calcDestStop, calcDestNote, stageCalcDest,
   CALC_PIN_TIMEOUT_MS, withCalcPinTimeout, calcDestAction,
-  normaliseFields, buildCalcPrefillPath, calcPrefillEmailRedirect, canPreviewCalcSearch, calcAuthPath, calcPrefillForAuth, CALC_MILEAGE_BAND, CALC_FUEL_BAND,
+  normaliseFields, buildCalcPrefillPath, calcPrefillEmailRedirect, canPreviewCalcSearch, calcAuthPath, calcPrefillForAuth, CALC_MILEAGE_BAND, CALC_FUEL_BAND, CALC_RENTAL_BAND, CALC_CAB_BAND,
   type CalcPrefill, type CalcDestOutcome, type CalcDestAction,
 } from '../src/lib/calcPrefill'
 import type { PlaceHit } from '../src/lib/providers/hits'
@@ -28,7 +28,7 @@ const CALC_QUERY = '?ref=calculator&calc=goa&dest=Goa&days=4&people=4&mode=train
 const row = (over: Partial<CalcPrefill> = {}): CalcPrefill => ({
   v: 1, at: NOW, calc: 'goa', dest: 'Goa', days: 4, people: 4, peopleOverLimit: null,
   mode: 'train', arrivalMode: null, localMode: null, stay: 'comfort', budget: 18500,
-  rental: null, mileage: null, fuelPrice: null, route: null, stops: null,
+  rental: null, cabRate: null, mileage: null, fuelPrice: null, route: null, stops: null,
   ...over,
 })
 
@@ -70,7 +70,9 @@ it('uses the calculator template fuel bands at the normalisation boundary', () =
   const template = readFileSync(new URL('../calculators/template.html', import.meta.url), 'utf8')
   expect(template).toContain(`data-mileage-band="${CALC_MILEAGE_BAND.join(',')}"`)
   expect(template).toContain(`data-fuel-band="${CALC_FUEL_BAND.join(',')}"`)
-  for (const [key, [min, max]] of Object.entries({ mileage: CALC_MILEAGE_BAND, fuelPrice: CALC_FUEL_BAND })) {
+  expect(template).toContain(`data-rental-band="${CALC_RENTAL_BAND.join(',')}"`)
+  expect(template).toContain(`data-cab-band="${CALC_CAB_BAND.join(',')}"`)
+  for (const [key, [min, max]] of Object.entries({ mileage: CALC_MILEAGE_BAND, fuelPrice: CALC_FUEL_BAND, rental: CALC_RENTAL_BAND, cabRate: CALC_CAB_BAND })) {
     expect(normaliseFields({ [key]: min })[key as 'mileage' | 'fuelPrice']).toBe(min)
     expect(normaliseFields({ [key]: max })[key as 'mileage' | 'fuelPrice']).toBe(max)
     expect(normaliseFields({ [key]: max + 1 })[key as 'mileage' | 'fuelPrice']).toBeNull()
@@ -82,7 +84,7 @@ describe('prefillFromSearch — the calculator’s own query', () => {
     expect(prefillFromSearch(CALC_QUERY, NOW)).toEqual({
       v: 1, at: NOW, calc: 'goa', dest: 'Goa', days: 4, people: 4, peopleOverLimit: null,
       mode: 'train', arrivalMode: null, localMode: null, stay: 'comfort', budget: 18500,
-      rental: null, mileage: null, fuelPrice: null, route: null, stops: null,
+      rental: null, cabRate: null, mileage: null, fuelPrice: null, route: null, stops: null,
     })
   })
 
@@ -149,7 +151,7 @@ describe('prefillFromSearch — the calculator’s own query', () => {
     expect(prefillFromSearch('?ref=calculator', NOW)).toEqual({
       v: 1, at: NOW, calc: null, dest: null, days: null, people: null, peopleOverLimit: null,
       mode: null, arrivalMode: null, localMode: null, stay: null, budget: null,
-      rental: null, mileage: null, fuelPrice: null, route: null, stops: null,
+      rental: null, cabRate: null, mileage: null, fuelPrice: null, route: null, stops: null,
     })
   })
 })
@@ -639,7 +641,7 @@ describe('F-07 & Gate conditions 4-6: normaliseFields clamps and URL builder', (
       calc: 'ladakh',
       dest: 'Ladakh',
       mode: 'rented-motorcycle',
-      rental: '199',
+      rental: '-1',
       mileage: '85',
       fuelPrice: '30',
       route: 'not-a-route',

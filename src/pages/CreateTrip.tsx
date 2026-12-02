@@ -762,7 +762,7 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
     templateArrival.current = true
     const rest = queryWithoutTemplate(currentQuery())
     replaceRoute(rest ? `/new?${rest}` : '/new')
-    const draftWaiting = createFunnelOn('drafts') && draftIsWorthKeeping(loadDraft())
+    const draftWaiting = createFunnelOn('drafts') && draftIsWorthKeeping(loadDraft({ scope: initialCalcMeta.scope }))
     if (!createFunnelOn('templates') || draftWaiting) return
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the input is the address, not this render
     pickTemplate(arrived)

@@ -40,6 +40,7 @@ function resolvePreviewState(search: string): PreviewState {
     mileage: prefill.mileage,
     fuelPrice: prefill.fuelPrice,
     rental: prefill.rental,
+    cabRate: prefill.cabRate,
   })
   if (!preview) return { kind: 'empty' }
   if (preview.stops.length === 0 || preview.dayOutline.length === 0) return { kind: 'empty' }

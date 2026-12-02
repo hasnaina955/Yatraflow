@@ -8,4 +8,4 @@
 
 - **Sign-up uses one compact date of birth input.** The age check keeps the same 18+ rule while replacing the three dropdown menus.
 - **Calculator hand-offs keep transport, rental, mileage, fuel price and route stops.** Arrivals keep empty dates and prompt for a starting location inline.
-- **Goa previews price scooty rentals for the group.** Auth links keep the validated estimate, and an unknown calculator cannot select another destination's draft.
+- **Calculator previews price the selected local travel.** Rental and cab rates carry through within shared bounds. Auth links keep the validated estimate, and an unknown calculator cannot select another destination's draft.

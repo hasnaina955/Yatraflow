@@ -16,68 +16,6 @@ All notable changes to YatraFlow. Format loosely follows [Keep a Changelog](http
 
 ## [Unreleased]
 
-## [0.93.0] - 2026-12-02
-
-### Added
-
-- **Travellers can read What’s new at /updates.** The page lists recent releases in plain words, newest first. Each change carries a text label: New, Better or Fixed. A What’s new link sits in the footer, beside FAQ.
-
-- **The Ladakh calculator answers "cost for 2 riders" in plain text.** A new block shows the group and per-rider range for two riders. It is marked as an estimate and names the default settings. Every amount comes from the calculator engine. A short Hinglish answer and a packing checklist sit beside it. The checklist has no links and no prices.
-
-- **Unknown paths return a real 404.** The site returns 404 for invalid app paths, such as /claim/anything or a trip link with an unknown tab. Supported app paths can end with a slash. A short 404 page links back to the home page, Explore and the calculators.
-
-### Changed
-
-- **The What’s new page is prerendered, so search engines and link previews read its release list.** The page is in the sitemap, has its own link-preview card, and is served from its own HTML file. The test run fails when package.json names a version that the page neither lists nor skips in `UPDATES_SKIPPED_VERSIONS`.
-
-- **The Organization schema names YatraFlow and its public profiles.** It now has a description and links to the Instagram, Threads and X profiles.
-
-- **The home-page noscript text uses "Free" only for the Ladakh calculator.** The Goa, Rajasthan and Meghalaya links no longer carry it.
-
-- **The About page links to the calculator hub.** The button opens `/trip-cost-calculators/` and no longer says "free".
-
-- **Create Trip template cards show painted destination scenes.** The line drawing stays only while the image loads or if it fails.
-
-- **Trip cost calculators now put planning and share actions beside one estimate.** The pages add destination art, stepper controls, group breakdowns, feature previews and a mobile action bar. All four calculators say "Free, no signup". The hub links to free trip planning. The pages keep destination guides and announce copied links.
-
-- **Redesigned phone chrome with a slim header, card drawer, and split bottom capsule.** Replaced the full-width top and bottom bars on phone widths. Added a 48px header, an inset drawer, a popover, and a detached Add control.
-
-- **A new app route cannot ship without a rewrite change.** The app's routes now come from one list in `src/lib/routeTable.ts`. The vercel.json rewrite test checks every entry. A test also fails when App.tsx names a route the list lacks. No URL changes behaviour.
-
-- **FAQ and About no longer describe paid guides or creator payouts. Selling plans is coming soon.**
-
-- **Only YatraFlow can sell a paid itinerary now.** Creator selling is not open yet. The server keeps a list of approved sellers, and no client can write to it. Checkout refuses an order when the creator is not on the list. It checks again before it serves an open order. The server refuses any change to a price above zero from a creator outside the list. It also checks approval when it records a pending order. The publish form shows "Selling plans is coming soon." in place of the price control. A buyer who reaches an old priced plan sees "This plan is not for sale yet." A notice on For Creators and in the creator hub says "Selling your plans is coming soon". The creator hub hides the Earnings tab. Creator profiles and free public plans do not change. Existing priced plans keep their rows. The publish form blocks updates to priced plans while the seller lacks approval. (#1095)
-
-### Fixed
-
-- **A priced guide shows its purchase action only after the server confirms the seller is approved.** The page now needs an explicit yes. A pending read, a timeout and a failed lookup all keep the button hidden. Before this change, the button stayed on screen until the answer arrived, or for good when it never did. Checkout already refused an unapproved seller, so the old behaviour showed a dead purchase action. (#1103)
-
-- **The database now coarsens a published guide start on every write, not only in the share form.** A trigger on published_itineraries rewrites slot 0 of route_summary through the same function the backfill uses. Two paths could still store a raw start. One is a browser that holds the previous app version. The other is an undo that restores the summary from its snapshot. The migration 20261202_public_route_summary_guard.sql closes both. (#1109)
-
-- **The calculators now describe their price in one consistent line.** The hub closing button says "Start planning free", and the four destination pages say "Free, no signup". The Ladakh page keeps its own claims wording.
-
-- **Published itineraries hide exact start addresses, unknown start places, home coordinates, and free-preview stop notes.** Public start places keep the last segment only when it matches a known Indian state, union territory, or airport city. Every other start becomes an empty slot. Public readers trust stored `route_summary` strings and drop non-string or non-array entries. Display readers treat an empty start slot as no start in captions, place counts, and route trails. The migration backfill updates only rows whose first entry matches the linked trip's raw start location. The `get_public_trip` RPC also clears `start_location_coords`, drops day-0 home anchors, allow-lists open days and stops, and strips free stop notes. (#1015, #1109)
-
-- **A moved trip start no longer exposes the old home address on a published guide.** The trip-start anchor now carries a durable role marker. The public reader drops it by role, not by matching the current start text or pin. Before this change, an owner who edited the start kept the original anchor in day 0. That anchor still held the full address and coordinates. Publishing then showed a place the owner had already removed from the start field. Trips created before the marker still drop by the text and pin match. (#1015, #1109)
-
-- **An IME keyboard no longer submits a half-typed word.** An IME keyboard for Hindi, Tamil or other languages sends Enter to finish a word. That Enter no longer adds a crew member, runs a slot search or saves a rename. The fix applies to 7 text fields.
-
-- **Trip cards show the same road distance as the open trip.** My Trips and Home use the road that the trip measured in this session. Until then, the distance shows "~". The Settings tab uses the measured road for distance and driving time.
-
-- **Public guides from unapproved sellers show Not for sale right now instead of a buy button.**
-
-- **Board View map shows each day's full header above the map.** BoardView measures each column and header height so every column slides to show its full header strip.
-
-- **Visitors cannot call the signup trigger or the RLS event trigger through the API.** The migration `20261201_trigger_fn_grant_lockdown.sql` removes `EXECUTE` on `handle_new_user` and `rls_auto_enable` from `public`, `anon` and `authenticated`. Postgres does not check `EXECUTE` when a trigger fires, so signups and new tables work as before. Supabase security advisor 0028 flagged both functions. The other 14 functions in that warning are public by design and do not change.
-
-- **A visitor who comes from a trip cost calculator can now finish the /new form.** The calculator now sends its starting budget to the nearest 500 rupees. The /new form also rounds a budget from a calculator link to the nearest 500. Before this change, a budget that did not land on a 500 step was rejected with "Use increments of 500". (#1122)
-
-- **The pinned price bar on a calculator page hides while the estimate action row is on screen.** Before this change, the bar stayed on screen all the time. In the "More trip cost calculators" list, the price line and the description now show on separate lines. (#1122)
-
-- **Free guides no longer retain an old price.** A guide that changes from paid to free now clears its price.
-
-- **Search engines can find and read the Explore and Creator rankings pages.** The build writes `/explore` and `/creators` as static pages. Each page has its own title, description and canonical. Each page also has an intro with plain links. The sitemap lists both pages. Before this change, both pages sent the bare app shell. That shell had the home page's description, and the sitemap did not list the pages.
-
 ## [0.92.1] - 2026-11-30
 
 ### Added

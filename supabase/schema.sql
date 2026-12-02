@@ -1316,6 +1316,35 @@ $$;
 revoke all on function public.coarsen_public_place(text) from public, anon, authenticated;
 grant execute on function public.coarsen_public_place(text) to service_role;
 
+-- #1109 follow-up: enforce the start-slot rule on every publication write, so a
+-- previous-version client or an undo cannot store a raw start in slot 0.
+create or replace function public.coarsen_public_route_summary()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if jsonb_typeof(new.route_summary) = 'array'
+     and jsonb_array_length(new.route_summary) > 0
+     and jsonb_typeof(new.route_summary -> 0) = 'string'
+     and nullif(btrim(new.route_summary ->> 0), '') is not null then
+    new.route_summary := jsonb_set(
+      new.route_summary, '{0}',
+      to_jsonb(public.coarsen_public_place(new.route_summary ->> 0))
+    );
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.coarsen_public_route_summary() from public, anon, authenticated;
+
+drop trigger if exists published_itineraries_coarsen_start on public.published_itineraries;
+create trigger published_itineraries_coarsen_start
+  before insert or update of route_summary on public.published_itineraries
+  for each row
+  execute function public.coarsen_public_route_summary();
+
 create or replace function public.get_public_trip(p_pub_id text)
 returns setof public.trips
 language plpgsql
@@ -1488,17 +1517,26 @@ begin
         for v_stop_pos in 0 .. jsonb_array_length(v_stops) - 1 loop
           v_stop := v_stops -> v_stop_pos;
           continue when jsonb_typeof(v_stop) is distinct from 'object';
-          -- Drop any day-0 auto start anchor that carries the owner's raw home
-          -- address or home coordinates.
+          -- Drop any day-0 auto start anchor. The role marker is the durable
+          -- identity: an owner who edits the start text or clears the pin leaves
+          -- the ORIGINAL anchor in day 0 still holding the old home address and
+          -- coordinates, so a match against the CURRENT start misses it. Trips
+          -- created before the marker fall back to the text/pin match.
           if (v_stop -> 'auto') = 'true'::jsonb
              and coalesce(v_day_idx, v_pos) = 0
              and (
-               (nullif(btrim(v_raw_start), '') is not null
-                and (v_stop ->> 'locationName' = v_raw_start or v_stop ->> 'title' = v_raw_start))
-               or (v_raw_start_coords is not null
-                   and jsonb_typeof(v_raw_start_coords) = 'object'
-                   and (v_stop ->> 'lat') = (v_raw_start_coords ->> 'lat')
-                   and (v_stop ->> 'lng') = (v_raw_start_coords ->> 'lng'))
+               (v_stop ->> 'autoRole') = 'start'
+               or (
+                 (v_stop ->> 'autoRole') is null
+                 and (
+                   (nullif(btrim(v_raw_start), '') is not null
+                    and (v_stop ->> 'locationName' = v_raw_start or v_stop ->> 'title' = v_raw_start))
+                   or (v_raw_start_coords is not null
+                       and jsonb_typeof(v_raw_start_coords) = 'object'
+                       and (v_stop ->> 'lat') = (v_raw_start_coords ->> 'lat')
+                       and (v_stop ->> 'lng') = (v_raw_start_coords ->> 'lng'))
+                 )
+               )
              ) then
             continue;
           end if;

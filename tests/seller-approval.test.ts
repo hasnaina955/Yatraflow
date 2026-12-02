@@ -22,7 +22,7 @@ describe('parseSellerApproved', () => {
 })
 
 describe('isNotForSale', () => {
-  it('hides the buy button only for a priced, locked guide whose seller is explicitly not approved', () => {
+  it('hides the buy button for a priced, locked guide whose seller is not approved', () => {
     expect(isNotForSale({ priced: true, unlocked: false, sellerApproved: false })).toBe(true)
   })
 
@@ -30,8 +30,8 @@ describe('isNotForSale', () => {
     expect(isNotForSale({ priced: true, unlocked: false, sellerApproved: true })).toBe(false)
   })
 
-  it('keeps the buy button while the answer is missing (the migration is not applied yet)', () => {
-    expect(isNotForSale({ priced: true, unlocked: false, sellerApproved: undefined })).toBe(false)
+  it('hides the buy button while the answer is pending or missing, because only an explicit true buys', () => {
+    expect(isNotForSale({ priced: true, unlocked: false, sellerApproved: undefined })).toBe(true)
   })
 
   it('never hides a free guide or a guide the viewer has unlocked', () => {

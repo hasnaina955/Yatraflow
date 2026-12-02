@@ -236,17 +236,26 @@ begin
         for v_stop_pos in 0 .. jsonb_array_length(v_stops) - 1 loop
           v_stop := v_stops -> v_stop_pos;
           continue when jsonb_typeof(v_stop) is distinct from 'object';
-          -- Drop any day-0 auto start anchor that carries the owner's raw home
-          -- address or home coordinates.
+          -- Drop any day-0 auto start anchor. The role marker is the durable
+          -- identity: an owner who edits the start text or clears the pin leaves
+          -- the ORIGINAL anchor in day 0 still holding the old home address and
+          -- coordinates, so a match against the CURRENT start misses it. Trips
+          -- created before the marker fall back to the text/pin match.
           if (v_stop -> 'auto') = 'true'::jsonb
              and coalesce(v_day_idx, v_pos) = 0
              and (
-               (nullif(btrim(v_raw_start), '') is not null
-                and (v_stop ->> 'locationName' = v_raw_start or v_stop ->> 'title' = v_raw_start))
-               or (v_raw_start_coords is not null
-                   and jsonb_typeof(v_raw_start_coords) = 'object'
-                   and (v_stop ->> 'lat') = (v_raw_start_coords ->> 'lat')
-                   and (v_stop ->> 'lng') = (v_raw_start_coords ->> 'lng'))
+               (v_stop ->> 'autoRole') = 'start'
+               or (
+                 (v_stop ->> 'autoRole') is null
+                 and (
+                   (nullif(btrim(v_raw_start), '') is not null
+                    and (v_stop ->> 'locationName' = v_raw_start or v_stop ->> 'title' = v_raw_start))
+                   or (v_raw_start_coords is not null
+                       and jsonb_typeof(v_raw_start_coords) = 'object'
+                       and (v_stop ->> 'lat') = (v_raw_start_coords ->> 'lat')
+                       and (v_stop ->> 'lng') = (v_raw_start_coords ->> 'lng'))
+                 )
+               )
              ) then
             continue;
           end if;

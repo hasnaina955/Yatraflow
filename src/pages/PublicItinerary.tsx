@@ -361,7 +361,7 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
     return () => { alive = false }
   }, [pub, fetched, miss])
 
-  // #1103: the seller answer is its own read. A failure here leaves the buy button in place.
+  // #1103: the seller answer is its own read. Until it says true the purchase action stays hidden.
   const sellerPubId = pub?.id
   useEffect(() => {
     if (!sellerPubId) return
@@ -420,7 +420,8 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
    *  plan, so a price tag over the locked pages would be the exact
    *  contradiction the gate exists to prevent. */
   const mayShowPriceCta = (!meId || entitlementRead === 'ready') && !tripReReadFailed
-  // #1103: the server says this seller is not approved. Only an explicit false hides the buy button.
+  // #1103: only an explicit true from the server shows the buy button. A pending, failed or
+  // missing answer keeps it hidden, so the buyer never reaches a purchase checkout refuses.
   const sellerApproved = sellerApproval && sellerApproval.pubId === pub?.id ? sellerApproval.approved : undefined
   const notForSale = isNotForSale({ priced: !!pub?.premiumPriceInr, unlocked, sellerApproved })
   // #359 — asking again is a NEW question, so it takes a new attempt number; the

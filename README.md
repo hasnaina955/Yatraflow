@@ -99,9 +99,39 @@ _Recent release highlights, newest first. See [CHANGELOG.md](CHANGELOG.md) for t
 
 Pending notes live in [change fragments](changelog.d/README.md). The release owner assembles them into the public record.
 
+## The v0.93.0 release
+
+The repository is at v0.93.0. See the [release record](CHANGELOG.md) for its full scope.
+
+- **A What's new page lists recent releases in plain words.** The page is prerendered, so search engines and link previews read it, and it sits in the sitemap.
+- **A wrong link now returns a real 404.** Invalid app paths get a short page with a way back to Home, Explore and the calculators.
+- **The trip cost calculators put planning and share actions beside one estimate.** Destination art, stepper controls and a mobile action bar join the four pages.
+- **Published itineraries hide exact start addresses and home coordinates.** A public start keeps only a known state, union territory or airport city.
+- **Only YatraFlow can sell a paid itinerary.** Checkout refuses a seller outside the server allowlist, and the publish form says selling plans is coming soon.
+- **Redesigned phone chrome with a slim header, card drawer and split bottom capsule.**
+
+## The v0.92.1 release
+
+Its highlights stay here until the next release.
+
+- **Live trips show the next scheduled stop on the native Home hero card.** After the last stop, it shows tomorrow's first stop.
+- **Phone Board drags scroll day columns sideways.** A touch near an edge scrolls the strip and stops on exit.
+- **In-trip tab switches update the shell route state.** A link to another tab of the same trip now opens that tab.
+- **A full-height phone Map sheet hides the map from keyboards and screen readers** while keeping touch active.
+
+## The v0.92.0 release
+
+Its highlights stay here until the next release.
+
+- **Home splits your trips into Upcoming and Earlier.** A trip with no dates sits last in Earlier.
+- **Phones add the bottom tab bar and the unified Add control.**
+- **Phone Overview shows day cards and a summary tile**, and Phone Board hides the map.
+- **Creator profile claim links ship**, and Vercel consolidates API functions to six.
+- **Road retries stop when both providers fail.**
+
 ## The v0.91.0 release
 
-The repository is at v0.91.0. See the [release record](CHANGELOG.md) for its full scope.
+Its highlights stay here until the next release.
 
 - **The home page and the copy pages ship as full HTML.** Crawlers read the FAQ, How it works, About and creator pages with their own preview cards.
 - **Every paid reader checks one access rule.** Priced trip invites ask the trip owner for approval first, and refunded orders lose access.

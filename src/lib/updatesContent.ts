@@ -42,6 +42,17 @@ export const UPDATE_KIND_LABEL: Record<UpdateKind, string> = {
 /** Every release on the page, newest first. */
 export const UPDATES_ENTRIES: readonly UpdateEntry[] = [
   {
+    version: '0.93.0',
+    date: '2026-12-02',
+    title: 'A What’s new page, a clearer calculator and a real 404',
+    bullets: [
+      { kind: 'new', text: 'A new What’s new page lists recent releases in plain words. A link to it sits in the footer, beside FAQ.' },
+      { kind: 'new', text: 'A wrong link now shows a short 404 page with a way back to Home, Explore and the calculators.' },
+      { kind: 'better', text: 'The trip cost calculators put planning and share actions beside the estimate, with stepper controls and a mobile action bar.' },
+      { kind: 'fixed', text: 'A published itinerary no longer shows an exact start address, a home pin or a stop note from the preview.' },
+    ],
+  },
+  {
     version: '0.92.1',
     date: '2026-11-30',
     title: 'Home shows the next stop on a live trip',

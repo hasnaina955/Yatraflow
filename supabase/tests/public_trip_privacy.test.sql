@@ -246,8 +246,8 @@ begin
   if v_row::text like '%12.971601%' or v_row::text like '%77.594601%' then
     raise exception 'stale start anchor leaked old home coordinates after a start edit: %', v_row -> 'days';
   end if;
-  if jsonb_array_length(v_row -> 'days' -> 0 -> 'stops') <> 1 then
-    raise exception 'expected the stale role-marked start anchor to be dropped, got %', v_row -> 'days' -> 0 -> 'stops';
+  if v_row::text like '%ADDRESS_%' then
+    raise exception 'stale start anchor leaked the old home address after a start edit: %', v_row -> 'days';
   end if;
 
   -- A pre-marker anchor (no autoRole) still drops by the legacy text/pin match.

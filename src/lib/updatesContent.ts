@@ -42,6 +42,16 @@ export const UPDATE_KIND_LABEL: Record<UpdateKind, string> = {
 /** Every release on the page, newest first. */
 export const UPDATES_ENTRIES: readonly UpdateEntry[] = [
   {
+    version: '0.93.1',
+    date: '2026-12-02',
+    title: 'A safer published start, and a clearer buy button',
+    bullets: [
+      { kind: 'fixed', text: 'A published guide no longer shows the start address you removed when you changed the trip start.' },
+      { kind: 'fixed', text: 'The database now hides an exact start on every publish, not only in the share form.' },
+      { kind: 'fixed', text: 'A priced guide shows its buy button only after the seller is confirmed as approved.' },
+    ],
+  },
+  {
     version: '0.93.0',
     date: '2026-12-02',
     title: 'A What’s new page, a clearer calculator and a real 404',

@@ -157,6 +157,9 @@ export const NO_PROBE_SURFACE = {
   '20261201b_public_place_last_segment.sql': {
     reason: 'Adds `coarsen_public_place`, redefines `get_public_trip`, and backfills `published_itineraries.route_summary`. Covered by tests/paid-access-matrix-db.test.ts and supabase/tests/public_trip_privacy.test.sql.',
   },
+  '20261202_public_route_summary_guard.sql': {
+    reason: 'Adds a trigger function and a BEFORE INSERT OR UPDATE trigger on `published_itineraries`. A trigger cannot be probed read-only, and its absence is silent: a raw start would be stored in slot 0 again. The cover is tests/public-route-summary-guard.test.ts, which pins the trigger shape, and supabase/tests/public_trip_privacy.test.sql on PGlite.',
+  },
   '20261128a_public_trip_privacy.sql': {
     reason: 'Redefines `get_public_trip` only to coarsen start_location, drop start_location_coords, omit day-0 start anchors, allow-list open days/stops and strip free-content stop notes. Covered by tests/paid-access-matrix-db.test.ts and supabase/tests/public_trip_privacy.test.sql.',
   },

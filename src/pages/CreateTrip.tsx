@@ -314,7 +314,8 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
     const mode = calcPlannerMode(p)
     // A Goa local scooter or car prices one rented vehicle. Keep that planner
     // mode so the form can say the group total is the calculator's.
-    if (p.rental != null && (p.localMode === 'scooty' || p.localMode === 'car')) setCalcRentalMode(mode)
+    const localRental = p.rental != null && (p.localMode === 'scooty' || p.localMode === 'car')
+    if (localRental) setCalcRentalMode(mode)
     setF(prev => ({
       ...prev,
       // The user's own typing (or a resumed draft) wins over the trip name.
@@ -323,8 +324,8 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
       ...(mode ? { transportMode: mode } : {}),
       ...(p.stay ? { stayStyle: p.stay } : {}),
       ...(p.budget != null ? { budgetPerPersonInr: p.budget } : {}),
-      ...(p.mileage != null ? { fuelEconomy: String(p.mileage) } : {}),
-      ...(p.fuelPrice != null ? { fuelPrice: String(p.fuelPrice) } : {}),
+      ...(!localRental && p.mileage != null ? { fuelEconomy: String(p.mileage) } : {}),
+      ...(!localRental && p.fuelPrice != null ? { fuelPrice: String(p.fuelPrice) } : {}),
       ...(p.rental != null ? { rentPerDay: String(p.rental) } : {}),
     }))
     const fixtureResolved = resolveFixtureStops(p.calc, p.route, p.stops)

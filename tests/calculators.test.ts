@@ -494,6 +494,8 @@ describe('calculator hand-off', () => {
       .replace(/\/\/[^\n]*/g, '')
     expect(source).toContain('const mode = calcPlannerMode(p)')
     expect(source).toContain('transportMode: mode')
+    expect(source).toContain('!localRental && p.mileage != null')
+    expect(source).toContain('!localRental && p.fuelPrice != null')
     expect(source).toContain("f.rentPerDay.trim() === ''")
     expect(source).toContain('rentPerDay: rentNum,')
     expect(source).toContain('rentPerDayInr: rentNum,')

@@ -154,6 +154,9 @@ export const NO_PROBE_SURFACE = {
   '20261201a_public_trip_seller_flag.sql': {
     reason: 'function only (`get_public_seller_approved`). The check is GET only and has no RPC probe kind. Absence would be silent: the store reads an RPC error as no answer and keeps the old buy button. So the founder-approved live apply on 2 Dec 2026 was probed by hand as anon (missing guide gives null, the listed priced guide gives false) and recorded on #1103. Source cover: tests/seller-approval.test.ts.',
   },
+  '20261202_public_route_summary_guard.sql': {
+    reason: 'Adds a trigger function and a BEFORE INSERT OR UPDATE trigger on `published_itineraries`. A trigger cannot be probed read-only, and its absence is silent: a raw start would be stored in slot 0 again. The cover is tests/public-route-summary-guard.test.ts, which pins the trigger shape, and supabase/tests/public_trip_privacy.test.sql on PGlite.',
+  },
   '20261201b_public_place_last_segment.sql': {
     reason: 'Adds `coarsen_public_place`, redefines `get_public_trip`, and backfills `published_itineraries.route_summary`. Covered by tests/paid-access-matrix-db.test.ts and supabase/tests/public_trip_privacy.test.sql.',
   },

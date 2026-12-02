@@ -1,15 +1,18 @@
-// ============ Public place coarsening (#1015) ============
-// Strips street/building/house-number/PIN segments and trailing country from a
-// trip start location so published itineraries show a town or city rather than
-// a home address. Kept aligned with `get_public_trip` in
-// supabase/migrations/20261128a_public_trip_privacy.sql.
+// ============ Public place coarsening (#1015, #1109) ============
+// Returns the last non-street place name from a start location only when it
+// matches a known Indian state, union territory, or airport city.
+// Kept aligned with `public.coarsen_public_place` in
+// supabase/migrations/20261201b_public_place_last_segment.sql and api/_publicPlace.js.
+
+import knownPublicPlaces from '../data/knownPublicPlaces.json'
 
 const PIN_RE = /\b\d{6}\b/g
 const STREET_PREFIX_RE = /^(?:#|no\.?\s*\d|\d)/i
 const STREET_KEYWORD_RE = /\b(?:flat|apt|apartment|house|plot|door|floor|building|bldg|tower|wing|suite|road|rd|street|st|lane|ln|avenue|ave|marg|cross|main|sector|block|phase|colony|enclave|layout|extn|pin|pincode|home)\b/i
+const KNOWN_PUBLIC_PLACES = new Set(knownPublicPlaces)
 
-/** Coarsen a place label to at most its town/city and region, dropping street
- *  addresses, house numbers, PIN codes, and trailing country names. */
+/** Coarsen a start place to its last non-street segment only when it matches
+ *  a known state, union territory, or airport city; otherwise return ''. */
 export function coarsenPublicPlace(place: string | null | undefined): string {
   if (typeof place !== 'string') return ''
   const segs: string[] = []
@@ -22,6 +25,19 @@ export function coarsenPublicPlace(place: string | null | undefined): string {
     segs.push(cleaned)
   }
   if (segs.length === 0) return ''
-  if (segs.length === 1) return segs[0]
-  return `${segs[segs.length - 2]}, ${segs[segs.length - 1]}`
+  const last = segs[segs.length - 1]
+  return KNOWN_PUBLIC_PLACES.has(last.toLowerCase()) ? last : ''
+}
+
+/** Return non-empty string place names from a stored routeSummary, dropping an
+ *  empty start slot or non-string items while preserving destination order. */
+export function visibleRoutePlaces(routeSummary: readonly unknown[] | null | undefined): string[] {
+  if (!Array.isArray(routeSummary)) return []
+  const places: string[] = []
+  for (const item of routeSummary) {
+    if (typeof item !== 'string') continue
+    const trimmed = item.trim()
+    if (trimmed) places.push(trimmed)
+  }
+  return places
 }

@@ -53,6 +53,7 @@ import { StateBlock } from '../components/page/StateBlock'
 import { Surface } from '../components/page/Surface'
 import { livePublicationCount, pubRowStatus } from '../lib/pubRowStatus'
 import { placeShortName } from '../lib/creatorCopy'
+import { visibleRoutePlaces } from '../lib/publicPlace'
 import { appLink } from '../lib/appLink'
 import { sliceState, rowsView, pubsPanel, type RowsView } from '../lib/readState'
 
@@ -905,7 +906,7 @@ export function HubOverview({ followerCount = { kind: 'reading' }, onRetryFollow
                         <a {...appLink(`/pub/${p.id}`)}>{p.title}</a>
                         <span className="hub-lead-where">
                           {[
-                            p.routeSummary.slice(0, 3).map(placeShortName).join(' · '),
+                            visibleRoutePlaces(p.routeSummary).slice(0, 3).map(placeShortName).join(' · '),
                             p.durationDays ? `${p.durationDays} days` : '',
                           ].filter(Boolean).join(' · ')}
                         </span>

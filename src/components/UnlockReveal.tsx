@@ -21,6 +21,7 @@ import { CoverThumb } from './CoverThumb'
 import { Mascot } from './mascot/Mascot'
 import { formatInr } from '../lib/engine'
 import { unlockRevealStats } from '../lib/purchases'
+import { visibleRoutePlaces } from '../lib/publicPlace'
 import { sharePurchase } from '../lib/purchaseShare'
 import type { PublishedItinerary, Trip, CachedUser } from '../data/types'
 
@@ -64,7 +65,7 @@ export function UnlockReveal({ open, pub, trip, creator, amountPaidInr, entitlem
           <Mascot pose="celebrate" size={120} animated />
         </div>
         <div className="unlock-reveal-hero">
-          <CoverThumb variant="wide" explicitUrl={pub.coverImageUrl} trip={{ name: pub.title, destinations: pub.routeSummary }} emoji="🧭" />
+          <CoverThumb variant="wide" explicitUrl={pub.coverImageUrl} trip={{ name: pub.title, destinations: visibleRoutePlaces(pub.routeSummary) }} emoji="🧭" />
         </div>
 
         <p className="unlock-reveal-kicker">Unlocked</p>

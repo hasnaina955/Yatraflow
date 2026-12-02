@@ -18,10 +18,10 @@ import { PGlite } from '@electric-sql/pglite'
 const read = (path: string) => readFileSync(path, 'utf8').replace(/\r\n/g, '\n')
 
 const NAME = 'get_trip_by_invite_code'
-// 20261127c updates get_trip_by_invite_code; 20261127a defines trip_access_level; 20261128a updates get_public_trip.
+// 20261127c updates get_trip_by_invite_code; 20261127a defines trip_access_level; 20261201b updates get_public_trip.
 const MIGRATION = '20261127c_gate_091_paid_access_fixes.sql'
 const ACCESS_MIGRATION = '20261127a_paid_access_boundary.sql'
-const PUBLIC_TRIP_MIGRATION = '20261128a_public_trip_privacy.sql'
+const PUBLIC_TRIP_MIGRATION = '20261201b_public_place_last_segment.sql'
 const migration = read(`supabase/migrations/${MIGRATION}`)
 const accessMigration = read(`supabase/migrations/${ACCESS_MIGRATION}`)
 const hotfix = read('supabase/migrations/20261126b_paywall_visibility_authorship.sql')
@@ -142,13 +142,21 @@ describe('#1020 schema.sql invite lookup matches the live definition', () => {
 
   it('uses the same public trip reader in the newest migration and bootstrap schema', () => {
     const readPublicTrip = (source: string) => {
-      const start = source.indexOf('drop function if exists public.get_public_trip(text);')
+      const start = source.indexOf('create or replace function public.get_public_trip(p_pub_id text)')
       expect(start).toBeGreaterThan(-1)
       const grant = 'grant execute on function public.get_public_trip(text) to anon, authenticated;'
       return source.slice(start, source.indexOf(grant, start) + grant.length)
     }
+    const readCoarsen = (source: string) => {
+      const start = source.indexOf('create or replace function public.coarsen_public_place(p_place text)')
+      expect(start).toBeGreaterThan(-1)
+      const grant = 'grant execute on function public.coarsen_public_place(text) to service_role;'
+      return source.slice(start, source.indexOf(grant, start) + grant.length)
+    }
     const newest = read(`supabase/migrations/${PUBLIC_TRIP_MIGRATION}`)
+    expect(newest).not.toContain('drop function if exists public.get_public_trip(text);')
     expect(readPublicTrip(schema)).toBe(readPublicTrip(newest))
+    expect(readCoarsen(schema)).toBe(readCoarsen(newest))
   })
 
   it('both copies carry the same grants and revokes', () => {

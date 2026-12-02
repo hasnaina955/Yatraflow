@@ -77,6 +77,11 @@ describe('the purchase shelf', () => {
     })
   })
 
+  it('ignores an empty start slot when counting places on the purchase shelf (LOW 6)', () => {
+    const shelf = buildPurchaseShelf([entitlement()], [pub({ routeSummary: ['', 'Munnar'] })], [user('creator_1', 'Dheeraj')])
+    expect(shelf.rows[0].places).toBe(1)
+  })
+
   it('totals what was PAID, never the price the publication carries today', () => {
     // The price snapshot is the whole point of the entitlement row: a creator
     // raising the price from ₹500 to ₹5,000 must not retroactively change what

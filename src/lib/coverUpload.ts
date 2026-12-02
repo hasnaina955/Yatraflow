@@ -15,6 +15,7 @@
 import { supabase, isSupabaseConfigured } from './supabase'
 import { MISSING_BACKEND_MESSAGE } from './authErrors'
 import { wikimediaFileName } from './tripThumb'
+import { visibleRoutePlaces } from './publicPlace'
 
 /** Bucket created by supabase/migrations/20260919_covers_bucket.sql. */
 export const COVER_BUCKET = 'covers'
@@ -228,7 +229,8 @@ export function coverlessPublications<T extends { creatorId?: string; coverImage
  *  picture the page was already showing. Written out twice, the two can answer
  *  differently, which is the disagreement #360 was about, one level up. */
 export function coverCandidates(pub: { routeSummary?: string[] | null; title: string }): string[] {
-  return pub.routeSummary?.length ? pub.routeSummary : [pub.title]
+  const places = visibleRoutePlaces(pub.routeSummary)
+  return places.length ? places : [pub.title]
 }
 
 export async function downscaleCover(file: Blob): Promise<Blob> {

@@ -185,6 +185,12 @@ describe('routeTrail', () => {
     routeTrail(route)
     expect(route).toEqual(stopNames(10))
   })
+
+  it('skips an empty start slot in the route trail (LOW 6)', () => {
+    expect(routeTrail(['', 'Munnar'])).toEqual({ stops: ['Munnar'], hidden: 0 })
+    expect(routeTrail(['', 'Munnar', 'Thekkady'])).toEqual({ stops: ['Munnar', 'Thekkady'], hidden: 0 })
+    expect(routeTrail([''])).toEqual({ stops: [], hidden: 0 })
+  })
 })
 
 describe('placeTiles', () => {
@@ -408,6 +414,11 @@ describe('cardColumns', () => {
     const [, , places, forks] = cardColumns(pub({ id: 'a', routeSummary: ['A', 'B'], copies: 0 }))
     expect(places.value).toBe('2')
     expect(forks.value).toBe('0')
+  })
+
+  it('ignores an empty start slot when counting places (LOW 6)', () => {
+    const [, , places] = cardColumns(pub({ id: 'a', routeSummary: ['', 'Munnar'] }))
+    expect(places.value).toBe('1')
   })
 })
 

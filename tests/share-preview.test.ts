@@ -84,6 +84,7 @@ describe('share preview handler in node', () => {
     const res = await runHandler()
     const title = 'Tom &amp; Jerry&#39;s &quot;Monsoon&quot; Escape — 5-Day India Plan'
     // The creator's tagline leads, and the plan's own numbers follow it.
+    // Known one-part start ('Kochi') stays visible (#1109).
     const description = 'Kochi &amp; back via &quot;Munnar&quot; tea hills · ₹12,500/person est. · 5 days · Kochi → Munnar'
     const canonical = `https://www.yatraflow.in/i/${publication.id}`
     expect(res.statusCode).toBe(200)
@@ -121,9 +122,48 @@ describe('share preview handler in node', () => {
     expect(res.body).toContain('content="₹12,500/person est. · 5 days · Kochi → Munnar. Open free preview or fork for your crew."')
   })
 
-  it('supports a string route summary', async () => {
-    respond([{ ...publication, tagline: '', route_summary: 'Delhi & Agra' }])
-    expect((await runHandler()).body).toContain('₹12,500/person est. · 5 days · Delhi &amp; Agra. Open free preview or fork for your crew.')
+  it('trusts stored route_summary strings, skips an empty start slot, and fails closed on malformed route data (HIGH 3, LOW 6)', async () => {
+    respond([{ ...publication, tagline: null, route_summary: ['Kochi', 'Munnar', 'Thekkady'] }])
+    const known = await runHandler()
+    expect(known.statusCode).toBe(200)
+    expect(known.body).toContain('content="₹12,500/person est. · 5 days · Kochi → Munnar → Thekkady. Open free preview or fork for your crew."')
+
+    // Stored legacy destination in slot 0 is trusted without re-coarsening.
+    respond([{ ...publication, tagline: null, route_summary: ['Leh, Ladakh', 'Manali'] }])
+    const legacy = await runHandler()
+    expect(legacy.statusCode).toBe(200)
+    expect(legacy.body).toContain('content="₹12,500/person est. · 5 days · Leh, Ladakh → Manali. Open free preview or fork for your crew."')
+
+    // Publish and the backfill store a hidden start as '' in slot 0. The card
+    // skips the empty slot and keeps every destination.
+    respond([{ ...publication, tagline: null, route_summary: ['', 'Munnar', 'Thekkady'] }])
+    const hidden = await runHandler()
+    expect(hidden.statusCode).toBe(200)
+    expect(hidden.body).toContain('content="₹12,500/person est. · 5 days · Munnar → Thekkady. Open free preview or fork for your crew."')
+
+    // Non-string elements (objects, numbers, booleans) are dropped; non-arrays fail closed to [].
+    respond([{ ...publication, tagline: null, route_summary: [{ address: 'Flat 3B, Palm Grove' }, 560038, 'Munnar'] }])
+    const oddItems = await runHandler()
+    expect(oddItems.statusCode).toBe(200)
+    expect(oddItems.body).not.toContain('Flat 3B')
+    expect(oddItems.body).not.toContain('Palm Grove')
+    expect(oddItems.body).not.toContain('560038')
+    expect(oddItems.body).not.toContain('[object Object]')
+    expect(oddItems.body).toContain('content="₹12,500/person est. · 5 days · Munnar. Open free preview or fork for your crew."')
+
+    respond([{ ...publication, tagline: null, route_summary: { raw: 'Flat 3B, Palm Grove' } }])
+    const objRoute = await runHandler()
+    expect(objRoute.statusCode).toBe(200)
+    expect(objRoute.body).not.toContain('Flat 3B')
+    expect(objRoute.body).not.toContain('Palm Grove')
+    expect(objRoute.body).not.toContain('[object Object]')
+    expect(objRoute.body).toContain('content="₹12,500/person est. · 5 days. Open free preview or fork for your crew."')
+
+    respond([{ ...publication, tagline: '', route_summary: 'Flat 3B, Palm Grove' }])
+    const strRoute = await runHandler()
+    expect(strRoute.statusCode).toBe(200)
+    expect(strRoute.body).not.toContain('Flat 3B')
+    expect(strRoute.body).toContain('content="₹12,500/person est. · 5 days. Open free preview or fork for your crew."')
   })
 
   it('includes an optional https cover in Open Graph and Twitter metadata', async () => {

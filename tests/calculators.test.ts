@@ -18,7 +18,7 @@
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { describe, expect, it } from 'vitest'
-import { prefillFromSearch, CALC_MILEAGE_BAND, CALC_FUEL_BAND, CALC_RENTAL_BAND, CALC_CAB_BAND } from '../src/lib/calcPrefill'
+import { calcPlannerMode, prefillFromSearch, CALC_MILEAGE_BAND, CALC_FUEL_BAND, CALC_RENTAL_BAND, CALC_CAB_BAND } from '../src/lib/calcPrefill'
 import { guidedConstraintErrors } from '../src/lib/createGuidedGuards'
 import { validateCreate } from '../src/lib/createSteps'
 import { resolveTransportPricing } from '../src/lib/engine'
@@ -403,13 +403,30 @@ describe('calculator hand-off', () => {
     }
   })
 
-  it('lets a scooty calculator prefill with rental=150 pass create validation and keep 150', () => {
+  // A Goa scooter or car rental is ONE local vehicle. The old proof named the
+  // planner mode by hand, so it never checked the hand-off at all. This one
+  // builds a real calculator CTA and reads the mode from the helper CreateTrip
+  // uses. The arrival mode stays Train in the calculator and in the query.
+  const GOA_RENTAL_CASES = [
+    { label: 'scooty at zero', local: 'scooty', low: 0, high: 0, rent: 0, planner: 'rented-motorcycle' },
+    { label: 'scooty at one', local: 'scooty', low: 1, high: 1, rent: 1, planner: 'rented-motorcycle' },
+    { label: 'scooty at 150', local: 'scooty', low: 100, high: 200, rent: 150, planner: 'rented-motorcycle' },
+    { label: 'car at 150', local: 'car', low: 100, high: 200, rent: 150, planner: 'rental' },
+  ] as const
+
+  it.each(GOA_RENTAL_CASES)('$label: a Goa rental hand-off prices one local vehicle', (testCase) => {
     const goa = byKey.goa
-    const edited = { ...engine.defaultInputs(goa), scootyLow: 100, scootyHigh: 200 }
+    const lowKey = testCase.local === 'scooty' ? 'scootyLow' : 'carRentalLow'
+    const highKey = testCase.local === 'scooty' ? 'scootyHigh' : 'carRentalHigh'
+    const edited = { ...engine.defaultInputs(goa), local: testCase.local, [lowKey]: testCase.low, [highKey]: testCase.high }
     const path = engine.prefillPath(goa, edited, engine.calculate(goa, edited))
     const prefill = prefillFromSearch(new URL(path, 'https://www.yatraflow.in').search)!
-    expect(prefill.localMode).toBe('scooty')
-    expect(prefill.rental).toBe(150)
+    expect(prefill.mode).toBe('train')
+    expect(prefill.localMode).toBe(testCase.local)
+    expect(prefill.rental).toBe(testCase.rent)
+
+    const plannerMode = calcPlannerMode(prefill)
+    expect(plannerMode).toBe(testCase.planner)
 
     const createErrors = validateCreate({
       name: 'Goa trip',
@@ -440,20 +457,46 @@ describe('calculator hand-off', () => {
       budgetPerPersonInr: prefill.budget!,
     })
     expect(guardErrors).toEqual({})
-    expect(sanitizeRentPerDayInr(prefill.rental)).toBe(150)
-    expect(resolveTransportPricing({ transportMode: 'rental', rentPerDayInr: prefill.rental }).rentPerDayInr).toBe(150)
-    const bill = estimateTripStarter({
+    expect(sanitizeRentPerDayInr(prefill.rental)).toBe(testCase.rent)
+    expect(resolveTransportPricing({ transportMode: plannerMode!, rentPerDayInr: prefill.rental }).rentPerDayInr).toBe(testCase.rent)
+
+    const estimate = (rentPerDay?: number) => estimateTripStarter({
       startDate: '2026-12-10',
       endDate: '2026-12-13',
       travellers: prefill.people!,
-      mode: 'rental',
+      mode: plannerMode!,
       orderedPoints: [{ lat: 18.5204, lng: 73.8567 }, { lat: 15.5494, lng: 73.7535 }],
       returnCount: 0,
       roundTrip: true,
       stayStyle: 'comfort',
-      rentPerDay: prefill.rental!,
+      rentPerDay,
     })
-    expect(bill.transportFormula).toContain('₹150 × 4d rent')
+    const bill = estimate(prefill.rental ?? undefined)
+    const withoutRent = estimate(undefined)
+    expect((bill.transportCost ?? 0) - (withoutRent.transportCost ?? 0)).toBe(testCase.rent * bill.days)
+    if (testCase.rent > 0) expect(bill.transportFormula).toContain(`₹${testCase.rent} × ${bill.days}d rent`)
+    else expect(bill.transportFormula).not.toContain('rent')
+  })
+
+  it('keeps Train when a local rental has no valid rate', () => {
+    // A local choice without a rate is not a booked vehicle. The planner keeps
+    // the arrival mode the calculator sent.
+    expect(calcPlannerMode({ calc: 'goa', mode: 'train', localMode: 'scooty', rental: null })).toBe('train')
+    expect(calcPlannerMode({ calc: 'goa', mode: 'train', localMode: 'car', rental: null })).toBe('train')
+    // Cabs are not a rental: even with a rate, the mode stays Train.
+    expect(calcPlannerMode({ calc: 'goa', mode: 'train', localMode: 'cabs', rental: 500 })).toBe('train')
+  })
+
+  it('keeps the create page on the helper and forwards a stated rent', () => {
+    // Strip comments: a guard must read code, not a comment that says the same thing.
+    const source = read('../src/pages/CreateTrip.tsx')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\/\/[^\n]*/g, '')
+    expect(source).toContain('const mode = calcPlannerMode(p)')
+    expect(source).toContain('transportMode: mode')
+    expect(source).toContain("f.rentPerDay.trim() === ''")
+    expect(source).toContain('rentPerDay: rentNum,')
+    expect(source).toContain('rentPerDayInr: rentNum,')
   })
 
   it('shares a group-chat message with the numbers and the reproducing link', () => {

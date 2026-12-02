@@ -61,6 +61,17 @@ export interface CalcPrefill {
   stops: string[] | null
 }
 
+/** The route mode the planner uses for a calculator hand-off. A Goa local
+ *  scooter or car rents one vehicle, so the planner prices that vehicle.
+ *  The calculator keeps the visitor's own arrival mode. */
+export function calcPlannerMode(p: Pick<CalcPrefill, 'calc' | 'mode' | 'localMode' | 'rental'>): TransportMode | null {
+  if (p.calc === 'goa' && p.rental != null) {
+    if (p.localMode === 'scooty') return 'rented-motorcycle'
+    if (p.localMode === 'car') return 'rental'
+  }
+  return p.mode
+}
+
 type CalcPrefillFields = Omit<CalcPrefill, 'v' | 'at'>
 
 function intInBand(v: unknown, lo: number, hi: number): number | null {

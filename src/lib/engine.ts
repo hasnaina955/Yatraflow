@@ -135,7 +135,7 @@ export interface TransportPricing {
   kmPerLiter?: number
   fuelPricePerL?: number
   fuelPriceIsUserSet?: boolean
-  /** rental mode only, rounded whole rupees; undefined unless finite and > 0 */
+  /** rental mode only, whole rupees; undefined unless finite and zero or more */
   rentPerDayInr?: number
   /** true only for train mode with the suburban flag stated */
   localTrain: boolean
@@ -179,7 +179,7 @@ export function resolveTransportPricing(trip: TransportPricingInput): TransportP
   // a mode-switched trip cannot leak into another mode's bill.
   const rentRaw = trip.rentPerDayInr
   const rentPerDayInr = (mode === 'rental' || mode === 'rented-motorcycle')
-    && typeof rentRaw === 'number' && Number.isFinite(rentRaw) && rentRaw > 0
+    && typeof rentRaw === 'number' && Number.isFinite(rentRaw) && rentRaw >= 0
     ? Math.round(rentRaw)
     : undefined
   return {

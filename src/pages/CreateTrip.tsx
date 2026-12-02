@@ -56,7 +56,7 @@ import { cap, modeLabel } from '../lib/labels'
 import { readBenchPrefill } from '../lib/planBench'
 import {
   CALC_RENTAL_BAND,
-  readCalcPrefill, clearCalcPrefill, prefillFromSearch, calcPrefillTripName, calcPartyLimitText, calcDraftScope,
+  readCalcPrefill, clearCalcPrefill, prefillFromSearch, calcPrefillTripName, calcPlannerMode, calcPartyLimitText, calcDraftScope,
   calcDestAction, calcDestHit, calcDestNote, calcDestStop, stageCalcDest, withCalcPinTimeout,
   type CalcDestOutcome, type CalcDestPhase,
 } from '../lib/calcPrefill'
@@ -251,6 +251,8 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
   /** The line for a calculator party above the trip limit. Set on arrival, and
    *  cleared once the traveller sets the party size. */
   const [calcPartyLimit, setCalcPartyLimit] = useState<string | null>(null)
+  /** The planner mode a Goa rental hand-off set. Null for other arrivals. */
+  const [calcRentalMode, setCalcRentalMode] = useState<TransportMode | null>(null)
   /** The calculator destination being resolved, and where that stands. Null once it is a stop. */
   const [calcDest, setCalcDest] = useState<{ dest: string; phase: CalcDestPhase } | null>(null)
   /** Set once the arrival's destination has been asked for, so it is never asked twice. */
@@ -309,12 +311,16 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
     const partyLimit = calcPartyLimitText(p)
     if (partyLimit) setCalcPartyLimit(partyLimit)
     const name = calcPrefillTripName(p)
+    const mode = calcPlannerMode(p)
+    // A Goa local scooter or car prices one rented vehicle. Keep that planner
+    // mode so the form can say the group total is the calculator's.
+    if (p.rental != null && (p.localMode === 'scooty' || p.localMode === 'car')) setCalcRentalMode(mode)
     setF(prev => ({
       ...prev,
       // The user's own typing (or a resumed draft) wins over the trip name.
       ...(name && !prev.name ? { name } : {}),
       ...(p.people != null ? { travellers: p.people } : {}),
-      ...(p.mode ? { transportMode: p.mode } : {}),
+      ...(mode ? { transportMode: mode } : {}),
       ...(p.stay ? { stayStyle: p.stay } : {}),
       ...(p.budget != null ? { budgetPerPersonInr: p.budget } : {}),
       ...(p.mileage != null ? { fuelEconomy: String(p.mileage) } : {}),
@@ -380,7 +386,7 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
     [startCoords, dests],
   )
   const tankNum = Number(f.tankL)
-  const rentNum = Number(f.rentPerDay)
+  const rentNum = f.rentPerDay.trim() === '' ? undefined : (sanitizeRentPerDayInr(Number(f.rentPerDay)) ?? undefined)
   // #378: the bill prices self-drive fuel only when BOTH numbers parse — say
   // so, with the blended rate named, instead of silently billing it.
   const fuelNotice = fuelMode ? fuelFallbackNotice(f.transportMode, f.fuelEconomy, f.fuelPrice) : null
@@ -393,7 +399,7 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
     roundTrip: fuelMode && f.roundTrip !== false,
     kmPerL: f.fuelEconomy, inrPerL: f.fuelPrice,
     tankL: Number.isFinite(tankNum) && tankNum > 0 ? tankNum : undefined,
-    rentPerDay: Number.isFinite(rentNum) && rentNum > 0 ? rentNum : undefined,
+    rentPerDay: rentNum,
     localTrain: f.localTrain,
     // The bed is priced by the budget dial, not the travel style — otherwise
     // this bill and the settings page could disagree about the same room.
@@ -1013,7 +1019,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
       // reaches the row: the same sanitizers the writer uses decide.
       vehicleProfile: vehicleProfileFor({ mode: f.transportMode, tankL: tankNum, economyKmL: parseFuelEconomyKmL(f.fuelEconomy) }),
       tankL: Number.isFinite(tankNum) && tankNum > 0 ? (sanitizeTankL(tankNum) ?? undefined) : undefined,
-      rentPerDayInr: Number.isFinite(rentNum) && rentNum > 0 ? (sanitizeRentPerDayInr(rentNum) ?? undefined) : undefined,
+      rentPerDayInr: rentNum,
       localTrain: f.transportMode === 'train' ? f.localTrain : undefined,
       budgetPerPersonInr: f.budgetPerPersonInr,
       travelStyle: f.travelStyle,
@@ -1247,6 +1253,10 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
               once, not once per field (see FormErrorSummary). */}
           <FormErrorSummary errors={errs} labels={ERR_LABELS} />
           {saveFailure}
+
+          {calcRentalMode != null && calcRentalMode === f.transportMode && (
+            <p className="ct-hint">The plan estimates one local rental vehicle plus fuel. Add your travel to Goa separately.</p>
+          )}
 
           {/* The form panel: everything from the name to the pinned plans sits
               on one quiet card (no shadow, per review) instead of the bare

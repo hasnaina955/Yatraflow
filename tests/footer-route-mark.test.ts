@@ -53,8 +53,11 @@ describe('footer route mark (P1)', () => {
     const titles = [...footer.matchAll(/<div className="footer-group">\s*<h2 className="footer-group-title">([^<]+)<\/h2>/g)].map(match => match[1])
     expect(titles).toEqual(['Plan', 'Help', 'Creators', 'Company'])
     expect(footer.match(/<h2 className="footer-group-title">/g)?.length).toBe(4)
-    // The disclaimer keeps its text and its own line, outside the groups.
-    expect(footer).toContain('All costs are transparent estimates. No bookings. Planning plus paid itinerary unlocks.')
+  })
+
+  it('keeps the disclaimer without advertising paid itinerary unlocks', () => {
+    expect(footer).toContain('<span className="small muted">All costs are transparent estimates. No bookings.</span>')
+    expect(footer).not.toMatch(/paid itinerary unlocks/i)
   })
 
   it('hides the static calculator pages from the installed shell, as they cannot route there', () => {

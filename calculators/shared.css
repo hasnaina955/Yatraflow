@@ -321,6 +321,7 @@ header.top nav a:last-child { padding: 0 16px; border: 1px solid var(--teal); bo
 .card-opt:hover .body { border-color: var(--teal) }
 .card-opt:active .body { scale: .98 }
 .siblings li, li:has(> .hub-card) { display: flex }
+.hub-card { align-content: start }
 .siblings a, .hub-card { flex: 1; box-sizing: border-box; transition: border-color var(--motion-fast) var(--ease-out), translate var(--motion-fast) var(--ease-paper), box-shadow var(--motion-fast) var(--ease-paper) }
 .siblings a:hover, .hub-card:hover { translate: 0 -2px; box-shadow: 0 6px 18px rgb(0 0 0 / .10) }
 

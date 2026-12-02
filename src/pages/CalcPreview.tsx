@@ -7,10 +7,8 @@
 import { useMemo } from 'react'
 import { ArrowRight, Calendar, Compass, MapPin, Route, Users, Wallet } from 'lucide-react'
 import { formatInr } from '../lib/engine'
-import { STAY_RATE_PER_NIGHT } from '../lib/rates'
 import {
   calcPartyLimitText,
-  calcPrefillTripName,
   prefillFromSearch,
   stashCalcPrefill,
   type CalcPrefill,
@@ -89,9 +87,8 @@ export function CalcPreviewPage({ onNavigate, searchOverride }: { onNavigate: (r
   }
 
   const { prefill, preview } = state
-  const title = calcPrefillTripName(prefill) || `${preview.days}-day ${preview.dest} trip`
+  const title = `${preview.days}-day ${preview.dest} trip`
   const partyLimit = calcPartyLimitText(prefill)
-  const stayRate = STAY_RATE_PER_NIGHT[preview.stay]
 
   function saveAndSignUp() {
     stashCalcPrefill(prefill)
@@ -118,19 +115,19 @@ export function CalcPreviewPage({ onNavigate, searchOverride }: { onNavigate: (r
         <div className="cpv-chips" role="list" aria-label="Trip summary">
           <span className="cpv-chip" role="listitem">
             <Calendar size={14} aria-hidden />
-            <span>{preview.days} {preview.days === 1 ? 'day' : 'days'}</span>
+            <span>{preview.days} {preview.days === 1 ? 'day' : 'days'}{preview.assumedDays ? ' (assumed)' : ''}</span>
           </span>
           <span className="cpv-chip" role="listitem">
             <Users size={14} aria-hidden />
-            <span>{preview.people} {preview.people === 1 ? 'person' : 'people'}</span>
+            <span>{preview.people} {preview.people === 1 ? 'person' : 'people'}{preview.assumedPeople ? ' (assumed)' : ''}</span>
           </span>
           <span className="cpv-chip" role="listitem">
             {modeIcon(preview.mode, 14)}
-            <span>{modeLabel(preview.mode)}</span>
+            <span>{modeLabel(preview.mode)}{preview.assumedMode ? ' (assumed)' : ''}</span>
           </span>
           <span className="cpv-chip" role="listitem">
             <MapPin size={14} aria-hidden />
-            <span>{cap(preview.stay)} stay</span>
+            <span>{cap(preview.stay)} stay{preview.assumedStay ? ' (assumed)' : ''}</span>
           </span>
         </div>
         {partyLimit && <p className="cpv-note" role="status">{partyLimit}</p>}
@@ -157,38 +154,38 @@ export function CalcPreviewPage({ onNavigate, searchOverride }: { onNavigate: (r
           </ol>
           <p className="cpv-footnote">
             <Route size={14} aria-hidden />
-            <span>Approximate road span: ≈ {preview.cost.approxRoadKm.toLocaleString('en-IN')} km (approximate). Add your starting town after signup to measure door-to-door legs.</span>
+            <span>Road span: ≈ {preview.cost.approxRoadKm.toLocaleString('en-IN')} km (approximate). Add your starting town after signup to measure door-to-door legs.</span>
           </p>
         </section>
 
         <section className="cpv-card" aria-labelledby="cpv-cost-h">
           <div className="cpv-card-head">
             <h2 id="cpv-cost-h">Estimated cost</h2>
-            <span className="cpv-meta">Engine estimate</span>
+            <span className="cpv-meta">Preview estimate</span>
           </div>
           <div className="cpv-money-hero">
-            <span className="cpv-money-label">Engine estimate per person</span>
-            <strong className="cpv-money-val">{formatInr(preview.cost.enginePerPersonInr)}</strong>
+            <span className="cpv-money-label">Preview estimate per person</span>
+            <strong className="cpv-money-val">{formatInr(preview.cost.previewPerPersonInr)}</strong>
             <span className="cpv-money-group">
-              Group total ({preview.people} {preview.people === 1 ? 'person' : 'people'}): {formatInr(preview.cost.engineGroupTotalInr)}
+              Group total ({preview.people} {preview.people === 1 ? 'person' : 'people'}): {formatInr(preview.cost.previewGroupTotalInr)}
             </span>
           </div>
           <dl className="cpv-cost-rows">
             <div>
-              <dt>Transport</dt>
+              <dt><strong>Transport</strong><small>Source: {preview.cost.transportSource}</small></dt>
               <dd>{formatInr(preview.cost.transportInr)}</dd>
             </div>
             <div>
-              <dt>Stay ({cap(preview.stay)} · {formatInr(stayRate)}/night)</dt>
+              <dt><strong>Stay ({cap(preview.stay)})</strong><small>Source: {preview.cost.staySource}</small></dt>
               <dd>{formatInr(preview.cost.stayInr)}</dd>
             </div>
             <div>
-              <dt>Meals (planning baseline)</dt>
+              <dt><strong>Meals</strong><small>Source: {preview.cost.mealSource}</small></dt>
               <dd>{formatInr(preview.cost.mealInr)}</dd>
             </div>
           </dl>
           <p className="cpv-source">
-            Source: YatraFlow planning engine estimate using approximate stop distances. Excludes tolls, parking and entry tickets.
+            Source: Preview estimate from approximate stop distances, shared stay and meal rates, and engine transport rates. Excludes tolls, parking and entry tickets.
           </p>
           {prefill.budget != null && (
             <div className="cpv-calc-target">

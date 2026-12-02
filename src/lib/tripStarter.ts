@@ -194,7 +194,7 @@ export function estimateTripStarter(input: StarterTripInput): StarterBill {
     }
   }
 
-  const total = transportCost != null ? transportCost + stayCost + mealCost : null
+  const total = days > 0 && transportCost != null ? transportCost + stayCost + mealCost : null
   const perHead = total != null ? Math.round(total / crew) : null
 
   // "≈ N km per tank": tank × economy, only when both are sane.

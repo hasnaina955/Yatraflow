@@ -12,7 +12,7 @@ import {
   minutesToHM,
   resolveTransportPricing,
 } from './engine'
-import { STAY_RATE_PER_NIGHT } from './rates'
+import { MEALS_PER_HEAD_DAY, STAY_RATE_PER_NIGHT } from './rates'
 
 export type PreviewCalcSlug = 'ladakh' | 'goa' | 'meghalaya' | 'rajasthan'
 
@@ -211,19 +211,19 @@ export const CALC_PREVIEW_FIXTURES: Readonly<Record<PreviewCalcSlug, CalcSlugFix
 
 /** Allowed route keys for a calculator slug, or empty when the slug is unknown. */
 export function allowedRoutesForSlug(slug: string | null | undefined): readonly string[] {
-  if (!slug || !(slug in CALC_PREVIEW_FIXTURES)) return []
+  if (!slug || !Object.prototype.hasOwnProperty.call(CALC_PREVIEW_FIXTURES, slug)) return []
   return Object.keys(CALC_PREVIEW_FIXTURES[slug as PreviewCalcSlug].routes)
 }
 
 /** Allowed canonical stop keys for a calculator slug. */
 export function allowedStopKeysForSlug(slug: string | null | undefined): readonly string[] {
-  if (!slug || !(slug in CALC_PREVIEW_FIXTURES)) return []
+  if (!slug || !Object.prototype.hasOwnProperty.call(CALC_PREVIEW_FIXTURES, slug)) return []
   return Object.keys(CALC_PREVIEW_FIXTURES[slug as PreviewCalcSlug].stops)
 }
 
 /** Resolve a canonical stop key (case-insensitive, matching either short key or full label). */
 export function matchFixtureStopKey(slug: string | null | undefined, raw: string): string | null {
-  if (!slug || !(slug in CALC_PREVIEW_FIXTURES)) return null
+  if (!slug || !Object.prototype.hasOwnProperty.call(CALC_PREVIEW_FIXTURES, slug)) return null
   const want = raw.trim().toLowerCase()
   if (!want) return null
   const fixture = CALC_PREVIEW_FIXTURES[slug as PreviewCalcSlug]
@@ -239,7 +239,7 @@ export function resolveFixtureStops(
   routeKey?: string | null,
   explicitStops?: readonly string[] | null,
 ): { routeLabel: string | null; defaultDays: number; stops: FixtureStop[] } | null {
-  if (!slug || !(slug in CALC_PREVIEW_FIXTURES)) return null
+  if (!slug || !Object.prototype.hasOwnProperty.call(CALC_PREVIEW_FIXTURES, slug)) return null
   const fixture = CALC_PREVIEW_FIXTURES[slug as PreviewCalcSlug]
   const route = (routeKey && fixture.routes[routeKey]) || fixture.routes[fixture.defaultRoute]
   const keys = explicitStops && explicitStops.length > 0 ? explicitStops : route.stopNames
@@ -263,10 +263,13 @@ export interface PreviewDayOutline {
 export interface PreviewCostSummary {
   approxRoadKm: number
   transportInr: number
+  transportSource: string
   stayInr: number
+  staySource: string
   mealInr: number
-  engineGroupTotalInr: number
-  enginePerPersonInr: number
+  mealSource: string
+  previewGroupTotalInr: number
+  previewPerPersonInr: number
 }
 
 export interface BuiltCalcPreview {
@@ -277,16 +280,14 @@ export interface BuiltCalcPreview {
   people: number
   mode: TransportMode
   stay: StayStyle
+  assumedDays: boolean
+  assumedPeople: boolean
+  assumedMode: boolean
+  assumedStay: boolean
   stops: FixtureStop[]
   dayOutline: PreviewDayOutline[]
   cost: PreviewCostSummary
 }
-
-/**
- * Daily meal estimate matching engine/planBench baseline (₹900/person/day)
- * kept pure here without importing PlanBench UI components.
- */
-const PREVIEW_MEALS_PER_HEAD_DAY = 900
 
 /** Build a client-only trip preview from normalised calculator params and static fixtures. */
 export function buildCalcPreview(input: {
@@ -306,6 +307,10 @@ export function buildCalcPreview(input: {
 
   const slug = input.calc as PreviewCalcSlug
   const fixture = CALC_PREVIEW_FIXTURES[slug]
+  const assumedDays = !(input.days && input.days > 0)
+  const assumedPeople = !(input.people && input.people > 0)
+  const assumedMode = input.mode == null
+  const assumedStay = input.stay == null
   const days = input.days && input.days > 0 ? input.days : resolved.defaultDays
   const people = input.people && input.people > 0 ? input.people : 2
   const mode: TransportMode = input.mode ?? 'car'
@@ -361,13 +366,19 @@ export function buildCalcPreview(input: {
   const roadTransport = Math.round(approxRoadKm * perKmRate)
   const rentalTransport = pricing.rentPerDayInr ? pricing.rentPerDayInr * days : 0
   const transportInr = roadTransport + rentalTransport
+  const rentNote = pricing.rentPerDayInr ? ` + ₹${pricing.rentPerDayInr.toLocaleString('en-IN')}/day rent` : ''
+  const transportSource = pricing.kmPerLiter && pricing.fuelPricePerL
+    ? `Fuel rate (${pricing.kmPerLiter} km/L at ₹${pricing.fuelPricePerL}/L)${rentNote}`
+    : `Blended ${mode} rate (₹${perKmRate}/km)${rentNote}`
 
   const nights = Math.max(0, days - 1)
   const rooms = Math.ceil(people / 2)
   const stayInr = nights * rooms * STAY_RATE_PER_NIGHT[stay]
-  const mealInr = days * people * PREVIEW_MEALS_PER_HEAD_DAY
-  const engineGroupTotalInr = transportInr + stayInr + mealInr
-  const enginePerPersonInr = Math.round(engineGroupTotalInr / Math.max(1, people))
+  const staySource = `Shared stay rate (₹${STAY_RATE_PER_NIGHT[stay].toLocaleString('en-IN')}/room-night, 2 per room)`
+  const mealInr = days * people * MEALS_PER_HEAD_DAY
+  const mealSource = `Shared meal baseline (₹${MEALS_PER_HEAD_DAY}/person/day)`
+  const previewGroupTotalInr = transportInr + stayInr + mealInr
+  const previewPerPersonInr = Math.round(previewGroupTotalInr / Math.max(1, people))
 
   return {
     slug,
@@ -377,15 +388,22 @@ export function buildCalcPreview(input: {
     people,
     mode,
     stay,
+    assumedDays,
+    assumedPeople,
+    assumedMode,
+    assumedStay,
     stops,
     dayOutline,
     cost: {
       approxRoadKm,
       transportInr,
+      transportSource,
       stayInr,
+      staySource,
       mealInr,
-      engineGroupTotalInr,
-      enginePerPersonInr,
+      mealSource,
+      previewGroupTotalInr,
+      previewPerPersonInr,
     },
   }
 }

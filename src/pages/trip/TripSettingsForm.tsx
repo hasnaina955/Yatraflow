@@ -11,7 +11,7 @@ import {
 import type { Trip, TransportMode } from '../../data/types'
 import { TRANSPORT_MODES, TRAVEL_STYLES, STAY_STYLES } from '../../data/types'
 import { currentUser, updateTrip, reconcileDays, tripWriteVerdict, membersOf, roleOf, trashTrip, restoreTrashedTrip, useSessionUserId, useUsers } from '../../store/store'
-import { FUEL_PRICE_INR_PER_L, DEFAULT_FUEL_ECONOMY_KML, MODE_SPEED, computeTotals, formatInr, isFuelEconomyMode, minutesToHM, parseFuelEconomyKmL, isImplausibleFuelEconomy, parseFuelPricePerL } from '../../lib/engine'
+import { FUEL_PRICE_INR_PER_L, defaultFuelEconomyKmL, MODE_SPEED, computeTotals, formatInr, isFuelEconomyMode, minutesToHM, parseFuelEconomyKmL, isImplausibleFuelEconomy, parseFuelPricePerL } from '../../lib/engine'
 import { settingsPreview } from '../../lib/settingsPreview'
 import type { LegEstimate } from '../../lib/engine'
 import { healthBandClass, healthBandTone } from '../../lib/healthBand'
@@ -754,7 +754,7 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
   // ONE default across the app (#213 Phase 5): the bench and Create Trip both
   // use 15 km/L, and this dial used to show 18 — three "defaults" for the same
   // car. The constant lives next to the fuel price in lib/engine.
-  const ecoVal = ecoSet ? ecoNum : DEFAULT_FUEL_ECONOMY_KML
+  const ecoVal = ecoSet ? ecoNum : defaultFuelEconomyKmL(f.transportMode)
   const priceVal = priceSet ? priceNum : FUEL_PRICE_INR_PER_L
   // The engine prices a self-drive trip from fuel only when BOTH are stated
   // (engine.ts `economy && price`); with the price set and no mileage the ₹/L

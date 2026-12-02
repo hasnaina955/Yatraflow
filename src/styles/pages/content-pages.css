@@ -350,8 +350,10 @@
 .cpv-money-val { font-size: 28px; line-height: 1.15; letter-spacing: -.02em; color: var(--text); }
 .cpv-money-group { font-size: 13px; color: var(--text-2); }
 .cpv-cost-rows { display: flex; flex-direction: column; gap: 8px; margin: 0; }
-.cpv-cost-rows > div { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; }
-.cpv-cost-rows dt { color: var(--text-2); }
+.cpv-cost-rows > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 13.5px; }
+.cpv-cost-rows dt { display: flex; flex-direction: column; gap: 1px; color: var(--text-2); }
+.cpv-cost-rows dt strong { font-weight: 600; color: var(--text); }
+.cpv-cost-rows dt small { font-size: 11.5px; color: var(--text-3); }
 .cpv-cost-rows dd { margin: 0; font-weight: 700; color: var(--text); }
 .cpv-source { margin: 0; font-size: 12px; line-height: 1.45; color: var(--text-2); }
 .cpv-calc-target {

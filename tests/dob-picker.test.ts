@@ -11,8 +11,11 @@ import { isAdultSignup } from '../src/lib/ageGate'
 const MAX = '2026-10-18'
 
 describe('minDobForMax', () => {
-  it('computes the 120-year lower bound from today', () => {
+  it('computes the 120-year lower bound from today and clamps leap days', () => {
     expect(minDobForMax('2026-10-18')).toBe('1906-10-18')
+    expect(minDobForMax('2020-02-29')).toBe('1900-02-28')
+    expect(minDobForMax('2024-02-29')).toBe('1904-02-29')
+    expect(minDobForMax('2024-02-31')).toBe('1904-02-29')
     expect(minDobForMax('bad')).toBe('1900-01-01')
   })
 })

@@ -27,7 +27,7 @@ import { TRIP_TEMPLATES, applyTemplate, templateFromRange, fmtBand, templateFrom
 import { regionFor, regionBand, nationalBand } from '../lib/budgetBenchmarks'
 import { createFunnelOn } from '../lib/featureFlags'
 import { createReadiness, readinessFromDraft, readinessLine } from '../lib/createReadiness'
-import { saveDraft, loadDraft, clearDraft, draftIsWorthKeeping, draftAgeLabel, draftScopeFor, maskPhone, type StoredDraft } from '../lib/createDraft'
+import { saveDraft, loadDraft, clearDraft, draftIsWorthKeeping, draftAgeLabel, draftScopeFor, draftMatchesDestination, maskPhone, type StoredDraft } from '../lib/createDraft'
 import { unpickedStopErrors } from '../lib/createSubmit'
 import { validateCreate, stepOfError, stepNumber, firstErrorStep, type CreateStep, CREATE_ACTION_LABEL, CREATE_ACTION_BUSY_LABEL } from '../lib/createSteps'
 import { stepFromQuery, stepHref } from '../lib/createStepUrl'
@@ -519,9 +519,19 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
     if (!createFunnelOn('drafts')) { setDraftDecided(true); return }
     const search = typeof location === 'undefined' ? '' : location.search
     const arrived = prefillFromSearch(search) ?? readCalcPrefill()
-    const found = loadDraft({ scope: draftScopeFor(arrived?.calc ?? arrived?.dest) ?? draftScopeRef.current })
-    if (draftIsWorthKeeping(found)) setDraft(found)
-    else { setDraftDecided(true) }
+    const scope = draftScopeFor(arrived?.calc ?? arrived?.dest) ?? draftScopeRef.current
+    const found = loadDraft({ scope }) ?? (arrived?.calc ? loadDraft() : null)
+    if (draftIsWorthKeeping(found)) {
+      if (arrived && (arrived.calc || arrived.dest) && !draftMatchesDestination(found, arrived)) {
+        clearDraft({ scope })
+        if (scope) clearDraft()
+        setDraftDecided(true)
+      } else {
+        setDraft(found)
+      }
+    } else {
+      setDraftDecided(true)
+    }
   }, [])
 
   // The first step records once after the signed-in page mounts.
@@ -1153,7 +1163,8 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
     fuel={fuelMode ? ticketFuelSegments(f.fuelEconomy, f.fuelPrice, f.tankL).join(' · ') : ''}
     party={`${f.travellers} traveller${f.travellers === 1 ? '' : 's'}`}
     budget={`₹${f.budgetPerPersonInr.toLocaleString('en-IN')} per person`}
-    total={bill.perHead != null ? bill.perHead * f.travellers : null} perHead={bill.perHead}
+    total={bill.days > 0 && bill.perHead != null && bill.perHead > 0 ? bill.perHead * f.travellers : null}
+    perHead={bill.days > 0 && bill.perHead != null && bill.perHead > 0 ? bill.perHead : null}
     cover={ticketCoverPlan}
     failed={!!saveError} review={step === 'review'} onChange={changeFromReview} />
 
@@ -1165,22 +1176,24 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
 
   // ---- Shared fragments ----------------------------------------------------
 
+  const draftBanner = createFunnelOn('drafts') && draft ? (
+    <Surface className="draft-banner" role="status">
+      <div className="draft-banner-copy">
+        <b>Picking up where you left off</b>
+        <span className="draft-banner-meta">
+          {draftReadiness ? `${draftReadiness.pct}% ready` : 'Saved'} - saved {draftAgeLabel(draft.savedAt)}
+        </span>
+      </div>
+      <div className="draft-banner-acts">
+        <button type="button" className="btn btn-primary btn-sm" onClick={resumeDraft}>Resume</button>
+        <button type="button" className="btn btn-outline btn-sm" onClick={discardDraft}>Discard</button>
+      </div>
+    </Surface>
+  ) : null
+
   return (
     <div className={`container form-page trip-starter page-enter${guided ? ' gcf' : ''}`} data-create-step={guided ? step : undefined}>
-      {createFunnelOn('drafts') && draft && (
-        <Surface className="draft-banner" role="status">
-          <div className="draft-banner-copy">
-            <b>Picking up where you left off</b>
-            <span className="draft-banner-meta">
-              {draftReadiness ? `${draftReadiness.pct}% ready` : 'Saved'} - saved {draftAgeLabel(draft.savedAt)}
-            </span>
-          </div>
-          <div className="draft-banner-acts">
-            <button type="button" className="btn btn-primary btn-sm" onClick={resumeDraft}>Resume</button>
-            <button type="button" className="btn btn-outline btn-sm" onClick={discardDraft}>Discard</button>
-          </div>
-        </Surface>
-      )}
+      {!guided && draftBanner}
       <PageHeader
         kicker="Start something"
         headline={{ lead: 'Plan a new', accent: 'trip' }}
@@ -1242,6 +1255,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
       <div className="ts-layout">
         {guided && <StepProgress step={step} errors={currentErrors()} onGo={goToStep} />}
         <form id="yf-create-form" className="ct-flow" onSubmit={submit} noValidate={guided} aria-busy={submitting}>
+          {guided && draftBanner}
           {/* The ONE assertive announcement when submit fails - the field-tied
               messages below stay polite, so a multi-field failure interrupts
               once, not once per field (see FormErrorSummary). */}
@@ -2117,21 +2131,23 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
             <div className="tk-stub tk-bill">
               <div className="bill-row"><span>Transport</span><b className="mono">{bill.transportCost != null ? <Money v={bill.transportCost} animate={!reduced} /> : 'Not priced'}</b></div>
               <p className="bill-formula">{bill.transportFormula || `Add a mapped stop to estimate the ${costNoun}.`}</p>
-              <div className="bill-row"><span>Stay</span><b className="mono"><Money v={bill.stayCost} animate={!reduced} /></b></div>
-              <p className="bill-formula">{bill.stayFormula}</p>
-              <div className="bill-row"><span>Food</span><b className="mono"><Money v={bill.mealCost} animate={!reduced} /></b></div>
-              <p className="bill-formula">{bill.mealFormula}</p>
+              <div className="bill-row"><span>Stay</span><b className="mono">{bill.days > 0 ? <Money v={bill.stayCost} animate={!reduced} /> : 'Add days'}</b></div>
+              <p className="bill-formula">{bill.days > 0 ? bill.stayFormula : 'Add dates or trip days to price stay.'}</p>
+              <div className="bill-row"><span>Food</span><b className="mono">{bill.days > 0 ? <Money v={bill.mealCost} animate={!reduced} /> : 'Add days'}</b></div>
+              <p className="bill-formula">{bill.days > 0 ? bill.mealFormula : 'Add dates or trip days to price meals.'}</p>
               <div className="bill-row bill-dim"><span>Entries &amp; tolls</span><b>Excluded</b></div>
-              {bill.perHead != null && (
+              {bill.days > 0 && bill.perHead != null && bill.perHead > 0 && (
                 <>
                   <div className="bill-row bill-total"><span>Total</span><b className="mono">{'\u20B9 '}<Money v={Math.round(bill.perHead * f.travellers)} animate={!reduced} /></b></div>
                   <div className="bill-perhead"><span className="mono">{'\u20B9 '}<Money v={bill.perHead} animate={!reduced} /></span><span className="per">/ head</span></div>
                 </>
               )}
               <p className="tk-fine">
-                {bill.perHead
+                {bill.days > 0 && bill.perHead != null && bill.perHead > 0
                   ? 'Rough take - refined once your route resolves in the workspace. Excludes tolls, parking and entry fees.'
-                  : `Add a date range and at least one geocoded stop to price the ${costNoun}.`}
+                  : f.datesLater && bill.days === 0
+                    ? 'Add days and a mapped stop to price stays, food and the total.'
+                    : `Add a date range and at least one geocoded stop to price the ${costNoun}.`}
               </p>
             </div>
           </div>
@@ -2206,7 +2222,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
           <b>{ticketTitle}</b>
           <span>
             {bill.days > 0 ? `${bill.days}d · ${bill.nights}n · ${f.travellers} travellers` : f.datesLater ? `Decide later · ${f.travellers} travellers` : 'Pick your dates'}
-            {billPrinted && bill.perHead != null && <> · <span className="mono dock-amt">{'≈ '}<Money v={bill.perHead} animate={!reduced} />{'/head'}</span></>}
+            {billPrinted && bill.days > 0 && bill.perHead != null && bill.perHead > 0 && <> · <span className="mono dock-amt">{'≈ '}<Money v={bill.perHead} animate={!reduced} />{'/head'}</span></>}
           </span>
           {createFunnelOn('readiness') && <span className="dock-ready">{readinessLine(readiness)}</span>}
         </div>

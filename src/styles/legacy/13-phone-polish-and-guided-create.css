@@ -55,12 +55,6 @@
   .tabbar { margin-bottom: 10px; }
 }
 
-/* Signup date-of-birth picker (components/DobPicker.tsx). Three native selects
-   reuse the .select surface. Only the row layout is new here. */
-.dob-picker { display: grid; grid-template-columns: 1.1fr 1.5fr 0.9fr; gap: 8px; align-items: stretch; }
-@media (max-width: 360px) {
-  .dob-picker { gap: 6px; grid-template-columns: 1fr 1.4fr 0.85fr; }
-}
 /* ---------- kind modifiers: one local pair for every consumer ---------- */
 .sf-kind--sight { --sf-c: var(--sf-kind-sight); --sf-c-bg: var(--sf-kind-sight-bg); }
 .sf-kind--nature { --sf-c: var(--sf-kind-nature); --sf-c-bg: var(--sf-kind-nature-bg); }
@@ -1499,4 +1493,7 @@ html.native-shell .app-shell:not(:has(> .topnav)) > main {
    beats that block and every later session reads the CSS as "pill intent".
    Probe the computed `border-radius` of an answer button in a browser after any
    change here, the way `CODING_STANDARDS.md` 6d(4) says. */
+@media (max-width: 699px) {
+  .gcf .ct-flow > .draft-banner { margin-top: 12px; }
+}
 

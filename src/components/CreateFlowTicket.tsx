@@ -59,11 +59,11 @@ export function CreateFlowTicket(p: CreateFlowTicketProps) {
       </div>)}</dl>
     </div>
     <div className="gcf-ticket-bill" role="status">
-      {p.failed ? <><b>Trip not created yet</b><p>Your answers are still here. Try again.</p></> : p.perHead != null && p.total != null ? <>
+      {p.failed ? <><b>Trip not created yet</b><p>Your answers are still here. Try again.</p></> : p.perHead != null && p.total != null && p.perHead > 0 ? <>
         <div className="gcf-ticket-total"><span>Total for {p.party}</span><b>₹{Math.round(p.total).toLocaleString('en-IN')}</b></div>
         <p className="gcf-ticket-price">₹{Math.round(p.perHead).toLocaleString('en-IN')} <span>per person</span></p>
         <p>An estimate for planning. It is not a booking.</p>
-      </> : <><b>Not priced yet</b><p>Add dates and a mapped stop to see the bill.</p></>}
+      </> : <><b>Not priced yet</b><p>{p.dates === 'Decide later' ? 'Add days and a mapped stop to see the bill.' : 'Add dates and a mapped stop to see the bill.'}</p></>}
     </div>
   </div>
 }
@@ -86,13 +86,13 @@ const inr = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`
  *  ticket reads: three real categories, no invented fourth. A trip the engine
  *  cannot price says so instead of drawing an empty bar. */
 export function CreateFlowBill(p: CreateFlowBillProps) {
-  const priced = p.perHead != null && Number.isFinite(p.perHead) && p.perHead > 0
+  const priced = p.days > 0 && p.perHead != null && Number.isFinite(p.perHead) && p.perHead > 0
   const party = `${p.travellers} traveller${p.travellers === 1 ? '' : 's'}`
   const span = p.days > 0 ? `${p.days} day${p.days === 1 ? '' : 's'} · ${party}` : party
   if (!priced || p.perHead == null) {
     return <section className="cfb cfb--empty" aria-label="Rough bill">
       <div className="cfb__head"><span className="cfb__kicker">Rough bill</span><span>{span}</span></div>
-      <p className="cfb__none"><b>Not priced yet</b> Add dates and a mapped stop to see the bill.</p>
+      <p className="cfb__none"><b>Not priced yet</b> {p.days === 0 ? 'Add days and a mapped stop to see the bill.' : 'Add dates and a mapped stop to see the bill.'}</p>
     </section>
   }
   const parts = [

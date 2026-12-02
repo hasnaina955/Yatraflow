@@ -10,8 +10,13 @@ const YEAR_SPAN = 120
 export function minDobForMax(max: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(max)
   if (!m) return '1900-01-01'
+  const mon = Number(m[2])
+  const day = Number(m[3])
+  if (mon < 1 || mon > 12 || day < 1 || day > 31) return '1900-01-01'
   const minY = Math.max(1900, Number(m[1]) - YEAR_SPAN)
-  return `${minY}-${m[2]}-${m[3]}`
+  const maxDayInMonth = new Date(Date.UTC(minY, mon, 0)).getUTCDate()
+  const clampedDay = Math.min(day, maxDayInMonth)
+  return `${minY}-${String(mon).padStart(2, '0')}-${String(clampedDay).padStart(2, '0')}`
 }
 
 interface Props {

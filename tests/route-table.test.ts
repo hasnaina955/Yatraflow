@@ -1,7 +1,7 @@
 // One route table (#1105). App.tsx routes by string comparison, not by pattern,
 // so this test reads its source instead: a `case '…'` or a `parts[0] === '…'`
 // check whose segment is missing from lib/routeTable.ts fails here. The
-// rewrite test then requires a vercel.json rewrite for every table pattern.
+// rewrite test then needs a vercel.json rewrite for every table pattern.
 // tests/route-integrity.test.ts checks the other direction (table ⊆ App.tsx).
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'

@@ -1,7 +1,7 @@
 // The one list of full SPA route shapes (#1105). The vercel.json rewrite test
 // compiles these patterns and checks that a rewrite serves each one, and
 // tests/route-table.test.ts checks that App.tsx names no segment missing here.
-// A new route therefore needs a line here, and the rewrite test then fails
+// So a new route needs a line here, and the rewrite test then fails
 // until vercel.json serves it too.
 //
 // Syntax: path-to-regexp 6, the same syntax the rewrite test already compiles.

@@ -451,6 +451,7 @@ export function renderHub(dests, estimates) {
 <link rel="preload" href="/calculators/fonts/sora-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/calculators/fonts/plus-jakarta-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/calculators/shared.css">
+<script src="/calculators/theme.js"></script>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="YatraFlow">
 <meta property="og:title" content="India Trip Cost Calculators 2026–27 (No Signup)">
@@ -477,7 +478,7 @@ ${renderJsonLd({
 </head>
 <body>
 <div class="wrap">
-  <header class="top"><a href="${ORIGIN}/"><svg width="24" height="24" viewBox="4.25 5.5 55.5 56.5" aria-hidden="true" focusable="false"><path d="M15 6C15 26 32 24 32 40" fill="none" stroke="#0B6B63" stroke-width="11"/><path d="M49 6C49 26 32 24 32 40V46" fill="none" stroke="#0D8D82" stroke-width="11"/><circle cx="32" cy="56" r="5.5" fill="#F59E2D"/></svg>YatraFlow</a><nav><a href="/trip-cost-calculators/">All calculators</a><a href="#how">How it works</a><a href="/">Open app</a></nav></header>
+  <header class="top"><a href="${ORIGIN}/"><svg width="24" height="24" viewBox="4.25 5.5 55.5 56.5" aria-hidden="true" focusable="false"><path d="M15 6C15 26 32 24 32 40" fill="none" stroke="#0B6B63" stroke-width="11"/><path d="M49 6C49 26 32 24 32 40V46" fill="none" stroke="#0D8D82" stroke-width="11"/><circle cx="32" cy="56" r="5.5" fill="#F59E2D"/></svg>YatraFlow</a><div class="top-actions"><nav><a href="/trip-cost-calculators/">All calculators</a><a href="#how">How it works</a><a href="/">Open app</a></nav><button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Switch to dark mode"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></button></div></header>
   <main>
     <h1>India trip cost calculators</h1>
     <p class="lead">Calculators for the trips Indian groups actually plan right now. Each one prices the transport, the stays, the food and the fees for your own dates and group size, shows a low to high range, and needs no signup.</p>
@@ -581,6 +582,7 @@ export async function build({ og = true } = {}) {
   copyFileSync(join(ROOT, 'calculators', 'engine.mjs'), join(shared, 'core.js'))
   copyFileSync(join(ROOT, 'calculators', 'client.mjs'), join(shared, 'client.js'))
   copyFileSync(join(ROOT, 'calculators', 'shared.css'), join(shared, 'shared.css'))
+  copyFileSync(join(ROOT, 'calculators', 'theme.js'), join(shared, 'theme.js'))
   const fontDir = join(ROOT, 'calculators', 'fonts')
   for (const f of ['sora-latin-700-normal.woff2', 'sora-latin-800-normal.woff2', 'plus-jakarta-sans-latin-400-normal.woff2', 'plus-jakarta-sans-latin-600-normal.woff2', 'plus-jakarta-sans-latin-700-normal.woff2']) {
     copyFileSync(join(fontDir, f), join(shared, 'fonts', f))

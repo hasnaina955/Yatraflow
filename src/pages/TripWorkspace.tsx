@@ -6,6 +6,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Trip } from '../data/types'
 import { useDb, tripById, currentUser, roleOf, canEdit, canComment, trackTripPreview, tripPreviewPending, observeTripPreview, userById, readSharedTrip, useIdentityGeneration, admitTripPreview } from '../store/store'
+import { SaveTripPack } from '../components/SaveTripPack'
 import { SegmentedTabs } from '../components/page/SegmentedTabs'
 import { StateBlock } from '../components/page/StateBlock'
 import { authNext } from '../lib/authNext'
@@ -1117,6 +1118,8 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
           </div>
         </header>
       </div>
+      {!isNative && me && role === 'owner' && !db.cachedAt && !pending && tab === 'overview' &&
+        <SaveTripPack key={me.id + ':' + trip.id} trip={trip} ownerId={me.id} corrections={legCorrections} />}
       {/* #1051: on a phone the rail leaves the cover and sticks under the
           floating app bar. The wrapper keeps `yf-page`, so the rail keeps its
           own look rules. */}

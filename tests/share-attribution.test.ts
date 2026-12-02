@@ -367,12 +367,12 @@ describe('every surface stamps its own route in', () => {
   })
 
   it('the two Copy-link buttons mint a copy link (display and copy are one string)', () => {
-    expect(publicPage).toContain("withShareRef(currentPublicShareUrl(pub.id), 'copy')")
-    expect(shareTab).toContain("withShareRef(currentPublicShareUrl(pub.id), 'copy')")
+    expect(publicPage).toContain("withShareRef(currentPublicShareUrl(pub.id, null, pub.title), 'copy')")
+    expect(shareTab).toContain("withShareRef(currentPublicShareUrl(pub.id, null, pub.title), 'copy')")
   })
 
   it("the buyer’s card says ref=buyer on every transport", () => {
-    expect(action).toContain("withShareRef(currentBuyerShareUrl(purchase.pubId, purchase.entitlementId), 'buyer')")
+    expect(action).toContain("withShareRef(currentBuyerShareUrl(purchase.pubId, purchase.entitlementId, purchase.title), 'buyer')")
   })
 
   it('in-app forks name their surface', () => {

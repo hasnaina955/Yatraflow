@@ -182,7 +182,7 @@ describe('fork — the gate and its failure message are honest', () => {
     const nav = vi.fn()
     const ok = await forkPublication(pubRow, null, nav)
     expect(ok).toBe(false)
-    expect(nav).toHaveBeenCalledWith('/auth?next=%2Fpub%2Fpub_test')
+    expect(nav).toHaveBeenCalledWith('/auth?next=%2Ftrip%2Fa-test-itinerary-pub_test')
     expect(toast).toHaveBeenCalledWith('Log in to fork this trip into your plans.')
     // The redirect is the whole interaction — no half-fork, no orphan rows.
     expect(state.inserts).toEqual([])

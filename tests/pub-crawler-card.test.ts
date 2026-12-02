@@ -128,11 +128,106 @@ describe('api/_i.js — /pub card address', () => {
     expect(shared.body).toContain(`<link rel="canonical" href="https://www.yatraflow.in/pub/${PUB_ID}" />`)
   })
 
-  it('keeps the /i/<id> card and its headers for every other caller', async () => {
+  it('keeps the /i/<id> card and its headers for non-pub legacy callers', async () => {
     const res = await runCard({ id: PUB_ID })
     expect(res.statusCode).toBe(200)
     expect(res.body).toContain(`<meta property="og:url" content="https://www.yatraflow.in/i/${PUB_ID}" />`)
     expect(res.body).toContain(`<link rel="canonical" href="https://www.yatraflow.in/i/${PUB_ID}" />`)
     expect(res.headers['vary']).toBeUndefined()
+  })
+})
+
+describe('readable guide addresses at /trip/<slug>-pub_<id> (#1125)', () => {
+  const GUIDE_ID = 'pub_usoazm90lrp'
+  const GUIDE_SLUG = `spiti-valley-circuit-${GUIDE_ID}`
+  const BUYER_UUID = '11111111-1111-4111-8111-111111111111'
+
+  it('routes /trip/:slug crawlers (social + search) to api/share before the SPA catch-all', () => {
+    const tripRule = config.rewrites.find((r) => r.source === '/trip/:slug')
+    const catchAll = config.rewrites.find((r) => r.destination === '/app.html')
+    expect(tripRule).toBeDefined()
+    expect(catchAll).toBeDefined()
+    expect(config.rewrites.indexOf(tripRule!)).toBeLessThan(config.rewrites.indexOf(catchAll!))
+    expect(tripRule!.destination).toBe('/api/share?_r=i&id=:slug&via=trip')
+    const tripRe = new RegExp(tripRule!.has![0].value)
+    expect(tripRe.test('WhatsApp/2.23.20.0')).toBe(true)
+    expect(tripRe.test('Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)')).toBe(true)
+    expect(tripRe.test('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36')).toBe(false)
+  })
+
+  it('serves head, JSON-LD, OG card and canonical on /trip/<slug>-pub_<id> with ref kept off canonical', async () => {
+    fetchMock.mockReset()
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify([{
+      id: GUIDE_ID, title: 'Spiti Valley Circuit', route_summary: ['Shimla', 'Manali'], duration_days: 7,
+    }]), { status: 200 }))
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify([{
+      days: [{ index: 0, title: 'Shimla to Narkanda', stops: [] }],
+    }]), { status: 200 }))
+
+    const res = await runCard({ id: GUIDE_SLUG, via: 'trip' })
+    expect(res.statusCode).toBe(200)
+    expect(res.headers['vary']).toBe('User-Agent')
+    expect(res.body).toContain(`<link rel="canonical" href="https://www.yatraflow.in/trip/${GUIDE_SLUG}" />`)
+    expect(res.body).toContain(`<meta property="og:url" content="https://www.yatraflow.in/trip/${GUIDE_SLUG}" />`)
+    expect(res.body).toContain('application/ld+json')
+    expect(res.body).toContain(`"url":"https://www.yatraflow.in/trip/${GUIDE_SLUG}"`)
+    expect(res.body).not.toContain('location.replace')
+
+    // With ref: ref never enters canonical or og:url.
+    fetchMock.mockReset()
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify([{
+      id: GUIDE_ID, title: 'Spiti Valley Circuit', route_summary: ['Shimla', 'Manali'], duration_days: 7,
+    }]), { status: 200 }))
+    const withRef = await runCard({ id: GUIDE_SLUG, via: 'trip', ref: 'wa' })
+    expect(withRef.statusCode).toBe(200)
+    expect(withRef.body).toContain(`<link rel="canonical" href="https://www.yatraflow.in/trip/${GUIDE_SLUG}" />`)
+    expect(withRef.body).toContain(`<meta property="og:url" content="https://www.yatraflow.in/trip/${GUIDE_SLUG}" />`)
+    expect(withRef.body).not.toContain('location.replace')
+  })
+
+  it('fails closed on ?buyer= on /trip/<slug>-pub_<id>', async () => {
+    fetchMock.mockReset()
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify([{
+      id: GUIDE_ID, title: 'Spiti Valley Circuit', route_summary: ['Shimla', 'Manali'], duration_days: 7,
+    }]), { status: 200 }))
+    // owns_publication RPC rejects/returns false -> fail closed
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(false), { status: 200 }))
+
+    const res = await runCard({ id: GUIDE_SLUG, via: 'trip', buyer: BUYER_UUID })
+    expect(res.statusCode).toBe(200)
+    expect(res.body).not.toContain('I bought ')
+    expect(res.body).toContain(`<link rel="canonical" href="https://www.yatraflow.in/trip/${GUIDE_SLUG}" />`)
+    expect(res.body).toContain(`<meta property="og:url" content="https://www.yatraflow.in/trip/${GUIDE_SLUG}" />`)
+  })
+
+  it('301s /i/<id>, /pub/<id>, and stale /trip/<old-slug>-<id> to the current slug', async () => {
+    const queries: Record<string, string>[] = [
+      { id: GUIDE_ID },
+      { id: GUIDE_ID, via: 'pub' },
+      { id: `old-title-${GUIDE_ID}`, via: 'trip' },
+    ]
+    for (const query of queries) {
+      fetchMock.mockReset()
+      fetchMock.mockResolvedValueOnce(new Response(JSON.stringify([{
+        id: GUIDE_ID, title: 'Spiti Valley Circuit', route_summary: ['Shimla', 'Manali'], duration_days: 7,
+      }]), { status: 200 }))
+      const res = await runCard({ ...query, ref: 'wa' })
+      expect(res.statusCode).toBe(301)
+      expect(res.headers['location']).toBe(`https://www.yatraflow.in/trip/${GUIDE_SLUG}?ref=wa`)
+    }
+  })
+
+  it('keeps noindex and no-canonical 404 for a missing or invalid guide id', async () => {
+    fetchMock.mockReset()
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify([]), { status: 200 }))
+    const missing = await runCard({ id: `missing-${GUIDE_ID}`, via: 'trip' })
+    expect(missing.statusCode).toBe(404)
+    expect(missing.body).toContain('<meta name="robots" content="noindex" />')
+    expect(missing.body).not.toContain('rel="canonical"')
+
+    const bad = await runCard({ id: 'not-a-guide-address', via: 'trip' })
+    expect(bad.statusCode).toBe(404)
+    expect(bad.body).toContain('<meta name="robots" content="noindex" />')
+    expect(bad.body).not.toContain('rel="canonical"')
   })
 })

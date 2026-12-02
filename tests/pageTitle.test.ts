@@ -66,7 +66,8 @@ describe('pageTitle', () => {
 
   it.each([
     ['pub', 'Itinerary'],
-    ['trip', 'Trip'],
+    ['trip', 'Itinerary'],
+    ['mytrips', 'Trip'],
     ['creator', 'Creator'],
   ])('falls back to a generic label for /%s when the record is not loaded', (head, label) => {
     expect(pageTitle([head])).toBe(`${label} · ${SITE}`)

@@ -508,26 +508,26 @@ describe('the buyer’s card (I-21)', () => {
 describe('the buyer’s share address and message (I-21)', () => {
   it('adds the entitlement to the publication’s own address, escaped', async () => {
     const { buyerShareUrl } = await import(shareUrlPath)
-    expect(buyerShareUrl('kerala-trip_1', 'ent/1 2', 'https://app.example.test/', false))
-      .toBe('https://app.example.test/i/kerala-trip_1?buyer=ent%2F1%202')
+    expect(buyerShareUrl('pub_kerala1', 'ent/1 2', 'https://app.example.test/', false, 'Kerala Monsoon Escape'))
+      .toBe('https://app.example.test/trip/kerala-monsoon-escape-pub_kerala1?buyer=ent%2F1%202')
   })
 
   it('sends a native share to the public origin, never the WebView origin', async () => {
     const { buyerShareUrl } = await import(shareUrlPath)
-    expect(buyerShareUrl('kerala-trip_1', 'ent-1', 'capacitor://localhost', true))
-      .toBe(`${DEFAULT_ORIGIN}/i/kerala-trip_1?buyer=ent-1`)
+    expect(buyerShareUrl('pub_kerala1', 'ent-1', 'capacitor://localhost', true, 'Kerala Monsoon Escape'))
+      .toBe(`${DEFAULT_ORIGIN}/trip/kerala-monsoon-escape-pub_kerala1?buyer=ent-1`)
   })
 
   it('writes one sentence that names the plan and links the card', async () => {
     const { purchaseShareMessage } = await import(shareUrlPath)
-    const message = purchaseShareMessage('Spiti Valley Circuit', 'https://x.test/i/p?buyer=e')
+    const message = purchaseShareMessage('Spiti Valley Circuit', 'https://x.test/trip/spiti-valley-pub_p?buyer=e')
     expect(message).toContain('I bought the "Spiti Valley Circuit" plan on YatraFlow')
-    expect(message).toContain('https://x.test/i/p?buyer=e')
+    expect(message).toContain('https://x.test/trip/spiti-valley-pub_p?buyer=e')
   })
 
   it('states nothing the buyer did not say — no price, no figures', async () => {
     const { purchaseShareMessage } = await import(shareUrlPath)
-    const message = purchaseShareMessage('Spiti Valley Circuit', 'https://x.test/i/p?buyer=e')
+    const message = purchaseShareMessage('Spiti Valley Circuit', 'https://x.test/trip/spiti-valley-pub_p?buyer=e')
     expect(message).not.toMatch(/₹/)
     expect(message).not.toMatch(/\bpaid\b/i)
     expect(message).not.toMatch(/\d+\s*(days|places|km)/i)
@@ -535,15 +535,16 @@ describe('the buyer’s share address and message (I-21)', () => {
 })
 
 describe('public share URLs', () => {
-  it.each(['https://app.example.test', 'https://app.example.test/'])('uses root /i/id for web origin %s', async origin => {
+  it.each(['https://app.example.test', 'https://app.example.test/'])('uses readable /trip/<slug>-<id> for web origin %s', async origin => {
     const { publicShareUrl } = await import(shareUrlPath)
-    expect(publicShareUrl(publication.id, origin)).toBe(`https://app.example.test/i/${publication.id}`)
-    expect(publicShareUrl(publication.id, origin, false)).toBe(`https://app.example.test/i/${publication.id}`)
+    expect(publicShareUrl('pub_kerala1', origin, false, null, publication.title))
+      .toBe('https://app.example.test/trip/tom-jerrys-monsoon-escape-pub_kerala1')
   })
 
   it.each(['capacitor://localhost', 'http://localhost', 'https://preview.example.test'])('uses production https for native origin %s', async origin => {
     const { publicShareUrl } = await import(shareUrlPath)
-    expect(publicShareUrl(publication.id, origin, true)).toBe(`https://www.yatraflow.in/i/${publication.id}`)
+    expect(publicShareUrl('pub_kerala1', origin, true, null, publication.title))
+      .toBe('https://www.yatraflow.in/trip/tom-jerrys-monsoon-escape-pub_kerala1')
   })
 })
 
@@ -685,7 +686,7 @@ describe('public share source wiring', () => {
   it.each(['../src/pages/PublicItinerary.tsx', '../src/pages/trip/ShareTab.tsx'])('%s calls currentPublicShareUrl for published links', path => {
     const source = read(path)
     expect(source).toMatch(/import\s*\{[^}]*\bcurrentPublicShareUrl\b[^}]*\}\s*from\s*['"][^'"]*\/lib\/shareUrl['"]/)
-    expect(source).toMatch(/currentPublicShareUrl\(\s*pub\.id\s*\)/)
+    expect(source).toMatch(/currentPublicShareUrl\(\s*pub\.id\b/)
     expect(source).not.toContain('${location.pathname}#/pub/')
   })
 
@@ -874,20 +875,18 @@ describe('a shared link carries its channel', () => {
 
   it('appends the channel to the share address — and changes nothing without one', async () => {
     const { publicShareUrl } = await import(shareUrlPath)
-    // The no-ref address is byte-identical to before: every existing caller
-    // and pin keeps its exact output.
-    expect(publicShareUrl('kerala-trip_1', 'https://app.example.test/', false))
-      .toBe('https://app.example.test/i/kerala-trip_1')
-    expect(publicShareUrl('kerala-trip_1', 'https://app.example.test/', false, 'wa'))
-      .toBe('https://app.example.test/i/kerala-trip_1?ref=wa')
-    expect(publicShareUrl('kerala-trip_1', 'https://app.example.test/', false, 'community'))
-      .toBe('https://app.example.test/i/kerala-trip_1?ref=community')
+    expect(publicShareUrl('pub_kerala1', 'https://app.example.test/', false, null, 'Kerala 10d'))
+      .toBe('https://app.example.test/trip/kerala-10d-pub_kerala1')
+    expect(publicShareUrl('pub_kerala1', 'https://app.example.test/', false, 'wa', 'Kerala 10d'))
+      .toBe('https://app.example.test/trip/kerala-10d-pub_kerala1?ref=wa')
+    expect(publicShareUrl('pub_kerala1', 'https://app.example.test/', false, 'community', 'Kerala 10d'))
+      .toBe('https://app.example.test/trip/kerala-10d-pub_kerala1?ref=community')
     // A non-vocabulary ref is dropped, not smuggled through.
-    expect(publicShareUrl('kerala-trip_1', 'https://app.example.test/', false, 'r-indiatravel' as never))
-      .toBe('https://app.example.test/i/kerala-trip_1')
+    expect(publicShareUrl('pub_kerala1', 'https://app.example.test/', false, 'r-indiatravel' as never, 'Kerala 10d'))
+      .toBe('https://app.example.test/trip/kerala-10d-pub_kerala1')
     // Native keeps minting the production origin, with the ref.
-    expect(publicShareUrl('kerala-trip_1', 'capacitor://localhost', true, 'wa'))
-      .toBe('https://www.yatraflow.in/i/kerala-trip_1?ref=wa')
+    expect(publicShareUrl('pub_kerala1', 'capacitor://localhost', true, 'wa', 'Kerala 10d'))
+      .toBe('https://www.yatraflow.in/trip/kerala-10d-pub_kerala1?ref=wa')
   })
 
   it('the send stamps its own channel by default, and the message is unchanged', async () => {
@@ -966,7 +965,7 @@ describe('sending a publication on WhatsApp', () => {
     expect(source).toMatch(/if \(sendingWhatsApp \|\| !pub\) return/)
     expect(source).toMatch(/disabled=\{sendingWhatsApp\}/)
     // The address comes from the shared resolver, never a second origin rule.
-    expect(source).toMatch(/currentPublicShareUrl\(pub\.id\)/)
+    expect(source).toMatch(/currentPublicShareUrl\(pub\.id\b/)
   })
 })
 

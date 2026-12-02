@@ -40,7 +40,7 @@ describe('a step\u2019s deep link \u2014 every caller reads that one builder', (
   // action button opens the step, and Open trip opens the trip root.
   it('the featured next-step button builds its target through it, and Open trip goes to the trip root', () => {
     expect(upNext).toMatch(/className="btn btn-primary btn-sm mt-next-go" \{\.\.\.appLink\(nextStepRoute\(trip, step\)\)\}/)
-    expect(upNext).toMatch(/const detailRoute: `\/\$\{string\}` = `\/trip\/\$\{trip\.id\}`/)
+    expect(upNext).toMatch(/const detailRoute: `\/\$\{string\}` = `\/mytrips\/\$\{trip\.id\}`/)
     expect(upNext).toMatch(/\{\.\.\.appLink\(detailRoute\)\}>Open trip/)
   })
 

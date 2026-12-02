@@ -280,13 +280,13 @@ describe('tripPanelKey and in-trip tab route sync (#1087)', () => {
     // Strip the tab segment (and query) from the panel key: before this fix
     // routePanelKey used the full route, which would remount TripWorkspace
     // when replaceRoute notifies App on a tab switch.
-    const timelineKey = tripPanelKey('/trip/abc/timeline')
-    const mapKey = tripPanelKey('/trip/abc/map')
+    const timelineKey = tripPanelKey('/mytrips/abc/timeline')
+    const mapKey = tripPanelKey('/mytrips/abc/map')
     expect(timelineKey).toBe(mapKey)
-    expect(timelineKey).toBe('/trip/abc')
-    expect(tripPanelKey('/trip/abc')).toBe(timelineKey)
-    expect(tripPanelKey('/trip/abc/timeline?day=0&stop=s1')).toBe(timelineKey)
-    expect(tripPanelKey('/trip/def/map')).toBe('/trip/def')
+    expect(timelineKey).toBe('/mytrips/abc')
+    expect(tripPanelKey('/mytrips/abc')).toBe(timelineKey)
+    expect(tripPanelKey('/mytrips/abc/timeline?day=0&stop=s1')).toBe(timelineKey)
+    expect(tripPanelKey('/mytrips/def/map')).toBe('/mytrips/def')
     expect(tripPanelKey('/explore?style=beach')).toBe('/explore?style=beach')
   })
 

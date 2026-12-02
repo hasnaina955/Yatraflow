@@ -39,30 +39,30 @@ describe('outside a trip', () => {
 
 describe('inside a trip, as an editor', () => {
   it('Overview adds a stop for the published first day that needs work, without a day in the label', () => {
-    const c = ctx('/trip/t1', scope({ tab: 'overview', stopDay: 2 }))
+    const c = ctx('/mytrips/t1', scope({ tab: 'overview', stopDay: 2 }))
     expect(c.primary).toEqual({ kind: 'add-stop', label: 'Add stop', dayIndex: 2 })
     expect(labels(c)).toEqual(['Add stop', 'Add expense', 'Add decision', 'Invite people', 'Ask Chakra'])
   })
 
   it('Timeline names the day it targets', () => {
-    const c = ctx('/trip/t1/timeline', scope({ tab: 'timeline', stopDay: 1 }))
+    const c = ctx('/mytrips/t1/timeline', scope({ tab: 'timeline', stopDay: 1 }))
     expect(c.primary).toEqual({ kind: 'add-stop', label: 'Add stop · Day 2', dayIndex: 1 })
   })
 
   it('Board names its focused day', () => {
-    const c = ctx('/trip/t1/board', scope({ tab: 'board', stopDay: 0 }))
+    const c = ctx('/mytrips/t1/board', scope({ tab: 'board', stopDay: 0 }))
     expect(c.primary?.label).toBe('Add stop · Day 1')
   })
 
   it('never invents a day: no published day means no day in the label', () => {
-    const c = ctx('/trip/t1/timeline', scope({ tab: 'timeline', stopDay: null }))
+    const c = ctx('/mytrips/t1/timeline', scope({ tab: 'timeline', stopDay: null }))
     expect(c.primary).toEqual({ kind: 'add-stop', label: 'Add stop' })
-    const b = ctx('/trip/t1/board', scope({ tab: 'board', stopDay: null }))
+    const b = ctx('/mytrips/t1/board', scope({ tab: 'board', stopDay: null }))
     expect(b.primary).toEqual({ kind: 'add-stop', label: 'Add stop' })
   })
 
   it('the menu add-stop from another tab carries the day but not the day label', () => {
-    const c = ctx('/trip/t1/budget', scope({ tab: 'budget', stopDay: 3 }))
+    const c = ctx('/mytrips/t1/budget', scope({ tab: 'budget', stopDay: 3 }))
     expect(c.primary?.label).toBe('Add expense')
     expect(c.menu[0]).toEqual({ kind: 'add-stop', label: 'Add stop', dayIndex: 3 })
     expect(c.menu[1]).toEqual(c.primary)
@@ -70,7 +70,7 @@ describe('inside a trip, as an editor', () => {
 
   it('Map adds a place on both wide native screens and the full-screen phone Map', () => {
     for (const mapFullscreen of [false, true]) {
-      const c = ctx('/trip/t1/map', scope({ tab: 'map', mapFullscreen }))
+      const c = ctx('/mytrips/t1/map', scope({ tab: 'map', mapFullscreen }))
       expect(c.state).toBe('ready')
       expect(c.primary).toEqual({ kind: 'add-place', label: 'Add place' })
       expect(labels(c)).toEqual(['Add place', 'Add stop', 'Add expense', 'Add decision', 'Invite people', 'Ask Chakra'])
@@ -78,22 +78,22 @@ describe('inside a trip, as an editor', () => {
   })
 
   it('Budget, Group input and Share map to their own add', () => {
-    expect(ctx('/trip/t1/budget', scope({ tab: 'budget' })).primary?.label).toBe('Add expense')
-    expect(ctx('/trip/t1/group', scope({ tab: 'group' })).primary?.label).toBe('Add decision')
-    expect(ctx('/trip/t1/share', scope({ tab: 'share' })).primary?.label).toBe('Invite people')
+    expect(ctx('/mytrips/t1/budget', scope({ tab: 'budget' })).primary?.label).toBe('Add expense')
+    expect(ctx('/mytrips/t1/group', scope({ tab: 'group' })).primary?.label).toBe('Add decision')
+    expect(ctx('/mytrips/t1/share', scope({ tab: 'share' })).primary?.label).toBe('Invite people')
   })
 
   it('the menu lists every allowed action in the owner order, the primary included', () => {
-    const c = ctx('/trip/t1/share', scope({ tab: 'share' }))
+    const c = ctx('/mytrips/t1/share', scope({ tab: 'share' }))
     expect(labels(c)).toEqual(['Add stop', 'Add expense', 'Add decision', 'Invite people', 'Ask Chakra'])
   })
 
   it('trip settings has no add', () => {
-    expect(ctx('/trip/t1/settings', scope({ tab: 'settings' })).state).toBe('none')
+    expect(ctx('/mytrips/t1/settings', scope({ tab: 'settings' })).state).toBe('none')
   })
 
   it('the Timeline in Review mode offers no Add stop and falls to the next allowed action', () => {
-    const c = ctx('/trip/t1/timeline', scope({ tab: 'timeline', timelineEditing: false, stopDay: 0 }))
+    const c = ctx('/mytrips/t1/timeline', scope({ tab: 'timeline', timelineEditing: false, stopDay: 0 }))
     expect(c.primary?.kind).toBe('add-expense')
     expect(c.menu.some(a => a.kind === 'add-stop')).toBe(false)
   })
@@ -104,20 +104,20 @@ describe('permissions', () => {
 
   it('a read-only viewer gets only Invite people and Ask Chakra, on every tab', () => {
     for (const tab of ['overview', 'timeline', 'board', 'map', 'budget', 'group', 'share'] as const) {
-      const c = ctx(`/trip/t1/${tab}`, scope({ tab, ...viewer, stopDay: 1 }))
+      const c = ctx(`/mytrips/t1/${tab}`, scope({ tab, ...viewer, stopDay: 1 }))
       expect(c.primary).toEqual({ kind: 'invite', label: 'Invite people' })
       expect(labels(c)).toEqual(['Invite people', 'Ask Chakra'])
     }
   })
 
   it('no edit and no Chakra still leaves Invite people', () => {
-    const c = ctx('/trip/t1/group', scope({ tab: 'group', ...viewer, chakra: false }))
+    const c = ctx('/mytrips/t1/group', scope({ tab: 'group', ...viewer, chakra: false }))
     expect(c.primary?.kind).toBe('invite')
     expect(labels(c)).toEqual(['Invite people'])
   })
 
   it('nothing allowed at all reads as no add', () => {
-    const c = ctx('/trip/t1/group', scope({ tab: 'group', canEdit: false, isMember: false, chakra: false }))
+    const c = ctx('/mytrips/t1/group', scope({ tab: 'group', canEdit: false, isMember: false, chakra: false }))
     expect(c.state).toBe('none')
   })
 })
@@ -125,16 +125,16 @@ describe('permissions', () => {
 describe('hidden cases', () => {
   it('a sheet, dialog or the keyboard hides it, in and out of a trip', () => {
     expect(ctx('/', null, { overlayOpen: true }).state).toBe('hidden')
-    expect(ctx('/trip/t1/timeline', scope({ tab: 'timeline' }), { keyboardOpen: true }).state).toBe('hidden')
+    expect(ctx('/mytrips/t1/timeline', scope({ tab: 'timeline' }), { keyboardOpen: true }).state).toBe('hidden')
   })
 
   it('a map sheet or the keyboard hides it on the full-screen phone Map', () => {
-    expect(ctx('/trip/t1/map', scope({ tab: 'map', mapFullscreen: true, mapSheetOpen: true })).state).toBe('hidden')
-    expect(ctx('/trip/t1/map', scope({ tab: 'map', mapFullscreen: true }), { keyboardOpen: true }).state).toBe('hidden')
+    expect(ctx('/mytrips/t1/map', scope({ tab: 'map', mapFullscreen: true, mapSheetOpen: true })).state).toBe('hidden')
+    expect(ctx('/mytrips/t1/map', scope({ tab: 'map', mapFullscreen: true }), { keyboardOpen: true }).state).toBe('hidden')
   })
 
   it('a trip that is loading or failed (no scope yet) hides it, never a disabled flash', () => {
-    expect(ctx('/trip/t1', null).state).toBe('hidden')
+    expect(ctx('/mytrips/t1', null).state).toBe('hidden')
   })
 })
 
@@ -148,7 +148,8 @@ describe('labels', () => {
 
 describe('helpers', () => {
   it('reads the trip id from the route', () => {
-    expect(tripIdOfRoute('/trip/abc/budget?x=1')).toBe('abc')
+    expect(tripIdOfRoute('/mytrips/abc/budget?x=1')).toBe('abc')
+    expect(tripIdOfRoute('/trip/spiti-valley-pub_123')).toBeNull()
     expect(tripIdOfRoute('/trips')).toBeNull()
   })
 

@@ -600,7 +600,7 @@ describe('#405 — the shelf never offers a link that cannot load', () => {
     // exclusion applies.
     const guarded = pageSrc.match(/\{row\.rowExists && !row\.refunded && !row\.pendingGrant && \(([\s\S]{0,400}?)\)\}/)
     expect(guarded, 'the /pub/ button is no longer behind a rowExists-and-not-refunded-and-not-pending guard').not.toBeNull()
-    expect(guarded![1]).toContain('`/pub/${row.pubId}`')
+    expect(guarded![1]).toContain('guidePath(row.pubId, row.title)')
     // And the share/fork buttons are guarded the same way (asserted below), so
     // the guard here is a real gate rather than a stray token.
   })

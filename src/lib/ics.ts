@@ -1,16 +1,14 @@
 // ============ Calendar export (.ics) ============
-// Client-side iCalendar generation for the Share tab export — no dependency,
-// no server. One all-day-ish VEVENT per trip day (summary = day route, the
-// schedule in the description) plus timed VEVENTs for fixed commitments
-// (hotel check-ins, train/flight departures). Google/Apple/Outlook all
-// import the result via a plain blob download.
+// The Share tab downloads timed stop events, flights, and standalone commitments.
+// The event description gives the travel time into each stop.
 //
-// Pure string-building: node-testable. Dates are local-time ("floating" —
-// no TZ component) which is correct for an itinerary whose clocks are the
-// traveller's wall-clock times.
+// Convert India trip times to UTC so imports preserve the same instant
+// in each calendar time zone.
 
 import type { Trip } from '../data/types'
-import { simulateDay, originOf, buildJourney, minutesToHM, type LegEstimate } from './engine'
+import { buildJourney, fmtDur, hmToMinutes, type LegEstimate } from './engine'
+import { googleMapsStopDirectionsUrl } from './externalMaps'
+import { haversineKm } from './geo'
 
 /** Fold per RFC 5545 §3.1: content lines longer than 75 octets are split,
  *  continuation lines start with a space. An octet is a UTF-8 byte, not a
@@ -40,23 +38,40 @@ function foldLine(line: string): string[] {
 
 /** Escape text values per RFC 5545 §3.3.11. */
 function esc(s: string): string {
-  return s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n')
+  return s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r\n|\r|\n/g, '\\n')
 }
 
-/** "YYYY-MM-DD" + 0-based day offset → "YYYYMMDD". Invalid dates (bad
- *  startDate, empty days) yield "" and the event is skipped — one malformed
- *  date must not kill the whole calendar. */
+/** Format a trip date plus a day offset. UTC arithmetic keeps date math independent of the device time zone. */
 export function icsDate(startDate: string, dayIndex: number): string {
-  const d = new Date(`${startDate}T00:00:00`)
-  if (Number.isNaN(d.getTime())) return ''
-  d.setDate(d.getDate() + dayIndex)
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}`
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) return ''
+  const d = new Date(`${startDate}T00:00:00Z`)
+  if (!Number.isFinite(d.getTime()) || d.toISOString().slice(0, 10) !== startDate) return ''
+  d.setUTCDate(d.getUTCDate() + dayIndex)
+  if (!Number.isFinite(d.getTime())) return ''
+  const date = d.toISOString().slice(0, 10)
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) ? date.replace(/-/g, '') : ''
 }
 
-/** "HH:MM" + "YYYYMMDD" → "YYYYMMDDTHHMMSS" (floating local time). */
-function icsDateTime(hm: string, ymd: string): string {
-  return `${ymd}T${hm.replace(':', '')}00`
+/** Normalize a stored clock without turning an invalid value into an event. */
+function clock(value: string | undefined): string | null {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value?.trim() ?? '')
+  return match && +match[1] <= 23 && +match[2] <= 59
+    ? `${match[1].padStart(2, '0')}:${match[2]}` : null
+}
+
+// YatraFlow plans trips and domestic flights in India. Its current civil time
+// is UTC+05:30 throughout the year.
+const INDIA_OFFSET_MINUTES = 330
+
+function eventTime(startDate: string, dayIndex: number, minutes: number): string {
+  const utcMinutes = Math.round(minutes) - INDIA_OFFSET_MINUTES
+  const dayOffset = Math.floor(utcMinutes / 1440)
+  const ymd = icsDate(startDate, dayIndex + dayOffset)
+  if (!ymd) return ''
+  const withinDay = utcMinutes - dayOffset * 1440
+  const hours = String(Math.floor(withinDay / 60)).padStart(2, '0')
+  const mins = String(withinDay % 60).padStart(2, '0')
+  return `${ymd}T${hours}${mins}00Z`
 }
 
 const CRLF = '\r\n'
@@ -73,69 +88,105 @@ export function buildIcs(trip: Trip, legCorrections?: Record<string, LegEstimate
 
   const push = (l: string) => lines.push(...foldLine(l))
 
-  trip.days.forEach(day => {
-    const ymd = icsDate(trip.startDate, day.index)
-    if (!ymd) return
-    const sim = simulateDay(day, trip, originOf(trip, day.index), day.index, legCorrections)
+  const exportedCommitments = new Set<Trip['fixedCommitments'][number]>()
+  for (const day of trip.days) {
+    if (!icsDate(trip.startDate, day.index)) continue
     const journey = buildJourney(trip, day, legCorrections)
-    const startTitle = journey.startTitle
-    const endTitle = journey.endTitle
-    const summary = day.title
-      ? `Day ${day.index + 1}: ${day.title}`
-      : `Day ${day.index + 1}: ${startTitle} → ${endTitle}`
-    const rows: string[] = []
-    sim.activeStops.forEach((s, i) => {
-      const arrive = sim.arrivalTimes[i]
-      rows.push(`${arrive} ${s.title}${s.visitMinutes ? ` (${minutesToHM(s.visitMinutes)})` : ''}`)
-    })
-    const desc = [
-      `${Math.round(sim.totalDistanceKm)} km · ${minutesToHM(sim.totalTravelMinutes)} travel`,
-      ...rows,
-    ].filter(Boolean).join('\n')
+    const start = clock(journey.startTime)
+    const origin = trip.startLocationCoords
+    if (!start) continue
+    const byStop = new Map<string, Trip['fixedCommitments']>()
+    for (const commitment of trip.fixedCommitments) {
+      if (commitment.dayIndex !== day.index || commitment.stopId == null) continue
+      const id = String(commitment.stopId)
+      const linked = byStop.get(id) ?? []
+      linked.push(commitment)
+      byStop.set(id, linked)
+    }
 
-    push(`BEGIN:VEVENT`)
-    push(`UID:${trip.id}-day-${day.index}@yatraflow`)
-    push(`DTSTAMP:${stamp}`)
-    push(`DTSTART;VALUE=DATE:${ymd}`)
-    push(`DTEND;VALUE=DATE:${nextYmd(ymd)}`)
-    push(`SUMMARY:${esc(`${trip.name} · ${summary}`)}`)
-    push(`DESCRIPTION:${esc(desc)}`)
-    push('END:VEVENT')
-  })
+    // Accumulate the same legs and dwell as the journey. Its displayed clocks
+    // wrap at midnight and alone cannot tell us which date an event is on.
+    let cursor = hmToMinutes(start) + (journey.startDayOffset ?? 0) * 1440
+    for (const point of journey.points) {
+      const travel = point.legIn?.durationMinutes ?? 0
+      const arrival = cursor + travel
+      cursor = arrival + point.dwellMinutes
+      // The origin is not a scheduled stop. Airport waypoints are part of the
+      // flight, but an actual destination reached by the route is a stop.
+      if (point.kind === 'start' || (point.synthesized && point.kind !== 'destination')) continue
 
-  trip.fixedCommitments.forEach(fc => {
-    const ymd = icsDate(trip.startDate, fc.dayIndex)
-    if (!ymd || !/^\d{2}:\d{2}$/.test(fc.time)) return
-    push(`BEGIN:VEVENT`)
-    push(`UID:${trip.id}-fc-${fc.id}@yatraflow`)
+      const startsAt = eventTime(trip.startDate, day.index, arrival)
+      if (!startsAt) continue
+      const endsAt = eventTime(trip.startDate, day.index, cursor)
+      const linked = point.synthesized ? [] : byStop.get(String(point.stop.id)) ?? []
+      const description = [`Travel to this stop: ${fmtDur(travel)}`]
+      // A home return and a stop at the trip's start must not add a private
+      // location or an exact pin to a file that can be forwarded.
+      const atOrigin = origin && haversineKm(point.lat, point.lng, origin.lat, origin.lng) < 0.1
+      const isReturnPoint = journey.direction === 'return' && point.kind === 'destination'
+      const mapUrl = point.stop.autoRole === 'start' || atOrigin || isReturnPoint
+        ? null : googleMapsStopDirectionsUrl(point)
+      if (mapUrl) description.push(`Directions: ${mapUrl}`)
+      for (const commitment of linked) {
+        const time = clock(commitment.time)
+        if (!time) continue
+        description.push(`${commitment.title}: ${time}`)
+        const boarding = clock(commitment.boardingTime)
+        if (boarding) description.push(`Boarding closes: ${boarding}`)
+        if (commitment.notes) description.push(commitment.notes)
+        exportedCommitments.add(commitment)
+      }
+
+      push('BEGIN:VEVENT')
+      push(`UID:${esc(`${trip.id}-stop-${point.stop.id}@yatraflow`)}`)
+      push(`DTSTAMP:${stamp}`)
+      push(`DTSTART:${startsAt}`)
+      if (endsAt > startsAt) push(`DTEND:${endsAt}`)
+      push(`SUMMARY:${esc(`${trip.name} · ${point.synthesized ? point.title : point.stop.title}`)}`)
+      if (mapUrl) {
+        push(`LOCATION:${esc(point.title || point.stop.title)}`)
+        push(`URL:${mapUrl}`)
+      }
+      push(`DESCRIPTION:${esc(description.join('\n'))}`)
+      push('END:VEVENT')
+    }
+  }
+
+  for (const fc of trip.fixedCommitments) {
+    if (exportedCommitments.has(fc)) continue
+    const time = clock(fc.time)
+    if (!time) continue
+    const minutes = hmToMinutes(time)
+    const start = eventTime(trip.startDate, fc.dayIndex, minutes)
+    if (!start) continue
+    const end = eventTime(trip.startDate, fc.dayIndex, minutes + 60)
+    push('BEGIN:VEVENT')
+    push(`UID:${esc(`${trip.id}-fc-${fc.id}@yatraflow`)}`)
     push(`DTSTAMP:${stamp}`)
-    push(`DTSTART:${icsDateTime(fc.time, ymd)}`)
-    // 1h default so busy slots show on calendar grids. A wrap past midnight
-    // drops the end clock below the start, so the end date moves to next day.
-    const endHm = addHour(fc.time)
-    const endYmd = endHm < fc.time ? nextYmd(ymd) : ymd
-    push(`DTEND:${icsDateTime(endHm, endYmd)}`)
+    push(`DTSTART:${start}`)
+    if (end) push(`DTEND:${end}`)
     push(`SUMMARY:${esc(`${fc.type.replace('-', ' ')} · ${fc.title}`)}`)
     if (fc.notes) push(`DESCRIPTION:${esc(fc.notes)}`)
     push('END:VEVENT')
-  })
-
-  const clock = (value: string | undefined): string | null => {
-    const match = /^(\d{1,2}):(\d{2})$/.exec(value?.trim() ?? '')
-    return match && +match[1] <= 23 && +match[2] <= 59
-      ? `${match[1].padStart(2, '0')}:${match[2]}` : null
   }
+
   for (const flight of trip.flights ?? []) {
     if (!trip.days.some(d => d.index === flight.dayIndex)) continue
-    const ymd = icsDate(trip.startDate, flight.dayIndex)
     const dep = clock(flight.departAt)
     const arr = clock(flight.arriveAt)
-    if (!ymd || !dep) continue
+    if (!dep) continue
+    const depMinutes = hmToMinutes(dep)
+    const startsAt = eventTime(trip.startDate, flight.dayIndex, depMinutes)
+    if (!startsAt) continue
+    const arrMinutes = arr ? hmToMinutes(arr) : null
+    const endsAt = arrMinutes == null ? '' : eventTime(
+      trip.startDate, flight.dayIndex, arrMinutes + (arrMinutes <= depMinutes ? 1440 : 0),
+    )
     push('BEGIN:VEVENT')
-    push(`UID:${trip.id}-flight-${flight.id}@yatraflow`)
+    push(`UID:${esc(`${trip.id}-flight-${flight.id}@yatraflow`)}`)
     push(`DTSTAMP:${stamp}`)
-    push(`DTSTART:${icsDateTime(dep, ymd)}`)
-    if (arr) push(`DTEND:${icsDateTime(arr, arr <= dep ? nextYmd(ymd) : ymd)}`)
+    push(`DTSTART:${startsAt}`)
+    if (endsAt) push(`DTEND:${endsAt}`)
     push(`SUMMARY:${esc(`Flight ${flight.flightNumber ?? ''} · ${flight.fromAirport} → ${flight.toAirport}`)}`)
     push(`LOCATION:${esc(flight.fromAirport)}`)
     const description = [flight.airline, flight.notes].filter(Boolean).join('\n')
@@ -145,19 +196,6 @@ export function buildIcs(trip: Trip, legCorrections?: Record<string, LegEstimate
 
   lines.push('END:VCALENDAR')
   return lines.join(CRLF) + CRLF
-}
-
-/** "YYYYMMDD" → the next day's "YYYYMMDD" (all-day events are end-exclusive). */
-function nextYmd(ymd: string): string {
-  const d = new Date(`${ymd.slice(0, 4)}-${ymd.slice(4, 6)}-${ymd.slice(6, 8)}T00:00:00`)
-  d.setDate(d.getDate() + 1)
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}`
-}
-
-function addHour(hm: string): string {
-  const [h, m] = hm.split(':').map(Number)
-  return `${String((h + 1) % 24).padStart(2, '0')}:${String(m).padStart(2, '0')}`
 }
 
 /** Download helper — Blob + object URL, mirroring snapshot's downloadTripJson. */

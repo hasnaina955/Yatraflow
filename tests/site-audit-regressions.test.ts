@@ -84,10 +84,26 @@ describe('journey consumers after a flight', () => {
   })
   it('exports recorded overnight flights with timed arrival on the next date', () => {
     const text = buildIcs(flightTrip()).replace(/\r\n /g, '')
-    expect(text).toContain('DTSTART:20261231T230000')
-    expect(text).toContain('DTEND:20270101T011500')
+    expect(text).toContain('DTSTART:20261231T173000Z')
+    expect(text).toContain('DTEND:20261231T194500Z')
     expect(text).toContain('Flight TEST123')
     expect(text).not.toContain('driving')
+  })
+  it('keeps after-flight stops in order across India midnight without duplicating airport waypoints', () => {
+    const t = flightTrip()
+    t.days[0].stops.push({
+      ...mumbai, id: 'mumbai-visit', title: 'Mumbai visit', locationName: 'Mumbai',
+      category: 'sightseeing', priority: 'must-do', visitMinutes: 30, status: 'confirmed', orderInDay: 0,
+      entryFeeInrPerPerson: 0, transportCostInrTotal: 0,
+    })
+    const text = buildIcs(t).replace(/\r\n /g, '')
+    const stop = text.split('BEGIN:VEVENT\r\n').find(part => part.includes('-stop-mumbai-visit@'))
+    const start = /DTSTART:(20261231T\d{6}Z)/.exec(stop ?? '')?.[1]
+    expect(start).toBeDefined()
+    expect(start! > '20261231T194500Z').toBe(true)
+    expect(stop).toContain('DESCRIPTION:Travel to this stop:')
+    expect(text).not.toContain('-stop-journey_air_')
+    expect(text.match(/-flight-f1@/g)).toHaveLength(1)
   })
   it('skips invalid departure clocks without inventing a timed flight', () => {
     const t = flightTrip()

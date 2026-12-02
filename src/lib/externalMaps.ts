@@ -32,3 +32,12 @@ export function googleMapsDirectionsUrl(
   q.set('travelmode', opts.travelmode ?? 'driving')
   return `https://www.google.com/maps/dir/?${q.toString()}`
 }
+
+/** Directions from the traveller's current location to a placed stop. */
+export function googleMapsStopDirectionsUrl(point: { lat: number; lng: number }): string | null {
+  const { lat, lng } = point
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180
+    || (lat === 0 && lng === 0)) return null
+  const q = new URLSearchParams({ api: '1', destination: `${lat.toFixed(6)},${lng.toFixed(6)}` })
+  return `https://www.google.com/maps/dir/?${q.toString()}`
+}

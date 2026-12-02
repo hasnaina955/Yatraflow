@@ -101,10 +101,10 @@ function SnapshotCard({ trip, me, onNavigate, legCorrections, publication }: {
         the link, so no server keeps a copy.
       </p>
       <div className="shr-take-list">
-        <button type="button" className="shr-take-row" title="One calendar event per day plus timed events for flights and fixed commitments. Imports into Google/Apple/Outlook calendars"
+        <button type="button" className="shr-take-row" title="Stop events use India time and include directions for mapped stops. The file also includes flights and standalone commitments."
           onClick={() => downloadTripIcs(trip, legCorrections)}>
           <span className="shr-take-icon"><InlineIcon icon={CalendarDays} size={16} gap={0} /></span>
-          <span className="shr-take-text"><b className="small">Add to calendar</b><span className="small muted">One event per day, plus timed events</span></span>
+          <span className="shr-take-text"><b className="small">Add to calendar</b><span className="small muted">Timed stops with travel time and directions</span></span>
           <InlineIcon icon={ChevronRight} size={16} gap={0} />
         </button>
         <PrintExport trip={trip} legCorrections={legCorrections} variant="row" />

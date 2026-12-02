@@ -19,6 +19,7 @@ import { cap, modeLabel } from '../lib/labels'
 import { currentQuery } from '../lib/router'
 import { signupThenCreatePath } from '../lib/routes'
 import { modeIcon } from '../components/icons'
+import { PageHeader } from '../components/page/PageHeader'
 
 type PreviewState =
   | { kind: 'empty' }
@@ -53,10 +54,10 @@ export function CalcPreviewPage({ onNavigate, searchOverride }: { onNavigate: (r
 
   if (state.kind === 'failed') {
     return (
-      <div className="container page-enter cpv-page">
+      <div className="container page-enter cpv-page yf-page">
         <section className="cpv-card cpv-state" role="status" aria-label="Preview unavailable">
           <p className="cpv-kicker">Trip preview</p>
-          <h1>Could not build this calculator preview</h1>
+          <PageHeader headline={{ lead: 'Could not build this calculator preview' }} />
           <p className="cpv-sub">
             The calculator link missed required destination details. Sign up to set your route directly.
           </p>
@@ -72,10 +73,10 @@ export function CalcPreviewPage({ onNavigate, searchOverride }: { onNavigate: (r
 
   if (state.kind === 'empty') {
     return (
-      <div className="container page-enter cpv-page">
+      <div className="container page-enter cpv-page yf-page">
         <section className="cpv-card cpv-state" role="status" aria-label="Empty trip preview">
           <p className="cpv-kicker">Trip preview</p>
-          <h1>No stops loaded yet</h1>
+          <PageHeader headline={{ lead: 'No stops loaded yet' }} />
           <p className="cpv-sub">
             Add your starting town and stops after you sign up. Your estimate choices stay ready.
           </p>
@@ -104,13 +105,13 @@ export function CalcPreviewPage({ onNavigate, searchOverride }: { onNavigate: (r
   }
 
   return (
-    <div className="container page-enter cpv-page">
+    <div className="container page-enter cpv-page yf-page">
       <header className="cpv-hero">
         <span className="cpv-badge">
           <Compass size={14} aria-hidden />
           <span>Trip preview · Free, no signup</span>
         </span>
-        <h1>{title}</h1>
+        <PageHeader headline={{ lead: title }} />
         <p className="cpv-sub">
           {preview.routeLabel ? `${preview.routeLabel} outline. ` : ''}
           Sign up only when you are ready to save and share with your group.

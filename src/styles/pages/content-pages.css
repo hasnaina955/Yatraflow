@@ -299,6 +299,7 @@
   max-width: 920px; padding-top: 24px; padding-bottom: 56px;
 }
 .cpv-hero { display: flex; flex-direction: column; gap: 10px; }
+.cpv-page .yf-header { margin: 0; padding: 0; border: 0; }
 .cpv-hero h1 { margin: 0; font-size: clamp(26px, 4vw, 34px); line-height: 1.12; letter-spacing: -.02em; color: var(--text); }
 .cpv-badge {
   display: inline-flex; align-items: center; gap: 6px; width: fit-content;

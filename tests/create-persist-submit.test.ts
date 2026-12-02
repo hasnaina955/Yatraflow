@@ -330,10 +330,10 @@ describe('#373 — the page cannot submit twice, and cannot route on a failed sa
     // Nothing is cleared or routed before the save is confirmed.
     const finish = page.slice(page.indexOf('function finishCreate'), page.indexOf('function addCommitment'))
     expect(finish).toMatch(/haptic\(HAPTIC\.success\)/)
-    expect(finish).toMatch(/clearDraft\(\)/)
+    expect(finish).toMatch(/clearDraft\(\{ scope: initialCalcMeta\.scope \}\)/)
     expect(finish).toMatch(/navigateWithTransition\(/)
     const beforeFinish = page.slice(page.indexOf('async function submit'), page.indexOf('function finishCreate'))
-    expect(beforeFinish).not.toMatch(/clearDraft\(\)/)
+    expect(beforeFinish).not.toMatch(/clearDraft\(/)
     expect(beforeFinish).not.toMatch(/haptic\(HAPTIC\.success\)/)
   })
 

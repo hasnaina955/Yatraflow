@@ -61,6 +61,23 @@ create trigger published_itineraries_coarsen_start
   for each row
   execute function public.coarsen_public_route_summary();
 
+-- ------------------------------------------- stale published-row backfill
+-- The trigger only guards new writes, and the 20261201b backfill only fixes a
+-- slot 0 that still equals the trip's CURRENT start. A row published with a raw
+-- address before a start edit keeps that address. A self-assignment of
+-- route_summary fires the trigger above, so it coarsens those rows in place.
+-- The guard skips a slot that is already coarse, so a rerun changes nothing.
+update public.published_itineraries
+   set route_summary = route_summary
+ where case
+         -- SQL does not evaluate AND from left to right, so a CASE keeps
+         -- jsonb_array_length away from a row that is not an array.
+         when jsonb_typeof(route_summary) is distinct from 'array' then false
+         when jsonb_typeof(route_summary -> 0) is distinct from 'string' then false
+         when nullif(btrim(route_summary ->> 0), '') is null then false
+         else (route_summary ->> 0) is distinct from public.coarsen_public_place(route_summary ->> 0)
+       end;
+
 
 -- ---------------------------------------------- legacy anchor backfill
 -- A trip created before this release has an unmarked start anchor. If the owner

@@ -246,7 +246,7 @@ begin
   if v_row::text like '%12.971601%' or v_row::text like '%77.594601%' then
     raise exception 'stale start anchor leaked old home coordinates after a start edit: %', v_row -> 'days';
   end if;
-  if v_row::text like '%ADDRESS_%' then
+  if v_row::text like '%42 MG Road%' or v_row::text like '%560038%' then
     raise exception 'stale start anchor leaked the old home address after a start edit: %', v_row -> 'days';
   end if;
 

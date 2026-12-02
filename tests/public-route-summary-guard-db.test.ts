@@ -99,6 +99,20 @@ describe('#1109 start-slot write guard, on a real database', () => {
     expect((await summary('pub_again'))?.[0]).toBe('Shimla')
   })
 
+  it('rewrites a raw start that was stored before the trigger existed', async () => {
+    // A row published before this release, then left alone by the owner.
+    await db.exec(`
+      alter table public.published_itineraries disable trigger published_itineraries_coarsen_start;
+      insert into public.published_itineraries (id, route_summary)
+        values ('pub_stale', '["42 MG Road, Bengaluru, Karnataka", "Coorg"]'::jsonb);
+      alter table public.published_itineraries enable trigger published_itineraries_coarsen_start;
+    `)
+    expect((await summary('pub_stale'))?.[0]).toBe('42 MG Road, Bengaluru, Karnataka')
+    await db.exec(readFileSync(resolve(process.cwd(), GUARD), 'utf8'))
+    expect((await summary('pub_stale'))?.[0]).toBe('Karnataka')
+    expect((await summary('pub_stale'))?.[1]).toBe('Coorg')
+  })
+
   it('grants nothing to the API roles', async () => {
     const { rows } = await db.query<{ acl: string | null }>(
       `select array_to_string(p.proacl, ',') as acl from pg_proc p

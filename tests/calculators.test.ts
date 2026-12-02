@@ -20,6 +20,10 @@ import { runInNewContext } from 'node:vm'
 import { describe, expect, it } from 'vitest'
 import { prefillFromSearch, CALC_MILEAGE_BAND, CALC_FUEL_BAND, CALC_RENTAL_BAND, CALC_CAB_BAND } from '../src/lib/calcPrefill'
 import { guidedConstraintErrors } from '../src/lib/createGuidedGuards'
+import { validateCreate } from '../src/lib/createSteps'
+import { resolveTransportPricing } from '../src/lib/engine'
+import { sanitizeRentPerDayInr } from '../src/lib/tripRow'
+import { estimateTripStarter } from '../src/lib/tripStarter'
 import { buildCalcPreview } from '../src/lib/calcPreviewFixture'
 
 // The generators ship as plain ESM outside src/, so they are loaded by a
@@ -397,6 +401,59 @@ describe('calculator hand-off', () => {
       })
       expect(errors.budgetPerPersonInr, `${dest.key} people=${input.people}`).toBeUndefined()
     }
+  })
+
+  it('lets a scooty calculator prefill with rental=150 pass create validation and keep 150', () => {
+    const goa = byKey.goa
+    const edited = { ...engine.defaultInputs(goa), scootyLow: 100, scootyHigh: 200 }
+    const path = engine.prefillPath(goa, edited, engine.calculate(goa, edited))
+    const prefill = prefillFromSearch(new URL(path, 'https://www.yatraflow.in').search)!
+    expect(prefill.localMode).toBe('scooty')
+    expect(prefill.rental).toBe(150)
+
+    const createErrors = validateCreate({
+      name: 'Goa trip',
+      startLocation: 'Pune',
+      destInput: '',
+      stopCount: 1,
+      returnInput: '',
+      returnOpen: false,
+      composerTitle: '',
+      startDate: '2026-12-10',
+      endDate: '2026-12-13',
+      travellers: prefill.people!,
+      budgetPerPersonInr: prefill.budget!,
+      mustAnswerDriving: false,
+      unpicked: {},
+      composerError: null,
+    })
+    expect(createErrors).toEqual({})
+
+    const guardErrors = guidedConstraintErrors({
+      fuelControls: true,
+      rental: true,
+      fuelEconomy: '',
+      fuelPrice: '',
+      tankL: '',
+      rentPerDay: String(prefill.rental),
+      travellers: prefill.people!,
+      budgetPerPersonInr: prefill.budget!,
+    })
+    expect(guardErrors).toEqual({})
+    expect(sanitizeRentPerDayInr(prefill.rental)).toBe(150)
+    expect(resolveTransportPricing({ transportMode: 'rental', rentPerDayInr: prefill.rental }).rentPerDayInr).toBe(150)
+    const bill = estimateTripStarter({
+      startDate: '2026-12-10',
+      endDate: '2026-12-13',
+      travellers: prefill.people!,
+      mode: 'rental',
+      orderedPoints: [{ lat: 18.5204, lng: 73.8567 }, { lat: 15.5494, lng: 73.7535 }],
+      returnCount: 0,
+      roundTrip: true,
+      stayStyle: 'comfort',
+      rentPerDay: prefill.rental!,
+    })
+    expect(bill.transportFormula).toContain('₹150 × 4d rent')
   })
 
   it('shares a group-chat message with the numbers and the reproducing link', () => {

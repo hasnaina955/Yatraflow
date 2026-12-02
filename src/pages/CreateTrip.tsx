@@ -55,6 +55,7 @@ import { useTimeFormat, formatHM, validHM } from '../lib/timefmt'
 import { cap, modeLabel } from '../lib/labels'
 import { readBenchPrefill } from '../lib/planBench'
 import {
+  CALC_RENTAL_BAND,
   readCalcPrefill, clearCalcPrefill, prefillFromSearch, calcPrefillTripName, calcPartyLimitText, calcDraftScope,
   calcDestAction, calcDestHit, calcDestNote, calcDestStop, stageCalcDest, withCalcPinTimeout,
   type CalcDestOutcome, type CalcDestPhase,
@@ -1581,7 +1582,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                   <label>Mileage<span className="unit-input"><input {...guidedField('fuelEconomy')} className="input" type="number" min={2} max={80} step={0.1} value={f.fuelEconomy} onChange={e => patchFields({ fuelEconomy: e.target.value })} placeholder={String(defaultFuelEconomyKmL(f.transportMode))} aria-label="Mileage in kilometres per litre" /><span className="unit">km/L</span></span></label>
                   <label>Fuel price<span className="unit-input"><input {...guidedField('fuelPrice')} className="input" type="number" min={50} max={250} step={0.1} value={f.fuelPrice} onChange={e => patchFields({ fuelPrice: e.target.value })} placeholder={String(FUEL_PRICE_INR_PER_L)} aria-label="Fuel price in rupees per litre" /><span className="unit">₹/L</span></span></label>
                   <label>Tank<span className="unit-input"><input {...guidedField('tankL')} className="input" type="number" min={5} max={300} value={f.tankL} onChange={e => patchFields({ tankL: e.target.value })} placeholder="45" aria-label="Tank capacity in litres" /><span className="unit">L</span></span></label>
-                  {(f.transportMode === 'rental' || f.transportMode === 'rented-motorcycle') && <label>Rent<span className="unit-input"><input {...guidedField('rentPerDay')} className="input" type="number" min={200} step={50} value={f.rentPerDay} onChange={e => patchFields({ rentPerDay: e.target.value })} placeholder={f.transportMode === 'rented-motorcycle' ? '1500' : '1800'} aria-label="Rental rate in rupees per day" /><span className="unit">₹/day</span></span></label>}
+                  {(f.transportMode === 'rental' || f.transportMode === 'rented-motorcycle') && <label>Rent<span className="unit-input"><input {...guidedField('rentPerDay')} className="input" type="number" min={CALC_RENTAL_BAND[0]} max={CALC_RENTAL_BAND[1]} step={1} value={f.rentPerDay} onChange={e => patchFields({ rentPerDay: e.target.value })} placeholder={f.transportMode === 'rented-motorcycle' ? '1500' : '1800'} aria-label="Rental rate in rupees per day" /><span className="unit">₹/day</span></span></label>}
                 </div>
                 {['fuelEconomy', 'fuelPrice', 'tankL', 'rentPerDay'].filter(key => errs[key]).map(key => <p className="err-text" id={`${FIELD_DOM_IDS[key]}-error`} role="status" key={key}>{ERR_LABELS[key]}: {errs[key]}</p>)}
                 {fuelNotice && <p className="hint-text" role="status">{fuelNotice}</p>}
@@ -1806,7 +1807,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                       <label className="mini-field">
                         <span className="mini-lab">Rent</span>
                         <span className="unit-input">
-                          <input className="input mono" type="number" inputMode="decimal" min={200} step={50}
+                          <input className="input mono" type="number" inputMode="decimal" min={CALC_RENTAL_BAND[0]} max={CALC_RENTAL_BAND[1]} step={1}
                             value={f.rentPerDay} onChange={e => patchFields({ rentPerDay: e.target.value })} placeholder={f.transportMode === 'rented-motorcycle' ? 'e.g. 1500' : 'e.g. 1800'} aria-label="Rental rate in rupees per day" />
                           <span className="unit">₹/day</span>
                         </span>

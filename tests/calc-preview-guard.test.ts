@@ -265,7 +265,7 @@ describe('Gate conditions 2, 3, 4, 8, 11 & R6: static fixtures and CalcPreview s
       // G3: free-text dest must not leak into h1; G2: omitted fields show (assumed)
       searchOverride: '?ref=calculator&calc=ladakh&dest=Spiti+Evil+Text&days=8&route=manali&rental=2000&mileage=30&fuelPrice=105&budget=19000',
     }))
-    expect(loadedHtml).toContain('<h1>8-day Ladakh trip</h1>')
+    expect(loadedHtml).toMatch(/<h1\b[^>]*>8-day Ladakh trip<\/h1>/)
     expect(loadedHtml).not.toContain('Spiti Evil Text')
     expect(loadedHtml).toContain('2 people (assumed)')
     expect(loadedHtml).toContain('Car (assumed)')

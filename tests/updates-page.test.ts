@@ -141,9 +141,11 @@ describe('the kind tags', () => {
   it('renders a text label on every chip, beside its icon, so colour is not the only cue', () => {
     expect(markup.split('class="updates-chip ').length - 1).toBe(allBullets.length)
     for (const kind of KINDS) {
-      expect(markup, kind).toMatch(
-        new RegExp(`updates-chip updates-chip--${kind}"[^>]*>(?:<svg[\\s\\S]*?</svg>)?${UPDATE_KIND_LABEL[kind]}</span>`),
-      )
+      // Plain string slicing, not a RegExp built from data.
+      const start = markup.indexOf(`updates-chip updates-chip--${kind}"`)
+      expect(start, kind).toBeGreaterThan(-1)
+      const chip = markup.slice(start, markup.indexOf('</span>', start) + '</span>'.length)
+      expect(chip.endsWith(`${UPDATE_KIND_LABEL[kind]}</span>`), `${kind}: ${chip}`).toBe(true)
     }
   })
 })

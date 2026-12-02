@@ -14,11 +14,11 @@ import {
   formatUpdateDate,
   groupUpdatesByMonth,
 } from '../src/lib/updatesContent'
+import { ROUTED_SEGMENTS } from '../src/lib/routes'
 
 const read = (rel: string) => readFileSync(new URL('../' + rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 
 const app = read('src/App.tsx')
-const routes = read('src/lib/routes.ts')
 const contentSource = read('src/lib/updatesContent.ts')
 const pageSource = read('src/pages/UpdatesPage.tsx')
 const css = read('src/styles/pages/content-pages.css')
@@ -44,7 +44,9 @@ describe('the What’s new route', () => {
     expect(app).toContain("const UpdatesPage = lazy(() => import('./pages/UpdatesPage')")
     expect(app).toContain("} else if (parts[0] === 'updates') {")
     expect(app).toContain('<UpdatesPage />')
-    expect(routes).toMatch(/\n {2}'updates',\n/)
+    // The router's segment list comes from the route table (#1105), so check
+    // the value the router reads, not a line of source text.
+    expect(ROUTED_SEGMENTS).toContain('updates')
   })
 
   it('carries the approved title and description the router applies to /updates', () => {

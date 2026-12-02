@@ -156,7 +156,7 @@ export function PhoneDrawer({
     onNavigate(to)
   }
 
-  const tripsActive = path === '/trips' || path.startsWith('/trip/')
+  const tripsActive = path === '/trips' || path.startsWith('/mytrips/')
 
   return (
     <>

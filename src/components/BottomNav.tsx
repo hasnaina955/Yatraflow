@@ -61,7 +61,7 @@ export type Area = 'home' | 'trips' | 'explore' | 'profile' | null
 export function areaOf(route: string): Area {
   const path = route.split('?')[0]
   if (path === '/') return 'home'
-  if (path === '/trips' || path.startsWith('/trip/')) return 'trips'
+  if (path === '/trips' || path.startsWith('/mytrips/')) return 'trips'
   if (path === '/explore') return 'explore'
   if (path === '/profile' || path === '/creator-hub') return 'profile'
   return null

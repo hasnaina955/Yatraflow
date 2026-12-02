@@ -48,7 +48,7 @@ export function MemoriesSection({ titleId, memories, today, travel, copyingId, o
               <p className="mt-pc-when">{rangeText(trip, today)}</p>
               <p className="mt-pc-facts">{daysText(trip.days.length)} · {stopCountText(activityStopCount(trip))} · {kmText(distanceKm, !distanceMeasured)}</p>
               <div className="mt-pc-actions">
-                <a className="mt-pc-link" {...appLink(`/trip/${trip.id}`)}>Open</a>
+                <a className="mt-pc-link" {...appLink(`/mytrips/${trip.id}`)}>Open</a>
                 <button type="button" className="mt-pc-link" disabled={copyingId !== null} onClick={() => { onPlanAgain(trip) }}>
                   <RotateCcw size={14} aria-hidden />{copyingId === trip.id ? 'Copying' : 'Plan it again'}
                 </button>

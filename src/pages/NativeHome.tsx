@@ -66,7 +66,7 @@ function HomeTripRow({ trip, onNavigate, boughtFrom }: { trip: Trip; onNavigate:
   const crew = (trip.members ?? []).length
   const cover = homeCoverFor(trip)
   return (
-    <button className="nh-trip-row yf-surface is-interactive" onClick={() => onNavigate(`/trip/${trip.id}`)}>
+    <button className="nh-trip-row yf-surface is-interactive" onClick={() => onNavigate(`/mytrips/${trip.id}`)}>
       {/* The region motif is the row's thumb. A trip with its own cover image
           keeps that image, so the art never hides a cover the planner set. */}
       <span className="nh-trip-thumb">
@@ -147,7 +147,7 @@ function LiveTripHero({ trip, scheduleReady, onNavigate }: { trip: Trip; schedul
           </div>
         )}
         <DayStrip cells={dayStrip(trip, collectWarnings(trip))} />
-        <button className="btn btn-primary nh-hero-open" onClick={() => onNavigate(`/trip/${trip.id}`)}>Open trip</button>
+        <button className="btn btn-primary nh-hero-open" onClick={() => onNavigate(`/mytrips/${trip.id}`)}>Open trip</button>
       </div>
     </section>
   )

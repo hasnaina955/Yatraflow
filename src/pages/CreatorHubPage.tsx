@@ -48,6 +48,7 @@ import { CrSectionHead } from '../components/creator/CrSectionHead'
 import { HubActivity } from '../components/creator/HubActivity'
 import { HubReadiness } from '../components/creator/HubReadiness'
 import { PageHeader } from '../components/page/PageHeader'
+import { guidePath } from '../lib/guideAddress'
 import { SegmentedTabs } from '../components/page/SegmentedTabs'
 import { StateBlock } from '../components/page/StateBlock'
 import { Surface } from '../components/page/Surface'
@@ -903,7 +904,7 @@ export function HubOverview({ followerCount = { kind: 'reading' }, onRetryFollow
                   return (
                     <div key={p.id} role="row" className="hub-lead-row cr-hub-publication">
                       <span role="cell" className="hub-lead-title">
-                        <a {...appLink(`/pub/${p.id}`)}>{p.title}</a>
+                        <a {...appLink(guidePath(p.id, p.title))}>{p.title}</a>
                         <span className="hub-lead-where">
                           {[
                             visibleRoutePlaces(p.routeSummary).slice(0, 3).map(placeShortName).join(' · '),
@@ -940,7 +941,7 @@ export function HubOverview({ followerCount = { kind: 'reading' }, onRetryFollow
                             : status.action === 'update-page'
                               ? `Update page for ${p.title}`
                               : `Publish ${p.title} again`}
-                          onClick={() => { onNavigate(`/trip/${p.tripId}/share`) }}>
+                          onClick={() => { onNavigate(`/mytrips/${p.tripId}/share`) }}>
                           <InlineIcon icon={Pencil} size={13} gap={3} />{status.actionLabel}
                         </button>
                         {status.key !== 'unpublished' && (

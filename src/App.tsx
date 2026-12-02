@@ -30,6 +30,7 @@ import { scrollBehavior } from './lib/motion'
 import { canonicalPath, isPrivateRoute, pageMeta, routeParts } from './lib/pageTitle'
 import { PUBLIC_ORIGIN } from './lib/shareUrl'
 import { CREATE_SEGMENT, CREATE_PATH, ROUTED_SEGMENTS, needsSignupForCreate, signupThenCreatePath, tripPanelKey } from './lib/routes'
+import { extractGuideId, isPrivateTripId, isPublicGuideAddress, legacyTripRedirectPath } from './lib/guideAddress'
 import { canPreviewCalcSearch, stashCalcPrefillFromSearch, prefillFromSearch, calcAuthPath } from './lib/calcPrefill'
 import { normalizeInviteCode, inviteRoute } from './lib/inviteCode'
 import {
@@ -690,6 +691,18 @@ export default function App() {
     setRoute(currentRoute())
   }, [signedOutCreate])
 
+  // Legacy `/trip/<uuid>[/<tab>]` workspace URLs move to `/mytrips/<uuid>[/<tab>]`.
+  const legacyTripRedirect = legacyTripRedirectPath(
+    route.split('?')[0].split('#')[0],
+    route.includes('?') ? route.slice(route.indexOf('?')) : '',
+  )
+  useEffect(() => {
+    if (!legacyTripRedirect) return
+    replaceRoute(legacyTripRedirect)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setRoute(currentRoute())
+  }, [legacyTripRedirect])
+
   // Splash hides on the same ready flip (or 2.5s worst case) so the launch
   // image never lingers behind the loading block.
   useEffect(() => {
@@ -727,7 +740,7 @@ export default function App() {
         model={notificationPanel}
         showAll={notifShowAll}
         onRetry={retryNotifications}
-        onOpenTrip={tripId => { setNotifOpen(false); navigate(`/trip/${tripId}`) }}
+        onOpenTrip={tripId => { setNotifOpen(false); navigate(`/mytrips/${tripId}`) }}
       />
       {/* #84: the old panel truncated at 12 with no recovery path.
           Honest count + in-place expansion; the list is already
@@ -792,6 +805,10 @@ export default function App() {
   } else if (!me) {
     // public pages stay accessible logged-out; everything else funnels to auth/landing
     if (parts[0] === 'pub' && parts[1]) page = <Suspense fallback={lazyRouteFallback}><PublicItineraryPage key={parts[1]} slug={parts[1]} onNavigate={navigate} /></Suspense>
+    else if (parts[0] === 'trip' && parts[1] && isPublicGuideAddress(parts[1])) {
+      const pubId = extractGuideId(parts[1])!
+      page = <Suspense fallback={lazyRouteFallback}><PublicItineraryPage key={pubId} slug={pubId} onNavigate={navigate} /></Suspense>
+    }
     else if (parts[0] === 'creator' && parts[1]) page = <Suspense fallback={lazyRouteFallback}><CreatorPage creatorId={parts[1]} onNavigate={navigate} /></Suspense>
     else if (parts[0] === 'explore') page = <Suspense fallback={lazyRouteFallback}><ExplorePage onNavigate={navigate} /></Suspense>
     else if (parts[0] === 'creators') page = <Suspense fallback={lazyRouteFallback}><CreatorRankingsPage /></Suspense>
@@ -800,7 +817,7 @@ export default function App() {
     else if (parts[0] === 'for-creators') page = <Suspense fallback={lazyRouteFallback}><ForCreatorsPage /></Suspense>
     else if (parts[0] === 'auth' && !sessionUserId) page = <Suspense fallback={lazyRouteFallback}><AuthPage onNavigate={navigate} /></Suspense>
     else if (profileLookupBlocksRoute(sessionUserId, !!me, profileState, bareRoute, isNative)) page = <ProfileLookupPage state={profileState} />
-    else if (parts[0] === 'trip' && parts[1]) page = <SignedOutTripPage route={route} navigate={navigate} />
+    else if ((parts[0] === 'mytrips' && parts[1]) || (parts[0] === 'trip' && parts[1] && isPrivateTripId(parts[1]))) page = <SignedOutTripPage route={route} navigate={navigate} />
     // Signed-out calculator arrivals with a known slug see a client-only preview
     // before signup (Wave 2 D1). Unknown slugs fail closed to signup above.
     else if (parts[0] === CREATE_SEGMENT && !sessionUserId) {
@@ -810,6 +827,7 @@ export default function App() {
     }
     else page = <LandingPage onNavigate={navigate} />
   } else if (!GUEST_ROUTE_SEGMENTS.has(parts[0] ?? '')
+    && !(parts[0] === 'trip' && isPublicGuideAddress(parts[1]))
     && profileLookupBlocksRoute(sessionUserId, !!me, profileState, bareRoute, isNative)) {
     // A failed private read KEEPS the account's row — it is not silently
     // downgraded to a public card — so `me` is non-null and this branch runs. The
@@ -839,9 +857,23 @@ export default function App() {
       case 'created':
         page = <Suspense fallback={lazyRouteFallback}><TripCreatedPage tripId={parts[1] ?? ''} onNavigate={navigate} /></Suspense>
         break
-      case 'trip':
-        page = <Suspense fallback={lazyRouteFallback}><TripWorkspace tripId={parts[1] ?? ''} initialTab={parts[2]} route={route} onNavigate={navigate} /></Suspense>
+      case 'mytrips':
+        page = parts[1]
+          ? <Suspense fallback={lazyRouteFallback}><TripWorkspace tripId={parts[1]} initialTab={parts[2]} route={route} onNavigate={navigate} /></Suspense>
+          : <Suspense fallback={lazyRouteFallback}><TripsListPage onNavigate={navigate} /></Suspense>
         break
+      case 'trip': {
+        const target = parts[1] ?? ''
+        const pubId = extractGuideId(target)
+        if (pubId) {
+          page = <Suspense fallback={lazyRouteFallback}><PublicItineraryPage key={pubId} slug={pubId} onNavigate={navigate} /></Suspense>
+        } else if (isPrivateTripId(target)) {
+          page = <Suspense fallback={lazyRouteFallback}><TripWorkspace tripId={target} initialTab={parts[2]} route={route} onNavigate={navigate} /></Suspense>
+        } else {
+          page = isNative && me ? <NativeHomePage me={me} onNavigate={navigate} bell={notificationBell} /> : <LandingPage onNavigate={navigate} />
+        }
+        break
+      }
       case 'explore':
         page = <Suspense fallback={lazyRouteFallback}><ExplorePage onNavigate={navigate} /></Suspense>
         break
@@ -898,7 +930,7 @@ export default function App() {
   // Map's round Add instead. The web menu tray hides it too, as it hid the old pill.
   const mapFullscreen = (phoneWeb || isNative) && !!tripScopeOf(addSnapshot, tripIdOfRoute(route))?.mapFullscreen
   const tabBar = showTabBar({ native: isNative, phoneWidth: phoneWeb, signedIn: !!me })
-  const noBarFade = (parts[0] === 'trip' && parts[2] === 'map') || (bareRoute && !isNative) || parts[0] === 'pub'
+  const noBarFade = (parts[0] === 'mytrips' && parts[2] === 'map') || (bareRoute && !isNative) || parts[0] === 'pub' || (parts[0] === 'trip' && isPublicGuideAddress(parts[1]))
   const barHide = tabBarHide({ native: isNative, mapFullscreen, overlayOpen: bodyLocked || mobileNav, keyboardOpen: keyboardUp })
   const addSlot = <UniversalAdd variant="nav" route={route} signedIn onNavigate={navigate} appOverlay={notifOpen || menuOpen || mobileNav || mapFullscreen} />
 
@@ -1678,7 +1710,7 @@ function InviteGate({ codeOrTripId, onNavigate }: { codeOrTripId: string; onNavi
       // The callback compares against the target its OWN effect captured, and
       // the try it holds, so nothing else is read here.
       if (!alive || gen !== identityGen || !attemptOwnerLive(attempt) || attempt.target !== target) return
-      if (isMember) navigateRef.current(`/trip/${shownTrip.id}`)
+      if (isMember) navigateRef.current(`/mytrips/${shownTrip.id}`)
       else setStatus('retired')
     })
     return () => { alive = false }
@@ -1693,7 +1725,7 @@ function InviteGate({ codeOrTripId, onNavigate }: { codeOrTripId: string; onNavi
     if (!joinAllowsNavigation(machine)) return
     if (joinUserId !== me.id || joinGen !== identityGen) return
     toast(`You’re on “${shownTrip.name}” - happy planning!`)
-    navigateRef.current(`/trip/${shownTrip.id}`)
+    navigateRef.current(`/mytrips/${shownTrip.id}`)
   }, [joinPhase, joinGen, joinUserId, me, shownTrip, identityGen, linkTarget, owner, machine])
   /* The gate's own state. A read that failed and a link that is dead are
      different answers, and the code below never shows one as the other. */
@@ -1920,7 +1952,7 @@ function InviteGate({ codeOrTripId, onNavigate }: { codeOrTripId: string; onNavi
         <PageHeader
           headline={{ lead: member.headline }}
           actions={(
-            <button className="btn btn-primary" onClick={() => onNavigate(`/trip/${shownTrip.id}`)}>{member.action}</button>
+            <button className="btn btn-primary" onClick={() => onNavigate(`/mytrips/${shownTrip.id}`)}>{member.action}</button>
           )}
         />
       </div>

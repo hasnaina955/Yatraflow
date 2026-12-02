@@ -264,7 +264,7 @@ export function TripsListPage({ onNavigate }: { onNavigate: (r: string) => void 
         return
       }
       toast(`Copied “${source.name}”. Set new dates.`)
-      onNavigate(`/trip/${copy.id}/settings`)
+      onNavigate(`/mytrips/${copy.id}/settings`)
     } finally {
       setCopyingId(null)
     }

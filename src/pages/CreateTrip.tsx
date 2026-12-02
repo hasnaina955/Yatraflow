@@ -1081,7 +1081,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
       return
     }
     toast('Trip created - your rough outline is on the timeline')
-    navigateWithTransition(`/trip/${trip.id}`)
+    navigateWithTransition(`/mytrips/${trip.id}`)
   }
 
   function addCommitment() {

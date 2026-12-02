@@ -474,13 +474,13 @@ describe('calculator pages', () => {
     expect(html).not.toContain('<style>') // the stylesheet is shared and cached, not inlined
   })
 
-  it.each(DESTINATIONS.map((d) => [d.key, d] as const))('%s: has one CTA with the prefill address, plus the WhatsApp share', (_key, dest) => {
+  it.each(DESTINATIONS.map((d) => [d.key, d] as const))('%s: has result actions with prefill and sharing links', (_key, dest) => {
     const html = committed(dest.slug)
-    expect(html.match(/class="cta"/g)).toHaveLength(1)
+    expect(html.match(/data-cta/g)).toHaveLength(3)
     expect(html).toContain(`href="https://www.yatraflow.in/new?ref=calculator&amp;calc=${dest.key}`)
-    expect(html.match(/id="wa"/g)).toHaveLength(1)
+    expect(html.match(/data-wa/g)).toHaveLength(3)
     expect(html).toContain('href="https://wa.me/?text=')
-    expect(html).toContain('Share estimate on WhatsApp')
+    expect(html).toContain('WhatsApp</a>')
     expect(html).toContain('Plan this trip with your group')
   })
 
@@ -504,9 +504,10 @@ describe('calculator pages', () => {
     }
   })
 
-  it.each(DESTINATIONS.map((d) => [d.key, d] as const))('%s: has no button element, no inline script and no raw animation durations', (_key, dest) => {
+  it.each(DESTINATIONS.map((d) => [d.key, d] as const))('%s: has accessible controls and no inline script', (_key, dest) => {
     const html = committed(dest.slug)
-    expect(html).not.toContain('<button')
+    expect(html).toContain('aria-label="Decrease days"')
+    expect(html).toContain('Copy link')
     // Only the JSON config and the module import; no inline behaviour.
     const scripts = [...html.matchAll(/<script([^>]*)>/g)].map((m) => m[1])
     for (const attrs of scripts) {

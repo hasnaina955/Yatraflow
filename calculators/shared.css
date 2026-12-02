@@ -203,3 +203,36 @@ footer { border-top: 1px solid var(--line); padding: 20px 0 90px; color: var(--i
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; scroll-behavior: auto !important }
 }
+/* Wave 1 calculator layout */
+:root { --ease-paper: cubic-bezier(.2,.8,.2,1); --ease-glide: cubic-bezier(.3,.86,.48,1); --ease-exit: cubic-bezier(.4,0,1,1); --motion-stagger: calc(var(--motion-fast) / 2) }
+header.top { display: flex; justify-content: space-between; align-items: center; gap: 8px }
+header.top nav { display: flex; gap: 12px; align-items: center }
+header.top nav a { font: 600 13px var(--body); color: var(--ink2) }
+.destination-art { height: 120px; border-radius: 20px; overflow: hidden; margin: 8px 0 14px }
+.destination-art img, .hub-card img { width: 100%; height: 100%; object-fit: cover; display: block }
+.lead { margin-bottom: 6px }
+.fresh { margin-bottom: 12px }
+.summary { margin-bottom: 16px }
+.summary .actions, .result .actions { grid-template-columns: 1fr 1fr; margin-top: 12px }
+.actions .cta { grid-column: 1 / -1 }
+button.share { cursor: pointer; width: 100% }
+.stepper { display: flex; align-items: stretch }
+.stepper button { min-width: 44px; min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); color: var(--ink); font-size: 20px; cursor: pointer }
+.stepper input { text-align: center; min-width: 0; appearance: textfield }
+.stepper input::-webkit-inner-spin-button { appearance: none }
+.break-toggle { margin-top: 16px }
+.seg .glider { transition-timing-function: var(--ease-glide) }
+.teaser { padding: 18px; background: var(--soft); border-radius: 16px }
+.teaser p { margin: 6px 0 }
+.mini { align-items: center; font: 700 13px var(--body); transition: transform var(--motion-med) var(--ease-paper), opacity var(--motion-fast) var(--ease-exit) }
+.mini button, .mini a { min-height: 44px; display: inline-flex; align-items: center; border: 0; background: transparent; color: var(--teal); font: inherit; cursor: pointer; text-decoration: none }
+.mini a:last-child { padding: 0 14px; border-radius: 10px; background: var(--teal); color: var(--on-teal) }
+.hub-card { overflow: hidden }
+.hub-card img { height: 130px; border-radius: 10px }
+@media (max-width: 600px) { header.top nav a:nth-child(2) { display: none } header.top nav { gap: 8px } header.top nav a { font-size: 11px } }
+@media (min-width: 900px) { .summary { display: block } .mini { display: none } .destination-art { height: 120px } }
+@media (prefers-reduced-motion: reduce) { .mini, .seg .glider { transition: none } }
+.mini { opacity: 0; transform: translateY(100%); pointer-events: none; transition: transform var(--motion-fast) var(--ease-exit), opacity var(--motion-fast) var(--ease-exit) }
+.mini.visible { opacity: 1; transform: translateY(0); pointer-events: auto; transition: transform var(--motion-med) var(--ease-paper), opacity var(--motion-med) var(--ease-paper) }
+@media (max-width: 600px) { .row.three { grid-template-columns: 1fr 1fr } .row.three .field:first-child { grid-column: 1 / -1 } }
+@media (prefers-reduced-motion: reduce) { .mini, .mini.visible { transition: none } }

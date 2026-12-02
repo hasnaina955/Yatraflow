@@ -652,11 +652,10 @@ describe('the disabled sign-out belongs to the account that asked', () => {
   })
 })
 
-// The first case imports the whole App module cold. That can pass the 5 s
-// default when the full suite runs in parallel. The assertions do not change.
-describe('a stale private row does not hide the failure', { timeout: 30_000 }, () => {
+// These cases import the pure lookup module, not App.tsx, so they run in milliseconds (#1128).
+describe('a stale private row does not hide the failure', () => {
   it('the lookup reads failed while a private row is still in the cache', async () => {
-    const { profileLookupState, needsProfileLookup, profileLookupBlocksRoute } = await import('../src/App')
+    const { profileLookupState, needsProfileLookup, profileLookupBlocksRoute } = await import('../src/lib/profileLookup')
     const stale = { 'self profile': 'failed' as const }
     expect(profileLookupState('userA', true, stale)).toBe('failed')
     expect(needsProfileLookup('userA', true, 'failed')).toBe(true)
@@ -681,12 +680,12 @@ describe('a stale private row does not hide the failure', { timeout: 30_000 }, (
     await store.resumeSync()
     await flush(); await flush()
     expect(store.getSnapshot().sliceReads['self profile']).toBe('failed')
-    const { profileLookupState } = await import('../src/App')
+    const { profileLookupState } = await import('../src/lib/profileLookup')
     expect(profileLookupState('u-1', !!store.currentUser(), store.getSnapshot().sliceReads)).toBe('failed')
   })
 
   it('the signed-in route gate takes the page for a retained row', async () => {
-    const { profileLookupBlocksRoute } = await import('../src/App')
+    const { profileLookupBlocksRoute } = await import('../src/lib/profileLookup')
     // The gate is consulted for a signed-in account WITH a private row, not only
     // for one without. A helper reachable only inside `!me` could never see this.
     expect(profileLookupBlocksRoute('userA', true, 'failed', true, false)).toBe(true)
@@ -697,7 +696,7 @@ describe('a stale private row does not hide the failure', { timeout: 30_000 }, (
   })
 
   it('self success stands on its own verdict when only the public catalogue fails', async () => {
-    const { profileLookupState } = await import('../src/App')
+    const { profileLookupState } = await import('../src/lib/profileLookup')
     // A successful private read with a row is a ready account, whatever the
     // public catalogue did. A consumer that OR-ed the public failure in would
     // hide a working import action behind a profile failure.

@@ -26,6 +26,7 @@ const {
 import type { Notification } from '../src/data/types'
 
 const appSource = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
+const lookupSource = readFileSync(new URL('../src/lib/profileLookup.ts', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 
 function notification(id: string, userId: string, at: number): Notification {
   return { id, userId, text: id, read: false, at }
@@ -206,7 +207,7 @@ describe('notification read state', () => {
     expect(appSource).toContain('profileLookupState(sessionUserId, !!me, sliceReads)')
     expect(appSource).toContain('<ProfileLookupNotice state={profileState} />')
     expect(appSource).toMatch(/else if \(profileLookupBlocksRoute\(sessionUserId, !!me, profileState, bareRoute, isNative\)\) page = <ProfileLookupPage state=\{profileState\} \/>/)
-    expect(appSource).toContain('needsProfileLookup(sessionUserId, hasProfile, state)')
+    expect(lookupSource).toContain('needsProfileLookup(sessionUserId, hasProfile, state)')
     expect(appSource).toContain('needsProfileLookup(db.sessionUserId, !!me, profileState)')
     expect(appSource).toContain('window.location.reload()')
     expect(appSource).toContain('className="container page-enter yf-page"')

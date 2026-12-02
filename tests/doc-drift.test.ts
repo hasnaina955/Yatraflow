@@ -244,14 +244,13 @@ const CLAIMS: Claim[] = [
   },
   {
     file: '../src/App.tsx',
-    contains: 'No bookings. Planning plus paid itinerary unlocks',
-    why: "The shell footer's honest scope line (#392): bookings do not exist (a true absence), and paid itinerary unlocks DO (v0.61.0) — the sentence names both halves. The requires-marker is the fix's second half: the day the rail's evidence disappears, this copy overstates the product and the gate says so.",
-    requires: PAYMENTS_RAIL,
+    contains: 'All costs are transparent estimates. No bookings.',
+    why: 'The public footer says YatraFlow does not book travel. It does not make a claim about paid access (#1094).',
   },
   {
     file: '../AGENTS.md',
     contains: 'No bookings — planning plus paid itinerary unlocks',
-    why: 'The project description states the same scope as the footer (the #392 sibling sweep swept both) — same two halves, same requires-marker.',
+    why: 'The internal project description names a payment capability. The evidence marker still applies to that claim.',
     requires: PAYMENTS_RAIL,
   },
 ]

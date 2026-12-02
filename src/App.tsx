@@ -1107,7 +1107,7 @@ export default function App() {
           <div className="container footer-inner footer-layout">
             <div className="footer-brand">
               <span><b>YatraFlow</b>: plan together, travel better. Built for Indian travellers</span>
-              <span className="small muted">All costs are transparent estimates. No bookings. Planning plus paid itinerary unlocks.</span>
+              <span className="small muted">All costs are transparent estimates. No bookings.</span>
             </div>
             <nav className="footer-groups" aria-label="Footer">
               <div className="footer-group">

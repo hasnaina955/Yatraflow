@@ -15,10 +15,11 @@ import { ForCreatorsPage } from '../pages/ForCreatorsPage'
 import { HowItWorksPage } from '../pages/HowItWorksPage'
 import { LandingPage } from '../pages/Landing'
 import { CreatorsIntro, ExploreIntro } from '../pages/ListingIntros'
+import { UpdatesPage } from '../pages/UpdatesPage'
 import { faqJsonLd } from '../lib/faqContent'
 import { pageMeta, SITE_DESCRIPTION } from '../lib/pageTitle'
 
-export type StaticPageSlug = 'faq' | 'how-it-works' | 'about' | 'for-creators' | 'explore' | 'creators'
+export type StaticPageSlug = 'faq' | 'how-it-works' | 'about' | 'for-creators' | 'updates' | 'explore' | 'creators'
 
 export interface StaticPage {
   /** The route without a trailing slash. `/faq` is written to dist/faq/index.html. */
@@ -48,6 +49,7 @@ export const STATIC_PAGES: readonly StaticPage[] = [
   { slug: 'how-it-works', component: HowItWorksPage, ...metaFor('how-it-works') },
   { slug: 'about', component: AboutPage, ...metaFor('about') },
   { slug: 'for-creators', component: ForCreatorsPage, ...metaFor('for-creators') },
+  { slug: 'updates', component: UpdatesPage, ...metaFor('updates') },
   // The two listing pages. Their live lists load after boot, so the static body is
   // an intro with plain links (src/pages/ListingIntros.tsx). Before this they served
   // the bare shell, which gave a crawler no heading and the home page's description.

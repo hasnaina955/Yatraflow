@@ -29,6 +29,9 @@ export const UPDATES_TITLE = 'What’s new · YatraFlow'
 export const UPDATES_DESCRIPTION =
   'Recent YatraFlow releases in plain words, newest first, for planning a trip with your group.'
 
+// List a release here, not in UPDATES_ENTRIES, when no traveller can see its change.
+export const UPDATES_SKIPPED_VERSIONS: readonly string[] = []
+
 /** The text label a reader sees on each bullet. It sits beside an icon, so colour is never the only cue. */
 export const UPDATE_KIND_LABEL: Record<UpdateKind, string> = {
   new: 'New',

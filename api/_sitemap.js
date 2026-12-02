@@ -134,6 +134,7 @@ function renderSitemap(rows, creators, origin) {
     // time, so its text is in the HTML a crawler receives.
     `  <url>\n    <loc>${escapeXml(`${origin}/about`)}</loc>\n  </url>`,
     `  <url>\n    <loc>${escapeXml(`${origin}/faq`)}</loc>\n  </url>`,
+    `  <url>\n    <loc>${escapeXml(`${origin}/updates`)}</loc>\n  </url>`,
     `  <url>\n    <loc>${escapeXml(`${origin}/how-it-works`)}</loc>\n  </url>`,
     `  <url>\n    <loc>${escapeXml(`${origin}/for-creators`)}</loc>\n  </url>`,
     // The two listing pages. Each is prerendered with its own title, description,

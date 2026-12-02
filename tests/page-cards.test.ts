@@ -1,5 +1,5 @@
 // ============ Link-preview cards for the copy pages and the invite (#1042) ============
-// Five 1200 x 630 PNGs, drawn from the committed sources by scripts/build-page-cards.mjs.
+// Six 1200 x 630 PNGs, drawn from the committed sources by scripts/build-page-cards.mjs.
 // A preview crawler reads the image size from the file, so the size is checked from
 // the PNG header, not from the script that wrote it.
 import { existsSync, readFileSync } from 'node:fs'
@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import cards from '../scripts/page-cards.json' with { type: 'json' }
 import { LINES } from '../scripts/build-page-cards.mjs'
 
-const KEYS = ['faq', 'how-it-works', 'about', 'for-creators', 'invite'] as const
+const KEYS = ['faq', 'how-it-works', 'about', 'for-creators', 'updates', 'invite'] as const
 interface CardEntry { source: string; file: string; headline: string }
 const entries = KEYS.map(key => [key, (cards as unknown as Record<string, CardEntry>)[key]] as const)
 
@@ -18,7 +18,7 @@ function pngSize(url: URL): { width: number; height: number } {
   return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) }
 }
 
-describe('the five link-preview cards exist and declare the right size', () => {
+describe('the six link-preview cards exist and declare the right size', () => {
   it('has one card entry for each copy page and for the invite', () => {
     expect(Object.keys(cards).filter(key => !key.startsWith('$'))).toEqual(KEYS)
   })
@@ -42,6 +42,7 @@ describe('each card carries its headline, and its alt text is that headline', ()
     expect(cards['how-it-works'].headline).toBe('How YatraFlow works')
     expect(cards.about.headline).toBe('About YatraFlow')
     expect(cards['for-creators'].headline).toBe('YatraFlow for creators')
+    expect(cards.updates.headline).toBe('What’s new on YatraFlow')
     expect(cards.invite.headline).toBe("You're invited to plan a trip")
   })
 

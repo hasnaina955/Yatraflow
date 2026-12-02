@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Build-time prerender of the four static copy pages (#1042): /faq, /how-it-works,
-// /about and /for-creators, of the two listing pages /explore and /creators (an
+// Build-time prerender of the five static copy pages (#1042): /faq, /how-it-works,
+// /about, /for-creators and /updates, of the two listing pages /explore and /creators (an
 // intro with plain links, as their lists load after boot), and of the home page. Runs after `vite build`, so it
 // can read the hashed shell (dist/index.html) and keep its script and stylesheet tags.
 //

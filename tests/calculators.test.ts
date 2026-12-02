@@ -425,7 +425,7 @@ describe('calculator pages', () => {
     expect(html).toContain(`<!--gen:hero-->\n${engine.renderHeroHTML(res)}\n<!--/gen:hero-->`)
     expect(html).toContain(`<!--gen:breakdown-->\n${engine.renderBreakdownHTML(res, dest)}\n<!--/gen:breakdown-->`)
     expect(html).toContain(`<!--gen:status-->${engine.statusText(res)}<!--/gen:status-->`)
-    expect(html.match(/<!--gen:hero-->/g)).toHaveLength(2) // the summary and the full card
+    expect(html.match(/<!--gen:hero-->/g)).toHaveLength(1) // one result card
     expect(res.perPerson.low).toBeGreaterThan(0)
   })
 
@@ -476,9 +476,9 @@ describe('calculator pages', () => {
 
   it.each(DESTINATIONS.map((d) => [d.key, d] as const))('%s: has result actions with prefill and sharing links', (_key, dest) => {
     const html = committed(dest.slug)
-    expect(html.match(/data-cta/g)).toHaveLength(3)
+    expect(html.match(/data-cta/g)).toHaveLength(2)
     expect(html).toContain(`href="https://www.yatraflow.in/new?ref=calculator&amp;calc=${dest.key}`)
-    expect(html.match(/data-wa/g)).toHaveLength(3)
+    expect(html.match(/data-wa/g)).toHaveLength(2)
     expect(html).toContain('href="https://wa.me/?text=')
     expect(html).toContain('WhatsApp</a>')
     expect(html).toContain('Plan this trip with your group')

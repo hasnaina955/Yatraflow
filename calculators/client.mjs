@@ -214,7 +214,9 @@ function render() {
     if (field) field.hidden = !activeFor(line)
   }
 
-  const hero = renderHeroHTML(res)
+  const hero = state.view === 'group' ? renderHeroHTML({ ...res, perPerson: res.group, group: res.perPerson }).replace('Per person', 'Group').replace('for ' + res.people + (res.people === 1 ? ' person' : ' people'), 'per person') : renderHeroHTML(res)
+  $('resultMeta').textContent = `${cfg.routes[input.route].label} · ${res.days} days · ${res.people} ${res.people === 1 ? 'person' : 'people'}`
+  document.querySelector('.result-label').textContent = state.view === 'group' ? 'Cost for group' : 'Cost per person'
   if (hero !== lastHero) {
     for (const el of document.querySelectorAll('[data-hero]')) { el.innerHTML = hero; flash(el) }
     lastHero = hero
@@ -286,7 +288,8 @@ for (const button of document.querySelectorAll('.copy')) button.addEventListener
   try { await navigator.clipboard.writeText(url) } catch {
     const field = document.createElement('textarea'); field.value = url; document.body.append(field); field.select(); const ok = document.execCommand('copy'); field.remove(); if (!ok) return
   }
-  button.textContent = 'Copied'; flash(button); setTimeout(() => { button.textContent = button.closest('.mini') ? 'Copy' : 'Copy link' }, 2000)
+  const original = button.innerHTML
+  button.textContent = 'Copied'; flash(button); setTimeout(() => { button.innerHTML = original }, 2000)
 })
 
 // Pinned bar: only while neither action row is on screen.

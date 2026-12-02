@@ -55,7 +55,7 @@ function unitsFieldHTML(dest, input) {
   return (
     `            <div class="field">\n` +
     `              <label for="units">${esc(dest.units.label)}</label>\n` +
-    `              <input type="number" id="units" inputmode="numeric" min="${dest.units.min ?? 0}" step="1" value="${input.units}" aria-describedby="m-units">\n` +
+    `              <div class="stepper"><button type="button" data-step="units" data-delta="-1" aria-label="Decrease ${esc(dest.units.label)}">−</button><input type="number" id="units" inputmode="numeric" min="${dest.units.min ?? 0}" step="1" value="${input.units}" aria-describedby="m-units"><button type="button" data-step="units" data-delta="1" aria-label="Increase ${esc(dest.units.label)}">+</button></div>\n` +
     `              <p class="msg" id="m-units" hidden></p>\n` +
     `            </div>`
   )
@@ -330,7 +330,7 @@ export function runtimeConfig(dest) {
     fuel: dest.fuel,
     units: dest.units ? { label: dest.units.label, param: dest.units.param, default: dest.units.default } : null,
     routes: Object.fromEntries(
-      Object.entries(dest.routes).map(([k, r]) => [k, { days: r.days, km: r.km, kmHigh: r.kmHigh, note: r.note }]),
+      Object.entries(dest.routes).map(([k, r]) => [k, { label: r.label, days: r.days, km: r.km, kmHigh: r.kmHigh, note: r.note }]),
     ),
     // `param`/`token` ride along: the browser serialises and parses the address
     // bar through this config, so a dropped param means a shared link silently

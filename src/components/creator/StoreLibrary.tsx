@@ -2,7 +2,6 @@
 // The section head, the "Starting from" filter and the card grid, with every
 // read state drawn through StateBlock. Props only: the page owns the read, the
 // rows and the fork or save behaviour; this component owns the filter choice.
-import { appLink } from '../../lib/appLink'
 import { guidePath } from '../../lib/guideAddress'
 import { countNoun } from '../../lib/creatorCopy'
 import { useState } from 'react'

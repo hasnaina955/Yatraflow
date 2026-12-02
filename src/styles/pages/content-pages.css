@@ -49,7 +49,7 @@
 .updates-rail { display: none; }
 .updates-timeline { min-width: 0; }
 .updates-releases { display: flex; flex-direction: column; }
-.updates-release { display: block; scroll-margin-top: 88px; }
+.updates-release { display: block; }
 
 .updates-track { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; }
 .updates-date {
@@ -121,6 +121,35 @@
 }
 .updates-month-count { font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
+/* Archive: compact records on one page, with real month and release anchors. */
+.updates-history-nav, .updates-archive-links { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-4); }
+.updates-archive-links { margin: var(--space-5) 0 0; padding: 0; list-style: none; }
+.updates-history-nav .btn, .updates-archive-links .btn, .updates-archive-back { min-height: 44px; }
+.updates-archive {
+  max-width: 38rem; margin-top: var(--space-10); padding: var(--space-7a) var(--space-7);
+  border: 1px solid var(--line); border-radius: 18px; background: var(--card);
+}
+.updates-archive-title { margin: 0; color: var(--text); font-size: 22px; line-height: 1.3; }
+.updates-archive > p { margin: var(--space-3) 0 0; color: var(--text-2); }
+.updates-archive-month { margin-top: var(--space-9); }
+.updates-archive-month-head {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-5);
+  padding: var(--space-4) var(--space-5); border-radius: var(--radius-sm); background: var(--card-soft);
+}
+.updates-archive-month-head > h3 { margin: 0; color: var(--text); font-size: 15px; }
+.updates-archive-month-head > span, .updates-archive-meta { color: var(--text-2); font-size: 12px; }
+.updates-archive-list { margin: var(--space-3) 0 0; padding: 0; list-style: none; }
+.updates-archive-row { padding: var(--space-5) 0; }
+.updates-archive-row + .updates-archive-row { border-top: 1px solid var(--line); }
+.updates-archive-row:target { background: var(--teal-soft); }
+.updates-archive-row strong { color: var(--text); font-size: 15px; }
+.updates-archive-row p { margin: var(--space-2) 0 0; color: var(--text-2); font-size: 14px; line-height: 1.55; }
+.updates-archive-meta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3) var(--space-4); margin-bottom: var(--space-2); }
+.updates-archive-meta .updates-version { color: var(--text-2); }
+.updates-archive-meta a { min-height: 24px; text-decoration: underline; text-underline-offset: 2px; }
+.updates-archive-meta a:focus-visible { outline: 2px solid var(--teal-deep); outline-offset: 2px; }
+.updates-archive-back { margin-top: var(--space-4); }
+
 /* Closing band: a phone stacks it; the desktop puts it beside the prose column. */
 .updates-close {
   display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-top: 16px;
@@ -170,10 +199,16 @@
   .updates-item--featured { padding: 22px 26px 24px; }
   .updates-bullet { font-size: 15px; line-height: 1.56; }
   .updates-chip { height: 22px; margin-right: 8px; padding: 0 8px; font-size: 11.5px; }
+  .updates-archive { margin-left: calc(var(--upd-track) + var(--space-10)); padding: var(--space-9) var(--space-10); }
   .updates-close {
     flex-direction: row; flex-wrap: wrap; justify-content: space-between; gap: 20px;
     margin-top: 12px; margin-left: calc(var(--upd-track) + 24px); padding: 20px 24px; border-radius: 18px;
   }
+}
+
+@media (min-width: 960px) {
+  .updates-archive-row { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: var(--space-5); }
+  .updates-archive-meta { align-self: start; }
 }
 
 /* ---------- How it works ---------- */

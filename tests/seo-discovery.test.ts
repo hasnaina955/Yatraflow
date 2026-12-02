@@ -8,7 +8,7 @@ const sitemapPath = '../api/_sitemap.js'
 // their hub. Derived from the manifest so adding a destination moves these
 // counts with it instead of failing three unrelated assertions.
 const CALCULATOR_URLS = JSON.parse(readFileSync(new URL('../calculators/manifest.json', import.meta.url), 'utf8')).calculators.length + 1
-const STATIC_URLS = 1 + CALCULATOR_URLS + 6 // shell + hub + calculators + about + FAQ + how it works + for creators + explore + creators
+const STATIC_URLS = 1 + CALCULATOR_URLS + 7 // shell + hub + calculators + about + FAQ + how it works + for creators + What's new + explore + creators
 const fetchMock = vi.fn<typeof fetch>()
 
 // 2026-09-17T00:00:00Z — a fixed instant so the expected <lastmod> is a literal
@@ -137,6 +137,7 @@ describe('sitemap handler in node', () => {
     expect(res.body).toContain('<loc>https://www.yatraflow.in/trip-cost-calculators/</loc>')
     expect(res.body).toContain('<loc>https://www.yatraflow.in/about</loc>')
     expect(res.body).toContain('<loc>https://www.yatraflow.in/faq</loc>')
+    expect(res.body).toContain('<loc>https://www.yatraflow.in/updates</loc>')
     expect(res.body).toContain('<loc>https://www.yatraflow.in/how-it-works</loc>')
     expect(res.body).toContain('<loc>https://www.yatraflow.in/for-creators</loc>')
     expect(res.body).toContain('<loc>https://www.yatraflow.in/explore</loc>')

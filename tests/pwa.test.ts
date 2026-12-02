@@ -127,9 +127,9 @@ describe('the prerendered copy pages never take the shell key (#1042)', () => {
     .filter(line => !/^\s*(\/\/|\*|\/\*)/.test(line))
     .join('\n')
 
-  it('lists the four pages with and without the trailing slash and direct index.html URLs', () => {
+  it('lists the five pages with and without the trailing slash and direct index.html URLs', () => {
     expect(code, "'/index.html'").toContain("'/index.html'")
-    for (const slug of ['faq', 'how-it-works', 'about', 'for-creators']) {
+    for (const slug of ['faq', 'how-it-works', 'about', 'for-creators', 'updates']) {
       expect(code, `'/${slug}'`).toContain(`'/${slug}'`)
       expect(code, `'/${slug}/'`).toContain(`'/${slug}/'`)
       expect(code, `'/${slug}/index.html'`).toContain(`'/${slug}/index.html'`)
@@ -207,7 +207,7 @@ describe('the prerendered copy pages never take the shell key (#1042)', () => {
         status: 200,
         headers: { 'content-type': 'text/html; charset=utf-8' },
       })
-    for (const pathname of ['/index.html', '/faq', '/faq/index.html', '/how-it-works/index.html', '/about/index.html', '/for-creators/index.html', '/explore', '/creators/index.html']) {
+    for (const pathname of ['/index.html', '/faq', '/faq/index.html', '/how-it-works/index.html', '/about/index.html', '/for-creators/index.html', '/updates', '/updates/index.html', '/explore', '/creators/index.html']) {
       await runNavigate(pathname)
     }
 

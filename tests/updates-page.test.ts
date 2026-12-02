@@ -10,7 +10,8 @@ import { describe, expect, it } from 'vitest'
 import { UpdatesPage } from '../src/pages/UpdatesPage'
 import { pageMeta, isPrivateRoute, routeParts } from '../src/lib/pageTitle'
 import {
-  UPDATE_KIND_LABEL, UPDATES_DESCRIPTION, UPDATES_ENTRIES, UPDATES_TITLE, formatUpdateDate,
+  UPDATE_KIND_LABEL, UPDATES_DESCRIPTION, UPDATES_ENTRIES, UPDATES_SKIPPED_VERSIONS, UPDATES_TITLE,
+  formatUpdateDate,
   groupUpdatesByMonth,
 } from '../src/lib/updatesContent'
 
@@ -55,8 +56,24 @@ describe('the What’s new route', () => {
     expect(isPrivateRoute(routeParts('/updates'))).toBe(false)
   })
 
-  it('is reachable on a direct load through the SPA rewrite allowlist', () => {
-    expect(read('vercel.json')).toContain('|dmca|updates|claim|')
+  it('is reachable on a direct load through its own prerendered rewrite, not the SPA catch-all', () => {
+    const vercel = JSON.parse(read('vercel.json')) as { rewrites: { source: string; destination: string }[] }
+    expect(vercel.rewrites).toContainEqual({ source: '/updates', destination: '/updates/index.html' })
+    expect(vercel.rewrites).toContainEqual({ source: '/updates/', destination: '/updates/index.html' })
+    expect(read('vercel.json')).toContain('|dmca|claim|')
+  })
+})
+
+describe('the release list', () => {
+  it('lists the version in package.json, or names it as skipped on purpose', () => {
+    const shipped = (JSON.parse(read('package.json')) as { version: string }).version
+    const newest = UPDATES_ENTRIES[0]?.version
+    expect(
+      newest === shipped || UPDATES_SKIPPED_VERSIONS.includes(shipped),
+      'package.json is at ' + shipped + ', but the newest What’s new entry is ' + String(newest) + '. ' +
+        'Add a release entry for ' + shipped + ' to UPDATES_ENTRIES in src/lib/updatesContent.ts, in traveller wording with a kind for each bullet. ' +
+        'If no traveller sees a change, add ' + shipped + ' to UPDATES_SKIPPED_VERSIONS instead.',
+    ).toBe(true)
   })
 })
 

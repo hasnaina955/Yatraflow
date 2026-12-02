@@ -124,6 +124,7 @@ const OWN_HTML = new Set([
   '/how-it-works', '/how-it-works/', '/how-it-works/index.html',
   '/about', '/about/', '/about/index.html',
   '/for-creators', '/for-creators/', '/for-creators/index.html',
+  '/updates', '/updates/', '/updates/index.html',
   '/explore', '/explore/', '/explore/index.html',
   '/creators', '/creators/', '/creators/index.html',
 ])

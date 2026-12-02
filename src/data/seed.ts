@@ -407,7 +407,7 @@ const notificationsSeed: Notification[] = [
 
 const publishedItineraries: PublishedItinerary[] = [
   {
-    id: 'kerala-hills-backwaters-4d',
+    id: 'pub_keralahills4d',
     tripId: keralaTripId, creatorId: 'u_demo',
     title: 'Kerala Hills & Backwaters: 4-Day Road Trip',
     tagline: 'Waterfalls, tea estates and a night drifting through Kuttanad.',
@@ -429,7 +429,7 @@ const publishedItineraries: PublishedItinerary[] = [
     publishedAt: T(5), views: 1284, copies: 96,
   },
   {
-    id: 'goa-friends-long-weekend',
+    id: 'pub_goaweekend01',
     tripId: goaTripId, creatorId: 'u_arjun',
     title: 'Goa Friends Long Weekend',
     tagline: 'Beaches, forts, flea markets and one very good Greek lunch.',
@@ -443,7 +443,7 @@ const publishedItineraries: PublishedItinerary[] = [
     publishedAt: T(9), views: 2140, copies: 187,
   },
   {
-    id: 'rajasthan-heritage-circuit',
+    id: 'pub_rajasthan01',
     tripId: rajasthanTripId, creatorId: 'u_devika',
     title: 'Royal Rajasthan Heritage Circuit: Jaipur · Jodhpur · Udaipur',
     tagline: 'Forts at opening hour, stepwell sunsets and the stories between them.',
@@ -461,7 +461,7 @@ const publishedItineraries: PublishedItinerary[] = [
     publishedAt: T(20), views: 5310, copies: 342,
   },
   {
-    id: 'sikkim-adventure-week',
+    id: 'pub_sikkimweek01',
     tripId: 'trip_sikkim_ref', creatorId: 'u_devika',
     title: 'Sikkim Adventure Week',
     tagline: 'Gangtok, Nathula pass and Tsomgo lake. Permits decoded.',
@@ -475,7 +475,7 @@ const publishedItineraries: PublishedItinerary[] = [
     publishedAt: T(35), views: 1890, copies: 74,
   },
   {
-    id: 'mumbai-weekend-sprint',
+    id: 'pub_mumbaiwknd01',
     tripId: 'trip_mumbai_ref', creatorId: 'u_arjun',
     title: 'Mumbai Weekend Sprint',
     tagline: 'Colaba to Bandra: street food, art deco and sea-link sunsets in 48 hours.',

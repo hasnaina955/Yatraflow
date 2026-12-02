@@ -39,7 +39,7 @@ export function whatsAppSendUrl(text: string): string {
  *  ShareSource reaches the address, so the stored log can never hold a
  *  stranger's sentence. */
 export async function sharePublicationOnWhatsApp(pub: { id: string; title: string }, ref: ShareSource | null = 'wa'): Promise<boolean> {
-  const url = currentPublicShareUrl(pub.id, ref)
+  const url = currentPublicShareUrl(pub.id, ref, pub.title)
   const text = publicationShareMessage(pub.title, url)
   if (await nativeShareText({ text, title: pub.title, url }) === 'shared') return true
   // No sheet (most desktops): WhatsApp's click-to-chat with the same

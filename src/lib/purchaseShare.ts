@@ -33,7 +33,7 @@ export interface ShareablePurchase {
 export async function sharePurchase(purchase: ShareablePurchase): Promise<boolean> {
   // #230 — the buyer's card is its own attribution channel: whatever transport
   // carries it (share sheet or clipboard), the link inside says `ref=buyer`.
-  const url = withShareRef(currentBuyerShareUrl(purchase.pubId, purchase.entitlementId), 'buyer')
+  const url = withShareRef(currentBuyerShareUrl(purchase.pubId, purchase.entitlementId, purchase.title), 'buyer')
   const text = purchaseShareMessage(purchase.title, url)
   // `nativeShareText` never throws: 'unavailable' covers a dismissed sheet on
   // some platforms as well as a browser without the API, so the clipboard

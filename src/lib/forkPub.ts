@@ -9,6 +9,7 @@ import { emptyLockedDay, isWireLocked } from './lockedDay'
 import { toast } from '../components/ui'
 import { finishPendingFork, pendingForkId, rememberFork, type CampaignId } from './growthAttribution'
 import { applyForkPlan, type ForkPlan } from './weekendPlan'
+import { guidePath } from './guideAddress'
 
 // Wire constant: the server's get_public_trip writes this exact notice into a
 // withheld stop (supabase/migrations/*public_trip*.sql), and the match must be
@@ -86,7 +87,7 @@ export async function forkPublication(pub: PublishedItinerary, meId: string | nu
     rememberFork(pub.id, { source: source ?? null, campaign: campaign ?? null, ...(plan ? { plan } : {}) })
     toast('Log in to fork this trip into your plans.')
     // The card's answers return the viewer to the creator page they were given on.
-    onNavigate(`/auth?next=${encodeURIComponent(plan ? `/creator/${pub.creatorId}` : `/pub/${pub.id}`)}`)
+    onNavigate(`/auth?next=${encodeURIComponent(plan ? `/creator/${pub.creatorId}` : guidePath(pub.id, pub.title))}`)
     return false
   }
   const key = `${meId}:${pub.id}`

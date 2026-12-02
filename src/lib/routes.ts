@@ -1,4 +1,5 @@
 import { routeHeads } from './routeTable'
+import { isPrivateTripId } from './guideAddress'
 
 // ============ Route constants ============
 // The create-trip route, in the three forms this app needs it. Those forms used
@@ -45,12 +46,13 @@ export function creatorClaimEmailRedirect(next: string, origin: string): string 
 }
 
 /** The Trip workspace's identity for App's route-panel key (#1087). Switching
- *  tabs inside one trip replaces the address with `/trip/<id>/<tab>`, so the
+ *  tabs inside one trip replaces the address with `/mytrips/<id>/<tab>`, so the
  *  key must strip the tab and query to keep the workspace mounted. */
 export function tripPanelKey(route: string): string {
   const path = route.split('?')[0].split('#')[0]
   const [head, id] = path.split('/').filter(Boolean)
-  if (head === 'trip' && id) return `/trip/${id}`
+  if (head === 'mytrips' && id) return `/mytrips/${id}`
+  if (head === 'trip' && id && isPrivateTripId(id)) return `/mytrips/${id}`
   return route
 }
 

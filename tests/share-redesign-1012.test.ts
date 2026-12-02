@@ -102,8 +102,8 @@ describe('Share tab: danger zone, record and marigold', () => {
     expect(tab).toContain('<PrintExport trip={trip} legCorrections={legCorrections} variant="row" />')
   })
 
-  it('the calendar copy keeps one event per day until the export changes', () => {
-    expect(tab).toContain('One event per day, plus timed events')
+  it('the calendar row advertises times and directions', () => {
+    expect(tab).toContain('Timed stops with travel time and directions')
     expect(tab).not.toMatch(/one event per stop/i)
   })
 })

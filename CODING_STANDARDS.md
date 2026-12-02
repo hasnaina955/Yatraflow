@@ -74,6 +74,7 @@ Weekend tickets and fork dates must use the copied itinerary day count. Source d
 
 Flight records can exist without stored stops. Protect their days during date reconciliation and preserve them through imports and snapshots.
 Use resolved journey points for exports and insertion origins. Stored stops can omit airports and arrival anchors.
+For dated exports, retain day offsets. The journey display clocks wrap at midnight. Convert India trip times to UTC before export.
 Settings previews must use validated draft fields. Reuse road measurements only while the route and day assignment still match.
 
 SECURITY DEFINER functions bypass RLS, including restrictive disabled-account policies. Recheck account and trip state inside each function.

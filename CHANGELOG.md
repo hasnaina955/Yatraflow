@@ -16,6 +16,20 @@ All notable changes to YatraFlow. Format loosely follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.93.1] - 2026-12-02
+
+### Fixed
+
+- **A moved trip start no longer exposes the old home address on a published guide.** The trip-start anchor now carries a durable role marker. The public reader drops it by role, not by matching the current start text or pin. Before this change, an owner who edited the start kept the original anchor in day 0. That anchor still held the full address and coordinates. Publishing then showed a place the owner had already removed from the start field. Trips created before the marker still drop by the text and pin match. (#1015, #1109)
+
+- **The v0.93.0 calculator price claim now matches the shipped copy.** That entry said the hub and three calculators no longer say "free". The hub button reads "Start planning free", and all four destination pages read "Free, no signup". The entry now states the shipped wording.
+
+- **A priced guide shows its purchase action only after the server confirms the seller is approved.** The page now needs an explicit yes. A pending read, a timeout and a failed lookup all keep the button hidden. Before this change, the button stayed on screen until the answer arrived, or for good when it never did. Checkout already refused an unapproved seller, so the old behaviour showed a dead purchase action. (#1103)
+
+- **The database now coarsens a published guide's start on every write, not only in the share form.** A trigger on `published_itineraries` rewrites slot 0 of `route_summary` through the same function the backfill uses. Two paths could still store a raw start. One is a browser that holds the previous app version. The other is an undo that restores the summary from its snapshot. The migration `20261202_public_route_summary_guard.sql` closes both. (#1109)
+
+- **The v0.93.0 What is new count and two calculator notes now match the shipped behaviour.** The What is new page lists recent releases, not six. The /new budget note covers only a budget off the 500 step. The pinned price bar hides when the estimate's action row is on screen.
+
 ## [0.93.0] - 2026-12-02
 
 ### Added

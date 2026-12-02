@@ -9,7 +9,7 @@ import { transportPolicy } from '../src/lib/transportPolicy'
 import { isSelfDrivenMode } from '../src/lib/ridePlan'
 
 /** Modes the specification names as the traveller's own wheel. */
-const DRIVING: TransportMode[] = ['car', 'rental', 'motorcycle']
+const DRIVING: TransportMode[] = ['car', 'rental', 'motorcycle', 'rented-motorcycle']
 /** Modes the specification names as someone else's shift. */
 const PASSENGER: TransportMode[] = ['train', 'bus', 'flight', 'taxi']
 
@@ -103,7 +103,7 @@ describe('the control flag and the planner flag agree outside Mixed', () => {
 
 describe('the policy and the historical predicate agree', () => {
   it.each([
-    ['car', true], ['rental', true], ['motorcycle', true],
+    ['car', true], ['rental', true], ['motorcycle', true], ['rented-motorcycle', true],
     ['train', false], ['bus', false], ['flight', false], ['taxi', false],
     ['mixed', true], ['teleport', false],
   ] as const)('%s', (mode, expected) => {

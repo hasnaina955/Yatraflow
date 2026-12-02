@@ -22,6 +22,13 @@ export function statusLabel(s: string): string {
   return cap(s.replace(/-/g, ' '))
 }
 
+/** Human label for a TransportMode value across pickers, tickets and headers. */
+export function modeLabel(mode: string): string {
+  if (mode === 'rental') return 'Car rental'
+  if (mode === 'rented-motorcycle') return 'Rented motorcycle'
+  return cap(mode)
+}
+
 /**
  * Where an inserted stop lands, in words — the ONE phrasing (#422): the leg's
  * insertion control announces it, and the quick-add dialog repeats it, so what

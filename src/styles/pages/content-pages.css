@@ -292,3 +292,102 @@
   .hiw-step { grid-template-columns: auto 1fr; padding: 20px 22px; }
   .faq-item { padding: 18px 22px; }
 }
+
+/* ---------- Signed-out calculator trip preview (/new?ref=calculator) ---------- */
+.cpv-page {
+  display: flex; flex-direction: column; gap: 18px;
+  max-width: 920px; padding-top: 24px; padding-bottom: 56px;
+}
+.cpv-hero { display: flex; flex-direction: column; gap: 10px; }
+.cpv-hero h1 { margin: 0; font-size: clamp(26px, 4vw, 34px); line-height: 1.12; letter-spacing: -.02em; color: var(--text); }
+.cpv-badge {
+  display: inline-flex; align-items: center; gap: 6px; width: fit-content;
+  padding: 5px 11px; border-radius: 999px;
+  background: var(--pw-lagoon-100); color: var(--pw-sea-700);
+  font-size: 12px; font-weight: 700;
+}
+.cpv-sub { margin: 0; font-size: 15px; line-height: 1.5; color: var(--text-2); }
+.cpv-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.cpv-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 11px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--pw-card); color: var(--text); font-size: 13px; font-weight: 600;
+}
+.cpv-note {
+  margin: 0; padding: 10px 12px; border-radius: 12px;
+  background: var(--pw-sunken); color: var(--text-2); font-size: 13px; line-height: 1.45;
+}
+.cpv-grid { display: grid; gap: 16px; grid-template-columns: 1fr; }
+.cpv-card {
+  display: flex; flex-direction: column; gap: 12px; padding: 18px;
+  border: 1px solid var(--line); border-radius: var(--radius-lg);
+  background: var(--pw-card);
+}
+.cpv-card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px; }
+.cpv-card-head h2 { margin: 0; font-size: 18px; color: var(--text); }
+.cpv-meta { font-size: 12px; font-weight: 600; color: var(--text-2); }
+.cpv-stops { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.cpv-stop { display: flex; align-items: flex-start; gap: 10px; }
+.cpv-stop-num {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; border-radius: 999px;
+  background: var(--pw-lagoon-100); color: var(--pw-sea-700);
+  font-size: 12px; font-weight: 800;
+}
+.cpv-stop-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cpv-stop-body b { font-size: 14px; color: var(--text); }
+.cpv-coords { font-size: 12px; color: var(--text-2); }
+.cpv-footnote {
+  display: flex; align-items: flex-start; gap: 8px; margin: 4px 0 0; padding-top: 10px;
+  border-top: 1px solid var(--line); font-size: 12.5px; line-height: 1.45; color: var(--text-2);
+}
+.cpv-footnote svg { flex: none; margin-top: 2px; color: var(--pw-sea-700); }
+.cpv-money-hero {
+  display: flex; flex-direction: column; gap: 2px; padding: 12px 14px;
+  border-radius: 14px; background: var(--pw-sunken);
+}
+.cpv-money-label { font-size: 12px; font-weight: 700; color: var(--text-2); }
+.cpv-money-val { font-size: 28px; line-height: 1.15; letter-spacing: -.02em; color: var(--text); }
+.cpv-money-group { font-size: 13px; color: var(--text-2); }
+.cpv-cost-rows { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.cpv-cost-rows > div { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; }
+.cpv-cost-rows dt { color: var(--text-2); }
+.cpv-cost-rows dd { margin: 0; font-weight: 700; color: var(--text); }
+.cpv-source { margin: 0; font-size: 12px; line-height: 1.45; color: var(--text-2); }
+.cpv-calc-target {
+  display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px;
+  border-radius: 12px; border: 1px solid var(--line); background: var(--pw-sunken);
+  font-size: 13px;
+}
+.cpv-calc-target svg { flex: none; margin-top: 2px; color: var(--pw-sea-700); }
+.cpv-calc-target div { display: flex; flex-direction: column; gap: 2px; }
+.cpv-calc-target b { color: var(--text); }
+.cpv-calc-target span { font-size: 12px; color: var(--text-2); }
+.cpv-days { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.cpv-day {
+  display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px;
+  border-radius: 12px; background: var(--pw-sunken);
+}
+.cpv-day-badge {
+  flex: none; padding: 3px 8px; border-radius: 999px;
+  background: var(--pw-card); border: 1px solid var(--line);
+  font-size: 12px; font-weight: 700; color: var(--text);
+}
+.cpv-day-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cpv-day-body b { font-size: 13.5px; color: var(--text); }
+.cpv-day-body span { font-size: 12px; color: var(--text-2); }
+.cpv-save-bar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+  padding: 18px; border: 1px solid var(--line); border-radius: var(--radius-lg);
+  background: var(--pw-card);
+}
+.cpv-save-copy { display: flex; flex-direction: column; gap: 3px; }
+.cpv-save-copy b { font-size: 15px; color: var(--text); }
+.cpv-save-copy span { font-size: 13px; color: var(--text-2); }
+.cpv-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.cpv-kicker { margin: 0; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--pw-sea-700); }
+.cpv-state { max-width: 540px; }
+
+@media (min-width: 760px) {
+  .cpv-grid { grid-template-columns: 1fr 1fr; }
+}

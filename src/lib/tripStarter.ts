@@ -26,6 +26,8 @@ export const ROAD_FACTOR = 1.25
 export interface StarterTripInput {
   startDate: string
   endDate: string
+  /** Optional day count when dates are not set yet (e.g. Decide later from calculator). */
+  plannedDays?: number
   travellers: number
   mode: TransportMode
   /** Journey-ordered geocodeable points: [start, ...destinations incl. any custom return stops]. */
@@ -106,7 +108,8 @@ export function estimateTripStarter(input: StarterTripInput): StarterBill {
   // The one day count (#376): local-midnight parse, 0 on bad dates — the same
   // value the store builds from, with the store's ≥1 guarantee at its own
   // boundary instead of here.
-  const days = dayCountForRange(input.startDate, input.endDate)
+  const rangeDays = dayCountForRange(input.startDate, input.endDate)
+  const days = rangeDays > 0 ? rangeDays : (finitePos(input.plannedDays) ? Math.min(90, Math.round(input.plannedDays)) : 0)
   const nights = Math.max(0, days - 1)
 
   const crew = finitePos(input.travellers) ? Math.round(input.travellers) : 1

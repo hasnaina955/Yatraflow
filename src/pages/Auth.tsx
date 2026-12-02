@@ -12,7 +12,7 @@ import { authNext, isInviteNext } from '../lib/authNext'
 import { creatorClaimEmailRedirect } from '../lib/routes'
 import { passwordMeter } from '../lib/passwordMeter'
 import { MISSING_BACKEND_MESSAGE } from '../lib/authErrors'
-import { readCalcPrefill, calcPrefillBannerText } from '../lib/calcPrefill'
+import { readCalcPrefill, calcPrefillBannerText, calcPrefillEmailRedirect, buildCalcPrefillPath } from '../lib/calcPrefill'
 import { Field } from '../components/ui'
 import { DobPicker } from '../components/DobPicker'
 import { AuthCoverArt } from '../components/AuthCover'
@@ -66,7 +66,7 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
   const [dobErr, setDobErr] = useState<string | null>(null)
   const nameRef = useRef<HTMLInputElement>(null)
   const passwordRef = useRef<HTMLInputElement>(null)
-  const dobRef = useRef<HTMLSelectElement>(null)
+  const dobRef = useRef<HTMLInputElement>(null)
   // Today as YYYY-MM-DD (local): the date input's max, so the picker cannot
   // offer a future day.
   const now = new Date()
@@ -89,7 +89,10 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
   const meter = passwordMeter(password)
 
   useEffect(() => {
-    if (me) onNavigate(nextRoute()) // already logged in — back to where the link pointed
+    if (!me) return
+    const next = nextRoute()
+    const pendingCalc = next === '/new' ? readCalcPrefill() : null
+    onNavigate(pendingCalc?.calc ? buildCalcPrefillPath(pendingCalc) : next)
   }, [me]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // A form-level failure has no single field to blame, and the submit is the
@@ -163,7 +166,10 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
         return
       }
       const emailRedirectTo = creatorClaimEmailRedirect(nextRoute(), window.location.origin)
-      const r = await signup(name, email, password, emailRedirectTo)
+      const calcRedirectTo = !emailRedirectTo && nextRoute() === '/new'
+        ? calcPrefillEmailRedirect(readCalcPrefill(), window.location.origin)
+        : undefined
+      const r = await signup(name, email, password, emailRedirectTo ?? calcRedirectTo)
       if (!r.ok) { clearTimeout(failSafe); setError(r.error ?? 'Signup failed'); setSaving(false); return }
       // The account waits for its email link. That is a notice, not a failure.
       if (r.needsConfirmation) {

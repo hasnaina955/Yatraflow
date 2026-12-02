@@ -18,6 +18,37 @@ export const DRAFT_VERSION = 1
 /** Below this, a draft is just the untouched default form - not worth a prompt. */
 export const DRAFT_WORTH_KEEPING = 1
 
+/** Normalise a destination or calculator slug into a safe storage scope.
+ *  Empty/blank returns null, which keeps the legacy `yf.createDraft.v1` key. */
+export function draftScopeFor(destOrSlug: string | null | undefined): string | null {
+  if (typeof destOrSlug !== 'string') return null
+  const slug = destOrSlug.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+  return slug ? slug.slice(0, 48) : null
+}
+
+/** Storage key for a draft: scoped per destination when known, else DRAFT_KEY. */
+export function draftStorageKey(scope?: string | null): string {
+  const clean = draftScopeFor(scope)
+  return clean ? `${DRAFT_KEY}.${clean}` : DRAFT_KEY
+}
+
+/** True when a stored draft belongs to the same destination/calculator arrival
+ *  (F-08 / Gate condition 9: prevent a stale Ladakh draft from colliding with Goa). */
+export function draftMatchesDestination(
+  draft: StoredDraft | null,
+  target: { calc?: string | null; dest?: string | null },
+): boolean {
+  if (!draft) return false
+  const wantCalc = draftScopeFor(target.calc)
+  const wantDest = draftScopeFor(target.dest)
+  if (!wantCalc && !wantDest) return true
+  const f = draft.form as Record<string, unknown>
+  const name = typeof f.name === 'string' ? f.name.toLowerCase() : ''
+  const destNames = draft.dests.map(d => d.name.toLowerCase())
+  const tokens = [wantCalc, wantDest].filter((t): t is string => Boolean(t))
+  return tokens.some(tok => name.includes(tok) || destNames.some(dn => dn.includes(tok)))
+}
+
 export interface DraftDest {
   name: string
   lat?: number
@@ -77,6 +108,8 @@ function defaultStore(): DraftStore | null {
 interface Opts {
   store?: DraftStore | null
   now?: Date
+  /** Optional destination/calculator scope so each destination keeps its own draft (D5). */
+  scope?: string | null
 }
 
 /** Write the draft. Returns false when it could not be stored (never throws). */
@@ -102,7 +135,7 @@ export function saveDraft(payload: DraftPayload, opts: Opts = {}): boolean {
       crew: payload.crew?.map(c => ({ name: c.name, phone: null, label: c.phone ? maskPhone(c.phone) : c.label })),
       step: payload.step,
     }
-    store.setItem(DRAFT_KEY, JSON.stringify(envelope))
+    store.setItem(draftStorageKey(opts.scope), JSON.stringify(envelope))
     return true
   } catch {
     // quota exceeded, private mode, storage disabled - all the same to us
@@ -140,7 +173,7 @@ export function loadDraft(opts: Opts = {}): StoredDraft | null {
   const store = opts.store === undefined ? defaultStore() : opts.store
   if (!store) return null
   try {
-    const raw = store.getItem(DRAFT_KEY)
+    const raw = store.getItem(draftStorageKey(opts.scope))
     if (!raw) return null
     const parsed = JSON.parse(raw) as Partial<StoredDraft>
     // a different writer's shape, or a future version we cannot honour
@@ -169,11 +202,11 @@ export function loadDraft(opts: Opts = {}): StoredDraft | null {
 }
 
 /** Remove the draft. Explicit user actions only. */
-export function clearDraft(opts: { store?: DraftStore | null } = {}): boolean {
+export function clearDraft(opts: { store?: DraftStore | null; scope?: string | null } = {}): boolean {
   const store = opts.store === undefined ? defaultStore() : opts.store
   if (!store) return false
   try {
-    store.removeItem(DRAFT_KEY)
+    store.removeItem(draftStorageKey(opts.scope))
     return true
   } catch {
     return false

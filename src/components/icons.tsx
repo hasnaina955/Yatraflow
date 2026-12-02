@@ -95,7 +95,7 @@ export function InlineIcon({ icon: Icon, size = 13, gap = 4, className, style, f
 // (TrainFront); the StopEditor's "measuring road" row deliberately keeps
 // <Car> because that leg is a road measurement whatever the trip mode is.
 export const MODE_ICONS: Record<string, LucideIcon> = {
-  car: Car, rental: KeyRound, taxi: CarTaxiFront, motorcycle: Bike,
+  car: Car, rental: KeyRound, taxi: CarTaxiFront, motorcycle: Bike, 'rented-motorcycle': Bike,
   train: TrainFront, bus: Bus, flight: Plane, mixed: Shuffle,
 }
 

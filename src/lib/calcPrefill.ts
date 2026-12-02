@@ -19,6 +19,7 @@
 import { STAY_STYLES, TRANSPORT_MODES, type StayStyle, type TransportMode } from '../data/types'
 import { CREW_MAX } from './crew'
 import { hasCoords, type PlaceHit } from './providers/hits'
+import { allowedRoutesForSlug, matchFixtureStopKey } from './calcPreviewFixture'
 
 export const CALC_PREFILL_KEY = 'yf.pending-calc-prefill'
 export const CALC_PREFILL_TTL_MS = 30 * 60 * 1000
@@ -51,6 +52,13 @@ export interface CalcPrefill {
   mode: TransportMode | null
   stay: StayStyle | null
   budget: number | null
+  /** F-07 fields: daily vehicle rent (₹/day), mileage (km/L), fuel price (₹/L),
+   *  calculator route key, and canonical fixture stop keys. */
+  rental: number | null
+  mileage: number | null
+  fuelPrice: number | null
+  route: string | null
+  stops: string[] | null
 }
 
 /** The field half of a row, with every unusable value already dropped to null.
@@ -63,6 +71,14 @@ type CalcPrefillFields = Omit<CalcPrefill, 'v' | 'at'>
 function intInBand(v: unknown, lo: number, hi: number): number | null {
   const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN
   return Number.isInteger(n) && n >= lo && n <= hi ? n : null
+}
+
+/** A finite number inside a closed band, rounded to `decimals` places, or null. */
+function numInBand(v: unknown, lo: number, hi: number, decimals = 1): number | null {
+  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN
+  if (!Number.isFinite(n) || n < lo || n > hi) return null
+  const scale = 10 ** decimals
+  return Math.round(n * scale) / scale
 }
 
 /** The /new budget field takes steps of 500 (createGuidedGuards). A link from an
@@ -86,16 +102,55 @@ function destName(v: unknown): string | null {
   return s.length > 0 && s.length <= 60 ? s : null
 }
 
-function normaliseFields(src: Record<string, unknown>): CalcPrefillFields {
+/** Normalise a calculator route key against the closed per-slug route vocabulary. */
+function normaliseRoute(calc: string | null, v: unknown): string | null {
+  if (!calc || typeof v !== 'string') return null
+  const allowed = allowedRoutesForSlug(calc)
+  return allowed.includes(v) ? v : null
+}
+
+/** Normalise calculator stops against the closed per-slug fixture stop vocabulary. */
+function normaliseStops(calc: string | null, v: unknown): string[] | null {
+  if (!calc) return null
+  const rawList = Array.isArray(v)
+    ? v
+    : typeof v === 'string'
+      ? v.split(',')
+      : null
+  if (!rawList) return null
+  const out: string[] = []
+  for (const item of rawList) {
+    if (typeof item !== 'string') continue
+    const canonical = matchFixtureStopKey(calc, item)
+    if (canonical && !out.includes(canonical)) out.push(canonical)
+    if (out.length >= 8) break
+  }
+  return out.length > 0 ? out : null
+}
+
+export function normaliseFields(src: Record<string, unknown>): CalcPrefillFields {
+  const calc = oneOf(src.calc, CALC_PREFILL_SLUGS)
+  const rental = intInBand(src.rental, 200, 100000)
+  const rawMode = oneOf(src.mode, TRANSPORT_MODES)
+  const rentFlag = src.rent === '1' || src.rent === true || src.rent === 1
+  // D3: Ladakh/Meghalaya rented-bike calculator choice maps to 'rented-motorcycle'.
+  const mode: TransportMode | null = rawMode === 'motorcycle' && (rentFlag || (rental != null && rental > 0))
+    ? 'rented-motorcycle'
+    : rawMode
   return {
-    calc: oneOf(src.calc, CALC_PREFILL_SLUGS),
+    calc,
     dest: destName(src.dest),
     days: intInBand(src.days, 1, 90),
     people: intInBand(src.people, 1, CREW_MAX),
     peopleOverLimit: intInBand(src.people, CREW_MAX + 1, CALC_PEOPLE_MAX),
-    mode: oneOf(src.mode, TRANSPORT_MODES),
+    mode,
     stay: oneOf(src.stay, STAY_STYLES),
     budget: snapBudget(intInBand(src.budget, 0, 1000000)),
+    rental,
+    mileage: numInBand(src.mileage, 2, 80, 1),
+    fuelPrice: numInBand(src.fuelPrice ?? src.fuel, 50, 250, 1),
+    route: normaliseRoute(calc, src.route),
+    stops: normaliseStops(calc, src.stops),
   }
 }
 
@@ -139,16 +194,64 @@ export function prefillFromSearch(search: string, now = Date.now()): CalcPrefill
       days: params.get('days'),
       people: params.get('people'),
       mode: params.get('mode'),
+      rent: params.get('rent'),
       stay: params.get('stay'),
       budget: params.get('budget'),
+      rental: params.get('rental'),
+      mileage: params.get('mileage'),
+      fuelPrice: params.get('fuelPrice') ?? params.get('fuel'),
+      route: params.get('route'),
+      stops: params.get('stops'),
     }),
   }
 }
 
-/** Store the pending row. Private mode and a disabled storage degrade to a
- *  silent no-op: the visitor loses the pre-fill, never the form. */
+/** Build a `/new?...` URL strictly from normalised fields (Gate condition 5).
+ *  Inputs only, never computed output. */
+export function buildCalcPrefillPath(raw: Partial<CalcPrefill> | Record<string, unknown>): string {
+  const fields = normaliseFields(raw as Record<string, unknown>)
+  const p = new URLSearchParams()
+  p.set('ref', 'calculator')
+  if (fields.calc) p.set('calc', fields.calc)
+  if (fields.dest) p.set('dest', fields.dest)
+  if (fields.days != null) p.set('days', String(fields.days))
+  const headcount = fields.people ?? fields.peopleOverLimit
+  if (headcount != null) p.set('people', String(headcount))
+  if (fields.mode) p.set('mode', fields.mode)
+  if (fields.stay) p.set('stay', fields.stay)
+  if (fields.budget != null) p.set('budget', String(fields.budget))
+  if (fields.rental != null) p.set('rental', String(fields.rental))
+  if (fields.mileage != null) p.set('mileage', String(fields.mileage))
+  if (fields.fuelPrice != null) p.set('fuelPrice', String(fields.fuelPrice))
+  if (fields.route) p.set('route', fields.route)
+  if (fields.stops && fields.stops.length > 0) p.set('stops', fields.stops.join(','))
+  return `/new?${p.toString()}`
+}
+
+/** Confirmation redirect URL for calculator signups, built only from normalised
+ *  fields (Gate conditions 5 and 7). Undefined when no known slug is present. */
+export function calcPrefillEmailRedirect(p: CalcPrefill | null, origin: string): string | undefined {
+  if (!p || !p.calc) return undefined
+  return `${origin}${buildCalcPrefillPath(p)}`
+}
+
+/** True only when the query names a calculator arrival with a known slug.
+ *  Unknown slugs fail closed to the plain signup path (Gate condition 2). */
+export function canPreviewCalcSearch(search: string): boolean {
+  const p = prefillFromSearch(search)
+  return Boolean(p && p.calc)
+}
+
+/** Store the pending row in sessionStorage and a short-TTL localStorage copy
+ *  (inputs only, Gate condition 6). Private mode and disabled storage degrade
+ *  to a silent no-op. */
 export function stashCalcPrefill(p: CalcPrefill): void {
-  try { sessionStorage.setItem(CALC_PREFILL_KEY, JSON.stringify(p)) } catch { /* private mode etc. */ }
+  const fields = normaliseFields(p as unknown as Record<string, unknown>)
+  const payload = JSON.stringify({ v: 1 as const, at: p.at, ...fields })
+  try { sessionStorage.setItem(CALC_PREFILL_KEY, payload) } catch { /* private mode etc. */ }
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(CALC_PREFILL_KEY, payload)
+  } catch { /* private mode etc. */ }
 }
 
 /** Parse the arriving query and stash it. True when a row was written.
@@ -161,13 +264,26 @@ export function stashCalcPrefillFromSearch(search: string, now = Date.now()): bo
 }
 
 /** Read-only, never clears: Auth reads it for the banner and CreateTrip reads
- *  it again for the form. Null when absent, expired or unusable. */
+ *  it again for the form. Falls back to the short-TTL localStorage copy when
+ *  confirmation opens in a fresh tab. Null when absent, expired or unusable. */
 export function readCalcPrefill(now = Date.now()): CalcPrefill | null {
-  try { return parseCalcPrefill(sessionStorage.getItem(CALC_PREFILL_KEY), now) } catch { return null }
+  try {
+    const ss = parseCalcPrefill(sessionStorage.getItem(CALC_PREFILL_KEY), now)
+    if (ss) return ss
+  } catch { /* missing sessionStorage */ }
+  try {
+    if (typeof localStorage !== 'undefined') {
+      return parseCalcPrefill(localStorage.getItem(CALC_PREFILL_KEY), now)
+    }
+  } catch { /* missing localStorage */ }
+  return null
 }
 
 export function clearCalcPrefill(): void {
   try { sessionStorage.removeItem(CALC_PREFILL_KEY) } catch { /* private mode etc. */ }
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(CALC_PREFILL_KEY)
+  } catch { /* private mode etc. */ }
 }
 
 /** The sign-up banner's sentence, or null when there is nothing true to say.

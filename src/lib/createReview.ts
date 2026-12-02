@@ -25,6 +25,7 @@ export interface ReviewInput {
   stopNames: string[]
   startDate: string
   endDate: string
+  datesLater?: boolean
   days: number
   travellers: number
   transportLabel: string
@@ -49,7 +50,9 @@ export function reviewLines(input: ReviewInput): ReviewLine[] {
   const stops = input.stopNames.filter(s => s.trim())
   const dates = input.startDate && input.endDate
     ? `${input.startDate} to ${input.endDate}${input.days > 0 ? ` - ${input.days} day${input.days === 1 ? '' : 's'}` : ''}`
-    : null
+    : input.datesLater
+      ? (input.days > 0 ? `Decide later · ${input.days} day${input.days === 1 ? '' : 's'}` : 'Decide later')
+      : null
   return [
     {
       step: 'where',

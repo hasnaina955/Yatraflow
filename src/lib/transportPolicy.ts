@@ -51,6 +51,7 @@ const MODE_CAPABILITIES: Record<TransportMode, { driving: boolean }> = {
   car: { driving: true },
   rental: { driving: true },
   motorcycle: { driving: true },
+  'rented-motorcycle': { driving: true },
   train: { driving: false },
   bus: { driving: false },
   flight: { driving: false },

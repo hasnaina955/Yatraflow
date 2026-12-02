@@ -32,11 +32,11 @@ export interface EngineAssumptions {
 /** Average door-to-door speed per mode (km/h) — shared by the scheduling
  *  engine and the Landing page's Plan Bench (issue #37). */
 export const MODE_SPEED: Record<string, number> = {
-  car: 42, rental: 42, motorcycle: 44, taxi: 38, bus: 34, train: 55, flight: 320, mixed: 45,
+  car: 42, rental: 42, motorcycle: 44, 'rented-motorcycle': 44, taxi: 38, bus: 34, train: 55, flight: 320, mixed: 45,
 }
 /** Blended all-in ₹/km rate per mode when no fuel economy is stated. */
 export const MODE_COST_PER_KM: Record<string, number> = {
-  car: 9, rental: 7.5, motorcycle: 4.5, taxi: 16, bus: 2.2, train: 1.6, flight: 6.5, mixed: 8,
+  car: 9, rental: 7.5, motorcycle: 4.5, 'rented-motorcycle': 4.5, taxi: 16, bus: 2.2, train: 1.6, flight: 6.5, mixed: 8,
 }
 
 /**
@@ -52,8 +52,21 @@ export const FUEL_PRICE_INR_PER_L = 105
  *  unset. It used to be 15 in two places and 18 in a third (#213 Phase 5). */
 export const DEFAULT_FUEL_ECONOMY_KML = 15
 
+/** Per-mode default fuel economy (km/L) so motorcycles and rented bikes carry
+ *  their own baseline instead of inheriting a car's 15 km/L. */
+export const DEFAULT_FUEL_ECONOMY_BY_MODE: Record<string, number> = {
+  car: DEFAULT_FUEL_ECONOMY_KML,
+  rental: DEFAULT_FUEL_ECONOMY_KML,
+  motorcycle: 40,
+  'rented-motorcycle': 30,
+}
+
+export function defaultFuelEconomyKmL(mode: string): number {
+  return DEFAULT_FUEL_ECONOMY_BY_MODE[mode] ?? DEFAULT_FUEL_ECONOMY_KML
+}
+
 /** Ground modes whose road measurements are meaningful to the map. */
-export const ROAD_MEASURED_MODES = ['car', 'rental', 'motorcycle', 'taxi', 'bus', 'mixed'] as const
+export const ROAD_MEASURED_MODES = ['car', 'rental', 'motorcycle', 'rented-motorcycle', 'taxi', 'bus', 'mixed'] as const
 
 /** True when the trip mode receives road measurements/corrections. */
 export function isRoadMeasuredMode(mode: string): boolean {
@@ -61,7 +74,7 @@ export function isRoadMeasuredMode(mode: string): boolean {
 }
 
 /** Modes where the vehicle's own fuel economy meaningfully sets the ₹/km rate. */
-const FUEL_ECONOMY_MODES = new Set<string>(['car', 'rental', 'motorcycle'])
+const FUEL_ECONOMY_MODES = new Set<string>(['car', 'rental', 'motorcycle', 'rented-motorcycle'])
 
 /** True when the trip mode benefits from a user-stated fuel economy. */
 export function isFuelEconomyMode(mode: string): boolean {
@@ -79,7 +92,9 @@ export function parseFuelEconomyKmL(raw: string | number | undefined | null): nu
 }
 
 /** Soft plausibility bands (hard acceptance stays 2–80) — used to nudge, never to block. */
-const PLAUSIBLE_KM_PER_L: Record<string, [number, number]> = { car: [8, 35], rental: [8, 35], motorcycle: [12, 75] }
+const PLAUSIBLE_KM_PER_L: Record<string, [number, number]> = {
+  car: [8, 35], rental: [8, 35], motorcycle: [12, 75], 'rented-motorcycle': [12, 75],
+}
 
 /** True when a stated economy is outside the typical band for the mode — a nudge, not a veto. */
 export function isImplausibleFuelEconomy(mode: string, economy: number | undefined): boolean {
@@ -163,7 +178,7 @@ export function resolveTransportPricing(trip: TransportPricingInput): TransportP
   // like the create estimate — and only for rental mode, so a stale value on
   // a mode-switched trip cannot leak into another mode's bill.
   const rentRaw = trip.rentPerDayInr
-  const rentPerDayInr = mode === 'rental'
+  const rentPerDayInr = (mode === 'rental' || mode === 'rented-motorcycle')
     && typeof rentRaw === 'number' && Number.isFinite(rentRaw) && rentRaw > 0
     ? Math.round(rentRaw)
     : undefined

@@ -16,7 +16,7 @@ import {
 import type { FixedCommitment, LatLngPoint, TransportMode, TravelStyle, Trip } from '../data/types'
 import { TRAVEL_STYLES, TRANSPORT_MODES } from '../data/types'
 import { useDb, currentUser, createTripPersisted, retryCreateTrip, useTrips, tripsForUser } from '../store/store'
-import { FUEL_PRICE_INR_PER_L, DEFAULT_FUEL_ECONOMY_KML, isFuelEconomyMode, parseFuelEconomyKmL, parseFuelPricePerL, isImplausibleFuelEconomy, MODE_SPEED, minutesToHM } from '../lib/engine'
+import { FUEL_PRICE_INR_PER_L, defaultFuelEconomyKmL, isFuelEconomyMode, parseFuelEconomyKmL, parseFuelPricePerL, isImplausibleFuelEconomy, MODE_SPEED, minutesToHM } from '../lib/engine'
 import { planDriveDays, isSelfDrivenMode } from '../lib/ridePlan'
 import { CREW_CHIPS, CREW_MAX, CREW_MIN, clampCrew } from '../lib/crew'
 import { InlineIcon, modeIcon, MODE_ICONS } from '../components/icons'
@@ -27,7 +27,7 @@ import { TRIP_TEMPLATES, applyTemplate, templateFromRange, fmtBand, templateFrom
 import { regionFor, regionBand, nationalBand } from '../lib/budgetBenchmarks'
 import { createFunnelOn } from '../lib/featureFlags'
 import { createReadiness, readinessFromDraft, readinessLine } from '../lib/createReadiness'
-import { saveDraft, loadDraft, clearDraft, draftIsWorthKeeping, draftAgeLabel, maskPhone, type StoredDraft } from '../lib/createDraft'
+import { saveDraft, loadDraft, clearDraft, draftIsWorthKeeping, draftAgeLabel, draftScopeFor, maskPhone, type StoredDraft } from '../lib/createDraft'
 import { unpickedStopErrors } from '../lib/createSubmit'
 import { validateCreate, stepOfError, stepNumber, firstErrorStep, type CreateStep, CREATE_ACTION_LABEL, CREATE_ACTION_BUSY_LABEL } from '../lib/createSteps'
 import { stepFromQuery, stepHref } from '../lib/createStepUrl'
@@ -52,13 +52,14 @@ import { isoAddDays } from '../lib/weather'
 import { PillNav } from '../components/PillNav'
 import { haptic, HAPTIC } from '../lib/haptics'
 import { useTimeFormat, formatHM, validHM } from '../lib/timefmt'
-import { cap } from '../lib/labels'
+import { cap, modeLabel } from '../lib/labels'
 import { readBenchPrefill } from '../lib/planBench'
 import {
   readCalcPrefill, clearCalcPrefill, prefillFromSearch, calcPrefillTripName, calcPartyLimitText,
   calcDestAction, calcDestHit, calcDestNote, calcDestStop, stageCalcDest, withCalcPinTimeout,
   type CalcDestOutcome, type CalcDestPhase,
 } from '../lib/calcPrefill'
+import { resolveFixtureStops } from '../lib/calcPreviewFixture'
 import { searchPlaces, requireHitCoords, hasCoords, type PlaceHit } from '../lib/geocode'
 import { scrollBehavior } from '../lib/motion'
 import { LocationInput } from '../components/LocationInput'
@@ -96,6 +97,7 @@ const MODE_TILE_META: Record<TransportMode, { hint: string }> = {
   car: { hint: 'Your car and fuel' },
   rental: { hint: 'Fuel and daily rent' },
   motorcycle: { hint: 'Your bike and fuel' },
+  'rented-motorcycle': { hint: 'Bike rent and fuel' },
   train: { hint: 'Rail fare estimate' },
   bus: { hint: 'Bus fare estimate' },
   flight: { hint: 'Flights and transfers' },
@@ -168,7 +170,7 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
 
   const [f, setF] = useState({
     name: '', startLocation: '',
-    startDate: '', endDate: '', travellers: 2,
+    startDate: '', endDate: '', datesLater: false, travellers: 2,
     /** "" = the user has not answered, and every day keeps the engine default */
     dayStartTime: '',
     // #142 party inputs — undefined until the user touches the controls
@@ -238,6 +240,15 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
   const [budgetTouched, setBudgetTouched] = useState(false)
   /** The calculator slug this form was pre-filled from, if any (see below). */
   const calcSlugRef = useRef<string | null>(null)
+  /** Destination-scoped draft key suffix (D5 / F-08). */
+  const draftScopeRef = useRef<string | null>(null)
+  const [initialCalcMeta] = useState(() => {
+    const search = typeof location === 'undefined' ? '' : location.search
+    const p = prefillFromSearch(search) ?? readCalcPrefill()
+    return p && p.calc ? { arrived: true, days: p.days, scope: draftScopeFor(p.calc ?? p.dest) } : { arrived: false, days: null as number | null, scope: null as string | null }
+  })
+  const calcArrival = initialCalcMeta.arrived
+  const calcDays = initialCalcMeta.days
   /** The line for a calculator party above the trip limit. Set on arrival, and
    *  cleared once the traveller sets the party size. */
   const [calcPartyLimit, setCalcPartyLimit] = useState<string | null>(null)
@@ -291,6 +302,7 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
     // Kept for the submit event: which calculator priced this trip is the one
     // attribution fact the row does not already carry.
     calcSlugRef.current = p.calc
+    draftScopeRef.current = draftScopeFor(p.calc ?? p.dest)
     // Same reason as the bench above, but only when a figure was stated: with
     // no budget in the query the smart-budget pre-fill stays free to work.
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the input is the stashed row, not this render
@@ -299,9 +311,6 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
     const partyLimit = calcPartyLimitText(p)
     if (partyLimit) setCalcPartyLimit(partyLimit)
     const name = calcPrefillTripName(p)
-    // Tomorrow onward, only when the form has no dates yet — a calculator says
-    // how many days, never which day.
-    const start = isoAddDays(isoDay(new Date()), 1)
     setF(prev => ({
       ...prev,
       // The user's own typing (or a resumed draft) wins over the trip name.
@@ -310,8 +319,15 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
       ...(p.mode ? { transportMode: p.mode } : {}),
       ...(p.stay ? { stayStyle: p.stay } : {}),
       ...(p.budget != null ? { budgetPerPersonInr: p.budget } : {}),
-      ...(!prev.startDate && p.days != null ? { startDate: start, endDate: isoAddDays(start, p.days - 1) } : {}),
+      ...(p.mileage != null ? { fuelEconomy: String(p.mileage) } : {}),
+      ...(p.fuelPrice != null ? { fuelPrice: String(p.fuelPrice) } : {}),
+      ...(p.rental != null ? { rentPerDay: String(p.rental) } : {}),
     }))
+    const fixtureResolved = resolveFixtureStops(p.calc, p.route, p.stops)
+    const fixtureDests: DestDraft[] = fixtureResolved?.stops.map(s => ({ name: s.name, lat: s.lat, lng: s.lng })) ?? []
+    if (fixtureDests.length > 0) {
+      setDests(prev => (prev.length ? prev : fixtureDests))
+    }
     // The destination answers the "where" step, so the traveller only has to say
     // where they start from. The calculator gives a name, not a pin. The name
     // becomes a stop only once the destination search has pinned it (see
@@ -319,30 +335,32 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
     // and a re-render never asks again.
     if (p.dest && !calcDestAsked.current) {
       calcDestAsked.current = true
-      const dest = p.dest
-      setCalcDest({ dest, phase: 'finding' })
-      // The whole pin runs inside the window, so the finding line cannot outlast it.
-      void withCalcPinTimeout(pinCalcDest(dest)).then(outcome => {
-        // The traveller may have added a stop or used the box while the search ran.
-        // Their input wins, whatever the lookup found.
-        const action = calcDestAction(outcome, {
-          routeHasStops: routeStopCount.current > 0,
-          boxEdited: stopBoxEdited.current,
-        })
-        if (action.kind === 'add') {
-          const { stop } = action
-          // Second guard: the write itself checks that the route is still empty.
-          setDests(prev => (prev.length ? prev : [stop]))
+      if (fixtureDests.length === 0) {
+        const dest = p.dest
+        setCalcDest({ dest, phase: 'finding' })
+        // The whole pin runs inside the window, so the finding line cannot outlast it.
+        void withCalcPinTimeout(pinCalcDest(dest)).then(outcome => {
+          // The traveller may have added a stop or used the box while the search ran.
+          // Their input wins, whatever the lookup found.
+          const action = calcDestAction(outcome, {
+            routeHasStops: routeStopCount.current > 0,
+            boxEdited: stopBoxEdited.current,
+          })
+          if (action.kind === 'add') {
+            const { stop } = action
+            // Second guard: the write itself checks that the route is still empty.
+            setDests(prev => (prev.length ? prev : [stop]))
+            setCalcDest(null)
+            return
+          }
+          if (action.kind === 'stage') {
+            setDestInput(box => stageCalcDest(box, dest))
+            setCalcDest({ dest, phase: action.phase })
+            return
+          }
           setCalcDest(null)
-          return
-        }
-        if (action.kind === 'stage') {
-          setDestInput(box => stageCalcDest(box, dest))
-          setCalcDest({ dest, phase: action.phase })
-          return
-        }
-        setCalcDest(null)
-      })
+        })
+      }
     }
   }, [])
 
@@ -370,6 +388,7 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
   const fuelNotice = fuelMode ? fuelFallbackNotice(f.transportMode, f.fuelEconomy, f.fuelPrice) : null
   const bill = useMemo(() => estimateTripStarter({
     startDate: f.startDate, endDate: f.endDate,
+    plannedDays: f.datesLater && calcDays ? calcDays : undefined,
     travellers: f.travellers, mode: f.transportMode,
     orderedPoints, returnCount,
     // Mirror the workspace engine: only self-drive legs price the drive back.
@@ -381,7 +400,7 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
     // The bed is priced by the budget dial, not the travel style — otherwise
     // this bill and the settings page could disagree about the same room.
     stayStyle: f.stayStyle,
-  }), [f.startDate, f.endDate, f.travellers, f.transportMode, f.localTrain, f.roundTrip, f.fuelEconomy, f.fuelPrice, f.tankL, f.rentPerDay, f.stayStyle, orderedPoints, returnCount, fuelMode, tankNum, rentNum])
+  }), [f.startDate, f.endDate, f.datesLater, calcDays, f.travellers, f.transportMode, f.localTrain, f.roundTrip, f.fuelEconomy, f.fuelPrice, f.tankL, f.rentPerDay, f.stayStyle, orderedPoints, returnCount, fuelMode, tankNum, rentNum])
 
   // The ONE day count (#376): the dock, the ticket's date label, the
   // commitments row and the outline seed all read the bill's value, so a bad
@@ -415,12 +434,13 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
     roadKm: bill.roadKm,
     startDate: f.startDate,
     endDate: f.endDate,
+    datesLater: f.datesLater,
     days: bill.days,
     travellers: f.travellers,
     budgetPerPersonInr: f.budgetPerPersonInr,
     hasCover: f.coverImageUrl.trim().length > 0,
     commitmentCount: commitments.filter(x => x.title.trim()).length,
-  }), [f.name, f.startLocation, f.startDate, f.endDate, f.travellers, f.budgetPerPersonInr, f.coverImageUrl, dests.length, bill.roadKm, bill.days, commitments])
+  }), [f.name, f.startLocation, f.startDate, f.endDate, f.datesLater, f.travellers, f.budgetPerPersonInr, f.coverImageUrl, dests.length, bill.roadKm, bill.days, commitments])
 
   // P8 - input intelligence. Both are silent when they have nothing honest to
   // say: no measurable hops, no note for this region, no date picked yet.
@@ -497,7 +517,9 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
   const [drawerOpen, setDrawerOpen] = useState(false)
   useEffect(() => {
     if (!createFunnelOn('drafts')) { setDraftDecided(true); return }
-    const found = loadDraft()
+    const search = typeof location === 'undefined' ? '' : location.search
+    const arrived = prefillFromSearch(search) ?? readCalcPrefill()
+    const found = loadDraft({ scope: draftScopeFor(arrived?.calc ?? arrived?.dest) ?? draftScopeRef.current })
     if (draftIsWorthKeeping(found)) setDraft(found)
     else { setDraftDecided(true) }
   }, [])
@@ -526,7 +548,7 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
       // `label` rides along so a resumed phone-only entry keeps its identity
       // through every later autosave. saveDraft writes the mask into `label` and
       // null into `phone`, so the stored copy never holds a number.
-      saveDraft({ form: f as unknown as Record<string, unknown>, dests, returnCount, crew: crew.map(c => ({ name: c.name, phone: c.phone, label: c.label })), step })
+      saveDraft({ form: f as unknown as Record<string, unknown>, dests, returnCount, crew: crew.map(c => ({ name: c.name, phone: c.phone, label: c.label })), step }, { scope: draftScopeRef.current })
     }, 800)
     return () => clearTimeout(t)
   }, [f, dests, returnCount, crew, step, draftDecided])
@@ -605,7 +627,7 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
   function discardDraft() {
     haptic(HAPTIC.toggle)
     recordCreateEvent('draft_discarded', undefined, { userId: me?.id })
-    clearDraft()
+    clearDraft({ scope: draftScopeRef.current })
     setDraft(null)
     setDraftDecided(true)
   }
@@ -662,7 +684,7 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
     // The template's day count lands as a date window (mirrors applyDayOutShape
     // semantics: keep any picked start date, extend by days-1).
     const start = f.startDate || isoDay(new Date())
-    patchFields({ startDate: start, endDate: isoAddDays(start, t.prefill.days - 1) })
+    patchFields({ startDate: start, endDate: isoAddDays(start, t.prefill.days - 1), datesLater: false })
     toast(`${t.name} loaded - two taps from done`)
   }
 
@@ -701,7 +723,7 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
     haptic(HAPTIC.select)
     const today = isoDay(new Date())
     const start = f.startDate || today
-    patchFields({ startDate: start, endDate: isoAddDays(start, days - 1), roundTrip: true })
+    patchFields({ startDate: start, endDate: isoAddDays(start, days - 1), roundTrip: true, datesLater: false })
     toast(days === 1
       ? 'Day out: one round-trip day. The bill includes meals, with no overnight stay.'
       : 'Weekend dash: two days there and back. Check the accommodation estimate below.')
@@ -877,6 +899,7 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
       composerTitle: c.title,
       startDate: f.startDate,
       endDate: f.endDate,
+      datesLater: f.datesLater,
       travellers: f.travellers,
       budgetPerPersonInr: f.budgetPerPersonInr,
       mustAnswerDriving: drivingPolicy.mustAnswerDriving,
@@ -884,7 +907,7 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
       composerError: composerRowError(c.title),
     })
     return createFunnelOn('guided') ? { ...errors, ...guidedConstraintErrors({
-      ...f, fuelControls: drivingPolicy.showsDrivingControls, rental: f.transportMode === 'rental',
+      ...f, fuelControls: drivingPolicy.showsDrivingControls, rental: f.transportMode === 'rental' || f.transportMode === 'rented-motorcycle',
     }) } : errors
   }
 
@@ -1005,6 +1028,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
       coverImageUrl: f.coverImageUrl.trim() || undefined,
       // One departure answer for the whole trip; empty keeps the engine default.
       dayStartTime: validHM(f.dayStartTime),
+      plannedDays: f.datesLater && calcDays ? calcDays : undefined,
       }, seed)
       // Not saved: the store has already rolled the trip back out of the cache,
       // so there is nothing to route into. The form keeps every input and
@@ -1032,7 +1056,10 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
   function finishCreate(trip: Trip) {
     recordCreateEvent('submitted', { days: trip.days.length, travellers: trip.travellers, mode: trip.transportMode, calcSlug: calcSlugRef.current ?? undefined }, { tripId: trip.id, userId: me?.id })
     haptic(HAPTIC.success)
+    clearCalcPrefill()
     clearDraft()
+    if (draftScopeRef.current) clearDraft({ scope: draftScopeRef.current })
+    replaceRoute('/new')
     if (createFunnelOn('moment')) {
       // P6 - hand the moment-after screen what it needs to speak truthfully:
       // the figures the ticket just printed, and the crew the planner collected.
@@ -1069,7 +1096,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
   // state, never stamped: the soft circle is the goal-gradient, the solid one
   // is still inviting an answer.
   const whereDone = dests.length > 0 && !!f.startLocation.trim()
-  const whenDone = !!f.startDate && !!f.endDate
+  const whenDone = (!!f.startDate && !!f.endDate) || f.datesLater
   const whoDone = f.travellers >= CREW_MIN && f.travellers <= CREW_MAX
   // How is answered when a mode is chosen and, for Mixed, the driving question
   // too. Transport always has a value (car by default), so this is really "has
@@ -1113,14 +1140,16 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
   })
   // Gate on the VALUE, not on the strings: garbage or inverted dates carry
   // strings but no span, and must say "Pick your dates" exactly like the dock.
-  const dateLabel = bill.days > 0
+  const dateLabel = bill.days > 0 && f.startDate && f.endDate
     ? `${fmtDay(f.startDate)} – ${fmtDay(f.endDate)} · ${bill.days} day${bill.days !== 1 ? 's' : ''} · ${bill.nights} night${bill.nights !== 1 ? 's' : ''}`
-    : 'Pick your dates'
+    : f.datesLater
+      ? (bill.days > 0 ? `Decide later · ${bill.days} day${bill.days !== 1 ? 's' : ''}` : 'Decide later')
+      : 'Pick your dates'
 
   const guidedTicket = <CreateFlowTicket title={f.name.trim() || (outbound.length ? `${f.startLocation.split(',')[0]} to ${outbound[outbound.length - 1].name.split(',')[0]}` : ticketTitle)}
     route={ticketRoute.split(' → ').join(', ')} dates={dateLabel}
     departure={f.dayStartTime ? formatHM(f.dayStartTime, timeFormat) : ''}
-    mode={f.transportMode} travel={`${cap(f.transportMode)}${f.driverCount ? `, ${f.driverCount} drivers` : ''}`}
+    mode={f.transportMode} travel={`${modeLabel(f.transportMode)}${f.driverCount ? `, ${f.driverCount} drivers` : ''}`}
     fuel={fuelMode ? ticketFuelSegments(f.fuelEconomy, f.fuelPrice, f.tankL).join(' · ') : ''}
     party={`${f.travellers} traveller${f.travellers === 1 ? '' : 's'}`}
     budget={`₹${f.budgetPerPersonInr.toLocaleString('en-IN')} per person`}
@@ -1241,8 +1270,8 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                 {reviewLines({
                   name: f.name, startLocation: f.startLocation,
                   stopNames: dests.map(d => d.name),
-                  startDate: f.startDate, endDate: f.endDate, days: bill.days,
-                  travellers: f.travellers, transportLabel: cap(f.transportMode),
+                  startDate: f.startDate, endDate: f.endDate, datesLater: f.datesLater, days: bill.days,
+                  travellers: f.travellers, transportLabel: modeLabel(f.transportMode),
                   budgetPerPersonInr: f.budgetPerPersonInr,
                   hasCover: !!f.coverImageUrl.trim(), commitmentCount: commitments.length,
                 }).map(line => (
@@ -1314,8 +1343,11 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                 {guided ? <div className="field">
                   <label className="label" htmlFor="gcf-start-location">Starting location</label>
                   {startField}
+                  {calcArrival && !f.startLocation.trim() && !errs.startLocation && (
+                    <p className="hint-text" role="status">Add where you start from to continue.</p>
+                  )}
                   {errs.startLocation && <p className="err-text" id="gcf-start-error" role="status">{errs.startLocation}</p>}
-                </div> : <Field label="Starting location" error={errs.startLocation}>{startField}</Field>}
+                </div> : <Field label="Starting location" error={errs.startLocation} hint={calcArrival && !f.startLocation.trim() ? 'Add where you start from to continue.' : undefined}>{startField}</Field>}
               </div>
 
               {guided && (
@@ -1393,7 +1425,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                   </span>
                   <button className="btn btn-primary btn-sm" onClick={() => {
                     const start = f.startDate || isoDay(new Date())
-                    patchFields({ startDate: start, endDate: isoAddDays(start, driveDaysVerdict.driveDayCount - 1) })
+                    patchFields({ startDate: start, endDate: isoAddDays(start, driveDaysVerdict.driveDayCount - 1), datesLater: false })
                   }}>Make it {driveDaysVerdict.driveDayCount} days</button>
                 </div>
               )}
@@ -1418,22 +1450,38 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
             <span className="ct-n">3</span>
             <div className="ct-q-body">
               <h2>{guided ? 'When do you leave?' : 'When?'}</h2>
-              <p className="ct-hint">{guided ? 'Pick the first and last day. The bill follows your dates.' : 'The clock walk and every window on the trip starts here.'}</p>
-              {guided && <div className="gcf-presets" role="group" aria-label="Trip shape presets">
+              <p className="ct-hint">{guided ? 'Pick the first and last day, or decide later. The bill follows your dates.' : 'The clock walk and every window on the trip starts here.'}</p>
+              <div className="ct-q-field">
+                <div className="crew-row" role="group" aria-label="Date choice">
+                  <button type="button" className={`crew-btn${!f.datesLater ? ' on' : ''}`}
+                    aria-pressed={!f.datesLater}
+                    onClick={() => { haptic(HAPTIC.select); patchFields({ datesLater: false }) }}>Pick dates</button>
+                  <button type="button" className={`crew-btn${f.datesLater ? ' on' : ''}`}
+                    aria-pressed={f.datesLater}
+                    onClick={() => { haptic(HAPTIC.select); patchFields({ datesLater: true, startDate: '', endDate: '' }) }}>Decide later</button>
+                </div>
+              </div>
+              {!f.datesLater && guided && <div className="gcf-presets" role="group" aria-label="Trip shape presets">
                 <button type="button" className="btn btn-outline" onClick={() => applyDayOutShape(1)}>A day out</button>
                 <button type="button" className="btn btn-outline" onClick={() => applyDayOutShape(2)}>Weekend dash</button>
                 <button type="button" className="btn btn-outline" onClick={() => fieldRefs.current.startDate?.focus()}>The full route</button>
               </div>}
-              <div className="ct-q-field">
-                {guided ? <CreateFlowCalendar key={f.startDate.slice(0, 7)} start={f.startDate} end={f.endDate} error={errs.startDate || errs.endDate}
-                  registerRef={el => { fieldRefs.current.startDate = el; fieldRefs.current.endDate = el }}
-                  onChange={({ startDate, endDate }) => patchFields({ startDate, endDate })} /> : <DateRangeCalendar
-                  start={f.startDate} end={f.endDate}
-                  error={errs.startDate || errs.endDate}
-                  registerRef={el => { fieldRefs.current.startDate = el; fieldRefs.current.endDate = el }}
-                  onChange={({ startDate, endDate }) => patchFields({ startDate, endDate })}
-                />}
-              </div>
+              {!f.datesLater ? (
+                <div className="ct-q-field">
+                  {guided ? <CreateFlowCalendar key={f.startDate.slice(0, 7)} start={f.startDate} end={f.endDate} error={errs.startDate || errs.endDate}
+                    registerRef={el => { fieldRefs.current.startDate = el; fieldRefs.current.endDate = el }}
+                    onChange={({ startDate, endDate }) => patchFields({ startDate, endDate, datesLater: false })} /> : <DateRangeCalendar
+                    start={f.startDate} end={f.endDate}
+                    error={errs.startDate || errs.endDate}
+                    registerRef={el => { fieldRefs.current.startDate = el; fieldRefs.current.endDate = el }}
+                    onChange={({ startDate, endDate }) => patchFields({ startDate, endDate, datesLater: false })}
+                  />}
+                </div>
+              ) : (
+                <p className="hint-text" role="status">
+                  Dates stay flexible. You can pick dates anytime in Trip settings.
+                </p>
+              )}
               <div className="ct-q-field">
                 <label className="ct-lbl" htmlFor="ct-day-start">Departure time</label>
                 <div className="ct-day-start">
@@ -1487,7 +1535,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                           patchFields(t.mode !== 'train' && f.localTrain ? { transportMode: t.mode, localTrain: false } : { transportMode: t.mode })
                         }}>
                         <t.icon size={13} aria-hidden />
-                        <span>{t.mode === 'rental' ? 'Car rental' : cap(t.mode)}</span>
+                        <span>{modeLabel(t.mode)}</span>
                         <small>{t.hint}</small>
                       </button>
                     )
@@ -1531,10 +1579,10 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
               {guided && drivingPolicy.showsDrivingControls && <section className="gcf-vehicle" aria-label="Fuel and vehicle">
                 <h3>Fuel &amp; vehicle</h3>
                 <div className="gcf-fuel-grid">
-                  <label>Mileage<span className="unit-input"><input {...guidedField('fuelEconomy')} className="input" type="number" min={2} max={80} step={0.1} value={f.fuelEconomy} onChange={e => patchFields({ fuelEconomy: e.target.value })} placeholder={String(DEFAULT_FUEL_ECONOMY_KML)} aria-label="Mileage in kilometres per litre" /><span className="unit">km/L</span></span></label>
+                  <label>Mileage<span className="unit-input"><input {...guidedField('fuelEconomy')} className="input" type="number" min={2} max={80} step={0.1} value={f.fuelEconomy} onChange={e => patchFields({ fuelEconomy: e.target.value })} placeholder={String(defaultFuelEconomyKmL(f.transportMode))} aria-label="Mileage in kilometres per litre" /><span className="unit">km/L</span></span></label>
                   <label>Fuel price<span className="unit-input"><input {...guidedField('fuelPrice')} className="input" type="number" min={50} max={250} step={0.1} value={f.fuelPrice} onChange={e => patchFields({ fuelPrice: e.target.value })} placeholder={String(FUEL_PRICE_INR_PER_L)} aria-label="Fuel price in rupees per litre" /><span className="unit">₹/L</span></span></label>
                   <label>Tank<span className="unit-input"><input {...guidedField('tankL')} className="input" type="number" min={5} max={300} value={f.tankL} onChange={e => patchFields({ tankL: e.target.value })} placeholder="45" aria-label="Tank capacity in litres" /><span className="unit">L</span></span></label>
-                  {f.transportMode === 'rental' && <label>Rent<span className="unit-input"><input {...guidedField('rentPerDay')} className="input" type="number" min={200} step={50} value={f.rentPerDay} onChange={e => patchFields({ rentPerDay: e.target.value })} placeholder="1800" aria-label="Rental rate in rupees per day" /><span className="unit">₹/day</span></span></label>}
+                  {(f.transportMode === 'rental' || f.transportMode === 'rented-motorcycle') && <label>Rent<span className="unit-input"><input {...guidedField('rentPerDay')} className="input" type="number" min={200} step={50} value={f.rentPerDay} onChange={e => patchFields({ rentPerDay: e.target.value })} placeholder={f.transportMode === 'rented-motorcycle' ? '1500' : '1800'} aria-label="Rental rate in rupees per day" /><span className="unit">₹/day</span></span></label>}
                 </div>
                 {['fuelEconomy', 'fuelPrice', 'tankL', 'rentPerDay'].filter(key => errs[key]).map(key => <p className="err-text" id={`${FIELD_DOM_IDS[key]}-error`} role="status" key={key}>{ERR_LABELS[key]}: {errs[key]}</p>)}
                 {fuelNotice && <p className="hint-text" role="status">{fuelNotice}</p>}
@@ -1726,12 +1774,12 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                       <span className="mini-lab">Mileage</span>
                       <span className="unit-input">
                         <input className="input mono" type="number" inputMode="decimal" min={2} max={80} step={0.1}
-                          value={f.fuelEconomy} onChange={e => patchFields({ fuelEconomy: e.target.value })} placeholder={`e.g. ${DEFAULT_FUEL_ECONOMY_KML}`} aria-label="Mileage in kilometres per litre" />
+                          value={f.fuelEconomy} onChange={e => patchFields({ fuelEconomy: e.target.value })} placeholder={`e.g. ${defaultFuelEconomyKmL(f.transportMode)}`} aria-label="Mileage in kilometres per litre" />
                         <span className="unit">km/L</span>
                       </span>
                     </label>
                     {isImplausibleFuelEconomy(f.transportMode, parseFuelEconomyKmL(f.fuelEconomy)) && (
-                      <p className="hint-text"><InlineIcon icon={TriangleAlert} size={12} gap={3} />Unusual for a {f.transportMode === 'rental' ? 'rented car' : f.transportMode}. Check the value.</p>
+                      <p className="hint-text"><InlineIcon icon={TriangleAlert} size={12} gap={3} />Unusual for a {f.transportMode === 'rental' ? 'rented car' : f.transportMode === 'rented-motorcycle' ? 'Rented motorcycle' : f.transportMode}. Check the value.</p>
                     )}
                     {fuelNotice && (
                       <p className="hint-text" role="status"><InlineIcon icon={TriangleAlert} size={12} gap={3} />{fuelNotice}</p>
@@ -1755,12 +1803,12 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                     {bill.rangeKm != null && (
                       <p className="hint-text">≈ <b className="mono">{bill.rangeKm} km</b> per tank</p>
                     )}
-                    {f.transportMode === 'rental' && (
+                    {(f.transportMode === 'rental' || f.transportMode === 'rented-motorcycle') && (
                       <label className="mini-field">
                         <span className="mini-lab">Rent</span>
                         <span className="unit-input">
                           <input className="input mono" type="number" inputMode="decimal" min={200} step={50}
-                            value={f.rentPerDay} onChange={e => patchFields({ rentPerDay: e.target.value })} placeholder="e.g. 1800" aria-label="Rental rate in rupees per day" />
+                            value={f.rentPerDay} onChange={e => patchFields({ rentPerDay: e.target.value })} placeholder={f.transportMode === 'rented-motorcycle' ? 'e.g. 1500' : 'e.g. 1800'} aria-label="Rental rate in rupees per day" />
                           <span className="unit">₹/day</span>
                         </span>
                       </label>
@@ -2054,7 +2102,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
               </p>
               <div className="tk-rows">
                 <div className="tk-row"><span className="ic"><Calendar size={13} aria-hidden /></span><b>{dateLabel}</b></div>
-                <div className="tk-row"><span className="ic">{modeIcon(f.transportMode, 12)}</span><span className="lab">{f.travellers} traveller{f.travellers !== 1 ? 's' : ''}</span><b>· {cap(f.transportMode)}{f.transportMode === 'train' && f.localTrain ? ' · local' : ''}</b></div>
+                <div className="tk-row"><span className="ic">{modeIcon(f.transportMode, 12)}</span><span className="lab">{f.travellers} traveller{f.travellers !== 1 ? 's' : ''}</span><b>· {modeLabel(f.transportMode)}{f.transportMode === 'train' && f.localTrain ? ' · local' : ''}</b></div>
                 {fuelMode && ticketFuelSegments(f.fuelEconomy, f.fuelPrice, f.tankL).length > 0 && (
                   <div className="tk-row"><span className="ic"><Fuel size={13} aria-hidden /></span><span className="lab">{ticketFuelSegments(f.fuelEconomy, f.fuelPrice, f.tankL).join(' · ')}</span></div>
                 )}
@@ -2157,7 +2205,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
         <div className="dock-meta">
           <b>{ticketTitle}</b>
           <span>
-            {bill.days > 0 ? `${bill.days}d · ${bill.nights}n · ${f.travellers} travellers` : 'Pick your dates'}
+            {bill.days > 0 ? `${bill.days}d · ${bill.nights}n · ${f.travellers} travellers` : f.datesLater ? `Decide later · ${f.travellers} travellers` : 'Pick your dates'}
             {billPrinted && bill.perHead != null && <> · <span className="mono dock-amt">{'≈ '}<Money v={bill.perHead} animate={!reduced} />{'/head'}</span></>}
           </span>
           {createFunnelOn('readiness') && <span className="dock-ready">{readinessLine(readiness)}</span>}

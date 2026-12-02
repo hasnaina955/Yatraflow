@@ -710,6 +710,7 @@ function WeatherCard({
   // a day with no anchor, or one past the forecast window, has no cell until it
   // closes in. Nothing is invented.
   const dayAnchors = useMemo(() => {
+    if (!trip.startDate) return []
     const out: Array<{ date: string; lat: number; lng: number }> = []
     for (const day of trip.days) {
       const date = isoAddDays(trip.startDate, day.index)

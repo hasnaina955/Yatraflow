@@ -126,7 +126,7 @@ export function rainFactorFor(pct: number | null | undefined, code?: number): nu
 export function wheelCapHoursFor(travelStyle?: string, transportMode?: string): number {
   const s = (travelStyle ?? '').trim().toLowerCase()
   const base = s === 'packed' ? 11 : s === 'relaxed' ? 8.5 : WHEEL_HOURS_CAP
-  if (transportMode === 'motorcycle') return Math.max(4, base - 1.5)
+  if (transportMode === 'motorcycle' || transportMode === 'rented-motorcycle') return Math.max(4, base - 1.5)
   return base
 }
 

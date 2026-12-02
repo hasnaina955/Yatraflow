@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { ARCHIVED_RELEASES, EARLY_MILESTONES } from '../src/lib/updatesArchive'
 import { UpdatesPage } from '../src/pages/UpdatesPage'
 import { pageMeta, isPrivateRoute, routeParts } from '../src/lib/pageTitle'
 import {
@@ -20,6 +21,7 @@ const read = (rel: string) => readFileSync(new URL('../' + rel, import.meta.url)
 
 const app = read('src/App.tsx')
 const contentSource = read('src/lib/updatesContent.ts')
+const archiveSources = read('src/lib/updatesArchive.ts') + read('src/pages/UpdatesArchive.tsx')
 const pageSource = read('src/pages/UpdatesPage.tsx')
 const css = read('src/styles/pages/content-pages.css')
 const releaseCss = css.slice(css.indexOf("/* ---------- What's new"), css.indexOf('/* ---------- How it works'))
@@ -136,6 +138,7 @@ describe('the entries', () => {
 
   it('keeps the source free of em dashes, as the copy gate requires', () => {
     expect(contentSource).not.toContain('—')
+    expect(archiveSources).not.toContain('—')
     expect(pageSource).not.toContain('—')
   })
 })
@@ -170,9 +173,9 @@ describe('the kind tags', () => {
 })
 
 describe('the layout', () => {
-  it('has one h1 and one h2 per release, so the heading order holds', () => {
+  it('has one h1, one h2 per recent release and two history sections', () => {
     expect(markup.match(/<h1\b/g)?.length).toBe(1)
-    expect(markup.match(/<h2\b/g)?.length).toBe(UPDATES_ENTRIES.length)
+    expect(markup.match(/<h2\b/g)?.length).toBe(UPDATES_ENTRIES.length + 2)
   })
 
   it('makes the newest release the featured card, with a Latest badge', () => {
@@ -181,7 +184,7 @@ describe('the layout', () => {
   })
 
   it('computes the release count and each month count from the data', () => {
-    expect(visibleText).toContain(`${UPDATES_ENTRIES.length} releases`)
+    expect(visibleText).toContain(`${UPDATES_ENTRIES.length + ARCHIVED_RELEASES.length} releases`)
     for (const month of groupUpdatesByMonth(UPDATES_ENTRIES)) {
       expect(markup).toContain(`<span>${month.label}</span><span class="updates-month-count">${month.count}</span>`)
     }
@@ -206,6 +209,43 @@ describe('the layout', () => {
     expect(markup).toContain('>Send feedback<')
     expect(pageSource).toContain("{...appLink('/faq')}")
     expect(pageSource).toContain('feedbackHref()')
+  })
+})
+
+describe('the release archive', () => {
+  const records = [...UPDATES_ENTRIES, ...ARCHIVED_RELEASES]
+  const ledger = Array.from(read('CHANGELOG.md').matchAll(/^## \[(\d+\.\d+\.\d+)\] - (\d{4}-\d{2}-\d{2})$/gm),
+    ([, version, date]) => ({ version, date }))
+
+  it('covers dated releases in ledger order, without mixing in a separate native version track', () => {
+    expect(records.map(({ version, date }) => ({ version, date }))).toEqual(
+      ledger.filter(({ version }) => !UPDATES_SKIPPED_VERSIONS.includes(version)),
+    )
+  })
+
+  it('prerenders a dated, linkable row for every archived release', () => {
+    for (const release of ARCHIVED_RELEASES) {
+      expect(markup.split(`id="v${release.version}"`).length - 1).toBe(1)
+      expect(markup).toContain(`href="#v${release.version}"`)
+      expect(markup).toContain(release.title)
+      expect(markup).toContain(release.summary)
+      expect(release.summary.trim()).not.toBe('')
+    }
+  })
+
+  it('links to each archive month and groups earlier milestones without assigning an exact day', () => {
+    const monthKeys = new Set(ARCHIVED_RELEASES.map(release => release.date.slice(0, 7)))
+    expect(markup).toContain('href="#release-archive"')
+    expect(markup).toContain('href="#early-milestones"')
+    expect(markup).toContain('href="#latest-updates"')
+    for (const key of monthKeys) {
+      expect(markup).toContain(`href="#archive-${key}"`)
+      expect(markup).toContain(`id="archive-${key}"`)
+    }
+    for (const milestone of EARLY_MILESTONES) {
+      expect(markup).toContain(milestone.versions)
+      expect(markup).toContain(milestone.period)
+    }
   })
 })
 

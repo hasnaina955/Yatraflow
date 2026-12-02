@@ -1,5 +1,5 @@
 // ============ What's new content ============
-// The one list behind /updates. One entry per release, newest first. Each entry
+// The recent cards on /updates. One entry per release, newest first. Each entry
 // is written for travellers: a version, its date, a one-line title and two to
 // four short bullets. Each bullet has a kind, which the page shows as a labelled chip:
 //   new    a capability that did not exist before;
@@ -27,7 +27,7 @@ export interface UpdateEntry {
 
 export const UPDATES_TITLE = 'What’s new · YatraFlow'
 export const UPDATES_DESCRIPTION =
-  'Recent YatraFlow releases in plain words, newest first, for planning a trip with your group.'
+  'Explore YatraFlow’s release history, from the first trip planner to the latest updates, in plain words.'
 
 // List a release here, not in UPDATES_ENTRIES, when no traveller can see its change.
 export const UPDATES_SKIPPED_VERSIONS: readonly string[] = []
@@ -39,7 +39,7 @@ export const UPDATE_KIND_LABEL: Record<UpdateKind, string> = {
   fixed: 'Fixed',
 }
 
-/** Every release on the page, newest first. */
+/** Recent release cards, newest first. See updatesArchive for earlier releases. */
 export const UPDATES_ENTRIES: readonly UpdateEntry[] = [
   {
     version: '0.93.0',

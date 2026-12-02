@@ -42,7 +42,7 @@ describe('each card carries its headline, and its alt text is that headline', ()
     expect(cards['how-it-works'].headline).toBe('How YatraFlow works')
     expect(cards.about.headline).toBe('About YatraFlow')
     expect(cards['for-creators'].headline).toBe('YatraFlow for creators')
-    expect(cards.updates.headline).toBe("What's new on YatraFlow")
+    expect(cards.updates.headline).toBe('What’s new on YatraFlow')
     expect(cards.invite.headline).toBe("You're invited to plan a trip")
   })
 

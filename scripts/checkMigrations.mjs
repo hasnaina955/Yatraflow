@@ -148,6 +148,9 @@ export function deriveProbes(sql) {
  *  errors at call time) or covered by another live suite. A silent failure to
  *  apply is the one thing this check refuses to wave through. */
 export const NO_PROBE_SURFACE = {
+  '20261201_trigger_fn_grant_lockdown.sql': {
+    reason: 'Grants only: takes EXECUTE on `handle_new_user` and `rls_auto_enable` away from every API role. A grant cannot be probed read-only. The cover is tests/trigger-fn-grant-lockdown.test.ts and Supabase\'s security advisor, which drops both from lint 0028 once applied.',
+  },
   '20261201a_public_trip_seller_flag.sql': {
     reason: 'function only (`get_public_seller_approved`). The check is GET only and has no RPC probe kind. Absence would be silent: the store reads an RPC error as no answer and keeps the old buy button. So the founder-approved live apply on 2 Dec 2026 was probed by hand as anon (missing guide gives null, the listed priced guide gives false) and recorded on #1103. Source cover: tests/seller-approval.test.ts.',
   },

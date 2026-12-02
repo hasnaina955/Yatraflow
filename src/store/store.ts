@@ -2082,6 +2082,7 @@ async function hydrateFromSupabase(userId: string, gen: number, seedIfEmpty = tr
       ...((scopeUnread || activityReadFailed) && sameSessionUser ? {} : { activity }),
       ...(notificationsRead !== undefined ? { notifications: notificationsRead } : {}),
       adminAudit,
+      adminAuditFailed: admin && partial.includes('audit'),
       // De-dupe published rows left by earlier buggy seeds (the publishItinerary
       // path used to mint a fresh trip id on every call — many rows per
       // itinerary).
@@ -3622,7 +3623,7 @@ async function refreshAdminAudit(): Promise<void> {
     const { data, error } = await fetchAdminAuditRows()
     if (epoch !== identityEpoch || cache.sessionUserId !== userId || !isAdminCached()) return
     if (error) throw error
-    patch({ adminAudit: auditRowsToEntries(data), adminAuditFailed: false })
+    patch({ adminAudit: auditRowsToEntries(data), adminAuditFailed: false, sliceReads: { ...cache.sliceReads, audit: 'ok' } })
     commit()
   } catch (e) {
     if (epoch !== identityEpoch || cache.sessionUserId !== userId || !isAdminCached()) return
@@ -3630,7 +3631,7 @@ async function refreshAdminAudit(): Promise<void> {
     // read rendered as "No admin actions yet" is a lie about the log, not an
     // empty log.
     console.error('[yatraflow] audit refresh failed', e)
-    patch({ adminAuditFailed: true })
+    patch({ adminAuditFailed: true, sliceReads: { ...cache.sliceReads, audit: 'failed' } })
     commit()
   }
 }

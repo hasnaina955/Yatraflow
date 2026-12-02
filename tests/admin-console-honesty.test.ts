@@ -158,6 +158,7 @@ describe('#367 — the audit read speaks for itself', () => {
     state.auditReadError = { message: 'permission denied' }
     await adminRemoveMember('trip-evict-test', 'member-9')
     await vi.waitFor(() => { expect(getSnapshot().adminAuditFailed).toBe(true) })
+    expect(getSnapshot().sliceReads.audit).toBe('failed')
   })
 
   it('a successful read clears the flag', async () => {
@@ -165,11 +166,13 @@ describe('#367 — the audit read speaks for itself', () => {
     state.auditReadError = { message: 'permission denied' }
     await adminRemoveMember('trip-evict-test', 'member-9')
     await vi.waitFor(() => { expect(getSnapshot().adminAuditFailed).toBe(true) })
+    expect(getSnapshot().sliceReads.audit).toBe('failed')
     state.auditReadError = null
     // Seed the member back so the second removal succeeds too.
     seedTrip(crewTripWith('owner-1', 'member-9'))
     await adminRemoveMember('trip-evict-test', 'member-9')
     await vi.waitFor(() => { expect(getSnapshot().adminAuditFailed).toBe(false) })
+    expect(getSnapshot().sliceReads.audit).toBe('ok')
   })
 
   it('a live audit INSERT lands in the cache newest-first (the realtime path)', () => {

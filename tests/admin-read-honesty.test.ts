@@ -91,7 +91,7 @@ describe('P15 R23 — every console panel reads its verdict, not the raw length'
   })
 
   it('the audit empty copy needs a read that succeeded', () => {
-    expect(page).toMatch(/\{audit\.length === 0 && !auditFailed \? \(/)
+    expect(page).toMatch(/rows\.length === 0 && \(!auditFailed \|\| audit\.length > 0\) \? \(/)
     // The notice above it is the answer over a failure, and it is kept verbatim.
     expect(page).toContain("The audit log couldn't be read.")
     expect(page).toContain('Rows shown below may be out of date. Nothing was lost.')

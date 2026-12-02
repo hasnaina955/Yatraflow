@@ -5,8 +5,8 @@
 // every destructive button calls an audited SECURITY DEFINER RPC via the
 // store. Destructive actions confirm first; trip delete confirms by typing
 // the trip name (no undo — cascades take the collab layer).
-import { useEffect, useMemo, useState } from 'react'
-import { Eye, EyeOff, ShieldAlert, Trash2, UserX, Users } from 'lucide-react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { ClipboardCopy, Eye, EyeOff, ShieldAlert, Trash2, UserX, Users } from 'lucide-react'
 import { PillNav } from '../components/PillNav'
 import { Avatar, Chip, ConfirmDialog, EmptyState, Modal } from '../components/ui'
 import { PageHeader } from '../components/page/PageHeader'
@@ -24,7 +24,11 @@ import {
   platformRevenue, type PlatformRevenue, type PlatformSale,
 } from '../lib/adminStats'
 import { fetchAdminRevenue, fetchAdminShareAttribution, type ShareAttributionRow } from '../lib/unlock'
-import { SHARE_SOURCE_LABELS } from '../lib/shareUrl'
+import { nativeCopyText } from '../lib/native'
+import {
+  ADMIN_ATTRIBUTION_DAYS, ADMIN_ATTRIBUTION_NOTE, ADMIN_LIFETIME_NOTE,
+  adminForkRatio, adminPercent, adminShareSource, adminWeekDate, formatAdminFunnelSnapshot,
+} from '../lib/adminFunnelSnapshot'
 import { fetchCreateFunnelEvents } from '../lib/createFunnelRead'
 import { deriveCreateFunnel } from '../lib/createEvents'
 import { formatInr } from '../lib/engine'
@@ -63,29 +67,13 @@ export function AdminPage({ onNavigate }: { onNavigate: (r: string) => void }) {
   if (!isAdmin) return null
 
   return (
-    <div className="container yf-page form-page page-enter">
-      {/* R21 lists Admin among the pages that keep a Sora h1, and the shared
-          PageHeader renders the serif one. The header component wins here, so
-          the ruling and this page disagree; the user settles it. */}
+    <div className="container yf-page form-page page-enter adm-page">
       <PageHeader
-        kicker="Admin"
         headline={{ lead: 'Master admin' }}
-        lede={<>
-          Full-control console. Every destructive action is audit-logged.
-          {/* #367: the hatch boundary, said where admins will see it. Direct
-              writes through the workspace's own UI are the documented escape
-              hatch (admin FOR ALL policies) and only the console's RPC actions
-              land in the audit log. */}
-          {' '}Actions taken here are logged. Actions taken through the regular workspace are not.
-        </>}
+        lede="The audit log records console actions. Changes made in the regular workspace are outside that log."
       />
-      {/* #87: the section switch. R16 gives the tablist variant the glass
-          tabbar, and the keyboard contract comes with the component. */}
-      <SegmentedTabs semantics="tablist" className="tabbar adm-tabs" label="Admin sections"
-        items={ADMIN_TABS} value={tab} onChange={(key) => { setTab(key as AdminTab) }} />
-      {/* The panel's own 18px offset is gone: it collapsed into the tabbar's
-          20px bottom margin, so the gap the operator sees is the design
-          system's own step. */}
+      <SegmentedTabs semantics="tablist" className="tabbar yf-tabbar adm-tabs" label="Admin sections"
+        ink items={ADMIN_TABS} value={tab} onChange={(key) => { setTab(key as AdminTab) }} />
       <div id="admin-panel" role="tabpanel" aria-labelledby={`admin-tab-${tab}`}>
         {tab === 'overview' && <OverviewTab />}
         {tab === 'users' && <UsersTab />}
@@ -96,6 +84,23 @@ export function AdminPage({ onNavigate }: { onNavigate: (r: string) => void }) {
         {tab === 'analytics' && <AnalyticsTab />}
         {tab === 'audit' && <AuditTab />}
       </div>
+    </div>
+  )
+}
+
+function AdminCell({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
+  return (
+    <td role="cell" className={className}>
+      <span className="adm-cell-label" aria-hidden>{label}</span>
+      <div className="adm-cell-value">{children}</div>
+    </td>
+  )
+}
+
+function AnalyticsTable({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="adm-table-scroll" role="region" aria-label={label} tabIndex={0}>
+      <table className="compare-table" aria-label={label}>{children}</table>
     </div>
   )
 }
@@ -119,19 +124,22 @@ function OverviewTab() {
   const tiles: [string, string][] = [
     ['Users', String(o.totalUsers)],
     ['Trips', String(o.totalTrips)],
-    ['Private / public', `${o.privateTrips} / ${o.publicTrips}`],
-    ['Published', String(o.publishedCount)],
+    ['Published itineraries', String(o.publishedCount)],
     ['Explore views', String(o.totalViews)],
+    ['Private / public trips', `${o.privateTrips} / ${o.publicTrips}`],
     ['Forks', String(o.totalCopies)],
     ['Open suggestions', String(o.openSuggestions)],
     ['Open decisions', String(o.openDecisions)],
-    ['Avg crew / trip', o.avgMembersPerTrip.toFixed(1)],
-    ['Activity 7d (prev)', `${o.activityLast7d} (${o.activityPrev7d})`],
+    ['Average crew size', o.avgMembersPerTrip.toFixed(1)],
+    ['Activity, last 7 days (prior 7)', `${o.activityLast7d} (${o.activityPrev7d})`],
     ['Creators', String(o.creators)],
     ['Disabled', String(o.disabledUsers)],
   ]
+  const recent = useMemo(() => [...db.activity].sort((a, b) => b.at - a.at).slice(0, 5), [db.activity])
+  const activityRead = sliceState(db.sliceReads, 'activity')
   return (
-    <>
+    <div className="adm-overview">
+      <h2 className="adm-card-title">Platform overview</h2>
       {feedsRead === 'failed' && (
         <StateBlock kind="failed" size="compact" title="Couldn’t load overview figures."
           body="Nothing has been lost."
@@ -140,12 +148,31 @@ function OverviewTab() {
             {readRetrying ? 'Trying…' : 'Try again'}
           </button>} />
       )}
-      <div className="creator-stats" role="group" aria-label="App overview">
-        {tiles.map(([label, value]) => (
-          <div key={label} className="stat-tile"><div className="stat-label">{label}</div><div className="stat-value">{feedsRead === 'ready' ? value : feedsRead === 'reading' ? 'Loading…' : 'Unavailable'}</div></div>
+      <dl className="adm-metrics" aria-label="Platform counts">
+        {tiles.map(([label, value], index) => (
+          <div key={label} className={index < 4 ? 'adm-metric adm-metric-lead' : 'adm-metric'}>
+            <dt>{label}</dt>
+            <dd>{feedsRead === 'ready' ? value : feedsRead === 'reading' ? 'Loading…' : 'Unavailable'}</dd>
+          </div>
         ))}
-      </div>
-    </>
+      </dl>
+      <section className="adm-activity">
+        <h3 className="adm-card-subtitle">Recent trip activity</h3>
+        {activityRead === 'reading' && <p className="muted" role="status">Loading trip activity…</p>}
+        {activityRead === 'failed' && <p className="muted" role="status">Trip activity is unavailable.</p>}
+        {activityRead === 'ready' && (recent.length ? (
+          <ul className="adm-activity-list">
+            {recent.map(entry => (
+              <li key={entry.id}>
+                <span><strong>{db.users.find(user => user.id === entry.actorId)?.profile.name ?? 'Unknown account'}</strong>
+                  {' '}{entry.verb}{entry.target ? ` ${entry.target}` : ''}</span>
+                <time dateTime={new Date(entry.at).toISOString()}>{new Date(entry.at).toLocaleString()}</time>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="muted">No recent trip activity.</p>)}
+      </section>
+    </div>
   )
 }
 
@@ -198,22 +225,28 @@ function UsersTab() {
   const adminProfilesRead = sliceState(db.sliceReads, 'admin profiles')
   const usersView = rowsView(adminProfilesRead, users.length)
   const [readRetrying, setReadRetrying] = useState(false)
+  const retryUsers = () => {
+    setReadRetrying(true)
+    void resumeSync().finally(() => setReadRetrying(false))
+  }
 
   return (
-    <div>
+    <div className="adm-operation">
+      <h2 className="adm-card-title">Users</h2>
       <input className="input adm-user-search" type="search" value={q} onChange={e => setQ(e.target.value)}
         placeholder="Search name or email…" aria-label="Search users" />
       {usersView !== 'failed' && usersView !== 'reading' && (
         <p className="sr-only" role="status">{users.length} users</p>
       )}
+      {usersView === 'kept' && (
+        <StateBlock kind="kept" size="compact" title="Couldn’t refresh users." body="Showing the last loaded rows."
+          actions={<button type="button" className="btn btn-outline btn-sm" disabled={readRetrying} onClick={retryUsers}>
+            {readRetrying ? 'Trying…' : 'Try again'}
+          </button>} />
+      )}
       {usersView === 'failed' ? (
         <StateBlock kind="failed" size="compact" title="Couldn’t load users." body="Nothing has been lost."
-          actions={<button type="button" className="btn btn-outline btn-sm" disabled={readRetrying}
-            // #800 F1: the retry must re-issue the read that failed. This table
-            // renders PRIVATE rows, so `rereadTrips` (a public slice) never
-            // reached them; `resumeSync` re-issues the authorized reads under the
-            // same generation, including the private bulk.
-            onClick={() => { setReadRetrying(true); void resumeSync().finally(() => setReadRetrying(false)) }}>
+          actions={<button type="button" className="btn btn-outline btn-sm" disabled={readRetrying} onClick={retryUsers}>
             {readRetrying ? 'Trying…' : 'Try again'}
           </button>} />
       ) : usersView === 'reading' ? (
@@ -221,27 +254,27 @@ function UsersTab() {
       ) : usersView === 'empty' ? (
         <EmptyState icon={<Users size={38} aria-hidden />} title="No users match" body="Clear the search to see everyone." />
       ) : (
-        <table className="compare-table" tabIndex={0} aria-label="Users">
-          <thead><tr><th>Account</th><th className="num">Trips</th><th>Flags</th><th>Joined</th><th>Actions</th></tr></thead>
-          <tbody>
+        <table className="compare-table adm-records" role="table" aria-label="Users">
+          <thead role="rowgroup"><tr role="row"><th role="columnheader">Account</th><th role="columnheader" className="num">Trips</th><th role="columnheader">Flags</th><th role="columnheader">Joined</th><th role="columnheader">Actions</th></tr></thead>
+          <tbody role="rowgroup">
             {users.map(u => (privateUser(u) ? (
-              <tr key={u.id} style={u.profile.isDisabled ? { opacity: 0.6 } : undefined}>
-                <td>
+              <tr role="row" key={u.id} style={u.profile.isDisabled ? { opacity: 0.6 } : undefined}>
+                <AdminCell label="Account">
                   <span className="adm-user-identity">
                     <Avatar user={u} size="sm" />
                     <span>{u.profile.name}<br /><span className="muted small">{u.email}</span></span>
                   </span>
-                </td>
-                <td className="num">{ownedCount(u.id)}</td>
-                <td>
+                </AdminCell>
+                <AdminCell label="Trips" className="num">{ownedCount(u.id)}</AdminCell>
+                <AdminCell label="Flags">
                   <span className="adm-user-badges">
                     {u.profile.isCreator && <Chip tone="ok">Creator</Chip>}
                     {u.profile.isDisabled && <Chip tone="danger">Disabled</Chip>}
                     {u.id === meId && <Chip tone="info">You</Chip>}
                   </span>
-                </td>
-                <td className="small muted">{new Date(u.createdAt).toLocaleDateString()}</td>
-                <td>
+                </AdminCell>
+                <AdminCell label="Joined" className="small muted">{new Date(u.createdAt).toLocaleDateString()}</AdminCell>
+                <AdminCell label="Actions">
                   <span className="adm-user-actions">
                     <button className="btn btn-outline btn-sm" disabled={busy}
                       onClick={() => { setBusy(true); void adminSetCreator(u.id, !u.profile.isCreator).finally(() => setBusy(false)) }}>
@@ -267,7 +300,7 @@ function UsersTab() {
                       </button>
                     )}
                   </span>
-                </td>
+                </AdminCell>
               </tr>
             ) : null))}
           </tbody>
@@ -368,7 +401,8 @@ function TripsTab() {
   }
 
   return (
-    <div>
+    <div className="adm-operation">
+      <h2 className="adm-card-title">Trips</h2>
       <div className="adm-trip-filter-toolbar">
         <input className="input adm-trip-search" type="search" value={q} onChange={e => setQ(e.target.value)}
           placeholder="Search trips…" aria-label="Search trips" />
@@ -399,17 +433,17 @@ function TripsTab() {
                 {readRetrying ? 'Trying…' : 'Try again'}
               </button>} />
           )}
-          <table className="compare-table" tabIndex={0} aria-label="Trips">
-        <thead><tr><th>Trip</th><th>Owner</th><th className="num">Crew</th><th>Visibility</th><th>Updated</th><th>Actions</th></tr></thead>
-        <tbody>
+          <table className="compare-table adm-records" role="table" aria-label="Trips">
+        <thead role="rowgroup"><tr role="row"><th role="columnheader">Trip</th><th role="columnheader">Owner</th><th role="columnheader" className="num">Crew</th><th role="columnheader">Visibility</th><th role="columnheader">Updated</th><th role="columnheader">Actions</th></tr></thead>
+        <tbody role="rowgroup">
           {trips.map(t => (
-            <tr key={t.id}>
-              <td><a {...appLink(`/trip/${t.id}`)}>{t.name}</a><br /><span className="muted small">{t.days.length}d · {t.destinations.join(' → ') || t.startLocation}</span></td>
-              <td className="small">{ownerOf(t)?.profile.name ?? 'Not available'}{privateUser(ownerOf(t)) && <><br /><span className="muted small">{(ownerOf(t) as PrivateUser).email}</span></>}</td>
-              <td className="num">{t.members?.length ?? 0}</td>
-              <td><Chip tone={t.visibility === 'public' ? 'ok' : 'info'}>{t.visibility}</Chip></td>
-              <td className="small muted">{new Date(t.updatedAt).toLocaleDateString()}</td>
-              <td>
+            <tr role="row" key={t.id}>
+              <AdminCell label="Trip"><a {...appLink(`/trip/${t.id}`)}>{t.name}</a><br /><span className="muted small">{t.days.length}d · {t.destinations.join(' → ') || t.startLocation}</span></AdminCell>
+              <AdminCell label="Owner" className="small">{ownerOf(t)?.profile.name ?? 'Not available'}{privateUser(ownerOf(t)) && <><br /><span className="muted small">{(ownerOf(t) as PrivateUser).email}</span></>}</AdminCell>
+              <AdminCell label="Crew" className="num">{t.members?.length ?? 0}</AdminCell>
+              <AdminCell label="Visibility"><Chip tone={t.visibility === 'public' ? 'ok' : 'info'}>{t.visibility}</Chip></AdminCell>
+              <AdminCell label="Updated" className="small muted">{new Date(t.updatedAt).toLocaleDateString()}</AdminCell>
+              <AdminCell label="Actions">
                 <span className="adm-trip-actions">
                   <button className="btn btn-outline btn-sm" disabled={busy}
                     onClick={() => { setBusy(true); void adminSetTripVisibility(t.id, t.visibility === 'public' ? 'private' : 'public').finally(() => setBusy(false)) }}>
@@ -420,7 +454,7 @@ function TripsTab() {
                     <Trash2 size={13} aria-hidden />
                   </button>
                 </span>
-              </td>
+              </AdminCell>
             </tr>
           ))}
         </tbody>
@@ -475,7 +509,8 @@ function InvitesTab() {
   const [readRetrying, setReadRetrying] = useState(false)
 
   return (
-    <div>
+    <div className="adm-operation">
+      <h2 className="adm-card-title">Invites</h2>
       <p className="hint-text adm-invite-ranking-intro">
         Ranked by member joins in the last 30 days, so unusual invite spread surfaces first.
       </p>
@@ -498,20 +533,20 @@ function InvitesTab() {
                 {readRetrying ? 'Trying…' : 'Try again'}
               </button>} />
           )}
-          <table className="compare-table" tabIndex={0} aria-label="Invites">
-        <thead><tr><th>Trip</th><th className="num">Joins 30d</th><th className="num">Crew</th><th>Members</th></tr></thead>
-        <tbody>
+          <table className="compare-table adm-records" role="table" aria-label="Invites">
+        <thead role="rowgroup"><tr role="row"><th role="columnheader">Trip</th><th role="columnheader" className="num">Joins 30d</th><th role="columnheader" className="num">Crew</th><th role="columnheader">Members</th></tr></thead>
+        <tbody role="rowgroup">
           {rows.map(({ trip: t, joins30d }) => (
-            <tr key={t.id}>
-              <td><a {...appLink(`/trip/${t.id}`)}>{t.name}</a><br /><span className="muted small">{t.visibility}</span></td>
-              <td className="num">{joins30d}</td>
-              <td className="num">{t.members?.length ?? 0}</td>
-              <td>
+            <tr role="row" key={t.id}>
+              <AdminCell label="Trip"><a {...appLink(`/trip/${t.id}`)}>{t.name}</a><br /><span className="muted small">{t.visibility}</span></AdminCell>
+              <AdminCell label="Joins in 30 days" className="num">{joins30d}</AdminCell>
+              <AdminCell label="Crew" className="num">{t.members?.length ?? 0}</AdminCell>
+              <AdminCell label="Members">
                 <span className="adm-invite-members">
                   {(t.members ?? []).slice(0, 8).map(m => {
                     const u = nameOf(m.userId)
                     return (
-                      <span key={m.userId} className="chip" title={`${u?.profile.name ?? m.userId} · ${m.role}`}>
+                      <span key={m.userId} className="chip adm-member-tag" title={`${u?.profile.name ?? m.userId} · ${m.role}`}>
                         {u?.profile.name ?? 'Unknown'}
                         <button className="icon-btn adm-remove-member-button"
                           aria-label={`Remove ${u?.profile.name ?? 'member'} from ${t.name}`}
@@ -524,7 +559,7 @@ function InvitesTab() {
                   })}
                   {(t.members?.length ?? 0) > 8 && <span className="small muted num">+{(t.members?.length ?? 0) - 8}</span>}
                 </span>
-              </td>
+              </AdminCell>
             </tr>
           ))}
         </tbody>
@@ -562,7 +597,8 @@ function ContentTab() {
   const [readRetrying, setReadRetrying] = useState(false)
 
   return (
-    <div>
+    <div className="adm-operation">
+      <h2 className="adm-card-title">Published itineraries</h2>
       {/* #561 — the hint described the DELETE-based unpublish that died with
           #350, and contradicted its own dialog below. It now states the shipped
           policy — parity with ShareTab's and the creator hub's copy. */}
@@ -590,27 +626,27 @@ function ContentTab() {
                 {readRetrying ? 'Trying…' : 'Try again'}
               </button>} />
           )}
-          <table className="compare-table" tabIndex={0} aria-label="Published itineraries">
-          <thead><tr><th>Itinerary</th><th>State</th><th>Creator</th><th className="num">Views</th><th className="num">Forks</th><th>Published</th><th>Actions</th></tr></thead>
-          <tbody>
+          <table className="compare-table adm-records" role="table" aria-label="Published itineraries">
+          <thead role="rowgroup"><tr role="row"><th role="columnheader">Itinerary</th><th role="columnheader">State</th><th role="columnheader">Creator</th><th role="columnheader" className="num">Views</th><th role="columnheader" className="num">Forks</th><th role="columnheader">Published</th><th role="columnheader">Actions</th></tr></thead>
+          <tbody role="rowgroup">
             {pubs.map(p => {
               const creator = db.users.find(u => u.id === p.creatorId)
               return (
-                <tr key={p.id}>
-                  <td><a {...appLink(`/pub/${p.id}`)}>{p.title}</a><br /><span className="muted small">{visibleRoutePlaces(p.routeSummary).join(' → ')}</span></td>
+                <tr role="row" key={p.id}>
+                  <AdminCell label="Itinerary"><a {...appLink(`/pub/${p.id}`)}>{p.title}</a><br /><span className="muted small">{visibleRoutePlaces(p.routeSummary).join(' → ')}</span></AdminCell>
                   {/* #561 — live vs withdrawn, labelled not filtered: #350's
                       whole point is that the history survives, and a withdrawn
                       row is exactly the row an operator is looking for. */}
-                  <td className="small">
+                  <AdminCell label="State" className="small">
                     {p.unpublishedAt
                       ? <Chip tone="info">Unpublished {new Date(p.unpublishedAt).toLocaleDateString()}</Chip>
                       : <Chip tone="ok">Live</Chip>}
-                  </td>
-                  <td className="small">{creator?.profile.name ?? 'Not available'}</td>
-                  <td className="num">{p.views}</td>
-                  <td className="num">{p.copies}</td>
-                  <td className="small muted">{new Date(p.publishedAt).toLocaleDateString()}</td>
-                  <td>
+                  </AdminCell>
+                  <AdminCell label="Creator" className="small">{creator?.profile.name ?? 'Not available'}</AdminCell>
+                  <AdminCell label="Views" className="num">{p.views}</AdminCell>
+                  <AdminCell label="Forks" className="num">{p.copies}</AdminCell>
+                  <AdminCell label="Published" className="small muted">{new Date(p.publishedAt).toLocaleDateString()}</AdminCell>
+                  <AdminCell label="Actions">
                     {tripOf(p.tripId) ? (
                       p.unpublishedAt ? (
                         // #561 — an action that re-stamps an already-stamped row
@@ -627,7 +663,7 @@ function ContentTab() {
                     ) : (
                       <span className="small muted">Trip gone</span>
                     )}
-                  </td>
+                  </AdminCell>
                 </tr>
               )
             })}
@@ -676,7 +712,7 @@ function AnalyticsTab() {
   useEffect(() => {
     let live = true
     setAttr({ phase: 'loading' })
-    fetchAdminShareAttribution()
+    fetchAdminShareAttribution(ADMIN_ATTRIBUTION_DAYS)
       .then(rows => { if (live) setAttr({ phase: 'ready', rows }) })
       .catch((err: unknown) => {
         if (!live) return
@@ -741,23 +777,54 @@ function AnalyticsTab() {
     [revenue, pubTitle],
   )
   const maxBar = Math.max(1, ...growth.map(g => Math.max(g.signups, g.trips)))
-  const pct = (n: number) => `${n.toFixed(1)}%`
+  const pct = adminPercent
   // The funnel tiles, the raw totals and the growth series all come from the
   // hydrated cache, so a failed feed makes them unknown, not 0.0%. The three
   // network reads below carry their own loading and error branches.
   const feedsRead = combinedReadState(
-    ['profiles', 'trips', 'suggested itineraries'].map(s => sliceState(db.sliceReads, s)),
+    ['profiles', 'admin profiles', 'trips', 'suggested itineraries'].map(s => sliceState(db.sliceReads, s)),
   )
   const [readRetrying, setReadRetrying] = useState(false)
+  const [copyState, setCopyState] = useState<{ kind: 'idle' | 'copying' | 'copied' } | { kind: 'fallback'; text: string }>({ kind: 'idle' })
   const retryFeeds = () => {
     setReadRetrying(true)
-    void rereadTrips().finally(() => setReadRetrying(false))
+    void resumeSync().finally(() => setReadRetrying(false))
   }
   const cacheFigure = (value: string) => (
     feedsRead === 'ready' ? value : feedsRead === 'reading' ? 'Loading…' : 'Unavailable'
   )
+  const views = db.published.reduce((sum, publication) => sum + publication.views, 0)
+  const forks = db.published.reduce((sum, publication) => sum + publication.copies, 0)
+  const snapshotReady = feedsRead === 'ready' || attr.phase === 'ready'
+
+  async function copySnapshot() {
+    const text = formatAdminFunnelSnapshot({
+      capturedAt: Date.now(),
+      lifetime: feedsRead === 'ready' ? { views, forks } : null,
+      growth: feedsRead === 'ready' ? growth : null,
+      attribution: attr.phase === 'ready' ? attr.rows ?? [] : null,
+    })
+    setCopyState({ kind: 'copying' })
+    const copied = await nativeCopyText(text)
+    setCopyState(copied ? { kind: 'copied' } : { kind: 'fallback', text })
+  }
+
   return (
-    <div>
+    <div className="adm-analytics">
+      <div className="adm-section-head">
+        <h2 className="adm-card-title">Lifetime funnel activity</h2>
+        <button type="button" className="btn btn-primary adm-copy" disabled={!snapshotReady || copyState.kind === 'copying'}
+          onClick={() => void copySnapshot()}>
+          <ClipboardCopy size={16} aria-hidden /> Copy funnel snapshot
+        </button>
+      </div>
+      <span className="adm-copy-status" role="status">
+        {copyState.kind === 'copied' && 'Funnel snapshot copied.'}
+        {copyState.kind === 'fallback' && 'Clipboard unavailable. Select and copy the snapshot below.'}
+      </span>
+      {copyState.kind === 'fallback' && (
+        <textarea aria-label="Funnel snapshot" className="textarea adm-snapshot" rows={6} value={copyState.text} readOnly />
+      )}
       {feedsRead === 'failed' && (
         <StateBlock kind="failed" size="compact" title="Couldn’t load the cached figures."
           body="The reads below are unaffected. Nothing has been lost."
@@ -769,29 +836,29 @@ function AnalyticsTab() {
         <div className="stat-tile"><div className="stat-label">Accounts owning any trip</div><div className="stat-value">{cacheFigure(pct(funnel.activationPct))}</div></div>
         <div className="stat-tile"><div className="stat-label">Trips with two member IDs</div><div className="stat-value">{cacheFigure(pct(funnel.collabPct))}</div></div>
         <div className="stat-tile"><div className="stat-label">Trips published</div><div className="stat-value">{cacheFigure(pct(funnel.publishPct))}</div></div>
-        <div className="stat-tile"><div className="stat-label">Fork/view activity ratio</div><div className="stat-value">{cacheFigure(pct(funnel.viewToCopyPct))}</div></div>
+        <div className="stat-tile"><div className="stat-label">Fork/view activity ratio</div><div className="stat-value">{cacheFigure(adminForkRatio(views, forks))}</div></div>
       </div>
       <p className="hint-text adm-funnel-raw-totals">
-        Raw: {cacheFigure(String(db.published.reduce((s, p) => s + p.views, 0)))} views · {cacheFigure(String(db.published.reduce((s, p) => s + p.copies, 0)))} forks.
-        {' '}These cached lifetime figures include demo and imported trips. Membership alone does not prove a collaborative action.
+        Raw: {cacheFigure(String(views))} views · {cacheFigure(String(forks))} forks.
+        {' '}{ADMIN_LIFETIME_NOTE} Membership alone does not prove a collaborative action.
       </p>
       <Surface as="section" className="adm-section">
       <h2 className="adm-card-title">Growth: last 12 weeks</h2>
       {feedsRead === 'reading' && <StateBlock kind="loading" size="compact" title="Loading growth…" />}
       {feedsRead === 'failed' && (
-        <StateBlock kind="kept" size="compact" title="Couldn’t refresh growth." body="The bars below may be older than now."
+        <StateBlock kind="kept" size="compact" title="Couldn’t refresh growth." body="Weekly counts are unavailable."
           actions={<button type="button" className="btn btn-outline btn-sm" disabled={readRetrying} onClick={retryFeeds}>
             {readRetrying ? 'Trying…' : 'Try again'}
           </button>} />
       )}
       {feedsRead === 'ready' && (
         <>
-      <table className="compare-table" tabIndex={0} aria-label="Growth: last 12 weeks">
+      <AnalyticsTable label="Growth: last 12 weeks">
         <thead><tr><th>Week of</th><th className="num">Signups</th><th className="num">Trips</th><th>Trend</th></tr></thead>
         <tbody>
           {growth.map(g => (
             <tr key={g.week}>
-              <td className="small">{new Date(g.week).toLocaleDateString()}</td>
+              <td className="small">{adminWeekDate(g.week)}</td>
               <td className="num">{g.signups}</td>
               <td className="num">{g.trips}</td>
               <td>
@@ -804,16 +871,16 @@ function AnalyticsTab() {
             </tr>
           ))}
         </tbody>
-      </table>
+      </AnalyticsTable>
       <p className="hint-text adm-signup-trip-chart-legend">
-        Teal bar = signups, saffron = trips.
+        Weeks start on Monday (UTC). Teal shows signups. Saffron shows trips.
       </p>
         </>
       )}
       </Surface>
 
       <Surface as="section" className="adm-section">
-      <h2 className="adm-card-title">Share attribution: how readers arrived</h2>
+      <h2 className="adm-card-title">Share attribution · Last {ADMIN_ATTRIBUTION_DAYS} days</h2>
       {attr.phase === 'loading' && <p className="hint-text">Reading the funnel log…</p>}
       {attr.phase === 'error' && (
         <>
@@ -833,24 +900,23 @@ function AnalyticsTab() {
       )}
       {attr.phase === 'ready' && (attr.rows ?? []).length > 0 && (
         <>
-          <table className="compare-table" tabIndex={0} aria-label="Share attribution: how readers arrived">
+          <AnalyticsTable label="Share attribution: how readers arrived">
             <thead><tr><th>Route in</th><th className="num">Views</th><th className="num">Forks</th><th className="num">Fork/view ratio</th><th>Last seen</th></tr></thead>
             <tbody>
               {(attr.rows ?? []).map(row => (
                 <tr key={row.source}>
-                  <td>{SHARE_SOURCE_LABELS[row.source] ?? row.source}</td>
+                  <td>{adminShareSource(row.source)}</td>
                   <td className="num">{row.views}</td>
                   <td className="num">{row.forks}</td>
-                  <td className="num">{row.views === 0 ? 'Not available' : pct((row.forks / row.views) * 100)}</td>
+                  <td className="num">{adminForkRatio(row.views, row.forks)}</td>
                   <td className="small">{row.lastAt ? new Date(row.lastAt).toLocaleDateString() : 'Not available'}</td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </AnalyticsTable>
           <p className="hint-text adm-attribution-explanation">
             Route in is the link tag or the surface where a fork started. Missing tags remain unattributed.
-            {' '}Views and forks count separate publication sessions. Their ratio is not a visitor conversion rate.
-            {' '}Card forks need no publication visit. Analytics failures can also lose events. Ratios can exceed 100%.
+            {' '}{ADMIN_ATTRIBUTION_NOTE} Missing events can affect counts. Ratios can exceed 100%.
           </p>
         </>
       )}
@@ -883,7 +949,7 @@ function AnalyticsTab() {
             <div className="stat-tile"><div className="stat-label">Creator net</div><div className="stat-value">{formatInr(books.sales.netInr)}</div></div>
             <div className="stat-tile"><div className="stat-label">Sales</div><div className="stat-value">{books.sales.rows.length}</div></div>
           </div>
-          <table className="compare-table" tabIndex={0} aria-label="Platform revenue by week">
+          <AnalyticsTable label="Platform revenue by week">
             <thead><tr><th>Week of</th><th className="num">Sales</th><th className="num">Gross</th><th className="num">Fee</th><th className="num">Net</th></tr></thead>
             <tbody>
               {books.periods.map(p => (
@@ -896,7 +962,7 @@ function AnalyticsTab() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </AnalyticsTable>
           <p className="hint-text adm-payout-explanation">
             Weeks are the payout runs creators are told about. The fee is the 15% / 10% ladder
             charged to each of {books.creators} {books.creators === 1 ? 'creator' : 'creators'}
@@ -905,10 +971,9 @@ function AnalyticsTab() {
             revoked, so refunded money leaves these totals.
           </p>
 
-          {/* R13: the 18px step is off the spacing ladder, so it stays inline
-              until the page gets its real pass. */}
+          {/* R13: the 18px step is off the spacing ladder. It separates the two revenue tables. */}
           <h3 className="adm-card-subtitle" style={{ marginTop: 18 }}>By publication</h3>
-          <table className="compare-table" tabIndex={0} aria-label="Revenue by publication">
+          <AnalyticsTable label="Revenue by publication">
             <thead><tr><th>Plan</th><th>Creator</th><th className="num">Sales</th><th className="num">Gross</th><th className="num">Fee</th><th className="num">Net</th></tr></thead>
             <tbody>
               {books.publications.map(p => (
@@ -922,7 +987,7 @@ function AnalyticsTab() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </AnalyticsTable>
           <p className="hint-text adm-payout-explanation">
             The same rows as the weekly table, grouped by plan instead of by date, and they add up
             to the tiles above. Each fee is its own sale's slice of that creator's ladder, not a
@@ -954,14 +1019,14 @@ function AnalyticsTab() {
             <div className="stat-tile"><div className="stat-label">Submit/start event ratio</div><div className="stat-value">{cfStats.counts.started ? pct(cfStats.conversionPct) : 'Not available'}</div></div>
             <div className="stat-tile"><div className="stat-label">Drafts resumed</div><div className="stat-value">{cfStats.counts.draft_resumed}</div></div>
           </div>
-          <table className="compare-table" tabIndex={0} aria-label="Create funnel events, last 30 days">
+          <AnalyticsTable label="Create funnel events, last 30 days">
             <thead><tr><th>Event</th><th className="num">Count</th></tr></thead>
             <tbody>
               {(Object.entries(cfStats.counts) as [string, number][]).filter(([, n]) => n > 0).map(([ev, n]) => (
                 <tr key={ev}><td className="small">{ev === 'moment_invite_sent' ? 'Share destination opened' : ev}</td><td className="num">{n}</td></tr>
               ))}
             </tbody>
-          </table>
+          </AnalyticsTable>
           <p className="hint-text adm-cancellation-funnel-explanation">
             Top abandonment stage: {cfStats.topAbandonStage ?? 'Not available'}.
             {cfStats.templates.length > 0 && ` Template picks: ${cfStats.templates.slice(0, 5).map(t => `${t.templateId} (${t.picks})`).join(', ')}.`}
@@ -993,7 +1058,8 @@ function AuditTab() {
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [])
   return (
-    <div>
+    <div className="adm-operation">
+      <h2 className="adm-card-title">Audit log</h2>
       {auditFailed && (
         <div className="warn-item sev-mid adm-audit-failure-notice" role="status" >
           <span className="warn-icon"><ShieldAlert size={13} aria-hidden /></span>
@@ -1011,16 +1077,16 @@ function AuditTab() {
         <EmptyState icon={<ShieldAlert size={38} aria-hidden />} title="No admin actions yet"
           body="Every disable, visibility flip, removal, unpublish and delete lands here with who did it and when." />
       ) : audit.length > 0 ? (
-        <table className="compare-table" tabIndex={0} aria-label="Audit log">
-          <thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Target</th><th>Detail</th></tr></thead>
-          <tbody>
+        <table className="compare-table adm-records" role="table" aria-label="Audit log">
+          <thead role="rowgroup"><tr role="row"><th role="columnheader">When</th><th role="columnheader">Actor</th><th role="columnheader">Action</th><th role="columnheader">Target</th><th role="columnheader">Detail</th></tr></thead>
+          <tbody role="rowgroup">
             {audit.map(e => (
-              <tr key={e.id}>
-                <td className="small muted">{new Date(e.at).toLocaleString()}</td>
-                <td className="small">{actorName(e.actorId)}</td>
-                <td><Chip tone="info">{e.action}</Chip></td>
-                <td className="small muted">{e.targetType ?? 'Not available'}{e.targetId ? ` · ${e.targetId.slice(0, 8)}` : ''}</td>
-                <td className="small muted">{formatAuditDetail(e.detail)}</td>
+              <tr role="row" key={e.id}>
+                <AdminCell label="When" className="small muted">{new Date(e.at).toLocaleString()}</AdminCell>
+                <AdminCell label="Actor" className="small">{actorName(e.actorId)}</AdminCell>
+                <AdminCell label="Action"><Chip tone="info">{e.action}</Chip></AdminCell>
+                <AdminCell label="Target" className="small muted">{e.targetType ?? 'Not available'}{e.targetId ? ` · ${e.targetId.slice(0, 8)}` : ''}</AdminCell>
+                <AdminCell label="Detail" className="small muted">{formatAuditDetail(e.detail)}</AdminCell>
               </tr>
             ))}
           </tbody>
@@ -1040,9 +1106,3 @@ function formatAuditDetail(detail: Record<string, unknown>): string {
   }
   return parts.join(' · ') || 'Not available'
 }
-
-
-
-
-
-

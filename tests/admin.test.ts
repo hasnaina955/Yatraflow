@@ -335,7 +335,7 @@ describe('the console renders the books, or says it could not read them', () => 
 
   it('shows the revenue row instead of promising it', () => {
     expect(page).toMatch(/aria-label="Platform revenue"/)
-    expect(page).toMatch(/aria-label="Platform revenue by week"/)
+    expect(page).toMatch(/label="Platform revenue by week"/)
     expect(page).toMatch(/platformRevenue\(revenue\.rows, pubTitle\)/)
     // The copy that said this tab reads nothing from the ledger is gone.
     expect(page).not.toContain('reads nothing from them yet')
@@ -348,7 +348,7 @@ describe('the console renders the books, or says it could not read them', () => 
     // total is not the most an operator can be told. "What sold?" is the question
     // a console exists to answer, and the row that answers it must sit under the
     // numbers it adds up to.
-    expect(page).toMatch(/aria-label="Revenue by publication"/)
+    expect(page).toMatch(/label="Revenue by publication"/)
     expect(page).toMatch(/books\.publications\.map/)
     expect(page).toMatch(/creatorName\(p\.creatorId\)/)
     expect(page).toMatch(/const titles = new Map\(db\.published\.map\(p => \[p\.id, p\.title\]\)\)/)

@@ -75,6 +75,7 @@ describe('P15 R23 — every console panel reads its verdict, not the raw length'
       expect(page, `${view} has no reading room`).toMatch(new RegExp(`${view} === 'reading' \\? \\(`))
       expect(page, `${view} has no empty room`).toMatch(new RegExp(`${view} === 'empty' \\? \\(`))
     }
+    expect(page).toMatch(/usersView === 'kept' && \(/)
     expect(page).toMatch(/tripsView === 'kept' && \(/)
     expect(page).toMatch(/pubsView === 'kept' && \(/)
   })
@@ -85,7 +86,7 @@ describe('P15 R23 — every console panel reads its verdict, not the raw length'
     expect(page).toMatch(/const cacheFigure = \(value: string\) => \(/)
     // The growth bars stay hidden unless the feeds read: a twelve-row table of
     // zeros reads as a real trend.
-    expect(page).toMatch(/\{feedsRead === 'ready' && \(\s*<>\s*<table className="compare-table" tabIndex=\{0\} aria-label="Growth/)
+    expect(page).toMatch(/\{feedsRead === 'ready' && \(\s*<>\s*<AnalyticsTable label="Growth/)
     expect(page).not.toMatch(/aria-label="Growth — last 12 weeks"[\s\S]{0,80}\{growth\.map/)
   })
 

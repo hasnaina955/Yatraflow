@@ -198,7 +198,7 @@ describe('#367 — source invariants', () => {
     // The workspace's admin FOR ALL policies let an admin edit through the
     // normal UI without an audit row; until that is closed, the console says
     // so where the admin will read it.
-    expect(page).toMatch(/Actions taken through the regular workspace are not\./)
+    expect(page).toMatch(/Changes made in the regular workspace are outside that log\./)
   })
 
   it('the audit tab re-reads on focus (the socket gap is replayed for trips only)', () => {

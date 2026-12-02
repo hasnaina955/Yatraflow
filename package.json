@@ -1,6 +1,6 @@
 {
   "name": "yatraflow",
-  "version": "0.92.1",
+  "version": "0.93.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -22,6 +22,7 @@
     "check:motion": "npm run build && node scripts/browser-motion-check.mjs",
     "probe:landing-overflow": "node scripts/landing-overflow-probe.mjs",
     "probe:next-step": "node scripts/next-step-probe.mjs",
+    "probe:routes": "node scripts/probe-routes.mjs",
     "lint": "eslint src",
     "lint:ratchet": "node scripts/lint-ratchet.mjs",
     "lint:ste": "node scripts/lint-ste.mjs",

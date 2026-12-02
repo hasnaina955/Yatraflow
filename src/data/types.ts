@@ -257,6 +257,12 @@ export interface ItineraryStop {
   orderInDay: number
   /** true for auto-generated start/destination anchor stops (safe to move/delete) */
   auto?: boolean
+  /** Which anchor this stop is, when `auto` is set. A durable identity, so a
+   *  reader can drop the trip-start anchor by its ROLE rather than by matching
+   *  the current start text or pin — those change when the owner edits the
+   *  start, and a text/pin match then misses an anchor that still holds the old
+   *  home address and coordinates (#1015). */
+  autoRole?: 'start' | 'end'
   weatherSensitive?: boolean // e.g. beach, trek viewpoints
   /** leg-aware travel fields — auto-filled by the StopEditor when a geocoded place is picked */
   departTime?: string        // "HH:MM" — departure from the previous point

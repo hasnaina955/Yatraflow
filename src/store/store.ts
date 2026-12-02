@@ -3005,12 +3005,12 @@ function buildNewTrip(ownerId: ID, input: NewTripInput, seedStops?: ItinerarySto
   // the route and estimates are grounded even before the user adds places in
   // between. Only created when a real geocoded place was picked.
   const startAnchor = input.startLocationCoords
-    ? autoAnchor(input.startLocationCoords, input.startLocation)
+    ? autoAnchor(input.startLocationCoords, input.startLocation, 'start')
     : null
   const dests = input.destinations
   const lastIdx = dests.length - 1
   const endAnchor = lastIdx >= 0 && input.destinationCoords?.[lastIdx]
-    ? autoAnchor(input.destinationCoords[lastIdx]!, dests[lastIdx])
+    ? autoAnchor(input.destinationCoords[lastIdx]!, dests[lastIdx], 'end')
     : null
 
   // User-seeded per-day stops land between the anchors.
@@ -3101,12 +3101,12 @@ async function retryTripSave(trip: Trip, ownerId: ID, label: string): Promise<bo
 }
 
 /** A zero-dwell, auto anchor stop for a trip start/end point. */
-function autoAnchor(coords: LatLngPoint, name: string): ItineraryStop {
+function autoAnchor(coords: LatLngPoint, name: string, role: 'start' | 'end'): ItineraryStop {
   return {
     id: uid('st'), title: name, category: 'travel', locationName: name,
     lat: coords.lat, lng: coords.lng, visitMinutes: 0,
     entryFeeInrPerPerson: 0, transportCostInrTotal: 0,
-    priority: 'must-do', status: 'confirmed', orderInDay: 1, auto: true,
+    priority: 'must-do', status: 'confirmed', orderInDay: 1, auto: true, autoRole: role,
   }
 }
 

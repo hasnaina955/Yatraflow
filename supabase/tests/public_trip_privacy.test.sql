@@ -228,6 +228,43 @@ begin
     raise exception 'expected hidden start_location for single-part Palm Grove, got %', v_row ->> 'start_location';
   end if;
 
+  -- A start-only edit leaves the ORIGINAL anchor in day 0. The role marker must
+  -- drop it even though neither its label nor its pin matches the new start, or
+  -- a creator who moves house and publishes exposes the old home address.
+  update public.trips
+    set start_location = 'Kochi',
+        start_location_coords = '{"lat":9.931233,"lng":76.267303}'::jsonb,
+        days = jsonb_set(
+          days, '{0,stops,0}',
+          '{"id":"auto-start","title":"42 MG Road, Indiranagar, Bengaluru, Karnataka, 560038, India","locationName":"42 MG Road, Indiranagar, Bengaluru, Karnataka, 560038, India","category":"travel","lat":12.971601,"lng":77.594601,"auto":true,"autoRole":"start","status":"confirmed","orderInDay":1}'::jsonb
+        )
+    where id = v_trip_id;
+  perform set_config('request.jwt.claim.sub', '', true);
+  execute 'set local role anon';
+  select to_jsonb(r) into v_row from public.get_public_trip(v_pub_free) r;
+  execute 'reset role';
+  if v_row::text like '%12.971601%' or v_row::text like '%77.594601%' then
+    raise exception 'stale start anchor leaked old home coordinates after a start edit: %', v_row -> 'days';
+  end if;
+  if jsonb_array_length(v_row -> 'days' -> 0 -> 'stops') <> 1 then
+    raise exception 'expected the stale role-marked start anchor to be dropped, got %', v_row -> 'days' -> 0 -> 'stops';
+  end if;
+
+  -- A pre-marker anchor (no autoRole) still drops by the legacy text/pin match.
+  update public.trips
+    set days = jsonb_set(
+      days, '{0,stops,0}',
+      '{"id":"auto-start","title":"42 MG Road, Indiranagar, Bengaluru, Karnataka, 560038, India","locationName":"42 MG Road, Indiranagar, Bengaluru, Karnataka, 560038, India","category":"travel","lat":9.931233,"lng":76.267303,"auto":true,"status":"confirmed","orderInDay":1}'::jsonb
+    )
+    where id = v_trip_id;
+  perform set_config('request.jwt.claim.sub', '', true);
+  execute 'set local role anon';
+  select to_jsonb(r) into v_row from public.get_public_trip(v_pub_free) r;
+  execute 'reset role';
+  if v_row::text like '%9.931233%' or v_row::text like '%76.267303%' then
+    raise exception 'legacy start anchor leaked coordinates when it matched the current pin: %', v_row -> 'days';
+  end if;
+
   delete from public.entitlements where pub_id in (v_pub_priced, v_pub_free);
   delete from public.purchase_orders where id = v_order_id;
   delete from public.published_itineraries where id in (v_pub_priced, v_pub_free);

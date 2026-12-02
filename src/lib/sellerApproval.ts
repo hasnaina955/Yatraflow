@@ -11,9 +11,12 @@ export function parseSellerApproved(data: unknown): boolean | undefined {
 
 /**
  * Not for sale right now: the guide is priced, the viewer has not unlocked it, and the
- * server says its seller is not approved. Only an explicit false hides the buy button.
- * A missing answer keeps today's buy button. Checkout still refuses an unapproved seller.
+ * server has not approved its seller. The purchase action needs an EXPLICIT true, so a
+ * pending read, a timeout and a failed RPC all hide it. The earlier rule hid only on a
+ * literal false, which left the button on screen until the answer arrived and left it
+ * there for good when the answer never did (#1103). Checkout refuses an unapproved seller
+ * either way; this stops the buyer reaching a dead end.
  */
 export function isNotForSale(p: { priced: boolean; unlocked: boolean; sellerApproved: boolean | undefined }): boolean {
-  return p.priced && !p.unlocked && p.sellerApproved === false
+  return p.priced && !p.unlocked && p.sellerApproved !== true
 }

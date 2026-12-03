@@ -30,8 +30,8 @@ const BUDGET_OPTIONS = [
 const SORT_OPTIONS = [
   { value: 'popular', label: 'Most popular' },
   { value: 'newest', label: 'Newest first' },
-  { value: 'budget-asc', label: 'Budget: low → high' },
-  { value: 'budget-desc', label: 'Budget: high → low' },
+  { value: 'budget-asc', label: 'Planning budget: low → high' },
+  { value: 'budget-desc', label: 'Planning budget: high → low' },
   { value: 'duration', label: 'Longest first' },
 ]
 
@@ -67,7 +67,7 @@ export function ExploreFilterBar({
           <SegmentedTabs semantics="toggle" className="ex-seg" label="Duration" value={duration}
             onChange={onDuration} items={DURATION_ITEMS} />
           <div className="ex-select">
-            <Select value={maxBudget} onChange={onBudget} aria-label="Max budget" options={BUDGET_OPTIONS} />
+            <Select value={maxBudget} onChange={onBudget} aria-label="Max planning budget per person" options={BUDGET_OPTIONS} />
           </div>
           <div className="ex-select ex-select--sort">
             <ArrowDownUp className="ex-select-icon" size={15} aria-hidden />

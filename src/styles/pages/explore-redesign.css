@@ -409,6 +409,8 @@
 .ex-page .ex-feature .ex-facts > div:nth-child(2) { flex: 0 1 auto; }
 .ex-card[data-id] .ex-facts dt,
 .ex-page .ex-feature .ex-facts dt { font-size: 11px; }
+.ex-card[data-id] .ex-facts > div:nth-child(2) dt,
+.ex-page .ex-feature .ex-facts > div:nth-child(2) dt { white-space: normal; }
 .ex-page .ex-feature .ex-facts dd {
   color: var(--text); font-family: var(--font-display); font-size: 15px; font-weight: 700; line-height: 1.25;
 }

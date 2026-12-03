@@ -212,7 +212,7 @@ function renderPublication(publication, id, buyer = null, ref = null, trip = nul
     : DEFAULT_TITLE
   const facts = []
   const budget = Number(publication?.estimated_budget_per_person_inr)
-  if (Number.isFinite(budget) && budget > 0) facts.push(`₹${budget.toLocaleString('en-IN')}/person est.`)
+  if (Number.isFinite(budget) && budget > 0) facts.push(`₹${budget.toLocaleString('en-IN')}/person planning budget`)
   const stops = timedStopCount(publication, trip)
   if (stops > 0) facts.push(`${stops} timed ${stops === 1 ? 'stop' : 'stops'}`)
   else if (Number.isFinite(days) && days > 0) facts.push(`${Math.round(days)} ${Math.round(days) === 1 ? 'day' : 'days'}`)

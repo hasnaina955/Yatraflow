@@ -165,14 +165,26 @@ function dayCount(count: number): string {
   return `${count} ${count === 1 ? 'day' : 'days'}`
 }
 
-/**
- * The four facts a card prints, in order: Days, Budget, Places and Forks. The
- * budget is per person, in the compact form My trips cards use (for example ~₹25k/person).
- */
+export function publishedPlanningBudget(pub: PublishedItinerary): number | null {
+  const budget = pub.estimatedBudgetPerPersonInr
+  return Number.isFinite(budget) && budget > 0 ? budget : null
+}
+
+/** Sort known budgets in the chosen direction, with missing budgets last. */
+export function comparePlanningBudgets(a: PublishedItinerary, b: PublishedItinerary, ascending: boolean): number {
+  const left = publishedPlanningBudget(a)
+  const right = publishedPlanningBudget(b)
+  if (left === null) return right === null ? 0 : 1
+  if (right === null) return -1
+  return ascending ? left - right : right - left
+}
+
+/** Days, per-person planning budget, Places and Forks, in card order. */
 export function cardColumns(pub: PublishedItinerary): { label: string; value: string }[] {
+  const budget = publishedPlanningBudget(pub)
   return [
     { label: 'Days', value: dayCount(pub.durationDays) },
-    { label: 'Budget', value: `~${formatInrShort(pub.estimatedBudgetPerPersonInr)}/person` },
+    { label: 'Planning budget', value: budget !== null ? `${formatInrShort(budget)}/person` : 'Not available' },
     { label: 'Places', value: String(visibleRoutePlaces(pub.routeSummary).length) },
     { label: 'Forks', value: String(pub.copies) },
   ]

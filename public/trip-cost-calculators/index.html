@@ -67,6 +67,72 @@
     <h1>India trip cost calculators</h1>
     <p class="lead">Calculators for the trips Indian groups actually plan right now. Each one prices the transport, the stays, the food and the fees for your own dates and group size, shows a low to high range, and needs no signup.</p>
     <p class="fresh">Prices checked November 2026. Planning estimates, not quotes.</p>
+    <section class="quiz" data-quiz hidden>
+      <div class="quiz-step" data-step="intro">
+        <p class="quiz-intro" tabindex="-1" data-step-heading>Find a trip cost calculator for the trip you want. Free, no signup.</p>
+        <div class="quiz-nav">
+          <button type="button" class="quiz-btn" data-quiz-start>Start</button>
+          <button type="button" class="quiz-link" aria-expanded="false" aria-controls="quiz-direct" data-quiz-direct>I know where I'm going</button>
+        </div>
+        <ul class="quiz-direct" id="quiz-direct" hidden>
+          <li><a href="/goa-trip-cost-calculator/">Goa trip cost calculator</a></li>
+          <li><a href="/rajasthan-trip-cost-calculator/">Rajasthan trip cost calculator</a></li>
+          <li><a href="/meghalaya-trip-cost-calculator/">Meghalaya trip cost calculator</a></li>
+          <li><a href="/ladakh-trip-cost-calculator/">Ladakh bike trip cost calculator</a></li>
+        </ul>
+      </div>
+      <div class="quiz-step" data-step="0" hidden>
+        <fieldset class="quiz-fieldset">
+          <legend><h2 class="quiz-q" tabindex="-1" data-step-heading>What kind of place do you want?</h2></legend>
+          <div class="quiz-options">
+            <label class="quiz-option"><input type="radio" name="place" value="beaches" data-question="0" autocomplete="off"><span>Beaches</span></label>
+            <label class="quiz-option"><input type="radio" name="place" value="forts" data-question="0" autocomplete="off"><span>Forts and desert towns</span></label>
+            <label class="quiz-option"><input type="radio" name="place" value="hills" data-question="0" autocomplete="off"><span>Green hills and waterfalls</span></label>
+            <label class="quiz-option"><input type="radio" name="place" value="roads" data-question="0" autocomplete="off"><span>High mountain roads</span></label>
+          </div>
+        </fieldset>
+        <div class="quiz-nav">
+          <button type="button" class="quiz-btn" data-quiz-next disabled>Next</button>
+        </div>
+      </div>
+      <div class="quiz-step" data-step="1" hidden>
+        <fieldset class="quiz-fieldset">
+          <legend><h2 class="quiz-q" tabindex="-1" data-step-heading>How do you want to travel?</h2></legend>
+          <div class="quiz-options">
+            <label class="quiz-option"><input type="radio" name="travel" value="bike" data-question="1" autocomplete="off"><span>Bike</span></label>
+            <label class="quiz-option"><input type="radio" name="travel" value="other" data-question="1" autocomplete="off"><span>Other transport</span></label>
+          </div>
+        </fieldset>
+        <div class="quiz-nav">
+          <button type="button" class="quiz-btn quiz-btn-ghost" data-quiz-back>Back</button>
+          <button type="button" class="quiz-btn" data-quiz-next disabled>Next</button>
+        </div>
+      </div>
+      <div class="quiz-step" data-step="2" hidden>
+        <fieldset class="quiz-fieldset">
+          <legend><h2 class="quiz-q" tabindex="-1" data-step-heading>What matters most?</h2></legend>
+          <div class="quiz-options">
+            <label class="quiz-option"><input type="radio" name="matters" value="easy" data-question="2" autocomplete="off"><span>Slow and easy</span></label>
+            <label class="quiz-option"><input type="radio" name="matters" value="culture" data-question="2" autocomplete="off"><span>Culture</span></label>
+            <label class="quiz-option"><input type="radio" name="matters" value="nature" data-question="2" autocomplete="off"><span>Nature</span></label>
+            <label class="quiz-option"><input type="radio" name="matters" value="adventure" data-question="2" autocomplete="off"><span>Adventure</span></label>
+          </div>
+        </fieldset>
+        <div class="quiz-nav">
+          <button type="button" class="quiz-btn quiz-btn-ghost" data-quiz-back>Back</button>
+          <button type="button" class="quiz-btn" data-quiz-next disabled>See calculator</button>
+        </div>
+      </div>
+      <div class="quiz-step" data-step="result" hidden>
+        <h2 class="quiz-q" tabindex="-1" data-step-heading>Estimate your trip cost with the <a href="/goa-trip-cost-calculator/" data-result-link>Goa trip cost calculator</a>.</h2>
+        <p class="quiz-also">Also look at: <a href="/rajasthan-trip-cost-calculator/" data-runner-link>Rajasthan trip cost calculator</a></p>
+        <div class="quiz-nav">
+          <a class="quiz-btn" href="/goa-trip-cost-calculator/" data-open-link>Open calculator</a>
+          <button type="button" class="quiz-btn quiz-btn-ghost" data-quiz-reset>Start over</button>
+        </div>
+      </div>
+      <p class="sr-only" aria-live="polite" data-quiz-live></p>
+    </section>
     <ul class="hub-list">
       <li><a class="hub-card" href="/goa-trip-cost-calculator/"><img src="/art/dest-goa-v2.webp" alt=""><b>Goa</b><p>Peak-season North or South Goa, with flights or train and a scooty between two people.</p><p class="est">₹7,700 – ₹12,700<span>per person, default trip · Peak November–February</span></p></a></li>
       <li><a class="hub-card" href="/rajasthan-trip-cost-calculator/"><img src="/art/dest-jaipur-v2.webp" alt=""><b>Rajasthan</b><p>The Jaipur–Jodhpur–Jaisalmer–Udaipur circuit, with monument tickets and tolls counted.</p><p class="est">₹15,100 – ₹25,100<span>per person, default trip · Peak November–February</span></p></a></li>
@@ -84,5 +150,6 @@
     <a href="https://www.yatraflow.in/">YatraFlow</a>: plan trips together. These calculators give planning estimates, not quotes.
   </footer>
 </div>
+<script type="module" src="/calculators/quiz.js"></script>
 </body>
 </html>

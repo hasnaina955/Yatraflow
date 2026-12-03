@@ -49,6 +49,12 @@ import { checkNewOptionLabel, normalizeOptionLabel } from '../lib/decisionOption
 import { normalizeInterests, myCrewPreference, upsertCrewPreference, removeCrewPreference, replaceTripPreferences } from '../lib/crewPreferences'
 import { crewPreferenceRowToEntry, submitCrewPreferences } from './crewPreferenceWire'
 import { MISSING_BACKEND_MESSAGE, describeAuthFailure } from '../lib/authErrors'
+import { isNative, openAuthBrowser, closeAuthBrowser } from '../lib/native'
+import {
+  NATIVE_OAUTH_REDIRECT_URL, browserOAuthStorage, consumeOAuthNext, parseOAuthCallbackUrl,
+  stashOAuthNext, webOAuthRedirectUrl,
+} from '../lib/oauthCallback'
+import { nativeOAuthClient, clearNativeOAuthStorage, pendingNativeOAuthFlow, stashNativeOAuthFlow } from '../lib/nativeOAuthClient'
 import { nextOrderInDay, renumberDay } from '../lib/stopOrder'
 import { stopStatusActivity } from '../lib/stopStatusLog'
 import {
@@ -795,6 +801,84 @@ export async function signup(name: string, email: string, password: string, emai
     return { ok: true }
   } catch (e) {
     return { ok: false, error: describeAuthFailure(e, { configured: true }) }
+  }
+}
+
+const handledNativeOAuthUrls = new Set<string>()
+
+/** Start Google OAuth via Supabase on web or Chrome Custom Tabs on native. */
+export async function loginWithGoogle(nextPath?: string): Promise<{ ok: boolean; error?: string; redirected?: boolean }> {
+  if (!isSupabaseConfigured) return { ok: false, error: MISSING_BACKEND_MESSAGE }
+  try {
+    const redirectTo = isNative
+      ? NATIVE_OAUTH_REDIRECT_URL
+      : webOAuthRedirectUrl(window.location.origin, nextPath)
+    if (isNative) stashOAuthNext(browserOAuthStorage(), nextPath)
+    if (isNative) clearNativeOAuthStorage() // drop any abandoned sign-in before a new verifier is written
+    const authClient = isNative ? nativeOAuthClient().auth : supabase.auth
+    const { data, error } = await authClient.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo,
+        ...(isNative ? { skipBrowserRedirect: true } : {}),
+      },
+    })
+    if (error) {
+      if (isNative) { consumeOAuthNext(browserOAuthStorage()); clearNativeOAuthStorage() }
+      return { ok: false, error: describeAuthFailure(error, { configured: true }) }
+    }
+    if (isNative) {
+      if (!data?.url) {
+        consumeOAuthNext(browserOAuthStorage())
+        clearNativeOAuthStorage()
+        return { ok: false, error: 'Could not start Google sign-in.' }
+      }
+      stashNativeOAuthFlow((data as { flowId?: string | null }).flowId)
+      const opened = await openAuthBrowser(data.url)
+      if (!opened) {
+        consumeOAuthNext(browserOAuthStorage())
+        clearNativeOAuthStorage()
+        return { ok: false, error: 'Could not open browser for Google sign-in.' }
+      }
+    }
+    return { ok: true, redirected: true }
+  } catch (e) {
+    if (isNative) { consumeOAuthNext(browserOAuthStorage()); clearNativeOAuthStorage() }
+    return { ok: false, error: describeAuthFailure(e, { configured: true }) }
+  }
+}
+
+/** Complete a native OAuth deep-link callback once and exchange the PKCE code. */
+export async function completeNativeOAuthCallback(rawUrl: string): Promise<{ handled: boolean; ok?: boolean; error?: string; next?: string }> {
+  const parsed = parseOAuthCallbackUrl(rawUrl)
+  if (!parsed.matched) return { handled: false }
+  if (handledNativeOAuthUrls.has(rawUrl)) return { handled: false }
+  // A callback with no sign-in in progress (late, repeated or unsolicited) is
+  // ignored before it can close the browser sheet or touch stored state.
+  const pending = pendingNativeOAuthFlow()
+  if (!pending) return { handled: false }
+  handledNativeOAuthUrls.add(rawUrl)
+  await closeAuthBrowser()
+  const next = consumeOAuthNext(browserOAuthStorage())
+  if (parsed.error) { clearNativeOAuthStorage(); return { handled: true, ok: false, error: parsed.error } }
+  if (!isSupabaseConfigured) return { handled: true, ok: false, error: MISSING_BACKEND_MESSAGE }
+  try {
+    if (!parsed.code) { clearNativeOAuthStorage(); return { handled: true, ok: false, error: 'Google sign-in did not return a session.' } }
+    const { data, error } = await nativeOAuthClient().auth.exchangeCodeForSession(parsed.code, pending.flowId ? { flowId: pending.flowId } : undefined)
+    if (error || !data.session) {
+      clearNativeOAuthStorage()
+      return { handled: true, ok: false, error: error ? describeAuthFailure(error, { configured: true }) : 'Google sign-in did not return a session.' }
+    }
+    const { error: setError } = await supabase.auth.setSession({
+      access_token: data.session.access_token,
+      refresh_token: data.session.refresh_token,
+    })
+    clearNativeOAuthStorage()
+    if (setError) return { handled: true, ok: false, error: describeAuthFailure(setError, { configured: true }) }
+    return { handled: true, ok: true, next }
+  } catch (e) {
+    clearNativeOAuthStorage()
+    return { handled: true, ok: false, error: describeAuthFailure(e, { configured: true }) }
   }
 }
 

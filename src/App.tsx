@@ -13,7 +13,7 @@ import {
   shouldBrowserNotify,
 } from './lib/browserNotifications'
 import type { Notification, Trip } from './data/types'
-import { useDb, currentUser, privateUser, useUsers, useNotifications, usePublished, useSessionUserId, useIdentityGeneration, captureJoinRequestScope, useSliceReads, logout, markAllNotificationsRead, tripById, joinViaInvite, reloadJoinedTrip, importTripPersisted, retryImportTrip, init, resumeSync, useStoreReady, readSharedTrip, fetchTripByInviteCode, viewerIsMemberOf, collectUnclaimedCovers } from './store/store'
+import { useDb, currentUser, privateUser, useUsers, useNotifications, usePublished, useSessionUserId, useIdentityGeneration, captureJoinRequestScope, useSliceReads, logout, markAllNotificationsRead, tripById, joinViaInvite, reloadJoinedTrip, importTripPersisted, retryImportTrip, init, resumeSync, useStoreReady, readSharedTrip, fetchTripByInviteCode, viewerIsMemberOf, collectUnclaimedCovers, completeNativeOAuthCallback } from './store/store'
 import type { InvitePreviewIdentity } from './lib/inviteLookup'
 import { requestTripJoin } from './lib/joinRequests'
 import { authNext } from './lib/authNext'
@@ -47,7 +47,7 @@ import { browserLocalStorage, storedSessionHint } from './lib/storedSession'
 import { apkUpdateCheck, bootApkUpdates } from './lib/apkUpdateRuntime'
 import { feedbackHref } from './lib/feedback'
 import { setTheme, useTheme } from './lib/theme'
-import { closeOverlayLayer, hideSplash, registerAndroidBack, setNativeTheme } from './lib/appShell'
+import { closeOverlayLayer, hideSplash, registerAndroidBack, registerOAuthDeepLink, setNativeTheme } from './lib/appShell'
 import { closeOpenAddMenu, tripScopeOf, useAddSnapshot } from './lib/universalAddStore'
 import { tripIdOfRoute } from './lib/universalAdd'
 import { showTabBar, tabBarHide } from './lib/phoneChrome'
@@ -456,6 +456,19 @@ export default function App() {
       live = false
       void handle.then(h => h.remove()).catch(() => {})
     }
+  }, [])
+  useEffect(() => {
+    if (!isNative) return
+    return registerOAuthDeepLink(url => {
+      void completeNativeOAuthCallback(url).then(result => {
+        if (!result.handled) return
+        if (!result.ok) {
+          toast(result.error ?? 'Google sign-in failed.', 'err')
+          return
+        }
+        navigateRoute(result.next ?? '/trips')
+      })
+    })
   }, [])
   useEffect(() => {
     const off = registerAndroidBack({

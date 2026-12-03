@@ -88,3 +88,19 @@ export function registerAndroidBack(ctx: BackHandlerContext): () => void {
 
   return () => { handle.then(h => h.remove()).catch(() => {}) }
 }
+
+/** Subscribe to cold-launch and warm deep-link URLs for native OAuth callbacks. */
+export function registerOAuthDeepLink(onUrl: (url: string) => void): () => void {
+  if (!isNative) return () => {}
+  let active = true
+  void App.getLaunchUrl()
+    .then(launch => { if (active && launch?.url) onUrl(launch.url) })
+    .catch(() => {})
+  const handle = App.addListener('appUrlOpen', ({ url }) => {
+    if (active && url) onUrl(url)
+  })
+  return () => {
+    active = false
+    void handle.then(h => h.remove()).catch(() => {})
+  }
+}

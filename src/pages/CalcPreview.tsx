@@ -42,6 +42,8 @@ function resolvePreviewState(search: string): PreviewState {
     fuelPrice: prefill.fuelPrice,
     rental: prefill.rental,
     cabRate: prefill.cabRate,
+    vehicles: prefill.vehicles,
+    km: prefill.km,
   })
   if (!preview) return { kind: 'empty' }
   if (preview.stops.length === 0 || preview.dayOutline.length === 0) return { kind: 'empty' }
@@ -177,7 +179,7 @@ export function CalcPreviewPage({ onNavigate, searchOverride }: { onNavigate: (r
           </div>
           <dl className="cpv-cost-rows">
             <div>
-              <dt><strong>Local travel between stops</strong><small>Source: {preview.cost.transportSource}</small></dt>
+              <dt><strong>{preview.cost.transportLabel}</strong><small>Source: {preview.cost.transportSource}</small></dt>
               <dd>{formatInr(preview.cost.transportInr)}</dd>
             </div>
             <div>

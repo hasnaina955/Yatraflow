@@ -35,6 +35,10 @@ export type CalcSlug = (typeof CALC_PREFILL_SLUGS)[number]
  *  ceiling is real and is reported; a count above it cannot come from a page. */
 export const CALC_PEOPLE_MAX = 40
 
+/** The longest distance a calculator accepts: the km limit in
+ *  calculators/engine.mjs. */
+export const CALC_KM_MAX = 20000
+
 export interface CalcPrefill {
   v: 1
   at: number
@@ -59,6 +63,10 @@ export interface CalcPrefill {
   fuelPrice: number | null
   route: string | null
   stops: string[] | null
+  /** Bikes or cars the calculator's rent and fuel lines count. Null means one. */
+  vehicles: number | null
+  /** The distance the calculator's fuel line priced, in km. */
+  km: number | null
 }
 
 /** The route mode the planner uses for a calculator hand-off. A Goa local
@@ -143,6 +151,8 @@ function emptyFields(): CalcPrefillFields {
     fuelPrice: null,
     route: null,
     stops: null,
+    vehicles: null,
+    km: null,
   }
 }
 
@@ -177,6 +187,8 @@ export function normaliseFields(src: Record<string, unknown>): CalcPrefillFields
     fuelPrice: numInBand(src.fuelPrice ?? src.fuel, ...CALC_FUEL_BAND, 1),
     route: normaliseRoute(calc, src.route),
     stops: normaliseStops(calc, src.stops),
+    vehicles: intInBand(src.vehicles, 1, CALC_PEOPLE_MAX),
+    km: intInBand(src.km, 1, CALC_KM_MAX),
   }
 }
 
@@ -231,6 +243,8 @@ export function prefillFromSearch(search: string, now = Date.now()): CalcPrefill
       fuelPrice: params.get('fuelPrice') ?? params.get('fuel'),
       route: params.get('route'),
       stops: params.get('stops'),
+      vehicles: params.get('vehicles'),
+      km: params.get('km'),
     }),
   }
 }
@@ -256,6 +270,8 @@ export function buildCalcPrefillPath(raw: Partial<CalcPrefill> | Record<string, 
   if (fields.fuelPrice != null) p.set('fuelPrice', String(fields.fuelPrice))
   if (fields.route) p.set('route', fields.route)
   if (fields.stops && fields.stops.length > 0) p.set('stops', fields.stops.join(','))
+  if (fields.vehicles != null) p.set('vehicles', String(fields.vehicles))
+  if (fields.km != null) p.set('km', String(fields.km))
   return `/new?${p.toString()}`
 }
 

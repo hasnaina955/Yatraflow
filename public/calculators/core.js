@@ -556,6 +556,19 @@ export function prefillPath(dest, input, res) {
     const fuelPrice = num(input.fuelPrice)
     if (mileage > 0) p.set('mileage', String(mileage))
     if (fuelPrice > 0) p.set('fuelPrice', String(fuelPrice))
+    // The distance the fuel line priced. The preview prices fuel on this
+    // number, because a straight line between mountain towns is far shorter
+    // than the road.
+    const [kmLow] = ordered(input.kmLow, input.kmHigh)
+    const km = Math.round(num(kmLow))
+    if (km > 0) p.set('km', String(km))
+  }
+  // How many bikes or cars the rent and fuel lines count. The preview
+  // multiplies its rent and fuel by this number.
+  const vehicleLine = rentalLine ?? fuelLine
+  if (vehicleLine) {
+    const vehicles = resolveUnits(vehicleLine, input, res.people)
+    if (vehicles > 0) p.set('vehicles', String(vehicles))
   }
   if (input.route && dest.routes?.[input.route]) p.set('route', input.route)
   return `/new?${p.toString()}`

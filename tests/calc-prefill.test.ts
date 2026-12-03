@@ -28,7 +28,7 @@ const CALC_QUERY = '?ref=calculator&calc=goa&dest=Goa&days=4&people=4&mode=train
 const row = (over: Partial<CalcPrefill> = {}): CalcPrefill => ({
   v: 1, at: NOW, calc: 'goa', dest: 'Goa', days: 4, people: 4, peopleOverLimit: null,
   mode: 'train', arrivalMode: null, localMode: null, stay: 'comfort', budget: 18500,
-  rental: null, cabRate: null, mileage: null, fuelPrice: null, route: null, stops: null,
+  rental: null, cabRate: null, mileage: null, fuelPrice: null, route: null, stops: null, vehicles: null, km: null,
   ...over,
 })
 
@@ -84,7 +84,7 @@ describe('prefillFromSearch — the calculator’s own query', () => {
     expect(prefillFromSearch(CALC_QUERY, NOW)).toEqual({
       v: 1, at: NOW, calc: 'goa', dest: 'Goa', days: 4, people: 4, peopleOverLimit: null,
       mode: 'train', arrivalMode: null, localMode: null, stay: 'comfort', budget: 18500,
-      rental: null, cabRate: null, mileage: null, fuelPrice: null, route: null, stops: null,
+      rental: null, cabRate: null, mileage: null, fuelPrice: null, route: null, stops: null, vehicles: null, km: null,
     })
   })
 
@@ -151,7 +151,7 @@ describe('prefillFromSearch — the calculator’s own query', () => {
     expect(prefillFromSearch('?ref=calculator', NOW)).toEqual({
       v: 1, at: NOW, calc: null, dest: null, days: null, people: null, peopleOverLimit: null,
       mode: null, arrivalMode: null, localMode: null, stay: null, budget: null,
-      rental: null, cabRate: null, mileage: null, fuelPrice: null, route: null, stops: null,
+      rental: null, cabRate: null, mileage: null, fuelPrice: null, route: null, stops: null, vehicles: null, km: null,
     })
   })
 })

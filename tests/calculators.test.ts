@@ -522,6 +522,9 @@ describe('calculator hand-off', () => {
     expect(ladakhUrl.searchParams.get('mileage')).toBe('30')
     expect(ladakhUrl.searchParams.get('fuelPrice')).toBe('105')
     expect(ladakhUrl.searchParams.get('route')).toBe('manali')
+    // The preview prices both bikes on the calculator's own route distance.
+    expect(ladakhUrl.searchParams.get('vehicles')).toBe('2')
+    expect(ladakhUrl.searchParams.get('km')).toBe('1600')
 
     // Goa train + scooty rental -> route=north-4, rental=500; self-drive -> mileage=15, fuelPrice=104
     const goaDest = byKey.goa
@@ -544,6 +547,7 @@ describe('calculator hand-off', () => {
     expect(meghUrl.searchParams.get('mileage')).toBe('35')
     expect(meghUrl.searchParams.get('fuelPrice')).toBe('105')
     expect(meghUrl.searchParams.get('route')).toBe('classic-5')
+    expect(meghUrl.searchParams.get('vehicles')).toBe(String(Math.ceil(meghBikeInput.people / 2)))
 
     // Rajasthan own-car -> mode=car, mileage=14, fuelPrice=113, route=circuit-7
     const rajDest = byKey.rajasthan

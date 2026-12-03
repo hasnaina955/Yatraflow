@@ -303,6 +303,9 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
               carries it (and the id the tablist's aria-controls points at); the
               form inside stays a plain form. */}
           <div id="auth-panel" role="tabpanel" aria-labelledby={mode === 'login' ? 'auth-tab-login' : 'auth-tab-signup'}>
+          {/* Google sign-in is web-only until the Android shell has a verified
+              App Link. A custom-scheme callback can be claimed by any app. */}
+          {!isNative && (
           <div className="auth-oauth">
             <label className="auth-adult-check" data-invalid={adultErr ? 'true' : undefined}>
               <input
@@ -326,6 +329,7 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
             </button>
             <div className="auth-divider" aria-hidden="true"><span>Or use email</span></div>
           </div>
+          )}
           <form className="auth-form" onSubmit={submit} noValidate>
             {/* The sign-up fields enter together as one block (auth.css). */}
             <div className="auth-extra-clip" inert={mode !== 'signup'} aria-hidden={mode !== 'signup'}>

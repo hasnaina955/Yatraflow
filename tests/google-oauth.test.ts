@@ -191,3 +191,12 @@ describe('native callback guard', () => {
     expect(manifest).not.toMatch(/android:pathPrefix="\/callback"/)
   })
 })
+describe('Google sign-in is web-only for now', () => {
+  const read = (p: string) => readFileSync(p, 'utf8').replace(/\r\n/g, '\n')
+  it('hides the Google button in the Android shell', () => {
+    const auth = read('src/pages/Auth.tsx')
+    const guard = auth.indexOf('{!isNative && (')
+    expect(guard).toBeGreaterThan(-1)
+    expect(guard).toBeLessThan(auth.indexOf('className="auth-oauth"'))
+  })
+})

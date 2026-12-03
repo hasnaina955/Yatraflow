@@ -65,7 +65,7 @@ export function AdminUserDetails({ user, onClose }: { user: PrivateUser; onClose
           summary={records.memberships.length ? `${owned} owned · ${records.memberships.length - owned} shared` : undefined}>
           {records.memberships.map(({ trip, member }) => (
             <li key={trip.id}>
-              <a {...appLink(`/trip/${trip.id}`)}>{trip.name}</a>
+              <a {...appLink(`/mytrips/${trip.id}`)}>{trip.name}</a>
               <span className="muted">{member.role} · {trip.visibility} · Joined {date(member.joinedAt)}</span>
             </li>
           ))}

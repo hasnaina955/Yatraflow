@@ -295,6 +295,29 @@ describe('Gate conditions 2, 3, 4, 8, 11 & R6: static fixtures and CalcPreview s
     expect(ladakh!.dayOutline).toHaveLength(8)
     expect(ladakh!.cost.mealInr).toBe(8 * 2 * MEALS_PER_HEAD_DAY)
     expect(ladakh!.cost.previewPerPersonInr).toBeGreaterThan(0)
+    // An older link with no bike count or distance still prices one bike on the stop span.
+    expect(ladakh!.cost.vehicles).toBe(1)
+    expect(ladakh!.cost.pricedKm).toBe(ladakh!.cost.approxRoadKm)
+  })
+
+  it('prices rent and fuel for every bike, on the calculator distance, rounded to ₹100', () => {
+    // The Ladakh calculator's own hand-off for 2 people on 2 rented bikes, Manali loop.
+    const p = prefillFromSearch('?ref=calculator&calc=ladakh&dest=Ladakh&days=8&people=2&mode=rented-motorcycle&stay=comfort&rental=2000&mileage=30&fuelPrice=105&route=manali&km=1600&vehicles=2')
+    expect(p?.vehicles).toBe(2)
+    expect(p?.km).toBe(1600)
+    const preview = buildCalcPreview({
+      calc: p!.calc, days: p!.days, people: p!.people, mode: p!.mode, stay: p!.stay,
+      route: p!.route, stops: p!.stops, mileage: p!.mileage, fuelPrice: p!.fuelPrice,
+      rental: p!.rental, vehicles: p!.vehicles, km: p!.km,
+    })!
+    // Fuel: 1,600 km / 30 km/L x ₹105 x 2 bikes = ₹11,200. Rent: ₹2,000 x 8 days x 2 bikes = ₹32,000.
+    expect(preview.cost.transportInr).toBe(43200)
+    expect(preview.cost.transportLabel).toBe('Road travel')
+    expect(preview.cost.transportSource).toContain('1,600 km from your calculator')
+    expect(preview.cost.transportSource).toContain('for 2 bikes')
+    expect(preview.cost.previewGroupTotalInr % 100).toBe(0)
+    expect(preview.cost.previewPerPersonInr % 100).toBe(0)
+    expect(preview.cost.previewGroupTotalInr).toBe(preview.cost.transportInr + preview.cost.stayInr + preview.cost.mealInr)
   })
 })
 

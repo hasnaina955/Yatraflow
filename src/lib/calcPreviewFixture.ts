@@ -39,6 +39,9 @@ export interface CalcSlugFixture {
   routes: Readonly<Record<string, FixtureRoute>>
 }
 
+/** Nearest ₹100, the step the calculator rounds its figures to. */
+const round100 = (v: number): number => Math.round(v / 100) * 100
+
 const stop = (name: string, lat: number, lng: number): FixtureStop => ({
   name,
   lat,
@@ -262,6 +265,12 @@ export interface PreviewDayOutline {
 
 export interface PreviewCostSummary {
   approxRoadKm: number
+  /** The km that fuel is priced on: the calculator's own distance when it
+   *  sent one, else the approximate span between stops. */
+  pricedKm: number
+  /** Bikes or cars that rent and fuel count. */
+  vehicles: number
+  transportLabel: string
   transportInr: number
   transportSource: string
   stayInr: number
@@ -303,6 +312,10 @@ export function buildCalcPreview(input: {
   fuelPrice: number | null
   rental: number | null
   cabRate?: number | null
+  /** Bikes or cars from the calculator. Missing means one, as older links had. */
+  vehicles?: number | null
+  /** The distance the calculator priced fuel on. Missing means the stop span. */
+  km?: number | null
 }): BuiltCalcPreview | null {
   const resolved = resolveFixtureStops(input.calc, input.route, input.stops)
   if (!resolved || resolved.stops.length === 0) return null
@@ -367,12 +380,24 @@ export function buildCalcPreview(input: {
     rentPerDayInr: input.rental,
   })
   const perKmRate = pricing.inrPerKm ?? MODE_COST_PER_KM[mode] ?? MODE_COST_PER_KM.car
-  const roadTransport = Math.round(approxRoadKm * perKmRate)
-  const rentalTransport = pricing.rentPerDayInr ? pricing.rentPerDayInr * days : 0
+  // The calculator prices fuel on its route distance. A straight line between
+  // mountain towns is far shorter than the road, so that distance wins.
+  const calcKm = input.km != null && input.km > 0 ? input.km : null
+  const pricedKm = calcKm ?? approxRoadKm
+  // Rent and fuel are per bike or car, as in the calculator.
+  const vehicles = input.vehicles != null && input.vehicles > 0 ? Math.floor(input.vehicles) : 1
+  const roadTransport = pricedKm * perKmRate * vehicles
+  const rentalTransport = pricing.rentPerDayInr ? pricing.rentPerDayInr * days * vehicles : 0
   const localRate = input.localMode === 'cabs' ? input.cabRate : input.rental
   const localUnits = input.localMode === 'scooty' ? Math.ceil(people / 2) : input.localMode === 'cabs' ? people : 1
-  const transportInr = input.localMode && localRate != null ? localRate * days * localUnits : roadTransport + rentalTransport
+  const usesLocal = Boolean(input.localMode && localRate != null)
+  const transportInr = round100(usesLocal && localRate != null ? localRate * days * localUnits : roadTransport + rentalTransport)
   const rentNote = pricing.rentPerDayInr ? ` + ₹${pricing.rentPerDayInr.toLocaleString('en-IN')}/day rent` : ''
+  const vehicleWord = mode === 'motorcycle' || mode === 'rented-motorcycle' ? 'bike' : 'vehicle'
+  const vehicleNote = vehicles > 1 ? `, for ${vehicles} ${vehicleWord}s` : ''
+  const kmNote = calcKm != null
+    ? `${calcKm.toLocaleString('en-IN')} km from your calculator`
+    : `Estimated ${approxRoadKm} km between stops`
   const fuelPriceNote = pricing.fuelPriceIsUserSet
     ? `₹${pricing.fuelPricePerL}/L`
     : `₹${pricing.fuelPricePerL}/L assumed`
@@ -380,8 +405,9 @@ export function buildCalcPreview(input: {
   const transportSource = input.localMode && localRate != null
     ? `${localLabel} ₹${localRate.toLocaleString('en-IN')}/${input.localMode === 'cabs' ? 'person/day' : 'day'} × ${localUnits} × ${days} days`
     : pricing.kmPerLiter && pricing.fuelPricePerL
-    ? `Estimated ${approxRoadKm} km between stops (${pricing.kmPerLiter} km/L at ${fuelPriceNote})${rentNote}`
-    : `Estimated ${approxRoadKm} km between stops at blended ${mode} rate (₹${perKmRate}/km)${rentNote}`
+    ? `${kmNote} (${pricing.kmPerLiter} km/L at ${fuelPriceNote})${rentNote}${vehicleNote}`
+    : `${kmNote} at blended ${mode} rate (₹${perKmRate}/km)${rentNote}${vehicleNote}`
+  const transportLabel = usesLocal || calcKm == null ? 'Local travel between stops' : 'Road travel'
 
   const nights = Math.max(0, days - 1)
   const rooms = Math.ceil(people / 2)
@@ -389,8 +415,9 @@ export function buildCalcPreview(input: {
   const staySource = `Shared stay rate (₹${STAY_RATE_PER_NIGHT[stay].toLocaleString('en-IN')}/room-night, 2 per room)`
   const mealInr = days * people * MEALS_PER_HEAD_DAY
   const mealSource = `Shared meal baseline (₹${MEALS_PER_HEAD_DAY}/person/day)`
-  const previewGroupTotalInr = transportInr + stayInr + mealInr
-  const previewPerPersonInr = Math.round(previewGroupTotalInr / Math.max(1, people))
+  // Rounded to the nearest ₹100, as the calculator shows its figures.
+  const previewGroupTotalInr = round100(transportInr + stayInr + mealInr)
+  const previewPerPersonInr = round100(previewGroupTotalInr / Math.max(1, people))
 
   return {
     slug,
@@ -408,6 +435,9 @@ export function buildCalcPreview(input: {
     dayOutline,
     cost: {
       approxRoadKm,
+      pricedKm,
+      vehicles,
+      transportLabel,
       transportInr,
       transportSource,
       stayInr,

@@ -54,6 +54,7 @@ import {
   NATIVE_OAUTH_REDIRECT_URL, browserOAuthStorage, consumeOAuthNext, parseOAuthCallbackUrl,
   stashOAuthNext, webOAuthRedirectUrl,
 } from '../lib/oauthCallback'
+import { nativeOAuthClient, clearNativeOAuthStorage } from '../lib/nativeOAuthClient'
 import { nextOrderInDay, renumberDay } from '../lib/stopOrder'
 import { stopStatusActivity } from '../lib/stopStatusLog'
 import {
@@ -813,7 +814,8 @@ export async function loginWithGoogle(nextPath?: string): Promise<{ ok: boolean;
       ? NATIVE_OAUTH_REDIRECT_URL
       : webOAuthRedirectUrl(window.location.origin, nextPath)
     if (isNative) stashOAuthNext(browserOAuthStorage(), nextPath)
-    const { data, error } = await supabase.auth.signInWithOAuth({
+    const authClient = isNative ? nativeOAuthClient().auth : supabase.auth
+    const { data, error } = await authClient.signInWithOAuth({
       provider: 'google',
       options: {
         redirectTo,
@@ -853,21 +855,21 @@ export async function completeNativeOAuthCallback(rawUrl: string): Promise<{ han
   if (parsed.error) return { handled: true, ok: false, error: parsed.error }
   if (!isSupabaseConfigured) return { handled: true, ok: false, error: MISSING_BACKEND_MESSAGE }
   try {
-    if (parsed.code) {
-      const { error } = await supabase.auth.exchangeCodeForSession(parsed.code)
-      if (error) return { handled: true, ok: false, error: describeAuthFailure(error, { configured: true }) }
-      return { handled: true, ok: true, next }
+    if (!parsed.code) return { handled: true, ok: false, error: 'Google sign-in did not return a session.' }
+    const { data, error } = await nativeOAuthClient().auth.exchangeCodeForSession(parsed.code)
+    if (error || !data.session) {
+      clearNativeOAuthStorage()
+      return { handled: true, ok: false, error: error ? describeAuthFailure(error, { configured: true }) : 'Google sign-in did not return a session.' }
     }
-    if (parsed.accessToken && parsed.refreshToken) {
-      const { error } = await supabase.auth.setSession({
-        access_token: parsed.accessToken,
-        refresh_token: parsed.refreshToken,
-      })
-      if (error) return { handled: true, ok: false, error: describeAuthFailure(error, { configured: true }) }
-      return { handled: true, ok: true, next }
-    }
-    return { handled: true, ok: false, error: 'Google sign-in did not return a session.' }
+    const { error: setError } = await supabase.auth.setSession({
+      access_token: data.session.access_token,
+      refresh_token: data.session.refresh_token,
+    })
+    clearNativeOAuthStorage()
+    if (setError) return { handled: true, ok: false, error: describeAuthFailure(setError, { configured: true }) }
+    return { handled: true, ok: true, next }
   } catch (e) {
+    clearNativeOAuthStorage()
     return { handled: true, ok: false, error: describeAuthFailure(e, { configured: true }) }
   }
 }

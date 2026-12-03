@@ -42,7 +42,6 @@ export const supabase: SupabaseClient = createClient(
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: true, // handles the OAuth redirect callback (?code=...)
-      flowType: 'pkce',
     },
   },
 )

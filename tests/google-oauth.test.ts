@@ -74,7 +74,10 @@ describe('store Google OAuth actions', () => {
       data: { url: 'https://accounts.google.com/o/oauth2/v2/auth' },
       error: null,
     })
-    const exchangeCodeForSession = vi.fn().mockResolvedValue({ error: null })
+    const exchangeCodeForSession = vi.fn().mockResolvedValue({
+      data: { session: { access_token: 'native-access', refresh_token: 'native-refresh' } },
+      error: null,
+    })
     const openAuthBrowser = vi.fn().mockResolvedValue(true)
     const closeAuthBrowser = vi.fn().mockResolvedValue(undefined)
 
@@ -85,11 +88,17 @@ describe('store Google OAuth actions', () => {
         auth: {
           signInWithOAuth,
           exchangeCodeForSession,
-          setSession: vi.fn(),
+          setSession: vi.fn().mockResolvedValue({ error: null }),
           getSession: vi.fn().mockResolvedValue({ data: { session: null } }),
           onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
         },
       },
+    }))
+
+    // The native sign-in uses the PKCE client, so the same auth calls are mocked there.
+    vi.doMock('../src/lib/nativeOAuthClient', () => ({
+      nativeOAuthClient: () => ({ auth: { signInWithOAuth, exchangeCodeForSession } }),
+      clearNativeOAuthStorage: vi.fn(),
     }))
 
     vi.doMock('../src/lib/native', () => ({
@@ -133,14 +142,34 @@ describe('Google OAuth wiring pins', () => {
     expect(gate).toBeLessThan(call)
   })
 
-  it('registers Android deep-link intent filter and PKCE flow', () => {
+  it('registers Android deep-link intent filter and the native PKCE client', () => {
     const manifest = source('../android/app/src/main/AndroidManifest.xml')
     const supabaseSrc = source('../src/lib/supabase.ts')
+    const nativeSrc = source('../src/lib/nativeOAuthClient.ts')
     const appSrc = source('../src/App.tsx')
     expect(manifest).toContain('android:scheme="app.yatraflow.mobile"')
     expect(manifest).toContain('android:host="auth"')
     expect(manifest).toContain('android:pathPrefix="/callback"')
-    expect(supabaseSrc).toContain("flowType: 'pkce'")
+    expect(supabaseSrc).not.toContain('flowType')
+    expect(nativeSrc).toContain("flowType: 'pkce'")
     expect(appSrc).toContain('registerOAuthDeepLink(')
+  })
+})
+
+describe('PKCE stays on the native Google sign-in only', () => {
+  const read = (p: string) => readFileSync(p, 'utf8').replace(/\r\n/g, '\n')
+  it('keeps the main client on the default flow', () => {
+    expect(read('src/lib/supabase.ts')).not.toMatch(/flowType/)
+  })
+  it('uses PKCE in the native client', () => {
+    expect(read('src/lib/nativeOAuthClient.ts')).toMatch(/flowType: 'pkce'/)
+  })
+  it('never takes tokens straight from the deep link', () => {
+    const store = read('src/store/store.ts')
+    const start = store.indexOf('export async function completeNativeOAuthCallback')
+    const body = store.slice(start, store.indexOf('\nexport ', start + 10))
+    expect(start).toBeGreaterThan(-1)
+    expect(body).not.toMatch(/parsed\.accessToken|parsed\.refreshToken/)
+    expect(body).toMatch(/nativeOAuthClient\(\)\.auth\.exchangeCodeForSession/)
   })
 })

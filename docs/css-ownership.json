@@ -828,7 +828,11 @@
         "cpv-cta",
         "cpv-login",
         "cpv-kicker",
-        "cpv-state"
+        "cpv-state",
+        "privacy-page",
+        "privacy-article",
+        "privacy-table-wrap",
+        "privacy-table"
       ],
       "configClasses": [],
       "variables": []

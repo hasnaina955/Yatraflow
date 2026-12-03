@@ -228,6 +228,14 @@
       "destination": "/faq/index.html"
     },
     {
+      "source": "/privacy",
+      "destination": "/privacy/index.html"
+    },
+    {
+      "source": "/privacy/",
+      "destination": "/privacy/index.html"
+    },
+    {
       "source": "/how-it-works",
       "destination": "/how-it-works/index.html"
     },

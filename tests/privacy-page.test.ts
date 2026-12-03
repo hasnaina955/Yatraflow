@@ -1,0 +1,74 @@
+// ============ The privacy policy page (/privacy) ============
+// Source pins for the public policy: its route, its words, the links that reach it,
+// and its place in the prerender list and the sitemap. The words live in
+// src/lib/privacyContent.ts, so the text checks read that file with the page.
+import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { pageMeta } from '../src/lib/pageTitle'
+
+const read = (rel: string) => readFileSync(new URL('../' + rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
+
+const app = read('src/App.tsx')
+const page = read('src/pages/PrivacyPage.tsx') + read('src/lib/privacyContent.ts')
+const auth = read('src/pages/Auth.tsx')
+
+describe('the /privacy route', () => {
+  it('is answered before the signed-in switch, beside the DMCA page', () => {
+    expect(app).toContain("parts[0] === 'privacy'")
+    expect(app).toContain('<PrivacyPage />')
+  })
+
+  it('is in the route table and served by a rewrite', () => {
+    expect(read('src/lib/routeTable.ts')).toContain("'/privacy',")
+    expect(read('vercel.json')).toContain('"/privacy/index.html"')
+  })
+
+  it('paints at once as static copy, with no loader', () => {
+    expect(app).toContain("'updates', 'privacy'])")
+  })
+
+  it('has its own title and a meta description', () => {
+    const meta = pageMeta(['privacy'])
+    expect(meta.title).toBe('Privacy Policy · YatraFlow')
+    expect(meta.description).toBeTruthy()
+  })
+})
+
+describe('the policy text', () => {
+  it('carries the contact address, the date and the Google limited-use line', () => {
+    expect(page).toContain('privacy@yatraflow.in')
+    expect(page).toContain('Last updated: 3 December 2026')
+    expect(page).toContain('Limited Use')
+  })
+
+  it('makes the contact address a mailto link', () => {
+    expect(page).toContain('mailto:')
+  })
+
+  it('opens the Google policy in a new tab without an opener', () => {
+    expect(page).toContain('target="_blank"')
+    expect(page).toContain('rel="noopener noreferrer"')
+  })
+
+  it('keeps the wide table inside its own scrolling box', () => {
+    const css = read('src/styles/pages/content-pages.css')
+    expect(css).toContain('.privacy-table-wrap')
+    expect(css).toContain('overflow-x: auto')
+  })
+})
+
+describe('the ways to the page', () => {
+  it('links from the public footer', () => {
+    expect(app).toContain("{...appLink('/privacy')}>Privacy Policy</a>")
+  })
+
+  it('links from the sign-up form, under its consent line', () => {
+    expect(auth).toContain('By continuing, you agree to our')
+    expect(auth).toContain("{...appLink('/privacy')}>Privacy Policy</a>")
+  })
+
+  it('is in the prerender list and the sitemap', () => {
+    expect(read('src/prerender/static-pages.tsx')).toContain("slug: 'privacy'")
+    expect(read('api/_sitemap.js')).toContain('/privacy`)}')
+  })
+})

@@ -89,6 +89,7 @@ const CreatorHubPage = lazy(() => import('./pages/CreatorHubPage').then(m => ({ 
 const AdminPage = lazy(() => import('./pages/AdminPage').then(m => ({ default: m.AdminPage })))
 const ClaimProfilePage = lazy(() => import('./pages/ClaimProfilePage').then(m => ({ default: m.ClaimProfilePage })))
 const DMCAPage = lazy(() => import('./pages/DMCAPage').then(m => ({ default: m.DMCAPage })))
+const PrivacyPage = lazy(() => import('./pages/PrivacyPage').then(m => ({ default: m.PrivacyPage })))
 const FaqPage = lazy(() => import('./pages/FaqPage').then(m => ({ default: m.FaqPage })))
 const UpdatesPage = lazy(() => import('./pages/UpdatesPage').then(m => ({ default: m.UpdatesPage })))
 const HowItWorksPage = lazy(() => import('./pages/HowItWorksPage').then(m => ({ default: m.HowItWorksPage })))
@@ -152,9 +153,9 @@ const GUEST_ROUTE_SEGMENTS = new Set(['pub', 'creator', 'explore', 'creators', '
 
 /** Routes that are static copy: they read no store data, so they paint before
  *  the hydrate settles instead of showing the loading block. The build prerenders
- *  all five of them (scripts/prerender-static-pages.mjs), so the loader must not
+ *  all six of them (scripts/prerender-static-pages.mjs), so the loader must not
  *  replace their text after boot. */
-const STATIC_COPY_SEGMENTS = new Set(['faq', 'how-it-works', 'about', 'for-creators', 'updates'])
+const STATIC_COPY_SEGMENTS = new Set(['faq', 'how-it-works', 'about', 'for-creators', 'updates', 'privacy'])
 
 /** Whether the profile lookup takes the page from the route. A failed lookup takes it on the
  *  bare route too, so its Try again is never hidden behind the landing. A reading lookup does
@@ -781,6 +782,9 @@ export default function App() {
     // A policy page answers for signed-out visitors too, so it sits pre-switch
     // beside share/join/invite rather than inside the signed-in switch.
     page = <Suspense fallback={lazyRouteFallback}><DMCAPage /></Suspense>
+  } else if (parts[0] === 'privacy') {
+    // The privacy policy answers for signed-out visitors too, so it sits pre-switch.
+    page = <Suspense fallback={lazyRouteFallback}><PrivacyPage /></Suspense>
   } else if (parts[0] === 'about') {
     // The story page is marketing copy for a visitor who has not signed up, so
     // it sits beside dmca, pre-switch, and answers for both audiences.
@@ -1164,6 +1168,7 @@ export default function App() {
                 <h2 className="footer-group-title">Company</h2>
                 <ul className="footer-group-list">
                   <li><a className="footer-link" {...appLink('/about')}>About YatraFlow</a></li>
+                  <li><a className="footer-link" {...appLink('/privacy')}>Privacy Policy</a></li>
                 </ul>
               </div>
             </nav>

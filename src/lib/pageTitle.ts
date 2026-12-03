@@ -16,6 +16,7 @@
 import { FAQ_DESCRIPTION, FAQ_TITLE } from './faqContent'
 import { UPDATES_DESCRIPTION, UPDATES_TITLE } from './updatesContent'
 import { BRAND_LINE_MAIN, BRAND_LINE_SUPPORT, HOW_IT_WORKS_DESCRIPTION, HOW_IT_WORKS_TITLE } from './howItWorksContent'
+import { PRIVACY_DESCRIPTION, PRIVACY_TITLE } from './privacyContent'
 
 export const SITE = 'YatraFlow'
 
@@ -40,6 +41,7 @@ const STATIC: Record<string, string> = {
   faq: FAQ_TITLE,
   updates: UPDATES_TITLE,
   'how-it-works': HOW_IT_WORKS_TITLE,
+  privacy: PRIVACY_TITLE,
 }
 
 /** The site description that index.html ships. The prerendered home page
@@ -72,6 +74,7 @@ const DESCRIPTIONS: Record<string, string> = {
   'for-creators': FOR_CREATORS_DESCRIPTION,
   explore: EXPLORE_DESCRIPTION,
   creators: CREATORS_DESCRIPTION,
+  privacy: PRIVACY_DESCRIPTION,
 }
 
 /** The app's own pages: a signed-in account's screens, and the share, invite and

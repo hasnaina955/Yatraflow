@@ -12,6 +12,7 @@ import { authNext, isInviteNext } from '../lib/authNext'
 import { isNative } from '../lib/native'
 import { readWebOAuthError } from '../lib/oauthCallback'
 import { creatorClaimEmailRedirect } from '../lib/routes'
+import { appLink } from '../lib/appLink'
 import { passwordMeter } from '../lib/passwordMeter'
 import { MISSING_BACKEND_MESSAGE } from '../lib/authErrors'
 import { calcPrefillForAuth, calcPrefillBannerText, calcPrefillEmailRedirect, buildCalcPrefillPath } from '../lib/calcPrefill'
@@ -365,6 +366,10 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
                 <span aria-hidden={mode !== 'signup'} className="auth-signup-copy">{saving ? 'Creating account…' : 'Create account'}</span>
               </span>
             </button>
+            <p className="hint-text">
+                By continuing, you agree to our{' '}
+                <a className="text-link" {...appLink('/privacy')}>Privacy Policy</a>.
+            </p>
             <div className="auth-reset-clip" inert={mode !== 'login'} aria-hidden={mode !== 'login'}>
               <p className="hint-text auth-reset-help">
                 Forgot your password? Resets aren’t self-serve yet.{' '}

@@ -19,7 +19,7 @@ export const PRIVACY_POLICY: readonly PolicyBlock[] = [
   { kind: 'p', lines: ['Last updated: 3 December 2026'] },
   { kind: 'p', lines: ['This policy explains what personal data YatraFlow collects and why. It also explains who receives your data and how you control it. We wrote it in plain words. If something is not clear, email us at privacy@yatraflow.in.'] },
   { kind: 'h2', text: 'Who we are' },
-  { kind: 'p', lines: ['YatraFlow (www.yatraflow.in and the YatraFlow Android app) is a trip-planning service for India. Hasnain Ali runs YatraFlow as an individual founder based in Kolkata, West Bengal, India. YatraFlow is not a registered company yet. Under India\'s Digital Personal Data Protection Act, 2023 (DPDP Act), Hasnain Ali is the Data Fiduciary for your personal data.'] },
+  { kind: 'p', lines: ['YatraFlow (www.yatraflow.in and the YatraFlow Android app) is a trip-planning service for India. It is run by its co-founders, Hasnain Ali and Shabtab Qaiser, based in Kolkata, West Bengal, India. YatraFlow is not a registered company yet. Under India\'s Digital Personal Data Protection Act, 2023 (DPDP Act), the founders are the Data Fiduciary for your personal data.'] },
   { kind: 'p', lines: ['Privacy and grievance contact: Hasnain Ali, privacy@yatraflow.in'] },
   { kind: 'h2', text: 'The short version' },
   { kind: 'ul', items: [
@@ -123,7 +123,7 @@ export const PRIVACY_POLICY: readonly PolicyBlock[] = [
   { kind: 'p', lines: ['When we change this policy, we update the date at the top. If a change is important, we tell you in the app or by email before it starts.'] },
   { kind: 'h2', text: 'Contact' },
   { kind: 'p', lines: [
-    'Hasnain Ali, YatraFlow (individual founder; privacy and grievance contact)',
+    'Hasnain Ali, co-founder, YatraFlow (privacy and grievance contact)',
     'Kolkata, West Bengal, India',
     'Email: privacy@yatraflow.in',
   ] },

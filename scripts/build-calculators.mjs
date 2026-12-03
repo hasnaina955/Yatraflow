@@ -459,10 +459,9 @@ ${options}
   }).join('')
   const directLinks = QUIZ_CALCULATORS.map((c) => `<li><a href="${c.route}">${esc(c.name)}</a></li>`).join('\n          ')
   return `    <section class="quiz" data-quiz hidden>
-      <div class="quiz-step" data-step="intro">
-        <p class="quiz-intro" tabindex="-1" data-step-heading>Find a trip cost calculator for the trip you want. Free, no signup.</p>
+      <div class="quiz-step" data-quiz-intro>
+        <p class="quiz-intro">Find a trip cost calculator for the trip you want. Free, no signup.</p>
         <div class="quiz-nav">
-          <button type="button" class="quiz-btn" data-quiz-start>Start</button>
           <button type="button" class="quiz-link" aria-expanded="false" aria-controls="quiz-direct" data-quiz-direct>I know where I'm going</button>
         </div>
         <ul class="quiz-direct" id="quiz-direct" hidden>

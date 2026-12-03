@@ -9,6 +9,7 @@ const root = document.querySelector('[data-quiz]')
 if (root) {
   const byKey = Object.fromEntries(QUIZ_CALCULATORS.map((calc) => [calc.key, calc]))
   const steps = Object.fromEntries([...root.querySelectorAll('[data-step]')].map((el) => [el.dataset.step, el]))
+  const intro = root.querySelector('[data-quiz-intro]')
   const radios = [...root.querySelectorAll('input[type="radio"][data-question]')]
   const answers = QUIZ_QUESTIONS.map(() => null)
   const directToggle = root.querySelector('[data-quiz-direct]')
@@ -16,9 +17,11 @@ if (root) {
   const live = root.querySelector('[data-quiz-live]')
 
   // Shows one step, then moves focus to its heading. The step is un-hidden before
-  // focus() runs, because focus() does nothing on a hidden element.
+  // focus() runs, because focus() does nothing on a hidden element. The intro sits
+  // beside question 1 only, so later steps keep the focused quiz presentation.
   function show(name, focus = true) {
     for (const [key, el] of Object.entries(steps)) el.hidden = key !== name
+    intro.hidden = name !== '0'
     if (focus) steps[name].querySelector('[data-step-heading]').focus()
   }
 
@@ -48,8 +51,6 @@ if (root) {
     live.textContent = `Estimate your trip cost with the ${top.name}.`
   }
 
-  root.querySelector('[data-quiz-start]').addEventListener('click', () => show('0'))
-
   directToggle.addEventListener('click', () => {
     const opening = directList.hidden
     directList.hidden = !opening
@@ -78,17 +79,17 @@ if (root) {
 
   root.querySelector('[data-quiz-reset]').addEventListener('click', () => {
     clearAnswers()
-    show('intro')
+    show('0')
   })
 
   // The section ships hidden, so a page without this script shows only the calculator list.
   root.hidden = false
   clearAnswers()
-  show('intro', false)
+  show('0', false)
 
   // Clear on page close too. A back-forward cache restore would otherwise bring the old state back.
   window.addEventListener('pagehide', () => {
     clearAnswers()
-    show('intro', false)
+    show('0', false)
   })
 }

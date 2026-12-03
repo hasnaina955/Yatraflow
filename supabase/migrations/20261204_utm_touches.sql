@@ -1,0 +1,77 @@
+create table if not exists public.utm_touches (
+  id uuid primary key default gen_random_uuid(), created_at timestamptz not null default now(),
+  anon_id uuid not null, landing_path text not null check (length(landing_path) between 1 and 300 and landing_path like '/%' and landing_path !~ '[?#]'),
+  referrer_host text check (referrer_host is null or (length(referrer_host) between 1 and 100 and referrer_host ~ '^[a-z0-9.:-]+$')),
+  utm_source text check (utm_source is null or length(utm_source) between 1 and 100),
+  utm_medium text check (utm_medium is null or length(utm_medium) between 1 and 100),
+  utm_campaign text check (utm_campaign is null or length(utm_campaign) between 1 and 100),
+  utm_content text check (utm_content is null or length(utm_content) between 1 and 100),
+  utm_term text check (utm_term is null or length(utm_term) between 1 and 100),
+  is_first_touch boolean not null,
+  check (coalesce(utm_source, utm_medium, utm_campaign, utm_content, utm_term) is not null)
+);
+create index if not exists utm_touches_anon_time_idx on public.utm_touches (anon_id, created_at);
+alter table public.utm_touches enable row level security;
+revoke all on public.utm_touches from public, anon, authenticated;
+
+create table if not exists public.profile_attribution (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  anon_id uuid not null,
+  utm_source text check (utm_source is null or length(utm_source) between 1 and 100),
+  utm_campaign text check (utm_campaign is null or length(utm_campaign) between 1 and 100),
+  utm_content text check (utm_content is null or length(utm_content) between 1 and 100),
+  created_at timestamptz not null default now()
+);
+alter table public.profile_attribution enable row level security;
+revoke all on public.profile_attribution from public, anon, authenticated;
+grant select on public.profile_attribution to authenticated;
+drop policy if exists profile_attribution_owner_read on public.profile_attribution;
+create policy profile_attribution_owner_read on public.profile_attribution for select to authenticated using (user_id = auth.uid());
+
+drop function if exists public.record_utm_touch(uuid,text,text,text,text,text,text,text,boolean);
+create function public.record_utm_touch(p_anon_id uuid, p_landing_path text, p_referrer_host text, p_source text, p_medium text, p_campaign text, p_content text, p_term text, p_first boolean)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  v_path text := nullif(btrim(split_part(split_part(p_landing_path, '?', 1), '#', 1)), '');
+  v_host text := lower(nullif(btrim(p_referrer_host), ''));
+  v_source text := nullif(btrim(p_source), ''); v_medium text := nullif(btrim(p_medium), '');
+  v_campaign text := nullif(btrim(p_campaign), ''); v_content text := nullif(btrim(p_content), ''); v_term text := nullif(btrim(p_term), '');
+begin
+  if p_anon_id is null or p_first is null or v_path is null or length(v_path) > 300 or v_path not like '/%' or v_path ~ '[[:cntrl:]]'
+    or (v_host is not null and (length(v_host) > 100 or v_host !~ '^[a-z0-9.:-]+$'))
+    or coalesce(v_source, v_medium, v_campaign, v_content, v_term) is null
+    or length(coalesce(v_source, '')) > 100 or length(coalesce(v_medium, '')) > 100
+    or length(coalesce(v_campaign, '')) > 100 or length(coalesce(v_content, '')) > 100 or length(coalesce(v_term, '')) > 100 then return; end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_anon_id::text, 0));
+  if (select count(*) from public.utm_touches where anon_id = p_anon_id and created_at >= now() - interval '1 hour') >= 20 then return; end if;
+  insert into public.utm_touches (anon_id, landing_path, referrer_host, utm_source, utm_medium, utm_campaign, utm_content, utm_term, is_first_touch)
+  values (p_anon_id, v_path, v_host, v_source, v_medium, v_campaign, v_content, v_term, p_first);
+end $$;
+revoke all on function public.record_utm_touch(uuid,text,text,text,text,text,text,text,boolean) from public, anon, authenticated;
+grant execute on function public.record_utm_touch(uuid,text,text,text,text,text,text,text,boolean) to anon, authenticated;
+
+drop function if exists public.claim_first_touch(uuid,text,text,text);
+create function public.claim_first_touch(p_anon_id uuid, p_source text, p_campaign text, p_content text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare v_user uuid := auth.uid(); v_source text := nullif(btrim(p_source), ''); v_campaign text := nullif(btrim(p_campaign), ''); v_content text := nullif(btrim(p_content), '');
+begin
+  if v_user is null or p_anon_id is null or length(coalesce(v_source, '')) > 100 or length(coalesce(v_campaign, '')) > 100 or length(coalesce(v_content, '')) > 100 then return; end if;
+  insert into public.profile_attribution (user_id, anon_id, utm_source, utm_campaign, utm_content) values (v_user, p_anon_id, v_source, v_campaign, v_content) on conflict (user_id) do nothing;
+end $$;
+revoke all on function public.claim_first_touch(uuid,text,text,text) from public, anon, authenticated;
+grant execute on function public.claim_first_touch(uuid,text,text,text) to authenticated;
+
+drop function if exists public.admin_utm_report(timestamptz,timestamptz);
+create function public.admin_utm_report(p_from timestamptz, p_to timestamptz)
+returns table (utm_source text, utm_campaign text, utm_content text, visits bigint, unique_visitors bigint, signups bigint)
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not coalesce(public.is_admin(), false) then raise exception 'Admin access required'; end if;
+  return query
+    with touches as (select t.utm_source, t.utm_campaign, t.utm_content, count(*) visits, count(distinct t.anon_id) unique_visitors from public.utm_touches t where t.created_at >= p_from and t.created_at < p_to group by 1,2,3),
+    profiles as (select a.utm_source, a.utm_campaign, a.utm_content, count(*) signups from public.profile_attribution a where a.created_at >= p_from and a.created_at < p_to group by 1,2,3)
+    select coalesce(t.utm_source, p.utm_source), coalesce(t.utm_campaign, p.utm_campaign), coalesce(t.utm_content, p.utm_content), coalesce(t.visits, 0), coalesce(t.unique_visitors, 0), coalesce(p.signups, 0)
+    from touches t full join profiles p on coalesce(t.utm_source, '') = coalesce(p.utm_source, '') and coalesce(t.utm_campaign, '') = coalesce(p.utm_campaign, '') and coalesce(t.utm_content, '') = coalesce(p.utm_content, '');
+end $$;
+revoke all on function public.admin_utm_report(timestamptz,timestamptz) from public, anon, authenticated;
+grant execute on function public.admin_utm_report(timestamptz,timestamptz) to authenticated;

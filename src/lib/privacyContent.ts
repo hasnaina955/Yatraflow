@@ -60,6 +60,7 @@ export const PRIVACY_POLICY: readonly PolicyBlock[] = [
     '**Product events.** We record steps in the trip-creation flow to find where the app is hard to use. Each event stores the step name, a session ID, and your account ID and trip ID when you are signed in. The other details are only counts, fixed choices and yes/no values. Events never contain names, destinations, budgets or phone numbers.',
     '**Itinerary views.** We count views and sales of published itineraries, and the type of source that sent the visit. These records do not include who viewed. Creators see these totals for their own itineraries.',
     '**Website analytics.** We use Vercel Web Analytics to count page visits. Before we send a page address, we remove the private parts of snapshot and claim links.',
+    '**Campaign links.** Some of our links carry campaign tags (utm tags), for example the name of the site that shared the link. When you open such a link, we store the tags, the page path and the name of the site that sent you. We link them to a random ID that we keep in your browser storage. We do not use cookies for this, and we do not store your IP address or device details. If you sign up, we link the first campaign tags to your account.',
   ] },
   { kind: 'h3', text: 'Your location' },
   { kind: 'p', lines: ['If you tap "locate me", we ask for your device location one time. We use it to show where you are on the map or to fill a start point. We do not track your location in the background.'] },

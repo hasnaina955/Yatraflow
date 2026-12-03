@@ -16,10 +16,11 @@ import { HowItWorksPage } from '../pages/HowItWorksPage'
 import { LandingPage } from '../pages/Landing'
 import { CreatorsIntro, ExploreIntro } from '../pages/ListingIntros'
 import { UpdatesPage } from '../pages/UpdatesPage'
+import { PrivacyPage } from '../pages/PrivacyPage'
 import { faqJsonLd } from '../lib/faqContent'
 import { pageMeta, SITE_DESCRIPTION } from '../lib/pageTitle'
 
-export type StaticPageSlug = 'faq' | 'how-it-works' | 'about' | 'for-creators' | 'updates' | 'explore' | 'creators'
+export type StaticPageSlug = 'faq' | 'how-it-works' | 'about' | 'for-creators' | 'updates' | 'explore' | 'creators' | 'privacy'
 
 export interface StaticPage {
   /** The route without a trailing slash. `/faq` is written to dist/faq/index.html. */
@@ -55,6 +56,8 @@ export const STATIC_PAGES: readonly StaticPage[] = [
   // the bare shell, which gave a crawler no heading and the home page's description.
   { slug: 'explore', component: ExploreIntro, ...metaFor('explore'), siteCard: true },
   { slug: 'creators', component: CreatorsIntro, ...metaFor('creators'), siteCard: true },
+  // The privacy policy has no card of its own, so it uses the site card.
+  { slug: 'privacy', component: PrivacyPage, ...metaFor('privacy'), siteCard: true },
 ]
 
 /** The home page, as the build prerenders it into dist/index.html. The driver

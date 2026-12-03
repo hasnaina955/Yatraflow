@@ -193,7 +193,7 @@ export function LandingPage({ onNavigate }: { onNavigate: (r: string) => void })
       </section>
 
       <p className="small muted" style={{ textAlign: 'center', paddingBottom: 24 }}>
-        © {new Date().getFullYear()} YatraFlow · <a className="text-link" {...appLink('/about')}>About</a> · <a className="text-link" {...appLink('/dmca')}>Copyright and DMCA</a>
+        © {new Date().getFullYear()} YatraFlow · <a className="text-link" {...appLink('/about')}>About</a> · <a className="text-link" {...appLink('/dmca')}>Copyright and DMCA</a> · <a className="text-link" {...appLink('/privacy')}>Privacy Policy</a>
       </p>
       </div>
     </div>

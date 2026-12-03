@@ -44,6 +44,7 @@ export const ROUTE_TABLE: readonly string[] = [
   '/faq',
   '/how-it-works',
   '/about',
+  '/privacy',
 ]
 
 /** The first segment of each table entry, once each: the set the router's

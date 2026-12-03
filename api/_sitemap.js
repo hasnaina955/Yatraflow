@@ -137,6 +137,8 @@ function renderSitemap(rows, creators, origin) {
     `  <url>\n    <loc>${escapeXml(`${origin}/updates`)}</loc>\n  </url>`,
     `  <url>\n    <loc>${escapeXml(`${origin}/how-it-works`)}</loc>\n  </url>`,
     `  <url>\n    <loc>${escapeXml(`${origin}/for-creators`)}</loc>\n  </url>`,
+    // The privacy policy: plain copy, prerendered like the copy pages.
+    `  <url>\n    <loc>${escapeXml(`${origin}/privacy`)}</loc>\n  </url>`,
     // The two listing pages. Each is prerendered with its own title, description,
     // canonical and an intro with plain links; the live list loads after boot.
     `  <url>\n    <loc>${escapeXml(`${origin}/explore`)}</loc>\n  </url>`,

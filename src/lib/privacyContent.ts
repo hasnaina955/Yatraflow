@@ -1,0 +1,133 @@
+// The privacy policy text, word for word, from the approved copy dated 3 December 2026.
+// Each block is a heading, a paragraph, a list or the one table.
+// PrivacyPage.tsx lays them out. Keep the words as approved.
+
+export type PolicyBlock =
+  | { kind: 'h2' | 'h3'; text: string }
+  | { kind: 'p'; lines: readonly string[] }
+  | { kind: 'ul'; items: readonly string[] }
+  | { kind: 'table'; head: readonly string[]; rows: readonly (readonly string[])[] }
+
+/** The browser-tab title of /privacy. */
+export const PRIVACY_TITLE = 'Privacy Policy · YatraFlow'
+/** The meta description of /privacy. */
+export const PRIVACY_DESCRIPTION = 'How YatraFlow handles your personal data, who else receives it, and how to contact us about it.'
+
+/** The page h1. PageHeader renders it. */
+export const PRIVACY_HEADING = 'Privacy Policy'
+/** The date line under the h1. */
+export const PRIVACY_UPDATED = 'Last updated: 3 December 2026'
+
+/** The policy body under the header, in reading order. */
+export const PRIVACY_POLICY: readonly PolicyBlock[] = [
+  { kind: 'p', lines: ['This policy explains what personal data YatraFlow collects and why. It also explains who receives your data and how you control it. We wrote it in plain words. If something is not clear, email us at privacy@yatraflow.in.'] },
+  { kind: 'h2', text: 'Who we are' },
+  { kind: 'p', lines: ['YatraFlow (www.yatraflow.in and the YatraFlow Android app) is a trip-planning service for India. It is run by its co-founders, Hasnain Ali and Shabtab Qaiser, based in Kolkata, West Bengal, India. YatraFlow is not a registered company yet. Under India\'s Digital Personal Data Protection Act, 2023 (DPDP Act), the founders are the Data Fiduciary for your personal data.'] },
+  { kind: 'p', lines: ['Privacy and grievance contact: Hasnain Ali, privacy@yatraflow.in'] },
+  { kind: 'h2', text: 'The short version' },
+  { kind: 'ul', items: [
+    'We collect what we need to run your account and plan your trips. Nothing more.',
+    'We do not sell your data. We do not show ads. We do not use ad networks or ad cookies.',
+    'Your trips are private unless you share them or publish them.',
+    'You can ask us to show, correct, complete or delete your data at any time.',
+  ] },
+  { kind: 'h2', text: 'Why we process your data' },
+  { kind: 'p', lines: ['We process your personal data with your consent, which you give when you create an account and use YatraFlow. We also process data that you choose to give us to use a feature, and data that Indian law requires us to keep or share.'] },
+  { kind: 'h2', text: 'What we collect and why' },
+  { kind: 'h3', text: 'Your account' },
+  { kind: 'ul', items: [
+    '**Email address and password.** You use these to sign in. Our authentication provider (Supabase) stores your password in hashed form. We cannot read it.',
+    '**Name and profile picture.** We show these to people you plan trips with. If you become a creator, we also show them on your creator page.',
+    '**Optional profile details.** You can add your home city, languages, travel styles and planning notes. We use them to suggest better plans.',
+    '**Creator profile.** If you become a creator, we collect your bio and social links. We show them publicly on your creator page.',
+  ] },
+  { kind: 'h3', text: 'Your age' },
+  { kind: 'p', lines: ['YatraFlow is for people aged 18 and over. When you sign up, we ask you to confirm your age. We check your date of birth in your browser. We never store your date of birth.'] },
+  { kind: 'h3', text: 'Your trips' },
+  { kind: 'p', lines: ['We keep trip data so that you and your group can plan trips together.'] },
+  { kind: 'ul', items: [
+    '**Trip details.** Destinations, dates, start location and its coordinates, days and stops, transport, vehicle details, budget, expenses, visibility and invite code.',
+    '**Trip members.** The members of each trip and their roles.',
+    '**Activity on shared trips.** Changes, suggestions, votes and comments, with the member who made them. Other members of that trip can see them.',
+    '**Notifications and crew preferences.** Your trip notifications and the interests you choose for your crew.',
+    '**Your planning preferences.** A short log of your choices, so the planner can learn what you like. It stays on your device. When you are signed in, we also keep one copy in your account.',
+  ] },
+  { kind: 'h3', text: 'Purchases' },
+  { kind: 'p', lines: ['We keep order records to unlock paid itineraries, handle refunds and give you access to what you bought.'] },
+  { kind: 'p', lines: ['When you unlock a paid itinerary, we store the itinerary, the amount in INR, the status, any refunded amount and the order dates. We also store the Razorpay order and payment references, and a record of the itineraries you can open. Razorpay collects and processes your card, UPI or bank details. Those details never reach YatraFlow.'] },
+  { kind: 'h3', text: 'How you use YatraFlow' },
+  { kind: 'ul', items: [
+    '**Product events.** We record steps in the trip-creation flow to find where the app is hard to use. Each event stores the step name, a session ID, and your account ID and trip ID when you are signed in. The other details are only counts, fixed choices and yes/no values. Events never contain names, destinations, budgets or phone numbers.',
+    '**Itinerary views.** We count views and sales of published itineraries, and the type of source that sent the visit. These records do not include who viewed. Creators see these totals for their own itineraries.',
+    '**Website analytics.** We use Vercel Web Analytics to count page visits. Before we send a page address, we remove the private parts of snapshot and claim links.',
+  ] },
+  { kind: 'h3', text: 'Your location' },
+  { kind: 'p', lines: ['If you tap "locate me", we ask for your device location one time. We use it to show where you are on the map or to fill a start point. We do not track your location in the background.'] },
+  { kind: 'h2', text: 'Sign in with Google' },
+  { kind: 'p', lines: ['"Continue with Google" is available on the website. The Android app uses email login.'] },
+  { kind: 'p', lines: ['When you choose it, we ask Google only for basic sign-in access (openid, email and profile). Google shares your name, email address and profile picture with us through Supabase. We do not get your Google password. We do not get access to your Gmail, Drive, contacts or any other Google data.'] },
+  { kind: 'p', lines: ['We use this data only to create your YatraFlow account and sign you in. We store it with your account in Supabase. We show your name and picture only to the members of your trips, and on your creator page if you publish one. We do not sell this data, use it for ads, or use it to train AI models.'] },
+  { kind: 'p', lines: ['We keep this data while your account is open. You can remove YatraFlow\'s access at any time in your Google Account settings. To delete the data from YatraFlow, ask us to delete your account (see "Your rights").'] },
+  { kind: 'p', lines: ['YatraFlow\'s use and transfer to any other app of information received from Google APIs will adhere to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements.'] },
+  { kind: 'h2', text: 'Who else gets data' },
+  { kind: 'p', lines: ['We use these services to run YatraFlow. Each one gets only what it needs. Some of these services work worldwide, so your data can be processed outside India.'] },
+  { kind: 'table', head: ['Service', 'What it does', 'What it gets'], rows: [
+    ['Supabase', 'Accounts, sign-in and database', 'Your account, trips, orders and the records above'],
+    ['Vercel', 'Hosts the website and app server; web analytics', 'Your IP address and browser details when you visit; page visit counts'],
+    ['Razorpay', 'Payments in INR', 'Payment details you enter, the order amount and reference'],
+    ['Google', 'Sign-in (if you choose it); places and routes (when enabled)', 'Sign-in: see above. Places and routes: the search text or map area and route points'],
+    ['OpenStreetMap services (Nominatim, Overpass) and Photon (Komoot)', 'Place search and map data', 'The search text or map area'],
+    ['OSRM', 'Driving routes', 'Route points'],
+    ['Open-Meteo', 'Weather and place lookup', 'Coordinates and dates, or the search text'],
+    ['Mappls (MapmyIndia)', 'Places and opening hours in India', 'The place being looked up'],
+    ['Wikipedia', 'Place descriptions', 'The place name'],
+    ['OpenFreeMap and AWS (terrain tiles)', 'Map images', 'The map area on your screen'],
+  ] },
+  { kind: 'p', lines: ['Your device calls the map and place services directly. They receive what you search for, the map area you look at, and normal network details such as your IP address. They do not receive your name, email or account.'] },
+  { kind: 'p', lines: ['Razorpay processes payments under its own privacy policy.'] },
+  { kind: 'p', lines: ['If you connect your own AI provider in your profile, your device sends your questions and the trip details you ask about straight to that provider. They do not pass through YatraFlow\'s servers. Your key stays on your device. That provider\'s own privacy policy applies.'] },
+  { kind: 'p', lines: ['We share data with authorities only when Indian law requires it.'] },
+  { kind: 'h2', text: 'What other people can see' },
+  { kind: 'ul', items: [
+    '**Trip members** see the trip, its plan, its activity and the names and pictures of other members.',
+    '**Invite links** let anyone who has the link see a preview of the trip and join it.',
+    '**Public trips and published itineraries** are visible to anyone, including search engines, until you make them private or remove them.',
+    '**Snapshot links** carry a copy of the trip inside the link itself. Anyone with the link can open it. Share it only with people you trust.',
+    '**Creator pages** show your creator name, picture, bio, social links and published itineraries to anyone.',
+  ] },
+  { kind: 'h2', text: 'Storage on your device' },
+  { kind: 'p', lines: ['YatraFlow saves some data in your browser\'s local storage or in the app on your device. This includes your theme, time format, which days are open or closed, drafts and offline copies of trips. It also includes your planning preference log, your sign-in session and, if you add one, your AI provider settings. This data stays on your device. The one exception is your planning preference log: when you are signed in, a copy is also kept in your account. You can clear local data in your browser or app settings.'] },
+  { kind: 'p', lines: ['We do not use advertising cookies. Sign-in uses local storage to keep you signed in.'] },
+  { kind: 'h2', text: 'How long we keep data' },
+  { kind: 'ul', items: [
+    '**Account data and trips:** while your account is open.',
+    '**Deleted trips:** in your trash for 30 days, so you can restore them. A daily job then deletes them permanently.',
+    '**Purchase records:** while your account is open. Razorpay keeps its own record of each payment, as Indian law requires.',
+    '**Product events:** we do not delete these automatically yet.',
+    '**When you delete your account:** there is no delete button in the app yet, so email privacy@yatraflow.in. We delete your profile, the trips you own, your trip memberships, your activity on trips, your order records and your creator page. A trip you own is deleted for all its members too. Copies that other people already saved, such as snapshot links, are outside our control.',
+  ] },
+  { kind: 'h2', text: 'Your rights' },
+  { kind: 'p', lines: ['Under the DPDP Act, you can:'] },
+  { kind: 'ul', items: [
+    '**Access** a summary of the personal data we hold about you, what we do with it, and the services and other parties that received it.',
+    '**Correct, complete or update** your data. You can edit most of it yourself in your profile and trips.',
+    '**Delete** your account and personal data.',
+    '**Withdraw consent.** If you withdraw consent, we stop the processing that depends on it. You may not be able to use some features.',
+    '**Nominate** another person to use these rights for you if you die or cannot act.',
+    '**Make a complaint** (grievance) to Hasnain Ali at privacy@yatraflow.in.',
+  ] },
+  { kind: 'p', lines: ['To use any of these rights, email privacy@yatraflow.in from the email address of your account. We reply within 30 days. Please contact us first: the DPDP Act asks you to use our grievance process before you go to the Data Protection Board of India. If you are not satisfied with our reply, you can then complain to the Board.'] },
+  { kind: 'p', lines: ['To read this policy in Hindi or another language of the Eighth Schedule to the Constitution of India, email us and we will send you a translation.'] },
+  { kind: 'h2', text: 'Children' },
+  { kind: 'p', lines: ['YatraFlow is only for people aged 18 and over. It has no features for children. We do not knowingly collect data from anyone under 18. If you think a child has made an account, email us and we will delete it.'] },
+  { kind: 'h2', text: 'Security' },
+  { kind: 'p', lines: ['We use encrypted connections (HTTPS) for the website, the app and our servers. Database rules limit each account to its own data and the trips it is a member of. Supabase stores your password in hashed form. Payment details go straight to Razorpay and never reach YatraFlow. No system is perfectly secure. If a personal data breach affects your data, we will tell you and the Data Protection Board of India, as the law requires.'] },
+  { kind: 'h2', text: 'Changes to this policy' },
+  { kind: 'p', lines: ['When we change this policy, we update the date at the top. If a change is important, we tell you in the app or by email before it starts.'] },
+  { kind: 'h2', text: 'Contact' },
+  { kind: 'p', lines: [
+    'Hasnain Ali, co-founder, YatraFlow (privacy and grievance contact)',
+    'Kolkata, West Bengal, India',
+    'Email: privacy@yatraflow.in',
+  ] },
+]

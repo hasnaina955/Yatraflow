@@ -123,6 +123,7 @@ const OWN_HTML = new Set([
   '/faq', '/faq/', '/faq/index.html',
   '/how-it-works', '/how-it-works/', '/how-it-works/index.html',
   '/about', '/about/', '/about/index.html',
+  '/privacy', '/privacy/', '/privacy/index.html',
   '/for-creators', '/for-creators/', '/for-creators/index.html',
   '/updates', '/updates/', '/updates/index.html',
   '/explore', '/explore/', '/explore/index.html',

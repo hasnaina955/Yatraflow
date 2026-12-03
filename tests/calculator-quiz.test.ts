@@ -135,6 +135,11 @@ describe('calculator hub quiz markup', () => {
     expect(hub.match(/class="hub-card"/g)).toHaveLength(4)
   })
 
+  it('keeps the Open calculator label, so the script changes only its route', () => {
+    expect(hub).toContain('data-open-link>Open calculator</a>')
+    expect(read('../calculators/quiz.mjs')).toContain("querySelector('[data-open-link]').setAttribute('href', top.route)")
+  })
+
   it('has no form and no submit button, so no answer can reach the address bar', () => {
     expect(hub).not.toMatch(/<form[\s>]/)
     expect(hub).not.toContain('type="submit"')

@@ -41,7 +41,8 @@ if (root) {
     if (!score) return
     const top = byKey[score.result]
     setLink(steps.result.querySelector('[data-result-link]'), top)
-    setLink(steps.result.querySelector('[data-open-link]'), top)
+    // The open link keeps its "Open calculator" label. Only its route changes.
+    steps.result.querySelector('[data-open-link]').setAttribute('href', top.route)
     setLink(steps.result.querySelector('[data-runner-link]'), byKey[score.runnerUp])
     show('result')
     live.textContent = `Estimate your trip cost with the ${top.name}.`

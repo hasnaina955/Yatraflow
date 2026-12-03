@@ -12,7 +12,7 @@ export const QUIZ_CALCULATORS = [
   { key: 'ladakh', name: 'Ladakh bike trip cost calculator', route: '/ladakh-trip-cost-calculator/' },
 ]
 
-/** The three questions, in order. `points` is the spec's score table: what each
+/** The three questions, asked one after the other. `points` is the spec's score table: what each
  *  option adds to each calculator. One answer per question: 4 x 2 x 4 = 32 combinations. */
 export const QUIZ_QUESTIONS = [
   {

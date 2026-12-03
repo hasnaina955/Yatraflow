@@ -45,6 +45,12 @@ describe('the policy text', () => {
     expect(page).toContain('mailto:')
   })
 
+  it('carries the Google sentence, the Kolkata address and the Board', () => {
+    expect(page).toContain('to any other app')
+    expect(page).toContain('Kolkata, West Bengal')
+    expect(page).toContain('Data Protection Board of India')
+  })
+
   it('opens the Google policy in a new tab without an opener', () => {
     expect(page).toContain('target="_blank"')
     expect(page).toContain('rel="noopener noreferrer"')

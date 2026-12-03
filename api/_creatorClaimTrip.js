@@ -3,7 +3,7 @@
 // timestamp and origin fields. No member, publication or invite state crosses.
 import { isRecord } from './_creatorClaim.js'
 
-const modes = ['car', 'rental', 'motorcycle', 'train', 'bus', 'flight', 'taxi', 'mixed']
+const modes = ['car', 'rental', 'motorcycle', 'rented-motorcycle', 'train', 'bus', 'flight', 'taxi', 'mixed']
 const styles = ['relaxed', 'balanced', 'packed', 'adventure', 'luxury', 'budget', 'family', 'spiritual', 'food-focused', 'creator']
 const stayStyles = ['budget', 'comfort', 'luxury']
 

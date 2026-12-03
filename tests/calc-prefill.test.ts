@@ -11,6 +11,7 @@ import {
   readCalcPrefill, clearCalcPrefill, calcPrefillBannerText, calcPrefillTripName, calcPartyLimitText,
   calcDestHit, calcDestStop, calcDestNote, stageCalcDest,
   CALC_PIN_TIMEOUT_MS, withCalcPinTimeout, calcDestAction,
+  normaliseFields, buildCalcPrefillPath, calcPrefillEmailRedirect, canPreviewCalcSearch, calcAuthPath, calcPrefillForAuth, CALC_MILEAGE_BAND, CALC_FUEL_BAND, CALC_RENTAL_BAND, CALC_CAB_BAND,
   type CalcPrefill, type CalcDestOutcome, type CalcDestAction,
 } from '../src/lib/calcPrefill'
 import type { PlaceHit } from '../src/lib/providers/hits'
@@ -26,7 +27,9 @@ const CALC_QUERY = '?ref=calculator&calc=goa&dest=Goa&days=4&people=4&mode=train
 
 const row = (over: Partial<CalcPrefill> = {}): CalcPrefill => ({
   v: 1, at: NOW, calc: 'goa', dest: 'Goa', days: 4, people: 4, peopleOverLimit: null,
-  mode: 'train', stay: 'comfort', budget: 18500, ...over,
+  mode: 'train', arrivalMode: null, localMode: null, stay: 'comfort', budget: 18500,
+  rental: null, cabRate: null, mileage: null, fuelPrice: null, route: null, stops: null,
+  ...over,
 })
 
 /** A stand-in sessionStorage that survives for one test only. */
@@ -44,11 +47,44 @@ function installStorage() {
   return store
 }
 
+describe('calculator auth context', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('keeps validated fields in a new-tab auth URL and clears stale carriers', () => {
+    installStorage()
+    const current = prefillFromSearch(`${CALC_QUERY}&arrivalMode=train&localMode=scooty&rental=500`)
+    expect(current).not.toBeNull()
+    const href = calcAuthPath(current!, 'signup')
+    expect(href).toContain('next=%2Fnew')
+    expect(prefillFromSearch(href.split('?')[1])?.localMode).toBe('scooty')
+    expect(prefillFromSearch(href.split('?')[1])?.mode).toBe('train')
+    stashCalcPrefill(row({ at: Date.now(), calc: 'ladakh' }))
+    expect(calcPrefillForAuth(href.split('?')[1])?.calc).toBe('goa')
+    expect(readCalcPrefill()?.calc).toBe('goa')
+    expect(calcPrefillForAuth('?next=%2Fnew&ref=calculator&calc=unknown&dest=Goa')).toBeNull()
+    expect(readCalcPrefill()).toBeNull()
+  })
+})
+
+it('uses the calculator template fuel bands at the normalisation boundary', () => {
+  const template = readFileSync(new URL('../calculators/template.html', import.meta.url), 'utf8')
+  expect(template).toContain(`data-mileage-band="${CALC_MILEAGE_BAND.join(',')}"`)
+  expect(template).toContain(`data-fuel-band="${CALC_FUEL_BAND.join(',')}"`)
+  expect(template).toContain(`data-rental-band="${CALC_RENTAL_BAND.join(',')}"`)
+  expect(template).toContain(`data-cab-band="${CALC_CAB_BAND.join(',')}"`)
+  for (const [key, [min, max]] of Object.entries({ mileage: CALC_MILEAGE_BAND, fuelPrice: CALC_FUEL_BAND, rental: CALC_RENTAL_BAND, cabRate: CALC_CAB_BAND })) {
+    expect(normaliseFields({ [key]: min })[key as 'mileage' | 'fuelPrice']).toBe(min)
+    expect(normaliseFields({ [key]: max })[key as 'mileage' | 'fuelPrice']).toBe(max)
+    expect(normaliseFields({ [key]: max + 1 })[key as 'mileage' | 'fuelPrice']).toBeNull()
+  }
+})
+
 describe('prefillFromSearch — the calculator’s own query', () => {
   it('round-trips the documented CTA into the exact field values', () => {
     expect(prefillFromSearch(CALC_QUERY, NOW)).toEqual({
       v: 1, at: NOW, calc: 'goa', dest: 'Goa', days: 4, people: 4, peopleOverLimit: null,
-      mode: 'train', stay: 'comfort', budget: 18500,
+      mode: 'train', arrivalMode: null, localMode: null, stay: 'comfort', budget: 18500,
+      rental: null, cabRate: null, mileage: null, fuelPrice: null, route: null, stops: null,
     })
   })
 
@@ -114,7 +150,8 @@ describe('prefillFromSearch — the calculator’s own query', () => {
   it('accepts an empty query under the right ref without inventing values', () => {
     expect(prefillFromSearch('?ref=calculator', NOW)).toEqual({
       v: 1, at: NOW, calc: null, dest: null, days: null, people: null, peopleOverLimit: null,
-      mode: null, stay: null, budget: null,
+      mode: null, arrivalMode: null, localMode: null, stay: null, budget: null,
+      rental: null, cabRate: null, mileage: null, fuelPrice: null, route: null, stops: null,
     })
   })
 })
@@ -582,5 +619,87 @@ describe('calcDestAction — what a settled lookup does, given what the travelle
 
   it.each(CASES)('$label', ({ outcome, taken, expected }) => {
     expect(calcDestAction(outcome, taken)).toEqual(expected)
+  })
+})
+
+describe('F-07 & Gate conditions 4-6: normaliseFields clamps and URL builder', () => {
+  it('clamps rental, mileage, fuelPrice, route and stops through closed vocabularies and bands', () => {
+    const ok = prefillFromSearch(
+      '?ref=calculator&calc=ladakh&dest=Ladakh&days=8&people=2&mode=motorcycle&rent=1&rental=2000&mileage=30&fuelPrice=105&route=manali&stops=Manali,Leh,UnknownPlace',
+      NOW,
+    )
+    expect(ok?.mode).toBe('rented-motorcycle')
+    expect(ok?.rental).toBe(2000)
+    expect(ok?.mileage).toBe(30)
+    expect(ok?.fuelPrice).toBe(105)
+    expect(ok?.route).toBe('manali')
+    expect(ok?.stops).toEqual(['Manali', 'Leh'])
+  })
+
+  it('drops out-of-band or invalid F-07 params to null without failing the row', () => {
+    const out = normaliseFields({
+      calc: 'ladakh',
+      dest: 'Ladakh',
+      mode: 'rented-motorcycle',
+      rental: '-1',
+      mileage: '85',
+      fuelPrice: '30',
+      route: 'not-a-route',
+      stops: 'Nowhere,Invalid',
+    })
+    expect(out.mode).toBe('rented-motorcycle')
+    expect(out.rental).toBeNull()
+    expect(out.mileage).toBeNull()
+    expect(out.fuelPrice).toBeNull()
+    expect(out.route).toBeNull()
+    expect(out.stops).toBeNull()
+  })
+
+  it('builds a normalised /new URL and confirmation redirect only from clamped inputs', () => {
+    const p = prefillFromSearch(
+      '?ref=calculator&calc=ladakh&dest=Ladakh&days=8&people=2&mode=rented-motorcycle&stay=comfort&budget=18800&rental=2000&mileage=30&fuel=105&route=manali&evil=1',
+      NOW,
+    )!
+    const built = buildCalcPrefillPath(p)
+    expect(built).toContain('/new?')
+    expect(built).toContain('calc=ladakh')
+    expect(built).toContain('mode=rented-motorcycle')
+    expect(built).toContain('budget=19000')
+    expect(built).toContain('rental=2000')
+    expect(built).toContain('mileage=30')
+    expect(built).toContain('fuelPrice=105')
+    expect(built).toContain('route=manali')
+    expect(built).not.toContain('evil')
+
+    expect(calcPrefillEmailRedirect(p, 'https://www.yatraflow.in')).toBe(`https://www.yatraflow.in${built}`)
+    expect(calcPrefillEmailRedirect(null, 'https://www.yatraflow.in')).toBeUndefined()
+  })
+
+  it('allows preview only for known calculator slugs', () => {
+    expect(canPreviewCalcSearch('?ref=calculator&calc=ladakh&dest=Ladakh')).toBe(true)
+    expect(canPreviewCalcSearch('?ref=calculator&calc=andaman&dest=Andaman')).toBe(false)
+    expect(canPreviewCalcSearch('?calc=ladakh')).toBe(false)
+  })
+
+  it('preserves peopleOverLimit when re-normalised, rejects bad shapes/unknown slugs and omits unknown slugs from banner', () => {
+    installStorage()
+    const bigGroup = prefillFromSearch('?ref=calculator&calc=ladakh&dest=Ladakh&people=40', NOW)!
+    expect(bigGroup.people).toBeNull()
+    expect(bigGroup.peopleOverLimit).toBe(40)
+    expect(normaliseFields(bigGroup as unknown as Record<string, unknown>).peopleOverLimit).toBe(40)
+    stashCalcPrefill(bigGroup)
+    expect(readCalcPrefill(NOW + 1)?.peopleOverLimit).toBe(40)
+
+    // Unknown slug stays out of the carrier and out of the signup banner
+    clearCalcPrefill()
+    expect(stashCalcPrefillFromSearch('?ref=calculator&calc=andaman&dest=Andaman', NOW)).toBe(false)
+    expect(readCalcPrefill(NOW + 1)).toBeNull()
+    expect(calcPrefillBannerText(row({ calc: null, dest: 'Andaman' }))).toBeNull()
+
+    // Bad shapes rejected before reading fields
+    expect(parseCalcPrefill(JSON.stringify([1, 2, 3]), NOW)).toBeNull()
+    expect(parseCalcPrefill(JSON.stringify({ v: 1, at: NOW, calc: 'goa', stops: 'bad-not-array' }), NOW)).toBeNull()
+    expect(parseCalcPrefill(JSON.stringify({ v: 1, at: NOW, calc: 'andaman', dest: 'Andaman' }), NOW)).toBeNull()
+    vi.unstubAllGlobals()
   })
 })

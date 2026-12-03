@@ -108,6 +108,7 @@ main:has(.auth-wrap) .route-panel { flex: 1; display: flex; flex-direction: colu
 [data-theme='dark'] .auth-card .input { --input-background: rgba(255, 255, 255, .06); }
 .auth-form .field-lead .input { --input-padding: 0 12px 0 36px; }
 .auth-form input { height: 42px; font-size: 14px; border-width: 1px; }
+.auth-form .dob-input { width: 100%; min-height: 44px; }
 .auth-form input:focus, .auth-form input:focus-visible {
   border-color: var(--pw-sea-700); box-shadow: 0 0 0 .5px var(--pw-sea-700), 0 0 0 4px var(--pw-lagoon-100);
 }

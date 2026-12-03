@@ -30,7 +30,7 @@ import { scrollBehavior } from './lib/motion'
 import { canonicalPath, isPrivateRoute, pageMeta, routeParts } from './lib/pageTitle'
 import { PUBLIC_ORIGIN } from './lib/shareUrl'
 import { CREATE_SEGMENT, CREATE_PATH, ROUTED_SEGMENTS, needsSignupForCreate, signupThenCreatePath, tripPanelKey } from './lib/routes'
-import { stashCalcPrefillFromSearch } from './lib/calcPrefill'
+import { canPreviewCalcSearch, stashCalcPrefillFromSearch, prefillFromSearch, calcAuthPath } from './lib/calcPrefill'
 import { normalizeInviteCode, inviteRoute } from './lib/inviteCode'
 import {
   recipientInviteCopy, inviteConfirmCopy, expiredInviteCopy, alreadyMemberCopy,
@@ -39,7 +39,7 @@ import {
 import { createFunnelOn } from './lib/featureFlags'
 import { createPanelKey } from './lib/tripTemplates'
 import { currentQuery, currentRoute, isReplacingRoute, navigate as navigateRoute, onRouteChange, replaceRoute, settleLegacyHash } from './lib/router'
-import { appLink } from './lib/appLink'
+import { appLink, shouldHandleAppLink } from './lib/appLink'
 import { App as CapApp } from '@capacitor/app'
 import { isNative } from './lib/native'
 import { supabaseSessionKey } from './lib/supabase'
@@ -75,6 +75,7 @@ const TripWorkspace = lazy(() => import('./pages/TripWorkspace').then(m => ({ de
 const TripCreatedPage = lazy(() => import('./pages/TripCreated').then(m => ({ default: m.TripCreatedPage })))
 const ExplorePage = lazy(() => import('./pages/Explore').then(m => ({ default: m.ExplorePage })))
 const AuthPage = lazy(() => import('./pages/Auth').then(m => ({ default: m.AuthPage })))
+const CalcPreviewPage = lazy(() => import('./pages/CalcPreview').then(m => ({ default: m.CalcPreviewPage })))
 const CreateTripPage = lazy(() => import('./pages/CreateTrip').then(m => ({ default: m.CreateTripPage })))
 const PublicItineraryPage = lazy(() => import('./pages/PublicItinerary').then(m => ({ default: m.PublicItineraryPage })))
 const ProfilePage = lazy(() => import('./pages/Profile').then(m => ({ default: m.ProfilePage })))
@@ -652,7 +653,16 @@ export default function App() {
   // until the hydrate settles every signed-in visitor still reads as signed
   // out, and redirecting then threw a reloading user with a valid session onto
   // the signup form. `needsSignupForCreate` owns that gate.
-  const signedOutCreate = needsSignupForCreate(ready, sessionUserId, parts[0])
+  const calcPreviewArrival = ready && sessionUserId === null && parts[0] === CREATE_SEGMENT && canPreviewCalcSearch(currentQuery().toString())
+  const signedOutCreate = needsSignupForCreate(ready, sessionUserId, parts[0]) && !calcPreviewArrival
+  const previewPrefill = prefillFromSearch(currentQuery().toString())
+  const previewLoginPath = previewPrefill?.calc ? calcAuthPath(previewPrefill, 'login') : '/auth'
+  const previewSignupPath = previewPrefill?.calc ? calcAuthPath(previewPrefill, 'signup') : signupThenCreatePath()
+  function handlePreviewAuthClick(event: MouseEvent<HTMLAnchorElement>) {
+    if (!calcPreviewArrival) return
+    if (!shouldHandleAppLink(event, event.currentTarget.target, event.currentTarget.hasAttribute('download'))) return
+    stashCalcPrefillFromSearch(currentQuery().toString())
+  }
   useEffect(() => {
     if (!signedOutCreate) return
     // A calculator CTA carries the visitor's estimate in the query; keep it
@@ -774,9 +784,13 @@ export default function App() {
     else if (parts[0] === 'auth' && !sessionUserId) page = <Suspense fallback={lazyRouteFallback}><AuthPage onNavigate={navigate} /></Suspense>
     else if (profileLookupBlocksRoute(sessionUserId, !!me, profileState, bareRoute, isNative)) page = <ProfileLookupPage state={profileState} />
     else if (parts[0] === 'trip' && parts[1]) page = <SignedOutTripPage route={route} navigate={navigate} />
-    // The create route redirects to signup in the effect beside `parts`; the
-    // frame before it lands holds the loader, so the landing page never flashes.
-    else if (parts[0] === CREATE_SEGMENT && !sessionUserId) page = lazyRouteFallback
+    // Signed-out calculator arrivals with a known slug see a client-only preview
+    // before signup (Wave 2 D1). Unknown slugs fail closed to signup above.
+    else if (parts[0] === CREATE_SEGMENT && !sessionUserId) {
+      page = calcPreviewArrival
+        ? <Suspense fallback={lazyRouteFallback}><CalcPreviewPage onNavigate={navigate} /></Suspense>
+        : lazyRouteFallback
+    }
     else page = <LandingPage onNavigate={navigate} />
   } else if (!GUEST_ROUTE_SEGMENTS.has(parts[0] ?? '')
     && profileLookupBlocksRoute(sessionUserId, !!me, profileState, bareRoute, isNative)) {
@@ -1008,8 +1022,8 @@ export default function App() {
               "Log in". */}
           {!me && !sessionUserId && parts[0] !== 'auth' && (
             <>
-              <a className="btn btn-outline btn-sm" {...appLink('/auth')}>Log in</a>
-              <a className="btn btn-primary btn-sm" {...appLink('/auth?mode=signup')}>Start planning free</a>
+              <a className="btn btn-outline btn-sm" {...appLink(calcPreviewArrival ? previewLoginPath : '/auth')} onClickCapture={handlePreviewAuthClick}>Log in</a>
+              <a className="btn btn-primary btn-sm" {...appLink(calcPreviewArrival ? previewSignupPath : '/auth?mode=signup')} onClickCapture={handlePreviewAuthClick}>Start planning free</a>
             </>
           )}
         </div>
@@ -1056,7 +1070,7 @@ export default function App() {
               the reflow rung (≤350px) hides the chrome pair from .nav-right so
               the primary CTA fits 320px, and this tray keeps Log in reachable
               (review finding 1). */}
-          {!me && !sessionUserId && <a className="nav-link" {...appLink('/auth')}>Log in</a>}
+          {!me && !sessionUserId && <a className="nav-link" {...appLink(calcPreviewArrival ? previewLoginPath : '/auth')} onClickCapture={handlePreviewAuthClick}>Log in</a>}
           {/* Row 27a: with the bottom tab bar on screen, the tray drops the
               links the bar already holds (My trips, Explore, Profile, and Add
               for Plan a trip). The tray keeps only what the bar does not. */}

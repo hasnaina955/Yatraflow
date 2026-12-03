@@ -14,3 +14,6 @@ import type { StayStyle } from '../data/types'
 export const STAY_RATE_PER_NIGHT: Record<StayStyle, number> = {
   budget: 1200, comfort: 3200, luxury: 8000,
 } as const
+
+/** ₹ per person per day for planning meals baseline. */
+export const MEALS_PER_HEAD_DAY = 600

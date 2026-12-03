@@ -34,7 +34,7 @@ export function stopPresentation(
   if (/\btransfer\b/i.test(stop.title)) return { kind, label: 'Transfer', mode: 'taxi' }
   if (tripMode === 'flight' && stop.auto) return { kind, label: 'Route point', mode: 'mixed' }
   const labels: Record<TransportMode, string> = {
-    car: 'Drive', rental: 'Drive', motorcycle: 'Ride', taxi: 'Taxi',
+    car: 'Drive', rental: 'Drive', motorcycle: 'Ride', 'rented-motorcycle': 'Ride', taxi: 'Taxi',
     train: 'Train', bus: 'Bus', flight: 'Flight', mixed: 'Travel',
   }
   return { kind, label: labels[tripMode], mode: tripMode }

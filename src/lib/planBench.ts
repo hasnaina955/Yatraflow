@@ -6,7 +6,7 @@
 // bill line renders its own formula — the transparency promise is the feature.
 
 import { FUEL_PRICE_INR_PER_L, DEFAULT_FUEL_ECONOMY_KML, MODE_SPEED, MODE_COST_PER_KM, isFuelEconomyMode, formatInr } from './engine'
-import { STAY_RATE_PER_NIGHT } from './rates'
+import { STAY_RATE_PER_NIGHT, MEALS_PER_HEAD_DAY } from './rates'
 import { STAY_STYLES, type StayStyle, type TravelStyle } from '../data/types'
 
 /** Modes the bench offers ('motorcycle' is the engine's name for a bike). */
@@ -27,9 +27,7 @@ export const STAY_TO_TRAVEL_STYLE: Record<StayStyle, TravelStyle> = {
 /** Bench lodging assumption: ₹ per room per night, two guests per room.
  *  Re-exported from rates.ts so the trip engine bills off the SAME table
  *  (#125b) — the bench's number and the trip's bill can never drift again. */
-export { STAY_RATE_PER_NIGHT }
-/** Bench-local food assumption: ₹ per head per day. */
-export const MEALS_PER_HEAD_DAY = 600
+export { STAY_RATE_PER_NIGHT, MEALS_PER_HEAD_DAY }
 
 /** Slider/control bounds (also the clamps applied by the math below). */
 export const BENCH_LIMITS = {

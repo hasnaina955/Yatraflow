@@ -11,7 +11,7 @@ import {
 import type { Trip, TransportMode } from '../../data/types'
 import { TRANSPORT_MODES, TRAVEL_STYLES, STAY_STYLES } from '../../data/types'
 import { currentUser, updateTrip, reconcileDays, tripWriteVerdict, membersOf, roleOf, trashTrip, restoreTrashedTrip, useSessionUserId, useUsers } from '../../store/store'
-import { FUEL_PRICE_INR_PER_L, DEFAULT_FUEL_ECONOMY_KML, MODE_SPEED, computeTotals, formatInr, isFuelEconomyMode, minutesToHM, parseFuelEconomyKmL, isImplausibleFuelEconomy, parseFuelPricePerL } from '../../lib/engine'
+import { FUEL_PRICE_INR_PER_L, defaultFuelEconomyKmL, MODE_SPEED, computeTotals, formatInr, isFuelEconomyMode, minutesToHM, parseFuelEconomyKmL, isImplausibleFuelEconomy, parseFuelPricePerL } from '../../lib/engine'
 import { settingsPreview } from '../../lib/settingsPreview'
 import type { LegEstimate } from '../../lib/engine'
 import { healthBandClass, healthBandTone } from '../../lib/healthBand'
@@ -157,12 +157,15 @@ export function settingsDryRun(
   startPin: StartPin | null,
   trip: Trip,
 ): SettingsDryRun {
-  const s = new Date(`${f.startDate}T00:00:00`), e = new Date(`${f.endDate}T00:00:00`)
-  if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) {
-    return { ok: false, reason: 'Pick both a start and an end date.' }
-  }
-  if (e < s) {
-    return { ok: false, reason: 'The end date must be on or after the start date.' }
+  const bothDatesBlank = f.startDate === '' && f.endDate === '' && trip.startDate === '' && trip.endDate === ''
+  if (!bothDatesBlank) {
+    const s = new Date(`${f.startDate}T00:00:00`), e = new Date(`${f.endDate}T00:00:00`)
+    if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) {
+      return { ok: false, reason: 'Pick both a start and an end date.' }
+    }
+    if (e < s) {
+      return { ok: false, reason: 'The end date must be on or after the start date.' }
+    }
   }
   const fuel = isFuelEconomyMode(f.transportMode)
   // #412: a non-blank out-of-range capacity/economy REFUSES the save with the
@@ -539,6 +542,7 @@ const MODE_NOTE: Record<TransportMode, string> = {
   car: '~42 km/h on hills',
   rental: '~42 km/h, plus the day rate',
   motorcycle: '~44 km/h, more breaks',
+  'rented-motorcycle': '~44 km/h, plus the day rate',
   train: 'Fares, not fuel',
   bus: 'Fares, fixed times',
   flight: 'Fares, airport transfers',
@@ -750,7 +754,7 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
   // ONE default across the app (#213 Phase 5): the bench and Create Trip both
   // use 15 km/L, and this dial used to show 18 — three "defaults" for the same
   // car. The constant lives next to the fuel price in lib/engine.
-  const ecoVal = ecoSet ? ecoNum : DEFAULT_FUEL_ECONOMY_KML
+  const ecoVal = ecoSet ? ecoNum : defaultFuelEconomyKmL(f.transportMode)
   const priceVal = priceSet ? priceNum : FUEL_PRICE_INR_PER_L
   // The engine prices a self-drive trip from fuel only when BOTH are stated
   // (engine.ts `economy && price`); with the price set and no mileage the ₹/L
@@ -1449,9 +1453,10 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
                   // mode carries its profile defaults in with it. ('ev' is a
                   // vehicle TYPE, not a transport mode — an EV trip is
                   // car-mode with the electric profile picked below.)
-                  const vt = m === 'motorcycle' ? 'motorcycle' : 'car'
-                  const d = defaultVehicleProfile(vt)
-                  const ft = m === 'motorcycle'
+                  const isBike = m === 'motorcycle' || m === 'rented-motorcycle'
+                  const vt = isBike ? 'motorcycle' : 'car'
+                  const d = defaultVehicleProfile(m === 'rented-motorcycle' ? 'rented-motorcycle' : vt)
+                  const ft = isBike
                     ? 'petrol'
                     : f.fuelType === 'electric' || f.fuelType === 'cng' ? 'petrol' : f.fuelType
                   setF(x => ({
@@ -1461,7 +1466,7 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
                   }))
                 }}>
                 {modeIcon(m)}
-                <b className="bench-mode-name">{cap(m)}</b>
+                <b className="bench-mode-name">{m === 'rental' ? 'Car rental' : m === 'rented-motorcycle' ? 'Rented motorcycle' : cap(m)}</b>
                 <span className="bench-mode-speed">{MODE_NOTE[m] ?? `~${MODE_SPEED[m] ?? 40} km/h`}</span>
               </button>
             ))}

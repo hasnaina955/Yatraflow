@@ -2921,6 +2921,8 @@ export interface NewTripInput {
    *  and the engine's 08:30 default governs — an untouched field must not
    *  invent a clock the traveller never chose. Junk is dropped, not clamped. */
   dayStartTime?: string;
+  /** Optional day count when the trip is created dateless ("Decide later"). */
+  plannedDays?: number;
 }
 
 // ---------------- Trip dates & day-count reconciliation ----------------
@@ -2990,12 +2992,20 @@ export function linkCommitmentStop(stops: ItineraryStop[], destName: string): ID
 /** Build the trip a create form describes. Pure: adds nothing to the cache and
  *  writes nothing, so the two creators below cannot drift apart (#374). */
 function buildNewTrip(ownerId: ID, input: NewTripInput, seedStops?: ItineraryStop[][]): Trip {
-  const dayCount = Math.max(1, diffDays(input.startDate, input.endDate))
+  const rangeDays = dayCountForRange(input.startDate, input.endDate)
+  const plannedDays = typeof input.plannedDays === 'number' && Number.isFinite(input.plannedDays)
+    ? Math.min(90, Math.max(0, Math.round(input.plannedDays)))
+    : 0
+  const dayCount = rangeDays === 0 && plannedDays > 0
+    ? plannedDays
+    : Math.max(1, dayCountForRange(input.startDate, input.endDate))
   // The create form asks for ONE departure time, not one per day. It lands on
   // each day's own `startTime` — the field the timeline and the clock walk
   // already read — so the workspace opens showing the time the user chose
   // instead of the 08:30 default. Absent/invalid leaves every day unset.
-  const { dayStartTime, ...tripInput } = input
+  const { dayStartTime, ...restInput } = input
+  const tripInput = { ...restInput }
+  delete tripInput.plannedDays
   const dayStart = validHM(dayStartTime)
   const days: ItineraryDay[] = Array.from({ length: dayCount }, (_, i) => ({
     id: uid('day'), index: i, stops: [],
@@ -9398,12 +9408,5 @@ const uuid = (): string =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto
     ? crypto.randomUUID()
     : `${Date.now().toString(16).padStart(12, '0')}-${Math.random().toString(16).slice(2, 6)}-4${Math.random().toString(16).slice(2, 5)}-a${Math.random().toString(16).slice(2, 5)}-${Math.random().toString(16).slice(2, 14).padEnd(12, '0')}`
-
-function diffDays(a: string, b: string): number {
-  // The creation guarantee, applied visibly at the store's boundary (#376):
-  // a trip always has at least one day, even when the dates are missing,
-  // garbage or inverted. The shared helper itself answers 0 honestly.
-  return Math.max(1, dayCountForRange(a, b))
-}
 
 export const supabaseReady = isSupabaseConfigured

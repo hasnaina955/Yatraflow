@@ -81,8 +81,9 @@ const DRIVE_AFTER_DINNER_MAX_MIN = 480 // 8 h post-dinner is the trip's cap
  *  day is not. */
 const TANK_L_MIN = 5
 const TANK_L_MAX = 300
-const RENT_PER_DAY_MIN_INR = 0
-const RENT_PER_DAY_MAX_INR = 100000
+/** Matches CALC_RENTAL_BAND without importing template.html?raw so node probes can load tripRow directly. */
+export const RENT_PER_DAY_MIN_INR = 0
+export const RENT_PER_DAY_MAX_INR = 100000
 
 /** A row revision the client can compare: a non-negative safe integer. */
 export function validWriteVersion(value: unknown): value is number {

@@ -862,7 +862,7 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
     }
     let cancelled = false
     searchNearbyPois(anchor.lat, anchor.lng, 10000, 6, {
-      includeFuel: facts.assumptions.mode === 'car' || facts.assumptions.mode === 'motorcycle',
+      includeFuel: facts.assumptions.mode === 'car' || facts.assumptions.mode === 'motorcycle' || facts.assumptions.mode === 'rented-motorcycle',
       homeCenter: facts.homeCenter,
       categoryBias: nearbyBias,
     })

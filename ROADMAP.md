@@ -1654,6 +1654,8 @@ what a picked place IS, how it survives a save, and how it survives a delete and
   without that support refuses honestly and keeps the payload. No new hard-delete
   entry point is added, and the ordinary trash workflow is unchanged.
 
+- **Telemetry guard for rented motorcycle (`supabase/schema.sql:1883`).** Follow-up migration (must go through Gate): add `'rented-motorcycle'` to `create_funnel_guard` so `submitted` event metadata retains the new mode.
+
 ## Historical plans (executed — kept for the record, not live guidance)
 
 - [implementation plan for v0.23.0 + the CTI redesign](docs/history/implementation-plan-v0.23.0-cti.md)

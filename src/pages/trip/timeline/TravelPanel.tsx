@@ -46,7 +46,7 @@ import { journeyRowMeta, travelJourneyRows } from './travelJourneyRows'
 import { timelineAddUnavailableCopy, type TimelineAddAvailability } from './timelineAddAvailability'
 function modeLabelMode(m: string): string {
   const map: Record<string, string> = {
-    car: 'Car', motorcycle: 'Motorcycle', taxi: 'Taxi', bus: 'Bus',
+    car: 'Car', motorcycle: 'Motorcycle', 'rented-motorcycle': 'Rented motorcycle', taxi: 'Taxi', bus: 'Bus',
     train: 'Train', flight: 'Flight', mixed: 'Mixed',
   }
   return map[m] ?? cap(m)
@@ -329,7 +329,7 @@ export function TravelPanel({ trip, day, editable, journey, onSetDayStart, onAdd
       const [hits, cities] = await Promise.all([
         searchNearbyPoisMulti(anchors, 35000, 16, {
           purposes,
-          includeFuel: trip.transportMode === 'car' || trip.transportMode === 'motorcycle',
+          includeFuel: trip.transportMode === 'car' || trip.transportMode === 'motorcycle' || trip.transportMode === 'rented-motorcycle',
           homeCenter: trip.startLocationCoords ?? null,
           // Google mode: scan as one road-true Search-Along-Route request;
           // detours are measured geometrically against this polyline. Free

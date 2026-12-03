@@ -55,6 +55,7 @@ export interface ResolvedRange {
 const DEFAULTS: Record<string, VehicleProfile> = {
   car: { vehicleType: 'car', fuelType: 'petrol', capacity: 45, economy: 15 },
   motorcycle: { vehicleType: 'motorcycle', fuelType: 'petrol', capacity: 12, economy: 40 },
+  'rented-motorcycle': { vehicleType: 'motorcycle', fuelType: 'petrol', capacity: 12, economy: 30 },
   ev: { vehicleType: 'ev', fuelType: 'electric', capacity: 50, economy: 6 },
 }
 

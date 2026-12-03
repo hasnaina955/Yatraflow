@@ -16,6 +16,15 @@ import {
 const cfg = JSON.parse(document.getElementById('calc-cfg').textContent)
 const $ = (id) => document.getElementById(id)
 const form = $('calc')
+const fuelBands = { mileage: form.dataset.mileageBand.split(',').map(Number), fuel: form.dataset.fuelBand.split(',').map(Number) }
+for (const line of cfg.lines) {
+  const band = line.kind === 'unit-day' && line.key !== 'suv' ? form.dataset.rentalBand : line.key === 'localCabs' ? form.dataset.cabBand : null
+  if (band) for (const suffix of ['Low', 'High']) fuelBands[line.key + suffix] = band.split(',').map(Number)
+}
+for (const [id, [min, max]] of Object.entries(fuelBands)) {
+  $(id).min = String(min)
+  $(id).max = String(max)
+}
 const val = (id) => $(id).value.trim()
 const radio = (name) => form.elements[name].value
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -116,6 +125,11 @@ function writeInputs(input) {
 }
 
 function readInputs() {
+  const bounded = (id) => {
+    const value = val(id)
+    const [min, max] = fuelBands[id]
+    return value !== '' && Number.isFinite(Number(value)) ? String(Math.max(min, Math.min(max, Number(value)))) : value
+  }
   const base = inputsForRoute(cfg, routeNow())
   const input = {
     ...base,
@@ -123,8 +137,8 @@ function readInputs() {
     days: val('days'),
     nights: val('nights'),
     people: val('people'),
-    mileage: val('mileage'),
-    fuelPrice: val('fuel'),
+    mileage: bounded('mileage'),
+    fuelPrice: bounded('fuel'),
   }
   if (cfg.units) input.units = val('units')
   if (hasKm()) {
@@ -139,12 +153,15 @@ function readInputs() {
     if (line.optional) input[`${line.key}On`] = $(`${line.key}On`).checked
     if (line.addOn) input[`${line.key}AddOn`] = $(`${line.key}AddOn`).checked
   }
-  for (const id of lineInputIds) input[id] = val(id)
+  for (const id of lineInputIds) input[id] = fuelBands[id] ? bounded(id) : val(id)
   return input
 }
 
 function showMessages(raw) {
   const msgs = fieldMessages(cfg, raw)
+  for (const [id, [min, max]] of Object.entries(fuelBands)) {
+    if (raw[id] !== '' && Number.isFinite(Number(raw[id])) && (Number(raw[id]) < min || Number(raw[id]) > max)) msgs[id] = `Uses ${min} to ${max}.`
+  }
   for (const id of RAW_IDS) {
     const el = $('m-' + id)
     if (!el) continue
@@ -250,6 +267,10 @@ function onRoute() {
 
 form.addEventListener('change', (e) => {
   const t = e.target
+  if (t.id in fuelBands && t.value !== '' && Number.isFinite(Number(t.value))) {
+    const [min, max] = fuelBands[t.id]
+    t.value = String(Math.max(min, Math.min(max, Number(t.value))))
+  }
   if (t.name === 'route') onRoute()
   // A tier's rate follows the tier, so the panel and the model never disagree.
   for (const tier of cfg.tiers) {

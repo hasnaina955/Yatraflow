@@ -1280,6 +1280,10 @@ function useTripRoad(trip: Trip | null | undefined): {
 }
 
 function fmtDateRange(a: string, b: string): string {
+  if (!a || !b) return 'No dates yet'
+  const sa = new Date(a)
+  const sb = new Date(b)
+  if (Number.isNaN(sa.getTime()) || Number.isNaN(sb.getTime())) return 'No dates yet'
   const opt: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }
-  return `${new Date(a).toLocaleDateString('en-IN', opt)} – ${new Date(b).toLocaleDateString('en-IN', { ...opt, year: 'numeric' })}`
+  return `${sa.toLocaleDateString('en-IN', opt)} – ${sb.toLocaleDateString('en-IN', { ...opt, year: 'numeric' })}`
 }

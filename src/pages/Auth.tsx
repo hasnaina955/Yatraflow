@@ -12,7 +12,7 @@ import { authNext, isInviteNext } from '../lib/authNext'
 import { creatorClaimEmailRedirect } from '../lib/routes'
 import { passwordMeter } from '../lib/passwordMeter'
 import { MISSING_BACKEND_MESSAGE } from '../lib/authErrors'
-import { readCalcPrefill, calcPrefillBannerText } from '../lib/calcPrefill'
+import { calcPrefillForAuth, calcPrefillBannerText, calcPrefillEmailRedirect, buildCalcPrefillPath } from '../lib/calcPrefill'
 import { Field } from '../components/ui'
 import { DobPicker } from '../components/DobPicker'
 import { AuthCoverArt } from '../components/AuthCover'
@@ -66,7 +66,7 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
   const [dobErr, setDobErr] = useState<string | null>(null)
   const nameRef = useRef<HTMLInputElement>(null)
   const passwordRef = useRef<HTMLInputElement>(null)
-  const dobRef = useRef<HTMLSelectElement>(null)
+  const dobRef = useRef<HTMLInputElement>(null)
   // Today as YYYY-MM-DD (local): the date input's max, so the picker cannot
   // offer a future day.
   const now = new Date()
@@ -79,17 +79,17 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
   // (src/lib/calcPrefill.ts). The sentence names only what the row carries,
   // and it is read once on mount. The row is NOT cleared: the create form
   // reads the same one after sign-up.
-  const [calcBanner] = useState(() => {
-    const p = readCalcPrefill()
-    return p ? calcPrefillBannerText(p) : null
-  })
+  const [pendingCalc] = useState(() => nextRoute() === '/new' ? calcPrefillForAuth(currentQuery().toString()) : calcPrefillForAuth(''))
+  const calcBanner = pendingCalc ? calcPrefillBannerText(pendingCalc) : null
   // The invite cue shows on the log in form only, and only for an invite route.
   const inviteRoute = isInviteNext(nextRoute())
   // The live password hint. Sign-up only: log in never counts characters.
   const meter = passwordMeter(password)
 
   useEffect(() => {
-    if (me) onNavigate(nextRoute()) // already logged in — back to where the link pointed
+    if (!me) return
+    const next = nextRoute()
+    onNavigate(pendingCalc?.calc ? buildCalcPrefillPath(pendingCalc) : next)
   }, [me]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // A form-level failure has no single field to blame, and the submit is the
@@ -163,7 +163,10 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
         return
       }
       const emailRedirectTo = creatorClaimEmailRedirect(nextRoute(), window.location.origin)
-      const r = await signup(name, email, password, emailRedirectTo)
+      const calcRedirectTo = !emailRedirectTo && nextRoute() === '/new'
+        ? calcPrefillEmailRedirect(pendingCalc, window.location.origin)
+        : undefined
+      const r = await signup(name, email, password, emailRedirectTo ?? calcRedirectTo)
       if (!r.ok) { clearTimeout(failSafe); setError(r.error ?? 'Signup failed'); setSaving(false); return }
       // The account waits for its email link. That is a notice, not a failure.
       if (r.needsConfirmation) {

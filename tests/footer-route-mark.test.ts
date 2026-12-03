@@ -28,7 +28,7 @@ describe('footer route mark (P1)', () => {
     expect(footer).toMatch(/<svg\b[^>]*focusable="false"/)
   })
 
-  it('keeps the about, copy-page, feedback, calculator, Ladakh and creator links, and adds no other anchor', () => {
+  it('keeps the about, copy-page, feedback, calculator, Ladakh, creator and privacy links, and adds no other anchor', () => {
     expect(footer).toContain('href={feedbackHref()}')
     expect(footer).toContain('Send feedback')
     // The hub is the discovery path for all four calculators. The footer also
@@ -40,11 +40,12 @@ describe('footer route mark (P1)', () => {
     expect(footer).toContain('FAQ')
     expect(footer).toContain('appLink(\'/about\')')
     // The creator page is also an in-app route, so it renders through appLink
-    // and keeps a real path in href. Eight anchors: five internal routes (the
-    // What's new link to /updates included), one feedback and two static
-    // calculator pages, the hub and Ladakh.
+    // and keeps a real path in href. Nine anchors: six internal routes (the
+    // What's new link to /updates and the privacy policy included), one feedback
+    // and two static calculator pages, the hub and Ladakh.
     expect(footer).toContain("appLink('/for-creators')")
-    expect(footer.match(/<a\s/g)?.length).toBe(8)
+    expect(footer).toContain("appLink('/privacy')")
+    expect(footer.match(/<a\s/g)?.length).toBe(9)
   })
 
   it('groups the links under one labelled footer nav, with a real heading on each group', () => {

@@ -3,7 +3,7 @@
 // PrivacyPage.tsx lays them out. Keep the words as approved.
 
 export type PolicyBlock =
-  | { kind: 'h1' | 'h2' | 'h3'; text: string }
+  | { kind: 'h2' | 'h3'; text: string }
   | { kind: 'p'; lines: readonly string[] }
   | { kind: 'ul'; items: readonly string[] }
   | { kind: 'table'; head: readonly string[]; rows: readonly (readonly string[])[] }
@@ -13,10 +13,13 @@ export const PRIVACY_TITLE = 'Privacy Policy · YatraFlow'
 /** The meta description of /privacy. */
 export const PRIVACY_DESCRIPTION = 'How YatraFlow handles your personal data, who else receives it, and how to contact us about it.'
 
-/** The policy, in reading order. */
+/** The page h1. PageHeader renders it. */
+export const PRIVACY_HEADING = 'Privacy Policy'
+/** The date line under the h1. */
+export const PRIVACY_UPDATED = 'Last updated: 3 December 2026'
+
+/** The policy body under the header, in reading order. */
 export const PRIVACY_POLICY: readonly PolicyBlock[] = [
-  { kind: 'h1', text: 'Privacy Policy' },
-  { kind: 'p', lines: ['Last updated: 3 December 2026'] },
   { kind: 'p', lines: ['This policy explains what personal data YatraFlow collects and why. It also explains who receives your data and how you control it. We wrote it in plain words. If something is not clear, email us at privacy@yatraflow.in.'] },
   { kind: 'h2', text: 'Who we are' },
   { kind: 'p', lines: ['YatraFlow (www.yatraflow.in and the YatraFlow Android app) is a trip-planning service for India. It is run by its co-founders, Hasnain Ali and Shabtab Qaiser, based in Kolkata, West Bengal, India. YatraFlow is not a registered company yet. Under India\'s Digital Personal Data Protection Act, 2023 (DPDP Act), the founders are the Data Fiduciary for your personal data.'] },

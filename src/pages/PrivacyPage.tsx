@@ -4,7 +4,8 @@
 // DMCA page. The words live in src/lib/privacyContent.ts.
 // This file lays out the blocks and turns inline marks into bold text and links.
 import { Fragment, type ReactNode } from 'react'
-import { PRIVACY_POLICY, type PolicyBlock } from '../lib/privacyContent'
+import { PageHeader } from '../components/page/PageHeader'
+import { PRIVACY_HEADING, PRIVACY_POLICY, PRIVACY_UPDATED, type PolicyBlock } from '../lib/privacyContent'
 
 const EMAIL = 'privacy@yatraflow.in'
 // The capture group keeps each match at an odd index after split().
@@ -30,8 +31,6 @@ function renderInline(text: string): ReactNode[] {
 /** One block of the policy as its element. */
 function renderBlock(block: PolicyBlock, index: number): ReactNode {
   switch (block.kind) {
-    case 'h1':
-      return <h1 key={index}>{block.text}</h1>
     case 'h2':
       return <h2 key={index}>{renderInline(block.text)}</h2>
     case 'h3':
@@ -79,6 +78,7 @@ function renderBlock(block: PolicyBlock, index: number): ReactNode {
 export function PrivacyPage() {
   return (
     <div className="container page-enter yf-page privacy-page">
+      <PageHeader headline={{ lead: PRIVACY_HEADING }} lede={PRIVACY_UPDATED} />
       <article className="privacy-article">
         {PRIVACY_POLICY.map(renderBlock)}
       </article>

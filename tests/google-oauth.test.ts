@@ -99,6 +99,8 @@ describe('store Google OAuth actions', () => {
     vi.doMock('../src/lib/nativeOAuthClient', () => ({
       nativeOAuthClient: () => ({ auth: { signInWithOAuth, exchangeCodeForSession } }),
       clearNativeOAuthStorage: vi.fn(),
+      pendingNativeOAuthFlow: () => ({ flowId: 'flow-1' }),
+      stashNativeOAuthFlow: vi.fn(),
     }))
 
     vi.doMock('../src/lib/native', () => ({
@@ -124,7 +126,7 @@ describe('store Google OAuth actions', () => {
     const first = await store.completeNativeOAuthCallback(callbackUrl)
     expect(first).toEqual({ handled: true, ok: true, next: '/trips' })
     expect(closeAuthBrowser).toHaveBeenCalledTimes(1)
-    expect(exchangeCodeForSession).toHaveBeenCalledWith('native-code-42')
+    expect(exchangeCodeForSession).toHaveBeenCalledWith('native-code-42', { flowId: 'flow-1' })
 
     const duplicate = await store.completeNativeOAuthCallback(callbackUrl)
     expect(duplicate).toEqual({ handled: false })
@@ -149,7 +151,7 @@ describe('Google OAuth wiring pins', () => {
     const appSrc = source('../src/App.tsx')
     expect(manifest).toContain('android:scheme="app.yatraflow.mobile"')
     expect(manifest).toContain('android:host="auth"')
-    expect(manifest).toContain('android:pathPrefix="/callback"')
+    expect(manifest).toContain('android:path="/callback"')
     expect(supabaseSrc).not.toContain('flowType')
     expect(nativeSrc).toContain("flowType: 'pkce'")
     expect(appSrc).toContain('registerOAuthDeepLink(')
@@ -171,5 +173,21 @@ describe('PKCE stays on the native Google sign-in only', () => {
     expect(start).toBeGreaterThan(-1)
     expect(body).not.toMatch(/parsed\.accessToken|parsed\.refreshToken/)
     expect(body).toMatch(/nativeOAuthClient\(\)\.auth\.exchangeCodeForSession/)
+  })
+})
+
+describe('native callback guard', () => {
+  const read = (p: string) => readFileSync(p, 'utf8').replace(/\r\n/g, '\n')
+  it('ignores a callback when no sign-in is pending, before touching the browser', () => {
+    const store = read('src/store/store.ts')
+    const start = store.indexOf('export async function completeNativeOAuthCallback')
+    const body = store.slice(start, store.indexOf('\nexport ', start + 10))
+    expect(body.indexOf('pendingNativeOAuthFlow()')).toBeGreaterThan(-1)
+    expect(body.indexOf('pendingNativeOAuthFlow()')).toBeLessThan(body.indexOf('closeAuthBrowser()'))
+  })
+  it('limits the Android link to the exact callback path', () => {
+    const manifest = read('android/app/src/main/AndroidManifest.xml')
+    expect(manifest).toMatch(/android:path="\/callback"/)
+    expect(manifest).not.toMatch(/android:pathPrefix="\/callback"/)
   })
 })

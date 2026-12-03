@@ -5,7 +5,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { isRealSupabaseUrl, PLACEHOLDER_SUPABASE_URL } from './authErrors'
 
-export const NATIVE_OAUTH_STORAGE_KEY = 'yf-native-oauth'
+export const NATIVE_OAUTH_STORAGE_KEY = 'yatraflow_native_oauth'
 /** Marks one Android sign-in in progress; holds the SDK flow id. */
 export const NATIVE_OAUTH_FLOW_KEY = 'yatraflow_oauth_flow'
 const NO_FLOW_ID = 'none'

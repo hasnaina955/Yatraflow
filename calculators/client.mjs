@@ -33,18 +33,39 @@ setTimeout(async () => {
     const landing = allowed ? url.pathname : /^[A-Za-z0-9_-]+$/.test(segment) ? `/${segment}` : '/'
     const payload = { p_anon_id: anonId, p_landing_path: landing, p_referrer_host: host, p_source: tags.source, p_medium: tags.medium, p_campaign: tags.campaign, p_content: tags.content, p_term: tags.term, p_first: first }
     const readQueue = () => {
-      const saved = JSON.parse(localStorage.getItem('yf_pending_touch') || '[]')
-      return Array.isArray(saved) ? saved : [saved]
+      try { const saved = JSON.parse(localStorage.getItem('yf_pending_touch') || '[]'); return (Array.isArray(saved) ? saved : [saved]).slice(-5) } catch { return [] }
     }
-    const config = window.__YF_SUPABASE__
-    if (config?.url && config?.anonKey) {
-      try {
-        const response = await fetch(`${config.url.replace(/\/$/, '')}/rest/v1/rpc/record_utm_touch`, { method: 'POST', headers: { apikey: config.anonKey, Authorization: `Bearer ${config.anonKey}`, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
-        if (response.ok) return
-      } catch { /* Save the visit for a later retry. */ }
+    const valid = (p) => {
+      if (!p || typeof p !== 'object' || Array.isArray(p)) return false
+      const keys = ['p_anon_id', 'p_landing_path', 'p_referrer_host', 'p_source', 'p_medium', 'p_campaign', 'p_content', 'p_term', 'p_first']
+      const values = [p.p_source, p.p_medium, p.p_campaign, p.p_content, p.p_term]
+      return Object.keys(p).length === keys.length && keys.every(key => key in p)
+        && typeof p.p_anon_id === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(p.p_anon_id)
+        && typeof p.p_landing_path === 'string' && p.p_landing_path.startsWith('/') && p.p_landing_path.length <= 300
+        && (p.p_referrer_host === null || typeof p.p_referrer_host === 'string' && p.p_referrer_host.length <= 100)
+        && values.every(value => value === null || typeof value === 'string' && value.length <= 100) && values.some(value => typeof value === 'string' && value.trim().length > 0)
+        && typeof p.p_first === 'boolean'
     }
     const queue = readQueue()
-    if (queue.length < 5) { queue.push(payload); localStorage.setItem('yf_pending_touch', JSON.stringify(queue)) }
+    queue.push(payload)
+    localStorage.setItem('yf_pending_touch', JSON.stringify(queue.slice(-5)))
+    const config = window.__YF_SUPABASE__
+    for (const pending of readQueue()) {
+      if (valid(pending)) {
+        if (!config?.url || !config?.anonKey) return
+        try {
+          const response = await fetch(`${config.url.replace(/\/$/, '')}/rest/v1/rpc/record_utm_touch`, { method: 'POST', headers: { apikey: config.anonKey, Authorization: `Bearer ${config.anonKey}`, 'Content-Type': 'application/json' }, body: JSON.stringify(pending) })
+          if (!response.ok) return
+          const status = await response.json()
+          if (status !== 'recorded' && status !== 'rejected') return
+        } catch { return }
+      }
+      const entries = readQueue()
+      const index = entries.findIndex(item => JSON.stringify(item) === JSON.stringify(pending))
+      if (index >= 0) entries.splice(index, 1)
+      if (entries.length) localStorage.setItem('yf_pending_touch', JSON.stringify(entries))
+      else localStorage.removeItem('yf_pending_touch')
+    }
   } catch { /* Storage is optional. */ }
 }, 0)
 

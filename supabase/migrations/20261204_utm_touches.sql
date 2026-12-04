@@ -34,7 +34,7 @@ create policy profile_attribution_disabled on public.profile_attribution as rest
 
 drop function if exists public.record_utm_touch(uuid,text,text,text,text,text,text,text,boolean);
 create function public.record_utm_touch(p_anon_id uuid, p_landing_path text, p_referrer_host text, p_source text, p_medium text, p_campaign text, p_content text, p_term text, p_first boolean)
-returns void language plpgsql security definer set search_path = '' as $$
+returns text language plpgsql security definer set search_path = '' as $$
 declare
   v_path text := nullif(btrim(split_part(split_part(p_landing_path, '?', 1), '#', 1)), '');
   v_host text := lower(nullif(btrim(p_referrer_host), ''));
@@ -45,19 +45,26 @@ begin
     or (v_host is not null and (length(v_host) > 100 or v_host !~ '^[a-z0-9.:-]+$'))
     or coalesce(v_source, v_medium, v_campaign, v_content, v_term) is null
     or length(coalesce(v_source, '')) > 100 or length(coalesce(v_medium, '')) > 100
-    or length(coalesce(v_campaign, '')) > 100 or length(coalesce(v_content, '')) > 100 or length(coalesce(v_term, '')) > 100 then return; end if;
+    or length(coalesce(v_campaign, '')) > 100 or length(coalesce(v_content, '')) > 100 or length(coalesce(v_term, '')) > 100 then return 'rejected'; end if;
   if v_path not in ('/', '/explore', '/creators', '/for-creators', '/about', '/faq', '/how-it-works', '/updates', '/privacy', '/trip-cost-calculators/', '/goa-trip-cost-calculator/', '/ladakh-trip-cost-calculator/', '/meghalaya-trip-cost-calculator/', '/rajasthan-trip-cost-calculator/') and v_path !~ '^/(trip|pub|creator)/[A-Za-z0-9_-]+$' then
     v_path := '/' || split_part(v_path, '/', 2);
     if v_path !~ '^/[A-Za-z0-9_-]+$' then v_path := '/'; end if;
   end if;
-  -- Visit counts can be inflated by a determined caller; signups are the trusted metric.
+  -- Visit counts can be inflated by a determined caller; the caps bound storage growth.
   perform pg_catalog.pg_advisory_xact_lock(11500001);
-  if (select count(*) from public.utm_touches where created_at >= now() - interval '1 hour') >= 3000 then return; end if;
+  -- The catalog estimate avoids a full table count on each visit.
+  if (select reltuples from pg_catalog.pg_class where oid = 'public.utm_touches'::regclass) > 1000000 then return 'throttled'; end if;
+  if (select count(*) from public.utm_touches where created_at >= now() - interval '1 hour') >= 3000 then return 'throttled'; end if;
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_anon_id::text, 0));
-  if (select count(*) from public.utm_touches where anon_id = p_anon_id and created_at >= now() - interval '1 hour') >= 20 then return; end if;
+  if (select count(*) from public.utm_touches where anon_id = p_anon_id and created_at >= now() - interval '1 hour') >= 20 then return 'throttled'; end if;
   insert into public.utm_touches (anon_id, landing_path, referrer_host, utm_source, utm_medium, utm_campaign, utm_content, utm_term, is_first_touch)
   -- p_first is retained for old clients; only the server decides first touch.
   values (p_anon_id, v_path, v_host, v_source, v_medium, v_campaign, v_content, v_term, not exists (select 1 from public.utm_touches where anon_id = p_anon_id));
+  -- Raw visits expire after 90 days; profile_attribution keeps the copied tags.
+  if pg_catalog.random() < 0.01 then
+    delete from public.utm_touches where id in (select id from public.utm_touches where created_at < now() - interval '90 days' order by created_at limit 1000);
+  end if;
+  return 'recorded';
 end $$;
 revoke all on function public.record_utm_touch(uuid,text,text,text,text,text,text,text,boolean) from public, anon, authenticated;
 grant execute on function public.record_utm_touch(uuid,text,text,text,text,text,text,text,boolean) to anon, authenticated;

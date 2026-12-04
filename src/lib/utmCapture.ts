@@ -30,17 +30,36 @@ export function firstTouch(storage: Pick<Storage, 'getItem' | 'setItem'>, tags: 
   return true
 }
 
-export async function flushPendingTouch(storage: StorageAccess, send: (payload: Record<string, unknown>) => Promise<boolean>): Promise<boolean> {
+export function validPendingTouch(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const p = Object.fromEntries(Object.entries(value))
+  const keys = ['p_anon_id', 'p_landing_path', 'p_referrer_host', 'p_source', 'p_medium', 'p_campaign', 'p_content', 'p_term', 'p_first']
+  const tags = [p.p_source, p.p_medium, p.p_campaign, p.p_content, p.p_term]
+  return Object.keys(p).length === keys.length && keys.every(key => key in p)
+    && typeof p.p_anon_id === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(p.p_anon_id)
+    && typeof p.p_landing_path === 'string' && p.p_landing_path.startsWith('/') && p.p_landing_path.length <= 300
+    && (p.p_referrer_host === null || typeof p.p_referrer_host === 'string' && p.p_referrer_host.length <= 100)
+    && tags.every(tag => tag === null || typeof tag === 'string' && tag.length <= 100) && tags.some(tag => typeof tag === 'string' && tag.trim().length > 0)
+    && typeof p.p_first === 'boolean'
+}
+
+function readPending(storage: StorageAccess): unknown[] {
   try {
-    const raw = storage.getItem('yf_pending_touch')
-    if (!raw) return true
-    const parsed: unknown = JSON.parse(raw)
-    const queue: unknown[] = Array.isArray(parsed) ? parsed : [parsed]
-    for (const payload of queue.slice(0, 5)) {
-      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return false
-      if (!await send(Object.fromEntries(Object.entries(payload)))) return false
-      const current: unknown = JSON.parse(storage.getItem('yf_pending_touch') ?? '[]')
-      const entries: unknown[] = Array.isArray(current) ? current : [current]
+    const parsed: unknown = JSON.parse(storage.getItem('yf_pending_touch') ?? '[]')
+    return (Array.isArray(parsed) ? parsed : [parsed]).slice(-5)
+  } catch { return [] }
+}
+
+export async function flushPendingTouch(storage: StorageAccess, send: (payload: Record<string, unknown>) => Promise<unknown>): Promise<boolean> {
+  try {
+    const queue = readPending(storage)
+    if (!queue.length) { storage.removeItem('yf_pending_touch'); return true }
+    for (const payload of queue) {
+      if (validPendingTouch(payload)) {
+        const status = await send(payload)
+        if (status !== 'recorded' && status !== 'rejected') return false
+      }
+      const entries = readPending(storage)
       const index = entries.findIndex(item => JSON.stringify(item) === JSON.stringify(payload))
       if (index >= 0) entries.splice(index, 1)
       if (entries.length) storage.setItem('yf_pending_touch', JSON.stringify(entries))
@@ -57,8 +76,7 @@ export function captureUtm(onComplete: (ready: boolean) => void): void {
     const run = async () => {
       try {
         const storage = window.localStorage
-        const send = async (payload: Record<string, unknown>) => !(await supabase.rpc('record_utm_touch', payload)).error
-        if (!await flushPendingTouch(storage, send)) { onComplete(false); return }
+        const send = async (payload: Record<string, unknown>) => { const { data, error } = await supabase.rpc('record_utm_touch', payload); return error ? null : data }
         if (tags) {
           let anonId = storage.getItem('yf_anon_id')
           if (!anonId) { anonId = crypto.randomUUID(); storage.setItem('yf_anon_id', anonId) }
@@ -66,14 +84,11 @@ export function captureUtm(onComplete: (ready: boolean) => void): void {
           const url = new URL(href)
           let host: string | null = null
           try { const ref = new URL(document.referrer); if (ref.host !== url.host) host = ref.host } catch { /* No referrer. */ }
-          const saved: unknown = JSON.parse(storage.getItem('yf_pending_touch') ?? '[]')
-          const queue: unknown[] = Array.isArray(saved) ? saved : [saved]
-          if (queue.length >= 5) { onComplete(false); return }
+          const queue = readPending(storage)
           queue.push({ p_anon_id: anonId, p_landing_path: safeLandingPath(url.pathname), p_referrer_host: host, p_source: tags.source, p_medium: tags.medium, p_campaign: tags.campaign, p_content: tags.content, p_term: tags.term, p_first: first })
-          storage.setItem('yf_pending_touch', JSON.stringify(queue))
-          if (!await flushPendingTouch(storage, send)) { onComplete(false); return }
+          storage.setItem('yf_pending_touch', JSON.stringify(queue.slice(-5)))
         }
-        onComplete(true)
+        onComplete(await flushPendingTouch(storage, send))
       } catch { onComplete(false) }
     }
     if ('requestIdleCallback' in window) window.requestIdleCallback(() => { void run() })

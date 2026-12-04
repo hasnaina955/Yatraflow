@@ -254,7 +254,7 @@ describe('the rewrite and the cache for /join', () => {
   it('lets crawlers read an invite link: robots.txt does not disallow it, and the response is noindex', () => {
     expect(read('public/robots.txt')).not.toMatch(/^Disallow: \/join\/?$/m)
     const vercel = JSON.parse(read('vercel.json')) as { headers: { source: string; headers: { key: string; value: string }[] }[] }
-    const rule = vercel.headers.find(entry => entry.source.startsWith('/(trip|'))
+    const rule = vercel.headers.find(entry => entry.source.startsWith('/(mytrips|'))
     expect(rule?.headers).toContainEqual({ key: 'X-Robots-Tag', value: 'noindex' })
     expect(new RegExp(`^${rule?.source}$`).test('/join/GOA-K7QFH3WT')).toBe(true)
   })
@@ -274,8 +274,14 @@ describe('the card is for the link-preview bots, and every other visitor gets th
   const pub = vercel.rewrites.find(rule => rule.source === '/pub/:slug')
   const pattern = new RegExp(join?.has?.[0]?.value ?? '(?!)')
 
-  it('gates the rewrite on the same user-agent condition as /pub/:slug, copied exactly', () => {
-    expect(join?.has).toEqual(pub?.has)
+  // /pub/:slug also serves search crawlers so public guides get indexed (#1125).
+  // An invite link must not: /join keeps only the link-preview bots, and each
+  // of them must also be on the /pub list, so the two cannot drift apart.
+  it('gates the rewrite on link-preview bots that /pub/:slug also serves', () => {
+    const botNames = (rule: typeof join) => (rule?.has?.[0]?.value.match(/\(([^)]*)\)/)?.[1] ?? '').split('|').filter(Boolean)
+    const joinBots = botNames(join)
+    expect(joinBots.length).toBeGreaterThan(5)
+    for (const bot of joinBots) expect(botNames(pub)).toContain(bot)
     expect(join?.has).toHaveLength(1)
     expect(join?.has?.[0]).toMatchObject({ type: 'header', key: 'user-agent' })
     expect(join?.destination).toBe('/api/share?_r=join&code=:code')

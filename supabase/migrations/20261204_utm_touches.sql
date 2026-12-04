@@ -11,6 +11,7 @@ create table if not exists public.utm_touches (
   check (coalesce(utm_source, utm_medium, utm_campaign, utm_content, utm_term) is not null)
 );
 create index if not exists utm_touches_anon_time_idx on public.utm_touches (anon_id, created_at);
+create index if not exists utm_touches_time_idx on public.utm_touches (created_at);
 alter table public.utm_touches enable row level security;
 revoke all on public.utm_touches from public, anon, authenticated;
 
@@ -25,8 +26,11 @@ create table if not exists public.profile_attribution (
 alter table public.profile_attribution enable row level security;
 revoke all on public.profile_attribution from public, anon, authenticated;
 grant select on public.profile_attribution to authenticated;
+grant select on public.utm_touches, public.profile_attribution to service_role;
 drop policy if exists profile_attribution_owner_read on public.profile_attribution;
 create policy profile_attribution_owner_read on public.profile_attribution for select to authenticated using (user_id = auth.uid());
+drop policy if exists profile_attribution_disabled on public.profile_attribution;
+create policy profile_attribution_disabled on public.profile_attribution as restrictive for select to authenticated using (not public.is_disabled());
 
 drop function if exists public.record_utm_touch(uuid,text,text,text,text,text,text,text,boolean);
 create function public.record_utm_touch(p_anon_id uuid, p_landing_path text, p_referrer_host text, p_source text, p_medium text, p_campaign text, p_content text, p_term text, p_first boolean)
@@ -42,10 +46,18 @@ begin
     or coalesce(v_source, v_medium, v_campaign, v_content, v_term) is null
     or length(coalesce(v_source, '')) > 100 or length(coalesce(v_medium, '')) > 100
     or length(coalesce(v_campaign, '')) > 100 or length(coalesce(v_content, '')) > 100 or length(coalesce(v_term, '')) > 100 then return; end if;
+  if v_path not in ('/', '/explore', '/creators', '/for-creators', '/about', '/faq', '/how-it-works', '/updates', '/privacy', '/trip-cost-calculators/', '/goa-trip-cost-calculator/', '/ladakh-trip-cost-calculator/', '/meghalaya-trip-cost-calculator/', '/rajasthan-trip-cost-calculator/') and v_path !~ '^/(trip|pub|creator)/[A-Za-z0-9_-]+$' then
+    v_path := '/' || split_part(v_path, '/', 2);
+    if v_path !~ '^/[A-Za-z0-9_-]+$' then v_path := '/'; end if;
+  end if;
+  -- Visit counts can be inflated by a determined caller; signups are the trusted metric.
+  perform pg_catalog.pg_advisory_xact_lock(11500001);
+  if (select count(*) from public.utm_touches where created_at >= now() - interval '1 hour') >= 3000 then return; end if;
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_anon_id::text, 0));
   if (select count(*) from public.utm_touches where anon_id = p_anon_id and created_at >= now() - interval '1 hour') >= 20 then return; end if;
   insert into public.utm_touches (anon_id, landing_path, referrer_host, utm_source, utm_medium, utm_campaign, utm_content, utm_term, is_first_touch)
-  values (p_anon_id, v_path, v_host, v_source, v_medium, v_campaign, v_content, v_term, p_first);
+  -- p_first is retained for old clients; only the server decides first touch.
+  values (p_anon_id, v_path, v_host, v_source, v_medium, v_campaign, v_content, v_term, not exists (select 1 from public.utm_touches where anon_id = p_anon_id));
 end $$;
 revoke all on function public.record_utm_touch(uuid,text,text,text,text,text,text,text,boolean) from public, anon, authenticated;
 grant execute on function public.record_utm_touch(uuid,text,text,text,text,text,text,text,boolean) to anon, authenticated;
@@ -53,13 +65,17 @@ grant execute on function public.record_utm_touch(uuid,text,text,text,text,text,
 drop function if exists public.claim_first_touch(uuid,text,text,text);
 drop function if exists public.claim_first_touch(uuid);
 create function public.claim_first_touch(p_anon_id uuid)
-returns void language plpgsql security definer set search_path = '' as $$
+returns text language plpgsql security definer set search_path = '' as $$
 declare v_user uuid := auth.uid(); v_touch public.utm_touches%rowtype;
 begin
-  if v_user is null or p_anon_id is null or not exists (select 1 from auth.users u where u.id = v_user and u.created_at between now() - interval '7 days' and now()) then return; end if;
-  select * into v_touch from public.utm_touches t where t.anon_id = p_anon_id order by t.is_first_touch desc, t.created_at asc, t.id asc limit 1;
-  if not found then return; end if;
+  if v_user is null or p_anon_id is null or coalesce(public.is_disabled(), true) then return 'ineligible'; end if;
+  if exists (select 1 from public.profile_attribution where user_id = v_user) then return 'exists'; end if;
+  if not exists (select 1 from auth.users u where u.id = v_user and u.created_at between now() - interval '7 days' and now()) then return 'not_new'; end if;
+  select * into v_touch from public.utm_touches t where t.anon_id = p_anon_id order by t.created_at asc, t.id asc limit 1;
+  if not found then return 'no_touch'; end if;
   insert into public.profile_attribution (user_id, anon_id, utm_source, utm_campaign, utm_content) values (v_user, p_anon_id, v_touch.utm_source, v_touch.utm_campaign, v_touch.utm_content) on conflict (user_id) do nothing;
+  if found then return 'claimed'; end if;
+  return 'exists';
 end $$;
 revoke all on function public.claim_first_touch(uuid) from public, anon, authenticated;
 grant execute on function public.claim_first_touch(uuid) to authenticated;
@@ -69,10 +85,10 @@ create function public.admin_utm_report(p_from timestamptz, p_to timestamptz)
 returns table (utm_source text, utm_campaign text, utm_content text, visits bigint, unique_visitors bigint, signups bigint)
 language plpgsql security definer set search_path = '' as $$
 begin
-  if not coalesce(public.is_admin(), false) then raise exception 'Admin access required'; end if;
+  if coalesce(public.is_disabled(), true) or not coalesce(public.is_admin(), false) then raise exception 'Admin access required'; end if;
   return query
     with touches as (select t.utm_source, t.utm_campaign, t.utm_content, count(*) visits, count(distinct t.anon_id) unique_visitors from public.utm_touches t where t.created_at >= p_from and t.created_at < p_to group by 1,2,3),
-    profiles as (select a.utm_source, a.utm_campaign, a.utm_content, count(*) signups from public.profile_attribution a where a.created_at >= p_from and a.created_at < p_to group by 1,2,3)
+    profiles as (select a.utm_source, a.utm_campaign, a.utm_content, count(*) signups from public.profile_attribution a join auth.users u on u.id = a.user_id where u.created_at >= p_from and u.created_at < p_to group by 1,2,3)
     select coalesce(t.utm_source, p.utm_source), coalesce(t.utm_campaign, p.utm_campaign), coalesce(t.utm_content, p.utm_content), coalesce(t.visits, 0), coalesce(t.unique_visitors, 0), coalesce(p.signups, 0)
     from touches t full join profiles p on coalesce(t.utm_source, '') = coalesce(p.utm_source, '') and coalesce(t.utm_campaign, '') = coalesce(p.utm_campaign, '') and coalesce(t.utm_content, '') = coalesce(p.utm_content, '');
 end $$;

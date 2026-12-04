@@ -7,9 +7,10 @@ const id = '11111111-1111-4111-8111-111111111111'
 const user = '22222222-2222-4222-8222-222222222222'
 beforeAll(async () => {
   db = new PGlite()
-  await db.exec(`create role anon; create role authenticated; create schema auth; create table auth.users (id uuid primary key, created_at timestamptz default now()); insert into auth.users (id) values ('${user}');
+  await db.exec(`create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create table auth.users (id uuid primary key, created_at timestamptz default now()); insert into auth.users (id) values ('${user}');
     create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
-    create function public.is_admin() returns boolean language sql as $$ select coalesce(current_setting('test.admin', true), '') = 'yes' $$;`)
+    create function public.is_admin() returns boolean language sql as $$ select coalesce(current_setting('test.admin', true), '') = 'yes' $$;
+    create function public.is_disabled() returns boolean language sql as $$ select coalesce(current_setting('test.disabled', true), '') = 'yes' $$;`)
   await db.exec(readFileSync('supabase/migrations/20261204_utm_touches.sql', 'utf8'))
 })
 afterAll(async () => { await db?.close() })
@@ -49,5 +50,37 @@ it('requires a recent account and a stored touch, and falls back to the earliest
   await db.exec(`select set_config('test.uid', '${old}', false); select public.claim_first_touch('${id}');`)
   expect((await db.query('select * from public.profile_attribution')).rows).toEqual([])
   await db.exec(`select set_config('test.uid', '${markedUser}', false); select public.claim_first_touch('${marked}');`)
-  expect((await db.query<{ utm_source: string }>('select utm_source from public.profile_attribution')).rows).toEqual([{ utm_source: 'marked' }])
+  expect((await db.query<{ utm_source: string }>('select utm_source from public.profile_attribution')).rows).toEqual([{ utm_source: 'earlier' }])
+})
+it('rejects disabled accounts and restricts owner reads while granting service access', async () => {
+  await db.exec(`select set_config('test.uid', '${user}', false); select set_config('test.disabled', 'yes', false);`)
+  const status = await db.query<{ status: string }>(`select public.claim_first_touch('${id}') status`)
+  expect(status.rows[0]?.status).toBe('ineligible')
+  expect((await db.query('select * from public.profile_attribution')).rows).toEqual([])
+  await expect(db.query(`select * from public.admin_utm_report(now() - interval '1 day', now() + interval '1 day')`)).rejects.toThrow()
+  await db.exec(`reset role; select set_config('test.disabled', 'no', false); set role service_role;`)
+  expect((await db.query('select * from public.utm_touches')).rows.length).toBeGreaterThan(0)
+  expect((await db.query('select * from public.profile_attribution')).rows.length).toBeGreaterThan(0)
+})
+it('returns claim outcomes and reports signups by account creation date', async () => {
+  const old = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+  const fresh = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+  await db.exec(`reset role; insert into auth.users (id, created_at) values ('${old}', now() - interval '10 days'), ('${fresh}', now()); insert into public.profile_attribution (user_id, anon_id, utm_source) values ('${old}', '${id}', 'old-account'); set role authenticated; select set_config('test.uid', '${fresh}', false);`)
+  expect((await db.query<{ s: string }>(`select public.claim_first_touch('dddddddd-dddd-4ddd-8ddd-dddddddddddd') s`)).rows[0]?.s).toBe('no_touch')
+  expect((await db.query<{ s: string }>(`select public.claim_first_touch('${id}') s`)).rows[0]?.s).toBe('claimed')
+  expect((await db.query<{ s: string }>(`select public.claim_first_touch('${id}') s`)).rows[0]?.s).toBe('exists')
+  await db.exec(`select set_config('test.admin', 'yes', false);`)
+  expect((await db.query(`select * from public.admin_utm_report(now() - interval '1 day', now() + interval '1 day') where utm_source = 'old-account'`)).rows).toEqual([])
+  await db.exec(`reset role; delete from public.profile_attribution where user_id = '${old}'; set role authenticated; select set_config('test.uid', '${old}', false);`)
+  expect((await db.query<{ s: string }>(`select public.claim_first_touch('${id}') s`)).rows[0]?.s).toBe('not_new')
+})
+it('uses server first touch, strips private path tails and enforces the global cap', async () => {
+  const visitor = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+  await db.exec(`reset role; set role anon; select public.record_utm_touch('${visitor}', '/join/GOA-K7QFH3WT', null, 'x', null, null, null, null, false); select public.record_utm_touch('${visitor}', '/', null, 'y', null, null, null, null, true); reset role;`)
+  const touches = await db.query<{ landing_path: string; is_first_touch: boolean }>(`select landing_path, is_first_touch from public.utm_touches where anon_id = '${visitor}' order by utm_source`)
+  expect(touches.rows).toEqual([{ landing_path: '/join', is_first_touch: true }, { landing_path: '/', is_first_touch: false }])
+  await db.exec(`insert into public.utm_touches (anon_id, landing_path, utm_source, is_first_touch) select gen_random_uuid(), '/', 'flood', false from generate_series(1,3000);`)
+  const before = await db.query<{ count: number }>(`select count(*)::int count from public.utm_touches`)
+  await db.exec(`set role anon; select public.record_utm_touch(gen_random_uuid(), '/', null, 'blocked', null, null, null, null, true); reset role;`)
+  expect((await db.query<{ count: number }>(`select count(*)::int count from public.utm_touches`)).rows).toEqual(before.rows)
 })

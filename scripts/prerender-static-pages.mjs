@@ -26,7 +26,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { build } from 'vite'
+import { build, loadEnv } from 'vite'
 import { applyHead, singleHeadTags } from '../api/_headTemplate.js'
 import { DEFAULT_ORIGIN } from '../api/_origin.js'
 import pageCards from './page-cards.json' with { type: 'json' }
@@ -37,6 +37,10 @@ const TMP = path.join(ROOT, '.prerender-tmp')
 const ENTRY = path.join(ROOT, 'src', 'prerender', 'static-pages.tsx')
 const CARD_WIDTH = 1200
 const CARD_HEIGHT = 630
+export function calculatorEnvScript(env) {
+  const { VITE_SUPABASE_URL: url, VITE_SUPABASE_ANON_KEY: anonKey } = env
+  return url && anonKey ? `window.__YF_SUPABASE__=${JSON.stringify({ url, anonKey }).replace(/</g, '\\u003c')};\n` : ''
+}
 /** The bare app shell, kept beside the prerendered home page. */
 export const SHELL_FILE = 'app.html'
 /** Positive marker present only on the bare app shell. */
@@ -222,6 +226,9 @@ async function main() {
     console.log('[prerender] skipped: VITE_BUILD_TARGET is file or native, so the shell serves the app with relative assets')
     return
   }
+  const env = loadEnv('production', ROOT, 'VITE_')
+  mkdirSync(path.join(DIST, 'calculators'), { recursive: true })
+  writeFileSync(path.join(DIST, 'calculators', 'env.js'), calculatorEnvScript(env))
   const template = readFileSync(path.join(DIST, 'index.html'), 'utf8')
   rmSync(TMP, { recursive: true, force: true })
   try {

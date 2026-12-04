@@ -13,23 +13,38 @@ import {
   formatRange, renderHeroHTML, renderBreakdownHTML, statusText, prefillPath, shareText,
 } from './core.js'
 
-// Save the tagged visit for the app to send when it next opens.
+// Send tagged visits, or save them for the app to retry.
 const arrivalUrl = location.href
 const arrivalReferrer = document.referrer
-setTimeout(() => {
+setTimeout(async () => {
   try {
     const url = new URL(arrivalUrl)
     const read = (name) => url.searchParams.get(`utm_${name}`)?.trim() || null
     const tags = { source: read('source'), medium: read('medium'), campaign: read('campaign'), content: read('content'), term: read('term') }
     if (!Object.values(tags).some(Boolean) || Object.values(tags).some(value => value && value.length > 100)) return
-    if (localStorage.getItem('yf_pending_touch')) return
     let anonId = localStorage.getItem('yf_anon_id')
     if (!anonId) { anonId = crypto.randomUUID(); localStorage.setItem('yf_anon_id', anonId) }
     const first = !localStorage.getItem('yf_first_touch')
     if (first) localStorage.setItem('yf_first_touch', JSON.stringify({ ...tags, at: new Date().toISOString() }))
     let host = null
     try { const ref = new URL(arrivalReferrer); if (ref.host !== url.host) host = ref.host } catch { /* No referrer. */ }
-    localStorage.setItem('yf_pending_touch', JSON.stringify({ p_anon_id: anonId, p_landing_path: url.pathname, p_referrer_host: host, p_source: tags.source, p_medium: tags.medium, p_campaign: tags.campaign, p_content: tags.content, p_term: tags.term, p_first: first }))
+    const allowed = /^\/(goa|ladakh|meghalaya|rajasthan)-trip-cost-calculator\/$/.test(url.pathname)
+    const segment = url.pathname.split('/')[1] || ''
+    const landing = allowed ? url.pathname : /^[A-Za-z0-9_-]+$/.test(segment) ? `/${segment}` : '/'
+    const payload = { p_anon_id: anonId, p_landing_path: landing, p_referrer_host: host, p_source: tags.source, p_medium: tags.medium, p_campaign: tags.campaign, p_content: tags.content, p_term: tags.term, p_first: first }
+    const readQueue = () => {
+      const saved = JSON.parse(localStorage.getItem('yf_pending_touch') || '[]')
+      return Array.isArray(saved) ? saved : [saved]
+    }
+    const config = window.__YF_SUPABASE__
+    if (config?.url && config?.anonKey) {
+      try {
+        const response = await fetch(`${config.url.replace(/\/$/, '')}/rest/v1/rpc/record_utm_touch`, { method: 'POST', headers: { apikey: config.anonKey, Authorization: `Bearer ${config.anonKey}`, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+        if (response.ok) return
+      } catch { /* Save the visit for a later retry. */ }
+    }
+    const queue = readQueue()
+    if (queue.length < 5) { queue.push(payload); localStorage.setItem('yf_pending_touch', JSON.stringify(queue)) }
   } catch { /* Storage is optional. */ }
 }, 0)
 

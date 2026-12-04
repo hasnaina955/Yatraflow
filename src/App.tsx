@@ -280,7 +280,7 @@ export default function App() {
     if (!isNative) captureUtm(setUtmReady)
   }, [])
   useEffect(() => {
-    if (!isNative && utmReady && me && sessionUserId) void claimFirstTouch()
+    if (!isNative && utmReady && me && sessionUserId) void claimFirstTouch(sessionUserId)
   }, [utmReady, me, sessionUserId])
   const notificationPanel = useMemo(
     () => notificationPanelModel(sliceReads, notifications, sessionUserId),

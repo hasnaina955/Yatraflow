@@ -337,3 +337,41 @@ header.top nav a:last-child { padding: 0 16px; border: 1px solid var(--teal); bo
   .card-opt:active .body, .cta:active, .share:active, .stepper button:active, .theme-toggle:active, .mini a:active, .mini button:active, header.top nav a:active { scale: none }
   .siblings a:hover, .hub-card:hover { translate: none }
 }
+
+/* ============ Hub quiz (A-085) ============
+   Markup: scripts/build-calculators.mjs (quizHTML). Behaviour: calculators/quiz.mjs.
+   The motion values below are copied from docs/MOTION-TOKENS.md. The steps near the top
+   of this file predate that doc, so the quiz scopes its own copies. */
+.quiz { --motion-instant: 90ms; --motion-fast: 160ms; --motion-med: 240ms; --ease-paper: cubic-bezier(.2, .8, .2, 1); margin: 0 0 20px; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--card) }
+.quiz-step[hidden], .quiz-direct[hidden] { display: none }
+.quiz-step:not([hidden]), .quiz-direct:not([hidden]) { animation: quiz-enter var(--motion-med) var(--ease-paper) backwards }
+@keyframes quiz-enter { from { opacity: 0; translate: 0 4px } to { opacity: 1; translate: 0 0 } }
+.quiz-intro, .quiz-q { font: 700 20px/1.3 var(--display); margin: 0 0 12px; color: var(--ink) }
+.quiz-intro:focus:not(:focus-visible), .quiz-q:focus:not(:focus-visible) { outline: none }
+.quiz legend { padding: 0; margin: 0; width: 100% }
+.quiz-fieldset { margin: 0; padding: 0; border: 0; min-width: 0 }
+.quiz-options { display: grid; gap: 8px; margin: 0 }
+@media (min-width: 600px) { .quiz-options { grid-template-columns: 1fr 1fr } }
+.quiz-option { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); color: var(--ink); font: 600 16px/1.3 var(--body); cursor: pointer; transition: background-color var(--motion-fast) var(--ease-paper), border-color var(--motion-fast) var(--ease-paper) }
+.quiz-option:hover { border-color: var(--teal) }
+.quiz-option:has(input:checked) { background: var(--teal-tint); border-color: var(--teal); box-shadow: inset 0 0 0 1px var(--teal) }
+.quiz-option input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--teal) }
+.quiz-nav { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0 0 }
+.quiz-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 10px 20px; border: 1px solid var(--teal); border-radius: 12px; background: var(--teal); color: var(--on-teal); font: 700 16px var(--body); text-decoration: none; cursor: pointer; transition: background-color var(--motion-fast) var(--ease-paper), scale var(--motion-instant) var(--ease-paper) }
+.quiz-btn:hover { background: var(--teal-hover); color: var(--on-teal) }
+.quiz-btn:active { scale: .97 }
+.quiz-btn:disabled { opacity: .45; cursor: not-allowed }
+.quiz-btn:disabled:hover { background: var(--teal) }
+.quiz-btn:disabled:active { scale: none }
+.quiz-btn-ghost { background: transparent; color: var(--teal) }
+.quiz-btn-ghost:hover { background: var(--teal-tint); color: var(--teal-hover) }
+.quiz-link { min-height: 44px; padding: 0 2px; border: 0; background: none; color: var(--teal); font: 600 15px var(--body); text-decoration: underline; text-underline-offset: 3px; cursor: pointer }
+.quiz-link:hover { color: var(--teal-hover) }
+.quiz-direct { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none }
+.quiz-direct a { font-weight: 600 }
+.quiz-also { margin: 12px 0 0; color: var(--ink2) }
+@media (prefers-reduced-motion: reduce) {
+  .quiz-step:not([hidden]), .quiz-direct:not([hidden]) { animation: none }
+  .quiz-option, .quiz-btn { transition: none }
+  .quiz-btn:active, .quiz-btn:disabled:active { scale: none }
+}

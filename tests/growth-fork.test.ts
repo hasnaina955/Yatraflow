@@ -74,7 +74,7 @@ describe('persisted fork activation', () => {
     try {
       const navigate = vi.fn()
       expect(await forkPublication(pub, null, navigate, false, 'wa', 'p_a7c1d9e4b206')).toBe(false)
-      expect(navigate).toHaveBeenCalledWith('/auth?next=%2Fpub%2Fpub_growth')
+      expect(navigate).toHaveBeenCalledWith('/auth?next=%2Ftrip%2Fpublic-fixture-pub_growth')
       expect(takeForkAttribution(pub.id)).toEqual({ source: 'wa', campaign: 'p_a7c1d9e4b206' })
       expect(mocks.publicDuplicate).not.toHaveBeenCalled()
       expect(mocks.register).not.toHaveBeenCalled()

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { PublishedItinerary } from '../../data/types'
 import { appLink } from '../../lib/appLink'
+import { guidePath } from '../../lib/guideAddress'
 import { POST_KIND_LABEL, postDayLabel, visiblePosts, type CreatorPost, type PostsRead } from '../../lib/creatorPosts'
 import { postThumbnailUrl } from '../../lib/creatorPostThumb'
 import { CrSectionHead } from './CrSectionHead'
@@ -22,7 +23,7 @@ function StorePostCard({ post, pub }: { post: CreatorPost; pub: PublishedItinera
     {!thumbnail && <span className="cr-store-post-glyph" aria-hidden="true"><SocialIcon kind={post.kind} size={160} gap={0} /></span>}
     <div className="cr-store-post-routebox">
       <p className="cr-store-post-meta">{pub.title}{day ? ` · ${day}` : ''}</p>
-      <a className="cr-store-post-route" {...appLink(`/pub/${pub.id}`)}>Open this route</a>
+      <a className="cr-store-post-route" {...appLink(guidePath(pub.id, pub.title))}>Open this route</a>
     </div>
   </li>
 }

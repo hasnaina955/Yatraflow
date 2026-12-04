@@ -245,8 +245,9 @@ describe('#408/#412/#414 — the form and its neighbours are wired as pinned', (
   })
 
   it('a mode change carries the vehicle profile defaults in with it', () => {
-    expect(form).toMatch(/const vt = m === 'motorcycle' \? 'motorcycle' : 'car'/)
-    expect(form).toMatch(/defaultVehicleProfile\(vt\)/)
+    expect(form).toMatch(/const isBike = m === 'motorcycle' \|\| m === 'rented-motorcycle'/)
+    expect(form).toMatch(/const vt = isBike \? 'motorcycle' : 'car'/)
+    expect(form).toMatch(/defaultVehicleProfile\(m === 'rented-motorcycle' \? 'rented-motorcycle' : vt\)/)
     expect(form).toMatch(/capacity: String\(d\.capacity\), vehicleEconomy: String\(d\.economy\)/)
   })
 

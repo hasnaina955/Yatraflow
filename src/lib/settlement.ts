@@ -119,46 +119,54 @@ export function computeBalances(
 ): BalanceRow[] {
   const heads = Math.max(1, travellers)
   const open = openTaggedLines(expenses, members.map(m => m.userId))
-  const fairShare = fairSharePerHead(members.length, linesTotal(open, heads))
-  const paid = new Map<ID, number>()
+  const paidPaise = new Map<ID, number>()
+  let totalPaise = 0
   for (const e of open) {
-    paid.set(e.paidBy as ID, (paid.get(e.paidBy as ID) ?? 0) + lineAmount(e, heads))
+    const paise = Math.round(lineAmount(e, heads) * 100)
+    if (!Number.isSafeInteger(paise) || !Number.isSafeInteger(totalPaise + paise)) continue
+    const payer = e.paidBy as ID
+    paidPaise.set(payer, (paidPaise.get(payer) ?? 0) + paise)
+    totalPaise += paise
   }
+  const count = Math.max(1, members.length)
+  const sharePaise = Math.floor(totalPaise / count)
+  const remainder = totalPaise % count
+  // Use stable account IDs so the extra paise go to the same members on every device.
+  const extraPaise = new Set(members.map(m => m.userId).sort().slice(0, remainder))
   return members
-    .map(m => ({
-      id: m.userId,
-      user: getUser?.(m.userId),
-      paid: paid.get(m.userId) ?? 0,
-      bal: (paid.get(m.userId) ?? 0) - fairShare,
-    }))
+    .map(({ userId }) => {
+      const paid = paidPaise.get(userId) ?? 0
+      const share = sharePaise + (extraPaise.has(userId) ? 1 : 0)
+      return { id: userId, user: getUser?.(userId), paid: paid / 100, bal: (paid - share) / 100 }
+    })
     .sort((a, b) => b.bal - a.bal)
 }
 
-/**
- * Greedy fewest-transfers settlement: richest creditor meets biggest debtor
- * until everyone is even. The ±0.5 threshold is the rounding tolerance —
- * sub-50-paise residues (float dust from the per-head split) are treated as
- * settled rather than minting a 1-paise transfer. Rows are copied before
- * mutating; the input is never touched.
- *
- * Note on the returned transfers: `from`/`to` are references into the copied
- * working rows, so by the time the loop finishes their `bal` carries the
- * POST-settlement residual (≈ 0), not the balance the row started with. No
- * caller reads `bal` off a transfer today — the card renders `user` and
- * `amount` — but treat `from.bal`/`to.bal` as scratch, not data.
- */
+const settlementFormatter = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 })
+
+export function formatSettlementInr(amount: number): string {
+  if (!Number.isFinite(amount)) return 'Not available'
+  return settlementFormatter.format(amount).replace(/\.00$/, '')
+}
+
+/** Match the biggest remaining debtor and creditor using integer paise. */
 export function settleBalances(balances: BalanceRow[]): Transfer[] {
-  const creditors = balances.filter(b => b.bal > 0.5).map(b => ({ ...b })).sort((a, b) => b.bal - a.bal)
-  const debtors = balances.filter(b => b.bal < -0.5).map(b => ({ ...b })).sort((a, b) => a.bal - b.bal)
-  const out: Transfer[] = []
+  const amounts = balances
+    .map(row => ({ row, paise: Math.round(row.bal * 100) }))
+    .filter(entry => Number.isSafeInteger(entry.paise))
+  const creditors = amounts.filter(entry => entry.paise > 0).sort((a, b) => b.paise - a.paise)
+  const debtors = amounts.filter(entry => entry.paise < 0).sort((a, b) => a.paise - b.paise)
+  const transfers: Transfer[] = []
   let ci = 0, di = 0
   while (ci < creditors.length && di < debtors.length) {
-    const amt = Math.min(creditors[ci].bal, -debtors[di].bal)
-    out.push({ from: debtors[di], to: creditors[ci], amount: amt })
-    creditors[ci].bal -= amt
-    debtors[di].bal += amt
-    if (creditors[ci].bal <= 0.5) ci++
-    if (-debtors[di].bal <= 0.5) di++
+    const creditor = creditors[ci]
+    const debtor = debtors[di]
+    const paise = Math.min(creditor.paise, -debtor.paise)
+    transfers.push({ from: { id: debtor.row.id, user: debtor.row.user }, to: { id: creditor.row.id, user: creditor.row.user }, amount: paise / 100 })
+    creditor.paise -= paise
+    debtor.paise += paise
+    if (creditor.paise === 0) ci++
+    if (debtor.paise === 0) di++
   }
-  return out
+  return transfers
 }

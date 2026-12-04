@@ -6,6 +6,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Trip } from '../data/types'
 import { useDb, tripById, currentUser, roleOf, canEdit, canComment, trackTripPreview, tripPreviewPending, observeTripPreview, userById, readSharedTrip, useIdentityGeneration, admitTripPreview } from '../store/store'
+import { SaveTripPack } from '../components/SaveTripPack'
 import { SegmentedTabs } from '../components/page/SegmentedTabs'
 import { StateBlock } from '../components/page/StateBlock'
 import { authNext } from '../lib/authNext'
@@ -507,10 +508,10 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
   // switch the stylesheet reads, and it is true only for map + phone.
   const phoneMapFullscreen = useMedia('(max-width: 760px)') && tab === 'map'
   // Normalize a legacy slug in the URL once on mount so existing
-  // /trip/<id>/suggestions|decisions links keep working but self-heal to `group`.
+  // /mytrips/<id>/suggestions|decisions links keep working but self-heal to `group`.
   useEffect(() => {
     const seg = routeParts(currentRoute())
-    if (seg[0] === 'trip' && LEGACY_TAB_SLUGS.includes(seg[2] ?? '')) {
+    if ((seg[0] === 'mytrips' || seg[0] === 'trip') && LEGACY_TAB_SLUGS.includes(seg[2] ?? '')) {
       seg[2] = 'group'
       replaceRoute('/' + seg.join('/'))
     }
@@ -956,7 +957,7 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
     go: goAdd,
   } : null)
 
-  if (!me) return <div className="container page-enter"><StateBlock kind="empty" titleLevel="h1" title="Sign in to open this trip" actions={<button className="btn btn-primary" onClick={() => onNavigate(`/auth?next=${encodeURIComponent(authNext(`/trip/${tripId}`))}`)}>Sign in</button>} /></div>
+  if (!me) return <div className="container page-enter"><StateBlock kind="empty" titleLevel="h1" title="Sign in to open this trip" actions={<button className="btn btn-primary" onClick={() => onNavigate(`/auth?next=${encodeURIComponent(authNext(`/mytrips/${tripId}`))}`)}>Sign in</button>} /></div>
   if (!trip && readState === 'failed') {
     return <div className="container page-enter"><StateBlock kind="failed" titleLevel="h1" title="Could not open this trip" actions={<button className="btn btn-outline btn-sm" onClick={() => setReadResult(null)}>Try again</button>} /></div>
   }
@@ -1117,6 +1118,8 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
           </div>
         </header>
       </div>
+      {!isNative && me && role === 'owner' && !db.cachedAt && !pending && tab === 'overview' &&
+        <SaveTripPack key={me.id + ':' + trip.id} trip={trip} ownerId={me.id} corrections={legCorrections} />}
       {/* #1051: on a phone the rail leaves the cover and sticks under the
           floating app bar. The wrapper keeps `yf-page`, so the rail keeps its
           own look rules. */}
@@ -1280,6 +1283,10 @@ function useTripRoad(trip: Trip | null | undefined): {
 }
 
 function fmtDateRange(a: string, b: string): string {
+  if (!a || !b) return 'No dates yet'
+  const sa = new Date(a)
+  const sb = new Date(b)
+  if (Number.isNaN(sa.getTime()) || Number.isNaN(sb.getTime())) return 'No dates yet'
   const opt: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }
-  return `${new Date(a).toLocaleDateString('en-IN', opt)} – ${new Date(b).toLocaleDateString('en-IN', { ...opt, year: 'numeric' })}`
+  return `${sa.toLocaleDateString('en-IN', opt)} – ${sb.toLocaleDateString('en-IN', { ...opt, year: 'numeric' })}`
 }

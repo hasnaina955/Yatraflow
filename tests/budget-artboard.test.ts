@@ -82,7 +82,7 @@ describe('PW-13 — the category table names its own populations', () => {
 
 describe('PW-13 — balances stay per line, and the optional list stays read-only', () => {
   it('draws the diverging balance with a real text label', () => {
-    expect(code).toContain('aria-label={bal === 0 ? `${nameOf(b.user)} is settled` : bal > 0 ? `${nameOf(b.user)} gets back ${formatInr(bal)}` : `${nameOf(b.user)} owes ${formatInr(-bal)}`}')
+    expect(code).toContain('aria-label={bal === 0 ? `${nameOf(b.user)} is settled` : bal > 0 ? `${nameOf(b.user)} gets back ${formatSettlementInr(bal)}` : `${nameOf(b.user)} owes ${formatSettlementInr(-bal)}`}')
     expect(code).toContain('<line className="bud-bal-even"')
     // Transfers are a suggestion, not a second write path.
     expect(code).toContain('Simplest way to settle')

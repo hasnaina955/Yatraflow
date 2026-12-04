@@ -159,6 +159,7 @@ export function todayISO(): string {
 
 /** True when the trip start is within Open-Meteo's reliable forecast window. */
 export function forecastAvailable(startDate: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) return false
   // Parse both dates at UTC midnight so the diff is a true whole-day count
   // and does not shift by the local timezone (bug #6).
   const today = new Date()
@@ -194,7 +195,9 @@ export function weatherAnchor(day: { stops: Array<{ lat: number; lng: number; st
 }
 
 export function isoAddDays(iso: string, days: number): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return ''
   const d = new Date(iso + 'T00:00')
+  if (Number.isNaN(d.getTime())) return ''
   d.setDate(d.getDate() + days)
   // Format from LOCAL getters — toISOString() shifts the date back a day on
   // positive-UTC-offset timezones (e.g. IST, +5:30) because the local-midnight

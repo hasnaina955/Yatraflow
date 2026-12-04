@@ -27,6 +27,7 @@ import { validHM } from '../lib/timefmt'
 import { amountRefusal, amountVerdict } from '../lib/expenseAmount'
 import { parseSellerApproved } from '../lib/sellerApproval'
 import { attachDnaAccount, detachDnaAccount } from '../lib/tripDna'
+import { clearTripPacks, removeTripPack } from '../lib/tripPacks'
 import { clearSnapshot, loadSnapshot, saveSnapshot } from '../lib/offlineCache'
 import { randomToken } from '../lib/randomId'
 import { campaignId, type CampaignId, type ForkOrigin } from '../lib/growthAttribution'
@@ -49,6 +50,12 @@ import { checkNewOptionLabel, normalizeOptionLabel } from '../lib/decisionOption
 import { normalizeInterests, myCrewPreference, upsertCrewPreference, removeCrewPreference, replaceTripPreferences } from '../lib/crewPreferences'
 import { crewPreferenceRowToEntry, submitCrewPreferences } from './crewPreferenceWire'
 import { MISSING_BACKEND_MESSAGE, describeAuthFailure } from '../lib/authErrors'
+import { isNative, openAuthBrowser, closeAuthBrowser } from '../lib/native'
+import {
+  NATIVE_OAUTH_REDIRECT_URL, browserOAuthStorage, consumeOAuthNext, parseOAuthCallbackUrl,
+  stashOAuthNext, webOAuthRedirectUrl,
+} from '../lib/oauthCallback'
+import { nativeOAuthClient, clearNativeOAuthStorage, pendingNativeOAuthFlow, stashNativeOAuthFlow } from '../lib/nativeOAuthClient'
 import { nextOrderInDay, renumberDay } from '../lib/stopOrder'
 import { stopStatusActivity } from '../lib/stopStatusLog'
 import {
@@ -240,8 +247,10 @@ export function useSessionUserId(): ID | null {
  *
  * The value itself is meaningless; only a change matters.
  */
+export function getIdentityGeneration(): number { return identityEpoch }
+
 export function useIdentityGeneration(): number {
-  return useSyncExternalStore(subscribe, () => identityEpoch, () => identityEpoch)
+  return useSyncExternalStore(subscribe, getIdentityGeneration, getIdentityGeneration)
 }
 
 /** Synchronous read of the session's admin flag (true only after the first
@@ -798,6 +807,84 @@ export async function signup(name: string, email: string, password: string, emai
   }
 }
 
+const handledNativeOAuthUrls = new Set<string>()
+
+/** Start Google OAuth via Supabase on web or Chrome Custom Tabs on native. */
+export async function loginWithGoogle(nextPath?: string): Promise<{ ok: boolean; error?: string; redirected?: boolean }> {
+  if (!isSupabaseConfigured) return { ok: false, error: MISSING_BACKEND_MESSAGE }
+  try {
+    const redirectTo = isNative
+      ? NATIVE_OAUTH_REDIRECT_URL
+      : webOAuthRedirectUrl(window.location.origin, nextPath)
+    if (isNative) stashOAuthNext(browserOAuthStorage(), nextPath)
+    if (isNative) clearNativeOAuthStorage() // drop any abandoned sign-in before a new verifier is written
+    const authClient = isNative ? nativeOAuthClient().auth : supabase.auth
+    const { data, error } = await authClient.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo,
+        ...(isNative ? { skipBrowserRedirect: true } : {}),
+      },
+    })
+    if (error) {
+      if (isNative) { consumeOAuthNext(browserOAuthStorage()); clearNativeOAuthStorage() }
+      return { ok: false, error: describeAuthFailure(error, { configured: true }) }
+    }
+    if (isNative) {
+      if (!data?.url) {
+        consumeOAuthNext(browserOAuthStorage())
+        clearNativeOAuthStorage()
+        return { ok: false, error: 'Could not start Google sign-in.' }
+      }
+      stashNativeOAuthFlow((data as { flowId?: string | null }).flowId)
+      const opened = await openAuthBrowser(data.url)
+      if (!opened) {
+        consumeOAuthNext(browserOAuthStorage())
+        clearNativeOAuthStorage()
+        return { ok: false, error: 'Could not open browser for Google sign-in.' }
+      }
+    }
+    return { ok: true, redirected: true }
+  } catch (e) {
+    if (isNative) { consumeOAuthNext(browserOAuthStorage()); clearNativeOAuthStorage() }
+    return { ok: false, error: describeAuthFailure(e, { configured: true }) }
+  }
+}
+
+/** Complete a native OAuth deep-link callback once and exchange the PKCE code. */
+export async function completeNativeOAuthCallback(rawUrl: string): Promise<{ handled: boolean; ok?: boolean; error?: string; next?: string }> {
+  const parsed = parseOAuthCallbackUrl(rawUrl)
+  if (!parsed.matched) return { handled: false }
+  if (handledNativeOAuthUrls.has(rawUrl)) return { handled: false }
+  // A callback with no sign-in in progress (late, repeated or unsolicited) is
+  // ignored before it can close the browser sheet or touch stored state.
+  const pending = pendingNativeOAuthFlow()
+  if (!pending) return { handled: false }
+  handledNativeOAuthUrls.add(rawUrl)
+  await closeAuthBrowser()
+  const next = consumeOAuthNext(browserOAuthStorage())
+  if (parsed.error) { clearNativeOAuthStorage(); return { handled: true, ok: false, error: parsed.error } }
+  if (!isSupabaseConfigured) return { handled: true, ok: false, error: MISSING_BACKEND_MESSAGE }
+  try {
+    if (!parsed.code) { clearNativeOAuthStorage(); return { handled: true, ok: false, error: 'Google sign-in did not return a session.' } }
+    const { data, error } = await nativeOAuthClient().auth.exchangeCodeForSession(parsed.code, pending.flowId ? { flowId: pending.flowId } : undefined)
+    if (error || !data.session) {
+      clearNativeOAuthStorage()
+      return { handled: true, ok: false, error: error ? describeAuthFailure(error, { configured: true }) : 'Google sign-in did not return a session.' }
+    }
+    const { error: setError } = await supabase.auth.setSession({
+      access_token: data.session.access_token,
+      refresh_token: data.session.refresh_token,
+    })
+    clearNativeOAuthStorage()
+    if (setError) return { handled: true, ok: false, error: describeAuthFailure(setError, { configured: true }) }
+    return { handled: true, ok: true, next }
+  } catch (e) {
+    clearNativeOAuthStorage()
+    return { handled: true, ok: false, error: describeAuthFailure(e, { configured: true }) }
+  }
+}
+
 export async function logout(): Promise<void> {
   try { if (typeof window !== 'undefined') window.localStorage.removeItem(CLAIM_TOKEN_KEY) } catch { /* Storage may be unavailable. */ }
   // #393: the sign-out INSTANT used to render the departing account's rows
@@ -839,7 +926,7 @@ export async function logout(): Promise<void> {
   // account's snapshot and unsynced writes are cleared HERE. Their edits are
   // theirs alone: the next person on this device must never be the one whose
   // session "syncs" them.
-  if (departing) { void clearSnapshot(departing); void clearWritesFor(departing) }
+  if (departing) { clearTripPacks(departing); void clearSnapshot(departing); void clearWritesFor(departing) }
   await supabase.auth.signOut()
   // onAuthStateChange handler loads the anonymous catalogs.
 }
@@ -1529,6 +1616,7 @@ export function init(): void {
         ready: false, cachedAt: null, sliceReads: {}, catalogAuthority: null })
       commit()
       if (departing) {
+        clearTripPacks(departing)
         void clearSnapshot(departing)
         void clearWritesFor(departing)
       }
@@ -2082,6 +2170,7 @@ async function hydrateFromSupabase(userId: string, gen: number, seedIfEmpty = tr
       ...((scopeUnread || activityReadFailed) && sameSessionUser ? {} : { activity }),
       ...(notificationsRead !== undefined ? { notifications: notificationsRead } : {}),
       adminAudit,
+      adminAuditFailed: admin && partial.includes('audit'),
       // De-dupe published rows left by earlier buggy seeds (the publishItinerary
       // path used to mint a fresh trip id on every call — many rows per
       // itinerary).
@@ -2920,6 +3009,8 @@ export interface NewTripInput {
    *  and the engine's 08:30 default governs — an untouched field must not
    *  invent a clock the traveller never chose. Junk is dropped, not clamped. */
   dayStartTime?: string;
+  /** Optional day count when the trip is created dateless ("Decide later"). */
+  plannedDays?: number;
 }
 
 // ---------------- Trip dates & day-count reconciliation ----------------
@@ -2989,12 +3080,20 @@ export function linkCommitmentStop(stops: ItineraryStop[], destName: string): ID
 /** Build the trip a create form describes. Pure: adds nothing to the cache and
  *  writes nothing, so the two creators below cannot drift apart (#374). */
 function buildNewTrip(ownerId: ID, input: NewTripInput, seedStops?: ItineraryStop[][]): Trip {
-  const dayCount = Math.max(1, diffDays(input.startDate, input.endDate))
+  const rangeDays = dayCountForRange(input.startDate, input.endDate)
+  const plannedDays = typeof input.plannedDays === 'number' && Number.isFinite(input.plannedDays)
+    ? Math.min(90, Math.max(0, Math.round(input.plannedDays)))
+    : 0
+  const dayCount = rangeDays === 0 && plannedDays > 0
+    ? plannedDays
+    : Math.max(1, dayCountForRange(input.startDate, input.endDate))
   // The create form asks for ONE departure time, not one per day. It lands on
   // each day's own `startTime` — the field the timeline and the clock walk
   // already read — so the workspace opens showing the time the user chose
   // instead of the 08:30 default. Absent/invalid leaves every day unset.
-  const { dayStartTime, ...tripInput } = input
+  const { dayStartTime, ...restInput } = input
+  const tripInput = { ...restInput }
+  delete tripInput.plannedDays
   const dayStart = validHM(dayStartTime)
   const days: ItineraryDay[] = Array.from({ length: dayCount }, (_, i) => ({
     id: uid('day'), index: i, stops: [],
@@ -3622,7 +3721,7 @@ async function refreshAdminAudit(): Promise<void> {
     const { data, error } = await fetchAdminAuditRows()
     if (epoch !== identityEpoch || cache.sessionUserId !== userId || !isAdminCached()) return
     if (error) throw error
-    patch({ adminAudit: auditRowsToEntries(data), adminAuditFailed: false })
+    patch({ adminAudit: auditRowsToEntries(data), adminAuditFailed: false, sliceReads: { ...cache.sliceReads, audit: 'ok' } })
     commit()
   } catch (e) {
     if (epoch !== identityEpoch || cache.sessionUserId !== userId || !isAdminCached()) return
@@ -3630,7 +3729,7 @@ async function refreshAdminAudit(): Promise<void> {
     // read rendered as "No admin actions yet" is a lie about the log, not an
     // empty log.
     console.error('[yatraflow] audit refresh failed', e)
-    patch({ adminAuditFailed: true })
+    patch({ adminAuditFailed: true, sliceReads: { ...cache.sliceReads, audit: 'failed' } })
     commit()
   }
 }
@@ -4207,6 +4306,7 @@ export async function trashTrip(trip: Trip): Promise<boolean> {
     markLocalWrite('trips', trip.id)
     await discardTripEdits(scope, trip.id)
     if (!live()) return false
+    removeTripPack(scope.userId, trip.id)
     void fetchTrashedTrips()
     return true
   }).catch(refuse)
@@ -9397,12 +9497,5 @@ const uuid = (): string =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto
     ? crypto.randomUUID()
     : `${Date.now().toString(16).padStart(12, '0')}-${Math.random().toString(16).slice(2, 6)}-4${Math.random().toString(16).slice(2, 5)}-a${Math.random().toString(16).slice(2, 5)}-${Math.random().toString(16).slice(2, 14).padEnd(12, '0')}`
-
-function diffDays(a: string, b: string): number {
-  // The creation guarantee, applied visibly at the store's boundary (#376):
-  // a trip always has at least one day, even when the dates are missing,
-  // garbage or inverted. The shared helper itself answers 0 honestly.
-  return Math.max(1, dayCountForRange(a, b))
-}
 
 export const supabaseReady = isSupabaseConfigured

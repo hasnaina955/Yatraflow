@@ -58,7 +58,7 @@ describe('bottom navigation is the phone primary nav (shell and phone web)', () 
   })
 
   it('keeps the trip workspace under My trips and leaves other routes unlit', () => {
-    expect(nav).toContain("path.startsWith('/trip/')")
+    expect(nav).toContain("path.startsWith('/mytrips/')")
     expect(nav).toContain('return null')
   })
 
@@ -98,9 +98,10 @@ describe('bottom navigation is the phone primary nav (shell and phone web)', () 
     expect(at).toBeGreaterThan(-1)
     // The gate opens directly above the element, so the footer is its first
     // and only child.
-    const gate = app.lastIndexOf('{!isNative && (', at)
+    const gateBody = '{!isNative && !showOfflinePack && ('
+    const gate = app.lastIndexOf(gateBody, at)
     expect(gate, 'the footer needs a !isNative gate').toBeGreaterThan(-1)
-    expect(app.slice(gate + '{!isNative && ('.length, at).trim()).toBe('')
+    expect(app.slice(gate + gateBody.length, at).trim()).toBe('')
     // The gate closes after the element, so no part of the footer leaks out.
     const elementEnd = app.indexOf('</footer>', at)
     expect(elementEnd).toBeGreaterThan(at)

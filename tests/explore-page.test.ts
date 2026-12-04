@@ -1,8 +1,11 @@
 // ============ Explore page — pure logic ============
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   FEATURED_MIN_VIEWS,
   cardColumns,
+  comparePlanningBudgets,
+  publishedPlanningBudget,
   creatorList,
   matchesQuery,
   pickFeatured,
@@ -11,7 +14,8 @@ import {
   savedEmptyKind,
   trendingShelfPicks,
 } from '../src/lib/explorePage'
-import { formatInrShort } from '../src/lib/engine'
+import { computeTotals, formatInrShort } from '../src/lib/engine'
+import { seedData } from '../src/data/seed'
 import type { PublishedItinerary, PublicUser } from '../src/data/types'
 
 const pub = (over: Partial<PublishedItinerary> & { id: string }): PublishedItinerary => ({
@@ -391,9 +395,9 @@ describe('creatorList', () => {
 })
 
 describe('cardColumns', () => {
-  it('returns Days, Budget, Places and Forks in that order', () => {
+  it('returns Days, Planning budget, Places and Forks in that order', () => {
     const columns = cardColumns(pub({ id: 'a', durationDays: 4, routeSummary: ['A', 'B', 'C'], copies: 7 }))
-    expect(columns.map(column => column.label)).toEqual(['Days', 'Budget', 'Places', 'Forks'])
+    expect(columns.map(column => column.label)).toEqual(['Days', 'Planning budget', 'Places', 'Forks'])
   })
 
   it('prints the day count in plural and singular', () => {
@@ -402,12 +406,32 @@ describe('cardColumns', () => {
     expect(cardColumns(pub({ id: 'a', durationDays: 0 }))[0].value).toBe('0 days')
   })
 
-  it('prints the budget per person with formatInrShort, like the My trips cards', () => {
+  it('shows the published planning budget per person', () => {
     const [, budget] = cardColumns(pub({ id: 'a', estimatedBudgetPerPersonInr: 18000 }))
-    expect(budget.value).toBe(`~${formatInrShort(18000)}/person`)
-    expect(budget.value).toBe('~₹18k/person')
-    expect(budget.value.startsWith('~₹')).toBe(true)
-    expect(budget.value.endsWith('/person')).toBe(true)
+    expect(budget.value).toBe(`${formatInrShort(18000)}/person`)
+    expect(budget.value).toBe('₹18k/person')
+  })
+
+  it('shares the planning target when the calculated cost is different', () => {
+    const trip = { ...seedData.trips[0], budgetPerPersonInr: 12_500 }
+    expect(computeTotals(trip).costPerPersonInr).not.toBe(trip.budgetPerPersonInr)
+
+    // Pin the publish wiring as well as the reader of the legacy field.
+    const share = readFileSync(new URL('../src/pages/trip/ShareTab.tsx', import.meta.url), 'utf8')
+    expect(share).toContain('estimatedBudgetPerPersonInr: trip.budgetPerPersonInr,')
+    const publication = pub({ id: 'plan', estimatedBudgetPerPersonInr: trip.budgetPerPersonInr })
+    expect(publishedPlanningBudget(publication)).toBe(12_500)
+    expect(cardColumns(publication)[1]).toEqual({ label: 'Planning budget', value: `${formatInrShort(12_500)}/person` })
+  })
+
+  it('treats a missing planning budget as unavailable and sorts it last', () => {
+    const missing = pub({ id: 'missing', estimatedBudgetPerPersonInr: 0 })
+    const low = pub({ id: 'low', estimatedBudgetPerPersonInr: 8_000 })
+    const high = pub({ id: 'high', estimatedBudgetPerPersonInr: 28_000 })
+    expect(publishedPlanningBudget(missing)).toBeNull()
+    expect(cardColumns(missing)[1].value).toBe('Not available')
+    expect([missing, high, low].sort((a, b) => comparePlanningBudgets(a, b, true))).toEqual([low, high, missing])
+    expect([missing, high, low].sort((a, b) => comparePlanningBudgets(a, b, false))).toEqual([high, low, missing])
   })
 
   it('counts places from the route summary and forks from copies', () => {

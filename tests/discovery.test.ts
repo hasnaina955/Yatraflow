@@ -302,7 +302,7 @@ describe('the discovery copy', () => {
       pubs, users: [user('c1', 'Arun'), user('c2', 'Bea')], isSaved: () => false, needsLogin: false, onFork: () => {}, onToggleSave: () => {},
     }))
     expect(html.match(/<article class="ex-card/g)).toHaveLength(2)
-    for (const label of ['Days', 'Budget', 'Places', 'Forks']) expect(html).toContain(`<dt>${label}</dt>`)
+    for (const label of ['Days', 'Planning budget', 'Places', 'Forks']) expect(html).toContain(`<dt>${label}</dt>`)
     expect(html).toContain('Fork')
   })
 })

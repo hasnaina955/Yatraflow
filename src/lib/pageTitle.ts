@@ -16,6 +16,8 @@
 import { FAQ_DESCRIPTION, FAQ_TITLE } from './faqContent'
 import { UPDATES_DESCRIPTION, UPDATES_TITLE } from './updatesContent'
 import { BRAND_LINE_MAIN, BRAND_LINE_SUPPORT, HOW_IT_WORKS_DESCRIPTION, HOW_IT_WORKS_TITLE } from './howItWorksContent'
+import { PRIVACY_DESCRIPTION, PRIVACY_TITLE } from './privacyContent'
+import { isPrivateTripId, isPublicGuideAddress } from './guideAddress'
 
 export const SITE = 'YatraFlow'
 
@@ -40,6 +42,7 @@ const STATIC: Record<string, string> = {
   faq: FAQ_TITLE,
   updates: UPDATES_TITLE,
   'how-it-works': HOW_IT_WORKS_TITLE,
+  privacy: PRIVACY_TITLE,
 }
 
 /** The site description that index.html ships. The prerendered home page
@@ -72,18 +75,21 @@ const DESCRIPTIONS: Record<string, string> = {
   'for-creators': FOR_CREATORS_DESCRIPTION,
   explore: EXPLORE_DESCRIPTION,
   creators: CREATORS_DESCRIPTION,
+  privacy: PRIVACY_DESCRIPTION,
 }
 
 /** The app's own pages: a signed-in account's screens, and the share, invite and
  *  creation pages of one record. They are not for search, so they carry noindex and
- *  no canonical (#1042). A public page such as /explore or /pub/<id> is not listed. */
+ *  no canonical (#1042). Public guide pages (/trip/<slug>-pub_<id> and /pub/<id>)
+ *  are not private. */
 const PRIVATE_ROUTES: ReadonlySet<string> = new Set([
-  'trip', 'trips', 'new', 'profile', 'purchases', 'creator-hub', 'admin', 'auth',
+  'mytrips', 'trips', 'new', 'profile', 'purchases', 'creator-hub', 'admin', 'auth',
   'created', 'share', 'join', 'invite', 'claim',
 ])
 
 /** Whether a route is one of the app's own private pages. */
 export function isPrivateRoute(parts: string[]): boolean {
+  if (parts[0] === 'trip') return !(parts.length === 2 && isPublicGuideAddress(parts[1]))
   return PRIVATE_ROUTES.has(parts[0] ?? '')
 }
 
@@ -102,7 +108,7 @@ export function canonicalPath(parts: string[]): string | null {
 /** Routes whose title is the record's own name when we have it. */
 const NAMED: Record<string, string> = {
   pub: 'Itinerary',
-  trip: 'Trip',
+  mytrips: 'Trip',
   creator: 'Creator',
 }
 
@@ -117,6 +123,10 @@ export function routeParts(route: string): string[] {
 export function pageTitle(parts: string[], subject?: string | null): string {
   const head = parts[0] ?? ''
   if (!head) return STATIC['']
+  if (head === 'trip') {
+    const fallback = parts[1] && isPrivateTripId(parts[1]) ? 'Trip' : 'Itinerary'
+    return `${subject || fallback} · ${SITE}`
+  }
   if (head in NAMED) return `${subject || NAMED[head]} · ${SITE}`
   return STATIC[head] ?? SITE
 }

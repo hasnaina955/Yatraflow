@@ -17,7 +17,7 @@ import { activeElevationTileLoader } from '../lib/elevationTiles'
 
 /** Modes whose route is a road, so a height curve describes the journey. */
 export const ELEVATION_ROAD_MODES: ReadonlySet<string> = new Set([
-  'car', 'rental', 'motorcycle', 'taxi', 'bus',
+  'car', 'rental', 'motorcycle', 'rented-motorcycle', 'taxi', 'bus',
 ])
 
 export type ElevationView = 'unsupported' | 'loading' | 'measured' | 'empty' | 'failed' | 'retained'

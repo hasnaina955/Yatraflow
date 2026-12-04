@@ -1,3 +1,5 @@
+import { PACKS_PATH } from '../lib/tripPacks'
+import { isNative } from '../lib/native'
 // ============ My trips ============
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useArrival } from '../lib/useArrival'
@@ -264,7 +266,7 @@ export function TripsListPage({ onNavigate }: { onNavigate: (r: string) => void 
         return
       }
       toast(`Copied “${source.name}”. Set new dates.`)
-      onNavigate(`/trip/${copy.id}/settings`)
+      onNavigate(`/mytrips/${copy.id}/settings`)
     } finally {
       setCopyingId(null)
     }
@@ -318,6 +320,7 @@ export function TripsListPage({ onNavigate }: { onNavigate: (r: string) => void 
             <button className="btn btn-secondary" onClick={() => onNavigate('/purchases')}>
               <InlineIcon icon={ShoppingBag} size={15} gap={5} />My purchases
             </button>
+            {!isNative && <button type="button" className="btn btn-secondary" onClick={() => onNavigate(PACKS_PATH)}>Saved offline</button>}
             <ImportTripButton ownerId={meId} onNavigate={onNavigate} label="Import a plan" className="btn btn-secondary" />
             {/* The Trash button lives in the "Coming up" header. When that
                 header is not drawn, the button stays here instead. */}

@@ -493,3 +493,8 @@
   @keyframes ts-rise { from { opacity: 0; transform: translateY(10px); } }
 }
 
+
+.shr-postcard { display: grid; justify-items: stretch; gap: var(--space-3); }
+.shr-postcard p { margin: 0; }
+.shr-postcard-image { display: block; width: 100%; height: auto; max-height: min(55vh, 480px); object-fit: contain; border-radius: var(--radius-md); }
+.shr-postcard .btn { min-height: 44px; }

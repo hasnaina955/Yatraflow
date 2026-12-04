@@ -13,6 +13,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { GitFork, Sparkles } from 'lucide-react'
 import type { PublishedItinerary, CachedUser } from '../../data/types'
+import { guidePath } from '../../lib/guideAddress'
 import { appLink } from '../../lib/appLink'
 import type { PresenceAttrs } from '../../lib/usePresenceList'
 import { cap } from '../../lib/labels'
@@ -65,7 +66,7 @@ export function ExploreCard({
       </div>
       <div className="ex-card-main">
         <div className="ex-card-body">
-          <h3 className="ex-card-title"><a className="ex-card-link" {...appLink(`/pub/${pub.id}`)}>{title}</a></h3>
+          <h3 className="ex-card-title"><a className="ex-card-link" {...appLink(guidePath(pub.id, title))}>{title}</a></h3>
           <p className="ex-card-desc">{pub.tagline}</p>
           <ExploreFacts pub={pub} />
         </div>

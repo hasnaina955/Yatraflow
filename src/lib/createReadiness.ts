@@ -33,6 +33,7 @@ export interface ReadinessInput {
   roadKm: number | null
   startDate: string
   endDate: string
+  datesLater?: boolean
   days: number
   travellers: number
   budgetPerPersonInr: number
@@ -56,7 +57,8 @@ function datesOk(startDate: string, endDate: string): boolean {
 export function createReadiness(input: ReadinessInput): Readiness {
   const named = input.name.trim().length > 0
   const routeOk = input.startLocation.trim().length > 0 && input.stopCount > 0
-  const whenOk = datesOk(input.startDate, input.endDate)
+  const hasDates = datesOk(input.startDate, input.endDate)
+  const whenOk = hasDates || Boolean(input.datesLater)
   const partyOk = Number.isFinite(input.travellers) && input.travellers >= 1
   // The page prefills a budget from its own rough bill, so this is normally
   // satisfied - it is listed because it is a real input, not to nag.
@@ -75,7 +77,11 @@ export function createReadiness(input: ReadinessInput): Readiness {
     },
     {
       key: 'dates', label: 'Dates', done: whenOk, optional: false,
-      why: whenOk ? `${input.days} day${input.days === 1 ? '' : 's'}` : 'pick the window',
+      why: hasDates
+        ? `${input.days} day${input.days === 1 ? '' : 's'}`
+        : input.datesLater
+          ? (input.days > 0 ? `${input.days} day${input.days === 1 ? '' : 's'} · decide later` : 'Decide later')
+          : 'pick the window',
     },
     {
       key: 'party', label: 'Party', done: partyOk, optional: false,
@@ -124,6 +130,7 @@ export function readinessFromDraft(form: Record<string, unknown>, stopCount: num
     roadKm: null,
     startDate: str('startDate'),
     endDate: str('endDate'),
+    datesLater: form.datesLater === true,
     days: 0,
     travellers: num('travellers', 1),
     budgetPerPersonInr: num('budgetPerPersonInr', 0),

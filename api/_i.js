@@ -6,6 +6,7 @@ import { resolveOrigin } from './_origin.js'
 import { escapeHtml } from './_escape.js'
 import { artCardImage, defaultCard, fitOg, ogImageTags, twitterImageTags, OG_DESCRIPTION_MAX, OG_TITLE_MAX } from './_shareCard.js'
 import { cleanRouteSummary, planBody, renderBodyHTML, touristTripJsonLd } from './_publicBody.js'
+import { extractGuideId, guidePath, guideSlugSegment, isPrivateTripId, isPublicGuideAddress, isPublicGuideId } from '../src/lib/guideAddress.js'
 import pilotCampaigns from '../src/data/growthCampaigns.json' with { type: 'json' }
 import artManifest from '../src/assets/art/manifest.json' with { type: 'json' }
 
@@ -201,7 +202,7 @@ function itineraryDescription(facts, tagline) {
   return full.length <= OG_DESCRIPTION_MAX ? full : fitOg(line, OG_DESCRIPTION_MAX)
 }
 
-function renderPublication(publication, id, buyer = null, ref = null, trip = null, shared = false, campaign = null, pubCard = false) {
+function renderPublication(publication, id, buyer = null, ref = null, trip = null, shared = false, campaign = null, via = null, slugSegment = null) {
   // A row the database could not read is a 404-without-canonical card, never
   // the brand card under the id it failed to find (#362).
   if (!publication) return renderNotFound()
@@ -212,7 +213,7 @@ function renderPublication(publication, id, buyer = null, ref = null, trip = nul
     : DEFAULT_TITLE
   const facts = []
   const budget = Number(publication?.estimated_budget_per_person_inr)
-  if (Number.isFinite(budget) && budget > 0) facts.push(`₹${budget.toLocaleString('en-IN')}/person est.`)
+  if (Number.isFinite(budget) && budget > 0) facts.push(`₹${budget.toLocaleString('en-IN')}/person planning budget`)
   const stops = timedStopCount(publication, trip)
   if (stops > 0) facts.push(`${stops} timed ${stops === 1 ? 'stop' : 'stops'}`)
   else if (Number.isFinite(days) && days > 0) facts.push(`${Math.round(days)} ${Math.round(days) === 1 ? 'day' : 'days'}`)
@@ -242,28 +243,31 @@ function renderPublication(publication, id, buyer = null, ref = null, trip = nul
     : defaultCard(origin)
   // #230 — the shared link's `ref` rides the QUERY and never the canonical
   // (the share card stays clean). The redirect forwards it so the app can read
-  // `location.search` and attribute the visit. #426 slice 3: the target is the
-  // real path — the app routes on the pathname now, so a browser lands on
-  // `/pub/<id>` directly instead of a hash the boot bridge would have to
-  // promote. `ref` was sanitized at the handler — only vocabulary values
-  // arrive here.
+  // `location.search` and attribute the visit.
   const params = new URLSearchParams()
   if (ref) params.set('ref', ref)
   if (campaign) params.set('campaign', campaign)
-  const target = `/pub/${id}${params.size ? `?${params}` : ''}`
-  // A crawler sent to /pub/<id> copies that address, so the card advertises
-  // the address in the visitor's address bar, not the /i/<id> card route.
-  // Every other caller keeps the /i/<id> canonical unchanged.
-  const canonical = pubCard ? `${origin}/pub/${id}` : `${origin}/i/${id}`
-  // #691 — a shared link (it carries `ref` or `buyer`) opens the app as before.
-  // A search visitor and a crawler have neither, and they read the page. With
-  // no trip to print, the card keeps the old redirect for every visitor.
-  // A crawler sent here by the /pub rewrite is already at the target address, so
-  // a redirect would reload the same card for every crawler that runs script.
-  const redirects = (!trip || shared) && !pubCard
+  const tripCard = via === 'trip'
+  const pubCard = via === 'pub'
+  const basePath = tripCard && slugSegment
+    ? `/trip/${slugSegment}`
+    : isPublicGuideId(id)
+      ? guidePath(id, publication?.title)
+      : `/pub/${id}`
+  const target = `${basePath}${params.size ? `?${params}` : ''}`
+  const canonical = tripCard && slugSegment
+    ? `${origin}/trip/${slugSegment}`
+    : pubCard
+      ? `${origin}/pub/${id}`
+      : isPublicGuideId(id)
+        ? `${origin}${guidePath(id, publication?.title)}`
+        : `${origin}/i/${id}`
+  // A crawler sent here by the /trip or /pub rewrite is already at the target
+  // address, so a redirect would reload the same card for every crawler that
+  // runs script.
+  const redirects = (!trip || shared) && !pubCard && !tripCard
   // The buyer's address is a variant of the same page with its own metadata, so
   // it advertises itself; the canonical link still points at the publication.
-  // The /pub card has one address: the copied link, with no buyer suffix.
   const ogUrl = pubCard ? canonical : buyer ? `${canonical}?buyer=${encodeURIComponent(buyer)}` : canonical
   return `<!doctype html>
 <html lang="en-IN">
@@ -298,18 +302,29 @@ export default async function handler(req, res) {
     res.setHeader('allow', 'GET, HEAD')
     return res.status(405).end()
   }
-  const id = req.query?.id
-  // The /pub rewrite sends crawlers here with `via=pub`; a browser asking
-  // /api/i directly has no such tag. The card differs by user agent, so the
-  // edge must vary its cache on that header.
-  const pubCard = req.query?.via === 'pub'
-  if (pubCard) res.setHeader('Vary', 'User-Agent')
-  if (typeof id !== 'string' || !ID_RE.test(id)) {
+  const rawId = req.query?.id
+  const via = req.query?.via === 'trip' ? 'trip' : req.query?.via === 'pub' ? 'pub' : null
+  const origin = resolveOrigin()
+  if (via) res.setHeader('Vary', 'User-Agent')
+
+  if (via === 'trip') {
+    if (typeof rawId === 'string' && isPrivateTripId(rawId)) {
+      res.setHeader('location', `${origin}/mytrips/${rawId}`)
+      res.status(301)
+      return res.end()
+    }
+    if (typeof rawId !== 'string' || !isPublicGuideAddress(rawId)) {
+      res.status(404)
+      return req.method === 'HEAD' ? res.end() : res.send(renderNotFound())
+    }
+  } else if (typeof rawId !== 'string' || !ID_RE.test(rawId)) {
     // Two different failures, two different answers (#362): a bare `/i/` —
     // the rewrite forwards it without a query — is a missing page, so 404
     // rather than the app shell; a malformed id is a bad request.
-    return res.status(id ? 400 : 404).end()
+    return res.status(rawId ? 400 : 404).end()
   }
+
+  const id = via === 'trip' ? extractGuideId(rawId) : rawId
   // A malformed `buyer` is IGNORED rather than rejected: a garbled parameter
   // must still preview as the publication, never as a dead link. Nothing is
   // rendered from it until the RPC above confirms it.
@@ -353,6 +368,24 @@ export default async function handler(req, res) {
       status = 503
     }
   }
+
+  // Redirect legacy `/i/<id>`, `/pub/<id>`, and stale `/trip/<old-slug>-<id>`
+  // addresses to the current canonical `/trip/<slug>-<id>` address.
+  if (publication && isPublicGuideId(publication.id)) {
+    const canonicalSegment = guideSlugSegment(publication.id, publication.title)
+    if (via !== 'trip' || rawId !== canonicalSegment) {
+      const forward = new URLSearchParams()
+      if (ref) forward.set('ref', ref)
+      if (campaign) forward.set('campaign', campaign)
+      if (buyer) forward.set('buyer', buyer)
+      const loc = `${origin}/trip/${canonicalSegment}${forward.size ? `?${forward}` : ''}`
+      res.setHeader('location', loc)
+      res.setHeader('cache-control', CARD_CACHE_CONTROL)
+      res.status(301)
+      return res.end()
+    }
+  }
+
   // Verified only once the publication is known to exist, so a purchase claim
   // can never be rendered over a missing plan.
   let verifiedBuyer = null
@@ -387,5 +420,8 @@ export default async function handler(req, res) {
   // A page whose trip read failed is not cached: crawlers would keep the empty card.
   if (publication && (trip || shared)) res.setHeader('cache-control', CARD_CACHE_CONTROL)
   res.status(status)
-  return req.method === 'HEAD' ? res.end() : res.send(renderPublication(publication, id, verifiedBuyer, ref, trip, shared, campaign, pubCard))
+  const slugSegment = publication && isPublicGuideId(publication.id)
+    ? guideSlugSegment(publication.id, publication.title)
+    : null
+  return req.method === 'HEAD' ? res.end() : res.send(renderPublication(publication, id, verifiedBuyer, ref, trip, shared, campaign, via, slugSegment))
 }

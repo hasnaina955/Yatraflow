@@ -172,19 +172,19 @@ beforeEach(() => {
 
 describe('the profile lookup follows the private read', () => {
   it('a failed private read reports failed, not a completed-without-account', async () => {
-    const { profileLookupState } = await import('../src/App')
+    const { profileLookupState } = await import('../src/lib/profileLookup')
     const state1 = profileLookupState('u-1', false, { profiles: 'ok', 'self profile': 'failed' })
     expect(state1).toBe('failed')
   })
 
   it('a public success cannot certify the account ready when the private read failed', async () => {
-    const { profileLookupState } = await import('../src/App')
+    const { profileLookupState } = await import('../src/lib/profileLookup')
     // The old code read `profiles` alone, which was 'ok' here.
     expect(profileLookupState('u-1', false, { profiles: 'ok', 'self profile': 'failed' })).toBe('failed')
   })
 
   it('a genuinely absent account is still missing, not failed', async () => {
-    const { profileLookupState } = await import('../src/App')
+    const { profileLookupState } = await import('../src/lib/profileLookup')
     expect(profileLookupState('u-1', false, { profiles: 'ok', 'self profile': 'ok' })).toBe('missing')
   })
 

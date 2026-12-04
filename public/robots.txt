@@ -1,9 +1,9 @@
 # YatraFlow — https://www.yatraflow.in
 #
-# The app routes on real paths now (#426): every screen is separately
+# The app routes on real paths now (#426, #1125): every screen is separately
 # addressable. The pages a crawler can actually READ — title, description,
-# Open Graph tags, server-rendered — are the share cards: published
-# itineraries at `/i/<id>` and creator pages at `/c/<id>`. Those are what the
+# Open Graph tags, server-rendered — are published guides at
+# `/trip/<slug>-<id>` and creator pages at `/c/<id>`. Those are what the
 # sitemap lists. Every other route serves the app shell, which renders its
 # content client-side and has nothing per-URL for a crawler to read.
 
@@ -18,14 +18,14 @@ Disallow: /api/
 Disallow: /mappls/
 
 # The app's own routes behind the cards. Each of these prefixes serves the one
-# shell for an unbounded set of ids (`/pub/<id>`, `/trip/<id>`, …), so a
+# shell for an unbounded set of ids (`/pub/<id>`, `/mytrips/<id>`, …), so a
 # crawler that followed a card's redirect here would index a duplicate of the
 # shell per id and learn nothing per page. A visitor is unaffected: robots
 # binds crawlers, not people, and the cards' redirects still hand browsers
 # straight through.
 Disallow: /pub/
 Disallow: /creator/
-Disallow: /trip/
+Disallow: /mytrips/
 Disallow: /created/
 Disallow: /share/
 

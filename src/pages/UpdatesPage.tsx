@@ -1,5 +1,5 @@
 // ============ What's new page ============
-// Static, crawler-readable copy: recent releases in plain words, for travellers.
+// Static, crawler-readable release history in plain words, for travellers.
 // It reads no store data, so it renders for signed-out visitors too. The list
 // lives in lib/updatesContent, so the page and its entries never disagree.
 // The newest release is a featured card. Older releases sit on the canvas along
@@ -9,6 +9,9 @@ import { ArrowUpRight, Check, Plus, type LucideIcon } from 'lucide-react'
 import { PageHeader } from '../components/page/PageHeader'
 import { appLink } from '../lib/appLink'
 import { feedbackHref } from '../lib/feedback'
+import { watchSectionHash } from '../lib/sectionNavigation'
+import { ARCHIVED_RELEASES } from '../lib/updatesArchive'
+import { UpdatesArchive } from './UpdatesArchive'
 import {
   UPDATE_KIND_LABEL,
   UPDATES_ENTRIES,
@@ -40,7 +43,10 @@ export function UpdatesPage() {
   // Scroll spy: the month of the release that sits in the reading band is the active month.
   useEffect(() => {
     const page = pageRef.current
-    if (!page || typeof IntersectionObserver === 'undefined') return
+    if (!page) return
+    const ids = [...page.querySelectorAll<HTMLElement>('.updates-release, .updates-releases, .updates-archive, .updates-archive-month, .updates-archive-row[id]')].map(el => el.id)
+    const stopWatching = watchSectionHash(ids, () => {})
+    if (typeof IntersectionObserver === 'undefined') return stopWatching
     const observer = new IntersectionObserver(
       observed => {
         for (const item of observed) {
@@ -51,18 +57,27 @@ export function UpdatesPage() {
       { rootMargin: '-30% 0px -60% 0px' },
     )
     page.querySelectorAll<HTMLElement>('[data-month]').forEach(el => observer.observe(el))
-    return () => observer.disconnect()
+    return () => {
+      observer.disconnect()
+      stopWatching()
+    }
   }, [])
 
   return (
     <div className="container page-enter yf-page updates-page" ref={pageRef}>
       <PageHeader
         headline={{ lead: 'What’s new' }}
-        lede="Recent YatraFlow releases, in plain words. The newest is first."
+        lede="Follow YatraFlow from the first trip planner to the latest release."
+        meta={(
+          <nav aria-label="Release history" className="updates-history-nav">
+            <a className="btn btn-outline btn-sm" href="#release-archive">Browse the archive</a>
+            <a className="btn btn-ghost btn-sm" href="#early-milestones">Early milestones</a>
+          </nav>
+        )}
         actions={(
           <p className="updates-count">
             <span className="updates-count-dot" aria-hidden="true" />
-            {releaseCount(UPDATES_ENTRIES.length)}
+            {releaseCount(UPDATES_ENTRIES.length + ARCHIVED_RELEASES.length)}
           </p>
         )}
       />
@@ -90,7 +105,7 @@ export function UpdatesPage() {
         </nav>
 
         <div className="updates-timeline">
-          <div className="updates-releases">
+          <div id="latest-updates" className="updates-releases">
             {UPDATES_ENTRIES.map((entry, index) => {
               const featured = index === 0
               const titleId = `v${entry.version}-title`
@@ -136,6 +151,8 @@ export function UpdatesPage() {
               )
             })}
           </div>
+
+          <UpdatesArchive />
 
           <aside className="updates-close" aria-labelledby="updates-close-title">
             <div>

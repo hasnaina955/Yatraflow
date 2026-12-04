@@ -4,7 +4,7 @@
 
 export type ID = string
 
-export const TRANSPORT_MODES = ['car', 'rental', 'motorcycle', 'train', 'bus', 'flight', 'taxi', 'mixed'] as const
+export const TRANSPORT_MODES = ['car', 'rental', 'motorcycle', 'rented-motorcycle', 'train', 'bus', 'flight', 'taxi', 'mixed'] as const
 export type TransportMode = (typeof TRANSPORT_MODES)[number]
 
 export const TRAVEL_STYLES = [
@@ -598,6 +598,7 @@ export interface PublishedItinerary {
   coverImageUrl?: string
   routeSummary: string[]    // ordered place names
   durationDays: number
+  /** Published planning budget. Older guides may carry the author’s estimate here. */
   estimatedBudgetPerPersonInr: number
   travelStyle: TravelStyle
   bestSeason?: string

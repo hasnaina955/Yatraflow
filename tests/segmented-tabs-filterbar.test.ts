@@ -111,7 +111,7 @@ describe('ExploreFilterBar', () => {
     for (const token of ['ex-select', 'ex-select--sort', 'ex-chips', 'ex-chip-saved', 'ex-chip-count', 'ex-select-icon']) {
       expect(exploreBar).toContain(token)
     }
-    for (const label of ['Filter itineraries', 'Travel style', 'Duration', 'Max budget', 'Sort by']) {
+    for (const label of ['Filter itineraries', 'Travel style', 'Duration', 'Max planning budget per person', 'Sort by']) {
       expect(exploreBar).toContain(label)
     }
   })

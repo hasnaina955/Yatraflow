@@ -108,6 +108,7 @@ main:has(.auth-wrap) .route-panel { flex: 1; display: flex; flex-direction: colu
 [data-theme='dark'] .auth-card .input { --input-background: rgba(255, 255, 255, .06); }
 .auth-form .field-lead .input { --input-padding: 0 12px 0 36px; }
 .auth-form input { height: 42px; font-size: 14px; border-width: 1px; }
+.auth-form .dob-input { width: 100%; min-height: 44px; }
 .auth-form input:focus, .auth-form input:focus-visible {
   border-color: var(--pw-sea-700); box-shadow: 0 0 0 .5px var(--pw-sea-700), 0 0 0 4px var(--pw-lagoon-100);
 }
@@ -133,6 +134,26 @@ main:has(.auth-wrap) .route-panel { flex: 1; display: flex; flex-direction: colu
 /* Submit: pill, 46px (above the 44px floor), full width. */
 .btn.auth-submit { width: 100%; gap: 7px; --btn-min-height: 46px; --btn-padding: 0 16px; --btn-font-size: 13.5px; --btn-weight: 700; }
 .auth-spin { flex: none; animation: authSpin calc(var(--motion-slower) * 2) linear infinite; }
+
+/* Google OAuth and 18+ confirmation above the email form. */
+.auth-oauth { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.auth-adult-check {
+  display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 6px 10px;
+  border: 1px solid var(--pw-line); border-radius: 12px; cursor: pointer;
+  font-size: 12.5px; font-weight: 600; color: var(--text-2); background: var(--pw-card);
+}
+.auth-adult-check[data-invalid='true'] { border-color: var(--pw-risk); background: var(--pw-risk-100); }
+.auth-adult-check:has(input:focus-visible) { border-color: var(--pw-sea-700); box-shadow: 0 0 0 .5px var(--pw-sea-700), 0 0 0 4px var(--pw-lagoon-100); }
+.auth-adult-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--pw-sea-700); flex: none; }
+.auth-adult-error { font-size: 11.5px; margin-top: -4px; }
+.btn.auth-google-btn { width: 100%; gap: 10px; --btn-min-height: 46px; --btn-padding: 0 16px; --btn-font-size: 13.5px; --btn-weight: 700; }
+.auth-google-mark { flex: none; }
+.auth-divider {
+  display: flex; align-items: center; gap: 12px; margin-top: 4px;
+  font-size: 12px; font-weight: 600; color: var(--text-3);
+}
+.auth-divider::before, .auth-divider::after { content: ''; flex: 1; height: 1px; background: var(--pw-line-soft); }
+@media (pointer: coarse) { .auth-adult-check { min-height: 44px; } }
 
 /* Keep messages in the layout while they leave. */
 .auth-message-clip { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--motion-med) var(--ease-glide); }

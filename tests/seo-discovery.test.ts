@@ -8,7 +8,7 @@ const sitemapPath = '../api/_sitemap.js'
 // their hub. Derived from the manifest so adding a destination moves these
 // counts with it instead of failing three unrelated assertions.
 const CALCULATOR_URLS = JSON.parse(readFileSync(new URL('../calculators/manifest.json', import.meta.url), 'utf8')).calculators.length + 1
-const STATIC_URLS = 1 + CALCULATOR_URLS + 7 // shell + hub + calculators + about + FAQ + how it works + for creators + What's new + explore + creators
+const STATIC_URLS = 1 + CALCULATOR_URLS + 8 // shell + hub + calculators + about + FAQ + how it works + for creators + What's new + explore + creators + privacy policy
 const fetchMock = vi.fn<typeof fetch>()
 
 // 2026-09-17T00:00:00Z — a fixed instant so the expected <lastmod> is a literal
@@ -77,9 +77,10 @@ describe('robots.txt', () => {
     // Exact-line membership, not a built RegExp: the rules are literals and
     // the guard must read them as bytes, the way a crawler does.
     const rules = read('../public/robots.txt').split('\n').map(l => l.trim())
-    for (const prefix of ['/pub/', '/creator/', '/trip/', '/created/', '/share/']) {
+    for (const prefix of ['/pub/', '/creator/', '/mytrips/', '/created/', '/share/']) {
       expect(rules).toContain(`Disallow: ${prefix}`)
     }
+    expect(rules).not.toContain('Disallow: /trip/')
     // /join stays open: the preview bots fetch its card, and its noindex keeps it out of search.
     expect(rules).not.toContain('Disallow: /join/')
   })
@@ -120,10 +121,10 @@ describe('vercel.json', () => {
 })
 
 describe('sitemap handler in node', () => {
-  it('lists the shell and every publication as absolute URLs', async () => {
+  it('lists the shell and every publication as readable /trip/<slug>-<id> URLs', async () => {
     respond([
-      { id: 'kerala-trip_1', refreshed_at: null, published_at: SEP_17_2026_MS },
-      { id: 'goa-north', refreshed_at: null, published_at: SEP_17_2026_MS },
+      { id: 'pub_kerala1', title: 'Kerala Monsoon Loop', refreshed_at: null, published_at: SEP_17_2026_MS },
+      { id: 'pub_goa1', title: 'Goa North Beaches', refreshed_at: null, published_at: SEP_17_2026_MS },
     ])
     const res = await runHandler()
     expect(res.statusCode).toBe(200)
@@ -142,8 +143,10 @@ describe('sitemap handler in node', () => {
     expect(res.body).toContain('<loc>https://www.yatraflow.in/for-creators</loc>')
     expect(res.body).toContain('<loc>https://www.yatraflow.in/explore</loc>')
     expect(res.body).toContain('<loc>https://www.yatraflow.in/creators</loc>')
-    expect(res.body).toContain('<loc>https://www.yatraflow.in/i/kerala-trip_1</loc>')
-    expect(res.body).toContain('<loc>https://www.yatraflow.in/i/goa-north</loc>')
+    expect(res.body).toContain('<loc>https://www.yatraflow.in/trip/kerala-monsoon-loop-pub_kerala1</loc>')
+    expect(res.body).toContain('<loc>https://www.yatraflow.in/trip/goa-north-beaches-pub_goa1</loc>')
+    expect(res.body).not.toContain('/i/')
+    expect(res.body).not.toContain('/mytrips/')
     expect(res.body.trimEnd().endsWith('</urlset>')).toBe(true)
   })
 
@@ -152,38 +155,39 @@ describe('sitemap handler in node', () => {
     await runHandler()
     const [requested] = fetchMock.mock.calls[0] as [string]
     expect(String(requested)).toContain('/rest/v1/published_itineraries')
-    expect(String(requested)).toContain('select=id,refreshed_at,published_at')
+    expect(String(requested)).toContain('select=id,title,refreshed_at,published_at')
   })
 
   it('prefers refreshed_at over published_at, and falls back when it is null', async () => {
     const earlier = SEP_17_2026_MS - 86_400_000 // 2026-09-16
     respond([
-      { id: 'refreshed', refreshed_at: SEP_17_2026_MS, published_at: earlier },
-      { id: 'never-refreshed', refreshed_at: null, published_at: SEP_17_2026_MS },
+      { id: 'pub_refreshed', title: 'Refreshed Trip', refreshed_at: SEP_17_2026_MS, published_at: earlier },
+      { id: 'pub_neverref', title: 'Never Refreshed', refreshed_at: null, published_at: SEP_17_2026_MS },
     ])
     const res = await runHandler()
-    expect(res.body).toContain('<loc>https://www.yatraflow.in/i/refreshed</loc>\n    <lastmod>2026-09-17</lastmod>')
-    expect(res.body).toContain('<loc>https://www.yatraflow.in/i/never-refreshed</loc>\n    <lastmod>2026-09-17</lastmod>')
+    expect(res.body).toContain('<loc>https://www.yatraflow.in/trip/refreshed-trip-pub_refreshed</loc>\n    <lastmod>2026-09-17</lastmod>')
+    expect(res.body).toContain('<loc>https://www.yatraflow.in/trip/never-refreshed-pub_neverref</loc>\n    <lastmod>2026-09-17</lastmod>')
   })
 
   it('omits lastmod entirely rather than guessing when no timestamp is usable', async () => {
-    respond([{ id: 'undated', refreshed_at: null, published_at: null }])
+    respond([{ id: 'pub_undated', title: 'Undated Route', refreshed_at: null, published_at: null }])
     const res = await runHandler()
-    expect(res.body).toContain('<loc>https://www.yatraflow.in/i/undated</loc>')
+    expect(res.body).toContain('<loc>https://www.yatraflow.in/trip/undated-route-pub_undated</loc>')
     expect(res.body).not.toContain('<lastmod>')
   })
 
   it('skips rows whose id could not be a valid publication path', async () => {
     respond([
-      { id: 'fine', refreshed_at: null, published_at: SEP_17_2026_MS },
-      { id: 'has space', refreshed_at: null, published_at: SEP_17_2026_MS },
-      { id: '', refreshed_at: null, published_at: SEP_17_2026_MS },
-      { id: 42, refreshed_at: null, published_at: SEP_17_2026_MS },
+      { id: 'pub_fine1', title: 'Fine Trip', refreshed_at: null, published_at: SEP_17_2026_MS },
+      { id: 'has space', title: 'Bad Space', refreshed_at: null, published_at: SEP_17_2026_MS },
+      { id: 'not-a-pub-id', title: 'Non Pub Prefix', refreshed_at: null, published_at: SEP_17_2026_MS },
+      { id: '', title: 'Empty', refreshed_at: null, published_at: SEP_17_2026_MS },
+      { id: 42, title: 'Num', refreshed_at: null, published_at: SEP_17_2026_MS },
     ])
     const res = await runHandler()
-    expect(res.body).toContain('/i/fine')
+    expect(res.body).toContain('/trip/fine-trip-pub_fine1')
     expect(res.body).not.toContain('has space')
-    expect(res.body).not.toContain('has+space')
+    expect(res.body).not.toContain('not-a-pub-id')
     expect((res.body.match(/<loc>/g) ?? []).length).toBe(STATIC_URLS + 1) // static pages + one publication
   })
 
@@ -252,16 +256,16 @@ describe('sitemap handler in node', () => {
   // buried updated classics.
   describe('pages past the 1000-row ceiling and orders by recency', () => {
     const PAGE = 1000
-    const row = (id: string, publishedAt: number, refreshedAt: number | null = null) =>
-      ({ id, published_at: publishedAt, refreshed_at: refreshedAt })
+    const row = (id: string, publishedAt: number, refreshedAt: number | null = null, title = 'Sample Route') =>
+      ({ id, title, published_at: publishedAt, refreshed_at: refreshedAt })
 
     it('keeps paging with a composite cursor until a short page, so row 1001 is listed', async () => {
       // Two full pages then a short one: the loop must issue three fetches and
       // emit all 1005 publications. A single-response mock would hide a
       // non-paging implementation, so each page is its own response.
-      const first = Array.from({ length: PAGE }, (_, i) => row(`pub-${String(i).padStart(4, '0')}`, SEP_17_2026_MS - i))
-      const second = Array.from({ length: PAGE }, (_, i) => row(`pub-b-${String(i).padStart(4, '0')}`, SEP_17_2026_MS - PAGE - i))
-      const third = [row('pub-the-1001st', 1)]
+      const first = Array.from({ length: PAGE }, (_, i) => row(`pub_${String(i).padStart(4, '0')}`, SEP_17_2026_MS - i))
+      const second = Array.from({ length: PAGE }, (_, i) => row(`pub_b${String(i).padStart(4, '0')}`, SEP_17_2026_MS - PAGE - i))
+      const third = [row('pub_the1001st', 1, null, 'Row 1001')]
       fetchMock.mockReset()
       fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(first), { status: 200 }))
       fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(second), { status: 200 }))
@@ -269,7 +273,7 @@ describe('sitemap handler in node', () => {
       const res = await runHandler()
       expect(res.statusCode).toBe(200)
       expect(fetchMock).toHaveBeenCalledTimes(3)
-      expect(res.body).toContain('/i/pub-the-1001st')
+      expect(res.body).toContain('/trip/row-1001-pub_the1001st')
       // the static pages + 1005 publications
       expect((res.body.match(/<loc>/g) ?? []).length).toBe(PAGE * 2 + 1 + STATIC_URLS)
     })
@@ -292,14 +296,14 @@ describe('sitemap handler in node', () => {
       const older = SEP_17_2026_MS - 86_400_000 * 30
       const newer = SEP_17_2026_MS - 86_400_000
       respond([
-        row('newer', newer),
-        row('updated-classic', older, SEP_17_2026_MS),
+        row('pub_newer', newer, null, 'Newer Trip'),
+        row('pub_classic', older, SEP_17_2026_MS, 'Updated Classic'),
       ])
       const res = await runHandler()
-      expect(res.body.indexOf('/i/updated-classic')).toBeGreaterThan(-1)
-      expect(res.body.indexOf('/i/updated-classic')).toBeLessThan(res.body.indexOf('/i/newer'))
+      expect(res.body.indexOf('/trip/updated-classic-pub_classic')).toBeGreaterThan(-1)
+      expect(res.body.indexOf('/trip/updated-classic-pub_classic')).toBeLessThan(res.body.indexOf('/trip/newer-trip-pub_newer'))
       // lastmod still prefers the refreshed timestamp — unchanged contract.
-      expect(res.body).toContain('<loc>https://www.yatraflow.in/i/updated-classic</loc>\n    <lastmod>2026-09-17</lastmod>')
+      expect(res.body).toContain('<loc>https://www.yatraflow.in/trip/updated-classic-pub_classic</loc>\n    <lastmod>2026-09-17</lastmod>')
     })
 
     it('lists a creator page per creator with publications, deduped and id-validated', async () => {

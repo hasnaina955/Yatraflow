@@ -146,9 +146,9 @@ export function StoreWeekend({ pub, creatorName, signedIn, onCopy }: {
                 </dd>
               </div>
             )}
-            {head !== null && <div><dt>Trip, a head</dt><dd>about {formatInr(head)}</dd></div>}
+            {head !== null && <div><dt>Planning budget per person</dt><dd>{formatInr(head)}</dd></div>}
           </dl>
-          {head !== null && <span className="cr-weekend-ticket-note">{creatorName}’s estimate. It is not a booking.</span>}
+          {head !== null && <span className="cr-weekend-ticket-note">Published by {creatorName}. It is not a booking.</span>}
         </div>
       </aside>
     </section>

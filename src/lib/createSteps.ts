@@ -125,6 +125,8 @@ export interface CreateInput {
   composerTitle: string
   startDate: string
   endDate: string
+  /** D4: true when the traveller explicitly chose "Decide later" instead of picking dates. */
+  datesLater?: boolean
   travellers: number
   budgetPerPersonInr: number
   /** True only for a Mixed trip with no driving answer yet. */
@@ -158,10 +160,12 @@ export function validateCreate(input: CreateInput): CreateErrors {
   // #378: a plan typed into the composer row but never "Add"ed used to be
   // dropped at submit without a word — same honesty hole as #375.
   if (input.composerError) next.composerRow = input.composerError
-  if (!input.startDate) next.startDate = 'Pick a start date.'
-  if (!input.endDate) next.endDate = 'Pick an end date.'
-  else if (input.startDate && new Date(input.endDate) < new Date(input.startDate)) {
-    next.endDate = 'End date must be after the start date.'
+  if (!input.datesLater) {
+    if (!input.startDate) next.startDate = 'Pick a start date.'
+    if (!input.endDate) next.endDate = 'Pick an end date.'
+    else if (input.startDate && new Date(input.endDate) < new Date(input.startDate)) {
+      next.endDate = 'End date must be after the start date.'
+    }
   }
   if (input.travellers < CREW_MIN) next.travellers = 'At least one traveller!'
   else if (input.travellers > CREW_MAX) next.travellers = `Split groups over ${CREW_MAX} into multiple trips.`

@@ -1,0 +1,33 @@
+.offline-pack-page {
+  display: grid;
+  gap: var(--space-6);
+  max-width: 800px;
+  padding-block-end: var(--space-10);
+  overflow-wrap: anywhere;
+}
+.offline-pack-page > .btn { justify-self: start; }
+.offline-pack-page .mt-greet { margin-block-end: 0; }
+.offline-pack-page .offline-pack-heading { margin-block-end: 0; }
+.offline-pack-stamp { align-self: start; }
+.offline-pack-card-actions { justify-content: space-between; }
+.offline-pack-card-actions .mt-task { flex: 0 1 auto; order: 1; }
+.offline-pack-meta, .offline-pack-actions, .offline-pack-budget {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+.offline-pack-budget { padding: var(--space-6); }
+.offline-pack-budget strong { margin-inline-start: auto; }
+.offline-pack-days {
+  max-inline-size: 100%;
+  overflow-x: auto;
+}
+.offline-pack-days > button { flex: 0 0 auto; }
+.offline-pack-day { display: grid; gap: var(--space-6); }
+.offline-pack-day p { margin: 0; }
+.offline-pack-stops, .offline-pack-includes { padding: 0; margin: 0; list-style: none; }
+.offline-pack-includes { margin-block: var(--space-6); }
+.offline-pack-includes > li { display: flex; align-items: center; gap: var(--space-4); padding-block: var(--space-3); }
+.yf-workspace > .offline-pack-actions { margin-block: var(--space-6); }
+.offline-pack-actions .btn { --btn-min-height: 44px; }

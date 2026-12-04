@@ -17,8 +17,9 @@ export function isoDay(d: Date): string {
 }
 
 export function fmtDay(iso: string): string {
+  if (!/^\d{4}-\d{1,2}-\d{1,2}$/.test(iso)) return ''
   const [, m, d] = iso.split('-').map(Number)
-  return `${d} ${CAL_MONTHS[m - 1]}`
+  return m >= 1 && m <= 12 && d >= 1 && d <= 31 ? `${d} ${CAL_MONTHS[m - 1]}` : ''
 }
 
 /** One-month grid; first click sets the start, second sets the end (a day

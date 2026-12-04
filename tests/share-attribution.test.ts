@@ -367,12 +367,12 @@ describe('every surface stamps its own route in', () => {
   })
 
   it('the two Copy-link buttons mint a copy link (display and copy are one string)', () => {
-    expect(publicPage).toContain("withShareRef(currentPublicShareUrl(pub.id), 'copy')")
-    expect(shareTab).toContain("withShareRef(currentPublicShareUrl(pub.id), 'copy')")
+    expect(publicPage).toContain("withShareRef(currentPublicShareUrl(pub.id, null, pub.title), 'copy')")
+    expect(shareTab).toContain("withShareRef(currentPublicShareUrl(pub.id, null, pub.title), 'copy')")
   })
 
   it("the buyer’s card says ref=buyer on every transport", () => {
-    expect(action).toContain("withShareRef(currentBuyerShareUrl(purchase.pubId, purchase.entitlementId), 'buyer')")
+    expect(action).toContain("withShareRef(currentBuyerShareUrl(purchase.pubId, purchase.entitlementId, purchase.title), 'buyer')")
   })
 
   it('in-app forks name their surface', () => {
@@ -420,8 +420,8 @@ describe('the admin read is honest about failure', () => {
   it('the console renders the breakdown with its labels and a Retry state', () => {
     const page = codeOf(read('../src/pages/AdminPage.tsx'))
     expect(page).toContain('fetchAdminShareAttribution')
-    expect(page).toContain('SHARE_SOURCE_LABELS')
-    expect(page).toContain('Share attribution: how readers arrived')
+    expect(page).toContain('adminShareSource(row.source)')
+    expect(page).toContain('Share attribution · Last {ADMIN_ATTRIBUTION_DAYS} days')
     // The empty-vs-error rule (the §6 lesson): a failed read renders Retry,
     // never a friendly zero that reads as "no shares".
     expect(page).toContain('setAttrAttempt(a => a + 1)')

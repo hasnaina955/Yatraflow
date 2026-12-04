@@ -49,7 +49,7 @@
 .updates-rail { display: none; }
 .updates-timeline { min-width: 0; }
 .updates-releases { display: flex; flex-direction: column; }
-.updates-release { display: block; scroll-margin-top: 88px; }
+.updates-release { display: block; }
 
 .updates-track { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; }
 .updates-date {
@@ -121,6 +121,35 @@
 }
 .updates-month-count { font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
+/* Archive: compact records on one page, with real month and release anchors. */
+.updates-history-nav, .updates-archive-links { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-4); }
+.updates-archive-links { margin: var(--space-5) 0 0; padding: 0; list-style: none; }
+.updates-history-nav .btn, .updates-archive-links .btn, .updates-archive-back { min-height: 44px; }
+.updates-archive {
+  max-width: 38rem; margin-top: var(--space-10); padding: var(--space-7a) var(--space-7);
+  border: 1px solid var(--line); border-radius: 18px; background: var(--card);
+}
+.updates-archive-title { margin: 0; color: var(--text); font-size: 22px; line-height: 1.3; }
+.updates-archive > p { margin: var(--space-3) 0 0; color: var(--text-2); }
+.updates-archive-month { margin-top: var(--space-9); }
+.updates-archive-month-head {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-5);
+  padding: var(--space-4) var(--space-5); border-radius: var(--radius-sm); background: var(--card-soft);
+}
+.updates-archive-month-head > h3 { margin: 0; color: var(--text); font-size: 15px; }
+.updates-archive-month-head > span, .updates-archive-meta { color: var(--text-2); font-size: 12px; }
+.updates-archive-list { margin: var(--space-3) 0 0; padding: 0; list-style: none; }
+.updates-archive-row { padding: var(--space-5) 0; }
+.updates-archive-row + .updates-archive-row { border-top: 1px solid var(--line); }
+.updates-archive-row:target { background: var(--teal-soft); }
+.updates-archive-row strong { color: var(--text); font-size: 15px; }
+.updates-archive-row p { margin: var(--space-2) 0 0; color: var(--text-2); font-size: 14px; line-height: 1.55; }
+.updates-archive-meta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3) var(--space-4); margin-bottom: var(--space-2); }
+.updates-archive-meta .updates-version { color: var(--text-2); }
+.updates-archive-meta a { min-height: 24px; text-decoration: underline; text-underline-offset: 2px; }
+.updates-archive-meta a:focus-visible { outline: 2px solid var(--teal-deep); outline-offset: 2px; }
+.updates-archive-back { margin-top: var(--space-4); }
+
 /* Closing band: a phone stacks it; the desktop puts it beside the prose column. */
 .updates-close {
   display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-top: 16px;
@@ -170,10 +199,16 @@
   .updates-item--featured { padding: 22px 26px 24px; }
   .updates-bullet { font-size: 15px; line-height: 1.56; }
   .updates-chip { height: 22px; margin-right: 8px; padding: 0 8px; font-size: 11.5px; }
+  .updates-archive { margin-left: calc(var(--upd-track) + var(--space-10)); padding: var(--space-9) var(--space-10); }
   .updates-close {
     flex-direction: row; flex-wrap: wrap; justify-content: space-between; gap: 20px;
     margin-top: 12px; margin-left: calc(var(--upd-track) + 24px); padding: 20px 24px; border-radius: 18px;
   }
+}
+
+@media (min-width: 960px) {
+  .updates-archive-row { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: var(--space-5); }
+  .updates-archive-meta { align-self: start; }
 }
 
 /* ---------- How it works ---------- */
@@ -257,3 +292,137 @@
   .hiw-step { grid-template-columns: auto 1fr; padding: 20px 22px; }
   .faq-item { padding: 18px 22px; }
 }
+
+/* ---------- Signed-out calculator trip preview (/new?ref=calculator) ---------- */
+.cpv-page {
+  display: flex; flex-direction: column; gap: 18px;
+  max-width: 920px; padding-top: 24px; padding-bottom: 56px;
+}
+.cpv-hero { display: flex; flex-direction: column; gap: 10px; }
+.cpv-page .yf-header { margin: 0; padding: 0; border: 0; }
+.cpv-hero h1 { margin: 0; font-size: clamp(26px, 4vw, 34px); line-height: 1.12; letter-spacing: -.02em; color: var(--text); }
+.cpv-badge {
+  display: inline-flex; align-items: center; gap: 6px; width: fit-content;
+  padding: 5px 11px; border-radius: 999px;
+  background: var(--pw-lagoon-100); color: var(--pw-sea-700);
+  font-size: 12px; font-weight: 700;
+}
+.cpv-sub { margin: 0; font-size: 15px; line-height: 1.5; color: var(--text-2); }
+.cpv-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.cpv-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 11px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--pw-card); color: var(--text); font-size: 13px; font-weight: 600;
+}
+.cpv-note {
+  margin: 0; padding: 10px 12px; border-radius: 12px;
+  background: var(--pw-sunken); color: var(--text-2); font-size: 13px; line-height: 1.45;
+}
+.cpv-grid { display: grid; gap: 16px; grid-template-columns: 1fr; }
+.cpv-card {
+  display: flex; flex-direction: column; gap: 12px; padding: 18px;
+  border: 1px solid var(--line); border-radius: var(--radius-lg);
+  background: var(--pw-card);
+}
+.cpv-card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px; }
+.cpv-card-head h2 { margin: 0; font-size: 18px; color: var(--text); }
+.cpv-meta { font-size: 12px; font-weight: 600; color: var(--text-2); }
+.cpv-stops { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.cpv-stop { display: flex; align-items: flex-start; gap: 10px; }
+.cpv-stop-num {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; border-radius: 999px;
+  background: var(--pw-lagoon-100); color: var(--pw-sea-700);
+  font-size: 12px; font-weight: 800;
+}
+.cpv-stop-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cpv-stop-body b { font-size: 14px; color: var(--text); }
+.cpv-coords { font-size: 12px; color: var(--text-2); }
+.cpv-footnote {
+  display: flex; align-items: flex-start; gap: 8px; margin: 4px 0 0; padding-top: 10px;
+  border-top: 1px solid var(--line); font-size: 12.5px; line-height: 1.45; color: var(--text-2);
+}
+.cpv-footnote svg { flex: none; margin-top: 2px; color: var(--pw-sea-700); }
+.cpv-money-hero {
+  display: flex; flex-direction: column; gap: 2px; padding: 12px 14px;
+  border-radius: 14px; background: var(--pw-sunken);
+}
+.cpv-money-label { font-size: 12px; font-weight: 700; color: var(--text-2); }
+.cpv-money-val { font-size: 28px; line-height: 1.15; letter-spacing: -.02em; color: var(--text); }
+.cpv-money-group { font-size: 13px; color: var(--text-2); }
+.cpv-cost-rows { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.cpv-cost-rows > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 13.5px; }
+.cpv-cost-rows dt { display: flex; flex-direction: column; gap: 1px; color: var(--text-2); }
+.cpv-cost-rows dt strong { font-weight: 600; color: var(--text); }
+.cpv-cost-rows dt small { font-size: 11.5px; color: var(--text-3); }
+.cpv-cost-rows dd { margin: 0; font-weight: 700; color: var(--text); }
+.cpv-source { margin: 0; font-size: 12px; line-height: 1.45; color: var(--text-2); }
+.cpv-calc-target {
+  display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px;
+  border-radius: 12px; border: 1px solid var(--line); background: var(--pw-sunken);
+  font-size: 13px;
+}
+.cpv-calc-target svg { flex: none; margin-top: 2px; color: var(--pw-sea-700); }
+.cpv-calc-target div { display: flex; flex-direction: column; gap: 2px; }
+.cpv-calc-target b { color: var(--text); }
+.cpv-calc-target span { font-size: 12px; color: var(--text-2); }
+.cpv-days { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.cpv-day {
+  display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px;
+  border-radius: 12px; background: var(--pw-sunken);
+}
+.cpv-day-badge {
+  flex: none; padding: 3px 8px; border-radius: 999px;
+  background: var(--pw-card); border: 1px solid var(--line);
+  font-size: 12px; font-weight: 700; color: var(--text);
+}
+.cpv-day-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cpv-day-body b { font-size: 13.5px; color: var(--text); }
+.cpv-day-body span { font-size: 12px; color: var(--text-2); }
+.cpv-save-bar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+  padding: 18px; border: 1px solid var(--line); border-radius: var(--radius-lg);
+  background: var(--pw-card);
+}
+.cpv-save-copy { display: flex; flex-direction: column; gap: 3px; }
+.cpv-save-copy b { font-size: 15px; color: var(--text); }
+.cpv-save-copy span { font-size: 13px; color: var(--text-2); }
+.cpv-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.cpv-kicker { margin: 0; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--pw-sea-700); }
+.cpv-state { max-width: 540px; }
+
+@media (min-width: 760px) {
+  .cpv-grid { grid-template-columns: 1fr 1fr; }
+}
+
+/* ---------- Privacy policy ----------
+   The policy text in one reading column of about 70ch. Its table scrolls inside
+   its own box, so a phone never scrolls the page sideways. Tokens only. */
+.privacy-page { padding-top: 22px; padding-bottom: 40px; }
+.privacy-article { max-width: 70ch; }
+.privacy-article h2 {
+  margin: 32px 0 10px; color: var(--text); font-family: var(--font-display); font-weight: 600;
+  font-size: 20px; line-height: 1.3; letter-spacing: -.01em; scroll-margin-top: 88px;
+}
+.privacy-article h3 {
+  margin: 22px 0 8px; color: var(--text); font-family: var(--font-body); font-weight: 800;
+  font-size: 16px; line-height: 1.3; letter-spacing: -.01em;
+}
+.privacy-article p,
+.privacy-article li { color: var(--text-2); font-size: 15px; line-height: 1.6; text-wrap: pretty; }
+.privacy-article p { margin: 0 0 12px; }
+.privacy-article ul { margin: 0 0 12px; padding-left: 20px; }
+.privacy-article li + li { margin-top: 8px; }
+.privacy-article strong { color: var(--text); font-weight: 700; }
+.privacy-table-wrap {
+  margin: 4px 0 16px; overflow-x: auto; border: 1px solid var(--line);
+  border-radius: 12px; background: var(--card);
+}
+.privacy-table { width: 100%; min-width: 540px; border-collapse: collapse; font-size: 14px; line-height: 1.5; }
+.privacy-table th,
+.privacy-table td {
+  padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left;
+  vertical-align: top; color: var(--text-2);
+}
+.privacy-table th { color: var(--text); font-weight: 700; background: var(--card-soft); }
+.privacy-table tr:last-child td { border-bottom: 0; }

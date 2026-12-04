@@ -129,7 +129,7 @@ function ClaimBody({ token }: { token: string }) {
       body={ready ? `${plural(transfer.movedTripIds.length, 'trip is', 'trips are')} in your account. You can edit them and publish when you want.` :
         busy ? 'The transfer is complete. We are loading your trips.' : 'The transfer is complete, but we could not load your account. Try again to load your trips.'}
       actions={ready ? <>
-        <a className="btn btn-primary" {...appLink(`/trip/${transfer.movedTripIds[0]}/overview`)}>Open your trip</a>
+        <a className="btn btn-primary" {...appLink(`/mytrips/${transfer.movedTripIds[0]}/overview`)}>Open your trip</a>
         <a className="btn btn-outline" {...appLink('/creator-hub')}>Creator Hub</a>
       </> : <button type="button" className="btn btn-primary" disabled={busy}
         onClick={async () => { setBusy(true); await refreshAccount(transfer); setBusy(false) }}>Load my trips</button>} />

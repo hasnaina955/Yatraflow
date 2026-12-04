@@ -10,7 +10,7 @@ const profile = {
   earnings: 'PRIVATE_EARNINGS', ai_api_key: 'PRIVATE_API_KEY',
 }
 const publication = {
-  id: 'kerala-1', title: 'Kerala by road', tagline: 'Tea hills and coast',
+  id: 'pub_kerala1', title: 'Kerala by road', tagline: 'Tea hills and coast',
   trip_id: 'PRIVATE_TRIP_ID', sales: 'PRIVATE_SALES', days: [{ notes: 'PRIVATE_NOTES' }],
 }
 const fetchMock = vi.fn<typeof fetch>()
@@ -58,7 +58,7 @@ describe('readable creator page', () => {
     expect(result.statusCode).toBe(200)
     expect(result.body).toContain('<h1>Asha Menon</h1>')
     expect(result.body).toContain('<p>Slow travel across Kerala</p>')
-    expect(result.body).toContain('<a href="/i/kerala-1">Kerala by road</a>')
+    expect(result.body).toContain('<a href="/trip/kerala-by-road-pub_kerala1">Kerala by road</a>')
     expect(result.body).not.toContain('location.replace(')
     expect(result.body).not.toMatch(/private@example|PRIVATE_/)
     const data = JSON.parse(result.body.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)![1])
@@ -145,7 +145,7 @@ describe('readable creator page', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3)
     expect(new URL(String(fetchMock.mock.calls[2][0])).searchParams.get('id')).toBe('gt.p0999')
     expect(result.body).toContain('1001 published itineraries')
-    expect(result.body).toContain('href="/i/kerala-1"')
+    expect(result.body).toContain('href="/trip/kerala-by-road-pub_kerala1"')
   })
 
   it('discards a partial catalogue if a later page fails', async () => {

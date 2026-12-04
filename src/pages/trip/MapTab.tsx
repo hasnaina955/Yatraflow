@@ -464,7 +464,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     // #144B: an electric profile charges instead of fuelling — the segment
     // cadence and the hit queries both read this flag. A passenger trip asks
     // for neither: a bus with a stored EV profile does not charge.
-    includeFuel: wheel && !isElectric(trip.vehicleProfile) && (trip.transportMode === 'car' || trip.transportMode === 'motorcycle'),
+    includeFuel: wheel && !isElectric(trip.vehicleProfile) && (trip.transportMode === 'car' || trip.transportMode === 'motorcycle' || trip.transportMode === 'rented-motorcycle'),
     includeCharge: wheel && isElectric(trip.vehicleProfile),
     // #189 + 20260915_trip_party_prefs.sql: the persisted vehicle profile is
     // the one owner of fuel-stop cadence. Without it here, geocode.ts falls

@@ -44,9 +44,11 @@
 @import './styles/pages/public-itinerary.css';
 @import './styles/pages/explore-redesign.css';
 @import './styles/pages/workspace-timeline.css';
+@import './styles/pages/offline-trip-packs.css';
 @import './styles/pages/overview-route-card.css';
 @import './styles/components/creator-kit.css';
 @import './styles/pages/creator.css';
+@import './styles/pages/admin.css';
 @import './styles/pages/group-input.css';
 @import './styles/components/map-v2-rail.css';
 @import './styles/pages/auth.css';

@@ -12,6 +12,7 @@ import { encodeTripSnapshot, snapshotUrl, downloadTripJson } from '../../lib/sna
 import { ImportTripButton } from '../../components/ImportTripButton'
 import { CoverImagePicker } from '../../components/CoverImagePicker'
 import { currentPublicShareUrl, withShareRef } from '../../lib/shareUrl'
+import { guidePath } from '../../lib/guideAddress'
 import { downloadTripIcs } from '../../lib/ics'
 import { nativeCopyText, openExternal } from '../../lib/native'
 import { whatsAppSendUrl } from '../../lib/whatsAppShare'
@@ -35,6 +36,7 @@ import type { PublicationDraft } from '../../lib/itinerarySpec'
 import { Avatar, Chip, ConfirmDialog, CopyButton, Field, FormErrorSummary, Modal, toast, undoToast, useMedia } from '../../components/ui'
 import { StateBlock } from '../../components/page/StateBlock'
 import { JoinRequests } from './JoinRequests'
+import { RoutePostcardExport } from './RoutePostcardExport'
 import { Surface } from '../../components/page/Surface'
 import { PrintExport } from '../../components/PrintExport'
 import { SegmentedTabs } from '../../components/page/SegmentedTabs'
@@ -55,7 +57,7 @@ function mailtoUrl(subject: string, body: string): string {
 
 // ================= Snapshot (export / import / URL share) =================
 
-function SnapshotCard({ trip, me, onNavigate, legCorrections, publication }: {
+function SnapshotCard({ trip, me, onNavigate, legCorrections, publication, postcard }: {
   trip: Trip
   me: { id: string }
   onNavigate: (r: string) => void
@@ -63,6 +65,7 @@ function SnapshotCard({ trip, me, onNavigate, legCorrections, publication }: {
   /** The trip's publication row, when it has one — carried in the exported
    *  file's `publication` block so a shared file keeps its shelf metadata. */
   publication?: Record<string, unknown>
+  postcard?: ReactNode
 }) {
   const [link, setLink] = useState('')
   // #391 — the encode is async and can reject (`CompressionStream` is
@@ -101,10 +104,11 @@ function SnapshotCard({ trip, me, onNavigate, legCorrections, publication }: {
         the link, so no server keeps a copy.
       </p>
       <div className="shr-take-list">
-        <button type="button" className="shr-take-row" title="One calendar event per day plus timed events for flights and fixed commitments. Imports into Google/Apple/Outlook calendars"
+        {postcard}
+        <button type="button" className="shr-take-row" title="Stop events use India time and include directions for mapped stops. The file also includes flights and standalone commitments."
           onClick={() => downloadTripIcs(trip, legCorrections)}>
           <span className="shr-take-icon"><InlineIcon icon={CalendarDays} size={16} gap={0} /></span>
-          <span className="shr-take-text"><b className="small">Add to calendar</b><span className="small muted">One event per day, plus timed events</span></span>
+          <span className="shr-take-text"><b className="small">Add to calendar</b><span className="small muted">Timed stops with travel time and directions</span></span>
           <InlineIcon icon={ChevronRight} size={16} gap={0} />
         </button>
         <PrintExport trip={trip} legCorrections={legCorrections} variant="row" />
@@ -388,6 +392,7 @@ function PublicationForm({ trip, pub, draft, live = true, isOwner, creatorId, on
         // G3b: the shape module loads here only, so the storefront never carries
         // it. A failed load sends undefined, and the publish still proceeds.
         stateCodes: await publishableStateCodes(trip),
+        // The legacy field carries the published planning budget. New plans use the trip target.
         estimatedBudgetPerPersonInr: trip.budgetPerPersonInr,
         travelStyle: trip.travelStyle,
         bestSeason: bestSeason.trim() || undefined,
@@ -662,7 +667,7 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
   const mount = publishFormMount({ read: publishRead, formKey, shownKey })
   if (mount.shownKey !== shownKey) setShownKey(mount.shownKey)
   // #230 — the copy button's link names the button it left through (`ref=copy`).
-  const pubLink = pubLive && pub ? withShareRef(currentPublicShareUrl(pub.id), 'copy') : ''
+  const pubLink = pubLive && pub ? withShareRef(currentPublicShareUrl(pub.id, null, pub.title), 'copy') : ''
   const isOwner = (trip.members ?? []).some(m => m.userId === me.id && m.role === 'owner')
   // One read consumes the stash (#368): the import's offer lands here or
   // nowhere. Reviewing and publishing stay in the creator's hands.
@@ -1013,7 +1018,7 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
           {pub && (pubLive ? (
             <div className="row-between shr-publication-status">
               <span className="small muted">Live on Explore · {pub.views} views · {pub.copies} forks</span>
-              <button className="btn btn-outline btn-sm" onClick={() => onNavigate(`/pub/${pub.id}`)}>View public page</button>
+              <button className="btn btn-outline btn-sm" onClick={() => onNavigate(guidePath(pub.id, pub.title))}>View public page</button>
             </div>
           ) : (
             // No "View public page" button and no copyable link here: nothing is
@@ -1062,6 +1067,11 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
           onNavigate={onNavigate}
           legCorrections={legCorrections}
           publication={pub ? { ...pub } as unknown as Record<string, unknown> : undefined}
+          postcard={isOwner && <RoutePostcardExport
+            key={JSON.stringify([trip.id, me.id, pub?.id, pub?.title, pub?.refreshedAt, pub?.freeDayIndexes, pub?.premiumPriceInr, pubLive, publishRead])}
+            publication={pubLive && publishRead === 'ready' ? pub : null}
+            sourceReady={publishRead === 'ready'}
+          />}
         />
       </>
     ),

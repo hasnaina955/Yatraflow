@@ -5,6 +5,7 @@ import { haversineKm } from './geo'
 import { STAY_RATE_PER_NIGHT } from './rates'
 import { airportByIata, airBlockMinutes, airDistanceKm, airArc, airFareEstimateInr, nearestAirport, type Airport } from './air'
 import { validHM } from './timefmt'
+import { allowedAmount } from './expenseAmount'
 
 export interface EngineAssumptions {
   mode: string
@@ -32,11 +33,11 @@ export interface EngineAssumptions {
 /** Average door-to-door speed per mode (km/h) — shared by the scheduling
  *  engine and the Landing page's Plan Bench (issue #37). */
 export const MODE_SPEED: Record<string, number> = {
-  car: 42, rental: 42, motorcycle: 44, taxi: 38, bus: 34, train: 55, flight: 320, mixed: 45,
+  car: 42, rental: 42, motorcycle: 44, 'rented-motorcycle': 44, taxi: 38, bus: 34, train: 55, flight: 320, mixed: 45,
 }
 /** Blended all-in ₹/km rate per mode when no fuel economy is stated. */
 export const MODE_COST_PER_KM: Record<string, number> = {
-  car: 9, rental: 7.5, motorcycle: 4.5, taxi: 16, bus: 2.2, train: 1.6, flight: 6.5, mixed: 8,
+  car: 9, rental: 7.5, motorcycle: 4.5, 'rented-motorcycle': 4.5, taxi: 16, bus: 2.2, train: 1.6, flight: 6.5, mixed: 8,
 }
 
 /**
@@ -52,8 +53,21 @@ export const FUEL_PRICE_INR_PER_L = 105
  *  unset. It used to be 15 in two places and 18 in a third (#213 Phase 5). */
 export const DEFAULT_FUEL_ECONOMY_KML = 15
 
+/** Per-mode default fuel economy (km/L) so motorcycles and rented bikes carry
+ *  their own baseline instead of inheriting a car's 15 km/L. */
+export const DEFAULT_FUEL_ECONOMY_BY_MODE: Record<string, number> = {
+  car: DEFAULT_FUEL_ECONOMY_KML,
+  rental: DEFAULT_FUEL_ECONOMY_KML,
+  motorcycle: 40,
+  'rented-motorcycle': 30,
+}
+
+export function defaultFuelEconomyKmL(mode: string): number {
+  return DEFAULT_FUEL_ECONOMY_BY_MODE[mode] ?? DEFAULT_FUEL_ECONOMY_KML
+}
+
 /** Ground modes whose road measurements are meaningful to the map. */
-export const ROAD_MEASURED_MODES = ['car', 'rental', 'motorcycle', 'taxi', 'bus', 'mixed'] as const
+export const ROAD_MEASURED_MODES = ['car', 'rental', 'motorcycle', 'rented-motorcycle', 'taxi', 'bus', 'mixed'] as const
 
 /** True when the trip mode receives road measurements/corrections. */
 export function isRoadMeasuredMode(mode: string): boolean {
@@ -61,7 +75,7 @@ export function isRoadMeasuredMode(mode: string): boolean {
 }
 
 /** Modes where the vehicle's own fuel economy meaningfully sets the ₹/km rate. */
-const FUEL_ECONOMY_MODES = new Set<string>(['car', 'rental', 'motorcycle'])
+const FUEL_ECONOMY_MODES = new Set<string>(['car', 'rental', 'motorcycle', 'rented-motorcycle'])
 
 /** True when the trip mode benefits from a user-stated fuel economy. */
 export function isFuelEconomyMode(mode: string): boolean {
@@ -79,7 +93,9 @@ export function parseFuelEconomyKmL(raw: string | number | undefined | null): nu
 }
 
 /** Soft plausibility bands (hard acceptance stays 2–80) — used to nudge, never to block. */
-const PLAUSIBLE_KM_PER_L: Record<string, [number, number]> = { car: [8, 35], rental: [8, 35], motorcycle: [12, 75] }
+const PLAUSIBLE_KM_PER_L: Record<string, [number, number]> = {
+  car: [8, 35], rental: [8, 35], motorcycle: [12, 75], 'rented-motorcycle': [12, 75],
+}
 
 /** True when a stated economy is outside the typical band for the mode — a nudge, not a veto. */
 export function isImplausibleFuelEconomy(mode: string, economy: number | undefined): boolean {
@@ -120,7 +136,7 @@ export interface TransportPricing {
   kmPerLiter?: number
   fuelPricePerL?: number
   fuelPriceIsUserSet?: boolean
-  /** rental mode only, rounded whole rupees; undefined unless finite and > 0 */
+  /** rental mode only, whole rupees; undefined unless finite and zero or more */
   rentPerDayInr?: number
   /** true only for train mode with the suburban flag stated */
   localTrain: boolean
@@ -163,8 +179,8 @@ export function resolveTransportPricing(trip: TransportPricingInput): TransportP
   // like the create estimate — and only for rental mode, so a stale value on
   // a mode-switched trip cannot leak into another mode's bill.
   const rentRaw = trip.rentPerDayInr
-  const rentPerDayInr = mode === 'rental'
-    && typeof rentRaw === 'number' && Number.isFinite(rentRaw) && rentRaw > 0
+  const rentPerDayInr = (mode === 'rental' || mode === 'rented-motorcycle')
+    && typeof rentRaw === 'number' && Number.isFinite(rentRaw) && rentRaw >= 0
     ? Math.round(rentRaw)
     : undefined
   return {
@@ -1746,6 +1762,7 @@ export interface TripTotals {
   /** Lodging honesty line (PLAN-DAY-PLANNER P1-E): priced from hotel-category
    *  stops — bases × rooms × rate — with the formula the Budget tab renders. */
   lodgingInr: number
+  /** Number of overnight bases that still use a lodging estimate. */
   lodgingNights: number
   lodgingRooms: number
   lodgingRatePerNight: number
@@ -1948,25 +1965,32 @@ export function computeTotals(trip: Trip, legCorrections?: Record<string, LegEst
   // coordinate cluster, else a normalized name (#125a/#146): "Hotel Taj" vs
   // "Hotel Taj, Mumbai" is one night, not two, and two different pins in one
   // city are two nights, not one.
-  const hotelBases = new Set<string>()
-  trip.days.forEach(d => d.stops.forEach(s => {
-    if (s.category === 'hotel' && s.status !== 'rejected') hotelBases.add(lodgingKey(s))
-  }))
-  const lodgingNights = hotelBases.size
+  const hotelBaseByStop = new Map<ID, string>()
+  const firstDayByBase = new Map<string, number>()
+  for (const day of trip.days) {
+    for (const stop of day.stops) {
+      if (stop.category !== 'hotel' || stop.status === 'rejected') continue
+      const base = lodgingKey(stop)
+      hotelBaseByStop.set(stop.id, base)
+      if (!firstDayByBase.has(base)) firstDayByBase.set(base, day.index)
+    }
+  }
+  // An accommodation expense linked to one of the base's hotel stops replaces
+  // its estimate. Unlinked charges and estimates for other bases still count.
+  for (const expense of trip.expenses) {
+    if (expense.category !== 'accommodation' || expense.stopId == null || allowedAmount(expense.amountInr) === null) continue
+    const base = hotelBaseByStop.get(expense.stopId)
+    if (base !== undefined) firstDayByBase.delete(base)
+  }
+  const lodgingNights = firstDayByBase.size
   const lodgingRooms = Math.max(1, Math.ceil(travellers / 2))
   const lodgingRatePerNight = num0(STAY_RATE_PER_NIGHT[stayKeyFor(trip)])
-  const lodgingInr = lodgingNights * lodgingRooms * lodgingRatePerNight
-  // Each base's share lands on the first day that holds it, so the per-day
-  // stacks keep summing to the trip total (the v0.36 accounting invariant).
+  const perBaseShare = lodgingRooms * lodgingRatePerNight
+  const lodgingInr = lodgingNights * perBaseShare
   const lodgingByDay = new Map<number, number>()
-  const seenBases = new Set<string>()
-  const perBaseShare = lodgingNights > 0 ? lodgingInr / lodgingNights : 0
-  trip.days.forEach(d => d.stops.forEach(s => {
-    if (s.category === 'hotel' && s.status !== 'rejected' && !seenBases.has(lodgingKey(s))) {
-      seenBases.add(lodgingKey(s))
-      lodgingByDay.set(d.index, (lodgingByDay.get(d.index) ?? 0) + perBaseShare)
-    }
-  }))
+  for (const dayIndex of firstDayByBase.values()) {
+    lodgingByDay.set(dayIndex, (lodgingByDay.get(dayIndex) ?? 0) + perBaseShare)
+  }
   sum += entryFromStops + transportCost + lodgingInr
   byCategory['entry-fees'] = (byCategory['entry-fees'] ?? 0) + entryFromStops
   byCategory['transport'] = (byCategory['transport'] ?? 0) + transportCost

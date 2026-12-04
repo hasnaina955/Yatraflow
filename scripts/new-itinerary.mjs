@@ -30,7 +30,7 @@ import { execFileSync } from 'node:child_process'
 import { geocodeMany } from './geocode-places.mjs'
 
 const FORMAT_VERSION = 3
-const MODES = ['car', 'rental', 'motorcycle', 'train', 'bus', 'flight', 'taxi', 'mixed']
+const MODES = ['car', 'rental', 'motorcycle', 'rented-motorcycle', 'train', 'bus', 'flight', 'taxi', 'mixed']
 const STYLES = ['relaxed', 'balanced', 'packed', 'adventure', 'luxury', 'budget', 'family', 'spiritual', 'food-focused', 'creator']
 const TIERS = ['budget', 'comfort', 'luxury']
 const SHELF = 'docs/examples/itineraries'

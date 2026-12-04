@@ -19,22 +19,21 @@ const inlineStyles = [...page.matchAll(/style=\{\{/g)].length
 
 describe('P15 — the page scope, the header and the tab row', () => {
   it('carries the page scope, and the allowlist entry is gone', () => {
-    expect(page).toMatch(/className="container yf-page form-page page-enter"/)
+    expect(page).toMatch(/className="container yf-page form-page page-enter adm-page"/)
     expect(baseline.pageRootAllowlist).not.toContain('src/pages/AdminPage.tsx')
   })
 
-  it('uses the shared header, with the audit notice kept word for word', () => {
+  it('uses the shared header, with the audit boundary visible', () => {
     expect(page).toMatch(/import \{ PageHeader \} from '\.\.\/components\/page\/PageHeader'/)
-    expect(page).toMatch(/<PageHeader\s+kicker="Admin"/)
+    expect(page).toMatch(/<PageHeader\s+headline=/)
     expect(page).toMatch(/headline=\{\{ lead: 'Master admin' \}\}/)
     // #367 — the boundary sentence the console exists to state.
-    expect(page).toContain('Full-control console. Every destructive action is audit-logged.')
-    expect(page).toContain('Actions taken here are logged. Actions taken through the regular workspace are not.')
+    expect(page).toContain('The audit log records console actions. Changes made in the regular workspace are outside that log.')
     expect(page).not.toMatch(/<h1[\s>]/)
   })
 
   it('switches sections with the tablist tabs, not a hand-rolled pill row', () => {
-    expect(page).toMatch(/<SegmentedTabs semantics="tablist" className="tabbar adm-tabs" label="Admin sections"/)
+    expect(page).toMatch(/<SegmentedTabs semantics="tablist" className="tabbar yf-tabbar adm-tabs" label="Admin sections"\s+ink/)
     // Each section names its own tab and the one panel it controls.
     expect(page).toMatch(/id: `admin-tab-\$\{key\}`, controls: 'admin-panel'/)
     expect(page).toMatch(/<div id="admin-panel" role="tabpanel" aria-labelledby=\{`admin-tab-\$\{tab\}`\}>/)
@@ -54,7 +53,7 @@ describe('P15 — the analytics sections sit on the card skin', () => {
     const sections = [...page.matchAll(/<Surface as="section" className="adm-section">/g)].length
     expect(sections).toBe(4)
     expect([...page.matchAll(/<\/Surface>/g)].length).toBe(4)
-    expect([...page.matchAll(/<h2 className="adm-card-title">/g)].length).toBe(4)
+    expect([...page.matchAll(/<Surface as="section" className="adm-section">\s*<h2 className="adm-card-title">/g)].length).toBe(4)
     // One sub-title inside the revenue card, at the same rule minus the size.
     expect(page).toMatch(/<h3 className="adm-card-subtitle" style=\{\{ marginTop: 18 \}\}>By publication<\/h3>/)
   })

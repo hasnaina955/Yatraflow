@@ -220,34 +220,34 @@ describe('nextStepRoute', () => {
     const t = trip({ days: [day(0, [stop()]), day(1, []), day(2, [stop()])] })
     const step = nextTripStep(t)
     expect(step).toEqual({ kind: 'plan-day', label: 'Plan day 2', dayIndex: 1 })
-    expect(nextStepRoute(t, step)).toBe('/trip/t1/timeline?day=1')
+    expect(nextStepRoute(t, step)).toBe('/mytrips/t1/timeline?day=1')
   })
 
   it('carries the stop id, so the row opens the stop its label names', () => {
     const t = trip({ days: [day(0, [stop({ id: 'stop-9', status: 'needs-booking' })])] })
-    expect(nextStepRoute(t, nextTripStep(t))).toBe('/trip/t1/timeline?day=0&stop=stop-9')
+    expect(nextStepRoute(t, nextTripStep(t))).toBe('/mytrips/t1/timeline?day=0&stop=stop-9')
   })
 
   it('opens Settings for the steps whose fields live there', () => {
     const undated = trip({ startDate: '', endDate: '' })
-    expect(nextStepRoute(undated, nextTripStep(undated))).toBe('/trip/t1/settings')
+    expect(nextStepRoute(undated, nextTripStep(undated))).toBe('/mytrips/t1/settings')
     // The cover picker is in Settings, not on the timeline.
     const coverless = trip({ days: [day(0, [stop()])] })
-    expect(nextStepRoute(coverless, nextTripStep(coverless))).toBe('/trip/t1/settings')
+    expect(nextStepRoute(coverless, nextTripStep(coverless))).toBe('/mytrips/t1/settings')
   })
 
   it('falls back to the trip when the step names no day', () => {
     // "Plan your first day" has no day index — adding one happens on the trip.
     const t = trip()
     expect(nextTripStep(t)).toEqual({ kind: 'plan-day', label: 'Plan your first day' })
-    expect(nextStepRoute(t, nextTripStep(t))).toBe('/trip/t1')
+    expect(nextStepRoute(t, nextTripStep(t))).toBe('/mytrips/t1')
   })
 
   it('always answers a usable route, even for a finished trip', () => {
     const t = trip({ days: [day(0, [stop()])], coverImageUrl: 'x.jpg' })
     expect(nextTripStep(t).kind).toBe('done')
     const route = nextStepRoute(t, nextTripStep(t))
-    expect(route).toBe('/trip/t1')
+    expect(route).toBe('/mytrips/t1')
     expect(route).not.toMatch(/undefined|null/)
   })
 })

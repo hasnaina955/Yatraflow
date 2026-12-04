@@ -19,6 +19,7 @@ import {
   defaultInputs, calculate, formatRange, renderHeroHTML, renderBreakdownHTML, statusText,
   prefillPath, shareText, webApplicationJsonLd, faqJsonLd, renderJsonLd, rangeHTML,
 } from '../calculators/engine.mjs'
+import { QUIZ_CALCULATORS, QUIZ_QUESTIONS } from '../calculators/quiz-core.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const ORIGIN = 'https://www.yatraflow.in'
@@ -428,6 +429,58 @@ export function renderCalculator(dest, bySlug, estimates) {
 
 // ---------------- Hub ----------------
 
+// ---------------- Hub quiz (A-085) ----------------
+
+/** The hub's quiz section. The routes and the question copy come from
+ *  calculators/quiz-core.mjs. The fixed text below is the spec's final copy.
+ *  Every control is type="button", and the section is not a form, so a click
+ *  cannot submit the answers into the address bar. The section ships hidden;
+ *  calculators/quiz.mjs un-hides it, so a page without script shows the list only. */
+function quizHTML() {
+  const byKey = Object.fromEntries(QUIZ_CALCULATORS.map((c) => [c.key, c]))
+  const last = QUIZ_QUESTIONS.length - 1
+  const questions = QUIZ_QUESTIONS.map((q, i) => {
+    const options = q.options
+      .map((o) => `            <label class="quiz-option"><input type="radio" name="${q.id}" value="${o.id}" data-question="${i}" autocomplete="off"><span>${esc(o.label)}</span></label>`)
+      .join('\n')
+    const back = i > 0 ? '\n          <button type="button" class="quiz-btn quiz-btn-ghost" data-quiz-back>Back</button>' : ''
+    return `      <div class="quiz-step" data-step="${i}" hidden>
+        <fieldset class="quiz-fieldset">
+          <legend><h2 class="quiz-q" tabindex="-1" data-step-heading>${esc(q.legend)}</h2></legend>
+          <div class="quiz-options">
+${options}
+          </div>
+        </fieldset>
+        <div class="quiz-nav">${back}
+          <button type="button" class="quiz-btn" data-quiz-next disabled>${i === last ? 'See calculator' : 'Next'}</button>
+        </div>
+      </div>
+`
+  }).join('')
+  const directLinks = QUIZ_CALCULATORS.map((c) => `<li><a href="${c.route}">${esc(c.name)}</a></li>`).join('\n          ')
+  return `    <section class="quiz" data-quiz hidden>
+      <div class="quiz-step" data-quiz-intro>
+        <p class="quiz-intro">Find a trip cost calculator for the trip you want. Free, no signup.</p>
+        <div class="quiz-nav">
+          <button type="button" class="quiz-link" aria-expanded="false" aria-controls="quiz-direct" data-quiz-direct>I know where I'm going</button>
+        </div>
+        <ul class="quiz-direct" id="quiz-direct" hidden>
+          ${directLinks}
+        </ul>
+      </div>
+${questions}      <div class="quiz-step" data-step="result" hidden>
+        <h2 class="quiz-q" tabindex="-1" data-step-heading>Estimate your trip cost with the <a href="${byKey.goa.route}" data-result-link>${esc(byKey.goa.name)}</a>.</h2>
+        <p class="quiz-also">Also look at: <a href="${byKey.rajasthan.route}" data-runner-link>${esc(byKey.rajasthan.name)}</a></p>
+        <div class="quiz-nav">
+          <a class="quiz-btn" href="${byKey.goa.route}" data-open-link>Open calculator</a>
+          <button type="button" class="quiz-btn quiz-btn-ghost" data-quiz-reset>Start over</button>
+        </div>
+      </div>
+      <p class="sr-only" aria-live="polite" data-quiz-live></p>
+    </section>
+`
+}
+
 export function renderHub(dests, estimates) {
   const cards = dests
     .map(
@@ -483,7 +536,7 @@ ${renderJsonLd({
     <h1>India trip cost calculators</h1>
     <p class="lead">Calculators for the trips Indian groups actually plan right now. Each one prices the transport, the stays, the food and the fees for your own dates and group size, shows a low to high range, and needs no signup.</p>
     <p class="fresh">Prices checked November 2026. Planning estimates, not quotes.</p>
-    <ul class="hub-list">
+${quizHTML()}    <ul class="hub-list">
 ${cards}
     </ul>
     <section class="below"><h2>Planning somewhere else?</h2><a class="cta" href="/new">Start planning free</a></section>
@@ -497,6 +550,7 @@ ${cards}
     <a href="${ORIGIN}/">YatraFlow</a>: plan trips together. These calculators give planning estimates, not quotes.
   </footer>
 </div>
+<script type="module" src="/calculators/quiz.js"></script>
 </body>
 </html>
 `
@@ -583,6 +637,8 @@ export async function build({ og = true } = {}) {
   copyFileSync(join(ROOT, 'calculators', 'client.mjs'), join(shared, 'client.js'))
   copyFileSync(join(ROOT, 'calculators', 'shared.css'), join(shared, 'shared.css'))
   copyFileSync(join(ROOT, 'calculators', 'theme.js'), join(shared, 'theme.js'))
+  copyFileSync(join(ROOT, 'calculators', 'quiz-core.mjs'), join(shared, 'quiz-core.js'))
+  copyFileSync(join(ROOT, 'calculators', 'quiz.mjs'), join(shared, 'quiz.js'))
   const fontDir = join(ROOT, 'calculators', 'fonts')
   for (const f of ['sora-latin-700-normal.woff2', 'sora-latin-800-normal.woff2', 'plus-jakarta-sans-latin-400-normal.woff2', 'plus-jakarta-sans-latin-600-normal.woff2', 'plus-jakarta-sans-latin-700-normal.woff2']) {
     copyFileSync(join(fontDir, f), join(shared, 'fonts', f))

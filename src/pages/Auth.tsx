@@ -3,16 +3,19 @@ import { useEffect, useRef, useState } from 'react'
 import { InlineIcon } from '../components/icons'
 import { Lock, Mail, RefreshCw, TriangleAlert, Users } from 'lucide-react'
 import { SegmentedTabs } from '../components/page/SegmentedTabs'
-import { useDb, currentUser, login, signup } from '../store/store'
+import { useDb, currentUser, login, loginWithGoogle, signup } from '../store/store'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { isAdultSignup } from '../lib/ageGate'
 import { looksLikeEmail } from '../lib/emailShape'
-import { currentQuery } from '../lib/router'
+import { currentQuery, replaceRoute } from '../lib/router'
 import { authNext, isInviteNext } from '../lib/authNext'
+import { isNative } from '../lib/native'
+import { readWebOAuthError } from '../lib/oauthCallback'
 import { creatorClaimEmailRedirect } from '../lib/routes'
+import { appLink } from '../lib/appLink'
 import { passwordMeter } from '../lib/passwordMeter'
 import { MISSING_BACKEND_MESSAGE } from '../lib/authErrors'
-import { readCalcPrefill, calcPrefillBannerText } from '../lib/calcPrefill'
+import { calcPrefillForAuth, calcPrefillBannerText, calcPrefillEmailRedirect, buildCalcPrefillPath } from '../lib/calcPrefill'
 import { Field } from '../components/ui'
 import { DobPicker } from '../components/DobPicker'
 import { AuthCoverArt } from '../components/AuthCover'
@@ -42,6 +45,17 @@ const COVER_HEADLINE = 'Plan Indian trips together — not in a chaotic group ch
 const COVER_LINE = 'Every stop, hour and rupee in one plan your group can actually follow.'
 const COVER_CHIPS = ['Free to plan', 'Works offline', 'Made for India'] as const
 
+function GoogleMark() {
+  return (
+    <svg className="auth-google-mark" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+      <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62Z" />
+      <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.33A9 9 0 0 0 9 18Z" />
+      <path fill="#FBBC05" d="M3.97 10.72A5.4 5.4 0 0 1 3.69 9c0-.6.1-1.18.28-1.72V4.95H.96A9 9 0 0 0 0 9c0 1.45.35 2.82.96 4.05l3.01-2.33Z" />
+      <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58C13.46.89 11.43 0 9 0A9 9 0 0 0 .96 4.95l3.01 2.33C4.68 5.16 6.66 3.58 9 3.58Z" />
+    </svg>
+  )
+}
+
 export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
   const db = useDb()
   const me = currentUser(db)
@@ -50,7 +64,11 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(() =>
+    isNative || typeof window === 'undefined'
+      ? null
+      : readWebOAuthError(window.location.search, window.location.hash),
+  )
   /** Success or info copy for the form, such as "check your email". It is kept
    *  apart from `error`: a new error clears it, and a new notice clears an error. */
   const [notice, setNotice] = useState<string | null>(null)
@@ -66,7 +84,7 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
   const [dobErr, setDobErr] = useState<string | null>(null)
   const nameRef = useRef<HTMLInputElement>(null)
   const passwordRef = useRef<HTMLInputElement>(null)
-  const dobRef = useRef<HTMLSelectElement>(null)
+  const dobRef = useRef<HTMLInputElement>(null)
   // Today as YYYY-MM-DD (local): the date input's max, so the picker cannot
   // offer a future day.
   const now = new Date()
@@ -75,21 +93,25 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
   const errRef = useRef<HTMLDivElement>(null)
 
   const [saving, setSaving] = useState(false)
+  const [googleSaving, setGoogleSaving] = useState(false)
+  const [adultConfirmed, setAdultConfirmed] = useState(false)
+  const [adultErr, setAdultErr] = useState<string | null>(null)
+  const adultRef = useRef<HTMLInputElement>(null)
   // A calculator visitor arrives here from /new with their estimate stashed
   // (src/lib/calcPrefill.ts). The sentence names only what the row carries,
   // and it is read once on mount. The row is NOT cleared: the create form
   // reads the same one after sign-up.
-  const [calcBanner] = useState(() => {
-    const p = readCalcPrefill()
-    return p ? calcPrefillBannerText(p) : null
-  })
+  const [pendingCalc] = useState(() => nextRoute() === '/new' ? calcPrefillForAuth(currentQuery().toString()) : calcPrefillForAuth(''))
+  const calcBanner = pendingCalc ? calcPrefillBannerText(pendingCalc) : null
   // The invite cue shows on the log in form only, and only for an invite route.
   const inviteRoute = isInviteNext(nextRoute())
   // The live password hint. Sign-up only: log in never counts characters.
   const meter = passwordMeter(password)
 
   useEffect(() => {
-    if (me) onNavigate(nextRoute()) // already logged in — back to where the link pointed
+    if (!me) return
+    const next = nextRoute()
+    onNavigate(pendingCalc?.calc ? buildCalcPrefillPath(pendingCalc) : next)
   }, [me]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // A form-level failure has no single field to blame, and the submit is the
@@ -99,6 +121,51 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
   useEffect(() => {
     if (error) errRef.current?.focus()
   }, [error])
+
+  useEffect(() => {
+    if (isNative) return
+    const oauthErr = readWebOAuthError(window.location.search, window.location.hash)
+    if (!oauthErr) return
+    const cleanParams = new URLSearchParams(window.location.search)
+    cleanParams.delete('error')
+    cleanParams.delete('error_description')
+    cleanParams.delete('error_code')
+    const qs = cleanParams.toString()
+    replaceRoute(qs ? `/auth?${qs}` : '/auth')
+  }, [])
+
+  useEffect(() => {
+    if (!isNative || !googleSaving) return
+    const clearBusy = () => {
+      if (document.visibilityState === 'visible') setGoogleSaving(false)
+    }
+    document.addEventListener('visibilitychange', clearBusy)
+    window.addEventListener('focus', clearBusy)
+    return () => {
+      document.removeEventListener('visibilitychange', clearBusy)
+      window.removeEventListener('focus', clearBusy)
+    }
+  }, [googleSaving])
+
+  async function startGoogleAuth() {
+    setError(null)
+    setNotice(null)
+    setOutgoingMessage(null)
+    setAdultErr(null)
+    if (!adultConfirmed) {
+      setAdultErr('Confirm that you are 18 or older to continue.')
+      adultRef.current?.focus()
+      return
+    }
+    setGoogleSaving(true)
+    const failSafe = setTimeout(() => setGoogleSaving(false), 10000)
+    const r = await loginWithGoogle(nextRoute())
+    if (!r.ok) {
+      clearTimeout(failSafe)
+      setError(r.error ?? 'Google sign-in failed.')
+      setGoogleSaving(false)
+    }
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -163,7 +230,10 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
         return
       }
       const emailRedirectTo = creatorClaimEmailRedirect(nextRoute(), window.location.origin)
-      const r = await signup(name, email, password, emailRedirectTo)
+      const calcRedirectTo = !emailRedirectTo && nextRoute() === '/new'
+        ? calcPrefillEmailRedirect(pendingCalc, window.location.origin)
+        : undefined
+      const r = await signup(name, email, password, emailRedirectTo ?? calcRedirectTo)
       if (!r.ok) { clearTimeout(failSafe); setError(r.error ?? 'Signup failed'); setSaving(false); return }
       // The account waits for its email link. That is a notice, not a failure.
       if (r.needsConfirmation) {
@@ -187,7 +257,7 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
     if (mode === 'login' && key === 'signup') setSignupVisit(visit => visit + 1)
     setMode(key === 'signup' ? 'signup' : 'login')
     if (error || notice) setOutgoingMessage({ error, notice })
-    setError(null); setNotice(null); setNameErr(null); setPasswordErr(null); setDobErr(null)
+    setError(null); setNotice(null); setNameErr(null); setPasswordErr(null); setDobErr(null); setAdultErr(null)
   }
 
   return (
@@ -234,6 +304,33 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
               carries it (and the id the tablist's aria-controls points at); the
               form inside stays a plain form. */}
           <div id="auth-panel" role="tabpanel" aria-labelledby={mode === 'login' ? 'auth-tab-login' : 'auth-tab-signup'}>
+          {/* Google sign-in is web-only until the Android shell has a verified
+              App Link. A custom-scheme callback can be claimed by any app. */}
+          {!isNative && (
+          <div className="auth-oauth">
+            <label className="auth-adult-check" data-invalid={adultErr ? 'true' : undefined}>
+              <input
+                ref={adultRef}
+                type="checkbox"
+                checked={adultConfirmed}
+                disabled={saving || googleSaving}
+                onChange={e => { setAdultConfirmed(e.target.checked); if (adultErr) setAdultErr(null) }}
+              />
+              <span>I confirm I am 18 or older.</span>
+            </label>
+            {adultErr && <div className="err-text auth-adult-error">{adultErr}</div>}
+            <button
+              type="button"
+              className="btn btn-outline auth-google-btn"
+              disabled={saving || googleSaving}
+              onClick={startGoogleAuth}
+            >
+              {googleSaving ? <RefreshCw className="auth-spin" size={15} aria-hidden="true" /> : <GoogleMark />}
+              <span>{googleSaving ? 'Opening Google…' : 'Continue with Google'}</span>
+            </button>
+            <div className="auth-divider" aria-hidden="true"><span>Or use email</span></div>
+          </div>
+          )}
           <form className="auth-form" onSubmit={submit} noValidate>
             {/* The sign-up fields enter together as one block (auth.css). */}
             <div className="auth-extra-clip" inert={mode !== 'signup'} aria-hidden={mode !== 'signup'}>
@@ -262,13 +359,17 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
                 {(error || outgoingMessage?.error) && <div className="err-text auth-submit-error" role="alert" tabIndex={-1} ref={errRef}><InlineIcon icon={TriangleAlert} size={13} gap={4} />{error || outgoingMessage?.error}</div>}
               </div>
             </div>
-            <button type="submit" className="btn btn-primary auth-submit" disabled={saving}>
+            <button type="submit" className="btn btn-primary auth-submit" disabled={saving || googleSaving}>
               {saving && <RefreshCw className="auth-spin" size={15} aria-hidden="true" />}
               <span className="auth-crossfade">
                 <span aria-hidden={mode !== 'login'} className="auth-login-copy">{saving ? 'Signing in…' : 'Log in'}</span>
                 <span aria-hidden={mode !== 'signup'} className="auth-signup-copy">{saving ? 'Creating account…' : 'Create account'}</span>
               </span>
             </button>
+            <p className="hint-text">
+                By continuing, you agree to our{' '}
+                <a className="text-link" {...appLink('/privacy')}>Privacy Policy</a>.
+            </p>
             <div className="auth-reset-clip" inert={mode !== 'login'} aria-hidden={mode !== 'login'}>
               <p className="hint-text auth-reset-help">
                 Forgot your password? Resets aren’t self-serve yet.{' '}

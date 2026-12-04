@@ -162,7 +162,7 @@ export function resolveAddContext(input: AddContextInput): AddContext {
     const plan: AddAction = { kind: 'plan-trip', label: ADD_LABELS['plan-trip'] }
     return { state: 'ready', primary: plan, menu: [plan] }
   }
-  if (seg[0] !== 'trip') return NONE
+  if (seg[0] !== 'mytrips') return NONE
 
   const scope = input.trip
   // Loading or failed: the workspace has not published. Hidden, not "none",
@@ -185,10 +185,10 @@ export function resolveAddContext(input: AddContextInput): AddContext {
   }
 }
 
-/** The trip id in a `/trip/<id>/...` route, or null. */
+/** The trip id in a `/mytrips/<id>/...` route, or null. */
 export function tripIdOfRoute(route: string): string | null {
   const seg = pathSegments(route)
-  return seg[0] === 'trip' && seg[1] ? seg[1] : null
+  return seg[0] === 'mytrips' && seg[1] ? seg[1] : null
 }
 
 /** Text-entry fields raise the phone keyboard. Buttons, checks and ranges do not. */

@@ -121,6 +121,41 @@ describe('splitDaySpend — the chart totals are the engine totals', () => {
     expect(sumSegments(splitDaySpend(trip, withLine)[1])).toBeCloseTo(withLine.byDay[1].totalInr, 6)
   })
 
+  it('a linked accommodation charge replaces only the estimate for its hotel base', () => {
+    const trip = twoDays()
+    const hotel: ItineraryStop = {
+      ...structuredClone(seedData.trips[0].days[0].stops[0]),
+      id: 'hotel-first', placeId: 'provider-hotel-a', category: 'hotel', status: 'confirmed',
+      entryFeeInrPerPerson: 0, transportCostInrTotal: 0,
+    }
+    const repeat = { ...hotel, id: 'hotel-repeat' }
+    const other = { ...hotel, id: 'hotel-other', placeId: 'provider-hotel-b' }
+    trip.days[0].stops = [hotel, other]
+    trip.days[1].stops = [repeat]
+    const before = computeTotals(trip)
+    expect(before.lodgingNights).toBe(2)
+    expect(before.byCategory.accommodation).toBe(before.lodgingInr)
+    expect(splitDaySpend(trip, before)[0].segments.find(s => s.category === 'accommodation')?.amount)
+      .toBe(before.lodgingInr)
+    const estimatePerBase = before.lodgingInr / 2
+
+    trip.expenses = [
+      line('booking', 2400, { category: 'accommodation', stopId: repeat.id }),
+      line('unlinked', 600, { category: 'accommodation' }),
+      line('invalid', Number.NaN, { category: 'accommodation', stopId: other.id }),
+    ]
+    const totals = computeTotals(trip)
+    const days = splitDaySpend(trip, totals)
+    expect(totals.lodgingNights).toBe(1)
+    expect(totals.lodgingInr).toBe(estimatePerBase)
+    expect(totals.byCategory.accommodation).toBe(estimatePerBase + 3000)
+    expect(totals.totalCostInr).toBeCloseTo(before.totalCostInr - estimatePerBase + 3000, 6)
+    expect(days.map(day => day.segments.find(s => s.category === 'accommodation')?.amount)).toEqual([
+      estimatePerBase + 300, 2700,
+    ])
+    for (const day of days) expect(sumSegments(day)).toBeCloseTo(day.totalInr, 6)
+  })
+
   it('a sparse day index stays on its own row', () => {
     const trip = twoDays()
     trip.days[1] = { ...trip.days[1], index: 2 }

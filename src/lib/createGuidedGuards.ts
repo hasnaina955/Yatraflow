@@ -1,3 +1,4 @@
+import { CALC_RENTAL_BAND } from './calcPrefillCore'
 import { nextStep } from './createStepUrl'
 import type { CreateErrors, CreateStep } from './createSteps'
 import { CREW_MAX, CREW_MIN } from './crew'
@@ -28,7 +29,7 @@ export function guidedConstraintErrors(input: {
     check('fuelEconomy', input.fuelEconomy, { min: 2, max: 80, step: 0.1 })
     check('fuelPrice', input.fuelPrice, { min: 50, max: 250, step: 0.1 })
     check('tankL', input.tankL, { min: 5, max: 300 })
-    if (input.rental) check('rentPerDay', input.rentPerDay, { min: 200, step: 50 })
+    if (input.rental) check('rentPerDay', input.rentPerDay, { min: CALC_RENTAL_BAND[0], max: CALC_RENTAL_BAND[1] })
   }
   check('travellers', input.travellers, { min: CREW_MIN, max: CREW_MAX })
   check('budgetPerPersonInr', input.budgetPerPersonInr, { min: 0, step: 500 })

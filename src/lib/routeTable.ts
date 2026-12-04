@@ -8,24 +8,24 @@
 // Pure: no React, no DOM. App.tsx reads this list through `ROUTED_SEGMENTS`
 // (lib/routes.ts), so it does not import the table directly.
 
-/** The workspace tabs a trip URL may name, as `/trip/<id>/<tab>`. The rewrite
- *  serves exactly these, so a tab added here must also be added to the
- *  `trip/[^/]+(?:/(?:…))?` group in vercel.json. */
-export const TRIP_TAB_SEGMENTS: readonly string[] = [
-  'overview', 'board', 'map', 'timeline', 'group', 'budget', 'share', 'settings',
-  'suggestions', 'decisions',
-]
+import { WORKSPACE_TAB_SEGMENTS } from './guideAddress'
+
+/** The workspace tabs a trip URL may name, as `/mytrips/<id>/<tab>`. The
+ *  rewrite serves exactly these, so a tab added here must also be added to the
+ *  `mytrips/[^/]+(?:/(?:…))?` group in vercel.json. */
+export const TRIP_TAB_SEGMENTS: readonly string[] = WORKSPACE_TAB_SEGMENTS
 
 /** Every full route shape the app answers. The bare `/` is not listed: Vercel
  *  serves the root document itself, not through a rewrite. */
 export const ROUTE_TABLE: readonly string[] = [
   '/claim',
   '/pub/:slug',
+  '/trip/:slug',
   '/trips',
   '/new',
   '/created/:tripId',
-  '/trip/:tripId',
-  `/trip/:tripId/:tab(${TRIP_TAB_SEGMENTS.join('|')})`,
+  '/mytrips/:tripId',
+  `/mytrips/:tripId/:tab(${TRIP_TAB_SEGMENTS.join('|')})`,
   '/share/:payload',
   '/join/:code',
   '/invite/:tripId',
@@ -44,6 +44,7 @@ export const ROUTE_TABLE: readonly string[] = [
   '/faq',
   '/how-it-works',
   '/about',
+  '/privacy',
 ]
 
 /** The first segment of each table entry, once each: the set the router's

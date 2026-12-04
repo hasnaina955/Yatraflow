@@ -38,7 +38,7 @@ const TRIP_KEYS = new Set(['id', 'name', 'startLocation', 'startLocationCoords',
 const STOP_KEYS = new Set(['id', 'title', 'category', 'locationName', 'placeId', 'lat', 'lng', 'description', 'visitMinutes', 'openTime', 'closeTime', 'entryFeeInrPerPerson', 'transportCostInrTotal', 'priority', 'notes', 'sourceUrl', 'status', 'orderInDay', 'weatherSensitive', 'auto', 'eLoc', 'placeSource', 'exposure'])
 
 // ---- enums mirrored from src/data/types.ts (keep in sync — pinned by tests/golden-itineraries.test.ts)
-const TRANSPORT_MODES = ['car', 'rental', 'motorcycle', 'train', 'bus', 'flight', 'taxi', 'mixed']
+const TRANSPORT_MODES = ['car', 'rental', 'motorcycle', 'rented-motorcycle', 'train', 'bus', 'flight', 'taxi', 'mixed']
 const TRAVEL_STYLES = ['relaxed', 'balanced', 'packed', 'adventure', 'luxury', 'budget', 'family', 'spiritual', 'food-focused', 'creator']
 const STOP_CATEGORIES = ['sightseeing', 'food', 'nature', 'beach', 'temple', 'adventure', 'shopping', 'museum', 'travel', 'hotel', 'rest', 'event', 'transport-hub']
 const STOP_STATUSES = ['suggested', 'confirmed', 'rejected', 'maybe', 'needs-booking']

@@ -6,6 +6,7 @@
 // publications. The catalogue reads once; the order is computed here.
 import { resolveOrigin } from './_origin.js'
 import { escapeXml } from './_escape.js'
+import { guidePath, isPublicGuideId } from '../src/lib/guideAddress.js'
 
 // The static trip cost calculators and their hub. A literal, not a read of
 // calculators/manifest.json: a Vercel function only gets the files its imports
@@ -68,7 +69,7 @@ function recencyOf(row) {
  *  id-validated ids) need no encoding beyond encodeURIComponent on the id. */
 function pageQuery(cursor) {
   const params = [
-    'select=id,refreshed_at,published_at,creator_id',
+    'select=id,title,refreshed_at,published_at,creator_id',
     // Marker filter (#350's vocabulary): a soft-unpublished row survives with
     // unpublished_at set, so "missing row" can no longer mean "not listed".
     // Query-side, never post-fetch — the pagination trusts body.length < PAGE
@@ -137,6 +138,8 @@ function renderSitemap(rows, creators, origin) {
     `  <url>\n    <loc>${escapeXml(`${origin}/updates`)}</loc>\n  </url>`,
     `  <url>\n    <loc>${escapeXml(`${origin}/how-it-works`)}</loc>\n  </url>`,
     `  <url>\n    <loc>${escapeXml(`${origin}/for-creators`)}</loc>\n  </url>`,
+    // The privacy policy: plain copy, prerendered like the copy pages.
+    `  <url>\n    <loc>${escapeXml(`${origin}/privacy`)}</loc>\n  </url>`,
     // The two listing pages. Each is prerendered with its own title, description,
     // canonical and an intro with plain links; the live list loads after boot.
     `  <url>\n    <loc>${escapeXml(`${origin}/explore`)}</loc>\n  </url>`,
@@ -147,11 +150,11 @@ function renderSitemap(rows, creators, origin) {
   const ordered = [...rows].sort((a, b) => recencyOf(b) - recencyOf(a))
   for (const row of ordered) {
     const id = row?.id
-    if (typeof id !== 'string' || !ID_RE.test(id)) continue
+    if (!isPublicGuideId(id)) continue
     const lastmod = toLastmod(row.refreshed_at ?? row.published_at)
     entries.push(
       '  <url>\n' +
-      `    <loc>${escapeXml(`${origin}/i/${id}`)}</loc>\n` +
+      `    <loc>${escapeXml(`${origin}${guidePath(id, row.title)}`)}</loc>\n` +
       (lastmod ? `    <lastmod>${lastmod}</lastmod>\n` : '') +
       '  </url>',
     )

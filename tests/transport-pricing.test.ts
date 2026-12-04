@@ -21,6 +21,7 @@ describe('resolveTransportPricing', () => {
     expect(p.inrPerKm).toBe(MODE_COST_PER_KM.rental)
     expect(p.rentPerDayInr).toBe(2000)
     expect(p.localTrain).toBe(false)
+    expect(resolveTransportPricing({ transportMode: 'rental', rentPerDayInr: 0 }).rentPerDayInr).toBe(0)
   })
   it('rounds a fractional rental rate the way the estimate always has', () => {
     expect(resolveTransportPricing({ transportMode: 'rental', rentPerDayInr: 1999.6 }).rentPerDayInr).toBe(2000)
@@ -30,7 +31,7 @@ describe('resolveTransportPricing', () => {
     expect(resolveTransportPricing({ transportMode: 'taxi', rentPerDayInr: 2000 }).rentPerDayInr).toBeUndefined()
   })
   it('treats absent/garbage rent as no rent', () => {
-    for (const rent of [undefined, 0, -50, NaN]) {
+    for (const rent of [undefined, -50, NaN]) {
       expect(resolveTransportPricing({ transportMode: 'rental', rentPerDayInr: rent }).rentPerDayInr).toBeUndefined()
     }
     expect(resolveTransportPricing({ transportMode: 'rental' }).rentPerDayInr).toBeUndefined()

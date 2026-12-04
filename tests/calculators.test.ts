@@ -16,9 +16,15 @@
 //      must agree in BOTH directions, so a new destination cannot ship
 //      unreachable and a dead slug cannot linger.
 import { readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
 import { describe, expect, it } from 'vitest'
-import { prefillFromSearch } from '../src/lib/calcPrefill'
+import { calcPlannerMode, prefillFromSearch, CALC_MILEAGE_BAND, CALC_FUEL_BAND, CALC_RENTAL_BAND, CALC_CAB_BAND } from '../src/lib/calcPrefill'
 import { guidedConstraintErrors } from '../src/lib/createGuidedGuards'
+import { validateCreate } from '../src/lib/createSteps'
+import { resolveTransportPricing } from '../src/lib/engine'
+import { sanitizeRentPerDayInr } from '../src/lib/tripRow'
+import { estimateTripStarter } from '../src/lib/tripStarter'
+import { buildCalcPreview } from '../src/lib/calcPreviewFixture'
 
 // The generators ship as plain ESM outside src/, so they are loaded by a
 // variable path — the same pattern seo-discovery.test.ts uses for api/*.js.
@@ -51,6 +57,49 @@ function committed(slug: string): string {
 }
 
 describe('calculator model', () => {
+  it('sets each calculator rate input to the normaliser bands', () => {
+    const source = read('../calculators/client.mjs')
+    const init = source.slice(source.indexOf('const cfg ='), source.indexOf('const val ='))
+    const template = read('../calculators/template.html')
+    const dataset = Object.fromEntries(['mileage', 'fuel', 'rental', 'cab'].map(name => [name + 'Band', template.match(new RegExp(`data-${name}-band="([^"]+)"`))![1]]))
+    for (const dest of DESTINATIONS) {
+      const fields = new Map<string, { min?: string; max?: string }>()
+      const form = { dataset }
+      const document = { getElementById: (id: string) => {
+        if (id === 'calc-cfg') return { textContent: JSON.stringify(build.runtimeConfig(dest)) }
+        if (id === 'calc') return form
+        if (!fields.has(id)) fields.set(id, {})
+        return fields.get(id)
+      } }
+      runInNewContext(init, { document })
+      const expected: Record<string, number[]> = { mileage: CALC_MILEAGE_BAND, fuel: CALC_FUEL_BAND }
+      for (const line of dest.lines) {
+        const band = line.kind === 'unit-day' && line.key !== 'suv' ? CALC_RENTAL_BAND : line.key === 'localCabs' ? CALC_CAB_BAND : null
+        if (band) for (const suffix of ['Low', 'High']) expected[line.key + suffix] = band
+      }
+      for (const [id, band] of Object.entries(expected)) expect([Number(fields.get(id)?.min), Number(fields.get(id)?.max)], `${dest.key}:${id}`).toEqual(band)
+    }
+  })
+  it('round-trips all local transport rates, including edited Goa rentals', () => {
+    for (const [local, expected, basis] of [['scooty', 4000, 'Scooty rental ₹500/day × 2 × 4 days'], ['car', 6000, 'Car rental ₹1,500/day × 1 × 4 days'], ['cabs', 11200, 'Local cabs ₹700/person/day × 4 × 4 days']] as const) {
+      const dest = byKey.goa
+      const input = { ...engine.defaultInputs(dest), local }
+      const p = prefillFromSearch(engine.prefillPath(dest, input, engine.calculate(dest, input)).split('?')[1])!
+      const preview = buildCalcPreview({ ...p, people: p.people ?? p.peopleOverLimit })
+      expect(preview?.cost.transportInr).toBe(expected)
+      expect(preview?.cost.transportSource).toBe(basis)
+    }
+    const goa = byKey.goa
+    const edited = { ...engine.defaultInputs(goa), scootyLow: 100, scootyHigh: 200 }
+    const p = prefillFromSearch(engine.prefillPath(goa, edited, engine.calculate(goa, edited)).split('?')[1])!
+    expect(p.rental).toBe(150)
+    expect(buildCalcPreview({ ...p, people: p.people ?? p.peopleOverLimit })?.cost.transportInr).toBe(1200)
+    const rajasthan = byKey.rajasthan
+    const train = { ...engine.defaultInputs(rajasthan), transport: 'train' }
+    const r = prefillFromSearch(engine.prefillPath(rajasthan, train, engine.calculate(rajasthan, train)).split('?')[1])!
+    expect(r.localMode).toBe('cabs')
+    expect(buildCalcPreview({ ...r, people: r.people ?? r.peopleOverLimit })?.cost.transportInr).toBe(r.cabRate! * r.days! * r.people!)
+  })
   it('prices the Ladakh default exactly as the page it replaces did', () => {
     const r = engine.calculate(byKey.ladakh, engine.defaultInputs(byKey.ladakh))
     const row = (key: string) => r.rows.find((x: any) => x.key === key)
@@ -354,6 +403,104 @@ describe('calculator hand-off', () => {
     }
   })
 
+  // A Goa scooter or car rental is ONE local vehicle. The old proof named the
+  // planner mode by hand, so it never checked the hand-off at all. This one
+  // builds a real calculator CTA and reads the mode from the helper CreateTrip
+  // uses. The arrival mode stays Train in the calculator and in the query.
+  const GOA_RENTAL_CASES = [
+    { label: 'scooty at zero', local: 'scooty', low: 0, high: 0, rent: 0, planner: 'rented-motorcycle' },
+    { label: 'scooty at one', local: 'scooty', low: 1, high: 1, rent: 1, planner: 'rented-motorcycle' },
+    { label: 'scooty at 150', local: 'scooty', low: 100, high: 200, rent: 150, planner: 'rented-motorcycle' },
+    { label: 'car at 150', local: 'car', low: 100, high: 200, rent: 150, planner: 'rental' },
+  ] as const
+
+  it.each(GOA_RENTAL_CASES)('$label: a Goa rental hand-off prices one local vehicle', (testCase) => {
+    const goa = byKey.goa
+    const lowKey = testCase.local === 'scooty' ? 'scootyLow' : 'carRentalLow'
+    const highKey = testCase.local === 'scooty' ? 'scootyHigh' : 'carRentalHigh'
+    const edited = { ...engine.defaultInputs(goa), local: testCase.local, [lowKey]: testCase.low, [highKey]: testCase.high }
+    const path = engine.prefillPath(goa, edited, engine.calculate(goa, edited))
+    const prefill = prefillFromSearch(new URL(path, 'https://www.yatraflow.in').search)!
+    expect(prefill.mode).toBe('train')
+    expect(prefill.localMode).toBe(testCase.local)
+    expect(prefill.rental).toBe(testCase.rent)
+
+    const plannerMode = calcPlannerMode(prefill)
+    expect(plannerMode).toBe(testCase.planner)
+
+    const createErrors = validateCreate({
+      name: 'Goa trip',
+      startLocation: 'Pune',
+      destInput: '',
+      stopCount: 1,
+      returnInput: '',
+      returnOpen: false,
+      composerTitle: '',
+      startDate: '2026-12-10',
+      endDate: '2026-12-13',
+      travellers: prefill.people!,
+      budgetPerPersonInr: prefill.budget!,
+      mustAnswerDriving: false,
+      unpicked: {},
+      composerError: null,
+    })
+    expect(createErrors).toEqual({})
+
+    const guardErrors = guidedConstraintErrors({
+      fuelControls: true,
+      rental: true,
+      fuelEconomy: '',
+      fuelPrice: '',
+      tankL: '',
+      rentPerDay: String(prefill.rental),
+      travellers: prefill.people!,
+      budgetPerPersonInr: prefill.budget!,
+    })
+    expect(guardErrors).toEqual({})
+    expect(sanitizeRentPerDayInr(prefill.rental)).toBe(testCase.rent)
+    expect(resolveTransportPricing({ transportMode: plannerMode!, rentPerDayInr: prefill.rental }).rentPerDayInr).toBe(testCase.rent)
+
+    const estimate = (rentPerDay?: number) => estimateTripStarter({
+      startDate: '2026-12-10',
+      endDate: '2026-12-13',
+      travellers: prefill.people!,
+      mode: plannerMode!,
+      orderedPoints: [{ lat: 18.5204, lng: 73.8567 }, { lat: 15.5494, lng: 73.7535 }],
+      returnCount: 0,
+      roundTrip: true,
+      stayStyle: 'comfort',
+      rentPerDay,
+    })
+    const bill = estimate(prefill.rental ?? undefined)
+    const withoutRent = estimate(undefined)
+    expect((bill.transportCost ?? 0) - (withoutRent.transportCost ?? 0)).toBe(testCase.rent * bill.days)
+    if (testCase.rent > 0) expect(bill.transportFormula).toContain(`₹${testCase.rent} × ${bill.days}d rent`)
+    else expect(bill.transportFormula).not.toContain('rent')
+  })
+
+  it('keeps Train when a local rental has no valid rate', () => {
+    // A local choice without a rate is not a booked vehicle. The planner keeps
+    // the arrival mode the calculator sent.
+    expect(calcPlannerMode({ calc: 'goa', mode: 'train', localMode: 'scooty', rental: null })).toBe('train')
+    expect(calcPlannerMode({ calc: 'goa', mode: 'train', localMode: 'car', rental: null })).toBe('train')
+    // Cabs are not a rental: even with a rate, the mode stays Train.
+    expect(calcPlannerMode({ calc: 'goa', mode: 'train', localMode: 'cabs', rental: 500 })).toBe('train')
+  })
+
+  it('keeps the create page on the helper and forwards a stated rent', () => {
+    // Strip comments: a guard must read code, not a comment that says the same thing.
+    const source = read('../src/pages/CreateTrip.tsx')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\/\/[^\n]*/g, '')
+    expect(source).toContain('const mode = calcPlannerMode(p)')
+    expect(source).toContain('transportMode: mode')
+    expect(source).toContain('!localRental && p.mileage != null')
+    expect(source).toContain('!localRental && p.fuelPrice != null')
+    expect(source).toContain("f.rentPerDay.trim() === ''")
+    expect(source).toContain('rentPerDay: rentNum,')
+    expect(source).toContain('rentPerDayInr: rentNum,')
+  })
+
   it('shares a group-chat message with the numbers and the reproducing link', () => {
     const dest = byKey.goa
     const input = engine.defaultInputs(dest)
@@ -363,6 +510,53 @@ describe('calculator hand-off', () => {
     expect(text).toContain(engine.formatRange(res.perPerson))
     expect(text).toContain('Planning estimate')
     expect(text).toContain('https://www.yatraflow.in/goa-trip-cost-calculator/')
+  })
+
+  it('carries route, rented mode, rental rate, mileage and fuelPrice in each calculator CTA', () => {
+    // Ladakh rented bikes -> mode=rented-motorcycle, rental=2000, mileage=30, fuelPrice=105, route=manali
+    const ladakhDest = byKey.ladakh
+    const ladakhRentInput = { ...engine.defaultInputs(ladakhDest), bike: 'rent' }
+    const ladakhUrl = new URL(engine.prefillPath(ladakhDest, ladakhRentInput, engine.calculate(ladakhDest, ladakhRentInput)), 'https://www.yatraflow.in')
+    expect(ladakhUrl.searchParams.get('mode')).toBe('rented-motorcycle')
+    expect(ladakhUrl.searchParams.get('rental')).toBe('2000')
+    expect(ladakhUrl.searchParams.get('mileage')).toBe('30')
+    expect(ladakhUrl.searchParams.get('fuelPrice')).toBe('105')
+    expect(ladakhUrl.searchParams.get('route')).toBe('manali')
+    // The preview prices both bikes on the calculator's own route distance.
+    expect(ladakhUrl.searchParams.get('vehicles')).toBe('2')
+    expect(ladakhUrl.searchParams.get('km')).toBe('1600')
+
+    // Goa train + scooty rental -> route=north-4, rental=500; self-drive -> mileage=15, fuelPrice=104
+    const goaDest = byKey.goa
+    const goaDefaultInput = engine.defaultInputs(goaDest)
+    const goaUrl = new URL(engine.prefillPath(goaDest, goaDefaultInput, engine.calculate(goaDest, goaDefaultInput)), 'https://www.yatraflow.in')
+    expect(goaUrl.searchParams.get('route')).toBe('north-4')
+    expect(goaUrl.searchParams.get('rental')).toBe('500')
+    const goaDriveInput = { ...goaDefaultInput, transport: 'self-drive', route: 'south-4' }
+    const goaDriveUrl = new URL(engine.prefillPath(goaDest, goaDriveInput, engine.calculate(goaDest, goaDriveInput)), 'https://www.yatraflow.in')
+    expect(goaDriveUrl.searchParams.get('route')).toBe('south-4')
+    expect(goaDriveUrl.searchParams.get('mileage')).toBe('15')
+    expect(goaDriveUrl.searchParams.get('fuelPrice')).toBe('104')
+
+    // Meghalaya rented bikes -> mode=rented-motorcycle, rental=1500, mileage=35, fuelPrice=105, route=classic-5
+    const meghDest = byKey.meghalaya
+    const meghBikeInput = { ...engine.defaultInputs(meghDest), transport: 'bikes' }
+    const meghUrl = new URL(engine.prefillPath(meghDest, meghBikeInput, engine.calculate(meghDest, meghBikeInput)), 'https://www.yatraflow.in')
+    expect(meghUrl.searchParams.get('mode')).toBe('rented-motorcycle')
+    expect(meghUrl.searchParams.get('rental')).toBe('1500')
+    expect(meghUrl.searchParams.get('mileage')).toBe('35')
+    expect(meghUrl.searchParams.get('fuelPrice')).toBe('105')
+    expect(meghUrl.searchParams.get('route')).toBe('classic-5')
+    expect(meghUrl.searchParams.get('vehicles')).toBe(String(Math.ceil(meghBikeInput.people / 2)))
+
+    // Rajasthan own-car -> mode=car, mileage=14, fuelPrice=113, route=circuit-7
+    const rajDest = byKey.rajasthan
+    const rajDefaultInput = engine.defaultInputs(rajDest)
+    const rajUrl = new URL(engine.prefillPath(rajDest, rajDefaultInput, engine.calculate(rajDest, rajDefaultInput)), 'https://www.yatraflow.in')
+    expect(rajUrl.searchParams.get('mode')).toBe('car')
+    expect(rajUrl.searchParams.get('mileage')).toBe('14')
+    expect(rajUrl.searchParams.get('fuelPrice')).toBe('113')
+    expect(rajUrl.searchParams.get('route')).toBe('circuit-7')
   })
 })
 
@@ -512,10 +706,11 @@ describe('calculator pages', () => {
     expect(html.indexOf('id="kmField"')).toBeGreaterThan(html.indexOf('id="rates"'))
     const escapedLead = dest.lead.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
     expect(html).toContain(`<p class="lead">${escapedLead}</p>`)
-    // Only the JSON config, the theme script and the module import; no inline behaviour.
+    // Only the JSON config, the theme script, the build-time Supabase config
+    // (env.js, #1150) and the module import; no inline behaviour.
     const scripts = [...html.matchAll(/<script([^>]*)>/g)].map((m) => m[1])
     for (const attrs of scripts) {
-      expect(attrs).toMatch(/type="application\/ld\+json"|type="application\/json"|defer src="\/_vercel\/insights\/script\.js"|src="\/calculators\/theme\.js"|type="module" src="\/calculators\/client\.js"/)
+      expect(attrs).toMatch(/type="application\/ld\+json"|type="application\/json"|defer src="\/_vercel\/insights\/script\.js"|src="\/calculators\/theme\.js"|src="\/calculators\/env\.js"|type="module" src="\/calculators\/client\.js"/)
     }
   })
 

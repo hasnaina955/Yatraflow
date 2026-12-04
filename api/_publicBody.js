@@ -103,7 +103,7 @@ export function renderBodyHTML(publication, trip, appHref) {
   // too (#700). A field with no value prints nothing at all.
   const budget = Number(publication?.estimated_budget_per_person_inr)
   const budgetLine = Number.isFinite(budget) && budget > 0
-    ? `<p>Budget: about ${inr(budget)} per person.</p>` : ''
+    ? `<p>Planning budget: ${inr(budget)} per person.</p>` : ''
   const cover = coverSrc(publication)
   const coverFigure = cover
     ? `<figure><img src="${escapeHtml(cover)}" alt="${escapeHtml(`Trip cover photo for ${text(publication?.title, 200) || 'this itinerary'}`)}" width="1600" height="900" loading="lazy" decoding="async" /></figure>`

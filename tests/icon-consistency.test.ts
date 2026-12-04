@@ -38,7 +38,7 @@ const stylesSrc = readCssSource('src/styles.css')
 function exportedKeys(name: string): string[] {
   const m = new RegExp(`export const ${name}[^=]*=\\s*\\{([\\s\\S]*?)\\n\\}`).exec(iconsSrc)
   expect(m, `${name} block not found in icons.tsx`).not.toBeNull()
-  return [...m![1].matchAll(/\b([A-Za-z_][A-Za-z0-9_]*):/g)].map(x => x[1])
+  return [...m![1].matchAll(/\b([A-Za-z_][A-Za-z0-9_]*)\s*:|'([A-Za-z_][A-Za-z0-9_-]*)'\s*:/g)].map(x => x[1] ?? x[2])
 }
 
 describe('#4 — InlineIcon is the only inline-alignment rule', () => {

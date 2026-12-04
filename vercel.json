@@ -66,7 +66,7 @@
       ]
     },
     {
-      "source": "/(trip|trips|new|profile|purchases|creator-hub|admin|auth|created|share|join|invite)(/.*)?",
+      "source": "/(mytrips|trips|new|profile|purchases|creator-hub|admin|auth|created|share|join|invite)(/.*)?",
       "headers": [
         {
           "key": "X-Robots-Tag",
@@ -106,6 +106,16 @@
     }
   ],
   "redirects": [
+    {
+      "source": "/trip/:tripId([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})",
+      "destination": "/mytrips/:tripId",
+      "permanent": true
+    },
+    {
+      "source": "/trip/:tripId([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/:tab(overview|board|map|timeline|group|budget|share|settings|suggestions|decisions)",
+      "destination": "/mytrips/:tripId/:tab",
+      "permanent": true
+    },
     {
       "source": "/ladakh-trip-cost-calculator",
       "destination": "/ladakh-trip-cost-calculator/",
@@ -213,10 +223,22 @@
         {
           "type": "header",
           "key": "user-agent",
-          "value": ".*(facebookexternalhit|facebookcatalog|meta-externalagent|meta-externalfetcher|WhatsApp|Twitterbot|LinkedInBot|Slackbot|Slack-ImgProxy|Discordbot|TelegramBot|SkypeUriPreview|Applebot|Pinterestbot|Pinterest/0\\.|redditbot|Embedly).*"
+          "value": ".*(facebookexternalhit|facebookcatalog|meta-externalagent|meta-externalfetcher|WhatsApp|Twitterbot|LinkedInBot|Slackbot|Slack-ImgProxy|Discordbot|TelegramBot|SkypeUriPreview|Applebot|Pinterestbot|Pinterest/0\\.|redditbot|Embedly|Googlebot|bingbot|Google-InspectionTool|DuckDuckBot|Baiduspider|YandexBot|Slurp|GPTBot|OAI-SearchBot|ChatGPT-User|PerplexityBot|ClaudeBot).*"
         }
       ],
       "destination": "/api/share?_r=i&id=:slug&via=pub",
+      "transforms": [{ "type": "request.path", "op": "set", "args": "/api/_dispatch/share/i" }]
+    },
+    {
+      "source": "/trip/:slug",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(facebookexternalhit|facebookcatalog|meta-externalagent|meta-externalfetcher|WhatsApp|Twitterbot|LinkedInBot|Slackbot|Slack-ImgProxy|Discordbot|TelegramBot|SkypeUriPreview|Applebot|Pinterestbot|Pinterest/0\\.|redditbot|Embedly|Googlebot|bingbot|Google-InspectionTool|DuckDuckBot|Baiduspider|YandexBot|Slurp|GPTBot|OAI-SearchBot|ChatGPT-User|PerplexityBot|ClaudeBot).*"
+        }
+      ],
+      "destination": "/api/share?_r=i&id=:slug&via=trip",
       "transforms": [{ "type": "request.path", "op": "set", "args": "/api/_dispatch/share/i" }]
     },
     {
@@ -226,6 +248,14 @@
     {
       "source": "/faq/",
       "destination": "/faq/index.html"
+    },
+    {
+      "source": "/privacy",
+      "destination": "/privacy/index.html"
+    },
+    {
+      "source": "/privacy/",
+      "destination": "/privacy/index.html"
     },
     {
       "source": "/how-it-works",
@@ -300,7 +330,7 @@
       "transforms": [{ "type": "request.path", "op": "set", "args": "/api/_dispatch/creator-claim/og" }]
     },
     {
-      "source": "/((?!api/|i/|c/|sitemap.xml|calculators/|og/|trip-cost-calculators/|goa-trip-cost-calculator/|rajasthan-trip-cost-calculator/|meghalaya-trip-cost-calculator/|ladakh-trip-cost-calculator/|sw.js|manifest.webmanifest|robots.txt)(?:trips|new|creator-hub|profile|purchases|auth|admin|dmca|claim|(?:created|pub|creator|share|join|invite)/[^/]+|trip/[^/]+(?:/(?:overview|board|map|timeline|group|budget|share|settings|suggestions|decisions))?)/?)",
+      "source": "/((?!api/|i/|c/|sitemap.xml|calculators/|og/|trip-cost-calculators/|goa-trip-cost-calculator/|rajasthan-trip-cost-calculator/|meghalaya-trip-cost-calculator/|ladakh-trip-cost-calculator/|sw.js|manifest.webmanifest|robots.txt)(?:trips|new|creator-hub|profile|purchases|auth|admin|dmca|claim|(?:created|pub|trip|creator|share|join|invite)/[^/]+|mytrips/[^/]+(?:/(?:overview|board|map|timeline|group|budget|share|settings|suggestions|decisions))?)/?)",
       "destination": "/app.html"
     }
   ]

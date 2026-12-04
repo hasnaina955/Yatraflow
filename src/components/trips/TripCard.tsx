@@ -56,7 +56,7 @@ export function TripCard({ trip, today, budget, readyToGo, toFix, users, meId, e
         <div className="mt-card-body">
           <div className="mt-card-head">
             <h3 className="mt-card-title">
-              <a className="mt-card-link" {...appLink(`/trip/${trip.id}`)}>{trip.name}</a>
+              <a className="mt-card-link" {...appLink(`/mytrips/${trip.id}`)}>{trip.name}</a>
             </h3>
             {/* On the list rows the cover pill is hidden, so the status line shows here. */}
             <p className="mt-card-state">{statusLine}</p>

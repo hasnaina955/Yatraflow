@@ -28,7 +28,7 @@ import { splitDaySpend } from '../../lib/budgetDaySplit'
 import { largestRemainderShares } from '../../lib/budgetShares'
 import { amountRefusal } from '../../lib/expenseAmount'
 import { sliceState, emptyCopyFor } from '../../lib/readState'
-import { computeBalances, settleBalances, fairSharePerHead, linesTotal, openTaggedLines } from '../../lib/settlement'
+import { computeBalances, settleBalances, fairSharePerHead, formatSettlementInr, linesTotal, openTaggedLines } from '../../lib/settlement'
 import { loadFlag, saveFlag } from '../../lib/uiPrefs'
 import { titleCase as baseTitleCase } from '../../lib/labels'
 import { avatarToneFor, assignAvatarTones, type AvatarTone } from '../../lib/avatarTone'
@@ -55,9 +55,6 @@ const CAT_META: Record<ExpenseCategory, { icon: LucideIcon }> = {
   'local-travel': { icon: TrainFront },
   'emergency-buffer': { icon: LifeBuoy },
 }
-
-/** −₹6,168 with a real minus sign — formatInr alone renders "₹-6,168". */
-function fmtNeg(n: number): string { return `−${formatInr(-n)}` }
 
 /** The category class that carries the validated spend hue. */
 function catClass(c: ExpenseCategory): string { return `bud-cat--${c}` }
@@ -891,11 +888,11 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
               <details className="bud-method">
                 <summary>How these estimates are made</summary>
                 <p className="bud-card-note">
-                  {A.kmPerLiter
-                    ? <>All figures are estimates in INR. Transport is fuel-based: route distance{isRoundTrip(trip) ? ' (incl. return drive)' : ''} ≈{Math.round(totals.totalDistanceKm)} km ÷ {A.kmPerLiter} km/L ≈ <b>{Math.round(totals.totalDistanceKm / A.kmPerLiter)} L</b> of fuel × ₹{A.fuelPricePerL}/L ({A.fuelPriceIsUserSet ? 'your local pump price' : 'indicative petrol price. Actual consumption varies'}).</>
-                    : <>All figures are estimates in INR. Transport is derived from route distance × ₹{A.inrPerKm}/km for {trip.transportMode}.</>}
+                  Figures are in INR. {A.kmPerLiter
+                    ? <>The transport estimate uses fuel cost: route distance{isRoundTrip(trip) ? ' (incl. return drive)' : ''} ≈{Math.round(totals.totalDistanceKm)} km ÷ {A.kmPerLiter} km/L ≈ <b>{Math.round(totals.totalDistanceKm / A.kmPerLiter)} L</b> of fuel × ₹{A.fuelPricePerL}/L ({A.fuelPriceIsUserSet ? 'your local pump price' : 'indicative petrol price. Actual consumption varies'}).</>
+                    : <>The transport estimate uses route distance × ₹{A.inrPerKm}/km for {trip.transportMode}.</>}
                   {totals.lodgingNights > 0 && (
-                    <> Stay is priced from your hotel stops: {totals.lodgingNights} overnight base{totals.lodgingNights !== 1 ? 's' : ''} · the drive needs a stay · × {totals.lodgingRooms} room{totals.lodgingRooms !== 1 ? 's' : ''} × ₹{totals.lodgingRatePerNight.toLocaleString('en-IN')}/night.</>
+                    <> Stay estimate for hotel stops without a recorded charge. {totals.lodgingNights} overnight base{totals.lodgingNights !== 1 ? 's' : ''} × {totals.lodgingRooms} room{totals.lodgingRooms !== 1 ? 's' : ''} × ₹{totals.lodgingRatePerNight.toLocaleString('en-IN')}/night.</>
                   )}
                 </p>
               </details>
@@ -931,11 +928,11 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
             )
           )}
           {expensesRead === 'ready' && (members.length < 2
-            ? <p className="hint-text bud-crew-invite">{tagged && <>Fair share is {formatInr(fairShare)} {sharePer}. </>}Invite your crew from the Share tab, then tag who paid on expense lines. Who owes whom shows up here.</p>
+            ? <p className="hint-text bud-crew-invite">{tagged && <>Average share is {formatSettlementInr(fairShare)} {sharePer}. </>}Invite your crew from the Share tab, then tag who paid on expense lines. Who owes whom shows up here.</p>
             : <>
                 <p className="hint-text bud-crew-status">
                   {tagged
-                    ? <>Fair share is {formatInr(fairShare)} {sharePer}, counted over the {openPayable.length} open tagged line{openPayable.length !== 1 ? 's' : ''}.
+                    ? <>Average share is {formatSettlementInr(fairShare)} {sharePer}, counted over the {openPayable.length} open tagged line{openPayable.length !== 1 ? 's' : ''}.
                       {splitNote}
                     </>
                     : settledExpenses.length > 0
@@ -949,7 +946,7 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
                         <span /><span><span>← owes</span><span>Gets back →</span></span><span />
                       </div>
                       {balances.map((b, i) => {
-                        const bal = Math.abs(b.bal) <= 0.5 ? 0 : b.bal
+                        const bal = b.bal
                         // The bars start exactly on the zero line and end with a
                         // 4px rounded OUTER end: the inner end is square, so an
                         // owes bar and a gets-back bar never overlap on the axis.
@@ -959,7 +956,7 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
                           <div key={b.id} className="bud-bal-row">
                             <span className="bud-bal-who"><Avatar user={b.user} tone={toneFor(b.user)} /> {nameOf(b.user)}</span>
                             <span className="bud-bal-track" role="img"
-                              aria-label={bal === 0 ? `${nameOf(b.user)} is settled` : bal > 0 ? `${nameOf(b.user)} gets back ${formatInr(bal)}` : `${nameOf(b.user)} owes ${formatInr(-bal)}`}>
+                              aria-label={bal === 0 ? `${nameOf(b.user)} is settled` : bal > 0 ? `${nameOf(b.user)} gets back ${formatSettlementInr(bal)}` : `${nameOf(b.user)} owes ${formatSettlementInr(-bal)}`}>
                               <svg ref={i === 0 ? balRef : undefined} height="24" aria-hidden="true">
                                 <line className="bud-bal-even" x1={half} x2={half} y1="0" y2="24" />
                                 {bal !== 0 && balW > 0 && (
@@ -972,7 +969,7 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
                             </span>
                             <span className="bud-bal-amount">
                               <b className={bal === 0 ? 'muted' : bal > 0 ? 'bud-bal-pos' : 'bud-bal-neg'}>
-                                {bal === 0 ? 'Settled' : bal > 0 ? `+${formatInr(bal)}` : fmtNeg(bal)}
+                                {bal === 0 ? 'Settled' : bal > 0 ? `+${formatSettlementInr(bal)}` : `−${formatSettlementInr(-bal)}`}
                               </b>
                               <span className="bud-bal-note">{bal === 0 ? 'Even' : bal > 0 ? 'Gets back' : 'Owes'}</span>
                             </span>
@@ -987,7 +984,7 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
                           <div key={`${t.from.id}-${t.to.id}-${i}`} className="bud-transfer-row">
                             <Avatar user={t.from.user} tone={toneFor(t.from.user)} />
                             <span>{nameOf(t.from.user)} → {nameOf(t.to.user)}</span>
-                            <b>{formatInr(t.amount)}</b>
+                            <b>{formatSettlementInr(t.amount)}</b>
                           </div>
                         ))}
                         <p className="hint-text bud-transfer-note">The app records money per expense line. Move the money outside the app, then mark each line settled below.</p>
@@ -995,7 +992,7 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
                     )}
                     {openPayable.length > 0 && (
                       <p className="hint-text bud-hint-note">
-                        <b>{formatInr(openPayableTotal)}</b> across {openPayable.length} tagged line{openPayable.length !== 1 ? 's' : ''} still to square up. Mark each settled as the money moves.
+                        <b>{formatSettlementInr(openPayableTotal)}</b> across {openPayable.length} tagged line{openPayable.length !== 1 ? 's' : ''} still to square up. Mark each settled as the money moves.
                       </p>
                     )}
                     {canSettle && openExpenses.length > 0 && (

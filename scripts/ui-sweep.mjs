@@ -72,7 +72,7 @@ const MOTION_WAIT_MS = 4000
 const FULL_PAGE_MAX_HEIGHT = 16000 // px. Chrome cannot capture much taller in one PNG.
 const EXPECT_SIGNED_IN_MODES = ['auto', 'yes', 'no']
 const SIGNED_IN_ROUTES = ['/trips', '/purchases', '/profile', '/new', '/creator-hub', '/admin']
-const SIGNED_IN_PREFIXES = ['/trip/', '/created/']
+const SIGNED_IN_PREFIXES = ['/mytrips/', '/created/']
 // src/pages/Landing.tsx renders "Plan trips that actually flow together" as its first h1.
 // Match on this stable part only, case-insensitively.
 const LANDING_H1_MATCH = 'plan trips that actually'

@@ -13,7 +13,7 @@ import {
   shouldBrowserNotify,
 } from './lib/browserNotifications'
 import type { Notification, Trip } from './data/types'
-import { useDb, currentUser, privateUser, useUsers, useNotifications, usePublished, useSessionUserId, useIdentityGeneration, captureJoinRequestScope, useSliceReads, logout, markAllNotificationsRead, tripById, joinViaInvite, reloadJoinedTrip, importTripPersisted, retryImportTrip, init, resumeSync, useStoreReady, readSharedTrip, fetchTripByInviteCode, viewerIsMemberOf, collectUnclaimedCovers } from './store/store'
+import { useDb, currentUser, privateUser, useUsers, useNotifications, usePublished, useSessionUserId, useIdentityGeneration, captureJoinRequestScope, useSliceReads, logout, markAllNotificationsRead, tripById, joinViaInvite, reloadJoinedTrip, importTripPersisted, retryImportTrip, init, resumeSync, useStoreReady, readSharedTrip, fetchTripByInviteCode, viewerIsMemberOf, collectUnclaimedCovers, completeNativeOAuthCallback } from './store/store'
 import type { InvitePreviewIdentity } from './lib/inviteLookup'
 import { requestTripJoin } from './lib/joinRequests'
 import { authNext } from './lib/authNext'
@@ -21,6 +21,9 @@ import { Avatar, BrandMark, ToastZone, useClickOutside, toast, usePhoneWidth } f
 import { BottomNav } from './components/BottomNav'
 import { PhoneAccountPopover, PhoneDrawer, PhoneTopHeader } from './components/PhoneChrome'
 import { UniversalAdd } from './components/UniversalAdd'
+import { OfflineTripPacksPage } from './pages/OfflineTripPacks'
+import { isOnline, serverOnline, subscribeConnection } from './lib/tripPacks'
+import { offlinePackOwner, subscribeBrowserStorage } from './lib/offlinePackOwner'
 import { OfflineBanner } from './components/OfflineBanner'
 import { UpdateNotice } from './components/UpdateNotice'
 import { PillNav } from './components/PillNav'
@@ -30,7 +33,8 @@ import { scrollBehavior } from './lib/motion'
 import { canonicalPath, isPrivateRoute, pageMeta, routeParts } from './lib/pageTitle'
 import { PUBLIC_ORIGIN } from './lib/shareUrl'
 import { CREATE_SEGMENT, CREATE_PATH, ROUTED_SEGMENTS, needsSignupForCreate, signupThenCreatePath, tripPanelKey } from './lib/routes'
-import { stashCalcPrefillFromSearch } from './lib/calcPrefill'
+import { extractGuideId, isPrivateTripId, isPublicGuideAddress, legacyTripRedirectPath } from './lib/guideAddress'
+import { canPreviewCalcSearch, stashCalcPrefillFromSearch, prefillFromSearch, calcAuthPath } from './lib/calcPrefill'
 import { normalizeInviteCode, inviteRoute } from './lib/inviteCode'
 import {
   recipientInviteCopy, inviteConfirmCopy, expiredInviteCopy, alreadyMemberCopy,
@@ -39,20 +43,22 @@ import {
 import { createFunnelOn } from './lib/featureFlags'
 import { createPanelKey } from './lib/tripTemplates'
 import { currentQuery, currentRoute, isReplacingRoute, navigate as navigateRoute, onRouteChange, replaceRoute, settleLegacyHash } from './lib/router'
-import { appLink } from './lib/appLink'
+import { appLink, shouldHandleAppLink } from './lib/appLink'
 import { App as CapApp } from '@capacitor/app'
 import { isNative } from './lib/native'
 import { supabaseSessionKey } from './lib/supabase'
+import { captureUtm, claimFirstTouch } from './lib/utmCapture'
 import { browserLocalStorage, storedSessionHint } from './lib/storedSession'
 import { apkUpdateCheck, bootApkUpdates } from './lib/apkUpdateRuntime'
 import { feedbackHref } from './lib/feedback'
 import { setTheme, useTheme } from './lib/theme'
-import { closeOverlayLayer, hideSplash, registerAndroidBack, setNativeTheme } from './lib/appShell'
+import { closeOverlayLayer, hideSplash, registerAndroidBack, registerOAuthDeepLink, setNativeTheme } from './lib/appShell'
 import { closeOpenAddMenu, tripScopeOf, useAddSnapshot } from './lib/universalAddStore'
 import { tripIdOfRoute } from './lib/universalAdd'
 import { showTabBar, tabBarHide } from './lib/phoneChrome'
 import { useBodyLocked, useKeyboardUp } from './lib/useOverlaySignals'
 import { sliceState, rowsView, type RowsView } from './lib/readState'
+import { needsProfileLookup, profileLookupState, profileLookupBlocksRoute, type ProfileLookupState } from './lib/profileLookup'
 import { StateBlock } from './components/page/StateBlock'
 import { PageHeader } from './components/page/PageHeader'
 import { Mascot } from './components/mascot/Mascot'
@@ -67,14 +73,14 @@ import {
   createAttemptOwner, retireAttemptOwner, attemptOwnerLive,
   type JoinEvent, type JoinPlan, type JoinAction, type AttemptOwner,
 } from './lib/inviteGateStates'
-// Route-level code splitting: only the landing page stays in the main chunk (it
-// is the app's front door and reads no store data); every other route -
-// including the workspace and its map/editor subtree - loads on first visit.
+// Route-level code splitting: the landing page and offline pack reader stay
+// in the main chunk. The workspace and its map/editor subtree load on first visit.
 const TripsListPage = lazy(() => import('./pages/TripsList').then(m => ({ default: m.TripsListPage })))
 const TripWorkspace = lazy(() => import('./pages/TripWorkspace').then(m => ({ default: m.TripWorkspace })))
 const TripCreatedPage = lazy(() => import('./pages/TripCreated').then(m => ({ default: m.TripCreatedPage })))
 const ExplorePage = lazy(() => import('./pages/Explore').then(m => ({ default: m.ExplorePage })))
 const AuthPage = lazy(() => import('./pages/Auth').then(m => ({ default: m.AuthPage })))
+const CalcPreviewPage = lazy(() => import('./pages/CalcPreview').then(m => ({ default: m.CalcPreviewPage })))
 const CreateTripPage = lazy(() => import('./pages/CreateTrip').then(m => ({ default: m.CreateTripPage })))
 const PublicItineraryPage = lazy(() => import('./pages/PublicItinerary').then(m => ({ default: m.PublicItineraryPage })))
 const ProfilePage = lazy(() => import('./pages/Profile').then(m => ({ default: m.ProfilePage })))
@@ -88,6 +94,7 @@ const CreatorHubPage = lazy(() => import('./pages/CreatorHubPage').then(m => ({ 
 const AdminPage = lazy(() => import('./pages/AdminPage').then(m => ({ default: m.AdminPage })))
 const ClaimProfilePage = lazy(() => import('./pages/ClaimProfilePage').then(m => ({ default: m.ClaimProfilePage })))
 const DMCAPage = lazy(() => import('./pages/DMCAPage').then(m => ({ default: m.DMCAPage })))
+const PrivacyPage = lazy(() => import('./pages/PrivacyPage').then(m => ({ default: m.PrivacyPage })))
 const FaqPage = lazy(() => import('./pages/FaqPage').then(m => ({ default: m.FaqPage })))
 const UpdatesPage = lazy(() => import('./pages/UpdatesPage').then(m => ({ default: m.UpdatesPage })))
 const HowItWorksPage = lazy(() => import('./pages/HowItWorksPage').then(m => ({ default: m.HowItWorksPage })))
@@ -100,50 +107,7 @@ const ForCreatorsPage = lazy(() => import('./pages/ForCreatorsPage').then(m => (
 /** Suspense fallback for the lazy routes - the same loading block the ready-gate shows. The `page-enter` root gives the block the shared entrance. The `route-fallback` root stays invisible for a short grace period. It also holds a page's height. A fast load then shows no loader and no footer jump. */
 const lazyRouteFallback = <div className="container page-enter route-fallback"><StateBlock kind="loading" titleLevel="h2" art={<Mascot pose="loading" size={112} />} title="Loading…" /></div>
 
-export type ProfileLookupState = 'anonymous' | 'reading' | 'failed' | 'missing' | 'ready'
-
-/** Whether the profile lookup is still outstanding for this render.
- *
- *  `state` has no default: a caller that omits it would silently
- *  treat a failed read as settled, which is the defect this replaces. */
-export function needsProfileLookup(
-  sessionUserId: string | null,
-  hasProfile: boolean,
-  state: ProfileLookupState,
-): boolean {
-  return !!sessionUserId && (!hasProfile || state === 'failed')
-}
-
-export function profileLookupState(
-  sessionUserId: string | null,
-  hasProfile: boolean,
-  sliceReads: Record<string, 'ok' | 'failed'>,
-): ProfileLookupState {
-  if (!sessionUserId) return 'anonymous'
-  // The signed-in account is the PRIVATE read (`self profile`), not the public
-  // catalogue. A public catalogue that succeeded while the private read failed
-  // used to read as "completed without an account", so the notice offered a
-  // missing-profile message and no working retry.
-  //
-  // Self success stands on its OWN verdict. A public-only failure must not
-  // override a private read that succeeded: the account's data is usable, and a
-  // consumer that follows the public verdict would hide a working import action
-  // behind a profile failure.
-  //
-  // A failure is checked BEFORE `hasProfile`, because a private row still in the
-  // cache from an earlier successful read must not settle a lookup whose latest
-  // read failed. A read that failed means the account's status is unproven,
-  // whatever the cache happens to still hold.
-  const selfRead = sliceState(sliceReads, 'self profile')
-  if (selfRead === 'failed') return 'failed'
-  if (selfRead === 'ready' && hasProfile) return 'ready'
-  if (selfRead === 'reading' && 'self profile' in sliceReads) return 'reading'
-  const profileRead = sliceState(sliceReads, 'profiles')
-  if (profileRead === 'failed') return 'failed'
-  if (hasProfile) return 'ready'
-  if (profileRead === 'reading') return 'reading'
-  return 'missing'
-}
+export { needsProfileLookup, profileLookupState, profileLookupBlocksRoute, type ProfileLookupState } from './lib/profileLookup'
 
 /** Route segments that answer for a signed-out visitor. They stay reachable when
  *  the signed-in account's private read fails. */
@@ -151,23 +115,9 @@ const GUEST_ROUTE_SEGMENTS = new Set(['pub', 'creator', 'explore', 'creators', '
 
 /** Routes that are static copy: they read no store data, so they paint before
  *  the hydrate settles instead of showing the loading block. The build prerenders
- *  all five of them (scripts/prerender-static-pages.mjs), so the loader must not
+ *  all six of them (scripts/prerender-static-pages.mjs), so the loader must not
  *  replace their text after boot. */
-const STATIC_COPY_SEGMENTS = new Set(['faq', 'how-it-works', 'about', 'for-creators', 'updates'])
-
-/** Whether the profile lookup takes the page from the route. A failed lookup takes it on the
- *  bare route too, so its Try again is never hidden behind the landing. A reading lookup does
- *  not, so the landing does not flash while hydrate runs. */
-export function profileLookupBlocksRoute(
-  sessionUserId: string | null,
-  hasProfile: boolean,
-  state: ProfileLookupState,
-  bareRoute: boolean,
-  native: boolean,
-): boolean {
-  if (!needsProfileLookup(sessionUserId, hasProfile, state)) return false
-  return !bareRoute || native || state === 'failed'
-}
+const STATIC_COPY_SEGMENTS = new Set(['faq', 'how-it-works', 'about', 'for-creators', 'updates', 'privacy'])
 
 export function notificationPanelModel(
   sliceReads: Record<string, 'ok' | 'failed'>,
@@ -327,6 +277,13 @@ export default function App() {
     return found && privateUser(found) ? found : null
   }, [users, sessionUserId])
   const profileState = profileLookupState(sessionUserId, !!me, sliceReads)
+  const [utmReady, setUtmReady] = useState(false)
+  useEffect(() => {
+    if (!isNative) captureUtm(setUtmReady)
+  }, [])
+  useEffect(() => {
+    if (!isNative && utmReady && me && sessionUserId) void claimFirstTouch(sessionUserId)
+  }, [utmReady, me, sessionUserId])
   const notificationPanel = useMemo(
     () => notificationPanelModel(sliceReads, notifications, sessionUserId),
     [sliceReads, notifications, sessionUserId],
@@ -455,6 +412,19 @@ export default function App() {
       live = false
       void handle.then(h => h.remove()).catch(() => {})
     }
+  }, [])
+  useEffect(() => {
+    if (!isNative) return
+    return registerOAuthDeepLink(url => {
+      void completeNativeOAuthCallback(url).then(result => {
+        if (!result.handled) return
+        if (!result.ok) {
+          toast(result.error ?? 'Google sign-in failed.', 'err')
+          return
+        }
+        navigateRoute(result.next ?? '/trips')
+      })
+    })
   }, [])
   useEffect(() => {
     const off = registerAndroidBack({
@@ -652,7 +622,16 @@ export default function App() {
   // until the hydrate settles every signed-in visitor still reads as signed
   // out, and redirecting then threw a reloading user with a valid session onto
   // the signup form. `needsSignupForCreate` owns that gate.
-  const signedOutCreate = needsSignupForCreate(ready, sessionUserId, parts[0])
+  const calcPreviewArrival = ready && sessionUserId === null && parts[0] === CREATE_SEGMENT && canPreviewCalcSearch(currentQuery().toString())
+  const signedOutCreate = needsSignupForCreate(ready, sessionUserId, parts[0]) && !calcPreviewArrival
+  const previewPrefill = prefillFromSearch(currentQuery().toString())
+  const previewLoginPath = previewPrefill?.calc ? calcAuthPath(previewPrefill, 'login') : '/auth'
+  const previewSignupPath = previewPrefill?.calc ? calcAuthPath(previewPrefill, 'signup') : signupThenCreatePath()
+  function handlePreviewAuthClick(event: MouseEvent<HTMLAnchorElement>) {
+    if (!calcPreviewArrival) return
+    if (!shouldHandleAppLink(event, event.currentTarget.target, event.currentTarget.hasAttribute('download'))) return
+    stashCalcPrefillFromSearch(currentQuery().toString())
+  }
   useEffect(() => {
     if (!signedOutCreate) return
     // A calculator CTA carries the visitor's estimate in the query; keep it
@@ -665,6 +644,18 @@ export default function App() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setRoute(currentRoute())
   }, [signedOutCreate])
+
+  // Legacy `/trip/<uuid>[/<tab>]` workspace URLs move to `/mytrips/<uuid>[/<tab>]`.
+  const legacyTripRedirect = legacyTripRedirectPath(
+    route.split('?')[0].split('#')[0],
+    route.includes('?') ? route.slice(route.indexOf('?')) : '',
+  )
+  useEffect(() => {
+    if (!legacyTripRedirect) return
+    replaceRoute(legacyTripRedirect)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setRoute(currentRoute())
+  }, [legacyTripRedirect])
 
   // Splash hides on the same ready flip (or 2.5s worst case) so the launch
   // image never lingers behind the loading block.
@@ -703,7 +694,7 @@ export default function App() {
         model={notificationPanel}
         showAll={notifShowAll}
         onRetry={retryNotifications}
-        onOpenTrip={tripId => { setNotifOpen(false); navigate(`/trip/${tripId}`) }}
+        onOpenTrip={tripId => { setNotifOpen(false); navigate(`/mytrips/${tripId}`) }}
       />
       {/* #84: the old panel truncated at 12 with no recovery path.
           Honest count + in-place expansion; the list is already
@@ -724,7 +715,14 @@ export default function App() {
     </div>
   ) : null
 
+  const online = useSyncExternalStore(subscribeConnection, isOnline, serverOnline)
+  const localPackOwner = useSyncExternalStore(subscribeBrowserStorage, () => offlinePackOwner(browserLocalStorage(), supabaseSessionKey), () => null)
+  const packOwner = online ? sessionUserId : localPackOwner
   const bareRoute = parts[0] === undefined || parts[0] === ''
+  const showOfflinePack = packOwner && !isNative && (
+    (parts[0] === 'trips' && parts[1] === 'offline')
+    || (!online && (bareRoute || parts[0] === 'trips'))
+  )
   // The web paints its landing instantly while the store hydrates (no spinner
   // in front of the marketing home). The shell never shows that page - not
   // even as a flash before hydration completes: a signed-in user opening the
@@ -734,6 +732,10 @@ export default function App() {
   // website chrome before NativeHome arrived.
   if (parts[0] === 'claim' && /^\/claim\/?$/.test(route.split('?')[0].split('#')[0])) {
     page = <Suspense fallback={lazyRouteFallback}><ClaimProfilePage /></Suspense>
+  } else if (showOfflinePack) {
+    page = <OfflineTripPacksPage key={packOwner} ownerId={packOwner} tripId={parts[2]} online={online} />
+  } else if ((ready || !online) && !packOwner && parts[0] === 'trips' && parts[1] === 'offline') {
+    page = <OfflineTripPacksPage online={online} />
   } else if (!ready && parts[0] !== 'auth' && parts[0] !== 'share' && !STATIC_COPY_SEGMENTS.has(parts[0] ?? '') && (!bareRoute || isNative)) {
     if (isNative && bareRoute) page = <NativeHomeStartupPage />
     else page = lazyRouteFallback
@@ -758,6 +760,9 @@ export default function App() {
     // A policy page answers for signed-out visitors too, so it sits pre-switch
     // beside share/join/invite rather than inside the signed-in switch.
     page = <Suspense fallback={lazyRouteFallback}><DMCAPage /></Suspense>
+  } else if (parts[0] === 'privacy') {
+    // The privacy policy answers for signed-out visitors too, so it sits pre-switch.
+    page = <Suspense fallback={lazyRouteFallback}><PrivacyPage /></Suspense>
   } else if (parts[0] === 'about') {
     // The story page is marketing copy for a visitor who has not signed up, so
     // it sits beside dmca, pre-switch, and answers for both audiences.
@@ -765,6 +770,10 @@ export default function App() {
   } else if (!me) {
     // public pages stay accessible logged-out; everything else funnels to auth/landing
     if (parts[0] === 'pub' && parts[1]) page = <Suspense fallback={lazyRouteFallback}><PublicItineraryPage key={parts[1]} slug={parts[1]} onNavigate={navigate} /></Suspense>
+    else if (parts[0] === 'trip' && parts[1] && isPublicGuideAddress(parts[1])) {
+      const pubId = extractGuideId(parts[1])!
+      page = <Suspense fallback={lazyRouteFallback}><PublicItineraryPage key={pubId} slug={pubId} onNavigate={navigate} /></Suspense>
+    }
     else if (parts[0] === 'creator' && parts[1]) page = <Suspense fallback={lazyRouteFallback}><CreatorPage creatorId={parts[1]} onNavigate={navigate} /></Suspense>
     else if (parts[0] === 'explore') page = <Suspense fallback={lazyRouteFallback}><ExplorePage onNavigate={navigate} /></Suspense>
     else if (parts[0] === 'creators') page = <Suspense fallback={lazyRouteFallback}><CreatorRankingsPage /></Suspense>
@@ -773,12 +782,17 @@ export default function App() {
     else if (parts[0] === 'for-creators') page = <Suspense fallback={lazyRouteFallback}><ForCreatorsPage /></Suspense>
     else if (parts[0] === 'auth' && !sessionUserId) page = <Suspense fallback={lazyRouteFallback}><AuthPage onNavigate={navigate} /></Suspense>
     else if (profileLookupBlocksRoute(sessionUserId, !!me, profileState, bareRoute, isNative)) page = <ProfileLookupPage state={profileState} />
-    else if (parts[0] === 'trip' && parts[1]) page = <SignedOutTripPage route={route} navigate={navigate} />
-    // The create route redirects to signup in the effect beside `parts`; the
-    // frame before it lands holds the loader, so the landing page never flashes.
-    else if (parts[0] === CREATE_SEGMENT && !sessionUserId) page = lazyRouteFallback
+    else if ((parts[0] === 'mytrips' && parts[1]) || (parts[0] === 'trip' && parts[1] && isPrivateTripId(parts[1]))) page = <SignedOutTripPage route={route} navigate={navigate} />
+    // Signed-out calculator arrivals with a known slug see a client-only preview
+    // before signup (Wave 2 D1). Unknown slugs fail closed to signup above.
+    else if (parts[0] === CREATE_SEGMENT && !sessionUserId) {
+      page = calcPreviewArrival
+        ? <Suspense fallback={lazyRouteFallback}><CalcPreviewPage onNavigate={navigate} /></Suspense>
+        : lazyRouteFallback
+    }
     else page = <LandingPage onNavigate={navigate} />
   } else if (!GUEST_ROUTE_SEGMENTS.has(parts[0] ?? '')
+    && !(parts[0] === 'trip' && isPublicGuideAddress(parts[1]))
     && profileLookupBlocksRoute(sessionUserId, !!me, profileState, bareRoute, isNative)) {
     // A failed private read KEEPS the account's row — it is not silently
     // downgraded to a public card — so `me` is non-null and this branch runs. The
@@ -808,9 +822,23 @@ export default function App() {
       case 'created':
         page = <Suspense fallback={lazyRouteFallback}><TripCreatedPage tripId={parts[1] ?? ''} onNavigate={navigate} /></Suspense>
         break
-      case 'trip':
-        page = <Suspense fallback={lazyRouteFallback}><TripWorkspace tripId={parts[1] ?? ''} initialTab={parts[2]} route={route} onNavigate={navigate} /></Suspense>
+      case 'mytrips':
+        page = parts[1]
+          ? <Suspense fallback={lazyRouteFallback}><TripWorkspace tripId={parts[1]} initialTab={parts[2]} route={route} onNavigate={navigate} /></Suspense>
+          : <Suspense fallback={lazyRouteFallback}><TripsListPage onNavigate={navigate} /></Suspense>
         break
+      case 'trip': {
+        const target = parts[1] ?? ''
+        const pubId = extractGuideId(target)
+        if (pubId) {
+          page = <Suspense fallback={lazyRouteFallback}><PublicItineraryPage key={pubId} slug={pubId} onNavigate={navigate} /></Suspense>
+        } else if (isPrivateTripId(target)) {
+          page = <Suspense fallback={lazyRouteFallback}><TripWorkspace tripId={target} initialTab={parts[2]} route={route} onNavigate={navigate} /></Suspense>
+        } else {
+          page = isNative && me ? <NativeHomePage me={me} onNavigate={navigate} bell={notificationBell} /> : <LandingPage onNavigate={navigate} />
+        }
+        break
+      }
       case 'explore':
         page = <Suspense fallback={lazyRouteFallback}><ExplorePage onNavigate={navigate} /></Suspense>
         break
@@ -867,7 +895,7 @@ export default function App() {
   // Map's round Add instead. The web menu tray hides it too, as it hid the old pill.
   const mapFullscreen = (phoneWeb || isNative) && !!tripScopeOf(addSnapshot, tripIdOfRoute(route))?.mapFullscreen
   const tabBar = showTabBar({ native: isNative, phoneWidth: phoneWeb, signedIn: !!me })
-  const noBarFade = (parts[0] === 'trip' && parts[2] === 'map') || (bareRoute && !isNative) || parts[0] === 'pub'
+  const noBarFade = (parts[0] === 'mytrips' && parts[2] === 'map') || (bareRoute && !isNative) || parts[0] === 'pub' || (parts[0] === 'trip' && isPublicGuideAddress(parts[1]))
   const barHide = tabBarHide({ native: isNative, mapFullscreen, overlayOpen: bodyLocked || mobileNav, keyboardOpen: keyboardUp })
   const addSlot = <UniversalAdd variant="nav" route={route} signedIn onNavigate={navigate} appOverlay={notifOpen || menuOpen || mobileNav || mapFullscreen} />
 
@@ -1008,8 +1036,8 @@ export default function App() {
               "Log in". */}
           {!me && !sessionUserId && parts[0] !== 'auth' && (
             <>
-              <a className="btn btn-outline btn-sm" {...appLink('/auth')}>Log in</a>
-              <a className="btn btn-primary btn-sm" {...appLink('/auth?mode=signup')}>Start planning free</a>
+              <a className="btn btn-outline btn-sm" {...appLink(calcPreviewArrival ? previewLoginPath : '/auth')} onClickCapture={handlePreviewAuthClick}>Log in</a>
+              <a className="btn btn-primary btn-sm" {...appLink(calcPreviewArrival ? previewSignupPath : '/auth?mode=signup')} onClickCapture={handlePreviewAuthClick}>Start planning free</a>
             </>
           )}
         </div>
@@ -1056,7 +1084,7 @@ export default function App() {
               the reflow rung (≤350px) hides the chrome pair from .nav-right so
               the primary CTA fits 320px, and this tray keeps Log in reachable
               (review finding 1). */}
-          {!me && !sessionUserId && <a className="nav-link" {...appLink('/auth')}>Log in</a>}
+          {!me && !sessionUserId && <a className="nav-link" {...appLink(calcPreviewArrival ? previewLoginPath : '/auth')} onClickCapture={handlePreviewAuthClick}>Log in</a>}
           {/* Row 27a: with the bottom tab bar on screen, the tray drops the
               links the bar already holds (My trips, Explore, Profile, and Add
               for Plan a trip). The tray keeps only what the bar does not. */}
@@ -1076,9 +1104,8 @@ export default function App() {
         </div>
       )}
 
-      {/* Offline state is global, so the strip lives in the shell rather than
-          in any one page. It renders only while actually offline. */}
-      <OfflineBanner />
+      {/* The pack reader shows its own saved date and connection notice. */}
+      {!showOfflinePack && <OfflineBanner />}
 
       {/* A newer Android build, when the reviewed core finds one. Nonmodal and
           dismissible; it never takes focus and never blocks a tap. */}
@@ -1097,7 +1124,7 @@ export default function App() {
       {/* Website chrome is web-only, on the same rule as the topnav above
           and the bottom bar below: the installed app keeps no marketing
           footer, so the native Day view ends at the page. */}
-      {!isNative && (
+      {!isNative && !showOfflinePack && (
         <footer className="footer">
           <svg className="footer-route-mark" viewBox="0 0 120 14" aria-hidden="true" focusable="false">
             <path d="M3 5.5C9 2 16 2 22 5.5S35 9 41 5.5S54 2 60 5.5S73 9 79 5.5S92 2 98 5.5S111 9 117 5.5" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeDasharray="3 3" />
@@ -1107,7 +1134,7 @@ export default function App() {
           <div className="container footer-inner footer-layout">
             <div className="footer-brand">
               <span><b>YatraFlow</b>: plan together, travel better. Built for Indian travellers</span>
-              <span className="small muted">All costs are transparent estimates. No bookings. Planning plus paid itinerary unlocks.</span>
+              <span className="small muted">All costs are transparent estimates. No bookings.</span>
             </div>
             <nav className="footer-groups" aria-label="Footer">
               <div className="footer-group">
@@ -1137,6 +1164,7 @@ export default function App() {
                 <h2 className="footer-group-title">Company</h2>
                 <ul className="footer-group-list">
                   <li><a className="footer-link" {...appLink('/about')}>About YatraFlow</a></li>
+                  <li><a className="footer-link" {...appLink('/privacy')}>Privacy Policy</a></li>
                 </ul>
               </div>
             </nav>
@@ -1646,7 +1674,7 @@ function InviteGate({ codeOrTripId, onNavigate }: { codeOrTripId: string; onNavi
       // The callback compares against the target its OWN effect captured, and
       // the try it holds, so nothing else is read here.
       if (!alive || gen !== identityGen || !attemptOwnerLive(attempt) || attempt.target !== target) return
-      if (isMember) navigateRef.current(`/trip/${shownTrip.id}`)
+      if (isMember) navigateRef.current(`/mytrips/${shownTrip.id}`)
       else setStatus('retired')
     })
     return () => { alive = false }
@@ -1661,7 +1689,7 @@ function InviteGate({ codeOrTripId, onNavigate }: { codeOrTripId: string; onNavi
     if (!joinAllowsNavigation(machine)) return
     if (joinUserId !== me.id || joinGen !== identityGen) return
     toast(`You’re on “${shownTrip.name}” - happy planning!`)
-    navigateRef.current(`/trip/${shownTrip.id}`)
+    navigateRef.current(`/mytrips/${shownTrip.id}`)
   }, [joinPhase, joinGen, joinUserId, me, shownTrip, identityGen, linkTarget, owner, machine])
   /* The gate's own state. A read that failed and a link that is dead are
      different answers, and the code below never shows one as the other. */
@@ -1888,7 +1916,7 @@ function InviteGate({ codeOrTripId, onNavigate }: { codeOrTripId: string; onNavi
         <PageHeader
           headline={{ lead: member.headline }}
           actions={(
-            <button className="btn btn-primary" onClick={() => onNavigate(`/trip/${shownTrip.id}`)}>{member.action}</button>
+            <button className="btn btn-primary" onClick={() => onNavigate(`/mytrips/${shownTrip.id}`)}>{member.action}</button>
           )}
         />
       </div>

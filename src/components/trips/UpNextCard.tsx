@@ -48,8 +48,8 @@ export function UpNextCard({ trip, today, budget, distanceKm, distanceMeasured =
   const meterText = meterLabel(planned, total)
   const step = cardNextStep(trip, today)
   const plannerCount = (trip.members ?? []).length
-  const detailRoute: `/${string}` = `/trip/${trip.id}`
-  const shareRoute: `/${string}` = `/trip/${trip.id}/share`
+  const detailRoute: `/${string}` = `/mytrips/${trip.id}`
+  const shareRoute: `/${string}` = `/mytrips/${trip.id}/share`
   const actionLabel = step ? stepActionLabel(step.kind) : null
   return (
     <article className="mt-card mt-feat" data-status={status}>

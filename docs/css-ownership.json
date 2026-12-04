@@ -3,6 +3,15 @@
   "entry": "src/styles.css",
   "owners": [
     {
+      "id": "offline-trip-packs",
+      "file": "src/styles/pages/offline-trip-packs.css",
+      "owned": [
+        ".offline-pack-*"
+      ],
+      "configClasses": [],
+      "variables": []
+    },
+    {
       "id": "tokens",
       "file": "src/styles/tokens.css",
       "owned": [],
@@ -576,6 +585,13 @@
       "variables": []
     },
     {
+      "id": "admin",
+      "file": "src/styles/pages/admin.css",
+      "owned": [],
+      "configClasses": [],
+      "variables": []
+    },
+    {
       "id": "group-input",
       "file": "src/styles/pages/group-input.css",
       "owned": [
@@ -695,11 +711,18 @@
         "auth-signup-copy",
         "auth-submit",
         "auth-spin",
+        "auth-oauth",
+        "auth-adult-check",
+        "auth-adult-error",
+        "auth-google-btn",
+        "auth-google-mark",
+        "auth-divider",
         "auth-submit-error",
         "auth-submit-notice",
         "auth-reset-help",
         "auth-sample-note",
-        "auth-invite-cue"
+        "auth-invite-cue",
+        "dob-input"
       ],
       "configClasses": [],
       "variables": []
@@ -778,7 +801,47 @@
         "inv-next",
         "inv-code-form",
         "inv-code-label",
-        "inv-code-row"
+        "inv-code-row",
+        "cpv-page",
+        "cpv-hero",
+        "cpv-badge",
+        "cpv-sub",
+        "cpv-chips",
+        "cpv-chip",
+        "cpv-note",
+        "cpv-grid",
+        "cpv-card",
+        "cpv-card-head",
+        "cpv-meta",
+        "cpv-stops",
+        "cpv-stop",
+        "cpv-stop-num",
+        "cpv-stop-body",
+        "cpv-coords",
+        "cpv-footnote",
+        "cpv-money-hero",
+        "cpv-money-label",
+        "cpv-money-val",
+        "cpv-money-group",
+        "cpv-cost-rows",
+        "cpv-source",
+        "cpv-calc-target",
+        "cpv-outline",
+        "cpv-days",
+        "cpv-day",
+        "cpv-day-badge",
+        "cpv-day-body",
+        "cpv-save-bar",
+        "cpv-save-copy",
+        "cpv-actions",
+        "cpv-cta",
+        "cpv-login",
+        "cpv-kicker",
+        "cpv-state",
+        "privacy-page",
+        "privacy-article",
+        "privacy-table-wrap",
+        "privacy-table"
       ],
       "configClasses": [],
       "variables": []

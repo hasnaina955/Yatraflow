@@ -44,6 +44,7 @@ import { appLink, shouldHandleAppLink } from './lib/appLink'
 import { App as CapApp } from '@capacitor/app'
 import { isNative } from './lib/native'
 import { supabaseSessionKey } from './lib/supabase'
+import { captureUtm, claimFirstTouch } from './lib/utmCapture'
 import { browserLocalStorage, storedSessionHint } from './lib/storedSession'
 import { apkUpdateCheck, bootApkUpdates } from './lib/apkUpdateRuntime'
 import { feedbackHref } from './lib/feedback'
@@ -274,6 +275,13 @@ export default function App() {
     return found && privateUser(found) ? found : null
   }, [users, sessionUserId])
   const profileState = profileLookupState(sessionUserId, !!me, sliceReads)
+  const [utmReady, setUtmReady] = useState(false)
+  useEffect(() => {
+    if (!isNative) captureUtm(setUtmReady)
+  }, [])
+  useEffect(() => {
+    if (!isNative && utmReady && me && sessionUserId) void claimFirstTouch(sessionUserId)
+  }, [utmReady, me, sessionUserId])
   const notificationPanel = useMemo(
     () => notificationPanelModel(sliceReads, notifications, sessionUserId),
     [sliceReads, notifications, sessionUserId],

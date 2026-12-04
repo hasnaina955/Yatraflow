@@ -1557,3 +1557,5 @@ The editor primitives are the default; a script is the exception.
 - UI strings in `src/` must not contain an em dash or its HTML entity. Preserve en dashes in time ranges. The source scan reports the file and line. One exception: the owner's locked main line, as one exact single-quoted literal (`LOCKED_BRAND_LINES` in `tests/uiSourceScan.ts`). Add nothing else to that set without the owner.
 
 - **Paid access.** Access to paid content is decided by `trip_access_level`. Each reader is a row in the decision table. Check invariants on write, not on read.
+
+**Offline trip packs need a cold-start test.** Test the built app in a fresh browser tab without a connection, including an expired session. Keep the read-only reader in the app shell. A local session can select an account’s copies, but it cannot grant server access.

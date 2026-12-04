@@ -27,6 +27,7 @@ import { validHM } from '../lib/timefmt'
 import { amountRefusal, amountVerdict } from '../lib/expenseAmount'
 import { parseSellerApproved } from '../lib/sellerApproval'
 import { attachDnaAccount, detachDnaAccount } from '../lib/tripDna'
+import { clearTripPacks, removeTripPack } from '../lib/tripPacks'
 import { clearSnapshot, loadSnapshot, saveSnapshot } from '../lib/offlineCache'
 import { randomToken } from '../lib/randomId'
 import { campaignId, type CampaignId, type ForkOrigin } from '../lib/growthAttribution'
@@ -246,8 +247,10 @@ export function useSessionUserId(): ID | null {
  *
  * The value itself is meaningless; only a change matters.
  */
+export function getIdentityGeneration(): number { return identityEpoch }
+
 export function useIdentityGeneration(): number {
-  return useSyncExternalStore(subscribe, () => identityEpoch, () => identityEpoch)
+  return useSyncExternalStore(subscribe, getIdentityGeneration, getIdentityGeneration)
 }
 
 /** Synchronous read of the session's admin flag (true only after the first
@@ -923,7 +926,7 @@ export async function logout(): Promise<void> {
   // account's snapshot and unsynced writes are cleared HERE. Their edits are
   // theirs alone: the next person on this device must never be the one whose
   // session "syncs" them.
-  if (departing) { void clearSnapshot(departing); void clearWritesFor(departing) }
+  if (departing) { clearTripPacks(departing); void clearSnapshot(departing); void clearWritesFor(departing) }
   await supabase.auth.signOut()
   // onAuthStateChange handler loads the anonymous catalogs.
 }
@@ -1613,6 +1616,7 @@ export function init(): void {
         ready: false, cachedAt: null, sliceReads: {}, catalogAuthority: null })
       commit()
       if (departing) {
+        clearTripPacks(departing)
         void clearSnapshot(departing)
         void clearWritesFor(departing)
       }
@@ -4302,6 +4306,7 @@ export async function trashTrip(trip: Trip): Promise<boolean> {
     markLocalWrite('trips', trip.id)
     await discardTripEdits(scope, trip.id)
     if (!live()) return false
+    removeTripPack(scope.userId, trip.id)
     void fetchTrashedTrips()
     return true
   }).catch(refuse)

@@ -21,6 +21,9 @@ import { Avatar, BrandMark, ToastZone, useClickOutside, toast, usePhoneWidth } f
 import { BottomNav } from './components/BottomNav'
 import { PhoneAccountPopover, PhoneDrawer, PhoneTopHeader } from './components/PhoneChrome'
 import { UniversalAdd } from './components/UniversalAdd'
+import { OfflineTripPacksPage } from './pages/OfflineTripPacks'
+import { isOnline, serverOnline, subscribeConnection } from './lib/tripPacks'
+import { offlinePackOwner, subscribeBrowserStorage } from './lib/offlinePackOwner'
 import { OfflineBanner } from './components/OfflineBanner'
 import { UpdateNotice } from './components/UpdateNotice'
 import { PillNav } from './components/PillNav'
@@ -70,9 +73,8 @@ import {
   createAttemptOwner, retireAttemptOwner, attemptOwnerLive,
   type JoinEvent, type JoinPlan, type JoinAction, type AttemptOwner,
 } from './lib/inviteGateStates'
-// Route-level code splitting: only the landing page stays in the main chunk (it
-// is the app's front door and reads no store data); every other route -
-// including the workspace and its map/editor subtree - loads on first visit.
+// Route-level code splitting: the landing page and offline pack reader stay
+// in the main chunk. The workspace and its map/editor subtree load on first visit.
 const TripsListPage = lazy(() => import('./pages/TripsList').then(m => ({ default: m.TripsListPage })))
 const TripWorkspace = lazy(() => import('./pages/TripWorkspace').then(m => ({ default: m.TripWorkspace })))
 const TripCreatedPage = lazy(() => import('./pages/TripCreated').then(m => ({ default: m.TripCreatedPage })))
@@ -713,7 +715,14 @@ export default function App() {
     </div>
   ) : null
 
+  const online = useSyncExternalStore(subscribeConnection, isOnline, serverOnline)
+  const localPackOwner = useSyncExternalStore(subscribeBrowserStorage, () => offlinePackOwner(browserLocalStorage(), supabaseSessionKey), () => null)
+  const packOwner = online ? sessionUserId : localPackOwner
   const bareRoute = parts[0] === undefined || parts[0] === ''
+  const showOfflinePack = packOwner && !isNative && (
+    (parts[0] === 'trips' && parts[1] === 'offline')
+    || (!online && (bareRoute || parts[0] === 'trips'))
+  )
   // The web paints its landing instantly while the store hydrates (no spinner
   // in front of the marketing home). The shell never shows that page - not
   // even as a flash before hydration completes: a signed-in user opening the
@@ -723,6 +732,10 @@ export default function App() {
   // website chrome before NativeHome arrived.
   if (parts[0] === 'claim' && /^\/claim\/?$/.test(route.split('?')[0].split('#')[0])) {
     page = <Suspense fallback={lazyRouteFallback}><ClaimProfilePage /></Suspense>
+  } else if (showOfflinePack) {
+    page = <OfflineTripPacksPage key={packOwner} ownerId={packOwner} tripId={parts[2]} online={online} />
+  } else if ((ready || !online) && !packOwner && parts[0] === 'trips' && parts[1] === 'offline') {
+    page = <OfflineTripPacksPage online={online} />
   } else if (!ready && parts[0] !== 'auth' && parts[0] !== 'share' && !STATIC_COPY_SEGMENTS.has(parts[0] ?? '') && (!bareRoute || isNative)) {
     if (isNative && bareRoute) page = <NativeHomeStartupPage />
     else page = lazyRouteFallback
@@ -1091,9 +1104,8 @@ export default function App() {
         </div>
       )}
 
-      {/* Offline state is global, so the strip lives in the shell rather than
-          in any one page. It renders only while actually offline. */}
-      <OfflineBanner />
+      {/* The pack reader shows its own saved date and connection notice. */}
+      {!showOfflinePack && <OfflineBanner />}
 
       {/* A newer Android build, when the reviewed core finds one. Nonmodal and
           dismissible; it never takes focus and never blocks a tap. */}
@@ -1112,7 +1124,7 @@ export default function App() {
       {/* Website chrome is web-only, on the same rule as the topnav above
           and the bottom bar below: the installed app keeps no marketing
           footer, so the native Day view ends at the page. */}
-      {!isNative && (
+      {!isNative && !showOfflinePack && (
         <footer className="footer">
           <svg className="footer-route-mark" viewBox="0 0 120 14" aria-hidden="true" focusable="false">
             <path d="M3 5.5C9 2 16 2 22 5.5S35 9 41 5.5S54 2 60 5.5S73 9 79 5.5S92 2 98 5.5S111 9 117 5.5" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeDasharray="3 3" />

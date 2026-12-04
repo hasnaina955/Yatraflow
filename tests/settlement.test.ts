@@ -9,7 +9,7 @@
 // so the net-zero claim now holds even when the two counts diverge — the
 // invariant cases at the bottom pin it. See the module header in settlement.ts.
 import { describe, it, expect } from 'vitest'
-import { computeBalances, settleBalances, fairSharePerHead, linesTotal, openTaggedLines } from '../src/lib/settlement'
+import { computeBalances, settleBalances, fairSharePerHead, linesTotal, openTaggedLines, formatSettlementInr } from '../src/lib/settlement'
 import type { BalanceRow } from '../src/lib/settlement'
 import type { CachedUser } from '../src/data/types'
 
@@ -50,8 +50,8 @@ describe('computeBalances', () => {
     // and b/c are down by the per-head share.
     const rows = computeBalances(members, expenses, 3)
     expect(rows.find(r => r.id === 'a')!.paid).toBe(10_000)
-    expect(rows.find(r => r.id === 'a')!.bal).toBeCloseTo(10_000 - 10_000 / 3, 6)
-    expect(rows.find(r => r.id === 'b')!.bal).toBeCloseTo(-10_000 / 3, 6)
+    expect(rows.find(r => r.id === 'a')!.bal).toBe(6_666.66)
+    expect(rows.find(r => r.id === 'b')!.bal).toBe(-3_333.33)
   })
 
   it('I-19: a SETTLED line genuinely leaves the balances', () => {
@@ -200,15 +200,32 @@ describe('settleBalances', () => {
     expect(transfers.map(t => t.amount).sort((x, y) => y - x)).toEqual([600, 600])
   })
 
-  it('treats float dust (< 0.5) as settled — no 1-paise transfers', () => {
-    // 10_000 split 3 ways leaves a repeating residue; settle must not mint a
-    // transfer for fractions of a paise.
+  it('ignores fractions smaller than half a paise', () => {
     const rows = [
-      row('a', 0.1),
-      row('b', -0.07),
-      row('c', -0.03),
+      row('a', 0.004),
+      row('b', -0.003),
+      row('c', -0.001),
     ]
     expect(settleBalances(rows)).toEqual([])
+  })
+
+  it('shows the same paise in the crew balances and suggested repayments', () => {
+    const members = ['payer', 'guest-b', 'guest-a'].map(userId => ({ userId }))
+    const expenses = [{ id: 'e1', paidBy: 'payer', amountInr: 100 }] as never[]
+    const balances = computeBalances(members, expenses, 3)
+    expect(balances.map(row => [row.id, row.bal])).toEqual([
+      ['payer', 66.67], ['guest-b', -33.33], ['guest-a', -33.34],
+    ])
+    expect(computeBalances([...members].reverse(), expenses, 3)).toEqual(balances)
+    expect(formatSettlementInr(balances[0].bal)).toBe('₹66.67')
+    expect(settleBalances(balances).map(transfer => formatSettlementInr(transfer.amount))).toEqual(['₹33.34', '₹33.33'])
+  })
+
+  it('recommends a ₹0.50 repayment when two members split ₹1', () => {
+    const members = [{ userId: 'a' }, { userId: 'b' }]
+    const expenses = [{ id: 'e1', paidBy: 'a', amountInr: 1 }] as never[]
+    const transfers = settleBalances(computeBalances(members, expenses, 2))
+    expect(transfers.map(transfer => formatSettlementInr(transfer.amount))).toEqual(['₹0.50'])
   })
 
   it('does not mutate the input rows', () => {
@@ -299,7 +316,7 @@ describe('#548 — the balances net to zero whatever the head count', () => {
         balAfter.set(t.to.id, balAfter.get(t.to.id)! - t.amount)
       }
       for (const id of crewIds) {
-        expect(Math.abs(balAfter.get(id)!), `round ${round}: ${id} must be even`).toBeLessThanOrEqual(0.5 + 1e-9)
+        expect(Math.abs(balAfter.get(id)!), `round ${round}: ${id} must be even`).toBeLessThanOrEqual(1e-9)
       }
     }
   })

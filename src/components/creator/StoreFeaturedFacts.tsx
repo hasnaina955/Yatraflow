@@ -14,9 +14,9 @@ export function StoreFeaturedFacts({ pub, month, showMonths }: { pub: PublishedI
         <span>{pub.premiumPriceInr ? 'One payment' : 'Free to read'}</span>
       </div>
       <div className="cr-store-price">
-        <dt>Estimated trip cost</dt>
-        <dd>{formatInr(pub.estimatedBudgetPerPersonInr)}</dd>
-        <span>Per person · Creator estimate</span>
+        <dt>Planning budget</dt>
+        <dd>{pub.estimatedBudgetPerPersonInr > 0 ? formatInr(pub.estimatedBudgetPerPersonInr) : 'Not available'}</dd>
+        <span>Per person · Published by the creator</span>
       </div>
     </dl>
     <div className="cr-store-route-facts">

@@ -598,6 +598,7 @@ export interface PublishedItinerary {
   coverImageUrl?: string
   routeSummary: string[]    // ordered place names
   durationDays: number
+  /** Published planning budget. Older guides may carry the author’s estimate here. */
   estimatedBudgetPerPersonInr: number
   travelStyle: TravelStyle
   bestSeason?: string

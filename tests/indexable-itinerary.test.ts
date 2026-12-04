@@ -110,7 +110,7 @@ describe('the free metadata reaches the page', () => {
   const html = renderBodyHTML(priced, trip, `/pub/${PUB_ID}`)
 
   it('prints the budget per person as text', () => {
-    expect(html).toContain('Budget: about ₹24,500 per person.')
+    expect(html).toContain('Planning budget: ₹24,500 per person.')
   })
 
   it('prints the travel tips and the warnings', () => {
@@ -196,7 +196,7 @@ describe('/i/<id> handler', () => {
   })
   it('serves the free metadata in the HTML, with no JavaScript needed', async () => {
     const res = await run()
-    expect(res.body).toContain('Budget: about ₹24,500 per person.')
+    expect(res.body).toContain('Planning budget: ₹24,500 per person.')
     expect(res.body).toContain('Book the ferry seats in advance')
     expect(res.body).toContain('Monsoon closes the ghat road')
     expect(res.body).toContain('<img src="https://cdn.example.test/kerala.jpg"')

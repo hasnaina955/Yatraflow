@@ -134,8 +134,11 @@ describe('P12/PW-13 — the money did not move', () => {
       '{formatInr(pacing.perPersonPerDayInr)}',
       'formatInr(totals.essentialInr)}</b>',
       'formatInr(totals.optionalInr)}</b>',
-      'Fair share is {formatInr(fairShare)} {sharePer}',
-      '{formatInr(openPayableTotal)}</b>',
+      'Average share is {formatSettlementInr(fairShare)} {sharePer}',
+      '{formatSettlementInr(openPayableTotal)}</b>',
+      'const bal = b.bal',
+      'gets back ${formatSettlementInr(bal)}',
+      '<b>{formatSettlementInr(t.amount)}</b>',
       '{formatInr(lineTotal(e, trip.travellers))}',
       'const ledgerTotal = linesTotal(trip.expenses, trip.travellers)',
       '{formatInr(openLedgerTotal)} still open across',
@@ -154,7 +157,9 @@ describe('P12/PW-13 — the money did not move', () => {
 
   it('the caveats that make a figure honest are still on screen', () => {
     for (const caveat of [
-      'All figures are estimates in INR.',
+      'Figures are in INR.',
+      'The transport estimate uses',
+      'Stay estimate for hotel stops without a recorded charge.',
       'Amounts are group totals unless marked per person.',
       'The estimates above are your planning figure, not a debt.',
       'of the estimate',

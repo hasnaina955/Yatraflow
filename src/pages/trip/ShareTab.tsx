@@ -392,6 +392,7 @@ function PublicationForm({ trip, pub, draft, live = true, isOwner, creatorId, on
         // G3b: the shape module loads here only, so the storefront never carries
         // it. A failed load sends undefined, and the publish still proceeds.
         stateCodes: await publishableStateCodes(trip),
+        // The legacy field carries the published planning budget. New plans use the trip target.
         estimatedBudgetPerPersonInr: trip.budgetPerPersonInr,
         travelStyle: trip.travelStyle,
         bestSeason: bestSeason.trim() || undefined,

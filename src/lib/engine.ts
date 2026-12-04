@@ -5,6 +5,7 @@ import { haversineKm } from './geo'
 import { STAY_RATE_PER_NIGHT } from './rates'
 import { airportByIata, airBlockMinutes, airDistanceKm, airArc, airFareEstimateInr, nearestAirport, type Airport } from './air'
 import { validHM } from './timefmt'
+import { allowedAmount } from './expenseAmount'
 
 export interface EngineAssumptions {
   mode: string
@@ -1761,6 +1762,7 @@ export interface TripTotals {
   /** Lodging honesty line (PLAN-DAY-PLANNER P1-E): priced from hotel-category
    *  stops — bases × rooms × rate — with the formula the Budget tab renders. */
   lodgingInr: number
+  /** Number of overnight bases that still use a lodging estimate. */
   lodgingNights: number
   lodgingRooms: number
   lodgingRatePerNight: number
@@ -1963,25 +1965,32 @@ export function computeTotals(trip: Trip, legCorrections?: Record<string, LegEst
   // coordinate cluster, else a normalized name (#125a/#146): "Hotel Taj" vs
   // "Hotel Taj, Mumbai" is one night, not two, and two different pins in one
   // city are two nights, not one.
-  const hotelBases = new Set<string>()
-  trip.days.forEach(d => d.stops.forEach(s => {
-    if (s.category === 'hotel' && s.status !== 'rejected') hotelBases.add(lodgingKey(s))
-  }))
-  const lodgingNights = hotelBases.size
+  const hotelBaseByStop = new Map<ID, string>()
+  const firstDayByBase = new Map<string, number>()
+  for (const day of trip.days) {
+    for (const stop of day.stops) {
+      if (stop.category !== 'hotel' || stop.status === 'rejected') continue
+      const base = lodgingKey(stop)
+      hotelBaseByStop.set(stop.id, base)
+      if (!firstDayByBase.has(base)) firstDayByBase.set(base, day.index)
+    }
+  }
+  // An accommodation expense linked to one of the base's hotel stops replaces
+  // its estimate. Unlinked charges and estimates for other bases still count.
+  for (const expense of trip.expenses) {
+    if (expense.category !== 'accommodation' || expense.stopId == null || allowedAmount(expense.amountInr) === null) continue
+    const base = hotelBaseByStop.get(expense.stopId)
+    if (base !== undefined) firstDayByBase.delete(base)
+  }
+  const lodgingNights = firstDayByBase.size
   const lodgingRooms = Math.max(1, Math.ceil(travellers / 2))
   const lodgingRatePerNight = num0(STAY_RATE_PER_NIGHT[stayKeyFor(trip)])
-  const lodgingInr = lodgingNights * lodgingRooms * lodgingRatePerNight
-  // Each base's share lands on the first day that holds it, so the per-day
-  // stacks keep summing to the trip total (the v0.36 accounting invariant).
+  const perBaseShare = lodgingRooms * lodgingRatePerNight
+  const lodgingInr = lodgingNights * perBaseShare
   const lodgingByDay = new Map<number, number>()
-  const seenBases = new Set<string>()
-  const perBaseShare = lodgingNights > 0 ? lodgingInr / lodgingNights : 0
-  trip.days.forEach(d => d.stops.forEach(s => {
-    if (s.category === 'hotel' && s.status !== 'rejected' && !seenBases.has(lodgingKey(s))) {
-      seenBases.add(lodgingKey(s))
-      lodgingByDay.set(d.index, (lodgingByDay.get(d.index) ?? 0) + perBaseShare)
-    }
-  }))
+  for (const dayIndex of firstDayByBase.values()) {
+    lodgingByDay.set(dayIndex, (lodgingByDay.get(dayIndex) ?? 0) + perBaseShare)
+  }
   sum += entryFromStops + transportCost + lodgingInr
   byCategory['entry-fees'] = (byCategory['entry-fees'] ?? 0) + entryFromStops
   byCategory['transport'] = (byCategory['transport'] ?? 0) + transportCost

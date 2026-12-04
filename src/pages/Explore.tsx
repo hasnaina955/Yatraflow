@@ -28,7 +28,7 @@ import { TrendingShelf } from '../components/explore/TrendingShelf'
 import { livePubs } from '../lib/livePubs'
 import { comparePopularity } from '../lib/discovery'
 import { usePresenceList, presenceAttrs, type PresenceEntry } from '../lib/usePresenceList'
-import { matchesQuery, pickFeatured, placeTiles, creatorList, savedEmptyKind, trendingShelfPicks, type SavedEmptyKind } from '../lib/explorePage'
+import { matchesQuery, pickFeatured, placeTiles, creatorList, savedEmptyKind, trendingShelfPicks, publishedPlanningBudget, comparePlanningBudgets, type SavedEmptyKind } from '../lib/explorePage'
 
 type SortKey = 'popular' | 'newest' | 'budget-asc' | 'budget-desc' | 'duration'
 const STYLES = ['relaxed', 'balanced', 'packed', 'adventure', 'luxury', 'budget', 'family', 'spiritual', 'food-focused', 'creator'] as const
@@ -126,7 +126,13 @@ export function ExplorePage({ onNavigate }: { onNavigate: (r: string) => void })
     let list = [...livePubs(published)]
     list = list.filter(p => matchesQuery(p, q, userOf(users, p.creatorId)?.profile.name))
     if (style !== 'all') list = list.filter(p => p.travelStyle === style)
-    if (maxBudget !== '') list = list.filter(p => p.estimatedBudgetPerPersonInr <= Number(maxBudget))
+    if (maxBudget !== '') {
+      const limit = Number(maxBudget)
+      list = list.filter(p => {
+        const budget = publishedPlanningBudget(p)
+        return budget !== null && budget <= limit
+      })
+    }
     if (duration !== 'all') {
       list = list.filter(p =>
         duration === 'short' ? p.durationDays <= 3 : duration === 'medium' ? p.durationDays >= 4 && p.durationDays <= 6 : p.durationDays >= 7,
@@ -140,8 +146,8 @@ export function ExplorePage({ onNavigate }: { onNavigate: (r: string) => void })
   function sortList(list: typeof published) {
     switch (sortKey) {
       case 'newest': return list.sort((a, b) => b.publishedAt - a.publishedAt)
-      case 'budget-asc': return list.sort((a, b) => a.estimatedBudgetPerPersonInr - b.estimatedBudgetPerPersonInr)
-      case 'budget-desc': return list.sort((a, b) => b.estimatedBudgetPerPersonInr - a.estimatedBudgetPerPersonInr)
+      case 'budget-asc':
+      case 'budget-desc': return list.sort((a, b) => comparePlanningBudgets(a, b, sortKey === 'budget-asc'))
       case 'duration': return list.sort((a, b) => b.durationDays - a.durationDays)
       default: return list.sort(comparePopularity)
     }

@@ -19,13 +19,14 @@ const arrivalReferrer = document.referrer
 setTimeout(async () => {
   try {
     const url = new URL(arrivalUrl)
+    const hasControl = (text) => [...text].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)
+    if (['source', 'medium', 'campaign', 'content', 'term'].some(name => hasControl(url.searchParams.get(`utm_${name}`) || ''))) return
     const read = (name) => url.searchParams.get(`utm_${name}`)?.trim() || null
     const tags = { source: read('source'), medium: read('medium'), campaign: read('campaign'), content: read('content'), term: read('term') }
     if (!Object.values(tags).some(Boolean) || Object.values(tags).some(value => value && value.length > 100)) return
     let anonId = localStorage.getItem('yf_anon_id')
     if (!anonId) { anonId = crypto.randomUUID(); localStorage.setItem('yf_anon_id', anonId) }
     const first = !localStorage.getItem('yf_first_touch')
-    if (first) localStorage.setItem('yf_first_touch', JSON.stringify({ ...tags, at: new Date().toISOString() }))
     let host = null
     try { const ref = new URL(arrivalReferrer); if (ref.host !== url.host) host = ref.host } catch { /* No referrer. */ }
     const allowed = /^\/(goa|ladakh|meghalaya|rajasthan)-trip-cost-calculator\/$/.test(url.pathname)
@@ -40,6 +41,7 @@ setTimeout(async () => {
       const keys = ['p_anon_id', 'p_landing_path', 'p_referrer_host', 'p_source', 'p_medium', 'p_campaign', 'p_content', 'p_term', 'p_first']
       const values = [p.p_source, p.p_medium, p.p_campaign, p.p_content, p.p_term]
       return Object.keys(p).length === keys.length && keys.every(key => key in p)
+        && Object.values(p).every(item => typeof item !== 'string' || !hasControl(item))
         && typeof p.p_anon_id === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(p.p_anon_id)
         && typeof p.p_landing_path === 'string' && p.p_landing_path.startsWith('/') && p.p_landing_path.length <= 300
         && (p.p_referrer_host === null || typeof p.p_referrer_host === 'string' && p.p_referrer_host.length <= 100)
@@ -47,7 +49,10 @@ setTimeout(async () => {
         && typeof p.p_first === 'boolean'
     }
     const queue = readQueue()
-    queue.push(payload)
+    if (valid(payload)) {
+      if (first) localStorage.setItem('yf_first_touch', JSON.stringify({ ...tags, at: new Date().toISOString() }))
+      queue.push(payload)
+    }
     localStorage.setItem('yf_pending_touch', JSON.stringify(queue.slice(-5)))
     const config = window.__YF_SUPABASE__
     for (const pending of readQueue()) {

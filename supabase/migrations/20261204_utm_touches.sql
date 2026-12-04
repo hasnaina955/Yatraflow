@@ -15,6 +15,12 @@ create index if not exists utm_touches_time_idx on public.utm_touches (created_a
 alter table public.utm_touches enable row level security;
 revoke all on public.utm_touches from public, anon, authenticated;
 
+create table if not exists public.utm_touch_budget (id smallint primary key check (id = 1), row_count bigint not null check (row_count >= 0));
+insert into public.utm_touch_budget (id, row_count) values (1, (select count(*) from public.utm_touches)) on conflict (id) do nothing;
+alter table public.utm_touch_budget enable row level security;
+revoke all on public.utm_touch_budget from public, anon, authenticated;
+grant select on public.utm_touch_budget to service_role;
+
 create table if not exists public.profile_attribution (
   user_id uuid primary key references auth.users(id) on delete cascade,
   anon_id uuid not null,
@@ -40,6 +46,7 @@ declare
   v_host text := lower(nullif(btrim(p_referrer_host), ''));
   v_source text := nullif(btrim(p_source), ''); v_medium text := nullif(btrim(p_medium), '');
   v_campaign text := nullif(btrim(p_campaign), ''); v_content text := nullif(btrim(p_content), ''); v_term text := nullif(btrim(p_term), '');
+  v_count bigint; v_deleted bigint;
 begin
   if p_anon_id is null or p_first is null or v_path is null or length(v_path) > 300 or v_path not like '/%' or v_path ~ '[[:cntrl:]]'
     or (v_host is not null and (length(v_host) > 100 or v_host !~ '^[a-z0-9.:-]+$'))
@@ -52,12 +59,13 @@ begin
   end if;
   -- Visit counts can be inflated by a determined caller; the caps bound storage growth.
   perform pg_catalog.pg_advisory_xact_lock(11500001);
-  -- The catalog estimate avoids a full table count on each visit.
-  -- Over budget, each call still deletes one batch of expired visits, so capture
-  -- resumes without manual maintenance once the estimate falls.
-  if (select reltuples from pg_catalog.pg_class where oid = 'public.utm_touches'::regclass) > 1000000 then
+  select row_count into v_count from public.utm_touch_budget where id = 1;
+  if v_count is null then return 'throttled'; end if;
+  if v_count >= 1000000 then
     delete from public.utm_touches where id in (select id from public.utm_touches where created_at < now() - interval '90 days' order by created_at limit 1000);
-    return 'throttled';
+    get diagnostics v_deleted = row_count;
+    update public.utm_touch_budget set row_count = row_count - v_deleted where id = 1 returning row_count into v_count;
+    if v_count >= 1000000 then return 'throttled'; end if;
   end if;
   if (select count(*) from public.utm_touches where created_at >= now() - interval '1 hour') >= 3000 then return 'throttled'; end if;
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_anon_id::text, 0));
@@ -65,9 +73,12 @@ begin
   insert into public.utm_touches (anon_id, landing_path, referrer_host, utm_source, utm_medium, utm_campaign, utm_content, utm_term, is_first_touch)
   -- p_first is retained for old clients; only the server decides first touch.
   values (p_anon_id, v_path, v_host, v_source, v_medium, v_campaign, v_content, v_term, not exists (select 1 from public.utm_touches where anon_id = p_anon_id));
+  update public.utm_touch_budget set row_count = row_count + 1 where id = 1;
   -- Raw visits expire after 90 days; profile_attribution keeps the copied tags.
   if pg_catalog.random() < 0.01 then
     delete from public.utm_touches where id in (select id from public.utm_touches where created_at < now() - interval '90 days' order by created_at limit 1000);
+    get diagnostics v_deleted = row_count;
+    update public.utm_touch_budget set row_count = row_count - v_deleted where id = 1;
   end if;
   return 'recorded';
 end $$;

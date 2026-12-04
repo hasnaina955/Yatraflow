@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
-import { claimIsFinal, firstTouch, flushPendingTouch, parseUtm, safeLandingPath, saveClaimStatus } from '../src/lib/utmCapture'
+import { claimIsFinal, firstTouch, flushPendingTouch, parseUtm, safeLandingPath, saveClaimStatus, validPendingTouch } from '../src/lib/utmCapture'
 import { calculatorEnvScript } from '../scripts/prerender-static-pages.mjs'
 
 const anonId = '11111111-1111-4111-8111-111111111111'
@@ -12,6 +12,36 @@ it('parses tags and skips private or invalid URLs', () => {
   expect(parseUtm('https://example.com/claim/token?utm_source=x')).toBeNull()
   expect(parseUtm('https://example.com/share/yf1_payload?utm_source=x')).toBeNull()
   expect(parseUtm(`https://example.com/?utm_source=${'x'.repeat(101)}`)).toBeNull()
+  expect(parseUtm('https://example.com/?utm_source=%00bad')).toBeNull()
+  expect(parseUtm('https://example.com/?utm_source=%09bad')).toBeNull()
+})
+it('drops control characters in every queued text field', async () => {
+  for (const key of ['p_anon_id', 'p_landing_path', 'p_referrer_host', 'p_source', 'p_medium', 'p_campaign', 'p_content', 'p_term']) {
+    expect(validPendingTouch({ ...touch('good'), [key]: 'bad\u0000value' })).toBe(false)
+    expect(validPendingTouch({ ...touch('good'), [key]: 'bad\u007fvalue' })).toBe(false)
+  }
+  const values = new Map([['yf_pending_touch', JSON.stringify([touch('bad\u0000value'), touch('good')])]])
+  const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value) }, removeItem: (key: string) => { values.delete(key) } }
+  const sent: unknown[] = []
+  expect(await flushPendingTouch(storage, async payload => { sent.push(payload.p_source); return 'recorded' })).toBe(true)
+  expect(sent).toEqual(['good'])
+})
+it('calculator rejects control tags and drops invalid queued text', async () => {
+  const source = readFileSync('calculators/client.mjs', 'utf8').replace(/\r\n/g, '\n')
+  const script = source.slice(source.indexOf('// Send tagged visits'), source.indexOf('const cfg ='))
+  const values = new Map([['yf_pending_touch', JSON.stringify([touch('bad\u0000value'), { ...touch('bad-path'), p_landing_path: '/bad\u001fpath' }, { ...touch('bad-host'), p_referrer_host: 'bad\u007fhost' }])]])
+  const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value) }, removeItem: (key: string) => values.delete(key) }
+  let run: (() => Promise<void>) | undefined
+  const sent: string[] = []
+  const context = { URL, location: { href: 'https://example.com/goa-trip-cost-calculator/?utm_source=%00bad' }, document: { referrer: '' }, localStorage: storage, crypto: { randomUUID: () => anonId }, window: { __YF_SUPABASE__: { url: 'https://db.example', anonKey: 'public' } }, fetch: async (_url: string, options: { body: string }) => { sent.push(JSON.parse(options.body).p_source); return { ok: true, json: async () => 'recorded' } }, setTimeout: (fn: () => Promise<void>) => { run = fn } }
+  runInNewContext(script, context)
+  await run?.()
+  expect(sent).toEqual([])
+  expect(JSON.parse(values.get('yf_pending_touch') ?? '[]')).toHaveLength(3)
+  runInNewContext(script, { ...context, location: { href: 'https://example.com/goa-trip-cost-calculator/?utm_source=good' } })
+  await run?.()
+  expect(sent).toEqual(['good'])
+  expect(values.has('yf_pending_touch')).toBe(false)
 })
 it('drops malformed and rejected entries, keeps throttled entries and retries in order', async () => {
   const values = new Map([['yf_pending_touch', JSON.stringify([{}, touch('reject'), touch('wait'), touch('later')])]])

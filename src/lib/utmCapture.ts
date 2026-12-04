@@ -4,6 +4,7 @@ import { supabase } from './supabase'
 
 type Tags = { source: string | null; medium: string | null; campaign: string | null; content: string | null; term: string | null }
 type StorageAccess = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
+const hasControl = (text: string) => [...text].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)
 
 export function safeLandingPath(path: string): string {
   const plain = path.split(/[?#]/, 1)[0] ?? ''
@@ -17,6 +18,7 @@ export function parseUtm(href: string): Tags | null {
   try {
     if (redactSnapshotUrl(href) !== href || redactClaimUrl(href) !== href) return null
     const params = new URL(href).searchParams
+    if (['source', 'medium', 'campaign', 'content', 'term'].some(name => hasControl(params.get(`utm_${name}`) ?? ''))) return null
     const read = (name: string) => params.get(`utm_${name}`)?.trim() || null
     const tags = { source: read('source'), medium: read('medium'), campaign: read('campaign'), content: read('content'), term: read('term') }
     if (!Object.values(tags).some(Boolean) || Object.values(tags).some(value => value && value.length > 100)) return null
@@ -36,6 +38,7 @@ export function validPendingTouch(value: unknown): value is Record<string, unkno
   const keys = ['p_anon_id', 'p_landing_path', 'p_referrer_host', 'p_source', 'p_medium', 'p_campaign', 'p_content', 'p_term', 'p_first']
   const tags = [p.p_source, p.p_medium, p.p_campaign, p.p_content, p.p_term]
   return Object.keys(p).length === keys.length && keys.every(key => key in p)
+    && Object.values(p).every(item => typeof item !== 'string' || !hasControl(item))
     && typeof p.p_anon_id === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(p.p_anon_id)
     && typeof p.p_landing_path === 'string' && p.p_landing_path.startsWith('/') && p.p_landing_path.length <= 300
     && (p.p_referrer_host === null || typeof p.p_referrer_host === 'string' && p.p_referrer_host.length <= 100)
@@ -80,13 +83,17 @@ export function captureUtm(onComplete: (ready: boolean) => void): void {
         if (tags) {
           let anonId = storage.getItem('yf_anon_id')
           if (!anonId) { anonId = crypto.randomUUID(); storage.setItem('yf_anon_id', anonId) }
-          const first = firstTouch(storage, tags, new Date().toISOString())
+          const first = !storage.getItem('yf_first_touch')
           const url = new URL(href)
           let host: string | null = null
           try { const ref = new URL(document.referrer); if (ref.host !== url.host) host = ref.host } catch { /* No referrer. */ }
-          const queue = readPending(storage)
-          queue.push({ p_anon_id: anonId, p_landing_path: safeLandingPath(url.pathname), p_referrer_host: host, p_source: tags.source, p_medium: tags.medium, p_campaign: tags.campaign, p_content: tags.content, p_term: tags.term, p_first: first })
-          storage.setItem('yf_pending_touch', JSON.stringify(queue.slice(-5)))
+          const payload = { p_anon_id: anonId, p_landing_path: safeLandingPath(url.pathname), p_referrer_host: host, p_source: tags.source, p_medium: tags.medium, p_campaign: tags.campaign, p_content: tags.content, p_term: tags.term, p_first: first }
+          if (validPendingTouch(payload)) {
+            if (first) firstTouch(storage, tags, new Date().toISOString())
+            const queue = readPending(storage)
+            queue.push(payload)
+            storage.setItem('yf_pending_touch', JSON.stringify(queue.slice(-5)))
+          }
         }
         onComplete(await flushPendingTouch(storage, send))
       } catch { onComplete(false) }

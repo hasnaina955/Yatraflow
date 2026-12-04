@@ -18,7 +18,7 @@ revoke all on public.utm_touches from public, anon, authenticated;
 create table if not exists public.utm_touch_budget (id smallint primary key check (id = 1), row_count bigint not null check (row_count >= 0));
 insert into public.utm_touch_budget (id, row_count) values (1, (select count(*) from public.utm_touches)) on conflict (id) do nothing;
 alter table public.utm_touch_budget enable row level security;
-revoke all on public.utm_touch_budget from public, anon, authenticated;
+revoke all on public.utm_touch_budget from public, anon, authenticated, service_role;
 grant select on public.utm_touch_budget to service_role;
 
 create table if not exists public.profile_attribution (

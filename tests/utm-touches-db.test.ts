@@ -7,7 +7,7 @@ const id = '11111111-1111-4111-8111-111111111111'
 const user = '22222222-2222-4222-8222-222222222222'
 beforeAll(async () => {
   db = new PGlite()
-  await db.exec(`create role anon; create role authenticated; create schema auth; create table auth.users (id uuid primary key); insert into auth.users values ('${user}');
+  await db.exec(`create role anon; create role authenticated; create schema auth; create table auth.users (id uuid primary key, created_at timestamptz default now()); insert into auth.users (id) values ('${user}');
     create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
     create function public.is_admin() returns boolean language sql as $$ select coalesce(current_setting('test.admin', true), '') = 'yes' $$;`)
   await db.exec(readFileSync('supabase/migrations/20261204_utm_touches.sql', 'utf8'))
@@ -22,12 +22,32 @@ it('enforces role access, validates inputs and caps visits', async () => {
   expect(result.rows[0]).toEqual({ count: 20, landing_path: '/', referrer_host: 'example.com' })
 })
 it('claims once and reports only to admins, including signup-only groups', async () => {
-  await db.exec(`set role authenticated; select set_config('test.uid', '${user}', false); select public.claim_first_touch('${id}', 'social', 'launch', null); select public.claim_first_touch('${id}', 'other', 'other', null);`)
+  await db.exec(`set role authenticated; select set_config('test.uid', '${user}', false); select public.claim_first_touch('${id}'); select public.claim_first_touch('${id}');`)
+  const attribution = await db.query<{ utm_source: string; utm_campaign: string }>('select utm_source, utm_campaign from public.profile_attribution')
+  expect(attribution.rows).toEqual([{ utm_source: 'social', utm_campaign: 'launch' }])
   await expect(db.query(`select * from public.admin_utm_report(now() - interval '1 day', now() + interval '1 day')`)).rejects.toThrow()
   await db.exec(`select set_config('test.admin', 'yes', false);`)
   const result = await db.query<{ visits: number; unique_visitors: number; signups: number }>(`select visits::int, unique_visitors::int, signups::int from public.admin_utm_report(now() - interval '1 day', now() + interval '1 day')`)
   expect(result.rows).toEqual([{ visits: 20, unique_visitors: 1, signups: 1 }])
-  await db.exec(`reset role; insert into auth.users values ('33333333-3333-4333-8333-333333333333'); insert into public.profile_attribution(user_id, anon_id, utm_source) values ('33333333-3333-4333-8333-333333333333', '${id}', 'signup-only'); set role authenticated;`)
+  await db.exec(`reset role; insert into auth.users (id) values ('33333333-3333-4333-8333-333333333333'); insert into public.profile_attribution(user_id, anon_id, utm_source) values ('33333333-3333-4333-8333-333333333333', '${id}', 'signup-only'); set role authenticated;`)
   const extra = await db.query<{ utm_source: string; signups: number }>(`select utm_source, signups::int from public.admin_utm_report(now() - interval '1 day', now() + interval '1 day') where utm_source = 'signup-only'`)
   expect(extra.rows).toEqual([{ utm_source: 'signup-only', signups: 1 }])
+})
+it('requires a recent account and a stored touch, and falls back to the earliest visit', async () => {
+  const recent = '44444444-4444-4444-8444-444444444444'
+  const old = '55555555-5555-4555-8555-555555555555'
+  const other = '66666666-6666-4666-8666-666666666666'
+  const marked = '88888888-8888-4888-8888-888888888888'
+  const markedUser = '99999999-9999-4999-8999-999999999999'
+  await db.exec(`reset role; insert into auth.users (id, created_at) values ('${recent}', now()), ('${old}', now() - interval '8 days'), ('${markedUser}', now());
+    insert into public.utm_touches (anon_id, landing_path, utm_source, is_first_touch, created_at) values ('${other}', '/', 'earliest', false, now() - interval '2 hours'), ('${other}', '/', 'later', false, now());
+    insert into public.utm_touches (anon_id, landing_path, utm_source, is_first_touch, created_at) values ('${marked}', '/', 'earlier', false, now() - interval '2 hours'), ('${marked}', '/', 'marked', true, now());
+    set role authenticated; select set_config('test.uid', '${recent}', false); select public.claim_first_touch('77777777-7777-4777-8777-777777777777');`)
+  expect((await db.query('select * from public.profile_attribution')).rows).toEqual([])
+  await db.exec(`select public.claim_first_touch('${other}'); select public.claim_first_touch('${id}');`)
+  expect((await db.query<{ utm_source: string }>('select utm_source from public.profile_attribution')).rows).toEqual([{ utm_source: 'earliest' }])
+  await db.exec(`select set_config('test.uid', '${old}', false); select public.claim_first_touch('${id}');`)
+  expect((await db.query('select * from public.profile_attribution')).rows).toEqual([])
+  await db.exec(`select set_config('test.uid', '${markedUser}', false); select public.claim_first_touch('${marked}');`)
+  expect((await db.query<{ utm_source: string }>('select utm_source from public.profile_attribution')).rows).toEqual([{ utm_source: 'marked' }])
 })

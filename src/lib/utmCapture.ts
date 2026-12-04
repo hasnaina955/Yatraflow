@@ -3,7 +3,7 @@ import { redactClaimUrl } from './claimPrivacy'
 import { supabase } from './supabase'
 
 type Tags = { source: string | null; medium: string | null; campaign: string | null; content: string | null; term: string | null }
-type FirstTouch = Tags & { at: string }
+type StorageAccess = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 export function parseUtm(href: string): Tags | null {
   try {
@@ -22,27 +22,43 @@ export function firstTouch(storage: Pick<Storage, 'getItem' | 'setItem'>, tags: 
   return true
 }
 
-export function captureUtm(onComplete: () => void): void {
+export async function flushPendingTouch(storage: StorageAccess, send: (payload: Record<string, unknown>) => Promise<boolean>): Promise<boolean> {
+  try {
+    const raw = storage.getItem('yf_pending_touch')
+    if (!raw) return true
+    const payload: unknown = JSON.parse(raw)
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return false
+    if (!await send(Object.fromEntries(Object.entries(payload)))) return false
+    if (storage.getItem('yf_pending_touch') === raw) storage.removeItem('yf_pending_touch')
+    return true
+  } catch { return false }
+}
+
+export function captureUtm(onComplete: (ready: boolean) => void): void {
   try {
     const href = window.location.href
     const tags = parseUtm(href)
-    if (!tags) { onComplete(); return }
-    const run = () => {
+    const run = async () => {
       try {
         const storage = window.localStorage
-        let anonId = storage.getItem('yf_anon_id')
-        if (!anonId) { anonId = crypto.randomUUID(); storage.setItem('yf_anon_id', anonId) }
-        const first = firstTouch(storage, tags, new Date().toISOString())
-        const url = new URL(href)
-        let host: string | null = null
-        try { const ref = new URL(document.referrer); if (ref.host !== url.host) host = ref.host } catch { /* No referrer. */ }
-        void Promise.resolve(supabase.rpc('record_utm_touch', { p_anon_id: anonId, p_landing_path: url.pathname, p_referrer_host: host, p_source: tags.source, p_medium: tags.medium, p_campaign: tags.campaign, p_content: tags.content, p_term: tags.term, p_first: first })).catch(() => {})
-      } catch { /* Storage and tracking are optional. */ }
-      onComplete()
+        const send = async (payload: Record<string, unknown>) => !(await supabase.rpc('record_utm_touch', payload)).error
+        if (!await flushPendingTouch(storage, send)) { onComplete(false); return }
+        if (tags) {
+          let anonId = storage.getItem('yf_anon_id')
+          if (!anonId) { anonId = crypto.randomUUID(); storage.setItem('yf_anon_id', anonId) }
+          const first = firstTouch(storage, tags, new Date().toISOString())
+          const url = new URL(href)
+          let host: string | null = null
+          try { const ref = new URL(document.referrer); if (ref.host !== url.host) host = ref.host } catch { /* No referrer. */ }
+          storage.setItem('yf_pending_touch', JSON.stringify({ p_anon_id: anonId, p_landing_path: url.pathname, p_referrer_host: host, p_source: tags.source, p_medium: tags.medium, p_campaign: tags.campaign, p_content: tags.content, p_term: tags.term, p_first: first }))
+          if (!await flushPendingTouch(storage, send)) { onComplete(false); return }
+        }
+        onComplete(true)
+      } catch { onComplete(false) }
     }
-    if ('requestIdleCallback' in window) window.requestIdleCallback(run)
-    else setTimeout(run, 0)
-  } catch { onComplete() }
+    if ('requestIdleCallback' in window) window.requestIdleCallback(() => { void run() })
+    else setTimeout(() => { void run() }, 0)
+  } catch { onComplete(false) }
 }
 
 export async function claimFirstTouch(): Promise<void> {
@@ -50,10 +66,8 @@ export async function claimFirstTouch(): Promise<void> {
     const storage = window.localStorage
     if (storage.getItem('yf_first_touch_claimed')) return
     const anonId = storage.getItem('yf_anon_id')
-    const raw = storage.getItem('yf_first_touch')
-    if (!anonId || !raw) return
-    const tags: FirstTouch = JSON.parse(raw)
-    const { error } = await supabase.rpc('claim_first_touch', { p_anon_id: anonId, p_source: tags.source, p_campaign: tags.campaign, p_content: tags.content })
+    if (!anonId || !storage.getItem('yf_first_touch')) return
+    const { error } = await supabase.rpc('claim_first_touch', { p_anon_id: anonId })
     if (!error) storage.setItem('yf_first_touch_claimed', '1')
   } catch { /* Retry when a profile is available. */ }
 }

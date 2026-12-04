@@ -13,6 +13,26 @@ import {
   formatRange, renderHeroHTML, renderBreakdownHTML, statusText, prefillPath, shareText,
 } from './core.js'
 
+// Save the tagged visit for the app to send when it next opens.
+const arrivalUrl = location.href
+const arrivalReferrer = document.referrer
+setTimeout(() => {
+  try {
+    const url = new URL(arrivalUrl)
+    const read = (name) => url.searchParams.get(`utm_${name}`)?.trim() || null
+    const tags = { source: read('source'), medium: read('medium'), campaign: read('campaign'), content: read('content'), term: read('term') }
+    if (!Object.values(tags).some(Boolean) || Object.values(tags).some(value => value && value.length > 100)) return
+    if (localStorage.getItem('yf_pending_touch')) return
+    let anonId = localStorage.getItem('yf_anon_id')
+    if (!anonId) { anonId = crypto.randomUUID(); localStorage.setItem('yf_anon_id', anonId) }
+    const first = !localStorage.getItem('yf_first_touch')
+    if (first) localStorage.setItem('yf_first_touch', JSON.stringify({ ...tags, at: new Date().toISOString() }))
+    let host = null
+    try { const ref = new URL(arrivalReferrer); if (ref.host !== url.host) host = ref.host } catch { /* No referrer. */ }
+    localStorage.setItem('yf_pending_touch', JSON.stringify({ p_anon_id: anonId, p_landing_path: url.pathname, p_referrer_host: host, p_source: tags.source, p_medium: tags.medium, p_campaign: tags.campaign, p_content: tags.content, p_term: tags.term, p_first: first }))
+  } catch { /* Storage is optional. */ }
+}, 0)
+
 const cfg = JSON.parse(document.getElementById('calc-cfg').textContent)
 const $ = (id) => document.getElementById(id)
 const form = $('calc')

@@ -51,15 +51,18 @@ revoke all on function public.record_utm_touch(uuid,text,text,text,text,text,tex
 grant execute on function public.record_utm_touch(uuid,text,text,text,text,text,text,text,boolean) to anon, authenticated;
 
 drop function if exists public.claim_first_touch(uuid,text,text,text);
-create function public.claim_first_touch(p_anon_id uuid, p_source text, p_campaign text, p_content text)
+drop function if exists public.claim_first_touch(uuid);
+create function public.claim_first_touch(p_anon_id uuid)
 returns void language plpgsql security definer set search_path = '' as $$
-declare v_user uuid := auth.uid(); v_source text := nullif(btrim(p_source), ''); v_campaign text := nullif(btrim(p_campaign), ''); v_content text := nullif(btrim(p_content), '');
+declare v_user uuid := auth.uid(); v_touch public.utm_touches%rowtype;
 begin
-  if v_user is null or p_anon_id is null or length(coalesce(v_source, '')) > 100 or length(coalesce(v_campaign, '')) > 100 or length(coalesce(v_content, '')) > 100 then return; end if;
-  insert into public.profile_attribution (user_id, anon_id, utm_source, utm_campaign, utm_content) values (v_user, p_anon_id, v_source, v_campaign, v_content) on conflict (user_id) do nothing;
+  if v_user is null or p_anon_id is null or not exists (select 1 from auth.users u where u.id = v_user and u.created_at between now() - interval '7 days' and now()) then return; end if;
+  select * into v_touch from public.utm_touches t where t.anon_id = p_anon_id order by t.is_first_touch desc, t.created_at asc, t.id asc limit 1;
+  if not found then return; end if;
+  insert into public.profile_attribution (user_id, anon_id, utm_source, utm_campaign, utm_content) values (v_user, p_anon_id, v_touch.utm_source, v_touch.utm_campaign, v_touch.utm_content) on conflict (user_id) do nothing;
 end $$;
-revoke all on function public.claim_first_touch(uuid,text,text,text) from public, anon, authenticated;
-grant execute on function public.claim_first_touch(uuid,text,text,text) to authenticated;
+revoke all on function public.claim_first_touch(uuid) from public, anon, authenticated;
+grant execute on function public.claim_first_touch(uuid) to authenticated;
 
 drop function if exists public.admin_utm_report(timestamptz,timestamptz);
 create function public.admin_utm_report(p_from timestamptz, p_to timestamptz)

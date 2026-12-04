@@ -277,7 +277,7 @@ export default function App() {
   const profileState = profileLookupState(sessionUserId, !!me, sliceReads)
   const [utmReady, setUtmReady] = useState(false)
   useEffect(() => {
-    if (!isNative) captureUtm(() => setUtmReady(true))
+    if (!isNative) captureUtm(setUtmReady)
   }, [])
   useEffect(() => {
     if (!isNative && utmReady && me && sessionUserId) void claimFirstTouch()

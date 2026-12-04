@@ -89,8 +89,7 @@ const CreatorPage = lazy(() => import('./pages/CreatorPage').then(m => ({ defaul
 const CreatorRankingsPage = lazy(() => import('./pages/CreatorRankings').then(m => ({ default: m.CreatorRankingsPage })))
 // Gated route: only shown in the nav when the account has creator mode on.
 const CreatorHubPage = lazy(() => import('./pages/CreatorHubPage').then(m => ({ default: m.CreatorHubPage })))
-// Masteradmin console: JWT app_metadata role only (never linked anywhere -
-// admins type /admin; non-admins fall through to landing inside the page).
+// Profile links to the console for masteradmins. The page checks the JWT role.
 const AdminPage = lazy(() => import('./pages/AdminPage').then(m => ({ default: m.AdminPage })))
 const ClaimProfilePage = lazy(() => import('./pages/ClaimProfilePage').then(m => ({ default: m.ClaimProfilePage })))
 const DMCAPage = lazy(() => import('./pages/DMCAPage').then(m => ({ default: m.DMCAPage })))
@@ -874,9 +873,7 @@ export default function App() {
         // invite lost. Mount it; the effect sends them on to `next` (or /trips).
         page = <Suspense fallback={lazyRouteFallback}><AuthPage onNavigate={navigate} /></Suspense>
         break
-      // Masteradmin console - intentionally unlinked (no nav pill anywhere):
-      // admins type /admin; AdminPage itself falls through to Landing for
-      // non-admins (the JWT role is the gate, the route existing is not).
+      // AdminPage still checks the role for direct visits to this route.
       case 'admin':
         page = <Suspense fallback={lazyRouteFallback}><AdminPage onNavigate={navigate} /></Suspense>
         break

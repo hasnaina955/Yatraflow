@@ -53,7 +53,12 @@ begin
   -- Visit counts can be inflated by a determined caller; the caps bound storage growth.
   perform pg_catalog.pg_advisory_xact_lock(11500001);
   -- The catalog estimate avoids a full table count on each visit.
-  if (select reltuples from pg_catalog.pg_class where oid = 'public.utm_touches'::regclass) > 1000000 then return 'throttled'; end if;
+  -- Over budget, each call still deletes one batch of expired visits, so capture
+  -- resumes without manual maintenance once the estimate falls.
+  if (select reltuples from pg_catalog.pg_class where oid = 'public.utm_touches'::regclass) > 1000000 then
+    delete from public.utm_touches where id in (select id from public.utm_touches where created_at < now() - interval '90 days' order by created_at limit 1000);
+    return 'throttled';
+  end if;
   if (select count(*) from public.utm_touches where created_at >= now() - interval '1 hour') >= 3000 then return 'throttled'; end if;
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_anon_id::text, 0));
   if (select count(*) from public.utm_touches where anon_id = p_anon_id and created_at >= now() - interval '1 hour') >= 20 then return 'throttled'; end if;

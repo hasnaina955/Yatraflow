@@ -706,10 +706,11 @@ describe('calculator pages', () => {
     expect(html.indexOf('id="kmField"')).toBeGreaterThan(html.indexOf('id="rates"'))
     const escapedLead = dest.lead.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
     expect(html).toContain(`<p class="lead">${escapedLead}</p>`)
-    // Only the JSON config, the theme script and the module import; no inline behaviour.
+    // Only the JSON config, the theme script, the build-time Supabase config
+    // (env.js, #1150) and the module import; no inline behaviour.
     const scripts = [...html.matchAll(/<script([^>]*)>/g)].map((m) => m[1])
     for (const attrs of scripts) {
-      expect(attrs).toMatch(/type="application\/ld\+json"|type="application\/json"|defer src="\/_vercel\/insights\/script\.js"|src="\/calculators\/theme\.js"|type="module" src="\/calculators\/client\.js"/)
+      expect(attrs).toMatch(/type="application\/ld\+json"|type="application\/json"|defer src="\/_vercel\/insights\/script\.js"|src="\/calculators\/theme\.js"|src="\/calculators\/env\.js"|type="module" src="\/calculators\/client\.js"/)
     }
   })
 

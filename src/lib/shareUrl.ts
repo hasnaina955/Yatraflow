@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core'
+import { guidePath } from './guideAddress'
 
 /** The production origin every public address names, whatever host serves the page (#362). */
 export const PUBLIC_ORIGIN = 'https://www.yatraflow.in'
@@ -8,9 +9,15 @@ export const PUBLIC_ORIGIN = 'https://www.yatraflow.in'
  *  the address is untouched — every existing caller keeps its exact output.
  *  The ref is vocabulary-checked by withShareRef, so a non-vocabulary value
  *  is dropped rather than smuggled through. */
-export function publicShareUrl(pubId: string, origin: string, native = false, ref?: ShareSource | null): string {
+export function publicShareUrl(
+  pubId: string,
+  origin: string,
+  native = false,
+  ref?: ShareSource | null,
+  title?: string | null,
+): string {
   return withShareRef(
-    `${native ? PUBLIC_ORIGIN : origin.replace(/\/+$/, '')}/i/${encodeURIComponent(pubId)}`,
+    `${native ? PUBLIC_ORIGIN : origin.replace(/\/+$/, '')}${guidePath(pubId, title)}`,
     ref,
   )
 }
@@ -37,8 +44,8 @@ export function creatorShareUrl(creatorId: string, origin: string, native = fals
  * bridge in `src/lib/router.ts` instead of the sync.
  */
 
-export function currentPublicShareUrl(pubId: string, ref?: ShareSource | null): string {
-  return publicShareUrl(pubId, location.origin, Capacitor.isNativePlatform(), ref)
+export function currentPublicShareUrl(pubId: string, ref?: ShareSource | null, title?: string | null): string {
+  return publicShareUrl(pubId, location.origin, Capacitor.isNativePlatform(), ref, title)
 }
 
 export function currentCreatorShareUrl(creatorId: string): string {
@@ -68,12 +75,18 @@ export function currentCreatorPostShareUrl(creatorId: string, postId: string): s
  * the creator's card. So an unverified address is still safe to hand a crawler —
  * that is the whole reason the framing can be trusted when it does appear.
  */
-export function buyerShareUrl(pubId: string, entitlementId: string, origin: string, native = false): string {
-  return `${publicShareUrl(pubId, origin, native)}?buyer=${encodeURIComponent(entitlementId)}`
+export function buyerShareUrl(
+  pubId: string,
+  entitlementId: string,
+  origin: string,
+  native = false,
+  title?: string | null,
+): string {
+  return `${publicShareUrl(pubId, origin, native, null, title)}?buyer=${encodeURIComponent(entitlementId)}`
 }
 
-export function currentBuyerShareUrl(pubId: string, entitlementId: string): string {
-  return buyerShareUrl(pubId, entitlementId, location.origin, Capacitor.isNativePlatform())
+export function currentBuyerShareUrl(pubId: string, entitlementId: string, title?: string | null): string {
+  return buyerShareUrl(pubId, entitlementId, location.origin, Capacitor.isNativePlatform(), title)
 }
 
 /**

@@ -31,7 +31,8 @@ import { hasUnlock } from '../lib/payments'
 import { buildPubFunnels, describePreLog, funnelGlance, type FunnelSale } from '../lib/pubFunnel'
 import { clearShareRefFromLocation, currentPublicShareUrl, shareRefFromSearch, withShareRef } from '../lib/shareUrl'
 import { campaignFromSearch, clearCampaignFromLocation, takeForkAttribution } from '../lib/growthAttribution'
-import { currentQuery } from '../lib/router'
+import { currentQuery, currentRoute, replaceRoute } from '../lib/router'
+import { guidePath, isPublicGuideId } from '../lib/guideAddress'
 import { sharePublicationOnWhatsApp } from '../lib/whatsAppShare'
 import { appLink } from '../lib/appLink'
 import { pageTitle } from '../lib/pageTitle'
@@ -260,6 +261,19 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
   // #552 — the query's work is done once the arrival is read. Only a ref the
   // vocabulary knows is removed; everything else in the query stays.
   useEffect(() => { clearShareRefFromLocation(); clearCampaignFromLocation() }, [])
+  // Normalize `/pub/<id>` or a stale `/trip/<old-slug>-<id>` address bar to the current guide slug.
+  const canonicalPubId = pub?.id
+  const canonicalPubTitle = pub?.title
+  useEffect(() => {
+    if (!canonicalPubId || !isPublicGuideId(canonicalPubId)) return
+    const target = guidePath(canonicalPubId, canonicalPubTitle)
+    const cur = currentRoute()
+    const qAt = cur.indexOf('?')
+    const curPath = qAt >= 0 ? cur.slice(0, qAt) : cur
+    const curSearch = qAt >= 0 ? cur.slice(qAt) : ''
+    if (curPath === target) return
+    replaceRoute(`${target}${curSearch}`, { notify: true })
+  }, [canonicalPubId, canonicalPubTitle])
   // This page owns the publication record, so it is the only place that can put
   // the itinerary's own name in the tab. App titles every other route; for
   // `/pub/…` it can only say "Itinerary" without subscribing to this table.
@@ -645,7 +659,7 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
   // #230 — what leaves through the copy button names the button it left
   // through. Display and copy are the same string: the code box shows exactly
   // what lands on the clipboard.
-  const shareLink = withShareRef(currentPublicShareUrl(pub.id), 'copy')
+  const shareLink = withShareRef(currentPublicShareUrl(pub.id, null, pub.title), 'copy')
   // F7 (#228): the channel this visitor arrived through — consumed once at
   // first render (#552). A second hop inside the same community keeps the
   // post's reference — a link that travelled through a community post does not
@@ -1368,7 +1382,7 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
                 <div className="pi-ride-group">
                   <Users size={19} aria-hidden />
                   <p><b>Going as a group?</b> Send the free days to your crew first.</p>
-                  <CopyButton text={withShareRef(currentPublicShareUrl(pub.id), 'copy')} label="Copy link" />
+                  <CopyButton text={withShareRef(currentPublicShareUrl(pub.id, null, pub.title), 'copy')} label="Copy link" />
                 </div>
               </aside>
             </div>

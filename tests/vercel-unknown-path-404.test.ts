@@ -8,7 +8,8 @@ import { WORKSPACE_TABS } from '../src/lib/workspaceHeader'
 const read = (p: string) => readFileSync(resolve(__dirname, p), 'utf8').replace(/\r\n/g, '\n')
 
 interface Rewrite { source: string; destination: string }
-const vercel = JSON.parse(read('../vercel.json')) as { rewrites: Rewrite[] }
+interface Redirect { source: string; destination: string; permanent?: boolean }
+const vercel = JSON.parse(read('../vercel.json')) as { rewrites: Rewrite[]; redirects: Redirect[] }
 const catchAll = vercel.rewrites.find(r => r.destination === '/app.html')
 
 /** The route a Vercel rewrite source matches, built the way the platform anchors it. */
@@ -50,7 +51,8 @@ describe('unknown paths return a real 404 (#1100)', () => {
     const catchRe = matcher(catchAll!.source)
     const tabs = [...WORKSPACE_TABS.map(([key]) => key), 'suggestions', 'decisions']
     const paths = [
-      ...tabs.flatMap(tab => [`/trip/trip-id/${tab}`, `/trip/trip-id/${tab}/`]),
+      ...tabs.flatMap(tab => [`/mytrips/trip-id/${tab}`, `/mytrips/trip-id/${tab}/`]),
+      '/trip/spiti-valley-pub_usoazm90lrp',
       '/auth?code=example',
       '/claim?token=example',
     ]
@@ -71,16 +73,30 @@ describe('unknown paths return a real 404 (#1100)', () => {
       ...parameterised.map(pattern => `/${pattern.split('/')[1]}`),
       ...parameterised.flatMap(pattern => examplesOf(pattern).map(example => `${example}/extra`)),
       '/trip/id/unknown-tab', '/trip/id/map/extra', '/trip//map',
+      '/mytrips/id/unknown-tab', '/mytrips/id/map/extra', '/mytrips//map',
     ]) {
       expect(catchRe.test(path), path).toBe(false)
     }
   })
 
+  it('redirects legacy /trip/<uuid>[/<tab>] to /mytrips/ without catching public guides', () => {
+    const tripRedirects = vercel.redirects.filter(r => r.source.startsWith('/trip/'))
+    expect(tripRedirects).toHaveLength(2)
+    const matchers = tripRedirects.map(r => matcher(r.source))
+    const uuid = '550e8400-e29b-41d4-a716-446655440000'
+    expect(matchers[0].test(`/trip/${uuid}`)).toBe(true)
+    expect(matchers[1].test(`/trip/${uuid}/map`)).toBe(true)
+    expect(matchers.some(m => m.test('/trip/spiti-valley-pub_usoazm90lrp'))).toBe(false)
+    expect(matchers.some(m => m.test(`/trip/${uuid}/unknown-tab`))).toBe(false)
+  })
+
   it('treats a path the route table does not name as a 404 (#1105)', () => {
-    // `/trip` with no id is not a route: no table pattern matches it, and the
-    // rewrite must not serve it either.
-    expect(ROUTE_TABLE.some(pattern => matcher(pattern).test('/trip'))).toBe(false)
-    expect(matcher(catchAll!.source).test('/trip')).toBe(false)
+    // `/trip` and `/mytrips` with no id are not routes: no table pattern matches them,
+    // and the rewrite must not serve them either.
+    for (const bare of ['/trip', '/mytrips']) {
+      expect(ROUTE_TABLE.some(pattern => matcher(pattern).test(bare)), bare).toBe(false)
+      expect(matcher(catchAll!.source).test(bare), bare).toBe(false)
+    }
   })
 
   it('keeps the exempt paths off the shell', () => {

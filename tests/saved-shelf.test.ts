@@ -61,7 +61,7 @@ describe('savedShelfFor', () => {
       dayIndex: 1,
       title: 'Day 2',
       meta: 'Candolim · 1 stop',
-      route: '/trip/t1/timeline?day=1',
+      route: '/mytrips/t1/timeline?day=1',
     })
   })
 
@@ -74,7 +74,7 @@ describe('savedShelfFor', () => {
       dayIndex: 0,
       title: 'Anjuna Flea Market',
       meta: 'Day 1 · Anjuna',
-      route: '/trip/t1/timeline?day=0&stop=market',
+      route: '/mytrips/t1/timeline?day=0&stop=market',
     })
   })
 
@@ -82,13 +82,13 @@ describe('savedShelfFor', () => {
     const rows = savedShelfFor(goa(), ['day:0', 'stop:market'])
     expect(rows.map(r => r.kind)).toEqual(['day', 'stop'])
     // The day opens the whole day; the stop opens the stop inside it.
-    expect(rows[0].route).toBe('/trip/t1/timeline?day=0')
-    expect(rows[1].route).toBe('/trip/t1/timeline?day=0&stop=market')
+    expect(rows[0].route).toBe('/mytrips/t1/timeline?day=0')
+    expect(rows[1].route).toBe('/mytrips/t1/timeline?day=0&stop=market')
   })
 
   it('follows a stop that a re-split moved to another day', () => {
     const moved = trip({ days: [day(0, []), day(1, [stop({ id: 'market', title: 'Anjuna Flea Market' })])] })
-    expect(savedShelfFor(moved, ['stop:market'])[0].route).toBe('/trip/t1/timeline?day=1&stop=market')
+    expect(savedShelfFor(moved, ['stop:market'])[0].route).toBe('/mytrips/t1/timeline?day=1&stop=market')
     expect(savedShelfFor(moved, ['stop:market'])[0].meta).toBe('Day 2 · Anjuna')
   })
 

@@ -190,9 +190,9 @@ export function activityStopCount(trip: Pick<Trip, 'days'>): number {
  * The return type is the app's own link shape, so `appLink` takes it unchanged.
  */
 export function nextStepRoute(trip: Trip, step: NextStep): `/${string}` {
-  if (step.kind === 'add-dates' || step.kind === 'add-cover') return `/trip/${trip.id}/settings`
+  if (step.kind === 'add-dates' || step.kind === 'add-cover') return `/mytrips/${trip.id}/settings`
   if (step.dayIndex !== undefined) return timelineRoute(trip.id, step.dayIndex, step.stopId)
-  return `/trip/${trip.id}`
+  return `/mytrips/${trip.id}`
 }
 
 /**
@@ -207,5 +207,5 @@ export function nextStepRoute(trip: Trip, step: NextStep): `/${string}` {
 export function timelineRoute(tripId: string, dayIndex: number, stopId?: string | null): `/${string}` {
   const q = new URLSearchParams({ day: String(dayIndex) })
   if (stopId) q.set('stop', stopId)
-  return `/trip/${tripId}/timeline?${q.toString()}`
+  return `/mytrips/${tripId}/timeline?${q.toString()}`
 }

@@ -78,7 +78,7 @@ export function SavedShelfSection({ trips }: SavedShelfSectionProps) {
       {shownGroups.map(({ trip, rows }) => (
         <div key={trip.id} className="mt-shelf-group">
           <h3 className="mt-shelf-trip">
-            <a className="mt-shelf-trip-link" {...appLink(`/trip/${trip.id}`)}>{trip.name}</a>
+            <a className="mt-shelf-trip-link" {...appLink(`/mytrips/${trip.id}`)}>{trip.name}</a>
           </h3>
           <ul className="mt-shelf-list">
             {rows.map(({ row, key, exiting, index }) => (

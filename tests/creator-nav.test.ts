@@ -40,7 +40,8 @@ describe('route to destination', () => {
   it('keeps the existing mappings', () => {
     expect(areaOf('/')).toBe('home')
     expect(areaOf('/trips')).toBe('trips')
-    expect(areaOf('/trip/abc?day=2')).toBe('trips')
+    expect(areaOf('/mytrips/abc?day=2')).toBe('trips')
+    expect(areaOf('/trip/spiti-valley-pub_123')).toBe(null)
     expect(areaOf('/explore?style=beach')).toBe('explore')
     expect(areaOf('/profile')).toBe('profile')
     expect(areaOf('/new')).toBe(null)

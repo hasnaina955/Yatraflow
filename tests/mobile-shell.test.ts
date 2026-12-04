@@ -58,7 +58,7 @@ describe('bottom navigation is the phone primary nav (shell and phone web)', () 
   })
 
   it('keeps the trip workspace under My trips and leaves other routes unlit', () => {
-    expect(nav).toContain("path.startsWith('/trip/')")
+    expect(nav).toContain("path.startsWith('/mytrips/')")
     expect(nav).toContain('return null')
   })
 

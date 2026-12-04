@@ -20,7 +20,7 @@ export function ReadinessFix({ checkLabel, failing, pubs, className }: {
   return (
     <a
       className={className}
-      {...appLink(`/trip/${first.tripId}/share`)}
+      {...appLink(`/mytrips/${first.tripId}/share`)}
       aria-label={many
         ? `Fix ${checkLabel} for ${countNoun(routes.length, 'route')}, starting with ${first.title}`
         : `Fix ${checkLabel} for ${first.title}`}

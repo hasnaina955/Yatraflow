@@ -86,6 +86,9 @@ const cases = [
   { url: '/profile', expect: 'rewrite' },
   { url: '/creator-hub', expect: 'rewrite' },
   { url: '/purchases', expect: 'rewrite' },
+  { url: '/mytrips/abc', expect: 'rewrite' },
+  { url: '/mytrips/abc/map', expect: 'rewrite' },
+  { url: '/trip/spiti-valley-pub_usoazm90lrp', expect: 'rewrite' },
   { url: '/trip-cost-calculators/', expect: 'file' },
   { url: '/goa-trip-cost-calculator/', expect: 'file' },
   { url: '/ladakh-trip-cost-calculator/', expect: 'file' },
@@ -96,6 +99,7 @@ const cases = [
   // Invalid app paths: must match nothing, so Vercel answers 404.
   { url: '/claim/anything', expect: 'none' },
   { url: '/trip/abc/unknown-tab', expect: 'none' },
+  { url: '/mytrips/abc/unknown-tab', expect: 'none' },
   { url: '/__nope', expect: 'none' },
   // The custom page must exist for Vercel to serve it.
   { url: '/404.html', expect: 'file' },

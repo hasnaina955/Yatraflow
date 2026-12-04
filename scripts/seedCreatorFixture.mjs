@@ -722,7 +722,7 @@ Open the app and sign in as the creator:
   http://localhost:5173/#/creator-hub                       the earnings ledger, the fee column,
                                                             the Gross/Net switch, the payout card
                                                             and the payout-runs ledger
-  http://localhost:5173/#/trip/${creator.tripIds?.[0]}/share   the publish editor for a ₹${PUBLICATIONS[0].priceInr} plan
+  http://localhost:5173/#/mytrips/${creator.tripIds?.[0]}/share   the publish editor for a ₹${PUBLICATIONS[0].priceInr} plan
   http://localhost:5173/#/creator                             the public creator page
 
 Expected ledger: gross ₹${EXPECTED.grossInr.toLocaleString('en-IN')} · fee ₹${EXPECTED.feeInr.toLocaleString('en-IN')} · net ₹${EXPECTED.netInr.toLocaleString('en-IN')}

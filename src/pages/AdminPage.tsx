@@ -34,6 +34,7 @@ import { deriveCreateFunnel } from '../lib/createEvents'
 import { formatInr } from '../lib/engine'
 import type { Trip, CachedUser, PrivateUser } from '../data/types'
 import { appLink } from '../lib/appLink'
+import { guidePath } from '../lib/guideAddress'
 import { visibleRoutePlaces } from '../lib/publicPlace'
 import { AdminCreatorHandoffPanel } from '../components/admin/AdminCreatorHandoffPanel'
 import { AdminListSelect } from '../components/admin/AdminListSelect'
@@ -466,7 +467,7 @@ function TripsTab() {
         <tbody role="rowgroup">
           {trips.map(t => (
             <tr role="row" key={t.id}>
-              <AdminCell label="Trip"><a {...appLink(`/trip/${t.id}`)}>{t.name}</a><br /><span className="muted small">{t.days.length}d · {t.destinations.join(' → ') || t.startLocation}</span></AdminCell>
+              <AdminCell label="Trip"><a {...appLink(`/mytrips/${t.id}`)}>{t.name}</a><br /><span className="muted small">{t.days.length}d · {t.destinations.join(' → ') || t.startLocation}</span></AdminCell>
               <AdminCell label="Owner" className="small">{ownerOf(t)?.profile.name ?? 'Not available'}{privateUser(ownerOf(t)) && <><br /><span className="muted small">{(ownerOf(t) as PrivateUser).email}</span></>}</AdminCell>
               <AdminCell label="Crew" className="num">{t.members?.length ?? 0}</AdminCell>
               <AdminCell label="Visibility"><Chip tone={t.visibility === 'public' ? 'ok' : 'info'}>{t.visibility}</Chip></AdminCell>
@@ -588,7 +589,7 @@ function InvitesTab() {
         <tbody role="rowgroup">
           {rows.slice(0, limit).map(({ trip: t, joins30d }) => (
             <tr role="row" key={t.id}>
-              <AdminCell label="Trip"><a {...appLink(`/trip/${t.id}`)}>{t.name}</a><br /><span className="muted small">{t.visibility}</span></AdminCell>
+              <AdminCell label="Trip"><a {...appLink(`/mytrips/${t.id}`)}>{t.name}</a><br /><span className="muted small">{t.visibility}</span></AdminCell>
               <AdminCell label="Joins in 30 days" className="num">{joins30d}</AdminCell>
               <AdminCell label="Crew" className="num">{t.members?.length ?? 0}</AdminCell>
               <AdminCell label="Members">
@@ -711,7 +712,7 @@ function ContentTab() {
               const creator = creatorNames.get(p.creatorId)
               return (
                 <tr role="row" key={p.id}>
-                  <AdminCell label="Itinerary"><a {...appLink(`/pub/${p.id}`)}>{p.title}</a><br /><span className="muted small">{visibleRoutePlaces(p.routeSummary).join(' → ')}</span></AdminCell>
+                  <AdminCell label="Itinerary"><a {...appLink(guidePath(p.id, p.title))}>{p.title}</a><br /><span className="muted small">{visibleRoutePlaces(p.routeSummary).join(' → ')}</span></AdminCell>
                   {/* #561 — live vs withdrawn, labelled not filtered: #350's
                       whole point is that the history survives, and a withdrawn
                       row is exactly the row an operator is looking for. */}

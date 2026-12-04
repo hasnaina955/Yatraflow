@@ -500,7 +500,7 @@ export function TripCreatedPage({ tripId, onNavigate }: { tripId: string; onNavi
   function finish() {
     haptic(HAPTIC.success)
     clearHandoff()
-    onNavigate(`/trip/${trip!.id}`)
+    onNavigate(`/mytrips/${trip!.id}`)
   }
 
   /** P7 - share the rough take as the product's own receipt image. Every exit

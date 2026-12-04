@@ -31,6 +31,7 @@ import { StateBlock } from '../components/page/StateBlock'
 import { StateVignette } from '../components/RegionArt'
 import { Surface } from '../components/page/Surface'
 import { formatInr } from '../lib/engine'
+import { guidePath } from '../lib/guideAddress'
 import type { Entitlement, PurchaseOrder } from '../lib/payments'
 
 // The date formatters (`boughtOn`, `updatedIn`) and the keepsake helpers live
@@ -358,12 +359,12 @@ export function PurchasesPage({ onNavigate }: { onNavigate: (r: string) => void 
                         FOR. #589 — an in-flight grant is refused the same way
                         until it lands, so the same gate excludes it. */}
                     {row.rowExists && !row.refunded && !row.pendingGrant && (
-                      <button className="btn btn-primary" onClick={() => onNavigate(`/pub/${row.pubId}`)}>Open the plan</button>
+                      <button className="btn btn-primary" onClick={() => onNavigate(guidePath(row.pubId, row.title))}>Open the plan</button>
                     )}
                     {copy && (
                       // A title match is a guess, and says so. A confident wrong
                       // link is worse than an uncertain right one.
-                      <button className="btn btn-primary" onClick={() => onNavigate(`/trip/${copy.tripId}`)}>
+                      <button className="btn btn-primary" onClick={() => onNavigate(`/mytrips/${copy.tripId}`)}>
                         {copy.exact ? 'Open your copy' : 'Open your copy (we think this is it)'}
                       </button>
                     )}

@@ -64,7 +64,7 @@ export function ImportTripButton({ ownerId, onNavigate, className = 'btn btn-out
   function confirmOffer() {
     if (!offer) return
     stashPublishDraft(offer.trip.id, offer.draft)
-    onNavigate(`/trip/${offer.trip.id}/share`)
+    onNavigate(`/mytrips/${offer.trip.id}/share`)
     setOffer(null)
   }
 

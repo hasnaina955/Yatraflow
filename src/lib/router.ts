@@ -16,6 +16,7 @@
 // typo'd scheme is left alone rather than invented into a path.
 import { Capacitor } from '@capacitor/core'
 import { ROUTED_SEGMENTS } from './routes'
+import { legacyTripRedirectPath } from './guideAddress'
 
 type Listener = () => void
 
@@ -161,7 +162,8 @@ export function legacyHashRoute(hash: string): string | null {
   const queryPart = queryAt >= 0 ? route.slice(queryAt) : ''
   const [head, ...rest] = pathPart.split('/').filter(Boolean)
   if (!head || !ROUTED_SEGMENTS.includes(head)) return null
-  return `/${[head, ...rest].join('/')}${queryPart}`
+  const rawPath = `/${[head, ...rest].join('/')}`
+  return legacyTripRedirectPath(rawPath, queryPart) ?? `${rawPath}${queryPart}`
 }
 
 /** Web boot bridge: an address that still carries its route in the hash is

@@ -507,10 +507,10 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
   // switch the stylesheet reads, and it is true only for map + phone.
   const phoneMapFullscreen = useMedia('(max-width: 760px)') && tab === 'map'
   // Normalize a legacy slug in the URL once on mount so existing
-  // /trip/<id>/suggestions|decisions links keep working but self-heal to `group`.
+  // /mytrips/<id>/suggestions|decisions links keep working but self-heal to `group`.
   useEffect(() => {
     const seg = routeParts(currentRoute())
-    if (seg[0] === 'trip' && LEGACY_TAB_SLUGS.includes(seg[2] ?? '')) {
+    if ((seg[0] === 'mytrips' || seg[0] === 'trip') && LEGACY_TAB_SLUGS.includes(seg[2] ?? '')) {
       seg[2] = 'group'
       replaceRoute('/' + seg.join('/'))
     }
@@ -956,7 +956,7 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
     go: goAdd,
   } : null)
 
-  if (!me) return <div className="container page-enter"><StateBlock kind="empty" titleLevel="h1" title="Sign in to open this trip" actions={<button className="btn btn-primary" onClick={() => onNavigate(`/auth?next=${encodeURIComponent(authNext(`/trip/${tripId}`))}`)}>Sign in</button>} /></div>
+  if (!me) return <div className="container page-enter"><StateBlock kind="empty" titleLevel="h1" title="Sign in to open this trip" actions={<button className="btn btn-primary" onClick={() => onNavigate(`/auth?next=${encodeURIComponent(authNext(`/mytrips/${tripId}`))}`)}>Sign in</button>} /></div>
   if (!trip && readState === 'failed') {
     return <div className="container page-enter"><StateBlock kind="failed" titleLevel="h1" title="Could not open this trip" actions={<button className="btn btn-outline btn-sm" onClick={() => setReadResult(null)}>Try again</button>} /></div>
   }

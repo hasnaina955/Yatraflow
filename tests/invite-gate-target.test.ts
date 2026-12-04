@@ -196,7 +196,7 @@ describe('the harness itself: one joined answer opens the trip', () => {
     h.confirm()
     await h.settle()
     expect(h.events.filter(e => e[0] === 'join')).toHaveLength(1)
-    expect(h.events.filter(e => e[0] === 'navigate')).toEqual([['navigate', `/trip/${TRIP_A}`]])
+    expect(h.events.filter(e => e[0] === 'navigate')).toEqual([['navigate', `/mytrips/${TRIP_A}`]])
   })
 })
 
@@ -209,7 +209,7 @@ describe('B4 — a target change retires the old join before it can finish the n
     control.confirm()
     await control.settle()
     expect(control.events.filter(e => e[0] === 'navigate'), 'a join on one target opens it').toEqual([
-      ['navigate', `/trip/${TRIP_A}`],
+      ['navigate', `/mytrips/${TRIP_A}`],
     ])
 
     const oldJoin = deferred<gate.JoinResult>()
@@ -238,7 +238,7 @@ describe('B4 — a target change retires the old join before it can finish the n
     // The new target's own answer is the one that opens it.
     newJoin.resolve('joined')
     await h.settle()
-    expect(h.events.filter(e => e[0] === 'navigate')).toEqual([['navigate', `/trip/${TRIP_B}`]])
+    expect(h.events.filter(e => e[0] === 'navigate')).toEqual([['navigate', `/mytrips/${TRIP_B}`]])
   })
 
   it('the NEW target starts its own join instead of stalling on the old try', async () => {
@@ -269,7 +269,7 @@ describe('B4 — a target change retires the old join before it can finish the n
     second.resolve('joined')
     await h.settle()
     const navigations = h.events.filter(e => e[0] === 'navigate')
-    expect(navigations[navigations.length - 1]).toEqual(['navigate', `/trip/${TRIP_B}`])
+    expect(navigations[navigations.length - 1]).toEqual(['navigate', `/mytrips/${TRIP_B}`])
   })
 
   it('a UUID target change ignores the old membership answer', async () => {
@@ -286,7 +286,7 @@ describe('B4 — a target change retires the old join before it can finish the n
     answer.resolve(true)
     await h.settle()
     const navigations = h.events.filter(e => e[0] === 'navigate')
-    expect(navigations.filter(e => e[1] === `/trip/${TRIP_A}`), 'the old membership answer opens nothing').toHaveLength(0)
+    expect(navigations.filter(e => e[1] === `/mytrips/${TRIP_A}`), 'the old membership answer opens nothing').toHaveLength(0)
   })
 
   it('an account generation change retires the old try before the replacement settles', async () => {
@@ -301,7 +301,7 @@ describe('B4 — a target change retires the old join before it can finish the n
     oldJoin.resolve('joined')
     await h.settle()
     expect(calls).toBe(2)
-    expect(h.events.filter(e => e[0] === 'navigate')).toEqual([['navigate', `/trip/${TRIP_A}`]])
+    expect(h.events.filter(e => e[0] === 'navigate')).toEqual([['navigate', `/mytrips/${TRIP_A}`]])
   })
 })
 

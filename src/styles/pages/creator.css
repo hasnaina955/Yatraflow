@@ -1743,10 +1743,6 @@ p.cr-store-planning {
   right: var(--space-4);
   bottom: var(--space-4);
 }
-/* The decorative glyph must not stretch a card that now holds an iframe. */
-.cr-store-post--embed .cr-store-post-glyph {
-  display: none;
-}
 .cr-store-post-embed-toggle {
   align-self: flex-start;
   min-height: 44px;

@@ -17,7 +17,7 @@ function StorePostCard({ post, pub }: { post: CreatorPost; pub: PublishedItinera
   const showEmbed = embedUrl !== null && embedUrl === requestedEmbed
   const label = POST_KIND_LABEL[post.kind]
   const day = postDayLabel(post, pub.durationDays)
-  return <li className={`cr-store-post${thumbnail ? ' cr-store-post--image' : ''}${showEmbed ? ' cr-store-post--embed' : ''}`} data-kind={post.kind}>
+  return <li className={`cr-store-post${thumbnail ? ' cr-store-post--image' : ''}`} data-kind={post.kind}>
     {thumbnail && <img className="cr-store-post-image" src={thumbnail} width={308} height={380}
       loading="lazy" decoding="async" alt="" referrerPolicy="no-referrer" onError={() => { setFailedUrl(post.url) }} />}
     <a className="cr-store-post-link" href={post.url} target="_blank" rel="noopener noreferrer nofollow">

@@ -17,6 +17,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { CreatorPicksEditor } from '../components/creator/CreatorPicksEditor'
 import { CreatorPostsEditor } from '../components/creator/CreatorPostsEditor'
 import { HubPostVisits } from '../components/creator/HubPostVisits'
+import { CreatorReferralLinks } from '../components/creator/CreatorReferralLinks'
 import { CreatorIndiaRank } from '../components/creator/CreatorIndiaRank'
 import { useCreatorPosts, useCreatorPostVisits } from '../hooks/useCreatorPosts'
 import { creatorPostsApi, type CreatorPostsApi } from '../lib/creatorPosts'
@@ -107,6 +108,7 @@ function useStableNow(): [number, () => void] {
 export const HUB_TABS = [
   { key: 'overview', label: 'Overview', id: 'hub-tab-overview', controls: 'hub-panel-overview' },
   ...(!CREATOR_SELLING_LOCKED ? [{ key: 'earnings', label: 'Earnings', id: 'hub-tab-earnings', controls: 'hub-panel-earnings' }] : []),
+  { key: 'referrals', label: 'Referral links', id: 'hub-tab-referrals', controls: 'hub-panel-referrals' },
   { key: 'profile', label: 'Profile', id: 'hub-tab-profile', controls: 'hub-panel-profile' },
 ]
 
@@ -359,6 +361,13 @@ export function CreatorHubPage({ onNavigate, followsApi, postsApi = creatorPosts
               publishedView={publishedView} publishedRetrying={publishedRetrying} onRetryPublished={retryPublished} />
             </section>
           ) : null}
+
+          {/* Keep the link list mounted while the creator moves between tabs,
+              so a draft and a saved report survive the switch. The key binds
+              the whole tab to the signed-in creator. */}
+          <section role="tabpanel" id="hub-panel-referrals" aria-labelledby="hub-tab-referrals" hidden={hubTab !== 'referrals'}>
+            <CreatorReferralLinks key={me.id} creatorId={me.id} />
+          </section>
 
           {/* Keep the profile draft mounted when switching tabs. */}
           <section role="tabpanel" id="hub-panel-profile" aria-labelledby="hub-tab-profile" hidden={hubTab !== 'profile'}>

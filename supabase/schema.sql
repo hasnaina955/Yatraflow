@@ -4500,3 +4500,281 @@ revoke all on function public.admin_revoke_creator_claim(uuid) from public, anon
 grant execute on function public.admin_revoke_creator_claim(uuid) to authenticated;
 
 commit;
+
+
+-- Current UTM attribution and creator referral RPCs.
+create table if not exists public.utm_touches (
+  id uuid primary key default gen_random_uuid(), created_at timestamptz not null default now(),
+  anon_id uuid not null, landing_path text not null check (length(landing_path) between 1 and 300 and landing_path like '/%' and landing_path !~ '[?#]'),
+  referrer_host text check (referrer_host is null or (length(referrer_host) between 1 and 100 and referrer_host ~ '^[a-z0-9.:-]+$')),
+  utm_source text check (utm_source is null or length(utm_source) between 1 and 100),
+  utm_medium text check (utm_medium is null or length(utm_medium) between 1 and 100),
+  utm_campaign text check (utm_campaign is null or length(utm_campaign) between 1 and 100),
+  utm_content text check (utm_content is null or length(utm_content) between 1 and 100),
+  utm_term text check (utm_term is null or length(utm_term) between 1 and 100),
+  is_first_touch boolean not null,
+  check (coalesce(utm_source, utm_medium, utm_campaign, utm_content, utm_term) is not null)
+);
+create index if not exists utm_touches_anon_time_idx on public.utm_touches (anon_id, created_at);
+create index if not exists utm_touches_time_idx on public.utm_touches (created_at);
+alter table public.utm_touches enable row level security;
+revoke all on public.utm_touches from public, anon, authenticated;
+
+create table if not exists public.utm_touch_budget (id smallint primary key check (id = 1), row_count bigint not null check (row_count >= 0));
+insert into public.utm_touch_budget (id, row_count) values (1, (select count(*) from public.utm_touches)) on conflict (id) do nothing;
+alter table public.utm_touch_budget enable row level security;
+revoke all on public.utm_touch_budget from public, anon, authenticated, service_role;
+grant select on public.utm_touch_budget to service_role;
+
+create table if not exists public.profile_attribution (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  anon_id uuid not null,
+  utm_source text check (utm_source is null or length(utm_source) between 1 and 100),
+  utm_campaign text check (utm_campaign is null or length(utm_campaign) between 1 and 100),
+  utm_content text check (utm_content is null or length(utm_content) between 1 and 100),
+  created_at timestamptz not null default now()
+);
+alter table public.profile_attribution enable row level security;
+revoke all on public.profile_attribution from public, anon, authenticated;
+grant select on public.profile_attribution to authenticated;
+grant select on public.utm_touches, public.profile_attribution to service_role;
+drop policy if exists profile_attribution_owner_read on public.profile_attribution;
+create policy profile_attribution_owner_read on public.profile_attribution for select to authenticated using (user_id = auth.uid());
+drop policy if exists profile_attribution_disabled on public.profile_attribution;
+create policy profile_attribution_disabled on public.profile_attribution as restrictive for select to authenticated using (not public.is_disabled());
+
+drop function if exists public.record_utm_touch(uuid,text,text,text,text,text,text,text,boolean);
+create function public.record_utm_touch(p_anon_id uuid, p_landing_path text, p_referrer_host text, p_source text, p_medium text, p_campaign text, p_content text, p_term text, p_first boolean)
+returns text language plpgsql security definer set search_path = '' as $$
+declare
+  v_path text := nullif(btrim(split_part(split_part(p_landing_path, '?', 1), '#', 1)), '');
+  v_host text := lower(nullif(btrim(p_referrer_host), ''));
+  v_source text := nullif(btrim(p_source), ''); v_medium text := nullif(btrim(p_medium), '');
+  v_campaign text := nullif(btrim(p_campaign), ''); v_content text := nullif(btrim(p_content), ''); v_term text := nullif(btrim(p_term), '');
+  v_count bigint; v_deleted bigint;
+begin
+  if p_anon_id is null or p_first is null or v_path is null or length(v_path) > 300 or v_path not like '/%' or v_path ~ '[[:cntrl:]]'
+    or (v_host is not null and (length(v_host) > 100 or v_host !~ '^[a-z0-9.:-]+$'))
+    or coalesce(v_source, v_medium, v_campaign, v_content, v_term) is null
+    or length(coalesce(v_source, '')) > 100 or length(coalesce(v_medium, '')) > 100
+    or length(coalesce(v_campaign, '')) > 100 or length(coalesce(v_content, '')) > 100 or length(coalesce(v_term, '')) > 100 then return 'rejected'; end if;
+  if v_path not in ('/', '/explore', '/creators', '/for-creators', '/about', '/faq', '/how-it-works', '/updates', '/privacy', '/trip-cost-calculators/', '/goa-trip-cost-calculator/', '/ladakh-trip-cost-calculator/', '/meghalaya-trip-cost-calculator/', '/rajasthan-trip-cost-calculator/') and v_path !~ '^/(trip|pub|creator)/[A-Za-z0-9_-]+$' then
+    v_path := '/' || split_part(v_path, '/', 2);
+    if v_path !~ '^/[A-Za-z0-9_-]+$' then v_path := '/'; end if;
+  end if;
+  -- Visit counts can be inflated by a determined caller; the caps bound storage growth.
+  perform pg_catalog.pg_advisory_xact_lock(11500001);
+  select row_count into v_count from public.utm_touch_budget where id = 1;
+  if v_count is null then return 'throttled'; end if;
+  if v_count >= 1000000 then
+    delete from public.utm_touches where id in (select id from public.utm_touches where created_at < now() - interval '90 days' order by created_at limit 1000);
+    get diagnostics v_deleted = row_count;
+    update public.utm_touch_budget set row_count = row_count - v_deleted where id = 1 returning row_count into v_count;
+    if v_count >= 1000000 then return 'throttled'; end if;
+  end if;
+  if (select count(*) from public.utm_touches where created_at >= now() - interval '1 hour') >= 3000 then return 'throttled'; end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_anon_id::text, 0));
+  if (select count(*) from public.utm_touches where anon_id = p_anon_id and created_at >= now() - interval '1 hour') >= 20 then return 'throttled'; end if;
+  insert into public.utm_touches (anon_id, landing_path, referrer_host, utm_source, utm_medium, utm_campaign, utm_content, utm_term, is_first_touch)
+  -- p_first is retained for old clients; only the server decides first touch.
+  values (p_anon_id, v_path, v_host, v_source, v_medium, v_campaign, v_content, v_term, not exists (select 1 from public.utm_touches where anon_id = p_anon_id));
+  update public.utm_touch_budget set row_count = row_count + 1 where id = 1;
+  -- Raw visits expire after 90 days; profile_attribution keeps the copied tags.
+  if pg_catalog.random() < 0.01 then
+    delete from public.utm_touches where id in (select id from public.utm_touches where created_at < now() - interval '90 days' order by created_at limit 1000);
+    get diagnostics v_deleted = row_count;
+    update public.utm_touch_budget set row_count = row_count - v_deleted where id = 1;
+  end if;
+  return 'recorded';
+end $$;
+revoke all on function public.record_utm_touch(uuid,text,text,text,text,text,text,text,boolean) from public, anon, authenticated;
+grant execute on function public.record_utm_touch(uuid,text,text,text,text,text,text,text,boolean) to anon, authenticated;
+
+drop function if exists public.claim_first_touch(uuid,text,text,text);
+drop function if exists public.claim_first_touch(uuid);
+create function public.claim_first_touch(p_anon_id uuid)
+returns text language plpgsql security definer set search_path = '' as $$
+declare v_user uuid := auth.uid(); v_touch public.utm_touches%rowtype;
+begin
+  if v_user is null or p_anon_id is null or coalesce(public.is_disabled(), true) then return 'ineligible'; end if;
+  if exists (select 1 from public.profile_attribution where user_id = v_user) then return 'exists'; end if;
+  if not exists (select 1 from auth.users u where u.id = v_user and u.created_at between now() - interval '7 days' and now()) then return 'not_new'; end if;
+  select * into v_touch from public.utm_touches t where t.anon_id = p_anon_id order by t.created_at asc, t.id asc limit 1;
+  if not found then return 'no_touch'; end if;
+  insert into public.profile_attribution (user_id, anon_id, utm_source, utm_campaign, utm_content) values (v_user, p_anon_id, v_touch.utm_source, v_touch.utm_campaign, v_touch.utm_content) on conflict (user_id) do nothing;
+  if found then return 'claimed'; end if;
+  return 'exists';
+end $$;
+revoke all on function public.claim_first_touch(uuid) from public, anon, authenticated;
+grant execute on function public.claim_first_touch(uuid) to authenticated;
+
+drop function if exists public.admin_utm_report(timestamptz,timestamptz);
+create function public.admin_utm_report(p_from timestamptz, p_to timestamptz)
+returns table (utm_source text, utm_campaign text, utm_content text, visits bigint, unique_visitors bigint, signups bigint)
+language plpgsql security definer set search_path = '' as $$
+begin
+  if coalesce(public.is_disabled(), true) or not coalesce(public.is_admin(), false) then raise exception 'Admin access required'; end if;
+  return query
+    with touches as (select t.utm_source, t.utm_campaign, t.utm_content, count(*) visits, count(distinct t.anon_id) unique_visitors from public.utm_touches t where t.created_at >= p_from and t.created_at < p_to group by 1,2,3),
+    profiles as (select a.utm_source, a.utm_campaign, a.utm_content, count(*) signups from public.profile_attribution a join auth.users u on u.id = a.user_id where u.created_at >= p_from and u.created_at < p_to group by 1,2,3)
+    select coalesce(t.utm_source, p.utm_source), coalesce(t.utm_campaign, p.utm_campaign), coalesce(t.utm_content, p.utm_content), coalesce(t.visits, 0), coalesce(t.unique_visitors, 0), coalesce(p.signups, 0)
+    from touches t full join profiles p on coalesce(t.utm_source, '') = coalesce(p.utm_source, '') and coalesce(t.utm_campaign, '') = coalesce(p.utm_campaign, '') and coalesce(t.utm_content, '') = coalesce(p.utm_content, '');
+end $$;
+revoke all on function public.admin_utm_report(timestamptz,timestamptz) from public, anon, authenticated;
+grant execute on function public.admin_utm_report(timestamptz,timestamptz) to authenticated;
+
+begin;
+
+-- A link keeps its attribution identity when its display label changes.
+create table if not exists public.creator_referral_links (
+  id uuid primary key default gen_random_uuid(),
+  creator_id uuid not null references public.profiles(id) on delete cascade,
+  label text not null check (label = btrim(label) and length(label) between 1 and 70),
+  destination text not null check (destination in ('home', 'explore', 'profile')),
+  utm_source text not null check (utm_source ~ '^[a-z0-9][a-z0-9_-]{0,39}$'),
+  utm_content text not null check (utm_content ~ '^[a-z0-9][a-z0-9_-]{0,39}$'),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists creator_referral_links_owner_created_idx
+  on public.creator_referral_links (creator_id, created_at desc, id desc);
+create index if not exists utm_touches_creator_referral_idx
+  on public.utm_touches (utm_campaign, utm_source, utm_content, utm_medium, created_at, landing_path);
+create index if not exists profile_attribution_creator_referral_idx
+  on public.profile_attribution (utm_campaign, utm_source, utm_content, created_at);
+
+alter table public.creator_referral_links enable row level security;
+revoke all on public.creator_referral_links from public, anon, authenticated;
+
+create or replace function public.creator_referral_create(
+  p_label text, p_destination text, p_source text, p_content text
+) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_owner uuid := auth.uid();
+  v_link public.creator_referral_links%rowtype;
+  v_label text := btrim(coalesce(p_label, ''), chr(9) || chr(10) || chr(11) || chr(12) || chr(13) || ' ');
+  v_source text := lower(btrim(coalesce(p_source, ''), chr(9) || chr(10) || chr(11) || chr(12) || chr(13) || ' '));
+  v_content text := lower(btrim(coalesce(p_content, ''), chr(9) || chr(10) || chr(11) || chr(12) || chr(13) || ' '));
+begin
+  if v_owner is null or coalesce(public.is_disabled(), true) then
+    raise exception 'creator_required' using errcode = '42501';
+  end if;
+  if not exists (select 1 from public.profiles p where p.id = v_owner and p.is_creator and not p.is_disabled) then
+    raise exception 'creator_required' using errcode = '42501';
+  end if;
+  if length(v_label) not between 1 and 70 or v_label ~ '[[:cntrl:]]'
+    or p_destination is null or p_destination not in ('home', 'explore', 'profile')
+    or v_source !~ '^[a-z0-9][a-z0-9_-]{0,39}$'
+    or v_content !~ '^[a-z0-9][a-z0-9_-]{0,39}$' then
+    raise exception 'invalid_referral_link' using errcode = '22023';
+  end if;
+
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(v_owner::text, 11590001));
+  if (select count(*) from public.creator_referral_links l where l.creator_id = v_owner) >= 100 then
+    raise exception 'referral_link_limit' using errcode = '22023';
+  end if;
+
+  insert into public.creator_referral_links (creator_id, label, destination, utm_source, utm_content)
+  values (v_owner, v_label, p_destination, v_source, v_content)
+  returning * into v_link;
+  return pg_catalog.jsonb_build_object(
+    'id', v_link.id, 'label', v_link.label, 'destination', v_link.destination,
+    'source', v_link.utm_source, 'content', v_link.utm_content, 'created_at', v_link.created_at
+  );
+end;
+$$;
+revoke all on function public.creator_referral_create(text, text, text, text) from public, anon, authenticated;
+grant execute on function public.creator_referral_create(text, text, text, text) to authenticated;
+
+create or replace function public.creator_referral_rename(p_id uuid, p_label text)
+returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_owner uuid := auth.uid();
+  v_label text := btrim(coalesce(p_label, ''), chr(9) || chr(10) || chr(11) || chr(12) || chr(13) || ' ');
+  v_link public.creator_referral_links%rowtype;
+begin
+  if v_owner is null or coalesce(public.is_disabled(), true) then
+    raise exception 'creator_required' using errcode = '42501';
+  end if;
+  if not exists (select 1 from public.profiles p where p.id = v_owner and p.is_creator and not p.is_disabled) then
+    raise exception 'creator_required' using errcode = '42501';
+  end if;
+  if length(v_label) not between 1 and 70 or v_label ~ '[[:cntrl:]]' then
+    raise exception 'invalid_referral_label' using errcode = '22023';
+  end if;
+
+  update public.creator_referral_links l set label = v_label
+  where l.id = p_id and l.creator_id = v_owner
+  returning * into v_link;
+  if not found then raise exception 'referral_link_not_found' using errcode = 'P0002'; end if;
+  return pg_catalog.jsonb_build_object(
+    'id', v_link.id, 'label', v_link.label, 'destination', v_link.destination,
+    'source', v_link.utm_source, 'content', v_link.utm_content, 'created_at', v_link.created_at
+  );
+end;
+$$;
+revoke all on function public.creator_referral_rename(uuid, text) from public, anon, authenticated;
+grant execute on function public.creator_referral_rename(uuid, text) to authenticated;
+
+create or replace function public.creator_referral_report(p_days integer)
+returns table (
+  id uuid, label text, destination text, source text, content text, created_at timestamptz,
+  visits integer, unique_visitors integer, signups integer
+)
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_owner uuid := auth.uid();
+  v_from timestamptz := now() - (p_days * interval '1 day');
+begin
+  if v_owner is null or coalesce(public.is_disabled(), true) then
+    raise exception 'creator_required' using errcode = '42501';
+  end if;
+  if not exists (select 1 from public.profiles p where p.id = v_owner and p.is_creator and not p.is_disabled) then
+    raise exception 'creator_required' using errcode = '42501';
+  end if;
+  if p_days is null or p_days not in (7, 30, 90) then
+    raise exception 'invalid_report_window' using errcode = '22023';
+  end if;
+
+  return query
+  select l.id, l.label, l.destination, l.utm_source, l.utm_content, l.created_at,
+    coalesce(t.visits, 0)::integer,
+    coalesce(t.unique_visitors, 0)::integer,
+    coalesce(a.signups, 0)::integer
+  from public.creator_referral_links l
+  left join lateral (
+    select count(*) as visits, count(distinct u.anon_id) as unique_visitors
+    from public.utm_touches u
+    where u.created_at >= greatest(v_from, l.created_at)
+      and u.created_at < now()
+      and u.utm_campaign = 'creator_' || l.id::text
+      and u.utm_source = l.utm_source
+      and u.utm_content = l.utm_content
+      and u.utm_medium = 'creator'
+      and u.landing_path = case l.destination
+        when 'home' then '/'
+        when 'explore' then '/explore'
+        when 'profile' then '/creator/' || l.creator_id::text
+      end
+  ) t on true
+  left join lateral (
+    select count(*) as signups
+    from public.profile_attribution a
+    join auth.users u on u.id = a.user_id
+    where u.created_at >= greatest(v_from, l.created_at)
+      and u.created_at < now()
+      and u.id <> l.creator_id
+      and a.utm_campaign = 'creator_' || l.id::text
+      and a.utm_source = l.utm_source
+      and a.utm_content = l.utm_content
+  ) a on true
+  where l.creator_id = v_owner
+  order by l.created_at desc, l.id desc;
+end;
+$$;
+revoke all on function public.creator_referral_report(integer) from public, anon, authenticated;
+grant execute on function public.creator_referral_report(integer) to authenticated;
+
+commit;

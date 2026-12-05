@@ -81,7 +81,7 @@ describe('Supabase database type baseline', () => {
   // Any other unknown table or RPC still fails the guard below.
   const PENDING_TABLES = new Set(['trip_join_requests'])
   // 20261204_utm_touches.sql is also pending application and type generation.
-  const PENDING_RPCS = new Set(['request_trip_join', 'decide_trip_join', 'record_utm_touch', 'claim_first_touch', 'admin_utm_report'])
+  const PENDING_RPCS = new Set(['request_trip_join', 'decide_trip_join', 'record_utm_touch', 'claim_first_touch', 'admin_utm_report', 'creator_referral_create', 'creator_referral_rename', 'creator_referral_report'])
 
   it('finds the app queries, so the scan cannot pass vacuously', () => {
     expect(queriedTables.has('trips')).toBe(true)

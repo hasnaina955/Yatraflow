@@ -9,7 +9,7 @@ const contracts = read('supabase/tests/creator_claims_contract.test.sql')
 
 describe('Creator claim database contract', () => {
   it('keeps the migration and schema bootstrap aligned', () => {
-    expect(schema.endsWith(migration)).toBe(true)
+    expect(schema).toContain(migration.trim())
   })
 
   it('runs the contract on a local SQL database', async () => {

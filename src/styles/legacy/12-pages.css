@@ -1266,8 +1266,6 @@
    page owns that through a compound on its own class, so the shared Surface
    (18px / 20px) is unchanged for every other page. */
 .prof-page .yf-surface.prof-panel { border-radius: var(--radius-lg); padding: var(--space-10); }
-/* The document clears the header. The phone strip needs its own extra room. */
-
 /* ---------- Profile: the section rail ----------
    The artboard's jump list. It is an anchor list, not a tablist: every section
    is on the page at once. The rows copy the Settings rail's recipe, because
@@ -1447,15 +1445,11 @@
   .prof-link-name, .prof-link-url { min-height: 44px; display: flex; align-items: center; }
 }
 /* ---------- Profile: the phone rail ----------
-   The rail becomes the sticky sideways strip the Settings tab uses. This block
-   must sit AFTER the base `.prof-nav` above: 02-select-and-print.css has an
-   equal-specificity copy, and because that file loads first the base rule's
-   `flex-direction: column` won, so a phone drew a vertical nav card. Written
-   here once, at winning order, with no selector duplicated and no specificity
-   escalation. The top offset clears the floating header and the safe area. */
+   The sideways strip scrolls with the page so it does not cover the form.
+   Keep this block after the desktop rail rule above. */
 @media (max-width: 860px) {
   .prof-nav {
-    z-index: var(--z-raised);
+    position: static;
     flex-direction: row;
     overflow-x: auto;
     overflow-y: hidden;
@@ -1469,7 +1463,6 @@
   .prof-nav-item { flex: none; white-space: nowrap; }
   /* The icon takes 26px of a 390px strip and buys nothing at this size. */
   .prof-nav-item svg { display: none; }
-  .prof-section { scroll-margin-top: var(--space-16); }
 }
 
 /* ---------- Profile: the section accent ----------

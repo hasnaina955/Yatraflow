@@ -2232,8 +2232,8 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
   .prof-grid { grid-template-columns: 200px minmax(0, 1fr); }
   .prof-aside { grid-column: 1 / -1; }
 }
-/* Below 860 the grid is one column. The rail's own phone rules (the sticky
-   sideways strip) live at the end of the Profile region in 12-pages.css: this
+/* Below 860 the grid is one column. The rail's own phone rules (the sideways
+   strip) live at the end of the Profile region in 12-pages.css: this
    file loads first, so an equal-specificity rule here lost to the base
    `.prof-nav { flex-direction: column }` that follows it, and the phone showed a
    vertical card instead of a strip. */

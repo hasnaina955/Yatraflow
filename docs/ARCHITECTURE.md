@@ -214,7 +214,7 @@ No router library. [`App.tsx`](../src/App.tsx) parses `location.hash` into a rou
 | `/profile` | Profile |
 | `/join/:code` | Join-trip flow via short invite code |
 | `/invite/:id` | Join-trip flow (legacy UUID links, still honoured) |
-| `/admin` | Masteradmin console (never linked) |
+| `/admin` | Master admin console (linked from Profile → Account for masteradmins) |
 | `/share/<payload>` | Self-contained snapshot import |
 
 Navigation is a plain `onNavigate(route)` callback that sets `location.hash`. Hash routing means zero server config on any static host.

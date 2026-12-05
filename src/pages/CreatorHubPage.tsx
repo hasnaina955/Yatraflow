@@ -55,6 +55,9 @@ import { Surface } from '../components/page/Surface'
 import { livePublicationCount, pubRowStatus } from '../lib/pubRowStatus'
 import { placeShortName } from '../lib/creatorCopy'
 import { visibleRoutePlaces } from '../lib/publicPlace'
+import { postCaption } from '../lib/postCaption'
+import { currentPublicShareUrl } from '../lib/shareUrl'
+import { nativeCopyText } from '../lib/native'
 import { appLink } from '../lib/appLink'
 import { sliceState, rowsView, pubsPanel, type RowsView } from '../lib/readState'
 
@@ -100,6 +103,53 @@ function useStableNow(): [number, () => void] {
   const [now, setNow] = useState(() => Date.now())
   const refresh = useCallback(() => { setNow(Date.now()) }, [])
   return [now, refresh]
+}
+
+/** Copy the post caption for one live publication.
+ *
+ *  The caption reads the publication row only (see `lib/postCaption.ts`), so no
+ *  private trip data can leave. Clipboard writes fail for reasons outside this
+ *  page's control: permission, an insecure host, an embedded webview. A failure
+ *  is said as one, and the same caption is shown for a manual copy. The button
+ *  never toasts success over a write that did not happen. */
+function CopyCaptionButton({ pub, onFallback, onCopied }: {
+  pub: PublishedItinerary
+  onFallback: (caption: { title: string; text: string }) => void
+  onCopied: () => void
+}) {
+  const [busy, setBusy] = useState(false)
+
+  async function copy() {
+    if (busy) return
+    setBusy(true)
+    // The canonical public guide address. It is tagged `community` because this
+    // text leaves through a post outside the app. The tag is one of lib/shareUrl's
+    // own vocabulary values, never a free-form campaign tag.
+    const text = postCaption(pub, currentPublicShareUrl(pub.id, 'community', pub.title))
+    const copied = await nativeCopyText(text)
+    setBusy(false)
+    if (copied) {
+      onCopied()
+      toast('Post caption copied')
+      return
+    }
+    toast('Could not copy the caption. Copy it from the box below.', 'err')
+    onFallback({ title: pub.title, text })
+  }
+
+  return (
+    <button
+      type="button"
+      className="btn btn-outline btn-sm cr-hub-copy-caption"
+      aria-label={`Copy post caption for ${pub.title}`}
+      aria-busy={busy}
+      title="Copy a post caption for this guide"
+      disabled={busy}
+      onClick={() => { void copy() }}
+    >
+      {busy ? 'Copying…' : 'Copy post caption'}
+    </button>
+  )
 }
 
 /** The hub's sections, as tablist tabs. Each id pairs its tab with the
@@ -640,6 +690,9 @@ export function HubOverview({ followerCount = { kind: 'reading' }, onRetryFollow
   // the table, and no surface has to re-derive "now" for itself. A Retry
   // re-reads the clock: asking again is a new question, asked later.
   const [now, refreshClock] = useStableNow()
+  /** A caption whose clipboard write failed, held so the creator can copy it
+   *  by hand. One at a time: a new caption replaces it. */
+  const [captionFallback, setCaptionFallback] = useState<{ title: string; text: string } | null>(null)
   const handleRetryFunnel = useCallback(() => { refreshClock(); onRetry() }, [refreshClock, onRetry])
   // ONE derivation, read by the trend above, the rows below and the note beside
   // them, so none of the three can disagree about a rate or a window.
@@ -945,13 +998,35 @@ export function HubOverview({ followerCount = { kind: 'reading' }, onRetryFollow
                           <InlineIcon icon={Pencil} size={13} gap={3} />{status.actionLabel}
                         </button>
                         {status.key !== 'unpublished' && (
-                          <button className="btn btn-ghost btn-sm" aria-label={`Unpublish ${p.title}`} onClick={() => { onUnpublish(p) }}>Unpublish</button>
+                          <>
+                            <CopyCaptionButton pub={p} onFallback={setCaptionFallback} onCopied={() => setCaptionFallback(null)} />
+                            <button className="btn btn-ghost btn-sm" aria-label={`Unpublish ${p.title}`} onClick={() => { onUnpublish(p) }}>Unpublish</button>
+                          </>
                         )}
                       </span>
                     </div>
                   )
                 })}
               </div>
+            )}
+            {captionFallback && (
+              <Surface className="cr-hub-caption-fallback">
+                <label className="small" htmlFor="hub-caption-fallback">
+                  Post caption for “{captionFallback.title}”
+                </label>
+                <textarea
+                  id="hub-caption-fallback"
+                  className="textarea"
+                  readOnly
+                  rows={4}
+                  value={captionFallback.text}
+                  autoFocus
+                  onFocus={event => event.currentTarget.select()}
+                />
+                <div className="chip-row">
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setCaptionFallback(null)}>Dismiss</button>
+                </div>
+              </Surface>
             )}
           </section>
           <HubActivity events={activity} salesRead={unlockRead} trafficRead={trafficRead} publicationsView={publishedView}

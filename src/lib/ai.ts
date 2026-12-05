@@ -5,7 +5,7 @@ import type { Trip, ItineraryStop } from '../data/types'
 import {
   getAssumptions, simulateDay, buildJourney, computeTotals, originOf, scheduleRowsById, legCostInr,
   minutesToHM, hmToMinutes, collectWarnings, formatInr, countHotelNights, AIRPORT_CHECKIN_MIN,
-  type LegEstimate,
+  type LegEstimate, type Journey,
 } from './engine'
 import { INTENT_NONE, type CompanionIntent } from './jevTaxonomy'
 
@@ -14,7 +14,16 @@ export interface AiReply {
   assumptions?: string
 }
 
-const DISCLAIMER = 'Estimates use demo coordinates and fixed assumptions. Not live traffic or prices.'
+/** Shown once per answer, in the assumptions line. It never repeats inside the answer text. */
+const DISCLAIMER = 'Times and costs are estimates from fixed assumptions. Road times use measured routes only where the workspace has them. Nothing here is live traffic or prices.'
+
+/** Longest list of places a rain answer prints. The count of the rest follows it. */
+const RAIN_LIST_LIMIT = 5
+/** Risks shown before the answer gives the count of the rest. */
+const RISK_LIST_LIMIT = 4
+const SEVERITY_ORDER = ['high', 'medium', 'low'] as const
+
+const NO_DEPARTURE_TEXT = 'There are no flight/train departure commitments saved on this trip yet. Add one under Overview → Fixed commitments, then run this check again.'
 type AdviceExposure = 'indoor' | 'outdoor' | 'unknown'
 type DepartureCommitment = Trip['fixedCommitments'][number] & { type: 'flight-departure' | 'train-departure' }
 type DepartureCandidate =
@@ -231,14 +240,61 @@ function busiestDay(trip: Trip): { index: number; travelMin: number; stops: numb
   return worst
 }
 
-function cheapestRemovableStop(trip: Trip): { stop: ItineraryStop; saving: number } | null {
+/** The trip's days by itinerary order. A sparse or unsorted array must not change which day is read. */
+function orderedDays(trip: Trip): Trip['days'] {
+  return [...trip.days].sort((a, b) => a.index - b.index)
+}
+
+/**
+ * The day with the largest scheduled load: travel plus time at stops. Travel
+ * breaks a tie. A long visit weighs the same as a long drive, because both
+ * make the day long.
+ */
+function heaviestDay(trip: Trip, legCorrections?: Record<string, LegEstimate>): Journey | null {
+  let heaviest: Journey | null = null
+  for (const day of orderedDays(trip)) {
+    const journey = buildJourney(trip, day, legCorrections, originOf(trip, day.index))
+    const heavier = heaviest === null
+      || journey.totalMinutes > heaviest.totalMinutes
+      || (journey.totalMinutes === heaviest.totalMinutes && journey.driveMinutes > heaviest.driveMinutes)
+    if (heavier) heaviest = journey
+  }
+  return heaviest
+}
+
+/** The other day with the smallest load, as the end of a sentence. Null on a one-day trip. */
+function lightestOtherDay(trip: Trip, heavy: Journey, legCorrections?: Record<string, LegEstimate>): string | null {
+  let lightest: Journey | null = null
+  for (const day of orderedDays(trip)) {
+    if (day.index === heavy.dayIndex) continue
+    const journey = buildJourney(trip, day, legCorrections, originOf(trip, day.index))
+    if (!lightest || journey.totalMinutes < lightest.totalMinutes) lightest = journey
+  }
+  return lightest
+    ? `Day ${lightest.dayIndex + 1}, the lightest day at about ${minutesToHM(lightest.totalMinutes)}`
+    : null
+}
+
+/** The first saved train or flight departure on `dayIndex` or a later day. Such a departure fixes the dates. */
+function departurePinningFrom(trip: Trip, dayIndex: number): { dayIndex: number; title: string } | null {
+  const commitments = trip.fixedCommitments
+    .filter(commitment => commitment.dayIndex >= dayIndex
+      && (commitment.type === 'train-departure' || commitment.type === 'flight-departure'))
+    .map(commitment => ({ dayIndex: commitment.dayIndex, title: commitment.title }))
+  const flights = (trip.flights ?? [])
+    .filter(flight => flight.dayIndex >= dayIndex)
+    .map(flight => ({ dayIndex: flight.dayIndex, title: `Flight from ${flight.fromAirport}` }))
+  return [...commitments, ...flights].sort((a, b) => a.dayIndex - b.dayIndex)[0] ?? null
+}
+
+function cheapestRemovableStop(trip: Trip, legCorrections?: Record<string, LegEstimate>): { stop: ItineraryStop; saving: number } | null {
   let best: { stop: ItineraryStop; saving: number } | null = null
   const perKm = getAssumptions(trip).inrPerKm ?? 8
   for (const day of trip.days) {
     // the same per-stop transport figure the budget counts (#573): the stated
     // cost of the leg INTO the stop when the row holds one, else that leg's
     // per-km estimate
-    const rows = scheduleRowsById(simulateDay(day, trip, originOf(trip, day.index), day.index))
+    const rows = scheduleRowsById(simulateDay(day, trip, originOf(trip, day.index), day.index, legCorrections))
     for (const s of day.stops) {
       if (s.priority === 'must-do' || s.status === 'rejected') continue
       const stated = s.transportCostInrTotal
@@ -282,8 +338,10 @@ export function answerQuestion(
  *  so both routers share one body of trip analysis and can never drift apart.
  *
  *  `legCorrections` is the workspace's measured road snapshot. Every handler that
- *  reads scheduled clocks receives it, so a Jev answer, an offline answer and the
- *  remote context describe the same schedule. */
+ *  reads travel times or costs receives it, so a Jev answer, an offline answer
+ *  and the remote context describe the same schedule. Trip Check calls the same
+ *  five rules through `lib/tripCheck.ts`, so the drawer and this router share
+ *  one body of trip analysis. */
 export function answerForIntent(
   trip: Trip,
   intent: CompanionIntent,
@@ -296,12 +354,12 @@ export function answerForIntent(
     case 'rain': return rainPlan(trip)
     case 'airport': return airportFeasibility(trip, legCorrections)
     case 'youtube': return youtubeDescription(trip)
-    case 'cheaper': return cheaperAlternative(trip)
+    case 'cheaper': return cheaperAlternative(trip, legCorrections)
     case 'family': return familyVersion(trip)
     case 'kids': return removeForKids(trip)
     case 'cost': return costSummary(trip, totals)
-    case 'tiring': return makeLessTiring(trip)
-    case 'risks': return biggestRisks(trip)
+    case 'tiring': return makeLessTiring(trip, legCorrections)
+    case 'risks': return biggestRisks(trip, legCorrections)
     case 'delay': return delayBackup(trip)
     case 'summary': return planSummary(trip, totals)
     case INTENT_NONE: return generalAnswer(trip, totals, question)
@@ -396,24 +454,46 @@ function routeIntent(q: string, has: (...words: string[]) => boolean): Companion
   return INTENT_NONE
 }
 
-function footer(): string {
-  return `\n\nAssumptions: ${DISCLAIMER}`
+/** True when the trip holds at least one stop the schedule will not skip. Exported for Trip Check. */
+export function hasPlannedStops(trip: Trip): boolean {
+  return trip.days.some(day => day.stops.some(stop => stop.status !== 'rejected'))
 }
 
-function makeLessTiring(trip: Trip): AiReply {
-  const busy = busiestDay(trip)
-  const sim = daySim(trip, busy.index)
-  const droppable = sim.activeStops.filter(s => s.priority !== 'must-do')
-  const lines: string[] = []
-  lines.push(`Day ${busy.index + 1} is your heaviest: ~${minutesToHM(busy.travelMin)} of travel across ${sim.activeStops.length} stops, finishing near ${sim.endsAt}.`)
-  if (droppable.length) {
-    const d = droppable[droppable.length - 1]
-    lines.push(`\nTo lighten it:`)
-    lines.push(`1. Move “${d.title}” (${d.locationName}) to another day. Saves its visit + transit time.`)
-    lines.push(`2. Start the day 30–45 min earlier so stops aren't rushed.`)
-    lines.push(`3. Shorten optional photo/shopping halts by 15 min each.`)
+/** First occurrence wins, order kept: two stops that print the same label list once. */
+function dedupe(labels: string[]): string[] {
+  return [...new Set(labels)]
+}
+
+function makeLessTiring(trip: Trip, legCorrections?: Record<string, LegEstimate>): AiReply {
+  if (!hasPlannedStops(trip)) {
+    return { text: 'This plan has no scheduled stops yet. Add stops to the days, then run this check again.', assumptions: DISCLAIMER }
+  }
+  const heavy = heaviestDay(trip, legCorrections)
+  if (!heavy) {
+    return { text: 'This plan has no days yet. Add a day, then run this check again.', assumptions: DISCLAIMER }
+  }
+  const driveMin = heavy.driveMinutes
+  const dwellMin = heavy.totalMinutes - driveMin
+  const lines = [`Day ${heavy.dayIndex + 1} is your heaviest: about ${minutesToHM(heavy.totalMinutes)}, from ${minutesToHM(driveMin)} of driving and ${minutesToHM(dwellMin)} at stops.`]
+  const lightest = lightestOtherDay(trip, heavy, legCorrections) ?? 'another day'
+  const droppable = heavy.points.filter(p => (p.kind === 'visit' || p.kind === 'halt') && !p.stop.auto && p.stop.priority !== 'must-do')
+  const lastDroppable = droppable[droppable.length - 1]
+  if (driveMin >= dwellMin) {
+    lines.push(`Driving is the main load here, so dropping one stop saves little.`)
+    const pin = departurePinningFrom(trip, heavy.dayIndex)
+    if (pin && pin.dayIndex === heavy.dayIndex) {
+      lines.push(`A departure later on this day fixes its clock. Move a stop to ${lightest} instead.`)
+    } else if (pin) {
+      lines.push(`Splitting this drive would shift the later days, and “${pin.title}” on Day ${pin.dayIndex + 1} fixes those dates.`)
+      lines.push(`Move a stop to ${lightest} instead.`)
+    } else {
+      lines.push(`Split the drive: add an overnight halt about halfway, or move a stop to ${lightest}.`)
+    }
+    if (lastDroppable) lines.push(`“${lastDroppable.title}” is marked ${lastDroppable.stop.priority}; moving it off this day trims the day further.`)
+  } else if (lastDroppable) {
+    lines.push(`Time at stops is the main load. “${lastDroppable.title}” is marked ${lastDroppable.stop.priority}; move it to ${lightest} to save its visit and the detour.`)
   } else {
-    lines.push(`Every stop is marked must-do; consider extending the trip by a day instead.`)
+    lines.push(`Time at stops is the main load, and every stop is marked must-do. Shorten one visit or move this day beside a lighter one.`)
   }
   return { text: lines.join('\n'), assumptions: DISCLAIMER }
 }
@@ -422,7 +502,7 @@ function airportFeasibility(trip: Trip, legCorrections?: Record<string, LegEstim
   const dayFacts = buildAdviceFacts(trip, legCorrections)
   const [departure] = buildDepartureAdviceFacts(trip, dayFacts, legCorrections)
   if (!departure) {
-    return { text: `There are no flight/train departure commitments saved on this trip yet. Add one under Overview → Fixed commitments and I'll check reachability with current timings.${footer()}` }
+    return { text: NO_DEPARTURE_TEXT, assumptions: DISCLAIMER }
   }
   const terminal = departure.terminal
   if (departure.status === 'unknown' || !terminal || !departure.time || !departure.departureAt
@@ -431,7 +511,7 @@ function airportFeasibility(trip: Trip, legCorrections?: Record<string, LegEstim
       ? ` The schedule reaches the linked stop at ${terminal.arrival ?? 'an unknown time'} and leaves it at ${terminal.departure ?? 'an unknown time'}.`
       : ''
     return {
-      text: `I can't confirm whether Day ${departure.dayIndex + 1} can reach “${departure.title}” by ${departure.time}.${scheduled} ${departure.reason ?? 'Terminal evidence is incomplete.'}${footer()}`,
+      text: `I can't confirm whether Day ${departure.dayIndex + 1} can reach “${departure.title}” by ${departure.time}.${scheduled} ${departure.reason ?? 'Terminal evidence is incomplete.'}`,
       assumptions: terminal?.transferMinutes !== null && terminal?.transferMinutes !== undefined
         ? `The transfer into the linked stop is estimated at ${terminal.transferMinutes} min from ${terminal.transferFrom ?? 'an unknown origin'}. ${departure.bufferMinutes === null ? 'The terminal buffer is unknown.' : `The airport check-in buffer is ${departure.bufferMinutes} min.`} ${DISCLAIMER}`
         : `Transfer evidence is incomplete. ${DISCLAIMER}`,
@@ -449,32 +529,41 @@ function airportFeasibility(trip: Trip, legCorrections?: Record<string, LegEstim
   }
 }
 
-function cheaperAlternative(trip: Trip): AiReply {
-  const cand = cheapestRemovableStop(trip)
+function cheaperAlternative(trip: Trip, legCorrections?: Record<string, LegEstimate>): AiReply {
+  const totals = computeTotals(trip, legCorrections)
+  const cand = cheapestRemovableStop(trip, legCorrections)
   const A = getAssumptions(trip)
   const lines: string[] = []
-  lines.push(`Current estimated total: ${formatInr(totals_of(trip).totalCostInr)} (${formatInr(totals_of(trip).costPerPersonInr)}/person).`)
+  lines.push(`Current estimated total: ${formatInr(totals.totalCostInr)} (${formatInr(totals.costPerPersonInr)}/person).`)
   lines.push(`\nBiggest levers:`)
-  lines.push(`• Transport is priced at ~₹${A.inrPerKm}/km for ${A.mode}. Shifting some legs to bus/local ferry typically cuts that by half or more.`)
+  if (totals.optionalInr > 0) lines.push(`• Optional expenses total ${formatInr(totals.optionalInr)}. Dropping them is the largest saving you control.`)
   if (cand) lines.push(`• “${cand.stop.title}” is marked ${cand.stop.priority}. Dropping it saves roughly ${formatInr(cand.saving)}.`)
-  lines.push(`• Swap one paid attraction for a free viewpoint/beach stop; Kerala's coastline gives you several.`)
+  if (Number.isFinite(A.inrPerKm) && (A.inrPerKm ?? 0) > 0) lines.push(`• Travel is priced at about ₹${A.inrPerKm}/km for ${A.mode}. Fewer or shorter driving legs lower that share of the total.`)
+  if (lines.length === 2) lines.push(`• No single cut stands out. The total is spread across stays, travel and meals on this plan.`)
   return { text: lines.join('\n'), assumptions: DISCLAIMER }
 }
 
 function rainPlan(trip: Trip): AiReply {
+  if (!hasPlannedStops(trip)) {
+    return { text: 'There are no stops to plan rain options around yet. Add stops to the days, then run this check again.', assumptions: DISCLAIMER }
+  }
   const stops = buildAdviceFacts(trip).flatMap(day => day.stops
     .filter(stop => !stop.auto)
     .map(stop => ({ ...stop, label: `Day ${day.dayIndex + 1}: ${stop.title}` })))
-  const outdoor = stops.filter(stop => stop.exposure === 'outdoor').map(stop => stop.label)
-  const indoor = stops.filter(stop => stop.exposure === 'indoor').map(stop => `${stop.title} (${stop.category})`)
-  const unknown = stops.filter(stop => stop.exposure === 'unknown').map(stop => stop.label)
+  const outdoor = dedupe(stops.filter(stop => stop.exposure === 'outdoor').map(stop => stop.label))
+  const indoor = dedupe(stops.filter(stop => stop.exposure === 'indoor').map(stop => `${stop.title} (${stop.category})`))
+  const unknown = dedupe(stops.filter(stop => stop.exposure === 'unknown').map(stop => stop.label))
   const lines = [`Three rain options:\n`]
   lines.push(`Option A. Shuffle: swap outdoor stops (${outdoor.slice(0, 2).join(', ') || 'none verified'}) with indoor ones later in the trip.`)
   lines.push(`Option B. Indoor day: build the day around museums, spas, cafes & shopping; keep drive time similar.`)
   lines.push(`Option C. Push through: keep the plan but add 30–40 min buffer per outdoor stop for wet roads.`)
   if (outdoor.length) lines.push(`\nWeather-sensitive stops flagged: ${outdoor.join('; ')}.`)
   if (indoor.length) lines.push(`\nVerified indoor stops: ${indoor.join('; ')}.`)
-  if (unknown.length) lines.push(`\nExposure is unknown for: ${unknown.join('; ')}. Check these stops before relying on an indoor alternative.`)
+  if (unknown.length) {
+    const shown = unknown.slice(0, RAIN_LIST_LIMIT)
+    const rest = unknown.length - shown.length
+    lines.push(`\nExposure is unknown for: ${shown.join('; ')}${rest > 0 ? ` (+${rest} more)` : ''}. Check these stops before relying on an indoor alternative.`)
+  }
   return { text: lines.join('\n'), assumptions: `A true weather-sensitive flag is outdoor evidence. A false or missing flag is not indoor evidence. ${DISCLAIMER}` }
 }
 
@@ -524,20 +613,21 @@ function compareRelaxedPacked(trip: Trip): AiReply {
   return { text: lines.join('\n'), assumptions: DISCLAIMER }
 }
 
-function biggestRisks(trip: Trip): AiReply {
-  const warnings = collectWarnings(trip)
-  const high = warnings.filter(w => w.severity === 'high')
-  const med = warnings.filter(w => w.severity === 'medium')
-  const lines: string[] = []
+function biggestRisks(trip: Trip, legCorrections?: Record<string, LegEstimate>): AiReply {
+  const warnings = collectWarnings(trip, legCorrections)
   if (!warnings.length) {
-    lines.push(`No schedule risks detected. The plan has healthy buffers. Watch weather during monsoon months regardless.`)
-  } else {
-    lines.push(`Top risks right now:`)
-    high.concat(med).slice(0, 4).forEach((w, i) => lines.push(`${i + 1}. ${w.title}: ${w.detail} Fix: ${w.fix}`))
-    if (high.length === 0 && med.length < 4) {
-      lines.push(`\nAlso keep an eye on: monsoon-season outdoor stops and single-lane ghat sections on hill routes.`)
-    }
+    return { text: 'No schedule risks detected. The schedule has buffers, and no saved commitment conflicts with the days.', assumptions: DISCLAIMER }
   }
+  const rankOf = (severity: string): number => {
+    const at = (SEVERITY_ORDER as readonly string[]).indexOf(severity)
+    return at < 0 ? SEVERITY_ORDER.length : at
+  }
+  const ranked = [...warnings].sort((a, b) => rankOf(a.severity) - rankOf(b.severity))
+  const shown = ranked.slice(0, RISK_LIST_LIMIT)
+  const lines: string[] = [`Top risks right now:`]
+  shown.forEach((w, i) => lines.push(`${i + 1}. ${w.title}: ${w.detail} Fix: ${w.fix}`))
+  const rest = ranked.length - shown.length
+  if (rest > 0) lines.push(`\nPlus ${rest} more lower-severity note(s).`)
   return { text: lines.join('\n'), assumptions: DISCLAIMER }
 }
 

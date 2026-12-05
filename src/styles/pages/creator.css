@@ -1062,6 +1062,22 @@ p.cr-store-planning {
   cursor: pointer;
   white-space: nowrap;
 }
+/* A failed caption copy leaves the caption here. The creator can copy it by
+   hand instead of retrying a clipboard the browser refused. */
+.cr-hub-caption-fallback {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+  padding: var(--space-5);
+}
+/* The action column is 128px. This label wraps instead of forcing the column
+   wider and shifting every other figure. */
+.cr-hub-copy-caption {
+  white-space: normal;
+  line-height: 1.2;
+  text-align: center;
+  max-width: 100%;
+}
 .cr-hub-events {
   list-style: none;
   margin: var(--space-5) 0 0;

@@ -1,55 +1,61 @@
-// ============ AI travel companion drawer ============
+// ============ Trip Check drawer ============
+// Execute-only: five fixed checks a user can run against this trip. There is no
+// chat, no free text and no provider/network/provenance code in this component —
+// runTripCheck (lib/tripCheck) owns the check and returns either a ready reply
+// or an empty result. The dialog shell, focus trap, Escape close, open trigger
+// and mascot are kept from the old companion drawer.
 import React, { useEffect, useRef, useState } from 'react'
 import { InlineIcon } from './icons'
-import { ClipboardList, X } from 'lucide-react'
+import { AlertTriangle, ClipboardList, X } from 'lucide-react'
 import type { Trip } from '../data/types'
 import type { LegEstimate } from '../lib/engine'
-import { quickPrompts } from '../lib/ai'
-import { askCompanion, type CompanionSource } from '../lib/aiProvider'
+import { runTripCheck, type TripCheckIntent } from '../lib/tripCheck'
 import { scrollBehavior } from '../lib/motion'
 import { Chip } from './ui'
 import { Mascot } from './mascot/Mascot'
-interface Msg {
-  id: number
-  role: 'user' | 'bot'
-  text: string
-  assumptions?: string
-  /** Which brain answered — shown as a badge so the user is never misled. */
-  source?: CompanionSource
+
+/** The only actions this drawer offers. No other shortcuts are added. */
+const CHECKS: ReadonlyArray<{ intent: TripCheckIntent; label: string }> = [
+  { intent: 'risks', label: 'Biggest risks' },
+  { intent: 'rain', label: 'Rain plan' },
+  { intent: 'cheaper', label: 'Make it cheaper' },
+  { intent: 'tiring', label: 'Lighten the heaviest day' },
+  { intent: 'airport', label: 'Check train or flight buffer' },
+]
+
+function labelFor(intent: TripCheckIntent): string {
+  return CHECKS.find(c => c.intent === intent)?.label ?? 'Trip Check'
 }
+
+/** One result at a time: a new check replaces the last one. */
+type CheckState =
+  | { kind: 'idle' }
+  | { kind: 'running'; intent: TripCheckIntent }
+  | { kind: 'empty'; intent: TripCheckIntent }
+  | { kind: 'ready'; intent: TripCheckIntent; text: string; assumptions?: string }
+  | { kind: 'failed'; intent: TripCheckIntent }
 
 export function AiDrawer({ trip, open, onOpen, onClose, legCorrections, fab = true }: {
   trip: Trip
   open: boolean
-  /** The floating launcher. Off on phones (#1064), where "Ask Chakra" sits in
+  /** The floating launcher. Off on phones (#1064), where Trip Check sits in
    *  the universal Add menu and opens this same drawer. */
   fab?: boolean
   onOpen: () => void
   onClose: () => void
-  /** The workspace's measured road snapshot, so advice reads the same schedule
+  /** The workspace's measured road snapshot, so a check reads the same schedule
    *  the timeline shows. Optional: without it the engine's own estimate stands. */
   legCorrections?: Record<string, LegEstimate>
 }) {
-  const [msgs, setMsgs] = useState<Msg[]>([{
-    id: 1, role: 'bot',
-    text: `Hi! I’m Chakra, your YatraFlow companion. I can see “${trip.name}”: ${trip.days.length} days, ${trip.destinations.join(' → ')}. Ask me to lighten a day, check timings against a fixed commitment, find savings or plan for rain.`,
-  }])
-  const msgIdRef = useRef(1)
-  const [input, setInput] = useState('')
-  const [thinking, setThinking] = useState(false)
+  const [state, setState] = useState<CheckState>({ kind: 'idle' })
   const scrollRef = useRef<HTMLDivElement>(null)
   const drawerRef = useRef<HTMLDivElement>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
+  const closeRef = useRef<HTMLButtonElement>(null)
   // The parent hands us a fresh onClose on every render. Reading it through a
-  // ref keeps it out of the effect's deps, so the contract below is armed once
+  // ref keeps it out of the effect's deps, so the dialog contract is armed once
   // per open instead of torn down and re-armed on every parent render — which
-  // used to yank focus back to the composer 300ms after the user tabbed to a
-  // quick-prompt chip (same latest-callback idiom as useReorder in ui.tsx).
+  // used to yank focus back into the panel after the user tabbed to a check.
   const onCloseRef = useRef(onClose)
-  /** handle of the pending simulated reply, so it can be cancelled */
-  const replyTimer = useRef(0)
-  /** aborts an in-flight LLM request when the drawer unmounts */
-  const askAbort = useRef<AbortController | null>(null)
   useEffect(() => { onCloseRef.current = onClose })
 
   // The drawer behaves as a dialog (fixed full-height panel), so it gets the
@@ -58,7 +64,11 @@ export function AiDrawer({ trip, open, onOpen, onClose, legCorrections, fab = tr
   useEffect(() => {
     if (!open) return
     const prev = document.activeElement as HTMLElement | null
-    const focusTimer = window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 300)
+    const focusTimer = window.setTimeout(() => {
+      const root = drawerRef.current
+      const firstCheck = root?.querySelector<HTMLElement>('.ai-quick button:not([disabled])') ?? closeRef.current
+      firstCheck?.focus({ preventScroll: true })
+    }, 300)
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { e.stopPropagation(); onCloseRef.current(); return }
       if (e.key !== 'Tab') return
@@ -86,101 +96,78 @@ export function AiDrawer({ trip, open, onOpen, onClose, legCorrections, fab = tr
     }
   }, [open])
 
-  // Unmount only — closing must NOT cancel an in-flight reply, or the answer
-  // the user asked for is lost; it lands in the transcript to be seen on reopen.
-  useEffect(() => () => {
-    window.clearTimeout(replyTimer.current)
-    askAbort.current?.abort()
-  }, [])
-
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: scrollBehavior() })
-  }, [msgs, thinking, open])
+  }, [state, open])
 
-  function ask(q: string) {
-    if (!q.trim() || thinking) return
-    const userMsgId = ++msgIdRef.current
-    setMsgs(m => [...m, { id: userMsgId, role: 'user', text: q }])
-    setInput('')
-    setThinking(true)
-    // A short minimum-latency so an instant offline answer still feels like an
-    // assistant, not a form post; the LLM path takes as long as it takes.
-    replyTimer.current = window.setTimeout(() => {
-      askAbort.current = new AbortController()
-      askCompanion(trip, q, askAbort.current.signal, legCorrections)
-        .then(reply => {
-          setMsgs(m => [...m, { id: ++msgIdRef.current, role: 'bot', text: reply.text, assumptions: reply.assumptions, source: reply.source }])
-        })
-        .catch(() => {
-          // askCompanion already falls back internally; this only guards an
-          // unexpected rejection so the composer can never stay disabled.
-          setMsgs(m => [...m, { id: ++msgIdRef.current, role: 'bot', text: 'Something went wrong analysing the plan. Try rephrasing that.', source: 'offline' }])
-        })
-        .finally(() => setThinking(false))
-    }, 250)
+  const running = state.kind === 'running'
+
+  /** Run one fixed check. Await also handles a synchronous runTripCheck. */
+  async function run(intent: TripCheckIntent) {
+    if (running) return
+    setState({ kind: 'running', intent })
+    try {
+      const result = await runTripCheck(trip, intent, legCorrections)
+      if (result.status === 'empty') setState({ kind: 'empty', intent })
+      else setState({ kind: 'ready', intent, text: result.reply.text, assumptions: result.reply.assumptions })
+    } catch (err) {
+      // A thrown check is a distinct, retryable failure — never the empty state.
+      console.error('[yatraflow] trip check failed', err)
+      setState({ kind: 'failed', intent })
+    }
   }
 
   return (
     <>
-      {fab && !open && !thinking && (
-        <button className="ai-fab" onClick={onOpen} aria-label="Open Chakra, the AI travel companion"><Mascot pose="mark-face" size={38} /></button>
+      {fab && !open && !running && (
+        <button className="ai-fab" onClick={onOpen} aria-label="Open Trip Check"><Mascot pose="mark-face" size={38} /></button>
       )}
-      <div ref={drawerRef} className={`ai-drawer ${open ? 'open' : ''}`} role="dialog" aria-modal="true" aria-label="Chakra, the AI travel companion">
+      <div ref={drawerRef} className={`ai-drawer ${open ? 'open' : ''}`} role="dialog" aria-modal="true" aria-label="Trip Check">
         <div className="ai-head">
           <span className="ai-head-icon"><Mascot pose="mark-face" size={28} /></span>
           <div>
-            <b>Chakra · Trip companion</b>
-            <div className="ai-head-sub">Grounded in this trip’s data · estimates only</div>
+            <b>Trip Check</b>
+            <div className="ai-head-sub">Grounded in this trip’s plan · estimates only</div>
           </div>
-          <button className="icon-btn" onClick={onClose} aria-label="Close assistant"><X size={16} aria-hidden /></button>
+          <button ref={closeRef} className="icon-btn" onClick={onClose} aria-label="Close Trip Check"><X size={16} aria-hidden /></button>
         </div>
 
         <div className="ai-msgs" ref={scrollRef} role="log" aria-live="polite">
-          {msgs.map(m => (
-            <div key={m.id} className={`ai-bubble ${m.role}`}>
-              {/* Who is speaking is otherwise carried by colour + alignment alone,
-                  which is invisible in a linearised transcript. */}
-              <span className="sr-only">{m.role === 'user' ? 'You: ' : 'Companion: '}</span>
-              {m.text}
-              {m.source && (
-                <span className={`ai-source ${m.source === 'llm' ? 'llm' : m.source === 'jev' ? 'jev' : 'off'}`}>
-                  {m.source === 'llm' ? 'LLM' : m.source === 'jev' ? 'Jev' : 'Offline'}
-                </span>
-              )}
-              {m.assumptions && <div className="ai-assumption"><InlineIcon icon={ClipboardList} size={12} gap={3} />{m.assumptions}</div>}
-            </div>
-          ))}
-          {thinking && (
-            // Phase 2 of the mascot plan. Chakra's thinking pose carries the
-            // three pulsing dots itself, so the bubble holds one animated thing
-            // rather than a mascot beside a second spinner.
+          {state.kind === 'idle' && (
+            <div className="ai-bubble bot">Pick a check below to look over this trip.</div>
+          )}
+          {state.kind === 'running' && (
+            // The thinking pose carries its own pulsing dots, so the panel holds
+            // one animated thing rather than a mascot beside a second spinner.
             <div className="ai-bubble bot ai-bubble-thinking">
-              <span className="sr-only">Companion is thinking…</span>
+              <span className="sr-only">Running {labelFor(state.intent)}…</span>
               <Mascot pose="thinking" size={64} animated />
+            </div>
+          )}
+          {state.kind === 'empty' && (
+            <div className="ai-bubble bot">Add stops to check this trip.</div>
+          )}
+          {state.kind === 'failed' && (
+            <div className="ai-bubble bot" role="alert">
+              <InlineIcon icon={AlertTriangle} size={14} gap={5} />Trip Check could not finish.
+              <button className="link-btn" onClick={() => void run(state.intent)}>Try again</button>
+            </div>
+          )}
+          {state.kind === 'ready' && (
+            <div className="ai-bubble bot">
+              <b>{labelFor(state.intent)}</b><br />{state.text}
+              {state.assumptions && <div className="ai-assumption"><InlineIcon icon={ClipboardList} size={12} gap={3} />{state.assumptions}</div>}
             </div>
           )}
         </div>
 
         <div className="ai-quick">
           <div className="ai-quick-scroll">
-            {quickPrompts().map(p => (
-              <Chip key={p} disabled={thinking} onClick={() => ask(p)}>{p}</Chip>
+            {CHECKS.map(c => (
+              <Chip key={c.intent} disabled={running} onClick={() => void run(c.intent)}>{c.label}</Chip>
             ))}
           </div>
         </div>
-
-        <form className="ai-input-row" onSubmit={e => { e.preventDefault(); ask(input) }}>
-          <input
-            ref={inputRef}
-            className="input"
-            placeholder="Ask about this trip…"
-            aria-label="Ask the travel companion"
-            value={input}
-            disabled={thinking}
-            onChange={e => setInput(e.target.value)}
-          />
-          <button className="btn btn-primary" type="submit" disabled={!input.trim() || thinking}>Send</button>
-        </form>
       </div>
     </>
   )

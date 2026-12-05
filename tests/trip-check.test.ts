@@ -43,7 +43,8 @@ describe('runTripCheck contract', () => {
       id: 'day-empty', index: 0,
       stops: [stop({ id: 'gone', title: 'Gone', status: 'rejected' })],
     }])
-    for (const trip of [emptyTrip, allRejected]) {
+    const onlyAnchor = tripWithDays([{ id: 'day-anchor', index: 0, stops: [stop({ auto: true })] }])
+    for (const trip of [emptyTrip, allRejected, onlyAnchor]) {
       for (const intent of INTENTS) {
         expect(runTripCheck(trip, intent)).toEqual({ status: 'empty' })
       }

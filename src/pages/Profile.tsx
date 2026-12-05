@@ -640,8 +640,7 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
                 <div className="prof-advanced-body">
                   <p className="hint-text prof-hint">
                     Trip Check is the free check-up on your trip. It runs on this device from preset rules and makes
-                    no provider request. The settings below are for the AI companion only. They never change a Trip
-                    Check result.
+                    no provider request. You can save and test optional provider connections below.
                   </p>
                   <AiProviderCard />
 
@@ -665,7 +664,7 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
               <ul className="prof-data-rows">
                 <li className="prof-data-row"><span className="prof-data-rail" aria-hidden="true" /><b>Trips, votes and decisions</b><span>Saved to your account, so they follow you between devices.</span></li>
                 <li className="prof-data-row"><span className="prof-data-rail" aria-hidden="true" /><b>Display preferences</b><span>Stay on this device.</span></li>
-                <li className="prof-data-row"><span className="prof-data-rail" aria-hidden="true" /><b>AI provider settings</b><span>Optional, for the AI companion. Stored on this device and sent only to the provider you enter. Trip Check never uses them.</span></li>
+                <li className="prof-data-row"><span className="prof-data-rail" aria-hidden="true" /><b>AI provider settings</b><span>Optional settings stay on this device. A connection test contacts the provider you enter.</span></li>
                 <li className="prof-data-row"><span className="prof-data-rail" aria-hidden="true" /><b>Costs and timings</b><span>Transparent estimates. Always verify prices before travelling.</span></li>
               </ul>
             </Surface>
@@ -786,10 +785,7 @@ function AiProviderCard() {
         <Chip tone={saved ? 'ok' : 'info'}>{saved ? 'LLM configured' : 'Not configured'}</Chip>
       </div>
       <p className="hint-text prof-hint-top">
-        Optional, and separate from Trip Check. Point the AI companion at any OpenAI-compatible endpoint and it
-        answers with that model, grounded in the trip&apos;s data. Without one it uses the built-in deterministic
-        assistant. Trip Check never calls this endpoint. The key is stored on this device only and is never sent to
-        YatraFlow&apos;s servers.
+        Save an OpenAI-compatible endpoint on this device. The connection test contacts that endpoint with sample text.
       </p>
       <Field label="Endpoint base URL" hint="E.g. https://api.openai.com/v1. Everything before /chat/completions">
         <input
@@ -888,9 +884,7 @@ function JevCard() {
         <Chip tone={saved ? 'ok' : 'info'}>{saved ? 'Jev configured' : 'Not configured'}</Chip>
       </div>
       <p className="hint-text prof-hint-top">
-        Optional, off until you connect it, and independent of the endpoint above. Jev (TypeSafe System One) reads a
-        question and picks which analysis to run for the AI companion. When configured it takes precedence
-        over the endpoint above. Trip Check never calls Jev. The key is stored on this device only.
+        Save an optional Jev endpoint on this device. The connection test asks it to classify one sample question.
       </p>
       <Field label="Endpoint base URL" hint="E.g. https://api.typesafe.ai/v1. Everything before /systemone">
         <input

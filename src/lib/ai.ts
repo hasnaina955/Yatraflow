@@ -296,7 +296,7 @@ function cheapestRemovableStop(trip: Trip, legCorrections?: Record<string, LegEs
     // per-km estimate
     const rows = scheduleRowsById(simulateDay(day, trip, originOf(trip, day.index), day.index, legCorrections))
     for (const s of day.stops) {
-      if (s.priority === 'must-do' || s.status === 'rejected') continue
+      if (s.auto || s.priority === 'must-do' || s.status === 'rejected') continue
       const stated = s.transportCostInrTotal
       const legEstimate = rows.get(s.id)?.legIn?.distanceKm ?? 0
       // rough saving: entry fees for the group + the transport the budget counts
@@ -456,7 +456,7 @@ function routeIntent(q: string, has: (...words: string[]) => boolean): Companion
 
 /** True when the trip holds at least one stop the schedule will not skip. Exported for Trip Check. */
 export function hasPlannedStops(trip: Trip): boolean {
-  return trip.days.some(day => day.stops.some(stop => stop.status !== 'rejected'))
+  return trip.days.some(day => day.stops.some(stop => !stop.auto && stop.status !== 'rejected'))
 }
 
 /** First occurrence wins, order kept: two stops that print the same label list once. */
@@ -479,7 +479,7 @@ function makeLessTiring(trip: Trip, legCorrections?: Record<string, LegEstimate>
   const droppable = heavy.points.filter(p => (p.kind === 'visit' || p.kind === 'halt') && !p.stop.auto && p.stop.priority !== 'must-do')
   const lastDroppable = droppable[droppable.length - 1]
   if (driveMin >= dwellMin) {
-    lines.push(`Driving is the main load here, so dropping one stop saves little.`)
+    lines.push(`Driving is the main load here.`)
     const pin = departurePinningFrom(trip, heavy.dayIndex)
     if (pin && pin.dayIndex === heavy.dayIndex) {
       lines.push(`A departure later on this day fixes its clock. Move a stop to ${lightest} instead.`)
@@ -532,13 +532,11 @@ function airportFeasibility(trip: Trip, legCorrections?: Record<string, LegEstim
 function cheaperAlternative(trip: Trip, legCorrections?: Record<string, LegEstimate>): AiReply {
   const totals = computeTotals(trip, legCorrections)
   const cand = cheapestRemovableStop(trip, legCorrections)
-  const A = getAssumptions(trip)
   const lines: string[] = []
   lines.push(`Current estimated total: ${formatInr(totals.totalCostInr)} (${formatInr(totals.costPerPersonInr)}/person).`)
   lines.push(`\nBiggest levers:`)
-  if (totals.optionalInr > 0) lines.push(`• Optional expenses total ${formatInr(totals.optionalInr)}. Dropping them is the largest saving you control.`)
-  if (cand) lines.push(`• “${cand.stop.title}” is marked ${cand.stop.priority}. Dropping it saves roughly ${formatInr(cand.saving)}.`)
-  if (Number.isFinite(A.inrPerKm) && (A.inrPerKm ?? 0) > 0) lines.push(`• Travel is priced at about ₹${A.inrPerKm}/km for ${A.mode}. Fewer or shorter driving legs lower that share of the total.`)
+  if (totals.optionalInr > 0) lines.push(`• Optional expenses total ${formatInr(totals.optionalInr)}. Review these expenses for possible cuts.`)
+  if (cand) lines.push(`• “${cand.stop.title}” is marked ${cand.stop.priority}. Its entry fees and inbound travel total about ${formatInr(cand.saving)}. Compare the revised route before removing it.`)
   if (lines.length === 2) lines.push(`• No single cut stands out. The total is spread across stays, travel and meals on this plan.`)
   return { text: lines.join('\n'), assumptions: DISCLAIMER }
 }
@@ -616,7 +614,7 @@ function compareRelaxedPacked(trip: Trip): AiReply {
 function biggestRisks(trip: Trip, legCorrections?: Record<string, LegEstimate>): AiReply {
   const warnings = collectWarnings(trip, legCorrections)
   if (!warnings.length) {
-    return { text: 'No schedule risks detected. The schedule has buffers, and no saved commitment conflicts with the days.', assumptions: DISCLAIMER }
+    return { text: 'No schedule risks detected in the current plan.', assumptions: DISCLAIMER }
   }
   const rankOf = (severity: string): number => {
     const at = (SEVERITY_ORDER as readonly string[]).indexOf(severity)
@@ -627,7 +625,7 @@ function biggestRisks(trip: Trip, legCorrections?: Record<string, LegEstimate>):
   const lines: string[] = [`Top risks right now:`]
   shown.forEach((w, i) => lines.push(`${i + 1}. ${w.title}: ${w.detail} Fix: ${w.fix}`))
   const rest = ranked.length - shown.length
-  if (rest > 0) lines.push(`\nPlus ${rest} more lower-severity note(s).`)
+  if (rest > 0) lines.push(`\nPlus ${rest} more warning(s).`)
   return { text: lines.join('\n'), assumptions: DISCLAIMER }
 }
 

@@ -57,6 +57,11 @@ export function AiDrawer({ trip, open, onOpen, onClose, legCorrections, fab = tr
   // used to yank focus back into the panel after the user tabbed to a check.
   const onCloseRef = useRef(onClose)
   useEffect(() => { onCloseRef.current = onClose })
+  // The desktop FAB unmounts while the drawer is open, so the element captured
+  // on open is <body>. Remember a FAB launch and restore focus to the re-mounted
+  // launcher on close; phone launches (no FAB) keep the captured trigger below.
+  const fabRef = useRef<HTMLButtonElement>(null)
+  const openedFromFabRef = useRef(false)
 
   // The drawer behaves as a dialog (fixed full-height panel), so it gets the
   // dialog contract: focus moves in on open, Tab cycles inside, Escape closes,
@@ -80,8 +85,15 @@ export function AiDrawer({ trip, open, onOpen, onClose, legCorrections, fab = tr
       if (!focusables.length) return
       const first = focusables[0]
       const last = focusables[focusables.length - 1]
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+      const active = document.activeElement as HTMLElement | null
+      // Focus can sit outside the dialog — before the initial focus lands, or
+      // when its holder unmounts (e.g. the retry button). Pull it back instead
+      // of letting Tab escape the modal.
+      if (!root.contains(active)) {
+        e.preventDefault()
+        ;(e.shiftKey ? last : first).focus()
+      } else if (e.shiftKey && active === first) { e.preventDefault(); last.focus() }
+      else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus() }
     }
     window.addEventListener('keydown', onKey, true)
     // aria-modal tells assistive tech the rest of the page is inert, so the page
@@ -92,7 +104,9 @@ export function AiDrawer({ trip, open, onOpen, onClose, legCorrections, fab = tr
       window.removeEventListener('keydown', onKey, true)
       window.clearTimeout(focusTimer)
       document.body.style.overflow = prevOverflow
-      if (prev?.isConnected) prev.focus()
+      const restore = (openedFromFabRef.current ? fabRef.current : null) ?? prev
+      if (restore?.isConnected) restore.focus()
+      openedFromFabRef.current = false
     }
   }, [open])
 
@@ -120,7 +134,7 @@ export function AiDrawer({ trip, open, onOpen, onClose, legCorrections, fab = tr
   return (
     <>
       {fab && !open && !running && (
-        <button className="ai-fab" onClick={onOpen} aria-label="Open Trip Check"><Mascot pose="mark-face" size={38} /></button>
+        <button ref={fabRef} className="ai-fab" onClick={() => { openedFromFabRef.current = true; onOpen() }} aria-label="Open Trip Check"><Mascot pose="mark-face" size={38} /></button>
       )}
       <div ref={drawerRef} className={`ai-drawer ${open ? 'open' : ''}`} role="dialog" aria-modal="true" aria-label="Trip Check">
         <div className="ai-head">

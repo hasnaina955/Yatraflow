@@ -12,6 +12,7 @@ import { PillNav } from '../PillNav'
 import { StateBlock } from '../page/StateBlock'
 import { Surface } from '../page/Surface'
 import { nativeCopyText } from '../../lib/native'
+import { CrMeterRow } from './CrMeterRow'
 import {
   buildReferralUrl, checkReferralDraft, checkReferralLabel, creatorReferralLinksApi,
   LABEL_MAX, REFERRAL_TIMEOUT_MS, REFERRAL_WINDOWS, REFERRAL_WINDOW_LABEL, SLUG_MAX,
@@ -30,10 +31,6 @@ const SOURCE_PRESETS = [
 ] as const
 
 const EMPTY_DRAFT: ReferralDraft = { label: '', destination: 'home', source: 'instagram', content: '' }
-
-function unit(n: number, noun: string): string {
-  return n === 1 ? noun : `${noun}s`
-}
 
 function reason(err: unknown): string {
   return err instanceof Error ? err.message : 'The change was not saved.'
@@ -185,6 +182,14 @@ export function CreatorReferralLinks({ creatorId, api = creatorReferralLinksApi 
     try { return buildReferralUrl(row, creatorId) } catch { return null }
   }
 
+  const sortedRows = visible ? [...visible].sort((a, b) =>
+    b.signups - a.signups || b.visits - a.visits || b.createdAt - a.createdAt,
+  ) : []
+  const attributedSignups = sortedRows.reduce((total, row) => total + row.signups, 0)
+  const visits = sortedRows.reduce((total, row) => total + row.visits, 0)
+  const signupLeaders = sortedRows.filter(row => row.signups > 0).slice(0, 5)
+  const topSignups = signupLeaders[0]?.signups ?? 0
+
   let body: ReactNode
   if (reading && visible === null) {
     body = <StateBlock kind="loading" size="compact" title="Loading referral links" />
@@ -204,70 +209,116 @@ export function CreatorReferralLinks({ creatorId, api = creatorReferralLinksApi 
           </button>
         </div>
       )}
+      {visible !== null && (
+        <dl className="cr-referral-summary" aria-label={`${days}-day referral summary`}>
+          <div className="cr-referral-summary__lead">
+            <dt>Attributed signups</dt>
+            <dd>{attributedSignups}</dd>
+          </div>
+          <div>
+            <dt>Visits</dt>
+            <dd>{visits}</dd>
+          </div>
+          <div>
+            <dt>Referral links</dt>
+            <dd>{sortedRows.length}</dd>
+          </div>
+        </dl>
+      )}
       {visible.length === 0 ? (
         <StateBlock kind="empty" size="compact" title="No referral links yet"
-          body="Create your first link above, then put it in a post bio or caption." />
+          body="Create a link below, then add it to a post, bio or video description." />
       ) : (
-        <ul className="cr-own-posts-list">
-          {visible.map(row => {
-            const url = safeUrl(row)
-            const noMetrics = row.visits === 0 && row.uniqueVisitors === 0 && row.signups === 0
-            return (
-              <li className="cr-own-post" key={row.id}>
-                <p className="cr-own-post-head">
-                  <span>{row.label}</span>
-                  <span>{row.source} · {row.content}</span>
-                </p>
-                {noMetrics ? (
-                  <p className="cr-own-post-note">No visits recorded in the last {days} days.</p>
-                ) : (
-                  <p className="cr-own-post-note">
-                    {row.visits} {unit(row.visits, 'visit')} · {row.uniqueVisitors} {unit(row.uniqueVisitors, 'unique browser')} · {row.signups} {unit(row.signups, 'attributed signup')}
-                  </p>
-                )}
-                {editingId === row.id ? (
-                  <form onSubmit={onRename} className="cr-own-post">
-                    <Field label="New label" error={renameError ?? undefined}>
-                      <input className="input" value={renameLabel} maxLength={LABEL_MAX}
-                        onChange={event => { setRenameLabel(event.target.value); setRenameError(null) }} disabled={renaming} />
-                    </Field>
-                    <div className="cr-own-post-actions">
-                      <button type="submit" className="btn btn-primary btn-sm" disabled={renaming}>{renaming ? 'Saving…' : 'Save label'}</button>
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={cancelRename} disabled={renaming}>Cancel</button>
-                    </div>
-                  </form>
-                ) : (
-                  <div className="cr-own-post-actions">
-                    {url && (
-                      <button type="button" className="btn btn-outline btn-sm" onClick={() => { void onCopy(row.id, url) }}>
-                        {copiedId === row.id ? 'Copied' : 'Copy link'}
-                      </button>
-                    )}
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => startRename(row)}>
-                      <InlineIcon icon={Pencil} size={13} gap={5} />Rename
-                    </button>
-                  </div>
-                )}
-                {!url && <p className="cr-own-post-note">This link cannot be built. Create a new one.</p>}
-                {copyFailedId === row.id && url && (
-                  <Field label="Select and copy this link">
-                    <input className="input" readOnly value={url}
-                      ref={fallbackInput}
-                      onFocus={event => event.currentTarget.select()} />
-                  </Field>
-                )}
-              </li>
-            )
-          })}
-        </ul>
+        <>
+          {signupLeaders.length > 0 && (
+            <section className="cr-referral-ranking" aria-labelledby="cr-referral-ranking-title">
+              <CrSectionHead title="Signups by link" id="cr-referral-ranking-title" as="h3"
+                note={`Top ${signupLeaders.length} link${signupLeaders.length === 1 ? '' : 's'} · ${days} days`} />
+              <div className="cr-referral-ranking__rows">
+                {signupLeaders.map(row => (
+                  <CrMeterRow key={row.id}
+                    label={<span className="cr-referral-ranking__label">{row.label}<small>{row.source} · {row.content}</small></span>}
+                    value={row.signups}
+                    pct={row.signups / topSignups * 100}
+                    tone="lagoon-deep" />
+                ))}
+              </div>
+            </section>
+          )}
+
+          <section className="cr-referral-performance" aria-labelledby="cr-referral-performance-title">
+            <CrSectionHead title="Link performance" id="cr-referral-performance-title" as="h3"
+              note={`Counts for the last ${days} days`} />
+            <div className="cr-referral-table-wrap">
+              <table className="cr-referral-table">
+                <thead><tr>
+                  <th scope="col">Link</th>
+                  <th scope="col">Visits</th>
+                  <th scope="col">Unique browsers</th>
+                  <th scope="col">Signups</th>
+                  <th scope="col">Actions</th>
+                </tr></thead>
+                <tbody>
+                  {sortedRows.map(row => {
+                    const url = safeUrl(row)
+                    return (
+                      <tr key={row.id}>
+                        <th scope="row" data-label="Link">
+                          <span className="cr-referral-table__name">{row.label}</span>
+                          <span className="cr-referral-table__tags">{row.source} · {row.content}</span>
+                        </th>
+                        <td data-label="Visits">{row.visits}</td>
+                        <td data-label="Unique browsers">{row.uniqueVisitors}</td>
+                        <td data-label="Signups">{row.signups}</td>
+                        <td data-label="Actions">
+                          {editingId === row.id ? (
+                            <form onSubmit={onRename} className="cr-referral-rename">
+                              <Field label="New label" error={renameError ?? undefined}>
+                                <input className="input" value={renameLabel} maxLength={LABEL_MAX}
+                                  onChange={event => { setRenameLabel(event.target.value); setRenameError(null) }} disabled={renaming} />
+                              </Field>
+                              <div className="cr-own-post-actions">
+                                <button type="submit" className="btn btn-primary btn-sm" disabled={renaming}>{renaming ? 'Saving…' : 'Save label'}</button>
+                                <button type="button" className="btn btn-ghost btn-sm" onClick={cancelRename} disabled={renaming}>Cancel</button>
+                              </div>
+                            </form>
+                          ) : (
+                            <div className="cr-own-post-actions">
+                              {url && (
+                                <button type="button" className="btn btn-outline btn-sm" onClick={() => { void onCopy(row.id, url) }}>
+                                  {copiedId === row.id ? 'Copied' : 'Copy link'}
+                                </button>
+                              )}
+                              <button type="button" className="btn btn-ghost btn-sm" onClick={() => startRename(row)}>
+                                <InlineIcon icon={Pencil} size={13} gap={5} />Rename
+                              </button>
+                            </div>
+                          )}
+                          {!url && <p className="cr-own-post-note">This link cannot be built. Create a new one.</p>}
+                          {copyFailedId === row.id && url && (
+                            <Field label="Select and copy link">
+                              <input className="input" readOnly value={url}
+                                ref={fallbackInput}
+                                onFocus={event => event.currentTarget.select()} />
+                            </Field>
+                          )}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </>
       )}
     </>
   }
 
   return (
     <Surface className="cr-card cr-hub-referrals">
-      <CrSectionHead title="Referral links" id="cr-ref-head" as="h2"
-        note="Tracked links you can put on a post."
+      <CrSectionHead title="Referral analytics" id="cr-ref-head" as="h2"
+        note="Visits and signups from your tracked links."
         actions={
           <PillNav className="filter-pillbar hub-pills-quiet" role="group" aria-label="Referral report window" activeKey={String(days)}>
             {REFERRAL_WINDOWS.map(value => (
@@ -277,10 +328,14 @@ export function CreatorReferralLinks({ creatorId, api = creatorReferralLinksApi 
             ))}
           </PillNav>
         } />
-      <p className="hint-text">You can change a label at any time. Use a new link for a different platform, placement or destination.</p>
+      <div className="cr-referral-report">{body}</div>
+      <p className="hint-text cr-referral-attribution-note">A signup goes to the first tracked link in that browser.</p>
 
-      <form onSubmit={onCreate} className="cr-own-posts-add">
-        <h3>New referral link</h3>
+      <details className="cr-referral-create" open={visible !== null && visible.length === 0}>
+        <summary>Create a referral link</summary>
+        <p className="hint-text">Rename a link at any time. Create a new one for a different platform, placement or destination.</p>
+        <form onSubmit={onCreate} className="cr-own-posts-add">
+        <h3>Link details</h3>
         <Field label="Label" hint="A name you will recognise later.">
           <input className="input" value={draft.label} maxLength={LABEL_MAX}
             onChange={event => { setDraft(current => ({ ...current, label: event.target.value })); setFormError(null) }} />
@@ -318,10 +373,8 @@ export function CreatorReferralLinks({ creatorId, api = creatorReferralLinksApi 
         </Field>
         {formError && <p role="alert" className="hub-note is-failure">{formError}</p>}
         <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>{saving ? 'Saving…' : 'Create link'}</button>
-      </form>
-
-      <div className="cr-own-posts">{body}</div>
-      <p className="hint-text">A signup is credited to the first tracked visit in that browser.</p>
+        </form>
+      </details>
     </Surface>
   )
 }

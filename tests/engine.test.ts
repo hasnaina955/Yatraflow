@@ -837,14 +837,14 @@ describe('#573 — one reconciliation of the two money channels', () => {
     expect(t.byCategory['transport']).toBe(sim.legs[0].distanceKm * (A.inrPerKm ?? 8))
   })
 
-  it('the AI saving line reads the same figure the budget counts', () => {
+  it('Trip Check reads the same stop cost the budget counts', () => {
     const statedReply = answerForIntent(moneyTrip({ stated: 900 }), 'cheaper', 'how do we spend less?')
-    expect(statedReply.text).toContain('saves roughly ₹900')
+    expect(statedReply.text).toContain('inbound travel total about ₹900')
     const trip = moneyTrip({})
     const A = getAssumptions(trip)
     const sim = simulateDay(trip.days[0], trip, trip.startLocationCoords!, 0)
     const estimate = Math.round(sim.legs[0].distanceKm * (A.inrPerKm ?? 8)).toLocaleString('en-IN')
     const estimateReply = answerForIntent(trip, 'cheaper', 'how do we spend less?')
-    expect(estimateReply.text).toContain(`saves roughly ₹${estimate}`)
+    expect(estimateReply.text).toContain(`inbound travel total about ₹${estimate}`)
   })
 })

@@ -67,7 +67,12 @@ export function AiDrawer({ trip, open, onOpen, onClose, legCorrections, fab = tr
   // dialog contract: focus moves in on open, Tab cycles inside, Escape closes,
   // and focus returns to whatever triggered it (UI audit finding).
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      if (openedFromFabRef.current) fabRef.current?.focus()
+      openedFromFabRef.current = false
+      return
+    }
+    const openedFromFab = openedFromFabRef.current
     const prev = document.activeElement as HTMLElement | null
     const focusTimer = window.setTimeout(() => {
       const root = drawerRef.current
@@ -104,9 +109,7 @@ export function AiDrawer({ trip, open, onOpen, onClose, legCorrections, fab = tr
       window.removeEventListener('keydown', onKey, true)
       window.clearTimeout(focusTimer)
       document.body.style.overflow = prevOverflow
-      const restore = (openedFromFabRef.current ? fabRef.current : null) ?? prev
-      if (restore?.isConnected) restore.focus()
-      openedFromFabRef.current = false
+      if (!openedFromFab && prev?.isConnected) prev.focus()
     }
   }, [open])
 

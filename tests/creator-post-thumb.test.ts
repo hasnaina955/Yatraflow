@@ -1,5 +1,11 @@
+import { readFileSync } from 'node:fs'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { postThumbnailUrl, youtubeThumbUrl, youtubeVideoId } from '../src/lib/creatorPostThumb'
+import { StorePosts } from '../src/components/creator/StorePosts'
+import type { PublishedItinerary } from '../src/data/types'
+import type { CreatorPost } from '../src/lib/creatorPosts'
+import { instagramEmbedUrl, postThumbnailUrl, youtubeThumbUrl, youtubeVideoId } from '../src/lib/creatorPostThumb'
 
 const ID = 'dQw4w9WgXcQ'
 const THUMB = 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg'
@@ -107,5 +113,111 @@ describe('youtubeThumbUrl', () => {
   it('returns null for Instagram and Threads', () => {
     expect(youtubeThumbUrl('https://www.instagram.com/p/Cabcdef1234/')).toBeNull()
     expect(youtubeThumbUrl('https://www.threads.net/@creator/post/Cabcdef1234')).toBeNull()
+  })
+})
+
+describe('instagramEmbedUrl', () => {
+  const embed = 'https://www.instagram.com/p/Cabcdef1234/embed/'
+
+  it('builds the canonical embed for a post link', () => {
+    expect(instagramEmbedUrl('https://www.instagram.com/p/Cabcdef1234/')).toBe(embed)
+    expect(instagramEmbedUrl('https://instagram.com/p/Cabcdef1234')).toBe(embed)
+  })
+
+  it('builds the same embed for a reel and a legacy TV link', () => {
+    expect(instagramEmbedUrl('https://www.instagram.com/reel/Cabcdef1234/')).toBe('https://www.instagram.com/reel/Cabcdef1234/embed/')
+    expect(instagramEmbedUrl('https://www.instagram.com/tv/Cabcdef1234/')).toBe('https://www.instagram.com/tv/Cabcdef1234/embed/')
+  })
+
+  it('drops tracking queries and fragments from the frame source', () => {
+    expect(instagramEmbedUrl('https://www.instagram.com/p/Cabcdef1234/?utm_source=copy&igsh=abc#frag')).toBe(embed)
+  })
+
+  it('keeps profile links, shortcuts and non-post pages as external links only', () => {
+    for (const url of [
+      'https://www.instagram.com/asha.travels/',
+      'https://www.instagram.com/asha.travels',
+      'https://www.instagram.com/explore/tags/kerala/',
+      'https://www.instagram.com/stories/asha.travels/123/',
+      'https://www.instagram.com/reels/Cabcdef1234/',
+      'https://www.instagram.com/p/Cabcdef1234/embed/',
+    ]) expect(instagramEmbedUrl(url)).toBeNull()
+  })
+
+  it('refuses http, lookalike hosts, user info and a non-default port', () => {
+    for (const url of [
+      'http://www.instagram.com/p/Cabcdef1234/',
+      'https://instagram.com.evil.com/p/Cabcdef1234/',
+      'https://instagram.com@evil.com/p/Cabcdef1234/',
+      'https://www.instagram.com:8443/p/Cabcdef1234/',
+      'https://evil.com/www.instagram.com/p/Cabcdef1234/',
+    ]) expect(instagramEmbedUrl(url)).toBeNull()
+    // The URL parser drops an explicit default port, so :443 is the same origin.
+    expect(instagramEmbedUrl('https://www.instagram.com:443/p/Cabcdef1234/')).toBe(embed)
+  })
+
+  it('refuses an empty or malformed shortcode', () => {
+    expect(instagramEmbedUrl('https://www.instagram.com/p/')).toBeNull()
+    expect(instagramEmbedUrl(`https://www.instagram.com/p/${'a'.repeat(65)}/`)).toBeNull()
+    expect(instagramEmbedUrl('https://www.instagram.com/p/Cabc/def/')).toBeNull()
+    expect(instagramEmbedUrl('not a url')).toBeNull()
+  })
+
+  it('never frames a Threads or YouTube link', () => {
+    expect(instagramEmbedUrl('https://www.threads.net/@creator/post/Cabcdef1234')).toBeNull()
+    expect(instagramEmbedUrl(`https://youtu.be/${ID}`)).toBeNull()
+  })
+})
+
+describe('StorePosts first paint', () => {
+  const pub: PublishedItinerary = {
+    id: 'pub_creator1', creatorId: 'creator', tripId: 'trip', title: 'Kerala Backwaters', tagline: '',
+    routeSummary: [], durationDays: 4, estimatedBudgetPerPersonInr: 0, travelStyle: 'balanced',
+    travelTips: [], warningsAndAssumptions: [], freeDayIndexes: [0], publishedAt: 1, views: 0, copies: 0,
+  }
+  const post: CreatorPost = {
+    id: '17110000-0000-4000-8000-0000000000b1', creator: 'creator', url: 'https://www.instagram.com/p/Cabcdef1234/',
+    kind: 'instagram', pubId: pub.id, dayIndex: 1, caption: 'Backwater morning', createdAt: 1,
+  }
+  const render = (posts: CreatorPost[]) => renderToStaticMarkup(createElement(StorePosts, {
+    creatorName: 'Asha', posts: { kind: 'ready', value: posts }, pubs: [pub], isOwner: false, retry: () => {},
+  }))
+
+  it('serves the direct post and route links, a standard button, and no frame before a click', () => {
+    const html = render([post])
+    expect(html).toContain('href="https://www.instagram.com/p/Cabcdef1234/"')
+    expect(html).toContain('href="/trip/kerala-backwaters-pub_creator1"')
+    expect(html).toContain('<button type="button"')
+    expect(html).toContain('aria-expanded="false"')
+    expect(html).toContain('Show Instagram post')
+    expect(html).not.toContain('<iframe')
+  })
+
+  it('keeps an unsupported profile link external, with no button and no frame', () => {
+    const html = render([{ ...post, url: 'https://www.instagram.com/asha.travels/' }])
+    expect(html).toContain('href="https://www.instagram.com/asha.travels/"')
+    expect(html).not.toContain('<button')
+    expect(html).not.toContain('<iframe')
+  })
+})
+
+describe('the Instagram frame boundary', () => {
+  const source = readFileSync(new URL('../src/components/creator/StorePosts.tsx', import.meta.url), 'utf8')
+
+  it('frames the cross-origin Instagram origin with its own sandbox, not the raw post URL', () => {
+    const embed = instagramEmbedUrl('https://www.instagram.com/p/Cabcdef1234/?utm_source=copy#frag')
+    expect(embed).not.toBeNull()
+    expect(new URL(embed as string).origin).toBe('https://www.instagram.com')
+    expect(embed).not.toContain('utm_source')
+    expect(embed).not.toContain('#')
+  })
+
+  it('grants the frame scripts inside its own origin but no parent navigation or injection', () => {
+    // allow-same-origin is safe here only because the frame is cross-origin:
+    // instagram.com cannot read or script the parent document. The sandbox
+    // string stays exact, and no script or inline document enters our page.
+    expect(source).toContain('sandbox="allow-scripts allow-same-origin"')
+    expect(source).not.toMatch(/allow-top-navigation|allow-popups|allow-modals|allow-forms|allow-downloads/)
+    expect(source).not.toMatch(/<script|srcDoc|dangerouslySetInnerHTML/)
   })
 })

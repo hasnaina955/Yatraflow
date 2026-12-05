@@ -34,6 +34,13 @@ describe('web security headers (vercel.json)', () => {
     expect(headerMap.get('permissions-policy')).toContain('microphone=()')
   })
 
+  it('names only the Instagram embed origin as a frame source', () => {
+    const csp = headerMap.get('content-security-policy-report-only') ?? ''
+    const frame = csp.split(';').map(rule => rule.trim()).find(rule => rule.startsWith('frame-src '))
+    expect(frame).toBe('frame-src blob: https://www.instagram.com')
+    expect(csp).toContain("frame-ancestors 'none'")
+  })
+
   it('runs a report-only CSP — measurement mode, not the wall', () => {
     // Report-only is deliberate: a map app with six third-party origins cannot
     // ship an enforced CSP blind without risking a self-DoS, so this measures

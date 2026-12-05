@@ -5,7 +5,7 @@
 // same posture: https only, allowlisted hosts, exact id. Instagram and Threads
 // have no public thumbnail without an API key, so both return null.
 //
-// Nothing here fetches a page. The caller builds an <img> source only.
+// Nothing here fetches a page. The caller builds an <img> or iframe source only.
 
 const VIDEO_ID_RE = /^[A-Za-z0-9_-]{11}$/
 const YOUTUBE_HOSTS: ReadonlySet<string> = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be'])
@@ -13,6 +13,9 @@ const SHORT_HOST = 'youtu.be'
 const PATH_KINDS: ReadonlySet<string> = new Set(['shorts', 'embed', 'live'])
 const THUMB_BASE = 'https://i.ytimg.com/vi/'
 const THUMB_NAME = '/hqdefault.jpg'
+const INSTAGRAM_HOSTS: ReadonlySet<string> = new Set(['instagram.com', 'www.instagram.com'])
+const INSTAGRAM_POST_RE = /^\/(p|reel|tv)\/([A-Za-z0-9_-]{1,64})\/?$/
+const INSTAGRAM_EMBED_BASE = 'https://www.instagram.com/'
 
 export function postThumbnailUrl(post: { kind: string; url: string }, failedUrl: string | null = null): string | null {
   return post.kind === 'youtube' && post.url !== failedUrl ? youtubeThumbUrl(post.url) : null
@@ -56,4 +59,24 @@ export function youtubeVideoId(url: string): string | null {
 export function youtubeThumbUrl(url: string): string | null {
   const id = youtubeVideoId(url)
   return id === null ? null : `${THUMB_BASE}${id}${THUMB_NAME}`
+}
+
+/**
+ * The embed URL of a public Instagram post, reel or legacy TV link, or null.
+ * Only the canonical path is used: tracking queries and fragments never reach
+ * the iframe, and the visitor's URL is never passed through as the iframe src.
+ */
+export function instagramEmbedUrl(url: string): string | null {
+  if (typeof url !== 'string') return null
+  let parsed: URL
+  try {
+    parsed = new URL(url)
+  } catch {
+    return null
+  }
+  if (parsed.protocol !== 'https:' || parsed.port !== '') return null
+  if (parsed.username !== '' || parsed.password !== '') return null
+  if (!INSTAGRAM_HOSTS.has(parsed.hostname)) return null
+  const match = INSTAGRAM_POST_RE.exec(parsed.pathname)
+  return match ? `${INSTAGRAM_EMBED_BASE}${match[1]}/${match[2]}/embed/` : null
 }

@@ -2148,7 +2148,7 @@ p.cr-store-planning {
   overflow: visible;
   border-radius: var(--radius-md);
 }
-.cr-referral-choice > [data-pill-key] {
+.cr-referral-choice > button {
   min-width: 0;
   max-width: 100%;
   white-space: normal;

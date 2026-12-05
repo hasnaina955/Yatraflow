@@ -349,10 +349,9 @@ export function CreatorReferralLinks({ creatorId, api = creatorReferralLinksApi 
         <div className="form-row cr-referral-choice-row">
           <fieldset className="cr-referral-choice-field">
             <legend className="label">Destination</legend>
-            <PillNav className="filter-pillbar cr-referral-choice" role="group" aria-label="Destination"
-              activeKey={draft.destination}>
+            <div className="cr-referral-choice">
               {DESTINATION_PRESETS.map(preset => (
-                <button key={preset.value} type="button" data-pill-key={preset.value}
+                <button key={preset.value} type="button"
                   className={`clickable-chip chip${draft.destination === preset.value ? ' on-teal' : ''}`}
                   aria-pressed={draft.destination === preset.value}
                   onClick={() => {
@@ -360,14 +359,13 @@ export function CreatorReferralLinks({ creatorId, api = creatorReferralLinksApi 
                     setFormError(null)
                   }}>{preset.label}</button>
               ))}
-            </PillNav>
+            </div>
           </fieldset>
           <fieldset className="cr-referral-choice-field">
             <legend className="label">Source</legend>
-            <PillNav className="filter-pillbar cr-referral-choice" role="group" aria-label="Source"
-              activeKey={sourcePreset}>
+            <div className="cr-referral-choice">
               {SOURCE_PRESETS.map(preset => (
-                <button key={preset.value} type="button" data-pill-key={preset.value}
+                <button key={preset.value} type="button"
                   className={`clickable-chip chip${sourcePreset === preset.value ? ' on-teal' : ''}`}
                   aria-pressed={sourcePreset === preset.value}
                   onClick={() => {
@@ -376,7 +374,7 @@ export function CreatorReferralLinks({ creatorId, api = creatorReferralLinksApi 
                     setFormError(null)
                   }}>{preset.label}</button>
               ))}
-            </PillNav>
+            </div>
           </fieldset>
         </div>
         {sourcePreset === 'other' && (

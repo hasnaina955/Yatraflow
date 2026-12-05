@@ -126,6 +126,8 @@ describe('instagramEmbedUrl', () => {
 
   it('builds the same embed for a reel and a legacy TV link', () => {
     expect(instagramEmbedUrl('https://www.instagram.com/reel/Cabcdef1234/')).toBe('https://www.instagram.com/reel/Cabcdef1234/embed/')
+    expect(instagramEmbedUrl('https://www.instagram.com/reels/Cabcdef1234/')).toBe('https://www.instagram.com/reel/Cabcdef1234/embed/')
+    expect(instagramEmbedUrl('https://www.instagram.com/asha.travels/reel/Cabcdef1234/')).toBe('https://www.instagram.com/reel/Cabcdef1234/embed/')
     expect(instagramEmbedUrl('https://www.instagram.com/tv/Cabcdef1234/')).toBe('https://www.instagram.com/tv/Cabcdef1234/embed/')
   })
 
@@ -139,7 +141,7 @@ describe('instagramEmbedUrl', () => {
       'https://www.instagram.com/asha.travels',
       'https://www.instagram.com/explore/tags/kerala/',
       'https://www.instagram.com/stories/asha.travels/123/',
-      'https://www.instagram.com/reels/Cabcdef1234/',
+      'https://www.instagram.com/share/reel/BAOpaque1/',
       'https://www.instagram.com/p/Cabcdef1234/embed/',
     ]) expect(instagramEmbedUrl(url)).toBeNull()
   })

@@ -15,6 +15,7 @@ const THUMB_BASE = 'https://i.ytimg.com/vi/'
 const THUMB_NAME = '/hqdefault.jpg'
 const INSTAGRAM_HOSTS: ReadonlySet<string> = new Set(['instagram.com', 'www.instagram.com'])
 const INSTAGRAM_POST_RE = /^\/(p|reel|tv)\/([A-Za-z0-9_-]{1,64})\/?$/
+const INSTAGRAM_REEL_ALIAS_RE = /^\/(?:reels|(?!share\/)[A-Za-z0-9_.]{1,30}\/reels?)\/([A-Za-z0-9_-]{1,64})\/?$/
 const INSTAGRAM_EMBED_BASE = 'https://www.instagram.com/'
 
 export function postThumbnailUrl(post: { kind: string; url: string }, failedUrl: string | null = null): string | null {
@@ -78,5 +79,7 @@ export function instagramEmbedUrl(url: string): string | null {
   if (parsed.username !== '' || parsed.password !== '') return null
   if (!INSTAGRAM_HOSTS.has(parsed.hostname)) return null
   const match = INSTAGRAM_POST_RE.exec(parsed.pathname)
-  return match ? `${INSTAGRAM_EMBED_BASE}${match[1]}/${match[2]}/embed/` : null
+  if (match) return `${INSTAGRAM_EMBED_BASE}${match[1]}/${match[2]}/embed/`
+  const reel = INSTAGRAM_REEL_ALIAS_RE.exec(parsed.pathname)
+  return reel ? `${INSTAGRAM_EMBED_BASE}reel/${reel[1]}/embed/` : null
 }

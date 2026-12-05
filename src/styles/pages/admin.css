@@ -277,3 +277,22 @@
   .adm-list-toolbar .adm-list-count { flex-basis: 100%; }
   .adm-user-link { min-block-size: 40px; }
 }
+
+/* ===== #1160: Campaign attribution report ===== */
+/* The window control shares the section head with the title. It keeps its own
+   line when the card is narrow, and it never becomes a native select. */
+.adm-campaign .adm-section-head { align-items: flex-start; }
+.adm-campaign .adm-campaign-window { flex: 0 0 auto; max-width: 100%; }
+.adm-campaign-intro { max-width: 72ch; margin: 0 0 var(--space-5); }
+.adm-campaign-table { width: 100%; }
+/* Counts are grouped and set on tabular figures so the columns line up. */
+.adm-campaign-table .num { font-variant-numeric: tabular-nums; }
+.adm-campaign-name { display: block; font-weight: 700; overflow-wrap: anywhere; }
+.adm-campaign-sub { display: block; }
+.adm-campaign-count { margin-block-start: var(--space-4); }
+.adm-campaign-footer { margin-block-start: var(--space-5); }
+
+@media (max-width: 760px) {
+  .adm-campaign .adm-section-head { gap: var(--space-3); }
+  .adm-campaign-intro { margin-block-end: var(--space-4); }
+}

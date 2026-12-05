@@ -30,6 +30,12 @@ const SOURCE_PRESETS = [
   { value: 'other', label: 'Other' },
 ] as const
 
+const DESTINATION_PRESETS = [
+  { value: 'home', label: 'YatraFlow home' },
+  { value: 'explore', label: 'Explore' },
+  { value: 'profile', label: 'My creator page' },
+] as const
+
 const EMPTY_DRAFT: ReferralDraft = { label: '', destination: 'home', source: 'instagram', content: '' }
 
 function reason(err: unknown): string {
@@ -340,26 +346,38 @@ export function CreatorReferralLinks({ creatorId, api = creatorReferralLinksApi 
           <input className="input" value={draft.label} maxLength={LABEL_MAX}
             onChange={event => { setDraft(current => ({ ...current, label: event.target.value })); setFormError(null) }} />
         </Field>
-        <div className="form-row">
-          <Field label="Destination">
-            <select className="input" value={draft.destination}
-              onChange={event => { setDraft(current => ({ ...current, destination: event.target.value })); setFormError(null) }}>
-              <option value="home">YatraFlow home</option>
-              <option value="explore">Explore</option>
-              <option value="profile">My creator page</option>
-            </select>
-          </Field>
-          <Field label="Source">
-            <select className="input" value={sourcePreset}
-              onChange={event => {
-                const value = event.target.value
-                setSourcePreset(value)
-                setDraft(current => ({ ...current, source: value === 'other' ? '' : value }))
-                setFormError(null)
-              }}>
-              {SOURCE_PRESETS.map(preset => <option key={preset.value} value={preset.value}>{preset.label}</option>)}
-            </select>
-          </Field>
+        <div className="form-row cr-referral-choice-row">
+          <fieldset className="cr-referral-choice-field">
+            <legend className="label">Destination</legend>
+            <PillNav className="filter-pillbar cr-referral-choice" role="group" aria-label="Destination"
+              activeKey={draft.destination}>
+              {DESTINATION_PRESETS.map(preset => (
+                <button key={preset.value} type="button" data-pill-key={preset.value}
+                  className={`clickable-chip chip${draft.destination === preset.value ? ' on-teal' : ''}`}
+                  aria-pressed={draft.destination === preset.value}
+                  onClick={() => {
+                    setDraft(current => ({ ...current, destination: preset.value }))
+                    setFormError(null)
+                  }}>{preset.label}</button>
+              ))}
+            </PillNav>
+          </fieldset>
+          <fieldset className="cr-referral-choice-field">
+            <legend className="label">Source</legend>
+            <PillNav className="filter-pillbar cr-referral-choice" role="group" aria-label="Source"
+              activeKey={sourcePreset}>
+              {SOURCE_PRESETS.map(preset => (
+                <button key={preset.value} type="button" data-pill-key={preset.value}
+                  className={`clickable-chip chip${sourcePreset === preset.value ? ' on-teal' : ''}`}
+                  aria-pressed={sourcePreset === preset.value}
+                  onClick={() => {
+                    setSourcePreset(preset.value)
+                    setDraft(current => ({ ...current, source: preset.value === 'other' ? '' : preset.value }))
+                    setFormError(null)
+                  }}>{preset.label}</button>
+              ))}
+            </PillNav>
+          </fieldset>
         </div>
         {sourcePreset === 'other' && (
           <Field label="Other source slug" hint="Lower-case letters, digits, '-' and '_'.">

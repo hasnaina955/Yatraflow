@@ -2122,6 +2122,39 @@ p.cr-store-planning {
 .cr-referral-create .cr-own-posts-add {
   margin-top: var(--space-5);
 }
+.cr-referral-choice-row {
+  align-items: flex-start;
+}
+.cr-referral-choice-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+}
+.cr-referral-choice-field .label {
+  padding: 0;
+}
+.cr-referral-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: 100%;
+  padding: var(--space-1);
+  overflow: visible;
+  border-radius: var(--radius-md);
+}
+.cr-referral-choice > [data-pill-key] {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
 
 @media (max-width: 760px) {
   .cr-referral-summary > div { padding-inline: var(--space-4); }

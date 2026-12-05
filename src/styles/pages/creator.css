@@ -1744,14 +1744,17 @@ p.cr-store-planning {
   bottom: var(--space-4);
 }
 .cr-store-post-embed-toggle {
+  --btn-radius: var(--radius-pill);
   align-self: flex-start;
   min-height: 44px;
+  padding-inline: var(--space-6);
 }
 .cr-store-post-embed-frame {
   display: block;
   width: 100%;
   min-width: 0;
-  border: 0;
+  border: 1px solid var(--pw-line-soft);
+  border-radius: var(--radius-sm);
 }
 @media (max-width: 699px) {
   .cr-store-post-glyph { display: none; }

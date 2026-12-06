@@ -359,7 +359,7 @@ export function StopEditorCard({ title, clockLabel, placeLabel = null, order = n
           busy={busy}
           disabled={swapOptions.length === 0}
         />
-        {onDirections && <button type="button" aria-label="Directions in Google Maps" onClick={onDirections}>Directions</button>}
+        {onDirections && <button type="button" className="map-edit-pill" disabled={busy} aria-label="Directions in Google Maps" onClick={onDirections}>Directions</button>}
         <button type="button" className="map-edit-remove" disabled={busy} onClick={onRemove}>Remove</button>
       </div>
       {fixed && (

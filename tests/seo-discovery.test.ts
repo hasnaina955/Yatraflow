@@ -503,4 +503,26 @@ describe('creator card handler in node', () => {
     expect(res.body).toContain(`rel="canonical" href="https://preview.example.test/c/${CREATOR_ID}"`)
     expect(res.body).not.toContain('www.yatraflow.in')
   })
+
+  it('serves /creators/<handle> with handle canonical and 301-redirects /c/<uuid> when a handle exists', async () => {
+    fetchMock.mockReset()
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify([{
+      id: CREATOR_ID, name: 'Hasnain', creator_bio: 'Himalayan routes', creator_handle: 'hasnain', creator_available: true,
+    }]), { status: 200 }))
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify([
+      { id: 'pub_spiti1', title: 'Renamed Spiti Guide', slug: 'spiti-valley-circuit', tagline: 'High passes' },
+    ]), { status: 200 }))
+    const handleRes = await runCreator({ handle: 'hasnain', via: 'creators' })
+    expect(handleRes.statusCode).toBe(200)
+    expect(handleRes.body).toContain('<link rel="canonical" href="https://www.yatraflow.in/creators/hasnain"')
+    expect(handleRes.body).toContain('href="/trip/spiti-valley-circuit-pub_spiti1"')
+
+    fetchMock.mockReset()
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify([{
+      id: CREATOR_ID, name: 'Hasnain', creator_handle: 'hasnain', creator_available: true,
+    }]), { status: 200 }))
+    const legacyRes = await runCreator({ id: CREATOR_ID, via: 'c', ref: 'copy' })
+    expect(legacyRes.statusCode).toBe(301)
+    expect(legacyRes.headers.location).toBe('https://www.yatraflow.in/creators/hasnain?ref=copy')
+  })
 })

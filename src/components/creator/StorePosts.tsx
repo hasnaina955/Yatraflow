@@ -35,7 +35,7 @@ function StorePostCard({ post, pub }: { post: CreatorPost; pub: PublishedItinera
     {!thumbnail && !showEmbed && <span className="cr-store-post-glyph" aria-hidden="true"><SocialIcon kind={post.kind} size={160} gap={0} /></span>}
     <div className="cr-store-post-routebox">
       <p className="cr-store-post-meta">{pub.title}{day ? ` · ${day}` : ''}</p>
-      <a className="cr-store-post-route" {...appLink(guidePath(pub.id, pub.title))}>Open this route</a>
+      <a className="cr-store-post-route" {...appLink(guidePath(pub.id, pub.title, pub.slug))}>Open this route</a>
     </div>
   </li>
 }

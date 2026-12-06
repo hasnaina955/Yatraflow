@@ -7,6 +7,7 @@
 import { resolveOrigin } from './_origin.js'
 import { escapeXml } from './_escape.js'
 import { guidePath, isPublicGuideId } from '../src/lib/guideAddress.js'
+import { normalizeCreatorHandle } from '../src/lib/creatorHandle.js'
 
 // The static trip cost calculators and their hub. A literal, not a read of
 // calculators/manifest.json: a Vercel function only gets the files its imports
@@ -67,9 +68,11 @@ function recencyOf(row) {
  *  grammar percent-encodes into something a human reading the fetch log (and
  *  the pins) cannot audit, and the values that go into it (integers,
  *  id-validated ids) need no encoding beyond encodeURIComponent on the id. */
-function pageQuery(cursor) {
+function pageQuery(cursor, includeSlug = true) {
   const params = [
-    'select=id,title,refreshed_at,published_at,creator_id',
+    includeSlug
+      ? 'select=id,title,refreshed_at,published_at,creator_id,slug'
+      : 'select=id,title,refreshed_at,published_at,creator_id',
     // Marker filter (#350's vocabulary): a soft-unpublished row survives with
     // unpublished_at set, so "missing row" can no longer mean "not listed".
     // Query-side, never post-fetch — the pagination trusts body.length < PAGE
@@ -92,14 +95,25 @@ function pageQuery(cursor) {
 async function fetchPublicationRows(url, key) {
   const rows = []
   let cursor = null
+  let includeSlug = true
   for (let page = 0; page < MAX_PAGES; page++) {
-    const response = await fetch(
-      `${url.replace(/\/+$/, '')}/rest/v1/published_itineraries?${pageQuery(cursor)}`,
+    let response = await fetch(
+      `${url.replace(/\/+$/, '')}/rest/v1/published_itineraries?${pageQuery(cursor, includeSlug)}`,
       {
         headers: { apikey: key, authorization: `Bearer ${key}` },
         signal: AbortSignal.timeout(4000),
       },
     )
+    if (page === 0 && includeSlug && response.status === 400) {
+      includeSlug = false
+      response = await fetch(
+        `${url.replace(/\/+$/, '')}/rest/v1/published_itineraries?${pageQuery(cursor, false)}`,
+        {
+          headers: { apikey: key, authorization: `Bearer ${key}` },
+          signal: AbortSignal.timeout(4000),
+        },
+      )
+    }
     if (!response.ok) throw new Error(`catalogue read failed: ${response.status}`)
     const body = await response.json()
     if (!Array.isArray(body)) throw new Error('catalogue read failed: unexpected body')
@@ -117,7 +131,34 @@ async function fetchPublicationRows(url, key) {
   return rows
 }
 
-function renderSitemap(rows, creators, origin) {
+async function fetchCreatorHandles(url, key, creatorIds) {
+  const map = new Map()
+  if (!creatorIds.length) return map
+  try {
+    const response = await fetch(
+      `${url.replace(/\/+$/, '')}/rest/v1/rpc/get_public_profile_cards`,
+      {
+        method: 'POST',
+        headers: { apikey: key, authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ p_ids: creatorIds }),
+        signal: AbortSignal.timeout(4000),
+      },
+    )
+    if (!response || !response.ok) return map
+    const cards = await response.json()
+    if (!Array.isArray(cards)) return map
+    for (const card of cards) {
+      if (typeof card?.id !== 'string' || card?.creator_available === false) continue
+      const handle = normalizeCreatorHandle(card.creator_handle)
+      if (handle) map.set(card.id, handle)
+    }
+  } catch {
+    // Graceful fallback to /c/<id> when handle lookup is unavailable.
+  }
+  return map
+}
+
+function renderSitemap(rows, creators, handles, origin) {
   // The listed URLs are the surfaces that carry content a crawler can read:
   // the home page, the copy and listing pages, the publication cards (`/i/<id>`)
   // and the creator cards (`/c/<id>`), each with its own tags. The app's
@@ -154,13 +195,15 @@ function renderSitemap(rows, creators, origin) {
     const lastmod = toLastmod(row.refreshed_at ?? row.published_at)
     entries.push(
       '  <url>\n' +
-      `    <loc>${escapeXml(`${origin}${guidePath(id, row.title)}`)}</loc>\n` +
+      `    <loc>${escapeXml(`${origin}${guidePath(id, row.title, row.slug)}`)}</loc>\n` +
       (lastmod ? `    <lastmod>${lastmod}</lastmod>\n` : '') +
       '  </url>',
     )
   }
   for (const creatorId of creators) {
-    entries.push(`  <url>\n    <loc>${escapeXml(`${origin}/c/${creatorId}`)}</loc>\n  </url>`)
+    const handle = handles.get(creatorId)
+    const path = handle ? `/creators/${handle}` : `/c/${creatorId}`
+    entries.push(`  <url>\n    <loc>${escapeXml(`${origin}${path}`)}</loc>\n  </url>`)
   }
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -202,9 +245,11 @@ export default async function handler(req, res) {
     .filter(id => typeof id === 'string' && CREATOR_ID_RE.test(id)),
   )].sort()
 
+  const handles = await fetchCreatorHandles(url, key, creators)
+
   // The catalogue only changes when someone publishes, so an hour at the edge
   // costs nothing and keeps crawls off the database.
   res.setHeader('cache-control', 'public, s-maxage=3600, stale-while-revalidate=86400')
   res.status(200)
-  return req.method === 'HEAD' ? res.end() : res.send(renderSitemap(rows, creators, origin))
+  return req.method === 'HEAD' ? res.end() : res.send(renderSitemap(rows, creators, handles, origin))
 }

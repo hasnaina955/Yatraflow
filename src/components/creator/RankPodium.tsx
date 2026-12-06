@@ -3,6 +3,7 @@ import type { CachedUser, PublishedItinerary } from '../../data/types'
 import { Avatar } from '../ui'
 import { ExploreCover } from '../explore/ExploreCover'
 import { appLink } from '../../lib/appLink'
+import { creatorPath } from '../../lib/creatorHandle'
 
 export function RankPodium({ rows, users, leadRouteFor }: {
   rows: CreatorRankRow[]
@@ -31,7 +32,7 @@ export function RankPodium({ rows, users, leadRouteFor }: {
                 <div><dt>Live routes</dt><dd>{row.plans}</dd></div>
                 <div><dt>Views</dt><dd>{row.views}</dd></div>
               </dl>
-              <a className="btn btn-secondary btn-sm" {...appLink(`/creator/${row.id}` as `/${string}`)}>View page</a>
+              <a className="btn btn-secondary btn-sm" {...appLink(creatorPath(row.id, row.creatorHandle))}>View page</a>
             </div>
           </article>
         )

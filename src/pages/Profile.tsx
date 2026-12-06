@@ -33,6 +33,7 @@ import { isIosSafari, isStandalone, onInstallAvailability, promptInstall } from 
 import { scrollBehavior } from '../lib/motion'
 import { watchSectionHash } from '../lib/sectionNavigation'
 import { appLink } from '../lib/appLink'
+import { creatorPath } from '../lib/creatorHandle'
 import { PageHeader } from '../components/page/PageHeader'
 import { Surface } from '../components/page/Surface'
 import { StateBlock } from '../components/page/StateBlock'
@@ -602,7 +603,7 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
               {me.profile.isCreator ? (
                 <div className="prof-actions">
                   <button className="btn btn-primary btn-sm" onClick={() => onNavigate('/creator-hub')}>Open creator hub</button>
-                  <a className="btn btn-outline btn-sm" {...appLink(`/creator/${me.id}`)}>View public page</a>
+                  <a className="btn btn-outline btn-sm" {...appLink(creatorPath(me))}>View public page</a>
                 </div>
               ) : (
                 <button className="btn btn-saffron" onClick={async () => {

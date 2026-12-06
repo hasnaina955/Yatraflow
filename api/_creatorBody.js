@@ -34,7 +34,7 @@ export function renderCreatorBody(profile, publications, appHref) {
     const title = text(publication?.title)
     if (typeof id !== 'string' || !ID_RE.test(id) || !title) return []
     const tagline = text(publication?.tagline)
-    const href = isPublicGuideId(id) ? guidePath(id, title) : `/i/${encodeURIComponent(id)}`
+    const href = isPublicGuideId(id) ? guidePath(id, title, publication?.slug) : `/i/${encodeURIComponent(id)}`
     return [`<li><h3><a href="${escapeHtml(href)}">${escapeHtml(title)}</a></h3>` +
       `${tagline ? `<p>${escapeHtml(tagline)}</p>` : ''}</li>`]
   })

@@ -306,6 +306,30 @@
       "destination": "/creators/index.html"
     },
     {
+      "source": "/creator/:id",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(facebookexternalhit|facebookcatalog|meta-externalagent|meta-externalfetcher|WhatsApp|Twitterbot|LinkedInBot|Slackbot|Slack-ImgProxy|Discordbot|TelegramBot|SkypeUriPreview|Applebot|Pinterestbot|Pinterest/0\\.|redditbot|Embedly|Googlebot|bingbot|Google-InspectionTool|DuckDuckBot|Baiduspider|YandexBot|Slurp|GPTBot|OAI-SearchBot|ChatGPT-User|PerplexityBot|ClaudeBot).*"
+        }
+      ],
+      "destination": "/api/share?_r=c&id=:id&via=creator",
+      "transforms": [{ "type": "request.path", "op": "set", "args": "/api/_dispatch/share/c" }]
+    },
+    {
+      "source": "/creators/:handle",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(facebookexternalhit|facebookcatalog|meta-externalagent|meta-externalfetcher|WhatsApp|Twitterbot|LinkedInBot|Slackbot|Slack-ImgProxy|Discordbot|TelegramBot|SkypeUriPreview|Applebot|Pinterestbot|Pinterest/0\\.|redditbot|Embedly|Googlebot|bingbot|Google-InspectionTool|DuckDuckBot|Baiduspider|YandexBot|Slurp|GPTBot|OAI-SearchBot|ChatGPT-User|PerplexityBot|ClaudeBot).*"
+        }
+      ],
+      "destination": "/api/share?_r=c&handle=:handle&via=creators",
+      "transforms": [{ "type": "request.path", "op": "set", "args": "/api/_dispatch/share/c" }]
+    },
+    {
       "source": "/join/:code",
       "has": [
         {
@@ -330,7 +354,7 @@
       "transforms": [{ "type": "request.path", "op": "set", "args": "/api/_dispatch/creator-claim/og" }]
     },
     {
-      "source": "/((?!api/|i/|c/|sitemap.xml|calculators/|og/|trip-cost-calculators/|goa-trip-cost-calculator/|rajasthan-trip-cost-calculator/|meghalaya-trip-cost-calculator/|ladakh-trip-cost-calculator/|sw.js|manifest.webmanifest|robots.txt)(?:trips|new|creator-hub|profile|purchases|auth|admin|dmca|claim|(?:created|pub|trip|creator|share|join|invite)/[^/]+|mytrips/[^/]+(?:/(?:overview|board|map|timeline|group|budget|share|settings|suggestions|decisions))?)/?)",
+      "source": "/((?!api/|i/|c/|sitemap.xml|calculators/|og/|trip-cost-calculators/|goa-trip-cost-calculator/|rajasthan-trip-cost-calculator/|meghalaya-trip-cost-calculator/|ladakh-trip-cost-calculator/|sw.js|manifest.webmanifest|robots.txt)(?:trips|new|creator-hub|profile|purchases|auth|admin|dmca|claim|(?:created|pub|trip|creator|creators|share|join|invite)/[^/]+|mytrips/[^/]+(?:/(?:overview|board|map|timeline|group|budget|share|settings|suggestions|decisions))?)/?)",
       "destination": "/app.html"
     }
   ]

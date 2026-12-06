@@ -60,16 +60,25 @@ export function slugifyGuideTitle(title, maxLen = GUIDE_SLUG_MAX_LEN) {
   return trimmed.replace(/-+$/g, '') || DEFAULT_GUIDE_SLUG
 }
 
-/** Combine a guide title slug and publication id into `<slug>-<pubId>`. */
-export function guideSlugSegment(pubId, title) {
-  return `${slugifyGuideTitle(title)}-${pubId}`
+const STORED_SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/
+
+/** True when a persisted publication slug is safe and canonical for `/trip/<slug>-<id>`. */
+export function isValidStoredSlug(storedSlug) {
+  if (typeof storedSlug !== 'string') return false
+  return storedSlug.length >= 1 && storedSlug.length <= 80 && STORED_SLUG_RE.test(storedSlug)
+}
+
+/** Combine a guide title slug (or immutable stored slug) and publication id into `<slug>-<pubId>`. */
+export function guideSlugSegment(pubId, title, storedSlug) {
+  const slug = isValidStoredSlug(storedSlug) ? storedSlug : slugifyGuideTitle(title)
+  return `${slug}-${pubId}`
 }
 
 /** Public route path for a published guide (`/trip/<slug>-pub_<alnum>`).
  *  Falls back to `/pub/<id>` only for legacy non-`pub_` test/fixture ids. */
-export function guidePath(pubId, title) {
+export function guidePath(pubId, title, storedSlug) {
   if (!isPublicGuideId(pubId)) return `/pub/${encodeURIComponent(String(pubId ?? ''))}`
-  return `/trip/${guideSlugSegment(pubId, title)}`
+  return `/trip/${guideSlugSegment(pubId, title, storedSlug)}`
 }
 
 /** Private workspace route path (`/mytrips/<tripId>` or `/mytrips/<tripId>/<tab>`). */

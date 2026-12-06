@@ -87,7 +87,7 @@ export async function forkPublication(pub: PublishedItinerary, meId: string | nu
     rememberFork(pub.id, { source: source ?? null, campaign: campaign ?? null, ...(plan ? { plan } : {}) })
     toast('Log in to fork this trip into your plans.')
     // The card's answers return the viewer to the creator page they were given on.
-    onNavigate(`/auth?next=${encodeURIComponent(plan ? `/creator/${pub.creatorId}` : guidePath(pub.id, pub.title))}`)
+    onNavigate(`/auth?next=${encodeURIComponent(plan ? `/creator/${pub.creatorId}` : guidePath(pub.id, pub.title, pub.slug))}`)
     return false
   }
   const key = `${meId}:${pub.id}`

@@ -30,6 +30,7 @@ export const ROUTE_TABLE: readonly string[] = [
   '/join/:code',
   '/invite/:tripId',
   '/creator/:creatorId',
+  '/creators/:handle',
   '/explore',
   '/creators',
   '/for-creators',

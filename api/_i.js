@@ -345,18 +345,21 @@ export default async function handler(req, res) {
   const key = process.env.SUPABASE_ANON_KEY
   if (url && key) {
     try {
-      const response = await fetch(
+      const baseColumns = 'id,title,tagline,route_summary,cover_image_url,duration_days,estimated_budget_per_person_inr,travel_tips,warnings_and_assumptions,premium_price_inr,free_day_indexes'
+      const readPub = (cols) => fetch(
         // unpublished_at=is.null: a withdrawn publication takes the existing
         // 404-without-canonical/noindex path below (rows survive #350, so the
         // missing-row fallback alone no longer reaches them).
         `${url.replace(/\/+$/, '')}/rest/v1/published_itineraries?id=eq.${encodeURIComponent(id)}` +
         '&unpublished_at=is.null' +
-        '&select=id,title,tagline,route_summary,cover_image_url,duration_days,estimated_budget_per_person_inr,travel_tips,warnings_and_assumptions,premium_price_inr,free_day_indexes&limit=1',
+        `&select=${cols}&limit=1`,
         {
           headers: { apikey: key, authorization: `Bearer ${key}` },
           signal: AbortSignal.timeout(4000),
         },
       )
+      let response = await readPub(`${baseColumns},slug`)
+      if (response.status === 400) response = await readPub(baseColumns)
       if (response.ok) {
         const rows = await response.json()
         if (Array.isArray(rows)) {
@@ -372,7 +375,7 @@ export default async function handler(req, res) {
   // Redirect legacy `/i/<id>`, `/pub/<id>`, and stale `/trip/<old-slug>-<id>`
   // addresses to the current canonical `/trip/<slug>-<id>` address.
   if (publication && isPublicGuideId(publication.id)) {
-    const canonicalSegment = guideSlugSegment(publication.id, publication.title)
+    const canonicalSegment = guideSlugSegment(publication.id, publication.title, publication.slug)
     if (via !== 'trip' || rawId !== canonicalSegment) {
       const forward = new URLSearchParams()
       if (ref) forward.set('ref', ref)
@@ -421,7 +424,7 @@ export default async function handler(req, res) {
   if (publication && (trip || shared)) res.setHeader('cache-control', CARD_CACHE_CONTROL)
   res.status(status)
   const slugSegment = publication && isPublicGuideId(publication.id)
-    ? guideSlugSegment(publication.id, publication.title)
+    ? guideSlugSegment(publication.id, publication.title, publication.slug)
     : null
   return req.method === 'HEAD' ? res.end() : res.send(renderPublication(publication, id, verifiedBuyer, ref, trip, shared, campaign, via, slugSegment))
 }

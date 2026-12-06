@@ -247,5 +247,6 @@ export function trendingShelfPicks({ pubs, featured, filtersActive, ready, limit
   limit?: number
 }): PublishedItinerary[] {
   if (!ready || filtersActive) return []
-  return trendingPubs(pubs, limit, featured ? [featured.id] : [])
+  const picks = trendingPubs(pubs, limit, featured ? [featured.id] : [])
+  return picks.length >= 3 ? picks : []
 }

@@ -132,12 +132,19 @@ describe('Overview tab entrance: tab-owned cascade', () => {
     expect(findBlock('.ovw2-issues .ovw-need-list > .ovw-need:nth-child(-n+3)')).toBeDefined()
   })
 
+  it('shares the animated chart with the public itinerary', () => {
+    const publicChart = read('src/components/storefront/ride/RideElevation.tsx')
+    const overview = read('src/components/trips/OverviewRouteCard.tsx')
+    expect(publicChart).toContain('<OverviewElevationProfile ')
+    expect(overview).toContain('<OverviewElevationProfile ')
+  })
+
   it('draws the stroke and grows the fill from the base line', () => {
-    const area = findBlock('.ovw2-route .ovw-elev-area')
+    const area = findBlock('.ovw-elev .ovw-elev-area')
     expect(area?.body).toMatch(/transform-box:\s*fill-box/)
     expect(area?.body).toMatch(/transform-origin:\s*bottom/)
     expect(area?.body).toMatch(/animation:\s*ovwGrowY/)
-    expect(findBlock('.ovw2-route .ovw-elev-line')?.body).toMatch(/animation:\s*ovwRoadDraw/)
+    expect(findBlock('.ovw-elev .ovw-elev-line')?.body).toMatch(/animation:\s*ovwRoadDraw/)
     // The stroke runs on a unit path length; the centre line keeps its dashes.
     expect(CSS).toMatch(/\.ovw-elev-line \{[^}]*stroke-dasharray:\s*1;/)
     expect(CSS).toMatch(/\.ovw-elev-line-centre \{[^}]*stroke-dasharray:\s*3 4;/)
@@ -145,10 +152,10 @@ describe('Overview tab entrance: tab-owned cascade', () => {
   })
 
   it('fades each place label only after its mark', () => {
-    expect(delayOf('.ovw2-route .ovw-elev-labels')).toBeGreaterThan(delayOf('.ovw2-route .ovw-elev-marks'))
-    expect(delayOf('.ovw2-route .ovw-elev-marks')).toBeGreaterThan(delayOf('.ovw2-route .ovw-elev-line'))
-    expect(findBlock('.ovw2-route .ovw-elev-labels')?.body).toMatch(/animation:\s*fadeIn var\(--motion-med\)/)
-    expect(findBlock('.ovw2-route .ovw-elev-labels')?.body).not.toMatch(/pageRise/)
+    expect(delayOf('.ovw-elev .ovw-elev-labels')).toBeGreaterThan(delayOf('.ovw-elev .ovw-elev-marks'))
+    expect(delayOf('.ovw-elev .ovw-elev-marks')).toBeGreaterThan(delayOf('.ovw-elev .ovw-elev-line'))
+    expect(findBlock('.ovw-elev .ovw-elev-labels')?.body).toMatch(/animation:\s*fadeIn var\(--motion-med\)/)
+    expect(findBlock('.ovw-elev .ovw-elev-labels')?.body).not.toMatch(/pageRise/)
   })
 
   it('wraps the marks, labels and axis ticks in one group each, with the geometry unchanged', () => {

@@ -487,14 +487,19 @@ describe('trendingShelfPicks', () => {
   const featured = pub({ id: 'featured', copies: 5, views: 300 })    // popularity 325
   const viewed = pub({ id: 'viewed', copies: 0, views: 900 })        // popularity 900
   const forked = pub({ id: 'forked', copies: 3, views: 30 })         // popularity 45
+  const qualified = pub({ id: 'qualified', views: FEATURED_MIN_VIEWS })
   const quiet = pub({ id: 'quiet', copies: 0, views: 1 })            // below the bar
   const catalog = [featured, viewed, forked, quiet]
   const ids = (picks: { id: string }[]) => picks.map(p => p.id)
 
   it('leaves the featured pick off, even when it would score second', () => {
     expect(pickFeatured(catalog)?.id).toBe('featured')
-    expect(ids(trendingShelfPicks({ pubs: catalog, featured: pickFeatured(catalog), filtersActive: false, ready: true })))
-      .toEqual(['viewed', 'forked'])
+    expect(ids(trendingShelfPicks({ pubs: [...catalog, qualified], featured, filtersActive: false, ready: true })))
+      .toEqual(['viewed', 'forked', 'qualified'])
+  })
+
+  it('hides the shelf when fewer than three plans qualify after excluding Featured', () => {
+    expect(trendingShelfPicks({ pubs: catalog, featured, filtersActive: false, ready: true })).toEqual([])
   })
 
   it('shows nothing while a filter or the search is on', () => {

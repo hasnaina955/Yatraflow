@@ -16,10 +16,9 @@ const CASES = [
   { name: 'phone-dark', width: 390, height: 900, theme: 'dark', reducedMotion: 'no-preference', mode: 'car' },
   { name: 'desktop-reduced', width: 1440, height: 1000, theme: 'light', reducedMotion: 'reduce', mode: 'car' },
   { name: 'phone-reduced', width: 390, height: 900, theme: 'light', reducedMotion: 'reduce', mode: 'car' },
-  // A flown or railed trip keeps the schematic plate, so its pins must still
-  // measure 44 px on the same content-box rule.
-  { name: 'phone-schematic', width: 390, height: 900, theme: 'light', reducedMotion: 'no-preference', mode: 'train' },
-  { name: 'desktop-schematic', width: 1440, height: 1000, theme: 'light', reducedMotion: 'no-preference', mode: 'train' },
+  // A railed trip keeps the route controls without drawing a schematic.
+  { name: 'phone-rail', width: 390, height: 900, theme: 'light', reducedMotion: 'no-preference', mode: 'train' },
+  { name: 'desktop-rail', width: 1440, height: 1000, theme: 'light', reducedMotion: 'no-preference', mode: 'train' },
   // The row the store writes for a trip whose emoji picker was never touched.
   { name: 'desktop-legacy-emoji', width: 1440, height: 1000, theme: 'light', reducedMotion: 'no-preference', mode: 'car', cover: 'legacy' },
   { name: 'phone-legacy-emoji', width: 390, height: 900, theme: 'dark', reducedMotion: 'no-preference', mode: 'car', cover: 'legacy' },
@@ -99,26 +98,20 @@ async function inspect(page) {
       const box = element.getBoundingClientRect()
       return box.width > 0 && box.height > 0
     }
-    // The plate paints a 1px border, and the SVG fills the content box. One SVG
-    // user unit must equal one CSS pixel, or every 44-unit hit circle shrinks.
-    // The elevation plate follows the same rule with its own SVG.
-    const plate = document.querySelector('.ovw-map') ?? document.querySelector('.ovw-elev')
-    const plateSvg = document.querySelector('.ovw-map-svg') ?? document.querySelector('.ovw-elev-svg')
-    const plateHit = document.querySelector('.ovw-map .rm-hit')
+    // The elevation SVG fills the content box at one CSS pixel per unit.
+    const plate = document.querySelector('.ovw-elev')
+    const plateSvg = document.querySelector('.ovw-elev-svg')
     const plateStyle = plate ? getComputedStyle(plate) : null
     const svgBox = plateSvg ? plateSvg.getBoundingClientRect() : null
     const viewBox = plateSvg?.viewBox?.baseVal ?? null
-    const hitBox = plateHit ? plateHit.getBoundingClientRect() : null
     const geometry = plate && svgBox && viewBox
       ? {
-        kind: document.querySelector('.ovw-elev-svg') ? 'elevation' : 'schematic',
         plateWidth: +plate.getBoundingClientRect().width.toFixed(3),
         border: plateStyle
           ? +(parseFloat(plateStyle.borderLeftWidth) + parseFloat(plateStyle.borderRightWidth)).toFixed(3)
           : null,
         svgWidth: +svgBox.width.toFixed(3),
         viewBoxWidth: +viewBox.width.toFixed(3),
-        hitDiameter: hitBox ? +hitBox.width.toFixed(3) : null,
       }
       : null
     const controls = [...document.querySelectorAll(
@@ -305,6 +298,8 @@ async function inspect(page) {
       daylight: document.body.innerText.includes('Daylight'),
       sourceClosed: !!document.querySelector('.ovw-sources:not([open])'),
       geometry,
+      hasSchematic: !!document.querySelector('.ovw-map-svg, .ovw-elev-inset'),
+      hasRouteControls: !!document.querySelector('.ovw-route .ovw-link') && !!document.querySelector('.ovw-stoplist .ovw-stop-btn'),
     }
   }, {
     head: '.yf-trip-head',
@@ -354,19 +349,14 @@ try {
     })
     const metrics = await inspect(page)
     const geometry = metrics.geometry
-    if (!geometry) {
-      geometryFailures.push({ case: testCase.name, reason: 'the route plate did not render' })
-    } else {
-      if (Math.abs(geometry.viewBoxWidth - geometry.svgWidth) > 0.5) {
-        geometryFailures.push({ case: testCase.name, reason: 'one SVG unit is not one CSS pixel', geometry })
-      }
-      if (geometry.hitDiameter != null && geometry.hitDiameter < 43.99) {
-        geometryFailures.push({ case: testCase.name, reason: 'a pin hit circle renders under 44px', geometry })
-      }
-      const expected = testCase.mode === 'train' ? 'schematic' : 'elevation'
-      if (geometry.kind !== expected) {
-        geometryFailures.push({ case: testCase.name, reason: `expected the ${expected} plate`, geometry })
-      }
+    if (metrics.hasSchematic || !metrics.hasRouteControls) {
+      geometryFailures.push({ case: testCase.name, reason: 'expected route controls without a schematic' })
+    }
+    if (testCase.mode === 'train' ? geometry != null : geometry == null) {
+      geometryFailures.push({ case: testCase.name, reason: 'unexpected elevation profile availability' })
+    }
+    if (geometry && Math.abs(geometry.viewBoxWidth - geometry.svgWidth) > 0.5) {
+      geometryFailures.push({ case: testCase.name, reason: 'one SVG unit is not one CSS pixel', geometry })
     }
     if (metrics.tiles !== 3) {
       geometryFailures.push({ case: testCase.name, reason: `expected 3 health tiles, saw ${metrics.tiles}` })

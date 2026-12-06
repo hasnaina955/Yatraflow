@@ -104,7 +104,6 @@ describe('Papercut motion foundation', () => {
       'src/components/PubCard.tsx',
       'src/components/trips/TripCard.tsx',
       'src/components/trips/SavedShelfSection.tsx',
-      'src/components/trips/OverviewRouteCard.tsx',
       'src/components/storefront/CoverPlate.tsx',
       'src/components/storefront/WhatIsInside.tsx',
     ]

@@ -496,7 +496,7 @@ export function OverviewTab({ trip, onOpenDecisions, onOpenTimeline, onOpenMap, 
 
         <div className="ovw2-right">
           <Surface as="section" className="ovw-card ovw-route ovw2-route" enterIndex={7} aria-labelledby="ovw-route-title">
-            <OverviewRouteCard rows={routeRows} road={road} transportMode={trip.transportMode} coverUrl={trip.coverImageUrl} onOpenMap={onOpenMap} elevation={elevation} elevationRole={elevationRole} />
+            <OverviewRouteCard rows={routeRows} road={road} transportMode={trip.transportMode} onOpenMap={onOpenMap} elevation={elevation} elevationRole={elevationRole} />
           </Surface>
 
           <Surface as="section" className="ovw-card ovw2-commitments" enterIndex={8} aria-labelledby="ovw-commitments-title">

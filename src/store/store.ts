@@ -70,6 +70,8 @@ import {
   buildCatalog, type AccessScope, type CatalogReads, type CatalogResult, type PreviousCatalog, type SliceRead,
 } from './profileCatalog'
 import { toPublicUser, reviewedSocialLinks } from '../lib/publicProfile'
+import { normalizeCreatorHandle, validateCreatorHandleInput } from '../lib/creatorHandle'
+import { isValidStoredSlug, slugifyGuideTitle } from '../lib/guideAddress'
 import { publicationFacts, validPlanningNotes } from '../lib/creatorFacts'
 import { PUBLISH_OPTIONAL_COLUMNS, publishColumnPatch, type PublishColumnPatch } from '../lib/publishColumns'
 import type { Database } from '../types/database.generated'
@@ -493,6 +495,7 @@ export async function rereadTrips(): Promise<void> {
 interface ProfileRow {
   id: string; email: string; name: string; avatar_url?: string; home_city?: string;
   languages: string[]; travel_styles: string[]; is_creator: boolean; creator_bio?: string;
+  creator_handle?: string | null;
   social_links?: { youtube?: string; instagram?: string }; created_at: number;
   /** present only after the masteradmin migration (see 20260909_masteradmin.sql) */
   is_disabled?: boolean;
@@ -503,6 +506,7 @@ interface ProfileRow {
  *  because it comes straight from PostgREST. */
 interface ProfileCardRow {
   id: string; name: string; avatar_url?: string; is_creator: boolean; creator_bio?: string;
+  creator_handle?: string | null;
   social_links?: { youtube?: string; instagram?: string }; creator_available: boolean;
   featured_pub_id?: string | null; planning_notes?: unknown;
 }
@@ -529,6 +533,7 @@ export function rowToPublicUser(row: unknown): PublicUser {
       avatarUrl: r.avatar_url,
       isCreator: r.is_creator === true,
       creatorBio: r.creator_bio ?? undefined,
+      creatorHandle: normalizeCreatorHandle(r.creator_handle) ?? undefined,
       socialLinks: r.social_links ?? undefined,
       creatorAvailable: r.creator_available !== false,
       featuredPubId: r.featured_pub_id ?? undefined,
@@ -644,7 +649,7 @@ export function rowToPrivateUser(row: unknown): PrivateUser {
   const r = row as ProfileRow
   const pub = rowToPublicUser({
     id: r.id, name: r.name, avatar_url: r.avatar_url, is_creator: r.is_creator,
-    creator_bio: r.creator_bio, social_links: r.social_links,
+    creator_bio: r.creator_bio, creator_handle: r.creator_handle, social_links: r.social_links,
     featured_pub_id: r.featured_pub_id, planning_notes: r.planning_notes,
     creator_available: r.is_disabled !== true,
   })
@@ -746,6 +751,7 @@ export function sanitizeSnapshotUsers(rows: unknown[]): PublicUser[] {
         avatarUrl: typeof profile.avatarUrl === 'string' ? profile.avatarUrl : undefined,
         isCreator: profile.isCreator === true,
         creatorBio: typeof profile.creatorBio === 'string' ? profile.creatorBio : undefined,
+        creatorHandle: normalizeCreatorHandle(profile.creatorHandle) ?? undefined,
         socialLinks: reviewedSocialLinks(profile.socialLinks),
         creatorAvailable: available,
         featuredPubId: typeof profile.featuredPubId === 'string' ? profile.featuredPubId : undefined,
@@ -2423,6 +2429,7 @@ function rowToPublished(row: unknown): PublishedItinerary {
       ]
   return {
     id: r.id, tripId: r.trip_id, creatorId: r.creator_id, title: r.title, tagline: r.tagline,
+    slug: isValidStoredSlug(r.slug) ? r.slug : undefined,
     coverImageUrl: r.cover_image_url, routeSummary, durationDays: r.duration_days,
     estimatedBudgetPerPersonInr: r.estimated_budget_per_person_inr, travelStyle: r.travel_style,
     bestSeason: r.best_season, travelTips: r.travel_tips ?? [], warningsAndAssumptions: r.warnings_and_assumptions ?? [],
@@ -2508,6 +2515,47 @@ export async function updateProfile(patchFields: Partial<PrivateUserProfile>): P
     console.error('[yatraflow] profiles write rejected', err)
     settleOwnedFields(owned, applied, 'failed')
     return { ok: false, error: PROFILE_NOT_SAVED }
+  }
+}
+
+/** Claim or update the signed-in creator's unique public handle (`/creators/<handle>`). */
+export async function setCreatorHandle(rawHandle: string): Promise<{ ok: boolean; handle?: string; error?: string }> {
+  const u = currentUser()
+  if (!u) return { ok: false, error: 'Sign in first.' }
+  const checked = validateCreatorHandleInput(rawHandle, u.id)
+  if (!checked.ok) return { ok: false, error: checked.error }
+  if (!isSupabaseConfigured) {
+    cache.users = cache.users.map((user): CachedUser => {
+      if (user.id !== u.id) return user
+      return user.kind === 'private'
+        ? { ...user, profile: { ...user.profile, creatorHandle: checked.handle } }
+        : { ...user, profile: { ...user.profile, creatorHandle: checked.handle } }
+    })
+    commit()
+    return { ok: true, handle: checked.handle }
+  }
+  try {
+    const { data, error } = await supabase.rpc('set_creator_handle', { p_handle: checked.handle })
+    if (error) {
+      console.error('[yatraflow] set_creator_handle failed', error)
+      return { ok: false, error: 'Could not save handle just now. Try again.' }
+    }
+    const payload = (data && typeof data === 'object' ? data : null) as { ok?: boolean; creator_handle?: string; error?: string } | null
+    if (!payload?.ok) {
+      return { ok: false, error: payload?.error ?? 'Could not save handle.' }
+    }
+    const saved = normalizeCreatorHandle(payload.creator_handle) ?? checked.handle
+    cache.users = cache.users.map((user): CachedUser => {
+      if (user.id !== u.id) return user
+      return user.kind === 'private'
+        ? { ...user, profile: { ...user.profile, creatorHandle: saved } }
+        : { ...user, profile: { ...user.profile, creatorHandle: saved } }
+    })
+    commit()
+    return { ok: true, handle: saved }
+  } catch (err) {
+    console.error('[yatraflow] set_creator_handle rejected', err)
+    return { ok: false, error: 'Could not save handle just now. Try again.' }
   }
 }
 
@@ -8171,6 +8219,7 @@ export async function publishItinerary(pub: Omit<PublishedItinerary, 'id' | 'pub
   const id = existing?.id ?? uid('pub')
   const p: PublishedItinerary = {
     ...pub, id,
+    slug: existing?.slug ?? (isValidStoredSlug(pub.slug) ? pub.slug : slugifyGuideTitle(pub.title)),
     reviewedAt: existing?.reviewedAt,
     publishedAt: existing?.publishedAt ?? Date.now(),
     // Freshness marker for the dashboard's "page behind itinerary" nudge —

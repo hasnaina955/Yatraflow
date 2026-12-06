@@ -776,6 +776,7 @@ export default function App() {
     }
     else if (parts[0] === 'creator' && parts[1]) page = <Suspense fallback={lazyRouteFallback}><CreatorPage creatorId={parts[1]} onNavigate={navigate} /></Suspense>
     else if (parts[0] === 'explore') page = <Suspense fallback={lazyRouteFallback}><ExplorePage onNavigate={navigate} /></Suspense>
+    else if (parts[0] === 'creators' && parts[1]) page = <Suspense fallback={lazyRouteFallback}><CreatorPage creatorId={parts[1]} onNavigate={navigate} /></Suspense>
     else if (parts[0] === 'creators') page = <Suspense fallback={lazyRouteFallback}><CreatorRankingsPage /></Suspense>
     // A creator's DM answer must open for a signed-out reader, so this page
     // sits beside explore rather than inside the signed-in switch.
@@ -843,7 +844,9 @@ export default function App() {
         page = <Suspense fallback={lazyRouteFallback}><ExplorePage onNavigate={navigate} /></Suspense>
         break
       case 'creators':
-        page = <Suspense fallback={lazyRouteFallback}><CreatorRankingsPage /></Suspense>
+        page = parts[1]
+          ? <Suspense fallback={lazyRouteFallback}><CreatorPage creatorId={parts[1]} onNavigate={navigate} /></Suspense>
+          : <Suspense fallback={lazyRouteFallback}><CreatorRankingsPage /></Suspense>
         break
       case 'for-creators':
         page = <Suspense fallback={lazyRouteFallback}><ForCreatorsPage /></Suspense>

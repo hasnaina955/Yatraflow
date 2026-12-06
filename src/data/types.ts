@@ -120,6 +120,7 @@ export interface PublicUserProfile {
   avatarUrl?: string        // may be a data URI or remote URL; initials fallback used if absent
   isCreator: boolean
   creatorBio?: string
+  creatorHandle?: string
   socialLinks?: { youtube?: string; instagram?: string }
   creatorAvailable: boolean
   featuredPubId?: string | null
@@ -590,7 +591,8 @@ export interface Notification {
 }
 
 export interface PublishedItinerary {
-  id: ID                    // slug used in public URL
+  id: ID                    // publication id (`pub_...`)
+  slug?: string             // immutable stored canonical slug segment (e.g. `spiti-valley-circuit`)
   tripId: ID
   creatorId: ID
   title: string

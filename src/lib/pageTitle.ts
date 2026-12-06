@@ -18,6 +18,7 @@ import { UPDATES_DESCRIPTION, UPDATES_TITLE } from './updatesContent'
 import { BRAND_LINE_MAIN, BRAND_LINE_SUPPORT, HOW_IT_WORKS_DESCRIPTION, HOW_IT_WORKS_TITLE } from './howItWorksContent'
 import { PRIVACY_DESCRIPTION, PRIVACY_TITLE } from './privacyContent'
 import { isPrivateTripId, isPublicGuideAddress } from './guideAddress'
+import { normalizeCreatorHandle } from './creatorHandle'
 
 export const SITE = 'YatraFlow'
 
@@ -101,6 +102,14 @@ export function isPrivateRoute(parts: string[]): boolean {
 export function canonicalPath(parts: string[]): string | null {
   const head = parts[0] ?? ''
   if (!head) return '/'
+  if (head === 'creators') {
+    if (parts.length === 1) return '/creators'
+    if (parts.length === 2) {
+      const handle = normalizeCreatorHandle(parts[1])
+      return handle ? `/creators/${handle}` : null
+    }
+    return null
+  }
   if (Object.prototype.hasOwnProperty.call(DESCRIPTIONS, head)) return `/${head}`
   return null
 }
@@ -127,6 +136,7 @@ export function pageTitle(parts: string[], subject?: string | null): string {
     const fallback = parts[1] && isPrivateTripId(parts[1]) ? 'Trip' : 'Itinerary'
     return `${subject || fallback} · ${SITE}`
   }
+  if (head === 'creators' && parts[1]) return `${subject || 'Creator'} · ${SITE}`
   if (head in NAMED) return `${subject || NAMED[head]} · ${SITE}`
   return STATIC[head] ?? SITE
 }
@@ -134,8 +144,9 @@ export function pageTitle(parts: string[], subject?: string | null): string {
 /** The title and the meta description for one route. App applies both, so a
  *  page's own SEO copy ships with the route rather than with a DOM call. */
 export function pageMeta(parts: string[], subject?: string | null): { title: string; description: string | null } {
+  const head = parts[0] ?? ''
   return {
     title: pageTitle(parts, subject),
-    description: DESCRIPTIONS[parts[0] ?? ''] ?? null,
+    description: head === 'creators' && parts[1] ? null : (DESCRIPTIONS[head] ?? null),
   }
 }

@@ -667,7 +667,7 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
   const mount = publishFormMount({ read: publishRead, formKey, shownKey })
   if (mount.shownKey !== shownKey) setShownKey(mount.shownKey)
   // #230 — the copy button's link names the button it left through (`ref=copy`).
-  const pubLink = pubLive && pub ? withShareRef(currentPublicShareUrl(pub.id, null, pub.title), 'copy') : ''
+  const pubLink = pubLive && pub ? withShareRef(currentPublicShareUrl(pub.id, null, pub.title, pub.slug), 'copy') : ''
   const isOwner = (trip.members ?? []).some(m => m.userId === me.id && m.role === 'owner')
   // One read consumes the stash (#368): the import's offer lands here or
   // nowhere. Reviewing and publishing stay in the creator's hands.
@@ -1018,7 +1018,7 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
           {pub && (pubLive ? (
             <div className="row-between shr-publication-status">
               <span className="small muted">Live on Explore · {pub.views} views · {pub.copies} forks</span>
-              <button className="btn btn-outline btn-sm" onClick={() => onNavigate(guidePath(pub.id, pub.title))}>View public page</button>
+              <button className="btn btn-outline btn-sm" onClick={() => onNavigate(guidePath(pub.id, pub.title, pub.slug))}>View public page</button>
             </div>
           ) : (
             // No "View public page" button and no copyable link here: nothing is

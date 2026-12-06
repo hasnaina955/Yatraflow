@@ -3,6 +3,7 @@ import type { CreatorRankRow } from '../../lib/creatorRank'
 import type { CachedUser } from '../../data/types'
 import { Avatar, Chip } from '../ui'
 import { appLink } from '../../lib/appLink'
+import { creatorPath } from '../../lib/creatorHandle'
 
 export function RankTable({ rows, me, users, visibleCount, total, onShowMore }: {
   rows: CreatorRankRow[]
@@ -71,7 +72,7 @@ function RankRow({ row, me, users }: {
       <span className="cr-rk-table__value"><b>{row.forks}</b> {row.forks === 1 ? 'fork' : 'forks'}</span>
       <span className="cr-rk-table__value"><b>{row.plans}</b> {row.plans === 1 ? 'route' : 'routes'}</span>
       <span className="cr-rk-table__value"><b>{row.views}</b> {row.views === 1 ? 'view' : 'views'}</span>
-      <a className="btn btn-secondary btn-sm" {...appLink(`/creator/${row.id}` as `/${string}`)}>View page</a>
+      <a className="btn btn-secondary btn-sm" {...appLink(creatorPath(row.id, row.creatorHandle))}>View page</a>
     </li>
   )
 }
@@ -91,7 +92,7 @@ function RankTableRow({ row, me, users }: {
       <td>{row.forks}</td>
       <td>{row.plans}</td>
       <td>{row.views}</td>
-      <td><a {...appLink(`/creator/${row.id}` as `/${string}`)}>View page</a></td>
+      <td><a {...appLink(creatorPath(row.id, row.creatorHandle))}>View page</a></td>
     </tr>
   )
 }

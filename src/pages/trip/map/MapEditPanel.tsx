@@ -71,7 +71,7 @@ export function MapEditStopPanel({ edit, trip, stopId, editable, onClose }: { ed
         days={trip.days.filter(d => d.index !== day.index).map(d => ({ index: d.index, label: `Day ${d.index + 1}` }))}
         swapOptions={options}
         fixed={fixed}
-        onDirections={directionsUrl ? () => openExternal(directionsUrl) : undefined}
+        onDirections={directionsUrl ? () => { openExternal(directionsUrl) } : undefined}
         onStep={direction => edit.stepStay(stopId, direction)}
         onMoveToDay={toDay => edit.moveToDay(stopId, toDay)}
         onSwap={target => edit.swapNeighbour(stopId, target)}

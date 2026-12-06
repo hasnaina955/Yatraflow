@@ -8,7 +8,7 @@ import {
 import { TravelStyle } from '../data/types'
 import { TRAVEL_STYLES } from '../data/types'
 import {
-  useDb, currentUser, updateProfile, PROFILE_NOT_SAVED, tripsForUser, logout, notificationsFor, markAllNotificationsRead,
+  useDb, useIsAdmin, currentUser, updateProfile, PROFILE_NOT_SAVED, tripsForUser, logout, notificationsFor, markAllNotificationsRead,
 } from '../store/store'
 import { Avatar, Chip, Field, toast, undoToast } from '../components/ui'
 import { useTimeFormat, setTimeFormat, formatHM, type TimeFormat } from '../lib/timefmt'
@@ -198,6 +198,7 @@ function UpdatePanel({ onRenderable }: { onRenderable: (renderable: boolean) => 
 
 export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void }) {
   const db = useDb()
+  const isAdmin = useIsAdmin()
   const me = currentUser(db)
   const timeFormat = useTimeFormat()
   const tripCount = tripsForUser(me?.id ?? null).length
@@ -283,13 +284,12 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
     // intersection batch. "First intersecting section" was wrong twice: near the
     // foot of the page several sections intersect at once, and the earliest one
     // in document order kept the mark, so "Account" could never take it. The
-    // reading line includes the document's header offset and any extra margin
-    // the section needs for the phone rail. The mark follows anchor jumps.
+    // reading line follows the document's scroll padding. The mark follows
+    // anchor jumps.
     const mark = () => {
       if (railClick.current) return
       const raw = getComputedStyle(document.documentElement).scrollPaddingTop
-      const sectionMargin = getComputedStyle(els[0]).scrollMarginTop
-      const line = (Number.parseFloat(raw) || 0) + (Number.parseFloat(sectionMargin) || 0)
+      const line = Number.parseFloat(raw) || 0
       let active = els[0]
       for (const el of els) if (el.getBoundingClientRect().top <= line + 1) active = el
       // At the foot of the page the document cannot scroll further, so the last
@@ -363,7 +363,7 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
 
       {/* The artboard's three columns: the rail, the form, the supporting rail.
           At 1180 the supporting rail drops under the form; at 860 the rail
-          becomes a sticky strip, as the Settings tab's does. */}
+          becomes a sideways strip that scrolls with the page. */}
       <div className="prof-grid">
         <nav ref={navRef} className="prof-nav yf-surface" aria-label="Settings sections">
           <span className="prof-nav-lbl">Profile and settings</span>
@@ -673,6 +673,13 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
           <Section id="account" label="Account">
             <Surface className="prof-panel">
               <PanelHead icon={LogOut} title="Account" note={`Signed in as ${me.profile.name || me.email}.`} />
+              {isAdmin && (
+                <div>
+                  <a className="btn btn-outline btn-sm prof-btn-block" {...appLink('/admin')}>
+                    <InlineIcon icon={ShieldCheck} size={14} gap={6} />Master admin
+                  </a>
+                </div>
+              )}
               <div>
                 <a className="btn btn-outline btn-sm prof-btn-block" href={feedbackHref()}>
                   <InlineIcon icon={Mail} size={14} gap={6} />Send feedback

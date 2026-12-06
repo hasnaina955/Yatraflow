@@ -281,7 +281,7 @@ export function ChoiceMenu({ label, text = label, icon, choices, value = null, o
 }
 
 /** The stop editor. It shows only the facts it knows, and it calls the page's handlers. */
-export function StopEditorCard({ title, clockLabel, placeLabel = null, order = null, dayIndex = null, visitMinutes, days, swapOptions = [], fixed, busy = false, onStep, onMoveToDay, onSwap, onRemove, onClose, onReorderKey }: {
+export function StopEditorCard({ title, clockLabel, placeLabel = null, order = null, dayIndex = null, visitMinutes, days, swapOptions = [], fixed, busy = false, onStep, onMoveToDay, onSwap, onRemove, onClose, onReorderKey, onDirections }: {
   title: string
   /** The stop's own clock line, such as "12:05–12:50". Null when it is not known. */
   clockLabel: string | null
@@ -300,6 +300,7 @@ export function StopEditorCard({ title, clockLabel, placeLabel = null, order = n
   onMoveToDay: (dayIndex: number) => void
   onSwap: (targetId: string) => void
   onRemove: () => void
+  onDirections?: () => void
   /** The card's own close button. The page clears its selected stop. */
   onClose: () => void
   /** The existing Alt+arrow reorder, bound to the grip. */
@@ -358,6 +359,7 @@ export function StopEditorCard({ title, clockLabel, placeLabel = null, order = n
           busy={busy}
           disabled={swapOptions.length === 0}
         />
+        {onDirections && <button type="button" className="map-edit-pill" disabled={busy} aria-label="Directions in Google Maps" onClick={onDirections}>Directions</button>}
         <button type="button" className="map-edit-remove" disabled={busy} onClick={onRemove}>Remove</button>
       </div>
       {fixed && (

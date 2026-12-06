@@ -10,13 +10,13 @@
       { "lat": 34.0322, "lng": 75.3226 },
       { "lat": 34.0747, "lng": 74.8204 }
     ],
-    "startDate": "2026-09-26",
-    "endDate": "2026-10-01",
+    "startDate": "2026-09-19",
+    "endDate": "2026-09-24",
     "travellers": 2,
     "transportMode": "taxi",
     "roundTrip": true,
     "stayStyle": "comfort",
-    "budgetPerPersonInr": 16200,
+    "budgetPerPersonInr": 24800,
     "travelStyle": "relaxed",
     "coverEmoji": "\uD83C\uDFD4",
     "visibility": "public",
@@ -29,17 +29,17 @@
         "stops": [
           {
             "id": "d1-lunch",
-            "title": "Wazwan lunch in Srinagar",
+            "title": "Wazwan lunch in Srinagar (Residency Rd)",
             "category": "food",
-            "locationName": "Srinagar, Jammu and Kashmir",
-            "lat": 34.0747, "lng": 74.8204,
+            "locationName": "Residency Road, Srinagar",
+            "lat": 34.0725, "lng": 74.8232,
             "visitMinutes": 60,
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 1,
-            "notes": "Ask for a half-wazwan: rista, rogan josh and gushtaba with rice — one order feeds two"
+            "notes": "Ask for a half-wazwan at Ahdoos or Mughal Darbar on Residency Road"
           },
           {
             "id": "d1-nishat",
@@ -48,14 +48,15 @@
             "locationName": "Nishat, Srinagar",
             "lat": 34.1253, "lng": 74.8815,
             "visitMinutes": 75,
-            "entryFeeInrPerPerson": 24,
+            "openTime": "09:00", "closeTime": "19:00",
+            "entryFeeInrPerPerson": 50,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 2,
             "weatherSensitive": true,
-            "sourceUrl": "https://www.tripadvisor.com/Attraction_Review-g297623-d1228761-Reviews-or10-Nishat_Garden-Srinagar_Srinagar_District_Kashmir_Jammu_and_Kashmir.html",
-            "notes": "The Garden of Bliss — twelve terraces looking down the lake to the Zabarwan hills. The J&K gardens ticket is about ₹24 for an adult; carry cash"
+            "sourceUrl": "https://floriculture.jk.gov.in/",
+            "notes": "Hiked March 1, 2026 to ₹50 per Indian adult (₹52 online, ₹25 child, ₹200 foreign); open daily until sunset"
           },
           {
             "id": "d1-dal-shikara",
@@ -64,13 +65,15 @@
             "locationName": "Dal Lake, Srinagar",
             "lat": 34.0881, "lng": 74.8475,
             "visitMinutes": 90,
+            "openTime": "06:00", "closeTime": "18:00",
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 3,
             "weatherSensitive": true,
-            "notes": "An hour among the floating gardens and the vegetable market on water. Fares are negotiated per boat (₹400–800 an hour depending on the hour of day) — see the expense line"
+            "sourceUrl": "https://kashmiralmanac.com/dal-lake-shikara-ride-price/",
+            "notes": "J&K Tourism regulated tariff: ₹700 per boat for 1 hour (₹400 each extra hour, ₹1,100 for 2 hrs); life jackets mandatory"
           },
           {
             "id": "d1-houseboat",
@@ -84,7 +87,8 @@
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 4,
-            "notes": "Booked direct with the owner, a houseboat is well below what the aggregators charge — and the kahn (boatman) will take you to the floating market at dawn"
+            "sourceUrl": "https://khboa.com/tariff-card/",
+            "notes": "Verify J&K Tourism registration plate; KHBOA Deluxe double runs ₹6,200 EP–₹8,500 MAP (taxes and shore shikara included)"
           }
         ]
       },
@@ -92,7 +96,7 @@
         "id": "d2",
         "index": 1,
         "title": "Over the meadow to Gulmarg — the gondola and the high pasture",
-        "startTime": "08:30",
+        "startTime": "07:30",
         "stops": [
           {
             "id": "d2-lunch-gulmarg",
@@ -106,7 +110,7 @@
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 1,
-            "notes": "Harissa and kulcha at the top of the meadow road, before the queue at the gondola"
+            "notes": "Harissa and kulcha in the main market before or right after your forenoon gondola slot"
           },
           {
             "id": "d2-gondola",
@@ -115,13 +119,15 @@
             "locationName": "Gulmarg, Baramulla",
             "lat": 34.0392, "lng": 74.3758,
             "visitMinutes": 150,
+            "openTime": "08:30", "closeTime": "15:30",
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 2,
             "weatherSensitive": true,
-            "notes": "One of the highest cable cars in the world — Phase 1 climbs to Kongdoori. Phase 2 to Apharwat is a separate ticket and shuts in cloud. Fares are quoted between ₹740 and ₹1,010 return across sources; ₹800/person is budgeted below"
+            "sourceUrl": "https://www.jammukashmircablecar.com/",
+            "notes": "Book online at etickets.jammukashmircablecar.com (₹810 Phase 1, +₹1,010 Phase 2; age ≥3 full fare): no Sat/Sun counter Tatkal, and closes 2nd & 4th Mondays (dates sit on 3rd Mon Sep 21 backup)"
           },
           {
             "id": "d2-meadow",
@@ -162,17 +168,19 @@
         "stops": [
           {
             "id": "d3-awantipora",
-            "title": "Awantipora ruins",
+            "title": "Awantipora ruins (Avantiswami Temple)",
             "category": "sightseeing",
             "locationName": "Awantipora, Pulwama",
             "lat": 33.9189, "lng": 75.0147,
             "visitMinutes": 60,
-            "entryFeeInrPerPerson": 0,
+            "openTime": "09:00", "closeTime": "17:00",
+            "entryFeeInrPerPerson": 25,
             "transportCostInrTotal": 0,
             "priority": "nice-to-have",
             "status": "confirmed",
             "orderInDay": 1,
-            "notes": "Ninth-century stone temples built by Avantivarman, sitting in a lawn beside the highway. A small ASI ticket is collected at the gate (see the ticket allowance)"
+            "sourceUrl": "https://asi.nic.in/admin/whatsnew/download/491",
+            "notes": "Ninth-century stone temple ruins on NH-44; ASI ticket ₹25 at gate (₹20 online, children <15 free)"
           },
           {
             "id": "d3-lunch-pahalgam",
@@ -226,18 +234,20 @@
         "stops": [
           {
             "id": "d4-chandanwari",
-            "title": "Chandanwari",
+            "title": "Chandanwari (and Betaab Valley option)",
             "category": "nature",
             "locationName": "Chandanwari, Anantnag",
             "lat": 34.0804, "lng": 75.4176,
             "visitMinutes": 75,
+            "openTime": "07:00", "closeTime": "17:00",
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 1,
             "weatherSensitive": true,
-            "notes": "The last motorable point towards the Amarnath cave shrine — glacier-fed water, pine all the way up, and ponywallahs at the car park. Local taxis or ponies only (₹600–1,200 a vehicle, see the expense line)"
+            "sourceUrl": "https://www.jammukashmircablecar.com/pub/pdf/Pahalgam-Tourism-Ratelist.pdf",
+            "notes": "Outside taxis barred: hire mandatory Pahalgam Union Cab (Swift Dzire ₹2,050 for Aru+Chandanwari or ₹2,250 for all 3 ABC spots incl. Betaab ₹100/person park gate; 1 hr halt/spot)"
           },
           {
             "id": "d4-lunch-pahalgam",
@@ -251,7 +261,7 @@
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 2,
-            "notes": "Local trout, if the kitchen has it — Pahalgam's hatcheries supply the town"
+            "notes": "Ask union dispatcher before lunch whether town stops count toward the 1-hour-per-spot waiting cap (₹400/hr extra)"
           },
           {
             "id": "d4-aru",
@@ -260,13 +270,15 @@
             "locationName": "Aru, Anantnag",
             "lat": 34.0903, "lng": 75.2624,
             "visitMinutes": 90,
-            "entryFeeInrPerPerson": 0,
+            "openTime": "08:00", "closeTime": "17:00",
+            "entryFeeInrPerPerson": 25,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 3,
             "weatherSensitive": true,
-            "notes": "A shepherd's meadow at the head of the valley and the start of the Kolahoi trek route. Walking is free; the pony ride to the far meadow is not"
+            "sourceUrl": "https://www.jammukashmircablecar.com/pub/pdf/Pahalgam-Tourism-Ratelist.pdf",
+            "notes": "Checkpost fee ₹25/person cash (no ATMs in Aru); Kolahoi/Tarsar treks have faced 2025–26 restrictions, meadow walks remain open"
           },
           {
             "id": "d4-pahalgam-stay",
@@ -293,15 +305,17 @@
             "id": "d5-shankaracharya",
             "title": "Shankaracharya Temple",
             "category": "temple",
-            "locationName": "Srinagar, Jammu and Kashmir",
+            "locationName": "Zabarwan Hill, Srinagar",
             "lat": 34.0789, "lng": 74.8436,
             "visitMinutes": 75,
+            "openTime": "07:00", "closeTime": "17:00",
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 1,
-            "notes": "A Shiva temple on the ridge above the lake, reached by a steep road and then steps. Free entry — phones stay in the car, and the view over Dal is the best in Srinagar"
+            "sourceUrl": "https://www.bhaktikaro.com/shankaracharya-temple-srinagar/",
+            "notes": "Hill vehicle checkpost closes strictly at 17:00; CRPF bans phones, cameras, smartwatches, and bags (leave locked in cab; carry photo ID)"
           },
           {
             "id": "d5-lunch-srinagar",
@@ -320,29 +334,31 @@
             "id": "d5-jamia-masjid",
             "title": "Jamia Masjid, old city",
             "category": "temple",
-            "locationName": "Srinagar, Jammu and Kashmir",
+            "locationName": "Nowhatta, Srinagar",
             "lat": 34.0985, "lng": 74.8091,
             "visitMinutes": 60,
+            "openTime": "10:00", "closeTime": "17:00",
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 3,
-            "notes": "378 deodar columns around a courtyard that holds thousands — free to enter, quietest between prayers, covered arms and legs"
+            "sourceUrl": "https://everythingkashmir.com/srinagar/jamia-masjid",
+            "notes": "378 deodar pillars; avoid Friday 12:00–14:30 prayers (today is Wednesday) and cover arms and legs"
           },
           {
             "id": "d5-stay-srinagar",
-            "title": "Last two nights in Srinagar",
+            "title": "Night in Rajbagh, Srinagar",
             "category": "hotel",
-            "locationName": "Srinagar, Jammu and Kashmir",
-            "lat": 34.0747, "lng": 74.8204,
+            "locationName": "Rajbagh, Srinagar",
+            "lat": 34.066, "lng": 74.8279,
             "visitMinutes": 30,
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 4,
-            "notes": "A city hotel this time — the old city is a walk, and the airport is 25 minutes away"
+            "notes": "A city hotel on the airport side, 25 minutes from Srinagar terminal"
           }
         ]
       },
@@ -350,28 +366,30 @@
         "id": "d6",
         "index": 5,
         "title": "Hazratbal, the craft emporia — and the flight home",
-        "startTime": "08:30",
+        "startTime": "09:10",
         "stops": [
           {
             "id": "d6-hazratbal",
             "title": "Hazratbal Shrine",
             "category": "temple",
-            "locationName": "Srinagar, Jammu and Kashmir",
+            "locationName": "Foreshore Rd, Srinagar",
             "lat": 34.1272, "lng": 74.8357,
             "visitMinutes": 60,
+            "openTime": "09:30", "closeTime": "17:30",
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 1,
-            "notes": "The white marble lakeside shrine on the far shore — the boulevard drive around the lake to reach it is half the stop"
+            "sourceUrl": "https://kashmiralmanac.com/hazratbal-shrine/",
+            "notes": "Open daily including Sundays; marble courtyard open to all visitors with head covered and modest dress"
           },
           {
             "id": "d6-lunch",
-            "title": "Last lunch in Srinagar",
+            "title": "Last lunch in Srinagar (Lal Chowk)",
             "category": "food",
-            "locationName": "Srinagar, Jammu and Kashmir",
-            "lat": 34.0747, "lng": 74.8204,
+            "locationName": "Lal Chowk, Srinagar",
+            "lat": 34.0713, "lng": 74.8105,
             "visitMinutes": 60,
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
@@ -381,17 +399,19 @@
           },
           {
             "id": "d6-craft",
-            "title": "Kashmir handicrafts — paper machie, pashmina, walnut wood",
+            "title": "Kashmir Government Arts Emporium",
             "category": "shopping",
-            "locationName": "Srinagar, Jammu and Kashmir",
-            "lat": 34.0713, "lng": 74.8105,
+            "locationName": "Residency Road, Srinagar",
+            "lat": 34.0725, "lng": 74.8232,
             "visitMinutes": 75,
+            "openTime": "10:00", "closeTime": "18:00",
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "nice-to-have",
             "status": "confirmed",
             "orderInDay": 3,
-            "notes": "State emporia carry fixed prices and certificates — the government Kashmir Handicrafts emporium is the safe buy for pashmina and silk carpets"
+            "sourceUrl": "https://kashmirmountains.com/kashmir-arts-emporium-srinagar/",
+            "notes": "Fixed-price GI-certified pashmina & walnut wood; closed Sundays & public holidays (open Thursday Sep 24)"
           }
         ]
       }
@@ -403,11 +423,13 @@
       { "id": "exp-meals-d4", "label": "Day 4 meals", "category": "food", "amountInr": 600, "perPerson": true, "optional": false, "dayIndex": 3 },
       { "id": "exp-meals-d5", "label": "Day 5 meals", "category": "food", "amountInr": 600, "perPerson": true, "optional": false, "dayIndex": 4 },
       { "id": "exp-meals-d6", "label": "Day 6 meals", "category": "food", "amountInr": 600, "perPerson": true, "optional": false, "dayIndex": 5 },
-      { "id": "exp-gondola", "label": "Gulmarg Gondola Phase 1 return (sources quote ₹740–₹1,010; Phase 2 is a separate ticket at the counter)", "category": "activities", "amountInr": 800, "perPerson": true, "optional": false, "dayIndex": 1 },
-      { "id": "exp-shikara", "label": "Shikara ride on Dal Lake, one hour, per person share of the boat", "category": "activities", "amountInr": 500, "perPerson": true, "optional": true, "dayIndex": 0 },
-      { "id": "exp-pahalgam-taxis", "label": "Chandanwari and Aru union taxis or ponies (per vehicle, shared)", "category": "local-travel", "amountInr": 600, "perPerson": true, "optional": true, "dayIndex": 3 },
-      { "id": "exp-houseboat-premium", "label": "Dal Lake houseboat night — the real tariff sits above the standard-room estimate the engine prices", "category": "accommodation", "amountInr": 1500, "perPerson": true, "optional": false, "dayIndex": 0 },
-      { "id": "exp-ticket-allowance", "label": "Small garden and ASI tickets not itemised (Awantipora, camera charges)", "category": "entry-fees", "amountInr": 100, "perPerson": true, "optional": false }
+      { "id": "exp-gondola", "label": "Gulmarg Gondola Phase 1 return online ticket (Phase 2 Apharwat +₹1,010 extra)", "category": "activities", "amountInr": 810, "perPerson": true, "optional": false, "dayIndex": 1 },
+      { "id": "exp-shikara", "label": "Regulated 1-hr Dal Lake Shikara (J&K Tourism ₹700/boat shared by two)", "category": "activities", "amountInr": 350, "perPerson": true, "optional": true, "dayIndex": 0 },
+      { "id": "exp-pahalgam-taxis", "label": "Mandatory Pahalgam Union Swift Dzire (ABC 3-valley rate ₹2,250/vehicle ÷ 2)", "category": "local-travel", "amountInr": 1125, "perPerson": true, "optional": false, "dayIndex": 3 },
+      { "id": "exp-cab-package", "label": "6-day private AC sedan hire above engine per-km estimate (₹18,000/vehicle Dec 2026 floor)", "category": "transport", "amountInr": 6375, "perPerson": true, "optional": false },
+      { "id": "exp-houseboat-premium", "label": "Dal Lake Deluxe houseboat surcharge over standard comfort hotel (KHBOA tariff)", "category": "accommodation", "amountInr": 1500, "perPerson": true, "optional": false, "dayIndex": 0 },
+      { "id": "exp-pahalgam-second-night", "label": "Second night in Pahalgam (engine counts repeated hotel bases once)", "category": "accommodation", "amountInr": 1600, "perPerson": true, "optional": false, "dayIndex": 3 },
+      { "id": "exp-parking", "label": "Parking and valley checkpost extras (~₹400/vehicle)", "category": "tolls-parking", "amountInr": 200, "perPerson": true, "optional": false }
     ],
     "fixedCommitments": []
   },
@@ -418,24 +440,23 @@
     "coverImageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a9/Ancient_Temple%2C_Gulmarg.jpg/1280px-Ancient_Temple%2C_Gulmarg.jpg",
     "routeSummary": ["Srinagar", "Gulmarg", "Pahalgam", "Srinagar"],
     "durationDays": 6,
-    "estimatedBudgetPerPersonInr": 16200,
+    "estimatedBudgetPerPersonInr": 24800,
     "travelStyle": "relaxed",
-    "bestSeason": "Apr–Jun for the tulip garden and alpine meadows; Sep–Oct for the chinars turning red. Dec–Feb is snow-bound and Gulmarg turns into a ski town",
+    "bestSeason": "Apr–Jun for alpine meadows and Sep–Oct for autumn chinars; Dec–Feb brings deep snow and winter 4×4 Tangmarg chains",
     "travelTips": [
-      "Book the Gulmarg gondola online the day before — the counter queue eats half a morning in season.",
-      "Stay a night in Gulmarg rather than day-tripping from Srinagar; the meadow at dusk and dawn is the trip's best hour.",
-      "Two nights in Pahalgam is deliberate. Chandanwari and Aru are both short drives from town and both deserve a full morning.",
-      "Hire a local car with a driver for the whole six days — the Gulmarg and Pahalgam roads are fine, but the valley's local traffic rules are not written down.",
-      "Keep the last day light. Hazratbal and the emporia are close to the airport road, so a late-afternoon flight costs you nothing."
+      "Pre-book Gulmarg Gondola online at etickets.jammukashmircablecar.com — Saturday/Sunday counter Tatkal is closed, and Gondola shuts every 2nd and 4th Monday (Mon Sep 21 on this Sep 19–24 run is an open 3rd Monday).",
+      "Leave Srinagar by 07:30 on Day 2 to reach Gulmarg Gondola before 09:45 queues.",
+      "Outside cabs are barred from Pahalgam's Chandanwari, Betaab and Aru roads; hire a registered union taxi at the Pahalgam stand (₹2,050 2-spot / ₹2,250 3-spot Dzire).",
+      "For Shankaracharya Temple, lock phones, cameras, smartwatches and bags inside the cab before the CRPF checkpoint, and reach the hill gate before the 17:00 vehicle cutoff.",
+      "Leave Pahalgam by 08:00 on Day 3 and Day 5 — steep hill switchbacks take longer than map distance suggests."
     ],
     "warningsAndAssumptions": [
-      "Gulmarg Gondola fares are quoted between ₹740 and ₹1,010 for a Phase 1 return across 2025–26 sources; ₹800 per person is budgeted here and Phase 2 (Apharwat) is a separate ticket. Verify and book at the counter or online.",
-      "Nishat Bagh's J&K gardens ticket is about ₹24 for an adult per the listings; the valley's garden rates are revised locally and change with the season.",
-      "Awantipora's ASI ticket, camera charges and garden extras are covered by a ₹100 ticket allowance rather than itemised line items.",
-      "Shikara fares on Dal Lake are negotiated per boat and are not regulated: budget ₹400–800 an hour for a shared boat, more for the full floating-market circuit.",
-      "The Dal Lake houseboat is priced as a ₹1,500/person premium over a standard comfort room, because the engine's lodging model has no houseboat tier. Off-season direct bookings run cheaper than any aggregator.",
-      "Chandanwari and Aru are served by local union taxis and ponies; the ₹600/person line is a shared-vehicle estimate, not a fixed fare.",
-      "All costs are engine estimates over real coordinates and cited fees, not quotes. Treat ±15% as the honest band."
+      "Gulmarg Gondola (₹800–₹810 Phase 1, ₹1,000–₹1,010 Phase 2) closes every 2nd and 4th Monday for maintenance and offers zero weekend counter Tatkal; confirm live checkout rates on etickets.jammukashmircablecar.com.",
+      "Dal Lake shikaras follow J&K Tourism's regulated tariff card (₹700/boat for 1 hr, ₹400 each extra hr; older ₹770 cards still surface locally).",
+      "Srinagar Nishat Bagh hiked entry to ₹50 Indian adult (₹25 child, ₹200 foreign) on Mar 1, 2026; Avantiswami Ruins (ASI) is ₹25 counter / ₹20 online; Aru checkpost is ₹25 and optional Betaab Valley gate ₹100.",
+      "Pahalgam Union Taxi official tariff PDF fixes Swift Dzire at ₹2,050 (Aru+Chandanwari) or ₹2,250 (Aru+Betaab+Chandanwari; Innova ₹2,700) with 1 hr wait per stop (₹400/hr extra). Baisaran and Kolahoi/Tarsar treks faced 2025–26 restrictions.",
+      "Private 6-day AC sedan hire from Srinagar runs ~₹18,000/vehicle (~₹9,000/person for two); Deluxe KHBOA houseboats sit ~₹6,200–₹8,500/room (₹1,500/person surcharge over comfort baseline).",
+      "All costs are engine estimates over real coordinates and cited tariffs; upgrading to AC Innova, Phase 2 Gondola and MAP houseboat reaches ~₹31,670/person."
     ],
     "freeDayIndexes": [0, 3, 5],
     "premiumPriceInr": 199

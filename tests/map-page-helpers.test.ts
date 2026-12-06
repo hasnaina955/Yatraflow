@@ -38,13 +38,23 @@ describe('#420 — smallThumb rewrites Wikimedia sizes and nothing else', () => 
 describe('#420 — googleMapsUrl prefers the place page, then coords, then the name', () => {
   const base = { name: 'Valara Waterfalls', latitude: 10.1, longitude: 76.9 }
 
-  it('uses the real Place page when Google gave us a place_id', () => {
-    expect(googleMapsUrl({ ...base, placeId: 'ChIJabc/def' }))
-      .toBe('https://www.google.com/maps/place/?q=place_id:ChIJabc%2Fdef')
+  it('uses the universal search URL with the trimmed name and place ID', () => {
+    expect(googleMapsUrl({ ...base, name: '  Valara Waterfalls  ', placeId: 'ChIJabc/def' }))
+      .toBe('https://www.google.com/maps/search/?api=1&query=Valara%20Waterfalls&query_place_id=ChIJabc%2Fdef')
+  })
+
+  it('uses coordinates as the query when a place ID has no name', () => {
+    expect(googleMapsUrl({ ...base, name: ' ', placeId: 'ChIJabc/def' }))
+      .toBe('https://www.google.com/maps/search/?api=1&query=10.1%2C76.9&query_place_id=ChIJabc%2Fdef')
+  })
+
+  it('keeps a required query when only the place ID is available', () => {
+    expect(googleMapsUrl({ ...base, name: '', latitude: Number.NaN, placeId: 'ChIJabc/def' }))
+      .toBe('https://www.google.com/maps/search/?api=1&query=ChIJabc%2Fdef&query_place_id=ChIJabc%2Fdef')
   })
 
   it('falls back to the documented coordinate pin URL', () => {
-    expect(googleMapsUrl(base)).toBe('https://www.google.com/maps/search/?api=1&query=10.1,76.9')
+    expect(googleMapsUrl(base)).toBe('https://www.google.com/maps/search/?api=1&query=10.1%2C76.9')
   })
 
   it('falls back to the name when there is no position at all', () => {

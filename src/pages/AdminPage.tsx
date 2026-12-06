@@ -36,6 +36,7 @@ import type { Trip, CachedUser, PrivateUser } from '../data/types'
 import { appLink } from '../lib/appLink'
 import { guidePath } from '../lib/guideAddress'
 import { visibleRoutePlaces } from '../lib/publicPlace'
+import { AdminCampaignAttribution } from '../components/admin/AdminCampaignAttribution'
 import { AdminCreatorHandoffPanel } from '../components/admin/AdminCreatorHandoffPanel'
 import { AdminListSelect } from '../components/admin/AdminListSelect'
 import { AdminUserDetails } from '../components/admin/AdminUserDetails'
@@ -1000,6 +1001,8 @@ function AnalyticsTab() {
         </>
       )}
       </Surface>
+
+      <AdminCampaignAttribution />
 
       <Surface as="section" className="adm-section">
       <h2 className="adm-card-title">Revenue</h2>

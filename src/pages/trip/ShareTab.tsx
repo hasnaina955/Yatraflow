@@ -6,7 +6,7 @@ import { scrollBehavior } from '../../lib/motion'
 import { InlineIcon } from '../../components/icons'
 import { CalendarDays, ChevronRight, Download, Link2, Lock } from 'lucide-react'
 import type { Trip, PublishedItinerary } from '../../data/types'
-import { useDb, userById, setMemberRole, removeMember, restoreMember, readMemberAccess, publishItinerary, readSellerApproved, unpublishItinerary, ensureInviteCode, rereadPublicSlices, setInviteRole, resetInviteLink, type InviteLinkOutcome } from '../../store/store'
+import { useDb, currentUser, userById, setMemberRole, removeMember, restoreMember, readMemberAccess, publishItinerary, readSellerApproved, unpublishItinerary, ensureInviteCode, rereadPublicSlices, setInviteRole, resetInviteLink, type InviteLinkOutcome } from '../../store/store'
 import type { AccessMember, MemberAccessState } from '../../lib/memberAccess'
 import { encodeTripSnapshot, snapshotUrl, downloadTripJson } from '../../lib/snapshot'
 import { ImportTripButton } from '../../components/ImportTripButton'
@@ -151,7 +151,7 @@ const DEFAULT_WARNINGS = ['All costs are estimates based on typical prices. Veri
  *  now chooses which days are the free preview, whether the itinerary is
  *  premium at all (empty/₹0 price = entirely free), and the reader-facing
  *  copy — pre-filled from the live publication when updating. */
-function PublicationForm({ trip: rawTrip, pub, draft, live = true, isOwner, creatorId, onDone, onWriting, saveErr, setSaveErr, publishRead, legCorrections, hiddenCard }: {
+function PublicationForm({ trip: rawTrip, pub, draft, live = true, isOwner, creatorId, isCreator, onDone, onWriting, saveErr, setSaveErr, publishRead, legCorrections, hiddenCard }: {
   legCorrections?: Record<string, LegEstimate>
   trip: Trip
   pub: PublishedItinerary | undefined
@@ -166,6 +166,7 @@ function PublicationForm({ trip: rawTrip, pub, draft, live = true, isOwner, crea
   live?: boolean
   isOwner: boolean
   creatorId: string
+  isCreator: boolean
   onDone: (published: boolean) => void
   /** Reports the start and the end of each write. The parent holds the form's
    *  key still while a write is in flight, so a write never remounts the form
@@ -224,7 +225,7 @@ function PublicationForm({ trip: rawTrip, pub, draft, live = true, isOwner, crea
     })
     return () => { current = false }
   }, [])
-  const canPrice = sellerState === 'approved'
+  const canPrice = isCreator && sellerState === 'approved'
   // #1012 R2: Free or Premium is a choice of its own. A saved price above zero opens on Premium.
   const [premium, setPremium] = useState(() => Number(price) > 0)
   // The reader-facing copy sits behind "More details". It opens when any of it differs from the default.
@@ -507,7 +508,7 @@ function PublicationForm({ trip: rawTrip, pub, draft, live = true, isOwner, crea
       {/* Free or Premium. The control is two pressed buttons, so its glider moves
           between them. Premium opens the price field, and Free clears the price. */}
       <div className="ts-subhead"><b>Access</b></div>
-      {!canPrice && (
+      {isCreator && !canPrice && (
         <p className="hint-text ts-note" role="status" aria-live="polite">
           {sellerState === 'reading'
             ? 'Checking whether selling is open…'
@@ -1071,7 +1072,7 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
               when the publication changes (#704). The hidden card sits inside the
               form, just above Publish. Until then it shows on its own. */}
           {mount.mounted ? (
-            <PublicationForm key={formKey} legCorrections={legCorrections} trip={trip} pub={pub} draft={draft} live={pubLive} isOwner={isOwner} creatorId={me.id}
+            <PublicationForm key={formKey} legCorrections={legCorrections} trip={trip} pub={pub} draft={draft} live={pubLive} isOwner={isOwner} creatorId={me.id} isCreator={currentUser(db)?.profile.isCreator === true}
               hiddenCard={hiddenCard}
               publishRead={publishRead}
               onDone={wasPublished => {

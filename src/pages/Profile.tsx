@@ -598,7 +598,7 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
               <p className="hint-text prof-hint">
                 {me.profile.isCreator
                   ? 'Manage your creator profile, social links and published itineraries.'
-                  : 'A branding badge: your bio and social links appear on the itineraries you publish.'}
+                  : 'Creator mode is granted by invite. Everyone can plan trips and publish free guides on Explore.'}
               </p>
               {me.profile.isCreator ? (
                 <div className="prof-actions">
@@ -606,15 +606,7 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
                   <a className="btn btn-outline btn-sm" {...appLink(creatorPath(me))}>View public page</a>
                 </div>
               ) : (
-                <button className="btn btn-saffron" onClick={async () => {
-                  // The success line waits for the server. A refused write rolls
-                  // the creator state back to its saved value.
-                  const r = await updateProfile({ isCreator: true })
-                  if (r.ok) toast('Creator mode enabled. Open the hub to add your bio and links.')
-                  else toast(r.error ?? PROFILE_NOT_SAVED, 'err')
-                }}>
-                  Enable creator mode
-                </button>
+                <button className="btn btn-outline btn-sm" onClick={() => onNavigate('/creator-hub')}>About creator mode</button>
               )}
             </Surface>
           </Section>

@@ -1,9 +1,7 @@
 // ============ #704 — the creator hub says a profile change happened only after the server accepts it ============
 //
-// The enable, save and disable paths called updateProfile without waiting for its
-// verdict, and then toasted success over a refused write. Each path now waits for
-// the verdict. It toasts success only on r.ok, and otherwise shows the error or the
-// shared profile-not-saved copy. Save creator profile stays disabled while it is in
+// The profile save waits for the verdict and reports a refusal. Creator status
+// is granted separately. Save creator profile stays disabled while it is in
 // flight. The order of the await and the toast is the whole fix, so this guard reads
 // the source, with comments removed.
 import { describe, expect, it } from 'vitest'
@@ -21,16 +19,10 @@ function stripComments(source: string): string {
 
 const hub = stripComments(read('../src/pages/CreatorHubPage.tsx'))
 
-describe('#704 — creator mode enables only after the server accepts it', () => {
-  it('the enable button waits for the profile write and toasts success only on r.ok', () => {
-    const enableHandler = /onClick=\{async \(\) => \{\s*const r = await updateProfile\(\{ isCreator: true \}\)\s*if \(r\.ok\) toast\('Creator mode enabled\. Your bio and links now show on published itineraries\.'\)\s*else toast\(r\.error \?\? PROFILE_NOT_SAVED, 'err'\)\s*\}\}>/
-    expect(hub).toMatch(enableHandler)
-  })
-
-  it('the disable confirmation waits for the profile write and toasts success only on r.ok', () => {
-    expect(hub).toMatch(
-      /onConfirm=\{async \(\) => \{\s*setConfirmDisable\(false\)\s*const r = await updateProfile\(\{ isCreator: false \}\)\s*if \(r\.ok\) toast\('Creator mode disabled\. Your publications stay live\.'\)\s*else toast\(r\.error \?\? PROFILE_NOT_SAVED, 'err'\)\s*\}\}/,
-    )
+describe('#1149 — creator mode is grant-only', () => {
+  it('shows invite status and has no self-service status write', () => {
+    expect(hub).toContain('Creator mode is by invite')
+    expect(hub).not.toMatch(/updateProfile\(\{\s*isCreator:/)
   })
 })
 

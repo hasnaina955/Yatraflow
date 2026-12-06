@@ -1963,6 +1963,268 @@ p.cr-store-planning {
   color: var(--ink-coral);
 }
 
+/* Creator referral analytics. */
+.cr-hub-referrals {
+  min-width: 0;
+}
+.cr-referral-report {
+  display: grid;
+  gap: var(--space-8);
+  min-width: 0;
+  margin-top: var(--space-6);
+}
+.cr-referral-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(0, 1fr));
+  margin: 0;
+  border-block: 1px solid var(--pw-line-soft);
+}
+.cr-referral-summary > div {
+  display: grid;
+  align-content: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-5) var(--space-6);
+}
+.cr-referral-summary > div + div {
+  border-inline-start: 1px solid var(--pw-line-soft);
+}
+.cr-referral-summary dt {
+  color: var(--pw-ink-3);
+  font: 700 12px/1.3 var(--font-body);
+}
+.cr-referral-summary dd {
+  margin: 0;
+  color: var(--pw-ink);
+  font: 800 26px/1.05 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.cr-referral-summary__lead dd {
+  color: var(--pw-sea-700);
+  font-size: 34px;
+}
+.cr-referral-summary small,
+.cr-referral-ranking__label small,
+.cr-referral-table__tags {
+  display: block;
+  color: var(--pw-ink-3);
+  font: var(--pw-caption);
+}
+.cr-referral-ranking,
+.cr-referral-performance {
+  min-width: 0;
+}
+.cr-referral-ranking__rows {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-5);
+}
+.cr-referral-ranking__rows .cr-meter {
+  grid-template-columns: minmax(0, 1fr) minmax(80px, 2fr) 42px;
+  gap: var(--space-3);
+  align-items: center;
+}
+.cr-referral-ranking__label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 700 13px/1.35 var(--font-body);
+  color: var(--pw-ink);
+}
+.cr-referral-ranking__label small {
+  margin-top: var(--space-1);
+  font-weight: 500;
+}
+.cr-referral-ranking__rows .cr-meter__value {
+  font-variant-numeric: tabular-nums;
+}
+.cr-referral-table-wrap {
+  min-width: 0;
+  margin-top: var(--space-5);
+}
+.cr-referral-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  color: var(--pw-ink);
+  font: 600 13px/1.4 var(--font-body);
+}
+.cr-referral-table th,
+.cr-referral-table td {
+  padding: var(--space-4) var(--space-3);
+  border-bottom: 1px solid var(--pw-line-soft);
+  vertical-align: middle;
+}
+.cr-referral-table thead th {
+  color: var(--pw-ink-3);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: left;
+}
+.cr-referral-table thead th:first-child { width: 32%; }
+.cr-referral-table thead th:nth-child(2) { width: 12%; }
+.cr-referral-table thead th:nth-child(3) { width: 19%; }
+.cr-referral-table thead th:nth-child(4) { width: 12%; }
+.cr-referral-table thead th:last-child { width: 25%; }
+.cr-referral-table tbody th {
+  font-weight: 700;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.cr-referral-table tbody td:not(:last-child) {
+  font-variant-numeric: tabular-nums;
+}
+.cr-referral-table__tags {
+  margin-top: var(--space-1);
+  font-weight: 500;
+}
+.cr-referral-table .cr-own-post-actions {
+  gap: var(--space-1);
+}
+.cr-referral-table .btn {
+  --btn-min-height: 44px;
+  --btn-padding: var(--space-2) var(--space-3);
+}
+.cr-referral-table .input {
+  max-width: 100%;
+}
+.cr-referral-rename {
+  display: grid;
+  gap: var(--space-2);
+}
+.cr-referral-attribution-note {
+  margin: var(--space-4) 0 0;
+}
+.cr-referral-create {
+  min-width: 0;
+  margin-top: var(--space-8);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--pw-line-soft);
+}
+.cr-referral-create > summary {
+  width: fit-content;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-1);
+  color: var(--pw-sea-700);
+  font: 800 14px/1.4 var(--font-body);
+  cursor: pointer;
+  text-underline-offset: 3px;
+  transition: color var(--motion-fast) var(--ease-out);
+}
+.cr-referral-create > summary:hover { color: var(--pw-lagoon-600); }
+.cr-referral-create > summary:focus-visible {
+  outline: 2px solid var(--pw-lagoon-600);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+.cr-referral-create > .hint-text {
+  margin: var(--space-3) 0 var(--space-5);
+}
+.cr-referral-create .cr-own-posts-add {
+  margin-top: var(--space-5);
+}
+.cr-referral-choice-row {
+  align-items: flex-start;
+}
+.cr-referral-choice-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+}
+.cr-referral-choice-field .label {
+  padding: 0;
+}
+.cr-referral-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: 100%;
+  padding: var(--space-1);
+  overflow: visible;
+  border-radius: var(--radius-md);
+}
+.cr-referral-choice > button {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .cr-referral-summary > div { padding-inline: var(--space-4); }
+  .cr-referral-summary dd { font-size: 23px; }
+  .cr-referral-summary__lead dd { font-size: 30px; }
+  .cr-referral-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .cr-referral-table,
+  .cr-referral-table tbody,
+  .cr-referral-table tr,
+  .cr-referral-table th,
+  .cr-referral-table td { display: block; width: 100%; }
+  .cr-referral-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3) var(--space-4);
+    padding: var(--space-5) 0;
+    border-bottom: 1px solid var(--pw-line-soft);
+  }
+  .cr-referral-table th,
+  .cr-referral-table td {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+  .cr-referral-table tbody th,
+  .cr-referral-table tbody td:last-child { grid-column: 1 / -1; }
+  .cr-referral-table tbody td:not(:last-child) {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  .cr-referral-table tbody td::before {
+    content: attr(data-label);
+    color: var(--pw-ink-3);
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .cr-referral-table tbody td:last-child::before {
+    display: block;
+    margin-bottom: var(--space-2);
+  }
+  .cr-referral-table .cr-own-post-actions { gap: var(--space-2); }
+}
+
+@media (max-width: 420px) {
+  .cr-referral-summary > div { padding: var(--space-4) var(--space-2); }
+  .cr-referral-summary dt { font-size: 10px; }
+  .cr-referral-summary dd { font-size: 19px; }
+  .cr-referral-summary__lead dd { font-size: 27px; }
+}
+
+@media (max-width: 699px) {
+  .cr-referral-ranking__rows .cr-meter {
+    grid-template-columns: minmax(0, 1fr) minmax(34px, max-content);
+    gap: var(--space-2);
+  }
+  .cr-referral-ranking__rows .cr-meter__track { grid-column: 1 / -1; grid-row: 2; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cr-referral-create > summary { transition: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cr-store-post,
   .cr-store-post:hover {

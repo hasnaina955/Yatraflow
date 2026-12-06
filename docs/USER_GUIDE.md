@@ -96,9 +96,13 @@ The **Budget tab** opens with four tiles — **per person** (vs target), **per d
 - **Who paid · who owes**: expenses can carry a payer; the card compares what each member fronted against their fair share and spells out the simplest settlements ("Riya → Meera ₹3,131"). It appears on any trip with 2+ travellers and walks you through inviting the crew and tagging payers until there's something to settle.
 - **Essential vs optional** shows what you could trim if you need to save.
 
-## 7. Ask the companion
+## 7. Check your trip
 
-The **AI drawer** answers questions grounded in *your actual trip data*: "Make Day 2 less tiring", "Can we still make the airport if we add this?", "What should we cut with kids along?" Every answer cites the assumptions behind its numbers. The offline brain is rule-based and never invents facts; connect your own OpenAI-compatible endpoint in Profile and it answers through that instead, badged so you always know which brain answered. The drawer is rolling out as a premium perk, so it may not be visible in your app yet.
+**Trip Check** is free. It runs five checks on your device. Check the biggest risks, make a rain plan, or explore ways to spend less. You can also lighten the heaviest day or check a train or flight buffer. Each answer reads this trip's plan, cites the assumptions behind its numbers and uses estimates, not live data. No trip data is sent to a provider.
+
+Open it from the floating button on a computer, or from **Add → Trip Check** on a phone. One result shows at a time; a new check replaces the last answer. A trip with no stops says **Add stops to check this trip**. A check that fails says **Trip Check could not finish** and offers **Try again** — the two cases are never confused.
+
+**Profile → AI provider settings (Advanced)** holds optional settings for the companion: an OpenAI-compatible endpoint and a Jev intent router. They stay on this device and are contacted only when you press **Save & test connection**. Trip Check never calls them. Production shows the drawer and these settings when `VITE_AI_COMPANION=on` (exact lowercase value). A build without the flag shows neither.
 
 ## 8. Publish, explore & grow an audience
 
@@ -111,6 +115,7 @@ Browsing Explore: filter by style/budget/duration, sort by popularity or **newes
 **Keep your pages honest — and see your creator hub.** The **Creator hub** (in the nav once you're a creator) opens on how your work is doing:
 
 - **Overview** — a lifetime figures strip and a recorded-traffic trend. The trend covers visits, forks and unlocks over 7, 30 or 90 days. One row per publication shows its funnel and its actions. **Edit** is always there. A **"Needs update"** flag adds an **Update page** shortcut after you change a trip. Unpublish takes a page down without touching the trip.
+- **Copy post caption** — Use this action on a guide you own. It copies the public title, duration and guide link. If the clipboard refuses, the same text stays in a box you can copy by hand.
 - **Earnings** — the real sales ledger: what each buyer actually paid at purchase time, the platform-fee split on each sale, and payout runs derived from it (disbursement itself is manual — the ledger says so). A **Projection** toggle does the honest what-if arithmetic for pages that haven't sold, clearly marked as *not money*.
 
 The creator page shows plan price and estimated trip cost as separate figures. The trip cost is a per-person estimate.

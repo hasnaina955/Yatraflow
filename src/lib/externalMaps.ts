@@ -11,8 +11,8 @@ export type MapsTravelMode = 'driving' | 'transit' | 'walking' | 'bicycling'
 
 /**
  * Google Maps directions URL through a ride's points (origin → stops →
- * destination). Returns null when fewer than two finite points — nothing to
- * navigate. `travelmode` defaults to driving: the URL API has no two-wheeler
+ * destination). Returns null when the points do not form a route.
+ * `travelmode` defaults to driving: the URL API has no two-wheeler
  * mode, and driving is what bike riders use in practice on Indian highways
  * (the app can be switched to two-wheeler once inside Google Maps).
  */
@@ -20,15 +20,17 @@ export function googleMapsDirectionsUrl(
   points: { lat: number; lng: number }[],
   opts: { travelmode?: MapsTravelMode } = {},
 ): string | null {
-  const pts = points.filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng))
+  const pts = points
+    .filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng))
+    .map(p => `${p.lat.toFixed(6)},${p.lng.toFixed(6)}`)
+    .filter((point, index, coordinates) => point !== coordinates[index - 1])
   if (pts.length < 2) return null
-  const c = (p: { lat: number; lng: number }) => `${p.lat.toFixed(6)},${p.lng.toFixed(6)}`
   const q = new URLSearchParams()
   q.set('api', '1')
-  q.set('origin', c(pts[0]))
-  q.set('destination', c(pts[pts.length - 1]))
+  q.set('origin', pts[0])
+  q.set('destination', pts[pts.length - 1])
   const middle = pts.slice(1, -1).slice(0, MAX_WAYPOINTS)
-  if (middle.length > 0) q.set('waypoints', middle.map(c).join('|'))
+  if (middle.length > 0) q.set('waypoints', middle.join('|'))
   q.set('travelmode', opts.travelmode ?? 'driving')
   return `https://www.google.com/maps/dir/?${q.toString()}`
 }
@@ -37,7 +39,7 @@ export function googleMapsDirectionsUrl(
 export function googleMapsStopDirectionsUrl(point: { lat: number; lng: number }): string | null {
   const { lat, lng } = point
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180
-    || (lat === 0 && lng === 0)) return null
-  const q = new URLSearchParams({ api: '1', destination: `${lat.toFixed(6)},${lng.toFixed(6)}` })
+    || lat === 0 || lng === 0) return null
+  const q = new URLSearchParams({ api: '1', destination: `${lat.toFixed(6)},${lng.toFixed(6)}`, dir_action: 'navigate' })
   return `https://www.google.com/maps/dir/?${q.toString()}`
 }

@@ -17,7 +17,7 @@
     "transportMode": "taxi",
     "roundTrip": true,
     "stayStyle": "budget",
-    "budgetPerPersonInr": 8150,
+    "budgetPerPersonInr": 15250,
     "travelStyle": "adventure",
     "coverEmoji": "\uD83C\uDF3F",
     "visibility": "public",
@@ -26,7 +26,7 @@
         "id": "d1",
         "index": 0,
         "title": "Guwahati to Shillong — the temple, the lake, the hill town",
-        "startTime": "08:00",
+        "startTime": "07:45",
         "stops": [
           {
             "id": "d1-kamakhya",
@@ -35,41 +35,45 @@
             "locationName": "Guwahati, Assam",
             "lat": 26.1651, "lng": 91.7059,
             "visitMinutes": 75,
+            "openTime": "08:00", "closeTime": "17:15",
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 1,
-            "notes": "One of the 51 Shakti Peethas, on Nilachal hill above the Brahmaputra. No entry fee; phones stay outside, and the climb back up is steep in the rain"
+            "sourceUrl": "https://www.maakamakhya.org/",
+            "notes": "Sanctum closes daily 13:00–14:30. Offline ₹501 VIP counter sales ended Jun 15, 2026 — book online via maakamakhya.org or arrive early (Sat general queue runs 2–5h)"
           },
           {
             "id": "d1-lunch-umiam",
-            "title": "Highway lunch at Umiam",
+            "title": "NH-6 Highway lunch at Nongpoh",
             "category": "food",
-            "locationName": "Umiam, Ri-Bhoi",
-            "lat": 25.6519, "lng": 91.8889,
+            "locationName": "Nongpoh, Ri-Bhoi",
+            "lat": 25.899, "lng": 91.8813,
             "visitMinutes": 60,
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 2,
-            "notes": "Jadoh and doh-nei-iong, the Khasi pork-and-rice dish — the lakeside shacks do it better than the town restaurants"
+            "notes": "Highway Jadoh stop between Guwahati and Barapani — distinct pin from Umiam Lake below"
           },
           {
             "id": "d1-umiam",
-            "title": "Umiam Lake viewpoint",
+            "title": "Umiam Lake (Lum Nehru Park / Water Sports)",
             "category": "nature",
             "locationName": "Umiam, Ri-Bhoi",
             "lat": 25.6519, "lng": 91.8889,
             "visitMinutes": 45,
-            "entryFeeInrPerPerson": 0,
+            "openTime": "09:00", "closeTime": "18:00",
+            "entryFeeInrPerPerson": 50,
             "transportCostInrTotal": 0,
             "priority": "nice-to-have",
             "status": "confirmed",
             "orderInDay": 3,
             "weatherSensitive": true,
-            "notes": "A reservoir ringed by pine on the Shillong road — the viewpoint is free, the boats and water sports are not"
+            "sourceUrl": "https://www.meghalayatourism.in/experiences/adventure-&-outdoor/water-based-adventures/umiam/",
+            "notes": "₹20–₹50 park entry (Nehru Park ₹50 / Water Sports ₹20; optional pedal boat ₹100/boat)"
           },
           {
             "id": "d1-shillong-evening",
@@ -111,16 +115,18 @@
             "id": "d2-elephant-falls",
             "title": "Elephant Falls",
             "category": "nature",
-            "locationName": "Shillong, Meghalaya",
+            "locationName": "Upper Shillong, Meghalaya",
             "lat": 25.5379, "lng": 91.8221,
             "visitMinutes": 30,
-            "entryFeeInrPerPerson": 0,
+            "openTime": "08:00", "closeTime": "17:00",
+            "entryFeeInrPerPerson": 20,
             "transportCostInrTotal": 0,
             "priority": "nice-to-have",
             "status": "confirmed",
             "orderInDay": 1,
             "weatherSensitive": true,
-            "notes": "Three tiers of falls ten minutes out of town, with steps down to the pool. A small state entry is collected at the gate (see the ticket allowance)"
+            "sourceUrl": "https://www.meghalayatourism.in/explore/destinations/by-interest/majestic-waterfalls/elephant-falls/",
+            "notes": "₹20/Indian adult reported (camera ₹20, parking ₹20). Note Shillong Peak sits 15 min away and is open Sunday Nov 8 (Indian ID required; closed Wednesdays)"
           },
           {
             "id": "d2-nohkalikai",
@@ -129,13 +135,15 @@
             "locationName": "Sohra, East Khasi Hills",
             "lat": 25.2757, "lng": 91.6866,
             "visitMinutes": 45,
-            "entryFeeInrPerPerson": 0,
+            "openTime": "08:00", "closeTime": "17:00",
+            "entryFeeInrPerPerson": 30,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 2,
             "weatherSensitive": true,
-            "notes": "India's tallest plunge waterfall, off a cliff-edge viewpoint — the green pool at the bottom is the photograph. The Khasi legend behind the name is worth asking a local guide about"
+            "sourceUrl": "https://www.meghalayatourism.in/explore/destinations/by-interest/majestic-waterfalls/nohkalikai/",
+            "notes": "₹20–₹50 cash gate fee (no official live portal fee); visit before afternoon gorge fog seals the plunge view"
           },
           {
             "id": "d2-lunch-sohra",
@@ -157,12 +165,14 @@
             "locationName": "Sohra, East Khasi Hills",
             "lat": 25.2448, "lng": 91.7248,
             "visitMinutes": 60,
-            "entryFeeInrPerPerson": 0,
+            "openTime": "09:00", "closeTime": "17:00",
+            "entryFeeInrPerPerson": 20,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 4,
-            "notes": "A lit limestone cave you walk right through, about 150 m of it — the one Sohra stop that rain cannot cancel. Small entry fee at the gate (allowance)"
+            "sourceUrl": "https://www.meghalayatourism.in/explore/destinations/by-region/khasi-hills/",
+            "notes": "₹20–₹30 cash entry; lit 150-m limestone squeeze (grippy closed shoes mandatory)"
           },
           {
             "id": "d2-stay-sohra",
@@ -193,13 +203,15 @@
             "locationName": "Sohra, East Khasi Hills",
             "lat": 25.243, "lng": 91.7387,
             "visitMinutes": 30,
+            "openTime": "08:00", "closeTime": "17:00",
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "nice-to-have",
             "status": "confirmed",
             "orderInDay": 1,
             "weatherSensitive": true,
-            "notes": "Seven separate falls on the same cliff line — five minutes from Mawsmai, so pair them. Best in the post-monsoon months when there is water"
+            "sourceUrl": "https://www.meghalayatourism.in/explore/destinations/by-interest/majestic-waterfalls/nohsngithiang/",
+            "notes": "Seven parallel cliff falls; flows Oct–Nov post-monsoon, often dries to thin trickles Dec–Apr"
           },
           {
             "id": "d3-riwai",
@@ -208,13 +220,15 @@
             "locationName": "Riwai, East Khasi Hills",
             "lat": 25.2048, "lng": 91.9347,
             "visitMinutes": 75,
-            "entryFeeInrPerPerson": 0,
+            "openTime": "07:30", "closeTime": "17:00",
+            "entryFeeInrPerPerson": 30,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 2,
             "weatherSensitive": true,
-            "notes": "A footbridge grown — not built — from the aerial roots of a rubber fig, and still alive. This one is a short walk from the road, unlike the famous double-decker at Nongriat, which is 3,000 steps down"
+            "sourceUrl": "https://breeziah.com/attractions/mawlynnong-village",
+            "notes": "₹20–₹30 cash walk (short 10-min paved approach; unlike Nongriat Double Decker, which has required a ₹500–₹800 registered guide since Jun 2025)"
           },
           {
             "id": "d3-mawlynnong",
@@ -223,12 +237,14 @@
             "locationName": "Mawlynnong, East Khasi Hills",
             "lat": 25.202, "lng": 91.9155,
             "visitMinutes": 90,
-            "entryFeeInrPerPerson": 0,
+            "openTime": "08:00", "closeTime": "17:00",
+            "entryFeeInrPerPerson": 10,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 3,
-            "notes": "Widely called Asia's cleanest village, run as a cooperative — bamboo dustbins on every lane, a bamboo sky walk above the treetops, and a village entry fee at the gate (allowance)"
+            "sourceUrl": "https://indianexpress.com/article/lifestyle/destination-of-the-week/asias-cleanest-village-now-has-a-no-tourist-sunday-heres-why-mawlynnong-hit-pause-10581631/",
+            "notes": "Skywalk ₹10–₹30 + village car parking ₹200 (cash only). Since Jan 2026 Mawlynnong bars all day visitors on Sundays — scheduled Monday Nov 9"
           },
           {
             "id": "d3-lunch-mawlynnong",
@@ -245,17 +261,18 @@
           },
           {
             "id": "d3-stay-dawki",
-            "title": "Night at the river, Dawki",
+            "title": "Night beside the river, Shnongpdeng",
             "category": "hotel",
-            "locationName": "Dawki, West Jaintia Hills",
-            "lat": 25.1856, "lng": 92.0216,
+            "locationName": "Shnongpdeng, West Jaintia Hills",
+            "lat": 25.2076, "lng": 92.0088,
             "visitMinutes": 30,
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 5,
-            "notes": "Sleeping at Shnongpdeng or Dawki puts you on the Umngot at sunrise — the only hour the river is mirror-flat and empty"
+            "sourceUrl": "https://www.meghalayatourism.in/experiences/adventure-%26-outdoor/water-based-adventures/umngot/",
+            "notes": "Quieter and clearer 7–8 km upstream of Dawki town; carry cash (scarce ATMs and weak UPI signal past Sohra)"
           }
         ]
       },
@@ -272,13 +289,15 @@
             "locationName": "Dawki, West Jaintia Hills",
             "lat": 25.1856, "lng": 92.0216,
             "visitMinutes": 90,
+            "openTime": "07:00", "closeTime": "16:30",
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 1,
             "weatherSensitive": true,
-            "notes": "The clearest river in India — you see the riverbed metres down, and a boat can look like it is floating on glass. Boats are chartered, not ticketed: ₹300–1,200 depending on length and season (see the expense line). Go before 10 AM"
+            "sourceUrl": "https://www.meghalayatourism.in/experiences/adventure-%26-outdoor/water-based-adventures/umngot/",
+            "notes": "₹500–₹1,200/boat Dawki (cash only, go 07:30–09:30); verify recent clarity after 2025–26 NH-40 siltation warnings"
           },
           {
             "id": "d4-laitlum",
@@ -287,19 +306,21 @@
             "locationName": "Laitlum, East Khasi Hills",
             "lat": 25.4488, "lng": 91.9114,
             "visitMinutes": 60,
+            "openTime": "07:00", "closeTime": "17:00",
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 2,
             "weatherSensitive": true,
-            "notes": "A canyon rim with no railings, no ticket counter and no crowd on a weekday — the road up is steep and the pay-off is the whole Khasi hill range"
+            "sourceUrl": "https://www.meghalayatourism.in/explore/destinations/by-interest/viewpoints-&-peaks/laitlum/",
+            "notes": "Open rim viewpoint; arrive before 14:00 afternoon fog (optional Rasong stairs require a registered trek guide)"
           },
           {
             "id": "d4-lunch-shillong",
-            "title": "Dinner in Shillong",
+            "title": "Lunch in Laitumkhrah, Shillong",
             "category": "food",
-            "locationName": "Shillong, Meghalaya",
+            "locationName": "Laitumkhrah, Shillong",
             "lat": 25.5702, "lng": 91.8983,
             "visitMinutes": 60,
             "entryFeeInrPerPerson": 0,
@@ -310,40 +331,41 @@
           },
           {
             "id": "d4-stay-shillong",
-            "title": "Second night in Shillong",
+            "title": "Night in Lachumiere, Shillong",
             "category": "hotel",
-            "locationName": "Shillong, Meghalaya",
-            "lat": 25.576, "lng": 91.8828,
+            "locationName": "Lachumiere, Shillong",
+            "lat": 25.5671, "lng": 91.8882,
             "visitMinutes": 30,
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 4,
-            "notes": "Back in the same town on purpose — the drive north tomorrow starts three hours from the airport"
+            "notes": "Quiet residential ridge near Ward's Lake — back in Shillong so the Guwahati airport/train run stays stress-free"
           }
         ]
       },
       {
         "id": "d5",
         "index": 4,
-        "title": "Shillong Peak, then the road down to Guwahati",
-        "startTime": "08:30",
+        "title": "Don Bosco Museum & rooftop Skywalk, then down NH-6 to Guwahati",
+        "startTime": "08:45",
         "stops": [
           {
-            "id": "d5-shillong-peak",
-            "title": "Shillong Peak",
-            "category": "sightseeing",
-            "locationName": "Shillong, Meghalaya",
-            "lat": 25.5308, "lng": 91.8495,
-            "visitMinutes": 60,
-            "entryFeeInrPerPerson": 0,
+            "id": "d5-don-bosco-museum",
+            "title": "Don Bosco Museum of Indigenous Cultures (Mawlai)",
+            "category": "museum",
+            "locationName": "Mawlai, Shillong",
+            "lat": 25.593, "lng": 91.8825,
+            "visitMinutes": 90,
+            "openTime": "09:00", "closeTime": "17:30",
+            "entryFeeInrPerPerson": 100,
             "transportCostInrTotal": 0,
-            "priority": "nice-to-have",
+            "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 1,
-            "weatherSensitive": true,
-            "notes": "The state's highest motorable point above the town — clear mornings open up the Bangladesh plains. Go early before the cloud sits in"
+            "sourceUrl": "https://www.meghalayatourism.in/explore/destinations/by-region/khasi-hills/don-bosco-museum/",
+            "notes": "Replaces Shillong Peak (closed Wednesdays; Indian ID only). Seven floors + 360° Skywalk right on the Guwahati exit road; ₹100 adult counter (closed Sundays)"
           },
           {
             "id": "d5-lunch-guwahati",
@@ -382,36 +404,35 @@
       { "id": "exp-meals-d3", "label": "Day 3 meals", "category": "food", "amountInr": 600, "perPerson": true, "optional": false, "dayIndex": 2 },
       { "id": "exp-meals-d4", "label": "Day 4 meals", "category": "food", "amountInr": 550, "perPerson": true, "optional": false, "dayIndex": 3 },
       { "id": "exp-meals-d5", "label": "Day 5 meals", "category": "food", "amountInr": 500, "perPerson": true, "optional": false, "dayIndex": 4 },
-      { "id": "exp-umngot-boat", "label": "Umngot river boat at Dawki (chartered per boat, ₹300–₹1,200 depending on length and season)", "category": "activities", "amountInr": 400, "perPerson": true, "optional": true, "dayIndex": 3 },
-      { "id": "exp-state-tickets", "label": "Meghalaya state tickets and village entries not itemised (Mawsmai, Nohkalikai, Seven Sisters, Elephant Falls, Riwai root bridge, Mawlynnong gate)", "category": "entry-fees", "amountInr": 250, "perPerson": true, "optional": false }
+      { "id": "exp-umngot-boat", "label": "Umngot river boat at Dawki (₹800/boat cash share for two; range ₹500–₹1,200/boat)", "category": "activities", "amountInr": 400, "perPerson": true, "optional": true, "dayIndex": 3 },
+      { "id": "exp-cab-package", "label": "5-day Guwahati–Meghalaya tourist cab + site parking above engine per-km estimate (₹18,900/vehicle local floor)", "category": "transport", "amountInr": 6580, "perPerson": true, "optional": false }
     ],
     "fixedCommitments": []
   },
   "publication": {
     "id": "meghalaya-rain-and-root-bridges",
     "title": "Meghalaya — Rain, Caves & Living Root Bridges",
-    "tagline": "Cherrapunji's cliff-edge falls, a footbridge grown from tree roots and a night beside India's clearest river — the Northeast's best five days, and its cheapest.",
+    "tagline": "Cherrapunji's cliff-edge falls, a footbridge grown from tree roots and a night beside India's clearest river — the Northeast's cleanest five-day loop.",
     "coverImageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/51/Living_root_bridges%2C_Nongriat_village%2C_Meghalaya2.jpg/1280px-Living_root_bridges%2C_Nongriat_village%2C_Meghalaya2.jpg",
     "routeSummary": ["Guwahati", "Shillong", "Sohra (Cherrapunji)", "Mawlynnong", "Dawki", "Shillong", "Guwahati"],
     "durationDays": 5,
-    "estimatedBudgetPerPersonInr": 8150,
+    "estimatedBudgetPerPersonInr": 15250,
     "travelStyle": "adventure",
-    "bestSeason": "Sep–Nov and Mar–Apr — post-monsoon falls run full with passable roads. Jun–Aug is the 10,000 mm season: spectacular, and often literally washed out",
+    "bestSeason": "Mid-Oct–Feb — post-monsoon falls still run Oct–Nov while Dawki turns crystal clear Nov–Feb (Sep runoff stays muddy; Mar–Apr dries out Sohra falls)",
     "travelTips": [
-      "Base the middle two nights at Sohra and Dawki rather than commuting from Shillong — the plateau roads are slow and you want the early hours.",
-      "Visit Riwai's root bridge, not Nongriat's. Riwai is a short walk from the road; the famous double-decker is 3,000 steps down and 3,000 back up.",
-      "Book the Umngot boat for first light. The river is glass before 10 AM and brown after rain.",
-      "Carry cash for every gate: the caves, the falls viewpoints, the root bridge and the Mawlynnong entry all collect locally.",
-      "Hire a local driver who knows the Sohra–Mawlynnong road. It is not a highway, and the fog is real."
+      "Depart Guwahati at 06:30 on Day 1 or book Kamakhya's ₹501 online VIP pass on maakamakhya.org (offline counter VIP ended Jun 2026) — the sanctum shuts daily 13:00–14:30.",
+      "Withdraw ₹5,000–₹8,000 in small cash notes in Shillong: ATMs and mobile UPI networks are scarce past Sohra in Mawlynnong, Riwai and Shnongpdeng.",
+      "Self-drive rental cars have been barred in Meghalaya since June 2025; hire a Meghalaya-registered tourist taxi (~₹18,500 bare local sedan, ₹27,600 agency AC sedan for 5 days).",
+      "Visit Don Bosco Museum on Wednesday (Shillong Peak closes every Wednesday); Indian citizens wanting Shillong Peak can slot it 09:00 Sunday before Elephant Falls.",
+      "Go on the Umngot boat between 07:30 and 09:30 for calm water, and confirm recent clarity due to 2025–26 NH-40 highway siltation."
     ],
     "warningsAndAssumptions": [
-      "Meghalaya's state-run caves, waterfalls and village viewpoints charge small per-person tickets (typically ₹10–₹100) that are collected in cash at each gate and revised locally. They are deliberately NOT itemised as stop fees here — a ₹250/person ticket allowance covers all of them.",
-      "Umngot river boats are chartered per boat, not ticketed per person: 2026 sources range from ₹300–₹500 for 20–30 minutes to ₹1,000–₹1,200 for a longer ride. ₹400/person is budgeted for a shared 45-minute ride.",
-      "Kamakhya Temple has no entry fee; photography inside is prohibited and phones are not allowed past the outer gate.",
-      "Nohkalikai and the Seven Sisters falls are seasonal — in the dry winter months they reduce to a trickle, and this trip is planned for the post-monsoon window when they run full.",
-      "Mawlynnong's entry, and the Riwai root bridge, are managed by village committees; the fees support the community and are collected by hand.",
-      "The Guwahati–Shillong road (NH6) is winding and takes about three hours; road-widening work and monsoon landslides can add an hour.",
-      "All costs are engine estimates over real coordinates and cited fees, not quotes. Treat ±15% as the honest band."
+      "Closures & Sunday Rules: Shillong Peak (IAF Laitkor) closes every Wednesday (open Thu–Tue for Indian ID holders only), so Day 5 features Don Bosco Museum (open Mon–Sat). Since January 2026 Mawlynnong bars all day tourists on Sundays — never shift Day 3 onto Sunday.",
+      "Kamakhya & Mandatory Guides: Kamakhya Temple closes daily 13:00–14:30 (Ambubachi Mela closure 3 days in Jun); VIP ₹501 is online-only. Registered local guides (₹500–₹800/group) are compulsory for deep treks like Nongriat Double Decker and Laitlum–Rasong.",
+      "Transport & Permits (Dec 2026): Self-drive rentals to tourists were banned in Meghalaya in June 2025. No ILP is required as of Dec 2026, though original photo ID is mandatory for state tourism hotel registration.",
+      "Realistic Two-Pax Cost: Even a bare Guwahati local sedan (~₹18,500 + ₹400 parking = ₹9,450/person) lifts two-traveller budgets to ~₹15,250–₹15,660/person; an all-inclusive agency AC Dzire (₹27,600/vehicle) + Kamakhya VIP reaches ~₹20,710/person (4 travellers halve transport cost).",
+      "Gate Counters: Cash-only local counters collect ~₹20 Elephant Falls, ₹20–₹50 Nohkalikai, ₹20–₹30 Mawsmai, ₹20–₹30 Riwai, ₹10 Mawlynnong skywalk (+₹200 car parking), and ₹100 Don Bosco Museum (some state portals list older ₹50).",
+      "All costs are engine estimates over real coordinates and cited tariffs, not quotes. Treat ±15% as the honest band."
     ],
     "freeDayIndexes": [0, 2],
     "premiumPriceInr": 149

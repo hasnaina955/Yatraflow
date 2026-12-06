@@ -31,7 +31,7 @@ function PreviewLineView({ line }: { line: PreviewLine }) {
   </>
 }
 
-export function MapPickCard({ fetchedAt, coverage, hit, trip, dayIndex, detourMin, reason, added, editable, busy, shortlisted, visitMin, budgetSharePct, budgetText, source, freshness, actions, arriveMin, arriveText, kicker, preview, fixOffer, onSwap, onAdd, onAddAndFix, onShortlist, onClose, onDirections }: {
+export function MapPickCard({ fetchedAt, coverage, hit, trip, dayIndex, detourMin, reason, added, editable, busy, shortlisted, visitMin, budgetSharePct, budgetText, source, freshness, actions, arriveMin, arriveText, kicker, preview, fixOffer, onSwap, onAdd, onAddAndFix, onShortlist, onClose, onDirections, onViewPlace = onDirections }: {
   hit: PlaceHit; trip: Trip; dayIndex: number | null; detourMin: number | null; reason: string | null; added: boolean; editable: boolean; busy: boolean; shortlisted: boolean
   /** Projected visit length. Undefined = unprojected (existing fallback); null = unknown. */
   visitMin?: number | null
@@ -62,6 +62,7 @@ export function MapPickCard({ fetchedAt, coverage, hit, trip, dayIndex, detourMi
   /** What the search covered. Null or absent shows nothing. */
   coverage?: DiscoveryCoverage | null
   onAdd: () => void; onAddAndFix?: () => void; onShortlist: () => void; onClose: () => void; onDirections: () => void
+  onViewPlace?: () => void
 }) {
   const format = useTimeFormat()
   const visit = visitMin !== undefined ? visitMin : intendedVisitMinutes(hit)
@@ -136,7 +137,7 @@ export function MapPickCard({ fetchedAt, coverage, hit, trip, dayIndex, detourMi
         {onSwap != null && <button type="button" className="mv2-place-pill" disabled={busy} onClick={onSwap}><ArrowLeftRight size={14} aria-hidden />Swap</button>}
         <button type="button" className="mv2-place-pill" disabled={!canNavigate} onClick={onDirections}><Route size={14} aria-hidden />Go</button>
       </div>}
-      <button type="button" className="mv2-directions" disabled={!canNavigate} onClick={onDirections}><ExternalLink size={14} aria-hidden />View place in Google Maps</button>
+      <button type="button" className="mv2-directions" disabled={!canNavigate} onClick={onViewPlace}><ExternalLink size={14} aria-hidden />View place in Google Maps</button>
     </div>
     <p className="mv2-source"><Info size={13} aria-hidden />{sourceLabel} · {hit.measuredRoadFact ? 'Road evidence supplied' : 'Driving estimate'} · {hoursNote}{freshnessLabel ? ` · ${freshnessLabel}` : ''}{dataFacts.map(fact => ` · ${fact}`).join('')}</p>
   </article>

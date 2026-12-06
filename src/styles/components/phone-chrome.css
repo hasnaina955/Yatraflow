@@ -35,6 +35,20 @@
     -webkit-backdrop-filter: blur(var(--yf-blur-nav)) saturate(1.5);
     backdrop-filter: blur(var(--yf-blur-nav)) saturate(1.5);
   }
+
+  /* Profile puts both navigation rows in the page flow. Its section links
+     do not need to clear a pinned header after a jump. */
+  html:has(.topnav[data-phone-chrome='true']):has(.prof-page) {
+    scroll-padding-top: calc(var(--nav-top) + var(--space-6));
+  }
+
+  .app-shell:has(.prof-page) > .topnav[data-phone-chrome='true'] {
+    position: relative;
+    background: var(--pw-paper);
+    border-bottom-color: var(--pw-line-soft);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 .chrome-slim-bar {

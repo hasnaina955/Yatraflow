@@ -106,6 +106,10 @@ describe('StopEditorCard and FixedTimeConfirm', () => {
     // The X is the card's last control in the head, so it reads top right.
     expect(html.indexOf('map-edit-close')).toBeGreaterThan(html.indexOf('map-edit-grip'))
   })
+  it('shows Directions when the stop can be located', () => {
+    expect(editor({ onDirections: noop })).toContain('aria-label="Directions in Google Maps">Directions</button>')
+    expect(editor()).not.toContain('Directions in Google Maps')
+  })
   it('keeps an unknown stay length unknown and disables the stepper', () => {
     const html = editor({ visitMinutes: null, clockLabel: null })
     expect(html).toContain('Not known')

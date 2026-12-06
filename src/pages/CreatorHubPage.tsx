@@ -1008,7 +1008,7 @@ export function HubOverview({ followerCount = { kind: 'reading' }, onRetryFollow
                         </button>
                         {status.key !== 'unpublished' && (
                           <>
-                            <CopyCaptionButton pub={p} onFallback={setCaptionFallback} onCopied={() => setCaptionFallback(null)} />
+                            <CopyCaptionButton pub={p} onFallback={setCaptionFallback} onCopied={() => { setCaptionFallback(null) }} />
                             <button className="btn btn-ghost btn-sm" aria-label={`Unpublish ${p.title}`} onClick={() => { onUnpublish(p) }}>Unpublish</button>
                           </>
                         )}
@@ -1030,10 +1030,10 @@ export function HubOverview({ followerCount = { kind: 'reading' }, onRetryFollow
                   rows={4}
                   value={captionFallback.text}
                   autoFocus
-                  onFocus={event => event.currentTarget.select()}
+                  onFocus={event => { event.currentTarget.select() }}
                 />
                 <div className="chip-row">
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setCaptionFallback(null)}>Dismiss</button>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setCaptionFallback(null) }}>Dismiss</button>
                 </div>
               </Surface>
             )}

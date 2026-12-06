@@ -90,15 +90,15 @@ export function AiDrawer({ trip, open, onOpen, onClose, legCorrections, fab = tr
       if (!focusables.length) return
       const first = focusables[0]
       const last = focusables[focusables.length - 1]
-      const active = document.activeElement as HTMLElement | null
+      const activeElement = document.activeElement as HTMLElement | null
       // Focus can sit outside the dialog — before the initial focus lands, or
       // when its holder unmounts (e.g. the retry button). Pull it back instead
       // of letting Tab escape the modal.
-      if (!root.contains(active)) {
+      if (!root.contains(activeElement)) {
         e.preventDefault()
         ;(e.shiftKey ? last : first).focus()
-      } else if (e.shiftKey && active === first) { e.preventDefault(); last.focus() }
-      else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus() }
+      } else if (e.shiftKey && activeElement === first) { e.preventDefault(); last.focus() }
+      else if (!e.shiftKey && activeElement === last) { e.preventDefault(); first.focus() }
     }
     window.addEventListener('keydown', onKey, true)
     // aria-modal tells assistive tech the rest of the page is inert, so the page
@@ -119,12 +119,12 @@ export function AiDrawer({ trip, open, onOpen, onClose, legCorrections, fab = tr
 
   const running = state.kind === 'running'
 
-  /** Run one fixed check. Await also handles a synchronous runTripCheck. */
+  /** Run one fixed check. */
   async function run(intent: TripCheckIntent) {
     if (running) return
     setState({ kind: 'running', intent })
     try {
-      const result = await runTripCheck(trip, intent, legCorrections)
+      const result = runTripCheck(trip, intent, legCorrections)
       if (result.status === 'empty') setState({ kind: 'empty', intent })
       else setState({ kind: 'ready', intent, text: result.reply.text, assumptions: result.reply.assumptions })
     } catch (err) {

@@ -41,7 +41,7 @@ describe('inside a trip, as an editor', () => {
   it('Overview adds a stop for the published first day that needs work, without a day in the label', () => {
     const c = ctx('/mytrips/t1', scope({ tab: 'overview', stopDay: 2 }))
     expect(c.primary).toEqual({ kind: 'add-stop', label: 'Add stop', dayIndex: 2 })
-    expect(labels(c)).toEqual(['Add stop', 'Add expense', 'Add decision', 'Invite people', 'Ask Chakra'])
+    expect(labels(c)).toEqual(['Add stop', 'Add expense', 'Add decision', 'Invite people', 'Trip Check'])
   })
 
   it('Timeline names the day it targets', () => {
@@ -73,7 +73,7 @@ describe('inside a trip, as an editor', () => {
       const c = ctx('/mytrips/t1/map', scope({ tab: 'map', mapFullscreen }))
       expect(c.state).toBe('ready')
       expect(c.primary).toEqual({ kind: 'add-place', label: 'Add place' })
-      expect(labels(c)).toEqual(['Add place', 'Add stop', 'Add expense', 'Add decision', 'Invite people', 'Ask Chakra'])
+      expect(labels(c)).toEqual(['Add place', 'Add stop', 'Add expense', 'Add decision', 'Invite people', 'Trip Check'])
     }
   })
 
@@ -85,7 +85,7 @@ describe('inside a trip, as an editor', () => {
 
   it('the menu lists every allowed action in the owner order, the primary included', () => {
     const c = ctx('/mytrips/t1/share', scope({ tab: 'share' }))
-    expect(labels(c)).toEqual(['Add stop', 'Add expense', 'Add decision', 'Invite people', 'Ask Chakra'])
+    expect(labels(c)).toEqual(['Add stop', 'Add expense', 'Add decision', 'Invite people', 'Trip Check'])
   })
 
   it('trip settings has no add', () => {
@@ -102,11 +102,11 @@ describe('inside a trip, as an editor', () => {
 describe('permissions', () => {
   const viewer = { canEdit: false, isMember: true }
 
-  it('a read-only viewer gets only Invite people and Ask Chakra, on every tab', () => {
+  it('a read-only viewer gets only Invite people and Trip Check, on every tab', () => {
     for (const tab of ['overview', 'timeline', 'board', 'map', 'budget', 'group', 'share'] as const) {
       const c = ctx(`/mytrips/t1/${tab}`, scope({ tab, ...viewer, stopDay: 1 }))
       expect(c.primary).toEqual({ kind: 'invite', label: 'Invite people' })
-      expect(labels(c)).toEqual(['Invite people', 'Ask Chakra'])
+      expect(labels(c)).toEqual(['Invite people', 'Trip Check'])
     }
   })
 

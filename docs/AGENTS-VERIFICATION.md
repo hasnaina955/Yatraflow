@@ -444,7 +444,14 @@ the same job:
 
 The APK workflow triggers on `push` to `main` and `v*`
 tags — **not on pull requests**. So a PR into `main` costs one `ci.yml` run plus
-Vercel, while the merge itself is what burns an Android build. Verify with
+Vercel, while the merge itself is what burns an Android build.
+
+**`sync-test.yml` closes the release gap in the other direction.** A promotion
+leaves the release assembly and the promotion merge on `main`, not on `test`.
+The workflow merges `main` into `test` on every `v*` tag, once a day, and by
+hand. It stops on a conflict instead of resolving one. A push made with
+`GITHUB_TOKEN` starts no workflow run, so its last step dispatches `ci.yml` on
+`test`; the merged tree therefore carries a Verify check. Verify with
 `gh pr checks <n>` rather than reasoning from the YAML; the check list names the
 workflow that actually fired.
 

@@ -148,6 +148,9 @@ export function deriveProbes(sql) {
  *  errors at call time) or covered by another live suite. A silent failure to
  *  apply is the one thing this check refuses to wave through. */
 export const NO_PROBE_SURFACE = {
+  '20261207_google_maps_free_tier.sql': {
+    reason: 'Changes quota rows, function and grants with no read-only API probe. Missing cap rows deny Maps calls. Covered by tests/google-maps-budget-migration.test.ts.',
+  },
   '20261206d_retain_purchase_orders_on_delete.sql': {
     reason: 'redefines `claim_paid_order` with the retained-order null-buyer refusal; it also changes the purchase_orders foreign key action and user_id nullability, which no read-only probe can see; the body is pinned by tests/claim-opaque.test.ts',
   },

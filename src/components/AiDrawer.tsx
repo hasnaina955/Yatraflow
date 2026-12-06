@@ -90,15 +90,15 @@ export function AiDrawer({ trip, open, onOpen, onClose, legCorrections, fab = tr
       if (!focusables.length) return
       const first = focusables[0]
       const last = focusables[focusables.length - 1]
-      const activeElement = document.activeElement as HTMLElement | null
+      const focused = document.activeElement
       // Focus can sit outside the dialog — before the initial focus lands, or
       // when its holder unmounts (e.g. the retry button). Pull it back instead
       // of letting Tab escape the modal.
-      if (!root.contains(activeElement)) {
+      if (!root.contains(focused)) {
         e.preventDefault()
         ;(e.shiftKey ? last : first).focus()
-      } else if (e.shiftKey && activeElement === first) { e.preventDefault(); last.focus() }
-      else if (!e.shiftKey && activeElement === last) { e.preventDefault(); first.focus() }
+      } else if (e.shiftKey && focused === first) { e.preventDefault(); last.focus() }
+      else if (!e.shiftKey && focused === last) { e.preventDefault(); first.focus() }
     }
     window.addEventListener('keydown', onKey, true)
     // aria-modal tells assistive tech the rest of the page is inert, so the page

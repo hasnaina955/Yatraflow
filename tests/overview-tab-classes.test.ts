@@ -80,7 +80,7 @@ describe('Overview panel classes', () => {
     expect(tab).toContain('title="No recent activity yet"')
     expect(tab).toContain('title="No forecast yet"')
     expect(tab).toContain('title="No forecast available"')
-    expect(routeCard).toContain('title="No route to draw yet"')
+    expect(routeCard).toContain('title="No route stops yet"')
   })
 
   it('keeps only the dynamic health width inline', () => {
@@ -113,19 +113,12 @@ describe('Overview panel classes', () => {
     expect(tab).not.toContain('onClick={onOpenTimeline}')
   })
 
-  it('marks schematic connectors and estimated legs honestly', () => {
+  it('keeps route navigation without the schematic and preserves matrix status styles', () => {
     const routeCard = read('../src/components/trips/OverviewRouteCard.tsx')
-    expect(routeCard).toContain("summary.state === 'schematic' ? ' is-neutral' : ''")
-    expect(routeCard).toContain('Straight-line estimate, not a measured road.')
-    expect(routeCard).toContain('r={OVERVIEW_PIN_HIT_DIAMETER / 2}')
-    expect(tab).toContain('coverUrl={trip.coverImageUrl}')
-    expect(routeCard).toContain('className="ovw-map-atmosphere"')
-    expect(routeCard).toContain('className="ovw-survey" aria-hidden="true"')
-    expect(routeCard).toContain('usePlateSize(compact, routeReady)')
-    expect(routeCard).toContain('}, [compact, routeReady])')
-    expect(routeCard).not.toContain('Math.round(element.getBoundingClientRect().width)')
-    expect(css).toContain('.ovw-map.is-neutral .rm-road')
-    expect(css).toContain('.ovw-map .rm-road { stroke: var(--teal-deep); stroke-width: 3.5px; stroke-dasharray: 1; }')
+    expect(routeCard).toContain('onClick={() => onOpenMap(pinAction(row))}')
+    expect(routeCard).toContain('onClick={openGenericMap}')
+    expect(routeCard).toContain("leg.estimated ? ' (est.)' : ''")
+    expect(routeCard).not.toContain('ovw-map-svg')
     expect(css).toContain(".mx-cell[data-state='filled'] .mx-chip {")
     expect(css).toContain('background: var(--pw-ok-100);')
     expect(css).toContain(".mx-cell[data-state='auto'] .mx-chip {")

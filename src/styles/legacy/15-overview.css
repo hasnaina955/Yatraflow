@@ -539,69 +539,6 @@
   align-content: center;
 }
 
-.ovw-route-caption {
-  display: inline-flex;
-  align-items: center;
-  min-height: 22px;
-  padding: 0 var(--space-4);
-  border-radius: 999px;
-  background: var(--info-soft);
-  color: var(--text-2);
-  font-weight: 700;
-}
-
-.ovw-route-caption.is-measured {
-  background: var(--ok-soft);
-  color: var(--ink-ok);
-}
-
-.ovw-route-caption.is-estimated,
-.ovw-route-caption.is-incomplete {
-  background: var(--warn-soft);
-  color: var(--ink-amber);
-}
-
-.ovw-route-caption.is-failed {
-  background: var(--danger-soft);
-  color: var(--ink-coral);
-}
-
-.ovw-map {
-  --rm-a: var(--yf-saffron);
-  --rm-b: color-mix(in srgb, var(--yf-saffron) 45%, var(--card));
-  --rm-c: color-mix(in srgb, var(--danger) 60%, var(--yf-saffron));
-  --rm-cream: color-mix(in srgb, var(--yf-saffron) 14%, var(--card));
-  --rm-edge: var(--yf-navy);
-  --tr-sky-top: color-mix(in srgb, var(--yf-teal-600) 12%, var(--yf-mist));
-  --tr-sky-low: color-mix(in srgb, var(--yf-saffron) 26%, var(--yf-peach));
-  --tr-glow: var(--yf-saffron);
-  --tr-orb: color-mix(in srgb, var(--yf-saffron) 85%, var(--card));
-  --tr-ground-top: color-mix(in srgb, var(--yf-teal-600) 34%, var(--yf-mist));
-  --tr-ground-low: color-mix(in srgb, var(--yf-teal-600) 52%, var(--yf-mist));
-  --tr-line: color-mix(in srgb, var(--yf-navy) 16%, transparent);
-  position: relative;
-  overflow: hidden;
-  border-radius: var(--radius-sm);
-  background-color: var(--tr-sky-low);
-  color: var(--text);
-}
-
-:root[data-theme='dark'] .ovw-map {
-  --rm-edge: var(--yf-cream);
-  --tr-sky-top: color-mix(in srgb, var(--yf-purple) 16%, var(--yf-cream));
-  --tr-sky-low: color-mix(in srgb, var(--yf-saffron) 20%, color-mix(in srgb, var(--yf-purple) 24%, var(--yf-peach)));
-  --tr-orb: color-mix(in srgb, var(--text) 80%, var(--yf-purple));
-  --tr-ground-top: color-mix(in srgb, var(--yf-teal-600) 22%, var(--yf-cream));
-  --tr-ground-low: color-mix(in srgb, var(--yf-teal-600) 30%, var(--yf-navy));
-  --tr-line: color-mix(in srgb, var(--text) 12%, transparent);
-}
-
-.ovw-map-svg {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
 .tr-orb {
   fill: var(--tr-orb);
 }
@@ -615,171 +552,6 @@
 
 .tr {
   animation: ovwTerrainSettle calc(var(--motion-slow) * 2) var(--ease-out) backwards;
-}
-
-.rm-case {
-  fill: none;
-  stroke: var(--rm-edge);
-  stroke-width: 17px;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-dasharray: 1;
-  animation: ovwRoadDraw var(--motion-slow) var(--ease-paper) backwards;
-  animation-delay: calc(var(--stagger-step) * var(--i, 0));
-}
-
-.rm-road {
-  fill: none;
-  stroke-width: 9px;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-dasharray: 1;
-  animation: ovwRoadDraw var(--motion-slow) var(--ease-paper) backwards;
-  animation-delay: calc(var(--stagger-step) * var(--i, 0));
-}
-
-.rm-dash {
-  fill: none;
-  stroke: var(--rm-cream);
-  stroke-width: 2px;
-  stroke-dasharray: 7 9;
-  stroke-linecap: round;
-  animation: ovwRoadFade var(--motion-slow) var(--ease-out) backwards;
-  animation-delay: calc(var(--stagger-step) * var(--i, 0));
-}
-
-.rm-leghit {
-  fill: none;
-  stroke: transparent;
-  stroke-width: 18px;
-  pointer-events: none;
-  transition: stroke var(--motion-fast) var(--ease-out), opacity var(--motion-fast) var(--ease-out);
-}
-
-.rm-leghit.is-hl {
-  stroke: var(--rm-b);
-  opacity: .45;
-}
-
-.rm-pin {
-  cursor: pointer;
-  outline: none;
-}
-
-.rm-pin[role='img'] {
-  cursor: default;
-}
-
-.rm-hit {
-  fill: transparent;
-}
-
-.rm-ring {
-  fill: none;
-  stroke: var(--rm-edge);
-  stroke-width: 2px;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--motion-fast) var(--ease-out);
-}
-
-.rm-pin:hover .rm-ring,
-.rm-pin:focus-visible .rm-ring,
-.rm-pin.is-hl .rm-ring {
-  opacity: 1;
-}
-
-.rm-pin:focus-visible {
-  outline: none;
-}
-
-.rm-dot {
-  fill: var(--card);
-  stroke: var(--rm-edge);
-  stroke-width: 2.5px;
-}
-
-.rm-pin.is-start .rm-dot {
-  fill: var(--teal-deep);
-}
-
-.rm-pin.is-end .rm-dot {
-  fill: var(--yf-saffron);
-}
-
-.rm-num {
-  fill: var(--yf-navy);
-  font-family: var(--font-display);
-  font-size: 11px;
-  font-weight: 800;
-  text-anchor: middle;
-  dominant-baseline: central;
-  pointer-events: none;
-}
-
-.is-start .rm-num {
-  fill: var(--card);
-}
-
-:root[data-theme='dark'] .is-start .rm-num {
-  fill: var(--yf-cream);
-}
-
-.is-end .rm-num {
-  fill: var(--btn-accent-fg);
-}
-
-.rm-name {
-  fill: var(--text);
-  font-family: var(--font-body);
-  font-size: 11px;
-  font-weight: 800;
-  paint-order: stroke;
-  stroke: var(--card);
-  stroke-width: 3.5px;
-  stroke-linejoin: round;
-  text-anchor: middle;
-}
-
-.rm-tag {
-  fill: var(--text-2);
-  font-family: var(--font-body);
-  font-size: 11px;
-  font-weight: 700;
-  paint-order: stroke;
-  stroke: var(--card);
-  stroke-width: 3px;
-  stroke-linejoin: round;
-  text-anchor: middle;
-}
-
-:root[data-theme='dark'] .rm-name,
-:root[data-theme='dark'] .rm-tag {
-  stroke: var(--yf-cream);
-}
-
-.rm-tip {
-  pointer-events: none;
-}
-
-.rm-tip-box {
-  fill: var(--card);
-  stroke: var(--yf-border);
-  stroke-width: 1px;
-}
-
-.rm-tip-title {
-  fill: var(--text);
-  font-family: var(--font-body);
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.rm-tip-line {
-  fill: var(--text-2);
-  font-family: var(--font-body);
-  font-size: 11px;
-  font-weight: 600;
 }
 
 .ovw-rsum {
@@ -1649,19 +1421,13 @@ div.mx-crow {
 
 @media (prefers-reduced-motion: reduce) {
   .ovw-bar i,
-  .tr,
-  .rm-case,
-  .rm-road,
-  .rm-dash {
+  .tr {
     animation: none;
   }
 
   .ovw-btn,
   .ovw-link,
   .ovw-stop-btn,
-  .rm-ring,
-  .rm-road,
-  .rm-leghit,
   .mx-daycol,
   .mx-cell,
   .mx-chip,
@@ -1670,76 +1436,13 @@ div.mx-crow {
   }
 }
 
-/* ===== P12 route-card corrections ===== */
-.ovw-map.is-neutral .rm-case,
-.ovw-map.is-neutral .rm-dash {
-  display: none;
-}
-
-.ovw-map.is-neutral .rm-road {
-  stroke: var(--text-2);
-  stroke-width: 2px;
-  stroke-dasharray: .03 .03;
-}
-
-.rm-tip-estimate {
-  fill: var(--text-2);
-  font-family: var(--font-body);
-  font-size: 11px;
-  font-weight: 600;
-}
-
-/* P12 route atmosphere and workspace title */
+/* P12 workspace title */
 .yf-page .yf-trip-title {
   font-family: var(--font-body);
   font-size: 32px;
   font-weight: 800;
   line-height: 1.2;
   letter-spacing: -.02em;
-}
-
-.ovw-map .ovw-map-atmosphere {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  background: linear-gradient(145deg, var(--yf-cream), var(--yf-mist) 58%, var(--yf-peach));
-  pointer-events: none;
-}
-
-.ovw-map-atmosphere::before {
-  position: absolute;
-  inset: -18px;
-  background: var(--ovw-cover, none) center / cover no-repeat;
-  filter: blur(12px);
-  opacity: .32;
-  content: '';
-}
-
-.ovw-map-atmosphere::after {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    120deg,
-    color-mix(in srgb, var(--yf-cream) 78%, transparent),
-    color-mix(in srgb, var(--yf-mist) 66%, transparent)
-  );
-  content: '';
-}
-
-.ovw-map .ovw-map-svg { position: relative; }
-.ovw-map .ovw-survey { fill: none; stroke: var(--teal-deep); stroke-width: 1; stroke-dasharray: 2 7; stroke-linecap: round; opacity: .18; }
-.ovw-map .rm-case { stroke: var(--yf-cream); stroke-width: 7px; opacity: .75; }
-.ovw-map .rm-road { stroke: var(--teal-deep); stroke-width: 3.5px; stroke-dasharray: 1; }
-.ovw-map .rm-dot { stroke: var(--teal-deep); stroke-width: 2px; }
-.ovw-map .rm-ring { stroke: var(--teal-deep); }
-.ovw-map .rm-leghit.is-hl { stroke: var(--teal-deep); opacity: .18; }
-
-:root[data-theme='dark'] .ovw-map-atmosphere::after {
-  background: linear-gradient(
-    120deg,
-    color-mix(in srgb, var(--card) 76%, transparent),
-    color-mix(in srgb, var(--yf-navy) 64%, transparent)
-  );
 }
 
 @media (max-width: 720px) {

@@ -14,7 +14,7 @@ import { visibleRoutePlaces } from './publicPlace'
 export { FEATURED_MIN_VIEWS }
 
 export interface PlaceTile { name: string; count: number }
-export interface CreatorTile { id: string; name: string; plans: number; forks: number; isCreator: boolean }
+export interface CreatorTile { id: string; name: string; creatorHandle?: string; plans: number; forks: number; isCreator: boolean }
 export type SavedEmptyKind = 'none' | 'no-saved' | 'no-match' | 'no-catalog-signed-in' | 'no-catalog-signed-out'
 
 /** Plain code-unit order, so two runs always sort the same way. */
@@ -175,7 +175,14 @@ export function creatorList(pubs: PublishedItinerary[], users: CachedUser[], lim
     // on the private table.
     const isListable = user !== undefined && user.profile.creatorAvailable
     if (!isListable) continue
-    rows.push({ id, name: user.profile.name, plans: tally.plans, forks: tally.forks, isCreator: user.profile.isCreator })
+    rows.push({
+      id,
+      name: user.profile.name,
+      creatorHandle: user.profile.creatorHandle,
+      plans: tally.plans,
+      forks: tally.forks,
+      isCreator: user.profile.isCreator,
+    })
   }
   return rows
     .sort((a, b) => b.forks - a.forks || b.plans - a.plans || compareText(a.name, b.name) || compareText(a.id, b.id))

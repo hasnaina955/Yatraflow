@@ -33,6 +33,7 @@ import { clearShareRefFromLocation, currentPublicShareUrl, shareRefFromSearch, w
 import { campaignFromSearch, clearCampaignFromLocation, takeForkAttribution } from '../lib/growthAttribution'
 import { currentQuery, currentRoute, replaceRoute } from '../lib/router'
 import { guidePath, isPublicGuideId } from '../lib/guideAddress'
+import { creatorPath } from '../lib/creatorHandle'
 import { sharePublicationOnWhatsApp } from '../lib/whatsAppShare'
 import { appLink } from '../lib/appLink'
 import { pageTitle } from '../lib/pageTitle'
@@ -264,16 +265,17 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
   // Normalize `/pub/<id>` or a stale `/trip/<old-slug>-<id>` address bar to the current guide slug.
   const canonicalPubId = pub?.id
   const canonicalPubTitle = pub?.title
+  const canonicalPubSlug = pub?.slug
   useEffect(() => {
     if (!canonicalPubId || !isPublicGuideId(canonicalPubId)) return
-    const target = guidePath(canonicalPubId, canonicalPubTitle)
+    const target = guidePath(canonicalPubId, canonicalPubTitle, canonicalPubSlug)
     const cur = currentRoute()
     const qAt = cur.indexOf('?')
     const curPath = qAt >= 0 ? cur.slice(0, qAt) : cur
     const curSearch = qAt >= 0 ? cur.slice(qAt) : ''
     if (curPath === target) return
     replaceRoute(`${target}${curSearch}`, { notify: true })
-  }, [canonicalPubId, canonicalPubTitle])
+  }, [canonicalPubId, canonicalPubTitle, canonicalPubSlug])
   // This page owns the publication record, so it is the only place that can put
   // the itinerary's own name in the tab. App titles every other route; for
   // `/pub/…` it can only say "Itinerary" without subscribing to this table.
@@ -659,7 +661,7 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
   // #230 — what leaves through the copy button names the button it left
   // through. Display and copy are the same string: the code box shows exactly
   // what lands on the clipboard.
-  const shareLink = withShareRef(currentPublicShareUrl(pub.id, null, pub.title), 'copy')
+  const shareLink = withShareRef(currentPublicShareUrl(pub.id, null, pub.title, pub.slug), 'copy')
   // F7 (#228): the channel this visitor arrived through — consumed once at
   // first render (#552). A second hop inside the same community keeps the
   // post's reference — a link that travelled through a community post does not
@@ -773,7 +775,7 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
     return at >= 0 ? at : Math.max(0, firstOpenPos)
   })()
   const placeTotal = storefront ? storefront.kinds.reduce((n, k) => n + k.count, 0) : 0
-  const creatorLinkProps = creator ? appLink(`/creator/${creator.id}`) : undefined
+  const creatorLinkProps = creator ? appLink(creatorPath(creator)) : undefined
   const plans = db.published.filter(x => x.creatorId === pub.creatorId && !x.unpublishedAt).length
   const updated = updatedAgo(pub.refreshedAt ?? pub.publishedAt, now)
 
@@ -1239,7 +1241,7 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
                     </div>
                   )}
                   {creator && (
-                    <a className="pi-link pi-more" {...appLink(`/creator/${creator.id}`)}>
+                    <a className="pi-link pi-more" {...appLink(creatorPath(creator))}>
                       {plans > 1 ? `See all ${plans} of ${creator.profile.name}’s plans →` : `More from ${creator.profile.name} →`}
                     </a>
                   )}
@@ -1382,7 +1384,7 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
                 <div className="pi-ride-group">
                   <Users size={19} aria-hidden />
                   <p><b>Going as a group?</b> Send the free days to your crew first.</p>
-                  <CopyButton text={withShareRef(currentPublicShareUrl(pub.id, null, pub.title), 'copy')} label="Copy link" />
+                  <CopyButton text={withShareRef(currentPublicShareUrl(pub.id, null, pub.title, pub.slug), 'copy')} label="Copy link" />
                 </div>
               </aside>
             </div>

@@ -283,7 +283,7 @@ describe('share preview handler in node', () => {
     expect(target.searchParams.get('limit')).toBe('1')
     expect(target.searchParams.get('select')?.split(',')).toEqual([
       'id', 'title', 'tagline', 'route_summary', 'cover_image_url', 'duration_days', 'estimated_budget_per_person_inr',
-      'travel_tips', 'warnings_and_assumptions', 'premium_price_inr', 'free_day_indexes',
+      'travel_tips', 'warnings_and_assumptions', 'premium_price_inr', 'free_day_indexes', 'slug',
     ])
     expect(init?.headers).toMatchObject({ apikey: 'test-anon-key', authorization: 'Bearer test-anon-key' })
     expect(init?.signal).toBeInstanceOf(AbortSignal)
@@ -693,7 +693,7 @@ describe('public share source wiring', () => {
   it('the creator page shares the server path, not the fragment (#362)', () => {
     const source = read('../src/pages/CreatorPage.tsx')
     expect(source).toMatch(/import \{ currentCreatorShareUrl \} from '\.\.\/lib\/shareUrl'/)
-    expect(source).toMatch(/currentCreatorShareUrl\(creatorId\)/)
+    expect(source).toMatch(/currentCreatorShareUrl\(creatorId(?:,\s*[^)]+)?\)/)
     // The fragment form never leaves the browser — it cannot be the shared link.
     expect(source).not.toContain('${location.origin}/#/creator/')
   })

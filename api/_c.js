@@ -4,6 +4,7 @@ import { resolveOrigin } from './_origin.js'
 import { CREATOR_PAGE_CLASS, CREATOR_PAGE_STYLE, renderCreatorBody, creatorJsonLd } from './_creatorBody.js'
 import { escapeHtml } from './_escape.js'
 import { defaultCard, fitOg, ogImageTags, twitterImageTags, OG_DESCRIPTION_MAX, OG_TITLE_MAX } from './_shareCard.js'
+import { normalizeCreatorHandle } from '../src/lib/creatorHandle.js'
 
 const DEFAULT_TITLE = 'YatraFlow — Plan Indian trips together'
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -119,14 +120,15 @@ ${CREATOR_STYLE_TAG}
   const next = 'Open & fork for your group.'
   const joined = /[.!?]$/.test(facts) ? `${facts} ${next}` : `${facts}. ${next}`
   const description = joined.length <= OG_DESCRIPTION_MAX ? joined : fitOg(facts, OG_DESCRIPTION_MAX)
-  const canonical = `${origin}/c/${id}`
+  const handle = normalizeCreatorHandle(profile?.creator_handle)
+  const canonical = handle ? `${origin}/creators/${handle}` : `${origin}/c/${id}`
   // #426 slice 3: the browser lands on the app page's real path directly.
   // A post-tagged link (G8) keeps its tag, so the app page counts the visit.
   const params = new URLSearchParams()
   if (ref) params.set('ref', ref)
   if (post) { params.set('src', 'post'); params.set('p', post) }
   const query = params.toString()
-  const target = `/creator/${id}${query ? `?${query}` : ''}`
+  const target = `${handle ? `/creators/${handle}` : `/creator/${id}`}${query ? `?${query}` : ''}`
   return `<!doctype html>
 <html lang="en-IN">
 <head>
@@ -154,7 +156,7 @@ ${ref || post ? `<script>location.replace(${JSON.stringify(target)})</script>` :
 }
 
 // Read only public card fields. Never fetch trips, emails or sales.
-const CATALOGUE_COLUMNS = 'id,title,tagline,planned_km,state_codes'
+const CATALOGUE_COLUMNS = 'id,title,tagline,planned_km,state_codes,slug'
 // A project that has not run the route-facts migration has no such columns,
 // and the card must still read its rows.
 const BASE_COLUMNS = 'id,title,tagline'
@@ -192,11 +194,16 @@ export default async function handler(req, res) {
     res.setHeader('allow', 'GET, HEAD')
     return res.status(405).end()
   }
+  const via = typeof req.query?.via === 'string' ? req.query.via : null
+  const rawHandle = req.query?.handle
+  const isHandleRoute = via === 'creators' || ('handle' in (req.query ?? {}) && !req.query?.id)
   const id = req.query?.id
-  // A missing id is the bare `/c/` path (the rewrite forwards it without a
-  // query) — 404, exactly like a bare `/i/`. A malformed one is a request
-  // error, matching how the publication handler answers it.
-  if (typeof id !== 'string' || !ID_RE.test(id)) {
+  let lookupHandle = null
+  if (isHandleRoute) {
+    if (typeof rawHandle !== 'string') return res.status(rawHandle ? 400 : 404).end()
+    lookupHandle = normalizeCreatorHandle(rawHandle)
+    if (!lookupHandle) return res.status(400).end()
+  } else if (typeof id !== 'string' || !ID_RE.test(id)) {
     return res.status(id ? 400 : 404).end()
   }
   const rawRef = req.query?.ref
@@ -219,18 +226,24 @@ export default async function handler(req, res) {
     // admin it would answer 42501 for every anonymous caller, and this endpoint
     // is anonymous by design. The RPC is the reviewed allowlist, so the card can
     // no longer be widened by a change to the projection list.
+    const rpcEndpoint = lookupHandle
+      ? `${url.replace(/\/+$/, '')}/rest/v1/rpc/get_public_profile_by_handle`
+      : `${url.replace(/\/+$/, '')}/rest/v1/rpc/get_public_profile_cards`
+    const rpcPayload = lookupHandle ? { p_handle: lookupHandle } : { p_ids: [id] }
     const profileResponse = await fetch(
-      `${url.replace(/\/+$/, '')}/rest/v1/rpc/get_public_profile_cards`,
+      rpcEndpoint,
       {
         method: 'POST',
         headers: { apikey: key, authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ p_ids: [id] }),
+        body: JSON.stringify(rpcPayload),
         signal: AbortSignal.timeout(4000),
       },
     )
     if (profileResponse.ok) {
       const rows = await profileResponse.json()
       if (Array.isArray(rows)) profile = rows[0] ?? null
+    } else if (lookupHandle && profileResponse.status === 404) {
+      profile = null
     } else {
       profileReadFailed = true
     }
@@ -251,11 +264,26 @@ export default async function handler(req, res) {
   // enabled, and this reads availability, not the badge.
   if (profile.creator_available === false) return res.status(404).end()
 
+  const resolvedId = typeof profile.id === 'string' && ID_RE.test(profile.id) ? profile.id : id
+  const profileHandle = normalizeCreatorHandle(profile.creator_handle)
+  if (profileHandle && (!lookupHandle || (typeof rawHandle === 'string' && rawHandle !== profileHandle))) {
+    const forward = new URLSearchParams()
+    if (ref) forward.set('ref', ref)
+    if (post) { forward.set('src', 'post'); forward.set('p', post) }
+    const loc = `${resolveOrigin()}/creators/${profileHandle}${forward.size ? `?${forward}` : ''}`
+    res.setHeader('location', loc)
+    res.setHeader('cache-control', CARD_CACHE_CONTROL)
+    res.status(301)
+    return res.end()
+  }
+
   try {
-    publications = await readPublications(url, key, id)
-    // The route facts are optional columns. When they are missing, the card
-    // reads the same rows without them instead of failing the catalogue.
-    if (publications === null) publications = await readPublications(url, key, id, BASE_COLUMNS)
+    if (resolvedId) {
+      publications = await readPublications(url, key, resolvedId)
+      // The route facts are optional columns. When they are missing, the card
+      // reads the same rows without them instead of failing the catalogue.
+      if (publications === null) publications = await readPublications(url, key, resolvedId, BASE_COLUMNS)
+    }
   } catch {
     // Keep the public bio. Explain the failed catalogue read separately.
   }
@@ -265,5 +293,5 @@ export default async function handler(req, res) {
   const named = typeof profile?.name === 'string' && profile.name.trim() !== ''
   if (named && publications !== null) res.setHeader('cache-control', CARD_CACHE_CONTROL)
   res.status(200)
-  return req.method === 'HEAD' ? res.end() : res.send(renderCreator(profile, id, publications, ref, post))
+  return req.method === 'HEAD' ? res.end() : res.send(renderCreator(profile, resolvedId ?? '', publications, ref, post))
 }

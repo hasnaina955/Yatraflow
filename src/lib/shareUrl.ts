@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core'
 import { guidePath } from './guideAddress'
+import { normalizeCreatorHandle } from './creatorHandle'
 
 /** The production origin every public address names, whatever host serves the page (#362). */
 export const PUBLIC_ORIGIN = 'https://www.yatraflow.in'
@@ -15,19 +16,26 @@ export function publicShareUrl(
   native = false,
   ref?: ShareSource | null,
   title?: string | null,
+  storedSlug?: string | null,
 ): string {
   return withShareRef(
-    `${native ? PUBLIC_ORIGIN : origin.replace(/\/+$/, '')}${guidePath(pubId, title)}`,
+    `${native ? PUBLIC_ORIGIN : origin.replace(/\/+$/, '')}${guidePath(pubId, title, storedSlug)}`,
     ref,
   )
 }
 
-/** The creator page's SHARE address (#362): `/c/<creatorId>`, the server path
- *  that carries the creator's own card to a link-preview crawler. The app's
- *  in-app navigation stays on `#/creator/<id>` — a fragment never reaches a
- *  crawler, which is exactly why sharing cannot keep using it. */
-export function creatorShareUrl(creatorId: string, origin: string, native = false): string {
-  return `${native ? PUBLIC_ORIGIN : origin.replace(/\/+$/, '')}/c/${encodeURIComponent(creatorId)}`
+/** Canonical creator share address: `/creators/<handle>` when a unique handle
+ *  is known, or legacy `/c/<creatorId>` before a handle is assigned. */
+export function creatorShareUrl(
+  creatorId: string,
+  origin: string,
+  native = false,
+  creatorHandle?: string | null,
+): string {
+  const base = native ? PUBLIC_ORIGIN : origin.replace(/\/+$/, '')
+  const handle = normalizeCreatorHandle(creatorHandle)
+  if (handle) return `${base}/creators/${encodeURIComponent(handle)}`
+  return `${base}/c/${encodeURIComponent(creatorId)}`
 }
 
 /**
@@ -44,25 +52,37 @@ export function creatorShareUrl(creatorId: string, origin: string, native = fals
  * bridge in `src/lib/router.ts` instead of the sync.
  */
 
-export function currentPublicShareUrl(pubId: string, ref?: ShareSource | null, title?: string | null): string {
-  return publicShareUrl(pubId, location.origin, Capacitor.isNativePlatform(), ref, title)
+export function currentPublicShareUrl(
+  pubId: string,
+  ref?: ShareSource | null,
+  title?: string | null,
+  storedSlug?: string | null,
+): string {
+  return publicShareUrl(pubId, location.origin, Capacitor.isNativePlatform(), ref, title, storedSlug)
 }
 
-export function currentCreatorShareUrl(creatorId: string): string {
-  return creatorShareUrl(creatorId, location.origin, Capacitor.isNativePlatform())
+export function currentCreatorShareUrl(creatorId: string, creatorHandle?: string | null): string {
+  return creatorShareUrl(creatorId, location.origin, Capacitor.isNativePlatform(), creatorHandle)
 }
 
-/** The tagged address a creator puts under one post (G8): the creator card
- *  `/c/<id>`, stamped `src=post` plus the post id as `p`. A crawler reads the
- *  creator's own card there, not the generic app shell. `api/c.js` sends a
- *  browser on to `/creator/<id>` with the same tag, and that page counts the
- *  visit against the post. The tag names the post, never the visitor. */
-export function creatorPostShareUrl(creatorId: string, postId: string, origin: string, native = false): string {
-  return `${creatorShareUrl(creatorId, origin, native)}?src=post&p=${encodeURIComponent(postId)}`
+/** The tagged address a creator puts under one post (G8): `/creators/<handle>`
+ *  (or legacy `/c/<id>` before a handle is set), stamped `src=post` and `p`. */
+export function creatorPostShareUrl(
+  creatorId: string,
+  postId: string,
+  origin: string,
+  native = false,
+  creatorHandle?: string | null,
+): string {
+  return `${creatorShareUrl(creatorId, origin, native, creatorHandle)}?src=post&p=${encodeURIComponent(postId)}`
 }
 
-export function currentCreatorPostShareUrl(creatorId: string, postId: string): string {
-  return creatorPostShareUrl(creatorId, postId, location.origin, Capacitor.isNativePlatform())
+export function currentCreatorPostShareUrl(
+  creatorId: string,
+  postId: string,
+  creatorHandle?: string | null,
+): string {
+  return creatorPostShareUrl(creatorId, postId, location.origin, Capacitor.isNativePlatform(), creatorHandle)
 }
 
 /**
@@ -81,8 +101,9 @@ export function buyerShareUrl(
   origin: string,
   native = false,
   title?: string | null,
+  storedSlug?: string | null,
 ): string {
-  return `${publicShareUrl(pubId, origin, native, null, title)}?buyer=${encodeURIComponent(entitlementId)}`
+  return `${publicShareUrl(pubId, origin, native, null, title, storedSlug)}?buyer=${encodeURIComponent(entitlementId)}`
 }
 
 export function currentBuyerShareUrl(pubId: string, entitlementId: string, title?: string | null): string {

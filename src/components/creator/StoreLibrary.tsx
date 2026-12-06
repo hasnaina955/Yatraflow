@@ -119,7 +119,7 @@ export function StoreLibrary({ name, pubs, view, read, month, retry, creator, sa
     {seasonal.length > 0 && <section className="container cr-store-seasonal" aria-labelledby="creator-season-title">
       <CrSectionHead kicker="Good this month" title={`Routes for ${routeMonthName(month)}`} id="creator-season-title" />
       <div className="cr-store-seasonal-grid">
-        {seasonal.slice(0, 4).map(pub => <a key={pub.id} className="cr-store-seasonal-route" {...appLink(guidePath(pub.id, pub.title))}>
+        {seasonal.slice(0, 4).map(pub => <a key={pub.id} className="cr-store-seasonal-route" {...appLink(guidePath(pub.id, pub.title, pub.slug))}>
           <div className="cr-store-seasonal-cover"><ExploreCover pub={pub} sizes="64px" /></div>
           <div className="cr-store-seasonal-body"><h3>{pub.title}</h3>
             <span>{pub.premiumPriceInr ? formatInr(pub.premiumPriceInr) : 'Free'}</span>

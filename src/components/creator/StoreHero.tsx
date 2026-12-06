@@ -8,6 +8,7 @@ import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import { Eye, GitFork, Route, Milestone } from 'lucide-react'
 import type { CachedUser, PublishedItinerary } from '../../data/types'
 import { appLinkHref, shouldHandleAppLink } from '../../lib/appLink'
+import { creatorPath } from '../../lib/creatorHandle'
 import { openExternal } from '../../lib/native'
 import { ExploreCover } from '../explore/ExploreCover'
 import { Avatar, Chip, CopyButton } from '../ui'
@@ -82,7 +83,7 @@ export function StoreHero({ creator, cover, publishingSince, shareUrl, figures, 
   if (creator.profile.socialLinks?.instagram) {
     channels.push({ key: 'instagram', href: creator.profile.socialLinks.instagram, label: `${name} on Instagram` })
   }
-  const libraryHref = `${appLinkHref(`/creator/${creator.id}`)}#creator-library`
+  const libraryHref = `${appLinkHref(creatorPath(creator))}#creator-library`
   return (
     <section className="cr-store-hero" aria-label={`${name} on YatraFlow`}>
       <div className="container">

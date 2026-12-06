@@ -28,7 +28,8 @@ import { ExternalLink, Pencil } from 'lucide-react'
 import { PillNav } from '../components/PillNav'
 import { TrendChart, type UnlockRead } from '../components/TrendChart'
 import type { PublishedItinerary } from '../data/types'
-import { useDb, currentUser, updateProfile, unpublishItinerary, tripById, rereadPublicSlices, rereadTrips, PROFILE_NOT_SAVED } from '../store/store'
+import { useDb, currentUser, updateProfile, setCreatorHandle, unpublishItinerary, tripById, rereadPublicSlices, rereadTrips, PROFILE_NOT_SAVED } from '../store/store'
+import { creatorPath, normalizeCreatorHandle, validateCreatorHandleInput } from '../lib/creatorHandle'
 import {
   projectEarnings, deriveActualSales, deriveLedgerRead, salesLedgerView, payoutStatus, payoutWalk, payoutPeriodStatus,
   PAYOUT_MINIMUM_INR, PLATFORM_FEE_SUMMARY, type ActualSales, type SaleRow,
@@ -195,6 +196,9 @@ export function CreatorHubPage({ onNavigate, followsApi, postsApi = creatorPosts
 
   // #704: Save creator profile is disabled while its write is in flight.
   const [savingCreator, setSavingCreator] = useState(false)
+  const [savingHandle, setSavingHandle] = useState(false)
+  const [creatorHandleDraft, setCreatorHandleDraft] = useState(me?.profile.creatorHandle ?? '')
+  const [handleError, setHandleError] = useState<string | undefined>(undefined)
   const [creatorBio, setCreatorBio] = useState(me?.profile.creatorBio ?? '')
   const [youtube, setYoutube] = useState(me?.profile.socialLinks?.youtube ?? '')
   const [instagram, setInstagram] = useState(me?.profile.socialLinks?.instagram ?? '')
@@ -331,10 +335,10 @@ export function CreatorHubPage({ onNavigate, followsApi, postsApi = creatorPosts
         </>}
         actions={me.profile.isCreator ? (
           <>
-          <a className="btn btn-outline btn-sm" {...appLink(`/creator/${me.id}`)}>
+          <a className="btn btn-outline btn-sm" {...appLink(creatorPath(me))}>
             <InlineIcon icon={ExternalLink} size={13} gap={5} />View public page
           </a>
-          <CopyButton text={`${window.location.origin}/creator/${me.id}`} />
+          <CopyButton text={`${window.location.origin}${creatorPath(me)}`} />
           <a className="btn btn-primary btn-sm" {...appLink('/trips')}>Publish a route</a>
           </>
         ) : undefined}
@@ -431,6 +435,53 @@ export function CreatorHubPage({ onNavigate, followsApi, postsApi = creatorPosts
               Creator mode is a branding badge: your bio and social links appear
               on the itineraries you publish.
             </p>
+            <div className="form-row">
+              <Field
+                label="Public page handle"
+                error={handleError}
+                hint={`Public URL: yatraflow.in/creators/${normalizeCreatorHandle(creatorHandleDraft) ?? (me.profile.creatorHandle || 'your-handle')}`}
+              >
+                <input
+                  className="input"
+                  type="text"
+                  value={creatorHandleDraft}
+                  onChange={e => {
+                    setCreatorHandleDraft(e.target.value)
+                    if (handleError) setHandleError(undefined)
+                  }}
+                  placeholder="Choose a handle, e.g. aarav-trails"
+                  maxLength={30}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                />
+              </Field>
+              <div className="hub-profile-actions">
+                <button
+                  className="btn btn-outline btn-sm"
+                  disabled={savingHandle}
+                  onClick={async () => {
+                    const checked = validateCreatorHandleInput(creatorHandleDraft, me.id)
+                    if (!checked.ok) {
+                      setHandleError(checked.error)
+                      return
+                    }
+                    setHandleError(undefined)
+                    setSavingHandle(true)
+                    const res = await setCreatorHandle(checked.handle)
+                    setSavingHandle(false)
+                    if (res.ok) {
+                      setCreatorHandleDraft(res.handle ?? checked.handle)
+                      toast('Creator handle saved')
+                    } else {
+                      setHandleError(res.error ?? 'Could not save handle')
+                    }
+                  }}
+                >
+                  {savingHandle ? 'Saving…' : 'Save handle'}
+                </button>
+              </div>
+            </div>
             <Field label="Creator bio"><textarea className="textarea" value={creatorBio} onChange={e => { setCreatorBio(e.target.value) }} placeholder="Tell readers who you are and why they should trust your routes." /></Field>
             <div className="form-row">
               <Field label="YouTube link" error={socialErrors.youtube}><input className="input" type="url" inputMode="url" value={youtube} onChange={e => { setYoutube(e.target.value); if (socialErrors.youtube) setSocialErrors(s => ({ ...s, youtube: undefined })) }} placeholder="https://youtube.com/@…" /></Field>

@@ -3,7 +3,7 @@
 # The app routes on real paths now (#426, #1125): every screen is separately
 # addressable. The pages a crawler can actually READ — title, description,
 # Open Graph tags, server-rendered — are published guides at
-# `/trip/<slug>-<id>` and creator pages at `/c/<id>`. Those are what the
+# `/trip/<slug>-<id>` and creator pages at `/creators/<handle>` (plus legacy `/c/<id>`). Those are what the
 # sitemap lists. Every other route serves the app shell, which renders its
 # content client-side and has nothing per-URL for a crawler to read.
 

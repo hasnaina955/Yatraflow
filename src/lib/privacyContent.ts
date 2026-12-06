@@ -1,4 +1,4 @@
-// The privacy policy text, word for word, from the approved copy dated 3 December 2026.
+// The privacy policy text, word for word, from the approved copy dated 7 December 2026.
 // Each block is a heading, a paragraph, a list or the one table.
 // PrivacyPage.tsx lays them out. Keep the words as approved.
 
@@ -16,7 +16,7 @@ export const PRIVACY_DESCRIPTION = 'How YatraFlow handles your personal data, wh
 /** The page h1. PageHeader renders it. */
 export const PRIVACY_HEADING = 'Privacy Policy'
 /** The date line under the h1. */
-export const PRIVACY_UPDATED = 'Last updated: 3 December 2026'
+export const PRIVACY_UPDATED = 'Last updated: 7 December 2026'
 
 /** The policy body under the header, in reading order. */
 export const PRIVACY_POLICY: readonly PolicyBlock[] = [
@@ -103,9 +103,9 @@ export const PRIVACY_POLICY: readonly PolicyBlock[] = [
   { kind: 'ul', items: [
     '**Account data and trips:** while your account is open.',
     '**Deleted trips:** in your trash for 30 days, so you can restore them. A daily job then deletes them permanently.',
-    '**Purchase records:** while your account is open. Razorpay keeps its own record of each payment, as Indian law requires.',
+    '**Purchase records:** we keep order and payment records, even after you delete your account. The records hold the amount, currency, item reference, payment status and Razorpay IDs. Indian tax and accounting law, and Razorpay refund or dispute handling, are why we keep them. When you delete your account, we set `user_id` on each order to `NULL`. Razorpay also keeps its own record of each payment, as Indian law says.',
     '**Product events:** we do not delete these automatically yet.',
-    '**When you delete your account:** there is no delete button in the app yet, so email privacy@yatraflow.in. We delete your profile, the trips you own, your trip memberships, your activity on trips, your order records and your creator page. A trip you own is deleted for all its members too. Copies that other people already saved, such as snapshot links, are outside our control.',
+    '**When you delete your account:** there is no delete button in the app yet, so email privacy@yatraflow.in. We delete your profile, the trips you own, your trip memberships, your activity on trips and your creator page. A trip you own is deleted for all its members too. We keep your order records in unlinked form: they hold no `user_id`, email or name. The DPDP Act (s. 8(7)(a)) allows us to keep data when another law says we must. Tax, accounting, refund and dispute rules need these records. Copies that other people already saved, such as snapshot links, are outside our control.',
   ] },
   { kind: 'h2', text: 'Your rights' },
   { kind: 'p', lines: ['Under the DPDP Act, you can:'] },

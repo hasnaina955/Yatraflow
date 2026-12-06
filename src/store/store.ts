@@ -3598,19 +3598,27 @@ function buildTripCopy(source: Trip, ownerId: ID, opts: { makePublic?: boolean; 
     id: uid('fc'),
     stopId: f.stopId != null ? stopIdMap.get(String(f.stopId)) : undefined,
   })
+  // An expense's stop link follows the same old-to-new map as a commitment's.
+  // Without this the copy's line points at an id no row in the copy carries.
+  // A link the map cannot resolve (a stop on a day the fork emptied) is dropped.
+  const remapExpense = (e: Expense): Expense => ({
+    ...e,
+    id: uid('ex'),
+    stopId: e.stopId != null ? stopIdMap.get(String(e.stopId)) : undefined,
+  })
   if (free) {
     copy.days = copy.days.map(d => free.has(d.index) && !isWireLocked(d)
       ? { ...withoutLockMarker(d), id: uid('day'), stops: d.stops.map(freshStopId) }
       : { ...emptyLockedDay(d), id: uid('day') })
     copy.expenses = copy.expenses
       .filter(e => e.dayIndex === undefined || free.has(e.dayIndex))
-      .map(e => ({ ...e, id: uid('ex') }))
+      .map(remapExpense)
     copy.fixedCommitments = copy.fixedCommitments
       .filter(f => free.has(f.dayIndex))
       .map(remapCommitment)
   } else {
     copy.days = copy.days.map(d => ({ ...withoutLockMarker(d), id: uid('day'), stops: d.stops.map(freshStopId) }))
-    copy.expenses = copy.expenses.map(e => ({ ...e, id: uid('ex') }))
+    copy.expenses = copy.expenses.map(remapExpense)
     copy.fixedCommitments = copy.fixedCommitments.map(remapCommitment)
   }
   copy.flights = copy.flights?.filter(f => !free || free.has(f.dayIndex)).map(f => ({ ...f, id: uid('fl') }))

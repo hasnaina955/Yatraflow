@@ -1187,11 +1187,11 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
         />
       )}
 
-      {/* AI companion: locked for the premium milestone (M8) — the feature is
+      {/* Trip Check: locked for the premium milestone (M8) — the drawer is
           complete but unmounted unless VITE_AI_COMPANION=on. See featureFlags. */}
       {AI_COMPANION_ENABLED && (
         // #1064: when UniversalAdd is on screen (native at any width, or phone web)
-        // Chakra lives in the Add menu, so the floating button goes.
+        // Trip Check lives in the Add menu, so the floating button goes.
         <AiDrawer key={trip.id} trip={trip} open={aiOpen} onOpen={() => setAiOpen(true)} onClose={() => setAiOpen(false)} legCorrections={legCorrections} fab={!(isNative || phoneWidth)} />
       )}
     </div>

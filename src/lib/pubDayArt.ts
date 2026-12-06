@@ -70,3 +70,27 @@ export function pubArtFamily(input: {
   }
   return placeArtFamilyFor(planMatch ?? placeArtFor([], seed, FALLBACKS), FALLBACKS)
 }
+
+/**
+ * Pick the place list used to choose a default publication cover scene.
+ *
+ * A gateway `startLocation` before recognised destinations can make a trip
+ * look cross-state and fall back to a neutral road scene. Keep `destinations`
+ * alone whenever they name a destination, state, or region; consult
+ * `startLocation` only when `destinations` resolve to nothing.
+ */
+export function pickPublishCoverPlaces(
+  startLocation: string | null | undefined,
+  destinations: readonly string[],
+  seed: string,
+): string[] {
+  const cleanDestinations = destinations.map(place => place.trim()).filter(Boolean)
+  const cleanStart = startLocation?.trim() ?? ''
+  if (cleanDestinations.length > 0) {
+    const match = placeArtFor(cleanDestinations, seed, FALLBACKS)
+    if ((match && match.kind !== 'generic') || regionFor({ destinations: cleanDestinations }) !== 'generic') {
+      return cleanDestinations
+    }
+  }
+  return cleanStart ? [cleanStart, ...cleanDestinations] : cleanDestinations
+}

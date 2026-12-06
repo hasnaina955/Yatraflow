@@ -8,7 +8,7 @@ import {
 import { TravelStyle } from '../data/types'
 import { TRAVEL_STYLES } from '../data/types'
 import {
-  useDb, currentUser, updateProfile, PROFILE_NOT_SAVED, tripsForUser, logout, notificationsFor, markAllNotificationsRead,
+  useDb, useIsAdmin, currentUser, updateProfile, PROFILE_NOT_SAVED, tripsForUser, logout, notificationsFor, markAllNotificationsRead,
 } from '../store/store'
 import { Avatar, Chip, Field, toast, undoToast } from '../components/ui'
 import { useTimeFormat, setTimeFormat, formatHM, type TimeFormat } from '../lib/timefmt'
@@ -53,7 +53,7 @@ const SECTIONS = [
   ['notify', 'Notifications', Bell],
   ['accounts', 'Connected accounts', Link2],
   ['creator', 'Creator hub', CreditCard],
-  ['ai', 'AI companion', Bot, 'ai'],
+  ['ai', 'AI provider', Bot, 'ai'],
   ['install', 'Install and updates', Download, 'install'],
   ['data', 'About your data', ShieldCheck],
   ['account', 'Account', LogOut],
@@ -199,6 +199,7 @@ function UpdatePanel({ onRenderable }: { onRenderable: (renderable: boolean) => 
 
 export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void }) {
   const db = useDb()
+  const isAdmin = useIsAdmin()
   const me = currentUser(db)
   const timeFormat = useTimeFormat()
   const tripCount = tripsForUser(me?.id ?? null).length
@@ -284,13 +285,12 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
     // intersection batch. "First intersecting section" was wrong twice: near the
     // foot of the page several sections intersect at once, and the earliest one
     // in document order kept the mark, so "Account" could never take it. The
-    // reading line includes the document's header offset and any extra margin
-    // the section needs for the phone rail. The mark follows anchor jumps.
+    // reading line follows the document's scroll padding. The mark follows
+    // anchor jumps.
     const mark = () => {
       if (railClick.current) return
       const raw = getComputedStyle(document.documentElement).scrollPaddingTop
-      const sectionMargin = getComputedStyle(els[0]).scrollMarginTop
-      const line = (Number.parseFloat(raw) || 0) + (Number.parseFloat(sectionMargin) || 0)
+      const line = Number.parseFloat(raw) || 0
       let active = els[0]
       for (const el of els) if (el.getBoundingClientRect().top <= line + 1) active = el
       // At the foot of the page the document cannot scroll further, so the last
@@ -364,7 +364,7 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
 
       {/* The artboard's three columns: the rail, the form, the supporting rail.
           At 1180 the supporting rail drops under the form; at 860 the rail
-          becomes a sticky strip, as the Settings tab's does. */}
+          becomes a sideways strip that scrolls with the page. */}
       <div className="prof-grid">
         <nav ref={navRef} className="prof-nav yf-surface" aria-label="Settings sections">
           <span className="prof-nav-lbl">Profile and settings</span>
@@ -619,14 +619,35 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
             </Surface>
           </Section>
 
-          {/* The companion drawer mounts only under VITE_AI_COMPANION=on —
-              its settings cards follow the same flag, so a build without the
-              companion never shows settings for it. */}
+          {/* Trip Check is the free trip surface. These provider cards are
+              optional and folded away. They do not power Trip Check, which runs
+              from local preset rules and never calls a provider. */}
           {AI_COMPANION_ENABLED && (
-            <Section id="ai" label="AI companion" accent="jev">
-              <AiProviderCard />
+            <Section id="ai" label="AI provider settings" accent="jev">
+              <Surface as="details" className="prof-panel prof-advanced">
+                <summary className="prof-head prof-advanced-summary">
+                  <span className="prof-tile" aria-hidden="true"><Bot size={18} /></span>
+                  <span className="prof-head-copy">
+                    <span className="prof-panel-title">AI provider</span>
+                    <span className="prof-head-note">
+                      Optional. Trip Check never uses a provider.
+                    </span>
+                  </span>
+                  <span className="prof-head-mark">
+                    <Chip tone="info">Advanced</Chip>
+                    <ChevronRight className="prof-advanced-chevron" size={16} aria-hidden="true" />
+                  </span>
+                </summary>
+                <div className="prof-advanced-body">
+                  <p className="hint-text prof-hint">
+                    Trip Check is the free check-up on your trip. It runs on this device from preset rules and makes
+                    no provider request. You can save and test optional provider connections below.
+                  </p>
+                  <AiProviderCard />
 
-              <JevCard />
+                  <JevCard />
+                </div>
+              </Surface>
             </Section>
           )}
 
@@ -644,7 +665,7 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
               <ul className="prof-data-rows">
                 <li className="prof-data-row"><span className="prof-data-rail" aria-hidden="true" /><b>Trips, votes and decisions</b><span>Saved to your account, so they follow you between devices.</span></li>
                 <li className="prof-data-row"><span className="prof-data-rail" aria-hidden="true" /><b>Display preferences</b><span>Stay on this device.</span></li>
-                <li className="prof-data-row"><span className="prof-data-rail" aria-hidden="true" /><b>AI endpoint and key</b><span>Stored on this device only, never sent to YatraFlow’s servers.</span></li>
+                <li className="prof-data-row"><span className="prof-data-rail" aria-hidden="true" /><b>AI provider settings</b><span>Optional settings stay on this device. A connection test contacts the provider you enter.</span></li>
                 <li className="prof-data-row"><span className="prof-data-rail" aria-hidden="true" /><b>Costs and timings</b><span>Transparent estimates. Always verify prices before travelling.</span></li>
               </ul>
             </Surface>
@@ -653,6 +674,13 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
           <Section id="account" label="Account">
             <Surface className="prof-panel">
               <PanelHead icon={LogOut} title="Account" note={`Signed in as ${me.profile.name || me.email}.`} />
+              {isAdmin && (
+                <div>
+                  <a className="btn btn-outline btn-sm prof-btn-block" {...appLink('/admin')}>
+                    <InlineIcon icon={ShieldCheck} size={14} gap={6} />Master admin
+                  </a>
+                </div>
+              )}
               <div>
                 <a className="btn btn-outline btn-sm prof-btn-block" href={feedbackHref()}>
                   <InlineIcon icon={Mail} size={14} gap={6} />Send feedback
@@ -730,8 +758,8 @@ function AiProviderCard() {
       const failure = await testAiProviderConnection(loadAiProviderConfig()!, testAbort.current.signal)
       if (abort.signal.aborted) return
       setResult(failure
-        ? `Saved, but the endpoint did not answer: ${failure} Until it connects, answers fall back to the offline router.`
-        : 'Connected. The companion will answer with this model.')
+        ? `Saved, but the endpoint did not answer: ${failure}`
+        : 'Connected. The endpoint answered with this model.')
     } catch {
       if (abort.signal.aborted) return
       setResult('Could not reach the endpoint.')
@@ -750,7 +778,7 @@ function AiProviderCard() {
     const previous = cfg
     clearAiProviderConfig()
     setCfg({ baseUrl: '', apiKey: '', model: '' })
-    setResult('Cleared. The companion answers offline (deterministic) again.')
+    setResult('Cleared. The endpoint is removed from this device.')
     undoToast('Saved endpoint cleared', () => {
       saveAiProviderConfig(previous)
       setCfg(previous)
@@ -761,13 +789,11 @@ function AiProviderCard() {
   return (
     <Surface className="prof-panel">
       <div className="row-between">
-        <h2 className="prof-panel-title">AI companion</h2>
+        <h2 className="prof-panel-title">Provider endpoint</h2>
         <Chip tone={saved ? 'ok' : 'info'}>{saved ? 'LLM configured' : 'Not configured'}</Chip>
       </div>
       <p className="hint-text prof-hint-top">
-        Optional. Point the companion at any OpenAI-compatible endpoint and it answers with that model. Grounded in this
-        trip's data. Without one it uses the built-in deterministic assistant. The key is stored on this device only and
-        is never sent to YatraFlow's servers.
+        Save an OpenAI-compatible endpoint on this device. The connection test contacts that endpoint with sample text.
       </p>
       <Field label="Endpoint base URL" hint="E.g. https://api.openai.com/v1. Everything before /chat/completions">
         <input
@@ -794,6 +820,7 @@ function AiProviderCard() {
         <button className="btn btn-primary btn-sm" onClick={onTest} disabled={testing}>{testing ? 'Testing…' : 'Save & test connection'}</button>
         {saved && <button className="btn btn-outline btn-sm" onClick={onClear} disabled={testing}>Clear</button>}
       </div>
+      <p className="hint-text prof-hint-tight">The connection test sends one small request to this endpoint, with no trip data.</p>
       {/* A stable empty live region: dynamically inserted status nodes are
           announced unreliably, an always-present one is not (a11y rule). */}
       <p className="hint-text prof-status" role="status">{result}</p>
@@ -831,8 +858,8 @@ function JevCard() {
       const failure = await testJevConnection(loadJevConfig()!, testAbort.current.signal)
       if (abort.signal.aborted) return
       setResult(failure
-        ? `Saved, but the endpoint did not answer: ${failure} Until it connects, answers fall back to the LLM or the offline router.`
-        : 'Connected. Companion answers route through Jev.')
+        ? `Saved, but the endpoint did not answer: ${failure}`
+        : 'Connected. Jev classified the sample question.')
     } catch {
       if (abort.signal.aborted) return
       setResult('Could not reach the endpoint.')
@@ -850,7 +877,7 @@ function JevCard() {
     const previous = cfg
     clearJevConfig()
     setCfg({ baseUrl: '', apiKey: '' })
-    setResult('Cleared. Companion answers come from the LLM or offline router again.')
+    setResult('Cleared. The Jev endpoint is removed from this device.')
     undoToast('Saved router cleared', () => {
       saveJevConfig(previous)
       setCfg(previous)
@@ -861,14 +888,11 @@ function JevCard() {
   return (
     <Surface className="prof-panel">
       <div className="row-between">
-        <h2 className="prof-panel-title">Jev intent router <span className="hint-text prof-heading-note">(faster answers)</span></h2>
-        <Chip tone={saved ? 'ok' : 'info'}>{saved ? 'Routing via Jev' : 'Not configured'}</Chip>
+        <h2 className="prof-panel-title">Jev intent router <span className="hint-text prof-heading-note">(optional)</span></h2>
+        <Chip tone={saved ? 'ok' : 'info'}>{saved ? 'Jev configured' : 'Not configured'}</Chip>
       </div>
       <p className="hint-text prof-hint-top">
-        Optional, and independent of the LLM above. Jev (TypeSafe System One) reads the question and picks which
-        analysis to run. The answer itself is then computed on-device, so replies arrive after one small request
-        instead of a full model generation. When configured it takes precedence over the LLM endpoint. The key is
-        stored on this device only.
+        Save an optional Jev endpoint on this device. The connection test asks it to classify one sample question.
       </p>
       <Field label="Endpoint base URL" hint="E.g. https://api.typesafe.ai/v1. Everything before /systemone">
         <input
@@ -888,6 +912,7 @@ function JevCard() {
         <button className="btn btn-primary btn-sm" onClick={onTest} disabled={testing}>{testing ? 'Testing…' : 'Save & test connection'}</button>
         {saved && <button className="btn btn-outline btn-sm" onClick={onClear} disabled={testing}>Clear</button>}
       </div>
+      <p className="hint-text prof-hint-tight">The connection test sends one sample question to Jev, with no trip data.</p>
       <p className="hint-text prof-status" role="status">{result}</p>
     </Surface>
   )

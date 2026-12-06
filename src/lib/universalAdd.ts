@@ -100,7 +100,7 @@ export const ADD_LABELS: Record<AddKind, string> = {
   'add-expense': 'Add expense',
   'add-decision': 'Add decision',
   invite: 'Invite people',
-  'ask-chakra': 'Ask Chakra',
+  'ask-chakra': 'Trip Check',
 }
 
 /** The menu order inside a trip (owner decision). */

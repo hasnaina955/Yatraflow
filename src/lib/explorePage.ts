@@ -131,6 +131,28 @@ export function placeTiles(pubs: PublishedItinerary[], users: CachedUser[] = [],
 }
 
 /**
+ * Map each visible place key (lowercased) to the co-occurring stops across
+ * live publications that include it, so local spots missing from the static
+ * place manifest inherit their trip's state/region artwork rather than
+ * repeating the neutral fallback scene.
+ */
+export function placeTileContext(pubs: PublishedItinerary[]): ReadonlyMap<string, string[]> {
+  const byKey = new Map<string, Set<string>>()
+  for (const pub of livePubs(pubs)) {
+    const places = visibleRoutePlaces(pub.routeSummary)
+    for (const raw of places) {
+      const key = raw.toLowerCase()
+      const bag = byKey.get(key) ?? new Set<string>()
+      for (const peer of places) bag.add(peer)
+      byKey.set(key, bag)
+    }
+  }
+  const out = new Map<string, string[]>()
+  for (const [key, bag] of byKey) out.set(key, [...bag])
+  return out
+}
+
+/**
  * Creators strip: each creator with a live plan, the number of live plans, and
  * the total forks (copies) across them. A creator missing from `users` is
  * skipped, and so is a disabled account, as in `featuredCreators`. Sorted by
@@ -232,5 +254,6 @@ export function trendingShelfPicks({ pubs, featured, filtersActive, ready, limit
   limit?: number
 }): PublishedItinerary[] {
   if (!ready || filtersActive) return []
-  return trendingPubs(pubs, limit, featured ? [featured.id] : [])
+  const picks = trendingPubs(pubs, limit, featured ? [featured.id] : [])
+  return picks.length >= 3 ? picks : []
 }

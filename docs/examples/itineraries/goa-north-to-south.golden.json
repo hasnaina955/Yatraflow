@@ -17,10 +17,10 @@
     "transportMode": "rental",
     "roundTrip": true,
     "fuelEconomyKmL": 16,
-    "fuelPricePerL": 96,
+    "fuelPricePerL": 104,
     "driverCount": 1,
     "stayStyle": "comfort",
-    "budgetPerPersonInr": 14350,
+    "budgetPerPersonInr": 15500,
     "travelStyle": "relaxed",
     "coverEmoji": "\uD83C\uDFD6",
     "visibility": "public",
@@ -57,7 +57,8 @@
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 2,
-            "notes": "Mustard-and-blue Portuguese lanes; the walk is free and the 4 PM light is the one to photograph. An urban lane walk — rain changes its mood, not the plan"
+            "sourceUrl": "https://goa-tourism.com/popular-destination/experience-fontainhas/",
+            "notes": "Mustard-and-blue Portuguese lanes; the walk is free and the 4 PM light is the one to photograph. Residential ward — keep voices low"
           },
           {
             "id": "d1-miramar",
@@ -72,22 +73,25 @@
             "status": "confirmed",
             "orderInDay": 3,
             "weatherSensitive": true,
-            "notes": "The city's own beach — busy, local, and the sunset side"
+            "sourceUrl": "https://goa-tourism.com/beach/miramar/",
+            "notes": "The city's own Mandovi estuary beach — follow lifeguard flags and avoid swimming after sunset"
           },
           {
             "id": "d1-dona-paula",
-            "title": "Dona Paula headland",
+            "title": "Dona Paula jetty viewpoint",
             "category": "sightseeing",
             "locationName": "Dona Paula, Goa",
             "lat": 15.4505, "lng": 73.8031,
             "visitMinutes": 45,
-            "entryFeeInrPerPerson": 0,
+            "openTime": "09:00", "closeTime": "19:00",
+            "entryFeeInrPerPerson": 50,
             "transportCostInrTotal": 0,
             "priority": "nice-to-have",
             "status": "confirmed",
             "orderInDay": 4,
             "weatherSensitive": true,
-            "notes": "Where the Mandovi meets the Arabian Sea; skip the jetty crowds and walk the far end"
+            "sourceUrl": "https://timesofindia.indiatimes.com/city/goa/dona-paula-jetty-opens-after-4-years-entry-fee-for-tourists/articleshow/98239720.cms",
+            "notes": "Renovated jetty charges ₹50 per adult tourist (Goa residents free with local ID); outer promenade and beach are free"
           },
           {
             "id": "d1-stay-panaji",
@@ -108,50 +112,56 @@
       {
         "id": "d2",
         "index": 1,
-        "title": "Old Goa's basilicas, then west to Portuguese forts",
-        "startTime": "08:30",
+        "title": "Old Goa's basilicas after Sunday Mass, then North Goa forts",
+        "startTime": "09:45",
         "stops": [
           {
             "id": "d2-old-goa",
-            "title": "Basilica of Bom Jesus, Old Goa",
+            "title": "Basilica of Bom Jesus & Sé Cathedral, Old Goa",
             "category": "sightseeing",
             "locationName": "Old Goa, Goa",
             "lat": 15.5007, "lng": 73.9117,
             "visitMinutes": 120,
+            "openTime": "10:00", "closeTime": "17:00",
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 1,
-            "notes": "Free entry, shoulders and knees covered. The Se Cathedral and St Francis of Assisi are a five-minute walk — see them in the same stop"
+            "sourceUrl": "https://goa-tourism.com/church/basilica-of-bom-jesus/",
+            "notes": "Day 2 is Sunday: Basilica holds Masses until ~10:30–11:00. Visit Sé Cathedral and ASI Archaeological Museum (₹5–₹10, opens 10:00, closed Fridays) first, then enter Basilica at 11:00"
           },
           {
-            "id": "d2-lunch-panaji",
-            "title": "Lunch back through Panaji",
+            "id": "d2-lunch-porvorim",
+            "title": "Goan lunch in Alto Porvorim",
             "category": "food",
-            "locationName": "Panaji, Goa",
-            "lat": 15.499, "lng": 73.8282,
+            "locationName": "Alto Porvorim, Goa",
+            "lat": 15.5251, "lng": 73.8283,
             "visitMinutes": 60,
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
-            "orderInDay": 2
+            "orderInDay": 2,
+            "sourceUrl": "https://malldegoa.com/ritz-classic/",
+            "notes": "Right on the Old Goa → Aguada North Goa axis — avoids a congested Panaji city-centre detour"
           },
           {
             "id": "d2-aguada",
-            "title": "Fort Aguada and its lighthouse",
+            "title": "Upper Fort Aguada ramparts",
             "category": "sightseeing",
             "locationName": "Sinquerim, Goa",
             "lat": 15.4924, "lng": 73.7736,
             "visitMinutes": 90,
+            "openTime": "09:30", "closeTime": "18:00",
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 3,
             "weatherSensitive": true,
-            "notes": "The 17th-century Portuguese bastion above the river mouth. A small ASI ticket is collected at the gate — carry cash, see the ticket allowance in the budget"
+            "sourceUrl": "https://www.incredibleindia.gov.in/en/goa/goa/fort-aguada",
+            "notes": "Upper ASI ramparts are free (car parking ₹50–₹100). Optional lower-headland sites charge separately: Aguad Jail Museum (₹200–₹354/person) and 1976 Lighthouse (₹20–₹25 QR)"
           },
           {
             "id": "d2-sinquerim",
@@ -166,7 +176,8 @@
             "status": "confirmed",
             "orderInDay": 4,
             "weatherSensitive": true,
-            "notes": "Below the fort — the first proper swim of the trip"
+            "sourceUrl": "https://goa-tourism.com/beach/sinquerim/",
+            "notes": "Below the fort — firm sand north toward Candolim"
           },
           {
             "id": "d2-stay-candolim",
@@ -217,7 +228,8 @@
             "status": "confirmed",
             "orderInDay": 2,
             "weatherSensitive": true,
-            "notes": "Rocky south end, cafes on the north. Baga and Calangute are the next two coves up if you want more sand — and the Wednesday flea market is only on Wednesdays"
+            "sourceUrl": "https://goa-tourism.com/beach/anjuna/",
+            "notes": "Rocky south end, shacks on the north. Reis Magos Fort nearby closes Mondays (today is Monday)"
           },
           {
             "id": "d3-chapora",
@@ -226,13 +238,14 @@
             "locationName": "Chapora, Goa",
             "lat": 15.606, "lng": 73.7353,
             "visitMinutes": 60,
+            "openTime": "09:30", "closeTime": "18:00",
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 3,
             "weatherSensitive": true,
-            "notes": "Free to enter, ten minutes uphill from the road; the river and both beaches open up from the ramparts"
+            "notes": "Free to enter; steep rocky 15-min climb with no night lighting, so descend before dark"
           },
           {
             "id": "d3-stay-candolim",
@@ -257,17 +270,18 @@
         "stops": [
           {
             "id": "d4-panaji-market",
-            "title": "Panaji market and bakeries",
+            "title": "Panaji Municipal Market and bakeries",
             "category": "shopping",
-            "locationName": "Panaji, Goa",
-            "lat": 15.499, "lng": 73.8282,
+            "locationName": "Panaji Market, Panaji",
+            "lat": 15.5001, "lng": 73.8216,
             "visitMinutes": 60,
+            "openTime": "07:00", "closeTime": "20:00",
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "nice-to-have",
             "status": "confirmed",
             "orderInDay": 1,
-            "notes": "Last stop for Goan dodol, cashew and spice before the ferry-side drive south"
+            "notes": "Best 08:30–11:30 for Goan dodol, cashews, kokum and bebinca before heading south"
           },
           {
             "id": "d4-lunch-colva",
@@ -295,7 +309,8 @@
             "status": "confirmed",
             "orderInDay": 3,
             "weatherSensitive": true,
-            "notes": "The south's answer to Calangute — wide, flat, and far emptier midweek"
+            "sourceUrl": "https://goa-tourism.com/guide/colva-beach/",
+            "notes": "The south's wide white-sand coastline — far quieter midweek than Calangute"
           },
           {
             "id": "d4-stay-colva",
@@ -332,7 +347,7 @@
             "status": "confirmed",
             "orderInDay": 1,
             "weatherSensitive": true,
-            "notes": "Free to walk in — the western wall looks straight down the coastline, the best view in south Goa"
+            "notes": "Free ungated cliff ruin open sunrise to sunset (guide hours ~09:00–17:30) — carry water; unfenced cliff edges"
           },
           {
             "id": "d5-palolem-lunch",
@@ -360,11 +375,12 @@
             "status": "confirmed",
             "orderInDay": 3,
             "weatherSensitive": true,
-            "notes": "The postcard crescent. Kayaks on the south end, and the hill path to Colomb for the view back"
+            "sourceUrl": "https://goa-tourism.com/beach/palolem/",
+            "notes": "The postcard crescent. Shacks run 07:00–23:00 Sep–Jun under Goa's 2026–27 beach shack policy"
           },
           {
             "id": "d5-return-panaji",
-            "title": "Drive back to Panaji and drop the car",
+            "title": "Drive back north and drop the car",
             "category": "transport-hub",
             "locationName": "Panaji, Goa",
             "lat": 15.499, "lng": 73.8282,
@@ -374,7 +390,8 @@
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 4,
-            "notes": "Two hours on NH66 from Palolem; leave by mid-afternoon if your flight is the same evening"
+            "sourceUrl": "https://www.goicar.in/car-rental-price-goa.html",
+            "notes": "Allow ~1.5h to Dabolim GOI (₹950 drop), ~2h to Panaji (₹0 drop), or ~2.75–3h to Mopa GOX (₹750 drop + ₹45 FASTag toll)"
           }
         ]
       }
@@ -385,9 +402,9 @@
       { "id": "exp-meals-d3", "label": "Day 3 meals", "category": "food", "amountInr": 600, "perPerson": true, "optional": false, "dayIndex": 2 },
       { "id": "exp-meals-d4", "label": "Day 4 meals", "category": "food", "amountInr": 500, "perPerson": true, "optional": false, "dayIndex": 3 },
       { "id": "exp-meals-d5", "label": "Day 5 meals", "category": "food", "amountInr": 700, "perPerson": true, "optional": false, "dayIndex": 4 },
-      { "id": "exp-car-rental", "label": "Self-drive rental car, 5 days (fuel excluded — the engine prices that)", "category": "transport", "amountInr": 5500, "perPerson": true, "optional": false },
-      { "id": "exp-monument-allowance", "label": "Small monument tickets not itemised (Fort Aguada, Chapora, church donations)", "category": "entry-fees", "amountInr": 100, "perPerson": true, "optional": false },
-      { "id": "exp-tolls", "label": "Tolls and beach parking, north-to-south loop", "category": "tolls-parking", "amountInr": 150, "perPerson": true, "optional": false }
+      { "id": "exp-car-rental", "label": "Self-drive automatic hatchback, 5 days with airport delivery (fuel excluded)", "category": "transport", "amountInr": 5000, "perPerson": true, "optional": false },
+      { "id": "exp-candolim-extra-night", "label": "Second night in Candolim (engine counts distinct overnight bases once)", "category": "accommodation", "amountInr": 1600, "perPerson": true, "optional": false, "dayIndex": 2 },
+      { "id": "exp-tolls", "label": "Beach parking across North and South Goa (~₹350/car; Zuari & Porvorim highways toll-free)", "category": "tolls-parking", "amountInr": 175, "perPerson": true, "optional": false }
     ],
     "fixedCommitments": []
   },
@@ -398,22 +415,22 @@
     "coverImageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9c/Palolem_Beach%2C_South_Goa.jpg/1280px-Palolem_Beach%2C_South_Goa.jpg",
     "routeSummary": ["Panaji", "Old Goa", "Candolim", "Anjuna", "Colva", "Palolem", "Panaji"],
     "durationDays": 5,
-    "estimatedBudgetPerPersonInr": 14350,
+    "estimatedBudgetPerPersonInr": 15500,
     "travelStyle": "relaxed",
-    "bestSeason": "Nov–Feb — dry, 20–32°C; the monsoon (Jun–Sep) closes beach shacks and turns the rivers brown",
+    "bestSeason": "Nov–Feb — dry 20–32°C beach season; licensed shacks operate Sep 10–Jun 10 (avoid Dec 20–Jan 5 surge if price-sensitive)",
     "travelTips": [
-      "Book the self-drive car for the whole five days, not per-day: airport pickup and drop-off is where the money is saved.",
-      "Do Old Goa early. The Basilica opens at 9:00 and by 11:00 the tour buses own the courtyard.",
-      "North Goa is small enough to walk and short-hop; resist the urge to drive to every beach on the list.",
-      "South Goa's beaches are 30–50 km from the north — moving base once, on day 4, is the right call.",
-      "Carry cash for beach shacks, the fort gates and market stalls; cards work in hotels and big restaurants only."
+      "Book the self-drive car for all five days: mid-November manual hatchbacks run ₹7,500–₹8,500/vehicle and automatics ₹9,500–₹11,000/vehicle.",
+      "Day 2 falls on Sunday: arrive Old Goa at 10:00 for Sé Cathedral and the ASI Museum first, then enter Basilica of Bom Jesus at 11:00 once morning Masses finish.",
+      "Lunch in Alto Porvorim or Ribandar instead of looping back into Panaji traffic between Old Goa and Fort Aguada.",
+      "Move south once on Day 4 to stay near Colva or Benaulim before Palolem on Day 5.",
+      "Carry small cash for beach parking and shacks; if flying out of Mopa (GOX), leave Palolem 2.75–3h before check-in cutoff."
     ],
     "warningsAndAssumptions": [
-      "Entry fees: Old Goa's basilicas and the forts at Chapora and Cabo de Rama are free to enter. Fort Aguada charges a small ASI ticket that was not confirmed at publication — ₹100/person is budgeted as an allowance for it and other gate tickets.",
-      "Palolem, Colva, Baga, Anjuna and Sinquerim beaches are free; sunbeds and water sports are paid locally and are not in this budget.",
-      "Rental cars are priced at ₹5,500/person for five days (a compact self-drive hatchback shared by two, fuel excluded). The engine prices fuel separately at ₹96/L and 16 km/L — Goa's pump price sits in the state band, not the national one.",
-      "The Wednesday Anjuna flea market is genuinely Wednesday-only; this plan does not depend on it.",
-      "November is peak season: book the Candolim and Colva nights a month ahead, and expect shack prices to be the year's highest.",
+      "Sunday Basilica Mass Lockout: Basilica of Bom Jesus bars tourists during Sunday morning Masses (07:00, 08:00, 09:15); portals list Sunday sightseeing from 10:30 (nri.goa.gov.in) or 11:00 (goa-tourism.com).",
+      "Entry fees: Old Goa churches, Upper Fort Aguada ramparts, Chapora, and Cabo de Rama are free. Dona Paula Jetty charges ₹50/adult tourist; optional Aguad Jail Museum (₹200–₹354/person) and lighthouse (₹20–₹25) are extra.",
+      "Self-drive & fuel (Dec 2026): Petrol is modeled at ₹104.00/L at 16 km/L. Car rental (₹5,000/person share of an automatic hatchback) requires a 21+ licence and ₹3,000–₹5,000 refundable deposit; tariffs jump 40–75% Dec 20–Jan 5.",
+      "Both the Zuari Bridge and Sep 2026 Porvorim Elevated Corridor (NH-66) are toll-free; only Mopa GOX link (₹45 single / ₹70 return FASTag) and Mormugao Port charge tolls.",
+      "Reis Magos Fort closes Mondays and the ASI Archaeological Museum in Old Goa closes Fridays.",
       "All costs are engine estimates over real coordinates and cited fees, not quotes. Treat ±15% as the honest band."
     ],
     "freeDayIndexes": [0, 2],

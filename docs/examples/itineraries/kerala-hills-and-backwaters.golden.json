@@ -11,13 +11,13 @@
       { "lat": 9.5003, "lng": 76.4123 },
       { "lat": 9.9679, "lng": 76.2444 }
     ],
-    "startDate": "2026-11-20",
-    "endDate": "2026-11-25",
+    "startDate": "2026-11-21",
+    "endDate": "2026-11-26",
     "travellers": 2,
     "transportMode": "taxi",
     "roundTrip": true,
     "stayStyle": "comfort",
-    "budgetPerPersonInr": 17500,
+    "budgetPerPersonInr": 24800,
     "travelStyle": "family",
     "coverEmoji": "\uD83C\uDF34",
     "visibility": "public",
@@ -26,7 +26,7 @@
         "id": "d1",
         "index": 0,
         "title": "Fort Kochi on foot — spice lanes, nets and a Kathakali face",
-        "startTime": "10:00",
+        "startTime": "11:50",
         "stops": [
           {
             "id": "d1-lunch-fort-kochi",
@@ -49,13 +49,14 @@
             "locationName": "Mattancherry, Kochi",
             "lat": 9.9584, "lng": 76.2592,
             "visitMinutes": 90,
-            "entryFeeInrPerPerson": 5,
+            "openTime": "10:00", "closeTime": "17:00",
+            "entryFeeInrPerPerson": 20,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 2,
-            "sourceUrl": "https://www.kiomoi.com/attractions/mattancherry-palace-in-kochi/entry-fee-1292",
-            "notes": "₹5 for Indian visitors, one of the cheapest tickets in India for a palace full of Kochi's murals. Jew Town and the Paradesi synagogue lane are the same stop"
+            "sourceUrl": "https://www.keralatourism.org/destination/mattancherry-palace-kochi/178/",
+            "notes": "ASI online booking ₹20/person (legacy guides cite ₹5); strictly closed Fridays (open Saturday Nov 21 — note nearby Paradesi Synagogue closes Saturdays)"
           },
           {
             "id": "d1-chinese-nets",
@@ -63,14 +64,15 @@
             "category": "sightseeing",
             "locationName": "Fort Kochi, Kochi",
             "lat": 9.9682, "lng": 76.2422,
-            "visitMinutes": 60,
+            "visitMinutes": 90,
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 3,
             "weatherSensitive": true,
-            "notes": "The cantilevered nets are worked at high tide; the walk from the Dutch cemetery end is the good half"
+            "sourceUrl": "https://www.keralatourism.org/kochi/chinese-fishing-nets-kochi",
+            "notes": "Cantilevered nets worked around high tide; best sunset silhouette 17:00–18:15"
           },
           {
             "id": "d1-kathakali",
@@ -79,12 +81,14 @@
             "locationName": "Fort Kochi, Kochi",
             "lat": 9.9639, "lng": 76.2428,
             "visitMinutes": 90,
+            "openTime": "17:00", "closeTime": "19:00",
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 4,
-            "notes": "Most centres let you in 45 minutes early to watch the make-up going on — that half-hour is the real show. Tickets (about ₹300–500) are in the ticket allowance"
+            "sourceUrl": "https://www.keralakathakali.com/book-online",
+            "notes": "Kerala Kathakali Centre 2026–27 ticket is ₹600/person (see expense line; Cochin Cultural Centre alt ₹500). Makeup 17:00–18:00, main show 18:00–19:00"
           },
           {
             "id": "d1-stay-kochi",
@@ -121,7 +125,8 @@
             "status": "confirmed",
             "orderInDay": 1,
             "weatherSensitive": true,
-            "notes": "Right on the Kochi–Madurai highway, free to stop at; best right after rain, which is most of the year"
+            "sourceUrl": "https://www.keralatourism.org/video-gallery/cheeyappara-falls-360-view/1101/",
+            "notes": "Right on NH-85 Kochi–Munnar highway, free scenic waterfall pull-out"
           },
           {
             "id": "d2-lunch-munnar",
@@ -140,16 +145,17 @@
             "id": "d2-tea-museum",
             "title": "KDHP Tea Museum",
             "category": "museum",
-            "locationName": "Munnar, Kerala",
+            "locationName": "Nullatanni Estate, Munnar",
             "lat": 10.0942, "lng": 77.0507,
             "visitMinutes": 90,
-            "entryFeeInrPerPerson": 75,
+            "openTime": "09:00", "closeTime": "16:00",
+            "entryFeeInrPerPerson": 140,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 3,
-            "sourceUrl": "https://irisholidays.com/munnar/tea-museum-munnar",
-            "notes": "The working tea factory tour that explains what you have been driving through. Ticket prices here are revised often — verify at the counter"
+            "sourceUrl": "https://booking.kdhptea.com/",
+            "notes": "Counter reports ₹125–₹150/adult (up from legacy ₹75; live rate after OTP on booking.kdhptea.com); closed Mondays and Good Friday (open Sunday Nov 22)"
           },
           {
             "id": "d2-munnar-stay",
@@ -177,33 +183,35 @@
             "id": "d3-eravikulam",
             "title": "Eravikulam National Park",
             "category": "nature",
-            "locationName": "Eravikulam, Munnar",
+            "locationName": "Rajamalai, Munnar",
             "lat": 10.1374, "lng": 77.0586,
             "visitMinutes": 120,
             "openTime": "08:00", "closeTime": "14:00",
-            "entryFeeInrPerPerson": 200,
+            "entryFeeInrPerPerson": 250,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 1,
             "weatherSensitive": true,
             "sourceUrl": "https://eravikulamnationalpark.in/",
-            "notes": "Home of the Nilgiri tahr — the park's own booking site lists ₹200 for Indian adults plus a ₹50 reservation fee, and closes the gate at 14:00. Online slots sell out on weekends"
+            "notes": "₹200 entry + ₹50 reservation fee per adult; photo ID mandatory and RuPay cards may fail on SBIePay. Closes annually Feb–Mar for Nilgiri Tahr calving"
           },
           {
             "id": "d3-mattupetty",
-            "title": "Mattupetty Dam and its echo point",
+            "title": "Mattupetty Dam and Echo Point",
             "category": "nature",
             "locationName": "Mattupetty, Munnar",
             "lat": 10.1065, "lng": 77.1226,
             "visitMinutes": 60,
-            "entryFeeInrPerPerson": 0,
+            "openTime": "09:00", "closeTime": "17:00",
+            "entryFeeInrPerPerson": 10,
             "transportCostInrTotal": 0,
             "priority": "nice-to-have",
             "status": "confirmed",
             "orderInDay": 2,
             "weatherSensitive": true,
-            "notes": "The dam road is the prettiest drive in Munnar; the small parking and boat charges are collected in cash at the gate (see the ticket allowance)"
+            "sourceUrl": "https://www.mangocabs.in/travel/munnar/mattupetty-dam",
+            "notes": "Dam gate ₹10/person (+₹30 optional Echo Point); KSEB pedal/speedboats ₹400–₹1,100/boat extra"
           },
           {
             "id": "d3-lunch-munnar",
@@ -260,14 +268,14 @@
             "locationName": "Thekkady, Kerala",
             "lat": 9.5772, "lng": 77.1799,
             "visitMinutes": 150,
-            "entryFeeInrPerPerson": 25,
+            "entryFeeInrPerPerson": 75,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 2,
             "weatherSensitive": true,
-            "sourceUrl": "https://www.periyartigerreserve.org/",
-            "notes": "Park entry is ₹25/person; the lake boat is a separate booking (₹255 — see the expense line) that sells out a day ahead. Early boats see more wildlife"
+            "sourceUrl": "https://www.periyartigerreserve.org/program/boating",
+            "notes": "Mandatory ₹45 park entry + ₹30 Anavachal eco-shuttle + ₹255 PTR boat (see expense line, ₹330/person stack; KTDC boat alt ₹450). Report at Anavachal 60 min early (14:30 for 15:30 slot)"
           },
           {
             "id": "d4-thekkady-stay",
@@ -287,40 +295,27 @@
       {
         "id": "d5",
         "index": 4,
-        "title": "Down to the backwaters — board the houseboat at Alappuzha",
-        "startTime": "07:00",
+        "title": "Down to the backwaters — board the houseboat at 12:00",
+        "startTime": "08:45",
         "stops": [
           {
-            "id": "d5-alleppey-beach",
-            "title": "Alappuzha beach and its old pier",
-            "category": "beach",
-            "locationName": "Alappuzha, Kerala",
-            "lat": 9.4844, "lng": 76.3195,
-            "visitMinutes": 45,
-            "entryFeeInrPerPerson": 0,
-            "transportCostInrTotal": 0,
-            "priority": "nice-to-have",
-            "status": "confirmed",
-            "orderInDay": 1,
-            "weatherSensitive": true,
-            "notes": "Five minutes from the boat jetty — the 150-year-old pier is the photograph before you board"
-          },
-          {
-            "id": "d5-lunch-alleppey",
-            "title": "Lunch before boarding",
+            "id": "d5-onboard-lunch",
+            "title": "Check in at Alappuzha jetty & onboard Kerala lunch",
             "category": "food",
-            "locationName": "Alappuzha, Kerala",
+            "locationName": "Finishing Point, Alappuzha",
             "lat": 9.5003, "lng": 76.4123,
             "visitMinutes": 60,
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
-            "orderInDay": 2
+            "orderInDay": 1,
+            "sourceUrl": "https://alleppeyhouseboatclub.com/product/1-bedroom-deluxe-houseboat-3/",
+            "notes": "Board by 12:00 sharp for the 13:00 onboard houseboat lunch included in the 1-BR Deluxe boat rate"
           },
           {
             "id": "d5-houseboat",
-            "title": "Backwater houseboat, Vembanad Lake",
+            "title": "Backwater houseboat cruise & overnight, Vembanad",
             "category": "hotel",
             "locationName": "Vembanad Lake, Alappuzha",
             "lat": 9.5949, "lng": 76.3942,
@@ -329,16 +324,32 @@
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
+            "orderInDay": 2,
+            "sourceUrl": "https://alleppeyhouseboatclub.com/product/1-bedroom-deluxe-houseboat-3/",
+            "notes": "Full afternoon cruise 12:00–17:30, moor overnight 17:30–08:00, checkout 09:00 (evening tea, dinner & Day 6 breakfast included)"
+          },
+          {
+            "id": "d5-alleppey-beach",
+            "title": "Optional evening auto to Alappuzha beach pier",
+            "category": "beach",
+            "locationName": "Alappuzha, Kerala",
+            "lat": 9.4844, "lng": 76.3195,
+            "visitMinutes": 45,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "optional",
+            "status": "confirmed",
             "orderInDay": 3,
-            "notes": "Board by early afternoon, cruise the Punnamada and Vembanad channels, moor for the night. The crew cooks — the cost is a premium over a standard room, itemised in the budget"
+            "weatherSensitive": true,
+            "notes": "After the houseboat moors at 17:30, take a ~15-min auto to the beach rather than delaying 12:00 boarding"
           }
         ]
       },
       {
         "id": "d6",
         "index": 5,
-        "title": "The slow road home — Kumarakom's birds, then Kochi",
-        "startTime": "07:30",
+        "title": "Disembark at 09:00 — Kumarakom's birds, bypass lunch and COK",
+        "startTime": "09:00",
         "stops": [
           {
             "id": "d6-kumarakom",
@@ -347,27 +358,29 @@
             "locationName": "Kumarakom, Kottayam",
             "lat": 9.6274, "lng": 76.4286,
             "visitMinutes": 90,
-            "entryFeeInrPerPerson": 0,
+            "openTime": "06:00", "closeTime": "18:00",
+            "entryFeeInrPerPerson": 59,
             "transportCostInrTotal": 0,
             "priority": "nice-to-have",
             "status": "confirmed",
             "orderInDay": 1,
             "weatherSensitive": true,
-            "notes": "Go early — the sanctuary is at its best between 6 and 9 AM. Small gate and parking charges are cash, in the ticket allowance"
+            "sourceUrl": "https://ticket.kumarakombirdsanctuary.com/",
+            "notes": "Official online ticket ₹50 + GST (₹59; gate/KTDC counter reports vary ₹100–₹150). Housesboats check out at 09:00 so sanctuary walk runs ~10:00"
           },
           {
             "id": "d6-lunch-kochi",
-            "title": "Late lunch in Kochi",
+            "title": "Highway lunch in Edappally bypass",
             "category": "food",
-            "locationName": "Kochi, Kerala",
-            "lat": 9.9679, "lng": 76.2444,
+            "locationName": "Edappally, Kochi",
+            "lat": 10.0255, "lng": 76.308,
             "visitMinutes": 60,
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 2,
-            "notes": "If the flight is late, Marari's fishing-village beach is 30 minutes west of here — the quietest sand in the Alappuzha district"
+            "notes": "Stay on NH-66/NH-544 bypass instead of looping into Fort Kochi; reach COK in ~45 minutes after lunch"
           },
           {
             "id": "d6-airport",
@@ -393,10 +406,11 @@
       { "id": "exp-meals-d4", "label": "Day 4 meals", "category": "food", "amountInr": 650, "perPerson": true, "optional": false, "dayIndex": 3 },
       { "id": "exp-meals-d5", "label": "Day 5 meals (houseboat cooks dinner and breakfast)", "category": "food", "amountInr": 400, "perPerson": true, "optional": false, "dayIndex": 4 },
       { "id": "exp-meals-d6", "label": "Day 6 meals", "category": "food", "amountInr": 550, "perPerson": true, "optional": false, "dayIndex": 5 },
-      { "id": "exp-houseboat-premium", "label": "Alappuzha houseboat night — the real tariff sits well above the standard-room estimate the engine prices", "category": "accommodation", "amountInr": 3000, "perPerson": true, "optional": false, "dayIndex": 4 },
-      { "id": "exp-periyar-boat", "label": "Periyar lake boat safari (separate booking from park entry)", "category": "activities", "amountInr": 255, "perPerson": true, "optional": true, "dayIndex": 3 },
-      { "id": "exp-kathakali", "label": "Kathakali performance ticket, Fort Kochi", "category": "activities", "amountInr": 400, "perPerson": true, "optional": true, "dayIndex": 0 },
-      { "id": "exp-gate-allowance", "label": "Small gate tickets not itemised (Mattupetty parking, Kumarakom entry, temple donations)", "category": "entry-fees", "amountInr": 150, "perPerson": true, "optional": false }
+      { "id": "exp-houseboat-premium", "label": "Alappuzha Deluxe 1-BR houseboat surcharge over comfort room (₹8,000–₹9,500/boat all meals)", "category": "accommodation", "amountInr": 3150, "perPerson": true, "optional": false, "dayIndex": 4 },
+      { "id": "exp-munnar-second-night", "label": "Second night in Munnar (engine counts repeated hotel bases once)", "category": "accommodation", "amountInr": 1600, "perPerson": true, "optional": false, "dayIndex": 2 },
+      { "id": "exp-cab-package", "label": "6-day private AC sedan hire + parking above engine per-km estimate (₹17,500/vehicle Dec 2026 floor)", "category": "transport", "amountInr": 5085, "perPerson": true, "optional": false },
+      { "id": "exp-periyar-boat", "label": "Periyar lake boat safari (₹255 PTR; separate from ₹45 entry + ₹30 shuttle)", "category": "activities", "amountInr": 255, "perPerson": true, "optional": false, "dayIndex": 3 },
+      { "id": "exp-kathakali", "label": "Kerala Kathakali Centre ticket, Fort Kochi (2026–27 tariff)", "category": "activities", "amountInr": 600, "perPerson": true, "optional": true, "dayIndex": 0 }
     ],
     "fixedCommitments": []
   },
@@ -407,23 +421,23 @@
     "coverImageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ee/House_Boat_DSW.jpg/1280px-House_Boat_DSW.jpg",
     "routeSummary": ["Kochi", "Munnar", "Thekkady", "Alappuzha", "Kumarakom", "Kochi"],
     "durationDays": 6,
-    "estimatedBudgetPerPersonInr": 17500,
+    "estimatedBudgetPerPersonInr": 24800,
     "travelStyle": "family",
-    "bestSeason": "Sep–Mar — post-monsoon green through the dry winter. Jun–Aug dumps about 2,000 mm on Munnar and the ghats get slick",
+    "bestSeason": "Sep–Jan — post-monsoon green through cool winter; Eravikulam National Park closes annually Feb 1–Mar 31 for Nilgiri Tahr calving",
     "travelTips": [
-      "Hire a car with a driver for the whole loop: the Kochi–Munnar ghat road is 100 km of switchbacks and nobody in the family should have to drive it.",
-      "Eravikulam sells timed slots online and closes the gate at 2 PM — book the 8 AM entry the night before.",
-      "Take the second night in Munnar rather than the second hill station. Two nights in one place is what makes a hill trip restful.",
-      "Book the Periyar lake boat when you reach Thekkady, not on the day — the early boats are the ones that see animals.",
-      "Board the houseboat by early afternoon. The best hours on the backwaters are the ones before sunset."
+      "Hire a private car with driver for the 6-day loop (~₹17,000 all-in for an AC sedan, ₹20,500–₹23,400 Innova): Kochi–Munnar switchbacks are tiring to self-drive.",
+      "Schedule Day 1 Fort Kochi on Saturday so Mattancherry Palace is open (closed Fridays), keeping KDHP Tea Museum on Sunday (closed Mondays).",
+      "Report at Anavachal parking hub 60 minutes before your Periyar Lake boat slot (14:30 sharp for the 15:30 departure).",
+      "Depart Thekkady by 07:45 on Day 5 so you check in on your Alappuzha houseboat at 12:00 sharp for the onboard lunch and full afternoon cruise.",
+      "On Day 6, have lunch along the Edappally/Aluva NH-66 bypass and book COK flights at or after 18:30."
     ],
     "warningsAndAssumptions": [
-      "Entry fees verified Sep 2026: Mattancherry Palace ₹5 (Indian visitors), Periyar park entry ₹25, Eravikulam ₹200 + ₹50 reservation per the park's own booking site.",
-      "Eravikulam is quoted between ₹90 and ₹200 across listings — older pages predate the current online-booking tariffs. The park's own site (₹200 Indian adult) is what is published here; expect an advance booking fee on top.",
-      "The KDHP Tea Museum ticket is ₹75 per the operator's listing; Munnar's museum pricing is revised regularly, so verify at the counter.",
-      "The Alappuzha houseboat is priced as a ₹3,000/person premium over a standard comfort room, because the engine's lodging model has no houseboat tier. Off-season this is cheaper; Christmas week it is far more.",
-      "Small gate charges that are collected in cash (Mattupetty, Kumarakom, temple donations, the Kathakali show) are covered by a ₹150 ticket allowance rather than invented line items.",
-      "All costs are engine estimates over real coordinates and cited fees, not quotes. Treat ±15% as the honest band."
+      "Closures & Seasonal Lockouts: Mattancherry Palace closes every Friday (trip runs Sat Nov 21–Thu Nov 26 so Mattancherry lands Saturday and KDHP Tea Museum lands Sunday, avoiding its Monday closure). Eravikulam closes annually Feb–Mar for Nilgiri Tahr calving.",
+      "Periyar Mandatory 3-Part Stack: Forest Dept boat safari requires ₹45 park entry + ₹30 mandatory Anavachal eco-shuttle + ₹255 PTR boat = ₹330/person (or ₹525 with KTDC ₹450 boat); carry original photo ID.",
+      "Updated 2026 Tariffs: Kerala Kathakali Centre charges ₹600/person (Cochin Cultural Centre ₹500 alt); Mattancherry ASI online is ₹20 (old ₹5 guides); KDHP Tea Museum counter reports run ₹125–₹150 (confirm post-OTP on booking.kdhptea.com); Eravikulam ₹250 (RuPay may fail on SBIePay).",
+      "Kumarakom Bird Sanctuary online portal lists ₹50 + GST (~₹59), while press and gate reports cite ₹100–₹150; confirm or book online via ticket.kumarakombirdsanctuary.com.",
+      "Cab & Houseboat Pricing: Private 6-day AC sedan runs ₹17,000/vehicle (~₹8,500/person for two); Alappuzha 1-BR Deluxe houseboats cost ₹8,000–₹9,500/boat all meals included (Premium 24h AC ₹12,000–₹15,000 + GST).",
+      "All costs are engine estimates over real coordinates and cited fees (restaurant-tier meals can move realistic totals toward ₹25,550–₹29,250/person)."
     ],
     "freeDayIndexes": [0, 3, 5],
     "premiumPriceInr": 249

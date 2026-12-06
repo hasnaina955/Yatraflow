@@ -11,7 +11,7 @@ A guided tour of how the app works internally — the data model, the estimation
 3. [The store](#3-the-store)
 4. [The engine (scheduling & budget)](#4-the-engine-scheduling--budget)
 5. [Impact Preview](#5-impact-preview)
-6. [AI companion](#6-ai-companion)
+6. [Trip Check](#6-trip-check)
 7. [Location autocomplete](#7-location-autocomplete)
 8. [Maps](#8-maps)
 9. [Routing & pages](#9-routing--pages)
@@ -146,15 +146,15 @@ interface ImpactResult {
 
 The UI shows this panel *before* a suggestion is accepted or a risky edit lands — you see "+48 min travel, +₹340, misses the 12:00 houseboat" before committing, not after.
 
-## 6. AI companion
+## 6. Trip Check
 
-[`src/lib/ai.ts`](../src/lib/ai.ts) is the deterministic rule-based responder — and since v0.65 the **offline brain** of a two-layer companion:
+[`src/lib/ai.ts`](../src/lib/ai.ts) holds the deterministic rule-based handlers. The handlers use the plan and engine estimates. Each reply can show its assumptions. Estimates are not live data.
 
-- parses intent from a question ("less tiring", "cheaper", "rain", "airport by 5 PM"),
-- computes real answers from engine simulations (busiest day, cheapest removable non-must-do stop, whether the schedule still meets a deadline),
-- returns `{ text, assumptions }` and always cites the assumptions used, prefixed with the disclaimer that estimates are not live data.
+[`src/components/AiDrawer.tsx`](../src/components/AiDrawer.tsx) offers five checks. Check the biggest risks, make a rain plan, or explore ways to spend less. You can also lighten the heaviest day and check a train or flight buffer. There is no free-text chat. One result shows at a time. An empty trip and a failed check have separate messages, and both stay distinct from a ready answer. The checks run on this device from preset rules and make no provider request, so no trip data leaves it.
 
-The online layer is [`src/lib/aiProvider.ts`](../src/lib/aiProvider.ts). It holds a user-configured OpenAI-compatible endpoint, set in Profile. It also holds an optional Jev fast path, which picks which trip analysis to run. `ai.ts` stays the fallback when no endpoint is configured or the call fails. An "(LLM)"/"(offline)" badge says which brain answered. The drawer and its Profile settings ride behind `VITE_AI_COMPANION`, which is `on` in production since #236. A build without the flag simply omits both, with no error state. This keeps the companion honest (it never invents an offline answer), offline-capable, and free by default.
+The optional companion layer is [`src/lib/aiProvider.ts`](../src/lib/aiProvider.ts). It holds a user-configured OpenAI-compatible endpoint and an optional Jev intent router, both set in Profile → Advanced. Settings stay on the device and are contacted only by an explicit connection test. They never change a Trip Check result.
+
+The drawer and Profile Advanced settings use `VITE_AI_COMPANION`. Production sets this flag to the exact lowercase value `on`.
 
 ## 7. Location autocomplete
 
@@ -214,7 +214,7 @@ No router library. [`App.tsx`](../src/App.tsx) parses `location.hash` into a rou
 | `/profile` | Profile |
 | `/join/:code` | Join-trip flow via short invite code |
 | `/invite/:id` | Join-trip flow (legacy UUID links, still honoured) |
-| `/admin` | Masteradmin console (never linked) |
+| `/admin` | Master admin console (linked from Profile → Account for masteradmins) |
 | `/share/<payload>` | Self-contained snapshot import |
 
 Navigation is a plain `onNavigate(route)` callback that sets `location.hash`. Hash routing means zero server config on any static host.

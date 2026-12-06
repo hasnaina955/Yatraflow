@@ -9,11 +9,13 @@ import {
   creatorList,
   matchesQuery,
   pickFeatured,
+  placeTileContext,
   placeTiles,
   routeTrail,
   savedEmptyKind,
   trendingShelfPicks,
 } from '../src/lib/explorePage'
+import { resolvePlaceTileArts } from '../src/components/explore/PlacesPanel'
 import { computeTotals, formatInrShort } from '../src/lib/engine'
 import { seedData } from '../src/data/seed'
 import type { PublishedItinerary, PublicUser } from '../src/data/types'
@@ -485,14 +487,19 @@ describe('trendingShelfPicks', () => {
   const featured = pub({ id: 'featured', copies: 5, views: 300 })    // popularity 325
   const viewed = pub({ id: 'viewed', copies: 0, views: 900 })        // popularity 900
   const forked = pub({ id: 'forked', copies: 3, views: 30 })         // popularity 45
+  const qualified = pub({ id: 'qualified', views: FEATURED_MIN_VIEWS })
   const quiet = pub({ id: 'quiet', copies: 0, views: 1 })            // below the bar
   const catalog = [featured, viewed, forked, quiet]
   const ids = (picks: { id: string }[]) => picks.map(p => p.id)
 
   it('leaves the featured pick off, even when it would score second', () => {
     expect(pickFeatured(catalog)?.id).toBe('featured')
-    expect(ids(trendingShelfPicks({ pubs: catalog, featured: pickFeatured(catalog), filtersActive: false, ready: true })))
-      .toEqual(['viewed', 'forked'])
+    expect(ids(trendingShelfPicks({ pubs: [...catalog, qualified], featured, filtersActive: false, ready: true })))
+      .toEqual(['viewed', 'forked', 'qualified'])
+  })
+
+  it('hides the shelf when fewer than three plans qualify after excluding Featured', () => {
+    expect(trendingShelfPicks({ pubs: catalog, featured, filtersActive: false, ready: true })).toEqual([])
   })
 
   it('shows nothing while a filter or the search is on', () => {
@@ -511,5 +518,32 @@ describe('trendingShelfPicks', () => {
     const many = Array.from({ length: 7 }, (_, i) => pub({ id: `m${i}`, copies: 1, views: 10 * (i + 1) }))
     const all = [featured, ...many]
     expect(trendingShelfPicks({ pubs: all, featured: pickFeatured(all), filtersActive: false, ready: true })).toHaveLength(4)
+  })
+})
+
+describe('placeTileContext & resolvePlaceTileArts', () => {
+  it('assigns distinct geographically grounded art for Alappuzha, Assam, Bangalore, Candolim, Chandratal and Chitkul', () => {
+    const pubs = [
+      pub({ id: 'p-goa', routeSummary: ['Goa', 'Candolim', 'Colva'] }),
+      pub({ id: 'p-spiti', routeSummary: ['Shimla', 'Chitkul', 'Chandratal', 'Manali'] }),
+      pub({ id: 'p-coorg', routeSummary: ['Mysore', 'Madikeri', 'Bangalore'] }),
+      pub({ id: 'p-megh', routeSummary: ['Assam', 'Shillong', 'Sohra'] }),
+      pub({ id: 'p-kerala', routeSummary: ['Kerala', 'Alappuzha'] }),
+    ]
+    const contexts = placeTileContext(pubs)
+    const tiles = [
+      { name: 'Alappuzha', count: 1 },
+      { name: 'Assam', count: 1 },
+      { name: 'Bangalore', count: 1 },
+      { name: 'Candolim', count: 1 },
+      { name: 'Chandratal', count: 1 },
+      { name: 'Chitkul', count: 1 },
+    ]
+    const resolved = resolvePlaceTileArts(tiles, contexts)
+    const ids = resolved.map(item => item.id)
+    expect(ids).not.toContain('generic-1')
+    expect(new Set(ids).size).toBe(6)
+    expect(resolved[2].id).toBe('karnataka-v1')
+    expect(['dest-goa-v2', 'goa-1', 'goa-2']).toContain(resolved[3].id)
   })
 })

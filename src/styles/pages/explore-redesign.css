@@ -124,10 +124,16 @@
   display: inline-flex; align-items: center; gap: 4px;
   padding: 4px 10px; border-radius: var(--radius-pill);
   background: var(--pw-lagoon-100); color: var(--pw-sea-700);
+  border: 1px solid color-mix(in srgb, var(--pw-sea-700) 20%, transparent);
   box-shadow: var(--elev-2); font-size: 12px; font-weight: 800; line-height: 1.3;
+  font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
-.ex-card .ex-price-tag.is-paid { background: var(--pw-marigold-500); color: var(--pw-on-marigold); }
+.ex-card .ex-price-tag.is-paid {
+  background: var(--pw-paid-pill-bg); color: var(--pw-paid-pill-ink);
+  border-color: color-mix(in srgb, var(--pw-marigold-500) 65%, transparent);
+}
+.ex-card .ex-price-tag.is-paid svg { color: var(--pw-marigold-500); }
 
 .ex-card .ex-card-body { gap: 6px; padding: 14px 16px 0; }
 /* R20: a card title uses the body face at 800. */
@@ -331,9 +337,15 @@
   display: inline-flex; align-items: center; gap: 4px;
   padding: 4px 10px; border-radius: var(--radius-pill);
   background: var(--pw-lagoon-100); color: var(--pw-sea-700);
-  box-shadow: var(--elev-2); font-size: 12px; font-weight: 800; line-height: 1.3; pointer-events: none;
+  border: 1px solid color-mix(in srgb, var(--pw-sea-700) 20%, transparent);
+  box-shadow: var(--elev-2); font-size: 12px; font-weight: 800; line-height: 1.3;
+  font-variant-numeric: tabular-nums; pointer-events: none;
 }
-.ex-feature .ex-price-tag.is-paid { background: var(--pw-marigold-500); color: var(--pw-on-marigold); }
+.ex-feature .ex-price-tag.is-paid {
+  background: var(--pw-paid-pill-bg); color: var(--pw-paid-pill-ink);
+  border-color: color-mix(in srgb, var(--pw-marigold-500) 65%, transparent);
+}
+.ex-feature .ex-price-tag.is-paid svg { color: var(--pw-marigold-500); }
 .ex-page .ex-feature .ex-kicker {
   align-self: flex-start; padding: 4px 10px; border-radius: var(--radius-pill);
   background: var(--pw-marigold-50); color: var(--pw-marigold-ink);

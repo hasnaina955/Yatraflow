@@ -329,10 +329,7 @@ begin
     select p.id, p.name
     from public.profiles p
     where p.creator_handle is null
-      and (
-        p.is_creator = true
-        or exists (select 1 from public.published_itineraries pi where pi.creator_id = p.id)
-      )
+      and p.is_creator = true
     order by p.created_at asc, p.id asc
   loop
     v_base := lower(btrim(coalesce(r.name, '')));

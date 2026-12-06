@@ -99,6 +99,8 @@ describe('#793 PostgreSQL handles and immutable slug migration on PGlite', () =>
   const nonCreator = '9263c9d6-0000-4000-8000-000000000003'
   const brand = BRAND_CREATOR_ID
   const tripId = '20000000-0000-4000-8000-000000000001'
+  const viewerTripId = '20000000-0000-4000-8000-000000000002'
+  const viewerPubId = 'pub_viewer123'
   let db: PGlite
 
   const setAuthUser = async (uid: string | null) => {
@@ -138,11 +140,6 @@ describe('#793 PostgreSQL handles and immutable slug migration on PGlite', () =>
     `)
     await db.exec(readFileSync(resolve(process.cwd(), 'supabase/schema.sql'), 'utf8'))
     await db.exec(readFileSync(resolve(process.cwd(), 'supabase/migrations/20261116_creator_publication_facts.sql'), 'utf8'))
-    const migration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261206b_seo_creator_handles_and_slugs.sql'), 'utf8')
-    await db.exec(migration)
-    // Run the migration a second time to assert idempotency.
-    await db.exec(migration)
-
     await db.exec(`
       insert into auth.users (id, email) values
         ('${brand}', 'team@yatraflow.in'),
@@ -159,12 +156,51 @@ describe('#793 PostgreSQL handles and immutable slug migration on PGlite', () =>
         name = excluded.name,
         is_creator = excluded.is_creator;
       insert into public.trips (id, owner_id, name, start_location, destinations, days)
-      values ('${tripId}', '${creatorA}', 'Spiti Valley', 'Shimla', '["Kaza"]'::jsonb, '[]'::jsonb);
+      values
+        ('${tripId}', '${creatorA}', 'Spiti Valley', 'Shimla', '["Kaza"]'::jsonb, '[]'::jsonb),
+        ('${viewerTripId}', '${nonCreator}', 'Viewer Route', 'Delhi', '["Jaipur"]'::jsonb, '[]'::jsonb);
+      insert into public.published_itineraries
+        (id, trip_id, creator_id, title, tagline, duration_days, estimated_budget_per_person_inr)
+      values
+        ('${viewerPubId}', '${viewerTripId}', '${nonCreator}', 'Viewer Golden Route', 'A route for viewers', 3, 12000);
     `)
+    const migration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261206b_seo_creator_handles_and_slugs.sql'), 'utf8')
+    await db.exec(migration)
+    // Run the migration a second time to assert idempotency.
+    await db.exec(migration)
   })
 
   afterAll(async () => {
     await db.close()
+  })
+
+  it('backfills handles for creator profiles only and leaves a publication-owning non-creator untouched', async () => {
+    const profiles = await db.query<{ id: string; is_creator: boolean; creator_handle: string | null }>(`
+      select id, is_creator, creator_handle
+      from public.profiles
+      where id in ('${brand}', '${creatorA}', '${creatorB}', '${nonCreator}')
+    `)
+    expect(Object.fromEntries(profiles.rows.map((row) => [row.id, row.creator_handle]))).toEqual({
+      [brand]: 'yatraflow',
+      [creatorA]: 'hasnain',
+      [creatorB]: 'maya',
+      [nonCreator]: null,
+    })
+    expect(profiles.rows.find((row) => row.id === nonCreator)).toEqual({
+      id: nonCreator,
+      is_creator: false,
+      creator_handle: null,
+    })
+
+    const card = await db.query<{ is_creator: boolean; creator_handle: string | null }>(`
+      select is_creator, creator_handle from public.profile_cards where id = '${nonCreator}'
+    `)
+    expect(card.rows).toEqual([{ is_creator: false, creator_handle: null }])
+
+    const publication = await db.query<{ slug: string }>(`
+      select slug from public.published_itineraries where id = '${viewerPubId}'
+    `)
+    expect(publication.rows[0]?.slug).toBe('viewer-golden-route')
   })
 
   it('auto-computes published_itineraries.slug on insert and keeps it immutable on title updates', async () => {

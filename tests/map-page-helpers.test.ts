@@ -54,7 +54,7 @@ describe('#420 — googleMapsUrl prefers the place page, then coords, then the n
   })
 
   it('falls back to the documented coordinate pin URL', () => {
-    expect(googleMapsUrl(base)).toBe('https://www.google.com/maps/search/?api=1&query=10.1,76.9')
+    expect(googleMapsUrl(base)).toBe('https://www.google.com/maps/search/?api=1&query=10.1%2C76.9')
   })
 
   it('falls back to the name when there is no position at all', () => {

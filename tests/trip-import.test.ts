@@ -216,6 +216,68 @@ describe('buildTripExport — only the contract rides in the file', () => {
     expect(back.trip.expenses[0].paidBy).toBe('usr_payer')
     expect(back.report.unknownKeys).toEqual([])
   })
+
+  it('drops nested non-contract day, stop, expense and commitment fields', () => {
+    const base = bareExport()
+    const trip = {
+      ...base,
+      days: base.days.map((d, di) => ({
+        ...d,
+        coverImageUrl: 'https://example.com/day.jpg',
+        locked: di === 1,
+        stops: d.stops.map(s => ({
+          ...s,
+          departTime: '09:30',
+          arrivalTime: '09:00',
+          legDistanceKm: 12.4,
+          legTravelMinutes: 25,
+        })),
+      })),
+    }
+    const doc = buildTripExport(trip as never, undefined, '9.9.9')
+    expect(doc.trip.days[0]).not.toHaveProperty('coverImageUrl')
+    expect(doc.trip.days[1]).not.toHaveProperty('locked')
+    expect(doc.trip.days[0].stops[0]).not.toHaveProperty('departTime')
+    expect(doc.trip.days[0].stops[0]).not.toHaveProperty('legDistanceKm')
+    const back = parseTripImport(JSON.stringify(doc))
+    expect(back.report.unknownKeys).toEqual([])
+    expect(clean(back.report)).toBe(true)
+  })
+})
+
+describe('gallery publish blocks — list fields sanitize non-arrays', () => {
+  it('drops malformed non-array warningsAndAssumptions, travelTips and routeSummary', () => {
+    const parsed = parseTripImport(JSON.stringify({
+      trip: bareExport(),
+      publication: {
+        id: 'pub-bad-lists',
+        title: 'Bad Lists',
+        coverImageUrl: 'https://x/y.jpg',
+        warningsAndAssumptions: 'not-an-array',
+        travelTips: 'pack-light',
+        routeSummary: 'Panaji',
+        freeDayIndexes: '0',
+      },
+    }))
+    expect(parsed.publicationRefused).toBeUndefined()
+    expect(parsed.publication?.warningsAndAssumptions).toBeUndefined()
+    expect(parsed.publication?.travelTips).toBeUndefined()
+    expect(parsed.publication?.routeSummary).toBeUndefined()
+    expect(parsed.publication?.freeDayIndexes).toBeUndefined()
+  })
+
+  it('filters non-string entries out of imported warningsAndAssumptions', () => {
+    const parsed = parseTripImport(JSON.stringify({
+      trip: bareExport(),
+      publication: {
+        id: 'pub-mixed-lists',
+        title: 'Mixed Lists',
+        coverImageUrl: 'https://x/y.jpg',
+        warningsAndAssumptions: [' Carry cash ', 42, '', null],
+      },
+    }))
+    expect(parsed.publication?.warningsAndAssumptions).toEqual(['Carry cash'])
+  })
 })
 
 describe('gallery publish blocks — the one publish rule set checks them (#368)', () => {

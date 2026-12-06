@@ -269,11 +269,16 @@ async function inflate(bytes: Uint8Array): Promise<string> {
  *  channel either, and the cause stays diagnosable in the console. */
 async function saveTripFile(fileName: string, json: string): Promise<void> {
   try {
-    const [{ Directory, Filesystem }, { Share }] = await Promise.all([
+    const [{ Directory, Encoding, Filesystem }, { Share }] = await Promise.all([
       import('@capacitor/filesystem'),
       import('@capacitor/share'),
     ])
-    await Filesystem.writeFile({ path: fileName, data: json, directory: Directory.Cache })
+    await Filesystem.writeFile({
+      path: fileName,
+      data: json,
+      directory: Directory.Cache,
+      encoding: Encoding.UTF8,
+    })
     const { uri } = await Filesystem.getUri({ path: fileName, directory: Directory.Cache })
     await Share.share({ title: fileName, dialogTitle: fileName, files: [uri] })
   } catch (e) {

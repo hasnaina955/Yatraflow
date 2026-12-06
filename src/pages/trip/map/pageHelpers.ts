@@ -47,7 +47,7 @@ export function googleMapsUrl(hit: Pick<PlaceHit, 'placeId' | 'latitude' | 'long
     const query = hit.name.trim() || coords || hit.placeId
     return `${base}${encodeURIComponent(query)}&query_place_id=${encodeURIComponent(hit.placeId)}`
   }
-  return base + (coords ?? encodeURIComponent(hit.name))
+  return base + encodeURIComponent(coords ?? hit.name)
 }
 
 /** A locally minted stop id. Platform CSPRNG, never `Math.random` (#267's

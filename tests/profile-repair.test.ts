@@ -91,9 +91,11 @@ describe('P1 — the phone rail must beat the base column rule', () => {
     expect(ruleHeads(select, '.prof-nav')).toHaveLength(0)
   })
 
-  it('the strip is sticky, scrolls on one axis, and keeps 44px rows', () => {
+  it('keeps the desktop rail sticky and the phone strip in the page flow', () => {
     const phone = pages.slice(pages.search(/\/\* -+ Profile: the phone rail/))
     expect(rule(pages, '.prof-nav')).toMatch(/position:\s*sticky/)
+    expect(rule(phone, '.prof-nav')).toMatch(/position:\s*static/)
+    expect(phone).not.toMatch(/\.prof-section[^}]*scroll-margin-top/)
     expect(phone).toMatch(/overflow-x:\s*auto/)
     expect(phone).toMatch(/overscroll-behavior-inline:\s*contain/)
     expect(pages).toMatch(/@media \(pointer: coarse\)[\s\S]*?\.prof-nav-item \{ min-height: 44px; \}/)
@@ -192,5 +194,14 @@ describe('Typography — Profile card titles follow the adopted ruling', () => {
   it('no comment still claims Profile titles are Plus Jakarta Sans', () => {
     const near = pages.slice(pages.indexOf('.prof-panel-title') - 700, pages.indexOf('.prof-panel-title') + 200)
     expect(near).not.toMatch(/panel title[^.\n]*Plus Jakarta/i)
+  })
+})
+
+describe('Profile phone header', () => {
+  it('stays in the page flow on Profile without changing other screens', () => {
+    const chrome = read('../src/styles/components/phone-chrome.css')
+    expect(rule(chrome, ".topnav[data-phone-chrome='true']")).toMatch(/position:\s*sticky/)
+    expect(rule(chrome, ".app-shell:has(.prof-page) > .topnav[data-phone-chrome='true']")).toMatch(/position:\s*relative/)
+    expect(chrome).toContain("html:has(.topnav[data-phone-chrome='true']):has(.prof-page)")
   })
 })

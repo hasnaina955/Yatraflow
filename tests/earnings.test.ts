@@ -164,6 +164,37 @@ describe('the platform fee ladder (I-13)', () => {
     expect(smallFirst).not.toEqual(bigFirst)
   })
 
+  it('rounds the running total once, so ten small sales charge ₹15 (#997)', () => {
+    // Ten ₹10 slices earn ₹100. Each slice on its own rounded ₹1.50 up to ₹2,
+    // so the old code charged ₹20 — a third more than the ladder's ₹15.
+    const fees = attributeFeesInr(Array.from({ length: 10 }, () => 10))
+    expect(fees).toEqual([2, 1, 2, 1, 2, 1, 2, 1, 2, 1])
+    expect(fees.reduce((s, f) => s + f, 0)).toBe(15)
+    expect(fees.reduce((s, f) => s + f, 0)).toBe(Math.round(platformFeeInr(100)))
+  })
+
+  it('sums uneven slices and a tier crossing to the ladder on their total (#997)', () => {
+    const slices = [199, 1, 25_000, 7_777, 3, 500]
+    const total = slices.reduce((s, a) => s + a, 0)
+    const fees = attributeFeesInr(slices)
+    expect(fees).toEqual([30, 0, 3_740, 778, 0, 50])
+    expect(fees.reduce((s, f) => s + f, 0)).toBe(Math.round(platformFeeInr(total)))
+    // One slice straddling the ₹25,000 line keeps its first ₹25,000 at 15%.
+    const crossing = attributeFeesInr([20_000, 10_000])
+    expect(crossing).toEqual([3_000, 1_250])
+    expect(crossing.reduce((s, f) => s + f, 0)).toBe(Math.round(platformFeeInr(30_000)))
+  })
+
+  it('charges nothing for empty, zero and invalid slices without moving gross (#997)', () => {
+    expect(attributeFeesInr([])).toEqual([])
+    expect(attributeFeesInr([0, 0, 0])).toEqual([0, 0, 0])
+    expect(attributeFeesInr([0, 10, 0, 10, 0])).toEqual([0, 2, 0, 1, 0])
+    // A missing amount is not a sale: it cannot shift the later slices.
+    expect(attributeFeesInr([Number.NaN, Number.POSITIVE_INFINITY, 10])).toEqual([0, 0, 2])
+    // A negative slice adds no gross and takes no fee.
+    expect(attributeFeesInr([-10, 10])).toEqual([0, 2])
+  })
+
   it('walks the ladder oldest first on the real ledger', () => {
     const r = deriveActualSales(
       [

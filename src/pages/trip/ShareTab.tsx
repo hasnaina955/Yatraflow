@@ -151,7 +151,7 @@ const DEFAULT_WARNINGS = ['All costs are estimates based on typical prices. Veri
  *  now chooses which days are the free preview, whether the itinerary is
  *  premium at all (empty/₹0 price = entirely free), and the reader-facing
  *  copy — pre-filled from the live publication when updating. */
-function PublicationForm({ trip, pub, draft, live = true, isOwner, creatorId, onDone, onWriting, saveErr, setSaveErr, publishRead, legCorrections, hiddenCard }: {
+function PublicationForm({ trip: rawTrip, pub, draft, live = true, isOwner, creatorId, onDone, onWriting, saveErr, setSaveErr, publishRead, legCorrections, hiddenCard }: {
   legCorrections?: Record<string, LegEstimate>
   trip: Trip
   pub: PublishedItinerary | undefined
@@ -180,6 +180,13 @@ function PublicationForm({ trip, pub, draft, live = true, isOwner, creatorId, on
   /** The hidden-from-public card. It sits just above Publish, where the owner reads it last. */
   hiddenCard?: ReactNode
 }) {
+  // A gallery import can carry a cover in its publish block while the trip
+  // itself has none. That cover is this form's cover — the compact preview, the
+  // picker and the publish payload all read it — until the creator changes it.
+  const draftCover = draft?.coverImageUrl?.trim()
+  const trip = draftCover && !rawTrip.coverImageUrl?.trim()
+    ? { ...rawTrip, coverImageUrl: draftCover }
+    : rawTrip
   const defaultTagline = `${trip.days.length}-day ${trip.travelStyle} trip through ${trip.destinations.join(', ')}.`
   // The draft wins over a live row: it is the freshest intent the creator
   // was just offered. Every field falls back to the row, then the default.
@@ -397,7 +404,14 @@ function PublicationForm({ trip, pub, draft, live = true, isOwner, creatorId, on
         travelStyle: trip.travelStyle,
         bestSeason: bestSeason.trim() || undefined,
         travelTips: tips.split('\n').map(s => s.trim()).filter(Boolean),
-        warningsAndAssumptions: DEFAULT_WARNINGS,
+        // The draft is the imported file's own copy, the row is the last saved
+        // one, and the default is the fallback. Submitting used to discard both
+        // and replace the creator's warnings with the default line.
+        warningsAndAssumptions: draft?.warningsAndAssumptions?.length
+          ? draft.warningsAndAssumptions
+          : pub?.warningsAndAssumptions?.length
+            ? pub.warningsAndAssumptions
+            : DEFAULT_WARNINGS,
         freeDayIndexes: entirelyFree ? allIndexes : [...free],
         premiumPriceInr: entirelyFree ? undefined : priceNum,
         subscriberCta: cta.trim() || undefined,

@@ -171,6 +171,53 @@ describe('parseTripImport — format detection', () => {
   })
 })
 
+describe('buildTripExport — only the contract rides in the file', () => {
+  it('drops persisted DB/runtime fields, so our own export re-imports clean', () => {
+    // Every key here is written by the app but is NOT in TRIP_KEYS. Exporting
+    // them made Download JSON → Import report "fields nothing reads were
+    // ignored" on a file this build had just written.
+    const trip = {
+      ...bareExport(),
+      createdAt: 0,
+      updatedAt: 0,
+      writeVersion: 7,
+      accessVersion: 3,
+      creationKind: 'copied',
+      sourcePubId: 'pub-1',
+      campaignId: 'c1',
+      ref: 'copy',
+      inviteRole: 'viewer',
+      deletedAt: 1700000000000,
+      inviteCode: 'GOA-K7QF',
+      members: [{ userId: 'usr_1', role: 'owner', joinedAt: 1 }],
+    }
+    const doc = buildTripExport(trip as never, undefined, '9.9.9')
+    for (const k of [
+      'writeVersion', 'accessVersion', 'creationKind', 'sourcePubId', 'campaignId',
+      'ref', 'inviteRole', 'deletedAt', 'inviteCode', 'members',
+    ]) {
+      expect(doc.trip, k).not.toHaveProperty(k)
+    }
+    const back = parseTripImport(JSON.stringify(doc))
+    expect(back.report.unknownKeys).toEqual([])
+    expect(clean(back.report)).toBe(true)
+  })
+
+  it('keeps the expense payer through import and export', () => {
+    // paidBy is in EXPENSE_KEYS, so dropping it on normalize was silent data
+    // loss: the who-paid/who-owes balances lost their payer.
+    const trip = {
+      ...bareExport(),
+      expenses: [{ id: 'e1', label: 'Fuel', category: 'transport', amountInr: 2000, paidBy: 'usr_payer' }],
+    }
+    const first = parseTripImport(JSON.stringify(trip))
+    expect(first.trip.expenses[0].paidBy).toBe('usr_payer')
+    const back = parseTripImport(JSON.stringify(buildTripExport(first.trip, undefined, '9.9.9')))
+    expect(back.trip.expenses[0].paidBy).toBe('usr_payer')
+    expect(back.report.unknownKeys).toEqual([])
+  })
+})
+
 describe('gallery publish blocks — the one publish rule set checks them (#368)', () => {
   /** A three-day trip, so "one day locked of 3" has a real day count. */
   function threeDayExport() {

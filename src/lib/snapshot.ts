@@ -17,6 +17,7 @@
 //
 //   A FILE IMPORT is someone else's document, so it goes through the full
 //   repair pass in lib/tripImport.ts.
+import { Capacitor } from '@capacitor/core'
 import type { Trip } from '../data/types'
 import {
   ITINERARY_FORMAT_VERSION, buildTripExport, emptyReport, isObject, migrateTrip,
@@ -262,6 +263,24 @@ async function inflate(bytes: Uint8Array): Promise<string> {
 
 // ---- file download / upload helpers ----
 
+/** Hand the file to the device's share sheet. A Capacitor WebView has no
+ *  download manager for a blob URL, so the anchor path below is web-only.
+ *  Silent like the native bridge (lib/native.ts): the web path has no failure
+ *  channel either, and the cause stays diagnosable in the console. */
+async function saveTripFile(fileName: string, json: string): Promise<void> {
+  try {
+    const [{ Directory, Filesystem }, { Share }] = await Promise.all([
+      import('@capacitor/filesystem'),
+      import('@capacitor/share'),
+    ])
+    await Filesystem.writeFile({ path: fileName, data: json, directory: Directory.Cache })
+    const { uri } = await Filesystem.getUri({ path: fileName, directory: Directory.Cache })
+    await Share.share({ title: fileName, dialogTitle: fileName, files: [uri] })
+  } catch (e) {
+    console.error('[yatraflow] trip download failed', e)
+  }
+}
+
 /** Write the trip to a file the importer can read back, versioned and
  *  self-describing. `publication` (a PublishedItinerary, when the trip has
  *  one) is carried in the file's `publication` block — filtered to the fields
@@ -273,11 +292,17 @@ export function downloadTripJson(trip: Trip, publication?: Record<string, unknow
     publication ? publicationExport(publication) : undefined,
     __APP_VERSION__,
   )
-  const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' })
+  const json = JSON.stringify(doc, null, 2)
+  const fileName = `${trip.name.replace(/[^\w\-]+/g, '_') || 'trip'}_yatraflow.json`
+  if (Capacitor.isNativePlatform()) {
+    void saveTripFile(fileName, json)
+    return
+  }
+  const blob = new Blob([json], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `${trip.name.replace(/[^\w\-]+/g, '_') || 'trip'}_yatraflow.json`
+  a.download = fileName
   a.click()
   URL.revokeObjectURL(url)
 }

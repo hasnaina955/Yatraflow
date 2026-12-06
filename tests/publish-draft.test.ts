@@ -58,4 +58,18 @@ describe('publishDraft — the wiring pins (#368)', () => {
     expect(button).toContain('Publish details found')
     expect(button).not.toContain('were not applied')
   })
+
+  it('the form takes the imported block cover when the trip has none', () => {
+    // A gallery file can name a cover while the trip itself has no photo. The
+    // form used to fall straight through to the generated artwork.
+    expect(form).toContain('const draftCover = draft?.coverImageUrl?.trim()')
+    expect(form).toContain('const trip = draftCover && !rawTrip.coverImageUrl?.trim()')
+  })
+
+  it('submit keeps the draft or row warnings instead of overwriting them', () => {
+    // The form has no control for this field, so it is carried, not edited.
+    expect(form).toContain('warningsAndAssumptions: draft?.warningsAndAssumptions?.length')
+    expect(form).toContain(': pub?.warningsAndAssumptions?.length')
+    expect(form).not.toContain('warningsAndAssumptions: DEFAULT_WARNINGS,')
+  })
 })

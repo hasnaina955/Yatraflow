@@ -494,16 +494,22 @@ export interface TripExport {
  *  (and the publication row, when the trip has one, so a round trip through the
  *  file does not lose the shelf metadata). It drops the join code and the crew list (#784). */
 export function buildTripExport(trip: Trip, publication?: Record<string, unknown>, appVersion = '0.0.0'): TripExport {
-  // #784 — the file is a bearer artifact: anyone who has it can read it. Drop the join
-  // code and the crew list, as the snapshot link does. Import ignores both fields anyway.
-  const { inviteCode, members, ...shareable } = trip
-  void inviteCode
-  void members
+  // #784 — the file is a bearer artifact: anyone who has it can read it. Only
+  // the contract's own trip keys ride out. That keeps the join code and the crew
+  // list out, as the snapshot link does, and also keeps persisted DB/runtime
+  // fields (writeVersion, accessVersion, creationKind, sourcePubId, campaignId,
+  // ref, inviteRole, deletedAt) out: they are not in TRIP_KEYS, so re-importing
+  // our own Download JSON used to warn that "fields nothing reads" were ignored.
+  const shareable: Record<string, unknown> = {}
+  for (const k of TRIP_KEYS) {
+    const v = (trip as unknown as Record<string, unknown>)[k]
+    if (v !== undefined) shareable[k] = v
+  }
   const out: TripExport = {
     formatVersion: ITINERARY_FORMAT_VERSION,
     exportedAt: new Date().toISOString(),
     app: `yatraflow/${appVersion}`,
-    trip: shareable as Trip,
+    trip: shareable as unknown as Trip,
   }
   if (publication) out.publication = publication
   return out
@@ -829,6 +835,9 @@ export function normalizeTrip(source: Record<string, unknown>, report: Normalize
       optional: raw.optional === true || undefined,
       stopId,
       dayIndex,
+      // The payer drives the who-paid/who-owes balances, so a round trip must
+      // carry it (it is in EXPENSE_KEYS) instead of silently dropping it.
+      paidBy: str(raw.paidBy) || undefined,
       settled,
     })
   })

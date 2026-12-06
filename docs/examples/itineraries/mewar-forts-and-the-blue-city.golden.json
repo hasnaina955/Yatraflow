@@ -16,7 +16,7 @@
     "transportMode": "taxi",
     "roundTrip": false,
     "stayStyle": "comfort",
-    "budgetPerPersonInr": 14300,
+    "budgetPerPersonInr": 17550,
     "travelStyle": "balanced",
     "coverEmoji": "\uD83C\uDFEF",
     "visibility": "public",
@@ -31,15 +31,15 @@
             "id": "d1-lunch",
             "title": "Rajasthani thali near Jagdish Chowk",
             "category": "food",
-            "locationName": "Udaipur, Rajasthan",
-            "lat": 24.5807, "lng": 73.6846,
+            "locationName": "Jagdish Chowk, Udaipur",
+            "lat": 24.5785, "lng": 73.6842,
             "visitMinutes": 60,
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 1,
-            "notes": "Dal baati churma, gatte ki sabzi and a rooftop view of the palace wall"
+            "notes": "Dal baati churma, gatte ki sabzi and a short walk up to Badi Pol"
           },
           {
             "id": "d1-city-palace",
@@ -48,66 +48,69 @@
             "locationName": "Udaipur, Rajasthan",
             "lat": 24.5761, "lng": 73.6836,
             "visitMinutes": 150,
+            "openTime": "09:00", "closeTime": "21:00",
             "entryFeeInrPerPerson": 400,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 2,
-            "sourceUrl": "https://travelcoffee.in/blog/udaipur-itinerary-for-1-day",
-            "notes": "₹400 for the palace museum ticket. The Crystal Gallery and the light-and-sound show are separate tickets, sold at the counter"
+            "sourceUrl": "https://www.citypalacemuseum.org/planyourvisit",
+            "notes": "₹400/adult museum entry (Crystal Gallery ₹500–₹550 extra; Badi Pol car parking ₹350/vehicle — arrive by auto)"
           },
           {
             "id": "d1-pichola-boat",
-            "title": "Lake Pichola boat to Jagmandir",
+            "title": "Lake Pichola boat to Jagmandir (Rameshwar Ghat)",
             "category": "sightseeing",
-            "locationName": "Lake Pichola, Udaipur",
+            "locationName": "Rameshwar Ghat, Lake Pichola",
             "lat": 24.5696, "lng": 73.6722,
             "visitMinutes": 60,
-            "entryFeeInrPerPerson": 400,
+            "openTime": "10:00", "closeTime": "17:00",
+            "entryFeeInrPerPerson": 600,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 3,
             "weatherSensitive": true,
-            "sourceUrl": "https://udaipurtourism.co.in/lake-pichola-udaipur",
-            "notes": "Day boats run about ₹400; the sunset slot costs more (₹600–800) and sells out first. The boat boards beside the palace"
+            "sourceUrl": "https://travelsa.ai/destinations/udaipur/things-to-do/lake-pichola",
+            "notes": "HRH day boat from Rameshwar Ghat ₹600/adult (sunset slot ₹800, winter last boat 17:00). Note ₹180 municipal boat from Doodh Talai does not land at Jagmandir"
           },
           {
             "id": "d1-bagore",
             "title": "Dharohar folk show at Bagore ki Haveli",
             "category": "event",
-            "locationName": "Udaipur, Rajasthan",
+            "locationName": "Gangaur Ghat, Udaipur",
             "lat": 24.5797, "lng": 73.6824,
             "visitMinutes": 90,
-            "entryFeeInrPerPerson": 130,
+            "openTime": "16:00", "closeTime": "20:00",
+            "entryFeeInrPerPerson": 125,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 4,
-            "sourceUrl": "https://mytriptraveller.com/city-palace-udaipur-timings-2026/",
-            "notes": "Puppets, ghoomar and the famous pot-balancing act, in the haveli courtyard every evening. Buy at the gate in the afternoon"
+            "sourceUrl": "https://dharoharfolkdance.org/booking/",
+            "notes": "Show 19:00–20:00 daily: ₹125 counter (opens 16:00) or ₹141.25 online (+₹125 camera; arrive 20 min early for seating)"
           },
           {
             "id": "d1-stay-udaipur",
-            "title": "Night on the lake, Udaipur",
+            "title": "Night near Lal Ghat, Udaipur",
             "category": "hotel",
-            "locationName": "Udaipur, Rajasthan",
-            "lat": 24.5696, "lng": 73.6722,
+            "locationName": "Lal Ghat, Udaipur",
+            "lat": 24.5794, "lng": 73.6834,
             "visitMinutes": 30,
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 5,
-            "notes": "Lal Ghat or Hanuman Ghat side — the palace is lit across the water from the roof"
+            "notes": "Walkable to Bagore Ki Haveli and distinct from the Rameshwar Ghat boat jetty"
           }
         ]
       },
       {
         "id": "d2",
         "index": 1,
-        "title": "North to Kumbhalgarh — darshan at Nathdwara, then the great wall",
-        "startTime": "08:00",
+        "title": "North to Kumbhalgarh — Shrinathji jhanki darshan, then the great wall",
+        "startTime": "07:15",
         "stops": [
           {
             "id": "d2-nathdwara",
@@ -121,7 +124,8 @@
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 1,
-            "notes": "No entry fee. Queues move fastest before 9 AM; phones and cameras stay outside, and the pichwai painting workshops behind the temple are the local craft"
+            "sourceUrl": "https://www.nathdwaratemple.org/",
+            "notes": "Sanctum opens only in short daily jhanki windows (e.g., Gwal ~09:15–09:30, Rajbhog ~11:15–11:55); verify lunar-tithi hours night before. Phones, cameras and leather banned"
           },
           {
             "id": "d2-lunch",
@@ -144,6 +148,7 @@
             "locationName": "Kumbhalgarh, Rajsamand",
             "lat": 25.1527, "lng": 73.5863,
             "visitMinutes": 120,
+            "openTime": "09:00", "closeTime": "18:00",
             "entryFeeInrPerPerson": 40,
             "transportCostInrTotal": 0,
             "priority": "must-do",
@@ -151,7 +156,7 @@
             "orderInDay": 3,
             "weatherSensitive": true,
             "sourceUrl": "https://www.tourism.rajasthan.gov.in/kumbhalgarh-fort.html",
-            "notes": "₹40 for Indian adults at the ASI gate. The wall runs 36 km along the ridge — Badal Mahal at the top is a 20-minute climb, and the last stretch is steep"
+            "notes": "₹40 counter / ₹35 online Indian adult (foreign ₹600); pack a warm layer for the 18:45 Light & Sound show (₹177–₹185 optional)"
           },
           {
             "id": "d2-stay-kumbhalgarh",
@@ -172,50 +177,69 @@
       {
         "id": "d3",
         "index": 2,
-        "title": "Ranakpur's marble — the deliberately slow day",
-        "startTime": "08:30",
+        "title": "Aravalli ghats & Sadri morning, then Ranakpur's 12:00 tourist gate",
+        "startTime": "09:30",
         "stops": [
+          {
+            "id": "d3-ranakpur-morning",
+            "title": "Aravalli descent toward Sadri & Surya Narayan approach",
+            "category": "nature",
+            "locationName": "Sadri, Pali",
+            "lat": 25.1866, "lng": 73.4527,
+            "visitMinutes": 90,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "nice-to-have",
+            "status": "confirmed",
+            "orderInDay": 1,
+            "sourceUrl": "https://obms-tourist.rajasthan.gov.in/place-details/Kumbhalgarh-Wildlife-Sanctuary",
+            "notes": "Timed ahead of Ranakpur Jain Temple's 12:00 non-Jain opening (early risers can swap in a 06:30 Kumbhalgarh Wildlife Sanctuary morning jeep safari)"
+          },
+          {
+            "id": "d3-lunch",
+            "title": "Lunch at the Temple Trust Bhojanshala",
+            "category": "food",
+            "locationName": "Ranakpur, Pali",
+            "lat": 25.139, "lng": 73.4684,
+            "visitMinutes": 60,
+            "openTime": "12:00", "closeTime": "14:00",
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 2,
+            "sourceUrl": "https://www.raahzo.com/city/ranakpur/ranakpur-temple-bhojanshala",
+            "notes": "Pure Jain vegetarian bhojanshala coupon ₹50–₹150 cash (12:00–14:00)"
+          },
           {
             "id": "d3-ranakpur",
             "title": "Ranakpur Jain Temple",
             "category": "temple",
             "locationName": "Ranakpur, Pali",
             "lat": 25.116, "lng": 73.4719,
-            "visitMinutes": 150,
-            "entryFeeInrPerPerson": 0,
-            "transportCostInrTotal": 0,
-            "priority": "must-do",
-            "status": "confirmed",
-            "orderInDay": 1,
-            "notes": "1,444 carved marble pillars, no two alike, and no entry fee — a camera or phone charge is collected at the counter. Shoulders and knees covered; no leather inside"
-          },
-          {
-            "id": "d3-lunch",
-            "title": "Lunch at the temple complex",
-            "category": "food",
-            "locationName": "Ranakpur, Pali",
-            "lat": 25.1384, "lng": 73.4687,
-            "visitMinutes": 60,
-            "entryFeeInrPerPerson": 0,
-            "transportCostInrTotal": 0,
-            "priority": "must-do",
-            "status": "confirmed",
-            "orderInDay": 2,
-            "notes": "The temple's own dining hall serves a simple vegetarian thali — it is the only reliable kitchen for miles"
-          },
-          {
-            "id": "d3-stay-ranakpur",
-            "title": "Slow afternoon and night at Ranakpur",
-            "category": "hotel",
-            "locationName": "Ranakpur, Pali",
-            "lat": 25.1384, "lng": 73.4687,
-            "visitMinutes": 30,
+            "visitMinutes": 120,
+            "openTime": "12:00", "closeTime": "17:00",
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 3,
-            "notes": "This is the trip's rest day on purpose: three fort days behind you, a long drive ahead, and a valley with nothing to tick off"
+            "sourceUrl": "https://www.bhaktikaro.com/ranakpur-jain-temple/",
+            "notes": "Mornings are Jain-worship only; non-Jain entry is 12:00–17:00 daily. Indians ₹0 across most guides (₹200 reported on one site); phone/camera ₹100; zero leather items & cover shoulders/knees"
+          },
+          {
+            "id": "d3-stay-ranakpur",
+            "title": "Slow afternoon and night near Sadri / Ranakpur",
+            "category": "hotel",
+            "locationName": "Sadri–Ranakpur Rd, Pali",
+            "lat": 25.1866, "lng": 73.4527,
+            "visitMinutes": 30,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 4,
+            "notes": "Rest afternoon on the Sadri–Ranakpur foothill corridor ahead of tomorrow's ~162 km Jodhpur transfer"
           }
         ]
       },
@@ -227,23 +251,23 @@
         "stops": [
           {
             "id": "d4-lunch-jodhpur",
-            "title": "Arrival lunch at Sardar Market",
+            "title": "Arrival lunch at Nai Sarak, Jodhpur",
             "category": "food",
-            "locationName": "Jodhpur, Rajasthan",
-            "lat": 26.2948, "lng": 73.0239,
+            "locationName": "Nai Sarak, Jodhpur",
+            "lat": 26.2878, "lng": 73.0263,
             "visitMinutes": 60,
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 1,
-            "notes": "Makhaniya lassi and mirchi vada at the clock tower end — the market's own food, not the rooftop restaurants"
+            "notes": "Janta Sweet Home kachori, mirchi vada & makhaniya lassi on arrival along the walled-city edge"
           },
           {
             "id": "d4-toorji",
             "title": "Toorji Ka Jhalra stepwell",
             "category": "sightseeing",
-            "locationName": "Jodhpur, Rajasthan",
+            "locationName": "Makrana Mohalla, Jodhpur",
             "lat": 26.2972, "lng": 73.023,
             "visitMinutes": 45,
             "entryFeeInrPerPerson": 0,
@@ -251,29 +275,30 @@
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 2,
-            "notes": "Free to walk down into — a 1740s royal stepwell that the city cleaned up and handed back. A five-minute walk from the market, so it costs nothing after the drive"
+            "sourceUrl": "https://jodhpurtourism.in/toorjis-step-well-jodhpur",
+            "notes": "Free 18th-century sandstone stepwell; wear grippy shoes on narrow carved steps"
           },
           {
             "id": "d4-stay-jodhpur",
-            "title": "Night in the blue city",
+            "title": "Night in Ratanada, Jodhpur",
             "category": "hotel",
-            "locationName": "Jodhpur, Rajasthan",
-            "lat": 26.2948, "lng": 73.0239,
+            "locationName": "Ratanada, Jodhpur",
+            "lat": 26.2805, "lng": 73.031,
             "visitMinutes": 30,
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 3,
-            "notes": "Stay inside the old wall near Nai Sarak — the blue lanes and the stepwell are a walk from the door"
+            "notes": "Convenient for airport drop tomorrow; use autos into the old city"
           }
         ]
       },
       {
         "id": "d5",
         "index": 4,
-        "title": "Mehrangarh, the blue lanes and the market before you fly",
-        "startTime": "09:15",
+        "title": "Mehrangarh, Jaswant Thada, blue lanes & Sardar Market",
+        "startTime": "09:00",
         "stops": [
           {
             "id": "d5-mehrangarh",
@@ -289,7 +314,7 @@
             "status": "confirmed",
             "orderInDay": 1,
             "sourceUrl": "https://www.mehrangarh.org/visit/mehrangarh-museum/",
-            "notes": "₹200 for a domestic adult — the museum trust's own published rate, and ticket sales close at 17:00. The elevator is ₹50 one way; the ramp up is steep but the courtyards are worth the walk"
+            "notes": "Arrive at 09:00 opening: ₹200 domestic adult (foreign ₹800, audio guide extra ₹180 for Indians, elevator ₹50 one way)"
           },
           {
             "id": "d5-jaswant-thada",
@@ -298,19 +323,21 @@
             "locationName": "Jodhpur, Rajasthan",
             "lat": 26.3043, "lng": 73.0253,
             "visitMinutes": 45,
-            "entryFeeInrPerPerson": 0,
+            "openTime": "09:00", "closeTime": "17:00",
+            "entryFeeInrPerPerson": 50,
             "transportCostInrTotal": 0,
             "priority": "nice-to-have",
             "status": "confirmed",
             "orderInDay": 2,
-            "notes": "White marble beside the fort road, on the way back down — a small ticket is collected at the gate (see the ticket allowance)"
+            "sourceUrl": "https://www.mehrangarh.org/visit/jaswant-thada/",
+            "notes": "₹50 domestic adult (foreign ₹100) — white marble royal cenotaphs beside the fort road"
           },
           {
             "id": "d5-blue-lanes",
-            "title": "Blue-city lanes on foot",
+            "title": "Blue-city lanes walk (old city)",
             "category": "sightseeing",
-            "locationName": "Jodhpur, Rajasthan",
-            "lat": 26.2972, "lng": 73.023,
+            "locationName": "Old City, Jodhpur",
+            "lat": 26.2968, "lng": 73.0351,
             "visitMinutes": 75,
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
@@ -318,35 +345,37 @@
             "status": "confirmed",
             "orderInDay": 3,
             "weatherSensitive": true,
-            "notes": "The indigo houses cluster below the fort — Navchokiya is the photographers' lane, and locals will point you up the right one"
+            "sourceUrl": "https://www.mehrangarh.org/explore/museum-trails/",
+            "notes": "Explore the historic blue lanes on foot below the fort ramparts"
           },
           {
             "id": "d5-lunch",
-            "title": "Last lunch in the old city",
+            "title": "Thali lunch in Sardarpura",
             "category": "food",
-            "locationName": "Jodhpur, Rajasthan",
-            "lat": 26.2968, "lng": 73.0351,
+            "locationName": "Sardarpura, Jodhpur",
+            "lat": 26.2781, "lng": 73.0108,
             "visitMinutes": 60,
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 4,
-            "notes": "Kachori and mirchi vada on the old-city side of the market — the last proper meal before the airport road"
+            "notes": "Gypsy Dining Hall Marwari thali before late afternoon market shopping"
           },
           {
             "id": "d5-sardar-market",
             "title": "Sardar Market and the clock tower",
             "category": "shopping",
-            "locationName": "Jodhpur, Rajasthan",
+            "locationName": "Sardar Market, Jodhpur",
             "lat": 26.2948, "lng": 73.0239,
             "visitMinutes": 60,
+            "openTime": "10:00", "closeTime": "21:00",
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "nice-to-have",
             "status": "confirmed",
             "orderInDay": 5,
-            "notes": "Spices, mojari slippers and bandhani — the last stop before the airport, twenty minutes away"
+            "notes": "Mathania spices, mojari slippers and bandhani — 20–25 min from Jodhpur Airport (JDH)"
           }
         ]
       }
@@ -357,9 +386,10 @@
       { "id": "exp-meals-d3", "label": "Day 3 meals (temple dining hall lunch)", "category": "food", "amountInr": 650, "perPerson": true, "optional": false, "dayIndex": 2 },
       { "id": "exp-meals-d4", "label": "Day 4 meals", "category": "food", "amountInr": 700, "perPerson": true, "optional": false, "dayIndex": 3 },
       { "id": "exp-meals-d5", "label": "Day 5 meals", "category": "food", "amountInr": 600, "perPerson": true, "optional": false, "dayIndex": 4 },
-      { "id": "exp-crystal-gallery", "label": "City Palace Crystal Gallery (separate ticket at the counter)", "category": "activities", "amountInr": 550, "perPerson": true, "optional": true, "dayIndex": 0 },
-      { "id": "exp-pichola-sunset", "label": "Lake Pichola sunset-boat upgrade (₹600–800 vs the ₹400 day boat)", "category": "activities", "amountInr": 250, "perPerson": true, "optional": true, "dayIndex": 0 },
-      { "id": "exp-ticket-allowance", "label": "Small ASI tickets and camera charges not itemised (Jaswant Thada, Ranakpur camera)", "category": "entry-fees", "amountInr": 120, "perPerson": true, "optional": false }
+      { "id": "exp-crystal-gallery", "label": "City Palace Crystal Gallery (separate ticket at counter)", "category": "activities", "amountInr": 550, "perPerson": true, "optional": true, "dayIndex": 0 },
+      { "id": "exp-pichola-sunset", "label": "Lake Pichola sunset-boat upgrade (₹800 sunset vs ₹600 day boat)", "category": "activities", "amountInr": 200, "perPerson": true, "optional": true, "dayIndex": 0 },
+      { "id": "exp-ticket-allowance", "label": "Ranakpur Temple phone/camera fee (₹100/device; locker ₹10 extra)", "category": "entry-fees", "amountInr": 100, "perPerson": true, "optional": false, "dayIndex": 2 },
+      { "id": "exp-cab-package", "label": "3-day Udaipur–Jodhpur AC sedan transfer + Days 1 & 5 autos above engine per-km estimate", "category": "transport", "amountInr": 2900, "perPerson": true, "optional": false }
     ],
     "fixedCommitments": []
   },
@@ -370,24 +400,23 @@
     "coverImageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/99/Mehrangarh_Fort_sanhita.jpg/1280px-Mehrangarh_Fort_sanhita.jpg",
     "routeSummary": ["Udaipur", "Nathdwara", "Kumbhalgarh", "Ranakpur", "Jodhpur"],
     "durationDays": 5,
-    "estimatedBudgetPerPersonInr": 14300,
+    "estimatedBudgetPerPersonInr": 17550,
     "travelStyle": "balanced",
-    "bestSeason": "Oct–Mar — cold mornings, clear light and no desert heat. April–June crosses 42°C by noon",
+    "bestSeason": "Oct–Mar — sunny 20–25°C days and chilly evenings; carry a warm layer for Kumbhalgarh's 18:45 ridge and Dec Pichola boat breezes",
     "travelTips": [
-      "Fly into Udaipur and out of Jodhpur. Rajasthan circuits are usually sold as returns to the same city, which costs you a wasted day of driving.",
-      "The third day is deliberately light. Three fort days in a row is how people ruin Ranakpur by arriving exhausted, and the Jodhpur drive is long enough that the fort deserves its own morning.",
-      "Hire the car with a driver for the whole five days; the Kumbhalgarh and Ranakpur roads are hill country, not highway.",
-      "Mehrangarh's ticket window closes at 5 PM and the fort needs three hours — start it straight after lunch, not at 4.",
-      "Carry cash. Nathdwara, Ranakpur's counter and most Jodhpur market stalls do not take cards."
+      "Fly into Udaipur and out of Jodhpur, and pair Days 1 & 5 old-city autos with a 3-day Udaipur–Kumbhalgarh–Ranakpur–Jodhpur sedan (~₹10,500–₹11,300/vehicle total) instead of parking a 5-day outstation cab in tight old-city lanes.",
+      "Time Nathdwara on Day 2 to Shrinathji's brief jhanki darshan windows (e.g., Gwal ~09:15 or Rajbhog ~11:15) — check nathdwaratemple.org the night before.",
+      "Never arrive at Ranakpur Jain Temple before noon: non-Jain tourist entry runs strictly 12:00–17:00 after morning worship.",
+      "Reach Mehrangarh right at 09:00 opening on Day 5 ahead of mid-morning bus waves, with Jaswant Thada and Sardar Market afterward before the 25-min JDH airport drop.",
+      "Carry small cash for Nathdwara lockers, Ranakpur bhojanshala/camera fees, and Jodhpur street markets."
     ],
     "warningsAndAssumptions": [
-      "Entry fees checked Sep 2026: Mehrangarh ₹200 domestic adult (museum trust's own published rate), City Palace Udaipur ₹400, Lake Pichola day boat ₹400, Kumbhalgarh ₹40 Indian adult at the ASI gate.",
-      "Mehrangarh's elevator (₹50 one way) and audio guide (₹180) are extra and not in the ticket figure. Entry is free for all visitors on Jodhpur Foundation Day (12 May).",
-      "Kumbhalgarh's ASI ticket is printed as ₹35 in some listings and ₹40 in others; ₹40 is published here, with the foreign-visitor rate at ₹600.",
-      "Ranakpur's temple has no entry fee — a camera/phone charge is collected at the counter, and it is the one stop where leather and uncovered shoulders will turn you away.",
-      "Bagore ki Haveli's evening show is priced at ₹130; the ₹60 figure quoted on some sites is the daytime haveli museum ticket, which is a different thing.",
-      "Udaipur's Crystal Gallery (₹550) and the Pichola sunset upgrade are listed as optional lines, not baked into the headline budget.",
-      "All costs are engine estimates over real coordinates and cited fees, not quotes. Treat ±15% as the honest band."
+      "Strict Temple Windows: Shrinathji (Nathdwara) opens only during short lunar-adjusted jhanki slots (phones, cameras and leather restricted). Ranakpur Jain Temple limits non-Jain visitors to 12:00–17:00 (₹0 Indian across most guides, ₹200 non-Jain reported on one site; camera ₹100; zero leather, cover shoulders/knees).",
+      "Udaipur Verified Rates: City Palace Museum opens 09:00–21:00 at ₹400/adult (Crystal Gallery ₹500–₹550 extra; Badi Pol parking ₹350). HRH boats from Rameshwar Ghat landing at Jagmandir cost ₹600 day / ₹800 sunset (cheaper ₹180 municipal boats from Doodh Talai do not land on Jagmandir).",
+      "Bagore Ki Haveli Dharohar show (19:00–20:00) is ₹125 at the 16:00 counter or ₹141.25 online (+₹125 camera; ₹60 daytime museum is separate).",
+      "Kumbhalgarh & Jodhpur Tariffs: Kumbhalgarh Fort is ₹40 counter / ₹35 online Indian (optional 18:45 L&S show ₹177–₹185). Mehrangarh is ₹200 domestic adult (+₹180 audio, ₹50 one-way lift), and Jaswant Thada is ₹50 (not free).",
+      "Transport Benchmark (Dec 2026): Split transport (Days 1 & 5 autos + 3-day intercity sedan) runs ~₹5,250–₹5,650/person vs ~₹8,225/person for a dedicated 5-day sedan (1,250 km minimum billing at ₹10–₹11/km).",
+      "All costs are engine estimates over real coordinates and cited tariffs, not quotes. Treat ±15% as the honest band."
     ],
     "freeDayIndexes": [0, 1],
     "premiumPriceInr": 249

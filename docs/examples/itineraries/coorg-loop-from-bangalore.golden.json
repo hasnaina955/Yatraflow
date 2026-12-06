@@ -17,10 +17,10 @@
     "transportMode": "car",
     "roundTrip": true,
     "fuelEconomyKmL": 14,
-    "fuelPricePerL": 105,
+    "fuelPricePerL": 111.5,
     "driverCount": 2,
     "stayStyle": "comfort",
-    "budgetPerPersonInr": 12100,
+    "budgetPerPersonInr": 12450,
     "travelStyle": "relaxed",
     "coverEmoji": "\u2615",
     "visibility": "public",
@@ -33,17 +33,18 @@
         "stops": [
           {
             "id": "d1-mysore-lunch",
-            "title": "Mysore masala dosa lunch",
+            "title": "Mysore masala dosa lunch (GTR, Chamundipuram)",
             "category": "food",
-            "locationName": "Mysuru, Karnataka",
-            "lat": 12.3116, "lng": 76.6522,
+            "locationName": "Chamundipuram, Mysuru",
+            "lat": 12.2886, "lng": 76.6482,
             "visitMinutes": 60,
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 1,
-            "notes": "Mylari-style benne dosa with the coconut chutney — a two-minute walk from most city-centre stays"
+            "sourceUrl": "https://www.mysoretravel.com/2026/01/gtr-mysore-iconic-masala-dosa-spot.html",
+            "notes": "Sri Gayathri Tiffin Room (Chamundipuram) — closed Mondays, open Friday Oct 2"
           },
           {
             "id": "d1-mysore-palace",
@@ -53,13 +54,13 @@
             "lat": 12.3052, "lng": 76.6554,
             "visitMinutes": 120,
             "openTime": "10:00", "closeTime": "17:30",
-            "entryFeeInrPerPerson": 50,
+            "entryFeeInrPerPerson": 120,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 2,
-            "sourceUrl": "https://www.mysorepalace.gov.in/",
-            "notes": "Audio guide included with the ticket; shoes off inside the residential wing"
+            "sourceUrl": "https://karnatakatourism.org/attractions/mysuru-palace/",
+            "notes": "₹120 Indian adult ticket (Oct 2024 Palace Board rate; older guides still print ₹50–₹70). Free exterior illumination runs 19:00–20:00 on Sundays and Oct 2 Gandhi Jayanti (no Sound & Light on national holidays)"
           },
           {
             "id": "d1-devaraja-market",
@@ -124,8 +125,8 @@
             "status": "confirmed",
             "orderInDay": 2,
             "weatherSensitive": true,
-            "sourceUrl": "https://karnatakatourism.org/en/attractions/abbey-falls/",
-            "notes": "Approached through private coffee estates; the hanging bridge view is the one to wait for"
+            "sourceUrl": "https://karnatakatourism.org/attractions/abbey-falls/",
+            "notes": "Approached through private coffee estates; swimming banned. Counter reports cite ₹10–₹15 entry plus ₹50 car parking (official portal lists no live rate)"
           },
           {
             "id": "d2-rajas-seat",
@@ -134,14 +135,15 @@
             "locationName": "Madikeri, Karnataka",
             "lat": 12.4142, "lng": 75.737,
             "visitMinutes": 60,
-            "entryFeeInrPerPerson": 5,
+            "openTime": "05:30", "closeTime": "20:00",
+            "entryFeeInrPerPerson": 20,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 3,
             "weatherSensitive": true,
-            "sourceUrl": "https://coorgtourism.co.in/rajas-seat-coorg",
-            "notes": "The kings' viewpoint — arrive 45 minutes before sunset for a rail-side seat"
+            "sourceUrl": "https://visitindia.co/rajas-seat-coorg/",
+            "notes": "Secondary counter reports range from ₹10–₹20 (up from ₹5 signs), plus parking ₹40–₹50 and optional musical fountain at dusk"
           },
           {
             "id": "d2-madikeri-stay",
@@ -163,7 +165,7 @@
         "id": "d3",
         "index": 2,
         "title": "Elephants at Dubare, the Golden Temple, the river island",
-        "startTime": "08:00",
+        "startTime": "08:20",
         "stops": [
           {
             "id": "d3-dubare",
@@ -172,13 +174,14 @@
             "locationName": "Dubare, Karnataka",
             "lat": 12.371, "lng": 75.9052,
             "visitMinutes": 120,
+            "openTime": "09:00", "closeTime": "17:30",
             "entryFeeInrPerPerson": 100,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 1,
-            "sourceUrl": "https://www.trawell.in/karnataka/coorg/dubare-elephant-camp",
-            "notes": "Basic camp entry; the Jungle Lodges interaction package (₹1,400+) is separate and must be pre-booked"
+            "sourceUrl": "https://www.kodaguecotourism.com/plans.html",
+            "notes": "Forest Dept entry ₹50 + boat ₹50 (morning slots 09:00–11:00, evening 16:00–17:30); Harangi camp is a nearby backup if river levels pause crossings. JLR package (₹1,400+) is separate"
           },
           {
             "id": "d3-golden-temple",
@@ -187,12 +190,14 @@
             "locationName": "Bylakuppe, Karnataka",
             "lat": 12.4312, "lng": 75.967,
             "visitMinutes": 75,
+            "openTime": "07:00", "closeTime": "19:00",
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 2,
-            "notes": "The 40-ft golden Buddhas of India's largest Nyingma monastery; no shorts, no shoes indoors"
+            "sourceUrl": "https://www.namdroling.net/Portal/Page/How-to-be-visitor",
+            "notes": "The 40-ft golden Buddhas of India's largest Nyingma monastery; cover shoulders and knees, no shoes indoors"
           },
           {
             "id": "d3-kushalnagar-lunch",
@@ -215,14 +220,15 @@
             "locationName": "Kudige, Karnataka",
             "lat": 12.4416, "lng": 75.9335,
             "visitMinutes": 60,
-            "entryFeeInrPerPerson": 30,
+            "openTime": "09:00", "closeTime": "17:00",
+            "entryFeeInrPerPerson": 20,
             "transportCostInrTotal": 0,
             "priority": "nice-to-have",
             "status": "confirmed",
             "orderInDay": 4,
             "weatherSensitive": true,
-            "sourceUrl": "https://coorgtourism.co.in/kaveri-nisargadhama-forest-park-coorg",
-            "notes": "Bamboo-shaded sand island on a hanging bridge — deer and rabbits for the kids"
+            "sourceUrl": "https://www.kodaguecotourism.com/plans.html",
+            "notes": "Official Kodagu Forest Dept adult ticket ₹20 (child ₹10; car parking ₹20) across a hanging footbridge"
           },
           {
             "id": "d3-kushalnagar-stay",
@@ -253,7 +259,7 @@
             "locationName": "Srirangapatna, Karnataka",
             "lat": 12.4281, "lng": 76.6536,
             "visitMinutes": 120,
-            "openTime": "09:00", "closeTime": "17:30",
+            "openTime": "06:00", "closeTime": "17:30",
             "entryFeeInrPerPerson": 80,
             "transportCostInrTotal": 0,
             "priority": "must-do",
@@ -261,11 +267,11 @@
             "orderInDay": 1,
             "weatherSensitive": true,
             "sourceUrl": "https://tickets.ranganathittu.in/",
-            "notes": "Boat ride is ₹120/person extra (see the expense line) — the only way close to the crocodiles and storks"
+            "notes": "Park gate opens 06:00 (boats from ~08:30); common boat ride is ₹120/person extra (see the expense line)"
           },
           {
             "id": "d4-srirangapatna",
-            "title": "Srirangapatna ghats and the old bridge",
+            "title": "Srirangapatna ghats and Tipu's Gumbaz",
             "category": "sightseeing",
             "locationName": "Srirangapatna, Karnataka",
             "lat": 12.4226, "lng": 76.6849,
@@ -275,20 +281,23 @@
             "priority": "nice-to-have",
             "status": "confirmed",
             "orderInDay": 2,
-            "notes": "Two kilometres from the bird sanctuary — Tipu's island town, and the ghats cost nothing to walk"
+            "sourceUrl": "https://karnatakatourism.org/destinations/srirangapatna/",
+            "notes": "Sangama ghats, Fort & Gumbaz are free (optional ASI Dariya Daulat Bagh ₹25, closed Fridays — open Monday Oct 5)"
           },
           {
             "id": "d4-mysore-lunch",
-            "title": "Late lunch, Mysore",
+            "title": "Late lunch at Hotel RRR, Gandhi Square",
             "category": "food",
-            "locationName": "Mysuru, Karnataka",
-            "lat": 12.3041, "lng": 76.653,
+            "locationName": "Gandhi Square, Mysuru",
+            "lat": 12.3107, "lng": 76.6549,
             "visitMinutes": 60,
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "nice-to-have",
             "status": "confirmed",
-            "orderInDay": 3
+            "orderInDay": 3,
+            "sourceUrl": "https://touristoo.com/india/mysuru/eat/rrr-mysore",
+            "notes": "Open daily — avoids Day 1 GTR's Monday closure"
           },
           {
             "id": "d4-mysore-stay-2",
@@ -314,17 +323,18 @@
         "stops": [
           {
             "id": "d5-mylari-breakfast",
-            "title": "Mylari dosa breakfast",
+            "title": "Mylari dosa breakfast, Nazarbad",
             "category": "food",
-            "locationName": "Mysuru, Karnataka",
-            "lat": 12.3041, "lng": 76.653,
+            "locationName": "Nazarbad, Mysuru",
+            "lat": 12.3093, "lng": 76.6658,
             "visitMinutes": 45,
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 1,
-            "notes": "Go before 8:30 — the queue is the only thing on this itinerary that can eat your day"
+            "sourceUrl": "https://www.tasteyatra.com/india/mysuru/eat/original-vinayaka-mylari-nazarbad-main-road",
+            "notes": "Go by 07:30 to beat the queue; closed Wednesdays (open Tuesday Oct 6)"
           },
           {
             "id": "d5-channapatna",
@@ -333,12 +343,14 @@
             "locationName": "Channapatna, Karnataka",
             "lat": 12.6594, "lng": 77.2039,
             "visitMinutes": 45,
+            "openTime": "09:00", "closeTime": "17:30",
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "nice-to-have",
             "status": "confirmed",
             "orderInDay": 2,
-            "notes": "Lacquered-wood toys on the highway itself — a real craft town, not a souvenir stop"
+            "sourceUrl": "https://plankarnataka.com/places/channapatna-toy-craft-centres.html",
+            "notes": "Lacquered-wood craft workshops off NH-275 — closed Sundays and public holidays (open Tuesday Oct 6)"
           },
           {
             "id": "d5-bidadi-stop",
@@ -352,7 +364,7 @@
             "priority": "optional",
             "status": "confirmed",
             "orderInDay": 3,
-            "notes": "Thatte idli on Mysore Road — the last food decision before city traffic"
+            "notes": "Thatte idli off NH-275 — take the official Bidadi ramp, as the informal service-road bypass closed in Feb 2025"
           }
         ]
       }
@@ -364,7 +376,7 @@
       { "id": "exp-meals-d4", "label": "Day 4 meals", "category": "food", "amountInr": 500, "perPerson": true, "optional": false, "dayIndex": 3 },
       { "id": "exp-meals-d5", "label": "Day 5 meals (Mylari breakfast + highway tiffin)", "category": "food", "amountInr": 350, "perPerson": true, "optional": false, "dayIndex": 4 },
       { "id": "exp-boat", "label": "Ranganathittu boat ride", "category": "activities", "amountInr": 120, "perPerson": true, "optional": true, "dayIndex": 3 },
-      { "id": "exp-tolls", "label": "Tolls + parking, Bangalore–Mysore–Coorg loop", "category": "tolls-parking", "amountInr": 900, "optional": false }
+      { "id": "exp-tolls", "label": "NH-275 FASTag tolls (₹740 round trip) + site parking (~₹260)", "category": "tolls-parking", "amountInr": 1000, "optional": false }
     ],
     "fixedCommitments": []
   },
@@ -375,23 +387,23 @@
     "coverImageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/17/Tadiandamol_Valley%2C_Western_Ghats.jpg/1280px-Tadiandamol_Valley%2C_Western_Ghats.jpg",
     "routeSummary": ["Bangalore", "Mysore", "Madikeri", "Kushalnagar", "Bangalore"],
     "durationDays": 5,
-    "estimatedBudgetPerPersonInr": 12100,
+    "estimatedBudgetPerPersonInr": 12450,
     "travelStyle": "relaxed",
-    "bestSeason": "Oct–Feb — post-monsoon green and dry roads; June–August is the leech-and-cloudburst season",
+    "bestSeason": "Oct–Feb — post-monsoon green and dry roads, with peak migratory birds at Ranganathittu Nov–Feb; Jun–Aug brings heavy rain",
     "travelTips": [
       "The shape of this trip is the point: Bangalore to Madikeri in one go is 6–7 hours of driving, so both directions break at Mysore.",
-      "Book the Dubare interaction slot weeks ahead — walk-in buys the riverside walk, not the elephants.",
-      "Mysore Palace ticket includes the audio guide; the light-and-sound show is a separate evening ticket.",
-      "Carry cash for Devaraja Market and small temples; card is unreliable outside Mysore.",
-      "Fuel up at Kushalnagar before the Bylakuppe run — the pump density drops fast west of the town."
+      "Depart Madikeri by 07:30 on Day 3 so you make the 09:00–11:00 Dubare Forest Dept slots before the camp pauses until 16:00.",
+      "Mysuru Palace runs free exterior illumination 19:00–20:00 on Sundays and public holidays (including Oct 2 Gandhi Jayanti); the paid weekday Sound & Light does not run on holidays.",
+      "Use the designated Bidadi NH-275 exit ramp on the return — informal service-road cuts were sealed in Feb 2025.",
+      "Carry small cash for Devaraja Market and rural Kodagu parking/entry counters."
     ],
     "warningsAndAssumptions": [
-      "Entry fees verified Sep 2026 against Karnataka Tourism, Coorg Tourism, the Mysore Palace office and Ranganathittu's own ticketing site.",
-      "Mysore Palace adult entry was ₹50 at the palace's Dec-2025 announcement; older guidebooks still print ₹70 and special-event days differ. Verify at the gate.",
-      "Dubare basic camp entry is ₹100/person; the Jungle Lodges elephant-interaction package (₹1,400+) is separate and pre-booked only.",
-      "Fuel is priced at ₹105/L for ~600 km in a 14 km/L car; Karnataka pump prices run ₹94–110 depending on district.",
-      "Oct 2 is a long weekend in 2026 — Mysore and Madikeri both fill by Friday night; the 6 AM start is not optional.",
-      "All costs are engine estimates from real coordinates and cited fees, not quotes. Treat ±15% as the honest band."
+      "Mysuru Palace Board ticket rose to ₹120/Indian adult in Oct 2024 (older guides still print ₹50–₹70; audio guide extra; Dasara Oct 11+ alters hours).",
+      "Official portals omit live gate rates for Abbey Falls (counter reports ₹10–₹15 + ₹50 parking) and Raja's Seat (counter reports ₹10–₹20 vs ₹5 signs); confirm at gates.",
+      "Kodagu Forest Dept lists Kaveri Nisargadhama at ₹20/person and Dubare basic camp at ₹100/person (₹50 entry + ₹50 boat); JLR's interaction package (₹1,400+) is separate, with Harangi camp as nearby backup.",
+      "Ranganathittu opens 06:00 daily (boats ~08:30; ₹80 entry + ₹120 boat = ₹200/person); Dariya Daulat Bagh in Srirangapatna closes Fridays.",
+      "Fuel is priced at ₹111.50/L (Dec 2026 Bengaluru/Mysuru pump rate) across ~630 km at 14 km/L; NH-275 tolls are ₹740 round trip per vehicle (FASTag mandatory since Apr 2026).",
+      "All costs are engine estimates from real coordinates and cited fees (restaurant meal benchmarks above basic snacks can push realistic 2-person totals toward ₹14,100–₹15,400/person)."
     ],
     "freeDayIndexes": [0, 1],
     "premiumPriceInr": 199

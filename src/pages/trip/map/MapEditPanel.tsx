@@ -1,6 +1,8 @@
 // The Map tab's edit surfaces (#905, #906, #907). They only lay out the cards in
 // ./editing/EditCards and the state of `useMapEdit`. No writer call is made here.
 import type { Trip } from '../../../data/types'
+import { googleMapsStopDirectionsUrl } from '../../../lib/externalMaps'
+import { openExternal } from '../../../lib/native'
 import { useTimeFormat } from '../../../lib/timefmt'
 import { AddPreviewCard, FixedTimeConfirm, StopEditorCard } from './editing/EditCards'
 import { fixedGuardFor } from './editing/stopEdit'
@@ -56,6 +58,7 @@ export function MapEditStopPanel({ edit, trip, stopId, editable, onClose }: { ed
   const visit = typeof stop.visitMinutes === 'number' && Number.isFinite(stop.visitMinutes) ? stop.visitMinutes : null
   const options = swapOptionsFor(day, stopId)
   const order = day.stops.findIndex(s => s.id === stopId) + 1
+  const directionsUrl = googleMapsStopDirectionsUrl(stop)
   return (
     <div className="map-edit-wrap">
       <StopEditorCard
@@ -68,6 +71,7 @@ export function MapEditStopPanel({ edit, trip, stopId, editable, onClose }: { ed
         days={trip.days.filter(d => d.index !== day.index).map(d => ({ index: d.index, label: `Day ${d.index + 1}` }))}
         swapOptions={options}
         fixed={fixed}
+        onDirections={directionsUrl ? () => openExternal(directionsUrl) : undefined}
         onStep={direction => edit.stepStay(stopId, direction)}
         onMoveToDay={toDay => edit.moveToDay(stopId, toDay)}
         onSwap={target => edit.swapNeighbour(stopId, target)}

@@ -5,7 +5,7 @@
 // URL cap, driving as the default mode (the URL API has no two-wheeler mode),
 // and null when there is no ride to navigate.
 import { describe, it, expect } from 'vitest'
-import { googleMapsDirectionsUrl } from '../src/lib/externalMaps'
+import { googleMapsDirectionsUrl, googleMapsStopDirectionsUrl } from '../src/lib/externalMaps'
 
 const kolkata = { lat: 22.5726, lng: 88.3639 }
 const kolaghat = { lat: 22.3199, lng: 87.8694 }
@@ -33,19 +33,49 @@ describe('googleMapsDirectionsUrl', () => {
 
   it('caps waypoints at Google’s 9-waypoint URL limit, keeping the true destination', () => {
     const pts = Array.from({ length: 12 }, (_, i) => ({ lat: 20 + i * 0.1, lng: 86 + i * 0.1 }))
-    const p = paramsOf(googleMapsDirectionsUrl(pts))
-    expect(p.get('waypoints')!.split('|')).toHaveLength(9)
+    const p = paramsOf(googleMapsDirectionsUrl(pts.flatMap(point => [point, point])))
+    expect(p.get('waypoints')?.split('|')).toEqual(
+      pts.slice(1, 10).map(({ lat, lng }) => `${lat.toFixed(6)},${lng.toFixed(6)}`),
+    )
     expect(p.get('destination')).toBe('21.100000,87.100000') // the 12th point, not a capped one
+  })
+
+  it('keeps a loop with a distinct stop and collapses consecutive points at URL precision', () => {
+    const p = paramsOf(googleMapsDirectionsUrl([kolkata, kolaghat, { ...kolaghat, lat: kolaghat.lat + 0.0000001 }, kolkata]))
+    expect(p.get('waypoints')).toBe('22.319900,87.869400')
+    expect(p.get('destination')).toBe(p.get('origin'))
   })
 
   it('returns null when there is no ride to navigate', () => {
     expect(googleMapsDirectionsUrl([])).toBeNull()
     expect(googleMapsDirectionsUrl([kolkata])).toBeNull()
+    expect(googleMapsDirectionsUrl([kolkata, kolkata])).toBeNull()
     expect(googleMapsDirectionsUrl([kolkata, { lat: NaN, lng: 87 }])).toBeNull() // filters to 1
   })
 
   it('honours an explicit travel mode', () => {
     const p = paramsOf(googleMapsDirectionsUrl([kolkata, mandarmani], { travelmode: 'bicycling' }))
     expect(p.get('travelmode')).toBe('bicycling')
+  })
+})
+
+describe('googleMapsStopDirectionsUrl', () => {
+  it('requests navigation to a placed stop from the current location', () => {
+    const p = paramsOf(googleMapsStopDirectionsUrl(kolkata))
+    expect(p.get('api')).toBe('1')
+    expect(p.get('origin')).toBeNull()
+    expect(p.get('destination')).toBe('22.572600,88.363900')
+    expect(p.get('dir_action')).toBe('navigate')
+  })
+
+  it.each([
+    { lat: 0, lng: 88 },
+    { lat: 22, lng: 0 },
+    { lat: NaN, lng: 88 },
+    { lat: 22, lng: Infinity },
+    { lat: 91, lng: 88 },
+    { lat: 22, lng: -181 },
+  ])('rejects invalid coordinates $lat, $lng', point => {
+    expect(googleMapsStopDirectionsUrl(point)).toBeNull()
   })
 })

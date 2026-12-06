@@ -39,14 +39,15 @@ export function smallThumb(url: string): string {
 }
 
 export function googleMapsUrl(hit: Pick<PlaceHit, 'placeId' | 'latitude' | 'longitude' | 'name'>): string {
-  // Real Place page when Google gave us a place_id (reviews, hours, directions)
-  if (hit.placeId) return `https://www.google.com/maps/place/?q=place_id:${encodeURIComponent(hit.placeId)}`
-  // Free-stack hits have no place_id — Google's documented pin URL by coords
-  // (hand-building /place/<name>/@lat,lng broke on encoded names)
-  if (Number.isFinite(hit.latitude) && Number.isFinite(hit.longitude)) {
-    return `https://www.google.com/maps/search/?api=1&query=${hit.latitude},${hit.longitude}`
+  const base = 'https://www.google.com/maps/search/?api=1&query='
+  const coords = Number.isFinite(hit.latitude) && Number.isFinite(hit.longitude)
+    ? `${hit.latitude},${hit.longitude}`
+    : null
+  if (hit.placeId) {
+    const query = hit.name.trim() || coords || hit.placeId
+    return `${base}${encodeURIComponent(query)}&query_place_id=${encodeURIComponent(hit.placeId)}`
   }
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(hit.name)}`
+  return base + encodeURIComponent(coords ?? hit.name)
 }
 
 /** A locally minted stop id. Platform CSPRNG, never `Math.random` (#267's

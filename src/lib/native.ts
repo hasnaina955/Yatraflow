@@ -128,11 +128,19 @@ export async function nativeShareImage(
  * target="_blank" goes nowhere (WebViews create no new window and no
  * navigation happens), but window.open() routes through the WebViewClient,
  * whose shouldOverrideUrlLoading fires an ACTION_VIEW intent for any
- * off-origin URL — Google Maps opens in the real app/browser. On the web
- * this is a normal window.open, same tab behavior preserved.
+ * off-origin URL. On the web, activate one link because window.open can return
+ * null with noopener even when the new tab opens.
  */
 export function openExternal(url: string): void {
-  window.open(url, '_blank', 'noopener,noreferrer')
+  if (isNative) {
+    window.open(url, '_blank', 'noopener,noreferrer')
+    return
+  }
+  const link = document.createElement('a')
+  link.href = url
+  link.target = '_blank'
+  link.rel = 'noopener noreferrer'
+  link.click()
 }
 
 /**

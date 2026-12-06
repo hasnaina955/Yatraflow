@@ -28,7 +28,7 @@ import { TrendingShelf } from '../components/explore/TrendingShelf'
 import { livePubs } from '../lib/livePubs'
 import { comparePopularity } from '../lib/discovery'
 import { usePresenceList, presenceAttrs, type PresenceEntry } from '../lib/usePresenceList'
-import { matchesQuery, pickFeatured, placeTiles, creatorList, savedEmptyKind, trendingShelfPicks, publishedPlanningBudget, comparePlanningBudgets, type SavedEmptyKind } from '../lib/explorePage'
+import { matchesQuery, pickFeatured, placeTiles, placeTileContext, creatorList, savedEmptyKind, trendingShelfPicks, publishedPlanningBudget, comparePlanningBudgets, type SavedEmptyKind } from '../lib/explorePage'
 
 type SortKey = 'popular' | 'newest' | 'budget-asc' | 'budget-desc' | 'duration'
 const STYLES = ['relaxed', 'balanced', 'packed', 'adventure', 'luxury', 'budget', 'family', 'spiritual', 'food-focused', 'creator'] as const
@@ -182,6 +182,7 @@ export function ExplorePage({ onNavigate }: { onNavigate: (r: string) => void })
   const hasFreePlan = useMemo(() => livePubs(published).some(isFreePlan), [published])
   const savedLiveCount = useMemo(() => livePubs(published).filter(p => saved.includes(p.id)).length, [published, saved])
   const places = useMemo(() => placeTiles(published, users), [published, users])
+  const placeContexts = useMemo(() => placeTileContext(published), [published])
   const creators = useMemo(() => creatorList(published, users), [published, users])
   // The hero counts the whole catalog, not the few tiles the side panels show.
   // The fork total is its own memo: the hero note prints it too, and both read
@@ -407,7 +408,7 @@ export function ExplorePage({ onNavigate }: { onNavigate: (r: string) => void })
 
         <div className="ex-aside">
           <ForkSteps signedIn={Boolean(me)} />
-          {pubsRead === 'ready' && <PlacesPanel tiles={places} onPick={searchPlace} />}
+          {pubsRead === 'ready' && <PlacesPanel tiles={places} placeContexts={placeContexts} onPick={searchPlace} />}
           {pubsRead === 'ready' && <CreatorsPanel rows={creators} users={users} />}
           <SharePanel />
         </div>

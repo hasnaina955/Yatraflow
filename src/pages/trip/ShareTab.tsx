@@ -29,7 +29,7 @@ import { takePublishDraft } from '../../lib/publishDraft'
 import { publishFormKey, publishFormMount } from '../../lib/publishFormKey'
 import { appLink } from '../../lib/appLink'
 import { Mascot } from '../../components/mascot/Mascot'
-import { pubArtId } from '../../lib/pubDayArt'
+import { pubArtId, pickPublishCoverPlaces } from '../../lib/pubDayArt'
 import { artCoverOrigin, artCoverUrl } from '../../lib/artCover'
 import { sliceState, rowsView, type ReadState, type RowsView } from '../../lib/readState'
 import type { PublicationDraft } from '../../lib/itinerarySpec'
@@ -270,7 +270,7 @@ function PublicationForm({ trip: rawTrip, pub, draft, live = true, isOwner, crea
   // The publication's cover defaults to the generated scene that fits the
   // plan, so a creator never ships a Wikipedia photo the app picked on its own.
   // The picker can replace this choice with an upload or a pasted URL.
-  const planPlaces = [trip.startLocation, ...trip.destinations]
+  const planPlaces = pickPublishCoverPlaces(trip.startLocation, trip.destinations, `${trip.id}:cover`)
   const defaultArtId = pubArtId({ seed: `${trip.id}:cover`, slotPlaces: [], planPlaces })
   const defaultArtUrl = defaultArtId ? artCoverUrl(defaultArtId, artCoverOrigin()) : null
   const defaultArt = defaultArtId && defaultArtUrl ? { id: defaultArtId, url: defaultArtUrl } : null

@@ -14,9 +14,9 @@
 // construction: one name resolves to one state at most.
 import { useId } from 'react'
 import type { PlaceTile } from '../../lib/explorePage'
-import { ART_MANIFEST, artIdFor } from '../../lib/regionArt'
-import { placeArtFor, placeFallbacksFrom } from '../../lib/placeArt'
-import { regionFor } from '../../lib/tripsPage'
+import { ART_MANIFEST, artIdFor, hashSeed } from '../../lib/regionArt'
+import { placeArtFamilyFor, placeArtFor, placeFallbacksFrom, placeTables } from '../../lib/placeArt'
+import { regionFor, type TripRegion } from '../../lib/tripsPage'
 import { RegionArt } from '../RegionArt'
 import { TripArt } from '../trips/TripArt'
 
@@ -26,33 +26,139 @@ import { TripArt } from '../trips/TripArt'
  */
 const TILE_SIZES = '52px'
 
-export function PlacesPanel({ tiles, onPick }: { tiles: PlaceTile[]; onPick: (name: string) => void }) {
+function rotated(list: readonly string[], seed: string): string[] {
+  if (list.length <= 1) return [...list]
+  const start = hashSeed(seed) % list.length
+  return [...list.slice(start), ...list.slice(0, start)]
+}
+
+function sameStateSiblings(stateName: string, exclude: Set<string>, seed: string): string[] {
+  const tables = placeTables()
+  const siblingIds: string[] = []
+  for (const entry of Object.values(tables.destination)) {
+    if (entry.state !== stateName) continue
+    for (const id of entry.ids) {
+      if (!exclude.has(id)) siblingIds.push(id)
+    }
+  }
+  const stateEntry = Object.values(tables.state).find(entry => entry.state === stateName)
+  for (const id of stateEntry?.ids ?? []) {
+    if (!exclude.has(id)) siblingIds.push(id)
+  }
+  return rotated([...new Set(siblingIds)], seed)
+}
+
+function tileCandidatesFor(
+  tileName: string,
+  contextPlaces: readonly string[] | undefined,
+): { region: TripRegion; candidates: string[] } {
+  const fallbacks = placeFallbacksFrom(ART_MANIFEST)
+  const candidates: string[] = []
+  const seen = new Set<string>()
+  const push = (id: string | null | undefined) => {
+    if (!id || seen.has(id)) return
+    seen.add(id)
+    candidates.push(id)
+  }
+
+  const direct = placeArtFor([tileName], tileName, fallbacks)
+  const directRegion = regionFor({ destinations: [tileName] })
+
+  if (direct && direct.kind !== 'generic') {
+    for (const id of placeArtFamilyFor(direct, fallbacks)) push(id)
+    if (direct.kind === 'state') {
+      for (const id of sameStateSiblings(direct.state, seen, tileName)) push(id)
+    } else if (direct.kind === 'destination') {
+      const tables = placeTables()
+      const entry = Object.values(tables.destination).find(item => item.place === direct.place)
+      if (entry) {
+        for (const id of sameStateSiblings(entry.state, seen, tileName)) push(id)
+      }
+    }
+    return { region: directRegion, candidates }
+  }
+
+  if (directRegion !== 'generic') {
+    const picked = artIdFor(directRegion, tileName)
+    push(picked)
+    for (const id of ART_MANIFEST.regions[directRegion] ?? []) push(id)
+    return { region: directRegion, candidates }
+  }
+
+  // Tile name matched nothing on its own (e.g. Candolim). Consult co-occurring
+  // stops from the live itineraries that include this place.
+  const context = [...(contextPlaces ?? [])]
+  if (context.length > 0) {
+    const contextRegion = regionFor({ destinations: context })
+    const contextMatch = placeArtFor(context, tileName, fallbacks)
+    if (contextMatch && (contextMatch.kind === 'destination' || contextMatch.kind === 'state')) {
+      for (const id of placeArtFamilyFor(contextMatch, fallbacks)) push(id)
+      const stateName = contextMatch.kind === 'state'
+        ? contextMatch.state
+        : Object.values(placeTables().destination).find(item => item.place === contextMatch.place)?.state
+      if (stateName) {
+        for (const id of sameStateSiblings(stateName, seen, tileName)) push(id)
+      }
+      return { region: contextRegion, candidates }
+    }
+    if (contextRegion !== 'generic') {
+      const picked = artIdFor(contextRegion, tileName)
+      push(picked)
+      for (const id of ART_MANIFEST.regions[contextRegion] ?? []) push(id)
+      return { region: contextRegion, candidates }
+    }
+    if (contextMatch?.kind === 'crossState') {
+      for (const id of placeArtFamilyFor(contextMatch, fallbacks)) push(id)
+    }
+  }
+
+  push(artIdFor('generic', tileName))
+  for (const id of ART_MANIFEST.fallbacks.road) push(id)
+  for (const id of ART_MANIFEST.fallbacks.city) push(id)
+  return { region: 'generic', candidates }
+}
+
+/** Resolve distinct, geographically grounded scene ids for the Places panel. */
+export function resolvePlaceTileArts(
+  tiles: readonly PlaceTile[],
+  placeContexts?: ReadonlyMap<string, readonly string[]>,
+): Array<{ name: string; id: string | null; region: TripRegion }> {
+  const used = new Set<string>()
+  return tiles.map(tile => {
+    const { region, candidates } = tileCandidatesFor(tile.name, placeContexts?.get(tile.name.toLowerCase()))
+    const id = candidates.find(candidate => !used.has(candidate)) ?? candidates[0] ?? null
+    if (id) used.add(id)
+    return { name: tile.name, id, region }
+  })
+}
+
+export function PlacesPanel({
+  tiles,
+  placeContexts,
+  onPick,
+}: {
+  tiles: PlaceTile[]
+  placeContexts?: ReadonlyMap<string, readonly string[]>
+  onPick: (name: string) => void
+}) {
   const titleId = useId()
   if (tiles.length === 0) return null
+  const resolved = resolvePlaceTileArts(tiles, placeContexts)
   return (
     <section className="ex-panel ex-panel-places" aria-labelledby={titleId}>
       <h2 className="ex-panel-title" id={titleId}>Places in the community</h2>
       <ul className="ex-places">
-        {tiles.map(tile => {
-          // The tile's own name is the only input, so the scene can only ever be
-          // this place's scene, this place's state scene, or the neutral one.
-          const place = placeArtFor([tile.name], tile.name, placeFallbacksFrom(ART_MANIFEST))
-          const region = regionFor({ destinations: [tile.name] })
-          // Only a place or state result names this tile's geography. A generic
-          // result falls through to the region chain, which is where the seven
-          // older regions (Kerala, Goa, ...) are still recognised.
-          const id = place && place.kind !== 'generic'
-            ? place.id
-            : artIdFor(region, tile.name)
+        {tiles.map((tile, index) => {
+          const art = resolved[index]
           return (
             <li key={tile.name}>
               <button type="button" className="ex-place" onClick={() => onPick(tile.name)}>
                 <span className="ex-place-art">
                   <RegionArt
-                    id={id}
+                    id={art?.id ?? null}
                     ratio="1:1"
                     sizes={TILE_SIZES}
-                    fallback={<TripArt region={region} />}
+                    fallback={<TripArt region={art?.region ?? 'generic'} />}
                   />
                 </span>
                 <span className="ex-place-label">

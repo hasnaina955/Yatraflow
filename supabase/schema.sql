@@ -854,6 +854,36 @@ alter table if exists public.purchase_orders
   add constraint purchase_orders_pub_id_fkey
     foreign key (pub_id) references public.published_itineraries (id) on delete restrict;
 
+-- #1143: a deleted account keeps its order rows. The payments rail creates
+-- purchase_orders outside this file, so guard the whole shape. A schema-only
+-- build skips it. A build after the rail has run gets the same nullable buyer
+-- link and ON DELETE SET NULL foreign key as the migration.
+do $retain_purchase_orders_schema$
+declare
+  v_constraint text;
+begin
+  if to_regclass('public.purchase_orders') is not null then
+    for v_constraint in
+      select c.conname
+      from pg_constraint c
+      join pg_attribute a
+        on a.attrelid = c.conrelid
+       and a.attname = 'user_id'
+      where c.conrelid = 'public.purchase_orders'::regclass
+        and c.contype = 'f'
+        and c.confrelid = 'public.profiles'::regclass
+        and cardinality(c.conkey) = 1
+        and c.conkey[1] = a.attnum
+    loop
+      execute format('alter table public.purchase_orders drop constraint %I', v_constraint);
+    end loop;
+    execute 'alter table public.purchase_orders alter column user_id drop not null';
+    execute 'alter table public.purchase_orders add constraint purchase_orders_user_id_fkey '
+      || 'foreign key (user_id) references public.profiles (id) on delete set null';
+  end if;
+end;
+$retain_purchase_orders_schema$;
+
 alter table if exists public.entitlements
   drop constraint if exists entitlements_pub_id_fkey,
   add constraint entitlements_pub_id_fkey

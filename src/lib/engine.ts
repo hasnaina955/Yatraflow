@@ -2,6 +2,7 @@
 // All outputs are transparent estimates. Nothing here claims live data.
 import type { Trip, ItineraryStop, ItineraryDay, ID, TravelStyle, FixedCommitment, FlightLeg } from '../data/types'
 import { haversineKm } from './geo'
+import { corridorMultiplier } from './corridors'
 import { STAY_RATE_PER_NIGHT } from './rates'
 import { airportByIata, airBlockMinutes, airDistanceKm, airArc, airFareEstimateInr, nearestAirport, type Airport } from './air'
 import { validHM } from './timefmt'
@@ -313,7 +314,16 @@ export function legBetween(
   const straight = haversineKm(a.lat, a.lng, b.lat, b.lng)
   const roadFactor = 1.25 // roads rarely follow great circles
   const dist = straight * roadFactor
-  const dur = (dist / assumptions.avgSpeedKmph) * 60 + 10 // +10 min city-traffic pad per leg
+  // A listed fast corridor raises the mode speed for this leg only. The
+  // multiplier is 1 everywhere else, so distance, cost and all other roads
+  // keep today's figures. A train or a flight sector never matches.
+  const corridor = corridorMultiplier(a, b, assumptions.mode)
+  // Each factor is solved against the car speed. Scale it by car speed over
+  // the mode speed, never below 1, so no mode beats the cited car time.
+  const speedup = corridor === 1
+    ? 1
+    : Math.max(1, (corridor * MODE_SPEED.car) / assumptions.avgSpeedKmph)
+  const dur = (dist / (assumptions.avgSpeedKmph * speedup)) * 60 + 10 // +10 min city-traffic pad per leg
   return { distanceKm: dist, durationMinutes: dur }
 }
 

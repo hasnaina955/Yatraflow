@@ -21,7 +21,7 @@ Key locations:
 - `src/App.tsx` — app shell: routes, nav, theme, notifications; links must use `appLink(path)` (`src/lib/appLink.ts`)
 - `src/store/store.ts` — data layer over Supabase (`useSyncExternalStore`)
 - `src/lib/engine.ts` — pure planning engine: schedule, budget, breaks, warnings
-- `src/lib/geocode.ts` — provider facade: Google-only with a key, free stack without one (see §5)
+- `src/lib/geocode.ts` — provider facade: Google proxy with free provider fallback (see §5)
 - `src/lib/providers/` — `google.ts`, `free.ts` (OSM/Wikipedia/Mappls)
 - `src/lib/timefmt.ts` — 12h/24h clock formatters
 - `src/lib/uiPrefs.ts` — per-day collapse state in localStorage
@@ -124,7 +124,7 @@ Moved to `CODING_STANDARDS.md`. Read the rule for your area. Full text: docs/age
 
 Supabase (auth and data), Vercel (deploys from `main`), Google Places (opt-in key), OSRM, Open-Meteo, Mappls, and OpenFreeMap (basemap tiles).
 
-Provider directive: with a Google key configured, the POI pipeline must stay Google-only, with no silent fallback. The night-halt town anchor is the one exception.
+The Google Maps proxy uses free providers when Google is unavailable or its quota is reached. Without the proxy, the app uses the free providers.
 
 Supabase DDL can fail read-only, so manage realtime publications in the Dashboard. Probe before you prune data. Full text: docs/agents/AGENTS-FULL.md §5.
 

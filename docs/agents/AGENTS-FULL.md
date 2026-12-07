@@ -363,7 +363,9 @@ that notices the drift.
     `test` collect weeks of work. A release that adds a feature raises the
     minor number. A release that only fixes bugs raises the patch number.
     Cut the `vX.Y.Z` tag on the promotion merge commit in the same pass
-    (`changelog.d/README.md`). Nothing in the gate reads tags.
+    (`changelog.d/README.md`). Nothing in the gate reads tags. The
+    `sync-test.yml` workflow merges the release commit back into `test`.
+    A security fix ships alone as a patch hotfix from `main`, then merges
     back into `test`. A fix that changes the database and the app ships in
     two SQL steps. Run the additive step before the app deploys. Run the
     tightening step after the new app is live.

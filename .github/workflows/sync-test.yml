@@ -1,0 +1,103 @@
+name: Sync main into test
+
+# AGENTS.md §2.17: a promotion merges `test` into `main` and tags the merge
+# commit. That leaves two commits on `main` that `test` does not have — the
+# release assembly and the promotion merge itself. Until they come back,
+# `test` is behind the tree that shipped, and the next promotion re-merges
+# them. This workflow does that step on every release tag, so the branch
+# cannot drift behind by hand.
+#
+# - A `v*` tag is the release signal. The tag must sit on `main`.
+# - The daily run catches a promotion whose tag was missed.
+# - A manual run covers a repair.
+#
+# The job only pushes to `test`. It never pushes to `main`, so a release
+# cannot start another release.
+on:
+  push:
+    tags: ['v*']
+  schedule:
+    - cron: '41 2 * * *'
+  workflow_dispatch:
+
+# contents: write pushes the merge to `test`. actions: write dispatches the
+# Verify run, because a push made with GITHUB_TOKEN starts no workflow.
+permissions:
+  contents: write
+  actions: write
+
+# Two runs must not push `test` at the same time. Queue them instead.
+concurrency:
+  group: sync-test-after-release
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Merge main into test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # Full history: the merge base decides whether the sync is needed.
+          fetch-depth: 0
+          ref: main
+
+      - name: Name the release
+        id: release
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [ "$REF_TYPE" = 'tag' ]; then
+            VERSION="${REF_NAME#v}"
+          else
+            VERSION=$(node -p "require('./package.json').version")
+          fi
+          echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Check that the tag sits on main
+        if: github.ref_type == 'tag'
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag $GITHUB_REF_NAME is not on main. Nothing is synced."
+            exit 1
+          fi
+
+      - name: Merge main into test
+        id: sync
+        # The tag name reaches the merge message through the environment, not
+        # through an expression inside `run:`. A ref name may contain `$` and
+        # backticks, and an expression pasted into a script is a command.
+        env:
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch origin test
+          git checkout -B test origin/test
+
+          if git merge-base --is-ancestor origin/main HEAD; then
+            echo "test already contains main. Nothing to sync."
+            echo "synced=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # --no-ff keeps the release history visible as a merge. A conflict
+          # stops the job: the release files need a person, not a merge driver.
+          if ! git merge --no-ff origin/main -m "chore(release): merge ${RELEASE_TAG} into test"; then
+            echo "::error::main does not merge into test cleanly. Resolve the conflict on a branch."
+            exit 1
+          fi
+          git push origin HEAD:refs/heads/test
+          echo "synced=true" >> "$GITHUB_OUTPUT"
+
+      - name: Run the gate on the merged tree
+        if: steps.sync.outputs.synced == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run ci.yml --ref test

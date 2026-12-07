@@ -32,6 +32,10 @@ on:
     branches: [main, test]
   push:
     branches: [main, test, 'redesign/**']
+  # sync-test.yml dispatches this workflow after it merges main into test.
+  # A push made with GITHUB_TOKEN starts no workflow run, so the merged tree
+  # would otherwise carry no Verify check at all.
+  workflow_dispatch:
 
 permissions:
   contents: read

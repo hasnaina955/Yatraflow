@@ -18,12 +18,12 @@
     ],
     "destinationCoords": [
       {
-        "lat": 31.3118,
-        "lng": 78.5381
+        "lat": 31.4259,
+        "lng": 78.2637
       },
       {
-        "lat": 31.5778,
-        "lng": 78.2286
+        "lat": 31.5332,
+        "lng": 78.2498
       },
       {
         "lat": 32.0937,
@@ -86,8 +86,8 @@
             "title": "Sangla village walk and Kamru Fort view",
             "category": "sightseeing",
             "locationName": "Sangla, Kinnaur",
-            "lat": 31.3118,
-            "lng": 78.5381,
+            "lat": 31.4259,
+            "lng": 78.2637,
             "visitMinutes": 45,
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
@@ -102,8 +102,8 @@
             "title": "Night in Sangla Valley",
             "category": "hotel",
             "locationName": "Sangla, Kinnaur",
-            "lat": 31.3118,
-            "lng": 78.5381,
+            "lat": 31.4259,
+            "lng": 78.2637,
             "visitMinutes": 30,
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
@@ -170,15 +170,15 @@
             "status": "confirmed",
             "orderInDay": 3,
             "weatherSensitive": true,
-            "notes": "Kinner Kailash views. Local guides call it the suicide point; stay behind the rail."
+            "notes": "Kinner Kailash views. A cliff-edge viewpoint - stay behind the rail."
           },
           {
             "id": "d2-kalpa-stay",
             "title": "Night in Kalpa",
             "category": "hotel",
             "locationName": "Kalpa, Kinnaur",
-            "lat": 31.5778,
-            "lng": 78.2286,
+            "lat": 31.5332,
+            "lng": 78.2498,
             "visitMinutes": 30,
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
@@ -303,7 +303,7 @@
             "orderInDay": 3,
             "weatherSensitive": true,
             "sourceUrl": "https://discoverwithdheeraj.com/key-kibber-gette-tashigang-local-sightseeing-in-kaza/",
-            "notes": "Asia's highest suspension bridge at the time it opened - the Kibber view is from the road."
+            "notes": "A high suspension bridge over the gorge - the Kibber view is from the road."
           },
           {
             "id": "d4-key",
@@ -394,7 +394,22 @@
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 3,
-            "notes": "At 4,587 m, the highest inhabited village in India. Donation welcome at the gompa; cafe lunch is cash."
+            "notes": "At about 4,587 m, walk slowly. Donation welcome at the gompa; cafe lunch is cash."
+          },
+          {
+            "id": "d5-kaza-fuel",
+            "title": "Final fuel top-up in Kaza",
+            "category": "travel",
+            "locationName": "Kaza, Spiti",
+            "lat": 32.2244,
+            "lng": 78.0723,
+            "visitMinutes": 15,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 4,
+            "notes": "Fill the tank here - there are no pumps from Kaza to Tandi. The pump runs about 08:00-18:00 and often takes cash only."
           },
           {
             "id": "d5-losar-stay",
@@ -408,7 +423,7 @@
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
-            "orderInDay": 4,
+            "orderInDay": 5,
             "notes": "Top up fuel in Kaza before leaving - zero pumps from Kaza to Tandi. Submit the free e-Aagman E-Permit while the Kaza network still works."
           }
         ]
@@ -607,9 +622,9 @@
       },
       {
         "id": "exp-tolls",
-        "label": "HP entry toll (₹100/day), Sissu SADA (₹200), Manali Green Tax (₹200) and parking",
+        "label": "HP entry toll (₹100/day), Sumdo SADA (₹300 SUV), Sissu SADA (₹200), Manali Green Tax (₹200) and parking",
         "category": "tolls-parking",
-        "amountInr": 1100,
+        "amountInr": 1400,
         "optional": false
       },
       {
@@ -644,10 +659,10 @@
     "travelStyle": "adventure",
     "bestSeason": "Mid-June to September - Kunzum La and the Chandra Tal track are snow-gated, and organised camps run mid-June to about 10 October",
     "travelTips": [
-      "Book 60 days ahead and ride the Shimla-Kinnaur side first: the Manali-Kaza road over Kunzum La opens only late May or June and closes by mid-November.",
+      "Ride the Shimla-Kinnaur side first: the Manali-Kaza road over Kunzum La opens only late May or June and closes by mid-November.",
       "Withdraw cash and top up fuel at Reckong Peo and again at Kaza - Spiti has one petrol pump and few working ATMs.",
       "Carry a high-clearance SUV for the Batal-Chandra Tal track; low sedans should be rejected.",
-      "Visit Hikkim's post office on a Saturday, not a Sunday, and post the cards before Losar's signal ends.",
+      "Visit Hikkim's post office on a Saturday, not a Sunday, and post the cards at the counter - there is no mobile signal in Hikkim.",
       "Submit the free e-Aagman E-Permit at eaagman.hp.gov.in while Kaza has network, selecting E-Permit for Atal Tunnel-Koksar-Chandra Tal."
     ],
     "warningsAndAssumptions": [
@@ -656,13 +671,13 @@
       "Tabo has no formal ASI ticket - donations are welcome, while secondary sites quote ₹25-₹30 and one blog ₹200-₹300 for the caves. Carry small cash.",
       "Carry ₹10,000-₹15,000 per person in cash from Shimla or Reckong Peo: Kaza ATMs and pump UPI fail, and there is no mobile coverage from Losar through Chandra Tal to Gramphu.",
       "Kunzum La opened around 20 May 2026 and closed for winter on 13 November 2026; verify current clearance before locking the dates.",
-      "Petrol is Dec 2026 HP retail: ₹102.81/L Shimla, ₹103.20/L Kullu, ₹105-₹112/L at Kaza. The SUV hire assumes ₹35,000-₹45,000 for 7 days."
+      "Petrol is Dec 2026 HP retail: ₹102.81/L Shimla, ₹103.20/L Kullu, ₹105-₹112/L at Kaza. The budget is an own high-clearance SUV; a hired SUV is about ₹36,000 per person. The Kaza Lungta Maxi Taxi Union has asked the administration to curb outside white-plate tourist cars, so hire local union cabs for the Key-Kibber loop. The own-SUV comfort total is about ₹20,000 per person."
     ],
     "freeDayIndexes": [
       0,
       3,
       6
     ],
-    "premiumPriceInr": 249
+    "premiumPriceInr": 499
   }
 }

@@ -429,6 +429,14 @@ discriminates a migration-gated table in one call — **`200 []` means the table
 
 ### 3.1 What CI actually runs, per destination
 
+**`tests/property-invariants.test.ts` pins rules, not cases.** A seeded
+generator (`mulberry32`, no dependency) searches each invariant over a fixed
+case list, so the run is reproducible. A failure prints the counter example as
+JSON with its seed. The file guards the fee ladder (#997), the payout walk, the
+settlement balances (#548), the clock helpers (#136) and the day optimizer
+(#341). Add a property when a fix states a rule; keep the single case in a unit
+test.
+
 Neither workflow has a `paths` filter, so **docs-only changes still run the full
 gate**. What runs depends on *where* you push, and the two destinations are not
 the same job:

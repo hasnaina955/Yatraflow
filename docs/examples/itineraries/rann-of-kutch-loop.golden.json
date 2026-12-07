@@ -222,6 +222,21 @@
         "startTime": "08:00",
         "stops": [
           {
+            "id": "d3-khavda-fuel",
+            "title": "Khavda fuel stop",
+            "category": "travel",
+            "locationName": "Khavda, Kutch",
+            "lat": 23.8245,
+            "lng": 69.7298,
+            "visitMinutes": 15,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 1,
+            "notes": "The last reliable pump before the 30 km Road to Heaven - no fuel, shops or signal on the causeway."
+          },
+          {
             "id": "d3-kala-dungar",
             "title": "Kala Dungar viewpoint",
             "category": "nature",
@@ -233,18 +248,18 @@
             "transportCostInrTotal": 0,
             "priority": "nice-to-have",
             "status": "confirmed",
-            "orderInDay": 1,
+            "orderInDay": 2,
             "weatherSensitive": true,
             "sourceUrl": "https://www.holidaylandmark.com/blog/rann-utsav-tent-cost-2027-budget-for-a-3-day-kutch-trip/",
-            "notes": "The highest point in Kutch, free. No drones in the border belt. Refuel at Khavda, the last reliable pump, before the 30 km NH-754K causeway with no fuel, shops or signal."
+            "notes": "The highest point in Kutch, free. No drones in the border belt."
           },
           {
             "id": "d3-dholavira",
             "title": "Dholavira Harappan site and ASI museum",
             "category": "sightseeing",
             "locationName": "Dholavira, Kutch",
-            "lat": 23.875,
-            "lng": 70.218,
+            "lat": 23.8889,
+            "lng": 70.2115,
             "visitMinutes": 150,
             "openTime": "09:00",
             "closeTime": "17:00",
@@ -252,10 +267,25 @@
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
-            "orderInDay": 2,
+            "orderInDay": 3,
             "weatherSensitive": true,
             "sourceUrl": "https://gujarattourism.com/content/dam/gujrattourism/images/ebroucher/DHOLAVIRA.pdf",
-            "notes": "The UNESCO excavation site is free; the ASI museum is ₹5. Site 06:00-18:00 (brochure 08:00-18:00 in winter), museum 09:00-17:00. The museum is closed Fridays - this is Sunday. No White Rann permit is needed here; carry photo ID for border checks."
+            "notes": "The UNESCO excavation site is free; the ASI museum is ₹5. Site 06:00-18:00 (brochure 08:00-18:00 in winter), museum 09:00-17:00. The museum is closed Fridays - this is Sunday. No White Rann permit is needed here; carry photo ID for border checks. The site sits north of the village, where the lunch and the night stay are."
+          },
+          {
+            "id": "d3-toran-lunch",
+            "title": "Toran complex lunch, Khadir Bet",
+            "category": "food",
+            "locationName": "Dholavira, Kutch",
+            "lat": 23.875,
+            "lng": 70.218,
+            "visitMinutes": 45,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 4,
+            "notes": "Meals about ₹200-₹350, cash. The kitchen runs 11:30-15:30."
           },
           {
             "id": "d3-dholavira-stay",
@@ -269,7 +299,7 @@
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
-            "orderInDay": 3,
+            "orderInDay": 5,
             "notes": "Resort or homestay on the island; cash only, no reliable ATM."
           }
         ]
@@ -293,7 +323,7 @@
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 1,
-            "notes": "The last reliable pump on the causeway; fill up before the empty 30 km stretch."
+            "notes": "A stretch and a check after the causeway; this pump is the last reliable one before Bhuj."
           },
           {
             "id": "d4-bhuj-lunch",
@@ -310,7 +340,7 @@
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 2,
-            "notes": "A clean 2.5 hour morning from Dholavira over the causeway, then lunch."
+            "notes": "About 3.5-4.5 hours from Dholavira over the causeway via Khavda; confirm the drive time with the driver."
           },
           {
             "id": "d4-bhuj-stay",
@@ -325,7 +355,7 @@
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 3,
-            "notes": "Repeated base - the budget carries an extra lodging line. The 5-day sedan loop ends here."
+            "notes": "Repeated base - the budget carries an extra lodging line. The sedan carries on to Mandvi tomorrow."
           }
         ]
       },
@@ -335,6 +365,24 @@
         "title": "Mandvi - the dhow yard, Vijay Vilas and the beach",
         "startTime": "08:30",
         "stops": [
+          {
+            "id": "d5-vijay-vilas",
+            "title": "Vijay Vilas Palace",
+            "category": "museum",
+            "locationName": "Mandvi, Kutch",
+            "lat": 22.835,
+            "lng": 69.286,
+            "visitMinutes": 60,
+            "openTime": "09:00",
+            "closeTime": "13:00",
+            "entryFeeInrPerPerson": 20,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 1,
+            "sourceUrl": "https://www.indiacinehub.gov.in/location/vijay-vilas-palace-mandvi",
+            "notes": "Official India Cine Hub rate ₹20 (some 2026 sites say ₹50-₹70). Camera ₹50-₹100, video ₹200, vehicle ₹10. Open 09:00-13:00 and 15:00-18:00, so this is the after-lunch window; one guide flags Thursdays - this is Tuesday. The private palace beach is billed separately."
+          },
           {
             "id": "d5-mandvi-shipyard",
             "title": "Mandvi dhow shipbuilding yard",
@@ -349,7 +397,7 @@
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
-            "orderInDay": 1,
+            "orderInDay": 2,
             "sourceUrl": "https://adiostravels.com/blog/rann-utsav-2026-27-white-rann-kutch-guide",
             "notes": "Four centuries of wooden dhow building on the Rukmavati riverbank; active workshops, free to walk."
           },
@@ -365,25 +413,7 @@
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
-            "orderInDay": 2
-          },
-          {
-            "id": "d5-vijay-vilas",
-            "title": "Vijay Vilas Palace",
-            "category": "museum",
-            "locationName": "Mandvi, Kutch",
-            "lat": 22.835,
-            "lng": 69.286,
-            "visitMinutes": 60,
-            "openTime": "09:00",
-            "closeTime": "18:00",
-            "entryFeeInrPerPerson": 20,
-            "transportCostInrTotal": 0,
-            "priority": "must-do",
-            "status": "confirmed",
-            "orderInDay": 3,
-            "sourceUrl": "https://www.indiacinehub.gov.in/location/vijay-vilas-palace-mandvi",
-            "notes": "Official India Cine Hub rate ₹20 (some 2026 sites say ₹50-₹70). Camera ₹50-₹100, video ₹200, vehicle ₹10. Closed 13:00-15:00; one guide flags Thursdays - this is Tuesday. The private palace beach is billed separately."
+            "orderInDay": 3
           },
           {
             "id": "d5-mandvi-beach",
@@ -402,7 +432,7 @@
             "orderInDay": 4,
             "weatherSensitive": true,
             "sourceUrl": "https://www.stayguru.in/things-to-do/mandvi-beach/",
-            "notes": "Free public beach. Camel rides ₹200-₹300 optional. Confirm the public beach against the palace's private one with the driver. The trip ends here; a bus or the same cab returns to Bhuj in about 2 hours."
+            "notes": "Free public beach. Camel rides ₹200-₹300 optional. Confirm the public beach against the palace private one with the driver. The 2-hour return to Bhuj is covered by the five-day sedan loop; a state bus back is extra."
           }
         ]
       }
@@ -516,7 +546,9 @@
       "Aina Mahal is closed Thursdays with a daily 12:00-15:00 break, Kutch Museum Wednesdays, Smritivan and Hiralakshmi Craft Park Mondays, and Vijay Vilas Palace breaks 13:00-15:00.",
       "The Bhuj 5-day AC sedan is ₹19,550 per vehicle (4 days ₹15,640); standard outstation rates bill 300 km a day at ₹11/km (Dzire) to ₹18/km (Innova Crysta) plus ₹300 a day driver allowance, 5% GST and permits.",
       "Dholavira's ASI museum is closed Fridays and the site is free while the museum is ₹5. No drones anywhere in the Kutch border belt.",
-      "Petrol is Dec 2026 Gujarat retail: ₹102.04/L state-wide (₹101.83-₹102.15 in Ahmedabad). No live Bhuj pump feed was available, so budget ₹102-₹103/L."
+      "Petrol is Dec 2026 Gujarat retail: ₹102.04/L state-wide (₹101.83-₹102.15 in Ahmedabad). No live Bhuj pump feed was available, so budget ₹102-₹103/L.",
+      "Indians apply for the White Rann permit online at rannpermit.gujarat.gov.in; foreigners process it at the checkpost or the Kutch Permit Office (02832-251007) with an original passport and visa.",
+      "Day 5 ends at Mandvi beach: the 2-hour return to Bhuj is part of the ₹19,550 five-day sedan loop, so the drive is already paid. A state bus back is about ₹100 a person."
     ],
     "freeDayIndexes": [
       0,

@@ -3,6 +3,7 @@ import handler, { buildRequest } from '../api/google-maps.js'
 
 const user = { id: '8914303d-004d-47a3-86f3-bcbc2c3d11cf' }
 const quota = 'https://db.example/rest/v1/rpc/consume_provider_quota'
+const daily = 'https://db.example/rest/v1/rpc/consume_google_maps_user_quota'
 const auth = 'https://db.example/auth/v1/user'
 const request = { method: 'POST', headers: { authorization: 'Bearer user-token' }, body: {
   op: 'text', request: { textQuery: 'Pune restaurants' },
@@ -54,27 +55,39 @@ describe('Google Maps free-tier proxy', () => {
   it.each([['reached', () => Response.json(false), 429], ['unavailable', () => Response.json(false, { status: 500 }), 503]] as const)(
     'does not contact Google when quota is %s', async (_why, quotaResponse, status) => {
       env()
-      const fetch = vi.fn().mockResolvedValueOnce(Response.json(user)).mockResolvedValueOnce(quotaResponse())
+      const fetch = vi.fn().mockResolvedValueOnce(Response.json(user)).mockResolvedValueOnce(Response.json(true)).mockResolvedValueOnce(quotaResponse())
       vi.stubGlobal('fetch', fetch)
       const res = response()
       await handler(request, res)
       expect(res.status).toHaveBeenCalledWith(status)
-      expect(fetch.mock.calls.map(([url]) => url)).toEqual([auth, quota])
+      expect(fetch.mock.calls.map(([url]) => url)).toEqual([auth, daily, quota])
     },
   )
 
   it('authenticates, reserves exactly one correct SKU, then calls Google', async () => {
     env()
     const google = 'https://places.googleapis.com/v1/places:searchText'
-    const fetch = vi.fn().mockResolvedValueOnce(Response.json(user)).mockResolvedValueOnce(Response.json(true)).mockResolvedValueOnce(Response.json({ places: [] }))
+    const fetch = vi.fn().mockResolvedValueOnce(Response.json(user)).mockResolvedValueOnce(Response.json(true)).mockResolvedValueOnce(Response.json(true)).mockResolvedValueOnce(Response.json({ places: [] }))
     vi.stubGlobal('fetch', fetch)
     const res = response()
     await handler(request, res)
-    expect(fetch.mock.calls.map(([url]) => url)).toEqual([auth, quota, google])
-    expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ p_sku: 'maps_text_pro' })
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([auth, daily, quota, google])
+    expect(JSON.parse(fetch.mock.calls[2][1].body)).toEqual({ p_sku: 'maps_text_pro' })
     expect(fetch.mock.calls[1][1].headers.apikey).toBe('sb_secret_test-key')
-    expect(fetch.mock.calls[2][1].headers['X-Goog-Api-Key']).toBe('server-test-key')
+    expect(fetch.mock.calls[3][1].headers['X-Goog-Api-Key']).toBe('server-test-key')
     expect(res.json).toHaveBeenCalledWith({ places: [] })
+  })
+
+  it('rejects a user over the daily limit before the shared quota', async () => {
+    env()
+    const fetch = vi.fn().mockResolvedValueOnce(Response.json(user)).mockResolvedValueOnce(Response.json(false))
+    vi.stubGlobal('fetch', fetch)
+    const res = response()
+    await handler(request, res)
+    expect(res.status).toHaveBeenCalledWith(429)
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'MAPS_USER_DAILY_LIMIT' }))
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([auth, daily])
+    expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ p_user_id: user.id, p_limit: 60 })
   })
 
   it('rejects missing or invalid authentication before reserving anything', async () => {

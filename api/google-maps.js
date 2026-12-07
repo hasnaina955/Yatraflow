@@ -1,6 +1,7 @@
 import { extractBearerToken, getAuthUser } from './_auth.js'
 import { supabaseServiceHeaders } from './_supabase-headers.js'
 
+const GOOGLE_MAPS_DAILY_USER_LIMIT = 60
 const places = 'https://places.googleapis.com/v1'
 const searchFields = 'places.id,places.displayName,places.location,places.formattedAddress,places.primaryTypeDisplayName,places.primaryType,places.types'
 const autocompleteFields = 'suggestions.placePrediction.placeId,suggestions.placePrediction.text.text,suggestions.placePrediction.structuredFormat.mainText.text,suggestions.placePrediction.structuredFormat.secondaryText.text,suggestions.placePrediction.types'
@@ -80,7 +81,16 @@ export default async function handler(req, res) {
   if (!call) return send(400, { error: 'Invalid request' })
   const backend = SUPABASE_URL.replace(/\/+$/, '')
   try {
-    if (!(await getAuthUser(backend, SUPABASE_ANON_KEY, token, AbortSignal.timeout(2500)))) return send(401, { error: 'Sign-in required' })
+    const user = await getAuthUser(backend, SUPABASE_ANON_KEY, token, AbortSignal.timeout(2500))
+    if (!user) return send(401, { error: 'Sign-in required' })
+    const daily = await fetch(backend + '/rest/v1/rpc/consume_google_maps_user_quota', {
+      method: 'POST',
+      headers: supabaseServiceHeaders(SUPABASE_SERVICE_ROLE_KEY, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ p_user_id: user.id, p_limit: GOOGLE_MAPS_DAILY_USER_LIMIT }),
+      signal: AbortSignal.timeout(2500),
+    })
+    if (!daily.ok) return send(503, { error: 'Maps quota unavailable' })
+    if ((await daily.json()) !== true) return send(429, { code: 'MAPS_USER_DAILY_LIMIT', error: 'Daily Maps limit reached' })
     const quota = await fetch(backend + '/rest/v1/rpc/consume_provider_quota', {
       method: 'POST',
       headers: supabaseServiceHeaders(SUPABASE_SERVICE_ROLE_KEY, { 'Content-Type': 'application/json' }),

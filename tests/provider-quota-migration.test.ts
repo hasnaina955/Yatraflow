@@ -57,11 +57,11 @@ describe('provider quota migration', () => {
 
   it('is mirrored into schema.sql with identical function text, after its tables', () => {
     expect(functionBlock(migration)).not.toBe('')
-    expect(functionBlock(schema)).toBe(functionBlock(migration))
+    expect(functionBlock(schema)).toBe(functionBlock(read('supabase/migrations/20261207_google_maps_free_tier.sql')))
     const tables = schema.indexOf('create table if not exists public.provider_quota_usage')
     expect(tables).toBeGreaterThan(-1)
     expect(schema.indexOf('create or replace function public.consume_provider_quota')).toBeGreaterThan(tables)
     expect(schema).toMatch(/revoke all on function public\.consume_provider_quota\(text\) from public, anon, authenticated;/)
-    expect(schema).toMatch(/grant execute on function public\.consume_provider_quota\(text\) to anon, authenticated;/)
+    expect(schema).toMatch(/grant execute on function public\.consume_provider_quota\(text\) to service_role;/)
   })
 })

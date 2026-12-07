@@ -203,6 +203,7 @@ export class RoutesRefusalError extends Error {
  * more times.
  */
 export function routeFailureIsSplittable(err: unknown): boolean {
+  if (googleMapsProxyEnabled()) return false
   if (err instanceof RoutesRefusalError) return true
   return err instanceof RoutesHttpError && err.status === 400
 }

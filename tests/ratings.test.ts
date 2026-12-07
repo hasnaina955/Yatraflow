@@ -34,8 +34,8 @@ describe('rating boost', () => {
 })
 
 describe('google field mask', () => {
-  it('requests rating paths on the same search events', () => {
-    expect(NEARBY_FIELD_MASK).toContain('places.rating')
-    expect(NEARBY_FIELD_MASK).toContain('places.userRatingCount')
+  it('keeps rating fields out of Pro searches', () => {
+    expect(NEARBY_FIELD_MASK).not.toContain('places.rating')
+    expect(NEARBY_FIELD_MASK).not.toContain('places.userRatingCount')
   })
 })

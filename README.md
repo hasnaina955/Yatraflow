@@ -247,7 +247,7 @@ OSRM, Open-Meteo, Wikipedia, and Overpass run without app keys. Provider terms a
 | Weather | [Open-Meteo](https://open-meteo.com) | Attribution: CC BY 4.0 |
 | Geocoding and POIs | Open-Meteo, Wikipedia geosearch, [Overpass (OSM)](https://overpass-api.de) | Provider terms apply |
 | Place autocomplete | [Mappls](https://about.mappls.com/api/) when `VITE_MAPPLS_KEY` is set | Key required |
-| Places and Routes | [Google Maps Platform](https://mapsplatform.google.com) when `VITE_GOOGLE_MAPS_API_KEY` is set | Billing and provider terms apply. With a key, suggestions use Google only, except night-halt town anchors. |
+| Places and Routes | Google Maps Platform through the optional web proxy | Fixed search fields and shared monthly caps. Other providers serve fallback requests. |
 
 MapLibre renders the required OSM/OpenMapTiles credit in every map corner.
 

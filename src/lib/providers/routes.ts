@@ -12,16 +12,17 @@
 import { quotaAllows, quotaCount, reserveSharedQuota, type QuotaSku } from './quota'
 import { decodePolyline } from './polyline'
 import { requestSignal } from './requestSignal'
+import { fixtureGoogleKey, googleMapsProxyEnabled, requestGoogleMaps } from './googleMapsTransport'
 
 const ROUTES = 'https://routes.googleapis.com/directions/v2:computeRoutes'
 
 /** Read lazily (not at module load) so tests can stub the env. */
 function apiKey(): string {
-  return ((import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined) ?? '').trim()
+  return fixtureGoogleKey()
 }
 
 export function routesEnabled(): boolean {
-  return apiKey().length > 0
+  return googleMapsProxyEnabled() || apiKey().length > 0
 }
 
 /**
@@ -94,25 +95,30 @@ export async function googleRoute(
   if (!routesEnabled()) throw new Error('routes: no Google key configured')
   if (signal?.aborted) throw new DOMException('routes: caller aborted', 'AbortError')
   if (!quotaAllows(sku)) throw new QuotaExhaustedError(sku)
-  // Account-wide cap: one unit from Supabase before the request goes out. Fails closed.
-  if (!(await reserveSharedQuota(sku, signal))) throw new QuotaExhaustedError(sku)
-  const res = await fetch(ROUTES, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Goog-Api-Key': apiKey(),
-      'X-Goog-FieldMask': 'routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline,routes.legs',
-    },
-    body: JSON.stringify({
-      origin: { location: { latLng: { latitude: a.lat, longitude: a.lng } } },
-      destination: { location: { latLng: { latitude: b.lat, longitude: b.lng } } },
-      ...(via.length ? { intermediates: via.map(p => ({ location: { latLng: { latitude: p.lat, longitude: p.lng } } })) } : {}),
-      travelMode: travelModeFor(travelMode),
-      routingPreference: 'TRAFFIC_UNAWARE',
-      units: 'METRIC',
-    }),
-    signal: requestSignal(signal),
-  })
+  const proxy = googleMapsProxyEnabled()
+  // The server reserves quota atomically. The RPC below remains for mocked tests.
+  if (!proxy && !(await reserveSharedQuota(sku, signal))) throw new QuotaExhaustedError(sku)
+  const body = {
+    origin: { location: { latLng: { latitude: a.lat, longitude: a.lng } } },
+    destination: { location: { latLng: { latitude: b.lat, longitude: b.lng } } },
+    ...(via.length ? { intermediates: via.map(p => ({ location: { latLng: { latitude: p.lat, longitude: p.lng } } })) } : {}),
+    travelMode: travelModeFor(travelMode),
+    routingPreference: 'TRAFFIC_UNAWARE',
+    units: 'METRIC',
+  }
+  const res = proxy
+    ? await requestGoogleMaps('route', body, signal)
+    : await fetch(ROUTES, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': apiKey(),
+        'X-Goog-FieldMask': 'routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline,routes.legs',
+      },
+      body: JSON.stringify(body),
+      signal: requestSignal(signal),
+    })
+  if (res.status === 429 && proxy) throw new QuotaExhaustedError(sku)
   if (!res.ok) throw new RoutesHttpError(res.status)
   quotaCount(sku) // count only once a request actually went out
   const data = (await res.json()) as RoutesResponse
@@ -197,6 +203,7 @@ export class RoutesRefusalError extends Error {
  * more times.
  */
 export function routeFailureIsSplittable(err: unknown): boolean {
+  if (googleMapsProxyEnabled()) return false
   if (err instanceof RoutesRefusalError) return true
   return err instanceof RoutesHttpError && err.status === 400
 }

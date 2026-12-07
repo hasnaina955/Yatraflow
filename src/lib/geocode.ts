@@ -1,22 +1,7 @@
 // ============ Place search facade ============
-// Google-first when VITE_GOOGLE_MAPS_API_KEY is configured. Fallback rules
-// differ per surface: the typeahead and the rank-everything text search
-// degrade to the free stack on failure or quota; the POI corridor never
-// does — keyless mode is free-only, keyed mode is Google-only.
-// Consumers keep importing from here
-// exactly as before — downstream logic (corridor sampling, home zone, gap
-// bias, ranking, budget math) never touches a provider directly.
-//
-//   providers/hits.ts    shared PlaceHit model + pure tourist-ranking logic
-//   providers/free.ts    Mappls · Open-Meteo · Wikipedia · OSM engines
-//   providers/google.ts  Places API (New): Autocomplete, Search-Along-Route
-//                        (Text Search Pro), opening hours on the same events
-//   providers/quota.ts   Phase-B per-SKU soft-cap guard (localStorage)
-//
-// Note: `resolveHitCoords` is kept (not deleted as first sketched in the
-// report) because in free mode Mappls hits still arrive without coordinates
-// ("the app behaves exactly as today when the key is absent"). Google picks
-// resolve via one Place Details call instead of OSM Nominatim.
+// The web app can use Google through its quota-guarded server endpoint.
+// Provider errors fall back to the non-Google stack. The route and the trip
+// anchors still drive ranking, no matter which provider returns a place.
 export { DEBOUNCE_MS } from './providers/free'
 export { mapplsEnabled, fetchOpeningHours } from './providers/free'
 export { HOME_ZONE_KM, corridorAnchors, detourKm, asymmetricDetourKm, asymmetricDetourMinutes, filterPlannedNearby, anchorHash, routeHash, alongRouteKmOf, directionalKm } from './providers/hits'
@@ -48,6 +33,7 @@ import {
   QuotaExhaustedError,
 } from './providers/google'
 import { googleCitiesAlong } from './providers/google'
+import { googleMapsProxyEnabled } from './providers/googleMapsTransport'
 import {
   planRideSegments, assignSegmentHits, annotateSegmentHits, cadenceForCrew, leftoverAsSight,
   preferTownGrade,
@@ -135,7 +121,7 @@ export async function searchPlacesText(q: string, opts?: SearchTextOpts): Promis
     try {
       google = await googleSearchText(needle, { routeCoords: opts?.routeCoords, signal: opts?.signal })
     } catch (e) {
-      if (e instanceof QuotaExhaustedError) throw e // honest quota note, no fallback
+      if (e instanceof QuotaExhaustedError && !googleMapsProxyEnabled()) throw e
       if (opts?.signal?.aborted || (e instanceof DOMException && e.name === 'AbortError')) throw e
       // transient Google failure → degrade to the free stack (geocode-box contract)
     }
@@ -158,8 +144,11 @@ export async function searchPlacesText(q: string, opts?: SearchTextOpts): Promis
 export async function resolveHitCoords(hit: PlaceHit): Promise<PlaceHit> {
   if (hasCoords(hit)) return hit
   if (hit.source === 'google' && hit.placeId) {
-    if (!googleEnabled()) return hit
-    try { return await googleResolveHitCoords(hit) } catch { return hit }
+    try { if (googleEnabled()) return await googleResolveHitCoords(hit) } catch { /* Try a non-Google result. */ }
+    if (!googleMapsProxyEnabled()) return hit
+    const free = await searchPlacesFree(hit.name).catch(() => [])
+    return free.find(other => hasCoords(other) && other.name.trim().toLowerCase() === hit.name.trim().toLowerCase() &&
+      (!hit.admin1 || other.admin1?.trim().toLowerCase() === hit.admin1.trim().toLowerCase())) ?? hit
   }
   return resolveFreeHitCoords(hit)
 }
@@ -249,17 +238,10 @@ async function googlePointScan(
 }
 
 /**
- * Nearby ideas for the whole route. Google mode (key + OSRM geometry in
- * `opts.routeCoords`): Search-Along-Route — one Text Search Pro event per
- * category, opening hours and real road detours on every hit, ranked by the
- * same tourist engine. Single-anchor flows without route geometry (empty-day
- * chips) use a Google locationBias point search instead — same SKU, reported
- * hours, straight-line detour fallback. Per the 2026-09-07 provider directive,
- * Google mode NEVER falls back to the free stack — failures, quota trips and
- * empty scans render an honest "no match"; the free stack is keyless-mode only.
- * Round-trip routes (origin ≈ destination) get a point-search supplement, since
- * Search-Along-Route legitimately returns nothing when the road never leaves
- * the start area.
+ * Find nearby ideas along a route or near its anchors. Google uses Text Search
+ * Pro; the app ranks hits using its own geometry. An unavailable provider or
+ * exhausted quota uses the non-Google stack. Empty round trips can use a
+ * separate point scan because route bias can miss places near their origin.
  */
 export async function searchNearbyPoisMulti(
   anchors: { lat: number; lng: number }[],
@@ -270,10 +252,6 @@ export async function searchNearbyPoisMulti(
   const capped = anchors.filter(a => Number.isFinite(a.lat) && Number.isFinite(a.lng)).slice(0, 12)
   if (capped.length === 0) return []
   const route = opts.routeCoords ?? []
-  // Provider directive (2026-09-07): with a Google key configured, suggestions
-  // are Google-ONLY — no silent free-stack fallback on Google failure, quota
-  // exhaustion, or empty scans. A failed scan renders the honest "no match"
-  // state; Wikipedia/Mappls/OSM serve ONLY when no key is configured.
   if (googleEnabled() && route.length >= 2) {
     try {
       const hits = await googleNearbyAlongRoute({
@@ -288,16 +266,19 @@ export async function searchNearbyPoisMulti(
       if (hits.length > 0) return rankAndCap(hits, capped, radiusM, count, opts)
       // Round-trip routes (origin ≈ destination) legitimately return zero
       // Search-Along-Route results — the road never leaves the start area.
-      // Google-only directive stays intact: supplement with point searches at
-      // the first anchors rather than falling back to the free stack.
+      // Supplement with point searches at the first anchors.
       if (isRoundTripRoute(route)) {
         const pointHits = await googlePointScan(capped, radiusM, count, 4, opts.signal, opts.families, opts.purposes, opts.onCoverage, opts.routeCoords)
         return rankAndCap(pointHits, capped, radiusM, count, opts)
       }
       return rankAndCap(hits, capped, radiusM, count, opts)
     } catch (err) {
-      if (opts.rejectOnFailure || err instanceof QuotaExhaustedError || opts.signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) throw err
-      return [] as PlaceHit[]
+      if (opts.signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) throw err
+      if (!googleMapsProxyEnabled()) {
+        if (opts.rejectOnFailure || err instanceof QuotaExhaustedError) throw err
+        return []
+      }
+      return searchNearbyPoisMultiFree(capped, radiusM, count, opts, opts.purposes, opts.families)
     }
   } else if (googleEnabled()) {
     // No route geometry (road measurement failed/pending): a multi-anchor
@@ -318,8 +299,12 @@ export async function searchNearbyPoisMulti(
       if (capped.length === 1) opts.onCoverage?.(circleCoverage(null, capped, radiusM))
       return rankAndCap(hits, capped, radiusM, count, opts)
     } catch (err) {
-      if (opts.rejectOnFailure || err instanceof QuotaExhaustedError || opts.signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) throw err
-      return [] as PlaceHit[]
+      if (opts.signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) throw err
+      if (!googleMapsProxyEnabled()) {
+        if (opts.rejectOnFailure || err instanceof QuotaExhaustedError) throw err
+        return []
+      }
+      return searchNearbyPoisMultiFree(capped, radiusM, count, opts, opts.purposes, opts.families)
     }
   }
   return searchNearbyPoisMultiFree(capped, radiusM, count, opts, opts.purposes, opts.families)
@@ -379,16 +364,7 @@ export async function planJourneyHalts(
   // construction: every query would be food/fuel/hotel text searches.
   const purposes = [...new Set([...segments.map(s => s.purpose), 'sight' as const])]
 
-  // 2. Search with purpose-specific queries (merged into one call per provider)
-  //    Provider directive (2026-09-07, amended 2026-09-15 for #189): with a
-  //    Google key the POI pipeline stays Google-only. The ONE exception is the
-  //    night-halt town anchor — a halt needs a town with a BED, and Google's
-  //    `locality` type bottoms out at VILLAGE level in rural India (live-
-  //    verified: hamlets like "Gauriyapur", no population to rank by), while
-  //    OSM's type-strict place=city|town returns real towns WITH populations
-  //    (Chunar 37k, Mirzapur 234k, Hazaribagh). Both merge, towns first so the
-  //    population-bearing entry wins the name dedupe. POIs, meals and fuel
-  //    never touch the free stack.
+  // Search by purpose and keep OSM town anchors for overnight stops.
   const googleMode = googleEnabled()
   // The city anchor layer must search at the NIGHT-HALT km positions, not at
   // the raw anchor list: anchors are the trip's stops, which cluster wherever
@@ -412,7 +388,7 @@ export async function planJourneyHalts(
     : Promise.all([
         searchCitiesAlong(cityAnchors, radiusM, 8).catch(() => [] as PlaceHit[]),
         googleCitiesAlong(cityAnchors, radiusM, 8, opts.signal).catch((err: unknown) => {
-          if (err instanceof QuotaExhaustedError || opts.signal?.aborted) throw err
+          if (opts.signal?.aborted || (!googleMapsProxyEnabled() && err instanceof QuotaExhaustedError)) throw err
           return [] as PlaceHit[]
         }),
       ]).then(([towns, localities]) => [...towns, ...localities])

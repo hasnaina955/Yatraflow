@@ -2,7 +2,7 @@
 // Searches cities AND points of interest (via src/lib/geocode.ts — free, no key).
 // Keyboard navigable: ↑/↓ to move, Enter to pick, Esc to dismiss.
 import { useEffect, useId, useRef, useState } from 'react'
-import { googleEnabled, mapplsEnabled, searchPlaces } from '../lib/geocode'
+import { searchPlaces } from '../lib/geocode'
 import type { PlaceHit } from '../lib/geocode'
 import { createLatestRequest } from '../lib/latestRequest'
 import type { LatestRequest } from '../lib/latestRequest'
@@ -205,11 +205,7 @@ export function LocationInput({ value, onChange, onPick, placeholder, error, err
             </li>
           ))}
           <li className="loc-foot" role="presentation" aria-hidden="true">
-            {googleEnabled()
-              ? 'Place search · Google'
-              : mapplsEnabled()
-                ? 'Place search · Mappls · coords by OpenStreetMap'
-                : 'Basic place search. Add a maps key for richer results'}
+            {`Place search · ${[...new Set(hits.map(hit => hit.source ? ({ google: 'Google', mappls: 'Mappls', 'open-meteo': 'Open-Meteo', wikipedia: 'Wikipedia', osm: 'OpenStreetMap' })[hit.source] : 'Other providers'))].join(' · ')}`}
           </li>
         </ul>
       )}

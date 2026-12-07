@@ -21,7 +21,7 @@ Key locations:
 - `src/App.tsx` — app shell: routes, nav, theme, notifications; links must use `appLink(path)` (`src/lib/appLink.ts`)
 - `src/store/store.ts` — data layer over Supabase (`useSyncExternalStore`)
 - `src/lib/engine.ts` — pure planning engine: schedule, budget, breaks, warnings
-- `src/lib/geocode.ts` — provider facade: Google-only with a key, free stack without one (see §5)
+- `src/lib/geocode.ts` — provider facade: Google proxy with free provider fallback (see §5)
 - `src/lib/providers/` — `google.ts`, `free.ts` (OSM/Wikipedia/Mappls)
 - `src/lib/timefmt.ts` — 12h/24h clock formatters
 - `src/lib/uiPrefs.ts` — per-day collapse state in localStorage
@@ -72,7 +72,7 @@ git rev-list --count origin/main..origin/test
 14. Never add lint errors. `npm run lint:ratchet` fails when any count rises, so never raise `eslint-baseline.json`. Full text: docs/agents/AGENTS-FULL.md §2.14
 15. Clear `NODE_ENV` before any install, or npm skips devDependencies silently. You must hand each migration the user runs over as complete SQL in the chat, with its absolute path. Full text: docs/agents/AGENTS-FULL.md §2.15
 16. Work only in your own clone, and give every command an explicit root. Full text: docs/agents/AGENTS-FULL.md §2.16
-17. Promote `test` to `main` once per finished batch: a minor release for a feature, a patch release for a fix. Tag the promotion merge commit `vX.Y.Z` in the same pass. Full text: docs/agents/AGENTS-FULL.md §2.17
+17. Promote `test` to `main` once per finished batch: a minor release for a feature, a patch release for a fix. Tag the promotion merge commit `vX.Y.Z` in the same pass; `sync-test.yml` returns that commit to `test`. Full text: docs/agents/AGENTS-FULL.md §2.17
 18. Search for prior art before you build: compare up to three maintained GitHub projects. Adapt code only from MIT, Apache-2.0, BSD or ISC sources. Full text: docs/agents/AGENTS-FULL.md §2.18
 19. Claim an issue before you start it, and check for an existing claim. A claim holds even when its branch is not pushed. Full text: docs/agents/AGENTS-FULL.md §2.19
 20. Map V2 controls carry a 44px target floor by product decision. `tests/map-deck-targets.test.ts` fails the gate on a px size below 44 on a Map floor selector. `npm run check:ui` rule U4 is the same predicate, run by hand. Full text: docs/agents/AGENTS-FULL.md §2.20
@@ -97,7 +97,7 @@ Moved to `CODING_STANDARDS.md`. Read the rule for your area. Full text: docs/age
 
 Supabase (auth and data), Vercel (deploys from `main`), Google Places (opt-in key), OSRM, Open-Meteo, Mappls, and OpenFreeMap (basemap tiles).
 
-Provider directive: with a Google key configured, the POI pipeline must stay Google-only, with no silent fallback. The night-halt town anchor is the one exception.
+The Google Maps proxy uses free providers when Google is unavailable or its quota is reached. Without the proxy, the app uses the free providers.
 
 Supabase DDL can fail read-only, so manage realtime publications in the Dashboard. Probe before you prune data. Full text: docs/agents/AGENTS-FULL.md §5.
 

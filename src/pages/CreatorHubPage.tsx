@@ -203,7 +203,6 @@ export function CreatorHubPage({ onNavigate, followsApi, postsApi = creatorPosts
   const [youtube, setYoutube] = useState(me?.profile.socialLinks?.youtube ?? '')
   const [instagram, setInstagram] = useState(me?.profile.socialLinks?.instagram ?? '')
   const [socialErrors, setSocialErrors] = useState<{ youtube?: string; instagram?: string }>({})
-  const [confirmDisable, setConfirmDisable] = useState(false)
   const [unpubTarget, setUnpubTarget] = useState<PublishedItinerary | null>(null)
   const [selectedHubTab, setHubTab] = useState('overview')
   const hubTab = HUB_TABS.some(tab => tab.key === selectedHubTab) ? selectedHubTab : 'overview'
@@ -344,18 +343,11 @@ export function CreatorHubPage({ onNavigate, followsApi, postsApi = creatorPosts
         ) : undefined}
       />
 
-      <CreatorSalesNotice />
+      {me.profile.isCreator && <CreatorSalesNotice />}
       {me.profile.isCreator && <CreatorIndiaRank creatorId={me.id} />}
       {!me.profile.isCreator ? (
-        <StateBlock kind="empty" titleLevel="h2" title="Creator mode is off"
-          body="Creator mode is a branding badge. Your bio and social links appear on the itineraries you publish. You get a public creator page others can follow."
-          actions={<button className="btn btn-saffron" onClick={async () => {
-            const r = await updateProfile({ isCreator: true })
-            if (r.ok) toast('Creator mode enabled. Your bio and links now show on published itineraries.')
-            else toast(r.error ?? PROFILE_NOT_SAVED, 'err')
-          }}>
-            Enable creator mode
-          </button>} />
+        <StateBlock kind="empty" titleLevel="h2" title="Creator mode is by invite"
+          body="Creator mode is granted by invite. Everyone can plan trips and publish free guides on Explore." />
       ) : (
         <>
           {/* One view switch for the page, sitting above everything it controls
@@ -511,27 +503,12 @@ export function CreatorHubPage({ onNavigate, followsApi, postsApi = creatorPosts
                 if (r.ok) toast('Creator profile saved')
                 else toast(r.error ?? PROFILE_NOT_SAVED, 'err')
               }}>Save creator profile</button>
-              <button className="btn btn-ghost btn-sm" onClick={() => { setConfirmDisable(true) }}>Disable creator mode</button>
             </div>
           </Surface>
           </section>
         </>
       )}
 
-      <ConfirmDialog
-        open={confirmDisable}
-        title="Disable creator mode?"
-        body="Your bio and social links stop showing on your published itineraries and the creator badge is removed. Your publications stay live. You can re-enable the badge anytime."
-        confirmLabel="Disable"
-        danger
-        onConfirm={async () => {
-          setConfirmDisable(false)
-          const r = await updateProfile({ isCreator: false })
-          if (r.ok) toast('Creator mode disabled. Your publications stay live.')
-          else toast(r.error ?? PROFILE_NOT_SAVED, 'err')
-        }}
-        onClose={() => { setConfirmDisable(false) }}
-      />
       <ConfirmDialog
         open={!!unpubTarget}
         title={`Unpublish “${unpubTarget?.title ?? ''}”?`}

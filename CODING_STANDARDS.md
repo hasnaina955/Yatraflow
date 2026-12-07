@@ -1559,3 +1559,5 @@ The editor primitives are the default; a script is the exception.
 - **Paid access.** Access to paid content is decided by `trip_access_level`. Each reader is a row in the decision table. Check invariants on write, not on read.
 
 **Offline trip packs need a cold-start test.** Test the built app in a fresh browser tab without a connection, including an expired session. Keep the read-only reader in the app shell. A local session can select an account’s copies, but it cannot grant server access.
+
+**Custom database settings are not authority.** A SQL role can set a custom setting. Bind any trigger bypass to a trusted role or a separate authority check.

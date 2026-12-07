@@ -106,12 +106,15 @@ function resolveBase(target: string | undefined): string {
   return t === 'file' || t === 'native' ? './' : '/'
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   assertDeployEnv(env)
   warnDeployFlags(env)
   return {
-    plugins: [react()],
+    plugins: [react(), {
+      name: 'yatraflow-strip-legacy-maps-key',
+      configResolved(config) { delete config.env.VITE_GOOGLE_MAPS_API_KEY },
+    }],
     // Absolute base for the web build, relative for a file/native build. The app
     // routes by PATH on the web (/share/<payload>, /pub/<slug>, /trip/<id> …), so
     // index.html is served at a nested URL. A relative base emits `./assets/…`
@@ -133,6 +136,9 @@ export default defineConfig(({ mode }) => {
       // Inlined at build time from package.json — consumed by the feedback
       // mailto so bug reports carry the exact shipped version.
       __APP_VERSION__: JSON.stringify(APP_VERSION),
+      // Do not embed the legacy key in any app. Mocked Vitest calls inject a dummy.
+      ...(command === 'serve' && process.env.VITEST === 'true'
+        ? {} : { 'import.meta.env.VITE_GOOGLE_MAPS_API_KEY': JSON.stringify('') }),
     },
     build: {
       // Ship sourcemaps so Lighthouse's "unused JavaScript" attribution and

@@ -27,6 +27,7 @@ import { Select } from '../../../components/Select'
 import { useSuggestionCache } from '../../../hooks/useSuggestionCache'
 import { searchNearbyPoisMulti, searchCitiesAlong, corridorAnchors, reasonForHit, filterPlannedNearby, asymmetricDetourMinutes, googleEnabled, googleCitiesAlong, anchorHash, routeHash } from '../../../lib/geocode'
 import { intendedVisitMinutes, visitDatesForPlan } from '../../../lib/hoursContext'
+import { googleMapsProxyEnabled } from '../../../lib/providers/googleMapsTransport'
 import type { PlaceHit, SegmentHit } from '../../../lib/geocode'
 import { hasCoords, kmFromStartForHit, type HaltPurpose } from '../../../lib/providers/hits'
 import { segmentsFromPlan, assignSegmentHits, annotateSegmentHits, type HaltPlanItem } from '../../../lib/ridePlan'
@@ -324,8 +325,6 @@ export function TravelPanel({ trip, day, editable, journey, onSetDayStart, onAdd
       const planNow = planRef.current
       const journeyNow = journeyRef.current
       const purposes = [...new Set(planNow.map(p => p.purpose))]
-      // Provider directive (2026-09-07): Google-only in Google mode — POIs and
-      // the city layer both come from Google; free stack only without a key.
       const [hits, cities] = await Promise.all([
         searchNearbyPoisMulti(anchors, 35000, 16, {
           purposes,
@@ -335,11 +334,14 @@ export function TravelPanel({ trip, day, editable, journey, onSetDayStart, onAdd
           // detours are measured geometrically against this polyline. Free
           // mode ignores it.
           routeCoords: roadNow ? roadNow.map(p => [p.lng, p.lat] as [number, number]) : null,
-        }).catch(() => [] as PlaceHit[]),
+        }),
         (googleEnabled()
-          ? googleCitiesAlong(anchors, 35000, 8)
+          ? googleCitiesAlong(anchors, 35000, 8).catch(err => {
+              if (!googleMapsProxyEnabled()) throw err
+              return searchCitiesAlong(anchors, 35000, 8)
+            })
           : searchCitiesAlong(anchors, 35000, 8)
-        ).catch(() => [] as PlaceHit[]),
+        ),
       ])
       if (!ownsRequest()) return
       const seen = new Set<string>()

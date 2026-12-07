@@ -96,7 +96,11 @@ beforeAll(async () => {
       ('${CREATOR}', 'creator-1143@example.com'),
       ('${BUYER}', 'buyer-1143@example.com'),
       ('${LIVE_BUYER}', 'live-buyer-1143@example.com');
+    -- Fixture seed. The #1149 guard allows only admin or claim grants, so
+    -- the seed turns the guard off for this one row.
+    alter table public.profiles disable trigger profiles_is_creator_guard;
     update public.profiles set is_creator = true where id = '${CREATOR}';
+    alter table public.profiles enable trigger profiles_is_creator_guard;
     insert into public.trips (id, owner_id, name)
     values ('${TRIP}', '${CREATOR}', 'Retained order route');
     insert into public.published_itineraries

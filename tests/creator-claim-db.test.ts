@@ -42,6 +42,7 @@ describe('Creator claim database contract', () => {
       `)
       await db.exec(schema)
       await db.exec(migration)
+      await db.exec(read('supabase/migrations/20261206c_grant_only_creator_mode.sql'))
       await db.exec(contracts)
     } finally {
       await db.close()

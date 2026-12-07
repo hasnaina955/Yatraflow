@@ -2479,7 +2479,7 @@ export const PROFILE_NOT_SAVED = 'Profile not saved. Check your connection and t
  * setMemberRole and removeMember use, so the app never shows a name the server
  * did not keep. The caller's form keeps its draft either way.
  */
-export async function updateProfile(patchFields: Partial<PrivateUserProfile>): Promise<{ ok: boolean; error?: string }> {
+export async function updateProfile(patchFields: Partial<Omit<PrivateUserProfile, 'isCreator'>>): Promise<{ ok: boolean; error?: string }> {
   const u = currentUser()
   if (!u) return { ok: false, error: PROFILE_NOT_SAVED }
   // The optimistic edit goes through the same install gate as a hydrate, so the
@@ -2503,7 +2503,7 @@ export async function updateProfile(patchFields: Partial<PrivateUserProfile>): P
   try {
     const { error } = await supabase.from('profiles').update({
       name: patchFields.name, home_city: patchFields.homeCity, languages: patchFields.languages,
-      travel_styles: patchFields.travelStyles, is_creator: patchFields.isCreator,
+      travel_styles: patchFields.travelStyles,
       creator_bio: patchFields.creatorBio, social_links: patchFields.socialLinks,
       featured_pub_id: patchFields.featuredPubId, planning_notes: patchFields.planningNotes,
     } satisfies Database['public']['Tables']['profiles']['Update']).eq('id', u.id)

@@ -146,6 +146,7 @@ describe('#793 PostgreSQL handles and immutable slug migration on PGlite', () =>
         ('${creatorA}', 'hasnain@example.com'),
         ('${creatorB}', 'maya@example.com'),
         ('${nonCreator}', 'viewer@example.com');
+      select set_config('request.jwt.claims', '{"app_metadata":{"role":"masteradmin"}}', false);
       insert into public.profiles (id, email, name, is_creator) values
         ('${brand}', 'team@yatraflow.in', 'YatraFlow', true),
         ('${creatorA}', 'hasnain@example.com', 'Hasnain', true),
@@ -155,6 +156,7 @@ describe('#793 PostgreSQL handles and immutable slug migration on PGlite', () =>
         email = excluded.email,
         name = excluded.name,
         is_creator = excluded.is_creator;
+      select set_config('request.jwt.claims', '{}', false);
       insert into public.trips (id, owner_id, name, start_location, destinations, days)
       values
         ('${tripId}', '${creatorA}', 'Spiti Valley', 'Shimla', '["Kaza"]'::jsonb, '[]'::jsonb),

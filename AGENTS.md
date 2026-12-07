@@ -75,42 +75,15 @@ git rev-list --count origin/main..origin/test
 17. Promote `test` to `main` once per finished batch: a minor release for a feature, a patch release for a fix. Tag the promotion merge commit `vX.Y.Z` in the same pass; `sync-test.yml` returns that commit to `test`. Full text: docs/agents/AGENTS-FULL.md §2.17
 18. Search for prior art before you build: compare up to three maintained GitHub projects. Adapt code only from MIT, Apache-2.0, BSD or ISC sources. Full text: docs/agents/AGENTS-FULL.md §2.18
 19. Claim an issue before you start it, and check for an existing claim. A claim holds even when its branch is not pushed. Full text: docs/agents/AGENTS-FULL.md §2.19
-20. Map V2 controls carry a 44px target floor by product decision. check:ui rule U4 fails the gate on a px size below 44 on a Map floor selector. Full text: docs/agents/AGENTS-FULL.md §2.20
+20. Map V2 controls carry a 44px target floor by product decision. `tests/map-deck-targets.test.ts` fails the gate on a px size below 44 on a Map floor selector. `npm run check:ui` rule U4 is the same predicate, run by hand. Full text: docs/agents/AGENTS-FULL.md §2.20
 21. A focused test run derives its list with `npm run test:changed` (git-derived union: branch, staged, unstaged, untracked, plus explicit `--extra`). A source change with no selected test fails the run. Full text: docs/agents/AGENTS-FULL.md §2.21
 22. Run every Claude model through the Claude Code harness (`claudeAgent` driver). The user mandated it: CommandCode and other harnesses host non-Claude models only. When a Claude task starts on another harness, cancel it and relaunch it on Claude Code, keeping its partial work.
 
 ### What enforces each rule
 
-A rule with no row here is a judgment call.
-
-| Rule | Gate, or who decides |
-| --- | --- |
-| §2.1 push to `main` | Judgment (the user) |
-| §2.2–3 fragments | `changelog:check`; `lint:ste`; PR delta tests; release coverage review |
-| §2.4 claim the work | Judgment; `git ls-remote --heads origin` |
-| §2.5 UI-audit ticks | Review |
-| §2.6 done claims | `git status -sb` and `git log` on every resume |
-| §2.7 localhost URL | Judgment; probe commands in the rule |
-| §2.8 build and branch | Judgment (the user confirms). Opt-in `.githooks/pre-push` runs `verify:fast` before each branch push |
-| §2.9 CHANGELOG edits | Editor patch; unchanged-history checks; release receipt |
-| §2.10 motion | `tests/design-system.test.ts`; `npm run check:ui` (manual: not in `verify` or CI) |
-| §2.11 stays local | Judgment (the user says when to push) |
-| §2.12 issues closed | `.github/workflows/issue-autoclose.yml`; `gh issue view` |
-| §2.13 STE prose | `npm run lint:ste` |
-| §2.14 lint ratchet | `npm run lint:ratchet` vs `eslint-baseline.json` |
-| §2.15 NODE_ENV | `npm run clean:env` (manual: not in `verify` or CI) |
-| §2.16 own clone | Judgment (global clone table) |
-| §2.17 promote | Judgment; `git rev-list --count origin/main..origin/test` |
-| §2.18 prior art | Judgment; the PR description lists projects, licences and choice |
-| §2.19 claim before you start | Judgment; the issue assignee, the claim comment and `git ls-remote --heads origin` |
-| §2.20 Map 44px floor | `npm run check:ui` rule U4; `tests/map-deck-targets.test.ts` |
-| §2.21 focused tests | `npm run test:changed`; `tests/test-changed-selector.test.ts` |
-| §3 gate, CI, migrations | `npm run verify`; `ci.yml`; `npm run check:migrations` (manual: not in `verify` or CI); live probe |
-| §4 conventions | `CODING_STANDARDS.md`; `supabase/tests/rls_contract.test.sql` (manual: not in `verify` or CI); `tests/design-system.test.ts` |
-| §6 roadmap version | `tests/roadmap-status.test.ts` |
-| §6 docs claims | `tests/doc-drift.test.ts` |
-| Glass panel blur | `tests/design-system.test.ts` |
-| Page block motion | CI job `motion` (`npm run check:motion`) |
+A rule with no row in the full table is a judgment call. The table pairs each
+rule with the gate that fails when you break it: `docs/agents/AGENTS-FULL.md`
+§2, which `tests/agent-text.test.ts` reads.
 
 ## 3. Verification, CI and the migration check
 
@@ -124,7 +97,7 @@ Moved to `CODING_STANDARDS.md`. Read the rule for your area. Full text: docs/age
 
 Supabase (auth and data), Vercel (deploys from `main`), Google Places (opt-in key), OSRM, Open-Meteo, Mappls, and OpenFreeMap (basemap tiles).
 
-The Google Maps proxy uses free providers when Google is unavailable or its quota is reached. Without the proxy, the app uses the free providers.
+The app uses the free providers when the Google Maps proxy is off, fails or reaches its quota.
 
 Supabase DDL can fail read-only, so manage realtime publications in the Dashboard. Probe before you prune data. Full text: docs/agents/AGENTS-FULL.md §5.
 
@@ -145,25 +118,6 @@ Keep ROADMAP.md, the change fragment, and the doc index current in the same comm
 - Every open issue carries exactly one `priority: P0` to `P3` label. Set it from the label definitions.
 
 Pitfalls, one line each. Full text: docs/agents/AGENTS-FULL.md §6.
-
-- **Recovery paths.** Verify the write. A failed read must not look empty.
-- **Money mismatches.** Read `purchase_orders` and `entitlements` first.
-- **Policy re-runs.** Guard each policy with `drop policy if exists`.
-- **Function signatures.** Drop the old overload before `create or replace`.
-- **Constraint changes.** Match the DDL form that created it.
-- **JSONB RPCs.** Fail closed on every unexpected shape.
-- **RESTRICTIVE policies.** Assert `pg_policies.permissive`. The flag is load-bearing.
-- **Unapplied SQL.** Call each new function through its real client path.
-- **Revokes.** Name `anon` too: `revoke ... from public, anon`.
-- **Vitest include.** Pin `test.include` in `vite.config.ts`.
-- **Popups.** Fix the stacking host. Prove it with `elementFromPoint`.
-- **Design-system baseline.** Keyed by offender text. Re-baseline only with proof.
-- **CSS placement.** `src/styles.css` is an import list. Do not add rules to it. Put new CSS in the file under `src/styles/` that owns the selector family (see `docs/css-ownership.json`). `npm run check:css` checks this.
-- **Funnels.** Counters must measure one kind of thing. Never clamp a rate.
-- **Preview replace.** Start the new server before `replace: true`.
-- **UI sweeps.** A probe must fire on known-bad input first.
-- **Source guards.** They read comments too. Do not quote their literal.
-- **Scripted edits.** Use an anchor that is unique.
 
 ## Agent skills
 

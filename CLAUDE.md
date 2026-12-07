@@ -3,7 +3,9 @@
 @AGENTS.md
 
 The import above loads [`AGENTS.md`](AGENTS.md), which holds the workflow rules.
-This file holds only the routing rules for Claude sessions.
+This file holds only the routing rules for Claude sessions. Do not repeat an
+`AGENTS.md` §2 rule here; two copies drift. `tests/agent-text.test.ts` fails on a
+duplicate.
 
 ## Roles
 
@@ -14,29 +16,30 @@ This file holds only the routing rules for Claude sessions.
 | Reviewer | Sonnet, high effort | Review UI and complex work before it reaches the user. |
 | Advisor | Opus, high effort | Advise on hard decisions only. Spawn it as a subagent. Do not use it for labour. |
 
-The main thread may run short read-only checks itself, such as `git log`, `git diff --stat` and `grep`.
-It must not write code, tests or docs that a worker can write. A one-line fix to its own
-briefing files is the exception.
+The main thread may run short read-only checks itself, such as `git log`,
+`git diff --stat` and `grep`. It must not write code, tests or docs that a
+worker can write. A one-line fix to its own briefing files is the exception.
+
+The worker report format, the orchestrator wait rule and the batch handoff file
+are in [`docs/agents/orchestration-templates.md`](docs/agents/orchestration-templates.md).
+Read it before you brief a worker.
 
 ## Lanes
 
-Cline and Codex no longer work on this repo. Haiku workers do all the labour. Opus
-orchestrates, Sonnet reviews and an Opus subagent advises. Read "Cline" and "Codex" in the rulings as
-"a Haiku worker". The rulings that name their clones (R9, R10) do not apply. R11 still
-applies: one batch branch per worker group, no push until the user says so.
+Cline and Codex no longer work on this repo. Haiku workers do all the labour.
+Read "Cline" and "Codex" in the rulings as "a Haiku worker". The rulings that
+name their clones (R9, R10) do not apply. R11 still applies: one batch branch per
+worker group, no push until the user says so.
 
 ## Rules
 
 1. Give every worker disjoint files or its own worktree.
 2. Name every subagent `[Model effort] task`. Example: `[Haiku max] budget-tab classes`.
 3. Check each worker report against `git log` and `git status -sb`. Do not trust a summary.
-4. Do not push or merge without the user's say-so (`AGENTS.md` §2.1, §2.8, §2.11).
-5. Run `git fetch origin` with no wildcard refspec.
-6. `src/styles.css` is an import list. Do not add rules to it. Put new CSS in the file under `src/styles/` that owns the selector family (see `docs/css-ownership.json`). `npm run check:css` checks this.
+4. `git fetch origin` takes no wildcard refspec.
+5. Keep the failed, loading and empty states separate. Do not invent data.
+6. Convert a recurring failure mode into a test or a lint. Do not write a new rule for it.
 7. Convert CRLF to LF in source-scanning tests.
-8. Feature work edits changelog fragments. Apply release patches to `CHANGELOG.md` with editor primitives only (`AGENTS.md` §2.9).
-9. Write prose in STE (`AGENTS.md` §2.13).
-10. Keep the failed, loading and empty states separate. Do not invent data.
 
 ## Consistency effort
 

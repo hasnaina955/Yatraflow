@@ -48,7 +48,7 @@ export const UPDATES_ENTRIES: readonly UpdateEntry[] = [
     bullets: [
       { kind: 'new', text: 'Creator pages use unique handles under /creators/<handle>, and legacy links redirect to the new page.' },
       { kind: 'new', text: 'Create, rename and copy tracked referral links. Creator Hub shows visits, unique browsers and first-touch signups for 7, 30 or 90 days.' },
-      { kind: 'new', text: 'Trip Check runs five free checks on your device. It can check risks, rain, costs, the heaviest day or a travel buffer, and no trip data reaches a provider.' },
+      { kind: 'new', text: 'Trip Check runs five checks on your device. It can check risks, rain, costs, the heaviest day or a travel buffer, and no trip data reaches a provider.' },
       { kind: 'better', text: 'Trip Overview and public itineraries share one animated elevation chart with a sun in light mode and a moon in dark mode.' },
     ],
   },

@@ -97,7 +97,7 @@ Moved to `CODING_STANDARDS.md`. Read the rule for your area. Full text: docs/age
 
 Supabase (auth and data), Vercel (deploys from `main`), Google Places (opt-in key), OSRM, Open-Meteo, Mappls, and OpenFreeMap (basemap tiles).
 
-The Google Maps proxy uses free providers when Google is unavailable or its quota is reached. Without the proxy, the app uses the free providers.
+The app uses the free providers when the Google Maps proxy is off, fails or reaches its quota.
 
 Supabase DDL can fail read-only, so manage realtime publications in the Dashboard. Probe before you prune data. Full text: docs/agents/AGENTS-FULL.md §5.
 

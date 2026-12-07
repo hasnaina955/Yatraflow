@@ -273,7 +273,7 @@ describe('docs/agents — nothing is written that no agent will open', () => {
 /** Byte ceilings. Lower them when you cut. Never raise one to fit new prose:
  *  the point of the cap is that a new paragraph must displace an old one. */
 const BUDGET = {
-  'AGENTS.md': 9_953,
+  'AGENTS.md': 9_925,
   'CLAUDE.md': 3_098,
 }
 

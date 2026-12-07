@@ -16,6 +16,62 @@ All notable changes to YatraFlow. Format loosely follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.94.0] - 2026-12-04
+
+### Added
+
+- **Campaign visits can be attributed to their first tagged link.** Calculators send tagged visits. Sampled cleanup removes raw visits older than 90 days. New accounts can claim tags from a stored visit.
+
+- **Admin can open account details from the user list.** The account view shows trip memberships, publications, activity and audit records. Admin lists can sort and filter their records.
+
+- **The privacy policy now has its own public page at /privacy.** Visitors can read it signed out, from the site footer, the home page legal line and the sign-up form. The page shows the date of the last update.
+
+- **The calculator hub opens with a three-question quiz that suggests one trip cost calculator.** Answers stay in the open page only. They are not stored, sent or written to the address, and no answer goes to a calculator. The result also names a runner-up calculator (see #1141).
+
+- **Save a route postcard from Share.** A trip owner can preview and save a PNG with artwork and places from the public preview. The PNG export does not publish the trip. (#1013)
+
+- **Signed-out visitors from a calculator see a live trip preview before signup.** The preview reads static town coordinates for Ladakh, Goa, Meghalaya and Rajasthan. Every distance and cost estimate labels its source.
+
+- **Rented motorcycle is now a travel mode.** It uses a 30 km/L mileage default and supports daily bike rent in both trip creation and trip settings.
+
+- **Trip creation supports dateless plans and per-destination drafts.** Travellers can pick dates or choose to decide later, and each destination keeps its own local draft.
+
+- **Save a trip for offline use.** Open the read-only copy from My trips to see the day plans, stop times, and budget estimate. Maps and live updates still need a connection.
+
+- **Google sign-in works on the website through Supabase OAuth, with an upfront 18+ confirmation.** The Android app keeps email login until it has a verified App Link for the Google callback. Email confirmation links still work in any browser.
+
+### Changed
+
+- **Public guides move to readable `/trip/<slug>-<id>` addresses, and trip workspaces move to `/mytrips/<tripId>`.** Old `/i/`, `/pub/`, and `/trip/<uuid>` links redirect to the new addresses.
+
+- **The Goa, Rajasthan and Meghalaya calculator titles now say "Free, No Signup", as the Ladakh title does.** The page title, the link-preview title and the X card title change together. (#1127)
+
+- **Sign-up uses one compact date of birth input.** The age check keeps the same 18+ rule while replacing the three dropdown menus.
+
+- **Calculator hand-offs keep transport, rental, mileage, fuel price and route stops.** Arrivals keep empty dates and prompt for a starting location inline.
+
+- **Calculator previews price the selected local travel.** Goa scooter and car rentals carry their daily rate into trip creation and saved trips, including ₹0. The planner estimates one rental vehicle plus fuel. Auth links keep the validated estimate, and an unknown calculator cannot select another destination's draft.
+
+- **Admin is easier to use on a phone.** The eight sections use a shared layout with readable rows. Analytics can copy the funnel counts with their date ranges.
+
+- **Calendar export includes one timed event per stop.** Stops show travel time. Mapped stops include directions. Events keep the same India trip time when you import the file in another time zone. The file also includes flights and standalone commitments. (#1014)
+
+- **What’s new includes a release archive and early trip planning milestones.**
+
+- **The site footer no longer advertises paid itinerary unlocks.**
+
+### Fixed
+
+- **The calculator trip preview counts rent and fuel for every bike.** The preview uses the bike count and the route distance from the calculator. The preview rounds its totals to the nearest ₹100, as the calculator does.
+
+- **Three profile tests no longer time out at random.** The tests now import the profile lookup rules from a small module, not the whole app.
+
+- **Recorded hotel charges replace the matching stay estimate.** Other stays keep their estimates.
+
+- **Crew balances and repayments agree to the paise.** Small repayments appear in the balance and transfer lists.
+
+- **Shared itineraries show the published planning budget per person.** Explore uses that figure for budget filters and sorting.
+
 ## [0.93.0] - 2026-12-02
 
 ### Added

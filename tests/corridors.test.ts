@@ -59,7 +59,7 @@ describe('#1180 reference pairs: at or above the cited time, never faster', () =
       expect(leg.durationMinutes).toBeLessThan(plainMinutes(a, b, carA))
       // Every allowed mode stays at or above the cited car time: on a
       // corridor each mode rides at the car's speed.
-      for (const mode of ['mixed', 'bus', 'taxi', 'rental']) {
+      for (const mode of ['mixed', 'bus', 'taxi', 'rental'] as const) {
         const A = getAssumptions({ transportMode: mode })
         expect(
           legBetween(a, b, A).durationMinutes,

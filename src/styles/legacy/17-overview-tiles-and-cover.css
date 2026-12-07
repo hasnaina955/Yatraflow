@@ -88,6 +88,17 @@
 .ovw-elev-sun { fill: var(--pw-marigold-500); opacity: .85; }
 .ovw-elev-sky-halo { fill: var(--pw-marigold-500); opacity: .12; }
 .ovw-elev-moon { display: none; fill: var(--pw-ink); }
+
+/* Paid days: a gold fill under the same height curve, so the road stays one
+   continuous stroke and the paid stretch reads as a highlight, not a cut. */
+.ovw-elev-paid-top { stop-color: var(--pw-marigold-500); }
+.ovw-elev-paid-bottom { stop-color: var(--pw-marigold-100); }
+.ovw-elev-paid-area { opacity: .7; }
+
+:root[data-theme='dark'] .ovw-elev-paid-top { stop-color: color-mix(in srgb, var(--pw-marigold-500) 62%, var(--pw-paper)); }
+:root[data-theme='dark'] .ovw-elev-paid-bottom { stop-color: color-mix(in srgb, var(--pw-marigold-500) 22%, var(--pw-paper)); }
+:root[data-theme='dark'] .ovw-elev-paid-area { opacity: .55; }
+
 :root:where([data-theme='dark']) .ovw-elev-sun { display: none; }
 :root:where([data-theme='dark']) .ovw-elev-sky-halo { fill: var(--pw-ink); }
 :root:where([data-theme='dark']) .ovw-elev-moon { display: block; }

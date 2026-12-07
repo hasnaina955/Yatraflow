@@ -59,7 +59,7 @@ describe('#1180 reference pairs: at or above the cited time, never faster', () =
       expect(leg.durationMinutes).toBeLessThan(plainMinutes(a, b, carA))
       // Every allowed mode stays at or above the cited car time: on a
       // corridor each mode rides at the car's speed.
-      for (const mode of ['mixed', 'bus']) {
+      for (const mode of ['mixed', 'bus', 'taxi', 'rental']) {
         const A = getAssumptions({ transportMode: mode })
         expect(
           legBetween(a, b, A).durationMinutes,
@@ -93,6 +93,15 @@ describe('#1180 central Delhi start', () => {
   })
 })
 
+describe('#1180 NCR start through the Delhi end', () => {
+  it('Gurgaon to Agra by car stays at least 200 min', () => {
+    const a: Pt = { lat: 28.4595, lng: 77.0266 }
+    const b: Pt = { lat: 27.1767, lng: 78.0081 }
+    // Matches through the Delhi end radius; real drive is about 3.5-4 h.
+    expect(legBetween(a, b, carA).durationMinutes).toBeGreaterThanOrEqual(200)
+  })
+})
+
 describe('#1180 negatives keep today’s speed', () => {
   const delhi: Pt = { lat: 28.6139, lng: 77.209 }
   const delhiAway: [string, Pt][] = [
@@ -106,6 +115,19 @@ describe('#1180 negatives keep today’s speed', () => {
     it(`Delhi to ${name} is unchanged`, () => {
       expect(corridorMultiplier(delhi, b, 'car')).toBe(1)
       expect(legBetween(delhi, b, carA).durationMinutes).toBe(plainMinutes(delhi, b, carA))
+    })
+  }
+
+  const ncrShort: [string, Pt, Pt][] = [
+    ['Delhi to Noida', { lat: 28.6139, lng: 77.209 }, { lat: 28.5355, lng: 77.391 }],
+    ['Delhi to Ghaziabad', { lat: 28.6139, lng: 77.209 }, { lat: 28.6692, lng: 77.4538 }],
+    ['Delhi to Faridabad', { lat: 28.6139, lng: 77.209 }, { lat: 28.4089, lng: 77.3178 }],
+    ['Ghaziabad to Gurgaon', { lat: 28.6692, lng: 77.4538 }, { lat: 28.4595, lng: 77.0266 }],
+  ]
+  for (const [name, a, b] of ncrShort) {
+    it(`${name} is unchanged`, () => {
+      expect(corridorMultiplier(a, b, 'car')).toBe(1)
+      expect(legBetween(a, b, carA).durationMinutes).toBe(plainMinutes(a, b, carA))
     })
   }
 

@@ -429,6 +429,14 @@ discriminates a migration-gated table in one call — **`200 []` means the table
 
 ### 3.1 What CI actually runs, per destination
 
+**`tests/property-invariants.test.ts` pins rules, not cases.** A seeded
+generator (`mulberry32`, no dependency) searches each invariant over a fixed
+case list, so the run is reproducible. A failure prints the counter example as
+JSON with its seed. The file guards the fee ladder (#997), the payout walk, the
+settlement balances (#548), the clock helpers (#136) and the day optimizer
+(#341). Add a property when a fix states a rule; keep the single case in a unit
+test.
+
 Neither workflow has a `paths` filter, so **docs-only changes still run the full
 gate**. What runs depends on *where* you push, and the two destinations are not
 the same job:
@@ -444,7 +452,14 @@ the same job:
 
 The APK workflow triggers on `push` to `main` and `v*`
 tags — **not on pull requests**. So a PR into `main` costs one `ci.yml` run plus
-Vercel, while the merge itself is what burns an Android build. Verify with
+Vercel, while the merge itself is what burns an Android build.
+
+**`sync-test.yml` closes the release gap in the other direction.** A promotion
+leaves the release assembly and the promotion merge on `main`, not on `test`.
+The workflow merges `main` into `test` on every `v*` tag, once a day, and by
+hand. It stops on a conflict instead of resolving one. A push made with
+`GITHUB_TOKEN` starts no workflow run, so its last step dispatches `ci.yml` on
+`test`; the merged tree therefore carries a Verify check. Verify with
 `gh pr checks <n>` rather than reasoning from the YAML; the check list names the
 workflow that actually fired.
 

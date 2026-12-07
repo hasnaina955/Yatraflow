@@ -14,7 +14,7 @@ import { visibleRoutePlaces } from './publicPlace'
 export { FEATURED_MIN_VIEWS }
 
 export interface PlaceTile { name: string; count: number }
-export interface CreatorTile { id: string; name: string; plans: number; forks: number; isCreator: boolean }
+export interface CreatorTile { id: string; name: string; creatorHandle?: string; plans: number; forks: number; isCreator: boolean }
 export type SavedEmptyKind = 'none' | 'no-saved' | 'no-match' | 'no-catalog-signed-in' | 'no-catalog-signed-out'
 
 /** Plain code-unit order, so two runs always sort the same way. */
@@ -131,6 +131,28 @@ export function placeTiles(pubs: PublishedItinerary[], users: CachedUser[] = [],
 }
 
 /**
+ * Map each visible place key (lowercased) to the co-occurring stops across
+ * live publications that include it, so local spots missing from the static
+ * place manifest inherit their trip's state/region artwork rather than
+ * repeating the neutral fallback scene.
+ */
+export function placeTileContext(pubs: PublishedItinerary[]): ReadonlyMap<string, string[]> {
+  const byKey = new Map<string, Set<string>>()
+  for (const pub of livePubs(pubs)) {
+    const places = visibleRoutePlaces(pub.routeSummary)
+    for (const raw of places) {
+      const key = raw.toLowerCase()
+      const bag = byKey.get(key) ?? new Set<string>()
+      for (const peer of places) bag.add(peer)
+      byKey.set(key, bag)
+    }
+  }
+  const out = new Map<string, string[]>()
+  for (const [key, bag] of byKey) out.set(key, [...bag])
+  return out
+}
+
+/**
  * Creators strip: each creator with a live plan, the number of live plans, and
  * the total forks (copies) across them. A creator missing from `users` is
  * skipped, and so is a disabled account, as in `featuredCreators`. Sorted by
@@ -153,7 +175,14 @@ export function creatorList(pubs: PublishedItinerary[], users: CachedUser[], lim
     // on the private table.
     const isListable = user !== undefined && user.profile.creatorAvailable
     if (!isListable) continue
-    rows.push({ id, name: user.profile.name, plans: tally.plans, forks: tally.forks, isCreator: user.profile.isCreator })
+    rows.push({
+      id,
+      name: user.profile.name,
+      creatorHandle: user.profile.creatorHandle,
+      plans: tally.plans,
+      forks: tally.forks,
+      isCreator: user.profile.isCreator,
+    })
   }
   return rows
     .sort((a, b) => b.forks - a.forks || b.plans - a.plans || compareText(a.name, b.name) || compareText(a.id, b.id))
@@ -225,5 +254,6 @@ export function trendingShelfPicks({ pubs, featured, filtersActive, ready, limit
   limit?: number
 }): PublishedItinerary[] {
   if (!ready || filtersActive) return []
-  return trendingPubs(pubs, limit, featured ? [featured.id] : [])
+  const picks = trendingPubs(pubs, limit, featured ? [featured.id] : [])
+  return picks.length >= 3 ? picks : []
 }

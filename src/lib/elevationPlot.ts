@@ -211,10 +211,11 @@ export function buildRouteHeightPlot(
       plotted.push(next)
     }
     if (plotted.length === 0) return []
-    // The first run starts on the plot's left edge and the last run ends on its
-    // right edge, so the area and the line reach both edges exactly.
-    if (runIndex === 0 && plotted[0].x > edgeLeft) plotted.unshift({ x: edgeLeft, y: plotted[0].y })
-    if (runIndex === anchors.length - 1) {
+    // Fill to an edge only if that endpoint has a reading.
+    if (runIndex === 0 && points[0]?.elevationM != null && plotted[0].x > edgeLeft) {
+      plotted.unshift({ x: edgeLeft, y: plotted[0].y })
+    }
+    if (runIndex === anchors.length - 1 && points[points.length - 1]?.elevationM != null) {
       const tail = plotted[plotted.length - 1]
       if (tail.x < edgeRight) plotted.push({ x: edgeRight, y: tail.y })
     }
@@ -401,35 +402,6 @@ function routeHeightAt(points: ReadonlyArray<{ x: number; y: number }>, x: numbe
     return from.y + ((to.y - from.y) * (x - from.x)) / (to.x - from.x)
   }
   return last.y
-}
-
-/** A box over the plot, in plot units. */
-export interface PlotBox {
-  left: number
-  top: number
-  right: number
-  bottom: number
-}
-
-/**
- * True when no stroke in `runs` passes through `box`. The stroke is read every
- * 4 plot units along the box's x range, from the same anchors the label
- * placement uses. A stroke above the box counts as a hit too: the box then sits
- * in the land fill.
- */
-export function strokeClearOfBox(
-  runs: ReadonlyArray<{ points: ReadonlyArray<{ x: number; y: number }> }>,
-  box: PlotBox,
-): boolean {
-  for (const run of runs) {
-    const points = [...run.points].sort((a, b) => a.x - b.x)
-    if (points.length === 0) continue
-    if (points[points.length - 1].x < box.left || points[0].x > box.right) continue
-    for (let x = box.left; x < box.right + 4; x += 4) {
-      if (routeHeightAt(points, Math.min(x, box.right)) <= box.bottom) return false
-    }
-  }
-  return true
 }
 
 /** Two labels closer than this, in plot units, read as one. */

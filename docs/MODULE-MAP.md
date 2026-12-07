@@ -3,9 +3,6 @@
 Read this before grepping a large file. The four biggest modules cost hours
 when entered blind; this map names what each owns and who calls into it.
 
-Sizes as of 2026-10-04 (`wc -l`): `store.ts` 4255, `MapTab.tsx` 1951,
-`engine.ts` 1638, `TripMap.tsx` 1589, `daySlots.ts` 959.
-
 ## `src/store/store.ts` — the data layer
 
 Owns the trip cache, hydration, persistence, and every mutation. Start here

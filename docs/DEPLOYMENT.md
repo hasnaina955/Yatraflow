@@ -20,7 +20,7 @@ The app lives at **https://www.yatraflow.in**, connected to `hasnaina955/Yatrafl
   - `VITE_CREATE_FUNNEL` — the create-flow funnel switch, and **the one that shipped dark** (#427). A comma-separated phase list, not a boolean; the value that lights up the whole v0.65.0 arc is
     `templates,budget,readiness,drafts,crew,moment,iq,guided`.
     **Leaving it unset is a valid state, and in production it is a silent one**: unset in a production build means *dark* (the app renders, `/new` loads, every funnel phase is simply missing), while unset in a dev build means *everything on*. That asymmetry exists so `test` can dark-run a phase before `main` sees it, so do not "fix" a dark production build by changing the default — set the variable. `tests/deploy-flags.test.ts` keeps this list, the `createFunnelOn()` call sites and `FUNNEL_PHASES` in `vite.config.ts` identical, because a typo here silently darkens one phase while the other six light up. `vite.config.ts` warns (never aborts) when a **production** build has this empty or names a phase the code does not gate.
-  - `VITE_AI_COMPANION` — the AI companion switch (#236). Set `VITE_AI_COMPANION=on`. The parser takes the exact value `on` and nothing else, so `ON`, `true`, `1` and a blank value all leave the drawer unmounted. Production carries it now that the companion is released. Unset stays a safe state rather than a broken one: the app simply shows no drawer and no Profile card for it. Keep the same value on Preview, so a preview matches production.
+  - `VITE_AI_COMPANION` — the Trip Check switch (#236). Set `VITE_AI_COMPANION=on`. The parser takes the exact value `on` and nothing else, so `ON`, `true`, `1` and a blank value all leave both surfaces unmounted. Production sets it on; this mounts the Trip Check drawer and the Profile → Advanced AI provider settings. Trip Check itself is free and runs on the device. Unset stays a safe state rather than a broken one: the app shows no drawer and no AI provider settings. Keep the same value on Preview, so a preview matches production.
   Vite **inlines these at build time**, so changing them never affects an existing deployment — you must **Redeploy** (Vercel → Deployments → ⋯ → Redeploy) for a preview to pick them up. Since 2026-08-31 `vite.config.ts` aborts a Vercel build outright when either Supabase variable is missing, so a mis-scoped environment fails loudly instead of shipping an app whose login is broken.
 - Build settings (auto-detected Vite preset):
   - Build command: `npm run build`
@@ -122,14 +122,24 @@ All client config is read from `VITE_`-prefixed variables (see `.env.example`). 
 | `VITE_SUPABASE_URL` | ✅ | Your Supabase project URL. |
 | `VITE_SUPABASE_ANON_KEY` | ✅ | Supabase **anon** key (public by design). Never put the `service_role` key in a `VITE_` var. |
 | `VITE_MAPPLS_KEY` | optional | Mappls REST key — powers India-best place autocomplete when set; falls back to the free stack when absent. |
-| `VITE_GOOGLE_MAPS_API_KEY` | optional | Google Places key — with it, the suggestion pipeline is Google-only (honest quota/failure notes, never a silent fallback; night-halt towns still ask OSM); the place search box degrades Google → free. Quota-guarded per SKU. |
-| `VITE_AI_COMPANION` | optional | `=on` mounts the AI companion drawer, its floating button and its two Profile cards (endpoint and Jev). Without it the app is unchanged. The value is exact: `on` only. |
+| `VITE_GOOGLE_MAPS_PROXY` | optional | Set to `on` for the quota-guarded web proxy. See the setup below. |
+| `VITE_AI_COMPANION` | optional | `=on` mounts the Trip Check drawer and the Profile → Advanced AI provider settings (endpoint and Jev). Without it neither appears. The value is exact: lowercase `on` only. |
 | `VITE_APK_UPDATE_FEED_URL` | optional | The APK update manifest URL. Keep it empty until a real feed exists. See `docs/APK-UPDATE-FEED.md`. |
 | `VITE_APK_UPDATE_HOSTS` | optional | The approved manifest and download hosts, comma separated. An empty list approves nothing. |
 
 The Android APK is built by `.github/workflows/yatraflow-apk.yml`, so a Vercel variable never reaches it. That workflow reads `VITE_APK_UPDATE_FEED_URL` and `VITE_APK_UPDATE_HOSTS` from **repository variables** (Settings → Secrets and variables → Actions → Variables). Both stay empty until the feed passes approval.
 
-The Google key is **optional** and the app fully works without it (free stack only). See the provider facade in `src/lib/geocode.ts`.
+### Set up the Google Maps proxy
+
+1. Review the [India pricing](https://developers.google.com/maps/billing-and-pricing/pricing-india) and [billing report](https://console.cloud.google.com/billing). Confirm India rates and the usage already billed this month. Account for requests from other keys and projects on this billing account.
+2. Apply `supabase/migrations/20261207_google_maps_free_tier.sql` in staging first. Its monthly caps are 56,000 each for Autocomplete and Place Details Essentials. The caps are 28,000 each for Text Search Pro and Nearby Search Pro, and 56,000 for Routes. The counters reset at midnight Pacific time, as Google does.
+3. Seed the current month's usage for each new SKU before enabling the proxy mid-month. Leave a buffer for delayed usage reports. Start with a lower cap if the real usage is unknown. Use a daily Google Cloud quota as a second limit where available.
+4. Set `GOOGLE_MAPS_SERVER_KEY`, `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` on the server. Restrict the Google key to Places API (New) and Routes API. Never put it in a `VITE_` variable.
+5. Set `VITE_GOOGLE_MAPS_PROXY=on` in the web build. Check a signed-in search and drive route. Check that failed reservations use the other providers without a Google call.
+6. At cutover, retire the old browser key in Google Cloud. Remove `VITE_GOOGLE_MAPS_API_KEY` from Vercel. Old app builds and other integrations can still use that key until it is retired.
+
+The app reserves quota before a request goes to Google. Failed calls keep their reservation because Google may have accepted them. Text Search does not request hours, ratings, photos or routing summaries. The app calculates positions along the road from the existing route. Google photo requests are off in web builds. Signed-out users and native builds use the non-Google providers. Google Maps links still work.
+
 
 ## Release checklist
 

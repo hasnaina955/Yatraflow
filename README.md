@@ -99,6 +99,17 @@ _Recent release highlights, newest first. See [CHANGELOG.md](CHANGELOG.md) for t
 
 Pending notes live in [change fragments](changelog.d/README.md). The release owner assembles them into the public record.
 
+## The v0.95.0 release
+
+The repository is at v0.95.0. See the [release record](CHANGELOG.md) for its full scope.
+
+- **Creator pages use unique handles under `/creators/<handle>`, with permanent redirects from legacy links.** Published itineraries keep an immutable slug when titles change.
+- **Creators can create, rename and copy tracked referral links.** Creator Hub shows visits, unique browsers and first-touch signups for 7, 30 or 90 days.
+- **Admin Analytics shows campaign attribution by campaign group.** Admins can choose a window of 7, 30 or 90 days.
+- **Trip Check runs five free checks on the traveller's device.** It can check risks, rain, costs, the heaviest day or a travel buffer. No trip data reaches a provider.
+- **Public creator profiles load an Instagram post inline only on request.**
+- **Trip Overview and public itineraries share one animated elevation chart.** It shows a sun in light mode and a moon in dark mode.
+
 ## The v0.94.0 release
 
 The repository is at v0.94.0. See the [release record](CHANGELOG.md) for its full scope.
@@ -258,7 +269,7 @@ OSRM, Open-Meteo, Wikipedia, and Overpass run without app keys. Provider terms a
 | Weather | [Open-Meteo](https://open-meteo.com) | Attribution: CC BY 4.0 |
 | Geocoding and POIs | Open-Meteo, Wikipedia geosearch, [Overpass (OSM)](https://overpass-api.de) | Provider terms apply |
 | Place autocomplete | [Mappls](https://about.mappls.com/api/) when `VITE_MAPPLS_KEY` is set | Key required |
-| Places and Routes | [Google Maps Platform](https://mapsplatform.google.com) when `VITE_GOOGLE_MAPS_API_KEY` is set | Billing and provider terms apply. With a key, suggestions use Google only, except night-halt town anchors. |
+| Places and Routes | Google Maps Platform through the optional web proxy | Fixed search fields and shared monthly caps. Other providers serve fallback requests. |
 
 MapLibre renders the required OSM/OpenMapTiles credit in every map corner.
 

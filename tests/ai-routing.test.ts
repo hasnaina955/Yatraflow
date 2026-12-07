@@ -14,24 +14,26 @@ const trip = {
 } as unknown as Trip
 
 describe('answerQuestion rain routing', () => {
+  // #1156: a stopless trip now gets the honest rain reply. It still names the
+  // rain plan, so the assertions keep proving the route.
   it('routes "if it rains" (the quick prompt) to the rain plan', () => {
     const reply = answerQuestion(trip, 'Give us three options if it rains')
-    expect(reply.text).toContain('Three rain options')
+    expect(reply.text).toContain('rain options')
   })
 
   it('routes "raining" to the rain plan', () => {
     const reply = answerQuestion(trip, 'It is raining in Munnar, what should we do?')
-    expect(reply.text).toContain('Three rain options')
+    expect(reply.text).toContain('rain options')
   })
 
   it('routes "rainy day backup" to the rain plan', () => {
     const reply = answerQuestion(trip, 'Give me a rainy day backup plan')
-    expect(reply.text).toContain('Three rain options')
+    expect(reply.text).toContain('rain options')
   })
 
   it('does not mis-route "train" questions to the rain plan', () => {
     const reply = answerQuestion(trip, 'Should we take the train from Munnar to Thekkady?')
-    expect(reply.text).not.toContain('Three rain options')
+    expect(reply.text).not.toContain('rain options')
   })
 })
 

@@ -9,7 +9,7 @@ const contracts = read('supabase/tests/creator_claims_contract.test.sql')
 
 describe('Creator claim database contract', () => {
   it('keeps the migration and schema bootstrap aligned', () => {
-    expect(schema.endsWith(migration)).toBe(true)
+    expect(schema).toContain(migration.trim())
   })
 
   it('runs the contract on a local SQL database', async () => {
@@ -42,6 +42,7 @@ describe('Creator claim database contract', () => {
       `)
       await db.exec(schema)
       await db.exec(migration)
+      await db.exec(read('supabase/migrations/20261206c_grant_only_creator_mode.sql'))
       await db.exec(contracts)
     } finally {
       await db.close()

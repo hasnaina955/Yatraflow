@@ -367,8 +367,8 @@ describe('every surface stamps its own route in', () => {
   })
 
   it('the two Copy-link buttons mint a copy link (display and copy are one string)', () => {
-    expect(publicPage).toContain("withShareRef(currentPublicShareUrl(pub.id, null, pub.title), 'copy')")
-    expect(shareTab).toContain("withShareRef(currentPublicShareUrl(pub.id, null, pub.title), 'copy')")
+    expect(publicPage).toContain("withShareRef(currentPublicShareUrl(pub.id, null, pub.title, pub.slug), 'copy')")
+    expect(shareTab).toContain("withShareRef(currentPublicShareUrl(pub.id, null, pub.title, pub.slug), 'copy')")
   })
 
   it("the buyer’s card says ref=buyer on every transport", () => {

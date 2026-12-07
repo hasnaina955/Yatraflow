@@ -3,6 +3,7 @@
 // creator's public page. The panel is not drawn when no creator has a plan.
 import { useId } from 'react'
 import { Sparkles } from 'lucide-react'
+import { creatorPath } from '../../lib/creatorHandle'
 import type { CachedUser } from '../../data/types'
 import { appLink } from '../../lib/appLink'
 import type { CreatorTile } from '../../lib/explorePage'
@@ -17,7 +18,7 @@ export function CreatorsPanel({ rows, users }: { rows: CreatorTile[]; users: Cac
       <ul className="ex-creators">
         {rows.map((row, index) => (
           <li key={row.id}>
-            <a className="ex-creator" {...appLink(`/creator/${row.id}`)}>
+            <a className="ex-creator" {...appLink(creatorPath(row.id, row.creatorHandle))}>
               <span className="ex-creator-rank" aria-hidden="true">{index + 1}</span>
               <Avatar user={users.find(user => user.id === row.id)} />
               <span className="ex-creator-text">

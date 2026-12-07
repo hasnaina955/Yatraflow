@@ -136,8 +136,8 @@ describe('instant saves: a refused write is said, and the chip reverts', () => {
     expect(src).toMatch(/async function toggleStyle\(s: TravelStyle\) \{[\s\S]*?if \(!r\.ok\) toast\(r\.error \?\? PROFILE_NOT_SAVED, 'err'\)/)
   })
 
-  it('says "Creator mode enabled" only after the server accepts the write', () => {
-    expect(src).toMatch(/if \(r\.ok\) toast\('Creator mode enabled/)
-    expect(src).toMatch(/else toast\(r\.error \?\? PROFILE_NOT_SAVED, 'err'\)/)
+  it('shows the invite status without a creator self-grant', () => {
+    expect(src).toContain('Creator mode is granted by invite.')
+    expect(src).not.toMatch(/updateProfile\(\{\s*isCreator:/)
   })
 })

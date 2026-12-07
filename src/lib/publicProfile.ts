@@ -4,6 +4,7 @@
 // fallback card.
 import type { CachedUser, PublicUser, PublicUserProfile } from '../data/types'
 import { planningNotes } from './creatorFacts'
+import { normalizeCreatorHandle } from './creatorHandle'
 
 /** The reviewed nested social-links allowlist, rebuilt from an untrusted value.
  *  Only `youtube` and `instagram` survive, and only as non-empty strings. This is
@@ -34,6 +35,7 @@ export function toPublicUser(user: CachedUser): PublicUser {
       avatarUrl: user.profile.avatarUrl,
       isCreator: user.profile.isCreator,
       creatorBio: user.profile.creatorBio,
+      creatorHandle: normalizeCreatorHandle(user.profile.creatorHandle) ?? undefined,
       socialLinks: reviewedSocialLinks(user.profile.socialLinks),
       creatorAvailable: user.profile.creatorAvailable,
       featuredPubId: user.profile.featuredPubId,

@@ -6,7 +6,7 @@ import { scrollBehavior } from '../../lib/motion'
 import { InlineIcon } from '../../components/icons'
 import { CalendarDays, ChevronRight, Download, Link2, Lock } from 'lucide-react'
 import type { Trip, PublishedItinerary } from '../../data/types'
-import { useDb, userById, setMemberRole, removeMember, restoreMember, readMemberAccess, publishItinerary, readSellerApproved, unpublishItinerary, ensureInviteCode, rereadPublicSlices, setInviteRole, resetInviteLink, type InviteLinkOutcome } from '../../store/store'
+import { useDb, currentUser, userById, setMemberRole, removeMember, restoreMember, readMemberAccess, publishItinerary, readSellerApproved, unpublishItinerary, ensureInviteCode, rereadPublicSlices, setInviteRole, resetInviteLink, type InviteLinkOutcome } from '../../store/store'
 import type { AccessMember, MemberAccessState } from '../../lib/memberAccess'
 import { encodeTripSnapshot, snapshotUrl, downloadTripJson } from '../../lib/snapshot'
 import { ImportTripButton } from '../../components/ImportTripButton'
@@ -29,7 +29,7 @@ import { takePublishDraft } from '../../lib/publishDraft'
 import { publishFormKey, publishFormMount } from '../../lib/publishFormKey'
 import { appLink } from '../../lib/appLink'
 import { Mascot } from '../../components/mascot/Mascot'
-import { pubArtId } from '../../lib/pubDayArt'
+import { pubArtId, pickPublishCoverPlaces } from '../../lib/pubDayArt'
 import { artCoverOrigin, artCoverUrl } from '../../lib/artCover'
 import { sliceState, rowsView, type ReadState, type RowsView } from '../../lib/readState'
 import type { PublicationDraft } from '../../lib/itinerarySpec'
@@ -151,7 +151,7 @@ const DEFAULT_WARNINGS = ['All costs are estimates based on typical prices. Veri
  *  now chooses which days are the free preview, whether the itinerary is
  *  premium at all (empty/₹0 price = entirely free), and the reader-facing
  *  copy — pre-filled from the live publication when updating. */
-function PublicationForm({ trip, pub, draft, live = true, isOwner, creatorId, onDone, onWriting, saveErr, setSaveErr, publishRead, legCorrections, hiddenCard }: {
+function PublicationForm({ trip: rawTrip, pub, draft, live = true, isOwner, creatorId, isCreator, onDone, onWriting, saveErr, setSaveErr, publishRead, legCorrections, hiddenCard }: {
   legCorrections?: Record<string, LegEstimate>
   trip: Trip
   pub: PublishedItinerary | undefined
@@ -166,6 +166,7 @@ function PublicationForm({ trip, pub, draft, live = true, isOwner, creatorId, on
   live?: boolean
   isOwner: boolean
   creatorId: string
+  isCreator: boolean
   onDone: (published: boolean) => void
   /** Reports the start and the end of each write. The parent holds the form's
    *  key still while a write is in flight, so a write never remounts the form
@@ -180,17 +181,39 @@ function PublicationForm({ trip, pub, draft, live = true, isOwner, creatorId, on
   /** The hidden-from-public card. It sits just above Publish, where the owner reads it last. */
   hiddenCard?: ReactNode
 }) {
+  // A gallery import (draft) or existing publication row can hold the cover
+  // when rawTrip.coverImageUrl is unset. Keeping pub?.coverImageUrl after the
+  // draft clears stops an update from falling back to generated artwork.
+  const fallbackCover = draft?.coverImageUrl?.trim() || pub?.coverImageUrl?.trim()
+  const trip = fallbackCover && !rawTrip.coverImageUrl?.trim()
+    ? { ...rawTrip, coverImageUrl: fallbackCover }
+    : rawTrip
   const defaultTagline = `${trip.days.length}-day ${trip.travelStyle} trip through ${trip.destinations.join(', ')}.`
+  const stringList = (v: unknown): string[] => (
+    Array.isArray(v)
+      ? v.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).map(x => x.trim())
+      : []
+  )
+  const draftTips = stringList(draft?.travelTips)
+  const pubTips = stringList(pub?.travelTips)
   // The draft wins over a live row: it is the freshest intent the creator
   // was just offered. Every field falls back to the row, then the default.
-  const [free, setFree] = useState<Set<number>>(() => new Set(draft?.freeDayIndexes ?? pub?.freeDayIndexes ?? [0]))
+  const [free, setFree] = useState<Set<number>>(() => new Set(
+    Array.isArray(draft?.freeDayIndexes)
+      ? draft.freeDayIndexes
+      : Array.isArray(pub?.freeDayIndexes)
+        ? pub.freeDayIndexes
+        : [0],
+  ))
   const [price, setPrice] = useState(() => {
     const priced = draft?.premiumPriceInr ?? pub?.premiumPriceInr
     return priced != null ? String(priced) : ''
   })
   const [tagline, setTagline] = useState(draft?.tagline ?? pub?.tagline ?? defaultTagline)
   const [bestSeason, setBestSeason] = useState(draft?.bestSeason ?? pub?.bestSeason ?? '')
-  const [tips, setTips] = useState(() => (draft?.travelTips ?? pub?.travelTips ?? DEFAULT_TRAVEL_TIPS).join('\n'))
+  const [tips, setTips] = useState(() => (
+    draftTips.length ? draftTips : pubTips.length ? pubTips : DEFAULT_TRAVEL_TIPS
+  ).join('\n'))
   const [cta, setCta] = useState(draft?.subscriberCta ?? pub?.subscriberCta ?? '')
   // #1095: only an approved seller can set a price. The server decides, and this
   // form asks once. Loading, failed and closed are three different messages.
@@ -202,7 +225,7 @@ function PublicationForm({ trip, pub, draft, live = true, isOwner, creatorId, on
     })
     return () => { current = false }
   }, [])
-  const canPrice = sellerState === 'approved'
+  const canPrice = isCreator && sellerState === 'approved'
   // #1012 R2: Free or Premium is a choice of its own. A saved price above zero opens on Premium.
   const [premium, setPremium] = useState(() => Number(price) > 0)
   // The reader-facing copy sits behind "More details". It opens when any of it differs from the default.
@@ -248,7 +271,7 @@ function PublicationForm({ trip, pub, draft, live = true, isOwner, creatorId, on
   // The publication's cover defaults to the generated scene that fits the
   // plan, so a creator never ships a Wikipedia photo the app picked on its own.
   // The picker can replace this choice with an upload or a pasted URL.
-  const planPlaces = [trip.startLocation, ...trip.destinations]
+  const planPlaces = pickPublishCoverPlaces(trip.startLocation, trip.destinations, `${trip.id}:cover`)
   const defaultArtId = pubArtId({ seed: `${trip.id}:cover`, slotPlaces: [], planPlaces })
   const defaultArtUrl = defaultArtId ? artCoverUrl(defaultArtId, artCoverOrigin()) : null
   const defaultArt = defaultArtId && defaultArtUrl ? { id: defaultArtId, url: defaultArtUrl } : null
@@ -372,6 +395,8 @@ function PublicationForm({ trip, pub, draft, live = true, isOwner, creatorId, on
     setBusy(true)
     onWriting(true)
     try {
+      const draftWarnings = stringList(draft?.warningsAndAssumptions)
+      const pubWarnings = stringList(pub?.warningsAndAssumptions)
       // AWAITED (#388). The old call was fire-and-forget, so `onDone` — and
       // with it the "Published to Explore" toast — fired while the write was
       // still in flight; a later failure then rolled back under a success
@@ -397,7 +422,14 @@ function PublicationForm({ trip, pub, draft, live = true, isOwner, creatorId, on
         travelStyle: trip.travelStyle,
         bestSeason: bestSeason.trim() || undefined,
         travelTips: tips.split('\n').map(s => s.trim()).filter(Boolean),
-        warningsAndAssumptions: DEFAULT_WARNINGS,
+        // The draft is the imported file's own copy, the row is the last saved
+        // one, and the default is the fallback. Submitting used to discard both
+        // and replace the creator's warnings with the default line.
+        warningsAndAssumptions: draftWarnings.length
+          ? draftWarnings
+          : pubWarnings.length
+            ? pubWarnings
+            : DEFAULT_WARNINGS,
         freeDayIndexes: entirelyFree ? allIndexes : [...free],
         premiumPriceInr: entirelyFree ? undefined : priceNum,
         subscriberCta: cta.trim() || undefined,
@@ -476,7 +508,7 @@ function PublicationForm({ trip, pub, draft, live = true, isOwner, creatorId, on
       {/* Free or Premium. The control is two pressed buttons, so its glider moves
           between them. Premium opens the price field, and Free clears the price. */}
       <div className="ts-subhead"><b>Access</b></div>
-      {!canPrice && (
+      {isCreator && !canPrice && (
         <p className="hint-text ts-note" role="status" aria-live="polite">
           {sellerState === 'reading'
             ? 'Checking whether selling is open…'
@@ -667,7 +699,7 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
   const mount = publishFormMount({ read: publishRead, formKey, shownKey })
   if (mount.shownKey !== shownKey) setShownKey(mount.shownKey)
   // #230 — the copy button's link names the button it left through (`ref=copy`).
-  const pubLink = pubLive && pub ? withShareRef(currentPublicShareUrl(pub.id, null, pub.title), 'copy') : ''
+  const pubLink = pubLive && pub ? withShareRef(currentPublicShareUrl(pub.id, null, pub.title, pub.slug), 'copy') : ''
   const isOwner = (trip.members ?? []).some(m => m.userId === me.id && m.role === 'owner')
   // One read consumes the stash (#368): the import's offer lands here or
   // nowhere. Reviewing and publishing stay in the creator's hands.
@@ -1018,7 +1050,7 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
           {pub && (pubLive ? (
             <div className="row-between shr-publication-status">
               <span className="small muted">Live on Explore · {pub.views} views · {pub.copies} forks</span>
-              <button className="btn btn-outline btn-sm" onClick={() => onNavigate(guidePath(pub.id, pub.title))}>View public page</button>
+              <button className="btn btn-outline btn-sm" onClick={() => onNavigate(guidePath(pub.id, pub.title, pub.slug))}>View public page</button>
             </div>
           ) : (
             // No "View public page" button and no copyable link here: nothing is
@@ -1040,7 +1072,7 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
               when the publication changes (#704). The hidden card sits inside the
               form, just above Publish. Until then it shows on its own. */}
           {mount.mounted ? (
-            <PublicationForm key={formKey} legCorrections={legCorrections} trip={trip} pub={pub} draft={draft} live={pubLive} isOwner={isOwner} creatorId={me.id}
+            <PublicationForm key={formKey} legCorrections={legCorrections} trip={trip} pub={pub} draft={draft} live={pubLive} isOwner={isOwner} creatorId={me.id} isCreator={currentUser(db)?.profile.isCreator === true}
               hiddenCard={hiddenCard}
               publishRead={publishRead}
               onDone={wasPublished => {

@@ -75,15 +75,15 @@ describe('Google photo references on a scan', () => {
     expect(hit.photos).toBeUndefined()
   })
 
-  it('asks for photo fields in the scan and never requests an image', async () => {
+  it('does not ask for photo fields or images during a scan', async () => {
     vi.stubEnv('VITE_GOOGLE_MAPS_API_KEY', 'test-key')
     stubGoogle([photo(1)])
     await scan()
-    expect(NEARBY_FIELD_MASK).toContain('places.photos')
+    expect(NEARBY_FIELD_MASK).not.toContain('places.photos')
     expect(calls.length).toBeGreaterThan(0)
     expect(calls.every(c => c.url.includes(':searchText'))).toBe(true)
     expect(calls.some(c => c.url.includes('/media'))).toBe(false)
-    expect(calls.every(c => c.mask?.includes('places.photos'))).toBe(true)
+    expect(calls.some(c => c.mask?.includes('places.photos'))).toBe(false)
   })
 })
 

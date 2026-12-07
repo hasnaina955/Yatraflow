@@ -21,7 +21,7 @@
         },
         {
           "key": "Content-Security-Policy-Report-Only",
-          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com https://tiles.openfreemap.org; img-src 'self' data: blob: https://*.wikimedia.org https://*.supabase.co https://tiles.openfreemap.org https://i.ytimg.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://places.googleapis.com https://routes.googleapis.com https://router.project-osrm.org https://api.open-meteo.com https://geocoding-api.open-meteo.com https://nominatim.openstreetmap.org https://photon.komoot.io https://overpass-api.de https://*.wikipedia.org https://*.wikimedia.org https://tiles.openfreemap.org https://openfreemap.org https://s3.amazonaws.com https://api.razorpay.com https://checkout.razorpay.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com https://tiles.openfreemap.org; img-src 'self' data: blob: https://*.wikimedia.org https://*.supabase.co https://tiles.openfreemap.org https://i.ytimg.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://places.googleapis.com https://routes.googleapis.com https://router.project-osrm.org https://api.open-meteo.com https://geocoding-api.open-meteo.com https://nominatim.openstreetmap.org https://photon.komoot.io https://overpass-api.de https://*.wikipedia.org https://*.wikimedia.org https://tiles.openfreemap.org https://openfreemap.org https://s3.amazonaws.com https://api.razorpay.com https://checkout.razorpay.com; worker-src 'self' blob:; child-src blob:; frame-src blob: https://www.instagram.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
         }
       ]
     },
@@ -306,6 +306,30 @@
       "destination": "/creators/index.html"
     },
     {
+      "source": "/creator/:id",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(facebookexternalhit|facebookcatalog|meta-externalagent|meta-externalfetcher|WhatsApp|Twitterbot|LinkedInBot|Slackbot|Slack-ImgProxy|Discordbot|TelegramBot|SkypeUriPreview|Applebot|Pinterestbot|Pinterest/0\\.|redditbot|Embedly|Googlebot|bingbot|Google-InspectionTool|DuckDuckBot|Baiduspider|YandexBot|Slurp|GPTBot|OAI-SearchBot|ChatGPT-User|PerplexityBot|ClaudeBot).*"
+        }
+      ],
+      "destination": "/api/share?_r=c&id=:id&via=creator",
+      "transforms": [{ "type": "request.path", "op": "set", "args": "/api/_dispatch/share/c" }]
+    },
+    {
+      "source": "/creators/:handle",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(facebookexternalhit|facebookcatalog|meta-externalagent|meta-externalfetcher|WhatsApp|Twitterbot|LinkedInBot|Slackbot|Slack-ImgProxy|Discordbot|TelegramBot|SkypeUriPreview|Applebot|Pinterestbot|Pinterest/0\\.|redditbot|Embedly|Googlebot|bingbot|Google-InspectionTool|DuckDuckBot|Baiduspider|YandexBot|Slurp|GPTBot|OAI-SearchBot|ChatGPT-User|PerplexityBot|ClaudeBot).*"
+        }
+      ],
+      "destination": "/api/share?_r=c&handle=:handle&via=creators",
+      "transforms": [{ "type": "request.path", "op": "set", "args": "/api/_dispatch/share/c" }]
+    },
+    {
       "source": "/join/:code",
       "has": [
         {
@@ -330,7 +354,7 @@
       "transforms": [{ "type": "request.path", "op": "set", "args": "/api/_dispatch/creator-claim/og" }]
     },
     {
-      "source": "/((?!api/|i/|c/|sitemap.xml|calculators/|og/|trip-cost-calculators/|goa-trip-cost-calculator/|rajasthan-trip-cost-calculator/|meghalaya-trip-cost-calculator/|ladakh-trip-cost-calculator/|sw.js|manifest.webmanifest|robots.txt)(?:trips|new|creator-hub|profile|purchases|auth|admin|dmca|claim|(?:created|pub|trip|creator|share|join|invite)/[^/]+|mytrips/[^/]+(?:/(?:overview|board|map|timeline|group|budget|share|settings|suggestions|decisions))?)/?)",
+      "source": "/((?!api/|i/|c/|sitemap.xml|calculators/|og/|trip-cost-calculators/|goa-trip-cost-calculator/|rajasthan-trip-cost-calculator/|meghalaya-trip-cost-calculator/|ladakh-trip-cost-calculator/|sw.js|manifest.webmanifest|robots.txt)(?:trips|new|creator-hub|profile|purchases|auth|admin|dmca|claim|(?:created|pub|trip|creator|creators|share|join|invite)/[^/]+|mytrips/[^/]+(?:/(?:overview|board|map|timeline|group|budget|share|settings|suggestions|decisions))?)/?)",
       "destination": "/app.html"
     }
   ]

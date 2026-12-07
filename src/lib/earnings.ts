@@ -94,12 +94,24 @@ export function netOfFeeInr(grossInr: number): number {
  * parts sum to the ladder applied to their total. Callers own the order:
  * actual sales are passed oldest first (that is when they were charged);
  * the projection passes its rows in display order and says so on screen.
+ *
+ * The fee is rounded on the RUNNING gross, and each slice is charged the change
+ * in that rounded total, so the parts always add up to the ladder on their sum.
+ * Non-finite and non-positive amounts add no gross and charge no fee.
  */
 export function attributeFeesInr(amounts: number[]): number[] {
-  let cursor = 0
+  let runningGross = 0
+  let prevTotalFee = 0
   return amounts.map(amount => {
-    const fee = Math.round(feeForSliceInr(cursor, cursor + amount))
-    cursor += amount
+    // A missing amount is not a sale, and a sale cannot un-earn money.
+    // Skip both rather than shift the gross the later slices are charged on.
+    if (Number.isFinite(amount) && amount > 0) runningGross += amount
+    // Round the CUMULATIVE fee once and charge only the change. The old code
+    // rounded each slice on its own, so ten ₹10 sales charged ₹20 instead of
+    // the ladder's ₹15 on ₹100 (#997). The differences add to the rounded total.
+    const nextTotalFee = Math.round(feeForSliceInr(0, runningGross))
+    const fee = nextTotalFee - prevTotalFee
+    prevTotalFee = nextTotalFee
     return fee
   })
 }

@@ -16,6 +16,78 @@ All notable changes to YatraFlow. Format loosely follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.95.0] - 2026-12-07
+
+### Added
+
+- **Admin accounts can open Master admin from Profile.**
+
+- **Admin Analytics shows campaign attribution by campaign group.** The report lists visits, unique browsers and first-touch signups. Referral campaigns show the creator name and link label. Manual campaign tags stay readable. Admins can choose a window of 7, 30 or 90 days.
+
+- **Creator pages use unique handles under `/creators/<handle>` with permanent redirects from legacy links.** Only creator profiles receive a handle. Creators can set a handle in Creator Hub. Published itineraries keep an immutable slug when titles change.
+
+- **Creators can track visits and signups for their own links in the Creator Hub.** Referral analytics shows the saved link count, visits and first-touch signups for 7, 30 or 90 days. A ranked view compares links by signups, and a performance table lists visits, unique browsers and signups. The first tracked link in a browser gets the signup credit.
+
+- **Creators can create and copy tracked referral links from the analytics tab.** Each link has a label, a fixed YatraFlow destination, a source and a placement. Creators can rename labels without changing the link's tracking history.
+
+- **Shared links keep one fixed campaign id per saved link.** The client builds each address from the canonical public origin. It adds utm_source, utm_medium, utm_campaign and utm_content. It never adds a redirect address or a paid handle. A bad RPC answer fails visibly with Retry.
+
+- **Trip Check runs five free checks on the traveller's device.** Check risks, rain, and costs. You can also lighten the heaviest day or check a train or flight buffer. No trip data reaches a provider. One answer shows at a time. On phones the entry is Add → Trip Check. A trip with no stops and a check that fails get distinct messages.
+
+- **Public creator profiles load an Instagram post inline only on request, keeping direct post and route links.** The preview has rounded corners and a pill-shaped toggle.
+
+### Changed
+
+- **Deleted accounts keep their purchase order records.** The buyer link becomes null. The amount, status, gateway ids and dates stay for tax and refund records. A claim for an order with no buyer is refused. The privacy policy now says order records stay in unlinked form. (#1143)
+
+- **Trip Overview and public itineraries share one animated elevation chart.** A sun and its halo appear in light mode. A moon and its halo appear in dark mode. The Overview keeps the stop list and map link without the route sketch.
+
+- **Agent-facing text now fails the build when it rots.** `tests/agent-text.test.ts` checks seven contracts on the instructions an agent reads first. Every `AGENTS.md` §2 rule has an enforcement row. Every row names a gate that can reach `verify`, CI or `tests/`, or says a human decides. Every command and path the docs name exists. Every `docs/agents/*.md` file is linked from `AGENTS.md` or the doc index. `AGENTS.md` and `CLAUDE.md` stay under a byte ceiling that only goes down. Ten seeded regressions were each confirmed to fail the build.
+
+- **`AGENTS.md` keeps the rules and points at the rest.** The 29-row enforcement table and the 17 one-line pitfalls moved to `docs/agents/AGENTS-FULL.md`, where each already had its longer copy. The root file keeps both pointers, and two tests fail when either block returns. The always-loaded pair fell from 16,444 bytes to 13,092, and the ceilings sit on the new sizes. The test reads the table from the full manual and measures bytes after CRLF normalisation.
+
+- **The `vite` include pitfall is now a check.** `vite.config.ts` pins `test.include`, and the test asserts the pinned literal instead of the one-line warning.
+
+- **Golden itineraries now carry verified late-2026 fees, fuel rates and closure windows.** Kerala shifts one day ahead to clear the Friday palace closure and keeps the Tea Museum open on Sunday. Goa starts after Sunday Mass at Old Goa, and Kashmir clears fourth-Monday Gondola maintenance. Meghalaya swaps closed-Wednesday Shillong Peak for Don Bosco Museum, and Mewar opens Ranakpur at noon. Private taxi, petrol and park tariffs match December 2026 rates across all six routes.
+
+- **The Trip Check drawer and the Profile AI provider settings ride behind `VITE_AI_COMPANION=on`.** Production sets the exact lowercase value `on`. A build without the flag mounts neither surface. Profile keeps the optional endpoint and Jev router under Advanced. Settings stay on the device. Only an explicit connection test contacts the provider. Trip Check never calls them, so they cannot change a check result.
+
+- **Creator hub can copy a post caption for a live or needs-update guide.** The caption uses only the public title, duration and guide link. A failed clipboard write leaves the same text in a box for manual copy.
+
+- **The release tag returns main's history to test.**
+
+### Fixed
+
+- **Creator mode is granted by invite.** Profile edits cannot change creator status. Everyone can plan trips and publish free guides on Explore. (#1149)
+
+- **JSON export and import keep the trip data correct.** Download JSON writes only the contract fields, so a re-import reports no unknown fields. An expense keeps its payer and its stop link after a copy. A gallery cover and the publication warnings reach the publish form. A device saves the file through the system share sheet.
+
+- **Google Maps links open the selected place or directions.** Place links include the place ID in a universal search URL. The **Go** button and planned stops open turn-by-turn directions, and day routes skip duplicate coordinates.
+
+- **`CONTRIBUTING.md` no longer sends a contributor to break the CSS gate.** It told a contributor to add rules to `src/styles.css`, which `npm run check:css` refuses. It now names the owning file under `src/styles/` and the check that enforces it.
+
+- **`AGENTS.md` §2.20 named a gate that does not run.** It said `check:ui` fails the gate on a 44px violation, while the same file's table marks `check:ui` as manual. It now names `tests/map-deck-targets.test.ts`, which does run, and says `check:ui` is the manual form of the same predicate.
+
+- **`docs/agents/orchestration-templates.md` was reachable from the doc index alone.** No worker ever read the report format and batch handoff it defines. `CLAUDE.md` now points at it.
+
+- **A day reorder that cannot shorten the route leaves the day as it was.**
+
+- **Explore shows Trending only when at least three trips qualify and three more remain in the main grid.**
+
+- **Explore cards keep paid price pills legible and assign distinct place artwork.** Paid price pills now use a dark pill with a marigold lock icon. Place tiles resolve their route artwork without repeats, and gateway starts no longer force single-state covers onto the road scene.
+
+- **Google Maps calls use shared monthly limits and a daily limit for each user.** Place searches request Pro fields only. The app uses other providers when Google is unavailable or the limit is reached. Google Maps links still work.
+
+- **The header and section links no longer cover Profile on phones.**
+
+- **Creator fee slices now sum to the fee on their total.** `attributeFeesInr` rounds the fee on the running gross and charges each slice only the change. Ten sales of ₹10 charge ₹15 in fees, not ₹20. Zero, negative and invalid amounts add no fee and do not shift the gross later slices use. (#997)
+
+### Removed
+
+- **`CLAUDE.md` lost four rules that were not its own.** Each repeated an `AGENTS.md` §2 rule, so two copies could drift. The role table and the CRLF rule stay.
+
+- **`docs/MODULE-MAP.md` lost a dated `wc -l` snapshot.** The line counts rotted and decided nothing. The map and its traps stay.
+
 ## [0.94.0] - 2026-12-04
 
 ### Added

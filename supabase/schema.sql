@@ -23,6 +23,7 @@ create table if not exists public.profiles (
   travel_styles jsonb not null default '["balanced"]'::jsonb,
   is_creator   boolean not null default false,
   creator_bio  text,
+  creator_handle text,
   social_links jsonb,
   is_disabled  boolean not null default false,
   demo_seeded_at timestamptz,
@@ -244,6 +245,7 @@ create table if not exists public.published_itineraries (
   -- see migrations/20260906_published_refreshed_at.sql
   refreshed_at                bigint,
   unpublished_at              bigint,
+  slug                        text,
   views                       integer not null default 0,
   copies                      integer not null default 0,
   -- #354: the publish rules, as a DATABASE backstop. The client enforces the
@@ -851,6 +853,36 @@ alter table if exists public.purchase_orders
   drop constraint if exists purchase_orders_pub_id_fkey,
   add constraint purchase_orders_pub_id_fkey
     foreign key (pub_id) references public.published_itineraries (id) on delete restrict;
+
+-- #1143: a deleted account keeps its order rows. The payments rail creates
+-- purchase_orders outside this file, so guard the whole shape. A schema-only
+-- build skips it. A build after the rail has run gets the same nullable buyer
+-- link and ON DELETE SET NULL foreign key as the migration.
+do $retain_purchase_orders_schema$
+declare
+  v_constraint text;
+begin
+  if to_regclass('public.purchase_orders') is not null then
+    for v_constraint in
+      select c.conname
+      from pg_constraint c
+      join pg_attribute a
+        on a.attrelid = c.conrelid
+       and a.attname = 'user_id'
+      where c.conrelid = 'public.purchase_orders'::regclass
+        and c.contype = 'f'
+        and c.confrelid = 'public.profiles'::regclass
+        and cardinality(c.conkey) = 1
+        and c.conkey[1] = a.attnum
+    loop
+      execute format('alter table public.purchase_orders drop constraint %I', v_constraint);
+    end loop;
+    execute 'alter table public.purchase_orders alter column user_id drop not null';
+    execute 'alter table public.purchase_orders add constraint purchase_orders_user_id_fkey '
+      || 'foreign key (user_id) references public.profiles (id) on delete set null';
+  end if;
+end;
+$retain_purchase_orders_schema$;
 
 alter table if exists public.entitlements
   drop constraint if exists entitlements_pub_id_fkey,
@@ -3090,7 +3122,8 @@ create table if not exists public.profile_cards (
   -- itself never leaves the private table. It deliberately does NOT need
   -- `is_creator`: a plan published by an account that later dropped the creator
   -- badge must not vanish from Explore.
-  creator_available boolean not null default true
+  creator_available boolean not null default true,
+  creator_handle    text
 );
 
 -- Rebuilds `social_links` from ONLY the reviewed string keys. A return of the
@@ -3128,17 +3161,18 @@ begin
     return old;
   end if;
   insert into public.profile_cards
-    (id, name, avatar_url, is_creator, creator_bio, social_links, creator_available)
+    (id, name, avatar_url, is_creator, creator_bio, social_links, creator_available, creator_handle)
   values
     (new.id, new.name, new.avatar_url, new.is_creator, new.creator_bio,
-     public.safe_social_links(new.social_links), not new.is_disabled)
+     public.safe_social_links(new.social_links), not new.is_disabled, new.creator_handle)
   on conflict (id) do update set
     name = excluded.name,
     avatar_url = excluded.avatar_url,
     is_creator = excluded.is_creator,
     creator_bio = excluded.creator_bio,
     social_links = excluded.social_links,
-    creator_available = excluded.creator_available;
+    creator_available = excluded.creator_available,
+    creator_handle = excluded.creator_handle;
   return new;
 end;
 $$;
@@ -3277,38 +3311,6 @@ alter table public.provider_quota_caps enable row level security;
 alter table public.provider_quota_usage enable row level security;
 revoke all on public.provider_quota_caps from public, anon, authenticated;
 revoke all on public.provider_quota_usage from public, anon, authenticated;
-
--- ---------- consume_provider_quota ----------
--- Takes one unit of a SKU's monthly quota. Returns true when the unit is granted.
--- Returns false when the SKU has no cap row, its cap is 0, or the month is used up.
---
--- Race safety: the insert and the conditional update are one statement. Two calls
--- for the same SKU and month wait on the usage row. The second call re-checks
--- `used < cap` on the committed row, so `used` never passes the cap.
--- security definer: the body runs as the table owner, who bypasses RLS.
--- set search_path: stops a caller from steering the names this body resolves.
-create or replace function public.consume_provider_quota(p_sku text)
-returns boolean
-language sql
-security definer
-set search_path = public
-as $$
-  with granted as (
-    insert into public.provider_quota_usage as u (sku, month, used)
-    select c.sku, date_trunc('month', now() at time zone 'utc')::date, 1
-    from public.provider_quota_caps as c
-    where c.sku = p_sku and c.monthly_cap > 0
-    on conflict (sku, month) do update
-      set used = u.used + 1
-      where u.used < (select c2.monthly_cap from public.provider_quota_caps as c2 where c2.sku = p_sku)
-    returning true as ok
-  )
-  select coalesce((select ok from granted), false);
-$$;
-
--- Name the roles. A revoke from public alone leaves anon and authenticated with EXECUTE.
-revoke all on function public.consume_provider_quota(text) from public, anon, authenticated;
-grant execute on function public.consume_provider_quota(text) to anon, authenticated;
 
 
 begin;
@@ -4500,3 +4502,730 @@ revoke all on function public.admin_revoke_creator_claim(uuid) from public, anon
 grant execute on function public.admin_revoke_creator_claim(uuid) to authenticated;
 
 commit;
+
+
+-- Current UTM attribution and creator referral RPCs.
+create table if not exists public.utm_touches (
+  id uuid primary key default gen_random_uuid(), created_at timestamptz not null default now(),
+  anon_id uuid not null, landing_path text not null check (length(landing_path) between 1 and 300 and landing_path like '/%' and landing_path !~ '[?#]'),
+  referrer_host text check (referrer_host is null or (length(referrer_host) between 1 and 100 and referrer_host ~ '^[a-z0-9.:-]+$')),
+  utm_source text check (utm_source is null or length(utm_source) between 1 and 100),
+  utm_medium text check (utm_medium is null or length(utm_medium) between 1 and 100),
+  utm_campaign text check (utm_campaign is null or length(utm_campaign) between 1 and 100),
+  utm_content text check (utm_content is null or length(utm_content) between 1 and 100),
+  utm_term text check (utm_term is null or length(utm_term) between 1 and 100),
+  is_first_touch boolean not null,
+  check (coalesce(utm_source, utm_medium, utm_campaign, utm_content, utm_term) is not null)
+);
+create index if not exists utm_touches_anon_time_idx on public.utm_touches (anon_id, created_at);
+create index if not exists utm_touches_time_idx on public.utm_touches (created_at);
+alter table public.utm_touches enable row level security;
+revoke all on public.utm_touches from public, anon, authenticated;
+
+create table if not exists public.utm_touch_budget (id smallint primary key check (id = 1), row_count bigint not null check (row_count >= 0));
+insert into public.utm_touch_budget (id, row_count) values (1, (select count(*) from public.utm_touches)) on conflict (id) do nothing;
+alter table public.utm_touch_budget enable row level security;
+revoke all on public.utm_touch_budget from public, anon, authenticated, service_role;
+grant select on public.utm_touch_budget to service_role;
+
+create table if not exists public.profile_attribution (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  anon_id uuid not null,
+  utm_source text check (utm_source is null or length(utm_source) between 1 and 100),
+  utm_campaign text check (utm_campaign is null or length(utm_campaign) between 1 and 100),
+  utm_content text check (utm_content is null or length(utm_content) between 1 and 100),
+  created_at timestamptz not null default now()
+);
+alter table public.profile_attribution enable row level security;
+revoke all on public.profile_attribution from public, anon, authenticated;
+grant select on public.profile_attribution to authenticated;
+grant select on public.utm_touches, public.profile_attribution to service_role;
+drop policy if exists profile_attribution_owner_read on public.profile_attribution;
+create policy profile_attribution_owner_read on public.profile_attribution for select to authenticated using (user_id = auth.uid());
+drop policy if exists profile_attribution_disabled on public.profile_attribution;
+create policy profile_attribution_disabled on public.profile_attribution as restrictive for select to authenticated using (not public.is_disabled());
+
+drop function if exists public.record_utm_touch(uuid,text,text,text,text,text,text,text,boolean);
+create function public.record_utm_touch(p_anon_id uuid, p_landing_path text, p_referrer_host text, p_source text, p_medium text, p_campaign text, p_content text, p_term text, p_first boolean)
+returns text language plpgsql security definer set search_path = '' as $$
+declare
+  v_path text := nullif(btrim(split_part(split_part(p_landing_path, '?', 1), '#', 1)), '');
+  v_host text := lower(nullif(btrim(p_referrer_host), ''));
+  v_source text := nullif(btrim(p_source), ''); v_medium text := nullif(btrim(p_medium), '');
+  v_campaign text := nullif(btrim(p_campaign), ''); v_content text := nullif(btrim(p_content), ''); v_term text := nullif(btrim(p_term), '');
+  v_count bigint; v_deleted bigint;
+begin
+  if p_anon_id is null or p_first is null or v_path is null or length(v_path) > 300 or v_path not like '/%' or v_path ~ '[[:cntrl:]]'
+    or (v_host is not null and (length(v_host) > 100 or v_host !~ '^[a-z0-9.:-]+$'))
+    or coalesce(v_source, v_medium, v_campaign, v_content, v_term) is null
+    or length(coalesce(v_source, '')) > 100 or length(coalesce(v_medium, '')) > 100
+    or length(coalesce(v_campaign, '')) > 100 or length(coalesce(v_content, '')) > 100 or length(coalesce(v_term, '')) > 100 then return 'rejected'; end if;
+  if v_path not in ('/', '/explore', '/creators', '/for-creators', '/about', '/faq', '/how-it-works', '/updates', '/privacy', '/trip-cost-calculators/', '/goa-trip-cost-calculator/', '/ladakh-trip-cost-calculator/', '/meghalaya-trip-cost-calculator/', '/rajasthan-trip-cost-calculator/') and v_path !~ '^/(trip|pub|creator)/[A-Za-z0-9_-]+$' then
+    v_path := '/' || split_part(v_path, '/', 2);
+    if v_path !~ '^/[A-Za-z0-9_-]+$' then v_path := '/'; end if;
+  end if;
+  -- Visit counts can be inflated by a determined caller; the caps bound storage growth.
+  perform pg_catalog.pg_advisory_xact_lock(11500001);
+  select row_count into v_count from public.utm_touch_budget where id = 1;
+  if v_count is null then return 'throttled'; end if;
+  if v_count >= 1000000 then
+    delete from public.utm_touches where id in (select id from public.utm_touches where created_at < now() - interval '90 days' order by created_at limit 1000);
+    get diagnostics v_deleted = row_count;
+    update public.utm_touch_budget set row_count = row_count - v_deleted where id = 1 returning row_count into v_count;
+    if v_count >= 1000000 then return 'throttled'; end if;
+  end if;
+  if (select count(*) from public.utm_touches where created_at >= now() - interval '1 hour') >= 3000 then return 'throttled'; end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_anon_id::text, 0));
+  if (select count(*) from public.utm_touches where anon_id = p_anon_id and created_at >= now() - interval '1 hour') >= 20 then return 'throttled'; end if;
+  insert into public.utm_touches (anon_id, landing_path, referrer_host, utm_source, utm_medium, utm_campaign, utm_content, utm_term, is_first_touch)
+  -- p_first is retained for old clients; only the server decides first touch.
+  values (p_anon_id, v_path, v_host, v_source, v_medium, v_campaign, v_content, v_term, not exists (select 1 from public.utm_touches where anon_id = p_anon_id));
+  update public.utm_touch_budget set row_count = row_count + 1 where id = 1;
+  -- Raw visits expire after 90 days; profile_attribution keeps the copied tags.
+  if pg_catalog.random() < 0.01 then
+    delete from public.utm_touches where id in (select id from public.utm_touches where created_at < now() - interval '90 days' order by created_at limit 1000);
+    get diagnostics v_deleted = row_count;
+    update public.utm_touch_budget set row_count = row_count - v_deleted where id = 1;
+  end if;
+  return 'recorded';
+end $$;
+revoke all on function public.record_utm_touch(uuid,text,text,text,text,text,text,text,boolean) from public, anon, authenticated;
+grant execute on function public.record_utm_touch(uuid,text,text,text,text,text,text,text,boolean) to anon, authenticated;
+
+drop function if exists public.claim_first_touch(uuid,text,text,text);
+drop function if exists public.claim_first_touch(uuid);
+create function public.claim_first_touch(p_anon_id uuid)
+returns text language plpgsql security definer set search_path = '' as $$
+declare v_user uuid := auth.uid(); v_touch public.utm_touches%rowtype;
+begin
+  if v_user is null or p_anon_id is null or coalesce(public.is_disabled(), true) then return 'ineligible'; end if;
+  if exists (select 1 from public.profile_attribution where user_id = v_user) then return 'exists'; end if;
+  if not exists (select 1 from auth.users u where u.id = v_user and u.created_at between now() - interval '7 days' and now()) then return 'not_new'; end if;
+  select * into v_touch from public.utm_touches t where t.anon_id = p_anon_id order by t.created_at asc, t.id asc limit 1;
+  if not found then return 'no_touch'; end if;
+  insert into public.profile_attribution (user_id, anon_id, utm_source, utm_campaign, utm_content) values (v_user, p_anon_id, v_touch.utm_source, v_touch.utm_campaign, v_touch.utm_content) on conflict (user_id) do nothing;
+  if found then return 'claimed'; end if;
+  return 'exists';
+end $$;
+revoke all on function public.claim_first_touch(uuid) from public, anon, authenticated;
+grant execute on function public.claim_first_touch(uuid) to authenticated;
+
+drop function if exists public.admin_utm_report(timestamptz,timestamptz);
+create function public.admin_utm_report(p_from timestamptz, p_to timestamptz)
+returns table (utm_source text, utm_campaign text, utm_content text, visits bigint, unique_visitors bigint, signups bigint)
+language plpgsql security definer set search_path = '' as $$
+begin
+  if coalesce(public.is_disabled(), true) or not coalesce(public.is_admin(), false) then raise exception 'Admin access required'; end if;
+  return query
+    with touches as (select t.utm_source, t.utm_campaign, t.utm_content, count(*) visits, count(distinct t.anon_id) unique_visitors from public.utm_touches t where t.created_at >= p_from and t.created_at < p_to group by 1,2,3),
+    profiles as (select a.utm_source, a.utm_campaign, a.utm_content, count(*) signups from public.profile_attribution a join auth.users u on u.id = a.user_id where u.created_at >= p_from and u.created_at < p_to group by 1,2,3)
+    select coalesce(t.utm_source, p.utm_source), coalesce(t.utm_campaign, p.utm_campaign), coalesce(t.utm_content, p.utm_content), coalesce(t.visits, 0), coalesce(t.unique_visitors, 0), coalesce(p.signups, 0)
+    from touches t full join profiles p on coalesce(t.utm_source, '') = coalesce(p.utm_source, '') and coalesce(t.utm_campaign, '') = coalesce(p.utm_campaign, '') and coalesce(t.utm_content, '') = coalesce(p.utm_content, '');
+end $$;
+revoke all on function public.admin_utm_report(timestamptz,timestamptz) from public, anon, authenticated;
+grant execute on function public.admin_utm_report(timestamptz,timestamptz) to authenticated;
+
+begin;
+
+-- A link keeps its attribution identity when its display label changes.
+create table if not exists public.creator_referral_links (
+  id uuid primary key default gen_random_uuid(),
+  creator_id uuid not null references public.profiles(id) on delete cascade,
+  label text not null check (label = btrim(label) and length(label) between 1 and 70),
+  destination text not null check (destination in ('home', 'explore', 'profile')),
+  utm_source text not null check (utm_source ~ '^[a-z0-9][a-z0-9_-]{0,39}$'),
+  utm_content text not null check (utm_content ~ '^[a-z0-9][a-z0-9_-]{0,39}$'),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists creator_referral_links_owner_created_idx
+  on public.creator_referral_links (creator_id, created_at desc, id desc);
+create index if not exists utm_touches_creator_referral_idx
+  on public.utm_touches (utm_campaign, utm_source, utm_content, utm_medium, created_at, landing_path);
+create index if not exists profile_attribution_creator_referral_idx
+  on public.profile_attribution (utm_campaign, utm_source, utm_content, created_at);
+
+alter table public.creator_referral_links enable row level security;
+revoke all on public.creator_referral_links from public, anon, authenticated;
+
+create or replace function public.creator_referral_create(
+  p_label text, p_destination text, p_source text, p_content text
+) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_owner uuid := auth.uid();
+  v_link public.creator_referral_links%rowtype;
+  v_label text := btrim(coalesce(p_label, ''), chr(9) || chr(10) || chr(11) || chr(12) || chr(13) || ' ');
+  v_source text := lower(btrim(coalesce(p_source, ''), chr(9) || chr(10) || chr(11) || chr(12) || chr(13) || ' '));
+  v_content text := lower(btrim(coalesce(p_content, ''), chr(9) || chr(10) || chr(11) || chr(12) || chr(13) || ' '));
+begin
+  if v_owner is null or coalesce(public.is_disabled(), true) then
+    raise exception 'creator_required' using errcode = '42501';
+  end if;
+  if not exists (select 1 from public.profiles p where p.id = v_owner and p.is_creator and not p.is_disabled) then
+    raise exception 'creator_required' using errcode = '42501';
+  end if;
+  if length(v_label) not between 1 and 70 or v_label ~ '[[:cntrl:]]'
+    or p_destination is null or p_destination not in ('home', 'explore', 'profile')
+    or v_source !~ '^[a-z0-9][a-z0-9_-]{0,39}$'
+    or v_content !~ '^[a-z0-9][a-z0-9_-]{0,39}$' then
+    raise exception 'invalid_referral_link' using errcode = '22023';
+  end if;
+
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(v_owner::text, 11590001));
+  if (select count(*) from public.creator_referral_links l where l.creator_id = v_owner) >= 100 then
+    raise exception 'referral_link_limit' using errcode = '22023';
+  end if;
+
+  insert into public.creator_referral_links (creator_id, label, destination, utm_source, utm_content)
+  values (v_owner, v_label, p_destination, v_source, v_content)
+  returning * into v_link;
+  return pg_catalog.jsonb_build_object(
+    'id', v_link.id, 'label', v_link.label, 'destination', v_link.destination,
+    'source', v_link.utm_source, 'content', v_link.utm_content, 'created_at', v_link.created_at
+  );
+end;
+$$;
+revoke all on function public.creator_referral_create(text, text, text, text) from public, anon, authenticated;
+grant execute on function public.creator_referral_create(text, text, text, text) to authenticated;
+
+create or replace function public.creator_referral_rename(p_id uuid, p_label text)
+returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_owner uuid := auth.uid();
+  v_label text := btrim(coalesce(p_label, ''), chr(9) || chr(10) || chr(11) || chr(12) || chr(13) || ' ');
+  v_link public.creator_referral_links%rowtype;
+begin
+  if v_owner is null or coalesce(public.is_disabled(), true) then
+    raise exception 'creator_required' using errcode = '42501';
+  end if;
+  if not exists (select 1 from public.profiles p where p.id = v_owner and p.is_creator and not p.is_disabled) then
+    raise exception 'creator_required' using errcode = '42501';
+  end if;
+  if length(v_label) not between 1 and 70 or v_label ~ '[[:cntrl:]]' then
+    raise exception 'invalid_referral_label' using errcode = '22023';
+  end if;
+
+  update public.creator_referral_links l set label = v_label
+  where l.id = p_id and l.creator_id = v_owner
+  returning * into v_link;
+  if not found then raise exception 'referral_link_not_found' using errcode = 'P0002'; end if;
+  return pg_catalog.jsonb_build_object(
+    'id', v_link.id, 'label', v_link.label, 'destination', v_link.destination,
+    'source', v_link.utm_source, 'content', v_link.utm_content, 'created_at', v_link.created_at
+  );
+end;
+$$;
+revoke all on function public.creator_referral_rename(uuid, text) from public, anon, authenticated;
+grant execute on function public.creator_referral_rename(uuid, text) to authenticated;
+
+create or replace function public.creator_referral_report(p_days integer)
+returns table (
+  id uuid, label text, destination text, source text, content text, created_at timestamptz,
+  visits integer, unique_visitors integer, signups integer
+)
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_owner uuid := auth.uid();
+  v_from timestamptz := now() - (p_days * interval '1 day');
+begin
+  if v_owner is null or coalesce(public.is_disabled(), true) then
+    raise exception 'creator_required' using errcode = '42501';
+  end if;
+  if not exists (select 1 from public.profiles p where p.id = v_owner and p.is_creator and not p.is_disabled) then
+    raise exception 'creator_required' using errcode = '42501';
+  end if;
+  if p_days is null or p_days not in (7, 30, 90) then
+    raise exception 'invalid_report_window' using errcode = '22023';
+  end if;
+
+  return query
+  select l.id, l.label, l.destination, l.utm_source, l.utm_content, l.created_at,
+    coalesce(t.visits, 0)::integer,
+    coalesce(t.unique_visitors, 0)::integer,
+    coalesce(a.signups, 0)::integer
+  from public.creator_referral_links l
+  left join lateral (
+    select count(*) as visits, count(distinct u.anon_id) as unique_visitors
+    from public.utm_touches u
+    where u.created_at >= greatest(v_from, l.created_at)
+      and u.created_at < now()
+      and u.utm_campaign = 'creator_' || l.id::text
+      and u.utm_source = l.utm_source
+      and u.utm_content = l.utm_content
+      and u.utm_medium = 'creator'
+      and u.landing_path = case l.destination
+        when 'home' then '/'
+        when 'explore' then '/explore'
+        when 'profile' then '/creator/' || l.creator_id::text
+      end
+  ) t on true
+  left join lateral (
+    select count(*) as signups
+    from public.profile_attribution a
+    join auth.users u on u.id = a.user_id
+    where u.created_at >= greatest(v_from, l.created_at)
+      and u.created_at < now()
+      and u.id <> l.creator_id
+      and a.utm_campaign = 'creator_' || l.id::text
+      and a.utm_source = l.utm_source
+      and a.utm_content = l.utm_content
+  ) a on true
+  where l.creator_id = v_owner
+  order by l.created_at desc, l.id desc;
+end;
+$$;
+revoke all on function public.creator_referral_report(integer) from public, anon, authenticated;
+grant execute on function public.creator_referral_report(integer) to authenticated;
+
+commit;
+
+begin;
+
+-- Admin campaign attribution. One row per UTM group in a fixed window.
+-- The metrics come from admin_utm_report, so the two admin views agree.
+-- A row joins a creator link only on an exact campaign, source and content
+-- match. Unmatched rows keep the raw tags and get null names.
+create or replace function public.admin_campaign_attribution(p_days integer)
+returns table (
+  utm_source text,
+  utm_campaign text,
+  utm_content text,
+  visits bigint,
+  unique_visitors bigint,
+  signups bigint,
+  creator_name text,
+  link_label text,
+  total_groups bigint
+)
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_from timestamptz;
+begin
+  if coalesce(public.is_disabled(), true) or not coalesce(public.is_admin(), false) then raise exception 'Admin access required'; end if;
+  if p_days is null or p_days not in (7, 30, 90) then raise exception 'invalid_report_window' using errcode = '22023'; end if;
+  v_from := now() - (p_days * interval '1 day');
+
+  return query
+  with grouped as (
+    select r.* from public.admin_utm_report(v_from, now()) r
+  ),
+  resolved as (
+    select g.utm_source, g.utm_campaign, g.utm_content,
+      g.visits, g.unique_visitors, g.signups,
+      p.name as creator_name,
+      l.label as link_label,
+      count(*) over () as total_groups
+    from grouped g
+    -- Text equality only: an arbitrary campaign string never reaches a UUID cast.
+    left join public.creator_referral_links l
+      on g.utm_campaign = 'creator_' || l.id::text
+     and g.utm_source = l.utm_source
+     and g.utm_content = l.utm_content
+    left join public.profiles p on p.id = l.creator_id
+  )
+  select r.utm_source, r.utm_campaign, r.utm_content,
+    r.visits, r.unique_visitors, r.signups,
+    r.creator_name, r.link_label, r.total_groups
+  from resolved r
+  order by r.signups desc, r.visits desc,
+    coalesce(r.utm_source, '') asc,
+    coalesce(r.utm_campaign, '') asc,
+    coalesce(r.utm_content, '') asc
+  limit 200;
+end $$;
+revoke all on function public.admin_campaign_attribution(integer) from public, anon, authenticated;
+grant execute on function public.admin_campaign_attribution(integer) to authenticated;
+
+-- ---- #793: creator handles & immutable itinerary slugs ----
+
+alter table public.profiles
+  drop constraint if exists profiles_creator_handle_format;
+alter table public.profiles
+  add constraint profiles_creator_handle_format
+  check (
+    creator_handle is null
+    or (char_length(creator_handle) between 3 and 30 and creator_handle ~ '^[a-z0-9]+(-[a-z0-9]+)*$')
+  );
+
+create unique index if not exists idx_profiles_creator_handle_unique
+  on public.profiles (lower(creator_handle))
+  where creator_handle is not null;
+
+alter table public.profile_cards
+  drop constraint if exists profile_cards_creator_handle_format;
+alter table public.profile_cards
+  add constraint profile_cards_creator_handle_format
+  check (
+    creator_handle is null
+    or (char_length(creator_handle) between 3 and 30 and creator_handle ~ '^[a-z0-9]+(-[a-z0-9]+)*$')
+  );
+
+create unique index if not exists idx_profile_cards_creator_handle_unique
+  on public.profile_cards (lower(creator_handle))
+  where creator_handle is not null;
+
+alter table public.published_itineraries
+  drop constraint if exists published_itineraries_slug_format;
+alter table public.published_itineraries
+  add constraint published_itineraries_slug_format
+  check (
+    slug is null
+    or (char_length(slug) between 1 and 80 and slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$')
+  );
+
+create or replace function public.is_reserved_creator_handle(p_handle text)
+returns boolean
+language sql
+immutable
+as $$
+  select lower(btrim(coalesce(p_handle, ''))) = any (array[
+    'admin', 'api', 'app', 'about', 'auth', 'blog', 'c', 'creator',
+    'creators', 'created', 'dmca', 'explore', 'faq', 'for-creators',
+    'guide', 'guides', 'help', 'how-it-works', 'i', 'index', 'invite',
+    'itineraries', 'itinerary', 'join', 'login', 'logout', 'mappls', 'me',
+    'mytrips', 'new', 'official', 'privacy', 'profile', 'pub', 'purchases',
+    'rankings', 'robots', 'root', 'settings', 'share', 'signup', 'sitemap',
+    'staff', 'support', 'system', 'terms', 'trip', 'trips', 'updates',
+    'user', 'users', 'www', 'yatraflow'
+  ]);
+$$;
+
+create or replace function public.slugify_itinerary_title(p_title text)
+returns text
+language plpgsql
+immutable
+as $$
+declare
+  v_raw text;
+  v_sliced text;
+  v_dash integer;
+begin
+  v_raw := lower(btrim(coalesce(p_title, '')));
+  v_raw := regexp_replace(v_raw, '[''’]+', '', 'g');
+  v_raw := regexp_replace(v_raw, '[^a-z0-9]+', '-', 'g');
+  v_raw := regexp_replace(v_raw, '^-+|-+$', '', 'g');
+  if v_raw = '' then
+    return 'guide';
+  end if;
+  if char_length(v_raw) <= 72 then
+    return v_raw;
+  end if;
+  v_sliced := substr(v_raw, 1, 72);
+  v_dash := char_length(v_sliced) - strpos(reverse(v_sliced), '-') + 1;
+  if strpos(v_sliced, '-') > 0 and v_dash >= 36 then
+    v_sliced := substr(v_sliced, 1, v_dash - 1);
+  end if;
+  v_sliced := regexp_replace(v_sliced, '-+$', '', 'g');
+  return coalesce(nullif(v_sliced, ''), 'guide');
+end;
+$$;
+
+drop trigger if exists profiles_creator_handle_guard on public.profiles;
+create or replace function public.guard_profile_creator_handle()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_brand_id constant uuid := '2964a92e-d3cb-41a1-94b6-70459df089b1'::uuid;
+begin
+  if new.creator_handle is not null then
+    new.creator_handle := nullif(lower(btrim(new.creator_handle)), '');
+  end if;
+
+  if tg_op = 'INSERT' or new.creator_handle is distinct from old.creator_handle then
+    if new.creator_handle is not null then
+      if not coalesce(new.is_creator, false) and new.id <> v_brand_id then
+        raise exception 'creator_handle needs creator mode' using errcode = 'check_violation';
+      end if;
+      if char_length(new.creator_handle) < 3 or char_length(new.creator_handle) > 30
+         or new.creator_handle !~ '^[a-z0-9]+(-[a-z0-9]+)*$' then
+        raise exception 'invalid creator_handle format' using errcode = 'check_violation';
+      end if;
+      if public.is_reserved_creator_handle(new.creator_handle) and new.id <> v_brand_id then
+        raise exception 'reserved creator_handle' using errcode = 'check_violation';
+      end if;
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.guard_profile_creator_handle() from public, anon, authenticated;
+
+create trigger profiles_creator_handle_guard
+  before insert or update on public.profiles
+  for each row execute function public.guard_profile_creator_handle();
+
+drop trigger if exists publication_slug_guard on public.published_itineraries;
+create or replace function public.guard_publication_slug()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if tg_op = 'UPDATE' and old.slug is not null and btrim(old.slug) <> '' then
+    new.slug := old.slug;
+    return new;
+  end if;
+
+  new.slug := public.slugify_itinerary_title(
+    coalesce(nullif(btrim(new.slug), ''), new.title)
+  );
+  return new;
+end;
+$$;
+
+revoke all on function public.guard_publication_slug() from public, anon, authenticated;
+
+create trigger publication_slug_guard
+  before insert or update on public.published_itineraries
+  for each row execute function public.guard_publication_slug();
+
+create or replace function public.get_public_profile_by_handle(p_handle text)
+returns setof public.profile_cards
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  if coalesce(public.is_disabled(), false) then return; end if;
+  return query select * from public.profile_cards c
+    where c.creator_available = true
+      and c.creator_handle is not null
+      and lower(c.creator_handle) = lower(btrim(coalesce(p_handle, '')))
+    limit 1;
+end;
+$$;
+
+revoke all on function public.get_public_profile_by_handle(text) from public, anon, authenticated;
+grant execute on function public.get_public_profile_by_handle(text) to anon, authenticated;
+
+create or replace function public.set_creator_handle(p_handle text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_brand_id constant uuid := '2964a92e-d3cb-41a1-94b6-70459df089b1'::uuid;
+  v_is_creator boolean;
+  v_is_disabled boolean;
+  v_clean text;
+begin
+  if v_uid is null then
+    return jsonb_build_object('ok', false, 'error', 'Sign in first.');
+  end if;
+
+  select p.is_creator, p.is_disabled
+    into v_is_creator, v_is_disabled
+  from public.profiles p
+  where p.id = v_uid;
+
+  if not found or coalesce(v_is_disabled, false) then
+    return jsonb_build_object('ok', false, 'error', 'Account is unavailable.');
+  end if;
+
+  if not coalesce(v_is_creator, false) and v_uid <> v_brand_id then
+    return jsonb_build_object('ok', false, 'error', 'Enable creator mode before claiming a handle.');
+  end if;
+
+  v_clean := nullif(lower(btrim(coalesce(p_handle, ''))), '');
+  if v_clean is null then
+    return jsonb_build_object('ok', false, 'error', 'Enter a handle using 3 to 30 letters, numbers or hyphens.');
+  end if;
+
+  if char_length(v_clean) < 3 or char_length(v_clean) > 30
+     or v_clean !~ '^[a-z0-9]+(-[a-z0-9]+)*$' then
+    return jsonb_build_object('ok', false, 'error', 'Use 3 to 30 lowercase letters, numbers or single hyphens.');
+  end if;
+
+  if public.is_reserved_creator_handle(v_clean) and v_uid <> v_brand_id then
+    return jsonb_build_object('ok', false, 'error', 'That handle is reserved.');
+  end if;
+
+  begin
+    update public.profiles
+       set creator_handle = v_clean
+     where id = v_uid;
+  exception
+    when unique_violation then
+      return jsonb_build_object('ok', false, 'error', 'That handle is already taken.');
+  end;
+
+  return jsonb_build_object('ok', true, 'creator_handle', v_clean);
+end;
+$$;
+
+revoke all on function public.set_creator_handle(text) from public, anon;
+grant execute on function public.set_creator_handle(text) to authenticated;
+
+commit;
+
+-- Creator status is granted by an admin or an approved claim. (#1149)
+create or replace function public.guard_profile_is_creator()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.is_creator is distinct from old.is_creator
+     and not coalesce(public.is_admin(), false)
+     and not (coalesce(current_setting('yatraflow.allow_creator_grant', true), '') = 'on'
+       and coalesce(current_setting('role', true), '') = 'service_role') then
+    raise exception 'creator mode is grant-only' using errcode = 'insufficient_privilege';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.guard_profile_is_creator() from public, anon, authenticated;
+
+drop trigger if exists profiles_is_creator_guard on public.profiles;
+create trigger profiles_is_creator_guard before update on public.profiles
+for each row execute function public.guard_profile_is_creator();
+
+create or replace function public.admin_set_creator(p_user_id uuid, p_is_creator boolean)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.is_admin() then
+    raise exception 'admin only';
+  end if;
+  insert into public.admin_audit (actor_id, action, target_type, target_id, detail)
+    values (auth.uid(), 'user.set_creator', 'user', p_user_id::text,
+      jsonb_build_object('is_creator', p_is_creator));
+  perform set_config('yatraflow.allow_creator_grant', 'on', true);
+  update public.profiles set is_creator = p_is_creator where id = p_user_id;
+  perform set_config('yatraflow.allow_creator_grant', 'off', true);
+end;
+$$;
+revoke all on function public.admin_set_creator(uuid, boolean) from public, anon;
+grant execute on function public.admin_set_creator(uuid, boolean) to authenticated;
+
+create or replace function public.redeem_creator_claim(p_token_hash text, p_claimer_id uuid)
+returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_claim public.creator_profile_claims;
+  v_claimer public.profiles;
+begin
+  select * into v_claim from public.creator_profile_claims where token_hash = p_token_hash for update;
+  if not found then raise exception 'claim_not_found' using errcode = 'P0002'; end if;
+  if v_claim.status = 'claimed' then raise exception 'claim_already_redeemed'; end if;
+  if v_claim.status = 'revoked' then raise exception 'claim_revoked'; end if;
+  if v_claim.status = 'expired' or v_claim.expires_at <= now() then raise exception 'claim_expired'; end if;
+  if p_claimer_id = v_claim.shadow_profile_id or p_claimer_id = v_claim.created_by or public.is_creator_claim_shadow(p_claimer_id) then
+    raise exception 'invalid_claimer';
+  end if;
+  select * into v_claimer from public.profiles where id = p_claimer_id for update;
+  if not found or v_claimer.is_disabled then
+    raise exception 'claimer_ineligible' using errcode = '42501';
+  end if;
+  perform public.lock_creator_claim_bundle(v_claim);
+
+  -- The current owner-transfer trigger updates the access ledger, member
+  -- projection, and invite version. The old shadow memberships then cascade.
+  update public.trips set owner_id = p_claimer_id where id = any(v_claim.trip_ids);
+  update public.suggestions set proposed_by = p_claimer_id
+    where trip_id = any(v_claim.trip_ids) and proposed_by = v_claim.shadow_profile_id;
+  update public.decisions set raised_by = p_claimer_id
+    where trip_id = any(v_claim.trip_ids) and raised_by = v_claim.shadow_profile_id;
+  update public.activity set actor_id = p_claimer_id
+    where trip_id = any(v_claim.trip_ids) and actor_id = v_claim.shadow_profile_id;
+  perform set_config('yatraflow.allow_creator_grant', 'on', true);
+  update public.profiles set
+    is_creator = true,
+    name = case when nullif(btrim(name), '') is null or btrim(name) = 'Traveller' then v_claim.target_name else name end,
+    avatar_url = case when nullif(btrim(avatar_url), '') is null then v_claim.target_avatar_url else avatar_url end,
+    home_city = case when nullif(btrim(home_city), '') is null then v_claim.target_home_city else home_city end,
+    creator_bio = case when nullif(btrim(creator_bio), '') is null then v_claim.target_bio else creator_bio end,
+    social_links = case when public.safe_social_links(social_links) = '{}'::jsonb
+      then v_claim.target_social_links else social_links end
+  where id = p_claimer_id;
+  perform set_config('yatraflow.allow_creator_grant', 'off', true);
+  update public.creator_profile_claims set status = 'claimed', claimed_by = p_claimer_id, claimed_at = now()
+    where id = v_claim.id;
+  delete from auth.users where id = v_claim.shadow_profile_id;
+  return jsonb_build_object('claim_id', v_claim.id, 'claimer_id', p_claimer_id,
+    'shadow_profile_id', v_claim.shadow_profile_id, 'moved_trip_ids', v_claim.trip_ids);
+end;
+$$;
+revoke all on function public.redeem_creator_claim(text,uuid) from public, anon, authenticated, service_role;
+grant execute on function public.redeem_creator_claim(text,uuid) to service_role;
+
+-- Google Maps reservations are server-only.
+-- Only the server may reserve a call. Keep the legacy Routes counter separate.
+-- These caps are 80% of Google's India monthly free allowance
+-- (Pro SKUs 35,000, Essentials SKUs 70,000).
+with caps as (select 28000 as pro_cap, 56000 as essentials_cap)
+insert into public.provider_quota_caps (sku, monthly_cap)
+select sku, cap from caps cross join lateral (values
+  ('maps_autocomplete', essentials_cap),
+  ('maps_details_essentials', essentials_cap),
+  ('maps_text_pro', pro_cap),
+  ('maps_nearby_pro', pro_cap),
+  ('maps_routes', essentials_cap)
+) as limits(sku, cap)
+on conflict (sku) do update
+set monthly_cap = least(provider_quota_caps.monthly_cap, excluded.monthly_cap);
+
+-- Match Google's free-tier reset (midnight US Pacific, including DST).
+-- One conditional upsert preserves the cap under concurrent requests.
+drop function if exists public.consume_provider_quota(text);
+create or replace function public.consume_provider_quota(p_sku text)
+returns boolean
+language sql
+security definer
+set search_path = public
+as $$
+  with granted as (
+    insert into public.provider_quota_usage as u (sku, month, used)
+    select c.sku, date_trunc('month', clock_timestamp() at time zone 'America/Los_Angeles')::date, 1
+    from public.provider_quota_caps as c
+    where c.sku = p_sku and c.monthly_cap > 0
+    on conflict (sku, month) do update
+      set used = u.used + 1
+      where u.used < (select c2.monthly_cap from public.provider_quota_caps as c2 where c2.sku = p_sku)
+    returning true as ok
+  )
+  select coalesce((select ok from granted), false);
+$$;
+
+-- A prior app grants anon and authenticated access on the legacy Routes RPC.
+-- Restrict it only when the proxy cutover is ready. Old apps fall back to OSRM.
+revoke all on function public.consume_provider_quota(text) from public, anon, authenticated;
+grant execute on function public.consume_provider_quota(text) to service_role;
+
+-- Per-user reservations limit one account before the shared SKU reservation.
+create table if not exists public.google_maps_user_daily_usage (
+  user_id uuid not null, day date not null, used integer not null,
+  primary key (user_id, day)
+);
+alter table public.google_maps_user_daily_usage enable row level security;
+revoke all on public.google_maps_user_daily_usage from public, anon, authenticated;
+drop function if exists public.consume_google_maps_user_quota(uuid, integer);
+create or replace function public.consume_google_maps_user_quota(p_user_id uuid, p_limit integer)
+returns boolean language sql security definer set search_path = '' as $$
+  with granted as (
+    insert into public.google_maps_user_daily_usage as u (user_id, day, used)
+    select p_user_id, (clock_timestamp() at time zone 'UTC')::date, 1
+    where p_user_id is not null and p_limit > 0
+    on conflict (user_id, day) do update set used = u.used + 1
+      where u.used < p_limit
+    returning true as ok
+  )
+  select coalesce((select ok from granted), false);
+$$;
+revoke all on function public.consume_google_maps_user_quota(uuid, integer) from public, anon, authenticated;
+grant execute on function public.consume_google_maps_user_quota(uuid, integer) to service_role;

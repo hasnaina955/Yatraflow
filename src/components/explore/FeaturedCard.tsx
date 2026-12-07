@@ -8,6 +8,7 @@ import { GitFork, Heart, Star } from 'lucide-react'
 import type { PublishedItinerary, CachedUser } from '../../data/types'
 import { appLink } from '../../lib/appLink'
 import { guidePath } from '../../lib/guideAddress'
+import { creatorPath } from '../../lib/creatorHandle'
 import { cap } from '../../lib/labels'
 import { Avatar } from '../ui'
 import { ExploreCover, EX_FEATURE_SIZES } from './ExploreCover'
@@ -40,7 +41,7 @@ export function FeaturedCard({ pub, creator, kicker, reason, healthScore, facts,
       </div>
       <div className="ex-feature-body">
         <p className="ex-kicker"><Star size={12} aria-hidden />{kicker}</p>
-        <h3 className="ex-feature-title"><a className="ex-feature-link" {...appLink(guidePath(pub.id, pub.title))}>{pub.title}</a></h3>
+        <h3 className="ex-feature-title"><a className="ex-feature-link" {...appLink(guidePath(pub.id, pub.title, pub.slug))}>{pub.title}</a></h3>
         <p className="ex-feature-tagline">{pub.tagline}</p>
         <RouteTrail routeSummary={pub.routeSummary} />
         {facts ?? <ExploreFacts pub={pub} />}
@@ -52,7 +53,7 @@ export function FeaturedCard({ pub, creator, kicker, reason, healthScore, facts,
         </p>
         <div className="ex-feature-foot">
           {creator ? (
-            <a className="ex-byline" {...appLink(`/creator/${pub.creatorId}`)} aria-label={`View ${creatorName}’s page`}>
+            <a className="ex-byline" {...appLink(creatorPath(creator ?? pub.creatorId))} aria-label={`View ${creatorName}’s page`}>
               <Avatar user={creator} />
               <span>{creatorName}</span>
             </a>

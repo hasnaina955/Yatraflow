@@ -72,8 +72,8 @@ describe('Profile: the feature gate and the save handlers keep their shape', () 
     expect(src).toContain('{AI_COMPANION_ENABLED && (')
   })
 
-  it('keeps the creator-mode handler awaited and the travel-style toggle async', () => {
-    expect(src).toContain('const r = await updateProfile({ isCreator: true })')
+  it('keeps creator mode invite-only and the travel-style toggle async', () => {
+    expect(src).not.toMatch(/updateProfile\(\{\s*isCreator:/)
     expect(src).toContain('async function toggleStyle(s: TravelStyle) {')
   })
 })

@@ -440,16 +440,43 @@ export function migrateTrip(trip: Record<string, unknown>, fromVersion: number, 
  *  dropped; the reason rides out as `refused`. An import never applies
  *  publish details silently, and it never applies details the writer would
  *  reject. */
+function stringList(v: unknown): string[] | undefined {
+  if (!Array.isArray(v)) return undefined
+  const out = v
+    .filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
+    .map(x => x.trim())
+  return out.length > 0 ? out : undefined
+}
+
+function intList(v: unknown): number[] | undefined {
+  if (!Array.isArray(v)) return undefined
+  return v.filter((x): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 0)
+}
+
 function migratePublication(pub: PublicationDraft | undefined, totalDays: number): { publication?: PublicationDraft; refused?: string } {
   if (!pub) return {}
-  const cut = publicationExport(pub as Record<string, unknown>) as PublicationDraft
+  const cut = publicationExport(pub as Record<string, unknown>) as Record<string, unknown>
+  // Guard scalar string and list fields at the import boundary so hand-written
+  // wrong-type values never reach PublicationForm or PublicItinerary.
+  for (const field of ['id', 'title', 'tagline', 'coverImageUrl', 'travelStyle', 'bestSeason', 'subscriberCta'] as const) {
+    if (cut[field] !== undefined && typeof cut[field] !== 'string') delete cut[field]
+  }
+  for (const field of ['routeSummary', 'travelTips', 'warningsAndAssumptions'] as const) {
+    const cleanList = stringList(cut[field])
+    if (cleanList) cut[field] = cleanList
+    else delete cut[field]
+  }
+  const cleanFreeDays = intList(cut.freeDayIndexes)
+  if (cleanFreeDays) cut.freeDayIndexes = cleanFreeDays
+  else delete cut.freeDayIndexes
+  const typed = cut as PublicationDraft
   // Input shaping for a hand-written file: coerce the way the publish form
   // does. The shapes are guarded here; publishValidation decides the rules.
-  const coverImageUrl = typeof cut.coverImageUrl === 'string' ? cut.coverImageUrl.trim() || undefined : undefined
-  const priceNum = cut.premiumPriceInr === undefined ? 0 : num(cut.premiumPriceInr, NaN)
+  const coverImageUrl = typeof typed.coverImageUrl === 'string' ? typed.coverImageUrl.trim() || undefined : undefined
+  const priceNum = typed.premiumPriceInr === undefined ? 0 : num(typed.premiumPriceInr, NaN)
   const entirelyFree = !priceNum
-  const freeDayCount = (Array.isArray(cut.freeDayIndexes) ? cut.freeDayIndexes : []).length
-  const cta = typeof cut.subscriberCta === 'string' ? cut.subscriberCta.trim() : ''
+  const freeDayCount = (typed.freeDayIndexes ?? []).length
+  const cta = typeof typed.subscriberCta === 'string' ? typed.subscriberCta.trim() : ''
   const errs = publishValidation({
     coverImageUrl,
     priceNum,
@@ -464,7 +491,7 @@ function migratePublication(pub: PublicationDraft | undefined, totalDays: number
     .filter((s): s is string => !!s)
     .join('; ')
   if (refused) return { refused }
-  return { publication: cut }
+  return { publication: typed }
 }
 
 /** Cut a publication row down to the fields the contract defines — the exact
@@ -490,20 +517,44 @@ export interface TripExport {
   publication?: Record<string, unknown>
 }
 
+function pickAllowed(obj: unknown, allowed: Set<string>): Record<string, unknown> {
+  if (!isObject(obj)) return {}
+  const out: Record<string, unknown> = {}
+  for (const k of allowed) {
+    const v = obj[k]
+    if (v !== undefined) out[k] = v
+  }
+  return out
+}
+
 /** Build the file `Download JSON` writes: a versioned envelope carrying the trip
  *  (and the publication row, when the trip has one, so a round trip through the
  *  file does not lose the shelf metadata). It drops the join code and the crew list (#784). */
 export function buildTripExport(trip: Trip, publication?: Record<string, unknown>, appVersion = '0.0.0'): TripExport {
-  // #784 — the file is a bearer artifact: anyone who has it can read it. Drop the join
-  // code and the crew list, as the snapshot link does. Import ignores both fields anyway.
-  const { inviteCode, members, ...shareable } = trip
-  void inviteCode
-  void members
+  // #784 — the file is a bearer artifact: anyone who has it can read it. Only
+  // the contract's own keys ride out (both top-level and nested days/stops/
+  // expenses/commitments), keeping join secrets and runtime-only fields out.
+  const shareable = pickAllowed(trip, TRIP_KEYS)
+  if (Array.isArray(shareable.days)) {
+    shareable.days = shareable.days.map(rawDay => {
+      const day = pickAllowed(rawDay, DAY_KEYS)
+      if (Array.isArray(day.stops)) {
+        day.stops = day.stops.map(s => pickAllowed(s, STOP_KEYS))
+      }
+      return day
+    })
+  }
+  if (Array.isArray(shareable.expenses)) {
+    shareable.expenses = shareable.expenses.map(e => pickAllowed(e, EXPENSE_KEYS))
+  }
+  if (Array.isArray(shareable.fixedCommitments)) {
+    shareable.fixedCommitments = shareable.fixedCommitments.map(c => pickAllowed(c, COMMITMENT_KEYS))
+  }
   const out: TripExport = {
     formatVersion: ITINERARY_FORMAT_VERSION,
     exportedAt: new Date().toISOString(),
     app: `yatraflow/${appVersion}`,
-    trip: shareable as Trip,
+    trip: shareable as unknown as Trip,
   }
   if (publication) out.publication = publication
   return out
@@ -829,6 +880,9 @@ export function normalizeTrip(source: Record<string, unknown>, report: Normalize
       optional: raw.optional === true || undefined,
       stopId,
       dayIndex,
+      // The payer drives the who-paid/who-owes balances, so a round trip must
+      // carry it (it is in EXPENSE_KEYS) instead of silently dropping it.
+      paidBy: str(raw.paidBy) || undefined,
       settled,
     })
   })

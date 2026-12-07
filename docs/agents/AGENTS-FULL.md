@@ -363,7 +363,9 @@ that notices the drift.
     `test` collect weeks of work. A release that adds a feature raises the
     minor number. A release that only fixes bugs raises the patch number.
     Cut the `vX.Y.Z` tag on the promotion merge commit in the same pass
-    (`changelog.d/README.md`). Nothing in the gate reads tags.
+    (`changelog.d/README.md`). Nothing in the gate reads tags. The
+    `sync-test.yml` workflow merges the release commit back into `test`.
+    A security fix ships alone as a patch hotfix from `main`, then merges
     back into `test`. A fix that changes the database and the app ships in
     two SQL steps. Run the additive step before the app deploys. Run the
     tightening step after the new app is live.
@@ -437,7 +439,7 @@ A rule with no row is a judgment call, and that is where repeats come from. Rule
 | §2.6 re-derive "done" from git, never from memory | Manual, on every resume: `git status -sb` and `git log`. |
 | §2.7 hand over exact, proven localhost URLs | Judgment. The probe commands are in the rule. |
 | §2.8 build locally, confirm the target branch, then push | Judgment (the user confirms). Opt-in `.githooks/pre-push`, set up by `npm run hooks:install`, runs `npm run verify:fast -- --base <base>` before each branch push. It is not the full gate, so `npm run verify` must still pass. |
-| §2.9 edit `CHANGELOG.md` with editor primitives only | Editor patch; unchanged-history checks; release receipt. |
+| §2.9 edit `CHANGELOG.md` with editor primitives only | `npm run changelog:check`; editor patch; unchanged-history checks; release receipt. |
 | §2.10 motion tokens on every new interactive surface | `tests/design-system.test.ts`, *a surface that appears carries motion*: page roots are discovered from `src/App.tsx`, so a new page fails until its root carries `page-enter`. `.page-enter > *` must give each child a token-duration entrance with a `--stagger-step` delay and a reduced-motion opt-out. An unreadable binding fails the test. The same file pins duration, type, spacing and contrast. `npm run check:ui` adds a partial check (`transition: all`, raw z-index ≥ 999, blocked pinch-zoom). It is manual: not in `verify` or CI. |
 | §2.10 page blocks move in the real app, not only in CSS text | CI job `motion` runs `npm run check:motion` (`scripts/browser-motion-check.mjs`). It serves the build, samples each page root's blocks once per animation frame from before navigation, and fails a block that appears between two frames. `npm run verify` stays browser-free. |
 | §2.11 work stays local until the batch is done | Judgment. The user says when to push. |
@@ -449,6 +451,9 @@ A rule with no row is a judgment call, and that is where repeats come from. Rule
 | §2.17 promote per batch; patch for fixes; two-step SQL | Judgment. `git rev-list --count origin/main..origin/test` shows the backlog. |
 | §2.18 search for prior art before you build | Judgment. The PR description lists the projects, licences and choice. |
 | §2.19 claim before you start | Judgment. The issue assignee, the claim comment and `git ls-remote --heads origin`. |
+| §2.20 Map V2 44px target floor | `tests/map-deck-targets.test.ts` fails on a px size below 44 on a Map floor selector. `npm run check:ui` rule U4 is the same predicate, run by hand. Manual: not in `verify` or CI. |
+| §2.21 derive a focused test list from git | `npm run test:changed`; `tests/test-changed-selector.test.ts`. A source change that selects no test fails the run. |
+| §2.22 run every Claude model on the Claude Code harness | Judgment (the user mandated it). No artifact in this repo can see which harness ran a session. |
 | §3 gate, CI, migrations | `npm run verify` locally. `ci.yml` runs `verify` on push and PR; `tests/ci-workflow.test.ts` pins the triggers. `npm run check:migrations` and a live PostgREST probe check the schema. Both are manual: not in `verify` or CI (`docs/AGENTS-VERIFICATION.md` §3.2). |
 | §4 code conventions and pitfalls | `CODING_STANDARDS.md`; the pin tests named in each rule, which `verify` runs; `supabase/tests/rls_contract.test.sql` (manual: not in `verify` or CI); CSS gates in `tests/design-system.test.ts`. |
 | A panel painted with the glass token must carry its blur (§4, `CODING_STANDARDS.md` 6an) | `tests/design-system.test.ts`. *One rule owns the popover glass*: only `.popover` may paint `var(--popover-bg)`, and it must declare `backdrop-filter`. *Every glass paint carries its blur*: any rule that paints a translucent glass token must declare `backdrop-filter`, or sit in that test's reason-carrying exception list. A stale exception fails too. |

@@ -42,6 +42,17 @@ export const UPDATE_KIND_LABEL: Record<UpdateKind, string> = {
 /** Recent release cards, newest first. See updatesArchive for earlier releases. */
 export const UPDATES_ENTRIES: readonly UpdateEntry[] = [
   {
+    version: '0.95.0',
+    date: '2026-12-07',
+    title: 'Track creator links, open creator handles and run a Trip Check',
+    bullets: [
+      { kind: 'new', text: 'Creator pages use unique handles under /creators/<handle>, and legacy links redirect to the new page.' },
+      { kind: 'new', text: 'Create, rename and copy tracked referral links. Creator Hub shows visits, unique browsers and first-touch signups for 7, 30 or 90 days.' },
+      { kind: 'new', text: 'Trip Check runs five checks on your device. It can check risks, rain, costs, the heaviest day or a travel buffer, and no trip data reaches a provider.' },
+      { kind: 'better', text: 'Trip Overview and public itineraries share one animated elevation chart with a sun in light mode and a moon in dark mode.' },
+    ],
+  },
+  {
     version: '0.94.0',
     date: '2026-12-04',
     title: 'Pick a calculator, save a route postcard and travel offline',

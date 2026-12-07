@@ -25,9 +25,9 @@ const codeOf = (source: string) => source
   .replace(/--[^\n]*/g, ' ')
   .replace(/(^|\n)[^\S\n]*\/\/[^\n]*/g, '$1')
 
-// 20261127a redefines claim_paid_order with the refunded-order refusal in the
-// same opaque class (spec 3.5). Its body carries every earlier guard forward.
-const NEWEST = '20261127a_paid_access_boundary.sql'
+// 20261206d redefines claim_paid_order with the retained-order null-buyer
+// refusal. Its body carries every earlier guard forward.
+const NEWEST = '20261206d_retain_purchase_orders_on_delete.sql'
 const MARKER_GUARD = '20261002_claim_paid_order_marker_guard.sql'
 const PREVIOUS = '20260929_claim_paid_order_opaque.sql'
 const OLDEST = '20260918_payments_rail.sql'
@@ -67,10 +67,11 @@ describe('#355 — a refusal tells the caller nothing, and the log everything', 
     expect(exceptionText(fn)).toBe('claim refused')
   })
 
-  it('keeps the three diagnoses, server-side only', () => {
+  it('keeps every diagnosis, server-side only', () => {
     const fn = body()
     expect(fn, 'the refusal log line is gone — the diagnosis would be lost too').toContain("raise log 'claim_paid_order refused")
     expect(fn).toContain("'no such order'")
+    expect(fn).toContain("'order buyer no longer exists'")
     expect(fn).toContain("'order belongs to another user'")
     expect(fn).toContain("'order is not paid (status '")
   })
@@ -107,9 +108,15 @@ describe('#355 — a refusal tells the caller nothing, and the log everything', 
 describe('#355 — the grant itself is untouched', () => {
   it('still requires the owner, a paid order, and takes the row lock', () => {
     const fn = body()
-    expect(fn).toMatch(/if v_order\.user_id <> auth\.uid\(\) then/)
+    expect(fn).toMatch(/elsif v_order\.user_id <> auth\.uid\(\) then/)
     expect(fn).toMatch(/elsif v_order\.status <> 'paid' then/)
     expect(fn).toMatch(/for update/)
+  })
+
+  it('refuses a retained order when the buyer row is gone', () => {
+    const fn = body()
+    expect(fn).toMatch(/elsif v_order\.user_id is null then/)
+    expect(fn).toContain("'order buyer no longer exists'")
   })
 
   it('still grants once, at the snapshot price, after the checks', () => {
@@ -135,11 +142,11 @@ describe('#355 — the grant itself is untouched', () => {
       .filter(f => f.endsWith('.sql'))
       .filter(f => codeOf(read(`../supabase/migrations/${f}`)).includes('create or replace function public.claim_paid_order('))
       .sort()
-    // Four files define it; whichever sorts LAST is what a fresh in-order
+    // Five files define it; whichever sorts LAST is what a fresh in-order
     // apply leaves behind, and that is the one every assertion above read
     // (§6k — name order decides, so the newest body must carry every earlier
     // guard forward, which is what the tests above and below pin).
-    expect(definers).toEqual([OLDEST, PREVIOUS, MARKER_GUARD, NEWEST])
+    expect(definers).toEqual([OLDEST, PREVIOUS, MARKER_GUARD, '20261127a_paid_access_boundary.sql', NEWEST])
   })
 })
 

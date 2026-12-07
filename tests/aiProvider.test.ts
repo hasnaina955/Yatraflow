@@ -148,16 +148,18 @@ describe('the Jev intent layer (taxonomy + handlers + parsing)', () => {
 describe('wiring tripwires (source-level, CRLF-tolerant)', () => {
   const drawer = readFileSync('src/components/AiDrawer.tsx', 'utf8')
 
-  it('the drawer asks through askCompanion, not the raw router', () => {
-    expect(drawer).toContain('askCompanion(')
-    expect(drawer).toMatch(/source.*llm|llm.*source/)
+  it('offers only the five fixed intents and calls the local check directly', () => {
+    for (const intent of ['risks', 'rain', 'cheaper', 'tiring', 'airport']) {
+      expect(drawer).toContain(`intent: '${intent}'`)
+    }
+    expect(drawer).toContain('runTripCheck(')
+    expect(drawer).not.toContain('askCompanion(')
   })
-  it('every bot bubble can carry the badge, and the composer is guarded while thinking', () => {
-    expect(drawer).toContain('ai-source')
-    expect(drawer).toMatch(/!input\.trim\(\) \|\| thinking/)
+  it('has no free-text composer or provider path', () => {
+    expect(drawer).not.toContain('<input')
+    expect(drawer).not.toMatch(/aiProvider|fetch\(|source.*llm|llm.*source|'jev'/)
   })
-  it('the badge can say Jev, and the Jev path goes through the shared handler map', () => {
-    expect(drawer).toContain("'jev'")
+  it('the Jev path goes through the shared handler map', () => {
     const provider = readFileSync('src/lib/aiProvider.ts', 'utf8')
     expect(provider).toContain('answerForIntent(')
     // the audit script and the runtime must share one taxonomy
@@ -176,15 +178,10 @@ describe('wiring tripwires (source-level, CRLF-tolerant)', () => {
     expect(provider).not.toMatch(/AbortSignal\.any\(/)
   })
 
-  it('#396: drawer input and chips disable while thinking, FAB hides while thinking, and msg ids use a counter', () => {
-    // Live input + chips while thinking: #396
-    expect(drawer).toMatch(/<input[^>]*disabled=\{thinking\}/)
-    expect(drawer).toMatch(/<Chip[^>]*disabled=\{thinking\}/)
-    // FAB hides while thinking: AGENTS §10 and #396
-    expect(drawer).toMatch(/!open\s*&&\s*!thinking/)
-    // Monotonic counter for msg IDs, not Date.now() collisions:
-    expect(drawer).not.toContain('Date.now()')
-    expect(drawer).toContain('msgIdRef')
+  it('offers a retry for a failed check and names itself Trip Check', () => {
+    expect(drawer).toContain("kind: 'failed'")
+    expect(drawer).toContain('Try again')
+    expect(drawer).toContain('Trip Check')
   })
 
   it('#396: TripWorkspace keys AiDrawer by trip.id to reset transcript across trips', () => {

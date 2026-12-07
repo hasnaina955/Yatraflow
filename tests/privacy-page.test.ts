@@ -37,8 +37,21 @@ describe('the /privacy route', () => {
 describe('the policy text', () => {
   it('carries the contact address, the date and the Google limited-use line', () => {
     expect(page).toContain('privacy@yatraflow.in')
-    expect(page).toContain('Last updated: 3 December 2026')
+    expect(page).toContain('Last updated: 7 December 2026')
     expect(page).toContain('Limited Use')
+  })
+
+  it('keeps order records in unlinked form after an account deletion', () => {
+    expect(page).toContain('we keep order and payment records, even after you delete your account')
+    expect(page).toContain('The records hold the amount, currency, item reference, payment status and Razorpay IDs')
+    expect(page).toContain('We keep your order records in unlinked form')
+    expect(page).toContain('they hold no `user_id`, email or name')
+    expect(page).toContain('The DPDP Act (s. 8(7)(a)) allows us to keep data')
+  })
+
+  it('no longer says an account deletion removes order records', () => {
+    expect(page).not.toContain('your order records and your creator page')
+    expect(page).not.toContain('Purchase records:** while your account is open')
   })
 
   it('makes the contact address a mailto link', () => {

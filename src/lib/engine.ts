@@ -1719,6 +1719,13 @@ export function optimizeDayOrder(
 
   const afterKm = kmOf(route)
   const changed = afterKm < beforeKm - 1e-9
+  // Nearest neighbour plus 2-opt searches its own route, so on a day the
+  // traveller already ordered well it can land LONGER than the day it was
+  // given and still report `changed: false`. The only caller refuses such a
+  // result, so nothing was applied — but the function still handed back a
+  // worse day (found by the `afterKm <= beforeKm` property). Keep the day
+  // the caller sent when the search cannot beat it.
+  if (!changed) return { stops: sorted, beforeKm, afterKm: beforeKm, changed: false }
   // Re-merge: rejected stops ride along AFTER the actives — the engine and
   // the timeline skip them entirely, so only their slot needs to stay stable
   // (they surface at the day's end if un-rejected later). No stop is dropped.

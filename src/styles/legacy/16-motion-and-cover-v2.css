@@ -108,10 +108,7 @@
 }
 
 :is(.sf-daygrid) > .sf-day,
-:is(.sf-cover-pattern) .sf-cover-dot,
-:is(.rm-case),
-:is(.rm-road),
-:is(.rm-dash) {
+:is(.sf-cover-pattern) .sf-cover-dot {
   animation-delay: calc(var(--stagger-step) * min(var(--i, 0), 5));
 }
 
@@ -1408,156 +1405,6 @@
   gap: var(--space-2) var(--space-5);
 }
 
-.ovw2-route .ovw-route-caption {
-  min-height: 24px;
-  padding-inline: var(--space-4a);
-  background: var(--pw-sunken);
-  color: var(--pw-ink-2);
-  font-size: 11px;
-}
-
-.ovw2-route .ovw-route-caption.is-measured {
-  background: var(--pw-ok-100);
-  color: var(--pw-ok);
-}
-
-.ovw2-route .ovw-route-caption.is-estimated,
-.ovw2-route .ovw-route-caption.is-incomplete {
-  background: var(--pw-marigold-100);
-  color: var(--pw-marigold-ink);
-}
-
-.ovw2-route .ovw-route-caption.is-failed {
-  background: var(--pw-risk-100);
-  color: var(--pw-risk);
-}
-
-.ovw2 .ovw-map {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid var(--pw-line-soft);
-  border-radius: var(--radius);
-  background: var(--pw-paper);
-}
-
-.ovw2 .ovw-map .ovw-map-atmosphere {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  background:
-    radial-gradient(circle at 80% 14%, color-mix(in srgb, var(--pw-marigold-500) 22%, transparent), transparent 26%),
-    linear-gradient(180deg, var(--pw-lagoon-50), var(--pw-paper) 58%, var(--pw-sunken));
-  pointer-events: none;
-}
-
-.ovw2 .ovw-map-atmosphere::before {
-  position: absolute;
-  inset: calc(-1 * var(--space-7a));
-  background: var(--ovw-cover, none) center / cover no-repeat;
-  filter: blur(12px);
-  opacity: .28;
-  content: '';
-}
-
-.ovw2 .ovw-map-atmosphere::after {
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(120deg, color-mix(in srgb, var(--pw-card) 74%, transparent), color-mix(in srgb, var(--pw-paper) 64%, transparent));
-  content: '';
-}
-
-:root[data-theme='dark'] .ovw2 .ovw-map-atmosphere::after {
-  background:
-    linear-gradient(120deg, color-mix(in srgb, var(--pw-card) 72%, transparent), color-mix(in srgb, var(--pw-paper) 62%, transparent));
-}
-
-.ovw2 .ovw-map .ovw-map-svg {
-  position: relative;
-  z-index: 1;
-}
-
-.ovw2 .ovw-map .ovw-survey {
-  fill: none;
-  stroke: var(--pw-sea-700);
-  stroke-width: 1;
-  stroke-dasharray: 2 7;
-  stroke-linecap: round;
-  opacity: .16;
-}
-
-.ovw2 .ovw-map .rm-case {
-  stroke: var(--pw-card);
-  stroke-width: 7px;
-  opacity: .82;
-}
-
-.ovw2 .ovw-map .rm-road {
-  stroke: var(--pw-sea-700);
-  stroke-width: 3.5px;
-  stroke-dasharray: 1;
-}
-
-.ovw2 .ovw-map .rm-dot {
-  fill: var(--pw-card);
-  stroke: var(--pw-sea-700);
-  stroke-width: 2px;
-}
-
-.ovw2 .ovw-map .rm-ring {
-  stroke: var(--pw-sea-700);
-}
-
-.ovw2 .ovw-map .rm-leghit.is-hl {
-  stroke: var(--pw-sea-700);
-  opacity: .18;
-}
-
-.ovw2 .ovw-map .rm-name,
-.ovw2 .ovw-map .rm-tag {
-  stroke: var(--pw-paper);
-}
-
-.ovw2 .rm-pin.is-start .rm-num {
-  fill: var(--pw-on-sea);
-}
-
-.ovw2 .rm-pin.is-end .rm-num {
-  fill: var(--pw-on-marigold);
-}
-
-.ovw2 .rm-tip-box {
-  fill: var(--pw-card);
-  stroke: var(--pw-line);
-}
-
-.ovw2-map-north {
-  position: absolute;
-  top: var(--space-5);
-  right: var(--space-5);
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border: 1px solid var(--pw-line-soft);
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--pw-card) 88%, transparent);
-  color: var(--pw-ink-2);
-  font-size: 11px;
-  font-weight: 800;
-}
-
-.ovw2-map-basis {
-  position: absolute;
-  top: calc(var(--space-5) + 28px);
-  right: var(--space-5);
-  z-index: 2;
-  color: var(--pw-ink-3);
-  font-size: 11px;
-  font-weight: 600;
-}
-
 .ovw2 .ovw-rsum {
   gap: var(--space-1) var(--space-7);
   color: var(--pw-ink-2);
@@ -1903,16 +1750,6 @@
 
   .ovw2 .ovw-stoplist > li:nth-child(2) {
     border-top: 1px dashed var(--pw-line-soft);
-  }
-
-  .ovw2-map-north {
-    top: var(--space-4);
-    right: var(--space-4);
-  }
-
-  .ovw2-map-basis {
-    top: calc(var(--space-4) + 28px);
-    right: var(--space-4);
   }
 }
 

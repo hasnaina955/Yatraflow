@@ -86,7 +86,11 @@
 .ovw-elev-land-bottom { stop-color: var(--ovw-land-bottom); }
 
 .ovw-elev-sun { fill: var(--pw-marigold-500); opacity: .85; }
-.ovw-elev-sun-halo { fill: var(--pw-marigold-500); opacity: .12; }
+.ovw-elev-sky-halo { fill: var(--pw-marigold-500); opacity: .12; }
+.ovw-elev-moon { display: none; fill: var(--pw-ink); }
+:root:where([data-theme='dark']) .ovw-elev-sun { display: none; }
+:root:where([data-theme='dark']) .ovw-elev-sky-halo { fill: var(--pw-ink); }
+:root:where([data-theme='dark']) .ovw-elev-moon { display: block; }
 /* The ranges carry a `transform` ATTRIBUTE that lifts each one off the base
    line, and a CSS `transform` would replace that attribute outright and drop
    the lift. They fade instead, behind the fill that does the growing. */
@@ -172,9 +176,6 @@
   font-weight: 700;
 }
 
-/* The true-shape inset lives in src/styles/pages/overview-route-card.css and
-   renders inside the .ovw-elev chart box (top-left corner). */
-
 .ovw-elev-note {
   margin: 0;
   color: var(--pw-ink-3);
@@ -183,11 +184,6 @@
 }
 
 .ovw-elev-note.is-pending { color: var(--pw-ink-2); }
-
-.ovw-route-caption.is-elevation {
-  background: var(--pw-sunken);
-  color: var(--pw-ink-2);
-}
 
 .ovw-road-note.is-kept {
   background: var(--pw-marigold-100);
@@ -997,40 +993,40 @@ div[role="tabpanel"]:has(> .ovw2) { animation: none; }
 /* Height plot: the fill grows, the range behind it fades, the stroke draws
    left to right (the path carries a unit path length, so one dash covers the
    whole curve), then the marks, then their labels. */
-.ovw2-route .ovw-elev-area {
+.ovw-elev .ovw-elev-area {
   transform-box: fill-box;
   transform-origin: bottom;
   animation: ovwGrowY calc(var(--motion-slower) * 1.5) var(--ease-paper) backwards;
   animation-delay: calc(var(--stagger-step) * 8);
 }
-.ovw2-route .ovw-elev-hill-far {
+.ovw-elev .ovw-elev-hill-far {
   animation: fadeIn var(--motion-slower) var(--ease-paper) backwards;
   animation-delay: calc(var(--stagger-step) * 8);
 }
 /* Two starts to a step. The plot mounts when its heights arrive, so it can land
    late, and it must not stack onto the stop rows when it does. */
-.ovw2-route .ovw-elev-hill-near {
+.ovw-elev .ovw-elev-hill-near {
   animation: fadeIn var(--motion-slower) var(--ease-paper) backwards;
   animation-delay: calc(var(--stagger-step) * 10);
 }
-.ovw2-route .ovw-elev-line {
+.ovw-elev .ovw-elev-line {
   animation: ovwRoadDraw var(--motion-slower) var(--ease-paper) backwards;
   animation-delay: calc(var(--stagger-step) * 9);
 }
-.ovw2-route .ovw-elev-line-centre {
+.ovw-elev .ovw-elev-line-centre {
   animation: fadeIn var(--motion-med) var(--ease-paper) backwards;
   animation-delay: calc(var(--stagger-step) * 9);
 }
-.ovw2-route .ovw-elev-marks {
+.ovw-elev .ovw-elev-marks {
   animation: fadeIn var(--motion-med) var(--ease-paper) backwards;
   animation-delay: calc(var(--stagger-step) * 10);
 }
-.ovw2-route .ovw-elev-axes {
+.ovw-elev .ovw-elev-axes {
   animation: fadeIn var(--motion-med) var(--ease-paper) backwards;
   animation-delay: calc(var(--stagger-step) * 11);
 }
-.ovw2-route .ovw-elev-labels,
-.ovw2-route .ovw-elev-peak {
+.ovw-elev .ovw-elev-labels,
+.ovw-elev .ovw-elev-peak {
   animation: fadeIn var(--motion-med) var(--ease-paper) backwards;
   animation-delay: calc(var(--stagger-step) * 12);
 }
@@ -1121,15 +1117,15 @@ div[role="tabpanel"]:has(> .ovw2) { animation: none; }
   .ovw-day-card,
   .ovw-day-status i,
   .ovw2-issues .ovw-need-list > .ovw-need:nth-child(-n+3),
-  .ovw2-route .ovw-elev-area,
-  .ovw2-route .ovw-elev-hill-far,
-  .ovw2-route .ovw-elev-hill-near,
-  .ovw2-route .ovw-elev-line,
-  .ovw2-route .ovw-elev-line-centre,
-  .ovw2-route .ovw-elev-marks,
-  .ovw2-route .ovw-elev-axes,
-  .ovw2-route .ovw-elev-labels,
-  .ovw2-route .ovw-elev-peak,
+  .ovw-elev .ovw-elev-area,
+  .ovw-elev .ovw-elev-hill-far,
+  .ovw-elev .ovw-elev-hill-near,
+  .ovw-elev .ovw-elev-line,
+  .ovw-elev .ovw-elev-line-centre,
+  .ovw-elev .ovw-elev-marks,
+  .ovw-elev .ovw-elev-axes,
+  .ovw-elev .ovw-elev-labels,
+  .ovw-elev .ovw-elev-peak,
   .ovw2-route .ovw-stoplist > li,
   .ovw2-commitments .ovw-commitments > *,
   .ovw2-strip .ovw2-strip-grid > .ovw2-strip-tile,
@@ -1137,6 +1133,3 @@ div[role="tabpanel"]:has(> .ovw2) { animation: none; }
   .ovw-matrix .mx .mx-row:not(.is-head),
   .ovw-matrix .mx-compact > .mx-crow { animation: none; }
 }
-
-/* The inset's reduced-motion opt-out and its phone breakpoint live with the
-   inset rules in src/styles/pages/overview-route-card.css. */

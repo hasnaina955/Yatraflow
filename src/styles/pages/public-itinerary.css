@@ -731,13 +731,8 @@
 .pi-ride-group { display: flex; align-items: center; gap: var(--space-5); padding: var(--space-5) var(--space-6); background: var(--pw-lagoon-50); color: var(--pw-sea-900); border: 1px solid var(--pw-route); border-radius: var(--radius); }
 .pi-ride-group > svg, .pi-ride-group button { flex: none; }
 .pi-ride-group p { margin: 0; font: var(--pw-meta); }
-.pi-ride-height { padding: var(--space-7); gap: var(--space-4); }
-.pi-height-heading { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4); }
-.pi-height-heading h3 { margin: 0; font: var(--pw-ui); }
-.pi-height-heading > span, .pi-ride-height details { font: var(--pw-caption); color: var(--pw-ink-3); }
-.pi-ride-height p { margin: 0; font: var(--pw-caption); color: var(--pw-ink-3); }
-.pi-ride-height details summary { cursor: pointer; min-height: var(--space-11); }
-.pi-ride-height details a { color: var(--pw-sea-700); }
+.pi-ride-height { display: flex; flex-direction: column; padding: var(--space-7); gap: var(--space-4); }
+.pi-height-heading h3 { margin: 0; color: var(--pw-ink); font-family: var(--font-display); font-size: 20px; font-weight: 700; line-height: 23px; letter-spacing: -.01em; }
 .pi-height-state { padding: var(--space-4) var(--space-7); margin: 0; font: var(--pw-caption); color: var(--pw-ink-3); }
 @media (max-width: 720px) {
   .pi-ride-main .pi-ride-head { padding-inline: var(--space-5); gap: var(--space-4); }
@@ -835,68 +830,6 @@
   .pi-navigation-ride { flex: none; margin-inline-start: auto; padding-inline-start: var(--space-5); }
   .pi-navigation-ride > .pi-muted { white-space: nowrap; }
   .pi-page .sf-sticky > .sf-sticky-price { flex-direction: column; align-items: flex-start; gap: 0; }
-}
-
-/* ==== PR914 road by height, Ride along side card ==== */
-/* The side card paints the Overview height chart. The teal base band of the
-   Overview becomes a plain axis row, and paid days get a marigold band. */
-.pi-ride-height .ovw-elev--side { border: 0; border-radius: var(--radius-sm); background: transparent; }
-.ovw-elev--side .ovw-elev-band { fill: transparent; }
-.ovw-elev--side .ovw-elev-axis.is-x { fill: var(--pw-ink-3); font-size: 11px; font-weight: 700; }
-.ovw-elev-paid-band { fill: var(--pw-marigold-100); stroke: var(--pw-marigold-300); stroke-width: 1; stroke-dasharray: 3 3; }
-.ovw-elev-paid-label { fill: var(--pw-marigold-ink); font-family: inherit; font-size: 11px; font-weight: 700; }
-.ovw-elev-paid { animation: sf-fade var(--motion-slow) var(--ease-paper) backwards; }
-@media (prefers-reduced-motion: reduce) {
-  .ovw-elev-paid { animation: none; }
-}
-
-/* ==== PR914 · The road, by height (Ride along side card) ==== */
-/* One line runs the whole trip, paid days included. The paid runs are a tinted
-   band only: no gap, no box, no border. Every colour is a variable here, so the
-   dark theme swaps the six values and nothing else. */
-.pi-height-card {
-  --hc-sky-top: #FBE3D2;
-  --hc-sky-bottom: var(--pw-paper);
-  --hc-band: #FFF4E0;
-  --hc-free: #6CCAB3;
-  --hc-paid: #F6CF8E;
-  --hc-line: #0B5F67;
-  --hc-label: #556972;
-  --hc-band-text: #8A4F0E;
-  --hc-muted: #556972;
-  --hc-label-size: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 18px 20px;
-}
-:root:where([data-theme='dark']) .pi-height-card {
-  --hc-sky-top: #1B2A33;
-  --hc-sky-bottom: #14232B;
-  --hc-band: #3A2E1C;
-  --hc-free: #2F8F7E;
-  --hc-paid: #B98A43;
-  --hc-line: #7FD3C2;
-  --hc-label: #A9B8BE;
-  --hc-band-text: #2A1B08;
-  --hc-muted: #A9B8BE;
-}
-.pi-height-card .pi-height-heading h3 { font-size: 16px; }
-.pi-height-card .pi-height-heading > span { font: var(--pw-caption); color: var(--hc-muted); }
-.pi-height-card .pi-height-chart { display: block; width: 100%; height: auto; }
-.pi-height-sky-top { stop-color: var(--hc-sky-top); }
-.pi-height-sky-bottom { stop-color: var(--hc-sky-bottom); }
-.pi-height-paid-band { fill: var(--hc-band); }
-.pi-height-area.is-free { fill: var(--hc-free); opacity: .85; }
-.pi-height-area.is-paid { fill: var(--hc-paid); }
-.pi-height-line { stroke: var(--hc-line); stroke-width: 2.4; stroke-linecap: butt; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: pi-height-draw var(--motion-slower) var(--ease-paper) forwards; }
-.pi-height-baseline { stroke: var(--hc-line); stroke-width: 4; }
-.pi-height-day { fill: var(--hc-label); font-family: inherit; font-size: var(--hc-label-size); font-weight: 700; }
-.pi-height-band-label { fill: var(--hc-band-text); font-family: inherit; font-size: var(--hc-label-size); font-weight: 700; }
-.pi-height-card .pi-height-caption { color: var(--hc-muted); }
-@keyframes pi-height-draw { to { stroke-dashoffset: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .pi-height-line { animation: none; stroke-dasharray: none; stroke-dashoffset: 0; }
 }
 
 /* ---- P11 day ribbon: short tiles, one row ----

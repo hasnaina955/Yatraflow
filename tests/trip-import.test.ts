@@ -171,6 +171,115 @@ describe('parseTripImport — format detection', () => {
   })
 })
 
+describe('buildTripExport — only the contract rides in the file', () => {
+  it('drops persisted DB/runtime fields, so our own export re-imports clean', () => {
+    // Every key here is written by the app but is NOT in TRIP_KEYS. Exporting
+    // them made Download JSON → Import report "fields nothing reads were
+    // ignored" on a file this build had just written.
+    const trip = {
+      ...bareExport(),
+      createdAt: 0,
+      updatedAt: 0,
+      writeVersion: 7,
+      accessVersion: 3,
+      creationKind: 'copied',
+      sourcePubId: 'pub-1',
+      campaignId: 'c1',
+      ref: 'copy',
+      inviteRole: 'viewer',
+      deletedAt: 1700000000000,
+      inviteCode: 'GOA-K7QF',
+      members: [{ userId: 'usr_1', role: 'owner', joinedAt: 1 }],
+    }
+    const doc = buildTripExport(trip as never, undefined, '9.9.9')
+    for (const k of [
+      'writeVersion', 'accessVersion', 'creationKind', 'sourcePubId', 'campaignId',
+      'ref', 'inviteRole', 'deletedAt', 'inviteCode', 'members',
+    ]) {
+      expect(doc.trip, k).not.toHaveProperty(k)
+    }
+    const back = parseTripImport(JSON.stringify(doc))
+    expect(back.report.unknownKeys).toEqual([])
+    expect(clean(back.report)).toBe(true)
+  })
+
+  it('keeps the expense payer through import and export', () => {
+    // paidBy is in EXPENSE_KEYS, so dropping it on normalize was silent data
+    // loss: the who-paid/who-owes balances lost their payer.
+    const trip = {
+      ...bareExport(),
+      expenses: [{ id: 'e1', label: 'Fuel', category: 'transport', amountInr: 2000, paidBy: 'usr_payer' }],
+    }
+    const first = parseTripImport(JSON.stringify(trip))
+    expect(first.trip.expenses[0].paidBy).toBe('usr_payer')
+    const back = parseTripImport(JSON.stringify(buildTripExport(first.trip, undefined, '9.9.9')))
+    expect(back.trip.expenses[0].paidBy).toBe('usr_payer')
+    expect(back.report.unknownKeys).toEqual([])
+  })
+
+  it('drops nested non-contract day, stop, expense and commitment fields', () => {
+    const base = bareExport()
+    const trip = {
+      ...base,
+      days: base.days.map((d, di) => ({
+        ...d,
+        coverImageUrl: 'https://example.com/day.jpg',
+        locked: di === 1,
+        stops: d.stops.map(s => ({
+          ...s,
+          departTime: '09:30',
+          arrivalTime: '09:00',
+          legDistanceKm: 12.4,
+          legTravelMinutes: 25,
+        })),
+      })),
+    }
+    const doc = buildTripExport(trip as never, undefined, '9.9.9')
+    expect(doc.trip.days[0]).not.toHaveProperty('coverImageUrl')
+    expect(doc.trip.days[1]).not.toHaveProperty('locked')
+    expect(doc.trip.days[0].stops[0]).not.toHaveProperty('departTime')
+    expect(doc.trip.days[0].stops[0]).not.toHaveProperty('legDistanceKm')
+    const back = parseTripImport(JSON.stringify(doc))
+    expect(back.report.unknownKeys).toEqual([])
+    expect(clean(back.report)).toBe(true)
+  })
+})
+
+describe('gallery publish blocks — list fields sanitize non-arrays', () => {
+  it('drops malformed non-array warningsAndAssumptions, travelTips and routeSummary', () => {
+    const parsed = parseTripImport(JSON.stringify({
+      trip: bareExport(),
+      publication: {
+        id: 'pub-bad-lists',
+        title: 'Bad Lists',
+        coverImageUrl: 'https://x/y.jpg',
+        warningsAndAssumptions: 'not-an-array',
+        travelTips: 'pack-light',
+        routeSummary: 'Panaji',
+        freeDayIndexes: '0',
+      },
+    }))
+    expect(parsed.publicationRefused).toBeUndefined()
+    expect(parsed.publication?.warningsAndAssumptions).toBeUndefined()
+    expect(parsed.publication?.travelTips).toBeUndefined()
+    expect(parsed.publication?.routeSummary).toBeUndefined()
+    expect(parsed.publication?.freeDayIndexes).toBeUndefined()
+  })
+
+  it('filters non-string entries out of imported warningsAndAssumptions', () => {
+    const parsed = parseTripImport(JSON.stringify({
+      trip: bareExport(),
+      publication: {
+        id: 'pub-mixed-lists',
+        title: 'Mixed Lists',
+        coverImageUrl: 'https://x/y.jpg',
+        warningsAndAssumptions: [' Carry cash ', 42, '', null],
+      },
+    }))
+    expect(parsed.publication?.warningsAndAssumptions).toEqual(['Carry cash'])
+  })
+})
+
 describe('gallery publish blocks — the one publish rule set checks them (#368)', () => {
   /** A three-day trip, so "one day locked of 3" has a real day count. */
   function threeDayExport() {

@@ -148,6 +148,18 @@ export function deriveProbes(sql) {
  *  errors at call time) or covered by another live suite. A silent failure to
  *  apply is the one thing this check refuses to wave through. */
 export const NO_PROBE_SURFACE = {
+  '20261207_google_maps_free_tier.sql': {
+    reason: 'Changes quota rows, function and grants with no read-only API probe. Missing cap rows deny Maps calls. Covered by tests/google-maps-budget-migration.test.ts.',
+  },
+  '20261206d_retain_purchase_orders_on_delete.sql': {
+    reason: 'redefines `claim_paid_order` with the retained-order null-buyer refusal; it also changes the purchase_orders foreign key action and user_id nullability, which no read-only probe can see; the body is pinned by tests/claim-opaque.test.ts',
+  },
+  '20261206c_grant_only_creator_mode.sql': {
+    reason: 'Trigger and function changes cannot be checked by the read-only probe. tests/grant-only-creator-mode.test.ts runs the guard and admin RPC on PGlite. Check the trigger on the hosted database after applying the migration.',
+  },
+  '20261206_admin_campaign_attribution.sql': {
+    reason: 'function only (`admin_campaign_attribution`) — a missing RPC fails at call time with PGRST202, not silently; covered by tests/admin-campaign-attribution-db.test.ts',
+  },
   '20261201_trigger_fn_grant_lockdown.sql': {
     reason: 'Grants only: takes EXECUTE on `handle_new_user` and `rls_auto_enable` away from every API role. A grant cannot be probed read-only. The cover is tests/trigger-fn-grant-lockdown.test.ts and Supabase\'s security advisor, which drops both from lint 0028 once applied.',
   },

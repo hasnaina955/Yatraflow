@@ -11,6 +11,9 @@ import { creatorFollowerCountLabel, type CreatorFollowApi } from '../lib/creator
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link2 } from 'lucide-react'
 import { useSessionUserId, usePublished, userById, useDb, rereadPublicSlices } from '../store/store'
+import { creatorPath, resolveCreatorByParam } from '../lib/creatorHandle'
+import { currentRoute, replaceRoute } from '../lib/router'
+import { pageTitle } from '../lib/pageTitle'
 import { forkPublication } from '../lib/forkPub'
 import { currentCreatorShareUrl } from '../lib/shareUrl'
 import { useSavedPubs } from '../lib/savedPubs'
@@ -70,7 +73,13 @@ function useOwnerRows<T>(identity: string, enabled: boolean, attempt: number, lo
   return settled.read
 }
 
-export function CreatorPage({ creatorId, onNavigate, ownerReads, onOwnerRetry, onPageVisit = bumpCreatorPageView, followsApi, postsApi = creatorPostsApi }: {
+const UUID_PARAM_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function syncCreatorDocumentTitle(name: string): void {
+  document.title = pageTitle(['creator'], name)
+}
+
+type CreatorPageProps = {
   creatorId: string
   followsApi?: CreatorFollowApi
   postsApi?: CreatorPostsApi
@@ -78,11 +87,25 @@ export function CreatorPage({ creatorId, onNavigate, ownerReads, onOwnerRetry, o
   ownerReads?: OwnerReads
   onOwnerRetry?: () => void
   onPageVisit?: typeof bumpCreatorPageView
-}) {
+}
+
+export function CreatorPage(props: CreatorPageProps) {
+  const { users } = useDb()
+  const resolved = resolveCreatorByParam(users, props.creatorId)
+  const creatorId = resolved?.id ?? (UUID_PARAM_RE.test(props.creatorId) ? props.creatorId : '')
+  return (
+    <div className="page-enter cr-store-page">
+      <CreatorPageInner {...props} creatorId={creatorId} />
+    </div>
+  )
+}
+
+function CreatorPageInner({ creatorId, onNavigate, ownerReads, onOwnerRetry, onPageVisit = bumpCreatorPageView, followsApi, postsApi = creatorPostsApi }: CreatorPageProps) {
   const me = useSessionUserId()
-  const follows = useCreatorFollows(creatorId, me, followsApi)
   const published = usePublished()
   const { sliceReads } = useDb()
+  const creator = userById(creatorId)
+  const follows = useCreatorFollows(creatorId, me, followsApi)
   const { isSaved, toggleSaved } = useSavedPubs()
 
   // #364: a failed profiles read used to land here as "Creator not found" —
@@ -93,7 +116,6 @@ export function CreatorPage({ creatorId, onNavigate, ownerReads, onOwnerRetry, o
   // Retry re-issues the read; it does not merely re-render the same empty array.
   const retry = () => { void rereadPublicSlices() }
 
-  const creator = userById(creatorId)
   // #800: retained crew identity and public creator availability are different
   // things. A disabled account keeps its card — name and avatar for crews it
   // already belongs to — but its public creator route must not render. The check
@@ -119,24 +141,21 @@ export function CreatorPage({ creatorId, onNavigate, ownerReads, onOwnerRetry, o
   const featured = pick ?? leadRoute(pubs, 3)
   const km = plannedKilometres(pubs)
   const [month] = useState(() => new Date().getMonth())
-  const sections = useMemo(
-    // The read model takes the public shape. When the viewer IS the creator the
-    // cached row is the account's own private row, so the page hands over a
-    // public view of it instead of widening the model's input.
-    () => creator
-      ? storefrontSections({ user: { id: creator.id, kind: 'public', profile: creator.profile }, pubs, read: pubsRead })
-      : undefined,
-    [creator, pubs, pubsRead],
-  )
+  // The read model takes the public shape. When the viewer IS the creator the
+  // cached row is the account's own private row, so the page hands over a
+  // public view of it instead of widening the model's input.
+  const sections = creator
+    ? storefrontSections({ user: { id: creator.id, kind: 'public', profile: creator.profile }, pubs, read: pubsRead })
+    : undefined
   // #704 / R23: a failed refresh keeps the rows already on screen and says so.
   // Only a failed read with nothing retained hides the list.
   const pubsView = rowsView(pubsRead, pubs.length)
-  const isOwner = me === creatorId
+  const isOwner = me === creatorId && creatorId !== ''
   const [previewCreator, setPreviewCreator] = useState<string | null>(null)
   const [ownerAttempt, setOwnerAttempt] = useState(0)
   const [postAttempt, setPostAttempt] = useState(0)
   // G8: a disabled or missing creator gets no post read. The database hides their posts too.
-  const posts = useCreatorPosts(creator && !creatorUnavailable ? creatorId : null, postsApi, postAttempt)
+  const posts = useCreatorPosts(creator && !creatorUnavailable && creatorId ? creatorId : null, postsApi, postAttempt)
   const [ownerNow, setOwnerNow] = useState(() => Date.now())
   const ownerEnabled = isOwner && Boolean(creator) && !creatorUnavailable && !ownerReads
   const ownerIdentity = `${me ?? ''}:${creatorId}`
@@ -150,8 +169,27 @@ export function CreatorPage({ creatorId, onNavigate, ownerReads, onOwnerRetry, o
   const funnel = useOwnerRows(ownerIdentity, ownerEnabled, ownerAttempt, loadFunnel)
   const sources = useOwnerRows(ownerIdentity, ownerEnabled, ownerAttempt, loadSources)
   const visits = useOwnerRows(ownerIdentity, ownerEnabled, ownerAttempt, loadVisits)
+  const canonicalCreatorPath = creator && !creatorUnavailable && creator.profile.creatorHandle
+    ? creatorPath(creator.id, creator.profile.creatorHandle)
+    : null
   useEffect(() => {
-    if (!creator || creatorUnavailable || profileRead !== 'ready' || isOwner) return
+    if (!canonicalCreatorPath) return
+    const cur = currentRoute()
+    const qAt = cur.indexOf('?')
+    const curPath = qAt >= 0 ? cur.slice(0, qAt) : cur
+    const curSearch = qAt >= 0 ? cur.slice(qAt) : ''
+    if (curPath === canonicalCreatorPath) return
+    if (curPath.startsWith('/creator/') || curPath.startsWith('/creators/')) {
+      replaceRoute(`${canonicalCreatorPath}${curSearch}`, { notify: true })
+    }
+  }, [canonicalCreatorPath])
+  const creatorName = creator && !creatorUnavailable ? creator.profile.name : undefined
+  useEffect(() => {
+    if (!creatorName) return
+    syncCreatorDocumentTitle(creatorName)
+  }, [creatorName])
+  useEffect(() => {
+    if (!creator || creatorUnavailable || profileRead !== 'ready' || isOwner || !creatorId) return
     void onPageVisit(creatorId, creatorPageSource(window.location.search), me, creatorPostRef(window.location.search))
   }, [creator, creatorUnavailable, profileRead, isOwner, creatorId, me, onPageVisit])
 
@@ -162,7 +200,7 @@ export function CreatorPage({ creatorId, onNavigate, ownerReads, onOwnerRetry, o
     if (profileRead !== 'ready') {
       const copy = emptyCopyFor(profileRead, 'this creator', retry)
       return (
-        <div className="container page-enter">
+        <div className="container">
           <StateBlock kind={profileRead === 'reading' ? 'loading' : 'failed'}
             icon={<Link2 size={38} aria-hidden />}
             title={copy.title} body={copy.body}
@@ -172,7 +210,7 @@ export function CreatorPage({ creatorId, onNavigate, ownerReads, onOwnerRetry, o
       )
     }
     return (
-      <div className="container page-enter">
+      <div className="container">
         <StateBlock kind="empty" icon={<Link2 size={38} aria-hidden />} title="Creator not found"
           body="This page may have been removed, or the link is wrong."
           actions={<button className="btn btn-primary" onClick={() => { onNavigate('/explore') }}>Back to Explore</button>} />
@@ -183,12 +221,12 @@ export function CreatorPage({ creatorId, onNavigate, ownerReads, onOwnerRetry, o
   // #362: the copied link is the SERVER path (`/c/<id>`), which carries the
   // creator's own card to a link preview. The hash form never leaves the
   // browser, so sharing it unfurled as the app shell.
-  const shareLink = currentCreatorShareUrl(creatorId)
+  const shareLink = currentCreatorShareUrl(creatorId, creator.profile.creatorHandle)
   const lead = featured ?? pubs[0]
   const featuredKicker = pick ? `Featured by ${creator.profile.name}` : featured ? `Most forked of ${countNoun(pubs.length, 'route')}` : undefined
 
   return (
-    <div className="page-enter cr-store-page">
+    <>
       <StoreHero
         creator={creator}
         heading={<h1>{creator.profile.name}</h1>}
@@ -287,6 +325,6 @@ export function CreatorPage({ creatorId, onNavigate, ownerReads, onOwnerRetry, o
               else setOwnerAttempt(attempt => attempt + 1)
             }}
             onPreview={() => { setPreviewCreator(ownerIdentity) }} />)}
-    </div>
+    </>
   )
 }

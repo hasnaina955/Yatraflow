@@ -132,7 +132,7 @@ The Android APK is built by `.github/workflows/yatraflow-apk.yml`, so a Vercel v
 ### Set up the Google Maps proxy
 
 1. Review the [India pricing](https://developers.google.com/maps/billing-and-pricing/pricing-india) and [billing report](https://console.cloud.google.com/billing). Confirm India rates and the usage already billed this month. Account for requests from other keys and projects on this billing account.
-2. Apply `supabase/migrations/20261207_google_maps_free_tier.sql` in staging first. Its monthly caps are 56,000 each for Autocomplete and Place Details Essentials. The caps are 28,000 each for Text Search Pro and Nearby Search Pro, and 8,000 for Routes. The counters reset at midnight Pacific time, as Google does.
+2. Apply `supabase/migrations/20261207_google_maps_free_tier.sql` in staging first. Its monthly caps are 56,000 each for Autocomplete and Place Details Essentials. The caps are 28,000 each for Text Search Pro and Nearby Search Pro, and 56,000 for Routes. The counters reset at midnight Pacific time, as Google does.
 3. Seed the current month's usage for each new SKU before enabling the proxy mid-month. Leave a buffer for delayed usage reports. Start with a lower cap if the real usage is unknown. Use a daily Google Cloud quota as a second limit where available.
 4. Set `GOOGLE_MAPS_SERVER_KEY`, `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` on the server. Restrict the Google key to Places API (New) and Routes API. Never put it in a `VITE_` variable.
 5. Set `VITE_GOOGLE_MAPS_PROXY=on` in the web build. Check a signed-in search and drive route. Check that failed reservations use the other providers without a Google call.

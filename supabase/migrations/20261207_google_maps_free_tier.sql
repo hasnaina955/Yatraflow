@@ -1,7 +1,8 @@
 -- Only the server may reserve a call. Keep the legacy Routes counter separate.
 begin;
--- These caps are below Google's monthly free allowance.
-with caps as (select 4000 as pro_cap, 8000 as essentials_cap)
+-- These caps are 80% of Google's India monthly free allowance
+-- (Pro SKUs 35,000, Essentials SKUs 70,000).
+with caps as (select 28000 as pro_cap, 56000 as essentials_cap)
 insert into public.provider_quota_caps (sku, monthly_cap)
 select sku, cap from caps cross join lateral (values
   ('maps_autocomplete', essentials_cap),

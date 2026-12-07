@@ -272,8 +272,10 @@ export default async function handler(req, res) {
     if (post) { forward.set('src', 'post'); forward.set('p', post) }
     const loc = `${resolveOrigin()}/creators/${profileHandle}${forward.size ? `?${forward}` : ''}`
     res.setHeader('location', loc)
-    res.setHeader('cache-control', CARD_CACHE_CONTROL)
-    res.status(301)
+    // The old ID link is a hop, not the page. Keep it short-lived so a handle
+    // that moves later is not pinned in a browser or edge cache. (#1175)
+    res.setHeader('cache-control', 'public, max-age=300')
+    res.status(302)
     return res.end()
   }
 

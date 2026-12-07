@@ -504,7 +504,7 @@ describe('creator card handler in node', () => {
     expect(res.body).not.toContain('www.yatraflow.in')
   })
 
-  it('serves /creators/<handle> with handle canonical and 301-redirects /c/<uuid> when a handle exists', async () => {
+  it('serves /creators/<handle> with handle canonical and 302-redirects /c/<uuid> when a handle exists', async () => {
     fetchMock.mockReset()
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify([{
       id: CREATOR_ID, name: 'Hasnain', creator_bio: 'Himalayan routes', creator_handle: 'hasnain', creator_available: true,
@@ -522,7 +522,8 @@ describe('creator card handler in node', () => {
       id: CREATOR_ID, name: 'Hasnain', creator_handle: 'hasnain', creator_available: true,
     }]), { status: 200 }))
     const legacyRes = await runCreator({ id: CREATOR_ID, via: 'c', ref: 'copy' })
-    expect(legacyRes.statusCode).toBe(301)
+    expect(legacyRes.statusCode).toBe(302)
+    expect(legacyRes.headers['cache-control']).toBe('public, max-age=300')
     expect(legacyRes.headers.location).toBe('https://www.yatraflow.in/creators/hasnain?ref=copy')
   })
 })

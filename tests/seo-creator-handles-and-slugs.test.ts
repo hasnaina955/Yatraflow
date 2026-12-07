@@ -246,3 +246,41 @@ describe('#793 PostgreSQL handles and immutable slug migration on PGlite', () =>
     expect(anonCard.rows).toEqual([{ id: creatorA, creator_handle: 'hasnain' }])
   })
 })
+
+const readLf = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8').replace(/\r\n/g, '\n')
+
+describe('#1175/#1177 creator handle reservations', () => {
+  const migration = readLf('supabase/migrations/20261207a_creator_handle_reservations.sql')
+  const creatorRoute = readLf('api/_c.js')
+
+  it('creates a server-only released handle table with RLS', () => {
+    expect(migration).toContain('create table if not exists public.released_creator_handles')
+    expect(migration).toContain('user_id uuid not null references auth.users(id) on delete cascade')
+    expect(migration).toContain('alter table public.released_creator_handles enable row level security')
+    expect(migration).toMatch(/revoke all on public\.released_creator_handles from public, anon, authenticated/)
+  })
+
+  it('reserves a released handle to its owner in the guard', () => {
+    expect(migration).toContain('insert into public.released_creator_handles (handle, user_id)')
+    expect(migration).toContain('on conflict (handle) do nothing')
+    expect(migration).toContain('creator_handle is reserved after release')
+    expect(migration).toContain('delete from public.released_creator_handles where handle = new.creator_handle')
+  })
+
+  it('moves the shadow handle to the claimer before the shadow user is deleted', () => {
+    const clearCard = migration.indexOf('update public.profile_cards set creator_handle = null where id = v_claim.shadow_profile_id')
+    const moveReservations = migration.indexOf('update public.released_creator_handles')
+    const moveHandle = migration.indexOf('set creator_handle = v_shadow_handle')
+    const deleteShadow = migration.indexOf('delete from auth.users where id = v_claim.shadow_profile_id')
+    expect(clearCard).toBeGreaterThan(-1)
+    expect(moveReservations).toBeGreaterThan(clearCard)
+    expect(moveHandle).toBeGreaterThan(moveReservations)
+    expect(deleteShadow).toBeGreaterThan(moveHandle)
+  })
+
+  it('sends the legacy ID link to the handle with a short-cache 302', () => {
+    expect(creatorRoute).toMatch(
+      /res\.setHeader\('location', loc\)\n\s+(\/\/[^\n]*\n\s+)*res\.setHeader\('cache-control', 'public, max-age=300'\)\n\s+res\.status\(302\)/,
+    )
+  })
+})

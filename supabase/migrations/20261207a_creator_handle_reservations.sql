@@ -36,12 +36,32 @@ as $$
 declare
   v_brand_id constant uuid := '2964a92e-d3cb-41a1-94b6-70459df089b1'::uuid;
   v_released_by uuid;
+  v_old_handle text;
+  v_new_handle text;
+  v_handle text;
+  v_handles text[];
 begin
   if new.creator_handle is not null then
     new.creator_handle := nullif(lower(btrim(new.creator_handle)), '');
   end if;
 
   if tg_op = 'INSERT' or new.creator_handle is distinct from old.creator_handle then
+    if tg_op = 'UPDATE' then
+      v_old_handle := nullif(lower(btrim(old.creator_handle)), '');
+    end if;
+    v_new_handle := new.creator_handle;
+
+    -- Lock every handle this change touches, in sorted order. A rename locks
+    -- its old and new handle; a set locks the target. Two transactions that
+    -- touch the same pair always request the locks in the same order, so they
+    -- cannot deadlock on the unique index (40P01).
+    select array_agg(h order by h) into v_handles
+      from (select distinct h from unnest(array[v_old_handle, v_new_handle]) as h
+             where h is not null) s;
+    foreach v_handle in array coalesce(v_handles, '{}') loop
+      perform pg_advisory_xact_lock(hashtext('creator_handle:' || v_handle));
+    end loop;
+
     -- A rename releases the old handle to its owner, who may take it back.
     if tg_op = 'UPDATE' then
       if old.creator_handle is not null then
@@ -143,6 +163,9 @@ begin
   for update;
 
   if v_shadow_handle is not null then
+    -- Same per-handle lock as the guard, taken before the move, so a racing
+    -- set or rename cannot slip in between the read and the writes.
+    perform pg_advisory_xact_lock(hashtext('creator_handle:' || v_shadow_handle));
     update public.profiles set creator_handle = null where id = v_claim.shadow_profile_id;
     update public.profile_cards set creator_handle = null where id = v_claim.shadow_profile_id;
   end if;
@@ -164,3 +187,70 @@ end;
 $$;
 revoke all on function public.redeem_creator_claim(text,uuid) from public, anon, authenticated, service_role;
 grant execute on function public.redeem_creator_claim(text,uuid) to service_role;
+
+-- ---------- 4. A released handle reads as taken, not as a retry (#1175) ----------
+
+create or replace function public.set_creator_handle(p_handle text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_brand_id constant uuid := '2964a92e-d3cb-41a1-94b6-70459df089b1'::uuid;
+  v_is_creator boolean;
+  v_is_disabled boolean;
+  v_clean text;
+begin
+  if v_uid is null then
+    return jsonb_build_object('ok', false, 'error', 'Sign in first.');
+  end if;
+
+  select p.is_creator, p.is_disabled
+    into v_is_creator, v_is_disabled
+  from public.profiles p
+  where p.id = v_uid;
+
+  if not found or coalesce(v_is_disabled, false) then
+    return jsonb_build_object('ok', false, 'error', 'Account is unavailable.');
+  end if;
+
+  if not coalesce(v_is_creator, false) and v_uid <> v_brand_id then
+    return jsonb_build_object('ok', false, 'error', 'Enable creator mode before claiming a handle.');
+  end if;
+
+  v_clean := nullif(lower(btrim(coalesce(p_handle, ''))), '');
+  if v_clean is null then
+    return jsonb_build_object('ok', false, 'error', 'Enter a handle using 3 to 30 letters, numbers or hyphens.');
+  end if;
+
+  if char_length(v_clean) < 3 or char_length(v_clean) > 30
+     or v_clean !~ '^[a-z0-9]+(-[a-z0-9]+)*$' then
+    return jsonb_build_object('ok', false, 'error', 'Use 3 to 30 lowercase letters, numbers or single hyphens.');
+  end if;
+
+  if public.is_reserved_creator_handle(v_clean) and v_uid <> v_brand_id then
+    return jsonb_build_object('ok', false, 'error', 'That handle is reserved.');
+  end if;
+
+  begin
+    update public.profiles
+       set creator_handle = v_clean
+     where id = v_uid;
+  exception
+    when unique_violation then
+      return jsonb_build_object('ok', false, 'error', 'That handle is already taken.');
+    when check_violation then
+      if sqlerrm like '%reserved after release%' then
+        return jsonb_build_object('ok', false, 'error', 'That handle is already taken.');
+      end if;
+      raise;
+  end;
+
+  return jsonb_build_object('ok', true, 'creator_handle', v_clean);
+end;
+$$;
+
+revoke all on function public.set_creator_handle(text) from public, anon;
+grant execute on function public.set_creator_handle(text) to authenticated;

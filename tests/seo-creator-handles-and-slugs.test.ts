@@ -251,7 +251,26 @@ const readLf = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf
 
 describe('#1175/#1177 creator handle reservations', () => {
   const migration = readLf('supabase/migrations/20261207a_creator_handle_reservations.sql')
+  const schema = readLf('supabase/schema.sql')
   const creatorRoute = readLf('api/_c.js')
+
+  it('keeps the schema mirror identical to the migration', () => {
+    expect(schema.trimEnd().endsWith(migration.trimEnd())).toBe(true)
+  })
+
+  it('serializes handle changes on sorted advisory locks in both functions', () => {
+    const guard = migration.slice(
+      migration.indexOf('function public.guard_profile_creator_handle'),
+      migration.indexOf('revoke all on function public.guard_profile_creator_handle'),
+    )
+    const redeem = migration.slice(
+      migration.indexOf('function public.redeem_creator_claim'),
+      migration.indexOf('revoke all on function public.redeem_creator_claim'),
+    )
+    expect(guard).toContain('pg_advisory_xact_lock')
+    expect(guard).toContain('array_agg(h order by h)')
+    expect(redeem).toContain('pg_advisory_xact_lock')
+  })
 
   it('creates a server-only released handle table with RLS', () => {
     expect(migration).toContain('create table if not exists public.released_creator_handles')
@@ -283,4 +302,138 @@ describe('#1175/#1177 creator handle reservations', () => {
       /res\.setHeader\('location', loc\)\n\s+(\/\/[^\n]*\n\s+)*res\.setHeader\('cache-control', 'public, max-age=300'\)\n\s+res\.status\(302\)/,
     )
   })
+})
+
+describe('#1175/#1177 creator handle reservations on PGlite', () => {
+  const brand = BRAND_CREATOR_ID
+  const ownerA = '1250e5c4-7d87-4813-8843-8ee16c45d757'
+  const otherB = '9263c9d6-0000-4000-8000-000000000002'
+  const shadowOne = '9263c9d6-0000-4000-8000-000000000010'
+  const shadowTwo = '9263c9d6-0000-4000-8000-000000000011'
+  const claimerNoHandle = '9263c9d6-0000-4000-8000-000000000012'
+  const claimerWithHandle = '9263c9d6-0000-4000-8000-000000000013'
+  const claimOneToken = 'a'.repeat(64)
+  const claimTwoToken = 'b'.repeat(64)
+  let db: PGlite
+
+  const asUser = async (uid: string | null) => {
+    await db.exec(`select set_config('request.jwt.claim.sub', ${uid ? `'${uid}'` : "''"}, false)`)
+  }
+  const setHandle = async (handle: string) =>
+    (
+      await db.query<{ res: { ok: boolean; error?: string; creator_handle?: string } }>(
+        `select public.set_creator_handle('${handle}') as res`,
+      )
+    ).rows[0]?.res
+
+  beforeAll(async () => {
+    db = new PGlite()
+    await db.exec(`
+      create role anon nologin;
+      create role authenticated nologin;
+      create role service_role nologin;
+      create schema auth;
+      create table auth.users(
+        id uuid primary key,
+        email text,
+        raw_user_meta_data jsonb not null default '{}'::jsonb,
+        raw_app_meta_data jsonb not null default '{}'::jsonb,
+        created_at timestamptz not null default now()
+      );
+      create function auth.uid() returns uuid language sql stable as $$
+        select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid
+      $$;
+      create function auth.jwt() returns jsonb language sql stable as $$
+        select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb
+      $$;
+      create publication supabase_realtime;
+    `)
+    await db.exec(readLf('supabase/schema.sql'))
+    await db.exec(readLf('supabase/migrations/20261207a_creator_handle_reservations.sql'))
+    await db.exec(`
+      insert into auth.users (id, email) values
+        ('${brand}', 'team@yatraflow.in'),
+        ('${ownerA}', 'owner@example.com'),
+        ('${otherB}', 'other@example.com'),
+        ('${shadowOne}', 'shadow-one@claim.invalid'),
+        ('${shadowTwo}', 'shadow-two@claim.invalid'),
+        ('${claimerNoHandle}', 'claimer-one@example.com'),
+        ('${claimerWithHandle}', 'claimer-two@example.com');
+      select set_config('request.jwt.claims', '{"app_metadata":{"role":"masteradmin"}}', false);
+      insert into public.profiles (id, email, name, is_creator) values
+        ('${brand}', 'team@yatraflow.in', 'YatraFlow', true),
+        ('${ownerA}', 'owner@example.com', 'Owner', true),
+        ('${otherB}', 'other@example.com', 'Other', true),
+        ('${shadowOne}', 'shadow-one@claim.invalid', 'Shadow One', true),
+        ('${shadowTwo}', 'shadow-two@claim.invalid', 'Shadow Two', true),
+        ('${claimerNoHandle}', 'claimer-one@example.com', 'Claimer One', true),
+        ('${claimerWithHandle}', 'claimer-two@example.com', 'Claimer Two', true)
+      on conflict (id) do update set
+        email = excluded.email,
+        name = excluded.name,
+        is_creator = excluded.is_creator;
+      select set_config('request.jwt.claims', '{}', false);
+    `)
+  }, 120_000)
+
+  afterAll(async () => {
+    await db.close()
+  })
+
+  it('reserves a renamed handle to its owner and refuses another user', async () => {
+    await asUser(ownerA)
+    expect(await setHandle('alpha')).toEqual({ ok: true, creator_handle: 'alpha' })
+    expect(await setHandle('alpha-two')).toEqual({ ok: true, creator_handle: 'alpha-two' })
+
+    const released = await db.query<{ handle: string; user_id: string }>(
+      `select handle, user_id from public.released_creator_handles order by handle`,
+    )
+    expect(released.rows).toEqual([{ handle: 'alpha', user_id: ownerA }])
+
+    await asUser(otherB)
+    expect(await setHandle('alpha')).toEqual({ ok: false, error: 'That handle is already taken.' })
+
+    await asUser(ownerA)
+    expect(await setHandle('alpha')).toEqual({ ok: true, creator_handle: 'alpha' })
+    const after = await db.query<{ handle: string }>(`select handle from public.released_creator_handles order by handle`)
+    expect(after.rows).toEqual([{ handle: 'alpha-two' }])
+  })
+
+  it('moves the shadow handle on claim and keeps a claimer handle', async () => {
+    // Isolate the handle move: the bundle lock has its own contract tests.
+    await db.exec(`
+      create or replace function public.lock_creator_claim_bundle(p_claim public.creator_profile_claims)
+      returns void language plpgsql as $$ begin return; end $$;
+      update public.profiles set creator_handle = 'shadow-one' where id = '${shadowOne}';
+      update public.profiles set creator_handle = 'shadow-two' where id = '${shadowTwo}';
+      update public.profiles set creator_handle = 'kept-handle' where id = '${claimerWithHandle}';
+      insert into public.creator_profile_claims
+        (id, token_hash, shadow_profile_id, trip_ids, target_name, expires_at, created_by)
+      values
+        ('30000000-0000-4000-8000-000000000001', '${claimOneToken}', '${shadowOne}',
+         array['40000000-0000-4000-8000-000000000001']::uuid[], 'Shadow One', now() + interval '1 day', '${brand}'),
+        ('30000000-0000-4000-8000-000000000002', '${claimTwoToken}', '${shadowTwo}',
+         array['40000000-0000-4000-8000-000000000002']::uuid[], 'Shadow Two', now() + interval '1 day', '${brand}');
+    `)
+
+    const first = await db.query<{ result: { claimer_id: string } }>(
+      `select public.redeem_creator_claim('${claimOneToken}', '${claimerNoHandle}') as result`,
+    )
+    expect(first.rows[0]?.result.claimer_id).toBe(claimerNoHandle)
+    const moved = await db.query<{ creator_handle: string | null }>(
+      `select creator_handle from public.profiles where id = '${claimerNoHandle}'`,
+    )
+    expect(moved.rows).toEqual([{ creator_handle: 'shadow-one' }])
+
+    await db.query(`select public.redeem_creator_claim('${claimTwoToken}', '${claimerWithHandle}')`)
+    const kept = await db.query<{ creator_handle: string | null }>(
+      `select creator_handle from public.profiles where id = '${claimerWithHandle}'`,
+    )
+    expect(kept.rows).toEqual([{ creator_handle: 'kept-handle' }])
+
+    const shadows = await db.query<{ count: number }>(
+      `select count(*)::int as count from public.profiles where id in ('${shadowOne}', '${shadowTwo}')`,
+    )
+    expect(shadows.rows).toEqual([{ count: 0 }])
+  }, 60_000)
 })

@@ -62,14 +62,14 @@
             "lng": 76.4587,
             "visitMinutes": 90,
             "openTime": "06:00",
-            "closeTime": "21:00",
+            "closeTime": "13:00",
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 1,
             "sourceUrl": "https://yatratotemples.in/yatra-guides/virupaksha-temple-hampi-guide/",
-            "notes": "General darshan is free (a legacy ₹2 token and an optional quick line exist). Still camera ₹50, video ₹500; midday darshan break 13:00-17:00. Cover shoulders and knees."
+            "notes": "General darshan is free (a legacy ₹2 token and an optional quick line exist). Still camera ₹50, video ₹500; open 06:00-13:00 and 17:00-21:00, with the midday break 13:00-17:00. Cover shoulders and knees."
           },
           {
             "id": "d1-hampi-lunch",
@@ -135,7 +135,7 @@
             "visitMinutes": 150,
             "openTime": "08:30",
             "closeTime": "17:30",
-            "entryFeeInrPerPerson": 35,
+            "entryFeeInrPerPerson": 40,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
@@ -345,7 +345,7 @@
             "orderInDay": 4,
             "weatherSensitive": true,
             "sourceUrl": "https://maverickbird.com/india/south/karnataka/badami-travel-guide-and-tips/",
-            "notes": "Free. The carved cliff ascent passes granaries that overlook Agastya Lake and Caves 1-4 - the sunset side."
+            "notes": "Free. The carved cliff ascent passes granaries that overlook Agastya Lake and Caves 1-4 - the sunset side. The path starts in Badami town, at the same base as the night stay."
           },
           {
             "id": "d4-badami-stay",
@@ -380,7 +380,7 @@
             "visitMinutes": 120,
             "openTime": "09:00",
             "closeTime": "18:00",
-            "entryFeeInrPerPerson": 35,
+            "entryFeeInrPerPerson": 40,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
@@ -502,7 +502,7 @@
   "publication": {
     "id": "hampi-badami-heritage",
     "title": "Hampi and Badami - Five Days of Vijayanagara and Chalukya Stone",
-    "tagline": "The stone chariot at Vittala, a sunset over Hemakuta and the cave temples and cliff forts of Badami and Aihole - one south Indian heritage line, no backtracking.",
+    "tagline": "The stone chariot at Vittala, a sunset over Hemakuta and the cave temples and cliff forts of Badami and Aihole - one south Indian heritage line from Hosapete to Aihole.",
     "coverImageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cb/Stone_Chariot%2C_Hampi_2.jpg/1280px-Stone_Chariot%2C_Hampi_2.jpg",
     "routeSummary": [
       "Hosapete",
@@ -524,12 +524,14 @@
       "Carry small cash for e-buggies, parking and village counters; mobile signal is patchy around the monuments."
     ],
     "warningsAndAssumptions": [
-      "ASI tickets are ₹5 cheaper online (₹40 counter becomes ₹35; foreign ₹600 becomes ₹550). The Vittala ticket covers the Zenana and the Kamalapura museum the same day only.",
+      "This plan budgets counter rates: ₹40 at Vittala and Pattadakal, ₹25 at Badami and Aihole, ₹5 each museum. ASI tickets are ₹5 cheaper online. The Vittala ticket covers the Zenana and the Kamalapura museum the same day only.",
       "Vittala's battery e-buggy is ₹10-₹20 one way (₹20-₹40 round trip, small cash). Public restrooms are scarce inside the outer clusters - use the museum, KSTDC hotel or bazaar cafes.",
       "Tungabhadra coracle rides are under a long-standing Karnataka High Court ban despite informal operation; this plan uses the legal road bridge. Monsoon floods shut them entirely June-September.",
       "Badami is ₹25 counter / ₹20 online (foreign ₹300 / ₹250) and Pattadakal ₹40 / ₹35 (foreign ₹600 / ₹550); the Badami museum is ₹5 and Aihole's is ₹5 more.",
       "Petrol is Dec 2026 retail: ₹112.02/L in Ballari (Hospet/Hampi) and ₹111.01/L in Bagalkot (Badami). The 5-day sedan is about ₹14,000; a Dzire is ₹12/km and an Innova Crysta ₹19/km.",
-      "No official 2026 Karnataka Tourism guide rate card was found; licensed guides at the ASI counters run ₹500-₹700 half a day and ₹1,000-₹1,500 full a day."
+      "No official 2026 Karnataka Tourism guide rate card was found; licensed guides at the ASI counters run ₹500-₹700 half a day and ₹1,000-₹1,500 full a day.",
+      "Day 5 ends at Aihole: the 125 km return to Hosapete Junction (2.5-3 hours) is not in the day plan - the hired sedan continues if you need it.",
+      "The ₹13,950 budget assumes the ₹14,000 five-day sedan split two ways and comfort rooms at the plan rates; KSTDC Mayura rooms at ₹2,399-₹3,379 a night with the same sedan come to about ₹17,300."
     ],
     "freeDayIndexes": [
       0,

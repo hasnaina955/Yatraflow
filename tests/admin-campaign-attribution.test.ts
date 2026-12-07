@@ -174,9 +174,16 @@ describe('the client read and its wiring', () => {
     expect(css).toContain('.adm-campaign-table .num { font-variant-numeric: tabular-nums; }')
   })
 
-  it('ships a final-state change fragment', () => {
-    const fragment = read('../changelog.d/pending/4996a7de-439e-48d9-bc9c-873efa6d6ac8.md')
-    expect(fragment).toContain('### Added')
-    expect(fragment).toContain('**Admin Analytics shows campaign attribution by campaign group.**')
+  it('ships a final-state change note', () => {
+    // The note lives in its pending fragment until a release consumes it into
+    // CHANGELOG.md, so accept it in either place.
+    let note: string
+    try {
+      note = read('../changelog.d/pending/4996a7de-439e-48d9-bc9c-873efa6d6ac8.md')
+    } catch {
+      note = read('../CHANGELOG.md')
+    }
+    expect(note).toContain('### Added')
+    expect(note).toContain('**Admin Analytics shows campaign attribution by campaign group.**')
   })
 })

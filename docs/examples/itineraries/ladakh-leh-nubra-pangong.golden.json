@@ -207,7 +207,7 @@
       {
         "id": "d3",
         "index": 2,
-        "title": "Over Khardung La into Nubra - the dunes at Hunder",
+        "title": "Over Khardung La into Nubra - check in at Hunder",
         "startTime": "07:30",
         "stops": [
           {
@@ -256,33 +256,14 @@
             "status": "confirmed",
             "orderInDay": 3,
             "notes": "Hunder sits at about 3,048 m - lower than Leh, so the night is easier."
-          },
-          {
-            "id": "d3-hunder-dunes",
-            "title": "Hunder sand dunes at sunset",
-            "category": "nature",
-            "locationName": "Hunder, Nubra",
-            "lat": 34.5841,
-            "lng": 77.4718,
-            "visitMinutes": 45,
-            "openTime": "08:00",
-            "closeTime": "19:00",
-            "entryFeeInrPerPerson": 0,
-            "transportCostInrTotal": 0,
-            "priority": "must-do",
-            "status": "confirmed",
-            "orderInDay": 4,
-            "weatherSensitive": true,
-            "sourceUrl": "https://rideandfire.in/blog/hunder-sand-dunes-bactrian-camel-ride-guide",
-            "notes": "Parking ₹50 for a car. Riding a motorcycle on the dunes is illegal."
           }
         ]
       },
       {
         "id": "d4",
         "index": 3,
-        "title": "Diskit Gompa, a slow Nubra day and the Bactrian camels",
-        "startTime": "08:30",
+        "title": "Diskit Gompa, a slow Nubra lunch and the dunes at sunset",
+        "startTime": "13:30",
         "stops": [
           {
             "id": "d4-diskit",
@@ -319,7 +300,7 @@
           },
           {
             "id": "d4-camel-ride",
-            "title": "Bactrian camel ride, Hunder",
+            "title": "Bactrian camel ride and Hunder dunes at sunset",
             "category": "adventure",
             "locationName": "Hunder, Nubra",
             "lat": 34.5841,
@@ -332,7 +313,9 @@
             "orderInDay": 3,
             "weatherSensitive": true,
             "sourceUrl": "https://rideandfire.in/blog/hunder-sand-dunes-bactrian-camel-ride-guide",
-            "notes": "Camel ride ₹350 for 15 min or ₹600-₹700 for 30 min, booked on the spot (see the expense line)."
+            "notes": "Camel ride ₹350 for 15 min or ₹600-₹700 for 30 min, booked on the spot (see the expense line). Dunes and rides run 08:00-11:30 and 16:00-19:00, with a midday break 12:00-16:00. Parking ₹50 for a car; riding a motorcycle on the dunes is illegal.",
+            "openTime": "16:00",
+            "closeTime": "19:00"
           },
           {
             "id": "d4-hunder-stay",
@@ -433,8 +416,8 @@
           },
           {
             "id": "d6-hemis",
-            "title": "Hemis Gompa and village lunch",
-            "category": "food",
+            "title": "Hemis Gompa",
+            "category": "temple",
             "locationName": "Hemis, Ladakh",
             "lat": 33.9127,
             "lng": 77.7032,
@@ -447,7 +430,22 @@
             "status": "confirmed",
             "orderInDay": 2,
             "sourceUrl": "https://travelcoffee.in/places-to-visit/hemis-monastery",
-            "notes": "₹50 Indian (one guide says ₹100), ₹200 foreign. Monastery lunch closure 13:00-14:00, so eat in the village first; no interior or museum photos."
+            "notes": "₹50 Indian (one guide says ₹100), ₹200 foreign. No interior or museum photos. The monastery closes 13:00-14:00 for lunch, so time the visit around it."
+          },
+          {
+            "id": "d6-leh-lunch",
+            "title": "Late lunch in Leh",
+            "category": "food",
+            "locationName": "Changspa, Leh",
+            "lat": 34.1682,
+            "lng": 77.5801,
+            "visitMinutes": 45,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 3,
+            "notes": "A late lunch in town after the Chang La descent, before the hotel."
           },
           {
             "id": "d6-leh-stay",
@@ -461,7 +459,7 @@
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
-            "orderInDay": 3,
+            "orderInDay": 4,
             "notes": "Repeated base - the budget carries an extra lodging line."
           }
         ]
@@ -640,9 +638,9 @@
       },
       {
         "id": "exp-repeated-bases",
-        "label": "Three repeated-base nights (the engine counts each hotel base once)",
+        "label": "Three repeated-base nights (2 Leh + 1 Hunder at room rates; the engine counts each hotel base once)",
         "category": "accommodation",
-        "amountInr": 4800,
+        "amountInr": 5800,
         "perPerson": true,
         "optional": false
       },
@@ -679,15 +677,17 @@
       "Carry 5-6 printed copies of the EDF plus original ID - checkposts reject phone copies.",
       "Outside-state rental bikes are barred from Nubra and Pangong sightseeing by the local Leh cooperative; rent a yellow-plate LA-02 bike inside Leh if you ride.",
       "Carry postpaid Jio, Airtel or BSNL and ₹5,000-₹8,000 cash: outside-J&K prepaid SIMs do not work, and Nubra has few ATMs.",
-      "Leave Hunder by 07:30 for Pangong: the Shyok gorge is checked at Khalsar and Tangtse, and the Pagal Nala runs high after the afternoon melt."
+      "Leave Hunder by 07:30 for Pangong: the Shyok gorge is checked at Khalsar and Tangtse, and the Pagal Nala runs high after the afternoon melt.",
+      "If altitude sickness turns severe, descend at once: SNM Hospital Leh is on 01982-252014, or call 112. Tangtse is the lower fallback if symptoms start on the Pangong side."
     ],
     "warningsAndAssumptions": [
       "EDF is online only at lahdclehpermit.in: guides quote ₹590 (₹400 green, ₹20/day wildlife, ₹50 Red Cross) for 7 days, but the portal total governs and a local agent gives 10% off.",
       "Foreign nationals, including OCI holders, need a Protected Area Permit through a Leh agent in a group of at least two (₹600-₹1,000+). Pakistani, Afghan and Chinese citizens need prior MHA clearance.",
       "Khardung La, Chang La and the Shyok road stay open year-round for convoys but can close briefly for snow or flash floods; Hunder and Pangong camps shut mid-October to April.",
       "The Innova circuit assumes the Leh Taxi Union 2026 tariff (₹38,230 XUV / ₹42,054 Innova Crysta for 5N/6D, about ₹43,000 for this 7D loop). The engine prices ₹16/km and the expense carries the union top-up.",
-      "Hall of Fame entry is ₹125 museum or ₹250 with the Light & Sound combo; one 2025-26 report cites ₹225. It closes Mondays.",
-      "Fuel is Dec 2026 Ladakh retail: petrol ₹110.01/L, diesel ₹94.73/L. Pump prices in Leh, Diskit, Tangtse and Karu are the reliable ones."
+      "Fuel is Dec 2026 Ladakh retail: petrol ₹110.01/L, diesel ₹94.73/L. Pump prices in Leh, Diskit, Tangtse and Karu are the reliable ones.",
+      "Day 7 puts three sights before the airport. Most IXL departures leave 06:30-11:30: book a flight after about 14:00, or drop Stok Palace and Thiksey and keep Leh Palace only.",
+      "Budget basis: ₹34,000 prices the Innova circuit at the engine per-km rate plus the Leh Taxi Union top-up, and comfort stays at engine rates. A fuller comfort plan with Leh at ₹3,800, Hunder at ₹4,000 and a Pangong MAP camp at ₹4,500 a night plus the full ₹43,000 Innova tariff runs about 20% more, mostly lodging and camp."
     ],
     "freeDayIndexes": [
       0,

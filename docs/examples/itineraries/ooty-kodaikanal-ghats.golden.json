@@ -1,0 +1,586 @@
+{
+  "formatVersion": 3,
+  "trip": {
+    "name": "Ooty and Kodaikanal: Nilgiris to Palani Hills",
+    "startLocation": "Coimbatore",
+    "startLocationCoords": {
+      "lat": 11.0018,
+      "lng": 76.9628
+    },
+    "destinations": [
+      "Ooty",
+      "Ooty",
+      "Pollachi",
+      "Kodaikanal"
+    ],
+    "destinationCoords": [
+      {
+        "lat": 11.4127,
+        "lng": 76.7031
+      },
+      {
+        "lat": 11.4127,
+        "lng": 76.7031
+      },
+      {
+        "lat": 10.6588,
+        "lng": 77.0087
+      },
+      {
+        "lat": 10.2337,
+        "lng": 77.492
+      }
+    ],
+    "startDate": "2027-02-01",
+    "endDate": "2027-02-05",
+    "travellers": 2,
+    "transportMode": "taxi",
+    "roundTrip": false,
+    "stayStyle": "comfort",
+    "budgetPerPersonInr": 19500,
+    "travelStyle": "relaxed",
+    "coverEmoji": "🚲",
+    "visibility": "public",
+    "days": [
+      {
+        "id": "d1",
+        "index": 0,
+        "title": "Coimbatore to Ooty by the toy train, with Coonoor's Sim's Park",
+        "startTime": "06:00",
+        "stops": [
+          {
+            "id": "d1-mettupalayam",
+            "title": "Mettupalayam toy-train departure",
+            "category": "transport-hub",
+            "locationName": "Mettupalayam, Tamil Nadu",
+            "lat": 11.3059,
+            "lng": 76.9357,
+            "visitMinutes": 30,
+            "openTime": "06:00",
+            "closeTime": "08:00",
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 1,
+            "sourceUrl": "https://travelescape.in/nilgiri-mountain-railway-toy-train/",
+            "notes": "The NMR leaves Mettupalayam 07:10 (56136) and reaches Coonoor 10:30 and Ooty 11:55. Book 60 days ahead on IRCTC with station code UAM (Udagamandalam) - searching \"Ooty\" returns zero trains. The cab carries the luggage up the ghat."
+          },
+          {
+            "id": "d1-coonoor-nmr",
+            "title": "Coonoor by steam and diesel",
+            "category": "sightseeing",
+            "locationName": "Coonoor, Tamil Nadu",
+            "lat": 11.3459,
+            "lng": 76.7965,
+            "visitMinutes": 60,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 2,
+            "weatherSensitive": true,
+            "sourceUrl": "https://travelescape.in/nilgiri-mountain-railway-toy-train/",
+            "notes": "The full-run Second Class fare MTP-UAM is ₹295-₹310 and First Class ₹600-₹630. This plan rides 56136 only to Coonoor (10:30); the Coonoor-Ooty diesel (56143, 12:35-13:45) is the second leg. No onboard toilets."
+          },
+          {
+            "id": "d1-sims-park",
+            "title": "Sim's Park, Coonoor",
+            "category": "nature",
+            "locationName": "Coonoor, Tamil Nadu",
+            "lat": 11.3563,
+            "lng": 76.7998,
+            "visitMinutes": 60,
+            "openTime": "08:00",
+            "closeTime": "18:30",
+            "entryFeeInrPerPerson": 35,
+            "transportCostInrTotal": 0,
+            "priority": "nice-to-have",
+            "status": "confirmed",
+            "orderInDay": 3,
+            "weatherSensitive": true,
+            "sourceUrl": "https://www.ootytourpackages.co.in/ooty-entry-tickets-guide.html",
+            "notes": "₹30-₹40 adult (child ₹15); camera and parking extra at the counter."
+          },
+          {
+            "id": "d1-coonoor-lunch",
+            "title": "Coonoor lunch",
+            "category": "food",
+            "locationName": "Coonoor, Tamil Nadu",
+            "lat": 11.3459,
+            "lng": 76.7965,
+            "visitMinutes": 60,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 4
+          },
+          {
+            "id": "d1-coonoor-ooty",
+            "title": "Coonoor to Ooty by diesel train or cab",
+            "category": "travel",
+            "locationName": "Ooty, Tamil Nadu",
+            "lat": 11.4127,
+            "lng": 76.7031,
+            "visitMinutes": 70,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 5,
+            "notes": "The 56143 diesel leaves Coonoor at 12:35 and reaches Ooty (UAM) at 13:45; a cab takes about 45 minutes. Alight from 56136 at Coonoor - do not ride the full Mettupalayam-Ooty run."
+          },
+          {
+            "id": "d1-ooty-stay",
+            "title": "Night in Ooty, Charring Cross",
+            "category": "hotel",
+            "locationName": "Ooty, Tamil Nadu",
+            "lat": 11.4127,
+            "lng": 76.7031,
+            "visitMinutes": 30,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 6,
+            "notes": "Confirm a room heater for December-February frost nights."
+          }
+        ]
+      },
+      {
+        "id": "d2",
+        "index": 1,
+        "title": "Ooty - the botanical garden, Doddabetta and Pykara",
+        "startTime": "08:00",
+        "stops": [
+          {
+            "id": "d2-botanical",
+            "title": "Government Botanical Garden",
+            "category": "nature",
+            "locationName": "Vannarapettai, Ooty",
+            "lat": 11.4193,
+            "lng": 76.712,
+            "visitMinutes": 90,
+            "openTime": "07:00",
+            "closeTime": "18:30",
+            "entryFeeInrPerPerson": 100,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 1,
+            "sourceUrl": "https://ootytourism.co.in/ooty-botanical-gardens",
+            "notes": "The 2026 Ooty Tourism listing is ₹100 adult / ₹50 child (older pages say ₹30-₹50; May Flower Show rates are higher). Camera ₹50, video ₹100. The 20-million-year-old fossil tree trunk is on the lawn."
+          },
+          {
+            "id": "d2-doddabetta",
+            "title": "Doddabetta Peak",
+            "category": "nature",
+            "locationName": "Ooty-Kotagiri Road, Ooty",
+            "lat": 11.4007,
+            "lng": 76.7357,
+            "visitMinutes": 60,
+            "openTime": "08:00",
+            "closeTime": "17:00",
+            "entryFeeInrPerPerson": 50,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 2,
+            "weatherSensitive": true,
+            "sourceUrl": "https://ootytourism.co.in/doddabetta-ooty",
+            "notes": "2,637 m, the highest point in the Nilgiris. ₹10 legacy signs vs ₹50 updated listings; still camera ₹15, video ₹50. Arrive before 11:00, before the clouds close the view."
+          },
+          {
+            "id": "d2-tea-museum-lunch",
+            "title": "Tea Factory and Museum, then Ooty town lunch",
+            "category": "food",
+            "locationName": "Doddabetta Road, Ooty",
+            "lat": 11.4117,
+            "lng": 76.7208,
+            "visitMinutes": 120,
+            "openTime": "09:00",
+            "closeTime": "17:00",
+            "entryFeeInrPerPerson": 30,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 3,
+            "sourceUrl": "https://www.ootytourpackages.co.in/ooty-entry-tickets-guide.html",
+            "notes": "₹30 includes a tea tasting; about an hour for the factory. The chocolate counter is next door. Lunch is at Nahar or Earl's Secret in town."
+          },
+          {
+            "id": "d2-pykara",
+            "title": "Pykara Lake and waterfalls",
+            "category": "nature",
+            "locationName": "Pykara, Nilgiris",
+            "lat": 11.4664,
+            "lng": 76.6035,
+            "visitMinutes": 60,
+            "openTime": "10:00",
+            "closeTime": "16:00",
+            "entryFeeInrPerPerson": 30,
+            "transportCostInrTotal": 0,
+            "priority": "nice-to-have",
+            "status": "confirmed",
+            "orderInDay": 4,
+            "weatherSensitive": true,
+            "sourceUrl": "https://pykaralake.com/boating-status/",
+            "notes": "₹10-₹30 entry plus an optional ₹20 battery car to the falls. Motorboats, speedboats and jet skis are banned by the Madras High Court order of 30 Oct 2026; only rowing, pedal or electric boats are allowed subject to the TTDC rollout. Visitor hours are restricted to 10:00-16:00 with daily caps - an hour here is enough."
+          },
+          {
+            "id": "d2-ooty-stay",
+            "title": "Second night in Ooty",
+            "category": "hotel",
+            "locationName": "Ooty, Tamil Nadu",
+            "lat": 11.4127,
+            "lng": 76.7031,
+            "visitMinutes": 30,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 5,
+            "notes": "Repeated base - the budget carries an extra lodging line."
+          }
+        ]
+      },
+      {
+        "id": "d3",
+        "index": 2,
+        "title": "Down the ghats through Pollachi to Palani",
+        "startTime": "07:30",
+        "stops": [
+          {
+            "id": "d3-coonoor-tea",
+            "title": "Coonoor tea break on the descent",
+            "category": "food",
+            "locationName": "Coonoor, Tamil Nadu",
+            "lat": 11.3459,
+            "lng": 76.7965,
+            "visitMinutes": 30,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "nice-to-have",
+            "status": "confirmed",
+            "orderInDay": 1,
+            "notes": "The ghat descent through Coonoor and Mettupalayam is the slow half; a short tea stop settles the stomach before the long run."
+          },
+          {
+            "id": "d3-pollachi-lunch",
+            "title": "Pollachi lunch and stretch break",
+            "category": "food",
+            "locationName": "Pollachi, Tamil Nadu",
+            "lat": 10.6588,
+            "lng": 77.0087,
+            "visitMinutes": 75,
+            "openTime": "10:00",
+            "closeTime": "14:30",
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 2,
+            "notes": "A 60-75 minute halt after the descent from Ooty through Coonoor and Mettupalayam, before the Palani ghat climb."
+          },
+          {
+            "id": "d3-pollachi-stay",
+            "title": "Night in Pollachi",
+            "category": "hotel",
+            "locationName": "Pollachi, Tamil Nadu",
+            "lat": 10.6588,
+            "lng": 77.0087,
+            "visitMinutes": 30,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 3,
+            "notes": "The drive from Ooty is short (about 2.5-3 hours), so the afternoon is free for Pollachi town. Sleeping here splits the 6-7 hour Ooty-Kodaikanal transfer instead of driving it in one push."
+          }
+        ]
+      },
+      {
+        "id": "d4",
+        "index": 3,
+        "title": "Up to Kodaikanal - Coaker's Walk, the 12-Mile Forest and Bryant Park",
+        "startTime": "08:00",
+        "stops": [
+          {
+            "id": "d4-coakers-walk",
+            "title": "Coaker's Walk",
+            "category": "sightseeing",
+            "locationName": "Kodaikanal, Tamil Nadu",
+            "lat": 10.2301,
+            "lng": 77.494,
+            "visitMinutes": 60,
+            "openTime": "07:00",
+            "closeTime": "19:00",
+            "entryFeeInrPerPerson": 30,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 1,
+            "weatherSensitive": true,
+            "sourceUrl": "https://kodaikanaltourism.co.in/coakers-walk-kodaikanal",
+            "notes": "₹30 adult / ₹15 child per the Nov 2026 Kodai Tourism listing (older signs say ₹10). Camera ₹30-₹50, telescope house ₹5-₹20. Go before 14:30, before the mist blocks the valley."
+          },
+          {
+            "id": "d4-kodai-lunch",
+            "title": "Kodaikanal town lunch",
+            "category": "food",
+            "locationName": "Kodaikanal, Tamil Nadu",
+            "lat": 10.2337,
+            "lng": 77.492,
+            "visitMinutes": 60,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 2
+          },
+          {
+            "id": "d4-12mile-forest",
+            "title": "12-Mile Forest - Pillar Rocks, Guna Caves view, pine forest",
+            "category": "nature",
+            "locationName": "Kodaikanal, Tamil Nadu",
+            "lat": 10.2131,
+            "lng": 77.4643,
+            "visitMinutes": 120,
+            "openTime": "09:00",
+            "closeTime": "16:00",
+            "entryFeeInrPerPerson": 30,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 3,
+            "weatherSensitive": true,
+            "sourceUrl": "https://kodaikanalwildlifesanctuary.com/12-mile-road-ecotourism/",
+            "notes": "₹30 Indian adult (₹20 child 5-12) plus ₹50 a car - one combined TN Forest Dept ticket; foreign ₹300 / ₹200 / ₹500 car. Camera ₹50, video ₹300. Guna Caves are viewed behind the fence. Berijam Lake beyond Moir Point needs a separate DFO pass. The gate closes at 16:00 sharp - arrive by 13:30."
+          },
+          {
+            "id": "d4-bryant-park",
+            "title": "Bryant Park",
+            "category": "nature",
+            "locationName": "Kodaikanal, Tamil Nadu",
+            "lat": 10.2306,
+            "lng": 77.4924,
+            "visitMinutes": 60,
+            "openTime": "09:00",
+            "closeTime": "18:00",
+            "entryFeeInrPerPerson": 50,
+            "transportCostInrTotal": 0,
+            "priority": "nice-to-have",
+            "status": "confirmed",
+            "orderInDay": 4,
+            "sourceUrl": "https://kodaikanaltourism.co.in/bryant-park-kodaikanal",
+            "notes": "₹50 adult / ₹25 child and student; still camera ₹50, video ₹100, commercial or drone shoot ₹5,000. Twenty acres on the lake's east shore."
+          },
+          {
+            "id": "d4-kodai-stay",
+            "title": "Night in Kodaikanal, Lake Road",
+            "category": "hotel",
+            "locationName": "Kodaikanal, Tamil Nadu",
+            "lat": 10.2337,
+            "lng": 77.492,
+            "visitMinutes": 30,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 5,
+            "notes": "Cold nights November-February; confirm a room heater."
+          }
+        ]
+      },
+      {
+        "id": "d5",
+        "index": 4,
+        "title": "Kodaikanal Lake morning, Silver Cascade, and down to Coimbatore",
+        "startTime": "08:00",
+        "stops": [
+          {
+            "id": "d5-kodai-lake",
+            "title": "Kodaikanal Lake walk or boating",
+            "category": "nature",
+            "locationName": "Kodaikanal Lake, Tamil Nadu",
+            "lat": 10.234,
+            "lng": 77.4865,
+            "visitMinutes": 60,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 1,
+            "notes": "TTDC boating: ₹200 for a 2-seat pedal boat (30 min), ₹300 for 4 seats, ₹500 for 6 seats or a rowed boat; a refundable deposit applies to pedal boats. The promenade walk is free."
+          },
+          {
+            "id": "d5-silver-cascade",
+            "title": "Silver Cascade Falls",
+            "category": "nature",
+            "locationName": "Kodaikanal, Tamil Nadu",
+            "lat": 10.242,
+            "lng": 77.5103,
+            "visitMinutes": 30,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "nice-to-have",
+            "status": "confirmed",
+            "orderInDay": 2,
+            "weatherSensitive": true,
+            "notes": "Free roadside fall on the 8 km descent; the E-Pass QR must be saved offline before the ghat dead zones."
+          },
+          {
+            "id": "d5-pollachi-lunch",
+            "title": "Pollachi lunch",
+            "category": "food",
+            "locationName": "Pollachi, Tamil Nadu",
+            "lat": 10.6588,
+            "lng": 77.0087,
+            "visitMinutes": 60,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 3,
+            "notes": "Depart Kodaikanal by 10:00 for afternoon or evening flights."
+          },
+          {
+            "id": "d5-coimbatore-drop",
+            "title": "Coimbatore airport or station drop",
+            "category": "transport-hub",
+            "locationName": "Coimbatore, Tamil Nadu",
+            "lat": 11.0018,
+            "lng": 76.9628,
+            "visitMinutes": 30,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 4,
+            "notes": "About 170 km and 4.5-5 hours from Kodaikanal; Madurai is 115 km / 3.5 hours if you fly out there instead."
+          }
+        ]
+      }
+    ],
+    "expenses": [
+      {
+        "id": "exp-meals-d1",
+        "label": "Day 1 meals",
+        "category": "food",
+        "amountInr": 450,
+        "perPerson": true,
+        "optional": false,
+        "dayIndex": 0
+      },
+      {
+        "id": "exp-meals-d2",
+        "label": "Day 2 meals",
+        "category": "food",
+        "amountInr": 500,
+        "perPerson": true,
+        "optional": false,
+        "dayIndex": 1
+      },
+      {
+        "id": "exp-meals-d3",
+        "label": "Day 3 meals",
+        "category": "food",
+        "amountInr": 450,
+        "perPerson": true,
+        "optional": false,
+        "dayIndex": 2
+      },
+      {
+        "id": "exp-meals-d4",
+        "label": "Day 4 meals",
+        "category": "food",
+        "amountInr": 450,
+        "perPerson": true,
+        "optional": false,
+        "dayIndex": 3
+      },
+      {
+        "id": "exp-meals-d5",
+        "label": "Day 5 meals",
+        "category": "food",
+        "amountInr": 400,
+        "perPerson": true,
+        "optional": false,
+        "dayIndex": 4
+      },
+      {
+        "id": "exp-sedan",
+        "label": "5-day ghat sedan above the engine per-km fare (₹19,470 all-in)",
+        "category": "transport",
+        "amountInr": 6100,
+        "perPerson": true,
+        "optional": false
+      },
+      {
+        "id": "exp-nmr",
+        "label": "Nilgiri Mountain Railway, Second Class: Mettupalayam-Coonoor (56136) plus Coonoor-Ooty (56143) - about ₹310; confirm live IRCTC",
+        "category": "activities",
+        "amountInr": 310,
+        "perPerson": true,
+        "optional": false,
+        "dayIndex": 0
+      },
+      {
+        "id": "exp-green-tax",
+        "label": "Nilgiris municipal Green Tax (₹200 car) and Kodaikanal Green Tax (₹100 car) at the checkposts",
+        "category": "tolls-parking",
+        "amountInr": 300,
+        "optional": false
+      },
+      {
+        "id": "exp-repeated-base",
+        "label": "Repeated Ooty night (the engine counts each hotel base once)",
+        "category": "accommodation",
+        "amountInr": 1600,
+        "perPerson": true,
+        "optional": false
+      }
+    ],
+    "fixedCommitments": []
+  },
+  "publication": {
+    "id": "ooty-kodaikanal-ghats",
+    "title": "Ooty and Kodaikanal - Five Days Across the Nilgiris and Palani Hills",
+    "tagline": "The toy train up, botanical Ooty, the long ghat road down, and Kodaikanal's cliffs and pine forest - two hill stations without one punishing drive.",
+    "coverImageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5d/Nilgiri_Biosphere_Reserve-Doddabetta-WUS06030.jpg/1280px-Nilgiri_Biosphere_Reserve-Doddabetta-WUS06030.jpg",
+    "routeSummary": [
+      "Coimbatore",
+      "Mettupalayam",
+      "Coonoor",
+      "Ooty",
+      "Pollachi",
+      "Kodaikanal",
+      "Coimbatore"
+    ],
+    "durationDays": 5,
+    "estimatedBudgetPerPersonInr": 19500,
+    "travelStyle": "relaxed",
+    "bestSeason": "October to March - dry ghat roads and calm lake mornings; book the E-Pass early in the April-June peak",
+    "travelTips": [
+      "Book the NMR 60 days ahead on IRCTC with station code UAM (Udagamandalam) - searching \"Ooty\" returns no trains.",
+      "Apply for two separate Tamil Nadu E-Passes on epass.tnega.org, one for the Nilgiris and one for Kodaikanal, with hotel confirmations and exact RC numbers; they are free and mandatory year-round.",
+      "Save the E-Pass QR PDFs offline before the ghats, and note the declared Kodaikanal exit date - overstaying carries a ₹5,000 fine.",
+      "Skip the Pykara motorboat: the Madras High Court ban is active, and only rowing, pedal or electric boats may run.",
+      "Sleep in Pollachi between Ooty and Kodaikanal: the transfer is 6-7 hours of ghat driving otherwise."
+    ],
+    "warningsAndAssumptions": [
+      "Two separate free E-Passes are required for Nilgiris and Kodaikanal (epass.tnega.org). Daily caps are 6,000/weekday and 8,000/weekend for the Nilgiris, 4,000/6,000 for Kodaikanal; TN-43 and TN-57 locals, TNSTC/KSRTC buses and NMR passengers are exempt.",
+      "The physical municipal Green Tax is separate from the E-Pass: Nilgiris ₹150-₹200 car / ₹200-₹300 SUV (cash or FASTag at Kallar), Kodaikanal ₹50-₹100 car / ₹100-₹150 SUV (cash only; traveller-reported, as Dindigul publishes no online rate card).",
+      "Pykara motorboats, speedboats and jet skis are barred under the Madras High Court standing order of 30 Oct 2026; TTDC cleared its fuel stocks by 16 Nov 2026 and an ₹18-crore electric-boat transition is pending. Hours are restricted to 10:00-16:00.",
+      "NMR fares are planning references (2S ₹295-₹310, FC ₹600-₹630 for MTP-UAM): live IRCTC checkout could not be pulled, so verify 60 days ahead. Trains can suspend for monsoon landslips, as they did 24 Oct - 7 Nov 2026.",
+      "Counter tariffs spread widely: Ooty Botanical Garden is ₹100 on the 2026 portal against older ₹30-₹50 pages, and Coaker's Walk is ₹30 against older ₹10 signs. Budget the higher figure in cash.",
+      "Petrol is Dec 2026 retail: ₹108.63/L Coimbatore, ₹109.62/L Nilgiris, ₹108.36/L Dindigul. The 5-day ghat sedan is ₹19,470 (Innova ₹25,463; Crysta ₹30,398-₹35,440)."
+    ],
+    "freeDayIndexes": [
+      0,
+      3
+    ],
+    "premiumPriceInr": 199
+  }
+}

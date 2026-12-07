@@ -98,7 +98,7 @@
             "status": "confirmed",
             "orderInDay": 3,
             "sourceUrl": "https://tourism.andamannicobar.gov.in/etourist/show-details",
-            "notes": "Day museum ₹30 Indian adult (foreign ₹100; some blogs say ₹200) plus the evening show at ₹300 adult / ₹150 child. Handycam ₹200, pro video ₹1,000. Closed Mondays and national holidays - this is Thursday. Midday break 12:30-13:30; the 18:30 Thursday show is Hindi and the English show runs Monday, Wednesday and Friday."
+            "notes": "Day museum ₹30 Indian adult (foreign ₹100; some blogs say ₹200) plus the evening show at ₹300 adult / ₹150 child. Handycam ₹200, pro video ₹1,000. Closed Mondays and national holidays - this is Thursday. Midday break 12:30-13:30; the 18:30 Thursday show is Hindi and the English show runs Monday, Wednesday and Friday. Arrive by 15:00 - tickets stop about 15:15-16:00. If you land after 13:00, skip the day museum and see only the evening show."
           },
           {
             "id": "d1-pb-stay",
@@ -129,7 +129,7 @@
             "locationName": "Port Blair, Andaman",
             "lat": 11.6754,
             "lng": 92.7626,
-            "visitMinutes": 150,
+            "visitMinutes": 120,
             "openTime": "08:30",
             "closeTime": "16:30",
             "entryFeeInrPerPerson": 50,
@@ -165,9 +165,9 @@
             "locationName": "Chidiya Tapu, Port Blair",
             "lat": 11.5032,
             "lng": 92.7013,
-            "visitMinutes": 120,
+            "visitMinutes": 45,
             "openTime": "08:00",
-            "closeTime": "16:00",
+            "closeTime": "14:00",
             "entryFeeInrPerPerson": 25,
             "transportCostInrTotal": 0,
             "priority": "must-do",
@@ -175,7 +175,7 @@
             "orderInDay": 3,
             "weatherSensitive": true,
             "sourceUrl": "https://www.andamanvacation.com/port-blair/biological-park",
-            "notes": "₹20-₹25 Indian (one site says ₹50; camera ₹50). Closes early at 14:00. Closed Mondays - this is Friday. No swimming anywhere here: saltwater crocodiles."
+            "notes": "₹20-₹25 Indian (one site says ₹50; camera ₹50). The Bio Park closes at 14:00 - 45 minutes covers it, then wait for the Munda Pahad sunset (16:50-17:40). Closed Mondays - this is Friday. No swimming anywhere here: saltwater crocodiles."
           },
           {
             "id": "d2-munda-pahad",
@@ -322,7 +322,7 @@
             "orderInDay": 1,
             "weatherSensitive": true,
             "sourceUrl": "https://offbeatpeak.com/destination/kalapathar-beach/",
-            "notes": "Free, east-facing: sunrise only, no sunset. Reach 05:15-05:20 for the 05:40 February sunrise. Wading only - rocky seabed, no lifeguards."
+            "notes": "Free, east-facing: sunrise only, no sunset. Leave the hotel by 04:30 to reach 05:15-05:20 for the 05:40 February sunrise. Wading only - rocky seabed, no lifeguards."
           },
           {
             "id": "d4-vijaynagar-breakfast",
@@ -352,7 +352,7 @@
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 3,
-            "notes": "Neil jetty to resort cab ₹250-₹500, or a scooter at ₹400-₹600 for 24 hours. Ferry surcharges apply per leg as above."
+            "notes": "Neil jetty to resort cab ₹250-₹500, or a scooter at ₹400-₹600 for 24 hours. Ferry surcharges apply per leg as above. The 11.8314, 93.0419 pin is the island anchor shared by the jetty, the resort and the beach."
           },
           {
             "id": "d4-laxmanpur",
@@ -369,7 +369,7 @@
             "orderInDay": 4,
             "weatherSensitive": true,
             "sourceUrl": "https://andamangenieholidays.in/guides/neil/neil-island",
-            "notes": "Free. Arrive by 16:30; sunset is 17:15-17:40 IST. Not safe for swimming - rocky coral bed and currents. The resort is the same base."
+            "notes": "Free. Arrive by 16:30; sunset is 17:15-17:40 IST. Not safe for swimming - rocky coral bed and currents. The resort is the same base. The pin is the island anchor; the beach is a short scooter ride from the resort."
           }
         ]
       },
@@ -427,7 +427,7 @@
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 3,
-            "notes": "Check in at 15:00 for the 16:00 Makruzz; arrive Sri Vijaya Puram about 17:00. Never book a same-day morning ferry before an IXZ flight - the pre-flight night in Port Blair is mandatory."
+            "notes": "Check in at 15:00 for the 16:00 Makruzz; arrive Sri Vijaya Puram about 17:00. Never book a same-day morning ferry before an IXZ flight - the pre-flight night in Port Blair is mandatory. The pin is the island anchor for the jetty - check the exact berth on your ticket."
           },
           {
             "id": "d5-pb-stay",

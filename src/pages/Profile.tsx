@@ -606,7 +606,7 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
                   <a className="btn btn-outline btn-sm" {...appLink(creatorPath(me))}>View public page</a>
                 </div>
               ) : (
-                <button className="btn btn-outline btn-sm" onClick={() => onNavigate('/creator-hub')}>About creator mode</button>
+                <button className="btn btn-outline btn-sm" onClick={() => { onNavigate('/creator-hub') }}>About creator mode</button>
               )}
             </Surface>
           </Section>

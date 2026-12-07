@@ -572,7 +572,7 @@ async function seedOwner(who, pubs, label) {
   console.log(`${GREEN}${label} ready${OFF} ${who.email} (${owner.userId})`)
 
   // Creator mode, or the hub renders the "become a creator" card instead of the
-  // ledger — the same flag the Profile page flips. The admin wants it too: the
+  // ledger — the flag an admin grants in grant-only creator mode. The admin wants it too: the
   // console is not their only surface, and their own sales should be readable.
   const { error: profErr } = await owner.sb.from('profiles')
     .update({ creator_bio: 'Fixture account — seeded by scripts/seedCreatorFixture.mjs so the money surfaces can be looked at.' })

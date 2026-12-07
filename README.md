@@ -99,6 +99,17 @@ _Recent release highlights, newest first. See [CHANGELOG.md](CHANGELOG.md) for t
 
 Pending notes live in [change fragments](changelog.d/README.md). The release owner assembles them into the public record.
 
+## The v0.94.0 release
+
+The repository is at v0.94.0. See the [release record](CHANGELOG.md) for its full scope.
+
+- **A short quiz suggests a trip cost calculator.** It names a runner-up and keeps answers in the open page.
+- **Save a route postcard from Share.** The PNG includes trip artwork and places. It does not publish the trip.
+- **Save a read-only trip copy for offline use.** Day plans, stop times and the budget estimate stay available without a connection.
+- **Plan without dates and keep drafts for each destination.** Rented motorcycles, calculator hand-offs and previews keep the selected travel costs.
+- **Google sign-in and a public privacy page are available on the website.** Calculator links can also attribute a campaign visit to a new account.
+- **Trip totals stay consistent with recorded charges.** Hotel charges replace matching estimates, and crew balances agree to the paise.
+
 ## The v0.91.0 release
 
 The repository is at v0.91.0. See the [release record](CHANGELOG.md) for its full scope.

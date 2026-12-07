@@ -42,6 +42,17 @@ export const UPDATE_KIND_LABEL: Record<UpdateKind, string> = {
 /** Recent release cards, newest first. See updatesArchive for earlier releases. */
 export const UPDATES_ENTRIES: readonly UpdateEntry[] = [
   {
+    version: '0.94.0',
+    date: '2026-12-04',
+    title: 'Pick a calculator, save a route postcard and travel offline',
+    bullets: [
+      { kind: 'new', text: 'A three-question quiz suggests a trip cost calculator. It also names a runner-up.' },
+      { kind: 'new', text: 'Save a route postcard as a PNG from Share. Saving it does not publish the trip.' },
+      { kind: 'new', text: 'Save a trip for offline use. The read-only copy shows day plans, stop times and the budget estimate.' },
+      { kind: 'better', text: 'Plan trips without dates, keep destination drafts and carry calculator choices into the trip plan.' },
+    ],
+  },
+  {
     version: '0.93.0',
     date: '2026-12-02',
     title: 'A What’s new page, a clearer calculator and a real 404',

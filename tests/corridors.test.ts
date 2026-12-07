@@ -57,6 +57,15 @@ describe('#1180 reference pairs: at or above the cited time, never faster', () =
       expect(leg.durationMinutes).toBeLessThanOrEqual(c.reference.minutes * 1.15)
       // and it really is faster than today
       expect(leg.durationMinutes).toBeLessThan(plainMinutes(a, b, carA))
+      // Every allowed mode stays at or above the cited car time: on a
+      // corridor each mode rides at the car's speed.
+      for (const mode of ['mixed', 'bus']) {
+        const A = getAssumptions({ transportMode: mode })
+        expect(
+          legBetween(a, b, A).durationMinutes,
+          `${c.id} ${mode}`,
+        ).toBeGreaterThanOrEqual(c.reference.minutes)
+      }
     })
 
     it(`${c.name} keeps distance, and so cost, exactly as today`, () => {
@@ -71,7 +80,35 @@ describe('#1180 reference pairs: at or above the cited time, never faster', () =
   }
 })
 
+describe('#1180 central Delhi start', () => {
+  it('central Delhi to Agra rides the Yamuna corridor', () => {
+    const c = FAST_CORRIDORS.find(x => x.id === 'delhi-agra-yamuna-expressway')
+    expect(c).toBeTruthy()
+    const a: Pt = { lat: 28.6139, lng: 77.209 }
+    const b: Pt = { lat: 27.1767, lng: 78.0081 }
+    expect(corridorMultiplier(a, b, 'car')).toBe(c!.speedMultiplier)
+    const leg = legBetween(a, b, carA)
+    expect(leg.durationMinutes).toBeGreaterThanOrEqual(c!.reference.minutes)
+    expect(leg.durationMinutes).toBeLessThan(plainMinutes(a, b, carA))
+  })
+})
+
 describe('#1180 negatives keep today’s speed', () => {
+  const delhi: Pt = { lat: 28.6139, lng: 77.209 }
+  const delhiAway: [string, Pt][] = [
+    ['Dehradun', { lat: 30.3165, lng: 78.0322 }],
+    ['Shimla', { lat: 31.1048, lng: 77.1734 }],
+    ['Chandigarh', { lat: 30.7333, lng: 76.7794 }],
+    ['Meerut', { lat: 28.9845, lng: 77.7064 }],
+    ['Haridwar', { lat: 29.9457, lng: 78.1642 }],
+  ]
+  for (const [name, b] of delhiAway) {
+    it(`Delhi to ${name} is unchanged`, () => {
+      expect(corridorMultiplier(delhi, b, 'car')).toBe(1)
+      expect(legBetween(delhi, b, carA).durationMinutes).toBe(plainMinutes(delhi, b, carA))
+    })
+  }
+
   const ghats: [string, Pt, Pt][] = [
     ['Mysuru to Ooty', { lat: 12.2958, lng: 76.6394 }, { lat: 11.4102, lng: 76.695 }],
     ['Manali to Leh', { lat: 32.2396, lng: 77.1887 }, { lat: 34.1526, lng: 77.5771 }],

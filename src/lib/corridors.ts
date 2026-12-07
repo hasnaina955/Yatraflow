@@ -62,6 +62,9 @@ export const FAST_CORRIDORS: FastCorridor[] = [
     id: 'delhi-agra-yamuna-expressway',
     name: 'Delhi–Agra (Yamuna Expressway)',
     path: [
+      // Central Delhi to the start of the expressway, on real roads.
+      [28.6139, 77.209],
+      [28.57, 77.32],
       [28.4744, 77.504],
       [28.3, 77.53],
       [28.1225, 77.5546],
@@ -72,14 +75,15 @@ export const FAST_CORRIDORS: FastCorridor[] = [
     ],
     bufferKm: 15,
     endRadiusKm: 25,
-    speedMultiplier: 1.36,
+    speedMultiplier: 1.47,
     // The Yamuna Expressway bans two-wheelers.
     twoWheelers: false,
     reference: {
-      from: [28.4744, 77.504],
+      from: [28.6139, 77.209],
       to: [27.1767, 78.0081],
-      minutes: 210,
-      source: 'UPEIDA Yamuna Expressway: 165 km, 100 km/h limit. Conservative weekday Delhi (Noida end) to Agra: 3 h 30 m.',
+      // Delhi (centre) to Agra: 3 h 45 m, a conservative weekday estimate.
+      minutes: 225,
+      source: 'Distance and speed limit: https://upeida.up.gov.in/. Drive time: planning estimate, not an official figure.',
       checkedOn: '2026-12-07',
     },
   },
@@ -102,13 +106,13 @@ export const FAST_CORRIDORS: FastCorridor[] = [
       from: [27.1767, 78.0081],
       to: [26.9124, 75.7873],
       minutes: 270,
-      source: 'NHAI NH-21 Agra to Jaipur: about 240 km. Conservative weekday drive: 4 h 30 m.',
+      source: 'Distance and speed limit: https://nhai.gov.in/. Drive time: planning estimate, not an official figure.',
       checkedOn: '2026-12-07',
     },
   },
   {
-    id: 'jaipur-delhi-ne4-nh48',
-    name: 'Jaipur–Delhi (NE-4 / NH48)',
+    id: 'jaipur-delhi-nh48',
+    name: 'Jaipur–Delhi (NH48)',
     path: [
       [26.9124, 75.7873],
       [27.15, 75.9],
@@ -126,7 +130,7 @@ export const FAST_CORRIDORS: FastCorridor[] = [
       from: [26.9124, 75.7873],
       to: [28.6139, 77.209],
       minutes: 300,
-      source: 'NHAI NH-48 Jaipur to Delhi: about 270 km. Conservative weekday drive: 5 h.',
+      source: 'Distance and speed limit: https://nhai.gov.in/. Drive time: planning estimate, not an official figure.',
       checkedOn: '2026-12-07',
     },
   },

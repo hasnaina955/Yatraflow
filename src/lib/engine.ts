@@ -318,7 +318,12 @@ export function legBetween(
   // multiplier is 1 everywhere else, so distance, cost and all other roads
   // keep today's figures. A train or a flight sector never matches.
   const corridor = corridorMultiplier(a, b, assumptions.mode)
-  const dur = (dist / (assumptions.avgSpeedKmph * corridor)) * 60 + 10 // +10 min city-traffic pad per leg
+  // Each factor is solved against the car speed. Scale it by car speed over
+  // the mode speed, never below 1, so no mode beats the cited car time.
+  const speedup = corridor === 1
+    ? 1
+    : Math.max(1, (corridor * MODE_SPEED.car) / assumptions.avgSpeedKmph)
+  const dur = (dist / (assumptions.avgSpeedKmph * speedup)) * 60 + 10 // +10 min city-traffic pad per leg
   return { distanceKm: dist, durationMinutes: dur }
 }
 

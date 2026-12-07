@@ -19,7 +19,7 @@ import { searchNearbyPoisMultiFree } from '../src/lib/providers/free'
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.clearAllMocks(); quotaResetForTests(); clearRouteCacheForTests() })
 
 describe('proxy failure fallback', () => {
-  it.each([429, 401, 503])('uses free search and OSRM after HTTP %i', async status => {
+  it.each([429, 401, 403, 503])('uses free search and OSRM after HTTP %i', async status => {
     vi.stubEnv('VITE_GOOGLE_MAPS_PROXY', 'on')
     vi.stubGlobal('location', { protocol: 'https:' })
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {

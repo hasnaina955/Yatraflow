@@ -66,12 +66,10 @@ export function RideElevation({ trip, freeIndexes }: { trip: Trip; freeIndexes: 
       <p className="pi-height-state">Route heights are not available.</p>
     </section>
   )
-  const partial = paidIndexes.length > 0
   return <section className="pi-card pi-ride-height" aria-labelledby="pi-ride-height-title">
     <div className="pi-height-heading">
       <h3 className="ovw-title" id="pi-ride-height-title">The road, by height</h3>
     </div>
-    <OverviewElevationProfile points={result.points} runs={result.runs} stats={result.stats} publicStopsOnly={partial} />
-    {partial && <p className="ovw-elev-note">Heights for paid days are hidden.</p>}
+    <OverviewElevationProfile points={result.points} runs={result.runs} stats={result.stats} paidIndexes={paidIndexes} />
   </section>
 }

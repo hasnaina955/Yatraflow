@@ -572,12 +572,23 @@ async function seedOwner(who, pubs, label) {
   console.log(`${GREEN}${label} ready${OFF} ${who.email} (${owner.userId})`)
 
   // Creator mode, or the hub renders the "become a creator" card instead of the
-  // ledger — the same flag the Profile page flips. The admin wants it too: the
+  // ledger — the flag an admin grants in grant-only creator mode. The admin wants it too: the
   // console is not their only surface, and their own sales should be readable.
   const { error: profErr } = await owner.sb.from('profiles')
-    .update({ is_creator: true, creator_bio: 'Fixture account — seeded by scripts/seedCreatorFixture.mjs so the money surfaces can be looked at.' })
+    .update({ creator_bio: 'Fixture account — seeded by scripts/seedCreatorFixture.mjs so the money surfaces can be looked at.' })
     .eq('id', owner.userId)
   if (profErr) throw new Error(`profiles: ${profErr.message}`)
+
+  const { data: profile } = await owner.sb.from('profiles')
+    .select('is_creator').eq('id', owner.userId).single()
+  if (profile?.is_creator !== true) {
+    console.log(`Creator mode is grant-only. Run this once in the Supabase SQL editor, then run this script again:
+begin;
+select set_config('yatraflow.allow_creator_grant', 'on', true);
+set local role service_role;
+update public.profiles set is_creator = true where id = '${owner.userId}';
+commit;`)
+  }
 
   // A RE-RUN must not double the fixture. Publication ids carry a fresh random
   // RUN, so without this a second --apply would create a second set of trips and

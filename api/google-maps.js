@@ -83,6 +83,9 @@ export default async function handler(req, res) {
   try {
     const user = await getAuthUser(backend, SUPABASE_ANON_KEY, token, AbortSignal.timeout(2500))
     if (!user) return send(401, { error: 'Sign-in required' })
+    if (user.is_anonymous === true || (!user.email_confirmed_at && !user.phone_confirmed_at)) {
+      return send(403, { code: 'MAPS_ACCOUNT_UNVERIFIED', error: 'Confirm your account to use Google Maps' })
+    }
     const daily = await fetch(backend + '/rest/v1/rpc/consume_google_maps_user_quota', {
       method: 'POST',
       headers: supabaseServiceHeaders(SUPABASE_SERVICE_ROLE_KEY, { 'Content-Type': 'application/json' }),

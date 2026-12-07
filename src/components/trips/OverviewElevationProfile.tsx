@@ -59,6 +59,8 @@ export function OverviewElevationProfile({
     () => (paidIndexes && paidIndexes.length > 0 ? paidHeightBands(points, plot, paidIndexes) : []),
     [points, plot, paidIndexes],
   )
+  const paidLabels = bands.filter(band => band.width >= 56)
+  const showPaidLegend = bands.some(band => band.width < 56)
   // Paid gaps have no sampled heights. Bridge the free endpoints with one
   // straight stroke, so the curve never stops at a day boundary.
   const bridges = useMemo(() => {
@@ -134,7 +136,7 @@ export function OverviewElevationProfile({
         role="img"
         aria-label={[
           'Illustrative route heights from public terrain estimates.',
-          bands.length > 0 ? 'Paid days are highlighted in gold.' : '',
+          bands.length > 0 ? 'Paid days are marked in yellow.' : '',
           `Lowest place ${Math.round(stats.minM)} metres, highest place ${Math.round(stats.maxM)} metres.`,
           peak ? `The highest is ${peak.title}.` : '',
         ].filter(Boolean).join(' ')}
@@ -235,6 +237,27 @@ export function OverviewElevationProfile({
               </text>
             </g>
           ))}
+          {paidLabels.map(band => {
+            const [dayPart, planPart = 'paid plan'] = band.label.split(' · ')
+            const cx = band.x + band.width / 2
+            const stacked = band.width < 120
+            return (
+              <text
+                key={`paid-label-${band.x}-${band.width}`}
+                className="ovw-elev-paid-label"
+                x={cx}
+                y={stacked ? plot.baseY - 16 : plot.baseY - 8}
+                textAnchor="middle"
+              >
+                {stacked ? (
+                  <>
+                    <tspan x={cx}>{dayPart}</tspan>
+                    <tspan x={cx} dy="12">{planPart}</tspan>
+                  </>
+                ) : band.label}
+              </text>
+            )
+          })}
         </g>
 
         {peak && (
@@ -271,6 +294,12 @@ export function OverviewElevationProfile({
           ))}
         </g>
       </svg>
+      {showPaidLegend && (
+        <p className="ovw-elev-paid-legend">
+          <span className="ovw-elev-paid-swatch" aria-hidden="true" />
+          Paid days
+        </p>
+      )}
     </div>
   )
 }

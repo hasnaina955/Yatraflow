@@ -1204,6 +1204,9 @@ Row policies cannot protect authors or ballots inside JSON arrays. Check stored 
    meaning: the same projection and key order, the same gates, the same grants,
    and one run on a schema-only PGlite database.
    `tests/invite-lookup-schema-parity.test.ts` is the model.
+
+6bv. **A dark-mode accent fill must use the accent's bright stops, not a mix with `--pw-paper`.** `color-mix` with the near-black paper pulls marigold toward brown. Use `--pw-marigold-ink` and `--pw-marigold-500` with a medium opacity, then check the fill in both themes.
+
 - **A store hook that renders at build time needs a server snapshot (learned 2026-11-26, #1042).** `useSyncExternalStore(subscribe, get)` throws "Missing getServerSnapshot" in the prerender. Pass the same getter as the third argument. `tests/use-sync-server-snapshot.test.ts` parses every call under `src`, so a hook split over several lines is still counted.
 - **Every route gets the same shell, so the shell cannot hold a per-route canonical or robots tag (learned 2026-11-26, #1042).** A canonical in `index.html` names the home page for every app route. Set per-route values in the app after boot, and send the home page's canonical as a header, as `vercel.json` does.
 - **`dist/index.html` is the prerendered home page, and the bare shell is `dist/app.html` (learned 2026-11-27).** Vercel serves `/` from the file system before any rewrite, so the home page must take `index.html`. The SPA catch-all, the service worker and `api/_join.js` read `app.html`. Code that needs the bare shell must read `app.html`, or every route gets the landing text and the home canonical.

@@ -218,7 +218,7 @@ describe('the height curve is a bounded illustrative stroke', () => {
 })
 
 describe('shared elevation profile', () => {
-  it('bridges the paid gap in one stroke and fills it gold without naming it', () => {
+  it('bridges the paid gap in one stroke and labels it in yellow', () => {
     const points = [
       point(0, 300),
       point(20, 500),
@@ -234,8 +234,9 @@ describe('shared elevation profile', () => {
     expect(lines[0]).toMatch(/^M 0\.00 .*68\.00 /)
     expect(lines[1]).toMatch(/^M 272\.00 .*340\.00 /)
     expect(lines[2]).toMatch(/^M 68\.00 .*L 272\.00 /)
-    expect(html).not.toContain('paid plan')
-    expect(html).toContain('Paid days are highlighted in gold.')
+    expect(html).toContain('ovw-elev-paid-label')
+    expect(html).toContain('Day 2 · paid plan')
+    expect(html).toContain('Paid days are marked in yellow.')
     expect(html).toContain('ovw-elev-paid-area')
     expect(html).not.toContain('Visible stops only')
     expect(html).toContain('100 km')

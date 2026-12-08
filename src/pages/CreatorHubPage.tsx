@@ -13,7 +13,7 @@
 // The trend and the per-publication rows are ONE derivation over ONE clock
 // (`now` is computed once and handed to both builders), so the chart can never
 // describe a different window from the numbers beneath it.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CreatorPicksEditor } from '../components/creator/CreatorPicksEditor'
 import { CreatorPostsEditor } from '../components/creator/CreatorPostsEditor'
 import { HubPostVisits } from '../components/creator/HubPostVisits'
@@ -27,7 +27,7 @@ import { InlineIcon } from '../components/icons'
 import { ChevronDown, Copy, ExternalLink, Pencil } from 'lucide-react'
 import { PillNav } from '../components/PillNav'
 import { TrendChart, type UnlockRead } from '../components/TrendChart'
-import { SmoothCollapse } from './trip/timeline/DaySection'
+import { motionTiming, prefersReducedMotion } from '../lib/motion'
 import type { PublishedItinerary } from '../data/types'
 import { useDb, currentUser, updateProfile, setCreatorHandle, unpublishItinerary, tripById, rereadPublicSlices, rereadTrips, PROFILE_NOT_SAVED } from '../store/store'
 import { creatorPath, normalizeCreatorHandle, validateCreatorHandleInput } from '../lib/creatorHandle'
@@ -651,6 +651,42 @@ function UnreadFigure({ view }: { view: RowsView }) {
   return <span className="stat-value hub-cell-value hub-cell-unread">{view === 'reading' ? 'Loading…' : 'Unavailable'}</span>
 }
 
+function PubFunnelCollapse({ open, children, fallbackFocus }: {
+  open: boolean
+  children: React.ReactNode
+  fallbackFocus: React.RefObject<HTMLButtonElement | null>
+}) {
+  const [mounted, setMounted] = useState(open)
+  const [expanded, setExpanded] = useState(open)
+  const clipRef = useRef<HTMLDivElement>(null)
+  const isMounted = open || mounted
+
+  useLayoutEffect(() => {
+    if (open) {
+      setMounted(true)
+      if (!prefersReducedMotion()) void document.documentElement.offsetHeight
+      setExpanded(true)
+      return
+    }
+    if (clipRef.current?.contains(document.activeElement)) fallbackFocus.current?.focus()
+    setExpanded(false)
+  }, [open, fallbackFocus])
+
+  useEffect(() => {
+    if (open || !mounted) return
+    const ms = prefersReducedMotion() ? 0 : motionTiming('--motion-slower').duration + 40
+    const t = window.setTimeout(() => { setMounted(false) }, ms)
+    return () => window.clearTimeout(t)
+  }, [open, mounted])
+
+  if (!isMounted) return null
+  return (
+    <div ref={clipRef} className={`day-body-clip${expanded ? ' open' : ''}`} aria-hidden={!expanded}>
+      <div className="day-body-clip-inner">{children}</div>
+    </div>
+  )
+}
+
 function PublicationRow({ p, status, funnel, days, windowLabel, trafficRead, unlockRead, tripsKnown, onNavigate, onUnpublish, onCaptionFallback, onCaptionCopied }: {
   p: PublishedItinerary
   status: ReturnType<typeof pubRowStatus>
@@ -720,12 +756,12 @@ function PublicationRow({ p, status, funnel, days, windowLabel, trafficRead, unl
           </>
         )}
       </span>
-      <div className="cr-hub-pub-drawer" id={drawerId}>
-        <SmoothCollapse open={funnelOpen} fallbackFocus={toggleRef}>
+      <div role="cell" aria-colspan={8} className="cr-hub-pub-drawer" id={drawerId}>
+        <PubFunnelCollapse open={funnelOpen} fallbackFocus={toggleRef}>
           <div className="cr-hub-funnel-panel">
             <FunnelLine f={funnel} funnelRead={trafficRead} unlockRead={unlockRead} windowLabel={windowLabel} />
           </div>
-        </SmoothCollapse>
+        </PubFunnelCollapse>
       </div>
     </div>
   )

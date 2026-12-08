@@ -45,12 +45,14 @@ function blocks(source: string, header: string): string[] {
 const block = (source: string, header: string): string | null => blocks(source, header)[0] ?? null
 
 describe('CreatorHubPage publications source', () => {
-  it('imports SmoothCollapse for the traffic drawer', () => {
-    expect(page).toMatch(/import\s*\{\s*SmoothCollapse\s*\}\s*from\s*['"][^'"]+['"]/)
+  it('uses PubFunnelCollapse on the shared day-body-clip contract for the traffic drawer', () => {
+    expect(page).toContain('function PubFunnelCollapse(')
+    expect(page).toContain('day-body-clip')
+    expect(page).toContain("motionTiming('--motion-slower')")
   })
 
-  it('renders the full-width drawer and its funnel panel', () => {
-    expect(page).toContain('cr-hub-pub-drawer')
+  it('renders the full-width drawer as an aria-colspan cell and its funnel panel', () => {
+    expect(page).toContain('role="cell" aria-colspan={8} className="cr-hub-pub-drawer"')
     expect(page).toContain('cr-hub-funnel-panel')
   })
 
@@ -68,7 +70,7 @@ describe('creator.css publications layout', () => {
   const clipBefore = block(css, '.cr-hub-pub-drawer .day-body-clip-inner::before')
   const chevExpanded = block(css, '.cr-hub-funnel-toggle[aria-expanded="true"] .cr-hub-funnel-chev')
   const reducedMotion = blocks(css, '@media (prefers-reduced-motion: reduce)').find(b => b.includes('.cr-hub-funnel-chev')) ?? null
-  const desktop = block(css, '@container hubpubs (min-width: 960px)')
+  const desktop = block(css, '@container hubpubs (min-width: 1068px)')
   const desktopActions = desktop ? block(desktop, '.cr-hub-publication .pub-row-actions') : null
 
   it('spans the drawer across the whole row', () => {
@@ -106,7 +108,7 @@ describe('creator.css publications layout', () => {
   })
 
   it('keeps desktop row actions on one horizontal line', () => {
-    expect(desktop, 'missing 960px container query').not.toBeNull()
+    expect(desktop, 'missing 1068px container query').not.toBeNull()
     expect(desktopActions, 'missing desktop pub-row-actions rule').not.toBeNull()
     expect(desktopActions).toContain('flex-direction: row')
     expect(desktopActions).toContain('flex-wrap: nowrap')

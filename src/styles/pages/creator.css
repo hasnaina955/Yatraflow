@@ -875,9 +875,9 @@ p.cr-store-planning {
 }
 .cr-hub-publications {
   container: hubpubs / inline-size;
-  /* Pin the horizontal 3-action row width so every publication row keeps
-     identical column stops regardless of whether Unpublish is present. */
-  --cr-hub-actions: 308px;
+  /* Pin the horizontal 3-action row width (Update page + Copy caption + Unpublish)
+     so every publication row keeps identical column stops without leftward overflow. */
+  --cr-hub-actions: 356px;
 }
 .cr-hub-publications .hub-lead-head {
   align-items: center;
@@ -989,14 +989,14 @@ p.cr-store-planning {
 .cr-hub-funnel-footer .pf-lifetime {
   font-variant-numeric: tabular-nums;
 }
-/* 960px = 180 route + 60 price + 108 status + 84 views + 48 forks + 56 unlocks
-   + 60 updated + 308 actions + 7 x 8px gaps. Below it the card switches to a
-   two-column card layout rather than wrapping action buttons. */
-@container hubpubs (min-width: 960px) {
+/* 1068px = 180 route + 64 price + 108 status + 92 views + 68 forks + 72 unlocks
+   + 72 updated + 356 actions + 7 x 8px gaps. Below it the card switches to a
+   two-column card layout rather than wrapping action buttons or clipping "Unavailable". */
+@container hubpubs (min-width: 1068px) {
   .cr-hub-table-head {
     display: grid;
-    grid-template-columns: minmax(180px, 2fr) 60px 108px 84px 48px 56px 60px var(--cr-hub-actions);
-    column-gap: var(--space-2);
+    grid-template-columns: minmax(180px, 2fr) 64px 108px 92px 68px 72px 72px var(--cr-hub-actions);
+    column-gap: var(--space-4);
     align-items: center;
     min-height: 38px;
     padding-inline: var(--space-3);
@@ -1009,7 +1009,6 @@ p.cr-store-planning {
   .cr-hub-table-head > * {
     white-space: nowrap;
   }
-  .cr-hub-table-head > :nth-child(2),
   .cr-hub-table-head > :nth-child(4),
   .cr-hub-table-head > :nth-child(5),
   .cr-hub-table-head > :nth-child(6),
@@ -1019,8 +1018,8 @@ p.cr-store-planning {
   }
   .cr-hub-publication {
     display: grid;
-    grid-template-columns: minmax(180px, 2fr) 60px 108px 84px 48px 56px 60px var(--cr-hub-actions);
-    column-gap: var(--space-2);
+    grid-template-columns: minmax(180px, 2fr) 64px 108px 92px 68px 72px 72px var(--cr-hub-actions);
+    column-gap: var(--space-4);
     row-gap: var(--space-2);
     align-items: center;
     min-height: 64px;
@@ -1031,7 +1030,6 @@ p.cr-store-planning {
   .cr-hub-publication.is-expanded {
     background: var(--pw-soft);
   }
-  .cr-hub-price,
   .cr-hub-forks,
   .cr-hub-unlocks,
   .cr-hub-updated {
@@ -1056,7 +1054,7 @@ p.cr-store-planning {
 /* Below the table threshold the header is gone, so each figure carries its
    own label. The grid keeps label/value pairs compact, then status, actions,
    and the full-width traffic drawer. */
-@container hubpubs (max-width: 959.98px) {
+@container hubpubs (max-width: 1067.98px) {
   .cr-hub-publication {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1106,6 +1104,10 @@ p.cr-store-planning {
   }
   .cr-hub-funnel-panel {
     padding: var(--space-4);
+  }
+  .cr-hub-funnel-toggle {
+    min-height: 44px;
+    padding-inline: var(--space-3);
   }
 }
 /* The legacy strip paints a navy band with white figures. The kit tile is a

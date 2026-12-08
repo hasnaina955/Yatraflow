@@ -94,10 +94,13 @@ describe('creator.css publications layout', () => {
       '.cr-hub-funnel-toggle',
       '.cr-hub-funnel-chev',
     ]) {
-      const body = block(css, header)
-      expect(body, `missing ${header} rule`).not.toBeNull()
+      const ruleBodies = blocks(css, header)
+      const body = ruleBodies.find(b => b.includes('transition:')) ?? null
+      expect(body, `missing transitioned ${header} rule`).not.toBeNull()
+      for (const b of ruleBodies) {
+        expect(b, `${header} must not hard-code a duration in ms`).not.toMatch(/\b\d+(?:\.\d+)?ms\b/)
+      }
       expect(body, `${header} must use a motion token`).toMatch(/var\(--motion-[a-z]+\)/)
-      expect(body, `${header} must not hard-code a duration in ms`).not.toMatch(/\b\d+(?:\.\d+)?ms\b/)
     }
   })
 

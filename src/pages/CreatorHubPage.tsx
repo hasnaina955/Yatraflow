@@ -672,7 +672,7 @@ function PubFunnelCollapse({ open, children, fallbackFocus }: {
     if (open) {
       if (!prefersReducedMotion()) void document.documentElement.offsetHeight
       const frame = requestAnimationFrame(() => { setExpanded(true) })
-      return () => cancelAnimationFrame(frame)
+      return () => { cancelAnimationFrame(frame) }
     }
     if (clipRef.current?.contains(document.activeElement)) fallbackFocus.current?.focus()
   }, [open, fallbackFocus])
@@ -681,7 +681,7 @@ function PubFunnelCollapse({ open, children, fallbackFocus }: {
     if (open || !mounted) return
     const ms = prefersReducedMotion() ? 0 : motionTiming('--motion-slower').duration + 40
     const t = window.setTimeout(() => { setMounted(false) }, ms)
-    return () => window.clearTimeout(t)
+    return () => { window.clearTimeout(t) }
   }, [open, mounted])
 
   if (!isMounted) return null
@@ -1107,7 +1107,7 @@ export function HubOverview({ followerCount = { kind: 'reading' }, onRetryFollow
                   <PublicationRow
                     key={p.id}
                     p={p}
-                    status={rowStatuses[rowIndex]}
+                    status={rowStatuses.slice(rowIndex, rowIndex + 1)[0] ?? pubRowStatus(p, tripById(p.tripId))}
                     funnel={funnelOf.get(p.id)}
                     days={days}
                     windowLabel={windowLabel}

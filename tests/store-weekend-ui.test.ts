@@ -41,8 +41,12 @@ function blocks(source: string, header: string): string[] {
 }
 
 const block = (source: string, header: string): string | null => blocks(source, header)[0] ?? null
-const px = (body: string | null, property: string): number =>
-  Number(new RegExp(`${property}:\\s*(\\d+)px`).exec(body ?? '')?.[1] ?? 0)
+const px = (body: string | null, property: 'width' | 'height' | 'min-height'): number => {
+  const source = body ?? ''
+  if (property === 'width') return Number(/(?:^|[;\s])width:\s*(\d+)px/.exec(source)?.[1] ?? 0)
+  if (property === 'height') return Number(/(?:^|[;\s])height:\s*(\d+)px/.exec(source)?.[1] ?? 0)
+  return Number(/(?:^|[;\s])min-height:\s*(\d+)px/.exec(source)?.[1] ?? 0)
+}
 
 describe('StoreWeekend planner layout', () => {
   const whenRow = block(css, '.cr-weekend-when-row')

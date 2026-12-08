@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "version": "0.96.0",
+  "date": "2026-12-08",
+  "source": "d54c251d2eefdacde2843b079e6da1f10febb7af",
+  "fragments": [
+    {
+      "id": "1c4b9e2a-7d35-4f68-9a01-3e5b8c6d2f47",
+      "sha256": "b3923245313178a477bff7d82025972a893f76fd048368b7e67085da3b512aea"
+    },
+    {
+      "id": "3d886aeb-0d2f-47a4-bbb2-d19bc3c2b825",
+      "sha256": "638c5da0a2eb2ff25bc67a002fdace14b13196793d85abd5befae9b4f3c3af19"
+    },
+    {
+      "id": "3e53cdf2-4ba0-4f94-b1a7-5ba5447fe465",
+      "sha256": "46d329c085c28f446ef2d5a8ccfb44ccfc3e9271289125634e0a44a28d7e9a1f"
+    },
+    {
+      "id": "5f407f6d-a4c9-47aa-a1db-71b8dd0afeb7",
+      "sha256": "fd721ce767a578aeb9308d75a53be6d881fd2c438600b44e6ac3d67df80af599"
+    },
+    {
+      "id": "702f8cee-09ef-4925-9d82-28aab9e43791",
+      "sha256": "2eb5b9b13d2ec1705a8bc6ebad39b8d48282fbe844cb126830b316f41c412095"
+    },
+    {
+      "id": "7f3c2a1e-9b4d-4c6e-8a2f-5d1e0b3c4a7f",
+      "sha256": "076d81afa9f145c27b2f0968615710f5a6384c805cf747ed8c6cba816e582195"
+    },
+    {
+      "id": "82b4bfce-1a85-44f4-93f2-cae802051faf",
+      "sha256": "5128cab5836801574328cd839eff1dcef36a32f03c7a19dd73969a9941b6d095"
+    },
+    {
+      "id": "a1b2c3d4-4e5f-4a8b-9c1d-20261208abcd",
+      "sha256": "55b854eb483081ece2c9de989f950213647225a352872f3a2192b5e250bb7f2f"
+    },
+    {
+      "id": "c7a8e190-54d2-4a8e-9b1f-2a2b2c2d2e2f",
+      "sha256": "cac6ac53053cf6708c874c363a2516ca28781bfe50c6e711cdd897dc1e9084cd"
+    },
+    {
+      "id": "d4e5f6a7-1234-4b5c-8d9e-20261208abcd",
+      "sha256": "0b571674e59db9ff324ccc6e7359595c9f3e4a5d1f5b3e66242ade52190d3e14"
+    },
+    {
+      "id": "e8f1a2b3-4c5d-4e6f-9a0b-202612080001",
+      "sha256": "74916906b72cd9bd22792e03e72288fd16ce3083f155c92d66cfe88fa5ee83a7"
+    }
+  ],
+  "blockHash": "e86ecd44e78dcc8f0c6a925f3120e12ced84ce6eec73c64a676832e8d926bb87",
+  "changelogHash": "1c50e2ed5bf92587c1b73e4b96ccbe42235b8ff92102814d061fdeb1b1f11b73"
+}

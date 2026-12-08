@@ -37,7 +37,7 @@
     "transportMode": "car",
     "roundTrip": false,
     "stayStyle": "comfort",
-    "budgetPerPersonInr": 28600,
+    "budgetPerPersonInr": 30800,
     "travelStyle": "balanced",
     "coverEmoji": "🕌",
     "visibility": "public",
@@ -321,9 +321,9 @@
             "id": "d4-jaipur-lunch",
             "title": "Lunch on arrival in Jaipur",
             "category": "food",
-            "locationName": "Jawahar Nagar, east Jaipur",
-            "lat": 26.98,
-            "lng": 75.95,
+            "locationName": "Kanota, Agra Road, Jaipur",
+            "lat": 26.8195,
+            "lng": 75.9797,
             "visitMinutes": 45,
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
@@ -333,18 +333,18 @@
           },
           {
             "id": "d4-jaipur-stay",
-            "title": "Night in Jaipur, east side",
+            "title": "Night in Kanota, east of Jaipur",
             "category": "hotel",
-            "locationName": "Jawahar Nagar, east Jaipur",
-            "lat": 26.98,
-            "lng": 75.95,
+            "locationName": "Kanota, Agra Road, Jaipur",
+            "lat": 26.8195,
+            "lng": 75.9797,
             "visitMinutes": 30,
             "entryFeeInrPerPerson": 0,
             "transportCostInrTotal": 0,
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 4,
-            "notes": "Stay on the Agra-road side after the long run in, then move to MI Road tomorrow for the old city. Jaipur petrol is about ₹11/L above Agra - refuel before Rajasthan."
+            "notes": "Stay in Kanota, on the Agra road about 15 km east of central Jaipur, after the long run in; Amber and the old city are about 30-40 minutes away tomorrow. Jaipur petrol is about ₹11/L above Agra - refuel before Rajasthan."
           }
         ]
       },
@@ -388,7 +388,7 @@
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 2,
-            "sourceUrl": "https://obms-tourist.rajasthan.gov.in/place-details/Jantar-Mantar",
+            "sourceUrl": "https://obms-tourist.rajasthan.gov.in/place-details/Hawa-Mahal",
             "notes": "₹100 Indian; foreign ₹600. The street-cafe view of the facade is free; the ticket is for the interior climb."
           },
           {
@@ -477,7 +477,7 @@
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 2,
-            "notes": "The restaurant strip beside T3 - eat before the airport drop. Leave Jaipur by 09:45."
+            "notes": "The restaurant strip beside T3 - eat before the airport drop. Leave Jaipur after City Palace, at about 11:00."
           },
           {
             "id": "d6-delhi-drop",
@@ -562,9 +562,9 @@
       },
       {
         "id": "exp-ac-sedan",
-        "label": "Chauffeur-driven AC sedan benchmark, 6 days (₹22,000 per vehicle, 2 travellers)",
+        "label": "Chauffeur-driven AC sedan benchmark, 6 days (₹26,400 per vehicle, 2 travellers; the ₹22,000 five-day quote scaled by day)",
         "category": "transport",
-        "amountInr": 11000,
+        "amountInr": 13200,
         "perPerson": true,
         "optional": false
       }
@@ -586,7 +586,7 @@
       "Delhi"
     ],
     "durationDays": 6,
-    "estimatedBudgetPerPersonInr": 28600,
+    "estimatedBudgetPerPersonInr": 30800,
     "travelStyle": "balanced",
     "bestSeason": "October to March - February avoids the December-January fog on the Yamuna Expressway and is the migratory peak at Keoladeo",
     "travelTips": [
@@ -595,11 +595,11 @@
       "Amber Fort, Hawa Mahal and Nahargarh total ₹400 in single tickets; the ₹550 two-day Jaipur composite only pays off with two more state monuments.",
       "City Palace is privately run and never accepts the state composite ticket; budget ₹400 separately.",
       "Hire a sedan or drive yourself: the loop is about 1,050 km with ₹1,360 in FASTag tolls. Refuel in Agra before Rajasthan - Jaipur petrol is about ₹11/L dearer.",
-      "Leave Jaipur by 09:45 on Day 6: the NE-4 return is 278 km and about 5 h, with a lunch stop at Sohna."
+      "Leave Jaipur after City Palace, at about 11:00 on Day 6: the NE-4 return is 278 km and about 5 h, with a late lunch at Aerocity."
     ],
     "warningsAndAssumptions": [
       "Road basis: this is a private car or AC sedan loop, not a train trip. The app models each road day as straight-line distance × 1.25 at 42 km/h plus a 10-minute city pad per leg, so it overstates expressway days. Real drives: Delhi-Agra 3.5-4 h (Yamuna Expressway), Agra-Bharatpur 1.5 h via Fatehpur Sikri, Bharatpur-Jaipur 3.5-4 h via Abhaneri (NH-21), Jaipur-Delhi 4.5-5 h (NE-4). The app still flags Days 2 and 6 with medium long-travel warnings (4-5 h in its model); those are model warnings, not road ones.",
-      "Researched benchmarks: AC sedan for 6 days ₹22,000 per vehicle (operator range ₹20,000-₹30,000); own car about ₹1,360 in FASTag tolls plus ₹5,370 in fuel. December 2026 petrol: ₹102.12/L Delhi, ₹101.66/L Agra, ₹112.66/L Jaipur.",
+      "Researched benchmarks: AC sedan for 6 days about ₹26,400 per vehicle (the ₹22,000 five-day quote, operator range ₹20,000-₹30,000, scaled by day); own car about ₹1,360 in FASTag tolls plus ₹5,370 in fuel. December 2026 petrol: ₹102.12/L Delhi, ₹101.66/L Agra, ₹112.66/L Jaipur.",
       "Taj Mahal: ₹245 online / ₹250 counter includes the ₹200 mausoleum; foreigners pay ₹1,250-₹1,300 including ADA toll, shoe cover, water and battery bus. Closed Fridays - Day 3 is Thursday. Entry is a strict 3-hour slot from 30 minutes before sunrise.",
       "ASI online tickets at asi.paygov.org.in or ONDC apps cut ₹5 off Indian and ₹50 off foreign tickets. Fatehpur Sikri's mandatory ₹30 Gulistan CNG shuttle is extra. Red Fort, the National Museum and the Humayun's Tomb site museum close Mondays; Qutub Minar and Humayun's Tomb stay open.",
       "Keoladeo: ₹175 Indian adult, ₹73 student, ₹1,056 foreign from 1 Apr 2026 (the forest department page still shows the old ₹75). Open sunrise to sunset, about 06:30-17:30 in winter. Cycle rickshaw ₹150/h, bicycles ₹50-100 a day. December-February is the migratory peak.",

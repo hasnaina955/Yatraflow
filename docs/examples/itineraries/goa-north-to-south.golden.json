@@ -76,7 +76,7 @@
           },
           {
             "id": "d1-chapora",
-            "title": "Chapora Fort at golden hour",
+            "title": "Chapora Fort before the 17:30 close",
             "category": "sightseeing",
             "locationName": "Chapora Fort, Goa",
             "lat": 15.606, "lng": 73.735,
@@ -89,7 +89,7 @@
             "orderInDay": 4,
             "weatherSensitive": true,
             "sourceUrl": "https://goa-tourism.com/",
-            "notes": "Free entry, open daily 09:30-17:30 under the Goa Directorate of Archives and Archaeology (goa-tourism.com, updated 4 Dec 2026). The rocky trail is unlit: start down before the ~18:20 sunset."
+            "notes": "Free entry, open daily 09:30-17:30 under the Goa Directorate of Archives and Archaeology (goa-tourism.com, updated 4 Dec 2026). The rocky trail is unlit: come down before the 17:30 close (sunset is about 18:04-18:45)."
           },
           {
             "id": "d1-base",
@@ -284,7 +284,7 @@
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 5,
-            "notes": "One night in the south avoids a dawn drive. Chaudi's fuel pumps and ATMs are 5 min away for the morning."
+            "notes": "One night in the south avoids a dawn drive. Chaudi's fuel pumps and ATMs are close by for the morning."
           }
         ]
       },
@@ -306,7 +306,7 @@
             "priority": "must-do",
             "status": "confirmed",
             "orderInDay": 1,
-            "notes": "Eat and settle the bill by 09:15: leave Palolem by about 09:30 for an afternoon departure."
+            "notes": "Eat and settle the bill, then leave Palolem by 09:30-09:45 for an afternoon departure."
           },
           {
             "id": "d4-margao",
@@ -340,10 +340,10 @@
       }
     ],
     "expenses": [
-      { "id": "exp-car-rental", "label": "One-way self-drive hatchback, 4 days, Mopa pickup + Dabolim drop (ex-fuel)", "category": "transport", "amountInr": 7900, "perPerson": false, "optional": false },
+      { "id": "exp-car-rental", "label": "One-way self-drive hatchback, 4 days, Mopa pickup + Dabolim drop (ex-fuel): GoiCar Swift ₹1,250/day x 4 + ₹1,700 GOX/GOI fees + 18% GST", "category": "transport", "amountInr": 7900, "perPerson": false, "optional": false },
       { "id": "exp-toll", "label": "Sukekulan toll, Mopa link road (FASTag, single)", "category": "tolls-parking", "amountInr": 45, "perPerson": false, "optional": false },
       { "id": "exp-parking", "label": "Beach and city parking across four days", "category": "tolls-parking", "amountInr": 350, "perPerson": false, "optional": false },
-      { "id": "exp-north-extra-night", "label": "Second night at the North base (the engine counts each base once)", "category": "accommodation", "amountInr": 3200, "perPerson": false, "optional": false },
+      { "id": "exp-north-extra-night", "label": "Second night at the North base (the engine counts each base once; engine room estimate, between the research budget and mid-range bands)", "category": "accommodation", "amountInr": 3200, "perPerson": false, "optional": false },
       { "id": "exp-meals-d1", "label": "Day 1 meals for two", "category": "food", "amountInr": 600, "perPerson": true, "optional": false, "dayIndex": 0 },
       { "id": "exp-meals-d2", "label": "Day 2 meals for two", "category": "food", "amountInr": 700, "perPerson": true, "optional": false, "dayIndex": 1 },
       { "id": "exp-meals-d3", "label": "Day 3 meals for two", "category": "food", "amountInr": 700, "perPerson": true, "optional": false, "dayIndex": 2 },
@@ -360,8 +360,9 @@
     "durationDays": 4,
     "estimatedBudgetPerPersonInr": 12100,
     "travelStyle": "relaxed",
-    "bestSeason": "Mid-Nov to mid-Mar; January is the driest, coolest window (highs 30.6-32.5°C, lows 20-20.7°C, ~0-1 mm rain, Panaji 1991-2020 normals, checked Dec 2026). Avoid the 20 Dec-5 Jan rate surge.",
+    "bestSeason": "Mid-Dec to mid-Mar; January is the driest, coolest window (highs 30.6-32.5°C, lows 20-20.7°C, ~0-1 mm rain, Panaji 1991-2020 normals, checked Dec 2026). Avoid the 20 Dec-5 Jan rate surge.",
     "travelTips": [
+      "Day 2 is a round trip back to the same North base: about 80 km and 2 h 25 min to 3 h 15 min of driving (verified road distances, Dec 2026), more than the planner's straight-line estimate.",
       "Uber and Ola do not operate in Goa; the aggregator policy is deferred until after the 2027 Assembly election. Use GoaMiles, the Goa Taxi App or a licensed self-drive (Transport Minister, Assembly replies, June 2026).",
       "Book the one-way self-drive GOX to GOI: a manual hatchback runs ₹1,100-₹1,300/day plus ₹750 Mopa pickup and ₹950 Dabolim drop, ex-GST (GoiCar live rates, Dec 2026).",
       "Day 2 is Monday: the ASI Museum (closed Fridays) and the Goa State Museum (closed weekends) are open, and the Basilica's Sunday Mass block does not apply (goa-tourism.com, Nov 2026).",
@@ -377,7 +378,7 @@
       "Turtles: Morjim nests Nov-Feb and Agonda is Goa's busiest nesting beach. No torches, flash, drones, bonfires or dogs near nests, and shacks cut outdoor lights and music after 18:00 on nesting stretches (Forest Dept, Nov 2026).",
       "Dabolim shares its single runway with INS Hansa: weekday civil flights are blocked 08:30-12:30 and 15:30-16:30, Saturday 07:30-11:30 (AAI eAIP IN-AD 2.1 VOGO, 12 Jun 2025). Plan a 13:15-15:15 or post-17:00 departure.",
       "Weak figures: the Aguada lighthouse fee (~₹20-₹25) is not published on the DGLL portal and Mopa's prepaid taxi tariff has no official online PDF; verify on site (Dec 2026).",
-      "All costs are engine estimates over cited late-2026 rates, not quotes; treat ±15% as the honest band."
+      "All costs are engine estimates over cited late-2026 rates, not quotes. The total for 2 adults sits in the research budget band (₹19,330-27,440 land cost for 2 adults, Jan-Mar 2027)."
     ],
     "freeDayIndexes": [0, 1, 2, 3]
   }

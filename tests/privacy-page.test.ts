@@ -9,7 +9,7 @@ import { pageMeta } from '../src/lib/pageTitle'
 const read = (rel: string) => readFileSync(new URL('../' + rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 
 const app = read('src/App.tsx')
-const page = read('src/pages/PrivacyPage.tsx') + read('src/lib/privacyContent.ts')
+const page = read('src/pages/PrivacyPage.tsx') + read('src/lib/privacyContent.ts') + read('src/components/page/PolicyArticle.tsx')
 const auth = read('src/pages/Auth.tsx')
 
 describe('the /privacy route', () => {
@@ -24,7 +24,7 @@ describe('the /privacy route', () => {
   })
 
   it('paints at once as static copy, with no loader', () => {
-    expect(app).toContain("'updates', 'privacy'])")
+    expect(app).toContain("'updates', 'privacy', 'terms', 'refund', 'contact'])")
   })
 
   it('has its own title and a meta description', () => {
@@ -65,8 +65,8 @@ describe('the policy text', () => {
   })
 
   it('opens the Google policy in a new tab without an opener', () => {
-    expect(page).toContain('target="_blank"')
-    expect(page).toContain('rel="noopener noreferrer"')
+    expect(page).toContain("'_blank'")
+    expect(page).toContain("'noopener noreferrer'")
   })
 
   it('keeps the wide table inside its own scrolling box', () => {

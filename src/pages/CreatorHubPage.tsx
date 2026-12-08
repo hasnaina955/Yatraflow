@@ -658,18 +658,23 @@ function PubFunnelCollapse({ open, children, fallbackFocus }: {
 }) {
   const [mounted, setMounted] = useState(open)
   const [expanded, setExpanded] = useState(open)
+  const [seenOpen, setSeenOpen] = useState(open)
   const clipRef = useRef<HTMLDivElement>(null)
   const isMounted = open || mounted
 
+  if (open !== seenOpen) {
+    setSeenOpen(open)
+    if (open) setMounted(true)
+    else setExpanded(false)
+  }
+
   useLayoutEffect(() => {
     if (open) {
-      setMounted(true)
       if (!prefersReducedMotion()) void document.documentElement.offsetHeight
-      setExpanded(true)
-      return
+      const frame = requestAnimationFrame(() => { setExpanded(true) })
+      return () => cancelAnimationFrame(frame)
     }
     if (clipRef.current?.contains(document.activeElement)) fallbackFocus.current?.focus()
-    setExpanded(false)
   }, [open, fallbackFocus])
 
   useEffect(() => {

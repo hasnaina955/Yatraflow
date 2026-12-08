@@ -42,6 +42,17 @@ export const UPDATE_KIND_LABEL: Record<UpdateKind, string> = {
 /** Recent release cards, newest first. See updatesArchive for earlier releases. */
 export const UPDATES_ENTRIES: readonly UpdateEntry[] = [
   {
+    version: '0.96.0',
+    date: '2026-12-08',
+    title: 'Six new golden itineraries, faster expressway times and smoother phones',
+    bullets: [
+      { kind: 'new', text: 'Six new golden itineraries cover Ladakh, Spiti, Kutch, Hampi and Badami, Ooty and Kodaikanal, and the Andamans. Each carries late-2026 fees, timings and closures.' },
+      { kind: 'better', text: 'Drive times on the Delhi–Agra–Jaipur expressways are more accurate. Listed fast corridors use a faster speed, and every other road keeps its speed.' },
+      { kind: 'better', text: 'Public itineraries fit phones and desktops, and Creator Hub keeps publications compact with full-width traffic details.' },
+      { kind: 'better', text: 'Returning users see the phone top bar and bottom navigation at once. The route height chart marks paid days in yellow.' },
+    ],
+  },
+  {
     version: '0.95.0',
     date: '2026-12-07',
     title: 'Track creator links, open creator handles and run a Trip Check',

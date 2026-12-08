@@ -16,6 +16,36 @@ All notable changes to YatraFlow. Format loosely follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.96.0] - 2026-12-08
+
+### Added
+
+- **Six new golden itineraries: Ladakh, Spiti, Kutch, Hampi and Badami, Ooty and Kodaikanal, and the Andamans.** Each uses verified late-2026 fees, timings and closures.
+
+### Changed
+
+- **Coding standards forbid tests that pin a pending fragment path.** A release deletes those files.
+
+### Fixed
+
+- **Creator handles stay with their owner after a rename or a claim.** A released handle stays reserved to its creator. Handle changes take per-handle advisory locks in sorted order, so a racing rename cannot steal one. A claimed shadow profile passes its handle to the claimer. A reserved handle reports "already taken". The legacy ID link now answers a short-cache 302. (#1175, #1177)
+
+- **The route height chart draws one continuous curve and marks paid days in yellow. Wide bands carry a label. Narrow bands use a "Paid days" legend.**
+
+- **The creator fixture script works with grant-only creator mode.** It no longer writes the creator flag directly. It prints the SQL that grants the flag.
+
+- **The Google Maps proxy refuses anonymous and unconfirmed accounts.** An anonymous session, or an account with no confirmed email or phone, gets HTTP 403. The app then uses the free providers. (#1176)
+
+- **Drive times on the Delhi–Agra–Jaipur expressways are no longer overstated.** The engine uses a faster speed on listed fast corridors, from central Delhi too. Every other road keeps today's speed. No allowed mode beats the cited drive time.
+
+- **Public itinerary navigation, hero fact chips, day cards, and pre-trip notes fit both mobile and desktop screens.** Mobile keeps two-row nav, bounded chips, and 128px day tiles. Desktop balances day grids and pre-trip cards without half-width gaps.
+
+- **Creator Hub publications stay compact and open traffic details at full row width.** Action buttons sit on one row, and traffic details expand below the row instead of inside the narrow Views column.
+
+- **Creator route planner aligns controls in balanced rows.** Date options sit in one horizontal row above crew and origin controls, and the preview ticket uses structured dividers.
+
+- **Phone top bar and bottom navigation load immediately for returning users.** Mobile phone chrome uses the stored session state before private profile loading finishes.
+
 ## [0.95.0] - 2026-12-07
 
 ### Added

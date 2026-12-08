@@ -99,6 +99,16 @@ _Recent release highlights, newest first. See [CHANGELOG.md](CHANGELOG.md) for t
 
 Pending notes live in [change fragments](changelog.d/README.md). The release owner assembles them into the public record.
 
+## The v0.96.0 release
+
+The repository is at v0.96.0. See the [release record](CHANGELOG.md) for its full scope.
+
+- **Six new golden itineraries cover Ladakh, Spiti, Kutch, Hampi and Badami, Ooty and Kodaikanal, and the Andamans.** Each uses verified late-2026 fees, timings and closures.
+- **Drive times on the Delhi–Agra–Jaipur expressways are more accurate.** The engine uses a faster speed on listed fast corridors. Every other road keeps its speed.
+- **Public itineraries fit phones and desktops.** Phones keep two-row navigation and bounded hero chips. Desktops balance day grids and pre-trip cards.
+- **Creator Hub keeps publications compact and opens traffic details at full row width.** The route planner aligns its controls in balanced rows.
+- **Returning users see the phone top bar and bottom navigation at once.** The route height chart marks paid days in yellow.
+
 ## The v0.95.0 release
 
 The repository is at v0.95.0. See the [release record](CHANGELOG.md) for its full scope.

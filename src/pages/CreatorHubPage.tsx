@@ -13,7 +13,7 @@
 // The trend and the per-publication rows are ONE derivation over ONE clock
 // (`now` is computed once and handed to both builders), so the chart can never
 // describe a different window from the numbers beneath it.
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CreatorPicksEditor } from '../components/creator/CreatorPicksEditor'
 import { CreatorPostsEditor } from '../components/creator/CreatorPostsEditor'
 import { HubPostVisits } from '../components/creator/HubPostVisits'
@@ -24,9 +24,10 @@ import { creatorPostsApi, type CreatorPostsApi } from '../lib/creatorPosts'
 import { useCreatorFollowerCount } from '../hooks/useCreatorFollows'
 import { creatorFollowerCountLabel, type CreatorFollowApi, type CreatorValue } from '../lib/creatorFollows'
 import { InlineIcon } from '../components/icons'
-import { ExternalLink, Pencil } from 'lucide-react'
+import { ChevronDown, Copy, ExternalLink, Pencil } from 'lucide-react'
 import { PillNav } from '../components/PillNav'
 import { TrendChart, type UnlockRead } from '../components/TrendChart'
+import { motionTiming, prefersReducedMotion } from '../lib/motion'
 import type { PublishedItinerary } from '../data/types'
 import { useDb, currentUser, updateProfile, setCreatorHandle, unpublishItinerary, tripById, rereadPublicSlices, rereadTrips, PROFILE_NOT_SAVED } from '../store/store'
 import { creatorPath, normalizeCreatorHandle, validateCreatorHandleInput } from '../lib/creatorHandle'
@@ -149,7 +150,7 @@ function CopyCaptionButton({ pub, onFallback, onCopied }: {
       disabled={busy}
       onClick={() => { void copy() }}
     >
-      {busy ? 'Copying…' : 'Copy post caption'}
+      <InlineIcon icon={Copy} size={13} gap={4} />{busy ? 'Copying…' : 'Copy caption'}
     </button>
   )
 }
@@ -610,7 +611,6 @@ function FunnelLine({ f, funnelRead, unlockRead = 'ready', windowLabel }: { f: P
           <span className="muted">· more forks than visits. Explore&apos;s card forks a plan without opening it</span>
         )}
       </span>
-      <span className="muted">Separate activity counts. These ratios do not measure visitor conversion.</span>
       {/* The drop-off, as two separated marks on an empty track: the track is
           the traffic you had, the marks are what survived each step, and the
           gap between them keeps them from reading as one stripe. (The earlier
@@ -636,8 +636,11 @@ function FunnelLine({ f, funnelRead, unlockRead = 'ready', windowLabel }: { f: P
           )
         })()}
       </span>
+      <div className="cr-hub-funnel-footer">
+        <span className="muted">Separate activity counts. These ratios do not measure visitor conversion.</span>
+        {lifetime}
+      </div>
       {preLog && <span className="pf-prelog muted">{preLog}</span>}
-      {lifetime}
     </>
   )
 }
@@ -646,6 +649,127 @@ function FunnelLine({ f, funnelRead, unlockRead = 'ready', windowLabel }: { f: P
  *  "Unavailable" are different answers, and neither is a number (#704). */
 function UnreadFigure({ view }: { view: RowsView }) {
   return <span className="stat-value hub-cell-value hub-cell-unread">{view === 'reading' ? 'Loading…' : 'Unavailable'}</span>
+}
+
+function PubFunnelCollapse({ open, children, fallbackFocus }: {
+  open: boolean
+  children: React.ReactNode
+  fallbackFocus: React.RefObject<HTMLButtonElement | null>
+}) {
+  const [mounted, setMounted] = useState(open)
+  const [expanded, setExpanded] = useState(open)
+  const [seenOpen, setSeenOpen] = useState(open)
+  const clipRef = useRef<HTMLDivElement>(null)
+  const isMounted = open || mounted
+
+  if (open !== seenOpen) {
+    setSeenOpen(open)
+    if (open) setMounted(true)
+    else setExpanded(false)
+  }
+
+  useLayoutEffect(() => {
+    if (open) {
+      if (!prefersReducedMotion()) void document.documentElement.offsetHeight
+      const frame = requestAnimationFrame(() => { setExpanded(true) })
+      return () => { cancelAnimationFrame(frame) }
+    }
+    if (clipRef.current?.contains(document.activeElement)) fallbackFocus.current?.focus()
+  }, [open, fallbackFocus])
+
+  useEffect(() => {
+    if (open || !mounted) return
+    const ms = prefersReducedMotion() ? 0 : motionTiming('--motion-slower').duration + 40
+    const t = window.setTimeout(() => { setMounted(false) }, ms)
+    return () => { window.clearTimeout(t) }
+  }, [open, mounted])
+
+  if (!isMounted) return null
+  return (
+    <div ref={clipRef} className={`day-body-clip${expanded ? ' open' : ''}`} aria-hidden={!expanded}>
+      <div className="day-body-clip-inner">{children}</div>
+    </div>
+  )
+}
+
+function PublicationRow({ p, status, funnel, days, windowLabel, trafficRead, unlockRead, tripsKnown, onNavigate, onUnpublish, onCaptionFallback, onCaptionCopied }: {
+  p: PublishedItinerary
+  status: ReturnType<typeof pubRowStatus>
+  funnel: PubFunnel | undefined
+  days: FunnelWindowDays
+  windowLabel: string
+  trafficRead: UnlockRead
+  unlockRead: UnlockRead
+  tripsKnown: boolean
+  onNavigate: (r: string) => void
+  onUnpublish: (p: PublishedItinerary) => void
+  onCaptionFallback: (caption: { title: string; text: string }) => void
+  onCaptionCopied: () => void
+}) {
+  const [funnelOpen, setFunnelOpen] = useState(false)
+  const toggleRef = useRef<HTMLButtonElement>(null)
+  const drawerId = `hub-funnel-${p.id}`
+
+  return (
+    <div role="row" className={`hub-lead-row cr-hub-publication${funnelOpen ? ' is-expanded' : ''}`}>
+      <span role="cell" className="hub-lead-title">
+        <a {...appLink(guidePath(p.id, p.title))}>{p.title}</a>
+        <span className="hub-lead-where">
+          {[
+            visibleRoutePlaces(p.routeSummary).slice(0, 3).map(placeShortName).join(' · '),
+            p.durationDays ? `${p.durationDays} days` : '',
+          ].filter(Boolean).join(' · ')}
+        </span>
+      </span>
+      <span role="cell" className="cr-hub-price" data-label="Price">{p.premiumPriceInr ? formatInr(p.premiumPriceInr) : 'Free'}</span>
+      <span role="cell" className="cr-hub-status">{tripsKnown || status.key === 'unpublished' ? <Chip tone={status.tone}>{status.label}</Chip> : null}</span>
+      <div role="cell" className="cr-hub-views" data-label={`Views (${days}d)`}>
+        <span className="cr-hub-views-num">
+          {trafficRead === 'ready' ? funnel?.views : <UnreadFigure view={trafficRead} />}
+        </span>
+        <button
+          ref={toggleRef}
+          type="button"
+          className="cr-hub-funnel-toggle"
+          aria-expanded={funnelOpen}
+          aria-controls={drawerId}
+          aria-label={`${funnelOpen ? 'Hide' : 'Show'} traffic details for ${p.title}`}
+          onClick={() => { setFunnelOpen(open => !open) }}
+        >
+          <span>{funnelOpen ? 'Hide' : 'Details'}</span>
+          <ChevronDown size={13} className="cr-hub-funnel-chev" aria-hidden="true" />
+        </button>
+      </div>
+      <span role="cell" className="cr-hub-forks" data-label="Forks">{trafficRead === 'ready' ? funnel?.forks : <UnreadFigure view={trafficRead} />}</span>
+      <span role="cell" className="cr-hub-unlocks" data-label="Unlocks">{unlockRead === 'ready' ? funnel?.unlocks : <UnreadFigure view={unlockRead} />}</span>
+      <span role="cell" className="cr-hub-updated" data-label="Updated">{shortDate(p.refreshedAt ?? p.publishedAt)}</span>
+      <span role="cell" className="pub-row-actions">
+        <button
+          className={`btn btn-sm ${status.action === 'edit' ? 'btn-outline' : 'btn-saffron'}`}
+          aria-label={status.action === 'edit'
+            ? `Edit ${p.title}`
+            : status.action === 'update-page'
+              ? `Update page for ${p.title}`
+              : `Publish ${p.title} again`}
+          onClick={() => { onNavigate(`/mytrips/${p.tripId}/share`) }}>
+          <InlineIcon icon={Pencil} size={13} gap={3} />{status.actionLabel}
+        </button>
+        {status.key !== 'unpublished' && (
+          <>
+            <CopyCaptionButton pub={p} onFallback={onCaptionFallback} onCopied={onCaptionCopied} />
+            <button className="btn btn-ghost btn-sm cr-hub-unpublish" aria-label={`Unpublish ${p.title}`} onClick={() => { onUnpublish(p) }}>Unpublish</button>
+          </>
+        )}
+      </span>
+      <div role="cell" aria-colspan={8} className="cr-hub-pub-drawer" id={drawerId}>
+        <PubFunnelCollapse open={funnelOpen} fallbackFocus={toggleRef}>
+          <div className="cr-hub-funnel-panel">
+            <FunnelLine f={funnel} funnelRead={trafficRead} unlockRead={unlockRead} windowLabel={windowLabel} />
+          </div>
+        </PubFunnelCollapse>
+      </div>
+    </div>
+  )
 }
 
 /** The publication list while it is unread, for any claim that needs it. Loading
@@ -954,7 +1078,7 @@ export function HubOverview({ followerCount = { kind: 'reading' }, onRetryFollow
             <div className="hub-lead-head">
               <h2 className="hub-card-title" id="hub-pubs-h">Publications</h2>
               {!unknownPubs && tripsKnown && (
-                <span>
+                <span className="cr-hub-pubs-summary">
                   {liveCount} live{unpublishedCount > 0 ? ` · ${unpublishedCount} unpublished` : ''}{staleCount > 0 ? ` · ${staleCount} needs update` : ''}
                 </span>
               )}
@@ -970,7 +1094,7 @@ export function HubOverview({ followerCount = { kind: 'reading' }, onRetryFollow
             ) : (
               <div role="table" aria-label={`Publications, last ${days} days`}>
                 <div role="row" className="cr-hub-table-head">
-                  {['Route', 'Price', 'Status', `Views ${days} days`, 'Forks', 'Unlocks', 'Updated', 'Actions'].map(label => <span role="columnheader" key={label}>{label}</span>)}
+                  {['Route', 'Price', 'Status', `Views (${days}d)`, 'Forks', 'Unlocks', 'Updated', 'Actions'].map(label => <span role="columnheader" key={label}>{label}</span>)}
                 </div>
                 {publishedView === 'kept' && (
                   <StateBlock kind="kept" size="compact" title="Couldn’t refresh your publications."
@@ -979,71 +1103,23 @@ export function HubOverview({ followerCount = { kind: 'reading' }, onRetryFollow
                       {publishedRetrying ? 'Trying…' : 'Try again'}
                     </button>} />
                 )}
-                {myPubs.map((p, rowIndex) => {
-                  // #350 — a soft-unpublished publication STAYS in this list on
-                  // purpose: the row is where its funnel and its sales history
-                  // live, and unpublishing does not un-earn either. What it must
-                  // not do is read as live, so it is labelled, and the
-                  // "Needs update" nudge is suppressed — a page that is down
-                  // cannot need an update.
-                  //
-                  // MR11 — the label, the action and the strip's counts all
-                  // come from the same `pubRowStatus` call (see
-                  // lib/pubRowStatus.ts), so no two of them can disagree.
-                  const status = rowStatuses[rowIndex]
-                  return (
-                    <div key={p.id} role="row" className="hub-lead-row cr-hub-publication">
-                      <span role="cell" className="hub-lead-title">
-                        <a {...appLink(guidePath(p.id, p.title))}>{p.title}</a>
-                        <span className="hub-lead-where">
-                          {[
-                            visibleRoutePlaces(p.routeSummary).slice(0, 3).map(placeShortName).join(' · '),
-                            p.durationDays ? `${p.durationDays} days` : '',
-                          ].filter(Boolean).join(' · ')}
-                        </span>
-                      </span>
-                      {/* `unread` withholds the WINDOWED steps when there is
-                          nothing to derive them from — which is not the same as
-                          "the last read failed". With a log already on screen the
-                          rows are still measurements, and the panel above states
-                          how old they are; gating on the error flag alone made the
-                          rows contradict the chart beside them. (Before the
-                          `funnelRead` branch below, this let the `unreported`
-                          sentence through for the WHOLE first read — a separate,
-                          older conflation of "loading" with "nothing recorded";
-                          the reading state now returns first.) */}
-                      <span role="cell" className="cr-hub-price" data-label="Price">{p.premiumPriceInr ? formatInr(p.premiumPriceInr) : 'Free'}</span>
-                      <span role="cell" className="cr-hub-status">{tripsKnown || status.key === 'unpublished' ? <Chip tone={status.tone}>{status.label}</Chip> : null}</span>
-                      <div role="cell" className="cr-hub-views" data-label={`Views ${days} days`}>
-                        {trafficRead === 'ready' ? funnelOf.get(p.id)?.views : <UnreadFigure view={trafficRead} />}
-                        <details className="cr-hub-route-funnel"><summary>Traffic details</summary>
-                          <FunnelLine f={funnelOf.get(p.id)} funnelRead={trafficRead} unlockRead={unlockRead} windowLabel={windowLabel} />
-                        </details>
-                      </div>
-                      <span role="cell" className="cr-hub-forks" data-label="Forks">{trafficRead === 'ready' ? funnelOf.get(p.id)?.forks : <UnreadFigure view={trafficRead} />}</span>
-                      <span role="cell" className="cr-hub-unlocks" data-label="Unlocks">{unlockRead === 'ready' ? funnelOf.get(p.id)?.unlocks : <UnreadFigure view={unlockRead} />}</span>
-                      <span role="cell" className="cr-hub-updated" data-label="Updated">{shortDate(p.refreshedAt ?? p.publishedAt)}</span>
-                      <span role="cell" className="pub-row-actions">
-                        <button
-                          className={`btn btn-sm ${status.action === 'edit' ? 'btn-outline' : 'btn-saffron'}`}
-                          aria-label={status.action === 'edit'
-                            ? `Edit ${p.title}`
-                            : status.action === 'update-page'
-                              ? `Update page for ${p.title}`
-                              : `Publish ${p.title} again`}
-                          onClick={() => { onNavigate(`/mytrips/${p.tripId}/share`) }}>
-                          <InlineIcon icon={Pencil} size={13} gap={3} />{status.actionLabel}
-                        </button>
-                        {status.key !== 'unpublished' && (
-                          <>
-                            <CopyCaptionButton pub={p} onFallback={setCaptionFallback} onCopied={() => { setCaptionFallback(null) }} />
-                            <button className="btn btn-ghost btn-sm" aria-label={`Unpublish ${p.title}`} onClick={() => { onUnpublish(p) }}>Unpublish</button>
-                          </>
-                        )}
-                      </span>
-                    </div>
-                  )
-                })}
+                {myPubs.map((p, rowIndex) => (
+                  <PublicationRow
+                    key={p.id}
+                    p={p}
+                    status={rowStatuses.slice(rowIndex, rowIndex + 1)[0] ?? pubRowStatus(p, tripById(p.tripId))}
+                    funnel={funnelOf.get(p.id)}
+                    days={days}
+                    windowLabel={windowLabel}
+                    trafficRead={trafficRead}
+                    unlockRead={unlockRead}
+                    tripsKnown={tripsKnown}
+                    onNavigate={onNavigate}
+                    onUnpublish={onUnpublish}
+                    onCaptionFallback={setCaptionFallback}
+                    onCaptionCopied={() => { setCaptionFallback(null) }}
+                  />
+                ))}
               </div>
             )}
             {captionFallback && (

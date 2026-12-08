@@ -66,7 +66,7 @@ describe('bottom navigation is the phone primary nav (shell and phone web)', () 
     expect(app).toContain("import { BottomNav } from './components/BottomNav'")
     // Row 27a: signed in, native shell or phone web. #1064: the centre slot
     // carries the universal Add control.
-    expect(app).toContain('const tabBar = showTabBar({ native: isNative, phoneWidth: phoneWeb, signedIn: !!me })')
+    expect(app).toContain('const tabBar = showTabBar({ native: isNative, phoneWidth: phoneWeb, signedIn: signedInShell })')
     expect(app).toContain('{tabBar && <BottomNav route={route} onNavigate={navigate} unread={unread} centre={addSlot} web={!isNative} hide={barHide} noFade={noBarFade} />}')
     // The web pill draws only the round Add on the full-screen phone Map.
     expect(app).toContain('<UniversalAdd variant="pill" mapOnly')
@@ -76,7 +76,7 @@ describe('bottom navigation is the phone primary nav (shell and phone web)', () 
     // The signed-in app drops the floating topnav entirely — its controls
     // (theme, notifications, account) relocate to the Profile page. The
     // topnav stays for signed-out users (login entry) and the web.
-    expect(app).toContain('(!isNative || !me) &&')
+    expect(app).toContain('(!isNative || !signedInShell) &&')
     // And the relocated controls actually landed in Profile:
     const profile = source('src/pages/Profile.tsx')
     // The theme toggle now lives in the Display and appearance section, so the
@@ -92,7 +92,7 @@ describe('bottom navigation is the phone primary nav (shell and phone web)', () 
     // #1055: the footer had no platform gate, so the native Day view ended
     // with the website's Plan, Help, Creators and Company groups. The
     // signed-in shell keeps the bottom bar and no website chrome.
-    expect(app).toContain('(!isNative || !me) &&')
+    expect(app).toContain('(!isNative || !signedInShell) &&')
     expect(app).toContain('{tabBar && <BottomNav')
     const at = app.indexOf('<footer className="footer">')
     expect(at).toBeGreaterThan(-1)
@@ -113,7 +113,7 @@ describe('bottom navigation is the phone primary nav (shell and phone web)', () 
     // Signed-in phone web gets the card drawer; signed-out/tablet web keeps
     // the fallback tray; native shell renders neither.
     expect(app).toContain('{mobileNav && !isNative && !showPhoneChrome && (')
-    expect(app).toContain('{showPhoneChrome && me && (')
+    expect(app).toContain('{showPhoneChrome && (')
     expect(app).toMatch(/\{!isNative && \(\s*<button\s+className="mobile-nav-btn"/)
     const drawer = source('src/components/PhoneChrome.tsx')
     expect(drawer).toContain('My trips')
@@ -150,6 +150,7 @@ describe('bottom navigation is the phone primary nav (shell and phone web)', () 
     expect(app).toMatch(/import \{ browserLocalStorage, storedSessionHint \} from '\.\/lib\/storedSession'/)
     expect(app).toMatch(/const \[storedSession\] = useState\(\(\) => storedSessionHint\(browserLocalStorage\(\), supabaseSessionKey \?\? ''\)\)/)
     expect(app).toMatch(/const showSignedOutNav = storedSession === 'absent' \|\| ready/)
+    expect(app).toContain("parts[0] !== 'auth' && (showSignedOutNav ? (")
     const pill = app.slice(app.indexOf('<PillNav activeKey={route}'), app.indexOf('</PillNav>'))
     expect(pill).toMatch(/\{showSignedOutNav && !me && !sessionUserId && !isNative && <>/)
     const trayAt = app.indexOf('<div className="mobile-menu"')

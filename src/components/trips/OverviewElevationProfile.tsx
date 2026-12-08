@@ -4,7 +4,7 @@
 // claims the ground between them.
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { RouteHeightCurveRun, RouteHeightPoint, RouteHeightStats } from '../../lib/elevation'
-import { buildRouteHeightPlot, heightLabelY } from '../../lib/elevationPlot'
+import { buildRouteHeightPlot, heightLabelY, paidEdgeWidths, paidHeightBands } from '../../lib/elevationPlot'
 import { overviewPinText } from '../../lib/overviewRouteMap'
 
 /** The SVG fills the CONTENT box of its frame, so measure that box only. */
@@ -35,25 +35,58 @@ export function OverviewElevationProfile({
   points,
   runs,
   stats,
-  publicStopsOnly = false,
+  paidIndexes,
 }: {
   points: readonly RouteHeightPoint[]
   runs: readonly RouteHeightCurveRun[]
   stats: RouteHeightStats
-  publicStopsOnly?: boolean
+  paidIndexes?: readonly number[]
 }) {
   const { ref, width } = useDrawableWidth()
   const compact = width < 380
   const height = Math.max(compact ? 150 : 170, Math.min(280, Math.round(width * 0.45)))
-  // The plot is the card's whole drawing box, so the curve's x scale runs from
-  // its left edge to its right edge: no bleed-in gap at either end.
-  const plot = useMemo(
-    () => buildRouteHeightPlot(points, runs, stats, width, height, { left: 0, right: width }),
-    [points, runs, stats, width, height],
+  const paidEdges = useMemo(
+    () => (paidIndexes && paidIndexes.length > 0 ? paidEdgeWidths(points, paidIndexes, width) : { head: 0, tail: 0 }),
+    [points, paidIndexes, width],
   )
+  // The plot is the card's whole drawing box, so the curve's x scale runs from
+  // the free road's edges; a paid head or tail keeps a short golden continuation.
+  const plot = useMemo(
+    () => buildRouteHeightPlot(points, runs, stats, width, height, { left: paidEdges.head, right: width - paidEdges.tail }),
+    [points, runs, stats, width, height, paidEdges],
+  )
+  const bands = useMemo(
+    () => (paidIndexes && paidIndexes.length > 0 ? paidHeightBands(points, plot, paidIndexes) : []),
+    [points, plot, paidIndexes],
+  )
+  const paidLabels = bands.filter(band => band.width >= 56)
+  const showPaidLegend = bands.some(band => band.width < 56)
+  // Paid gaps have no sampled heights. Bridge the free endpoints with one
+  // straight stroke, so the curve never stops at a day boundary.
+  const bridges = useMemo(() => {
+    if (!paidIndexes || paidIndexes.length === 0) return []
+    const paid = bands.filter(band => !band.edge)
+    return plot.runs.slice(1).flatMap((run, index) => {
+      const before = plot.runs[index]
+      const from = before.points[before.points.length - 1]
+      const to = run.points[0]
+      if (!from || !to) return []
+      if (!paid.some(band => band.x <= from.x + 1 && band.x + band.width >= to.x - 1)) return []
+      const line = `M ${from.x.toFixed(2)} ${from.y.toFixed(2)} L ${to.x.toFixed(2)} ${to.y.toFixed(2)}`
+      return [{
+        key: `paid-bridge-${index}`,
+        line,
+        area: `${line} L ${to.x.toFixed(2)} ${plot.baseY} L ${from.x.toFixed(2)} ${plot.baseY} Z`,
+      }]
+    })
+  }, [paidIndexes, bands, plot])
+  const headY = plot.runs[0]?.points[0]?.y ?? null
+  const tailRun = plot.runs[plot.runs.length - 1]
+  const tailY = tailRun?.points[tailRun.points.length - 1]?.y ?? null
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const skyId = `ovw-sky-${uid}`
   const landId = `ovw-land-${uid}`
+  const paidId = `ovw-paid-${uid}`
   const plotId = `ovw-plot-${uid}`
 
   // Only the two ends of the trip carry a label on the curve, each with its
@@ -102,7 +135,8 @@ export function OverviewElevationProfile({
         viewBox={`0 0 ${width} ${height}`}
         role="img"
         aria-label={[
-          publicStopsOnly ? 'Illustrative heights for visible stops only.' : 'Illustrative route heights from public terrain estimates.',
+          'Illustrative route heights from public terrain estimates.',
+          bands.length > 0 ? 'Paid days are marked in yellow.' : '',
           `Lowest place ${Math.round(stats.minM)} metres, highest place ${Math.round(stats.maxM)} metres.`,
           peak ? `The highest is ${peak.title}.` : '',
         ].filter(Boolean).join(' ')}
@@ -115,6 +149,10 @@ export function OverviewElevationProfile({
           <linearGradient id={landId} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" className="ovw-elev-land-top" />
             <stop offset="1" className="ovw-elev-land-bottom" />
+          </linearGradient>
+          <linearGradient id={paidId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" className="ovw-elev-paid-top" />
+            <stop offset="1" className="ovw-elev-paid-bottom" />
           </linearGradient>
           {/* One clip for the line and every fill: the plot rect at the card's
               own corner radius. The curve stops on the plot edge. */}
@@ -134,14 +172,43 @@ export function OverviewElevationProfile({
             They add depth behind the route and carry no height of their own. */}
         <g clipPath={`url(#${plotId})`}>
           {plot.runs.map((run, index) => (
-            <g key={`run-${index}`}>
+            <g key={`hills-${index}`}>
               <path className="ovw-elev-hill-far" d={run.area} transform={`translate(0 ${plot.baseY}) scale(1 1.12) translate(0 ${-plot.baseY})`} aria-hidden="true" />
               <path className="ovw-elev-hill-near" d={run.area} transform={`translate(0 ${plot.baseY}) scale(1 1.04) translate(0 ${-plot.baseY})`} aria-hidden="true" />
               <path className="ovw-elev-area" d={run.area} fill={`url(#${landId})`} />
+            </g>
+          ))}
+          {/* A paid head or tail keeps the road going flat to the chart edge.
+              The fill is gold, and the line below stays the same ink stroke. */}
+          {paidEdges.head > 0 && headY != null && (
+            <path
+              className="ovw-elev-paid-area"
+              d={`M 0 ${headY} L ${paidEdges.head} ${headY} L ${paidEdges.head} ${plot.baseY} L 0 ${plot.baseY} Z`}
+              fill={`url(#${paidId})`}
+            />
+          )}
+          {bridges.map(bridge => (
+            <path key={`area-${bridge.key}`} className="ovw-elev-paid-area" d={bridge.area} fill={`url(#${paidId})`} />
+          ))}
+          {paidEdges.tail > 0 && tailY != null && (
+            <path
+              className="ovw-elev-paid-area"
+              d={`M ${width - paidEdges.tail} ${tailY} L ${width} ${tailY} L ${width} ${plot.baseY} L ${width - paidEdges.tail} ${plot.baseY} Z`}
+              fill={`url(#${paidId})`}
+            />
+          )}
+          {plot.runs.map((run, index) => (
+            <g key={`line-${index}`}>
               {/* `pathLength={1}` lets the CSS dash draw run the whole curve once,
                   instead of leaving it dotted at its real length. */}
               <path className="ovw-elev-line" d={run.line} pathLength={1} />
               <path className="ovw-elev-line-centre" d={run.line} aria-hidden="true" />
+            </g>
+          ))}
+          {bridges.map(bridge => (
+            <g key={`line-${bridge.key}`}>
+              <path className="ovw-elev-line" d={bridge.line} pathLength={1} />
+              <path className="ovw-elev-line-centre" d={bridge.line} aria-hidden="true" />
             </g>
           ))}
         </g>
@@ -170,6 +237,27 @@ export function OverviewElevationProfile({
               </text>
             </g>
           ))}
+          {paidLabels.map(band => {
+            const [dayPart, planPart = 'paid plan'] = band.label.split(' · ')
+            const cx = band.x + band.width / 2
+            const stacked = band.width < 120
+            return (
+              <text
+                key={`paid-label-${band.x}-${band.width}`}
+                className="ovw-elev-paid-label"
+                x={cx}
+                y={stacked ? plot.baseY - 16 : plot.baseY - 8}
+                textAnchor="middle"
+              >
+                {stacked ? (
+                  <>
+                    <tspan x={cx}>{dayPart}</tspan>
+                    <tspan x={cx} dy="12">{planPart}</tspan>
+                  </>
+                ) : band.label}
+              </text>
+            )
+          })}
         </g>
 
         {peak && (
@@ -193,9 +281,7 @@ export function OverviewElevationProfile({
         )}
 
         <g className="ovw-elev-axes">
-          {publicStopsOnly ? (
-            <text className="ovw-elev-axis is-x" x={width / 2} y={plot.baseY + 18} textAnchor="middle">Visible stops only</text>
-          ) : plot.ticksX.map((tick, index) => (
+          {plot.ticksX.map((tick, index) => (
             <text
               key={`x-${tick.label}`}
               className="ovw-elev-axis is-x"
@@ -208,6 +294,12 @@ export function OverviewElevationProfile({
           ))}
         </g>
       </svg>
+      {showPaidLegend && (
+        <p className="ovw-elev-paid-legend">
+          <span className="ovw-elev-paid-swatch" aria-hidden="true" />
+          Paid days
+        </p>
+      )}
     </div>
   )
 }

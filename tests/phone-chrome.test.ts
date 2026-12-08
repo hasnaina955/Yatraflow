@@ -3,7 +3,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { PHONE_QUERY, showTabBar, tabBarHide } from '../src/lib/phoneChrome'
+import { PHONE_QUERY, signedInChromeLikely, showTabBar, tabBarHide } from '../src/lib/phoneChrome'
 import { BottomNav } from '../src/components/BottomNav'
 import { readCssSource } from '../scripts/css-source-graph.mjs'
 
@@ -45,6 +45,21 @@ describe('showTabBar', () => {
     expect(showTabBar({ native: false, phoneWidth: true, signedIn: false })).toBe(false)
     expect(showTabBar({ native: true, phoneWidth: true, signedIn: false })).toBe(false)
     expect(showTabBar({ native: false, phoneWidth: false, signedIn: true })).toBe(false)
+  })
+})
+
+describe('signedInChromeLikely', () => {
+  it('returns true before ready when a session may be stored', () => {
+    expect(signedInChromeLikely({ hasProfile: false, sessionUserId: null, ready: false, storedSession: 'present' })).toBe(true)
+  })
+  it('returns false before ready when no session is stored', () => {
+    expect(signedInChromeLikely({ hasProfile: false, sessionUserId: null, ready: false, storedSession: 'absent' })).toBe(false)
+  })
+  it('returns true on a session id even without a profile, once ready', () => {
+    expect(signedInChromeLikely({ hasProfile: false, sessionUserId: 'user-1', ready: true, storedSession: 'present' })).toBe(true)
+  })
+  it('returns false after ready when the stored token was expired', () => {
+    expect(signedInChromeLikely({ hasProfile: false, sessionUserId: null, ready: true, storedSession: 'present' })).toBe(false)
   })
 })
 

@@ -88,6 +88,17 @@
 .ovw-elev-sun { fill: var(--pw-marigold-500); opacity: .85; }
 .ovw-elev-sky-halo { fill: var(--pw-marigold-500); opacity: .12; }
 .ovw-elev-moon { display: none; fill: var(--pw-ink); }
+
+/* Paid days: a gold fill under the same height curve, so the road stays one
+   continuous stroke and the paid stretch reads as a highlight, not a cut. */
+.ovw-elev-paid-top { stop-color: var(--pw-marigold-500); }
+.ovw-elev-paid-bottom { stop-color: var(--pw-marigold-100); }
+.ovw-elev-paid-area { opacity: .7; }
+
+:root[data-theme='dark'] .ovw-elev-paid-top { stop-color: var(--pw-marigold-ink); }
+:root[data-theme='dark'] .ovw-elev-paid-bottom { stop-color: var(--pw-marigold-500); }
+:root[data-theme='dark'] .ovw-elev-paid-area { opacity: .7; }
+
 :root:where([data-theme='dark']) .ovw-elev-sun { display: none; }
 :root:where([data-theme='dark']) .ovw-elev-sky-halo { fill: var(--pw-ink); }
 :root:where([data-theme='dark']) .ovw-elev-moon { display: block; }
@@ -151,6 +162,33 @@
   font-family: var(--font-body);
   font-size: 11px;
   font-weight: 600;
+}
+
+.ovw-elev-paid-label {
+  fill: var(--pw-on-marigold);
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.ovw-elev-paid-legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 12px 10px;
+  color: var(--pw-marigold-ink);
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.ovw-elev-paid-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--pw-marigold-500);
 }
 
 .ovw-elev-axis {

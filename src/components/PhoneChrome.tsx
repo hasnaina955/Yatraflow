@@ -2,7 +2,7 @@
 import { useEffect, useRef, type MouseEvent, type RefObject } from 'react'
 import {
   Bell, ChevronRight, CircleHelp, Compass, LogOut, Menu, MessageSquare, Moon,
-  Plus, Settings, Sparkles, Sun, Tent, X,
+  Plus, Settings, Sparkles, Sun, Tent, User, X,
 } from 'lucide-react'
 import type { PrivateUser } from '../data/types'
 import { BrandMark } from './ui'
@@ -10,7 +10,14 @@ import { appLink } from '../lib/appLink'
 import { feedbackHref } from '../lib/feedback'
 import { CREATE_PATH } from '../lib/routes'
 
-function PhoneAvatarCircle({ me, size }: { me: PrivateUser; size: number }) {
+function PhoneAvatarCircle({ me, size }: { me: PrivateUser | null; size: number }) {
+  if (!me) {
+    return (
+      <span className="avatar-circle" aria-hidden="true">
+        <User size={Math.round(size * 0.5)} aria-hidden="true" />
+      </span>
+    )
+  }
   if (me.profile.avatarUrl) {
     return <img className="avatar-circle" src={me.profile.avatarUrl} alt={me.profile.name} width={size} height={size} />
   }
@@ -29,7 +36,7 @@ export function PhoneTopHeader({
   menuBtnRef,
   avatarBtnRef,
 }: {
-  me: PrivateUser
+  me: PrivateUser | null
   unread: number
   drawerOpen: boolean
   popoverOpen: boolean
@@ -90,7 +97,7 @@ export function PhoneDrawer({
 }: {
   open: boolean
   route: string
-  me: PrivateUser
+  me: PrivateUser | null
   unread: number
   dark: boolean
   onClose: () => void
@@ -180,9 +187,9 @@ export function PhoneDrawer({
             <PhoneAvatarCircle me={me} size={44} />
           </div>
           <div className="drawer-user-meta">
-            <div className="drawer-user-name">{me.profile.name}</div>
-            <div className="drawer-user-email">{me.email}</div>
-            {me.profile.isCreator && (
+            <div className="drawer-user-name">{me ? me.profile.name : 'Your account'}</div>
+            <div className="drawer-user-email">{me ? me.email : 'Loading profile…'}</div>
+            {me?.profile.isCreator && (
               <span className="creator-chip">
                 <Sparkles size={12} aria-hidden="true" />
                 Creator
@@ -232,7 +239,7 @@ export function PhoneDrawer({
             </button>
           </div>
 
-          {me.profile.isCreator && (
+          {me?.profile.isCreator && (
             <div className="drawer-group">
               <div className="drawer-group-label">Creators</div>
               <button
@@ -328,7 +335,7 @@ export function PhoneAccountPopover({
   returnFocusRef,
 }: {
   open: boolean
-  me: PrivateUser
+  me: PrivateUser | null
   onClose: () => void
   onNavigate: (to: string) => void
   onLogout: () => void
@@ -372,8 +379,8 @@ export function PhoneAccountPopover({
         inert={!open ? true : undefined}
       >
         <div className="popover-head">
-          <div className="popover-name">{me.profile.name}</div>
-          <div className="popover-email">{me.email}</div>
+          <div className="popover-name">{me ? me.profile.name : 'Your account'}</div>
+          <div className="popover-email">{me ? me.email : 'Loading profile…'}</div>
         </div>
         <button
           type="button"

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import handler, { buildRequest } from '../api/google-maps.js'
 
-const user = { id: '8914303d-004d-47a3-86f3-bcbc2c3d11cf' }
+const user = { id: '8914303d-004d-47a3-86f3-bcbc2c3d11cf', email_confirmed_at: '2026-01-01T00:00:00Z' }
 const quota = 'https://db.example/rest/v1/rpc/consume_provider_quota'
 const daily = 'https://db.example/rest/v1/rpc/consume_google_maps_user_quota'
 const auth = 'https://db.example/auth/v1/user'
@@ -99,6 +99,20 @@ describe('Google Maps free-tier proxy', () => {
       await handler({ ...request, headers }, res)
       expect(res.status).toHaveBeenCalledWith(401)
     }
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([auth])
+  })
+
+  it.each([
+    ['anonymous', { ...user, is_anonymous: true }],
+    ['unconfirmed', { id: user.id }],
+  ] as const)('rejects an %s account before reserving anything', async (_why, authUser) => {
+    env()
+    const fetch = vi.fn().mockResolvedValueOnce(Response.json(authUser))
+    vi.stubGlobal('fetch', fetch)
+    const res = response()
+    await handler(request, res)
+    expect(res.status).toHaveBeenCalledWith(403)
+    expect(res.json).toHaveBeenCalledWith({ code: 'MAPS_ACCOUNT_UNVERIFIED', error: 'Confirm your account to use Google Maps' })
     expect(fetch.mock.calls.map(([url]) => url)).toEqual([auth])
   })
 })

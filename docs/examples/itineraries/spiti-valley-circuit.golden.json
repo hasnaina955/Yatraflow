@@ -1,0 +1,683 @@
+{
+  "formatVersion": 3,
+  "trip": {
+    "name": "Spiti Valley Circuit: Shimla to Manali",
+    "startLocation": "Shimla",
+    "startLocationCoords": {
+      "lat": 31.104,
+      "lng": 77.1708
+    },
+    "destinations": [
+      "Sangla",
+      "Kalpa",
+      "Tabo",
+      "Kaza",
+      "Losar",
+      "Chandra Tal",
+      "Manali"
+    ],
+    "destinationCoords": [
+      {
+        "lat": 31.4259,
+        "lng": 78.2637
+      },
+      {
+        "lat": 31.5332,
+        "lng": 78.2498
+      },
+      {
+        "lat": 32.0937,
+        "lng": 78.3821
+      },
+      {
+        "lat": 32.2244,
+        "lng": 78.0723
+      },
+      {
+        "lat": 32.4382,
+        "lng": 77.7501
+      },
+      {
+        "lat": 32.4826,
+        "lng": 77.6157
+      },
+      {
+        "lat": 32.2455,
+        "lng": 77.1873
+      }
+    ],
+    "startDate": "2027-09-14",
+    "endDate": "2027-09-20",
+    "travellers": 2,
+    "transportMode": "car",
+    "roundTrip": false,
+    "fuelEconomyKmL": 11,
+    "fuelPricePerL": 102.81,
+    "driverCount": 1,
+    "stayStyle": "comfort",
+    "budgetPerPersonInr": 16900,
+    "travelStyle": "adventure",
+    "coverEmoji": "🐻",
+    "visibility": "public",
+    "days": [
+      {
+        "id": "d1",
+        "index": 0,
+        "title": "Shimla to Sangla - the Sutlej gorge road",
+        "startTime": "06:00",
+        "stops": [
+          {
+            "id": "d1-rampur-lunch",
+            "title": "Rampur Bushahr lunch",
+            "category": "food",
+            "locationName": "Rampur Bushahr, Himachal Pradesh",
+            "lat": 31.4516,
+            "lng": 77.6386,
+            "visitMinutes": 45,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 1,
+            "notes": "Last proper sit-down before the Sangla climb, past Narkanda's apple belt. Non-HP passenger cars pay the ₹100/day state entry toll (see the toll expense). The Nigulsari stretch has chronic rockfall and a standing night closure, so keep moving well before 17:00."
+          },
+          {
+            "id": "d1-sangla-walk",
+            "title": "Sangla village walk and Kamru Fort view",
+            "category": "sightseeing",
+            "locationName": "Sangla, Kinnaur",
+            "lat": 31.4259,
+            "lng": 78.2637,
+            "visitMinutes": 45,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "nice-to-have",
+            "status": "confirmed",
+            "orderInDay": 2,
+            "weatherSensitive": true,
+            "notes": "Evening walk from the hotel. The Kamru Fort gate is uphill; apples and apricots line the lanes."
+          },
+          {
+            "id": "d1-sangla-stay",
+            "title": "Night in Sangla Valley",
+            "category": "hotel",
+            "locationName": "Sangla, Kinnaur",
+            "lat": 31.4259,
+            "lng": 78.2637,
+            "visitMinutes": 30,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 3,
+            "notes": "Sleeping at 2,680 m instead of Chitkul's 3,450 m makes the first mountain night easier. The panchayat may charge a ₹100 waste fee."
+          }
+        ]
+      },
+      {
+        "id": "d2",
+        "index": 1,
+        "title": "Chitkul morning, then Reckong Peo and Kalpa",
+        "startTime": "07:30",
+        "stops": [
+          {
+            "id": "d2-chitkul",
+            "title": "Chitkul village and Baspa river walk",
+            "category": "nature",
+            "locationName": "Chitkul, Kinnaur",
+            "lat": 31.3518,
+            "lng": 78.4359,
+            "visitMinutes": 90,
+            "openTime": "07:00",
+            "closeTime": "17:00",
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 1,
+            "weatherSensitive": true,
+            "sourceUrl": "https://travelcoffee.in/blog/kinnaur-road-status",
+            "notes": "India's last village on the Baspa. No ATM; BSNL voice only. The Sangla-Chitkul branch road closes mid-December to March."
+          },
+          {
+            "id": "d2-peo-lunch",
+            "title": "Reckong Peo lunch, ATM and fuel",
+            "category": "food",
+            "locationName": "Reckong Peo, Kinnaur",
+            "lat": 31.5421,
+            "lng": 78.2708,
+            "visitMinutes": 60,
+            "openTime": "10:00",
+            "closeTime": "17:00",
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 2,
+            "notes": "Last reliable ATM and fuel before Kaza. Foreign nationals get the Kinnaur-Spiti PAP at the SDM office here (about ₹200-₹250; Mon-Sat)."
+          },
+          {
+            "id": "d2-roghi",
+            "title": "Roghi viewpoint at sunset",
+            "category": "sightseeing",
+            "locationName": "Roghi, Kalpa",
+            "lat": 31.5131,
+            "lng": 78.23,
+            "visitMinutes": 30,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "nice-to-have",
+            "status": "confirmed",
+            "orderInDay": 3,
+            "weatherSensitive": true,
+            "notes": "Kinner Kailash views. A cliff-edge viewpoint - stay behind the rail."
+          },
+          {
+            "id": "d2-kalpa-stay",
+            "title": "Night in Kalpa",
+            "category": "hotel",
+            "locationName": "Kalpa, Kinnaur",
+            "lat": 31.5332,
+            "lng": 78.2498,
+            "visitMinutes": 30,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 4,
+            "notes": "Apple orchards below the Kinner Kailash range."
+          }
+        ]
+      },
+      {
+        "id": "d3",
+        "index": 2,
+        "title": "Over the Khab confluence into Spiti - Nako and Tabo",
+        "startTime": "07:00",
+        "stops": [
+          {
+            "id": "d3-nako-lunch",
+            "title": "Nako Lake and village lunch",
+            "category": "food",
+            "locationName": "Nako, Kinnaur",
+            "lat": 31.8797,
+            "lng": 78.6279,
+            "visitMinutes": 60,
+            "openTime": "07:00",
+            "closeTime": "18:00",
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 1,
+            "notes": "Indian ID is logged at the Sumdo checkpost ahead. Keep ₹500 cash ready for the SADA barrier fee (reported ₹200 car / ₹300 SUV; an unauthenticated Feb 2026 notice cites ₹500 for 4x4 expedition vehicles)."
+          },
+          {
+            "id": "d3-tabo-monastery",
+            "title": "Tabo Monastery",
+            "category": "temple",
+            "locationName": "Tabo, Spiti",
+            "lat": 32.0937,
+            "lng": 78.3821,
+            "visitMinutes": 75,
+            "openTime": "06:00",
+            "closeTime": "17:00",
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 2,
+            "sourceUrl": "https://discoverwithdheeraj.com/tabo-monastery-detailed-travel-guide-spiti/",
+            "notes": "The 996 CE mud-brick complex has no formal ASI ticket - donations welcome (two blogs cite ₹25-₹30; Tabo Caves ₹0-₹300 contested). No photography inside; carry a small torch."
+          },
+          {
+            "id": "d3-tabo-stay",
+            "title": "Night in Tabo",
+            "category": "hotel",
+            "locationName": "Tabo, Spiti",
+            "lat": 32.0937,
+            "lng": 78.3821,
+            "visitMinutes": 30,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 3,
+            "notes": "No ATM and no fuel pump in Tabo."
+          }
+        ]
+      },
+      {
+        "id": "d4",
+        "index": 3,
+        "title": "Dhankar cliff gompa, Kaza, Key and the Chicham bridge",
+        "startTime": "08:30",
+        "stops": [
+          {
+            "id": "d4-dhankar",
+            "title": "Dhankar Gompa",
+            "category": "temple",
+            "locationName": "Dhankar, Spiti",
+            "lat": 32.089,
+            "lng": 78.2162,
+            "visitMinutes": 45,
+            "openTime": "06:00",
+            "closeTime": "18:00",
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 1,
+            "sourceUrl": "https://www.pannyfackindia.com/post/monasteries-of-spiti-valley",
+            "notes": "Donation-based, cash. Skip the 2-hour Dhankar Lake hike to keep Kaza pacing."
+          },
+          {
+            "id": "d4-kaza-lunch-fuel",
+            "title": "Kaza lunch and the sole Spiti petrol pump",
+            "category": "food",
+            "locationName": "Kaza, Spiti",
+            "lat": 32.2244,
+            "lng": 78.0723,
+            "visitMinutes": 60,
+            "openTime": "08:00",
+            "closeTime": "18:00",
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 2,
+            "notes": "The only petrol station in Spiti (₹105-₹112/L in 2026). Carry cash; UPI drops often and the Kaza ATM is often offline."
+          },
+          {
+            "id": "d4-chicham",
+            "title": "Chicham Bridge",
+            "category": "sightseeing",
+            "locationName": "Chicham, Spiti",
+            "lat": 32.3431,
+            "lng": 77.997,
+            "visitMinutes": 30,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "nice-to-have",
+            "status": "confirmed",
+            "orderInDay": 3,
+            "weatherSensitive": true,
+            "sourceUrl": "https://discoverwithdheeraj.com/key-kibber-gette-tashigang-local-sightseeing-in-kaza/",
+            "notes": "A high suspension bridge over the gorge - the Kibber view is from the road."
+          },
+          {
+            "id": "d4-key",
+            "title": "Key Gompa",
+            "category": "temple",
+            "locationName": "Key, Spiti",
+            "lat": 32.2973,
+            "lng": 78.0118,
+            "visitMinutes": 60,
+            "openTime": "06:00",
+            "closeTime": "18:00",
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 4,
+            "sourceUrl": "https://discoverwithdheeraj.com/key-kibber-gette-tashigang-local-sightseeing-in-kaza/",
+            "notes": "Voluntary donation (one blog cites ₹50). Thirty minutes of paved road from Kaza, visited last on the loop back."
+          },
+          {
+            "id": "d4-kaza-stay",
+            "title": "Night in Kaza",
+            "category": "hotel",
+            "locationName": "Kaza, Spiti",
+            "lat": 32.2244,
+            "lng": 78.0723,
+            "visitMinutes": 30,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 5,
+            "notes": "Repeated base with lunch - one coordinate, one evening check-in."
+          }
+        ]
+      },
+      {
+        "id": "d5",
+        "index": 4,
+        "title": "The high villages - Langza, Hikkim post, Komik - then Losar",
+        "startTime": "08:30",
+        "stops": [
+          {
+            "id": "d5-langza",
+            "title": "Langza Buddha and marine fossils",
+            "category": "sightseeing",
+            "locationName": "Langza, Spiti",
+            "lat": 32.2756,
+            "lng": 78.0858,
+            "visitMinutes": 45,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 1,
+            "weatherSensitive": true,
+            "sourceUrl": "https://discoverwithdheeraj.com/hikkim-village-spiti-valley-travel-guide/",
+            "notes": "At 4,400 m, walk slowly. Fossil shops are cash only."
+          },
+          {
+            "id": "d5-hikkim",
+            "title": "Hikkim post office",
+            "category": "sightseeing",
+            "locationName": "Hikkim, Spiti",
+            "lat": 32.2472,
+            "lng": 78.0999,
+            "visitMinutes": 45,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 2,
+            "sourceUrl": "https://avianexperiences.com/attractions/hikkim",
+            "notes": "India's highest post office at about 4,400 m. Postcards ₹25 in cash. Reported hours about 10:00-16:00; closed Sundays and public holidays (this is Saturday)."
+          },
+          {
+            "id": "d5-komik-lunch",
+            "title": "Komik village and Tangyud Gompa lunch",
+            "category": "food",
+            "locationName": "Komik, Spiti",
+            "lat": 32.2329,
+            "lng": 78.1099,
+            "visitMinutes": 60,
+            "openTime": "07:00",
+            "closeTime": "17:00",
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 3,
+            "notes": "At about 4,587 m, walk slowly. Donation welcome at the gompa; cafe lunch is cash."
+          },
+          {
+            "id": "d5-kaza-fuel",
+            "title": "Final fuel top-up in Kaza",
+            "category": "travel",
+            "locationName": "Kaza, Spiti",
+            "lat": 32.2244,
+            "lng": 78.0723,
+            "visitMinutes": 15,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 4,
+            "notes": "Fill the tank here - there are no pumps from Kaza to Tandi. The pump runs about 08:00-18:00 and often takes cash only."
+          },
+          {
+            "id": "d5-losar-stay",
+            "title": "Night in Losar",
+            "category": "hotel",
+            "locationName": "Losar, Spiti",
+            "lat": 32.4382,
+            "lng": 77.7501,
+            "visitMinutes": 30,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 5,
+            "notes": "Top up fuel in Kaza before leaving - zero pumps from Kaza to Tandi. Submit the free e-Aagman E-Permit while the Kaza network still works."
+          }
+        ]
+      },
+      {
+        "id": "d6",
+        "index": 5,
+        "title": "Kunzum La, Batal and a night at Chandra Tal",
+        "startTime": "08:00",
+        "stops": [
+          {
+            "id": "d6-kunzum",
+            "title": "Kunzum La and the Mata temple",
+            "category": "sightseeing",
+            "locationName": "Kunzum Pass, Himachal Pradesh",
+            "lat": 32.3946,
+            "lng": 77.6351,
+            "visitMinutes": 20,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 1,
+            "weatherSensitive": true,
+            "sourceUrl": "https://travelcoffee.in/places-to-visit/kunzum-pass",
+            "notes": "4,551 m. Keep the halt to 20-30 minutes; 15 tight hairpins descend to Batal. Open late May or June to mid-October."
+          },
+          {
+            "id": "d6-batal-lunch",
+            "title": "Chacha-Chachi dhaba lunch, Batal",
+            "category": "food",
+            "locationName": "Batal, Lahaul",
+            "lat": 32.3586,
+            "lng": 77.6201,
+            "visitMinutes": 45,
+            "openTime": "07:00",
+            "closeTime": "19:00",
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 2,
+            "notes": "The turn onto the 14 km unpaved Batal-Chandra Tal track needs a high-clearance SUV. Meals about ₹150-₹300, cash."
+          },
+          {
+            "id": "d6-chandratal",
+            "title": "Chandra Tal lake",
+            "category": "nature",
+            "locationName": "Chandra Tal, Himachal Pradesh",
+            "lat": 32.4826,
+            "lng": 77.6157,
+            "visitMinutes": 90,
+            "entryFeeInrPerPerson": 150,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 3,
+            "weatherSensitive": true,
+            "sourceUrl": "https://experiencemyindia.com/destinations/chandratal-lake-guide/",
+            "notes": "₹150 Indian entry (2026 guides), ₹500 foreign. Free e-Aagman E-Permit per vehicle. Lakeshore camping is banned; camps sit 1-3 km away with a 1-2 km walk from parking. No mobile signal."
+          },
+          {
+            "id": "d6-chandratal-camp",
+            "title": "Night at a Chandra Tal camp",
+            "category": "hotel",
+            "locationName": "Chandra Tal, Himachal Pradesh",
+            "lat": 32.4826,
+            "lng": 77.6157,
+            "visitMinutes": 30,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 4,
+            "notes": "Organised camps run mid-June to about 10 October, ₹1,200-₹2,500 per person MAP. Cold at 4,270 m."
+          }
+        ]
+      },
+      {
+        "id": "d7",
+        "index": 6,
+        "title": "Down the rough road to Gramphu, Sissu and Manali",
+        "startTime": "07:00",
+        "stops": [
+          {
+            "id": "d7-gramphu",
+            "title": "Gramphu - the dirt-road junction",
+            "category": "travel",
+            "locationName": "Gramphu, Lahaul",
+            "lat": 32.3938,
+            "lng": 77.2594,
+            "visitMinutes": 15,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 1,
+            "notes": "Clear the Chhatru and Pagal Nala crossings before the 11:00 melt surge; the unpaved stretch runs 3.5-4.5 hours from Chandra Tal."
+          },
+          {
+            "id": "d7-sissu-lunch",
+            "title": "Atal Tunnel and Sissu lunch",
+            "category": "food",
+            "locationName": "Sissu, Lahaul",
+            "lat": 32.4689,
+            "lng": 77.1323,
+            "visitMinutes": 60,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 2,
+            "notes": "The 9.02 km Atal Tunnel is toll-free and needs no Rohtang Pass permit. Non-HP vehicles pay the Sissu SADA fee (₹200 car / ₹50 bike, cash; HP vehicles exempt)."
+          },
+          {
+            "id": "d7-manali-drop",
+            "title": "Manali drop",
+            "category": "transport-hub",
+            "locationName": "Manali, Himachal Pradesh",
+            "lat": 32.2455,
+            "lng": 77.1873,
+            "visitMinutes": 30,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 3,
+            "notes": "Non-HP vehicles pay the Manali Green Tax (₹200 car / ₹100 bike via FASTag, valid 7 days)."
+          }
+        ]
+      }
+    ],
+    "expenses": [
+      {
+        "id": "exp-meals-d1",
+        "label": "Day 1 meals",
+        "category": "food",
+        "amountInr": 500,
+        "perPerson": true,
+        "optional": false,
+        "dayIndex": 0
+      },
+      {
+        "id": "exp-meals-d2",
+        "label": "Day 2 meals",
+        "category": "food",
+        "amountInr": 550,
+        "perPerson": true,
+        "optional": false,
+        "dayIndex": 1
+      },
+      {
+        "id": "exp-meals-d3",
+        "label": "Day 3 meals",
+        "category": "food",
+        "amountInr": 500,
+        "perPerson": true,
+        "optional": false,
+        "dayIndex": 2
+      },
+      {
+        "id": "exp-meals-d4",
+        "label": "Day 4 meals",
+        "category": "food",
+        "amountInr": 550,
+        "perPerson": true,
+        "optional": false,
+        "dayIndex": 3
+      },
+      {
+        "id": "exp-meals-d5",
+        "label": "Day 5 meals",
+        "category": "food",
+        "amountInr": 500,
+        "perPerson": true,
+        "optional": false,
+        "dayIndex": 4
+      },
+      {
+        "id": "exp-meals-d6",
+        "label": "Day 6 meals (camp dinner)",
+        "category": "food",
+        "amountInr": 550,
+        "perPerson": true,
+        "optional": false,
+        "dayIndex": 5
+      },
+      {
+        "id": "exp-meals-d7",
+        "label": "Day 7 meals",
+        "category": "food",
+        "amountInr": 400,
+        "perPerson": true,
+        "optional": false,
+        "dayIndex": 6
+      },
+      {
+        "id": "exp-tolls",
+        "label": "HP entry toll (₹100/day), Sumdo SADA (₹300 SUV), Sissu SADA (₹200), Manali Green Tax (₹200) and parking",
+        "category": "tolls-parking",
+        "amountInr": 1400,
+        "optional": false
+      },
+      {
+        "id": "exp-postcards",
+        "label": "Hikkim postcards (₹25 each)",
+        "category": "activities",
+        "amountInr": 50,
+        "perPerson": true,
+        "optional": true,
+        "dayIndex": 4
+      }
+    ],
+    "fixedCommitments": []
+  },
+  "publication": {
+    "id": "spiti-valley-circuit",
+    "title": "Spiti Valley Circuit - Shimla In, Manali Out",
+    "tagline": "Kinnaur's gorge road, Tabo's 1,000-year-old mud temples, the high villages of Spiti and a night under Chandra Tal - no road repeated.",
+    "coverImageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7d/Kee_monastery_Spiti_Valley.JPG/1280px-Kee_monastery_Spiti_Valley.JPG",
+    "routeSummary": [
+      "Shimla",
+      "Sangla",
+      "Kalpa",
+      "Tabo",
+      "Kaza",
+      "Losar",
+      "Chandra Tal",
+      "Manali"
+    ],
+    "durationDays": 7,
+    "estimatedBudgetPerPersonInr": 16900,
+    "travelStyle": "adventure",
+    "bestSeason": "Mid-June to September - Kunzum La and the Chandra Tal track are snow-gated, and organised camps run mid-June to about 10 October",
+    "travelTips": [
+      "Ride the Shimla-Kinnaur side first: the Manali-Kaza road over Kunzum La opens only late May or June and closes by mid-November.",
+      "Withdraw cash and top up fuel at Reckong Peo and again at Kaza - Spiti has one petrol pump and few working ATMs.",
+      "Carry a high-clearance SUV for the Batal-Chandra Tal track; low sedans should be rejected.",
+      "Visit Hikkim's post office on a Saturday, not a Sunday, and post the cards at the counter - there is no mobile signal in Hikkim.",
+      "Submit the free e-Aagman E-Permit at eaagman.hp.gov.in while Kaza has network, selecting E-Permit for Atal Tunnel-Koksar-Chandra Tal."
+    ],
+    "warningsAndAssumptions": [
+      "Indian citizens need no Inner Line Permit on this loop. Foreign nationals get the Kinnaur-Spiti PAP at Reckong Peo, Shimla, Kullu or Kaza (about ₹200-₹250).",
+      "Atal Tunnel is toll-free and needs no Rohtang permit; the old Rohtang Pass road permit (₹550 tourism / ₹50 beyond) is separate. Every vehicle entering Lahaul-Spiti registers free on eaagman.hp.gov.in.",
+      "Tabo has no formal ASI ticket - donations are welcome, while secondary sites quote ₹25-₹30 and one blog ₹200-₹300 for the caves. Carry small cash.",
+      "Carry ₹10,000-₹15,000 per person in cash from Shimla or Reckong Peo: Kaza ATMs and pump UPI fail, and there is no mobile coverage from Losar through Chandra Tal to Gramphu.",
+      "Kunzum La opened around 20 May 2026 and closed for winter on 13 November 2026; verify current clearance before locking the dates.",
+      "Petrol is Dec 2026 HP retail: ₹102.81/L Shimla, ₹103.20/L Kullu, ₹105-₹112/L at Kaza. The budget is an own high-clearance SUV; a hired SUV is about ₹36,000 per person. The Kaza Lungta Maxi Taxi Union has asked the administration to curb outside white-plate tourist cars, so hire local union cabs for the Key-Kibber loop. The own-SUV comfort total is about ₹20,000 per person."
+    ],
+    "freeDayIndexes": [
+      0,
+      3,
+      6
+    ],
+    "premiumPriceInr": 499
+  }
+}

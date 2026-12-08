@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { readFileSync } from 'node:fs'
 import { OverviewElevationProfile } from '../src/components/trips/OverviewElevationProfile'
 import type { RouteHeightPoint, RouteHeightStats } from '../src/lib/elevation'
-import { buildRouteHeightPlot, heightLabelY, niceRouteHeightTop, smoothRouteHeightPath } from '../src/lib/elevationPlot'
+import { buildRouteHeightPlot, heightLabelY, niceRouteHeightTop, paidEdgeWidths, smoothRouteHeightPath } from '../src/lib/elevationPlot'
 
 const point = (distanceKm: number, elevationM: number | null, title = `p${distanceKm}`): RouteHeightPoint => ({
   key: `k${distanceKm}`,
@@ -217,7 +218,7 @@ describe('the height curve is a bounded illustrative stroke', () => {
 })
 
 describe('shared elevation profile', () => {
-  it('keeps a gap and labels the visible stops when some days are withheld', () => {
+  it('bridges the paid gap in one stroke and labels it in yellow', () => {
     const points = [
       point(0, 300),
       point(20, 500),
@@ -226,14 +227,42 @@ describe('shared elevation profile', () => {
     ]
     const stats = { minM: 300, maxM: 920, peak: points[2], sampled: 4, missing: 0 }
     const html = renderToStaticMarkup(createElement(OverviewElevationProfile, {
-      points, runs: [], stats, publicStopsOnly: true,
+      points, runs: [], stats, paidIndexes: [1],
     }))
     const lines = [...html.matchAll(/class="ovw-elev-line" d="([^"]+)"/g)].map(match => match[1])
-    expect(lines).toHaveLength(2)
+    expect(lines).toHaveLength(3)
     expect(lines[0]).toMatch(/^M 0\.00 .*68\.00 /)
     expect(lines[1]).toMatch(/^M 272\.00 .*340\.00 /)
-    expect(html).toContain('Visible stops only')
-    expect(html).not.toContain('100 km')
+    expect(lines[2]).toMatch(/^M 68\.00 .*L 272\.00 /)
+    expect(html).toContain('ovw-elev-paid-label')
+    expect(html).toContain('Day 2 · paid plan')
+    expect(html).toContain('Paid days are marked in yellow.')
+    expect(html).toContain('ovw-elev-paid-area')
+    expect(html).not.toContain('Visible stops only')
+    expect(html).toContain('100 km')
     expect(html).not.toContain('True shape')
+  })
+
+  it('keeps a short gold continuation for a paid run at either end', () => {
+    const points = [point(0, 300), point(40, 500)]
+    points[0].dayIndex = 2
+    points[1].dayIndex = 3
+    expect(paidEdgeWidths(points, [0, 1], 340)).toEqual({ head: 32, tail: 0 })
+    expect(paidEdgeWidths(points, [4, 5], 340)).toEqual({ head: 0, tail: 32 })
+    expect(paidEdgeWidths(points, [], 340)).toEqual({ head: 0, tail: 0 })
+  })
+})
+
+describe('public height card wiring', () => {
+  it('passes paid day numbers to the shared profile and drops the hidden note', () => {
+    const ride = readFileSync(new URL('../src/components/storefront/ride/RideElevation.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
+    expect(ride).toContain('paidIndexes={paidIndexes}')
+    expect(ride).not.toContain('Heights for paid days are hidden.')
+
+    const profile = readFileSync(new URL('../src/components/trips/OverviewElevationProfile.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
+    expect(profile).toContain('paidHeightBands(points, plot, paidIndexes)')
+    expect(profile).toContain('ovw-elev-paid-area')
+    expect(profile).not.toContain('publicStopsOnly')
+    expect(profile).not.toContain('Visible stops only')
   })
 })

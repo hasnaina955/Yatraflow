@@ -55,7 +55,7 @@ import { setTheme, useTheme } from './lib/theme'
 import { closeOverlayLayer, hideSplash, registerAndroidBack, registerOAuthDeepLink, setNativeTheme } from './lib/appShell'
 import { closeOpenAddMenu, tripScopeOf, useAddSnapshot } from './lib/universalAddStore'
 import { tripIdOfRoute } from './lib/universalAdd'
-import { showTabBar, tabBarHide } from './lib/phoneChrome'
+import { showTabBar, signedInChromeLikely, tabBarHide } from './lib/phoneChrome'
 import { useBodyLocked, useKeyboardUp } from './lib/useOverlaySignals'
 import { sliceState, rowsView, type RowsView } from './lib/readState'
 import { needsProfileLookup, profileLookupState, profileLookupBlocksRoute, type ProfileLookupState } from './lib/profileLookup'
@@ -303,11 +303,25 @@ export default function App() {
   const [notifShowAll, setNotifShowAll] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [mobileNav, setMobileNav] = useState(false)
+  const ready = useStoreReady()
+  // Two paths show the signed-out nav, and both are needed. With no stored session,
+  // the reader is signed out for certain, so the items show at once. With a stored
+  // session, the reader may be signed in. A reload would show the items before
+  // hydrate reads the session, so they wait for `ready`, and then show only when no
+  // user is signed in. The hint is read once at mount.
+  const [storedSession] = useState(() => storedSessionHint(browserLocalStorage(), supabaseSessionKey ?? ''))
+  const showSignedOutNav = storedSession === 'absent' || ready
+  const signedInShell = signedInChromeLikely({
+    hasProfile: !!me,
+    sessionUserId,
+    ready,
+    storedSession,
+  })
   // Row 27a: phone web (the shared 720px rule, lib/phoneChrome.ts) gets the
   // same bottom tab bar as native, with the universal Add in its centre slot.
   // Desktop web gets neither.
   const phoneWeb = usePhoneWidth() && !isNative
-  const showPhoneChrome = phoneWeb && !!me
+  const showPhoneChrome = phoneWeb && signedInShell
   const [phoneScrolled, setPhoneScrolled] = useState(false)
   const mobileNavBtnRef = useRef<HTMLButtonElement>(null)
   const phoneAvatarBtnRef = useRef<HTMLButtonElement>(null)
@@ -601,14 +615,6 @@ export default function App() {
   // gate regardless of who is signed in - so rendering it immediately shows
   // exactly what the post-gate frame would be, instead of a spinner that
   // swaps to the full page (the landing load shift, Lighthouse CLS 0.997).
-  const ready = useStoreReady()
-  // Two paths show the signed-out nav, and both are needed. With no stored session,
-  // the reader is signed out for certain, so the items show at once. With a stored
-  // session, the reader may be signed in. A reload would show the items before
-  // hydrate reads the session, so they wait for `ready`, and then show only when no
-  // user is signed in. The hint is read once at mount.
-  const [storedSession] = useState(() => storedSessionHint(browserLocalStorage(), supabaseSessionKey ?? ''))
-  const showSignedOutNav = storedSession === 'absent' || ready
 
   // A signed-out visitor who opens the create route goes to signup and comes
   // back to it once the account exists. This route used to render the landing
@@ -894,7 +900,7 @@ export default function App() {
   // the slot hides with it (out of the tab order); the pill below draws the
   // Map's round Add instead. The web menu tray hides it too, as it hid the old pill.
   const mapFullscreen = (phoneWeb || isNative) && !!tripScopeOf(addSnapshot, tripIdOfRoute(route))?.mapFullscreen
-  const tabBar = showTabBar({ native: isNative, phoneWidth: phoneWeb, signedIn: !!me })
+  const tabBar = showTabBar({ native: isNative, phoneWidth: phoneWeb, signedIn: signedInShell })
   const noBarFade = (parts[0] === 'mytrips' && parts[2] === 'map') || (bareRoute && !isNative) || parts[0] === 'pub' || (parts[0] === 'trip' && isPublicGuideAddress(parts[1]))
   const barHide = tabBarHide({ native: isNative, mapFullscreen, overlayOpen: bodyLocked || mobileNav, keyboardOpen: keyboardUp })
   const addSlot = <UniversalAdd variant="nav" route={route} signedIn onNavigate={navigate} appOverlay={notifOpen || menuOpen || mobileNav || mapFullscreen} />
@@ -940,14 +946,14 @@ export default function App() {
           it entirely - its controls (theme, notifications, account, feedback,
           creator hub, logout) relocate to the Profile page, reachable from the
           bottom nav. Signed-out users (login entry) and the web keep it. */}
-      {(!isNative || !me) && (
+      {(!isNative || !signedInShell) && (
       <nav
         className="topnav"
         aria-label="Site header"
         data-phone-chrome={showPhoneChrome ? 'true' : undefined}
         data-scrolled={showPhoneChrome && phoneScrolled ? 'true' : undefined}
       >
-        {showPhoneChrome && me ? (
+        {showPhoneChrome ? (
           <PhoneTopHeader
             me={me}
             unread={unread}
@@ -1034,19 +1040,19 @@ export default function App() {
               a submit. Repeating them in the chrome gave the accent two owners
               on one screen — and two controls a screen apart that both said
               "Log in". */}
-          {!me && !sessionUserId && parts[0] !== 'auth' && (
+          {!me && !sessionUserId && parts[0] !== 'auth' && (showSignedOutNav ? (
             <>
               <a className="btn btn-outline btn-sm" {...appLink(calcPreviewArrival ? previewLoginPath : '/auth')} onClickCapture={handlePreviewAuthClick}>Log in</a>
               <a className="btn btn-primary btn-sm" {...appLink(calcPreviewArrival ? previewSignupPath : '/auth?mode=signup')} onClickCapture={handlePreviewAuthClick}>Start planning free</a>
             </>
-          )}
+          ) : null)}
         </div>
       </div>
         )}
       </nav>
       )}
 
-      {showPhoneChrome && me && (
+      {showPhoneChrome && (
         <>
           <PhoneDrawer
             open={mobileNav}
@@ -1183,7 +1189,7 @@ export default function App() {
       {/* #1064 / row 27a: on the full-screen Map (phone web and the native shell)
           the bar steps aside, and the same control floats as the 56px round Add.
           It draws nothing on any other screen (mapOnly). Signed out, nothing is drawn. */}
-      {(phoneWeb || isNative) && me && (
+      {(phoneWeb || isNative) && signedInShell && (
         <UniversalAdd variant="pill" mapOnly route={route} signedIn onNavigate={navigate} appOverlay={mobileNav || notifOpen || menuOpen} />
       )}
 

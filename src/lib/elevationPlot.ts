@@ -257,13 +257,6 @@ export function paidDaysLabel(first: number, last: number): string {
   return first === last ? `Day ${first + 1} · paid plan` : `Days ${first + 1}–${last + 1} · paid plan`
 }
 
-/**
- * One band for each stretch of paid days that sits between two free places.
- * The band spans the chart's own gap, so it carries no height and no name.
- * A paid run before the first place or after the last one has no gap.
- * It gets a thin band in the chart's margin, with `edge` set, and the
- * page writes its label beside the chart.
- */
 /** One paid run of days, drawn on the plot's own distance-to-x scale. */
 export interface HeightDayRun {
   startX: number
@@ -478,13 +471,21 @@ export function heightCaption(
   return sentences.length > 0 ? sentences.join(' ') : null
 }
 
+/**
+ * One band for each stretch of paid days that sits between two free places.
+ * The band spans the chart's own gap, so it carries no height and no name.
+ * A paid run before the first place or after the last one has no gap; it
+ * gets an edge band at the chart's margin.
+ */
 export function paidHeightBands(
   points: readonly RouteHeightPoint[],
-  plot: Pick<RouteHeightPlot, 'width' | 'pad' | 'maxDistanceKm'>,
+  plot: Pick<RouteHeightPlot, 'width' | 'pad' | 'maxDistanceKm'> & { edges?: RouteHeightPlotEdges },
   paidIndexes: readonly number[],
 ): PaidHeightBand[] {
-  const plotW = Math.max(1, plot.width - plot.pad.left - plot.pad.right)
-  const xOf = (km: number) => plot.pad.left + (km / plot.maxDistanceKm) * plotW
+  const left = plot.edges?.left ?? plot.pad.left
+  const right = plot.edges?.right ?? plot.width - plot.pad.right
+  const plotW = Math.max(1, right - left)
+  const xOf = (km: number) => left + (km / plot.maxDistanceKm) * plotW
   const bands: PaidHeightBand[] = []
   for (let i = 1; i < points.length; i++) {
     const before = points[i - 1].dayIndex
@@ -501,8 +502,38 @@ export function paidHeightBands(
     const sorted = [...paidIndexes].sort((a, b) => a - b)
     const before = sorted.filter(day => day < firstDay)
     const after = sorted.filter(day => day > lastDay)
-    if (before.length > 0) bands.unshift({ x: 0, width: plot.pad.left, label: paidDaysLabel(before[0], before[before.length - 1]), edge: 'start' })
-    if (after.length > 0) bands.push({ x: plot.pad.left + plotW, width: plot.pad.right, label: paidDaysLabel(after[0], after[after.length - 1]), edge: 'end' })
+    if (before.length > 0) bands.unshift({
+      x: 0,
+      width: plot.edges ? left : plot.pad.left,
+      label: paidDaysLabel(before[0], before[before.length - 1]),
+      edge: 'start',
+    })
+    if (after.length > 0) bands.push({
+      x: right,
+      width: plot.edges ? plot.width - right : plot.pad.right,
+      label: paidDaysLabel(after[0], after[after.length - 1]),
+      edge: 'end',
+    })
   }
   return bands
+}
+
+/**
+ * The width of the paid head and tail at the chart's ends. A paid run before
+ * the first free place, or after the last one, has no free point to anchor it.
+ * The chart gives it a short golden continuation instead of a cut.
+ */
+export function paidEdgeWidths(
+  points: readonly RouteHeightPoint[],
+  paidIndexes: readonly number[],
+  width: number,
+): { head: number; tail: number } {
+  const first = points[0]?.dayIndex
+  const last = points[points.length - 1]?.dayIndex
+  if (first == null || last == null || paidIndexes.length === 0) return { head: 0, tail: 0 }
+  const edge = Math.max(18, Math.min(32, width * 0.1))
+  return {
+    head: paidIndexes.some(day => day < first) ? edge : 0,
+    tail: paidIndexes.some(day => day > last) ? edge : 0,
+  }
 }

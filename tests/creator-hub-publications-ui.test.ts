@@ -15,11 +15,12 @@ const read = (rel: string) =>
 const page = read('src/pages/CreatorHubPage.tsx')
 const css = read('src/styles/pages/creator.css')
 
-/** Return the body of a top-level selector or at-rule whose opening line is
- *  exactly `<header> {`. Brace depth is tracked so nested rules are included. */
-function block(source: string, header: string): string | null {
+/** Return the bodies of every top-level selector or at-rule whose opening line
+ *  is `<header> {`. Brace depth is tracked so nested rules are included. */
+function blocks(source: string, header: string): string[] {
   const lines = source.split('\n')
   const target = `${header} {`
+  const found: string[] = []
   for (let i = 0; i < lines.length; i++) {
     if (lines[i].trim() !== target) continue
     const out: string[] = []
@@ -30,12 +31,18 @@ function block(source: string, header: string): string | null {
         if (ch === '{') depth++
         else if (ch === '}') depth--
       }
-      if (depth === 0) return out.join('\n')
+      if (depth === 0) {
+        found.push(out.join('\n'))
+        i = j
+        break
+      }
       out.push(line)
     }
   }
-  return null
+  return found
 }
+
+const block = (source: string, header: string): string | null => blocks(source, header)[0] ?? null
 
 describe('CreatorHubPage publications source', () => {
   it('imports SmoothCollapse for the traffic drawer', () => {
@@ -60,7 +67,7 @@ describe('creator.css publications layout', () => {
   const drawer = block(css, '.cr-hub-pub-drawer')
   const clipBefore = block(css, '.cr-hub-pub-drawer .day-body-clip-inner::before')
   const chevExpanded = block(css, '.cr-hub-funnel-toggle[aria-expanded="true"] .cr-hub-funnel-chev')
-  const reducedMotion = block(css, '@media (prefers-reduced-motion: reduce)')
+  const reducedMotion = blocks(css, '@media (prefers-reduced-motion: reduce)').find(b => b.includes('.cr-hub-funnel-chev')) ?? null
   const desktop = block(css, '@container hubpubs (min-width: 960px)')
   const desktopActions = desktop ? block(desktop, '.cr-hub-publication .pub-row-actions') : null
 

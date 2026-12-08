@@ -95,4 +95,11 @@ describe('public itinerary mobile layout', () => {
       /column-gap:\s*var\(--space-3\)/,
     )
   })
+
+  it('gives wrapped hero fact chips vertical padding and bounded radius', () => {
+    const facts = ruleBodies(css).find((rule) => rule.selector === '.pi-hero-facts li')?.body ?? ''
+    expect(facts).toMatch(/padding:\s*var\(--space-3\)\s+var\(--space-6\)/)
+    expect(facts).toMatch(/border-radius:\s*var\(--radius\)/)
+    expect(facts).not.toMatch(/border-radius:\s*var\(--radius-pill\)/)
+  })
 })

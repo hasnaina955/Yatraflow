@@ -94,14 +94,15 @@
 .pi-hero-route { margin: 0; font: var(--pw-ui); color: var(--pw-on-cover); opacity: .88; overflow-wrap: anywhere; }
 .pi-hero-facts { display: flex; flex-wrap: wrap; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
 .pi-hero-facts li {
-  min-height: 32px; display: inline-flex; align-items: center; padding: 0 var(--space-6);
-  border-radius: var(--radius-pill); background: rgba(8, 22, 26, .46); color: var(--pw-on-cover);
-  font: var(--pw-caption);
+  min-height: 32px; max-width: 100%; display: inline-flex; align-items: center;
+  padding: var(--space-3) var(--space-6); border-radius: var(--radius);
+  background: rgba(8, 22, 26, .46); color: var(--pw-on-cover);
+  font: var(--pw-caption); line-height: 1.4;
 }
 .pi-creator-pill {
-  display: inline-flex; align-items: center; gap: var(--space-4); min-height: 44px;
+  display: inline-flex; align-items: center; gap: var(--space-4); min-height: 44px; max-width: 100%;
   padding: var(--space-2) var(--space-7) var(--space-2) var(--space-2);
-  border-radius: var(--radius-pill); background: rgba(8, 22, 26, .46);
+  border-radius: var(--radius-lg); background: rgba(8, 22, 26, .46);
   color: var(--pw-on-cover); font: var(--pw-meta); text-decoration: none;
   transition: background-color var(--motion-fast) var(--ease-paper);
 }

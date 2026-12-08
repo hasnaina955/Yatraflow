@@ -47,6 +47,8 @@ export function StoreWeekend({ pub, creatorName, signedIn, onCopy }: {
   const span = copiedSpan(source)
   const end = span === null ? null : endForSpan(start, span)
   if (span === null || end === null) return null
+  const isWeekend = span <= 4
+  const kickerLabel = isWeekend ? 'Make it your weekend' : 'Make this route yours'
   const town = typeof pub.routeSummary?.[0] === 'string' ? pub.routeSummary[0].trim() || null : null
   const plan = planLine(pub.premiumPriceInr)
   const head = headEstimateInr(pub.estimatedBudgetPerPersonInr)
@@ -59,23 +61,25 @@ export function StoreWeekend({ pub, creatorName, signedIn, onCopy }: {
   }
 
   return (
-    <section className="container cr-store-weekend" aria-label="Make it your weekend">
+    <section className="container cr-store-weekend" aria-label={kickerLabel}>
       <div className="cr-weekend-form">
-        <span className="cr-weekend-kicker">Make it your weekend</span>
+        <span className="cr-weekend-kicker">{kickerLabel}</span>
         <h2 className="cr-weekend-title">{pub.title}, with your dates and your people</h2>
         <div className="cr-weekend-fields">
-          <div className="cr-weekend-field" role="group" aria-labelledby={whenId}>
-            <span className="cr-weekend-label" id={whenId}>When</span>
-            {picks.map(p => (
-              <button key={p} type="button" className="cr-weekend-pick" aria-pressed={start === p}
-                onClick={() => { setStart(p); setOtherOpen(false) }}>
-                {pickLabel(p, endForSpan(p, span) ?? p)}
+          <div className="cr-weekend-field cr-weekend-when-block" role="group" aria-labelledby={whenId}>
+            <span className="cr-weekend-label" id={whenId}>Choose start dates</span>
+            <div className="cr-weekend-when-row">
+              {picks.map(p => (
+                <button key={p} type="button" className="cr-weekend-pick" aria-pressed={start === p}
+                  onClick={() => { setStart(p); setOtherOpen(false) }}>
+                  {pickLabel(p, endForSpan(p, span) ?? p)}
+                </button>
+              ))}
+              <button type="button" className="cr-weekend-pick" aria-expanded={otherOpen} aria-controls={otherId}
+                onClick={() => { setOtherOpen(open => !open) }}>
+                Other dates
               </button>
-            ))}
-            <button type="button" className="cr-weekend-pick" aria-expanded={otherOpen} aria-controls={otherId}
-              onClick={() => { setOtherOpen(open => !open) }}>
-              Other dates
-            </button>
+            </div>
             {otherOpen && (
               <label className="cr-weekend-other" id={otherId}>
                 <span className="cr-weekend-label">Start date</span>
@@ -85,30 +89,32 @@ export function StoreWeekend({ pub, creatorName, signedIn, onCopy }: {
             )}
           </div>
 
-          <div className="cr-weekend-field">
-            <span className="cr-weekend-label" id={partyId}>Who’s coming</span>
-            <div className="cr-weekend-stepper" role="group" aria-labelledby={partyId}>
-              <button type="button" className="cr-weekend-step" aria-label="Fewer people"
-                disabled={party <= CREW_MIN} onClick={() => { setParty(n => clampParty(n - 1)) }}>−</button>
-              <output className="cr-weekend-count" aria-live="polite">{partyLabel}</output>
-              <button type="button" className="cr-weekend-step" aria-label="More people"
-                disabled={party >= PARTY_MAX} onClick={() => { setParty(n => clampParty(n + 1)) }}>+</button>
+          <div className="cr-weekend-meta-grid">
+            <div className="cr-weekend-field">
+              <span className="cr-weekend-label" id={partyId}>Who’s coming</span>
+              <div className="cr-weekend-stepper" role="group" aria-labelledby={partyId}>
+                <button type="button" className="cr-weekend-step" aria-label="Fewer people"
+                  disabled={party <= CREW_MIN} onClick={() => { setParty(n => clampParty(n - 1)) }}>−</button>
+                <output className="cr-weekend-count" aria-live="polite">{partyLabel}</output>
+                <button type="button" className="cr-weekend-step" aria-label="More people"
+                  disabled={party >= PARTY_MAX} onClick={() => { setParty(n => clampParty(n + 1)) }}>+</button>
+              </div>
+              <span className="cr-weekend-note">Invite them after you copy</span>
             </div>
-            <span className="cr-weekend-note">Invite them after you copy</span>
-          </div>
 
-          <div className="cr-weekend-field">
-            <span className="cr-weekend-label" id={fromId}>Leaving from</span>
-            <div className={town ? 'cr-weekend-from' : 'cr-weekend-from cr-weekend-from--empty'} aria-labelledby={fromId}>
-              <span className="cr-weekend-from-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="13" height="13">
-                  <path className="cr-weekend-pin-body" d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z" strokeWidth="1.9" />
-                  <circle className="cr-weekend-pin-dot" cx="12" cy="9.5" r="2.5" />
-                </svg>
-              </span>
-              {town ?? 'Not named'}
+            <div className="cr-weekend-field">
+              <span className="cr-weekend-label" id={fromId}>Leaving from</span>
+              <div className={town ? 'cr-weekend-from' : 'cr-weekend-from cr-weekend-from--empty'} aria-labelledby={fromId}>
+                <span className="cr-weekend-from-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="13" height="13">
+                    <path className="cr-weekend-pin-body" d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z" strokeWidth="1.9" />
+                    <circle className="cr-weekend-pin-dot" cx="12" cy="9.5" r="2.5" />
+                  </svg>
+                </span>
+                {town ?? 'Not named'}
+              </div>
+              {town && <span className="cr-weekend-note">Same start as {creatorName}’s route</span>}
             </div>
-            {town && <span className="cr-weekend-note">Same start as {creatorName}’s route</span>}
           </div>
         </div>
 
@@ -135,6 +141,7 @@ export function StoreWeekend({ pub, creatorName, signedIn, onCopy }: {
         )}
         <div className="cr-weekend-ticket-body">
           <b className="cr-weekend-ticket-title">{pub.title}</b>
+          <div className="cr-weekend-ticket-perforation" aria-hidden="true" />
           <dl className="cr-weekend-ticket-rows">
             <div><dt>Dates</dt><dd>{ticketDates}</dd></div>
             <div><dt>Party</dt><dd>{partyLabel}</dd></div>

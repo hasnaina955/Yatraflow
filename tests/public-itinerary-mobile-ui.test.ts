@@ -1,7 +1,7 @@
 // ============ Public itinerary — mobile navigation and day ribbon ============
 // These pins read the mobile media queries in public-itinerary.css, so they
 // judge code and not prose. Block comments are stripped before any scan.
-// The four checks below map to the mobile layout defects fixed on phones:
+// The mobile checks below map to the layout defects fixed on phones:
 // sticky/clipped nav, clipped section tabs, crushed day tiles, tight rail gap.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
@@ -12,6 +12,11 @@ const css = readFileSync(
 )
   .replace(/\r\n/g, '\n')
   .replace(/\/\*[\s\S]*?\*\//g, '')
+
+const page = readFileSync(
+  new URL('../src/pages/PublicItinerary.tsx', import.meta.url),
+  'utf8',
+).replace(/\r\n/g, '\n')
 
 /** Bodies of every `@media (max-width: 720px)` block, braces balanced. */
 function mobileMediaBodies(source: string): string[] {
@@ -101,5 +106,29 @@ describe('public itinerary mobile layout', () => {
     expect(facts).toMatch(/padding:\s*var\(--space-3\)\s+var\(--space-6\)/)
     expect(facts).toMatch(/border-radius:\s*var\(--radius\)/)
     expect(facts).not.toMatch(/border-radius:\s*var\(--radius-pill\)/)
+  })
+})
+
+describe('public itinerary desktop balance', () => {
+  it('sets a 248px minimum on day-grid columns', () => {
+    const daygrid = ruleBodies(css).find((rule) => rule.selector === '.pi-page .sf-daygrid')?.body ?? ''
+    expect(daygrid).toMatch(
+      /grid-template-columns:\s*repeat\(\s*auto-fit\s*,\s*minmax\(\s*248px\s*,\s*1fr\s*\)\s*\)/,
+    )
+  })
+
+  it('spans a lone before-you-go card across both grid columns', () => {
+    const onlyChild = ruleBodies(css).find((rule) => rule.selector === '.pi-before-notes:only-child')?.body ?? ''
+    expect(onlyChild).toMatch(/grid-column:\s*1\s*\/\s*-1\b/)
+  })
+
+  it('renders travel tips and warnings as separate before-you-go cards', () => {
+    const cards = page.match(/<div className="pi-card pi-before-notes">[\s\S]*?<\/div>/g) ?? []
+    expect(cards).toHaveLength(2)
+    const [tipsCard = '', warningsCard = ''] = cards
+    expect(tipsCard).toContain('Travel tips')
+    expect(tipsCard).not.toContain('Warnings & assumptions')
+    expect(warningsCard).toContain('Warnings & assumptions')
+    expect(warningsCard).not.toContain('Travel tips')
   })
 })

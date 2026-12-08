@@ -12,7 +12,7 @@
    second set of values. The cover itself stays dark in both themes, as photo
    covers do on Explore.
    ========================================================================== */
-.pi-page { padding-bottom: var(--space-14); }
+.pi-page { padding-bottom: calc(var(--space-14) + 72px); }
 .pi-wrap { display: flex; flex-direction: column; gap: var(--space-10); min-width: 0; }
 .pi-body, .pi-panel { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
 
@@ -212,7 +212,7 @@
 .pi-legend .pi-legend-note { color: var(--pw-ink-3); }
 
 /* the day grid: the storefront's cards, dressed for the trip kit */
-.pi-page .sf-daygrid { grid-template-columns: repeat(auto-fit, minmax(196px, 1fr)); align-items: stretch; gap: var(--space-5); }
+.pi-page .sf-daygrid { grid-template-columns: repeat(auto-fit, minmax(248px, 1fr)); align-items: stretch; gap: var(--space-5); }
 .pi-page .sf-day { background: var(--pw-card); border-color: var(--pw-line); color: var(--pw-ink); box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 2px 4px rgba(20,56,66,.05), 0 18px 36px -20px rgba(20,56,66,.24); }
 .pi-page .sf-day--locked { background: #FFF8EC; border-color: #F3DDB4; box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 2px 4px rgba(20,56,66,.05), 0 18px 36px -20px rgba(20,56,66,.24); outline: none; }
 .pi-page .sf-day--yours { background: var(--pw-card); }
@@ -625,6 +625,7 @@
 .pi-before { display: flex; flex-direction: column; gap: var(--space-5); }
 .pi-before-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8); align-items: stretch; }
 .pi-before-notes { display: flex; flex-direction: column; gap: var(--space-5); }
+.pi-before-notes:only-child { grid-column: 1 / -1; }
 .pi-before-notes .pi-h2 + .pi-notelist { margin-top: calc(var(--space-3) * -1); }
 .pi-notelist { display: grid; gap: var(--space-4); margin: 0 0 var(--space-4); padding: 0; list-style: none; color: var(--pw-ink-2); }
 .pi-notelist li { display: flex; align-items: flex-start; gap: var(--space-4); text-wrap: pretty; }

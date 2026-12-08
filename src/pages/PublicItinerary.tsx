@@ -1181,27 +1181,29 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
               {/* ---- Before you go: the creator's tips and the plan's assumptions.
                   The road by height lives in the Ride along side column. An empty
                   list is left out, not drawn as an empty heading. ---- */}
-              <section className="pi-before" aria-labelledby="pi-before-title">
-                <span className="pi-kicker" id="pi-before-title">Before you go</span>
-                <div className="pi-before-grid">
-                  {(pub.travelTips.length > 0 || pub.warningsAndAssumptions.length > 0) && (
-                    <div className="pi-card pi-before-notes">
-                      {pub.travelTips.length > 0 && <>
+              {(pub.travelTips.length > 0 || pub.warningsAndAssumptions.length > 0) && (
+                <section className="pi-before" aria-labelledby="pi-before-title">
+                  <span className="pi-kicker" id="pi-before-title">Before you go</span>
+                  <div className="pi-before-grid">
+                    {pub.travelTips.length > 0 && (
+                      <div className="pi-card pi-before-notes">
                         <h2 className="pi-h2 pi-h2--s">Travel tips</h2>
                         <ul className="pi-notelist">
                           {pub.travelTips.map((t, i) => <li key={i}><MessageCircle size={15} aria-hidden />{t}</li>)}
                         </ul>
-                      </>}
-                      {pub.warningsAndAssumptions.length > 0 && <>
+                      </div>
+                    )}
+                    {pub.warningsAndAssumptions.length > 0 && (
+                      <div className="pi-card pi-before-notes">
                         <h2 className="pi-h2 pi-h2--s">Warnings & assumptions</h2>
                         <ul className="pi-notelist pi-notelist--warn">
                           {pub.warningsAndAssumptions.map((t, i) => <li key={i}><TriangleAlert size={15} aria-hidden />{t}</li>)}
                         </ul>
-                      </>}
-                    </div>
-                  )}
-                </div>
-              </section>
+                      </div>
+                    )}
+                  </div>
+                </section>
+              )}
 
               <section className="pi-end" id="pi-sec-creator" aria-label="The creator and take this trip">
                 <div className="pi-card pi-creator">

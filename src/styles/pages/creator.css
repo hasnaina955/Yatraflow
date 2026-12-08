@@ -875,10 +875,20 @@ p.cr-store-planning {
 }
 .cr-hub-publications {
   container: hubpubs / inline-size;
-  /* The head and every row are separate grids, so a per-row max-content
-     actions column made row 1 (Edit) 88px and row 2 (Update page) 127px and
-     shifted every column between them. Pin the widest action instead. */
-  --cr-hub-actions: 128px;
+  /* Pin the horizontal 3-action row width so every publication row keeps
+     identical column stops regardless of whether Unpublish is present. */
+  --cr-hub-actions: 308px;
+}
+.cr-hub-publications .hub-lead-head {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin-bottom: var(--space-4);
+}
+.cr-hub-pubs-summary {
+  font: var(--pw-meta);
+  font-variant-numeric: tabular-nums;
+  color: var(--pw-ink-3);
 }
 .cr-hub-table-head {
   display: none;
@@ -887,7 +897,42 @@ p.cr-store-planning {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-5) var(--space-7);
+  padding: var(--space-5) 0;
+  border-top: 1px solid var(--pw-line-soft);
+  transition: background-color var(--motion-instant) var(--ease-paper);
+}
+.cr-hub-publication + .cr-hub-publication {
+  border-top: 1px solid var(--pw-line-soft);
+}
+.cr-hub-table-head + .cr-hub-publication {
+  border-top: 0;
+}
+.cr-hub-publication .hub-lead-title {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.cr-hub-publication .hub-lead-title a {
+  font: 700 14px/1.35 var(--font-body);
+  color: var(--pw-ink);
+  text-decoration: none;
+  transition: color var(--motion-fast) var(--ease-paper);
+}
+.cr-hub-publication .hub-lead-title a:hover {
+  color: var(--pw-sea-700);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cr-hub-publication .hub-lead-title a:focus-visible {
+  outline: 2px solid var(--pw-sea-700);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
+}
+.cr-hub-publication .hub-lead-where {
+  font: 500 12px/1.35 var(--font-body);
+  color: var(--pw-ink-3);
 }
 .cr-hub-publication .pub-row-actions {
   display: flex;
@@ -896,15 +941,65 @@ p.cr-store-planning {
   align-items: center;
   gap: var(--space-2);
 }
-/* 782px = 180 route + 432 numeric + 128 actions + 7 x 6px gaps. Below it the
-   card keeps the stacked layout rather than crushing the route column. */
-@container hubpubs (min-width: 782px) {
+.cr-hub-publication .pub-row-actions > * {
+  white-space: nowrap;
+}
+.cr-hub-pub-drawer {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.cr-hub-pub-drawer:empty {
+  display: none;
+}
+.cr-hub-pub-drawer .day-body-clip-inner::before {
+  content: none;
+}
+.cr-hub-funnel-panel {
+  margin-top: var(--space-2);
+  padding: var(--space-5) var(--space-6);
+  border: 1px solid var(--pw-line-soft);
+  border-radius: var(--radius);
+  background: var(--pw-card);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.cr-hub-funnel-panel .hub-lead-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-7);
+}
+.cr-hub-funnel-panel .hub-lead-n {
+  font-size: 20px;
+}
+.cr-hub-funnel-panel .hub-lead-bar {
+  display: block;
+  width: 100%;
+}
+.cr-hub-funnel-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-6);
+  font: var(--pw-caption);
+  color: var(--pw-ink-3);
+}
+.cr-hub-funnel-footer .pf-lifetime {
+  font-variant-numeric: tabular-nums;
+}
+/* 960px = 180 route + 60 price + 108 status + 84 views + 48 forks + 56 unlocks
+   + 60 updated + 308 actions + 7 x 8px gaps. Below it the card switches to a
+   two-column card layout rather than wrapping action buttons. */
+@container hubpubs (min-width: 960px) {
   .cr-hub-table-head {
     display: grid;
-    grid-template-columns: minmax(180px, 2fr) 56px 108px 88px 52px 64px 64px var(--cr-hub-actions);
-    gap: var(--space-3);
+    grid-template-columns: minmax(180px, 2fr) 60px 108px 84px 48px 56px 60px var(--cr-hub-actions);
+    column-gap: var(--space-2);
     align-items: center;
     min-height: 38px;
+    padding-inline: var(--space-3);
     border-bottom: 1px solid var(--pw-line);
     font: 800 11px/1.3 var(--font-body);
     letter-spacing: var(--pw-kicker-tracking);
@@ -914,58 +1009,86 @@ p.cr-store-planning {
   .cr-hub-table-head > * {
     white-space: nowrap;
   }
-  /* "Views 30 days" is 99px and its column is 88px. Two lines beat a label
-     that paints over Forks. Every other header stays on one line. */
-  .cr-hub-table-head > :nth-child(4) {
-    white-space: normal;
+  .cr-hub-table-head > :nth-child(2),
+  .cr-hub-table-head > :nth-child(4),
+  .cr-hub-table-head > :nth-child(5),
+  .cr-hub-table-head > :nth-child(6),
+  .cr-hub-table-head > :nth-child(7),
+  .cr-hub-table-head > :last-child {
+    text-align: right;
   }
   .cr-hub-publication {
     display: grid;
-    grid-template-columns: minmax(180px, 2fr) 56px 108px 88px 52px 64px 64px var(--cr-hub-actions);
-    gap: var(--space-3);
+    grid-template-columns: minmax(180px, 2fr) 60px 108px 84px 48px 56px 60px var(--cr-hub-actions);
+    column-gap: var(--space-2);
+    row-gap: var(--space-2);
     align-items: center;
-    min-height: 61px;
-    padding: var(--space-4a) 0;
+    min-height: 64px;
+    padding: var(--space-4a) var(--space-3);
+    border-radius: var(--radius);
+  }
+  .cr-hub-publication:hover,
+  .cr-hub-publication.is-expanded {
+    background: var(--pw-soft);
+  }
+  .cr-hub-price,
+  .cr-hub-forks,
+  .cr-hub-unlocks,
+  .cr-hub-updated {
+    text-align: right;
+  }
+  .cr-hub-views {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
   }
   .cr-hub-publication .pub-row-actions {
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
     flex-wrap: nowrap;
     justify-self: end;
-    justify-content: center;
-    align-items: flex-end;
+    justify-content: flex-end;
+    align-items: center;
     gap: var(--space-2);
-  }
-  .cr-hub-publication .pub-row-actions > * {
-    justify-self: end;
   }
 }
 /* Below the table threshold the header is gone, so each figure carries its
-   own label. The grid keeps five label/value pairs compact, then the status
-   chip, then the actions. */
-@container hubpubs (max-width: 781.98px) {
+   own label. The grid keeps label/value pairs compact, then status, actions,
+   and the full-width traffic drawer. */
+@container hubpubs (max-width: 959.98px) {
   .cr-hub-publication {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-areas:
-      "title title"
+      "title status"
       "price views"
       "forks unlocks"
       "updated updated"
-      "status status"
-      "actions actions";
+      "actions actions"
+      "drawer drawer";
     column-gap: var(--space-5);
     row-gap: var(--space-3);
     align-items: start;
   }
   .cr-hub-publication .hub-lead-title { grid-area: title; }
   .cr-hub-price { grid-area: price; }
-  .cr-hub-views { grid-area: views; }
+  .cr-hub-views {
+    grid-area: views;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+  }
   .cr-hub-forks { grid-area: forks; }
   .cr-hub-unlocks { grid-area: unlocks; }
   .cr-hub-updated { grid-area: updated; }
-  .cr-hub-status { grid-area: status; }
+  .cr-hub-status {
+    grid-area: status;
+    justify-self: end;
+  }
   .cr-hub-publication .pub-row-actions { grid-area: actions; }
+  .cr-hub-pub-drawer { grid-area: drawer; }
   .cr-hub-status:empty { display: none; }
   .cr-hub-price::before,
   .cr-hub-views::before,
@@ -980,6 +1103,9 @@ p.cr-store-planning {
     letter-spacing: var(--pw-kicker-tracking);
     text-transform: uppercase;
     color: var(--pw-ink-3);
+  }
+  .cr-hub-funnel-panel {
+    padding: var(--space-4);
   }
 }
 /* The legacy strip paints a navy band with white figures. The kit tile is a
@@ -1053,14 +1179,37 @@ p.cr-store-planning {
   min-width: 0;
   white-space: nowrap;
 }
-.cr-hub-views details {
-  margin-top: var(--space-2);
+.cr-hub-views-num {
+  font: 700 14px/1.3 var(--font-body);
+  color: var(--pw-ink);
 }
-.cr-hub-route-funnel > summary {
-  font: 600 12px/1.4 var(--font-body);
+.cr-hub-funnel-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  font: 600 12px/1.3 var(--font-body);
   color: var(--pw-sea-700);
   cursor: pointer;
   white-space: nowrap;
+  transition: background-color var(--motion-fast) var(--ease-paper), border-color var(--motion-fast) var(--ease-paper);
+}
+.cr-hub-funnel-toggle:hover {
+  background: var(--pw-lagoon-50);
+  border-color: var(--pw-line-soft);
+}
+.cr-hub-funnel-toggle:focus-visible {
+  outline: 2px solid var(--pw-sea-700);
+  outline-offset: 2px;
+}
+.cr-hub-funnel-chev {
+  transition: transform var(--motion-fast) var(--ease-paper);
+}
+.cr-hub-funnel-toggle[aria-expanded="true"] .cr-hub-funnel-chev {
+  transform: rotate(180deg);
 }
 /* A failed caption copy leaves the caption here. The creator can copy it by
    hand instead of retrying a clipboard the browser refused. */
@@ -1070,13 +1219,16 @@ p.cr-store-planning {
   margin-top: var(--space-5);
   padding: var(--space-5);
 }
-/* The action column is 128px. This label wraps instead of forcing the column
-   wider and shifting every other figure. */
 .cr-hub-copy-caption {
-  white-space: normal;
-  line-height: 1.2;
-  text-align: center;
-  max-width: 100%;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cr-hub-publication,
+  .cr-hub-publication .hub-lead-title a,
+  .cr-hub-funnel-toggle,
+  .cr-hub-funnel-chev {
+    transition: none;
+  }
 }
 .cr-hub-events {
   list-style: none;
@@ -1199,7 +1351,8 @@ p.cr-store-planning {
   .cr-own-actions .btn,
   .cr-own-check .btn,
   .cr-hub-check a,
-  .cr-hub-route-funnel > summary,
+  .cr-hub-funnel-toggle,
+  .cr-hub-publication .pub-row-actions .btn,
   .cr-hub-totals > summary,
   .cr-own-preview .btn {
     min-height: 44px;

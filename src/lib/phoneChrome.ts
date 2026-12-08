@@ -9,6 +9,8 @@
 //
 // Pure: no React, no DOM, so the rules are unit tests.
 
+import type { StoredSessionHint } from './storedSession'
+
 export const PHONE_QUERY = '(max-width: 720px)'
 
 /** The bottom tab bar shows for a signed-in user in the native shell, and on
@@ -41,4 +43,20 @@ export function tabBarHide({ native, mapFullscreen, overlayOpen, keyboardOpen }:
   if (overlayOpen) return 'overlay'
   if (keyboardOpen) return 'keyboard'
   return null
+}
+
+/** Whether signed-in phone chrome (top bar + bottom nav) renders now,
+ *  using the synchronous session hint before private profile hydration settles. */
+export function signedInChromeLikely({
+  hasProfile,
+  sessionUserId,
+  ready,
+  storedSession,
+}: {
+  hasProfile: boolean
+  sessionUserId: string | null
+  ready: boolean
+  storedSession: StoredSessionHint
+}): boolean {
+  return hasProfile || sessionUserId !== null || (!ready && storedSession === 'present')
 }

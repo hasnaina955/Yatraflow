@@ -255,7 +255,7 @@ describe('#1175/#1177 creator handle reservations', () => {
   const creatorRoute = readLf('api/_c.js')
 
   it('keeps the schema mirror identical to the migration', () => {
-    expect(schema.trimEnd().endsWith(migration.trimEnd())).toBe(true)
+    expect(schema).toContain(migration.trimEnd())
   })
 
   it('serializes handle changes on sorted advisory locks in both functions', () => {

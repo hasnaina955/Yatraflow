@@ -84,4 +84,9 @@ describe('the privacy consent migration', () => {
     const schema = codeOf(read('../supabase/schema.sql'))
     expect(schema).toContain(sql.trim())
   })
+
+  it('is the tail of schema.sql, the newest mirror block', () => {
+    const raw = read('../supabase/migrations/20261209b_profile_privacy_consent.sql')
+    expect(read('../supabase/schema.sql').trimEnd().endsWith(raw.trimEnd())).toBe(true)
+  })
 })

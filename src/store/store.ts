@@ -50,6 +50,8 @@ import { checkNewOptionLabel, normalizeOptionLabel } from '../lib/decisionOption
 import { normalizeInterests, myCrewPreference, upsertCrewPreference, removeCrewPreference, replaceTripPreferences } from '../lib/crewPreferences'
 import { crewPreferenceRowToEntry, submitCrewPreferences } from './crewPreferenceWire'
 import { MISSING_BACKEND_MESSAGE, describeAuthFailure } from '../lib/authErrors'
+import { PRIVACY_POLICY_VERSION } from '../lib/privacyContent'
+import { needsPrivacyConsent } from '../lib/privacyConsent'
 import { isNative, openAuthBrowser, closeAuthBrowser } from '../lib/native'
 import {
   NATIVE_OAUTH_REDIRECT_URL, browserOAuthStorage, consumeOAuthNext, parseOAuthCallbackUrl,
@@ -501,6 +503,8 @@ interface ProfileRow {
   /** present only after the masteradmin migration (see 20260909_masteradmin.sql) */
   is_disabled?: boolean;
   featured_pub_id?: string | null; planning_notes?: unknown;
+  /** present only after 20261209b_profile_privacy_consent.sql (#1145) */
+  privacy_policy_version?: string | null; privacy_consented_at?: string | null;
 }
 
 /** A row of `public.profile_cards` — what the public RPC returns. Snake_case,
@@ -593,6 +597,25 @@ async function readSelfProfile(ticket: ReadTicket): Promise<PrivateReadOutcome> 
     if (!sameSession(ticket.owner, sessionOwner)) return { status: 'failed', reason: 'session changed' }
     if (error) return { status: 'failed', reason: error.message ?? 'read failed' }
     if (!data) return { status: 'absent' }
+    // #1145: email signup records the accepted policy in the signup trigger.
+    // Google sign-in cannot carry metadata, so the first profile read after it
+    // records the same version once. The RPC stamps the server time and writes
+    // only for an account created in the last 15 minutes with no stored version;
+    // for every other account it does nothing. A failure here must not turn
+    // the profile read into a failure: the app still works, and the next
+    // hydrate retries.
+    if (needsPrivacyConsent((data as ProfileRow).privacy_policy_version)) {
+      try {
+        const { error: consentError } = await pinBearer(
+          supabase.rpc('record_privacy_consent', { p_version: PRIVACY_POLICY_VERSION }),
+          credentials.bearer,
+        )
+        if (consentError) console.error('[yatraflow] privacy consent write failed', consentError)
+      } catch (e) {
+        console.error('[yatraflow] privacy consent write rejected', e)
+      }
+      if (!sameSession(ticket.owner, sessionOwner)) return { status: 'failed', reason: 'session changed' }
+    }
     return { status: 'ok', value: rowToPrivateUser(data) }
   } catch (e) {
     return { status: 'failed', reason: e instanceof Error ? e.message : 'read failed' }
@@ -803,7 +826,9 @@ export async function signup(name: string, email: string, password: string, emai
   try {
     const { data, error } = await supabase.auth.signUp({
       email: cleanEmail, password,
-      options: { data: { name: name.trim() }, ...(emailRedirectTo ? { emailRedirectTo } : {}) },
+      // #1145: the signup trigger copies this version and the server time into
+      // the new profile row. The privacy page prints the same version.
+      options: { data: { name: name.trim(), privacy_policy_version: PRIVACY_POLICY_VERSION }, ...(emailRedirectTo ? { emailRedirectTo } : {}) },
     })
     if (error) return { ok: false, error: describeAuthFailure(error, { configured: true }) }
     // Supabase may need email confirmation. The account exists, but there is no session yet.

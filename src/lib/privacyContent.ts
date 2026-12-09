@@ -15,8 +15,17 @@ export const PRIVACY_DESCRIPTION = 'How YatraFlow handles your personal data, wh
 
 /** The page h1. PageHeader renders it. */
 export const PRIVACY_HEADING = 'Privacy Policy'
+/** The policy's "Last updated" date, ISO form. This is also the version that a
+ *  signup records as accepted (#1145), so the page and the record cannot drift. */
+export const PRIVACY_POLICY_VERSION = '2026-12-09'
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const
+/** "9 December 2026" from the ISO version above. */
+function policyDateLabel(iso: string): string {
+  const [year, month, day] = iso.split('-').map(Number)
+  return `${day} ${MONTH_NAMES[month - 1]} ${year}`
+}
 /** The date line under the h1. */
-export const PRIVACY_UPDATED = 'Last updated: 9 December 2026'
+export const PRIVACY_UPDATED = `Last updated: ${policyDateLabel(PRIVACY_POLICY_VERSION)}`
 
 /** The policy body under the header, in reading order. */
 export const PRIVACY_POLICY: readonly PolicyBlock[] = [

@@ -1970,8 +1970,11 @@ begin
         if (m->>'travellers')::numeric between 1 and 100 then v_travellers := floor((m->>'travellers')::numeric)::integer; end if;
       end if;
       if v_days is not null and v_travellers is not null
-         and m->>'mode' in ('car', 'rental', 'motorcycle', 'train', 'bus', 'flight', 'taxi', 'mixed') then
+         and m->>'mode' in ('car', 'rental', 'motorcycle', 'rented-motorcycle', 'train', 'bus', 'flight', 'taxi', 'mixed') then
         new.meta := jsonb_build_object('days', v_days, 'travellers', v_travellers, 'mode', m->>'mode');
+        if m->>'calcSlug' in ('ladakh', 'goa', 'rajasthan', 'meghalaya') then
+          new.meta := new.meta || jsonb_build_object('calcSlug', m->>'calcSlug');
+        end if;
       end if;
     when 'moment_invite_sent' then
       if m->>'channel' in ('whatsapp', 'telegram', 'sms', 'insta', 'share') then
@@ -3200,9 +3203,12 @@ on conflict (id) do nothing;
 -- not protect this function. Without the guard a disabled account reads the whole
 -- directory. It answers an empty set rather than raising.
 --
--- A null argument means "every card" — the catalogue is public by design, because
--- clients hold SELECT on the projection for Realtime — and a named list narrows
--- it. Both shapes return the same columns.
+-- A null argument means "every card the caller may read" and a named list
+-- narrows it. Both shapes return the same columns. Because this function is
+-- SECURITY DEFINER, RLS does not filter it, so the body repeats the read rule
+-- of the policies below (20261209c_profile_cards_visibility.sql, #781): anon
+-- gets creator cards, a signed-in caller gets own, creator and shared-trip
+-- cards.
 create or replace function public.get_public_profile_cards(p_ids uuid[] default null)
 returns setof public.profile_cards
 language plpgsql
@@ -3214,15 +3220,19 @@ begin
   if coalesce(public.is_disabled(), false) then
     return;
   end if;
-  if p_ids is null then
+  if auth.uid() is null then
     return query
-      select c.id, c.name, c.avatar_url, c.is_creator, c.creator_bio, c.social_links, c.creator_available
-      from public.profile_cards c;
+      select c.*
+      from public.profile_cards c
+      where c.is_creator
+        and (p_ids is null or c.id = any(p_ids));
+    return;
   end if;
   return query
-    select c.id, c.name, c.avatar_url, c.is_creator, c.creator_bio, c.social_links, c.creator_available
+    select c.*
     from public.profile_cards c
-    where c.id = any(p_ids);
+    where (c.id = auth.uid() or c.is_creator or public.shares_trip_with(c.id))
+      and (p_ids is null or c.id = any(p_ids));
 end;
 $$;
 
@@ -3247,11 +3257,138 @@ grant select on public.profile_cards to anon, authenticated;
 
 alter table public.profile_cards enable row level security;
 
--- The public read: everyone, including `anon`. Without a permissive policy RLS
--- would answer zero rows to everyone, which is not the intent.
+-- The owner branch of shares_trip_with looks up trips by owner.
+create index if not exists idx_trips_owner on public.trips (owner_id);
+
+-- The read rule (#781, 20261209c_profile_cards_visibility.sql). Before this,
+-- `profile_cards read` was `using (true)` for every role, so the whole
+-- directory was public. `shares_trip_with` is SECURITY DEFINER because a
+-- direct subquery on trip_members in a policy cannot see another user's
+-- membership row (`members read` hides it). It is plpgsql because
+-- `trip_join_requests` is defined later in this file; the body is resolved at
+-- run time.
+create or replace function public.shares_trip_with(p_user uuid)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_me uuid := auth.uid();
+begin
+  if p_user is null or v_me is null or p_user = v_me then
+    return false;
+  end if;
+  -- 1. Current crew: both membership rows in one trip, or an owner column
+  --    beside the other account's membership.
+  if exists (
+    select 1
+    from public.trip_members mine
+    join public.trip_members theirs on theirs.trip_id = mine.trip_id
+    where mine.user_id = v_me and theirs.user_id = p_user
+  ) then
+    return true;
+  end if;
+  if exists (
+    select 1 from public.trips t
+    where (t.owner_id = v_me and exists (
+             select 1 from public.trip_members m
+             where m.trip_id = t.id and m.user_id = p_user))
+       or (t.owner_id = p_user and exists (
+             select 1 from public.trip_members m
+             where m.trip_id = t.id and m.user_id = v_me))
+  ) then
+    return true;
+  end if;
+  -- 2. A pending join request the caller decides as trip owner.
+  if exists (
+    select 1
+    from public.trip_join_requests r
+    join public.trips t on t.id = r.trip_id
+    where r.user_id = p_user and r.status = 'pending' and t.owner_id = v_me
+  ) then
+    return true;
+  end if;
+  -- 2b. The owner's removed-member list, which survives the membership row.
+  if exists (
+    select 1
+    from public.trip_member_access a
+    join public.trips t on t.id = a.trip_id
+    where a.user_id = p_user and a.state = 'removed' and t.owner_id = v_me
+  ) then
+    return true;
+  end if;
+  -- 3. Trip history already readable by the caller and naming p_user, so a
+  --    person who left keeps a name in the feed, proposals and ballots.
+  if exists (
+    select 1
+    from public.activity a
+    join public.trip_members m on m.trip_id = a.trip_id
+    where a.actor_id = p_user and m.user_id = v_me
+  ) then
+    return true;
+  end if;
+  if exists (
+    select 1
+    from public.suggestions s
+    join public.trip_members m on m.trip_id = s.trip_id
+    where m.user_id = v_me
+      and (
+        s.proposed_by = p_user
+        or exists (
+          select 1
+          from jsonb_array_elements(
+            case when jsonb_typeof(s.votes) = 'array' then s.votes else '[]'::jsonb end) v
+          where v ->> 'userId' = p_user::text)
+        or exists (
+          select 1
+          from jsonb_array_elements(
+            case when jsonb_typeof(s.comments) = 'array' then s.comments else '[]'::jsonb end) c
+          where c ->> 'authorId' = p_user::text)
+      )
+  ) then
+    return true;
+  end if;
+  if exists (
+    select 1
+    from public.decisions d
+    join public.trip_members m on m.trip_id = d.trip_id
+    where m.user_id = v_me
+      and (
+        d.raised_by = p_user
+        or (jsonb_typeof(d.votes_by_user_id) = 'object' and d.votes_by_user_id ? p_user::text)
+        or exists (
+          select 1
+          from jsonb_array_elements(
+            case when jsonb_typeof(d.comments) = 'array' then d.comments else '[]'::jsonb end) c
+          where c ->> 'authorId' = p_user::text)
+      )
+  ) then
+    return true;
+  end if;
+  return false;
+end;
+$$;
+
+revoke all on function public.shares_trip_with(uuid) from public, anon;
+grant execute on function public.shares_trip_with(uuid) to authenticated;
+
+-- Two permissive policies, one per audience: anon sees creator cards only
+-- (a creator card is the public /c/<handle> page); a signed-in caller also
+-- sees its own card and cards of people on its trips. The RESTRICTIVE
+-- `deny disabled` policy below still takes access away from a disabled caller.
 drop policy if exists "profile_cards read" on public.profile_cards;
-create policy "profile_cards read" on public.profile_cards
-  for select using (true);
+drop policy if exists "profile_cards anon read" on public.profile_cards;
+drop policy if exists "profile_cards authenticated read" on public.profile_cards;
+create policy "profile_cards anon read" on public.profile_cards
+  for select to anon using (is_creator);
+create policy "profile_cards authenticated read" on public.profile_cards
+  for select to authenticated using (
+    id = auth.uid()
+    or is_creator
+    or public.shares_trip_with(id)
+  );
 
 -- The RESTRICTIVE denial, which is the one that takes access AWAY. Scoped to
 -- `authenticated` on purpose: `anon` has no session and no disabled account, and
@@ -5486,3 +5623,108 @@ $$;
 
 revoke all on function public.set_creator_handle(text) from public, anon;
 grant execute on function public.set_creator_handle(text) to authenticated;
+
+-- #1145: record which privacy policy a user accepted, and when.
+--
+-- The version is the policy's "Last updated" date. It has one source:
+-- PRIVACY_POLICY_VERSION in src/lib/privacyContent.ts. Email signup sends it as
+-- auth metadata, so the new-user trigger copies it with the server time. Google
+-- sign-in cannot carry metadata, so the app records it after sign-in through
+-- record_privacy_consent(). The guard trigger refuses a direct write of the two
+-- columns, so a user cannot claim a consent time of their own choosing.
+--
+-- Safe to re-run (idempotent DDL, guarded triggers and function replaces).
+-- Also mirrored into supabase/schema.sql for fresh bootstrap parity.
+
+-- ---------- 1. The two columns ----------
+
+alter table public.profiles add column if not exists privacy_policy_version text;
+alter table public.profiles add column if not exists privacy_consented_at timestamptz;
+
+-- ---------- 2. The signup trigger records the metadata version ----------
+
+-- The latest definition (supabase/schema.sql) with the two consent columns only.
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare v text := new.raw_user_meta_data ->> 'privacy_policy_version';
+begin
+  insert into public.profiles (id, email, name, avatar_url, home_city, languages, travel_styles, privacy_policy_version, privacy_consented_at)
+  values (
+    new.id,
+    coalesce(new.email, ''),
+    coalesce(new.raw_user_meta_data ->> 'name', split_part(coalesce(new.email, ''), '@', 1), 'Traveller'),
+    new.raw_user_meta_data ->> 'avatar_url',
+    new.raw_user_meta_data ->> 'home_city',
+    coalesce(new.raw_user_meta_data -> 'languages', '["en"]'::jsonb),
+    coalesce(new.raw_user_meta_data -> 'travel_styles', '["balanced"]'::jsonb),
+    case when v ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then v end,
+    case when v ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then now() end
+  )
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+
+-- A trigger function is not API surface (20261201_trigger_fn_grant_lockdown.sql).
+revoke all on function public.handle_new_user() from public, anon, authenticated;
+
+-- ---------- 3. Guard: only the RPC below may write the two columns ----------
+
+create or replace function public.guard_profile_privacy_consent()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if (new.privacy_policy_version is distinct from old.privacy_policy_version
+      or new.privacy_consented_at is distinct from old.privacy_consented_at)
+     and coalesce(current_setting('yatraflow.privacy_consent_write', true), '') <> 'on' then
+    raise exception 'privacy consent is recorded by record_privacy_consent'
+      using errcode = 'insufficient_privilege';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.guard_profile_privacy_consent() from public, anon, authenticated;
+
+drop trigger if exists profiles_privacy_consent_guard on public.profiles;
+create trigger profiles_privacy_consent_guard
+  before update of privacy_policy_version, privacy_consented_at on public.profiles
+  for each row execute function public.guard_profile_privacy_consent();
+
+-- ---------- 4. The one write path: the server stamps the time ----------
+
+create or replace function public.record_privacy_consent(p_version text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'sign in first' using errcode = 'insufficient_privilege';
+  end if;
+  if coalesce(public.is_disabled(), false) then
+    raise exception 'account disabled' using errcode = 'insufficient_privilege';
+  end if;
+  if p_version is null or p_version !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then
+    raise exception 'invalid privacy policy version' using errcode = '22023';
+  end if;
+  perform set_config('yatraflow.privacy_consent_write', 'on', true);
+  -- Only a brand-new account (created in the last 15 minutes) gets a record, once. Existing users stay null.
+  update public.profiles
+     set privacy_policy_version = p_version,
+         privacy_consented_at = now()
+   where id = auth.uid()
+     and privacy_policy_version is null
+     and exists (select 1 from auth.users u where u.id = auth.uid() and u.created_at >= now() - interval '15 minutes');
+  perform set_config('yatraflow.privacy_consent_write', 'off', true);
+end;
+$$;
+revoke all on function public.record_privacy_consent(text) from public, anon;
+grant execute on function public.record_privacy_consent(text) to authenticated;

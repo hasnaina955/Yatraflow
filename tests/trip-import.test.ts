@@ -598,7 +598,8 @@ describe('parseTripImport — every shelf file the repo ships', () => {
 
   for (const f of files) {
     it(`imports ${f} with nothing to repair and nothing to warn about`, () => {
-      const r = parseTripImport(readFileSync(join(SHELF, f), 'utf8'))
+      const raw = readFileSync(join(SHELF, f), 'utf8')
+      const r = parseTripImport(raw)
       // A shelf file is authored against the CURRENT contract: if the importer
       // has to fix it, the file (or the contract) is wrong — that is the gate
       // that would have caught the 2026-09-18 stacked-pin batch.
@@ -606,13 +607,15 @@ describe('parseTripImport — every shelf file the repo ships', () => {
       expect(r.version).toBe(ITINERARY_FORMAT_VERSION)
       expect(r.trip.days.length).toBeGreaterThan(0)
       expect(r.trip.name).toBeTruthy()
-      // The shelf's publish blocks predate the CTA publish rule: each is
-      // priced with free days named but no subscriberCta. The one rule set
-      // refuses the block on import and names why; the writer would refuse
-      // the same row. The fixture files live in docs/; when they gain a
-      // subscriberCta, flip these pins back to publication-intact ones.
-      expect(r.publication).toBeUndefined()
-      expect(r.publicationRefused).toMatch(/call-to-action/)
+      // Every shelf publish block now satisfies the one rule set: a priced
+      // row carries a subscriberCta, and a fully free block (no
+      // premiumPriceInr) has no paid day, so the CTA rule does not apply.
+      // Both kinds import intact, and neither is refused.
+      const pub = (JSON.parse(raw) as { publication?: { premiumPriceInr?: number; subscriberCta?: string } }).publication
+      expect(pub).toBeDefined()
+      expect(r.publicationRefused).toBeUndefined()
+      expect(r.publication).toEqual(pub)
+      if (pub?.premiumPriceInr !== undefined) expect(r.publication?.subscriberCta).toBeTruthy()
     })
 
     it(`keeps ${f}'s stop order 1-based and contiguous`, () => {

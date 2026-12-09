@@ -50,6 +50,8 @@ import { checkNewOptionLabel, normalizeOptionLabel } from '../lib/decisionOption
 import { normalizeInterests, myCrewPreference, upsertCrewPreference, removeCrewPreference, replaceTripPreferences } from '../lib/crewPreferences'
 import { crewPreferenceRowToEntry, submitCrewPreferences } from './crewPreferenceWire'
 import { MISSING_BACKEND_MESSAGE, describeAuthFailure } from '../lib/authErrors'
+import { PRIVACY_POLICY_VERSION } from '../lib/privacyContent'
+import { needsPrivacyConsent } from '../lib/privacyConsent'
 import { isNative, openAuthBrowser, closeAuthBrowser } from '../lib/native'
 import {
   NATIVE_OAUTH_REDIRECT_URL, browserOAuthStorage, consumeOAuthNext, parseOAuthCallbackUrl,
@@ -74,6 +76,7 @@ import { normalizeCreatorHandle, validateCreatorHandleInput } from '../lib/creat
 import { isValidStoredSlug, slugifyGuideTitle } from '../lib/guideAddress'
 import { publicationFacts, validPlanningNotes } from '../lib/creatorFacts'
 import { PUBLISH_OPTIONAL_COLUMNS, publishColumnPatch, type PublishColumnPatch } from '../lib/publishColumns'
+import { publishedItineraryRow } from '../lib/publishedItineraryRow'
 import type { Database } from '../types/database.generated'
 import {
   correlateSession, nextIncarnation, nextOperationId, sameSession,
@@ -83,6 +86,7 @@ import {
   beginLedger, settleLedger, applyLedger, ledgerHasPending, type FieldLedger,
 } from './fieldIntents'
 import { CLAIM_TOKEN_KEY } from '../lib/claimToken'
+import { missingCardIds } from '../lib/profileCardIds'
 
 export { reviewedSocialLinks } from '../lib/publicProfile'
 import type { RealtimeChannel, RealtimePostgresChangesPayload, SupabaseClient } from '@supabase/supabase-js'
@@ -500,6 +504,8 @@ interface ProfileRow {
   /** present only after the masteradmin migration (see 20260909_masteradmin.sql) */
   is_disabled?: boolean;
   featured_pub_id?: string | null; planning_notes?: unknown;
+  /** present only after 20261209b_profile_privacy_consent.sql (#1145) */
+  privacy_policy_version?: string | null; privacy_consented_at?: string | null;
 }
 
 /** A row of `public.profile_cards` — what the public RPC returns. Snake_case,
@@ -592,6 +598,25 @@ async function readSelfProfile(ticket: ReadTicket): Promise<PrivateReadOutcome> 
     if (!sameSession(ticket.owner, sessionOwner)) return { status: 'failed', reason: 'session changed' }
     if (error) return { status: 'failed', reason: error.message ?? 'read failed' }
     if (!data) return { status: 'absent' }
+    // #1145: email signup records the accepted policy in the signup trigger.
+    // Google sign-in cannot carry metadata, so the first profile read after it
+    // records the same version once. The RPC stamps the server time and writes
+    // only for an account created in the last 15 minutes with no stored version;
+    // for every other account it does nothing. A failure here must not turn
+    // the profile read into a failure: the app still works, and the next
+    // hydrate retries.
+    if (needsPrivacyConsent((data as ProfileRow).privacy_policy_version)) {
+      try {
+        const { error: consentError } = await pinBearer(
+          supabase.rpc('record_privacy_consent', { p_version: PRIVACY_POLICY_VERSION }),
+          credentials.bearer,
+        )
+        if (consentError) console.error('[yatraflow] privacy consent write failed', consentError)
+      } catch (e) {
+        console.error('[yatraflow] privacy consent write rejected', e)
+      }
+      if (!sameSession(ticket.owner, sessionOwner)) return { status: 'failed', reason: 'session changed' }
+    }
     return { status: 'ok', value: rowToPrivateUser(data) }
   } catch (e) {
     return { status: 'failed', reason: e instanceof Error ? e.message : 'read failed' }
@@ -639,6 +664,26 @@ async function readPublicUsers(): Promise<{ users: PublicUser[]; failed: boolean
     return { users: rows.map(rowToPublicUser), failed: false }
   } catch {
     return { users: [], failed: true }
+  }
+}
+
+/** Fetch the public cards of members the cache does not have yet.
+ *  A failed read stays quiet: the name falls back to "Traveller" until a later event. */
+async function fetchMissingProfileCards(memberIds: readonly string[]): Promise<void> {
+  const knownIds = new Set(cache.users.map(u => u.id))
+  const missing = missingCardIds(memberIds, knownIds)
+  if (!missing.length) return
+  const scope = identityScope()
+  if (!scope) return
+  try {
+    const { data, error } = await supabase.rpc('get_public_profile_cards', { p_ids: missing })
+    if (!isCurrentIdentity(scope)) return
+    if (error) { console.warn('[yatraflow] profile card refetch failed', error); return }
+    for (const row of (Array.isArray(data) ? data : []) as Record<string, unknown>[]) {
+      feedSynthetic('profile_cards', 'INSERT', row)
+    }
+  } catch (e) {
+    console.warn('[yatraflow] profile card refetch failed', e)
   }
 }
 
@@ -802,7 +847,9 @@ export async function signup(name: string, email: string, password: string, emai
   try {
     const { data, error } = await supabase.auth.signUp({
       email: cleanEmail, password,
-      options: { data: { name: name.trim() }, ...(emailRedirectTo ? { emailRedirectTo } : {}) },
+      // #1145: the signup trigger copies this version and the server time into
+      // the new profile row. The privacy page prints the same version.
+      options: { data: { name: name.trim(), privacy_policy_version: PRIVACY_POLICY_VERSION }, ...(emailRedirectTo ? { emailRedirectTo } : {}) },
     })
     if (error) return { ok: false, error: describeAuthFailure(error, { configured: true }) }
     // Supabase may need email confirmation. The account exists, but there is no session yet.
@@ -8297,16 +8344,9 @@ export async function publishItinerary(pub: Omit<PublishedItinerary, 'id' | 'pub
   const columnPatch: PublishColumnPatch = publishColumnPatch(await publishedOptionalColumns(), {
     plannedKm: p.plannedKm, bestMonths: p.bestMonths, reviewedScope: p.reviewedScope, stateCodes: p.stateCodes,
   })
-  const { error } = await supabase.from('published_itineraries').upsert({
-    id: p.id, trip_id: p.tripId, creator_id: p.creatorId, title: p.title, tagline: p.tagline,
-    cover_image_url: p.coverImageUrl, route_summary: p.routeSummary, duration_days: p.durationDays,
-    estimated_budget_per_person_inr: p.estimatedBudgetPerPersonInr, travel_style: p.travelStyle,
-    best_season: p.bestSeason, travel_tips: p.travelTips, warnings_and_assumptions: p.warningsAndAssumptions,
-    free_day_indexes: p.freeDayIndexes, premium_price_inr: p.premiumPriceInr || null, subscriber_cta: p.subscriberCta,
-    ...(hasRefreshedCol ? { refreshed_at: p.refreshedAt } : {}),
-    ...(hasUnpublishedCol ? { unpublished_at: null } : {}),
-    ...columnPatch,
-  } satisfies Database['public']['Tables']['published_itineraries']['Insert'])
+  const { error } = await supabase.from('published_itineraries').upsert(
+    publishedItineraryRow(p, { hasRefreshedCol, hasUnpublishedCol, columnPatch }),
+  )
   if (error) {
     console.error('[yatraflow] publish persist failed', error)
     const idx = cache.published.findIndex(x => x.id === p.id)
@@ -9358,6 +9398,11 @@ function applyRealtimeEvent(table: string, payload: RealtimePostgresChangesPaylo
             joinedAt: Number(row?.joined_at ?? oldRow?.joined_at ?? Date.now()),
           })
         }, { touch: false })
+        // #1199 — a cached trip gained a member. Ask for the card now, so the name
+        // shows without a reload. An uncached trip gets its cards from
+        // fetchTripIntoCache. This line runs after the join guards above, so the
+        // stale echo of a retired join never reaches it.
+        if (event === 'INSERT') void fetchMissingProfileCards([userId])
       }
       break
     }
@@ -9507,6 +9552,8 @@ async function fetchTripIntoCache(tripId: string, guard?: AttemptGuard): Promise
       accessEpoch,
       guard,
     })
+    // #1199 — the member rows are now cached; fill in any cards we lack.
+    if (isCurrentIdentity(scope)) void fetchMissingProfileCards((memRes.data ?? []).map(m => String(m.user_id)))
   })()
   tripFetches.set(key, fetch)
   try { await fetch } finally { if (tripFetches.get(key) === fetch) tripFetches.delete(key) }

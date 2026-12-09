@@ -118,6 +118,7 @@ describe('cover upload rules', () => {
 // are written with \n anchors so they cannot quietly stop matching on one OS.
 const readSrc = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 const STORE_SRC = readSrc('src/store/store.ts')
+const ROW_SRC = readSrc('src/lib/publishedItineraryRow.ts')
 const OUR_BUCKET_URL = 'https://project.supabase.co/storage/v1/object/public/covers/d507b604-1f89-46bd-b793-3d0bd67bbd2f/d2g9huw8g9dp.jpg'
 
 describe('telling the app\'s own suggestion from a deliberate choice', () => {
@@ -377,7 +378,9 @@ describe('publishing takes ownership of the suggestion it would otherwise link t
   it('publishes the fallback URL when the copy did not happen', () => {
     // The whole feature is an improvement, never a new failure mode: the upsert
     // must still receive a cover when `owned` is false.
-    expect(STORE_SRC).toMatch(/cover_image_url: p\.coverImageUrl/)
+    // The row literal lives in publishedItineraryRow (#1192); publish hands it over.
+    expect(STORE_SRC).toContain('publishedItineraryRow(p, ')
+    expect(ROW_SRC).toMatch(/cover_image_url: p\.coverImageUrl/)
     // The value is resolved to a local BEFORE the commit (#361), so the shape
     // is a ternary rather than a second `if`. What this pins is unchanged: when
     // the copy did NOT happen, `ownedUrl` is undefined and the upsert below still

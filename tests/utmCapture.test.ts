@@ -27,8 +27,8 @@ it('drops control characters in every queued text field', async () => {
   expect(sent).toEqual(['good'])
 })
 it('calculator rejects control tags and drops invalid queued text', async () => {
-  const source = readFileSync('calculators/client.mjs', 'utf8').replace(/\r\n/g, '\n')
-  const script = source.slice(source.indexOf('// Send tagged visits'), source.indexOf('const cfg ='))
+  const source = readFileSync('calculators/utm.mjs', 'utf8').replace(/\r\n/g, '\n')
+  const script = source.slice(source.indexOf('// Send tagged visits'))
   const values = new Map([['yf_pending_touch', JSON.stringify([touch('bad\u0000value'), { ...touch('bad-path'), p_landing_path: '/bad\u001fpath' }, { ...touch('bad-host'), p_referrer_host: 'bad\u007fhost' }])]])
   const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value) }, removeItem: (key: string) => values.delete(key) }
   let run: (() => Promise<void>) | undefined
@@ -56,8 +56,8 @@ it('drops malformed and rejected entries, keeps throttled entries and retries in
   expect(values.has('yf_pending_touch')).toBe(false)
 })
 it('sends calculator visits and saves failures in a bounded queue', async () => {
-  const source = readFileSync('calculators/client.mjs', 'utf8').replace(/\r\n/g, '\n')
-  const script = source.slice(source.indexOf('// Send tagged visits'), source.indexOf('const cfg ='))
+  const source = readFileSync('calculators/utm.mjs', 'utf8').replace(/\r\n/g, '\n')
+  const script = source.slice(source.indexOf('// Send tagged visits'))
   const values = new Map<string, string>()
   const localStorage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value) }, removeItem: (key: string) => values.delete(key) }
   let run: (() => Promise<void>) | undefined
@@ -92,8 +92,8 @@ it('restricts paths and marks only final claim statuses', () => {
   expect([...flags.keys()]).toEqual(['yf_first_touch_claimed:two'])
 })
 it('sends a calculator visit with public credentials and clears a successful pending visit', async () => {
-  const source = readFileSync('calculators/client.mjs', 'utf8').replace(/\r\n/g, '\n')
-  const script = source.slice(source.indexOf('// Send tagged visits'), source.indexOf('const cfg ='))
+  const source = readFileSync('calculators/utm.mjs', 'utf8').replace(/\r\n/g, '\n')
+  const script = source.slice(source.indexOf('// Send tagged visits'))
   const values = new Map<string, string>()
   const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value) }, removeItem: (key: string) => values.delete(key) }
   const requests: { url: string; options: { headers: Record<string, string> } }[] = []
@@ -104,8 +104,8 @@ it('sends a calculator visit with public credentials and clears a successful pen
   expect(values.has('yf_pending_touch')).toBe(false)
 })
 it('flushes calculator visits oldest first and stops on throttle', async () => {
-  const source = readFileSync('calculators/client.mjs', 'utf8').replace(/\r\n/g, '\n')
-  const script = source.slice(source.indexOf('// Send tagged visits'), source.indexOf('const cfg ='))
+  const source = readFileSync('calculators/utm.mjs', 'utf8').replace(/\r\n/g, '\n')
+  const script = source.slice(source.indexOf('// Send tagged visits'))
   const values = new Map([['yf_pending_touch', JSON.stringify([{}, touch('old'), touch('next')])]])
   const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value) }, removeItem: (key: string) => values.delete(key) }
   const sent: string[] = []
@@ -117,8 +117,8 @@ it('flushes calculator visits oldest first and stops on throttle', async () => {
   expect(JSON.parse(values.get('yf_pending_touch') ?? '[]').map((p: { p_source: string }) => p.p_source)).toEqual(['next', 'new'])
 })
 it('drops the oldest calculator visit when the queue is full', async () => {
-  const source = readFileSync('calculators/client.mjs', 'utf8').replace(/\r\n/g, '\n')
-  const script = source.slice(source.indexOf('// Send tagged visits'), source.indexOf('const cfg ='))
+  const source = readFileSync('calculators/utm.mjs', 'utf8').replace(/\r\n/g, '\n')
+  const script = source.slice(source.indexOf('// Send tagged visits'))
   const values = new Map([['yf_pending_touch', JSON.stringify(['a', 'b', 'c', 'd', 'e'].map(touch))]])
   const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value) }, removeItem: (key: string) => values.delete(key) }
   let run: (() => Promise<void>) | undefined

@@ -11,8 +11,8 @@ duplicate.
 
 | Role | Model and effort | Job |
 | --- | --- | --- |
-| Main thread | Opus, medium effort | Plan, write briefs, guide workers, check every report against git, report to the user. Do as little hands-on work as possible. |
-| Worker | Haiku 5.5, max or high effort | Do all the labour, including UI work, fixes and doc edits. Run a swarm in parallel. Use max for work that needs judgment (SQL, security, logic, honesty fixes, spec-matched UI). Use high for mechanical work (class moves, changelog, version bumps, sweeps, rebases). If you are not sure, use max. |
+| Main thread | Sonnet 5.5, high effort | Plan, write briefs, guide workers, check every report against git, report to the user. Do as little hands-on work as possible. |
+| Worker | Free models first (Hy4, DeepSeek, SubQ), then Haiku 5.5 | Do all the labour, including UI work, fixes and doc edits. Run a swarm in parallel. Use max effort for work that needs judgment (SQL, security, logic, honesty fixes, spec-matched UI). Use high for mechanical work. Use a paid model after two free failures. |
 | Reviewer | Sonnet, high effort | Review UI and complex work before it reaches the user. |
 | Advisor | Opus, high effort | Advise on hard decisions only. Spawn it as a subagent. Do not use it for labour. |
 

@@ -30,6 +30,7 @@ const codeOf = (s: string) => s
   .join('\n')
 
 const STORE = codeOf(src('../src/store/store.ts'))
+const ROW = codeOf(src('../src/lib/publishedItineraryRow.ts'))
 const SHARE = codeOf(src('../src/pages/trip/ShareTab.tsx'))
 const PICKER = codeOf(src('../src/components/CoverImagePicker.tsx'))
 const RULES = src('../src/lib/publishRules.ts')
@@ -338,8 +339,10 @@ describe('#361 — a published row never durably references a third-party cover'
   })
 
   it('keeps the bounded fallback — a failed copy still publishes', () => {
-    // The feature is an improvement, never a new failure mode.
-    expect(fn).toContain('cover_image_url: p.coverImageUrl')
+    // The feature is an improvement, never a new failure mode. The row literal
+    // lives in publishedItineraryRow (#1192); publish hands the row to it.
+    expect(fn).toContain('publishedItineraryRow(p, ')
+    expect(ROW).toContain('cover_image_url: p.coverImageUrl')
     expect(fn).toMatch(/const ownedUrl = owned\.owned && owned\.url \? owned\.url : undefined/)
   })
 })

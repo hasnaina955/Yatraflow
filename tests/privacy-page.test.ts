@@ -5,11 +5,12 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { pageMeta } from '../src/lib/pageTitle'
+import { PRIVACY_UPDATED } from '../src/lib/privacyContent'
 
 const read = (rel: string) => readFileSync(new URL('../' + rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 
 const app = read('src/App.tsx')
-const page = read('src/pages/PrivacyPage.tsx') + read('src/lib/privacyContent.ts')
+const page = read('src/pages/PrivacyPage.tsx') + read('src/lib/privacyContent.ts') + read('src/components/page/PolicyArticle.tsx')
 const auth = read('src/pages/Auth.tsx')
 
 describe('the /privacy route', () => {
@@ -24,7 +25,7 @@ describe('the /privacy route', () => {
   })
 
   it('paints at once as static copy, with no loader', () => {
-    expect(app).toContain("'updates', 'privacy'])")
+    expect(app).toContain("'updates', 'privacy', 'terms', 'refund', 'contact'])")
   })
 
   it('has its own title and a meta description', () => {
@@ -37,7 +38,7 @@ describe('the /privacy route', () => {
 describe('the policy text', () => {
   it('carries the contact address, the date and the Google limited-use line', () => {
     expect(page).toContain('privacy@yatraflow.in')
-    expect(page).toContain('Last updated: 7 December 2026')
+    expect(PRIVACY_UPDATED).toBe('Last updated: 9 December 2026')
     expect(page).toContain('Limited Use')
   })
 
@@ -65,8 +66,8 @@ describe('the policy text', () => {
   })
 
   it('opens the Google policy in a new tab without an opener', () => {
-    expect(page).toContain('target="_blank"')
-    expect(page).toContain('rel="noopener noreferrer"')
+    expect(page).toContain("'_blank'")
+    expect(page).toContain("'noopener noreferrer'")
   })
 
   it('keeps the wide table inside its own scrolling box', () => {

@@ -16,6 +16,62 @@ All notable changes to YatraFlow. Format loosely follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.97.0] - 2026-12-09
+
+### Added
+
+- **Old product events are now deleted every day.** The `yatraflow-prune-pub-events` job runs at 04:30 UTC and keeps 730 days of history.
+
+- **The legal pages Razorpay needs now exist.** `/terms`, `/refund` and `/contact` publish the terms of sale, the refund rule and the grievance contact. The footer links all three. One shared contact block keeps the address, phone and email identical across the pages.
+
+- **YatraFlow now records which privacy policy each new user accepted, and when.** The version is the privacy page's "Last updated" date. Email signup writes it to the new profile with the server time. A new Google account records it once. Existing accounts are not given a record. A user cannot set the time.
+
+- **A new golden itinerary: the Golden Triangle by road, Delhi, Agra and Jaipur.** It spends a night in Bharatpur for Keoladeo and the Abhaneri stepwell. Day 6 returns to Delhi on the NE-4 expressway.
+
+- **Trip owners can choose any cover artwork scene on the Share tab.** The Choose artwork button opens an inline grid with suggested fits first and all other scenes after them.
+
+- **Scene labels keep one numbered sequence per state.** Similar scenes such as "Goa 2" keep their number so each scene stays distinct.
+
+### Changed
+
+- **The verification guide now says that `tsc -b` and `verify:fast` skip `tests/`.** Run `npm run typecheck:tests` for any focused check that touches a test file. Merge PRs that edit `NO_PROBE_SURFACE` one at a time.
+
+- **The roles table in the contributor guide is corrected.** It now matches the current workflow.
+
+- **The Golden Triangle itinerary is now free to read in full.** Every day of the Delhi, Agra and Jaipur loop is open, and the file carries no premium price.
+
+- **Priced golden itineraries now say what their locked days hold.** Each priced example names the places on its paid days in the unlock call-to-action. A reader then knows what the price opens.
+
+- **The Goa golden itinerary is now a free four-day route from Mopa to Dabolim.** It bases two nights in North Goa and one in Palolem, with verified late-2026 hours, fees and drive times. Its tagline fits the 140-character share form and matches the live listing.
+
+- **The verification guide now says that `test:changed` misses source-text tests on `store.ts`.** Some tests slice a fixed window of that file. Run every test that reads `store.ts` when you edit it.
+
+- **Jaipur to Delhi drive times now follow the NE-4 expressway by Dausa.** The engine used the slower NH48 road before. A central Jaipur to central Delhi drive now plans at about 4 h 30 m.
+
+- **Only creators' profile cards are public now. Other users' names and photos show only to people on their trips.** The database read policy on profile_cards was true for every row and every role. Anonymous visitors now read creator cards only. A signed-in user reads their own card and creator cards. They also read cards of people who share a trip with them. This includes a person with a pending join request on their trip. It also includes a person who left the trip. That person stays named in the trip's activity, proposals, decisions, votes or comments. The public profile read function applies the same rule. (#781)
+
+### Fixed
+
+- **Funnel events older than 90 days are now deleted every day.** A daily cron job now calls the prune function that already existed.
+
+- **The schema mirror test now pins the newest migration, so a later migration can be appended to schema.sql.**
+
+- **Tagged links to the calculator hub are now recorded.** The /trip-cost-calculators/ page loads the shared UTM capture, and the calculators keep utm_* tags on address-bar updates.
+
+- **A trip that starts or ends at a gateway city in another state keeps its own artwork.** A Meghalaya trip that ended at Guwahati showed a plain road scene, because Guwahati is in Assam. One edge stop in another state no longer makes the trip cross-state. A real multi-state route still shows the road scene.
+
+- **Rann of Kutch trips show the White Rann artwork again.** The art manifest now maps Dhordo, Kutch and White Rann to the White Rann scene. It maps Bhuj, Dholavira and Mandvi to the Gujarat scene. Before, a Kutch trip whose stops did not name the Rann got a plain road scene.
+
+- **A new crew member now shows by name, not as "Traveller".** The app asks for the missing card when a member joins during a session. It adds the card to the cache without a reload.
+
+- **An empty call-to-action or best season now clears its saved value on the Share tab.** The publish upsert left an emptied field out of the row. Postgres kept the old value because the row never named the column.
+
+- **Trip submit events keep their details for rented motorcycles and calculator trips.** The database guard on product events did not know the rented-motorcycle mode, so it dropped the whole event detail. It also dropped the calculator name. Both lists now match the app.
+
+- **The privacy policy and FAQ now match what the app stores and deletes.** Product events, trash, campaign visits, live location, map processors and account deletion now say what the code does. The policy date is 9 December 2026.
+
+- **Support email now goes to support@yatraflow.in.** Feedback, password reset, DMCA and FAQ mail links use the new address.
+
 ## [0.96.0] - 2026-12-08
 
 ### Added

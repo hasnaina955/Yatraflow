@@ -96,6 +96,7 @@ child's exit code through. A source change that selects no test exits 1 — it
 never reports an empty green. The full gate still runs everything;
 `test:changed` only makes the focused run honest.
 After you merge a branch into an integration branch, run the full vitest suite. A focused run misses tests that scan all of `src/`.
+`test:changed` also misses tests that read one source file as text. Some of them slice a fixed window of `src/store/store.ts`, such as `STORE.slice(at, at + 2600)`. A few added lines can push the checked code out of the window. When you edit `store.ts`, run every test that reads it. List them with `git grep -l -E "store/store|STORE_SRC|store\.ts" -- tests` and pass the list to vitest. #1207 failed CI on two such tests.
 
 On a busy machine, set process-only `VITEST_MAX_WORKERS=1` before `npm run verify`.
 Vitest 4.1.12 resolves this value as `maxWorkers`.
@@ -656,6 +657,8 @@ the parser against real SQL shapes plus fixtures, a stub server replaying the
 bodies the live project returns, and a tripwire keeping the check GET-only), is
 what keeps the check honest as the directory grows.
 
+Two open PRs that each add a `NO_PROBE_SURFACE` entry conflict at the same place. A new migration sorts last. Every new entry goes at the same end of the object, so the position does not help. Merge such PRs one at a time. Merge `origin/test` into the next PR, keep both entries, and wait for its CI before you merge it. A conflict also stops CI from starting on the PR (see 3.1). A fixed PR can look untested until you clear the conflict.
+
 It earned its place on the first run: `20260914_trip_stay_budget.sql` had never
 been applied to production, so `trips.stay_style` was absent, the store's
 optional-column probe reported `stayStyle: false`, and the stay-budget dial
@@ -677,6 +680,7 @@ Use these two commands for fast feedback while you work. They do not replace the
 
 - `npm run verify:fast` runs `tsc -b` for `src/`. It then runs `vitest related --run` on the changed files. The changed files are the files that differ from the merge base with `origin/test`, plus uncommitted and untracked files. `npm run verify:fast -- --base <rev>` lists only the commits from `<rev>` to HEAD. The command prints what it runs and what it skips.
 - `npm run typecheck:tests` runs `tsc -p tsconfig.tests.json`. It type-checks `src/` and `tests/`. It is a step of `verify`, so a type error in a test file fails the gate.
+- `tsc -b` and `verify:fast` do not type-check `tests/`. A type error in a test file shows only in `npm run typecheck:tests` or in CI. Add `npm run typecheck:tests` to every focused local run and to every worker brief that touches a test file. #1204 failed CI on this.
 
 `npm run verify` stays the gate before a push. Run it before every push, even after `verify:fast` passes.
 

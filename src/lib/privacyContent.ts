@@ -15,8 +15,17 @@ export const PRIVACY_DESCRIPTION = 'How YatraFlow handles your personal data, wh
 
 /** The page h1. PageHeader renders it. */
 export const PRIVACY_HEADING = 'Privacy Policy'
+/** The policy's "Last updated" date, ISO form. This is also the version that a
+ *  signup records as accepted (#1145), so the page and the record cannot drift. */
+export const PRIVACY_POLICY_VERSION = '2026-12-09'
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const
+/** "9 December 2026" from the ISO version above. */
+function policyDateLabel(iso: string): string {
+  const [year, month, day] = iso.split('-').map(Number)
+  return `${day} ${MONTH_NAMES[month - 1]} ${year}`
+}
 /** The date line under the h1. */
-export const PRIVACY_UPDATED = 'Last updated: 7 December 2026'
+export const PRIVACY_UPDATED = `Last updated: ${policyDateLabel(PRIVACY_POLICY_VERSION)}`
 
 /** The policy body under the header, in reading order. */
 export const PRIVACY_POLICY: readonly PolicyBlock[] = [
@@ -60,10 +69,10 @@ export const PRIVACY_POLICY: readonly PolicyBlock[] = [
     '**Product events.** We record steps in the trip-creation flow to find where the app is hard to use. Each event stores the step name, a session ID, and your account ID and trip ID when you are signed in. The other details are only counts, fixed choices and yes/no values. Events never contain names, destinations, budgets or phone numbers.',
     '**Itinerary views.** We count views and sales of published itineraries, and the type of source that sent the visit. These records do not include who viewed. Creators see these totals for their own itineraries.',
     '**Website analytics.** We use Vercel Web Analytics to count page visits. Before we send a page address, we remove the private parts of snapshot and claim links.',
-    '**Campaign links.** Some of our links carry campaign tags (utm tags), for example the name of the site that shared the link. When you open such a link, we store the tags, the page path or its first part, and the name of the site that sent you. We link them to a random ID that we keep in your browser storage. We do not use cookies for this, and we do not store your IP address or device details. If you sign up, we link the first campaign tags to your account. We delete campaign visits over time when they are older than 90 days. The campaign tags that we link to your account stay.',
+    '**Campaign links.** Some of our links carry campaign tags (utm tags), for example the name of the site that shared the link. When you open such a link, we store the tags, the page path or its first part, and the name of the site that sent you. We link them to a random ID that we keep in your browser storage. We do not use cookies for this, and we do not store your IP address or device details. If you sign up, we link the first campaign tags to your account. From time to time, during later visits, we delete campaign visits that are older than 90 days. The campaign tags that we link to your account stay.',
   ] },
   { kind: 'h3', text: 'Your location' },
-  { kind: 'p', lines: ['If you tap "locate me", we ask for your device location one time. We use it to show where you are on the map or to fill a start point. We do not track your location in the background.'] },
+  { kind: 'p', lines: ['If you tap "locate me", we ask for your device location one time. We use it to show where you are on the map or to fill a start point. While the trip map is open, you can also turn on your live position. The map then follows your position until you close the map or turn it off. We never track your location in the background.'] },
   { kind: 'h2', text: 'Sign in with Google' },
   { kind: 'p', lines: ['"Continue with Google" is available on the website. The Android app uses email login.'] },
   { kind: 'p', lines: ['When you choose it, we ask Google only for basic sign-in access (openid, email and profile). Google shares your name, email address and profile picture with us through Supabase. We do not get your Google password. We do not get access to your Gmail, Drive, contacts or any other Google data.'] },
@@ -78,13 +87,16 @@ export const PRIVACY_POLICY: readonly PolicyBlock[] = [
     ['Razorpay', 'Payments in INR', 'Payment details you enter, the order amount and reference'],
     ['Google', 'Sign-in (if you choose it); places and routes (when enabled)', 'Sign-in: see above. Places and routes: the search text or map area and route points'],
     ['OpenStreetMap services (Nominatim, Overpass) and Photon (Komoot)', 'Place search and map data', 'The search text or map area'],
+    ['Overpass via maps.mail.ru', 'Map points of interest and opening hours', 'The map area searched, or the place name and coordinates; your IP address and the request'],
+    ['YouTube', 'Thumbnail images on creator pages', 'Your IP address and the request for the video thumbnail'],
+    ['Instagram', 'Embedded posts on creator pages', 'Your IP address and the request for the embedded post'],
     ['OSRM', 'Driving routes', 'Route points'],
     ['Open-Meteo', 'Weather and place lookup', 'Coordinates and dates, or the search text'],
     ['Mappls (MapmyIndia)', 'Places and opening hours in India', 'The place being looked up'],
     ['Wikipedia', 'Place descriptions', 'The place name'],
     ['OpenFreeMap and AWS (terrain tiles)', 'Map images', 'The map area on your screen'],
   ] },
-  { kind: 'p', lines: ['Your device calls the map and place services directly. They receive what you search for, the map area you look at, and normal network details such as your IP address. They do not receive your name, email or account.'] },
+  { kind: 'p', lines: ['Google place and route requests go through a YatraFlow server proxy. They do not go straight from your device. Google does not get your name, email or account. Your device calls the other map and place services directly. They receive what you search for, the map area you look at, and normal network details such as your IP address. They do not receive your name, email or account.'] },
   { kind: 'p', lines: ['Razorpay processes payments under its own privacy policy.'] },
   { kind: 'p', lines: ['If you connect your own AI provider in your profile, your device sends your questions and the trip details you ask about straight to that provider. They do not pass through YatraFlow\'s servers. Your key stays on your device. That provider\'s own privacy policy applies.'] },
   { kind: 'p', lines: ['We share data with authorities only when Indian law requires it.'] },
@@ -102,10 +114,10 @@ export const PRIVACY_POLICY: readonly PolicyBlock[] = [
   { kind: 'h2', text: 'How long we keep data' },
   { kind: 'ul', items: [
     '**Account data and trips:** while your account is open.',
-    '**Deleted trips:** in your trash for 30 days, so you can restore them. A daily job then deletes them permanently.',
+    '**Deleted trips:** in your trash for 30 days, so you can restore them. A daily job then deletes them permanently. If a deleted trip still has a publication, we keep it in the trash until the publication is removed.',
     '**Purchase records:** we keep order and payment records, even after you delete your account. The records hold the amount, currency, item reference, payment status and Razorpay IDs. Indian tax and accounting law, and Razorpay refund or dispute handling, are why we keep them. When you delete your account, we set `user_id` on each order to `NULL`. Razorpay also keeps its own record of each payment, as Indian law says.',
-    '**Product events:** we do not delete these automatically yet.',
-    '**When you delete your account:** there is no delete button in the app yet, so email privacy@yatraflow.in. We delete your profile, the trips you own, your trip memberships, your activity on trips and your creator page. A trip you own is deleted for all its members too. We keep your order records in unlinked form: they hold no `user_id`, email or name. The DPDP Act (s. 8(7)(a)) allows us to keep data when another law says we must. Tax, accounting, refund and dispute rules need these records. Copies that other people already saved, such as snapshot links, are outside our control.',
+    '**Product events:** a daily job deletes product events that are older than 90 days.',
+    '**When you delete your account:** there is no delete button in the app yet, so email privacy@yatraflow.in. We delete your profile, the trips you own, your trip memberships, your activity on trips and your creator page. A trip you own is deleted for all its members too. We keep your order records in unlinked form: they hold no `user_id`, email or name. We also keep a deletion record in our admin log. It holds your account email. Cover images that you already uploaded stay until we remove them by hand. Anonymous product and campaign records stay. They have no link to your account. If you sold a plan, we keep the plan listing record. Our order records need it. The DPDP Act (s. 8(7)(a)) allows us to keep data when another law says we must. Tax, accounting, refund and dispute rules need these records. Copies that other people already saved, such as snapshot links, are outside our control.',
   ] },
   { kind: 'h2', text: 'Your rights' },
   { kind: 'p', lines: ['Under the DPDP Act, you can:'] },

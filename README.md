@@ -99,6 +99,16 @@ _Recent release highlights, newest first. See [CHANGELOG.md](CHANGELOG.md) for t
 
 Pending notes live in [change fragments](changelog.d/README.md). The release owner assembles them into the public record.
 
+## The v0.97.0 release
+
+The repository is at v0.97.0. See the [release record](CHANGELOG.md) for its full scope.
+
+- **The Golden Triangle by road is a new golden itinerary, free to read in full.** The Delhi, Agra and Jaipur loop spends a night in Bharatpur for Keoladeo and the Abhaneri stepwell.
+- **Goa is now a free four-day route from Mopa to Dabolim.** It keeps two nights in North Goa and one in Palolem.
+- **Trip owners can choose any cover artwork scene on the Share tab.** The Choose artwork button opens an inline grid with suggested fits first.
+- **The legal pages Razorpay needs are live.** Terms, refund and contact sit in the footer, and signup records the accepted privacy policy.
+- **Only creator profile cards are public.** Other users' names and photos show only to people on their trips.
+
 ## The v0.96.0 release
 
 The repository is at v0.96.0. See the [release record](CHANGELOG.md) for its full scope.

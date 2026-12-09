@@ -148,6 +148,15 @@ export function deriveProbes(sql) {
  *  errors at call time) or covered by another live suite. A silent failure to
  *  apply is the one thing this check refuses to wave through. */
 export const NO_PROBE_SURFACE = {
+  '20261209d_funnel_guard_modes.sql': {
+    reason: 'Redefines the `guard_create_funnel_event` trigger function. It exists before and after, so presence answers nothing. Covered by tests/funnel-guard-trigger.test.ts, which runs the function on PGlite for every TRANSPORT_MODES and CALC_PREFILL_SLUGS value.',
+  },
+  '20261209_schedule_prune_create_funnel_events.sql': {
+    reason: 'Schedules the daily 90-day prune of `create_funnel_events` with pg_cron (job `yatraflow-prune-create-funnel-events`, 04:45 UTC). It creates no table, column or bucket, and a cron job sits in the `cron` schema, which the GET-only probe never reads. It does nothing where pg_cron is not enabled. The job calls `prune_create_funnel_events`, which tests/createEvents.test.ts pins for its grant and clamp; no test pins the schedule itself.',
+  },
+  '20261209c_profile_cards_visibility.sql': {
+    reason: 'Policies, the `shares_trip_with` helper, the `get_public_profile_cards` body and an index. None has a read-only probe: the table exists before and after. Applied live on 9 Dec 2026 with an md5 check and recorded on #781. Covered by tests/profile-cards-visibility.test.ts, which runs the migration twice on PGlite.',
+  },
   '20261207_google_maps_free_tier.sql': {
     reason: 'Changes quota rows, function and grants with no read-only API probe. Missing cap rows deny Maps calls. Covered by tests/google-maps-budget-migration.test.ts.',
   },
@@ -432,6 +441,9 @@ export const NO_PROBE_SURFACE = {
     // The file also adds `published_itineraries_price_not_zero`. A read-only
     // probe cannot see a CHECK constraint either; the harness proves it.
     reason: 'redefines `get_public_trip` and `get_invite_trip` — the functions exist before and after, so presence answers nothing; absence is silent (locked place data stays in the response); executed on PGlite by tests/public-trip-paywall-db.test.ts through supabase/tests/public_trip_paywall.test.sql',
+  },
+  '20261209e_schedule_prune_pub_events.sql': {
+    reason: 'Schedules the daily 730-day prune of `pub_events` with pg_cron (job `yatraflow-prune-pub-events`, 04:30 UTC). It creates no table, column or bucket, and a cron job sits in the `cron` schema, which the GET-only probe never reads. It does nothing where pg_cron is not enabled. The job calls `prune_pub_events`, which tests/prune-pub-events-lockdown.test.ts pins for its grant; the schedule is pinned by tests/prune-pub-events-schedule.test.ts.',
   },
 }
 

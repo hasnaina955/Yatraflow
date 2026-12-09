@@ -1,13 +1,17 @@
-import { useRef, useState } from 'react'
-import type { ChangeEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { ChangeEvent, KeyboardEvent } from 'react'
 import type { Trip } from '../data/types'
 import { currentUser, updateTrip } from '../store/store'
 import { fetchFirstAvailableThumb, pickTripQueryCandidates, sizedCoverUrl } from '../lib/tripThumb'
 import { COVER_TYPES, coverFileError, uploadCover } from '../lib/coverUpload'
-import { coverPlanFor } from '../lib/regionArt'
-import { artIdFromCoverUrl } from '../lib/artCover'
+import { artEntryFor, avifWidthsFor, coverPlanFor } from '../lib/regionArt'
+import { artCoverOrigin, artCoverUrl, artIdFromCoverUrl } from '../lib/artCover'
+import { artUrl, srcsetFor } from '../lib/artUrls'
+import { artworkChoices, type ArtworkChoice } from '../lib/artworkChoices'
+import { motionExitTiming, prefersReducedMotion } from '../lib/motion'
 import { regionFor } from '../lib/tripsPage'
 import { CoverMedia } from './CoverMedia'
+import { toast } from './ui'
 import { isCommitEnter } from '../lib/imeEnter'
 
 /**
@@ -62,6 +66,87 @@ function isBucketMissing(message: string | undefined): boolean {
  * same class of disagreement in the other direction.
  */
 const COVER_URL_PATTERN = /^https:\/\/\S+$/
+const ARTWORK_THUMB_SIZES = '(min-width: 720px) 176px, 44vw'
+
+/** Keeps the inline artwork panel mounted long enough for its close transition,
+ *  and runs a synchronous layout read before opening so the CSS grid transition
+ *  always starts from 0fr. Unmounts immediately under reduced motion. */
+function usePanelPresence(open: boolean): { mounted: boolean; expanded: boolean } {
+  const [mounted, setMounted] = useState(open)
+  const [expanded, setExpanded] = useState(open)
+  const [seenOpen, setSeenOpen] = useState(open)
+
+  if (open !== seenOpen) {
+    setSeenOpen(open)
+    if (open) {
+      setMounted(true)
+      if (prefersReducedMotion()) setExpanded(true)
+    } else {
+      setExpanded(false)
+      if (prefersReducedMotion()) setMounted(false)
+    }
+  }
+
+  useLayoutEffect(() => {
+    if (!open || !mounted || expanded) return
+    void document.documentElement.offsetHeight
+    const raf = window.requestAnimationFrame(() => { setExpanded(true) })
+    return () => window.cancelAnimationFrame(raf)
+  }, [open, mounted, expanded])
+
+  useEffect(() => {
+    if (open || !mounted) return
+    const delay = prefersReducedMotion() ? 0 : motionExitTiming('--motion-med').duration
+    const timer = window.setTimeout(() => { setMounted(false) }, delay)
+    return () => window.clearTimeout(timer)
+  }, [open, mounted])
+
+  return { mounted, expanded }
+}
+
+function ArtworkTileThumb({ id }: { id: string }) {
+  const entry = artEntryFor(id)
+  const widths = avifWidthsFor(id)
+  const avif = entry ? srcsetFor(id, widths, 'avif') : ''
+  const webp = entry ? artUrl(id, entry.webp, 'webp') : undefined
+  const largest = widths[widths.length - 1]
+  const src = webp ?? (largest ? artUrl(id, largest, 'avif') : undefined)
+  if (!src) return <span className="cover-art-thumb-fallback" aria-hidden="true" />
+  return (
+    <picture className="cover-art-thumb">
+      {avif && <source type="image/avif" srcSet={avif} sizes={ARTWORK_THUMB_SIZES} />}
+      {webp && <source type="image/webp" srcSet={`${webp} ${entry!.webp}w`} sizes={ARTWORK_THUMB_SIZES} />}
+      <img
+        src={src}
+        alt=""
+        aria-hidden="true"
+        loading="lazy"
+        decoding="async"
+        className="cover-art-thumb-img"
+      />
+    </picture>
+  )
+}
+
+function ArtworkTile({ choice, onSelect }: {
+  choice: ArtworkChoice
+  onSelect: (choice: ArtworkChoice) => void
+}) {
+  return (
+    <button
+      type="button"
+      className="cover-art-tile"
+      aria-pressed={choice.selected}
+      onClick={() => onSelect(choice)}
+    >
+      <ArtworkTileThumb id={choice.id} />
+      <span className="cover-art-meta">
+        <span className="cover-art-label">{choice.label}</span>
+        {choice.suggested && <span className="cover-art-badge">Suggested</span>}
+      </span>
+    </button>
+  )
+}
 
 /** Why a pasted cover URL cannot be used, in the creator's words. null = fine. */
 export function coverUrlError(raw: string | null | undefined): string | null {
@@ -93,12 +178,20 @@ export function CoverImagePicker({ trip, editable, error: externalError, default
   const [busy, setBusy] = useState<'auto' | 'upload' | null>(null)
   const [custom, setCustom] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [panelOpen, setPanelOpen] = useState(false)
+  const { mounted: panelMounted, expanded: panelExpanded } = usePanelPresence(panelOpen)
+  const baseId = useId()
+  const panelId = `${baseId}-art-panel`
+  const fitsHeadingId = `${baseId}-art-fits`
+  const allHeadingId = `${baseId}-art-all`
   // #389 — the picker's own message wins over the host form's, because it is
   // the more specific one ("no suggested photo found" is actionable where
   // "add a cover photo" is not), and the control's aria wiring points at
   // whichever is actually shown. One node, never two stacked error lines.
   const showError = error ?? externalError ?? null
   const fileRef = useRef<HTMLInputElement>(null)
+  const chooseBtnRef = useRef<HTMLButtonElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
   // Try the headline destination first, then earlier stops / start city, so
   // a single "no photo on Wikipedia" page doesn't make the cover picker look
   // empty when a perfectly good image exists for the next stop.
@@ -107,6 +200,20 @@ export function CoverImagePicker({ trip, editable, error: externalError, default
   // do not: a cleared cover already shows the generated scene there.
   const storedArtId = artIdFromCoverUrl(trip.coverImageUrl)
   const usingArtwork = Boolean(storedArtId) || (!trip.coverImageUrl && Boolean(defaultArt))
+  const defaultArtId = defaultArt?.id ?? null
+  const artworkGroups = useMemo(
+    () => artworkChoices(
+      {
+        id: trip.id,
+        coverImageUrl: trip.coverImageUrl,
+        coverEmoji: trip.coverEmoji,
+        destinations: trip.destinations,
+        startLocation: trip.startLocation,
+      },
+      defaultArtId,
+    ),
+    [trip.id, trip.coverImageUrl, trip.coverEmoji, trip.destinations, trip.startLocation, defaultArtId],
+  )
   const previewCover = trip.coverImageUrl
     ? sizedCoverUrl(trip.coverImageUrl)
     : (defaultArt?.url ?? '')
@@ -192,8 +299,30 @@ export function CoverImagePicker({ trip, editable, error: externalError, default
     } finally { setBusy(null) }
   }
 
+  function closeArtworkPanel(returnFocus: boolean) {
+    if (returnFocus || panelRef.current?.contains(document.activeElement)) {
+      chooseBtnRef.current?.focus()
+    }
+    setPanelOpen(false)
+  }
+
+  function onSelectArtwork(choice: ArtworkChoice) {
+    const url = artCoverUrl(choice.id, artCoverOrigin())
+    if (!url) return
+    setCover(url)
+    closeArtworkPanel(true)
+    toast(`Cover set to ${choice.label}`)
+  }
+
+  function onPickerKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    if (!panelOpen || e.key !== 'Escape') return
+    e.preventDefault()
+    e.stopPropagation()
+    closeArtworkPanel(true)
+  }
+
   return (
-    <div className="cover-picker">
+    <div className="cover-picker" onKeyDown={onPickerKeyDown}>
       <div className="cover-picker-preview">
         <CoverMedia
           plan={previewPlan}
@@ -204,40 +333,89 @@ export function CoverImagePicker({ trip, editable, error: externalError, default
         />
       </div>
       {editable && (
-        <div className="cover-picker-controls">
-          <button type="button" className="btn btn-outline btn-sm" disabled={busy !== null} onClick={onAuto}>
-            {busy === 'auto' ? 'Finding photo…' : trip.coverImageUrl ? 'Refresh destination photo' : 'Use destination photo'}
-          </button>
-          <button type="button" className="btn btn-outline btn-sm" disabled={busy !== null} onClick={() => fileRef.current?.click()}>
-            {busy === 'upload' ? 'Uploading…' : 'Upload image'}
-          </button>
-          <input
-            ref={fileRef} type="file" accept={COVER_TYPES.join(',')} className="sr-only"
-            onChange={onPick} tabIndex={-1} aria-hidden="true"
-          />
-          <div className="cover-picker-custom">
+        <>
+          <div className="cover-picker-controls">
+            <button type="button" className="btn btn-outline btn-sm" disabled={busy !== null} onClick={onAuto}>
+              {busy === 'auto' ? 'Finding photo…' : trip.coverImageUrl ? 'Refresh destination photo' : 'Use destination photo'}
+            </button>
+            <button type="button" className="btn btn-outline btn-sm" disabled={busy !== null} onClick={() => fileRef.current?.click()}>
+              {busy === 'upload' ? 'Uploading…' : 'Upload image'}
+            </button>
             <input
-              className="input" placeholder="Paste an image URL…" value={custom}
-              aria-label="Custom cover image URL"
-              aria-invalid={showError ? true : undefined}
-              aria-describedby={showError ? 'cover-picker-error' : undefined}
-              onChange={e => { setCustom(e.target.value); if (error) setError(null) }}
-              onKeyDown={e => { if (isCommitEnter(e)) { e.preventDefault(); onCustom() } }}
+              ref={fileRef} type="file" accept={COVER_TYPES.join(',')} className="sr-only"
+              onChange={onPick} tabIndex={-1} aria-hidden="true"
             />
-            <button type="button" className="btn btn-outline btn-sm" onClick={onCustom}>Set</button>
+            <div className="cover-picker-custom">
+              <input
+                className="input" placeholder="Paste an image URL…" value={custom}
+                aria-label="Custom cover image URL"
+                aria-invalid={showError ? true : undefined}
+                aria-describedby={showError ? 'cover-picker-error' : undefined}
+                onChange={e => { setCustom(e.target.value); if (error) setError(null) }}
+                onKeyDown={e => { if (isCommitEnter(e)) { e.preventDefault(); onCustom() } }}
+              />
+              <button type="button" className="btn btn-outline btn-sm" onClick={onCustom}>Set</button>
+            </div>
+            {/* Field-tied, so polite — FormErrorSummary (when the host form mounts
+                one) owns the assertive beat. #389: the host form's own cover
+                message and this component's messages share ONE node, so the
+                control's `aria-describedby` points at something real and the two
+                cannot stack into a wall of red. The picker's own message wins when
+                both are present — it is the more specific one. */}
+            {showError && <p id="cover-picker-error" className="err-text" role="status" aria-live="polite">{error}</p>}
+            {(defaultArt || trip.coverImageUrl) && (
+              <button type="button" className="btn btn-ghost btn-sm" aria-pressed={usingArtwork}
+                onClick={() => setCover(defaultArt ? defaultArt.url : undefined)}>Use artwork</button>
+            )}
+            <button
+              ref={chooseBtnRef}
+              type="button"
+              className="btn btn-outline btn-sm cover-art-choose"
+              aria-expanded={panelOpen}
+              aria-controls={panelMounted ? panelId : undefined}
+              onClick={() => {
+                if (panelOpen) closeArtworkPanel(false)
+                else setPanelOpen(true)
+              }}
+            >
+              Choose artwork
+            </button>
           </div>
-          {/* Field-tied, so polite — FormErrorSummary (when the host form mounts
-              one) owns the assertive beat. #389: the host form's own cover
-              message and this component's messages share ONE node, so the
-              control's `aria-describedby` points at something real and the two
-              cannot stack into a wall of red. The picker's own message wins when
-              both are present — it is the more specific one. */}
-          {showError && <p id="cover-picker-error" className="err-text" role="status" aria-live="polite">{error}</p>}
-          {(defaultArt || trip.coverImageUrl) && (
-            <button type="button" className="btn btn-ghost btn-sm" aria-pressed={usingArtwork}
-              onClick={() => setCover(defaultArt ? defaultArt.url : undefined)}>Use artwork</button>
+          {panelMounted && (
+            <div
+              id={panelId}
+              ref={panelRef}
+              className={`cover-art-panel${panelExpanded ? ' is-open' : ''}`}
+              aria-hidden={!panelExpanded}
+              inert={!panelExpanded ? true : undefined}
+            >
+              <div className="cover-art-panel-inner">
+                <div className="cover-art-scroll">
+                  {artworkGroups.fits.length > 0 && (
+                    <section className="cover-art-group" aria-labelledby={fitsHeadingId}>
+                      <h4 id={fitsHeadingId} className="cover-art-group-title">Fits this trip</h4>
+                      <div className="cover-art-grid" role="group" aria-labelledby={fitsHeadingId}>
+                        {artworkGroups.fits.map(choice => (
+                          <ArtworkTile key={choice.id} choice={choice} onSelect={onSelectArtwork} />
+                        ))}
+                      </div>
+                    </section>
+                  )}
+                  {artworkGroups.all.length > 0 && (
+                    <section className="cover-art-group" aria-labelledby={allHeadingId}>
+                      <h4 id={allHeadingId} className="cover-art-group-title">All artwork</h4>
+                      <div className="cover-art-grid" role="group" aria-labelledby={allHeadingId}>
+                        {artworkGroups.all.map(choice => (
+                          <ArtworkTile key={choice.id} choice={choice} onSelect={onSelectArtwork} />
+                        ))}
+                      </div>
+                    </section>
+                  )}
+                </div>
+              </div>
+            </div>
           )}
-        </div>
+        </>
       )}
     </div>
   )

@@ -123,7 +123,7 @@ export const FAQ_SECTIONS: readonly FaqSection[] = [
     entries: [
       {
         question: 'What do you store?',
-        answer: 'Your account email and profile, your trips and expenses, the plans you buy, and anonymous product and campaign counts. The privacy page lists what we store in full.',
+        answer: 'Your account email and profile, your trips and expenses, the plans you publish or buy, and anonymous product and campaign counts. The privacy page lists what we store in full.',
       },
       {
         question: 'Do you sell data or show ads?',

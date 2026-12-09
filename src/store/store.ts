@@ -9297,9 +9297,6 @@ function applyRealtimeEvent(table: string, payload: RealtimePostgresChangesPaylo
       if (!tripId) return
       const userId: string = row?.user_id ?? oldRow?.user_id
       if (!userId) return
-      // #1199 — ask for the joiner's card early, on both the uncached-trip
-      // path and the cached-trip path, so the name lands without a reload.
-      if (event !== 'DELETE') void fetchMissingProfileCards([userId])
       const trip = tripById(tripId)
       // B-3 — do NOT bump the access epoch for this client's OWN join.
       //
@@ -9401,6 +9398,11 @@ function applyRealtimeEvent(table: string, payload: RealtimePostgresChangesPaylo
             joinedAt: Number(row?.joined_at ?? oldRow?.joined_at ?? Date.now()),
           })
         }, { touch: false })
+        // #1199 — a cached trip gained a member. Ask for the card now, so the name
+        // shows without a reload. An uncached trip gets its cards from
+        // fetchTripIntoCache. This line runs after the join guards above, so the
+        // stale echo of a retired join never reaches it.
+        if (event === 'INSERT') void fetchMissingProfileCards([userId])
       }
       break
     }

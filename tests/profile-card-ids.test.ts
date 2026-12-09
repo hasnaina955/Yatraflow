@@ -42,7 +42,22 @@ describe('mid-session profile card fetch wiring (#1199)', () => {
     expect(start).toBeGreaterThan(-1)
     const end = store.indexOf('case ', start + 1)
     const branch = store.slice(start, end)
-    expect(branch).toMatch(/void fetchMissingProfileCards\(\[userId\]\)/)
+    expect(branch).toMatch(/if \(event === 'INSERT'\) void fetchMissingProfileCards\(\[userId\]\)/)
+    // The call sits on the cached-trip path, AFTER the join guards and after the
+    // member is merged into the trip. A stale echo of a retired join returns
+    // before it and fetches nothing. An uncached trip gets its cards from
+    // fetchTripIntoCache instead (pinned below).
+    const call = branch.indexOf('fetchMissingProfileCards')
+    expect(call).toBeGreaterThan(branch.indexOf('if (hadWindow && !expectation) return'))
+    expect(call).toBeGreaterThan(branch.indexOf('observeOwnMembershipRole('))
+    expect(call).toBeGreaterThan(branch.indexOf('applyMemberChange('))
+  })
+
+  it('loads the cards of every member after a full trip fetch', () => {
+    const start = store.indexOf('async function fetchTripIntoCache')
+    const body = store.slice(start, store.indexOf('\n}\n', start))
+    expect(body).toMatch(/fetchMissingProfileCards\(\(memRes\.data \?\? \[\]\)\.map\(m => String\(m\.user_id\)\)\)/)
+    expect(body.indexOf('fetchMissingProfileCards')).toBeGreaterThan(body.indexOf('admitFullRow('))
   })
 
   it('asks the RPC for the specific missing ids', () => {

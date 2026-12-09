@@ -42,6 +42,17 @@ export const UPDATE_KIND_LABEL: Record<UpdateKind, string> = {
 /** Recent release cards, newest first. See updatesArchive for earlier releases. */
 export const UPDATES_ENTRIES: readonly UpdateEntry[] = [
   {
+    version: '0.97.0',
+    date: '2026-12-09',
+    title: 'The Golden Triangle, a four-day Goa route and cover artwork by hand',
+    bullets: [
+      { kind: 'new', text: 'The Golden Triangle is a new golden itinerary by road. It covers Delhi, Agra and Jaipur, with a night in Bharatpur.' },
+      { kind: 'better', text: 'Goa is now a four-day route from Mopa to Dabolim. Jaipur to Delhi drive times follow the NE-4 expressway.' },
+      { kind: 'new', text: 'Trip owners can choose any cover artwork scene on the Share tab. The Choose artwork button opens a grid with suggested fits first.' },
+      { kind: 'new', text: 'The terms, refund and contact pages are now public. Signup records the privacy policy you accept.' },
+    ],
+  },
+  {
     version: '0.96.0',
     date: '2026-12-08',
     title: 'Six new golden itineraries, faster expressway times and smoother phones',

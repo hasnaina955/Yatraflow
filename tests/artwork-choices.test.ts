@@ -116,7 +116,7 @@ describe('artworkChoices', () => {
       budget: ART_MANIFEST.budget,
     }
     const groups = artworkChoices(
-      { id: 't1', destinations: ['Unknown'], coverImageUrl: 'https://www.yatraflow.in/art/kerala-a.webp' },
+      { ...GOA_TRIP, id: 't1', destinations: ['Unknown'], coverImageUrl: 'https://www.yatraflow.in/art/kerala-a.webp' },
       null,
       custom,
     )

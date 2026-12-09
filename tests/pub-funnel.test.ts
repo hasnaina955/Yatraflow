@@ -395,7 +395,7 @@ describe('the log is written by the ONE function that moves the counter', () => 
   })
 
   it('mirrors the event guard in both database build paths', () => {
-    expect(sqlFunction(schema, 'guard_create_funnel_event')).toBe(sqlFunction(read('../supabase/migrations/20261015b_create_event_guards.sql'), 'guard_create_funnel_event'))
+    expect(sqlFunction(schema, 'guard_create_funnel_event')).toBe(sqlFunction(read('../supabase/migrations/20261209d_funnel_guard_modes.sql'), 'guard_create_funnel_event'))
   })
 
   it('is a definer with a pinned search_path', () => {

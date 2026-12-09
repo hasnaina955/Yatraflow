@@ -17,10 +17,13 @@ import { LandingPage } from '../pages/Landing'
 import { CreatorsIntro, ExploreIntro } from '../pages/ListingIntros'
 import { UpdatesPage } from '../pages/UpdatesPage'
 import { PrivacyPage } from '../pages/PrivacyPage'
+import { TermsPage } from '../pages/TermsPage'
+import { RefundPage } from '../pages/RefundPage'
+import { ContactPage } from '../pages/ContactPage'
 import { faqJsonLd } from '../lib/faqContent'
 import { pageMeta, SITE_DESCRIPTION } from '../lib/pageTitle'
 
-export type StaticPageSlug = 'faq' | 'how-it-works' | 'about' | 'for-creators' | 'updates' | 'explore' | 'creators' | 'privacy'
+export type StaticPageSlug = 'faq' | 'how-it-works' | 'about' | 'for-creators' | 'updates' | 'explore' | 'creators' | 'privacy' | 'terms' | 'refund' | 'contact'
 
 export interface StaticPage {
   /** The route without a trailing slash. `/faq` is written to dist/faq/index.html. */
@@ -58,6 +61,10 @@ export const STATIC_PAGES: readonly StaticPage[] = [
   { slug: 'creators', component: CreatorsIntro, ...metaFor('creators'), siteCard: true },
   // The privacy policy has no card of its own, so it uses the site card.
   { slug: 'privacy', component: PrivacyPage, ...metaFor('privacy'), siteCard: true },
+  // The legal pages Razorpay checks. They have no card of their own, so they use the site card.
+  { slug: 'terms', component: TermsPage, ...metaFor('terms'), siteCard: true },
+  { slug: 'refund', component: RefundPage, ...metaFor('refund'), siteCard: true },
+  { slug: 'contact', component: ContactPage, ...metaFor('contact'), siteCard: true },
 ]
 
 /** The home page, as the build prerenders it into dist/index.html. The driver

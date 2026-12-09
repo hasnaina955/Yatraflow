@@ -104,7 +104,8 @@ describe('publication-reachable anchor wiring', () => {
   // and 1 to 2 in PublicItinerary.tsx for the paid-guide FAQ link.
   // The footer What's new link to /updates raised App.tsx from 22 to 23.
   // The footer Privacy Policy link to /privacy raised App.tsx from 23 to 24.
-  it.each([['../src/App.tsx', 24],['../src/pages/PublicItinerary.tsx', 2]] as const)('uses the shared pattern on every route anchor in %s', (path, count) => {
+  // The footer Terms, Refund and Contact links raised App.tsx from 24 to 27.
+  it.each([['../src/App.tsx', 27],['../src/pages/PublicItinerary.tsx', 2]] as const)('uses the shared pattern on every route anchor in %s', (path, count) => {
     // CRLF folds to LF first, so a Windows checkout reads the same source.
     const source = readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
     expect(source.match(/\{\.\.\.appLink\(/g)).toHaveLength(count)

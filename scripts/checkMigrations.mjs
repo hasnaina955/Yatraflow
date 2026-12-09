@@ -148,6 +148,9 @@ export function deriveProbes(sql) {
  *  errors at call time) or covered by another live suite. A silent failure to
  *  apply is the one thing this check refuses to wave through. */
 export const NO_PROBE_SURFACE = {
+  '20261209c_profile_cards_visibility.sql': {
+    reason: 'Policies, the `shares_trip_with` helper, the `get_public_profile_cards` body and an index. None has a read-only probe: the table exists before and after. Applied live on 9 Dec 2026 with an md5 check and recorded on #781. Covered by tests/profile-cards-visibility.test.ts, which runs the migration twice on PGlite.',
+  },
   '20261207_google_maps_free_tier.sql': {
     reason: 'Changes quota rows, function and grants with no read-only API probe. Missing cap rows deny Maps calls. Covered by tests/google-maps-budget-migration.test.ts.',
   },

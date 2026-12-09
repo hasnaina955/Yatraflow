@@ -1,7 +1,7 @@
 // ============ Build the static trip cost calculators ============
 // One generator for every destination. It reads calculators/destinations/*.json,
 // renders public/<slug>/index.html from calculators/template.html, publishes the
-// shared runtime (core.js, client.js, shared.css, fonts) under /calculators/,
+// shared runtime (core.js, client.js, utm.js, shared.css, fonts) under /calculators/,
 // writes calculators/manifest.json for the sitemap, the service worker and the
 // tests, and renders the hub at /trip-cost-calculators/.
 //
@@ -550,6 +550,8 @@ ${cards}
     <a href="${ORIGIN}/">YatraFlow</a>: plan trips together. These calculators give planning estimates, not quotes.
   </footer>
 </div>
+<script src="/calculators/env.js"></script>
+<script type="module" src="/calculators/utm.js"></script>
 <script type="module" src="/calculators/quiz.js"></script>
 </body>
 </html>
@@ -635,6 +637,7 @@ export async function build({ og = true } = {}) {
   mkdirSync(join(shared, 'fonts'), { recursive: true })
   copyFileSync(join(ROOT, 'calculators', 'engine.mjs'), join(shared, 'core.js'))
   copyFileSync(join(ROOT, 'calculators', 'client.mjs'), join(shared, 'client.js'))
+  copyFileSync(join(ROOT, 'calculators', 'utm.mjs'), join(shared, 'utm.js'))
   copyFileSync(join(ROOT, 'calculators', 'shared.css'), join(shared, 'shared.css'))
   copyFileSync(join(ROOT, 'calculators', 'theme.js'), join(shared, 'theme.js'))
   copyFileSync(join(ROOT, 'calculators', 'quiz-core.mjs'), join(shared, 'quiz-core.js'))

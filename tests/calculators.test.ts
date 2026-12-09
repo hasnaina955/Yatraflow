@@ -808,12 +808,27 @@ describe('calculator pages', () => {
   })
 
   it('publishes the shared runtime once, not once per destination', () => {
-    for (const file of ['core.js', 'client.js', 'shared.css']) {
+    for (const file of ['core.js', 'client.js', 'utm.js', 'shared.css']) {
       expect(read(`../public/calculators/${file}`).length).toBeGreaterThan(1000)
     }
     // The published runtime is a copy, so it cannot silently diverge.
     expect(read('../public/calculators/core.js')).toBe(read('../calculators/engine.mjs'))
     expect(read('../public/calculators/client.js')).toBe(read('../calculators/client.mjs'))
+    expect(read('../public/calculators/utm.js')).toBe(read('../calculators/utm.mjs'))
+  })
+
+  it('loads the UTM capture on the hub after the Supabase env', () => {
+    const hub = committed('trip-cost-calculators')
+    expect(hub).toContain('<script src="/calculators/env.js"></script>')
+    expect(hub).toContain('<script type="module" src="/calculators/utm.js"></script>')
+    expect(hub.indexOf('<script src="/calculators/env.js"></script>')).toBeLessThan(hub.indexOf('<script type="module" src="/calculators/utm.js"></script>'))
+  })
+
+  it('imports the UTM capture from the client and keeps utm tags in the address bar', () => {
+    const client = read('../calculators/client.mjs')
+    expect(client).toContain(`import './utm.js'`)
+    expect(client).not.toContain('const arrivalUrl')
+    expect(client).toContain(`key.startsWith('utm_')`)
   })
 })
 
@@ -857,6 +872,7 @@ describe('calculator routing and discovery wiring', () => {
       expect(isExempt(`/${path}/index.html`), path).toBe(true)
     }
     expect(isExempt('/calculators/client.js')).toBe(true)
+    expect(isExempt('/calculators/utm.js')).toBe(true)
     expect(isExempt('/og/calc-goa.png')).toBe(true)
   })
 

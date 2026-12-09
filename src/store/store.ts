@@ -86,6 +86,7 @@ import {
   beginLedger, settleLedger, applyLedger, ledgerHasPending, type FieldLedger,
 } from './fieldIntents'
 import { CLAIM_TOKEN_KEY } from '../lib/claimToken'
+import { missingCardIds } from '../lib/profileCardIds'
 
 export { reviewedSocialLinks } from '../lib/publicProfile'
 import type { RealtimeChannel, RealtimePostgresChangesPayload, SupabaseClient } from '@supabase/supabase-js'
@@ -663,6 +664,25 @@ async function readPublicUsers(): Promise<{ users: PublicUser[]; failed: boolean
     return { users: rows.map(rowToPublicUser), failed: false }
   } catch {
     return { users: [], failed: true }
+  }
+}
+
+/** Fetch the public cards of members the cache does not have yet.
+ *  A failed read stays quiet: the name falls back to "Traveller" until a later event. */
+async function fetchMissingProfileCards(memberIds: readonly string[]): Promise<void> {
+  const knownIds = new Set(cache.users.map(u => u.id))
+  const missing = missingCardIds(memberIds, knownIds)
+  if (!missing.length) return
+  const session = cache.sessionUserId
+  try {
+    const { data, error } = await supabase.rpc('get_public_profile_cards', { p_ids: missing })
+    if (cache.sessionUserId !== session) return
+    if (error) { console.warn('[yatraflow] profile card refetch failed', error); return }
+    for (const row of (Array.isArray(data) ? data : []) as Record<string, unknown>[]) {
+      feedSynthetic('profile_cards', 'INSERT', row)
+    }
+  } catch (e) {
+    console.warn('[yatraflow] profile card refetch failed', e)
   }
 }
 
@@ -9276,6 +9296,9 @@ function applyRealtimeEvent(table: string, payload: RealtimePostgresChangesPaylo
       if (!tripId) return
       const userId: string = row?.user_id ?? oldRow?.user_id
       if (!userId) return
+      // #1199 — ask for the joiner's card early, on both the uncached-trip
+      // path and the cached-trip path, so the name lands without a reload.
+      if (event !== 'DELETE') void fetchMissingProfileCards([userId])
       const trip = tripById(tripId)
       // B-3 — do NOT bump the access epoch for this client's OWN join.
       //
@@ -9526,6 +9549,8 @@ async function fetchTripIntoCache(tripId: string, guard?: AttemptGuard): Promise
       accessEpoch,
       guard,
     })
+    // #1199 — the member rows are now cached; fill in any cards we lack.
+    if (isCurrentIdentity(scope)) void fetchMissingProfileCards((memRes.data ?? []).map(m => String(m.user_id)))
   })()
   tripFetches.set(key, fetch)
   try { await fetch } finally { if (tripFetches.get(key) === fetch) tripFetches.delete(key) }

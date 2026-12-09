@@ -529,6 +529,17 @@ describe('retained and superseded assets', () => {
     }
   })
 
+  it('routes Rann of Kutch and Gujarat stops to White Rann and Gujarat artwork', () => {
+    expect(
+      placeArtFor(['Bhuj', 'Dhordo', 'Dholavira', 'Bhuj', 'Mandvi'], 'pub_90e51ae086f2', FALLBACKS, TABLES),
+    ).toMatchObject({ kind: 'destination', id: 'dest-white-rann-v2', place: 'White Rann of Kutch' })
+    expect(placeArtFor(['Bhuj', 'Dholavira', 'Mandvi'], 's', FALLBACKS, TABLES)).toMatchObject({
+      kind: 'state',
+      id: 'gujarat-v1',
+      state: 'Gujarat',
+    })
+  })
+
   it('keeps the inherited seven-region scenes reachable', () => {
     // The older set must not disappear behind the new one: every id the seven
     // regions named is still declared.

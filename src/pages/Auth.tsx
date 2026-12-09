@@ -373,7 +373,7 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
             <div className="auth-reset-clip" inert={mode !== 'login'} aria-hidden={mode !== 'login'}>
               <p className="hint-text auth-reset-help">
                 Forgot your password? Resets aren’t self-serve yet.{' '}
-                <a className="text-link" href="mailto:support@yatraflow.app?subject=Reset%20my%20YatraFlow%20password">Mail support and we’ll reset it</a>.
+                <a className="text-link" href="mailto:support@yatraflow.in?subject=Reset%20my%20YatraFlow%20password">Mail support and we’ll reset it</a>.
               </p>
             </div>
           </form>

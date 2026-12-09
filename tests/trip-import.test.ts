@@ -607,19 +607,15 @@ describe('parseTripImport — every shelf file the repo ships', () => {
       expect(r.version).toBe(ITINERARY_FORMAT_VERSION)
       expect(r.trip.days.length).toBeGreaterThan(0)
       expect(r.trip.name).toBeTruthy()
-      // The priced shelf publish blocks predate the CTA publish rule: each has
-      // free days named but no subscriberCta. The one rule set refuses the
-      // block on import and names why; the writer would refuse the same row.
-      // A fully free block (no premiumPriceInr) has no paid day, so the CTA
-      // rule does not apply and the block imports intact.
-      const priced = (JSON.parse(raw) as { publication?: { premiumPriceInr?: number } }).publication?.premiumPriceInr !== undefined
-      if (priced) {
-        expect(r.publication).toBeUndefined()
-        expect(r.publicationRefused).toMatch(/call-to-action/)
-      } else {
-        expect(r.publication).toBeDefined()
-        expect(r.publicationRefused).toBeUndefined()
-      }
+      // Every shelf publish block now satisfies the one rule set: a priced
+      // row carries a subscriberCta, and a fully free block (no
+      // premiumPriceInr) has no paid day, so the CTA rule does not apply.
+      // Both kinds import intact, and neither is refused.
+      const pub = (JSON.parse(raw) as { publication?: { premiumPriceInr?: number; subscriberCta?: string } }).publication
+      expect(pub).toBeDefined()
+      expect(r.publicationRefused).toBeUndefined()
+      expect(r.publication).toEqual(pub)
+      if (pub?.premiumPriceInr !== undefined) expect(r.publication?.subscriberCta).toBeTruthy()
     })
 
     it(`keeps ${f}'s stop order 1-based and contiguous`, () => {

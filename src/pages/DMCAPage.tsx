@@ -17,7 +17,7 @@ export function DMCAPage() {
           YatraFlow users publish trip plans on this site.
         </p>
         <p className="small muted">
-          Email your report to <a className="text-link" href="mailto:support@yatraflow.app">support@yatraflow.app</a>. A report needs:
+          Email your report to <a className="text-link" href="mailto:support@yatraflow.in">support@yatraflow.in</a>. A report needs:
         </p>
         <ul className="small muted dmca-report-requirements">
           <li>The name of the work you own</li>
@@ -34,7 +34,7 @@ export function DMCAPage() {
         <hr className="divider" />
         {/* Update this line with the registered agent's name and address after
             US Copyright Office registration. */}
-        <p className="small muted dmca-agent-contact">Our DMCA agent is YatraFlow Support, support@yatraflow.app.</p>
+        <p className="small muted dmca-agent-contact">Our DMCA agent is YatraFlow Support, support@yatraflow.in.</p>
       </Surface>
     </div>
   )

@@ -200,6 +200,28 @@ function matchStop(name: string, tables: PlaceArtTables): StopMatch {
 }
 
 /**
+ * A trip that starts or ends at a gateway city in a neighbouring state, such
+ * as Guwahati for Meghalaya, is still a one-state trip. Drop ONE edge stop,
+ * the last first and then the first, when its state appears nowhere else and
+ * every other matched stop agrees on one state. A real multi-state route
+ * (Agra, Jaipur, Delhi) keeps two states after either drop, so it stays
+ * cross-state. A trip of fewer than three stops is never trimmed.
+ */
+function withoutGateway<T extends { owner: string | null }>(stops: readonly T[]): readonly T[] {
+  const ownersOf = (list: readonly T[]) =>
+    new Set(list.map(stop => stop.owner).filter((owner): owner is string => owner !== null))
+  if (stops.length < 3 || ownersOf(stops).size < 2) return stops
+  for (const at of [stops.length - 1, 0]) {
+    const edge = stops[at].owner
+    if (edge === null) continue
+    const rest = stops.filter((_, index) => index !== at)
+    const restOwners = ownersOf(rest)
+    if (restOwners.size === 1 && !restOwners.has(edge)) return rest
+  }
+  return stops
+}
+
+/**
  * The scene a trip's destination list earns.
  *
  * A single place is taken exactly: its own destination scene, or the
@@ -229,8 +251,10 @@ export function placeArtFor(
   // Nothing to match at all: the neutral scene. Not an error, and not a guess.
   if (stops.length === 0) return genericId ? { kind: 'generic', id: genericId, seed } : null
 
-  const destinationStops = stops.filter(stop => stop.destination !== null)
-  const owners = new Set(stops.map(stop => stop.owner).filter((owner): owner is string => owner !== null))
+  // A gateway city at either end does not make a one-state trip cross-state.
+  const core = withoutGateway(stops)
+  const destinationStops = core.filter(stop => stop.destination !== null)
+  const owners = new Set(core.map(stop => stop.owner).filter((owner): owner is string => owner !== null))
 
   // 4. Cross-state first among the multi-stop cases: positively matched stops
   // that disagree about the state must not borrow one state's scene. This is

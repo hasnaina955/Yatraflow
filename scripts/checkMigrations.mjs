@@ -151,6 +151,9 @@ export const NO_PROBE_SURFACE = {
   '20261209d_funnel_guard_modes.sql': {
     reason: 'Redefines the `guard_create_funnel_event` trigger function. It exists before and after, so presence answers nothing. Covered by tests/funnel-guard-trigger.test.ts, which runs the function on PGlite for every TRANSPORT_MODES and CALC_PREFILL_SLUGS value.',
   },
+  '20261209c_profile_cards_visibility.sql': {
+    reason: 'Policies, the `shares_trip_with` helper, the `get_public_profile_cards` body and an index. None has a read-only probe: the table exists before and after. Applied live on 9 Dec 2026 with an md5 check and recorded on #781. Covered by tests/profile-cards-visibility.test.ts, which runs the migration twice on PGlite.',
+  },
   '20261207_google_maps_free_tier.sql': {
     reason: 'Changes quota rows, function and grants with no read-only API probe. Missing cap rows deny Maps calls. Covered by tests/google-maps-budget-migration.test.ts.',
   },

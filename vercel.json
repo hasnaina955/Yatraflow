@@ -258,6 +258,30 @@
       "destination": "/privacy/index.html"
     },
     {
+      "source": "/terms",
+      "destination": "/terms/index.html"
+    },
+    {
+      "source": "/terms/",
+      "destination": "/terms/index.html"
+    },
+    {
+      "source": "/refund",
+      "destination": "/refund/index.html"
+    },
+    {
+      "source": "/refund/",
+      "destination": "/refund/index.html"
+    },
+    {
+      "source": "/contact",
+      "destination": "/contact/index.html"
+    },
+    {
+      "source": "/contact/",
+      "destination": "/contact/index.html"
+    },
+    {
       "source": "/how-it-works",
       "destination": "/how-it-works/index.html"
     },

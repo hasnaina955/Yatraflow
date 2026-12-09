@@ -17,6 +17,9 @@ import { FAQ_DESCRIPTION, FAQ_TITLE } from './faqContent'
 import { UPDATES_DESCRIPTION, UPDATES_TITLE } from './updatesContent'
 import { BRAND_LINE_MAIN, BRAND_LINE_SUPPORT, HOW_IT_WORKS_DESCRIPTION, HOW_IT_WORKS_TITLE } from './howItWorksContent'
 import { PRIVACY_DESCRIPTION, PRIVACY_TITLE } from './privacyContent'
+import { TERMS_DESCRIPTION, TERMS_TITLE } from './termsContent'
+import { REFUND_DESCRIPTION, REFUND_TITLE } from './refundContent'
+import { CONTACT_DESCRIPTION, CONTACT_TITLE } from './contactContent'
 import { isPrivateTripId, isPublicGuideAddress } from './guideAddress'
 import { normalizeCreatorHandle } from './creatorHandle'
 
@@ -44,6 +47,9 @@ const STATIC: Record<string, string> = {
   updates: UPDATES_TITLE,
   'how-it-works': HOW_IT_WORKS_TITLE,
   privacy: PRIVACY_TITLE,
+  terms: TERMS_TITLE,
+  refund: REFUND_TITLE,
+  contact: CONTACT_TITLE,
 }
 
 /** The site description that index.html ships. The prerendered home page
@@ -77,6 +83,9 @@ const DESCRIPTIONS: Record<string, string> = {
   explore: EXPLORE_DESCRIPTION,
   creators: CREATORS_DESCRIPTION,
   privacy: PRIVACY_DESCRIPTION,
+  terms: TERMS_DESCRIPTION,
+  refund: REFUND_DESCRIPTION,
+  contact: CONTACT_DESCRIPTION,
 }
 
 /** The app's own pages: a signed-in account's screens, and the share, invite and

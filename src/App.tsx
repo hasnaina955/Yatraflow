@@ -94,6 +94,9 @@ const AdminPage = lazy(() => import('./pages/AdminPage').then(m => ({ default: m
 const ClaimProfilePage = lazy(() => import('./pages/ClaimProfilePage').then(m => ({ default: m.ClaimProfilePage })))
 const DMCAPage = lazy(() => import('./pages/DMCAPage').then(m => ({ default: m.DMCAPage })))
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage').then(m => ({ default: m.PrivacyPage })))
+const TermsPage = lazy(() => import('./pages/TermsPage').then(m => ({ default: m.TermsPage })))
+const RefundPage = lazy(() => import('./pages/RefundPage').then(m => ({ default: m.RefundPage })))
+const ContactPage = lazy(() => import('./pages/ContactPage').then(m => ({ default: m.ContactPage })))
 const FaqPage = lazy(() => import('./pages/FaqPage').then(m => ({ default: m.FaqPage })))
 const UpdatesPage = lazy(() => import('./pages/UpdatesPage').then(m => ({ default: m.UpdatesPage })))
 const HowItWorksPage = lazy(() => import('./pages/HowItWorksPage').then(m => ({ default: m.HowItWorksPage })))
@@ -114,9 +117,9 @@ const GUEST_ROUTE_SEGMENTS = new Set(['pub', 'creator', 'explore', 'creators', '
 
 /** Routes that are static copy: they read no store data, so they paint before
  *  the hydrate settles instead of showing the loading block. The build prerenders
- *  all six of them (scripts/prerender-static-pages.mjs), so the loader must not
+ *  all nine of them (scripts/prerender-static-pages.mjs), so the loader must not
  *  replace their text after boot. */
-const STATIC_COPY_SEGMENTS = new Set(['faq', 'how-it-works', 'about', 'for-creators', 'updates', 'privacy'])
+const STATIC_COPY_SEGMENTS = new Set(['faq', 'how-it-works', 'about', 'for-creators', 'updates', 'privacy', 'terms', 'refund', 'contact'])
 
 export function notificationPanelModel(
   sliceReads: Record<string, 'ok' | 'failed'>,
@@ -768,6 +771,13 @@ export default function App() {
   } else if (parts[0] === 'privacy') {
     // The privacy policy answers for signed-out visitors too, so it sits pre-switch.
     page = <Suspense fallback={lazyRouteFallback}><PrivacyPage /></Suspense>
+  } else if (parts[0] === 'terms') {
+    // The legal pages answer for signed-out visitors too, so they sit pre-switch.
+    page = <Suspense fallback={lazyRouteFallback}><TermsPage /></Suspense>
+  } else if (parts[0] === 'refund') {
+    page = <Suspense fallback={lazyRouteFallback}><RefundPage /></Suspense>
+  } else if (parts[0] === 'contact') {
+    page = <Suspense fallback={lazyRouteFallback}><ContactPage /></Suspense>
   } else if (parts[0] === 'about') {
     // The story page is marketing copy for a visitor who has not signed up, so
     // it sits beside dmca, pre-switch, and answers for both audiences.
@@ -1170,6 +1180,9 @@ export default function App() {
                 <h2 className="footer-group-title">Company</h2>
                 <ul className="footer-group-list">
                   <li><a className="footer-link" {...appLink('/about')}>About YatraFlow</a></li>
+                  <li><a className="footer-link" {...appLink('/terms')}>Terms and Conditions</a></li>
+                  <li><a className="footer-link" {...appLink('/refund')}>Refund Policy</a></li>
+                  <li><a className="footer-link" {...appLink('/contact')}>Contact</a></li>
                   <li><a className="footer-link" {...appLink('/privacy')}>Privacy Policy</a></li>
                 </ul>
               </div>

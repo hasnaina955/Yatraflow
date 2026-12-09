@@ -111,8 +111,8 @@ describe('JSON-LD inside a script element cannot end the element', () => {
 })
 
 describe('the copy and listing pages render in node, with their own copy', () => {
-  it('lists the six copy pages and the two listing pages, each with a slug and a title and description', () => {
-    expect(STATIC_PAGES.map(page => page.slug)).toEqual(['faq', 'how-it-works', 'about', 'for-creators', 'updates', 'explore', 'creators', 'privacy'])
+  it('lists the nine copy pages and the two listing pages, each with a slug and a title and description', () => {
+    expect(STATIC_PAGES.map(page => page.slug)).toEqual(['faq', 'how-it-works', 'about', 'for-creators', 'updates', 'explore', 'creators', 'privacy', 'terms', 'refund', 'contact'])
     for (const page of STATIC_PAGES) {
       expect(page.title.length).toBeGreaterThan(0)
       expect(page.description.length).toBeGreaterThan(0)
@@ -246,7 +246,7 @@ describe('the wiring that runs the prerender', () => {
     const sources = vercel.rewrites.map(rule => rule.source)
     const catchAll = sources.findIndex(source => source.startsWith('/((?!'))
     expect(catchAll).toBe(vercel.rewrites.length - 1)
-    for (const slug of ['faq', 'how-it-works', 'about', 'for-creators', 'updates', 'explore', 'creators', 'privacy']) {
+    for (const slug of ['faq', 'how-it-works', 'about', 'for-creators', 'updates', 'explore', 'creators', 'privacy', 'terms', 'refund', 'contact']) {
       for (const source of [`/${slug}`, `/${slug}/`]) {
         const index = vercel.rewrites.findIndex(rule => rule.source === source)
         expect(index, source).toBeGreaterThanOrEqual(0)
@@ -259,7 +259,7 @@ describe('the wiring that runs the prerender', () => {
   it('adds no trailing-slash redirect for the copy pages', () => {
     const vercel = JSON.parse(read('vercel.json')) as { redirects?: { source: string }[] }
     const redirected = (vercel.redirects ?? []).map(rule => rule.source)
-    for (const slug of ['faq', 'how-it-works', 'about', 'for-creators', 'updates', 'explore', 'creators', 'privacy']) {
+    for (const slug of ['faq', 'how-it-works', 'about', 'for-creators', 'updates', 'explore', 'creators', 'privacy', 'terms', 'refund', 'contact']) {
       expect(redirected).not.toContain(`/${slug}`)
       expect(redirected).not.toContain(`/${slug}/`)
     }
@@ -352,6 +352,11 @@ describe('the bare shell stays at its own address', () => {
     const sw = read('public/sw.js')
     expect(sw).toContain(`const SHELL = '/${SHELL_FILE}'`)
     expect(sw).toMatch(/const OWN_HTML = new Set\(\[\s*'\/',/)
+    for (const page of ['terms', 'refund', 'contact']) {
+      for (const path of [`/${page}`, `/${page}/`, `/${page}/index.html`]) {
+        expect(sw).toContain(`'${path}'`)
+      }
+    }
     expect(read('index.html')).toContain(SHELL_MARKER)
     const stripped = stripShellMarker(read('index.html'))
     expect(stripped).not.toContain(SHELL_MARKER)

@@ -19,6 +19,7 @@
 // is never mixed into the images.
 
 import manifestJson from '../assets/art/manifest.json'
+import { artIdFromUrl } from './artCoverId'
 import { placeArtFamilyFor, placeArtFor, placeFallbacksFrom } from './placeArt'
 
 export type ArtRegion = 'kerala' | 'goa' | 'rajasthan' | 'coorg' | 'meghalaya' | 'kashmir' | 'generic'
@@ -184,8 +185,11 @@ export function fallbackKindFor(placeCount: number): ArtFallback {
  * the chain: the region step still gets its turn.
  */
 export function coverFor(input: CoverInput, manifest: ArtManifest = ART_MANIFEST): CoverChoice | null {
+  // A stored scene URL is not a hand-picked cover: the app wrote it from an
+  // older set of places, and it must not outrank the trip's current artwork.
+  // A photo or upload has no `/art/<id>.webp` path, so it still wins outright.
   const userUrl = input.userCover?.trim()
-  if (userUrl) return { kind: 'user', url: userUrl }
+  if (userUrl && !artIdFromUrl(userUrl)) return { kind: 'user', url: userUrl }
 
   const place = placeArtFor(input.destinations, input.seed, {
     road: manifest.fallbacks.road,
@@ -301,7 +305,11 @@ export function coverPlanFor(input: CoverInput, manifest: ArtManifest = ART_MANI
   for (const id of regionFamily) addScene(id)
   for (const id of manifest.fallbacks[fallbackKindFor(input.placeCount)] ?? []) addScene(id)
 
-  const userUrl = input.userCover?.trim()
+  // A stored scene URL is not a hand-picked cover: the app wrote it from an
+  // older set of places. The plan above is the current answer, and the old
+  // scene may still appear there if it still fits.
+  const storedUrl = input.userCover?.trim()
+  const userUrl = storedUrl && !artIdFromUrl(storedUrl) ? storedUrl : ''
   const candidates: CoverChoice[] = userUrl
     ? [{ kind: 'user', url: userUrl }, ...generated]
     : generated

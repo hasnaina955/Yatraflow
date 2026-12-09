@@ -80,7 +80,10 @@ describe('profile card visibility (#781)', () => {
           is_creator boolean not null default false,
           creator_bio text,
           social_links jsonb not null default '{}',
-          creator_available boolean not null default true
+          creator_available boolean not null default true,
+          featured_pub_id text,
+          planning_notes text,
+          creator_handle text
         );
         grant select on public.profile_cards to anon, authenticated;
         alter table public.profile_cards enable row level security;

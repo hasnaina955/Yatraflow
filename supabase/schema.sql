@@ -3219,14 +3219,14 @@ begin
   end if;
   if auth.uid() is null then
     return query
-      select c.id, c.name, c.avatar_url, c.is_creator, c.creator_bio, c.social_links, c.creator_available
+      select c.*
       from public.profile_cards c
       where c.is_creator
         and (p_ids is null or c.id = any(p_ids));
     return;
   end if;
   return query
-    select c.id, c.name, c.avatar_url, c.is_creator, c.creator_bio, c.social_links, c.creator_available
+    select c.*
     from public.profile_cards c
     where (c.id = auth.uid() or c.is_creator or public.shares_trip_with(c.id))
       and (p_ids is null or c.id = any(p_ids));

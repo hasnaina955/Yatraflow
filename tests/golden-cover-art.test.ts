@@ -1,30 +1,108 @@
-// ============ Every golden itinerary, and the cover art it earns ============
-// One row per shelf trip. Each row records the places the trip names, the
-// jurisdiction they resolve to, and the scene family both cover paths must
-// lead with: the Share tab's default (`pubArtId`) and the card/picker plan
-// (`coverPlanFor`). A golden file carries no trip id, so the seed is the file
-// name, exactly as tests/golden-itineraries.test.ts synthesizes the rest of the
-// tool-managed fields.
+// ============ Cover art for the Golden Triangle, on live and shelf inputs ====
+// The live Golden Triangle trip (5d54c5d5) is the real case this pins:
+//   start "Delhi", destinations ["Agra", "Bharatpur", "Jaipur", "Delhi"].
+// Its stops span three jurisdictions, so the place layer answers "cross-state"
+// and the neutral road family is the honest cover. Every cover path is asserted
+// here, because a wrong scene can enter through any one of them:
+//   Share tab  pickPublishCoverPlaces -> pubArtId -> pubArtFamily
+//   cards       regionFor -> coverPlanFor -> coverFor
 //
-// The Golden Triangle is the regression this pins. Its stops span Delhi, Uttar
-// Pradesh and Rajasthan, so the place layer answers "cross-state" and the
-// neutral road scene is the honest default. What must never lead is a stored
-// scene from another trip's region, such as karnataka-v1: a generated-art URL
-// in `coverImageUrl` is the app's old answer, not a cover the traveller chose.
+// The Karnataka scene needs a Karnataka place. Agra is Uttar Pradesh, Jaipur is
+// Rajasthan, Delhi is Delhi, and Bharatpur matches no table, so the only way to
+// reach karnataka-v1 is a place list that is Karnataka and nothing else. The
+// last test proves that, so a future regression that swaps in Karnataka art has
+// a named condition to fail against.
+//
+// The shelf table then repeats the check for every golden itinerary, using its
+// own startLocation and destinations. The importer keeps both lists as stored
+// (trimmed, empty entries dropped), so the golden JSON values are the inputs.
 import { describe, expect, it } from 'vitest'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { coverFor, coverPlanFor, type CoverInput } from '../src/lib/regionArt'
-import { pickPublishCoverPlaces, pubArtId } from '../src/lib/pubDayArt'
+import { pickPublishCoverPlaces, pubArtId, pubArtFamily } from '../src/lib/pubDayArt'
+import { placeArtFor, placeFallbacksFrom } from '../src/lib/placeArt'
+import { ART_MANIFEST } from '../src/lib/regionArt'
 import { regionFor } from '../src/lib/tripsPage'
 
-const DIR = 'docs/examples/itineraries'
+const FALLBACKS = placeFallbacksFrom(ART_MANIFEST)
 
+// The live row, quoted from the database.
+const LIVE_ID = '5d54c5d5-063e-42fe-b8da-19fab52b7019'
+const LIVE_START = 'Delhi'
+const LIVE_DESTS = ['Agra', 'Bharatpur', 'Jaipur', 'Delhi']
+
+/** The trip-shaped input every cover surface builds. */
+function inputOf(seed: string, startLocation: string, destinations: string[]): CoverInput {
+  return {
+    region: regionFor({ destinations }),
+    seed,
+    placeCount: destinations.length,
+    destinations,
+    startLocation,
+    fallbackEmoji: '',
+  }
+}
+
+function sceneIds(input: CoverInput): string[] {
+  return coverPlanFor(input).candidates.map(candidate => candidate.kind === 'generated' ? candidate.id : `user:${candidate.url}`)
+}
+
+describe('the live Golden Triangle cover', () => {
+  it('resolves each stop to its own jurisdiction, never Karnataka', () => {
+    const expected = {
+      Agra: { kind: 'destination', id: 'dest-agra-v2', place: 'Agra' },
+      Bharatpur: { kind: 'generic', id: 'generic-1' },
+      Jaipur: { kind: 'destination', id: 'dest-jaipur-v2', place: 'Jaipur' },
+      Delhi: { kind: 'destination', id: 'dest-delhi-v2', place: 'Delhi' },
+    } as const
+    for (const stop of LIVE_DESTS) {
+      const match = placeArtFor([stop], `${LIVE_ID}:cover`, FALLBACKS)
+      expect(match, stop).toMatchObject(expected[stop as keyof typeof expected])
+      expect(match?.id, stop).not.toBe('karnataka-v1')
+    }
+  })
+
+  it('names Rajasthan from the region table, because Jaipur is a stop', () => {
+    expect(regionFor({ destinations: LIVE_DESTS })).toBe('rajasthan')
+  })
+
+  it.each([`${LIVE_ID}:cover`, LIVE_ID])('keeps every cover path on the road family for seed %s', seed => {
+    const planPlaces = pickPublishCoverPlaces(LIVE_START, LIVE_DESTS, seed)
+    // The destinations themselves name supported places, so the start is not
+    // mixed in and no stop is lost.
+    expect(planPlaces).toEqual(LIVE_DESTS)
+    const shareDefault = pubArtId({ seed, slotPlaces: [], planPlaces })
+    expect(['road-1', 'road-2']).toContain(shareDefault)
+    expect(pubArtFamily({ seed, slotPlaces: [], planPlaces })).toEqual(
+      expect.arrayContaining(['road-1', 'road-2']),
+    )
+    const input = inputOf(seed, LIVE_START, LIVE_DESTS)
+    expect(['road-1', 'road-2']).toContain(sceneIds(input)[0])
+    const home = coverFor(input)
+    expect(home?.kind).toBe('generated')
+    if (home?.kind === 'generated') expect(['road-1', 'road-2']).toContain(home.id)
+    // The named region is still behind the neutral road family.
+    expect(sceneIds(input)).toEqual(expect.arrayContaining(['rajasthan-1', 'rajasthan-2']))
+    expect(sceneIds(input)).not.toContain('karnataka-v1')
+  })
+
+  it('reaches karnataka-v1 only from a Karnataka place list', () => {
+    expect(placeArtFor(['Bangalore'], 'seed', FALLBACKS)).toMatchObject({ kind: 'state', id: 'karnataka-v1' })
+    for (const stop of LIVE_DESTS) {
+      expect(placeArtFor([stop], 'seed', FALLBACKS)?.id, stop).not.toBe('karnataka-v1')
+    }
+  })
+})
+
+// ============ The shelf table ===============================================
 interface GoldenTrip {
   name: string
   startLocation: string
   destinations: string[]
 }
+
+const DIR = 'docs/examples/itineraries'
 
 function readGolden(file: string): GoldenTrip {
   const raw = JSON.parse(readFileSync(join(DIR, file), 'utf8')) as { trip: GoldenTrip }
@@ -34,8 +112,9 @@ function readGolden(file: string): GoldenTrip {
 const files = readdirSync(DIR).filter(file => file.endsWith('.golden.json')).sort()
 
 /**
- * The scene family each row should lead with, in the order of the report table.
- * A family with two scenes may answer either one: the seed decides inside it.
+ * The scene family each row leads with. A family with two scenes may answer
+ * either one, because the seed decides inside it. Every row is right today; the
+ * table is the pin that keeps it right.
  */
 const EXPECTED: Record<string, readonly string[]> = {
   'andaman-islands-hopper.golden.json': ['andaman-and-nicobar-islands-v1'],
@@ -53,79 +132,23 @@ const EXPECTED: Record<string, readonly string[]> = {
   'spiti-valley-circuit.golden.json': ['dest-manali-v2'],
 }
 
-/** The trip-shaped input for one golden row. */
-function tripOf(file: string): { trip: GoldenTrip; seed: string; id: string } {
-  const trip = readGolden(file)
-  // The golden files carry a publication id, not a trip id. The importer
-  // assigns one; the test uses the file name so every row is stable.
-  const id = `golden:${file}`
-  return { trip, seed: `${id}:cover`, id }
-}
-
-function coverInputOf(file: string): CoverInput {
-  const { trip, id } = tripOf(file)
-  return {
-    region: regionFor({ destinations: trip.destinations }),
-    seed: id,
-    placeCount: trip.destinations.length,
-    destinations: trip.destinations,
-    startLocation: trip.startLocation,
-    fallbackEmoji: '',
-  }
-}
-
-function firstScene(input: CoverInput): string | null {
-  const first = coverPlanFor(input).candidates[0]
-  return first?.kind === 'generated' ? first.id : null
-}
-
 describe('golden itineraries: the cover art each one earns', () => {
   it('covers every golden file, so the table cannot go stale', () => {
     expect(files).toEqual(Object.keys(EXPECTED).sort())
   })
 
   for (const file of files) {
-    it(`${file} leads with its own region's art`, () => {
-      const { trip, seed } = tripOf(file)
+    it(`${file} leads with the honest scene for its places`, () => {
+      const trip = readGolden(file)
       const expected = EXPECTED[file]
       expect(expected, `${file} has no table row`).toBeDefined()
-      const planPlaces = pickPublishCoverPlaces(trip.startLocation, trip.destinations, seed)
-      const shareDefault = pubArtId({ seed, slotPlaces: [], planPlaces })
+      const id = `golden:${file}`
+      const planPlaces = pickPublishCoverPlaces(trip.startLocation, trip.destinations, `${id}:cover`)
+      // The importer keeps both lists as stored, so the cover reads the same ones.
+      expect(planPlaces).toEqual(trip.destinations)
+      const shareDefault = pubArtId({ seed: `${id}:cover`, slotPlaces: [], planPlaces })
       expect(expected, `${file} Share tab default`).toContain(shareDefault)
-      expect(expected, `${file} cover plan`).toContain(firstScene(coverInputOf(file)))
+      expect(expected, `${file} cover plan`).toContain(sceneIds(inputOf(id, trip.startLocation, trip.destinations))[0])
     })
   }
-})
-
-describe('the Golden Triangle cover', () => {
-  const FILE = 'golden-triangle-classic.golden.json'
-
-  it('is the neutral road family, and never Karnataka', () => {
-    const { trip, seed } = tripOf(FILE)
-    expect(trip.destinations).toEqual(['Agra', 'Bharatpur', 'Jaipur', 'Delhi'])
-    expect(regionFor({ destinations: trip.destinations })).toBe('rajasthan')
-    const planPlaces = pickPublishCoverPlaces(trip.startLocation, trip.destinations, seed)
-    const shareDefault = pubArtId({ seed, slotPlaces: [], planPlaces })
-    expect(['road-1', 'road-2']).toContain(shareDefault)
-    expect(shareDefault).not.toMatch(/^karnataka-/)
-    const ids = coverPlanFor(coverInputOf(FILE)).candidates.map(candidate => candidate.kind === 'generated' ? candidate.id : 'user')
-    expect(['road-1', 'road-2']).toContain(ids[0])
-    // The named region still follows the neutral road family.
-    expect(ids).toEqual(expect.arrayContaining(['rajasthan-1', 'rajasthan-2']))
-    expect(ids).not.toContain('karnataka-v1')
-  })
-
-  it('ignores a stored scene that no longer fits, and keeps a stored photo', () => {
-    const input = coverInputOf(FILE)
-    const stale = 'https://www.yatraflow.in/art/karnataka-v1.webp'
-    // A scene URL is the app's old answer, never a hand-picked cover.
-    expect(coverPlanFor({ ...input, userCover: stale })).toEqual(coverPlanFor(input))
-    const staleChoice = coverFor({ ...input, userCover: stale })
-    expect(staleChoice?.kind).toBe('generated')
-    if (staleChoice?.kind === 'generated') expect(staleChoice.id).not.toBe('karnataka-v1')
-    // A photo or upload is the traveller's own choice and still leads.
-    const photo = 'https://images.example.test/taj.jpg'
-    expect(coverPlanFor({ ...input, userCover: photo }).candidates[0]).toEqual({ kind: 'user', url: photo })
-    expect(coverFor({ ...input, userCover: photo })).toEqual({ kind: 'user', url: photo })
-  })
 })

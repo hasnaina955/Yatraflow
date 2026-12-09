@@ -10,7 +10,6 @@
 // files. The app and `api/i.js` build the same URL from an id. The manifest
 // remains the only list of valid ids.
 import { artEntryFor } from './regionArt'
-import { artIdFromUrl } from './artCoverId'
 
 /** The https origin used when the page itself is not on https, such as a
  *  localhost dev server. A stored cover must pass the database's https check
@@ -48,6 +47,9 @@ export function artCoverUrl(artId: string, origin: string = PUBLIC_ART_ORIGIN): 
  *  A photo URL, another host's path and an unknown id all answer null, so the
  *  caller can treat "artwork" as an exact claim rather than a guess. */
 export function artIdFromCoverUrl(url: string | null | undefined): string | null {
-  const id = artIdFromUrl(url)
-  return id && artEntryFor(id) ? id : null
+  const value = (url ?? '').trim()
+  if (!/^https:\/\/\S+$/.test(value)) return null
+  const match = /\/art\/([a-z0-9][a-z0-9-]*)\.webp(?:[?#]\S*)?$/i.exec(value)
+  if (!match) return null
+  return artEntryFor(match[1]) ? match[1] : null
 }

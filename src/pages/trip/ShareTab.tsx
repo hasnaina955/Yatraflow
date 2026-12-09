@@ -30,7 +30,7 @@ import { publishFormKey, publishFormMount } from '../../lib/publishFormKey'
 import { appLink } from '../../lib/appLink'
 import { Mascot } from '../../components/mascot/Mascot'
 import { pubArtId, pickPublishCoverPlaces } from '../../lib/pubDayArt'
-import { artCoverOrigin, artCoverUrl, artIdFromCoverUrl } from '../../lib/artCover'
+import { artCoverOrigin, artCoverUrl } from '../../lib/artCover'
 import { sliceState, rowsView, type ReadState, type RowsView } from '../../lib/readState'
 import type { PublicationDraft } from '../../lib/itinerarySpec'
 import { Avatar, Chip, ConfirmDialog, CopyButton, Field, FormErrorSummary, Modal, toast, undoToast, useMedia } from '../../components/ui'
@@ -275,11 +275,7 @@ function PublicationForm({ trip: rawTrip, pub, draft, live = true, isOwner, crea
   const defaultArtId = pubArtId({ seed: `${trip.id}:cover`, slotPlaces: [], planPlaces })
   const defaultArtUrl = defaultArtId ? artCoverUrl(defaultArtId, artCoverOrigin()) : null
   const defaultArt = defaultArtId && defaultArtUrl ? { id: defaultArtId, url: defaultArtUrl } : null
-  // A stored generated-art URL is the app's old answer, not a hand-picked
-  // cover. The plan above is the current answer, so the old scene never wins.
-  const storedCover = trip.coverImageUrl?.trim() ?? ''
-  const userCoverUrl = artIdFromCoverUrl(storedCover) ? '' : storedCover
-  const coverSrc = userCoverUrl || defaultArt?.url || null
+  const coverSrc = trip.coverImageUrl?.trim() || defaultArt?.url || null
   const coverEditing = coverOpen || !!errs.cover
   // The details region stays open while its CTA holds an error, as the cover picker does.
   const moreEditing = moreOpen || !!errs.cta
@@ -375,7 +371,7 @@ function PublicationForm({ trip: rawTrip, pub, draft, live = true, isOwner, crea
     // og:image/twitter:image. A chosen photo wins; otherwise the generated
     // artwork for the plan is stored, so the link never falls to the brand card.
     // A URL the handler's `^https://\S+$` test rejects still refuses to publish.
-    const cover = userCoverUrl || defaultArt?.url
+    const cover = trip.coverImageUrl?.trim() || defaultArt?.url
     // #354 — these six rules are no longer the FORM's alone: `publishItinerary`
     // now refuses the same set, so a direct store caller cannot publish a row
     // the paywall would price but the preview shows fully. The MESSAGES live in
@@ -499,7 +495,7 @@ function PublicationForm({ trip: rawTrip, pub, draft, live = true, isOwner, crea
           <CoverImagePicker trip={trip} editable={isOwner} error={errs.cover ?? null} defaultArt={defaultArt} />
         </div>
       )}
-      {!userCoverUrl && (
+      {!trip.coverImageUrl && (
         <p className="hint-text ts-note">
           {defaultArt
             ? 'This publication will use the generated artwork for your route. Upload or paste a photo to replace it.'

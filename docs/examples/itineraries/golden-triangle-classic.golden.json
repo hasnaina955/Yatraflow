@@ -609,9 +609,11 @@
     ],
     "freeDayIndexes": [
       0,
+      1,
       2,
-      4
-    ],
-    "premiumPriceInr": 199
+      3,
+      4,
+      5
+    ]
   }
 }

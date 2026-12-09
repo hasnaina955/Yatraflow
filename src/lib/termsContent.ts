@@ -20,7 +20,7 @@ export const TERMS_UPDATED = `Effective date: ${POLICY_EFFECTIVE_DATE}`
 export const TERMS_POLICY: readonly PolicyBlock[] = [
   { kind: 'h2', text: '1. About YatraFlow' },
   { kind: 'p', lines: [
-    `YatraFlow is a collaborative trip-planning service for India. It is available at [www.yatraflow.in](https://www.yatraflow.in) and in the YatraFlow Android app. ${LEGAL_NAME}, operates it from ${OPERATING_ADDRESS}.`,
+    `YatraFlow is a collaborative trip-planning service for India. It is available at [www.yatraflow.in](https://www.yatraflow.in). ${LEGAL_NAME}, operates it from ${OPERATING_ADDRESS}.`,
   ] },
   { kind: 'p', lines: [
     'These Terms and Conditions apply when you use YatraFlow. If you do not agree, do not use the service.',

@@ -18,7 +18,7 @@ export const CONTACT_LEDE = 'Support, billing, refunds, privacy and legal notice
 
 export const CONTACT_POLICY: readonly PolicyBlock[] = [
   { kind: 'p', lines: [
-    `YatraFlow is available at [www.yatraflow.in](https://www.yatraflow.in) and in the YatraFlow Android app. ${LEGAL_NAME}, operates it in India. Contact us for support, billing, refunds, privacy, or legal notices.`,
+    `YatraFlow is available at [www.yatraflow.in](https://www.yatraflow.in). ${LEGAL_NAME}, operates it in India. Contact us for support, billing, refunds, privacy, or legal notices.`,
   ] },
 
   { kind: 'h2', text: 'Business and legal details' },

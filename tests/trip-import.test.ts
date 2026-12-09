@@ -612,14 +612,10 @@ describe('parseTripImport — every shelf file the repo ships', () => {
       // premiumPriceInr) has no paid day, so the CTA rule does not apply.
       // Both kinds import intact, and neither is refused.
       const pub = (JSON.parse(raw) as { publication?: { premiumPriceInr?: number; subscriberCta?: string } }).publication
-      if (pub?.premiumPriceInr !== undefined) {
-        expect(r.publication).toBeDefined()
-        expect(r.publicationRefused).toBeUndefined()
-        expect(r.publication?.subscriberCta).toBeTruthy()
-      } else {
-        expect(r.publication).toBeDefined()
-        expect(r.publicationRefused).toBeUndefined()
-      }
+      expect(pub).toBeDefined()
+      expect(r.publicationRefused).toBeUndefined()
+      expect(r.publication).toEqual(pub)
+      if (pub?.premiumPriceInr !== undefined) expect(r.publication?.subscriberCta).toBeTruthy()
     })
 
     it(`keeps ${f}'s stop order 1-based and contiguous`, () => {

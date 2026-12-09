@@ -95,6 +95,42 @@ describe('the live Golden Triangle cover', () => {
   })
 })
 
+// ============ A gateway city at either end ==================================
+// The place layer matches names, so a gateway in a neighbouring state only
+// counts as one when the string carries that state: "Guwahati, Assam". A
+// Meghalaya trip that ends there is still a Meghalaya trip, and one edge stop
+// must not turn it into the neutral road scene.
+describe('gateway city at either end', () => {
+  const SEED = 'gateway:cover'
+  const GATEWAY = 'Guwahati, Assam'
+  const MEGHALAYA = ['Shillong', 'Sohra', 'Mawlynnong']
+  const ownScene = placeArtFor(MEGHALAYA, SEED, FALLBACKS)
+
+  it('keeps a Meghalaya trip that ends at Guwahati on its own scene', () => {
+    const match = placeArtFor([...MEGHALAYA, GATEWAY], SEED, FALLBACKS)
+    expect(match?.kind).not.toBe('crossState')
+    expect(match).toEqual(ownScene)
+  })
+
+  it('keeps a Meghalaya trip that starts at Guwahati on its own scene', () => {
+    const match = placeArtFor([GATEWAY, ...MEGHALAYA], SEED, FALLBACKS)
+    expect(match?.kind).not.toBe('crossState')
+    expect(match).toEqual(ownScene)
+  })
+
+  it('leaves the live Golden Triangle on the road scene', () => {
+    expect(placeArtFor(LIVE_DESTS, SEED, FALLBACKS)?.kind).toBe('crossState')
+  })
+
+  it('leaves a three-state route on the road scene', () => {
+    expect(placeArtFor(['Delhi', 'Agra', 'Jaipur'], SEED, FALLBACKS)?.kind).toBe('crossState')
+  })
+
+  it('never trims a two-stop trip', () => {
+    expect(placeArtFor([GATEWAY, 'Shillong'], SEED, FALLBACKS)?.kind).toBe('crossState')
+  })
+})
+
 // ============ The shelf table ===============================================
 interface GoldenTrip {
   name: string

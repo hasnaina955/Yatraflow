@@ -148,6 +148,9 @@ export function deriveProbes(sql) {
  *  errors at call time) or covered by another live suite. A silent failure to
  *  apply is the one thing this check refuses to wave through. */
 export const NO_PROBE_SURFACE = {
+  '20261209_schedule_prune_create_funnel_events.sql': {
+    reason: 'Schedules the daily 90-day prune of `create_funnel_events` with pg_cron (job `yatraflow-prune-create-funnel-events`, 04:45 UTC). It creates no table, column or bucket, and a cron job sits in the `cron` schema, which the GET-only probe never reads. It does nothing where pg_cron is not enabled. The job calls `prune_create_funnel_events`, which tests/createEvents.test.ts pins for its grant and clamp; no test pins the schedule itself.',
+  },
   '20261209c_profile_cards_visibility.sql': {
     reason: 'Policies, the `shares_trip_with` helper, the `get_public_profile_cards` body and an index. None has a read-only probe: the table exists before and after. Applied live on 9 Dec 2026 with an md5 check and recorded on #781. Covered by tests/profile-cards-visibility.test.ts, which runs the migration twice on PGlite.',
   },

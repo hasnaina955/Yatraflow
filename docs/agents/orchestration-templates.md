@@ -31,6 +31,19 @@ Rules:
 3. Wait for the completion notification.
 4. Do not poll. Set one fallback wake-up of 20 minutes or more for a hung worker.
 
+## Choose the reviewer
+
+Match the reviewer to the risk of the diff. One reviewer reviews each diff.
+
+| Diff touches | Reviewer |
+| --- | --- |
+| SQL, RLS, the money ledger, a payment path, auth, or a `test` to `main` promotion | Opus high, as a Gate |
+| Anything else: UI, docs, tests, an API rule, a refactor | Sonnet high |
+
+An Opus Gate used about 140K and 107K tokens on two reviews on 9 Dec 2026. A
+small diff does not need that cost. A Gate pass is still mandatory before any
+push to `main`.
+
 ## Batch handoff file
 
 Write this file when a batch ends. Start the next orchestrator thread from it.

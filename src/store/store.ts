@@ -74,6 +74,7 @@ import { normalizeCreatorHandle, validateCreatorHandleInput } from '../lib/creat
 import { isValidStoredSlug, slugifyGuideTitle } from '../lib/guideAddress'
 import { publicationFacts, validPlanningNotes } from '../lib/creatorFacts'
 import { PUBLISH_OPTIONAL_COLUMNS, publishColumnPatch, type PublishColumnPatch } from '../lib/publishColumns'
+import { publishedItineraryRow } from '../lib/publishedItineraryRow'
 import type { Database } from '../types/database.generated'
 import {
   correlateSession, nextIncarnation, nextOperationId, sameSession,
@@ -8297,16 +8298,9 @@ export async function publishItinerary(pub: Omit<PublishedItinerary, 'id' | 'pub
   const columnPatch: PublishColumnPatch = publishColumnPatch(await publishedOptionalColumns(), {
     plannedKm: p.plannedKm, bestMonths: p.bestMonths, reviewedScope: p.reviewedScope, stateCodes: p.stateCodes,
   })
-  const { error } = await supabase.from('published_itineraries').upsert({
-    id: p.id, trip_id: p.tripId, creator_id: p.creatorId, title: p.title, tagline: p.tagline,
-    cover_image_url: p.coverImageUrl, route_summary: p.routeSummary, duration_days: p.durationDays,
-    estimated_budget_per_person_inr: p.estimatedBudgetPerPersonInr, travel_style: p.travelStyle,
-    best_season: p.bestSeason, travel_tips: p.travelTips, warnings_and_assumptions: p.warningsAndAssumptions,
-    free_day_indexes: p.freeDayIndexes, premium_price_inr: p.premiumPriceInr || null, subscriber_cta: p.subscriberCta,
-    ...(hasRefreshedCol ? { refreshed_at: p.refreshedAt } : {}),
-    ...(hasUnpublishedCol ? { unpublished_at: null } : {}),
-    ...columnPatch,
-  } satisfies Database['public']['Tables']['published_itineraries']['Insert'])
+  const { error } = await supabase.from('published_itineraries').upsert(
+    publishedItineraryRow(p, { hasRefreshedCol, hasUnpublishedCol, columnPatch }),
+  )
   if (error) {
     console.error('[yatraflow] publish persist failed', error)
     const idx = cache.published.findIndex(x => x.id === p.id)

@@ -13,7 +13,7 @@ const landing = read('src/pages/Landing.tsx')
 
 describe('the DMCA page names the contact and the counter-notice path', () => {
   it('carries the report address', () => {
-    expect(dmca).toContain('support@yatraflow.app')
+    expect(dmca).toContain('support@yatraflow.in')
   })
 
   it('tells the poster a counter notice is possible', () => {

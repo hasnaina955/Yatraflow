@@ -12,6 +12,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { computeHealth, computeTotals, simulateDay, originOf } from '../src/lib/engine'
+import { publishValidation } from '../src/lib/publishRules'
 import {
   TRANSPORT_MODES, TRAVEL_STYLES, STOP_CATEGORIES, STOP_STATUSES, EXPENSE_CATEGORIES,
 } from '../src/data/types'
@@ -44,6 +45,33 @@ const files = readdirSync(DIR).filter(f => f.endsWith('.golden.json'))
 describe('golden itineraries — the gallery pipeline gate', () => {
   it('has at least one golden file (a vacuity guard — an empty shelf cannot pass)', () => {
     expect(files.length).toBeGreaterThan(0)
+  })
+
+  it('names a call-to-action on every priced golden publication', () => {
+    // The import applies the same rule: a priced publication with locked days
+    // and no subscriberCta is refused. A shelf file must not be refused.
+    for (const f of files) {
+      const raw = JSON.parse(readFileSync(join(DIR, f), 'utf8')) as {
+        trip: { days: unknown[] }
+        publication?: { coverImageUrl?: string; premiumPriceInr?: number; freeDayIndexes?: number[]; subscriberCta?: string }
+      }
+      const pub = raw.publication
+      if (!pub || pub.premiumPriceInr === undefined) continue
+      const cta = (pub.subscriberCta ?? '').trim()
+      expect(cta, `${f} charges a price but names no call-to-action`).not.toBe('')
+      const freeDayCount = (pub.freeDayIndexes ?? []).length
+      const totalDays = raw.trip.days.length
+      const errs = publishValidation({
+        coverImageUrl: pub.coverImageUrl,
+        priceNum: pub.premiumPriceInr,
+        entirelyFree: false,
+        freeDayCount,
+        totalDays,
+        cta,
+        hasPremiumDay: freeDayCount < totalDays,
+      })
+      expect(errs.cta, `${f}: ${errs.cta}`).toBeUndefined()
+    }
   })
 
   it('the validator CLI implements the same enums as src/data/types.ts', () => {

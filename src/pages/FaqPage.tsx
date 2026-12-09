@@ -54,7 +54,7 @@ export function FaqPage() {
         lede={(
           <>
             {FAQ_INTRO_LEAD}
-            <a className="text-link" href="mailto:support@yatraflow.app">mail us</a>
+            <a className="text-link" href="mailto:support@yatraflow.in">mail us</a>
             {FAQ_INTRO_TAIL}
           </>
         )}

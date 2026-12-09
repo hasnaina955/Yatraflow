@@ -267,6 +267,7 @@ export function CoverImagePicker({ trip, editable, error: externalError, default
     } finally { setBusy(null) }
   }
   function onCustom() {
+    if (!shouldAcceptArtworkPick(busy)) return
     const v = custom.trim()
     if (!v) return
     // #390 — validated BEFORE storing, with the same literal the publish form
@@ -369,7 +370,7 @@ export function CoverImagePicker({ trip, editable, error: externalError, default
                 onChange={e => { setCustom(e.target.value); if (error) setError(null) }}
                 onKeyDown={e => { if (isCommitEnter(e)) { e.preventDefault(); onCustom() } }}
               />
-              <button type="button" className="btn btn-outline btn-sm" onClick={onCustom}>Set</button>
+              <button type="button" className="btn btn-outline btn-sm" disabled={busy !== null} onClick={onCustom}>Set</button>
             </div>
             {/* Field-tied, so polite — FormErrorSummary (when the host form mounts
                 one) owns the assertive beat. #389: the host form's own cover

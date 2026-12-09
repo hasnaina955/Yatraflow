@@ -148,6 +148,9 @@ export function deriveProbes(sql) {
  *  errors at call time) or covered by another live suite. A silent failure to
  *  apply is the one thing this check refuses to wave through. */
 export const NO_PROBE_SURFACE = {
+  '20261209d_funnel_guard_modes.sql': {
+    reason: 'Redefines the `guard_create_funnel_event` trigger function. It exists before and after, so presence answers nothing. Covered by tests/funnel-guard-trigger.test.ts, which runs the function on PGlite for every TRANSPORT_MODES and CALC_PREFILL_SLUGS value.',
+  },
   '20261209_schedule_prune_create_funnel_events.sql': {
     reason: 'Schedules the daily 90-day prune of `create_funnel_events` with pg_cron (job `yatraflow-prune-create-funnel-events`, 04:45 UTC). It creates no table, column or bucket, and a cron job sits in the `cron` schema, which the GET-only probe never reads. It does nothing where pg_cron is not enabled. The job calls `prune_create_funnel_events`, which tests/createEvents.test.ts pins for its grant and clamp; no test pins the schedule itself.',
   },

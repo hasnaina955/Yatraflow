@@ -11,6 +11,13 @@ import { placeTables, type PlaceArtTables } from './placeArt'
 import { ART_MANIFEST, coverPlanFor, type ArtManifest } from './regionArt'
 import { regionFor } from './tripsPage'
 
+export type CoverPickerBusy = 'auto' | 'upload' | null
+
+/** Accept a cover artwork pick only while no photo lookup or upload is running. */
+export function shouldAcceptArtworkPick(busy: CoverPickerBusy): boolean {
+  return busy === null
+}
+
 export type ArtworkTripInput = Pick<
   Trip,
   'id' | 'coverImageUrl' | 'coverEmoji' | 'destinations' | 'startLocation'

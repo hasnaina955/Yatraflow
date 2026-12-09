@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, KeyboardEvent } from 'react'
+import { Check } from 'lucide-react'
 import type { Trip } from '../data/types'
 import { currentUser, updateTrip } from '../store/store'
 import { fetchFirstAvailableThumb, pickTripQueryCandidates, sizedCoverUrl } from '../lib/tripThumb'
@@ -7,7 +8,7 @@ import { COVER_TYPES, coverFileError, uploadCover } from '../lib/coverUpload'
 import { artEntryFor, avifWidthsFor, coverPlanFor } from '../lib/regionArt'
 import { artCoverOrigin, artCoverUrl, artIdFromCoverUrl } from '../lib/artCover'
 import { artUrl, srcsetFor } from '../lib/artUrls'
-import { artworkChoices, type ArtworkChoice } from '../lib/artworkChoices'
+import { artworkChoices, shouldAcceptArtworkPick, type ArtworkChoice, type CoverPickerBusy } from '../lib/artworkChoices'
 import { motionExitTiming, prefersReducedMotion } from '../lib/motion'
 import { regionFor } from '../lib/tripsPage'
 import { CoverMedia } from './CoverMedia'
@@ -104,14 +105,20 @@ function usePanelPresence(open: boolean): { mounted: boolean; expanded: boolean 
   return { mounted, expanded }
 }
 
-function ArtworkTileThumb({ id }: { id: string }) {
+function ArtworkTileThumb({ id, selected }: { id: string; selected: boolean }) {
   const entry = artEntryFor(id)
   const widths = avifWidthsFor(id)
   const avif = entry ? srcsetFor(id, widths, 'avif') : ''
   const webp = entry ? artUrl(id, entry.webp, 'webp') : undefined
   const largest = widths[widths.length - 1]
   const src = webp ?? (largest ? artUrl(id, largest, 'avif') : undefined)
-  if (!src) return <span className="cover-art-thumb-fallback" aria-hidden="true" />
+  if (!src) {
+    return (
+      <span className="cover-art-thumb-fallback" aria-hidden="true">
+        {selected && <span className="cover-art-check"><Check size={14} aria-hidden="true" /></span>}
+      </span>
+    )
+  }
   return (
     <picture className="cover-art-thumb">
       {avif && <source type="image/avif" srcSet={avif} sizes={ARTWORK_THUMB_SIZES} />}
@@ -124,22 +131,29 @@ function ArtworkTileThumb({ id }: { id: string }) {
         decoding="async"
         className="cover-art-thumb-img"
       />
+      {selected && (
+        <span className="cover-art-check" aria-hidden="true">
+          <Check size={14} aria-hidden="true" />
+        </span>
+      )}
     </picture>
   )
 }
 
-function ArtworkTile({ choice, onSelect }: {
+function ArtworkTile({ choice, disabled, onSelect }: {
   choice: ArtworkChoice
+  disabled: boolean
   onSelect: (choice: ArtworkChoice) => void
 }) {
   return (
     <button
       type="button"
       className="cover-art-tile"
+      disabled={disabled}
       aria-pressed={choice.selected}
       onClick={() => onSelect(choice)}
     >
-      <ArtworkTileThumb id={choice.id} />
+      <ArtworkTileThumb id={choice.id} selected={choice.selected} />
       <span className="cover-art-meta">
         <span className="cover-art-label">{choice.label}</span>
         {choice.suggested && <span className="cover-art-badge">Suggested</span>}
@@ -175,7 +189,7 @@ export function CoverImagePicker({ trip, editable, error: externalError, default
   // share both buttons' `disabled`, but a single boolean would make the
   // destination button claim "Finding photo…" while an upload is what is
   // actually in flight.
-  const [busy, setBusy] = useState<'auto' | 'upload' | null>(null)
+  const [busy, setBusy] = useState<CoverPickerBusy>(null)
   const [custom, setCustom] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [panelOpen, setPanelOpen] = useState(false)
@@ -307,6 +321,7 @@ export function CoverImagePicker({ trip, editable, error: externalError, default
   }
 
   function onSelectArtwork(choice: ArtworkChoice) {
+    if (!shouldAcceptArtworkPick(busy)) return
     const url = artCoverUrl(choice.id, artCoverOrigin())
     if (!url) return
     setCover(url)
@@ -336,7 +351,7 @@ export function CoverImagePicker({ trip, editable, error: externalError, default
         <>
           <div className="cover-picker-controls">
             <button type="button" className="btn btn-outline btn-sm" disabled={busy !== null} onClick={onAuto}>
-              {busy === 'auto' ? 'Finding photo…' : trip.coverImageUrl ? 'Refresh destination photo' : 'Use destination photo'}
+              {busy === 'auto' ? 'Finding photo…' : trip.coverImageUrl && !storedArtId ? 'Refresh destination photo' : 'Use destination photo'}
             </button>
             <button type="button" className="btn btn-outline btn-sm" disabled={busy !== null} onClick={() => fileRef.current?.click()}>
               {busy === 'upload' ? 'Uploading…' : 'Upload image'}
@@ -364,13 +379,14 @@ export function CoverImagePicker({ trip, editable, error: externalError, default
                 both are present — it is the more specific one. */}
             {showError && <p id="cover-picker-error" className="err-text" role="status" aria-live="polite">{error}</p>}
             {(defaultArt || trip.coverImageUrl) && (
-              <button type="button" className="btn btn-ghost btn-sm" aria-pressed={usingArtwork}
+              <button type="button" className="btn btn-ghost btn-sm" disabled={busy !== null} aria-pressed={usingArtwork}
                 onClick={() => setCover(defaultArt ? defaultArt.url : undefined)}>Use artwork</button>
             )}
             <button
               ref={chooseBtnRef}
               type="button"
               className="btn btn-outline btn-sm cover-art-choose"
+              disabled={busy !== null}
               aria-expanded={panelOpen}
               aria-controls={panelMounted ? panelId : undefined}
               onClick={() => {
@@ -396,7 +412,7 @@ export function CoverImagePicker({ trip, editable, error: externalError, default
                       <h4 id={fitsHeadingId} className="cover-art-group-title">Fits this trip</h4>
                       <div className="cover-art-grid" role="group" aria-labelledby={fitsHeadingId}>
                         {artworkGroups.fits.map(choice => (
-                          <ArtworkTile key={choice.id} choice={choice} onSelect={onSelectArtwork} />
+                          <ArtworkTile key={choice.id} choice={choice} disabled={busy !== null} onSelect={onSelectArtwork} />
                         ))}
                       </div>
                     </section>
@@ -406,7 +422,7 @@ export function CoverImagePicker({ trip, editable, error: externalError, default
                       <h4 id={allHeadingId} className="cover-art-group-title">All artwork</h4>
                       <div className="cover-art-grid" role="group" aria-labelledby={allHeadingId}>
                         {artworkGroups.all.map(choice => (
-                          <ArtworkTile key={choice.id} choice={choice} onSelect={onSelectArtwork} />
+                          <ArtworkTile key={choice.id} choice={choice} disabled={busy !== null} onSelect={onSelectArtwork} />
                         ))}
                       </div>
                     </section>

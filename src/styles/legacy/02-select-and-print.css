@@ -2354,24 +2354,36 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
     background-color var(--motion-instant) var(--ease-paper),
     box-shadow var(--motion-fast) var(--ease-paper);
 }
-.cover-art-tile:hover {
+.cover-art-tile:hover:not(:disabled) {
   transform: translateY(-2px);
   border-color: var(--teal);
   background: var(--bg-soft);
   box-shadow: var(--elev-1);
 }
-.cover-art-tile:active {
+.cover-art-tile:active:not(:disabled) {
   transform: scale(.98);
   transition-duration: var(--motion-instant);
 }
+.cover-art-tile:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+  transition:
+    opacity var(--motion-fast) var(--ease-paper),
+    border-color var(--motion-instant) var(--ease-paper),
+    background-color var(--motion-instant) var(--ease-paper);
+}
 .cover-art-tile:focus-visible { outline: none; box-shadow: var(--ring); }
 .cover-art-tile[aria-pressed='true'] {
-  border-color: var(--teal-deep);
+  border-color: var(--color-primary);
   background: var(--teal-soft);
   color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--teal-deep);
+  box-shadow: 0 0 0 2px var(--color-primary);
 }
+.cover-art-tile[aria-pressed='true']:focus-visible { outline: none; box-shadow: var(--ring); }
 .cover-art-thumb {
+  position: relative;
   display: block;
   width: 100%;
   aspect-ratio: 3 / 2;
@@ -2387,13 +2399,28 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
   object-position: center;
   transition: transform var(--motion-fast) var(--ease-paper);
 }
-.cover-art-tile:hover .cover-art-thumb-img { transform: scale(1.03); }
+.cover-art-tile:hover:not(:disabled) .cover-art-thumb-img { transform: scale(1.03); }
 .cover-art-thumb-fallback {
+  position: relative;
   display: block;
   width: 100%;
   aspect-ratio: 3 / 2;
   border-radius: 8px;
   background: var(--teal-soft);
+}
+.cover-art-check {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+  box-shadow: var(--shadow-sm);
 }
 .cover-art-meta {
   display: flex;
@@ -2427,10 +2454,12 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
   .cover-art-panel,
   .cover-art-panel.is-open,
   .cover-art-tile,
+  .cover-art-tile:disabled,
   .cover-art-thumb-img { transition: none; }
-  .cover-art-tile:hover,
-  .cover-art-tile:active { transform: none; }
-  .cover-art-tile:hover .cover-art-thumb-img { transform: none; }
+  .cover-art-tile:hover:not(:disabled),
+  .cover-art-tile:active:not(:disabled),
+  .cover-art-tile:disabled { transform: none; }
+  .cover-art-tile:hover:not(:disabled) .cover-art-thumb-img { transform: none; }
 }
 
 /* ---- Workspace header cover badge ---- */

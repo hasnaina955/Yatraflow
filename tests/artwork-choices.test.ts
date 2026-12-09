@@ -1,7 +1,7 @@
 // ============ Cover artwork picker grouping & labels ============
 import { describe, expect, it } from 'vitest'
 import { artCoverUrl, PUBLIC_ART_ORIGIN } from '../src/lib/artCover'
-import { artworkChoices, artworkSceneLabel, coverSceneIds, type ArtworkTripInput } from '../src/lib/artworkChoices'
+import { artworkChoices, artworkSceneLabel, coverSceneIds, shouldAcceptArtworkPick, type ArtworkTripInput } from '../src/lib/artworkChoices'
 import { ART_MANIFEST, type ArtManifest } from '../src/lib/regionArt'
 import { sizedCoverUrl } from '../src/lib/tripThumb'
 
@@ -42,13 +42,20 @@ describe('artworkChoices', () => {
   it('includes every manifest cover scene exactly once and excludes empty-state vignettes', () => {
     const groups = artworkChoices(GOA_TRIP, 'dest-goa-v2')
     const combined = [...groups.fits, ...groups.all].map(item => item.id)
-    const expectedScenes = coverSceneIds(ART_MANIFEST)
-    const vignettes = Object.values(ART_MANIFEST.vignettes)
+    const vignetteSet = new Set(Object.values(ART_MANIFEST.vignettes))
+    const expectedScenes = Object.entries(ART_MANIFEST.ids)
+      .filter(([id, entry]) => entry.ratio === '3:2' && !vignetteSet.has(id))
+      .map(([id]) => id)
+    const squareVignettes = Object.entries(ART_MANIFEST.ids)
+      .filter(([id, entry]) => entry.ratio === '1:1' && id.startsWith('es-'))
+      .map(([id]) => id)
 
-    expect(combined).toHaveLength(expectedScenes.length)
-    expect(new Set(combined).size).toBe(expectedScenes.length)
+    expect(expectedScenes).toHaveLength(105)
+    expect(squareVignettes).toHaveLength(7)
+    expect(combined).toHaveLength(105)
+    expect(new Set(combined).size).toBe(105)
     expect(new Set(combined)).toEqual(new Set(expectedScenes))
-    for (const vignetteId of vignettes) expect(combined).not.toContain(vignetteId)
+    for (const vignetteId of squareVignettes) expect(combined).not.toContain(vignetteId)
   })
 
   it('detects the stored artwork scene from trip.coverImageUrl as selected', () => {
@@ -132,5 +139,13 @@ describe('artworkChoices', () => {
     expect(artworkSceneLabel('goa-2')).toBe('Goa 2')
     expect(artworkSceneLabel('udaipur-v1')).toBe('Udaipur (v1)')
     expect(artworkSceneLabel('dest-udaipur-v2')).toBe('Udaipur')
+  })
+})
+
+describe('shouldAcceptArtworkPick', () => {
+  it('accepts picks only when idle (null) and blocks while busy', () => {
+    expect(shouldAcceptArtworkPick(null)).toBe(true)
+    expect(shouldAcceptArtworkPick('auto')).toBe(false)
+    expect(shouldAcceptArtworkPick('upload')).toBe(false)
   })
 })

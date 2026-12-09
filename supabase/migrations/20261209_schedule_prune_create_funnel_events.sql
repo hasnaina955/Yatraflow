@@ -1,7 +1,7 @@
 -- #1144: schedule the 90-day prune for create_funnel_events.
 -- public.prune_create_funnel_events(p_keep_days integer default 90) exists
 -- (20260929_create_funnel_events.sql), but no cron job called it.
--- Runs daily at 04:45 UTC, after yatraflow-prune-pub-events (04:30).
+-- Runs daily at 04:45 UTC.
 --
 -- Undo the schedule: select cron.unschedule('yatraflow-prune-create-funnel-events');
 

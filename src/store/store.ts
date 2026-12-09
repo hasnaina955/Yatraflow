@@ -598,8 +598,9 @@ async function readSelfProfile(ticket: ReadTicket): Promise<PrivateReadOutcome> 
     if (!data) return { status: 'absent' }
     // #1145: email signup records the accepted policy in the signup trigger.
     // Google sign-in cannot carry metadata, so the first profile read after it
-    // records the same version once. The RPC stamps the server time and does
-    // nothing when this version is already stored. A failure here must not turn
+    // records the same version once. The RPC stamps the server time and writes
+    // only for an account created in the last 15 minutes with no stored version;
+    // for every other account it does nothing. A failure here must not turn
     // the profile read into a failure: the app still works, and the next
     // hydrate retries.
     if (needsPrivacyConsent((data as ProfileRow).privacy_policy_version)) {

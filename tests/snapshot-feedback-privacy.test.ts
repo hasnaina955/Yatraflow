@@ -277,7 +277,7 @@ describe('the draft stays useful for a report', () => {
   it('keeps the mailto shape the footer and the profile menu link on', () => {
     stubAddress(`${ORIGIN}/trips`)
     const href = feedbackHref()
-    expect(href.startsWith('mailto:support@yatraflow.app?')).toBe(true)
+    expect(href.startsWith('mailto:support@yatraflow.in?')).toBe(true)
     expect(href).toContain('subject=')
     expect(href).toContain('body=')
   })

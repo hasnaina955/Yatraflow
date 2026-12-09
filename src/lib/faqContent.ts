@@ -123,15 +123,15 @@ export const FAQ_SECTIONS: readonly FaqSection[] = [
     entries: [
       {
         question: 'What do you store?',
-        answer: 'Your account email, the trips you create or join, the expenses you log, and the plans you publish. That’s it.',
+        answer: 'Your account email and profile, your trips and expenses, the plans you buy, and anonymous product and campaign counts. The privacy page lists what we store in full.',
       },
       {
         question: 'Do you sell data or show ads?',
-        answer: 'No ads, no data sales, no reselling. The privacy page lists every field and how to get your data out.',
+        answer: 'No ads, no data sales, no reselling. The privacy page lists every field and how to ask for a copy.',
       },
       {
         question: 'Can I delete a trip or my account?',
-        answer: 'Yes. Deleting a trip moves it to a trash you can restore from; deleting your account removes your data from our systems.',
+        answer: 'Yes. Deleting a trip moves it to a trash you can restore from. Deleting your account removes your profile and your trips. We keep order records and some anonymous records, as the privacy page explains.',
       },
     ],
   },

@@ -16,5 +16,5 @@ export function feedbackHref(): string {
   const body = encodeURIComponent(
     `Page: ${route}\nApp version: ${__APP_VERSION__}\n\nWhat worked, what broke, what you wish existed:\n\n`,
   )
-  return `mailto:support@yatraflow.app?subject=${subject}&body=${body}`
+  return `mailto:support@yatraflow.in?subject=${subject}&body=${body}`
 }

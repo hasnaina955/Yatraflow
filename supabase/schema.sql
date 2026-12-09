@@ -3254,6 +3254,9 @@ grant select on public.profile_cards to anon, authenticated;
 
 alter table public.profile_cards enable row level security;
 
+-- The owner branch of shares_trip_with looks up trips by owner.
+create index if not exists idx_trips_owner on public.trips (owner_id);
+
 -- The read rule (#781, 20261209c_profile_cards_visibility.sql). Before this,
 -- `profile_cards read` was `using (true)` for every role, so the whole
 -- directory was public. `shares_trip_with` is SECURITY DEFINER because a

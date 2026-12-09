@@ -28,7 +28,11 @@
 --   -- Restore the previous reader body from supabase/schema.sql as of the
 --   -- commit before this migration (it returned every card), then:
 --   drop function if exists public.shares_trip_with(uuid);
+--   drop index if exists public.idx_trips_owner;
 -- ============================================================================
+
+-- The owner branch of shares_trip_with looks up trips by owner.
+create index if not exists idx_trips_owner on public.trips (owner_id);
 
 -- The relationship test behind the read rule: two accounts are tied by a trip
 -- when they are current crew, when one owns a trip the other asked to join, or

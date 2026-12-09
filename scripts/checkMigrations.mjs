@@ -442,6 +442,9 @@ export const NO_PROBE_SURFACE = {
     // probe cannot see a CHECK constraint either; the harness proves it.
     reason: 'redefines `get_public_trip` and `get_invite_trip` — the functions exist before and after, so presence answers nothing; absence is silent (locked place data stays in the response); executed on PGlite by tests/public-trip-paywall-db.test.ts through supabase/tests/public_trip_paywall.test.sql',
   },
+  '20261209e_schedule_prune_pub_events.sql': {
+    reason: 'Schedules the daily 730-day prune of `pub_events` with pg_cron (job `yatraflow-prune-pub-events`, 04:30 UTC). It creates no table, column or bucket, and a cron job sits in the `cron` schema, which the GET-only probe never reads. It does nothing where pg_cron is not enabled. The job calls `prune_pub_events`, which tests/prune-pub-events-lockdown.test.ts pins for its grant; the schedule is pinned by tests/prune-pub-events-schedule.test.ts.',
+  },
 }
 
 /** The plan: one entry per migration file, with its probes and the reason none

@@ -75,7 +75,7 @@
       "thekkady": { "place": "Thekkady", "state": "Kerala", "ids": ["dest-thekkady-v2"], "aliases": [] },
       "udaipur": { "place": "Udaipur", "state": "Rajasthan", "ids": ["dest-udaipur-v2", "udaipur-v1"], "aliases": [] },
       "varanasi": { "place": "Varanasi", "state": "Uttar Pradesh", "ids": ["dest-varanasi-v2"], "aliases": ["benares", "banaras", "kashi"] },
-      "white-rann": { "place": "White Rann of Kutch", "state": "Gujarat", "ids": ["dest-white-rann-v2"], "aliases": ["rann of kutch"] }
+      "white-rann": { "place": "White Rann of Kutch", "state": "Gujarat", "ids": ["dest-white-rann-v2"], "aliases": ["rann of kutch", "white rann", "kutch", "dhordo"] }
     },
     "state": {
       "andhra-pradesh": { "state": "Andhra Pradesh", "ids": ["andhra-pradesh-v1"], "aliases": [] },
@@ -84,7 +84,7 @@
       "bihar": { "state": "Bihar", "ids": ["bihar-v1"], "aliases": [] },
       "chhattisgarh": { "state": "Chhattisgarh", "ids": ["chhattisgarh-v1"], "aliases": [] },
       "goa": { "state": "Goa", "ids": ["goa-1", "goa-2"], "aliases": [] },
-      "gujarat": { "state": "Gujarat", "ids": ["gujarat-v1"], "aliases": [] },
+      "gujarat": { "state": "Gujarat", "ids": ["gujarat-v1"], "aliases": ["bhuj", "dholavira", "mandvi"] },
       "haryana": { "state": "Haryana", "ids": ["haryana-v1"], "aliases": [] },
       "himachal-pradesh": { "state": "Himachal Pradesh", "ids": ["himalaya-2"], "aliases": ["himachal", "chandratal", "chitkul", "kalpa", "kaza", "tabo", "spiti", "spiti valley", "kinnaur", "keylong", "tirthan"] },
       "jharkhand": { "state": "Jharkhand", "ids": ["jharkhand-v1"], "aliases": [] },

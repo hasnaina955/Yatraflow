@@ -48,4 +48,15 @@ describe('mid-session profile card fetch wiring (#1199)', () => {
   it('asks the RPC for the specific missing ids', () => {
     expect(store).toMatch(/supabase\.rpc\('get_public_profile_cards', \{ p_ids: missing \}\)/)
   })
+
+  it('drops the answer when the account changed during the read', () => {
+    // A card read for one account must never land in another account's cache.
+    // The identity epoch moves only on a real account change, so the guard
+    // uses it, as the trash and admin audit reads do.
+    const start = store.indexOf('async function fetchMissingProfileCards')
+    const body = store.slice(start, store.indexOf('\n}\n', start))
+    expect(body).toContain('const scope = identityScope()')
+    expect(body.indexOf('isCurrentIdentity(scope)')).toBeGreaterThan(body.indexOf('await supabase.rpc'))
+    expect(body.indexOf('isCurrentIdentity(scope)')).toBeLessThan(body.indexOf("feedSynthetic('profile_cards'"))
+  })
 })

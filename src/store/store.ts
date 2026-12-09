@@ -673,10 +673,11 @@ async function fetchMissingProfileCards(memberIds: readonly string[]): Promise<v
   const knownIds = new Set(cache.users.map(u => u.id))
   const missing = missingCardIds(memberIds, knownIds)
   if (!missing.length) return
-  const session = cache.sessionUserId
+  const scope = identityScope()
+  if (!scope) return
   try {
     const { data, error } = await supabase.rpc('get_public_profile_cards', { p_ids: missing })
-    if (cache.sessionUserId !== session) return
+    if (!isCurrentIdentity(scope)) return
     if (error) { console.warn('[yatraflow] profile card refetch failed', error); return }
     for (const row of (Array.isArray(data) ? data : []) as Record<string, unknown>[]) {
       feedSynthetic('profile_cards', 'INSERT', row)

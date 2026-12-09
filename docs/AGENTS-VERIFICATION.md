@@ -656,6 +656,8 @@ the parser against real SQL shapes plus fixtures, a stub server replaying the
 bodies the live project returns, and a tripwire keeping the check GET-only), is
 what keeps the check honest as the directory grows.
 
+Two open PRs that each add a `NO_PROBE_SURFACE` entry conflict at the same place. A new migration sorts last. Every new entry goes at the same end of the object, so the position does not help. Merge such PRs one at a time. Merge `origin/test` into the next PR, keep both entries, and wait for its CI before you merge it. A conflict also stops CI from starting on the PR (see 3.1). A fixed PR can look untested until you clear the conflict.
+
 It earned its place on the first run: `20260914_trip_stay_budget.sql` had never
 been applied to production, so `trips.stay_style` was absent, the store's
 optional-column probe reported `stayStyle: false`, and the stay-budget dial
@@ -677,6 +679,7 @@ Use these two commands for fast feedback while you work. They do not replace the
 
 - `npm run verify:fast` runs `tsc -b` for `src/`. It then runs `vitest related --run` on the changed files. The changed files are the files that differ from the merge base with `origin/test`, plus uncommitted and untracked files. `npm run verify:fast -- --base <rev>` lists only the commits from `<rev>` to HEAD. The command prints what it runs and what it skips.
 - `npm run typecheck:tests` runs `tsc -p tsconfig.tests.json`. It type-checks `src/` and `tests/`. It is a step of `verify`, so a type error in a test file fails the gate.
+- `tsc -b` and `verify:fast` do not type-check `tests/`. A type error in a test file shows only in `npm run typecheck:tests` or in CI. Add `npm run typecheck:tests` to every focused local run and to every worker brief that touches a test file. #1204 failed CI on this.
 
 `npm run verify` stays the gate before a push. Run it before every push, even after `verify:fast` passes.
 

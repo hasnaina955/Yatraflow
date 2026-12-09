@@ -352,6 +352,11 @@ describe('the bare shell stays at its own address', () => {
     const sw = read('public/sw.js')
     expect(sw).toContain(`const SHELL = '/${SHELL_FILE}'`)
     expect(sw).toMatch(/const OWN_HTML = new Set\(\[\s*'\/',/)
+    for (const page of ['terms', 'refund', 'contact']) {
+      for (const path of [`/${page}`, `/${page}/`, `/${page}/index.html`]) {
+        expect(sw).toContain(`'${path}'`)
+      }
+    }
     expect(read('index.html')).toContain(SHELL_MARKER)
     const stripped = stripShellMarker(read('index.html'))
     expect(stripped).not.toContain(SHELL_MARKER)

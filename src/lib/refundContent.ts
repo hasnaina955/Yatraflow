@@ -64,7 +64,7 @@ export const REFUND_POLICY: readonly PolicyBlock[] = [
 
   { kind: 'h2', text: '6. Partial refunds' },
   { kind: 'p', lines: [
-    'We issue a partial refund only when we agree to it in writing, for example to fix a verified partial billing error. We send an approved partial refund to your original payment method within the same 5 to 7 business day window. Our written approval email will say whether itinerary access stays active.',
+    'We issue a partial refund only when we agree to it in writing, for example to fix a verified partial billing error. We send an approved partial refund to your original payment method within the same 5 to 7 business day window. Itinerary access stays active after a partial refund.',
   ] },
 
   { kind: 'h2', text: '7. Failed payments' },

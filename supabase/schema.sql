@@ -1970,8 +1970,11 @@ begin
         if (m->>'travellers')::numeric between 1 and 100 then v_travellers := floor((m->>'travellers')::numeric)::integer; end if;
       end if;
       if v_days is not null and v_travellers is not null
-         and m->>'mode' in ('car', 'rental', 'motorcycle', 'train', 'bus', 'flight', 'taxi', 'mixed') then
+         and m->>'mode' in ('car', 'rental', 'motorcycle', 'rented-motorcycle', 'train', 'bus', 'flight', 'taxi', 'mixed') then
         new.meta := jsonb_build_object('days', v_days, 'travellers', v_travellers, 'mode', m->>'mode');
+        if m->>'calcSlug' in ('ladakh', 'goa', 'rajasthan', 'meghalaya') then
+          new.meta := new.meta || jsonb_build_object('calcSlug', m->>'calcSlug');
+        end if;
       end if;
     when 'moment_invite_sent' then
       if m->>'channel' in ('whatsapp', 'telegram', 'sms', 'insta', 'share') then

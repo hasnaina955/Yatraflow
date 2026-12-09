@@ -3200,9 +3200,12 @@ on conflict (id) do nothing;
 -- not protect this function. Without the guard a disabled account reads the whole
 -- directory. It answers an empty set rather than raising.
 --
--- A null argument means "every card" — the catalogue is public by design, because
--- clients hold SELECT on the projection for Realtime — and a named list narrows
--- it. Both shapes return the same columns.
+-- A null argument means "every card the caller may read" and a named list
+-- narrows it. Both shapes return the same columns. Because this function is
+-- SECURITY DEFINER, RLS does not filter it, so the body repeats the read rule
+-- of the policies below (20261209c_profile_cards_visibility.sql, #781): anon
+-- gets creator cards, a signed-in caller gets own, creator and shared-trip
+-- cards.
 create or replace function public.get_public_profile_cards(p_ids uuid[] default null)
 returns setof public.profile_cards
 language plpgsql
@@ -3214,15 +3217,19 @@ begin
   if coalesce(public.is_disabled(), false) then
     return;
   end if;
-  if p_ids is null then
+  if auth.uid() is null then
     return query
       select c.id, c.name, c.avatar_url, c.is_creator, c.creator_bio, c.social_links, c.creator_available
-      from public.profile_cards c;
+      from public.profile_cards c
+      where c.is_creator
+        and (p_ids is null or c.id = any(p_ids));
+    return;
   end if;
   return query
     select c.id, c.name, c.avatar_url, c.is_creator, c.creator_bio, c.social_links, c.creator_available
     from public.profile_cards c
-    where c.id = any(p_ids);
+    where (c.id = auth.uid() or c.is_creator or public.shares_trip_with(c.id))
+      and (p_ids is null or c.id = any(p_ids));
 end;
 $$;
 
@@ -3247,11 +3254,135 @@ grant select on public.profile_cards to anon, authenticated;
 
 alter table public.profile_cards enable row level security;
 
--- The public read: everyone, including `anon`. Without a permissive policy RLS
--- would answer zero rows to everyone, which is not the intent.
+-- The read rule (#781, 20261209c_profile_cards_visibility.sql). Before this,
+-- `profile_cards read` was `using (true)` for every role, so the whole
+-- directory was public. `shares_trip_with` is SECURITY DEFINER because a
+-- direct subquery on trip_members in a policy cannot see another user's
+-- membership row (`members read` hides it). It is plpgsql because
+-- `trip_join_requests` is defined later in this file; the body is resolved at
+-- run time.
+create or replace function public.shares_trip_with(p_user uuid)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_me uuid := auth.uid();
+begin
+  if p_user is null or v_me is null or p_user = v_me then
+    return false;
+  end if;
+  -- 1. Current crew: both membership rows in one trip, or an owner column
+  --    beside the other account's membership.
+  if exists (
+    select 1
+    from public.trip_members mine
+    join public.trip_members theirs on theirs.trip_id = mine.trip_id
+    where mine.user_id = v_me and theirs.user_id = p_user
+  ) then
+    return true;
+  end if;
+  if exists (
+    select 1 from public.trips t
+    where (t.owner_id = v_me and exists (
+             select 1 from public.trip_members m
+             where m.trip_id = t.id and m.user_id = p_user))
+       or (t.owner_id = p_user and exists (
+             select 1 from public.trip_members m
+             where m.trip_id = t.id and m.user_id = v_me))
+  ) then
+    return true;
+  end if;
+  -- 2. A pending join request the caller decides as trip owner.
+  if exists (
+    select 1
+    from public.trip_join_requests r
+    join public.trips t on t.id = r.trip_id
+    where r.user_id = p_user and r.status = 'pending' and t.owner_id = v_me
+  ) then
+    return true;
+  end if;
+  -- 2b. The owner's removed-member list, which survives the membership row.
+  if exists (
+    select 1
+    from public.trip_member_access a
+    join public.trips t on t.id = a.trip_id
+    where a.user_id = p_user and a.state = 'removed' and t.owner_id = v_me
+  ) then
+    return true;
+  end if;
+  -- 3. Trip history already readable by the caller and naming p_user, so a
+  --    person who left keeps a name in the feed, proposals and ballots.
+  if exists (
+    select 1
+    from public.activity a
+    join public.trip_members m on m.trip_id = a.trip_id
+    where a.actor_id = p_user and m.user_id = v_me
+  ) then
+    return true;
+  end if;
+  if exists (
+    select 1
+    from public.suggestions s
+    join public.trip_members m on m.trip_id = s.trip_id
+    where m.user_id = v_me
+      and (
+        s.proposed_by = p_user
+        or exists (
+          select 1
+          from jsonb_array_elements(
+            case when jsonb_typeof(s.votes) = 'array' then s.votes else '[]'::jsonb end) v
+          where v ->> 'userId' = p_user::text)
+        or exists (
+          select 1
+          from jsonb_array_elements(
+            case when jsonb_typeof(s.comments) = 'array' then s.comments else '[]'::jsonb end) c
+          where c ->> 'authorId' = p_user::text)
+      )
+  ) then
+    return true;
+  end if;
+  if exists (
+    select 1
+    from public.decisions d
+    join public.trip_members m on m.trip_id = d.trip_id
+    where m.user_id = v_me
+      and (
+        d.raised_by = p_user
+        or (jsonb_typeof(d.votes_by_user_id) = 'object' and d.votes_by_user_id ? p_user::text)
+        or exists (
+          select 1
+          from jsonb_array_elements(
+            case when jsonb_typeof(d.comments) = 'array' then d.comments else '[]'::jsonb end) c
+          where c ->> 'authorId' = p_user::text)
+      )
+  ) then
+    return true;
+  end if;
+  return false;
+end;
+$$;
+
+revoke all on function public.shares_trip_with(uuid) from public, anon;
+grant execute on function public.shares_trip_with(uuid) to authenticated;
+
+-- Two permissive policies, one per audience: anon sees creator cards only
+-- (a creator card is the public /c/<handle> page); a signed-in caller also
+-- sees its own card and cards of people on its trips. The RESTRICTIVE
+-- `deny disabled` policy below still takes access away from a disabled caller.
 drop policy if exists "profile_cards read" on public.profile_cards;
-create policy "profile_cards read" on public.profile_cards
-  for select using (true);
+drop policy if exists "profile_cards anon read" on public.profile_cards;
+drop policy if exists "profile_cards authenticated read" on public.profile_cards;
+create policy "profile_cards anon read" on public.profile_cards
+  for select to anon using (is_creator);
+create policy "profile_cards authenticated read" on public.profile_cards
+  for select to authenticated using (
+    id = auth.uid()
+    or is_creator
+    or public.shares_trip_with(id)
+  );
 
 -- The RESTRICTIVE denial, which is the one that takes access AWAY. Scoped to
 -- `authenticated` on purpose: `anon` has no session and no disabled account, and

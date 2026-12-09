@@ -16,7 +16,7 @@ setTimeout(async () => {
     const first = !localStorage.getItem('yf_first_touch')
     let host = null
     try { const ref = new URL(arrivalReferrer); if (ref.host !== url.host) host = ref.host } catch { /* No referrer. */ }
-    const allowed = /^\/(goa|ladakh|meghalaya|rajasthan)-trip-cost-calculator\/$/.test(url.pathname)
+    const allowed = /^\/((goa|ladakh|meghalaya|rajasthan)-trip-cost-calculator|trip-cost-calculators)\/$/.test(url.pathname)
     const segment = url.pathname.split('/')[1] || ''
     const landing = allowed ? url.pathname : /^[A-Za-z0-9_-]+$/.test(segment) ? `/${segment}` : '/'
     const payload = { p_anon_id: anonId, p_landing_path: landing, p_referrer_host: host, p_source: tags.source, p_medium: tags.medium, p_campaign: tags.campaign, p_content: tags.content, p_term: tags.term, p_first: first }

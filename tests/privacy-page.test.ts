@@ -5,6 +5,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { pageMeta } from '../src/lib/pageTitle'
+import { PRIVACY_UPDATED } from '../src/lib/privacyContent'
 
 const read = (rel: string) => readFileSync(new URL('../' + rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 
@@ -37,7 +38,7 @@ describe('the /privacy route', () => {
 describe('the policy text', () => {
   it('carries the contact address, the date and the Google limited-use line', () => {
     expect(page).toContain('privacy@yatraflow.in')
-    expect(page).toContain('Last updated: 7 December 2026')
+    expect(PRIVACY_UPDATED).toBe('Last updated: 7 December 2026')
     expect(page).toContain('Limited Use')
   })
 

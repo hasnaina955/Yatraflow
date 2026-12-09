@@ -96,6 +96,7 @@ child's exit code through. A source change that selects no test exits 1 — it
 never reports an empty green. The full gate still runs everything;
 `test:changed` only makes the focused run honest.
 After you merge a branch into an integration branch, run the full vitest suite. A focused run misses tests that scan all of `src/`.
+`test:changed` also misses tests that read one source file as text. Some of them slice a fixed window of `src/store/store.ts`, such as `STORE.slice(at, at + 2600)`. A few added lines can push the checked code out of the window. When you edit `store.ts`, run every test that reads it. List them with `git grep -l -E "store/store|STORE_SRC|store\.ts" -- tests` and pass the list to vitest. #1207 failed CI on two such tests.
 
 On a busy machine, set process-only `VITEST_MAX_WORKERS=1` before `npm run verify`.
 Vitest 4.1.12 resolves this value as `maxWorkers`.

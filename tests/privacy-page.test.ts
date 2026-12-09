@@ -38,7 +38,7 @@ describe('the /privacy route', () => {
 describe('the policy text', () => {
   it('carries the contact address, the date and the Google limited-use line', () => {
     expect(page).toContain('privacy@yatraflow.in')
-    expect(PRIVACY_UPDATED).toBe('Last updated: 7 December 2026')
+    expect(PRIVACY_UPDATED).toBe('Last updated: 9 December 2026')
     expect(page).toContain('Limited Use')
   })
 

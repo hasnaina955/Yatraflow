@@ -5513,6 +5513,7 @@ language plpgsql
 security definer
 set search_path = public
 as $$
+declare v text := new.raw_user_meta_data ->> 'privacy_policy_version';
 begin
   insert into public.profiles (id, email, name, avatar_url, home_city, languages, travel_styles, privacy_policy_version, privacy_consented_at)
   values (
@@ -5523,8 +5524,8 @@ begin
     new.raw_user_meta_data ->> 'home_city',
     coalesce(new.raw_user_meta_data -> 'languages', '["en"]'::jsonb),
     coalesce(new.raw_user_meta_data -> 'travel_styles', '["balanced"]'::jsonb),
-    new.raw_user_meta_data ->> 'privacy_policy_version',
-    case when new.raw_user_meta_data ->> 'privacy_policy_version' is not null then now() end
+    case when v ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then v end,
+    case when v ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then now() end
   )
   on conflict (id) do nothing;
   return new;
@@ -5578,11 +5579,13 @@ begin
     raise exception 'invalid privacy policy version' using errcode = '22023';
   end if;
   perform set_config('yatraflow.privacy_consent_write', 'on', true);
+  -- Only a brand-new account (created in the last 15 minutes) gets a record, once. Existing users stay null.
   update public.profiles
      set privacy_policy_version = p_version,
          privacy_consented_at = now()
    where id = auth.uid()
-     and (privacy_policy_version is null or privacy_policy_version <> p_version);
+     and privacy_policy_version is null
+     and exists (select 1 from auth.users u where u.id = auth.uid() and u.created_at >= now() - interval '15 minutes');
   perform set_config('yatraflow.privacy_consent_write', 'off', true);
 end;
 $$;

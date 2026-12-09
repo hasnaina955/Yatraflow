@@ -1,8 +1,7 @@
 // #1145: the one decision about recording privacy consent, kept pure and testable.
-import { PRIVACY_POLICY_VERSION } from './privacyContent'
 
-/** True when the profile has no recorded consent, or accepted an older policy.
- *  The server RPC is idempotent, but the client asks only when it must. */
+/** True only when the profile has no recorded consent. A recorded version stays,
+ *  even after a newer policy ships, so the server records a new account once. */
 export function needsPrivacyConsent(acceptedVersion: string | null | undefined): boolean {
-  return acceptedVersion !== PRIVACY_POLICY_VERSION
+  return acceptedVersion == null
 }

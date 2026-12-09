@@ -17,9 +17,9 @@ export const PRIVACY_DESCRIPTION = 'How YatraFlow handles your personal data, wh
 export const PRIVACY_HEADING = 'Privacy Policy'
 /** The policy's "Last updated" date, ISO form. This is also the version that a
  *  signup records as accepted (#1145), so the page and the record cannot drift. */
-export const PRIVACY_POLICY_VERSION = '2026-12-07'
+export const PRIVACY_POLICY_VERSION = '2026-12-09'
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const
-/** "7 December 2026" from the ISO version above. */
+/** "9 December 2026" from the ISO version above. */
 function policyDateLabel(iso: string): string {
   const [year, month, day] = iso.split('-').map(Number)
   return `${day} ${MONTH_NAMES[month - 1]} ${year}`

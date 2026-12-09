@@ -16,8 +16,8 @@ describe('the privacy policy version', () => {
   })
 
   it('is the date the privacy page prints', () => {
-    expect(PRIVACY_POLICY_VERSION).toBe('2026-12-07')
-    expect(PRIVACY_UPDATED).toBe('Last updated: 7 December 2026')
+    expect(PRIVACY_POLICY_VERSION).toBe('2026-12-09')
+    expect(PRIVACY_UPDATED).toBe('Last updated: 9 December 2026')
   })
 })
 
@@ -27,8 +27,8 @@ describe('needsPrivacyConsent', () => {
     expect(needsPrivacyConsent(undefined)).toBe(true)
   })
 
-  it('is true for another policy version', () => {
-    expect(needsPrivacyConsent('2026-11-01')).toBe(true)
+  it('is false for an older recorded version', () => {
+    expect(needsPrivacyConsent('2026-11-01')).toBe(false)
   })
 
   it('is false for the current version', () => {
@@ -44,9 +44,10 @@ describe('the privacy consent migration', () => {
     expect(sql).toMatch(/alter table public\.profiles add column if not exists privacy_consented_at timestamptz;/)
   })
 
-  it('the signup trigger copies the metadata version and the server time', () => {
-    expect(sql).toMatch(/new\.raw_user_meta_data ->> 'privacy_policy_version'/)
-    expect(sql).toMatch(/case when new\.raw_user_meta_data ->> 'privacy_policy_version' is not null then now\(\) end/)
+  it('the signup trigger copies only a valid metadata version and the server time', () => {
+    expect(sql).toMatch(/declare v text := new\.raw_user_meta_data ->> 'privacy_policy_version';/)
+    expect(sql).toMatch(/case when v ~ '\^\[0-9\]\{4\}-\[0-9\]\{2\}-\[0-9\]\{2\}\$' then v end/)
+    expect(sql).toMatch(/case when v ~ '\^\[0-9\]\{4\}-\[0-9\]\{2\}-\[0-9\]\{2\}\$' then now\(\) end/)
   })
 
   it('the RPC is definer, pins search_path and stamps the time itself', () => {
@@ -63,8 +64,15 @@ describe('the privacy consent migration', () => {
     expect(sql).not.toMatch(/grant execute on function public\.record_privacy_consent\(text\) to (?:anon|public)/)
   })
 
-  it('writes only when the stored version is empty or different', () => {
-    expect(sql).toMatch(/privacy_policy_version is null or privacy_policy_version <> p_version/)
+  it('records a new account once, and only within 15 minutes of signup', () => {
+    const trigger = sql.slice(
+      sql.indexOf('create or replace function public.handle_new_user'),
+      sql.indexOf('create or replace function public.guard_profile_privacy_consent'),
+    )
+    expect(sql).toContain('auth.users')
+    expect(sql).toContain("interval '15 minutes'")
+    expect(sql).not.toContain('<> p_version')
+    expect(trigger).toContain("'^[0-9]{4}-[0-9]{2}-[0-9]{2}$'")
   })
 
   it('guards a direct write of the two columns', () => {

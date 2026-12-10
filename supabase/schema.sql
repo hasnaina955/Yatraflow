@@ -5853,7 +5853,7 @@ begin
     return 'not_found';
   end if;
 
-  -- Lock the profile first, so two calls at once serialise.
+  -- Lock the profile first. Quota and payment grants use the same lock order.
   select p.email into v_email from public.profiles p where p.id = p_user_id for update;
   v_found := found;
 
@@ -5915,6 +5915,14 @@ begin
       execute format('delete from %s where %I = $1', v_table, v_pair[2]) using p_user_id;
     end if;
   end loop;
+
+  -- Claim rows contain profile details. Remove rows this user claimed or
+  -- represents in both deletion outcomes, and unlink rows they only created.
+  if to_regclass('public.creator_profile_claims') is not null then
+    delete from public.creator_profile_claims c
+      where c.claimed_by = p_user_id or c.shadow_profile_id = p_user_id;
+    update public.creator_profile_claims c set created_by = null where c.created_by = p_user_id;
+  end if;
 
   -- ---------------------------------------------- no sales: delete outright
   if coalesce(array_length(v_sold, 1), 0) = 0 and coalesce(array_length(v_keep, 1), 0) = 0 then
@@ -5984,8 +5992,7 @@ begin
   foreach v_pair slice 1 in array array[
     array['public.create_funnel_events', 'user_id'],
     array['public.purchase_orders', 'user_id'],
-    array['public.entitlements', 'user_id'],
-    array['public.creator_profile_claims', 'created_by']
+    array['public.entitlements', 'user_id']
   ] loop
     v_table := v_pair[1];
     if to_regclass(v_table) is not null then
@@ -5993,13 +6000,6 @@ begin
         using p_user_id;
     end if;
   end loop;
-
-  -- A claim row holds a name, bio, avatar, city and links. Delete the rows
-  -- the user claimed or stands in for. The rows they only created stay.
-  if to_regclass('public.creator_profile_claims') is not null then
-    delete from public.creator_profile_claims c
-      where c.claimed_by = p_user_id or c.shadow_profile_id = p_user_id;
-  end if;
 
   -- Scrub the profile. The profile row stays: the sold publications and the
   -- orders still point at it. The profile card follows by trigger.
@@ -6045,3 +6045,227 @@ $$;
 
 revoke all on function public.delete_my_account(uuid) from public, anon, authenticated;
 grant execute on function public.delete_my_account(uuid) to service_role;
+
+-- Lock the buyer profile before the order. Deletion takes the same lock before
+-- clearing the buyer link, so an in-flight claim completes or is refused.
+create or replace function public.claim_paid_order(p_razorpay_order_id text)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_order record;
+  v_ent uuid;
+  v_unpublished bigint;
+  v_refused text;
+  v_profile uuid;
+begin
+  select p.id into v_profile from public.profiles p
+    where p.id = auth.uid()
+    for key share;
+  if not found then
+    v_refused := 'buyer account is unavailable';
+  elsif exists (select 1 from public.account_deletions d where d.user_id = auth.uid()) then
+    v_refused := 'buyer account is unavailable';
+  end if;
+
+  if v_refused is null then
+    select * into v_order from public.purchase_orders
+      where razorpay_order_id = p_razorpay_order_id
+      for update;
+
+    if not found then
+      v_refused := 'no such order';
+    elsif v_order.user_id is null then
+      v_refused := 'order buyer no longer exists';
+    elsif v_order.user_id <> auth.uid() then
+      v_refused := 'order belongs to another user';
+    elsif v_order.status <> 'paid' then
+      v_refused := 'order is not paid (status ' || v_order.status || ')';
+    elsif v_order.refunded_paise >= v_order.amount_inr * 100 then
+      v_refused := 'order is fully refunded';
+    else
+      select p.unpublished_at into v_unpublished
+        from public.published_itineraries p
+        where p.id = v_order.pub_id;
+      if v_unpublished is not null
+        and (extract(epoch from v_order.created_at) * 1000)::bigint > v_unpublished then
+        v_refused := 'publication withdrawn before this order was created';
+      end if;
+    end if;
+  end if;
+
+  if v_refused is not null then
+    raise log 'claim_paid_order refused (%, order %): %',
+      v_refused, p_razorpay_order_id, coalesce(auth.uid()::text, 'anonymous');
+    raise exception 'claim refused';
+  end if;
+
+  insert into public.entitlements (user_id, pub_id, order_id, amount_paid_inr)
+  values (v_order.user_id, v_order.pub_id, v_order.id, v_order.price_snapshot_inr)
+  on conflict (user_id, pub_id) do nothing
+  returning id into v_ent;
+
+  return v_ent;
+end;
+$$;
+revoke all on function public.claim_paid_order(text) from public, anon;
+grant execute on function public.claim_paid_order(text) to authenticated;
+
+-- The webhook also locks the buyer before it locks an order. A deleted buyer
+-- cannot receive an entitlement from a delayed webhook.
+create or replace function public.grant_paid_order(p_razorpay_order_id text)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_order record;
+  v_unpublished bigint;
+  v_ent uuid;
+  v_buyer uuid;
+  v_profile_locked boolean := false;
+begin
+  select o.user_id into v_buyer from public.purchase_orders o
+    where o.razorpay_order_id = p_razorpay_order_id;
+  if not found then
+    return 'unknown-order';
+  end if;
+  if v_buyer is not null then
+    perform 1 from public.profiles p
+      where p.id = v_buyer
+      for key share;
+    v_profile_locked := found;
+  end if;
+  if not v_profile_locked or exists (
+    select 1 from public.account_deletions d where d.user_id = v_buyer
+  ) then
+    v_profile_locked := false;
+  end if;
+
+  select * into v_order from public.purchase_orders
+    where razorpay_order_id = p_razorpay_order_id
+    for update;
+  if not found then
+    return 'unknown-order';
+  end if;
+  if v_order.status <> 'paid'
+    or v_order.refunded_paise >= (v_order.amount_inr * 100) then
+    return 'not-paid';
+  end if;
+  if v_order.user_id is null or not v_profile_locked or v_order.user_id <> v_buyer then
+    return 'buyer-missing';
+  end if;
+
+  select p.unpublished_at into v_unpublished
+    from public.published_itineraries p
+    where p.id = v_order.pub_id;
+  if v_unpublished is not null
+    and (extract(epoch from v_order.created_at) * 1000)::bigint > v_unpublished then
+    return 'withdrawn';
+  end if;
+
+  insert into public.entitlements (user_id, pub_id, order_id, amount_paid_inr)
+  values (v_order.user_id, v_order.pub_id, v_order.id, v_order.price_snapshot_inr)
+  on conflict (user_id, pub_id) do nothing
+  returning id into v_ent;
+
+  if v_ent is null then
+    return 'already-granted';
+  end if;
+  return 'granted';
+end;
+$$;
+revoke all on function public.grant_paid_order(text) from public, anon, authenticated;
+grant execute on function public.grant_paid_order(text) to service_role;
+
+-- Serialize invite requests with kept-trip cleanup. After a wait, PostgreSQL
+-- rechecks the invite predicate against the locked trip row.
+create or replace function public.request_trip_join(p_code text)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_actor uuid := auth.uid();
+  v_trip public.trips;
+  v_access public.trip_member_access;
+  v_link text;
+  v_id uuid;
+begin
+  if v_actor is null or public.is_disabled() then
+    raise exception 'Sign in with an enabled account.' using errcode = '42501';
+  end if;
+
+  select t.* into v_trip
+  from public.trips t
+  where upper(t.invite_code) = upper(trim(p_code))
+    and t.deleted_at is null
+  limit 1
+  for update;
+  if v_trip.id is null then
+    raise exception 'Invite is unavailable.' using errcode = '42501';
+  end if;
+  if v_trip.owner_id = v_actor then
+    raise exception 'You already own this trip.' using errcode = '42501';
+  end if;
+  if exists (select 1 from public.trip_members m where m.trip_id = v_trip.id and m.user_id = v_actor) then
+    raise exception 'You are already a member of this trip.' using errcode = '42501';
+  end if;
+
+  select a.* into v_access
+  from public.trip_member_access a
+  where a.trip_id = v_trip.id and a.user_id = v_actor;
+  if v_access.state = 'removed' or (v_access.owner_id is not null and v_access.owner_id <> v_trip.owner_id) then
+    raise exception 'Ask the owner to restore your access.' using errcode = '42501';
+  end if;
+
+  v_link := coalesce((select r.role from public.trip_invite_role r where r.trip_id = v_trip.id), 'editor');
+
+  insert into public.trip_join_requests (trip_id, user_id, role, status, decided_at)
+    values (v_trip.id, v_actor, v_link, 'pending', null)
+  on conflict (trip_id, user_id) do update
+    set role = excluded.role, status = 'pending', decided_at = null
+  returning id into v_id;
+
+  return v_id;
+end;
+$$;
+revoke all on function public.request_trip_join(text) from public, anon;
+grant execute on function public.request_trip_join(text) to authenticated;
+
+-- Lock the live profile before incrementing a per-user quota. Deletion holds
+-- the same lock before clearing usage, so a stale token cannot recreate a row.
+create or replace function public.consume_google_maps_user_quota(p_user_id uuid, p_limit integer)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_enabled_user uuid;
+begin
+  if p_user_id is null or p_limit is null or p_limit <= 0 then
+    return false;
+  end if;
+
+  select p.id into v_enabled_user
+  from public.profiles p
+  where p.id = p_user_id and not p.is_disabled
+  for update;
+  if not found then
+    return false;
+  end if;
+
+  insert into public.google_maps_user_daily_usage as u (user_id, day, used)
+  values (v_enabled_user, (clock_timestamp() at time zone 'UTC')::date, 1)
+  on conflict (user_id, day) do update set used = u.used + 1
+    where u.used < p_limit;
+  return found;
+end;
+$$;
+revoke all on function public.consume_google_maps_user_quota(uuid, integer) from public, anon, authenticated;
+grant execute on function public.consume_google_maps_user_quota(uuid, integer) to service_role;

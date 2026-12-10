@@ -29,6 +29,7 @@ const CHAIN = [
   'supabase/migrations/20261126b_paywall_visibility_authorship.sql',
   'supabase/migrations/20261201_yatraflow_only_seller.sql',
   'supabase/migrations/20261206d_retain_purchase_orders_on_delete.sql',
+  'supabase/migrations/20261207_google_maps_free_tier.sql',
 ]
 const MIGRATION = 'supabase/migrations/20261210_account_deletion.sql'
 
@@ -41,6 +42,7 @@ const OTHER = id(5)
 const NEVER_THERE = id(99)
 const HANDED = id(6)
 const JOINER = id(7)
+const ACTIVE_BUYER = id(8)
 const T_BUYER = id(10)
 const T_SOLD = id(11)
 const T_UNSOLD = id(12)
@@ -52,6 +54,7 @@ const P_OTHER = 'pub_other_1242'
 const P_HANDED = 'pub_handed_1242'
 const O_BUYER = id(20)
 const O_SELLER_AS_BUYER = id(21)
+const O_ACTIVE_BUYER = id(23)
 
 let db: PGlite
 
@@ -141,7 +144,8 @@ beforeAll(async () => {
       ('${SELLER}', 'seller-1242@example.com', '{}'),
       ('${OTHER}', 'other-1242@example.com', '{}'),
       ('${HANDED}', 'handed-1242@example.com', '{}'),
-      ('${JOINER}', 'joiner-1242@example.com', '{}');
+      ('${JOINER}', 'joiner-1242@example.com', '{}'),
+      ('${ACTIVE_BUYER}', 'active-buyer-1242@example.com', '{}');
     insert into public.approved_sellers (user_id, note) values ('${APPROVED}', 'fixture');
 
     -- Fixture seed. Two guards would refuse a priced plan or a creator flag
@@ -180,9 +184,11 @@ beforeAll(async () => {
     values
       ('${O_BUYER}', '${BUYER}', '${P_SOLD}', 'order_buyer_1242', 499, 'INR', 'paid', 'pay_buyer_1242', now(), 499),
       ('${O_SELLER_AS_BUYER}', '${SELLER}', '${P_OTHER}', 'order_seller_1242', 399, 'INR', 'paid', 'pay_seller_1242', now(), 399),
+      ('${O_ACTIVE_BUYER}', '${ACTIVE_BUYER}', '${P_SOLD}', 'order_active_buyer_1242', 499, 'INR', 'paid', 'pay_active_buyer_1242', now(), 499),
       ('${id(22)}', '${JOINER}', '${P_HANDED}', 'order_handed_1242', 299, 'INR', 'paid', 'pay_handed_1242', now(), 299);
     insert into public.entitlements (user_id, pub_id, order_id, amount_paid_inr) values
       ('${BUYER}', '${P_SOLD}', '${O_BUYER}', 499),
+      ('${ACTIVE_BUYER}', '${P_SOLD}', '${O_ACTIVE_BUYER}', 499),
       ('${SELLER}', '${P_OTHER}', '${O_SELLER_AS_BUYER}', 399);
 
     -- Rows the buyer owns or wrote.
@@ -230,6 +236,12 @@ beforeAll(async () => {
       values (repeat('b', 64), '${SELLER}', array['${T_OTHER}']::uuid[], 'Shadow Name', 'Shadow bio', 'claimed', '${SELLER}', now() + interval '1 day');
     insert into public.creator_profile_claims (token_hash, trip_ids, target_name, target_bio, created_by, expires_at)
       values (repeat('c', 64), array['${T_OTHER}']::uuid[], 'Someone Else', 'Their bio', '${SELLER}', now() + interval '1 day');
+    insert into public.creator_profile_claims (token_hash, trip_ids, target_name, target_bio, claimed_by, expires_at)
+      values (repeat('d', 64), array['${T_OTHER}']::uuid[], 'Buyer Claim PII', 'Private bio', '${BUYER}', now() + interval '1 day');
+    insert into public.creator_profile_claims (token_hash, trip_ids, target_name, target_bio, shadow_profile_id, expires_at)
+      values (repeat('e', 64), array['${T_OTHER}']::uuid[], 'Buyer Shadow PII', 'Private bio', '${BUYER}', now() + interval '1 day');
+    insert into public.creator_profile_claims (token_hash, trip_ids, target_name, target_bio, created_by, expires_at)
+      values (repeat('f', 64), array['${T_OTHER}']::uuid[], 'Buyer Created Only', 'Other profile', '${BUYER}', now() + interval '1 day');
     -- Command receipts have no foreign key to anyone.
     insert into public.collab_commands (command_id, trip_id, actor_id, command_hash)
       values ('${id(70)}', '${T_SOLD}', '${SELLER}', 'h1'), ('${id(71)}', '${T_OTHER}', '${BUYER}', 'h2'), ('${id(72)}', '${T_OTHER}', '${OTHER}', 'h3');
@@ -289,6 +301,10 @@ describe('J6 account deletion, database part', () => {
     }])
     // The grant stays too, so the seller ledger still adds up.
     expect(await count(`public.entitlements where pub_id = '${P_SOLD}' and user_id is null`)).toBe(1)
+    expect(await count(`public.creator_profile_claims where claimed_by = '${BUYER}' or shadow_profile_id = '${BUYER}'`)).toBe(0)
+    expect(await count(`public.creator_profile_claims where target_name in ('Buyer Claim PII', 'Buyer Shadow PII')`)).toBe(0)
+    expect((await db.query(`select target_name, created_by from public.creator_profile_claims where target_name = 'Buyer Created Only'`)).rows)
+      .toEqual([{ target_name: 'Buyer Created Only', created_by: null }])
 
     const record = await db.query(`
       select email, outcome, retained, trips_deleted, publications_deleted
@@ -328,8 +344,33 @@ describe('J6 account deletion, database part', () => {
       .toEqual([{ id: T_SOLD }])
     expect((await db.query(`select id from public.published_itineraries where creator_id = '${SELLER}'`)).rows)
       .toEqual([{ id: P_SOLD }])
-    expect(await count(`public.purchase_orders where pub_id = '${P_SOLD}'`)).toBe(1)
-    expect(await count(`public.entitlements where pub_id = '${P_SOLD}'`)).toBe(1)
+    expect(await count(`public.purchase_orders where pub_id = '${P_SOLD}'`)).toBe(2)
+    expect(await count(`public.entitlements where pub_id = '${P_SOLD}'`)).toBe(2)
+    expect(await count(`public.entitlements where pub_id = '${P_SOLD}' and user_id = '${ACTIVE_BUYER}'`)).toBe(1)
+    expect(await count(`public.purchase_orders where id = '${O_ACTIVE_BUYER}' and user_id = '${ACTIVE_BUYER}' and status = 'paid'`)).toBe(1)
+    await db.exec('set role service_role')
+    try {
+      expect(await db.query(`select public.grant_paid_order('order_active_buyer_1242') as result`))
+        .toMatchObject({ rows: [{ result: 'already-granted' }] })
+    } finally {
+      await db.exec('reset role')
+    }
+    await db.exec(`update public.profiles set is_disabled = true where id = '${ACTIVE_BUYER}'`)
+    await db.exec(`select set_config('request.jwt.claim.sub', '${ACTIVE_BUYER}', false); set role authenticated`)
+    try {
+      expect(await db.query(`select public.claim_paid_order('order_active_buyer_1242') as result`))
+        .toMatchObject({ rows: [{ result: null }] })
+    } finally {
+      await db.exec('reset role; reset request.jwt.claim.sub')
+    }
+    await db.exec('set role service_role')
+    try {
+      expect(await db.query(`select public.grant_paid_order('order_active_buyer_1242') as result`))
+        .toMatchObject({ rows: [{ result: 'already-granted' }] })
+    } finally {
+      await db.exec('reset role')
+    }
+    await db.exec(`update public.profiles set is_disabled = false where id = '${ACTIVE_BUYER}'`)
 
     // Deleted: the unsold trip and plan, with their children.
     expect(await count(`public.trips where id = '${T_UNSOLD}'`)).toBe(0)
@@ -363,7 +404,7 @@ describe('J6 account deletion, database part', () => {
       from public.account_deletions where user_id = '${SELLER}'`)
     expect(record.rows).toEqual([{
       email: 'seller-1242@example.com', outcome: 'scrubbed', retained: true,
-      trips_deleted: 1, trips_kept: 1, publications_deleted: 1, publications_kept: 1, orders_kept: 1,
+      trips_deleted: 1, trips_kept: 1, publications_deleted: 1, publications_kept: 1, orders_kept: 2,
     }])
   })
 
@@ -401,6 +442,69 @@ describe('J6 account deletion, database part', () => {
     expect(await count(`public.published_itineraries where id = '${P_HANDED}'`)).toBe(1)
     expect(await count(`public.purchase_orders where pub_id = '${P_HANDED}'`)).toBe(1)
     expect(await count(`public.profiles where id = '${HANDED}' and name = 'Deleted account'`)).toBe(1)
+  })
+
+  it('2f. a deleted owner cannot add a join request with a removed invite', async () => {
+    await db.exec(`select set_config('request.jwt.claim.sub', '${JOINER}', false); set role authenticated`)
+    try {
+      await expect(db.query(`select public.request_trip_join('INVITE1242')`))
+        .rejects.toThrow('Invite is unavailable.')
+    } finally {
+      await db.exec('reset role; reset request.jwt.claim.sub')
+    }
+    expect(await count(`public.trip_join_requests where trip_id = '${T_SOLD}'`)).toBe(0)
+  })
+
+  it('2g. Maps usage requires an active profile and remains available to active buyers', async () => {
+    await db.exec('set role service_role')
+    try {
+      const invalid = await db.query<{ allowed: boolean }>(`
+        select public.consume_google_maps_user_quota('${ACTIVE_BUYER}', null::integer) as allowed`)
+      expect(invalid.rows).toEqual([{ allowed: false }])
+      const result = await db.query<{ allowed: boolean }>(`
+        select public.consume_google_maps_user_quota('${ACTIVE_BUYER}', 10) as allowed`)
+      expect(result.rows).toEqual([{ allowed: true }])
+      const deleted = await db.query<{ allowed: boolean }>(`
+        select public.consume_google_maps_user_quota('${SELLER}', 10) as allowed`)
+      expect(deleted.rows).toEqual([{ allowed: false }])
+    } finally {
+      await db.exec('reset role')
+    }
+    expect(await count(`public.google_maps_user_daily_usage where user_id = '${SELLER}'`)).toBe(0)
+  })
+
+  it('2h. deletion and both entitlement grants use profile before order locks', async () => {
+    const accountDeletion = read(MIGRATION)
+    const claimStart = accountDeletion.indexOf('create or replace function public.claim_paid_order')
+    const grantStart = accountDeletion.indexOf('create or replace function public.grant_paid_order')
+    const deleteStart = accountDeletion.indexOf('create or replace function public.delete_my_account')
+    const claim = accountDeletion.slice(claimStart, accountDeletion.indexOf('revoke all on function public.claim_paid_order', claimStart))
+    const grant = accountDeletion.slice(grantStart, accountDeletion.indexOf('revoke all on function public.grant_paid_order', grantStart))
+    const deletion = accountDeletion.slice(deleteStart, accountDeletion.indexOf('revoke all on function public.delete_my_account', deleteStart))
+
+    expect(claim.indexOf('from public.profiles')).toBeLessThan(claim.indexOf('for update'))
+    expect(claim).toContain('for key share')
+    expect(grant.indexOf('from public.profiles')).toBeLessThan(grant.indexOf('select * into v_order'))
+    expect(grant).toContain('for key share')
+    expect(deletion.indexOf('from public.profiles p where p.id = p_user_id for update'))
+      .toBeLessThan(deletion.indexOf("array['public.purchase_orders', 'user_id']"))
+  })
+
+  it('2i. delayed grants refuse a J6 account while moderation alone keeps its old result', async () => {
+    await db.exec(`select set_config('request.jwt.claim.sub', '${SELLER}', false); set role authenticated`)
+    try {
+      await expect(db.query(`select public.claim_paid_order('order_seller_1242')`))
+        .rejects.toThrow('claim refused')
+    } finally {
+      await db.exec('reset role; reset request.jwt.claim.sub')
+    }
+    await db.exec('set role service_role')
+    try {
+      expect(await db.query(`select public.grant_paid_order('order_seller_1242') as result`))
+        .toMatchObject({ rows: [{ result: 'buyer-missing' }] })
+    } finally {
+      await db.exec('reset role')
+    }
   })
 
   it('3. refuses an admin, and changes nothing', async () => {
@@ -445,6 +549,7 @@ describe('J6 account deletion, database part', () => {
       'public.trip_contribution_restore_events.owner_id': 'delete from public.trip_contribution_restore_events',
       'public.creator_profile_claims.claimed_by': 'c.claimed_by = p_user_id',
       'public.creator_profile_claims.shadow_profile_id': 'c.shadow_profile_id = p_user_id',
+      'public.creator_profile_claims.created_by': 'update public.creator_profile_claims c set created_by = null',
       'public.approved_sellers.user_id': 'refused_approved_seller',
       'public.released_creator_handles.user_id': 'delete from public.released_creator_handles r where r.user_id',
       'public.profiles.id': 'update public.profiles p set',

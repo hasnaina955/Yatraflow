@@ -1101,6 +1101,59 @@ grant execute on function public.prune_pub_events(integer) to service_role;
 -- migrations/20260910_schedule_purge.sql. Apply manually if pg_cron is off:
 --   select public.prune_pub_events();
 
+-- ---------- create_funnel_events retention (mirror migrations/20260929_create_funnel_events.sql)
+-- Funnel rows age fast, so the pruner keeps 90 days by default. Only service_role
+-- can run it. A definer delete granted to every signup would let anyone erase the history.
+create or replace function public.prune_create_funnel_events(p_keep_days integer default 90)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  deleted integer;
+begin
+  delete from public.create_funnel_events
+  where at < now() - make_interval(days => least(greatest(p_keep_days, 1), 365));
+  get diagnostics deleted = row_count;
+  return deleted;
+end;
+$$;
+
+revoke all on function public.prune_create_funnel_events(integer) from public, anon, authenticated;
+
+-- ---------- scheduled prune jobs (mirror migrations/20261209_schedule_prune_create_funnel_events.sql and migrations/20261209e_schedule_prune_pub_events.sql)
+-- Both jobs need pg_cron. Without pg_cron the blocks do nothing.
+-- Undo: select cron.unschedule('yatraflow-prune-create-funnel-events');
+-- Undo: select cron.unschedule('yatraflow-prune-pub-events');
+-- The create_funnel_events job runs daily at 04:45 UTC and keeps 90 days.
+do $$
+declare
+  v_job bigint;
+begin
+  if to_regnamespace('cron') is not null then
+    for v_job in execute 'select jobid from cron.job where jobname = ''yatraflow-prune-create-funnel-events''' loop
+      execute 'select cron.unschedule($1)' using v_job;
+    end loop;
+    execute $schedule$select cron.schedule('yatraflow-prune-create-funnel-events','45 4 * * *','select public.prune_create_funnel_events(90)')$schedule$;
+  end if;
+end;
+$$;
+
+-- The pub_events job runs daily at 04:30 UTC. It deletes every row older than 730 days.
+do $$
+declare
+  v_job bigint;
+begin
+  if to_regnamespace('cron') is not null then
+    for v_job in execute 'select jobid from cron.job where jobname = ''yatraflow-prune-pub-events''' loop
+      execute 'select cron.unschedule($1)' using v_job;
+    end loop;
+    execute $schedule$select cron.schedule('yatraflow-prune-pub-events','30 4 * * *','select public.prune_pub_events(730)')$schedule$;
+  end if;
+end;
+$$;
+
 -- ============================================================
 -- Invite previews (mirror migrations/20261126b_paywall_visibility_authorship.sql).
 -- ============================================================

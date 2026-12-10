@@ -362,7 +362,7 @@ describe('J6 account deletion, database part', () => {
       expect(await db.query(`select public.claim_paid_order('order_active_buyer_1242') as result`))
         .toMatchObject({ rows: [{ result: null }] })
     } finally {
-      await db.exec('reset role; reset request.jwt.claim.sub')
+      await db.exec('reset role; reset request.jwt.claim.sub; reset request.jwt.claims')
     }
     await db.exec('set role service_role')
     try {
@@ -497,6 +497,50 @@ describe('J6 account deletion, database part', () => {
       await db.exec('reset role; reset request.jwt.claim.sub')
     }
     expect(await count(`public.trip_member_access where trip_id = '${T_OTHER}' and user_id = '${JOINER}' and state = 'active'`)).toBe(1)
+  })
+
+  it('2f3. access restoration stays stale after deletion, and admin reset cannot reopen its invite', async () => {
+    const migration = read(MIGRATION)
+    const deletionStart = migration.indexOf('create or replace function public.delete_my_account')
+    const accessStart = migration.lastIndexOf('create or replace function public.change_trip_access')
+    const wrapperStart = migration.lastIndexOf('create or replace function public.admin_remove_member')
+    const deletion = migration.slice(deletionStart, migration.indexOf('revoke all on function public.delete_my_account', deletionStart))
+    const access = migration.slice(accessStart, migration.indexOf('revoke all on function public.change_trip_access', accessStart))
+    const wrapper = migration.slice(wrapperStart, migration.indexOf('revoke all on function public.admin_remove_member', wrapperStart))
+    const schema = read('supabase/schema.sql')
+    const schemaAccessStart = schema.lastIndexOf('create or replace function public.change_trip_access')
+    const schemaWrapperStart = schema.lastIndexOf('create or replace function public.admin_remove_member')
+
+    expect(schema.slice(schemaAccessStart, schema.indexOf('revoke all on function public.change_trip_access', schemaAccessStart))).toBe(access)
+    expect(schema.slice(schemaWrapperStart, schema.indexOf('revoke all on function public.admin_remove_member', schemaWrapperStart))).toBe(wrapper)
+    expect(deletion).toContain('where t.id = any (v_keep) order by t.id for update')
+    expect(deletion.indexOf('order by t.id for update')).toBeLessThan(deletion.indexOf('set invite_code = null'))
+    expect(access.indexOf('for v_profile_id')).toBeLessThan(access.indexOf('where id=p_trip_id for update'))
+    expect(access).toContain('order by x.id')
+    expect(access).toContain('v_rotate and exists (select 1 from public.account_deletions')
+    expect(access).toContain("p_action='restore' and not v_restore_profile_locked")
+    expect(wrapper.indexOf('for v_profile_id')).toBeLessThan(wrapper.indexOf('where t.id=p_trip_id for update'))
+    expect(wrapper).toContain('order by x.id')
+
+    await db.exec(`select set_config('request.jwt.claim.sub', '${ADMIN}', false);
+      select set_config('request.jwt.claims', '{"sub":"${ADMIN}","app_metadata":{"role":"masteradmin"}}', false);
+      set role authenticated`)
+    try {
+      await expect(db.query(`select public.change_trip_access('${T_SOLD}','invite_reset',null,null,null)`))
+        .rejects.toThrow('Trip is unavailable.')
+    } finally {
+      await db.exec('reset role; reset request.jwt.claim.sub; reset request.jwt.claims')
+    }
+    expect((await db.query(`select invite_code from public.trips where id='${T_SOLD}'`)).rows)
+      .toEqual([{ invite_code: null }])
+
+    await db.exec(`select set_config('request.jwt.claim.sub', '${OTHER}', false); set role authenticated`)
+    try {
+      expect(await db.query(`select public.change_trip_access('${T_OTHER}','restore','${SELLER}',null,1) as result`))
+        .toMatchObject({ rows: [{ result: { status: 'stale' } }] })
+    } finally {
+      await db.exec('reset role; reset request.jwt.claim.sub')
+    }
   })
 
   it('2g. Maps usage requires an active profile and remains available to active buyers', async () => {

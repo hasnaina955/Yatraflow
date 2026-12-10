@@ -5947,6 +5947,7 @@ begin
   -- A kept trip has no owner now. Close the door: no invite link, and nobody
   -- else left to edit the plan that buyers paid for. The visibility stays.
   -- The access owner_id stays as it is. The user's own rows go in the loop below.
+  perform 1 from public.trips t where t.id = any (v_keep) order by t.id for update;
   update public.trips t set invite_code = null where t.id = any (v_keep) and t.invite_code is not null;
   delete from public.trip_members m where m.trip_id = any (v_keep) and m.user_id <> p_user_id;
   delete from public.trip_member_access a where a.trip_id = any (v_keep) and a.user_id <> p_user_id;
@@ -6495,3 +6496,235 @@ end;
 $$;
 revoke all on function public.join_trip(text) from public, anon, authenticated, service_role;
 grant execute on function public.join_trip(text) to authenticated;
+
+create or replace function public.change_trip_access(
+  p_trip_id uuid, p_action text, p_user_id uuid default null,
+  p_role text default null, p_expected_revision bigint default null
+)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_trip public.trips;
+  v_access public.trip_member_access;
+  v_actor uuid := auth.uid();
+  v_target uuid := coalesce(p_user_id,auth.uid());
+  v_manager boolean;
+  v_rotate boolean := false;
+  v_owner uuid;
+  v_profile_id uuid;
+  v_locked_profile uuid;
+  v_profile_disabled boolean;
+  v_restore_target uuid;
+  v_restore_profile_locked boolean := false;
+begin
+  if v_actor is null or public.is_disabled() then
+    raise exception 'Sign in with an enabled account.' using errcode='42501';
+  end if;
+  select t.owner_id into v_owner from public.trips t where t.id=p_trip_id;
+  if not found then
+    raise exception 'Trip is unavailable.' using errcode='42501';
+  end if;
+  if p_action='restore' then
+    if v_owner = v_actor and p_user_id is not null then
+      select a.user_id into v_restore_target from public.trip_member_access a
+        where a.trip_id=p_trip_id and a.user_id=p_user_id;
+    end if;
+  end if;
+  for v_profile_id in
+    select distinct x.id from unnest(array[v_actor, v_owner, v_restore_target]) as x(id)
+      where x.id is not null order by x.id
+  loop
+    select p.id, p.is_disabled into v_locked_profile, v_profile_disabled
+      from public.profiles p where p.id=v_profile_id for key share;
+    if v_profile_id=v_actor and (v_locked_profile is null or v_profile_disabled) then
+      raise exception 'Sign in with an enabled account.' using errcode='42501';
+    end if;
+    if v_profile_id=v_owner and v_locked_profile is null then
+      raise exception 'Trip is unavailable.' using errcode='42501';
+    end if;
+    if v_profile_id=v_restore_target and v_locked_profile is not null then
+      v_restore_profile_locked := true;
+    end if;
+    v_locked_profile := null;
+    v_profile_disabled := null;
+  end loop;
+  if public.is_disabled() then
+    raise exception 'Sign in with an enabled account.' using errcode='42501';
+  end if;
+  select t.* into v_trip from public.trips t where id=p_trip_id for update;
+  if v_trip.id is null or v_trip.deleted_at is not null or v_trip.owner_id is distinct from v_owner then
+    raise exception 'Trip is unavailable.' using errcode='42501';
+  end if;
+  v_manager := v_trip.owner_id=v_actor or public.is_admin();
+  if exists(select 1 from public.trip_member_access where trip_id=p_trip_id and owner_id<>v_trip.owner_id) then
+    raise exception 'Trip history belongs to another owner.' using errcode='42501';
+  end if;
+  if p_action='bootstrap' then
+    if v_actor<>v_trip.owner_id then raise exception 'Owner only.' using errcode='42501'; end if;
+    insert into public.trip_member_access(trip_id,user_id,owner_id,state,role,joined_at)
+      values(p_trip_id,v_actor,v_actor,'active','owner',floor(extract(epoch from clock_timestamp())*1000))
+      on conflict(trip_id,user_id) do nothing;
+    insert into public.trip_members(trip_id,user_id,role,joined_at)
+      select trip_id,user_id,role,joined_at from public.trip_member_access
+      where trip_id=p_trip_id and state='active' order by user_id
+      on conflict(trip_id,user_id) do nothing;
+  elsif p_action='invite' then
+    if not v_manager and not public.is_member(p_trip_id) then
+      raise exception 'Member only.' using errcode='42501';
+    end if;
+    v_rotate := v_trip.invite_code is null;
+    if not v_rotate then
+      return jsonb_build_object('status','applied','state',public.trip_access_state(p_trip_id));
+    end if;
+  elsif p_action in ('role','remove','restore','leave') then
+    if p_action='restore' and v_trip.owner_id<>v_actor then
+      raise exception 'Only the owner can restore access.' using errcode='42501';
+    end if;
+    if (p_action='leave' and v_target<>v_actor) or (p_action<>'leave' and not v_manager) then
+      raise exception 'Member change refused.' using errcode='42501';
+    end if;
+    if v_target=v_trip.owner_id then raise exception 'The trip owner must stay.' using errcode='42501'; end if;
+    select * into v_access from public.trip_member_access
+      where trip_id=p_trip_id and user_id=v_target for update;
+    if v_access.user_id is null or p_expected_revision is distinct from v_access.revision
+      or (p_action='restore' and not v_restore_profile_locked) then
+      return jsonb_build_object('status','stale','state',public.trip_access_state(p_trip_id));
+    end if;
+    if p_action='role' then
+      if p_role is null or p_role not in ('editor','commenter','viewer') or v_access.state<>'active' then
+        raise exception 'Invalid role change.' using errcode='22023';
+      end if;
+      if p_role=v_access.role then
+        return jsonb_build_object('status','applied','state',public.trip_access_state(p_trip_id));
+      end if;
+      v_rotate := array_position(array['viewer','commenter','editor','owner'],p_role)
+        < array_position(array['viewer','commenter','editor','owner'],v_access.role);
+      update public.trip_member_access set role=p_role,revision=revision+1 where trip_id=p_trip_id and user_id=v_target;
+      update public.trip_members set role=p_role where trip_id=p_trip_id and user_id=v_target;
+    elsif p_action in ('remove','leave') then
+      if p_action='leave' and v_access.state<>'active' then
+        raise exception 'Not an active member.' using errcode='42501';
+      end if;
+      if p_action='remove' and v_access.state<>'active' then
+        return jsonb_build_object('status','stale','state',public.trip_access_state(p_trip_id));
+      end if;
+      v_rotate := p_action='remove';
+      update public.trip_member_access set state=case when p_action='remove' then 'removed' else 'left' end,
+        revision=revision+1 where trip_id=p_trip_id and user_id=v_target;
+      delete from public.trip_members where trip_id=p_trip_id and user_id=v_target;
+    else
+      if v_access.state<>'removed' then
+        return jsonb_build_object('status','stale','state',public.trip_access_state(p_trip_id));
+      end if;
+      update public.trip_member_access set state='active',revision=revision+1 where trip_id=p_trip_id and user_id=v_target;
+      insert into public.trip_members(trip_id,user_id,role,joined_at)
+        values(p_trip_id,v_target,v_access.role,v_access.joined_at);
+    end if;
+  elsif p_action in ('invite_role','invite_reset') then
+    if not v_manager then
+      raise exception 'Only the owner or an admin can change the invite link.' using errcode='42501';
+    end if;
+    if p_user_id is not null or p_expected_revision is not null then
+      raise exception 'Invite change refused.' using errcode='22023';
+    end if;
+    if p_action='invite_reset' then
+      if p_role is not null then
+        raise exception 'Invite change refused.' using errcode='22023';
+      end if;
+      v_rotate := true;
+    else
+      if p_role is null or p_role not in ('editor','viewer') then
+        raise exception 'Invite change refused.' using errcode='22023';
+      end if;
+      if p_role=coalesce((select r.role from public.trip_invite_role r where r.trip_id=p_trip_id),'editor') then
+        return jsonb_build_object('status','applied','state',public.trip_access_state(p_trip_id));
+      end if;
+      v_rotate := array_position(array['viewer','commenter','editor','owner'],p_role)
+        > array_position(array['viewer','commenter','editor','owner'],
+            coalesce((select r.role from public.trip_invite_role r where r.trip_id=p_trip_id),'editor'))
+        and v_trip.invite_code is not null;
+      insert into public.trip_invite_role(trip_id,role,changed_at)
+        values(p_trip_id,p_role,floor(extract(epoch from clock_timestamp())*1000))
+        on conflict(trip_id) do update set role=excluded.role, changed_at=excluded.changed_at;
+    end if;
+  else
+    raise exception 'Unknown member action.' using errcode='22023';
+  end if;
+  if v_rotate and exists (select 1 from public.account_deletions d where d.user_id=v_trip.owner_id) then
+    raise exception 'Trip is unavailable.' using errcode='42501';
+  end if;
+  if v_rotate then
+    loop
+      begin
+        update public.trips set invite_code=public.new_trip_invite() where id=p_trip_id;
+        exit;
+      exception when unique_violation then null;
+      end;
+    end loop;
+  end if;
+  update public.trips set access_version=access_version+1 where id=p_trip_id;
+  if p_action='leave' then return jsonb_build_object('status','applied'); end if;
+  return jsonb_build_object('status','applied','state',public.trip_access_state(p_trip_id));
+end;
+$$;
+revoke all on function public.change_trip_access(uuid,text,uuid,text,bigint) from public, anon, authenticated, service_role;
+grant execute on function public.change_trip_access(uuid,text,uuid,text,bigint) to authenticated;
+
+-- The admin wrapper also takes profiles before its trip lock, then rechecks
+-- the trip and revision before it delegates to change_trip_access.
+create or replace function public.admin_remove_member(p_trip_id uuid,p_user_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_actor uuid := auth.uid();
+  v_owner uuid;
+  v_profile_id uuid;
+  v_profile uuid;
+  v_disabled boolean;
+  v_trip public.trips;
+  v_revision bigint;
+  v_result jsonb;
+begin
+  if v_actor is null or public.is_disabled() or not public.is_admin() then
+    raise exception 'Admin only.' using errcode='42501';
+  end if;
+  select t.owner_id into v_owner from public.trips t where t.id=p_trip_id;
+  if not found then
+    raise exception 'Trip is unavailable.' using errcode='42501';
+  end if;
+  for v_profile_id in
+    select distinct x.id from unnest(array[v_actor, v_owner]) as x(id) order by x.id
+  loop
+    select p.id, p.is_disabled into v_profile, v_disabled
+      from public.profiles p where p.id=v_profile_id for key share;
+    if v_profile_id=v_actor and (v_profile is null or v_disabled) then
+      raise exception 'Admin only.' using errcode='42501';
+    end if;
+    if v_profile_id=v_owner and v_profile is null then
+      raise exception 'Trip is unavailable.' using errcode='42501';
+    end if;
+    v_profile := null;
+    v_disabled := null;
+  end loop;
+  if public.is_disabled() or not public.is_admin() then
+    raise exception 'Admin only.' using errcode='42501';
+  end if;
+  select t.* into v_trip from public.trips t where t.id=p_trip_id for update;
+  if v_trip.id is null or v_trip.deleted_at is not null or v_trip.owner_id is distinct from v_owner then
+    raise exception 'Trip is unavailable.' using errcode='42501';
+  end if;
+  select a.revision into v_revision from public.trip_member_access a
+    where a.trip_id=p_trip_id and a.user_id=p_user_id;
+  v_result := public.change_trip_access(p_trip_id,'remove',p_user_id,null,v_revision);
+  if v_result->>'status'<>'applied' then
+    raise exception 'Member change refused.' using errcode='42501';
+  end if;
+  insert into public.admin_audit(actor_id,action,target_type,target_id,detail)
+    values(v_actor,'trip.remove_member','trip',p_trip_id::text,
+      jsonb_build_object('removed_user_id',p_user_id));
+end;
+$$;
+revoke all on function public.admin_remove_member(uuid,uuid) from public, anon, authenticated, service_role;
+grant execute on function public.admin_remove_member(uuid,uuid) to authenticated;

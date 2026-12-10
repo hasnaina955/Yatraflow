@@ -1204,6 +1204,7 @@ Row policies cannot protect authors or ballots inside JSON arrays. Check stored 
    meaning: the same projection and key order, the same gates, the same grants,
    and one run on a schema-only PGlite database.
    `tests/invite-lookup-schema-parity.test.ts` is the model.
+ 6bw. **Foreign keys take implicit row locks, so cooperating RPCs need one order (learned 2026-12-10, #1142).** Lock shared profiles before trips and access rows in stable ID order. Inserts can lock profiles through foreign keys. Use two PostgreSQL sessions to prove both transaction orders, including rows already in the target state.
 
 6bv. **A dark-mode accent fill must use the accent's bright stops, not a mix with `--pw-paper`.** `color-mix` with the near-black paper pulls marigold toward brown. Use `--pw-marigold-ink` and `--pw-marigold-500` with a medium opacity, then check the fill in both themes.
 

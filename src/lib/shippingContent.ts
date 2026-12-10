@@ -26,13 +26,14 @@ export const SHIPPING_POLICY: readonly PolicyBlock[] = [
 
   { kind: 'h2', text: '2. How delivery works' },
   { kind: 'p', lines: [
-    'After we confirm your payment, the itinerary unlocks in your YatraFlow account. This is normally instant and takes less than one minute.',
+    'After we confirm your payment, the itinerary unlocks in your YatraFlow account. This is normally instant. A slow payment confirmation can cause a short delay.',
     'You open the unlocked itinerary from your account. No delivery address is needed.',
   ] },
 
   { kind: 'h2', text: '3. Delivery cost' },
   { kind: 'p', lines: [
     'We charge no shipping or delivery fee. The price you see at checkout is the price you pay.',
+    'Your bank or card issuer may charge its own fees, for example for currency conversion. We do not control these fees.',
   ] },
 
   { kind: 'h2', text: '4. Delivery area' },

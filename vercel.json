@@ -282,6 +282,14 @@
       "destination": "/contact/index.html"
     },
     {
+      "source": "/shipping",
+      "destination": "/shipping/index.html"
+    },
+    {
+      "source": "/shipping/",
+      "destination": "/shipping/index.html"
+    },
+    {
       "source": "/how-it-works",
       "destination": "/how-it-works/index.html"
     },

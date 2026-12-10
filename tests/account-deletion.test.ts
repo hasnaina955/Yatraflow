@@ -39,13 +39,17 @@ const BUYER = id(3)
 const SELLER = id(4)
 const OTHER = id(5)
 const NEVER_THERE = id(99)
+const HANDED = id(6)
+const JOINER = id(7)
 const T_BUYER = id(10)
 const T_SOLD = id(11)
 const T_UNSOLD = id(12)
 const T_OTHER = id(13)
+const T_HANDED = id(14)
 const P_SOLD = 'pub_sold_1242'
 const P_UNSOLD = 'pub_unsold_1242'
 const P_OTHER = 'pub_other_1242'
+const P_HANDED = 'pub_handed_1242'
 const O_BUYER = id(20)
 const O_SELLER_AS_BUYER = id(21)
 
@@ -135,40 +139,48 @@ beforeAll(async () => {
       ('${APPROVED}', 'approved-1242@example.com', '{}'),
       ('${BUYER}', 'buyer-1242@example.com', '{}'),
       ('${SELLER}', 'seller-1242@example.com', '{}'),
-      ('${OTHER}', 'other-1242@example.com', '{}');
+      ('${OTHER}', 'other-1242@example.com', '{}'),
+      ('${HANDED}', 'handed-1242@example.com', '{}'),
+      ('${JOINER}', 'joiner-1242@example.com', '{}');
     insert into public.approved_sellers (user_id, note) values ('${APPROVED}', 'fixture');
 
     -- Fixture seed. Two guards would refuse a priced plan or a creator flag
     -- from a plain account, so they are off for the seed only.
     alter table public.profiles disable trigger profiles_is_creator_guard;
     alter table public.published_itineraries disable trigger publication_price_seller_guard;
+    alter table public.published_itineraries disable trigger publication_link_guard;
     update public.profiles set is_creator = true, creator_handle = 'seller-1242',
       creator_bio = 'Seller bio', avatar_url = 'https://example.com/a.png', home_city = 'Delhi',
       social_links = '{"instagram":"https://instagram.com/seller1242"}'::jsonb
       where id = '${SELLER}';
-    update public.profiles set is_creator = true where id = '${OTHER}';
+    update public.profiles set is_creator = true where id in ('${OTHER}', '${HANDED}');
     alter table public.profiles enable trigger profiles_is_creator_guard;
 
     insert into public.trips (id, owner_id, name) values
       ('${T_BUYER}', '${BUYER}', 'Buyer own trip'),
       ('${T_SOLD}', '${SELLER}', 'Sold trip'),
       ('${T_UNSOLD}', '${SELLER}', 'Unsold trip'),
-      ('${T_OTHER}', '${OTHER}', 'Other trip');
+      ('${T_OTHER}', '${OTHER}', 'Other trip'),
+      ('${T_HANDED}', '${HANDED}', 'Handed over trip');
     insert into public.published_itineraries
       (id, trip_id, creator_id, title, tagline, duration_days,
        estimated_budget_per_person_inr, premium_price_inr, free_day_indexes)
     values
       ('${P_SOLD}', '${T_SOLD}', '${SELLER}', 'Sold route', 'Sold', 3, 12000, 499, '[0]'::jsonb),
       ('${P_UNSOLD}', '${T_UNSOLD}', '${SELLER}', 'Unsold route', 'Free', 3, 12000, null, '[]'::jsonb),
-      ('${P_OTHER}', '${T_OTHER}', '${OTHER}', 'Other route', 'Other', 3, 12000, 399, '[0]'::jsonb);
+      ('${P_OTHER}', '${T_OTHER}', '${OTHER}', 'Other route', 'Other', 3, 12000, 399, '[0]'::jsonb),
+      -- A trip handed over before it sold: the owner did not make the sold plan.
+      ('${P_HANDED}', '${T_HANDED}', '${OTHER}', 'Handed route', 'Handed', 3, 12000, 299, '[0]'::jsonb);
     alter table public.published_itineraries enable trigger publication_price_seller_guard;
+    alter table public.published_itineraries enable trigger publication_link_guard;
 
     insert into public.purchase_orders
       (id, user_id, pub_id, razorpay_order_id, amount_inr, currency, status,
        razorpay_payment_id, paid_at, price_snapshot_inr)
     values
       ('${O_BUYER}', '${BUYER}', '${P_SOLD}', 'order_buyer_1242', 499, 'INR', 'paid', 'pay_buyer_1242', now(), 499),
-      ('${O_SELLER_AS_BUYER}', '${SELLER}', '${P_OTHER}', 'order_seller_1242', 399, 'INR', 'paid', 'pay_seller_1242', now(), 399);
+      ('${O_SELLER_AS_BUYER}', '${SELLER}', '${P_OTHER}', 'order_seller_1242', 399, 'INR', 'paid', 'pay_seller_1242', now(), 399),
+      ('${id(22)}', '${JOINER}', '${P_HANDED}', 'order_handed_1242', 299, 'INR', 'paid', 'pay_handed_1242', now(), 299);
     insert into public.entitlements (user_id, pub_id, order_id, amount_paid_inr) values
       ('${BUYER}', '${P_SOLD}', '${O_BUYER}', 499),
       ('${SELLER}', '${P_OTHER}', '${O_SELLER_AS_BUYER}', 399);
@@ -206,6 +218,21 @@ beforeAll(async () => {
       values (repeat('a', 64), array['${T_OTHER}']::uuid[], 'Claimed', now() + interval '1 day', '${SELLER}');
     insert into public.trip_join_requests (trip_id, user_id, role) values ('${T_OTHER}', '${SELLER}', 'viewer');
     insert into public.profile_attribution (user_id, anon_id) values ('${SELLER}', '${id(52)}');
+    -- The kept trip has a link and other people on it.
+    update public.trips set invite_code = 'INVITE1242' where id = '${T_SOLD}';
+    insert into public.trip_members (trip_id, user_id) values ('${T_SOLD}', '${OTHER}') on conflict do nothing;
+    insert into public.trip_member_access (trip_id, user_id, owner_id, state, role, joined_at)
+      values ('${T_SOLD}', '${OTHER}', '${SELLER}', 'active', 'editor', 1) on conflict do nothing;
+    insert into public.trip_join_requests (trip_id, user_id, role) values ('${T_SOLD}', '${JOINER}', 'viewer');
+    -- Claim rows: one the seller claimed, one that stands in for them, one they only made.
+    insert into public.creator_profile_claims
+      (token_hash, shadow_profile_id, trip_ids, target_name, target_bio, status, claimed_by, expires_at)
+      values (repeat('b', 64), '${SELLER}', array['${T_OTHER}']::uuid[], 'Shadow Name', 'Shadow bio', 'claimed', '${SELLER}', now() + interval '1 day');
+    insert into public.creator_profile_claims (token_hash, trip_ids, target_name, target_bio, created_by, expires_at)
+      values (repeat('c', 64), array['${T_OTHER}']::uuid[], 'Someone Else', 'Their bio', '${SELLER}', now() + interval '1 day');
+    -- Command receipts have no foreign key to anyone.
+    insert into public.collab_commands (command_id, trip_id, actor_id, command_hash)
+      values ('${id(70)}', '${T_SOLD}', '${SELLER}', 'h1'), ('${id(71)}', '${T_OTHER}', '${BUYER}', 'h2'), ('${id(72)}', '${T_OTHER}', '${OTHER}', 'h3');
     insert into public.google_maps_user_daily_usage (user_id, day, used) values ('${SELLER}', current_date, 3);
     insert into public.released_creator_handles (handle, user_id) values ('old-handle-1242', '${SELLER}');
     insert into public.trip_contribution_restore_events (trip_id, owner_id, suggestions, decisions, activity, notifications)
@@ -236,6 +263,13 @@ describe('J6 account deletion, database part', () => {
       from pg_class c where c.oid = 'public.account_deletions'::regclass
     `)
     expect(table.rows).toEqual([{ rls: true, policies: 0, fks: 0 }])
+    // The route can read a record. It cannot add, edit or delete one.
+    const grants = await db.query<{ role: string; priv: string }>(`
+      select r as role, p as priv
+      from unnest(array['anon', 'authenticated', 'service_role']) as r,
+           unnest(array['select', 'insert', 'update', 'delete']) as p
+      where has_table_privilege(r, 'public.account_deletions', p)`)
+    expect(grants.rows).toEqual([{ role: 'service_role', priv: 'select' }])
   })
 
   it('1. deletes a buyer outright and keeps the paid order with no buyer', async () => {
@@ -333,6 +367,42 @@ describe('J6 account deletion, database part', () => {
     }])
   })
 
+  it('2b. a kept trip loses its invite link and every other person, and keeps the sale', async () => {
+    // The kept trip has no owner now. Nobody else may edit the plan that buyers paid for.
+    expect((await db.query(`select invite_code from public.trips where id = '${T_SOLD}'`)).rows)
+      .toEqual([{ invite_code: null }])
+    expect(await count(`public.trip_members where trip_id = '${T_SOLD}'`)).toBe(0)
+    expect(await count(`public.trip_member_access where trip_id = '${T_SOLD}'`)).toBe(0)
+    expect(await count(`public.trip_join_requests where trip_id = '${T_SOLD}'`)).toBe(0)
+    // The sale itself is untouched, and the other person's own account stays.
+    expect(await count(`public.published_itineraries where id = '${P_SOLD}'`)).toBe(1)
+    expect(await count(`public.purchase_orders where id = '${O_BUYER}'`)).toBe(1)
+    expect(await count(`public.profiles where id = '${OTHER}'`)).toBe(1)
+    // The user's own memberships on other people's trips are gone too.
+    expect(await count(`public.trip_members where user_id = '${SELLER}'`)).toBe(0)
+  })
+
+  it('2c. the claim rows with personal data are gone, and a row the user only made stays unlinked', async () => {
+    expect(await count(`public.creator_profile_claims where claimed_by = '${SELLER}' or shadow_profile_id = '${SELLER}'`)).toBe(0)
+    expect(await count(`public.creator_profile_claims where target_name in ('Claimed', 'Shadow Name')`)).toBe(0)
+    expect((await db.query(`select target_name, created_by from public.creator_profile_claims where target_name = 'Someone Else'`)).rows)
+      .toEqual([{ target_name: 'Someone Else', created_by: null }])
+  })
+
+  it('2d. command receipts have no foreign key, so the user rows go and other rows stay', async () => {
+    expect(await count(`public.collab_commands where actor_id in ('${SELLER}', '${BUYER}')`)).toBe(0)
+    expect(await count(`public.collab_commands where actor_id = '${OTHER}'`)).toBe(1)
+  })
+
+  it('2e. a trip handed over before it sold is kept, and its owner is scrubbed, not blocked', async () => {
+    // The owner made no sold plan, but the plan on the trip holds an order.
+    expect(await deleteAccount(HANDED)).toBe('scrubbed')
+    expect(await count(`public.trips where id = '${T_HANDED}'`)).toBe(1)
+    expect(await count(`public.published_itineraries where id = '${P_HANDED}'`)).toBe(1)
+    expect(await count(`public.purchase_orders where pub_id = '${P_HANDED}'`)).toBe(1)
+    expect(await count(`public.profiles where id = '${HANDED}' and name = 'Deleted account'`)).toBe(1)
+  })
+
   it('3. refuses an admin, and changes nothing', async () => {
     expect(await deleteAccount(ADMIN)).toBe('refused_admin')
     expect(await count(`auth.users where id = '${ADMIN}'`)).toBe(1)
@@ -362,40 +432,73 @@ describe('J6 account deletion, database part', () => {
       `select pg_get_functiondef('public.delete_my_account(uuid)'::regprocedure) as def`,
     )).rows[0].def
 
-    // Not named in the function, on purpose: the profile card follows its
-    // profile by trigger, so the scrub reaches it. Test 2 checks the card.
-    const BY_TRIGGER = new Set(['public.profile_cards'])
+    // The (table, column) pairs the function deletes or unlinks, read from its source.
+    const handled = new Set<string>()
+    for (const m of fn.matchAll(/array\['(public\.\w+)',\s*'(\w+)'\]/g)) handled.add(`${m[1]}.${m[2]}`)
+    expect(handled.size).toBeGreaterThanOrEqual(19)
+
+    // Edges the function handles another way, or keeps on purpose. Each names
+    // the code that must be in the function source, so an entry cannot go stale.
+    const BY_CODE: Record<string, string> = {
+      'public.trips.owner_id': 'delete from public.trips t where t.owner_id',
+      'public.published_itineraries.creator_id': 'delete from public.published_itineraries p',
+      'public.trip_contribution_restore_events.owner_id': 'delete from public.trip_contribution_restore_events',
+      'public.creator_profile_claims.claimed_by': 'c.claimed_by = p_user_id',
+      'public.creator_profile_claims.shadow_profile_id': 'c.shadow_profile_id = p_user_id',
+      'public.approved_sellers.user_id': 'refused_approved_seller',
+      'public.released_creator_handles.user_id': 'delete from public.released_creator_handles r where r.user_id',
+      'public.profiles.id': 'update public.profiles p set',
+      // Kept on purpose: rows of other people on a kept trip go, and the owner
+      // column on a survivor points at the scrubbed profile.
+      'public.trip_member_access.owner_id': 'delete from public.trip_member_access a where a.trip_id = any (v_keep)',
+    }
+    // The card follows its profile by trigger, so the scrub reaches it.
+    const BY_TRIGGER: Record<string, string> = { 'public.profile_cards.id': 'profiles_sync_card' }
 
     async function unhandled(): Promise<string[]> {
+      const triggers = new Set(
+        (await db.query<{ tgname: string }>(`select tgname from pg_trigger where not tgisinternal`)).rows.map((r) => r.tgname),
+      )
       const bad: string[] = []
       for (const e of await userEdges()) {
-        const bare = e.t.replace(/^public\./, '')
-        const ownRule = e.del === 'c' || e.del === 'n'
-        const named = BY_TRIGGER.has(e.t) || fn.includes(e.t) || fn.includes(`public.${bare}`) || fn.includes(`'${bare}'`)
-        if (!ownRule || !named) bad.push(`${e.t}.${e.col} -> ${e.ref} (on delete ${e.del})`)
+        const key = `${e.t}.${e.col}`
+        const label = `${key} -> ${e.ref} (on delete ${e.del})`
+        // No ACTION or RESTRICT edge may point at a user: it would block the delete.
+        if (e.del !== 'c' && e.del !== 'n') { bad.push(label); continue }
+        if (handled.has(key)) continue
+        if (BY_CODE[key] && fn.includes(BY_CODE[key])) continue
+        if (BY_TRIGGER[key] && triggers.has(BY_TRIGGER[key])) continue
+        bad.push(label)
       }
       return bad
     }
 
-    // The live list is 25 edges to profiles over 21 tables, plus the Auth edges.
+    // The live list is 25 edges to profiles, plus the Auth edges.
     const edges = await userEdges()
     expect(edges.filter((e) => e.ref === 'profiles').length).toBeGreaterThanOrEqual(25)
     expect(await unhandled()).toEqual([])
 
-    // The test must fail for a new edge that nobody handled.
-    await db.exec(`begin; create table public.zz_new_edge (user_id uuid references public.profiles (id) on delete cascade)`)
-    try {
-      expect(await unhandled()).toEqual(['public.zz_new_edge.user_id -> profiles (on delete c)'])
-    } finally {
-      await db.exec('rollback')
+    // The check must fail for a new edge nobody handled: a new table, a new
+    // column on a table the function already names, an Auth edge, and a blocking rule.
+    const cases: Array<[string, string, string]> = [
+      ['create table public.zz_new_edge (user_id uuid references public.profiles (id) on delete cascade)',
+        'public.zz_new_edge.user_id', 'profiles (on delete c)'],
+      ['alter table public.suggestions add column zz_other_user uuid references public.profiles (id) on delete cascade',
+        'public.suggestions.zz_other_user', 'profiles (on delete c)'],
+      ['create table public.zz_auth_edge (user_id uuid references auth.users (id) on delete cascade)',
+        'public.zz_auth_edge.user_id', 'auth.users (on delete c)'],
+      ['create table public.zz_blocking_edge (user_id uuid references public.profiles (id))',
+        'public.zz_blocking_edge.user_id', 'profiles (on delete a)'],
+    ]
+    for (const [ddl, key, rest] of cases) {
+      await db.exec(`begin; ${ddl}`)
+      try {
+        expect(await unhandled()).toEqual([`${key} -> ${rest}`])
+      } finally {
+        await db.exec('rollback')
+      }
     }
-    // A RESTRICT edge would block the no-sales delete, so it fails too.
-    await db.exec(`begin; create table public.zz_blocking_edge (user_id uuid references public.profiles (id))`)
-    try {
-      expect((await unhandled()).map((s) => s.split(' ')[0])).toEqual(['public.zz_blocking_edge.user_id'])
-    } finally {
-      await db.exec('rollback')
-    }
+    expect(await unhandled()).toEqual([])
   })
 
   it('works on a schema-only build that has none of the payment or creator tables', async () => {

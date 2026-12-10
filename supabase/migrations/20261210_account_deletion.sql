@@ -39,7 +39,9 @@ create table if not exists public.account_deletions (
 );
 
 alter table public.account_deletions enable row level security;
-revoke all on public.account_deletions from public, anon, authenticated;
+-- Supabase grants service_role everything on a new table. Take it back, so the
+-- route cannot edit or delete a record. The function is security definer.
+revoke all on public.account_deletions from public, anon, authenticated, service_role;
 grant select on public.account_deletions to service_role;
 
 -- ---------------------------------------------- 2. the RPC
@@ -92,6 +94,9 @@ begin
     end if;
   end if;
 
+  -- Lock the user's plans, so none can sell between the check and the delete.
+  perform 1 from public.published_itineraries p where p.creator_id = p_user_id for update;
+
   -- Money check. Any order or grant row blocks a publication delete, whatever
   -- its status, so any such row counts as a sale.
   if to_regclass('public.purchase_orders') is not null then
@@ -108,13 +113,27 @@ begin
     || ' where p.creator_id = $1 and (' || v_money || ')'
     into v_sold using p_user_id;
 
-  -- ---------------------------------------------- no sales: delete outright
-  if coalesce(array_length(v_sold, 1), 0) = 0 then
-    -- Rows with no foreign key. The cascade cannot reach them.
-    if to_regclass('public.google_maps_user_daily_usage') is not null then
-      execute 'delete from public.google_maps_user_daily_usage where user_id = $1' using p_user_id;
-    end if;
+  -- Keep a trip when any publication on it holds money, whoever made it. A
+  -- trip handed over before it sold can carry a sold plan of another creator.
+  execute 'select coalesce(array_agg(t.id), ''{}''::uuid[]) from public.trips t'
+    || ' where t.owner_id = $1 and exists ('
+    || 'select 1 from public.published_itineraries p where p.trip_id = t.id and (' || v_money || '))'
+    into v_keep using p_user_id;
 
+  -- Rows with no foreign key. The cascade cannot reach them.
+  -- A table that a build lacks is skipped.
+  foreach v_pair slice 1 in array array[
+    array['public.google_maps_user_daily_usage', 'user_id'],
+    array['public.collab_commands', 'actor_id']
+  ] loop
+    v_table := v_pair[1];
+    if to_regclass(v_table) is not null then
+      execute format('delete from %s where %I = $1', v_table, v_pair[2]) using p_user_id;
+    end if;
+  end loop;
+
+  -- ---------------------------------------------- no sales: delete outright
+  if coalesce(array_length(v_sold, 1), 0) = 0 and coalesce(array_length(v_keep, 1), 0) = 0 then
     insert into public.account_deletions
       (user_id, email, outcome, retained, trips_deleted, publications_deleted)
     values (p_user_id, v_email, 'deleted', false, v_trips_total, v_pubs_total);
@@ -125,12 +144,6 @@ begin
   end if;
 
   -- ---------------------------------------------- with sales: scrub and trim
-  -- Keep a trip when any publication on it holds money, whoever made it.
-  execute 'select coalesce(array_agg(t.id), ''{}''::uuid[]) from public.trips t'
-    || ' where t.owner_id = $1 and exists ('
-    || 'select 1 from public.published_itineraries p where p.trip_id = t.id and (' || v_money || '))'
-    into v_keep using p_user_id;
-
   -- Unsold publications go first, including those on a kept trip.
   delete from public.published_itineraries p
     where p.creator_id = p_user_id and p.id <> all (v_sold);
@@ -138,6 +151,14 @@ begin
 
   delete from public.trips t where t.owner_id = p_user_id and t.id <> all (v_keep);
   get diagnostics v_trips_deleted = row_count;
+
+  -- A kept trip has no owner now. Close the door: no invite link, and nobody
+  -- else left to edit the plan that buyers paid for. The visibility stays.
+  -- The access owner_id stays as it is. The user's own rows go in the loop below.
+  update public.trips t set invite_code = null where t.id = any (v_keep) and t.invite_code is not null;
+  delete from public.trip_members m where m.trip_id = any (v_keep) and m.user_id <> p_user_id;
+  delete from public.trip_member_access a where a.trip_id = any (v_keep) and a.user_id <> p_user_id;
+  delete from public.trip_join_requests j where j.trip_id = any (v_keep) and j.user_id <> p_user_id;
 
   -- Restore snapshots hold copies of the user's rows. The trip delete may
   -- add one, so this runs after it. Same test as the profile delete trigger.
@@ -166,8 +187,7 @@ begin
     array['public.creator_follows', 'creator'],
     array['public.creator_posts', 'creator'],
     array['public.trip_join_requests', 'user_id'],
-    array['public.profile_attribution', 'user_id'],
-    array['public.google_maps_user_daily_usage', 'user_id']
+    array['public.profile_attribution', 'user_id']
   ] loop
     v_table := v_pair[1];
     if to_regclass(v_table) is not null then
@@ -181,9 +201,7 @@ begin
     array['public.create_funnel_events', 'user_id'],
     array['public.purchase_orders', 'user_id'],
     array['public.entitlements', 'user_id'],
-    array['public.creator_profile_claims', 'claimed_by'],
-    array['public.creator_profile_claims', 'created_by'],
-    array['public.creator_profile_claims', 'shadow_profile_id']
+    array['public.creator_profile_claims', 'created_by']
   ] loop
     v_table := v_pair[1];
     if to_regclass(v_table) is not null then
@@ -191,6 +209,13 @@ begin
         using p_user_id;
     end if;
   end loop;
+
+  -- A claim row holds a name, bio, avatar, city and links. Delete the rows
+  -- the user claimed or stands in for. The rows they only created stay.
+  if to_regclass('public.creator_profile_claims') is not null then
+    delete from public.creator_profile_claims c
+      where c.claimed_by = p_user_id or c.shadow_profile_id = p_user_id;
+  end if;
 
   -- Scrub the profile. The profile row stays: the sold publications and the
   -- orders still point at it. The profile card follows by trigger.

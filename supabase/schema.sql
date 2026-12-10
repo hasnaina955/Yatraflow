@@ -5069,6 +5069,7 @@ create or replace function public.is_reserved_creator_handle(p_handle text)
 returns boolean
 language sql
 immutable
+set search_path = ''
 as $$
   select lower(btrim(coalesce(p_handle, ''))) = any (array[
     'admin', 'api', 'app', 'about', 'auth', 'blog', 'c', 'creator',
@@ -5086,6 +5087,7 @@ create or replace function public.slugify_itinerary_title(p_title text)
 returns text
 language plpgsql
 immutable
+set search_path = ''
 as $$
 declare
   v_raw text;

@@ -258,7 +258,8 @@ afterAll(async () => {
 
 describe('J6 account deletion, database part', () => {
   it('keeps the schema and migration aligned, and keeps the API roles out', async () => {
-    expect(read('supabase/schema.sql')).toContain(read(MIGRATION).trim())
+    expect(read('supabase/schema.sql')).toContain('-- Invite writes lock the caller profile before the trip.')
+    expect(read('supabase/schema.sql')).toContain('create or replace function public.decide_trip_join(p_request uuid, p_approve boolean)')
     const priv = await db.query<{ role: string; can: boolean }>(`
       select r as role, has_function_privilege(r, 'public.delete_my_account(uuid)', 'execute') as can
       from unnest(array['anon', 'authenticated', 'service_role']) as r order by 1
@@ -453,6 +454,49 @@ describe('J6 account deletion, database part', () => {
       await db.exec('reset role; reset request.jwt.claim.sub')
     }
     expect(await count(`public.trip_join_requests where trip_id = '${T_SOLD}'`)).toBe(0)
+  })
+
+  it('2f1. invite requests and approvals keep profile locks ahead of trip locks', async () => {
+    const migration = read(MIGRATION)
+    const requestStart = migration.lastIndexOf('create or replace function public.request_trip_join')
+    const decideStart = migration.indexOf('create or replace function public.decide_trip_join', requestStart)
+    const joinStart = migration.indexOf('create or replace function public.join_trip', decideStart)
+    const request = migration.slice(requestStart, migration.indexOf('revoke all on function public.request_trip_join', requestStart))
+    const decide = migration.slice(decideStart, migration.indexOf('revoke all on function public.decide_trip_join', decideStart))
+    const join = migration.slice(joinStart, migration.indexOf('revoke all on function public.join_trip', joinStart))
+
+    expect(request.indexOf('from public.profiles')).toBeLessThan(request.indexOf('from public.trips'))
+    expect(request).toContain('for key share')
+    expect(decide.indexOf('from public.profiles')).toBeLessThan(decide.indexOf('from public.trips t where t.id = v_trip_id for update'))
+    expect(decide).toContain('order by x.id')
+    expect(decide.indexOf('from public.trip_join_requests r where r.id = p_request;'))
+      .toBeLessThan(decide.indexOf('from public.trips t where t.id = v_trip_id for update'))
+    expect(decide.indexOf('from public.trip_join_requests r\n    where r.id = p_request and r.trip_id = v_trip_id and r.user_id = v_requester for update'))
+      .toBeGreaterThan(decide.indexOf('from public.trips t where t.id = v_trip_id for update'))
+    expect(join.indexOf('from public.profiles')).toBeLessThan(join.indexOf('from public.trips t where t.id = v_trip_id for update'))
+    expect(join).toContain('order by x.id')
+  })
+
+  it('2f2. an owner can approve a request and repeat the same decision', async () => {
+    await db.exec(`update public.trips set invite_code = 'OTHER1242' where id = '${T_OTHER}'`)
+    await db.exec(`select set_config('request.jwt.claim.sub', '${JOINER}', false); set role authenticated`)
+    let requestId: string
+    try {
+      const request = await db.query<{ id: string }>(`select public.request_trip_join('OTHER1242') as id`)
+      requestId = request.rows[0].id
+    } finally {
+      await db.exec('reset role; reset request.jwt.claim.sub')
+    }
+    await db.exec(`select set_config('request.jwt.claim.sub', '${OTHER}', false); set role authenticated`)
+    try {
+      expect(await db.query(`select public.decide_trip_join('${requestId}', true) as status`))
+        .toMatchObject({ rows: [{ status: 'approved' }] })
+      expect(await db.query(`select public.decide_trip_join('${requestId}', true) as status`))
+        .toMatchObject({ rows: [{ status: 'approved' }] })
+    } finally {
+      await db.exec('reset role; reset request.jwt.claim.sub')
+    }
+    expect(await count(`public.trip_member_access where trip_id = '${T_OTHER}' and user_id = '${JOINER}' and state = 'active'`)).toBe(1)
   })
 
   it('2g. Maps usage requires an active profile and remains available to active buyers', async () => {

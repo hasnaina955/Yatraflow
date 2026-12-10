@@ -397,8 +397,8 @@ $$;
 revoke all on function public.grant_paid_order(text) from public, anon, authenticated;
 grant execute on function public.grant_paid_order(text) to service_role;
 
--- Serialize invite requests with kept-trip cleanup. After a wait, PostgreSQL
--- rechecks the invite predicate against the locked trip row.
+-- Invite writes lock the caller profile before the trip. Account deletion takes
+-- the same profile lock before removing requests from retained trips.
 create or replace function public.request_trip_join(p_code text)
 returns uuid
 language plpgsql
@@ -407,21 +407,24 @@ set search_path = public
 as $$
 declare
   v_actor uuid := auth.uid();
+  v_live_actor uuid;
   v_trip public.trips;
   v_access public.trip_member_access;
   v_link text;
   v_id uuid;
 begin
-  if v_actor is null or public.is_disabled() then
+  if v_actor is null then
+    raise exception 'Sign in with an enabled account.' using errcode = '42501';
+  end if;
+  select p.id into v_live_actor from public.profiles p
+    where p.id = v_actor and not p.is_disabled for key share;
+  if v_live_actor is null or public.is_disabled() then
     raise exception 'Sign in with an enabled account.' using errcode = '42501';
   end if;
 
-  select t.* into v_trip
-  from public.trips t
-  where upper(t.invite_code) = upper(trim(p_code))
-    and t.deleted_at is null
-  limit 1
-  for update;
+  select t.* into v_trip from public.trips t
+  where upper(t.invite_code) = upper(trim(p_code)) and t.deleted_at is null
+  limit 1 for update;
   if v_trip.id is null then
     raise exception 'Invite is unavailable.' using errcode = '42501';
   end if;
@@ -431,27 +434,194 @@ begin
   if exists (select 1 from public.trip_members m where m.trip_id = v_trip.id and m.user_id = v_actor) then
     raise exception 'You are already a member of this trip.' using errcode = '42501';
   end if;
-
-  select a.* into v_access
-  from public.trip_member_access a
-  where a.trip_id = v_trip.id and a.user_id = v_actor;
+  select a.* into v_access from public.trip_member_access a
+    where a.trip_id = v_trip.id and a.user_id = v_actor;
   if v_access.state = 'removed' or (v_access.owner_id is not null and v_access.owner_id <> v_trip.owner_id) then
     raise exception 'Ask the owner to restore your access.' using errcode = '42501';
   end if;
-
   v_link := coalesce((select r.role from public.trip_invite_role r where r.trip_id = v_trip.id), 'editor');
-
   insert into public.trip_join_requests (trip_id, user_id, role, status, decided_at)
     values (v_trip.id, v_actor, v_link, 'pending', null)
   on conflict (trip_id, user_id) do update
     set role = excluded.role, status = 'pending', decided_at = null
   returning id into v_id;
-
   return v_id;
 end;
 $$;
 revoke all on function public.request_trip_join(text) from public, anon;
 grant execute on function public.request_trip_join(text) to authenticated;
+
+-- Approvals lock both FK profiles in UUID order before the trip. The request
+-- is re-read after those waits because deletion can remove it while we wait.
+create or replace function public.decide_trip_join(p_request uuid, p_approve boolean)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_actor uuid := auth.uid();
+  v_req public.trip_join_requests;
+  v_trip public.trips;
+  v_access public.trip_member_access;
+  v_profile_id uuid;
+  v_profile uuid;
+  v_requester uuid;
+  v_trip_id uuid;
+  v_link text;
+  v_cap text;
+  v_role text;
+begin
+  if v_actor is null or public.is_disabled() then
+    raise exception 'Sign in with an enabled account.' using errcode = '42501';
+  end if;
+  select r.trip_id, r.user_id into v_trip_id, v_requester
+    from public.trip_join_requests r where r.id = p_request;
+  if v_trip_id is null then
+    raise exception 'Request not found.' using errcode = '42501';
+  end if;
+  if not exists (select 1 from public.trips t where t.id = v_trip_id and t.owner_id = v_actor) then
+    raise exception 'Request not found.' using errcode = '42501';
+  end if;
+
+  for v_profile_id in
+    select distinct x.id from unnest(array[v_actor, v_requester]) as x(id) order by x.id
+  loop
+    select p.id into v_profile from public.profiles p where p.id = v_profile_id for key share;
+    if v_profile is null then
+      raise exception 'Request not found.' using errcode = '42501';
+    end if;
+    v_profile := null;
+  end loop;
+  if public.is_disabled() then
+    raise exception 'Sign in with an enabled account.' using errcode = '42501';
+  end if;
+
+  select t.* into v_trip from public.trips t where t.id = v_trip_id for update;
+  if v_trip.owner_id is distinct from v_actor then
+    raise exception 'Request not found.' using errcode = '42501';
+  end if;
+  select r.* into v_req from public.trip_join_requests r
+    where r.id = p_request and r.trip_id = v_trip_id and r.user_id = v_requester for update;
+  if v_req.id is null then
+    raise exception 'Request not found.' using errcode = '42501';
+  end if;
+  if v_req.status <> 'pending' then
+    if (v_req.status = 'approved') = p_approve then return v_req.status; end if;
+    raise exception 'This request was already decided.' using errcode = '42501';
+  end if;
+  if not p_approve then
+    update public.trip_join_requests set status = 'declined', decided_at = now() where id = v_req.id;
+    return 'declined';
+  end if;
+  if v_trip.deleted_at is not null then
+    raise exception 'Restore the trip before you approve a request.' using errcode = '42501';
+  end if;
+  v_link := coalesce((select r.role from public.trip_invite_role r where r.trip_id = v_trip.id), 'editor');
+  v_cap := case when v_req.role = 'viewer' or v_link = 'viewer' then 'viewer' else 'editor' end;
+  select a.* into v_access from public.trip_member_access a
+    where a.trip_id = v_trip.id and a.user_id = v_req.user_id for update;
+  if v_access.state = 'removed' or (v_access.owner_id is not null and v_access.owner_id <> v_trip.owner_id) then
+    raise exception 'Ask the owner to restore your access.' using errcode = '42501';
+  end if;
+  v_role := case
+    when v_access.user_id is null then v_cap
+    when v_access.state = 'active' then v_access.role
+    when array_position(array['viewer', 'commenter', 'editor', 'owner'], v_access.role)
+      <= array_position(array['viewer', 'commenter', 'editor', 'owner'], v_cap) then v_access.role
+    else v_cap
+  end;
+  insert into public.trip_member_access (trip_id, user_id, owner_id, state, role, joined_at)
+    values (v_trip.id, v_req.user_id, v_trip.owner_id, 'active', v_role,
+      floor(extract(epoch from clock_timestamp()) * 1000))
+    on conflict (trip_id, user_id) do update set state = 'active', role = excluded.role,
+      revision = public.trip_member_access.revision + 1;
+  insert into public.trip_members (trip_id, user_id, role, joined_at)
+    select trip_id, user_id, role, joined_at from public.trip_member_access
+      where trip_id = v_trip.id and user_id = v_req.user_id on conflict (trip_id, user_id) do nothing;
+  update public.trips set access_version = access_version + 1 where id = v_trip.id;
+  update public.trip_join_requests set status = 'approved', decided_at = now() where id = v_req.id;
+  return 'approved';
+end;
+$$;
+revoke all on function public.decide_trip_join(uuid, boolean) from public, anon;
+grant execute on function public.decide_trip_join(uuid, boolean) to authenticated;
+
+-- Direct joins use the same profile-before-trip order as approvals and deletion.
+create or replace function public.join_trip(p_code text)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_actor uuid := auth.uid();
+  v_code text := upper(trim(p_code));
+  v_trip_id uuid;
+  v_owner uuid;
+  v_profile_id uuid;
+  v_profile uuid;
+  v_trip public.trips;
+  v_access public.trip_member_access;
+  v_link text;
+  v_role text;
+begin
+  if v_actor is null or public.is_disabled() then
+    raise exception 'Sign in with an enabled account.' using errcode = '42501';
+  end if;
+  select t.id, t.owner_id into v_trip_id, v_owner from public.trips t
+    where t.invite_code = v_code;
+  if v_trip_id is null then raise exception 'Invite is unavailable.' using errcode = '42501'; end if;
+  for v_profile_id in
+    select distinct x.id from unnest(array[v_actor, v_owner]) as x(id) order by x.id
+  loop
+    select p.id into v_profile from public.profiles p where p.id = v_profile_id for key share;
+    if v_profile is null then raise exception 'Invite is unavailable.' using errcode = '42501'; end if;
+    v_profile := null;
+  end loop;
+  if public.is_disabled() then
+    raise exception 'Sign in with an enabled account.' using errcode = '42501';
+  end if;
+  select t.* into v_trip from public.trips t where t.id = v_trip_id for update;
+  if v_trip.id is null or v_trip.owner_id is distinct from v_owner
+      or v_trip.deleted_at is not null or v_trip.invite_code is distinct from v_code then
+    raise exception 'Invite is unavailable.' using errcode = '42501';
+  end if;
+  v_link := coalesce((select r.role from public.trip_invite_role r where r.trip_id = v_trip.id), 'editor');
+  select a.* into v_access from public.trip_member_access a
+    where a.trip_id = v_trip.id and a.user_id = v_actor for update;
+  if v_access.state = 'removed' or (v_access.owner_id is not null and v_access.owner_id <> v_trip.owner_id) then
+    raise exception 'Ask the owner to restore your access.' using errcode = '42501';
+  end if;
+  if exists (select 1 from public.trip_members where trip_id = v_trip.id and user_id = v_actor) then
+    return v_trip.id;
+  end if;
+  if v_actor <> v_trip.owner_id and coalesce(v_access.state, '') <> 'active'
+      and public.trip_has_priced_publication(v_trip.id) then
+    raise exception 'Owner approval needed.' using errcode = 'PT403';
+  end if;
+  v_role := case
+    when v_actor = v_trip.owner_id then 'owner'
+    when v_access.user_id is null then v_link
+    when v_access.state = 'active' then v_access.role
+    when array_position(array['viewer','commenter','editor','owner'], v_access.role)
+      <= array_position(array['viewer','commenter','editor','owner'], v_link) then v_access.role
+    else v_link
+  end;
+  insert into public.trip_member_access(trip_id,user_id,owner_id,state,role,joined_at)
+    values(v_trip.id,v_actor,v_trip.owner_id,'active',v_role,
+      floor(extract(epoch from clock_timestamp())*1000))
+    on conflict(trip_id,user_id) do update set state='active', role=excluded.role,
+      revision=public.trip_member_access.revision+1;
+  insert into public.trip_members(trip_id,user_id,role,joined_at)
+    select trip_id,user_id,role,joined_at from public.trip_member_access
+      where trip_id=v_trip.id and user_id=v_actor on conflict(trip_id,user_id) do nothing;
+  update public.trips set access_version=access_version+1 where id=v_trip.id;
+  return v_trip.id;
+end;
+$$;
+revoke all on function public.join_trip(text) from public, anon, authenticated, service_role;
+grant execute on function public.join_trip(text) to authenticated;
 
 -- Lock the live profile before incrementing a per-user quota. Deletion holds
 -- the same lock before clearing usage, so a stale token cannot recreate a row.

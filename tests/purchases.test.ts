@@ -656,6 +656,29 @@ describe('#407 — a refunded purchase renders as a receipt', () => {
     expect(shelf.rows[0]!.grantedAt).toBe(paid)
   })
 
+  it('ignores a failed order that never captured money', () => {
+    const dead = order({ id: 'ord_dead', status: 'failed', paidAt: null, refundedPaise: 0 })
+    const shelf = buildPurchaseShelf([], [pub()], [], [dead])
+    expect(shelf.rows).toHaveLength(0)
+    expect(shelf.refundedCount).toBe(0)
+  })
+
+  it('shows the real refund, not an older dead order, for the same plan', () => {
+    const dead = order({ id: 'ord_dead', status: 'failed', createdAt: paid - 86_400_000, paidAt: null, refundedPaise: 0 })
+    const real = order({ id: 'ord_real', status: 'failed', refundedPaise: 50_000 })
+    const shelf = buildPurchaseShelf([], [pub()], [], [dead, real])
+    expect(shelf.rows).toHaveLength(1)
+    expect(shelf.rows[0]).toMatchObject({ entitlementId: 'ord_real', refunded: true, grantedAt: paid })
+    expect(shelf.refundedCount).toBe(1)
+  })
+
+  it('keeps a failed order that has a refund figure even without a capture date', () => {
+    const odd = order({ id: 'ord_odd', status: 'failed', paidAt: null, refundedPaise: 50_000 })
+    const shelf = buildPurchaseShelf([], [pub()], [], [odd])
+    expect(shelf.rows).toHaveLength(1)
+    expect(shelf.rows[0]).toMatchObject({ refunded: true, grantedAt: paid })
+  })
+
   it('counts and totals only what the buyer still holds', () => {
     // A refund means the money came back, so folding it into "₹X paid" would
     // claim the buyer holds what they no longer do — while dropping the row

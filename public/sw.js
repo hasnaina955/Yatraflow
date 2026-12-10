@@ -127,6 +127,7 @@ const OWN_HTML = new Set([
   '/terms', '/terms/', '/terms/index.html',
   '/refund', '/refund/', '/refund/index.html',
   '/contact', '/contact/', '/contact/index.html',
+  '/shipping', '/shipping/', '/shipping/index.html',
   '/for-creators', '/for-creators/', '/for-creators/index.html',
   '/updates', '/updates/', '/updates/index.html',
   '/explore', '/explore/', '/explore/index.html',

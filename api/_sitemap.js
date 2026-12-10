@@ -185,6 +185,7 @@ function renderSitemap(rows, creators, handles, origin) {
     `  <url>\n    <loc>${escapeXml(`${origin}/terms`)}</loc>\n  </url>`,
     `  <url>\n    <loc>${escapeXml(`${origin}/refund`)}</loc>\n  </url>`,
     `  <url>\n    <loc>${escapeXml(`${origin}/contact`)}</loc>\n  </url>`,
+    `  <url>\n    <loc>${escapeXml(`${origin}/shipping`)}</loc>\n  </url>`,
     // The two listing pages. Each is prerendered with its own title, description,
     // canonical and an intro with plain links; the live list loads after boot.
     `  <url>\n    <loc>${escapeXml(`${origin}/explore`)}</loc>\n  </url>`,

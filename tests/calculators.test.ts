@@ -32,6 +32,8 @@ const enginePath = '../calculators/engine.mjs'
 const buildPath = '../scripts/build-calculators.mjs'
 const engine: any = await import(enginePath)
 const build: any = await import(buildPath)
+const bikeRentPath = '../calculators/bike-rent.mjs'
+const bikeRent: any = await import(bikeRentPath)
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 
@@ -40,6 +42,8 @@ const DEST_SLUGS: string[] = DESTINATIONS.map((d) => d.slug)
 const rendered = build.renderAll()
 const PAGES: Record<string, string> = rendered.pages
 const byKey = Object.fromEntries(DESTINATIONS.map((d) => [d.key, d]))
+/** The hand-off's rental for Ladakh's rented default: the middle of the shared rate. */
+const LADAKH_MID_RENT = String(Math.round((bikeRent.calculatorRentDefault().low + bikeRent.calculatorRentDefault().high) / 2))
 
 /** HTML entity → text, for comparing a page's visible copy against JSON-LD. */
 function unescapeHtml(s: string): string {
@@ -121,7 +125,11 @@ describe('calculator model', () => {
     const r = engine.calculate(dest, input)
     const rent = r.rows.find((x: any) => x.key === 'rent')
     expect(rent.active).toBe(true)
-    expect(rent).toMatchObject({ low: 2 * 1500 * 8, high: 2 * 2500 * 8 })
+    // The default rate comes from calculators/data/bike-rent.json, the same file the
+    // /ladakh-bike-rent/ page reads.
+    const rate = bikeRent.calculatorRentDefault()
+    expect(rate).toEqual({ low: 1200, high: 2500 })
+    expect(rent).toMatchObject({ low: 2 * rate.low * 8, high: 2 * rate.high * 8 })
   })
 
   it('uses both ends of a ranged route for the two ends of the total', () => {
@@ -513,12 +521,12 @@ describe('calculator hand-off', () => {
   })
 
   it('carries route, rented mode, rental rate, mileage and fuelPrice in each calculator CTA', () => {
-    // Ladakh rented bikes -> mode=rented-motorcycle, rental=2000, mileage=30, fuelPrice=105, route=manali
+    // Ladakh rented bikes -> mode=rented-motorcycle, rental=1850 (the middle of ₹1,200–₹2,500), mileage=30, fuelPrice=105, route=manali
     const ladakhDest = byKey.ladakh
     const ladakhRentInput = { ...engine.defaultInputs(ladakhDest), bike: 'rent' }
     const ladakhUrl = new URL(engine.prefillPath(ladakhDest, ladakhRentInput, engine.calculate(ladakhDest, ladakhRentInput)), 'https://www.yatraflow.in')
     expect(ladakhUrl.searchParams.get('mode')).toBe('rented-motorcycle')
-    expect(ladakhUrl.searchParams.get('rental')).toBe('2000')
+    expect(ladakhUrl.searchParams.get('rental')).toBe(LADAKH_MID_RENT)
     expect(ladakhUrl.searchParams.get('mileage')).toBe('30')
     expect(ladakhUrl.searchParams.get('fuelPrice')).toBe('105')
     expect(ladakhUrl.searchParams.get('route')).toBe('manali')
@@ -623,10 +631,17 @@ describe('calculator pages', () => {
     expect(res.perPerson.low).toBeGreaterThan(0)
   })
 
-  it.each(DESTINATIONS.map((d) => [d.key, d] as const))('%s: carries both structured-data blocks, and the FAQ one matches the page', (_key, dest) => {
+  it.each(DESTINATIONS.map((d) => [d.key, d] as const))('%s: carries its three structured-data blocks, and the FAQ one matches the page', (_key, dest) => {
     const html = committed(dest.slug)
     const blocks = [...html.matchAll(/<script type="application\/ld\+json">\n([\s\S]*?)\n<\/script>/g)].map((m) => JSON.parse(m[1]))
-    expect(blocks).toHaveLength(2)
+    expect(blocks).toHaveLength(3)
+    const crumbs = blocks.find((b) => b['@type'] === 'BreadcrumbList')
+    expect(crumbs.itemListElement.map((i: any) => i.item)).toEqual([
+      'https://www.yatraflow.in/',
+      'https://www.yatraflow.in/trip-cost-calculators/',
+      `https://www.yatraflow.in/${dest.slug}/`,
+    ])
+    expect(crumbs.itemListElement.map((i: any) => i.position)).toEqual([1, 2, 3])
     const web = blocks.find((b) => b['@type'] === 'WebApplication')
     const faq = blocks.find((b) => b['@type'] === 'FAQPage')
     expect(web).toBeDefined()
@@ -878,7 +893,7 @@ describe('calculator routing and discovery wiring', () => {
   const sw = read('../public/sw.js')
   const sitemap = read('../api/_sitemap.js')
 
-  const paths = [manifest.hub, ...manifest.calculators.map((c: any) => c.slug)]
+  const paths = [manifest.hub, ...manifest.calculators.map((c: any) => c.slug), ...manifest.pages.map((p: any) => p.slug)]
   const catchAll = vercel.rewrites.find((r) => r.destination === '/app.html')
   // Vercel's catch-all is `/((?!a/|b/|…).*)`: the alternatives inside the
   // negative lookahead are the paths it leaves alone. Read them out and match

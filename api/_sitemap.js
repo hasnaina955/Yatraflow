@@ -9,7 +9,7 @@ import { escapeXml } from './_escape.js'
 import { guidePath, isPublicGuideId } from '../src/lib/guideAddress.js'
 import { normalizeCreatorHandle } from '../src/lib/creatorHandle.js'
 
-// The static trip cost calculators and their hub. A literal, not a read of
+// The static trip cost calculators, their hub and the bike rent page. A literal, not a read of
 // calculators/manifest.json: a Vercel function only gets the files its imports
 // reach, and a runtime read of an untraced path fails in production while
 // passing locally. `tests/calculators.test.ts` pins this list against the
@@ -21,6 +21,7 @@ const CALCULATOR_PATHS = [
   '/rajasthan-trip-cost-calculator/',
   '/meghalaya-trip-cost-calculator/',
   '/ladakh-trip-cost-calculator/',
+  '/ladakh-bike-rent/',
 ]
 
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/

@@ -154,6 +154,7 @@ const NEVER = [
   '/calculators/', '/trip-cost-calculators/',
   '/goa-trip-cost-calculator/', '/rajasthan-trip-cost-calculator/',
   '/meghalaya-trip-cost-calculator/', '/ladakh-trip-cost-calculator/',
+  '/ladakh-bike-rent/',
 ]
 
 self.addEventListener('install', event => {

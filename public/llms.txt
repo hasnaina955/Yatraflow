@@ -27,4 +27,4 @@ The pages below are plain HTML that any agent can read. The app routes (`/mytrip
 ## Optional
 
 - [What's new](https://www.yatraflow.in/updates): the product changelog.
-- [Sitemap](https://www.yatraflow.in/sitemap.xml): every public page, with each itinerary at its `/trip/<slug>-<id>` address.
+- [Sitemap](https://www.yatraflow.in/sitemap.xml): every public page. YatraFlow's own guides have short addresses such as `/trip/goa-itinerary-4-days`. Other itineraries use `/trip/<slug>-<id>`.

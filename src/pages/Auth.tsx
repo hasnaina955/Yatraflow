@@ -8,6 +8,7 @@ import { isSupabaseConfigured } from '../lib/supabase'
 import { isAdultSignup } from '../lib/ageGate'
 import { looksLikeEmail } from '../lib/emailShape'
 import { currentQuery, replaceRoute } from '../lib/router'
+import { ACCOUNT_DELETED_NOTICE } from '../lib/accountDeletion'
 import { authNext, isInviteNext } from '../lib/authNext'
 import { isNative } from '../lib/native'
 import { readWebOAuthError } from '../lib/oauthCallback'
@@ -71,7 +72,8 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
   )
   /** Success or info copy for the form, such as "check your email". It is kept
    *  apart from `error`: a new error clears it, and a new notice clears an error. */
-  const [notice, setNotice] = useState<string | null>(null)
+  // J6: the account deletion lands here with ?deleted=1 and a short notice.
+  const [notice, setNotice] = useState<string | null>(() => currentQuery().get('deleted') === '1' ? ACCOUNT_DELETED_NOTICE : null)
   const [outgoingMessage, setOutgoingMessage] = useState<{ error: string | null; notice: string | null } | null>(null)
   /** Field-scoped errors. The form-level `error` above is for failures with
    *  no single field to blame (bad credentials, network); a field's own

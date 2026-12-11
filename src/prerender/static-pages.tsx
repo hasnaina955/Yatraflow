@@ -21,10 +21,11 @@ import { TermsPage } from '../pages/TermsPage'
 import { RefundPage } from '../pages/RefundPage'
 import { ContactPage } from '../pages/ContactPage'
 import { ShippingPage } from '../pages/ShippingPage'
+import { DeleteAccountPage } from '../pages/DeleteAccountPage'
 import { faqJsonLd } from '../lib/faqContent'
 import { pageMeta, SITE_DESCRIPTION } from '../lib/pageTitle'
 
-export type StaticPageSlug = 'faq' | 'how-it-works' | 'about' | 'for-creators' | 'updates' | 'explore' | 'creators' | 'privacy' | 'terms' | 'refund' | 'contact' | 'shipping'
+export type StaticPageSlug = 'faq' | 'how-it-works' | 'about' | 'for-creators' | 'updates' | 'explore' | 'creators' | 'privacy' | 'terms' | 'refund' | 'contact' | 'shipping' | 'delete-account'
 
 export interface StaticPage {
   /** The route without a trailing slash. `/faq` is written to dist/faq/index.html. */
@@ -67,6 +68,7 @@ export const STATIC_PAGES: readonly StaticPage[] = [
   { slug: 'refund', component: RefundPage, ...metaFor('refund'), siteCard: true },
   { slug: 'contact', component: ContactPage, ...metaFor('contact'), siteCard: true },
   { slug: 'shipping', component: ShippingPage, ...metaFor('shipping'), siteCard: true },
+  { slug: 'delete-account', component: DeleteAccountPage, ...metaFor('delete-account'), siteCard: true },
 ]
 
 /** The home page, as the build prerenders it into dist/index.html. The driver

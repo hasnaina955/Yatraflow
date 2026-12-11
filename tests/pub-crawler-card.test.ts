@@ -150,7 +150,8 @@ describe('api/_i.js — /pub card address', () => {
 })
 
 describe('readable guide addresses at /trip/<slug>-pub_<id> (#1125)', () => {
-  const GUIDE_ID = 'pub_usoazm90lrp'
+  // A creator's guide: it has no keyword address, so it keeps `<slug>-<id>`.
+  const GUIDE_ID = 'pub_creator7spiti'
   const GUIDE_SLUG = `spiti-valley-circuit-${GUIDE_ID}`
   const BUYER_UUID = '11111111-1111-4111-8111-111111111111'
 
@@ -241,5 +242,42 @@ describe('readable guide addresses at /trip/<slug>-pub_<id> (#1125)', () => {
     expect(bad.statusCode).toBe(404)
     expect(bad.body).toContain('<meta name="robots" content="noindex" />')
     expect(bad.body).not.toContain('rel="canonical"')
+  })
+})
+
+describe('keyword addresses for YatraFlow\'s own guides', () => {
+  const GOA_ID = 'pub_goa2026'
+  const GOA_ADDRESS = 'goa-itinerary-4-days'
+  const OLD_GOA = `goa-north-to-the-quiet-south-${GOA_ID}`
+  const goaRow = () => new Response(JSON.stringify([{
+    id: GOA_ID, title: 'Goa, North to the Quiet South', slug: 'goa-north-to-the-quiet-south',
+    route_summary: ['Goa', 'Palolem'], duration_days: 4,
+  }]), { status: 200 })
+
+  it('serves the guide at its keyword address with that address as canonical', async () => {
+    fetchMock.mockReset()
+    fetchMock.mockResolvedValueOnce(goaRow())
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify([{ days: [{ index: 0, title: 'North Goa', stops: [] }] }]), { status: 200 }))
+    const res = await runCard({ id: GOA_ADDRESS, via: 'trip' })
+    expect(res.statusCode).toBe(200)
+    expect(String(fetchMock.mock.calls[0][0])).toContain(`id=eq.${GOA_ID}`)
+    expect(res.body).toContain(`<link rel="canonical" href="https://www.yatraflow.in/trip/${GOA_ADDRESS}" />`)
+    expect(res.body).toContain(`<meta property="og:url" content="https://www.yatraflow.in/trip/${GOA_ADDRESS}" />`)
+    expect(res.body).not.toContain('location.replace')
+  })
+
+  it('301s the old /trip/<slug>-<id>, /pub/<id> and /i/<id> addresses to the keyword address', async () => {
+    const queries: Record<string, string>[] = [
+      { id: OLD_GOA, via: 'trip' },
+      { id: GOA_ID, via: 'pub' },
+      { id: GOA_ID },
+    ]
+    for (const query of queries) {
+      fetchMock.mockReset()
+      fetchMock.mockResolvedValueOnce(goaRow())
+      const res = await runCard({ ...query, ref: 'wa' })
+      expect(res.statusCode, JSON.stringify(query)).toBe(301)
+      expect(res.headers['location']).toBe(`https://www.yatraflow.in/trip/${GOA_ADDRESS}?ref=wa`)
+    }
   })
 })

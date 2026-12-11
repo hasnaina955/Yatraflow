@@ -98,6 +98,7 @@ const TermsPage = lazy(() => import('./pages/TermsPage').then(m => ({ default: m
 const RefundPage = lazy(() => import('./pages/RefundPage').then(m => ({ default: m.RefundPage })))
 const ContactPage = lazy(() => import('./pages/ContactPage').then(m => ({ default: m.ContactPage })))
 const ShippingPage = lazy(() => import('./pages/ShippingPage').then(m => ({ default: m.ShippingPage })))
+const DeleteAccountPage = lazy(() => import('./pages/DeleteAccountPage').then(m => ({ default: m.DeleteAccountPage })))
 const FaqPage = lazy(() => import('./pages/FaqPage').then(m => ({ default: m.FaqPage })))
 const UpdatesPage = lazy(() => import('./pages/UpdatesPage').then(m => ({ default: m.UpdatesPage })))
 const HowItWorksPage = lazy(() => import('./pages/HowItWorksPage').then(m => ({ default: m.HowItWorksPage })))
@@ -118,9 +119,9 @@ const GUEST_ROUTE_SEGMENTS = new Set(['pub', 'creator', 'explore', 'creators', '
 
 /** Routes that are static copy: they read no store data, so they paint before
  *  the hydrate settles instead of showing the loading block. The build prerenders
- *  all ten of them (scripts/prerender-static-pages.mjs), so the loader must not
+ *  all eleven of them (scripts/prerender-static-pages.mjs), so the loader must not
  *  replace their text after boot. */
-const STATIC_COPY_SEGMENTS = new Set(['faq', 'how-it-works', 'about', 'for-creators', 'updates', 'privacy', 'terms', 'refund', 'contact', 'shipping'])
+const STATIC_COPY_SEGMENTS = new Set(['faq', 'how-it-works', 'about', 'for-creators', 'updates', 'privacy', 'terms', 'refund', 'contact', 'shipping', 'delete-account'])
 
 export function notificationPanelModel(
   sliceReads: Record<string, 'ok' | 'failed'>,
@@ -781,6 +782,8 @@ export default function App() {
     page = <Suspense fallback={lazyRouteFallback}><ContactPage /></Suspense>
   } else if (parts[0] === 'shipping') {
     page = <Suspense fallback={lazyRouteFallback}><ShippingPage /></Suspense>
+  } else if (parts[0] === 'delete-account') {
+    page = <Suspense fallback={lazyRouteFallback}><DeleteAccountPage /></Suspense>
   } else if (parts[0] === 'about') {
     // The story page is marketing copy for a visitor who has not signed up, so
     // it sits beside dmca, pre-switch, and answers for both audiences.
@@ -1188,6 +1191,7 @@ export default function App() {
                   <li><a className="footer-link" {...appLink('/shipping')}>Shipping Policy</a></li>
                   <li><a className="footer-link" {...appLink('/contact')}>Contact</a></li>
                   <li><a className="footer-link" {...appLink('/privacy')}>Privacy Policy</a></li>
+                  <li><a className="footer-link" {...appLink('/delete-account')}>Delete your account</a></li>
                 </ul>
               </div>
             </nav>

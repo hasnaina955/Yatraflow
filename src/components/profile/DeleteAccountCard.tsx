@@ -48,7 +48,7 @@ export function DeleteAccountCard({ profileEmail, isSeller, onNavigate }: {
       </div>
 
       {!view.open && (
-        <button type="button" className="btn btn-outline btn-sm prof-delete-open" onClick={() => dispatch({ type: 'open' })}>
+        <button type="button" className="btn btn-outline btn-sm prof-delete-open" onClick={() => { dispatch({ type: 'open' }) }}>
           <InlineIcon icon={Trash2} size={14} gap={6} />Delete account
         </button>
       )}
@@ -60,7 +60,7 @@ export function DeleteAccountCard({ profileEmail, isSeller, onNavigate }: {
             error={view.mismatch ? 'This email does not match your account.' : undefined}>
             <input className="input" type="email" autoComplete="off" spellCheck={false} inputMode="email"
               value={typed} disabled={view.loading}
-              onChange={e => dispatch({ type: 'type', typed: e.target.value })} />
+              onChange={e => { dispatch({ type: 'type', typed: e.target.value }) }} />
           </Field>
 
           {view.error && <p className="prof-delete-error" role="alert">{view.error}</p>}
@@ -78,7 +78,7 @@ export function DeleteAccountCard({ profileEmail, isSeller, onNavigate }: {
               {view.loading ? 'Deleting…' : 'Delete my account'}
             </button>
             <button type="button" className="btn btn-ghost btn-sm" disabled={view.loading}
-              onClick={() => dispatch({ type: 'cancel' })}>Cancel</button>
+              onClick={() => { dispatch({ type: 'cancel' }) }}>Cancel</button>
           </div>
           <div className="sr-only" role="status" aria-live="polite">{view.loading ? 'Deleting your account.' : ''}</div>
         </form>

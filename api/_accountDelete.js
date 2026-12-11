@@ -64,8 +64,10 @@ export const NATIVE_ORIGINS = Object.freeze(['https://localhost', 'capacitor://l
 function allowNativeOrigin(req, res) {
   const origin = req.headers?.origin
   res.setHeader('vary', 'Origin')
-  if (typeof origin !== 'string' || !NATIVE_ORIGINS.includes(origin)) return false
-  res.setHeader('access-control-allow-origin', origin)
+  // Echo the allowlisted constant, never the request's own header value.
+  const allowed = NATIVE_ORIGINS.find(known => known === origin)
+  if (!allowed) return false
+  res.setHeader('access-control-allow-origin', allowed)
   res.setHeader('access-control-allow-methods', 'POST')
   res.setHeader('access-control-allow-headers', 'authorization, content-type')
   res.setHeader('access-control-max-age', '600')
@@ -93,22 +95,24 @@ function config() {
   return { url, anonKey: process.env.SUPABASE_ANON_KEY, serviceKey: process.env.SUPABASE_SERVICE_ROLE_KEY }
 }
 
-function serviceFetch(url, serviceKey, options = {}) {
-  return fetch(url, {
+/** Fetch options for a service-role call. Every address is built at its call
+ *  site from SUPABASE_URL and a fixed path, never from the request. */
+function serviceInit(serviceKey, options = {}) {
+  return {
     ...options,
     headers: supabaseServiceHeaders(serviceKey, { 'content-type': 'application/json' }),
     signal: AbortSignal.timeout(8000),
-  })
+  }
 }
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 /** One RPC call. Returns an outcome, or a failure kind. */
 async function callDeleteOnce(url, serviceKey, userId) {
-  const response = await serviceFetch(`${url}/rest/v1/rpc/delete_my_account`, serviceKey, {
+  const response = await fetch(`${url}/rest/v1/rpc/delete_my_account`, serviceInit(serviceKey, {
     method: 'POST',
     body: JSON.stringify({ p_user_id: userId }),
-  })
+  }))
   if (response.ok) {
     const outcome = await response.json().catch(() => null)
     return RPC_OUTCOMES.has(outcome) ? { outcome } : { failure: 'unavailable' }
@@ -132,9 +136,9 @@ export async function callDelete(url, serviceKey, userId, retryMs = DEADLOCK_RET
 
 /** The deletion record, or null. Service role may only read it. */
 async function readRecord(url, serviceKey, userId) {
-  const response = await serviceFetch(
+  const response = await fetch(
     `${url}/rest/v1/account_deletions?user_id=eq.${encodeURIComponent(userId)}&select=outcome,email&limit=1`,
-    serviceKey,
+    serviceInit(serviceKey),
   )
   if (!response.ok) throw new Error('deletion record read failed')
   const rows = await response.json()
@@ -157,8 +161,8 @@ async function readRecord(url, serviceKey, userId) {
  *  nobody can sign in, so a failed ban is logged and does not fail the call.
  *  Returns true when steps 1 and 2 are done. */
 export async function closeAuthUser(url, serviceKey, userId) {
-  const base = `${url}/auth/v1/admin/users/${encodeURIComponent(userId)}`
-  const current = await serviceFetch(base, serviceKey)
+  const id = encodeURIComponent(userId)
+  const current = await fetch(`${url}/auth/v1/admin/users/${id}`, serviceInit(serviceKey))
   if (current.status === 404) return true
   if (!current.ok) return false
   const user = await current.json().catch(() => null)
@@ -166,24 +170,24 @@ export async function closeAuthUser(url, serviceKey, userId) {
   const metadata = user.user_metadata && typeof user.user_metadata === 'object' ? user.user_metadata : {}
   const clearedMetadata = Object.fromEntries(Object.keys(metadata).map(key => [key, null]))
 
-  const rotate = await serviceFetch(base, serviceKey, {
+  const rotate = await fetch(`${url}/auth/v1/admin/users/${id}`, serviceInit(serviceKey, {
     method: 'PUT',
     body: JSON.stringify({ email: deletedEmail(userId), email_confirm: true, user_metadata: clearedMetadata }),
-  })
+  }))
   if (rotate.status === 404) return true
   if (!rotate.ok) return false
 
-  const softDelete = await serviceFetch(base, serviceKey, {
+  const softDelete = await fetch(`${url}/auth/v1/admin/users/${id}`, serviceInit(serviceKey, {
     method: 'DELETE',
     body: JSON.stringify({ should_soft_delete: true }),
-  })
+  }))
   if (softDelete.status === 404) return true
   if (!softDelete.ok) return false
 
-  const ban = await serviceFetch(base, serviceKey, {
+  const ban = await fetch(`${url}/auth/v1/admin/users/${id}`, serviceInit(serviceKey, {
     method: 'PUT',
     body: JSON.stringify({ ban_duration: BAN_DURATION }),
-  }).catch(() => null)
+  })).catch(() => null)
   if (ban && ban.status !== 404 && !ban.ok) console.error('account_ban_pending', userId)
   if (!ban) console.error('account_ban_pending', userId)
   return true

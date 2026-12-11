@@ -63,7 +63,7 @@ describe('strict non-overlapping private trip vs public guide patterns (#1125)',
   ]
 
   const sampleGuideIds = [
-    'pub_usoazm90lrp',
+    'pub_creator7spiti',
     'pub_a1b2c3d4e5f6',
     'pub_1cp2i9jq872',
     'pub_X9z',
@@ -115,8 +115,8 @@ describe('workspace and guide path builders and legacy redirect map (#1125)', ()
   it('builds /mytrips/<id> for workspaces and /trip/<slug>-<id> for public guides', () => {
     expect(workspacePath(tripUuid)).toBe(`/mytrips/${tripUuid}`)
     expect(workspacePath(tripUuid, 'map')).toBe(`/mytrips/${tripUuid}/map`)
-    expect(guidePath('pub_usoazm90lrp', 'Spiti Valley Circuit')).toBe('/trip/spiti-valley-circuit-pub_usoazm90lrp')
-    expect(guidePath('pub_usoazm90lrp', '🏔️')).toBe('/trip/guide-pub_usoazm90lrp')
+    expect(guidePath('pub_creator7spiti', 'Spiti Valley Circuit')).toBe('/trip/spiti-valley-circuit-pub_creator7spiti')
+    expect(guidePath('pub_creator7spiti', '🏔️')).toBe('/trip/guide-pub_creator7spiti')
   })
 
   it('redirects legacy /trip/<uuid>[/<tab>] paths to /mytrips/<uuid>[/<tab>]', () => {
@@ -138,7 +138,7 @@ describe('workspace and guide path builders and legacy redirect map (#1125)', ()
   })
 
   it('does not redirect public guides, unknown tabs, or already-migrated paths', () => {
-    expect(legacyTripRedirectPath('/trip/spiti-valley-pub_usoazm90lrp')).toBeNull()
+    expect(legacyTripRedirectPath('/trip/spiti-valley-pub_creator7spiti')).toBeNull()
     expect(legacyTripRedirectPath(`/trip/${tripUuid}/unknown-tab`)).toBeNull()
     expect(legacyTripRedirectPath(`/mytrips/${tripUuid}/map`)).toBeNull()
     expect(legacyTripRedirectPath('/trip/not-a-uuid')).toBeNull()
@@ -147,6 +147,6 @@ describe('workspace and guide path builders and legacy redirect map (#1125)', ()
   it('redirects legacy hash #/trip/<uuid>[/<tab>] bookmarks to /mytrips/...', () => {
     expect(legacyHashRoute(`#/trip/${tripUuid}`)).toBe(`/mytrips/${tripUuid}`)
     expect(legacyHashRoute(`#/trip/${tripUuid}/budget?x=1`)).toBe(`/mytrips/${tripUuid}/budget?x=1`)
-    expect(legacyHashRoute('#/trip/spiti-valley-pub_usoazm90lrp')).toBe('/trip/spiti-valley-pub_usoazm90lrp')
+    expect(legacyHashRoute('#/trip/spiti-valley-pub_creator7spiti')).toBe('/trip/spiti-valley-pub_creator7spiti')
   })
 })

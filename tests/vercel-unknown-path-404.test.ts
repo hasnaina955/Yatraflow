@@ -80,13 +80,16 @@ describe('unknown paths return a real 404 (#1100)', () => {
   })
 
   it('redirects legacy /trip/<uuid>[/<tab>] to /mytrips/ without catching public guides', () => {
-    const tripRedirects = vercel.redirects.filter(r => r.source.startsWith('/trip/'))
+    // The other `/trip/` redirects are the fixed old guide addresses, pinned by
+    // tests/guide-keyword-addresses.test.ts.
+    const tripRedirects = vercel.redirects.filter(r => r.source.startsWith('/trip/:tripId'))
     expect(tripRedirects).toHaveLength(2)
     const matchers = tripRedirects.map(r => matcher(r.source))
     const uuid = '550e8400-e29b-41d4-a716-446655440000'
     expect(matchers[0].test(`/trip/${uuid}`)).toBe(true)
     expect(matchers[1].test(`/trip/${uuid}/map`)).toBe(true)
     expect(matchers.some(m => m.test('/trip/spiti-valley-pub_usoazm90lrp'))).toBe(false)
+    expect(matchers.some(m => m.test('/trip/goa-itinerary-4-days'))).toBe(false)
     expect(matchers.some(m => m.test(`/trip/${uuid}/unknown-tab`))).toBe(false)
   })
 

@@ -2,22 +2,27 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { CALCULATOR_SLUGS, FEATURED_GUIDES, featuredGuide, guidesForCalculator } from '../src/lib/featuredGuides.js'
-import { extractGuideId, isPublicGuideId } from '../src/lib/guideAddress.js'
+import { GUIDE_KEYWORD_ADDRESSES, extractGuideId, guidePath, isPublicGuideId } from '../src/lib/guideAddress.js'
 import { moreLinksHTML, renderBodyHTML } from '../api/_publicBody.js'
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8').replace(/\r\n/g, '\n')
 const manifest = JSON.parse(read('../calculators/manifest.json'))
 
 describe('featured guides', () => {
-  it('gives each guide a /trip/<slug>-<id> path that ends in its own id', () => {
+  it('gives each guide its keyword address, which resolves to its own id', () => {
     const ids = new Set<string>()
     for (const guide of FEATURED_GUIDES) {
       expect(isPublicGuideId(guide.id), guide.id).toBe(true)
-      expect(guide.path, guide.id).toMatch(/^\/trip\/[a-z0-9_-]+$/)
+      expect(guide.path, guide.id).toBe(`/trip/${GUIDE_KEYWORD_ADDRESSES[guide.id]}`)
+      expect(guide.path, guide.id).toBe(guidePath(guide.id, guide.title))
       expect(extractGuideId(guide.path.slice('/trip/'.length)), guide.path).toBe(guide.id)
       expect(ids.has(guide.id), guide.id).toBe(false)
       ids.add(guide.id)
     }
+  })
+
+  it('gives a keyword address only to a featured guide', () => {
+    expect(Object.keys(GUIDE_KEYWORD_ADDRESSES).sort()).toEqual(FEATURED_GUIDES.map(g => g.id).sort())
   })
 
   it('names only calculators that exist', () => {

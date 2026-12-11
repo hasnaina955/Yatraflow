@@ -117,6 +117,66 @@
       "permanent": true
     },
     {
+      "source": "/trip/ladakh-leh-nubra-and-pangong-pub_aed09cb9e3c5",
+      "destination": "/trip/ladakh-itinerary-7-days",
+      "permanent": true
+    },
+    {
+      "source": "/trip/spiti-valley-circuit-shimla-in-manali-out-pub_usoazm90lrp",
+      "destination": "/trip/spiti-valley-itinerary-7-days",
+      "permanent": true
+    },
+    {
+      "source": "/trip/goa-north-to-the-quiet-south-pub_goa2026",
+      "destination": "/trip/goa-itinerary-4-days",
+      "permanent": true
+    },
+    {
+      "source": "/trip/mewar-forts-the-blue-city-pub_mewar2026",
+      "destination": "/trip/jodhpur-kumbhalgarh-itinerary-5-days",
+      "permanent": true
+    },
+    {
+      "source": "/trip/golden-triangle-by-road-delhi-agra-and-jaipur-pub_b7d129c4fa94",
+      "destination": "/trip/golden-triangle-itinerary-6-days",
+      "permanent": true
+    },
+    {
+      "source": "/trip/meghalaya-rain-root-bridges-pub_meghalaya2026",
+      "destination": "/trip/meghalaya-itinerary-5-days",
+      "permanent": true
+    },
+    {
+      "source": "/trip/kashmir-valley-in-six-pub_kashmir2026",
+      "destination": "/trip/kashmir-itinerary-6-days",
+      "permanent": true
+    },
+    {
+      "source": "/trip/kerala-hills-backwaters-pub_kerala2026",
+      "destination": "/trip/kerala-itinerary-6-days",
+      "permanent": true
+    },
+    {
+      "source": "/trip/coorg-loop-from-bangalore-pub_coorg2026",
+      "destination": "/trip/coorg-mysore-itinerary-5-days",
+      "permanent": true
+    },
+    {
+      "source": "/trip/ooty-and-kodaikanal-nilgiris-to-palani-hills-pub_c3a2c6d33a86",
+      "destination": "/trip/ooty-kodaikanal-itinerary-5-days",
+      "permanent": true
+    },
+    {
+      "source": "/trip/andaman-islands-port-blair-havelock-and-neil-pub_a48e3708b484",
+      "destination": "/trip/andaman-itinerary-6-days",
+      "permanent": true
+    },
+    {
+      "source": "/trip/rann-of-kutch-bhuj-dhordo-and-dholavira-pub_90e51ae086f2",
+      "destination": "/trip/rann-of-kutch-itinerary-5-days",
+      "permanent": true
+    },
+    {
       "source": "/ladakh-trip-cost-calculator",
       "destination": "/ladakh-trip-cost-calculator/",
       "permanent": true

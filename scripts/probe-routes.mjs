@@ -89,6 +89,7 @@ const cases = [
   { url: '/mytrips/abc', expect: 'rewrite' },
   { url: '/mytrips/abc/map', expect: 'rewrite' },
   { url: '/trip/spiti-valley-pub_usoazm90lrp', expect: 'rewrite' },
+  { url: '/trip/goa-itinerary-4-days', expect: 'rewrite' },
   { url: '/trip-cost-calculators/', expect: 'file' },
   { url: '/goa-trip-cost-calculator/', expect: 'file' },
   { url: '/ladakh-trip-cost-calculator/', expect: 'file' },

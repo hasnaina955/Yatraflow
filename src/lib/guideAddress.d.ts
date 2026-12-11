@@ -13,3 +13,6 @@ export declare function guideSlugSegment(pubId: string, title?: string | null, s
 export declare function guidePath(pubId: string, title?: string | null, storedSlug?: string | null): `/${string}`
 export declare function workspacePath(tripId: string, tab?: string | null): `/${string}`
 export declare function legacyTripRedirectPath(pathname: string, search?: string): string | null
+export declare const GUIDE_KEYWORD_ADDRESSES: Readonly<Record<string, string>>
+export declare const RETIRED_GUIDE_ADDRESSES: Readonly<Record<string, string>>
+export declare function guideIdForKeywordAddress(segment: unknown): string | null

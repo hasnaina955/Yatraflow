@@ -77,9 +77,11 @@ describe('the bike rent page', () => {
   it('prints every rate in the table from the rates file, and "Not listed" for a gap', () => {
     const table = /<table class="rent-table">[\s\S]*?<\/table>/.exec(html)![0]
     for (const model of data.models) {
-      const row = new RegExp(`<tr><th scope="row">${model.name}</th>(.*?)</tr>`).exec(table)
-      expect(row, model.key).not.toBeNull()
-      const cells = [...row![1].matchAll(/<td>(.*?)<\/td>/g)].map((m) => m[1])
+      const head = `<tr><th scope="row">${model.name}</th>`
+      const start = table.indexOf(head)
+      expect(start, model.key).toBeGreaterThan(-1)
+      const row = table.slice(start + head.length, table.indexOf('</tr>', start))
+      const cells = [...row.matchAll(/<td>(.*?)<\/td>/g)].map((m) => m[1])
       expect(cells).toHaveLength(data.towns.length)
       data.towns.forEach((town: any, i: number) => {
         const r = model.rates[town.key]

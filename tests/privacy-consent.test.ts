@@ -85,8 +85,14 @@ describe('the privacy consent migration', () => {
     expect(schema).toContain(sql.trim())
   })
 
-  it('is the tail of schema.sql, the newest mirror block', () => {
-    const raw = read('../supabase/migrations/20261209b_profile_privacy_consent.sql')
-    expect(read('../supabase/schema.sql').trimEnd().endsWith(raw.trimEnd())).toBe(true)
+  it('is the newest mirror block in schema.sql before J6', () => {
+    // 20261210_account_deletion.sql (J6) is the one migration newer than this,
+    // so its mirror block is the only one allowed after this block.
+    const raw = read('../supabase/migrations/20261209b_profile_privacy_consent.sql').trimEnd()
+    const schema = read('../supabase/schema.sql')
+    const at = schema.indexOf(raw)
+    expect(at).toBeGreaterThan(-1)
+    const after = schema.slice(at + raw.length)
+    expect(after.match(/^-- \d{8}[a-z]?_[a-z0-9_]+\.sql$/gm)).toEqual(['-- 20261210_account_deletion.sql'])
   })
 })

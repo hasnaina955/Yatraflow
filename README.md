@@ -99,9 +99,17 @@ _Recent release highlights, newest first. See [CHANGELOG.md](CHANGELOG.md) for t
 
 Pending notes live in [change fragments](changelog.d/README.md). The release owner assembles them into the public record.
 
-## The v0.97.0 release
+## The v0.98.0 release
 
-The repository is at v0.97.0. See the [release record](CHANGELOG.md) for its full scope.
+The repository is at v0.98.0. See the [release record](CHANGELOG.md) for its full scope.
+
+- **Each trip cost calculator now gives its default estimate in the search title.** Ladakh names 2 riders, Goa and Meghalaya name 4 friends, and Rajasthan names 4 people.
+- **Pages that a crawler can read now link to the ready-made guides.** The calculators, the hub and Explore list them, and each guide links back.
+- **The Ladakh calculator answers bike rent and long rides from the east.** Hinglish FAQs give the same answers.
+- **The site has an `/llms.txt` file, and more AI answer engines get the readable guide pages.**
+- **A Shipping and Delivery Policy page is live.** My purchases no longer shows a refund for an order that never paid.
+
+## The v0.97.0 release
 
 - **The Golden Triangle by road is a new golden itinerary, free to read in full.** The Delhi, Agra and Jaipur loop spends a night in Bharatpur for Keoladeo and the Abhaneri stepwell.
 - **Goa is now a free four-day route from Mopa to Dabolim.** It keeps two nights in North Goa and one in Palolem.

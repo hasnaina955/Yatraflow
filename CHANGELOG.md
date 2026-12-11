@@ -16,6 +16,46 @@ All notable changes to YatraFlow. Format loosely follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.98.0] - 2026-12-11
+
+### Added
+
+- **The Ladakh calculator now answers bike rent and long rides from the east.** One new FAQ gives the 2026 rent listings for Manali and Leh. Another FAQ tells riders from Kolkata, West Bengal, Odisha and Assam how to add the ride from home. It gives the fuel cost for each 1,000 km. Two Hinglish FAQs give the same answers.
+
+- **The Meghalaya calculator now has a Hinglish FAQ on the total trip cost.** The answer gives the default estimate for the group and for each person.
+
+- **An FAQ answer can name the default estimate as `{perPerson}` or `{group}`.** The build fills in the figure from the engine. A changed rate cannot leave a stale figure in the answer.
+
+- **Pages that a crawler can read now link to the ready-made guides.** Before, no prerendered page linked to a guide. Google found the guides only in the sitemap and left most of them unindexed. Each calculator now lists the guides for its destination. The calculator hub and the Explore intro list all twelve. One list in `src/lib/featuredGuides.js` feeds all three, and a test checks the links.
+
+- **A guide card now links on to Explore, the matching calculator and the calculator hub.** Before, the card had one link: the app link. A crawler that reached a guide found no way on.
+
+- **The database can now delete an account and keep the paid records.** A user with no sales is deleted outright, and their own orders stay with no buyer. A seller is scrubbed, and only the sold plans and their order rows stay. Payment grants and Maps quota writes serialize with deletion. Invite requests, approvals and access changes lock profiles before trips. Deletion locks retained trips before it clears invites. This stops stale invite and access writes. Only the server can call it.
+
+- **The site now has an `/llms.txt` file.** It lists the calculators, the itinerary pages and the help pages, each with one line on what it holds. AI agents that read this file find the readable pages without the app shell.
+
+- **YatraFlow now has a Shipping and Delivery Policy page.** It says delivery is digital and instant, with no delivery charge. The footer links to it.
+
+### Changed
+
+- **The Ladakh trip cost calculator now names the cost for 2 riders in its search title and description.** The title reads "Ladakh Bike Trip Cost Calculator: 2 Riders, ₹15,400+ Each". The description gives the default Manali–Leh estimate for 2 people on their own bikes. A new test checks each rupee figure in a calculator title or description. Each figure must be a default estimate on the page.
+
+- **The Goa calculator's search title and description now give the default estimate.** The title names 4 friends, 4 days and the lowest cost for each person. The description gives the range for each person and for the group, for North Goa by train. The figures come from the engine, and a test checks them.
+
+- **The Meghalaya and Rajasthan calculators now give the default estimate in their search titles and descriptions.** The Meghalaya title names 4 friends, 5 days and the lowest cost for each person. Its description gives the range for each person and for the group, from Guwahati by SUV with a driver. The Rajasthan title names 4 people, 7 days and the lowest cost for each person. Its description gives the ranges for the own-car circuit from Jaipur to Udaipur. The figures come from the engine, and the existing test checks them.
+
+- **More AI answer engines now get the readable guide and creator pages.** Claude-SearchBot, Claude-User, Perplexity-User, DuckAssistBot, Amazonbot and MistralAI-User join the crawler list in `vercel.json`. Before, these bots got the app shell, which has no text without script. The test pins the new names.
+
+### Fixed
+
+- **The Meghalaya FAQ on the budget for 4 friends now gives the current default estimate.** It said ₹12,300 to ₹19,300 per person and ₹49,100 to ₹77,100 for the group. The engine gives ₹12,300 – ₹19,400 and ₹49,200 – ₹77,500. The answer now takes the figures from the engine.
+
+- **Two database helpers now run with a fixed search path.** This clears a Supabase security warning on the creator handle check and the guide title slug. Results do not change.
+
+- **My purchases no longer shows a refund receipt for an order that never paid.** A checkout that never took money could appear as a refunded purchase, with the wrong date. The shelf now ignores that order and shows the real refund.
+
+- **A new database now schedules the two daily clean-up jobs.** `schema.sql` now holds the 90-day funnel prune and the 730-day event prune, as the live database already does.
+
 ## [0.97.0] - 2026-12-09
 
 ### Added

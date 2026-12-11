@@ -34,7 +34,18 @@ const esc = (s) =>
   String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 export function loadDestinations() {
-  return DESTINATION_ORDER.map((key) => JSON.parse(readFileSync(join(SOURCE_DIR, `${key}.json`), 'utf8')))
+  return DESTINATION_ORDER.map((key) => fillFaqEstimates(JSON.parse(readFileSync(join(SOURCE_DIR, `${key}.json`), 'utf8'))))
+}
+
+/** An FAQ answer can name the default estimate as {perPerson} or {group}. The
+ *  build reads the figure from calculate(), so a changed rate cannot leave a
+ *  stale figure in the answer, its HTML or its FAQPage schema. */
+function fillFaqEstimates(dest) {
+  if (!dest.faqs?.some((f) => /\{(perPerson|group)\}/.test(f.a))) return dest
+  const res = calculate(dest, defaultInputs(dest))
+  const fill = (text) =>
+    text.replace(/\{perPerson\}/g, formatRange(res.perPerson)).replace(/\{group\}/g, formatRange(res.group))
+  return { ...dest, faqs: dest.faqs.map((f) => ({ ...f, a: fill(f.a) })) }
 }
 
 // ---------------- Form markup ----------------

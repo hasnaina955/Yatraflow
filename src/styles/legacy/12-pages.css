@@ -1605,3 +1605,39 @@
   .tset-manage:active,
   .tset-danger-btn:active:not(:disabled) { transform: none; }
 }
+
+/* ---------- Profile: delete account (J6, #1142) ----------
+   A danger card under Log out. A coral hairline sets it apart from the account
+   actions. The confirm form enters like the error line. Failed, refused and
+   done lines each draw apart, so a failure never reads as success. */
+.prof-delete {
+  margin-top: var(--space-7); padding-top: var(--space-7);
+  border-top: 1px solid color-mix(in srgb, var(--danger) 28%, transparent);
+  display: flex; flex-direction: column; gap: var(--space-5);
+}
+.prof-delete-head { display: flex; align-items: flex-start; gap: var(--space-4); }
+.prof-delete-mark {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; border-radius: var(--radius-sm);
+  background: var(--danger-soft); color: var(--ink-coral);
+}
+.prof-delete-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.prof-delete-seller { color: var(--text); }
+.prof-delete-open { align-self: flex-start; }
+.prof-delete-confirm {
+  display: flex; flex-direction: column; gap: var(--space-4);
+  animation: errIn var(--motion-med) var(--ease-paper);
+}
+.prof-delete-confirm[aria-busy='true'] { cursor: progress; }
+.prof-delete-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.prof-delete-error {
+  margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-sm);
+  background: var(--danger-soft); color: var(--ink-coral); font-size: 13px; line-height: 1.45;
+  animation: errIn var(--motion-med) var(--ease-paper);
+}
+.prof-delete-contact { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.prof-delete-contact:focus-visible { outline: 2px solid var(--pw-lagoon-600); outline-offset: 2px; border-radius: 2px; }
+.prof-delete-done { margin: 0; font-weight: 600; color: var(--text); }
+@media (prefers-reduced-motion: reduce) {
+  .prof-delete-confirm, .prof-delete-error { animation: none; }
+}

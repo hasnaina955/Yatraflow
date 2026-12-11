@@ -21,7 +21,7 @@ import { toast } from '../components/ui'
 import { DRIVES_PART_MISSING_REASON, drivesPartWriteVerdict, isMissingColumnError, rowToTrip, tripToRow, tripUpdateRow, validWriteVersion, type OptionalColumnsProbe, type TripRow } from '../lib/tripRow'
 import { classifyInviteRows, invitePreviewIdentity, type InvitePreviewIdentity } from '../lib/inviteLookup'
 import { emptyLockedDay, isWireLocked, withoutLockMarker } from '../lib/lockedDay'
-import type { ShareSource } from '../lib/shareUrl'
+import { PUBLIC_ORIGIN, type ShareSource } from '../lib/shareUrl'
 import { dayCountForRange } from '../lib/dayCount'
 import { validHM } from '../lib/timefmt'
 import { amountRefusal, amountVerdict } from '../lib/expenseAmount'
@@ -51,6 +51,7 @@ import { normalizeInterests, myCrewPreference, upsertCrewPreference, removeCrewP
 import { crewPreferenceRowToEntry, submitCrewPreferences } from './crewPreferenceWire'
 import { MISSING_BACKEND_MESSAGE, describeAuthFailure } from '../lib/authErrors'
 import { PRIVACY_POLICY_VERSION } from '../lib/privacyContent'
+import { ACCOUNT_DELETE_OFFLINE, readAccountDeleteAnswer, type AccountDeleteResult } from '../lib/accountDeletion'
 import { needsPrivacyConsent } from '../lib/privacyConsent'
 import { isNative, openAuthBrowser, closeAuthBrowser } from '../lib/native'
 import {
@@ -938,7 +939,7 @@ export async function completeNativeOAuthCallback(rawUrl: string): Promise<{ han
   }
 }
 
-export async function logout(): Promise<void> {
+export async function logout(options: { localOnly?: boolean } = {}): Promise<void> {
   try { if (typeof window !== 'undefined') window.localStorage.removeItem(CLAIM_TOKEN_KEY) } catch { /* Storage may be unavailable. */ }
   // #393: the sign-out INSTANT used to render the departing account's rows
   // until the async auth event's hydrate(null) landed — Account A's trips (and
@@ -980,8 +981,38 @@ export async function logout(): Promise<void> {
   // theirs alone: the next person on this device must never be the one whose
   // session "syncs" them.
   if (departing) { clearTripPacks(departing); void clearSnapshot(departing); void clearWritesFor(departing) }
-  await supabase.auth.signOut()
+  // A deleted account has no server session left to end, so only the local copy goes.
+  await supabase.auth.signOut(options.localOnly ? { scope: 'local' } : undefined)
   // onAuthStateChange handler loads the anonymous catalogs.
+}
+
+/** J6 (#1142): delete the signed-in account. The server takes the user id from
+ *  the session token and checks the typed email. On success the local session,
+ *  cache and storage go too; the caller then leaves for ACCOUNT_DELETED_ROUTE.
+ *  Any other answer leaves the session as it is. */
+export async function deleteMyAccount(typedEmail: string): Promise<AccountDeleteResult> {
+  const { data } = await supabase.auth.getSession()
+  const token = data.session?.access_token
+  if (!token) return readAccountDeleteAnswer(401, { code: 'signed_out' })
+  let result: AccountDeleteResult
+  try {
+    // The Android app serves its pages from the device, so it calls the site.
+    const response = await fetch(isNative ? `${PUBLIC_ORIGIN}/api/account` : '/api/account', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ email: typedEmail }),
+    })
+    const body: unknown = await response.json().catch(() => null)
+    result = readAccountDeleteAnswer(response.status, body)
+  } catch {
+    return { kind: 'failed', code: 'offline', message: ACCOUNT_DELETE_OFFLINE }
+  }
+  if (result.kind === 'done') {
+    await logout({ localOnly: true }).catch(() => { /* The session is gone on the server already. */ })
+    try { window.localStorage.clear() } catch { /* Storage may be unavailable. */ }
+    try { window.sessionStorage.clear() } catch { /* Storage may be unavailable. */ }
+  }
+  return result
 }
 
 /** A disabled account can still complete Auth (Supabase has no soft-delete),

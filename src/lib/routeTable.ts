@@ -50,6 +50,7 @@ export const ROUTE_TABLE: readonly string[] = [
   '/refund',
   '/contact',
   '/shipping',
+  '/delete-account',
 ]
 
 /** The first segment of each table entry, once each: the set the router's

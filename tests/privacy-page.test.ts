@@ -25,7 +25,7 @@ describe('the /privacy route', () => {
   })
 
   it('paints at once as static copy, with no loader', () => {
-    expect(app).toContain("'updates', 'privacy', 'terms', 'refund', 'contact', 'shipping'])")
+    expect(app).toContain("'updates', 'privacy', 'terms', 'refund', 'contact', 'shipping', 'delete-account'])")
   })
 
   it('has its own title and a meta description', () => {
@@ -48,6 +48,14 @@ describe('the policy text', () => {
     expect(page).toContain('We keep your order records in unlinked form')
     expect(page).toContain('they hold no `user_id`, email or name')
     expect(page).toContain('The DPDP Act (s. 8(7)(a)) allows us to keep data')
+  })
+
+  it('names the in-app delete button and the public delete page, not a missing button (J6)', () => {
+    expect(page).not.toContain('there is no delete button in the app yet')
+    expect(page).toContain('select Delete account in the Account section of your profile, or email privacy@yatraflow.in')
+    expect(page).toContain('[www.yatraflow.in/delete-account](https://www.yatraflow.in/delete-account)')
+    expect(page).toContain('We also keep a deletion record for 8 years')
+    expect(page).toContain('If a buyer paid for a plan you published, we keep that plan and its trip')
   })
 
   it('no longer says an account deletion removes order records', () => {

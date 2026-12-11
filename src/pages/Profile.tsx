@@ -38,6 +38,7 @@ import { PageHeader } from '../components/page/PageHeader'
 import { Surface } from '../components/page/Surface'
 import { StateBlock } from '../components/page/StateBlock'
 import { FilterChip } from '../components/filters/FilterChip'
+import { DeleteAccountCard } from '../components/profile/DeleteAccountCard'
 
 /** The sections this page draws, in reading order, with the rail's icon. The
  *  rail is an anchor list over one long page, not a tablist: every section is
@@ -682,6 +683,8 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
               <button className="btn btn-danger btn-sm" onClick={() => { logout(); onNavigate('/') }}>
                 <InlineIcon icon={LogOut} size={14} gap={6} />Log out
               </button>
+              <DeleteAccountCard profileEmail={me.email} onNavigate={onNavigate}
+                isSeller={me.profile.isCreator || db.published.some(p => p.creatorId === me.id)} />
             </Surface>
           </Section>
         </div>

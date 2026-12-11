@@ -254,6 +254,13 @@ export const MUTATION_RECOVERY: readonly DestructiveAction[] = [
     why: 'Type-the-email confirmation, because the RPC is permanent and only an audit snapshot remains.',
   },
   {
+    action: 'account.self-delete',
+    recovery: 'confirm',
+    storeCall: 'deleteMyAccount',
+    surfaces: ['Profile · Account'],
+    why: 'Type-the-email confirmation (J6, #1142): the deletion is permanent and only the deletion record remains.',
+  },
+  {
     action: 'admin.trip-delete',
     recovery: 'confirm',
     storeCall: 'adminDeleteTrip',

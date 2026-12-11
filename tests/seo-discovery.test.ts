@@ -8,7 +8,7 @@ const sitemapPath = '../api/_sitemap.js'
 // their hub. Derived from the manifest so adding a destination moves these
 // counts with it instead of failing three unrelated assertions.
 const CALCULATOR_URLS = JSON.parse(readFileSync(new URL('../calculators/manifest.json', import.meta.url), 'utf8')).calculators.length + 1
-const STATIC_URLS = 1 + CALCULATOR_URLS + 12 // shell, hub and calculators, plus twelve static pages (shipping policy included)
+const STATIC_URLS = 1 + CALCULATOR_URLS + 13 // shell, hub and calculators, plus thirteen static pages (shipping policy and delete account included)
 const fetchMock = vi.fn<typeof fetch>()
 
 // 2026-09-17T00:00:00Z — a fixed instant so the expected <lastmod> is a literal

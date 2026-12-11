@@ -111,8 +111,8 @@ describe('JSON-LD inside a script element cannot end the element', () => {
 })
 
 describe('the copy and listing pages render in node, with their own copy', () => {
-  it('lists the ten copy pages and the two listing pages, each with a slug and a title and description', () => {
-    expect(STATIC_PAGES.map(page => page.slug)).toEqual(['faq', 'how-it-works', 'about', 'for-creators', 'updates', 'explore', 'creators', 'privacy', 'terms', 'refund', 'contact', 'shipping'])
+  it('lists the eleven copy pages and the two listing pages, each with a slug and a title and description', () => {
+    expect(STATIC_PAGES.map(page => page.slug)).toEqual(['faq', 'how-it-works', 'about', 'for-creators', 'updates', 'explore', 'creators', 'privacy', 'terms', 'refund', 'contact', 'shipping', 'delete-account'])
     for (const page of STATIC_PAGES) {
       expect(page.title.length).toBeGreaterThan(0)
       expect(page.description.length).toBeGreaterThan(0)

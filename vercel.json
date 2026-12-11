@@ -350,6 +350,14 @@
       "destination": "/shipping/index.html"
     },
     {
+      "source": "/delete-account",
+      "destination": "/delete-account/index.html"
+    },
+    {
+      "source": "/delete-account/",
+      "destination": "/delete-account/index.html"
+    },
+    {
       "source": "/how-it-works",
       "destination": "/how-it-works/index.html"
     },

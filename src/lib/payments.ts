@@ -204,12 +204,13 @@ export interface PurchaseOrder {
 
 /** Whether this order's money was captured and later given back.
  *
- *  `failed` is written by EXACTLY ONE function — `revoke_refunded_entitlement` —
- *  and only `where status = 'paid'`, so a failed order is by construction one
- *  that WAS paid. No other path writes it: a declined card leaves the order
- *  `pending`, because the verify call that would mark it never runs. That is
- *  what makes "failed ⇒ refunded" a fact about this schema rather than an
- *  assumption, and it is why the shelf may read the status as the money state.
+ *  `failed` is written by `revoke_refunded_entitlement`, from `paid` and also
+ *  from `pending` (migration 20261127a). A declined card leaves the order
+ *  `pending`, because the verify call that would mark it never runs. So the
+ *  status alone does not prove that money moved: an order set `failed` by hand,
+ *  or revoked while still `pending`, has no capture date and no refund figure.
+ *  So the shelf (`buildPurchaseShelf`) also checks `paidAt` and
+ *  `refundedPaise` before it prints a receipt.
  *
  *  (`api/checkout.js` also consults this status when deciding whether an
  *  existing order may be reused — it must not re-serve one that was refunded.) */

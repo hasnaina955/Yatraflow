@@ -23,7 +23,7 @@ const config = JSON.parse(read('../vercel.json')) as { rewrites: Rewrite[] }
 // name carries the casing its crawler really sends. Search and AI indexers are
 // included since #1125: an old `/pub/<id>` link must 301 them to the readable
 // `/trip/<slug>-<id>` address, which is the canonical the sitemap lists.
-const CRAWLER_NAMES = 'facebookexternalhit|facebookcatalog|meta-externalagent|meta-externalfetcher|WhatsApp|Twitterbot|LinkedInBot|Slackbot|Slack-ImgProxy|Discordbot|TelegramBot|SkypeUriPreview|Applebot|Pinterestbot|Pinterest/0\\.|redditbot|Embedly|Googlebot|bingbot|Google-InspectionTool|DuckDuckBot|Baiduspider|YandexBot|Slurp|GPTBot|OAI-SearchBot|ChatGPT-User|PerplexityBot|ClaudeBot'
+const CRAWLER_NAMES = 'facebookexternalhit|facebookcatalog|meta-externalagent|meta-externalfetcher|WhatsApp|Twitterbot|LinkedInBot|Slackbot|Slack-ImgProxy|Discordbot|TelegramBot|SkypeUriPreview|Applebot|Pinterestbot|Pinterest/0\\.|redditbot|Embedly|Googlebot|bingbot|Google-InspectionTool|DuckDuckBot|Baiduspider|YandexBot|Slurp|GPTBot|OAI-SearchBot|ChatGPT-User|PerplexityBot|Perplexity-User|ClaudeBot|Claude-SearchBot|Claude-User|DuckAssistBot|Amazonbot|MistralAI-User'
 const crawlerRe = new RegExp(CRAWLER_NAMES)
 const CRAWLER_HEADER = `.*(${CRAWLER_NAMES}).*`
 
@@ -103,6 +103,13 @@ describe('vercel.json — crawler card at /pub/<id>', () => {
       'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
       'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)',
       'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)',
+      // The AI answer engines that fetch a page when a person asks about it, not only to train.
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-SearchBot/1.0; +Claude-SearchBot@anthropic.com)',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-User/1.0; +Claude-User@anthropic.com)',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)',
+      'DuckAssistBot/1.2; (+http://duckduckgo.com/duckassistbot.html)',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Amazonbot/0.1; +https://developer.amazon.com/support/amazonbot) Chrome/119.0.6045.214 Safari/537.36',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; MistralAI-User/1.0; +https://docs.mistral.ai/robots)',
     ]) {
       expect(crawlerRe.test(agent), agent).toBe(true)
     }

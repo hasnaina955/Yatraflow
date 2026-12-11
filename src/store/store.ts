@@ -986,6 +986,14 @@ export async function logout(options: { localOnly?: boolean } = {}): Promise<voi
   // onAuthStateChange handler loads the anonymous catalogs.
 }
 
+/** The email of the signed-in Auth user. The delete route checks the typed
+ *  email against this one, which can differ from the profile's copy. */
+export async function readSessionEmail(): Promise<string | null> {
+  const { data } = await supabase.auth.getSession()
+  const email = data.session?.user?.email
+  return typeof email === 'string' && email ? email : null
+}
+
 /** J6 (#1142): delete the signed-in account. The server takes the user id from
  *  the session token and checks the typed email. On success the local session,
  *  cache and storage go too; the caller then leaves for ACCOUNT_DELETED_ROUTE.

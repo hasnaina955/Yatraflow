@@ -25,6 +25,8 @@ export const BAN_DURATION = '876000h'
 export const RATE_WINDOW_MS = 60_000
 /** The wait before the one retry after a deadlock (40P01). */
 export const DEADLOCK_RETRY_MS = 250
+/** The wait before the one retry of a failed auth close. */
+export const CLOSE_RETRY_MS = 500
 
 /** Every `code` this route can answer with. The Profile card has a message for each. */
 export const ACCOUNT_ROUTE_CODES = Object.freeze([
@@ -95,7 +97,7 @@ function serviceFetch(url, serviceKey, options = {}) {
   return fetch(url, {
     ...options,
     headers: supabaseServiceHeaders(serviceKey, { 'content-type': 'application/json' }),
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(8000),
   })
 }
 
@@ -144,12 +146,16 @@ async function readRecord(url, serviceKey, userId) {
 /** Close the auth row of a scrubbed seller. The row must stay, because the
  *  profile and the sold plans point at it. Every step is safe to repeat, and
  *  "user not found" counts as done.
- *    1. Rotate the email to deleted-<id>@deleted.invalid, empty user_metadata
- *       (the Admin API merges metadata, so each key is sent as null), and ban.
+ *    1. Rotate the email to deleted-<id>@deleted.invalid and empty
+ *       user_metadata. The Admin API merges metadata, so each key goes as null.
  *    2. Soft delete: Auth hashes the email and phone, blanks identity_data and
  *       the provider id of every identity, removes MFA factors and passkeys,
  *       and signs out every session. A ban alone keeps live sessions.
- *  Returns true when both steps are done. */
+ *    3. Ban, as a second lock.
+ *  The ban comes last on purpose. Until step 2 is done the user's session still
+ *  works, so a retry from the same browser can finish the close. After step 2
+ *  nobody can sign in, so a failed ban is logged and does not fail the call.
+ *  Returns true when steps 1 and 2 are done. */
 export async function closeAuthUser(url, serviceKey, userId) {
   const base = `${url}/auth/v1/admin/users/${encodeURIComponent(userId)}`
   const current = await serviceFetch(base, serviceKey)
@@ -160,22 +166,40 @@ export async function closeAuthUser(url, serviceKey, userId) {
   const metadata = user.user_metadata && typeof user.user_metadata === 'object' ? user.user_metadata : {}
   const clearedMetadata = Object.fromEntries(Object.keys(metadata).map(key => [key, null]))
 
-  const update = await serviceFetch(base, serviceKey, {
+  const rotate = await serviceFetch(base, serviceKey, {
     method: 'PUT',
-    body: JSON.stringify({
-      email: deletedEmail(userId),
-      email_confirm: true,
-      user_metadata: clearedMetadata,
-      ban_duration: BAN_DURATION,
-    }),
+    body: JSON.stringify({ email: deletedEmail(userId), email_confirm: true, user_metadata: clearedMetadata }),
   })
-  if (update.status !== 404 && !update.ok) return false
+  if (rotate.status === 404) return true
+  if (!rotate.ok) return false
 
   const softDelete = await serviceFetch(base, serviceKey, {
     method: 'DELETE',
     body: JSON.stringify({ should_soft_delete: true }),
   })
-  return softDelete.status === 404 || softDelete.ok
+  if (softDelete.status === 404) return true
+  if (!softDelete.ok) return false
+
+  const ban = await serviceFetch(base, serviceKey, {
+    method: 'PUT',
+    body: JSON.stringify({ ban_duration: BAN_DURATION }),
+  }).catch(() => null)
+  if (ban && ban.status !== 404 && !ban.ok) console.error('account_ban_pending', userId)
+  if (!ban) console.error('account_ban_pending', userId)
+  return true
+}
+
+/** One retry of the close inside the call, after a short wait. A failure that
+ *  stays is logged with the user id only, for a manual close. */
+async function closeWithRetry(url, serviceKey, userId, retryMs) {
+  for (let round = 0; round < 2; round++) {
+    if (round > 0) await wait(retryMs)
+    try {
+      if (await closeAuthUser(url, serviceKey, userId)) return true
+    } catch { /* A timeout counts as a failed try. */ }
+  }
+  console.error('account_close_pending', userId)
+  return false
 }
 
 /** The data is gone but the auth row is still open. A second call finds the
@@ -208,10 +232,16 @@ export default async function handleAccountDelete(req, res, options = {}) {
   const { url, anonKey, serviceKey } = config()
   if (!url || !anonKey || !serviceKey) return json(res, 503, { code: 'unavailable' })
 
+  let slotTaken = null
   try {
     const user = await getAuthUser(url, anonKey, token, AbortSignal.timeout(10000))
     if (!user || !isUuid(user.id)) return json(res, 401, { code: 'signed_out' })
     const userId = user.id
+
+    // A wrong email counts too: the card keeps the button off until the email
+    // matches, so only a scripted call can send one.
+    if (rateLimited(userId, (options.now ?? Date.now)())) return json(res, 429, { code: 'rate_limited' })
+    slotTaken = userId
 
     // The typed email must match the account. A retry after a partial close
     // may find the email already rotated; the record keeps the old one.
@@ -220,8 +250,6 @@ export default async function handleAccountDelete(req, res, options = {}) {
       record = await readRecord(url, serviceKey, userId)
       if (!record || normalizeEmail(record.email) !== typed) return json(res, 400, { code: 'email_mismatch' })
     }
-
-    if (rateLimited(userId, (options.now ?? Date.now)())) return json(res, 429, { code: 'rate_limited' })
 
     const result = await callDelete(url, serviceKey, userId, options.retryMs)
     // Nothing changed, so the next click may run at once.
@@ -234,11 +262,11 @@ export default async function handleAccountDelete(req, res, options = {}) {
         // The SQL removed the auth row. Its sessions went with it.
         return json(res, 200, { code: 'deleted' })
       case 'scrubbed':
-        if (!(await closeAuthUser(url, serviceKey, userId))) return closeFailed(res, userId)
+        if (!(await closeWithRetry(url, serviceKey, userId, options.closeRetryMs ?? CLOSE_RETRY_MS))) return closeFailed(res, userId)
         return json(res, 200, { code: 'scrubbed' })
       case 'already_deleted': {
         record ??= await readRecord(url, serviceKey, userId)
-        if (record?.outcome === 'scrubbed' && !(await closeAuthUser(url, serviceKey, userId))) {
+        if (record?.outcome === 'scrubbed' && !(await closeWithRetry(url, serviceKey, userId, options.closeRetryMs ?? CLOSE_RETRY_MS))) {
           return closeFailed(res, userId)
         }
         return json(res, 200, { code: 'already_deleted' })
@@ -250,6 +278,8 @@ export default async function handleAccountDelete(req, res, options = {}) {
         return json(res, 404, { code: 'not_found' })
     }
   } catch {
+    // Nothing is known to have changed, so the next click may run at once.
+    if (slotTaken) recentCalls.delete(slotTaken)
     return json(res, 503, { code: 'unavailable' })
   }
 }

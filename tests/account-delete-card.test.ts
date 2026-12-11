@@ -112,6 +112,12 @@ describe('the card in the page', () => {
     expect(account.indexOf('<DeleteAccountCard')).toBeLessThan(account.indexOf('</Section>'))
   })
 
+  it('checks the typed email against the Auth session email, as the server does', () => {
+    expect(card).toContain('readSessionEmail()')
+    expect(card).toContain('const accountEmail = sessionEmail ?? profileEmail')
+    expect(store).toMatch(/export async function readSessionEmail[\s\S]*?data\.session\?\.user\?\.email/)
+  })
+
   it('shows the seller line and the contact link, and leaves on success', () => {
     expect(card).toContain('SELLER_KEEP_LINE')
     expect(SELLER_KEEP_LINE).toBe('Plans you sold stay for the buyers who paid. Your name and profile are removed.')

@@ -58,13 +58,13 @@ function backend(steps: Step[]) {
 const signedIn: Step = [authUser, () => Response.json({ id: userId, email })]
 const outcome = (value: string): Step => [rpc, () => Response.json(value)]
 const sqlError = (code: string, status = 400): Step => [rpc, () => Response.json({ code, message: 'secret SQL detail' }, { status })]
-const closeSteps: Step[] = [
-  [admin, () => Response.json({ id: userId, email, user_metadata: { name: 'Asha', avatar_url: 'x' } })],
-  [admin, () => Response.json({ id: userId })],
-  [admin, () => Response.json({})],
-]
+const readAdmin: Step = [admin, () => Response.json({ id: userId, email, user_metadata: { name: 'Asha', avatar_url: 'x' } })]
+const okAdmin: Step = [admin, () => Response.json({ id: userId })]
+const failAdmin: Step = [admin, () => new Response('{}', { status: 500 })]
+// Read, rotate the email and metadata, soft delete, ban.
+const closeSteps: Step[] = [readAdmin, okAdmin, [admin, () => Response.json({})], okAdmin]
 
-async function run(req = request(), options = { retryMs: 0 }) {
+async function run(req = request(), options: Record<string, unknown> = { retryMs: 0, closeRetryMs: 0 }) {
   const { res, out } = response()
   await handleAccountDelete(req, res, options)
   return out
@@ -111,6 +111,13 @@ describe('POST /api/account (J6 slice 3)', () => {
     expect(calls[1].body).toEqual({ p_user_id: userId })
   })
 
+  it('counts a wrong email toward the rate limit', async () => {
+    env()
+    backend([signedIn, [record, () => Response.json([])], signedIn])
+    expect((await run(request({ body: { email: 'someone@else.com' } }))).status).toBe(400)
+    expect((await run()).status).toBe(429)
+  })
+
   it('refuses a typed email that does not match, and changes nothing', async () => {
     env()
     const calls = backend([signedIn, [record, () => Response.json([])]])
@@ -134,27 +141,38 @@ describe('POST /api/account (J6 slice 3)', () => {
     expect(calls.map(c => c.url)).toEqual([authUser, rpc])
   })
 
-  it('scrubbed: rotates the email, empties metadata, bans, then soft deletes, in that order', async () => {
+  it('scrubbed: rotates the email and metadata, soft deletes, then bans, in that order', async () => {
     env()
     const calls = backend([signedIn, outcome('scrubbed'), ...closeSteps])
     const out = await run()
     expect(out).toMatchObject({ status: 200, body: { code: 'scrubbed' } })
     expect(calls.map(c => `${c.method} ${c.url}`)).toEqual([
-      `GET ${authUser}`, `POST ${rpc}`, `GET ${admin}`, `PUT ${admin}`, `DELETE ${admin}`,
+      `GET ${authUser}`, `POST ${rpc}`, `GET ${admin}`, `PUT ${admin}`, `DELETE ${admin}`, `PUT ${admin}`,
     ])
     expect(calls[3].body).toEqual({
-      email: deletedEmail(userId), email_confirm: true,
-      user_metadata: { name: null, avatar_url: null }, ban_duration: BAN_DURATION,
+      email: deletedEmail(userId), email_confirm: true, user_metadata: { name: null, avatar_url: null },
     })
     expect(calls[4].body).toEqual({ should_soft_delete: true })
+    expect(calls[5].body).toEqual({ ban_duration: BAN_DURATION })
   })
 
-  it('scrubbed: a failed close answers 503, and a second call closes the account again', async () => {
+  it('scrubbed: retries a failed close once inside the call', async () => {
     env()
-    backend([signedIn, outcome('scrubbed'), closeSteps[0], [admin, () => new Response('{}', { status: 500 })]])
-    expect((await run())).toMatchObject({ status: 503, body: { code: 'unavailable' } })
+    const calls = backend([signedIn, outcome('scrubbed'), readAdmin, okAdmin, failAdmin, ...closeSteps])
+    expect((await run())).toMatchObject({ status: 200, body: { code: 'scrubbed' } })
+    expect(calls.filter(c => c.method === 'DELETE')).toHaveLength(2)
+  })
 
-    // The email is already rotated. The record keeps the typed one.
+  it('scrubbed: a close that fails twice answers 503, logs the id only, and a second call finishes it', async () => {
+    env()
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    // The soft delete fails after the email rotation, on both tries.
+    backend([signedIn, outcome('scrubbed'), readAdmin, okAdmin, failAdmin, readAdmin, okAdmin, failAdmin])
+    expect((await run())).toMatchObject({ status: 503, body: { code: 'unavailable' } })
+    expect(log).toHaveBeenCalledWith('account_close_pending', userId)
+    log.mockRestore()
+
+    // The session still works, and the email is already rotated. The record keeps the typed one.
     const calls = backend([
       [authUser, () => Response.json({ id: userId, email: deletedEmail(userId) })],
       [record, () => Response.json([{ outcome: 'scrubbed', email }])],
@@ -163,7 +181,26 @@ describe('POST /api/account (J6 slice 3)', () => {
     ])
     const out = await run()
     expect(out).toMatchObject({ status: 200, body: { code: 'already_deleted' } })
-    expect(calls.map(c => c.method)).toEqual(['GET', 'GET', 'POST', 'GET', 'PUT', 'DELETE'])
+    expect(calls.map(c => c.method)).toEqual(['GET', 'GET', 'POST', 'GET', 'PUT', 'DELETE', 'PUT'])
+  })
+
+  it('a failed ban after the soft delete is logged, and the call still succeeds', async () => {
+    env()
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    backend([signedIn, outcome('scrubbed'), readAdmin, okAdmin, [admin, () => Response.json({})], failAdmin])
+    expect((await run())).toMatchObject({ status: 200, body: { code: 'scrubbed' } })
+    expect(log).toHaveBeenCalledWith('account_ban_pending', userId)
+    log.mockRestore()
+  })
+
+  it('a network error in the close frees the rate-limit slot', async () => {
+    env()
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    backend([signedIn, outcome('scrubbed'), [admin, () => { throw new Error('timeout') }], [admin, () => { throw new Error('timeout') }]])
+    expect((await run()).status).toBe(503)
+    backend([signedIn, outcome('already_deleted'), [record, () => Response.json([{ outcome: 'scrubbed', email }])], ...closeSteps])
+    expect((await run()).status).toBe(200)
+    log.mockRestore()
   })
 
   it('already_deleted with a scrubbed record redoes every close step', async () => {
@@ -171,7 +208,7 @@ describe('POST /api/account (J6 slice 3)', () => {
     const calls = backend([signedIn, outcome('already_deleted'), [record, () => Response.json([{ outcome: 'scrubbed', email }])], ...closeSteps])
     const out = await run()
     expect(out).toMatchObject({ status: 200, body: { code: 'already_deleted' } })
-    expect(calls.slice(3).map(c => c.method)).toEqual(['GET', 'PUT', 'DELETE'])
+    expect(calls.slice(3).map(c => c.method)).toEqual(['GET', 'PUT', 'DELETE', 'PUT'])
   })
 
   it('already_deleted with a deleted record answers 200 and bans nothing', async () => {
@@ -246,7 +283,7 @@ describe('POST /api/account (J6 slice 3)', () => {
   it('allows one call per user per minute, and frees the slot after a failure', async () => {
     env()
     let now = 1_000_000
-    const options = { retryMs: 0, now: () => now }
+    const options = { retryMs: 0, closeRetryMs: 0, now: () => now }
     backend([signedIn, outcome('refused_admin'), signedIn])
     expect((await run(request(), options)).status).toBe(403)
     expect((await run(request(), options))).toMatchObject({ status: 429, body: { code: 'rate_limited' } })

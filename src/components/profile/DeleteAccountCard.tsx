@@ -1,21 +1,30 @@
 // J6 (#1142): the Profile danger card. The user types their account email to
 // enable the button. The pure state machine lives in src/lib/accountDeletion.ts.
-import { useReducer } from 'react'
+import { useEffect, useReducer, useState } from 'react'
 import { AlertTriangle, Mail, Trash2 } from 'lucide-react'
 import { InlineIcon } from '../icons'
 import { Field } from '../ui'
-import { deleteMyAccount } from '../../store/store'
+import { deleteMyAccount, readSessionEmail } from '../../store/store'
 import {
   ACCOUNT_DELETED_ROUTE, SELLER_KEEP_LINE, deleteCardReducer, deleteCardView,
 } from '../../lib/accountDeletion'
 
-export function DeleteAccountCard({ accountEmail, isSeller, onNavigate }: {
-  accountEmail: string
+export function DeleteAccountCard({ profileEmail, isSeller, onNavigate }: {
+  /** The profile's copy of the email, shown until the session email loads. */
+  profileEmail: string
   /** A creator, or anyone with a published plan. Their sold plans stay. */
   isSeller: boolean
   onNavigate: (route: string) => void
 }) {
   const [state, dispatch] = useReducer(deleteCardReducer, { step: 'idle' })
+  // The server checks the Auth email, so the card checks the same one.
+  const [sessionEmail, setSessionEmail] = useState<string | null>(null)
+  useEffect(() => {
+    let live = true
+    void readSessionEmail().then(email => { if (live) setSessionEmail(email) }).catch(() => {})
+    return () => { live = false }
+  }, [])
+  const accountEmail = sessionEmail ?? profileEmail
   const view = deleteCardView(state, accountEmail)
   const typed = 'typed' in state ? state.typed : ''
 

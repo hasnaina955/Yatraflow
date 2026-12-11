@@ -28,7 +28,7 @@ describe('the /delete-account route', () => {
     expect(STATIC_PAGES.map(page => page.slug)).toContain('delete-account')
     const meta = pageMeta(['delete-account'])
     expect(meta.title).toBe('Delete your account · YatraFlow')
-    expect(meta.description.length).toBeGreaterThan(40)
+    expect(meta.description?.length ?? 0).toBeGreaterThan(40)
     expect(read('api/_sitemap.js')).toContain('${origin}/delete-account')
   })
 

@@ -683,7 +683,7 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
               <button className="btn btn-danger btn-sm" onClick={() => { logout(); onNavigate('/') }}>
                 <InlineIcon icon={LogOut} size={14} gap={6} />Log out
               </button>
-              <DeleteAccountCard accountEmail={me.email} onNavigate={onNavigate}
+              <DeleteAccountCard profileEmail={me.email} onNavigate={onNavigate}
                 isSeller={me.profile.isCreator || db.published.some(p => p.creatorId === me.id)} />
             </Surface>
           </Section>

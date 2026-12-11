@@ -677,12 +677,15 @@ describe('calculator pages', () => {
     expect(html).not.toMatch(/\{(perPerson|group)\}/)
   })
 
-  it('gives the Meghalaya Hinglish total from the engine figures', () => {
+  it('gives the Meghalaya default totals from the engine figures', () => {
+    // The English answer once typed ₹19,300 while the engine gave ₹19,400.
     const dest = byKey.meghalaya
     const res = engine.calculate(dest, engine.defaultInputs(dest))
-    const hinglish = dest.faqs.find((f: any) => f.q === 'Meghalaya trip me kitna kharcha hoga total?')
-    expect(hinglish.a).toContain(engine.formatRange(res.group))
-    expect(hinglish.a).toContain(engine.formatRange(res.perPerson))
+    for (const q of ['What is the Meghalaya budget per person for 4 friends?', 'Meghalaya trip me kitna kharcha hoga total?']) {
+      const answer = dest.faqs.find((f: any) => f.q === q)
+      expect(answer.a, q).toContain(engine.formatRange(res.group))
+      expect(answer.a, q).toContain(engine.formatRange(res.perPerson))
+    }
   })
 
   it('gives the Ladakh fuel cost per 1,000 km from the default mileage and fuel price', () => {

@@ -20,6 +20,7 @@ import { PRIVACY_DESCRIPTION, PRIVACY_TITLE } from './privacyContent'
 import { TERMS_DESCRIPTION, TERMS_TITLE } from './termsContent'
 import { REFUND_DESCRIPTION, REFUND_TITLE } from './refundContent'
 import { CONTACT_DESCRIPTION, CONTACT_TITLE } from './contactContent'
+import { SHIPPING_DESCRIPTION, SHIPPING_TITLE } from './shippingContent'
 import { isPrivateTripId, isPublicGuideAddress } from './guideAddress'
 import { normalizeCreatorHandle } from './creatorHandle'
 
@@ -50,6 +51,7 @@ const STATIC: Record<string, string> = {
   terms: TERMS_TITLE,
   refund: REFUND_TITLE,
   contact: CONTACT_TITLE,
+  shipping: SHIPPING_TITLE,
 }
 
 /** The site description that index.html ships. The prerendered home page
@@ -86,6 +88,7 @@ const DESCRIPTIONS: Record<string, string> = {
   terms: TERMS_DESCRIPTION,
   refund: REFUND_DESCRIPTION,
   contact: CONTACT_DESCRIPTION,
+  shipping: SHIPPING_DESCRIPTION,
 }
 
 /** The app's own pages: a signed-in account's screens, and the share, invite and

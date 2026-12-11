@@ -42,6 +42,17 @@ export const UPDATE_KIND_LABEL: Record<UpdateKind, string> = {
 /** Recent release cards, newest first. See updatesArchive for earlier releases. */
 export const UPDATES_ENTRIES: readonly UpdateEntry[] = [
   {
+    version: '0.98.0',
+    date: '2026-12-11',
+    title: 'Clearer trip cost estimates and guides linked from every calculator',
+    bullets: [
+      { kind: 'better', text: 'Each trip cost calculator shows its default estimate in the search result, such as ₹15,400 each for 2 riders in Ladakh.' },
+      { kind: 'new', text: 'Each calculator lists the ready-made itineraries for its destination, and each itinerary links back to its calculator.' },
+      { kind: 'new', text: 'The Ladakh calculator answers bike rent questions for Manali and Leh, and gives the fuel cost for riders who start in the east.' },
+      { kind: 'fixed', text: 'My purchases no longer shows a refund for an order that never paid. A Shipping and Delivery Policy page is now public.' },
+    ],
+  },
+  {
     version: '0.97.0',
     date: '2026-12-09',
     title: 'The Golden Triangle, a four-day Goa route and cover artwork by hand',

@@ -313,6 +313,10 @@ export function buildPurchaseShelf(
   // the loop above, so a row whose grant survived is not printed twice.
   for (const o of [...orders].sort((a, b) => orderMoneyAt(a) - orderMoneyAt(b))) {
     if (!isRefunded(o)) continue
+    // `failed` means "paid, then refunded". A failed order with no capture date
+    // and no refund figure never took money, so it is a dead checkout and not a
+    // receipt. Skipping it also keeps it from hiding a real refund for the same plan.
+    if (o.paidAt === null && o.refundedPaise <= 0) continue
     if (seen.has(o.pubId)) continue
     seen.add(o.pubId)
     rows.push(rowFor({

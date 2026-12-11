@@ -660,6 +660,43 @@ describe('calculator pages', () => {
     expect(dest.title.length).toBeLessThanOrEqual(65)
   })
 
+  it.each(DESTINATIONS.map((d) => [d.key, d] as const))('%s: every rupee figure in the title and description is a default estimate', (_key, dest) => {
+    // A search snippet can quote the page's own default estimate. A changed
+    // rate moves the estimate, so a figure in the title or the description
+    // must still be one that the page shows.
+    const res = engine.calculate(dest, engine.defaultInputs(dest))
+    const shown = [res.perPerson.low, res.perPerson.high, res.group.low, res.group.high].map(engine.formatInr)
+    for (const text of [dest.title, dest.description]) {
+      for (const figure of text.match(/₹[\d,]+/g) ?? []) expect(shown, `${figure} in "${text}"`).toContain(figure)
+    }
+  })
+
+  it.each(DESTINATIONS.map((d) => [d.key, d] as const))('%s: fills every estimate placeholder in the FAQ answers', (_key, dest) => {
+    const html = committed(dest.slug)
+    for (const f of dest.faqs) expect(f.a, f.q).not.toMatch(/\{(perPerson|group)\}/)
+    expect(html).not.toMatch(/\{(perPerson|group)\}/)
+  })
+
+  it('gives the Meghalaya default totals from the engine figures', () => {
+    // The English answer once typed ₹19,300 while the engine gave ₹19,400.
+    const dest = byKey.meghalaya
+    const res = engine.calculate(dest, engine.defaultInputs(dest))
+    for (const q of ['What is the Meghalaya budget per person for 4 friends?', 'Meghalaya trip me kitna kharcha hoga total?']) {
+      const answer = dest.faqs.find((f: any) => f.q === q)
+      expect(answer.a, q).toContain(engine.formatRange(res.group))
+      expect(answer.a, q).toContain(engine.formatRange(res.perPerson))
+    }
+  })
+
+  it('gives the Ladakh fuel cost per 1,000 km from the default mileage and fuel price', () => {
+    // The two answers for riders who start in the east name this figure.
+    const dest = byKey.ladakh
+    const figure = engine.formatInr((1000 / dest.fuel.mileage) * dest.fuel.price)
+    const answers = dest.faqs.filter((f: any) => f.a.includes('1,000 km'))
+    expect(answers).toHaveLength(2)
+    for (const f of answers) expect(f.a, f.q).toContain(figure)
+  })
+
   it.each(DESTINATIONS.map((d) => [d.key, d] as const))('%s: loads Vercel analytics and one shared stylesheet', (_key, dest) => {
     const html = committed(dest.slug)
     expect(html).toContain('<script defer src="/_vercel/insights/script.js"></script>')

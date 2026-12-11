@@ -25,7 +25,7 @@ describe('the /privacy route', () => {
   })
 
   it('paints at once as static copy, with no loader', () => {
-    expect(app).toContain("'updates', 'privacy', 'terms', 'refund', 'contact'])")
+    expect(app).toContain("'updates', 'privacy', 'terms', 'refund', 'contact', 'shipping'])")
   })
 
   it('has its own title and a meta description', () => {

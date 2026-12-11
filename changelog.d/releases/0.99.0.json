@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "version": "0.99.0",
+  "date": "2026-12-11",
+  "source": "e2cbaf7423f11eea189530a5b49ac61cf23df10f",
+  "fragments": [
+    {
+      "id": "54ba29fa-8f00-4a83-9d22-c52dc00d668d",
+      "sha256": "c4ceb9d625902e06a0ec937712fe88ba477120625d9533fe7469338c63bd4f32"
+    },
+    {
+      "id": "5adb32de-144f-456c-a537-74bbfbd4928c",
+      "sha256": "088ef1979d7d64dbdeab21e0d077cce5c725cd00a0d5d22ff63adc6c039f6c98"
+    },
+    {
+      "id": "7a916a6a-a78b-4c8f-9b02-e51234ee8615",
+      "sha256": "3fe4d41221a4b9d8160587f1152d79cffd6334253c385b0dc36b70e09624b0ff"
+    },
+    {
+      "id": "8adc4a00-61fc-4f5f-ad6b-005c67a3cfb3",
+      "sha256": "61e1e5216dd3506f66f94f791d86c0b87ad06a00064994b0b492bcd8abe749b3"
+    },
+    {
+      "id": "91397efc-0ef6-44bf-bd70-7151ee526938",
+      "sha256": "994fae89f1b8e49ba96a0e26d6396d9d4e8490607263c5c5a2071ebdab270a36"
+    }
+  ],
+  "blockHash": "615f4d40dcc679939d4190532194846b9186d17ab4aaad2ad54ce9158be7e050",
+  "changelogHash": "17505061521f38b0eb2403a85458a2ffd14f2060d12911e0dbcb97647804270b"
+}

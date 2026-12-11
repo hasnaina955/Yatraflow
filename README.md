@@ -99,9 +99,17 @@ _Recent release highlights, newest first. See [CHANGELOG.md](CHANGELOG.md) for t
 
 Pending notes live in [change fragments](changelog.d/README.md). The release owner assembles them into the public record.
 
+## The v0.99.0 release
+
+The repository is at v0.99.0. See the [release record](CHANGELOG.md) for its full scope.
+
+- **A signed-in user can delete their own account from Profile, Account.** They type their account email to confirm. A seller's sold plans stay for the buyers who paid.
+- **A public `/delete-account` page gives the steps, the email route and what we keep.** Google Play links to it.
+- **The privacy policy names the Delete account button.**
+- **The twelve ready-made guides have short search addresses, such as `/trip/goa-itinerary-4-days`.** Old addresses redirect.
+
 ## The v0.98.0 release
 
-The repository is at v0.98.0. See the [release record](CHANGELOG.md) for its full scope.
 
 - **Each trip cost calculator now gives its default estimate in the search title.** Ladakh names 2 riders, Goa and Meghalaya name 4 friends, and Rajasthan names 4 people.
 - **Pages that a crawler can read now link to the ready-made guides.** The calculators, the hub and Explore list them, and each guide links back.

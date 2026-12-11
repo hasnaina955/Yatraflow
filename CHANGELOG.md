@@ -16,6 +16,22 @@ All notable changes to YatraFlow. Format loosely follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.99.0] - 2026-12-11
+
+### Added
+
+- **The Profile page has a Delete account card under Log out.** The user types their account email to enable the button. A seller sees that sold plans stay for the buyers who paid. A refusal shows `privacy@yatraflow.in` as a link. Each answer of the route has its own message, so a failure never reads as success. After a deletion, the app signs out, clears local storage and opens the sign-in page with an "Account deleted." notice. The Android app calls the route on the website. (#1142)
+
+- **A signed-in user can delete their own account through `POST /api/account`.** The route takes the user id from the verified session token only. It checks the typed email against the account email, then calls `delete_my_account`. For a seller with sales, it rotates the auth email and empties the user metadata. It then soft deletes the auth row and bans the account. The soft delete blanks each sign-in identity and signs out every session. Each step is safe to repeat. The route tries a failed close once more, and a second call redoes it. A deadlock is retried once. A refused admin or approved seller gets a 403 with `privacy@yatraflow.in`. SQL text never reaches the user. (#1142)
+
+- **A public page at `/delete-account` explains how to delete an account.** It gives the steps in the app, the email route through `privacy@yatraflow.in` and a reply time of 30 days. It says what we delete. It also says what we keep and why: order records, sold plans, an 8-year deletion record and cover pictures. The page is prerendered, in the sitemap and linked from the footer and the privacy policy. Google Play needs this address for its data deletion field. (#1142, #1143)
+
+### Changed
+
+- **The privacy policy now names the Delete account button and the `/delete-account` page.** It no longer says that the app has no delete button. It states that we keep the deletion record for 8 years. It states that a plan a buyer paid for stays, without the seller's name or profile. The policy date did not change. (#1142)
+
+- **The twelve ready-made guides have short search addresses, such as `/trip/goa-itinerary-4-days`.** Each address names the place, the word "itinerary" and the number of days, and has no id or year. A fixed list in `src/lib/guideAddress.js` holds the addresses, so a title change does not move a page. Each old `/trip/<slug>-<id>` address goes to the new address with a permanent redirect. The sitemap, the canonical links, the calculator pages, the Explore intro and the guide card links use the new addresses. Guides from creators keep their `/trip/<slug>-<id>` addresses.
+
 ## [0.98.0] - 2026-12-11
 
 ### Added

@@ -10,12 +10,13 @@
 // body with the real page (src/main.tsx). The headings and the ledes are the
 // same words the live pages show (ExploreHero, CreatorRankings), so a reader
 // sees no change of meaning when the app takes over. No count, no rank and no
-// creator name appears here, because the build has no catalogue to read. The
-// one fixed list is YatraFlow's own ready-made guides (src/lib/featuredGuides.js),
-// so each guide has a plain link from a page a crawler can read.
+// catalogue-derived creator name appears here, because the build has no catalogue
+// to read. The fixed lists are YatraFlow's own ready-made guides and the creator
+// pages in FEATURED_CREATORS (src/lib/featuredGuides.js), so each has a plain
+// link from a page a crawler can read.
 import { PageHeader } from '../components/page/PageHeader'
 import { appLink } from '../lib/appLink'
-import { FEATURED_GUIDES } from '../lib/featuredGuides'
+import { FEATURED_CREATORS, FEATURED_GUIDES } from '../lib/featuredGuides'
 
 /** The trip cost calculators. The same five paths the sitemap lists. */
 const CALCULATORS: { href: `/${string}`; label: string }[] = [
@@ -67,7 +68,9 @@ export function ExploreIntro() {
         <LinkList links={[
           { href: '/how-it-works', label: 'How YatraFlow works' },
           { href: '/creators', label: 'Creator rankings' },
+          ...FEATURED_CREATORS.map(creator => ({ href: creator.path, label: creator.label })),
           { href: '/for-creators', label: 'YatraFlow for travel creators' },
+          { href: '/faq', label: 'YatraFlow FAQ' },
         ]} />
       </section>
     </div>
@@ -90,12 +93,17 @@ export function CreatorsIntro() {
           Follower counts do not change the rank, so a creator who knows one region well can rank above a large account.
         </p>
       </section>
+      <section aria-labelledby="creators-intro-pages">
+        <h2 id="creators-intro-pages">Creator pages</h2>
+        <LinkList links={FEATURED_CREATORS.map(creator => ({ href: creator.path, label: creator.label }))} />
+      </section>
       <section aria-labelledby="creators-intro-more">
         <h2 id="creators-intro-more">See the routes</h2>
         <LinkList links={[
           { href: '/explore', label: 'Explore itineraries' },
           { href: '/for-creators', label: 'Publish your own routes: YatraFlow for creators' },
           { href: '/how-it-works', label: 'How YatraFlow works' },
+          { href: '/faq', label: 'YatraFlow FAQ' },
         ]} />
       </section>
     </div>

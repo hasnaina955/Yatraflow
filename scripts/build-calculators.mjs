@@ -20,7 +20,10 @@ import {
   prefillPath, shareText, webApplicationJsonLd, faqJsonLd, renderJsonLd, rangeHTML,
 } from '../calculators/engine.mjs'
 import { QUIZ_CALCULATORS, QUIZ_QUESTIONS } from '../calculators/quiz-core.mjs'
-import { FEATURED_GUIDES, guidesForCalculator } from '../src/lib/featuredGuides.js'
+import { FEATURED_GUIDES, FEATURED_CREATORS, guidesForCalculator } from '../src/lib/featuredGuides.js'
+import {
+  BIKE_RENT_PATH, BIKE_RENT_SLUG, breadcrumbJsonLd, calculatorRentDefault, loadBikeRent, renderBikeRentPage, rentWords,
+} from '../calculators/bike-rent.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const ORIGIN = 'https://www.yatraflow.in'
@@ -35,7 +38,28 @@ const esc = (s) =>
   String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 export function loadDestinations() {
-  return DESTINATION_ORDER.map((key) => fillFaqEstimates(JSON.parse(readFileSync(join(SOURCE_DIR, `${key}.json`), 'utf8'))))
+  return DESTINATION_ORDER.map((key) =>
+    fillFaqEstimates(fillRentRates(JSON.parse(readFileSync(join(SOURCE_DIR, `${key}.json`), 'utf8')))),
+  )
+}
+
+/** A line with `"rateFrom": "bike-rent"` takes its default rate from
+ *  calculators/data/bike-rent.json, the same file the /ladakh-bike-rent/ page
+ *  reads, so the two pages cannot disagree. Copy can name that range as
+ *  {rentRange}: an FAQ answer, a line hint or a source text. */
+function fillRentRates(dest) {
+  if (!dest.lines.some((l) => l.rateFrom === 'bike-rent')) return dest
+  const rate = calculatorRentDefault(loadBikeRent())
+  const words = rentWords(rate)
+  const fill = (text) => (typeof text === 'string' ? text.replace(/\{rentRange\}/g, words) : text)
+  return {
+    ...dest,
+    lines: dest.lines.map((l) =>
+      l.rateFrom === 'bike-rent' ? { ...l, rate: { low: rate.low, high: rate.high }, hint: fill(l.hint) } : { ...l, hint: fill(l.hint) },
+    ),
+    faqs: dest.faqs.map((f) => ({ ...f, a: fill(f.a) })),
+    sources: dest.sources.map((src) => ({ ...src, text: fill(src.text) })),
+  }
 }
 
 /** An FAQ answer can name the default estimate as {perPerson} or {group}. The
@@ -165,13 +189,19 @@ function rangeFields(line, input) {
   )
 }
 
+/** A line's hint, with its optional link to a page that explains the figure. */
+function hintText(line) {
+  const link = line.hintLink ? ` <a href="${esc(line.hintLink.href)}">${esc(line.hintLink.text)}</a>` : ''
+  return `${esc(line.hint)}${link}`
+}
+
 function ratesHTML(dest, input) {
   const fieldsets = []
   for (const line of dest.lines) {
     const tag = line.source
       ? ` <a class="tag ${line.source.label === 'sourced' ? 'src' : 'asm'}" href="${line.source.href}">${line.source.label}</a>`
       : ''
-    const hint = line.hint ? `\n            <p class="hint">${esc(line.hint)}</p>` : ''
+    const hint = line.hint ? `\n            <p class="hint">${hintText(line)}</p>` : ''
 
     if (line.kind === 'km') {
       fieldsets.push(
@@ -182,7 +212,7 @@ function ratesHTML(dest, input) {
           `\n` +
           unitField('fuel', 'Fuel price', input.fuelPrice, '₹/L', 'min="0" step="1"', 'm-fuel') +
           `\n            </div>` +
-          (line.hint ? `\n            <p class="hint">${esc(line.hint)}</p>` : '') +
+          (line.hint ? `\n            <p class="hint">${hintText(line)}</p>` : '') +
           `\n          </fieldset>`,
       )
       continue
@@ -296,10 +326,40 @@ function packListHTML(dest) {
   )
 }
 
+/** An answer can link one phrase of its own text (`link.text`) to another page.
+ *  The FAQPage schema keeps the plain answer, so the two stay the same words. */
+function faqAnswerHTML(f) {
+  const answer = esc(f.a)
+  if (!f.link || !f.a.includes(f.link.text)) return answer
+  return answer.replace(esc(f.link.text), `<a href="${esc(f.link.href)}">${esc(f.link.text)}</a>`)
+}
+
 function faqsHTML(dest) {
   return dest.faqs
-    .map((f) => `      <details class="faq">\n        <summary>${esc(f.q)}</summary>\n        <p>${esc(f.a)}</p>\n      </details>`)
+    .map((f) => `      <details class="faq">\n        <summary>${esc(f.q)}</summary>\n        <p>${faqAnswerHTML(f)}</p>\n      </details>`)
     .join('\n')
+}
+
+/** The footer links every calculator page and the hub carry: the pages a
+ *  crawler would otherwise reach only from inside the app. */
+export function footerLinksHTML() {
+  const links = [
+    ['/faq', 'FAQ'],
+    ['/explore', 'Explore itineraries'],
+    ['/creators', 'Travel creators'],
+    ...FEATURED_CREATORS.map((c) => [c.path, c.label]),
+    ['/how-it-works', 'How it works'],
+  ]
+  return `<nav class="foot-links" aria-label="More from YatraFlow">${links.map(([href, label]) => `<a href="${href}">${esc(label)}</a>`).join(' · ')}</nav>`
+}
+
+/** The breadcrumb trail of a calculator page: home, the hub, the page. */
+export function calculatorBreadcrumb(dest) {
+  return [
+    ['YatraFlow', '/'],
+    ['Trip cost calculators', '/trip-cost-calculators/'],
+    [dest.h1.charAt(0).toUpperCase() + dest.h1.slice(1), `/${dest.slug}/`],
+  ]
 }
 
 function sourcesHTML(dest) {
@@ -452,7 +512,7 @@ export function renderCalculator(dest, bySlug, estimates) {
     )
 
   const filled = skeleton
-    .replace('{{jsonLd}}', renderJsonLd(webApplicationJsonLd(dest, ORIGIN), faqJsonLd(dest)))
+    .replace('{{jsonLd}}', renderJsonLd(webApplicationJsonLd(dest, ORIGIN), faqJsonLd(dest), breadcrumbJsonLd(calculatorBreadcrumb(dest))))
     .replace('{{routes}}', routesHTML(dest, input))
     .replace('{{unitsField}}', unitsFieldHTML(dest, input))
     .replace('{{groups}}', groupsHTML(dest, input))
@@ -465,6 +525,7 @@ export function renderCalculator(dest, bySlug, estimates) {
     .replace('{{sources}}', sourcesHTML(dest))
     .replace('{{siblings}}', siblingsHTML(dest, bySlug, estimates))
     .replace('{{guides}}', guidesHTML(dest))
+    .replace('{{footLinks}}', footerLinksHTML())
     .replace(
       '{{cfg}}',
       `<script type="application/json" id="calc-cfg">${JSON.stringify(runtimeConfig(dest))}</script>`,
@@ -574,7 +635,7 @@ ${renderJsonLd({
     url: `${ORIGIN}/trip-cost-calculators/`,
     inLanguage: 'en-IN',
     hasPart: dests.map((d) => ({ '@type': 'WebApplication', name: d.h1, url: `${ORIGIN}/${d.slug}/` })),
-  })}
+  }, breadcrumbJsonLd([['YatraFlow', '/'], ['Trip cost calculators', '/trip-cost-calculators/']]))}
 <script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
@@ -587,6 +648,7 @@ ${renderJsonLd({
 ${quizHTML()}    <ul class="hub-list">
 ${cards}
     </ul>
+    <p class="hint">Renting a bike for Ladakh? <a href="${BIKE_RENT_PATH}">See Manali and Leh bike rent rates</a>.</p>
 ${hubGuidesHTML()}    <section class="below"><h2>Planning somewhere else?</h2><a class="cta" href="/new">Start planning free</a></section>
     <section class="below" id="how">
       <h2>Why the range, not one number</h2>
@@ -596,6 +658,7 @@ ${hubGuidesHTML()}    <section class="below"><h2>Planning somewhere else?</h2><a
   </main>
   <footer>
     <a href="${ORIGIN}/">YatraFlow</a>: plan trips together. These calculators give planning estimates, not quotes.
+    ${footerLinksHTML()}
   </footer>
 </div>
 <script src="/calculators/env.js"></script>
@@ -674,11 +737,14 @@ export function renderAll() {
     estimates,
     pages: Object.fromEntries(dests.map((d) => [d.slug, renderCalculator(d, bySlug, estimates)])),
     hub: renderHub(dests, estimates),
+    bikeRent: renderBikeRentPage(bySlug['ladakh-trip-cost-calculator'], {
+      guides: FEATURED_GUIDES.filter((g) => g.calculator === 'ladakh'),
+    }),
   }
 }
 
 export async function build({ og = true } = {}) {
-  const { dests, estimates, pages, hub } = renderAll()
+  const { dests, estimates, pages, hub, bikeRent } = renderAll()
 
   // The shared runtime, published once instead of per destination.
   const shared = join(PUBLIC_DIR, 'calculators')
@@ -708,6 +774,11 @@ export async function build({ og = true } = {}) {
   writeFileSync(join(hubDir, 'index.html'), hub)
   written.push('public/trip-cost-calculators/index.html')
 
+  const rentDir = join(PUBLIC_DIR, BIKE_RENT_SLUG)
+  mkdirSync(rentDir, { recursive: true })
+  writeFileSync(join(rentDir, 'index.html'), bikeRent)
+  written.push(`public/${BIKE_RENT_SLUG}/index.html`)
+
   const manifest = {
     generated: true,
     note: 'Written by scripts/build-calculators.mjs. Consumed by api/_sitemap.js, public/sw.js and tests/calculators.test.ts.',
@@ -722,9 +793,17 @@ export async function build({ og = true } = {}) {
       ogImage: d.ogImage,
       estimate: estimates[d.slug],
     })),
+    // Static pages the same generator writes that are not calculators.
+    pages: [{ slug: BIKE_RENT_SLUG, dateModified: loadBikeRent().dateModified }],
   }
   writeFileSync(join(ROOT, 'calculators', 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n')
   written.push('calculators/manifest.json')
+
+  // The rent rates need a recheck in March and July. Say so when the last check is old.
+  const checkedOn = Date.parse(loadBikeRent().checkedOn)
+  if (Number.isFinite(checkedOn) && Date.now() - checkedOn > 183 * 24 * 3600 * 1000) {
+    console.warn(`[calculators] bike rent rates were last checked on ${loadBikeRent().checkedOn}: recheck calculators/data/bike-rent.json`)
+  }
 
   const ogDone = og ? await renderOgCards(dests, estimates) : false
   return { written, estimates, og: ogDone }

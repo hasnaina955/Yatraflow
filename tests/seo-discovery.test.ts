@@ -7,7 +7,9 @@ const sitemapPath = '../api/_sitemap.js'
 // The sitemap's static half: the app shell plus the trip cost calculators and
 // their hub. Derived from the manifest so adding a destination moves these
 // counts with it instead of failing three unrelated assertions.
-const CALCULATOR_URLS = JSON.parse(readFileSync(new URL('../calculators/manifest.json', import.meta.url), 'utf8')).calculators.length + 1
+const CALC_MANIFEST = JSON.parse(readFileSync(new URL('../calculators/manifest.json', import.meta.url), 'utf8'))
+// The hub, the calculators and the other generated pages (the bike rent page).
+const CALCULATOR_URLS = CALC_MANIFEST.calculators.length + 1 + CALC_MANIFEST.pages.length
 const STATIC_URLS = 1 + CALCULATOR_URLS + 13 // shell, hub and calculators, plus thirteen static pages (shipping policy and delete account included)
 const fetchMock = vi.fn<typeof fetch>()
 

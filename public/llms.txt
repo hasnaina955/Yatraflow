@@ -10,6 +10,7 @@ The pages below are plain HTML that any agent can read. The app routes (`/mytrip
 - [Ladakh bike trip cost calculator](https://www.yatraflow.in/ladakh-trip-cost-calculator/): bike trip cost per rider and for the group. Routes: Manali–Leh, rides from Leh, or a full Delhi loop.
 - [Goa trip cost calculator](https://www.yatraflow.in/goa-trip-cost-calculator/): train or flight, scooty or car rental, stays and food for North Goa, South Goa or both.
 - [Rajasthan trip cost calculator](https://www.yatraflow.in/rajasthan-trip-cost-calculator/): circuit cost by own car, car with driver or train. It covers Jaipur, Jodhpur, Jaisalmer and Udaipur.
+- [Ladakh bike rent](https://www.yatraflow.in/ladakh-bike-rent/): bike rent per day by model in Manali, Leh and Delhi. It also gives deposits and the rule on Manali bikes, with dated sources.
 - [Meghalaya trip cost calculator](https://www.yatraflow.in/meghalaya-trip-cost-calculator/): SUV with driver, shared cab or rented bike from Guwahati to Shillong, Cherrapunji and Dawki.
 
 ## Itineraries

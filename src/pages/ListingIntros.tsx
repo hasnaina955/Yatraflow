@@ -10,9 +10,12 @@
 // body with the real page (src/main.tsx). The headings and the ledes are the
 // same words the live pages show (ExploreHero, CreatorRankings), so a reader
 // sees no change of meaning when the app takes over. No count, no rank and no
-// name appears here, because the build has no catalogue to read.
+// creator name appears here, because the build has no catalogue to read. The
+// one fixed list is YatraFlow's own ready-made guides (src/lib/featuredGuides.js),
+// so each guide has a plain link from a page a crawler can read.
 import { PageHeader } from '../components/page/PageHeader'
 import { appLink } from '../lib/appLink'
+import { FEATURED_GUIDES } from '../lib/featuredGuides'
 
 /** The trip cost calculators. The same five paths the sitemap lists. */
 const CALCULATORS: { href: `/${string}`; label: string }[] = [
@@ -49,6 +52,10 @@ export function ExploreIntro() {
           It shows the stops in order, realistic drive hours, stay tips and the budget in rupees.
           Fork a route to copy it into your own trip, then change the dates, the stops and the group size.
         </p>
+      </section>
+      <section aria-labelledby="explore-intro-guides">
+        <h2 id="explore-intro-guides">Ready-made itineraries from YatraFlow</h2>
+        <LinkList links={FEATURED_GUIDES.map(guide => ({ href: guide.path, label: guide.title }))} />
       </section>
       <section aria-labelledby="explore-intro-plan">
         <h2 id="explore-intro-plan">Plan the cost first</h2>

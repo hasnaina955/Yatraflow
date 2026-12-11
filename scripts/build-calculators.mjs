@@ -20,6 +20,7 @@ import {
   prefillPath, shareText, webApplicationJsonLd, faqJsonLd, renderJsonLd, rangeHTML,
 } from '../calculators/engine.mjs'
 import { QUIZ_CALCULATORS, QUIZ_QUESTIONS } from '../calculators/quiz-core.mjs'
+import { FEATURED_GUIDES, guidesForCalculator } from '../src/lib/featuredGuides.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const ORIGIN = 'https://www.yatraflow.in'
@@ -327,6 +328,41 @@ function siblingsHTML(dest, bySlug, estimates) {
     .join('\n')
 }
 
+/** Links to the ready-made guides for this destination (src/lib/featuredGuides.js).
+ *  A calculator with no guide gets no section, so the page never shows an empty list. */
+function guidesHTML(dest) {
+  const guides = guidesForCalculator(dest.key)
+  if (!guides.length) return ''
+  const items = guides
+    .map((g) => `        <li><a href="${esc(g.path)}"><b>${esc(g.title)}</b><span>${esc(g.summary)}</span></a></li>`)
+    .join('\n')
+  return `
+    <section class="below" aria-labelledby="guidesTitle">
+      <h2 id="guidesTitle">Ready-made ${esc(dest.dest)} itineraries</h2>
+      <p class="hint" style="max-width:66ch">Day-by-day routes with the stops in order. Read one, then use this calculator to price it for your own group.</p>
+      <ul class="siblings">
+${items}
+      </ul>
+      <a class="hub-link" href="/explore">Explore all itineraries</a>
+    </section>
+`
+}
+
+/** Every featured guide, for the hub. */
+function hubGuidesHTML() {
+  const items = FEATURED_GUIDES
+    .map((g) => `        <li><a href="${esc(g.path)}"><b>${esc(g.title)}</b><span>${esc(g.summary)}</span></a></li>`)
+    .join('\n')
+  return `    <section class="below" aria-labelledby="guidesTitle">
+      <h2 id="guidesTitle">Ready-made India itineraries</h2>
+      <ul class="siblings">
+${items}
+      </ul>
+      <a class="hub-link" href="/explore">Explore all itineraries</a>
+    </section>
+`
+}
+
 /** The runtime config the shared client needs. Deliberately NOT the whole
  *  destination: no FAQs, no sources, no prose — just what the model reads. */
 export function runtimeConfig(dest) {
@@ -428,6 +464,7 @@ export function renderCalculator(dest, bySlug, estimates) {
     .replace('{{pack}}', packListHTML(dest))
     .replace('{{sources}}', sourcesHTML(dest))
     .replace('{{siblings}}', siblingsHTML(dest, bySlug, estimates))
+    .replace('{{guides}}', guidesHTML(dest))
     .replace(
       '{{cfg}}',
       `<script type="application/json" id="calc-cfg">${JSON.stringify(runtimeConfig(dest))}</script>`,
@@ -550,7 +587,7 @@ ${renderJsonLd({
 ${quizHTML()}    <ul class="hub-list">
 ${cards}
     </ul>
-    <section class="below"><h2>Planning somewhere else?</h2><a class="cta" href="/new">Start planning free</a></section>
+${hubGuidesHTML()}    <section class="below"><h2>Planning somewhere else?</h2><a class="cta" href="/new">Start planning free</a></section>
     <section class="below" id="how">
       <h2>Why the range, not one number</h2>
       <p class="lead" style="max-width:66ch">One number would pretend to know things nobody knows yet: what your room actually costs in the week you travel, what the pump price is that month, and how far you really drive. Each calculator uses the cheaper figure for every line at the low end and the dearer one at the high end, so your real spend has a good chance of landing between them. Every line is editable, and every page's link keeps your numbers so you can send it to the group.</p>

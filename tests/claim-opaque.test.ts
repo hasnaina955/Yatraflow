@@ -25,9 +25,12 @@ const codeOf = (source: string) => source
   .replace(/--[^\n]*/g, ' ')
   .replace(/(^|\n)[^\S\n]*\/\/[^\n]*/g, '$1')
 
-// 20261206d redefines claim_paid_order with the retained-order null-buyer
-// refusal. Its body carries every earlier guard forward.
-const NEWEST = '20261206d_retain_purchase_orders_on_delete.sql'
+// 20261210 (J6, account deletion) redefines claim_paid_order last: it adds the
+// buyer profile lock and the disabled-buyer refusal, and carries every earlier
+// guard forward. 20261206d, the one before it, added the retained-order
+// null-buyer refusal and is the redefinition declared in NO_PROBE_SURFACE.
+const NEWEST = '20261210_account_deletion.sql'
+const RETAIN = '20261206d_retain_purchase_orders_on_delete.sql'
 const MARKER_GUARD = '20261002_claim_paid_order_marker_guard.sql'
 const PREVIOUS = '20260929_claim_paid_order_opaque.sql'
 const OLDEST = '20260918_payments_rail.sql'
@@ -142,11 +145,11 @@ describe('#355 — the grant itself is untouched', () => {
       .filter(f => f.endsWith('.sql'))
       .filter(f => codeOf(read(`../supabase/migrations/${f}`)).includes('create or replace function public.claim_paid_order('))
       .sort()
-    // Five files define it; whichever sorts LAST is what a fresh in-order
+    // Six files define it; whichever sorts LAST is what a fresh in-order
     // apply leaves behind, and that is the one every assertion above read
     // (§6k — name order decides, so the newest body must carry every earlier
     // guard forward, which is what the tests above and below pin).
-    expect(definers).toEqual([OLDEST, PREVIOUS, MARKER_GUARD, '20261127a_paid_access_boundary.sql', NEWEST])
+    expect(definers).toEqual([OLDEST, PREVIOUS, MARKER_GUARD, '20261127a_paid_access_boundary.sql', RETAIN, NEWEST])
   })
 })
 
@@ -191,8 +194,8 @@ describe('#355 — the migration cannot ship undeclared', () => {
     // pinned here is that THIS entry carries a reason AND names the coverage
     // instead of merely asserting some exists.
     const plan = read('../scripts/checkMigrations.mjs')
-    const at = plan.indexOf(`'${NEWEST}': {`)
-    expect(at, `${NEWEST} is not declared in NO_PROBE_SURFACE`).toBeGreaterThan(-1)
+    const at = plan.indexOf(`'${RETAIN}': {`)
+    expect(at, `${RETAIN} is not declared in NO_PROBE_SURFACE`).toBeGreaterThan(-1)
     const entry = plan.slice(at, plan.indexOf('\n  },', at))
     expect(entry, 'declared without a reason — the check reads the reason').toMatch(/reason: 'redefines `claim_paid_order`/)
     expect(entry, 'the reason must name what covers it instead').toContain('tests/claim-opaque.test.ts')

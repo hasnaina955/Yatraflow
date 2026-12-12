@@ -177,6 +177,11 @@
       "permanent": true
     },
     {
+      "source": "/trip/ajmer-sharif-ziyarat-in-2-days-pub_ajmer2026",
+      "destination": "/trip/ajmer-sharif-itinerary-2-days",
+      "permanent": true
+    },
+    {
       "source": "/ladakh-trip-cost-calculator",
       "destination": "/ladakh-trip-cost-calculator/",
       "permanent": true

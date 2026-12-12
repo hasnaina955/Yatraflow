@@ -38,6 +38,7 @@ export const GUIDE_KEYWORD_ADDRESSES = Object.freeze({
   pub_c3a2c6d33a86: 'ooty-kodaikanal-itinerary-5-days',
   pub_a48e3708b484: 'andaman-itinerary-6-days',
   pub_90e51ae086f2: 'rann-of-kutch-itinerary-5-days',
+  pub_ajmer2026: 'ajmer-sharif-itinerary-2-days',
 })
 
 /** Keyword addresses that were replaced, mapped to their guide id. A guide

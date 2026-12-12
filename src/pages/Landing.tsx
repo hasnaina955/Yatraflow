@@ -1,5 +1,6 @@
 // ============ Landing page ============
-import { useRef, type ReactNode } from 'react'
+import { StateBlock } from '../components/page/StateBlock'
+import { lazy, Suspense, useRef, type ReactNode } from 'react'
 import { InlineIcon } from '../components/icons'
 import { ArrowDown, ArrowRight, Clock, MapPin, Plane, Route, TriangleAlert, Users, Zap } from 'lucide-react'
 import { RouteSquiggle, useInView, usePageVisible } from '../components/ui'
@@ -12,7 +13,24 @@ import { CREATE_PATH, signupThenCreatePath } from '../lib/routes'
 import { useReveal } from '../hooks/useReveal'
 import { useDb, currentUser } from '../store/store'
 
-export function LandingPage({ onNavigate }: { onNavigate: (r: string) => void }) {
+// Preserve the full static home page for crawlers. Only web clients load the interactive preview.
+const TravelLanding = import.meta.env.VITE_YATRAFLOW_LANDING_V4 === 'true' && !isNative && !import.meta.env.SSR
+  ? lazy(() => import('../landingV4/TravelLanding'))
+  : null
+
+export function LandingPage(props: { onNavigate: (r: string) => void }) {
+  return (
+    <div className="page-enter">
+      {TravelLanding ? (
+        <Suspense fallback={<StateBlock kind="loading" title="Loading trip planner…" titleLevel="h2" />}>
+          <TravelLanding {...props} />
+        </Suspense>
+      ) : <ClassicLanding {...props} />}
+    </div>
+  )
+}
+
+function ClassicLanding({ onNavigate }: { onNavigate: (r: string) => void }) {
   useReveal()
   const db = useDb()
   const me = currentUser(db)
@@ -31,7 +49,7 @@ export function LandingPage({ onNavigate }: { onNavigate: (r: string) => void })
   // plain hrefs, and the installed app has no calculator surface to link to.
   const showCalculator = !isNative
   return (
-    <div className="page-enter">
+    <>
       {/* ---------- Hero (split layout, per CTI homepage mockup) ---------- */}
       {/* hero-blob spans + hero-rise choreography: the atmosphere drifts slowly
           and the copy rises in one orchestrated stagger on load. */}
@@ -196,7 +214,7 @@ export function LandingPage({ onNavigate }: { onNavigate: (r: string) => void })
         © {new Date().getFullYear()} YatraFlow · <a className="text-link" {...appLink('/about')}>About</a> · <a className="text-link" {...appLink('/faq')}>FAQ</a> · <a className="text-link" {...appLink('/dmca')}>Copyright and DMCA</a> · <a className="text-link" {...appLink('/privacy')}>Privacy Policy</a>
       </p>
       </div>
-    </div>
+    </>
   )
 }
 

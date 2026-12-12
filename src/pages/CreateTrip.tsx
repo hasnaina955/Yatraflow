@@ -45,7 +45,7 @@ import { routeIq, routeIqLine, type RoutePoint } from '../lib/routeIq'
 import { seasonNoteFor, monthOfIso } from '../lib/seasonality'
 import { radarLines } from '../lib/createRadar'
 import { fetchTripThumbUrl, sizedCoverUrl } from '../lib/tripThumb'
-import { Field, Chip, toast, Odometer, useMedia, FormErrorSummary, Modal } from '../components/ui'
+import { Field, Chip, toast, Odometer, useMedia, usePhoneWidth, FormErrorSummary, Modal } from '../components/ui'
 import { Select } from '../components/Select'
 import { DateRangeCalendar, fmtDay, isoDay } from '../components/DateRangeCalendar'
 import { isoAddDays } from '../lib/weather'
@@ -163,6 +163,8 @@ async function pinCalcDest(dest: string): Promise<CalcDestOutcome> {
     return { phase: 'failed' }
   }
 }
+
+const SHORT_PHONE = '(max-width: 699px) and (max-height: 760px)'
 
 export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void }) {
   const db = useDb()
@@ -486,6 +488,9 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
   const [step, setStep] = useState<CreateStep>(() => stepFromQuery(currentQuery()))
   const [ticketOpen, setTicketOpen] = useState(false)
   const [flowStarted, setFlowStarted] = useState(false)
+  const [templatesOpen, setTemplatesOpen] = useState(false)
+  const phone = usePhoneWidth()
+  const shortPhone = useMedia(SHORT_PHONE, typeof window !== 'undefined' && window.matchMedia?.(SHORT_PHONE).matches)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [returnToReview, setReturnToReview] = useState(false)
   /** Move to a step as a real navigation, so Back returns to the previous one. */
@@ -1109,6 +1114,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
   // The guided shell is opt-in, so the long form is byte-for-byte the old
   // behaviour while the flag is off. `guided` gates every step-visibility rule.
   const guided = createFunnelOn('guided')
+  const compactTemplates = guided && shortPhone
   useStepFocus(step, guided)
 
   const outbound = dests.slice(0, dests.length - returnCount)
@@ -1198,11 +1204,16 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
       <section className="tpl-warm" aria-label="Start from a real trip">
         <TripArtSprite />
         <div className="tpl-warm-head">
-          <h2>Start from a real trip</h2>
+          <h2>{compactTemplates ? (
+            <button type="button" className="tpl-toggle" aria-expanded={templatesOpen}
+              aria-controls="trip-templates" onClick={() => setTemplatesOpen(open => !open)}>
+              Browse templates <ChevronDown size={16} aria-hidden />
+            </button>
+          ) : 'Start from a real trip'}</h2>
           <button type="button" className="tpl-blank-link" onClick={clearTemplate}>Start blank</button>
           <span className="why">Or start with your own route</span>
         </div>
-<div className="tpl-strip">
+        <div className="tpl-strip" id="trip-templates" hidden={compactTemplates && !templatesOpen}>
               {TRIP_TEMPLATES.map(t => (
                 <button type="button" className={`tpl-card${tplId === t.id ? ' on' : ''}`} key={t.id}
                   onClick={() => pickTemplate(t)}
@@ -1235,11 +1246,11 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
               {lastTrip && (
                 <button type="button" className="tpl-helper" key="same-as-last" onClick={copyLastTrip}
                   title={`Party, mode, style and budget from "${lastTrip.name}"`}>
-                  Same as {lastTrip.name.length > 18 ? lastTrip.name.slice(0, 18) + '\u2026' : lastTrip.name}
+                  {guided && phone ? 'Copy last trip settings' : <>Same as {lastTrip.name.length > 18 ? lastTrip.name.slice(0, 18) + '\u2026' : lastTrip.name}</>}
                 </button>
               )}
               <button type="button" className="tpl-helper" key="demo" onClick={() => onNavigate('/trips')}>
-                Not sure? Take a demo trip
+                {guided && phone ? 'Try a demo' : 'Not sure? Take a demo trip'}
               </button>
         </div>
       </section>

@@ -534,6 +534,12 @@
 }
 
 @media (max-width: 720px) {
+  /* The native shell has no header when signed in. Keep the safe area
+     above the tabs without reserving space for a web navigation bar. */
+  html:has(.yf-workspace):not(:has(.topnav)) {
+    --nav-h: 0px;
+    --nav-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  }
   /* Cover the gaps around the floating bar as the trip header scrolls away. */
   .app-shell:has(> .topnav:not([data-phone-chrome='true'])):has(.yf-workspace)::before {
     content: '';
@@ -544,14 +550,88 @@
     background: var(--bg);
   }
 
-  /* #1051: the trip tab rail leaves the cover and sticks just under the band
-     above. The cover gives back the room it kept for the pill. */
   .yf-page[data-tabs='docked'] .yf-trip-head {
-    height: calc(306px - var(--space-5) - var(--yf-pill-h) - var(--space-8) + var(--space-7));
+    height: auto;
+    min-height: 0;
+    margin-bottom: var(--space-2);
+    --pw-cover-ink-soft: var(--pw-on-cover);
   }
 
   .yf-page[data-tabs='docked'] .yf-trip-head > .yf-cover-content {
+    height: auto;
+    padding: var(--space-4) var(--space-7) 0;
     padding-bottom: var(--space-7);
+    gap: 0;
+  }
+
+  .yf-page[data-tabs='docked'] .yf-cover-media > .yf-cover-veil {
+    background: linear-gradient(to top, rgb(9 18 24 / .92), rgb(9 18 24 / .52) 48%, transparent 85%);
+  }
+
+  .yf-page[data-tabs='docked'] .yf-cover-top {
+    margin: 0 calc(-1 * var(--space-4));
+    align-items: center;
+  }
+
+  .yf-page[data-tabs='docked'] .yf-cover-top :is(.yf-back, .yf-invite) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-3);
+    min-width: 44px;
+    margin: 0;
+    padding: 0 var(--space-5);
+    font: 700 13px var(--font-body);
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--pw-on-cover);
+    background: rgb(9 18 24 / .62);
+    border: 1px solid rgb(255 255 255 / .24);
+    transition: transform var(--motion-fast) var(--ease-paper);
+  }
+  .yf-page[data-tabs='docked'] .yf-cover-top button:active { transform: scale(.95); }
+  .yf-page[data-tabs='docked'] .yf-head-row { margin-top: var(--space-7); }
+  .yf-page[data-tabs='docked'] .yf-trip-head .yf-trip-title {
+    font-size: clamp(22px, 6.4vw, 28px);
+    line-height: 1.14;
+    text-wrap: balance;
+    text-shadow: 0 1px 6px rgb(0 0 0 / .55);
+  }
+  .yf-route-toggle {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 44px;
+    margin: 0 0 calc(-1 * var(--space-5));
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--pw-on-cover);
+    font: 600 13px/1.4 var(--font-body);
+    cursor: pointer;
+  }
+  .yf-route-toggle:focus-visible { outline: 2px solid currentColor; }
+  .yf-route-toggle svg { transition: transform var(--motion-med) var(--ease-paper); }
+  .yf-route-toggle[aria-expanded='true'] svg { transform: rotate(180deg); }
+  .yf-live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--pw-status-active); }
+  .yf-page[data-tabs='docked'] .yf-extra[data-open='false'] { grid-template-rows: 0fr; overflow: hidden; }
+  .yf-page[data-tabs='docked'] .yf-extra[data-open='false'] > .yf-fade { overflow: clip; }
+  .yf-route-info {
+    margin: var(--space-5) 0 0;
+    font-size: 13px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+  .yf-page[data-tabs='docked']:has(.yf-extra[data-open='true']) .yf-cover-veil {
+    background: linear-gradient(to top, rgb(9 18 24 / .94), rgb(9 18 24 / .72) 72%, transparent);
+  }
+  .yf-page[data-tabs='docked'] .yf-members { flex-wrap: wrap; margin-top: var(--space-3); }
+  .yf-page[data-tabs='docked'] .yf-avatars { flex-wrap: wrap; padding-inline: var(--space-2); }
+  .yf-page.yf-tabdock .yf-tabbar .tab-btn {
+    min-height: 44px;
+    font-size: 13px;
+    font-weight: 700;
   }
 
   .yf-page.yf-tabdock {
@@ -588,13 +668,33 @@
     width: max-content;
     max-width: 100%;
     margin: 0;
-    padding: var(--space-3);
+    padding: 3px;
     overflow-x: auto;
     border-color: var(--yf-glass-border);
     border-radius: var(--radius-pill);
     background: color-mix(in srgb, var(--pw-card) 86%, transparent);
     box-shadow: var(--elev-2);
   }
+}
+
+@media (max-width: 720px) and (prefers-reduced-motion: no-preference) {
+  /* The artwork lags behind the text as the cover leaves the viewport. */
+  @supports (animation-timeline: view()) {
+    .yf-workspace .yf-trip-head { view-timeline-name: --trip-cover; }
+    .yf-workspace .yf-page .yf-cover-media > .yf-cover-img {
+      animation: yfCoverDrift linear both;
+      animation-timeline: --trip-cover;
+      animation-range: exit 0% exit 100%;
+    }
+    @keyframes yfCoverDrift {
+      from { transform: scale(1.02); }
+      to { transform: translateY(12%) scale(1.25); }
+    }
+  }
+}
+
+@media (max-width: 380px) {
+  .yf-workspace .yf-tabbar .tab-btn { padding-inline: var(--space-4); }
 }
 
 /* Keep compact titles inside the cover while the member row folds away. */

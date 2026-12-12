@@ -104,35 +104,35 @@ The older `--ex-font-serif`, `--ex-font-hand`, `--ex-line-strong`, `--ex-shadow-
 
 ## Papercut warmth layer (28 Oct 2026)
 
-**Status: the shared foundation is adopted.** The owner decided the three open questions on 28 Oct 2026. See Decisions. The foundation surfaces are cool now. Teal-tinted paper and blue-teal inks replaced the yellow paper and brown inks. The lightness stays the same, so contrast holds. The foundation drops the shared grain texture. Shadows use a teal ink. Night uses the app's night-sky navy: `#0C1420` ground and `#16233A` cards. The CSS now declares the colour, type, radius, spacing, elevation and motion values below. Component and page layouts adopt them per slice under the adopt-or-delete rule. Page-specific warm styles remain exceptions until their slices. `src/styles.css` remains the runtime authority.
+The light theme keeps the Linen surfaces. Night uses graphite surfaces, soft white text and mint actions. The original artboard stays in the source archive. The shared values in `src/styles/tokens.css` apply to Overview and the rest of the workspace.
 
 Naming rule: an existing repo name is reused when its meaning already fits (`--radius`, `--radius-sm`, `--radius-lg`, `--space-1…10`, `--icon-stroke`, `--yf-blur-*`, `--ring`). New families take the `--pw-` prefix until the owner picks final names. Each `--pw-*` row names the token it would replace or alias.
 
 ### Colour
 
-Every token is mirrored in `[data-theme='dark']`. We measured contrast for the text pairs. `--pw-ink-3` on `--pw-card` is 5.68:1 light and 5.89:1 night. The tinted pairs are all at least 5.2:1 in both themes. These pairs are sea-900 on lagoon-100, marigold-ink on marigold-100, ok on ok-100, risk on risk-100 and bloom-700 on bloom-100. `--pw-ink-4` is 3.0:1. Use it for marks only, never text.
+The contrast of `--pw-ink-3` on `--pw-card` is 5.68:1 in light mode and 6.66:1 in Night. Reserve `--pw-ink-4` for secondary marks. The Night action uses `--pw-lagoon-400` on hover and `#4AB3A3` on press.
 
 **Surfaces**
 
 | Token | Light | Night | Use | Replaces or aliases |
 |------|-------|-------|-----|------|
-| `--pw-paper` | `#F8F5F0` | `#0C1420` | Page ground (no grain texture) | `--bg / --yf-cream` |
-| `--pw-sunken` | `#ECE7DE` | `#101B2B` | Tracks, segmented wells, quiet chips | `--bg-soft` |
-| `--pw-soft` | `#F2EDE4` | `#182740` | Hover fills, inline panels, collapsed rows | — |
-| `--pw-card` | `#FEFDFB` | `#16233A` | Cards and sheets | `--card / --yf-surface` |
-| `--pw-raised` | `#FFFFFF` | `#1A2A44` | Stop cards inside a day card | — |
-| `--pw-line` | `#DFDBD1` | `#27395A` | Control borders, dividers | `--line / --yf-border` |
-| `--pw-line-soft` | `#E8E4DB` | `#1E3050` | Card borders, dashed rules | — |
+| `--pw-paper` | `#F8F5F0` | `#13181C` | Page ground (no grain texture) | `--bg / --yf-cream` |
+| `--pw-sunken` | `#ECE7DE` | `#191F23` | Tracks, segmented wells, quiet chips | `--bg-soft` |
+| `--pw-soft` | `#F2EDE4` | `#232D32` | Hover fills, inline panels, collapsed rows | — |
+| `--pw-card` | `#FEFDFB` | `#1E262B` | Cards and sheets | `--card / --yf-surface` |
+| `--pw-raised` | `#FFFFFF` | `#2B353B` | Stop cards inside a day card | — |
+| `--pw-line` | `#DFDBD1` | `#39464C` | Control borders, dividers | `--line / --yf-border` |
+| `--pw-line-soft` | `#E8E4DB` | `#303B40` | Card borders, dashed rules | — |
 
 **Ink**
 
 | Token | Light | Night | Use | Replaces or aliases |
 |------|-------|-------|-----|------|
-| `--pw-ink` | `#22201E` | `#E8EFF5` | Titles, body, figures | `--text` |
-| `--pw-ink-2` | `#57524C` | `#ADBCCF` | Meta lines, secondary text | `--text-2` |
-| `--pw-ink-3` | `#6B645C` | `#8FA0B5` | Labels, captions, axis text | `--text-3 / --yf-text-muted` |
-| `--pw-ink-4` | `#8C857B` | `#5F757F` | Chevrons, disabled marks, dots. Not for text (3.0:1) | — |
-| `--pw-on-sea` | `#FFFFFF` | `#0A1622` | Labels on sea and lagoon fills (7.4:1) | `--color-primary-foreground` |
+| `--pw-ink` | `#22201E` | `#F4F2EC` | Titles, body, figures | `--text` |
+| `--pw-ink-2` | `#57524C` | `#B5C1C4` | Meta lines, secondary text | `--text-2` |
+| `--pw-ink-3` | `#6B645C` | `#9BAEB4` | Labels, captions, axis text | `--text-3 / --yf-text-muted` |
+| `--pw-ink-4` | `#8C857B` | `#82959B` | Chevrons, disabled marks, dots. Not for text (3.0:1) | — |
+| `--pw-on-sea` | `#FFFFFF` | `#0D2422` | Labels on sea and lagoon fills (7.4:1) | `--color-primary-foreground` |
 | `--pw-on-marigold` | `#22201E` | `#1A1408` | Labels on marigold fills (7.7:1) | `--color-accent-foreground` |
 | `--pw-on-bloom` | `#FFFFFF` | `#2B0E16` | Labels on bloom fills (4.6:1 light, 7.5:1 night) | — |
 
@@ -141,9 +141,9 @@ Every token is mirrored in `[data-theme='dark']`. We measured contrast for the t
 | Token | Light | Night | Use | Replaces or aliases |
 |------|-------|-------|-----|------|
 | `--pw-sea-900` | `#0B3F44` | `#E3F4F0` | Text on lagoon tints | — |
-| `--pw-sea-700` | `#0B5F67` | `#3FB8AC` | Primary buttons, selected tabs, links | `--color-primary` |
-| `--pw-lagoon-600` | `#0D8D82` | `#3FB8AC` | Progress, focus, free-day marks | `--yf-teal-600` |
-| `--pw-lagoon-400` | `#2EB1A6` | `#5CC8BC` | Charts, map routes on light ground | — |
+| `--pw-sea-700` | `#0B5F67` | `#66CDBC` | Primary buttons, selected tabs, links | `--color-primary` |
+| `--pw-lagoon-600` | `#0D8D82` | `#66CDBC` | Progress, focus, free-day marks | `--yf-teal-600` |
+| `--pw-lagoon-400` | `#2EB1A6` | `#81D8C8` | Charts, map routes on light ground | — |
 | `--pw-lagoon-300` | `#6CCAB3` | `#6CCAB3` | Illustration water, sparkline fill | — |
 | `--pw-route` | `#9FD9CF` | `#2D5E58` | Route lines, dashed spines, tint borders | — |
 | `--pw-lagoon-100` | `#DDF1EE` | `#13302C` | Selected backgrounds, teal pills | `--yf-teal-100` |
@@ -153,7 +153,7 @@ Every token is mirrored in `[data-theme='dark']`. We measured contrast for the t
 
 | Token | Light | Night | Use | Replaces or aliases |
 |------|-------|-------|-----|------|
-| `--pw-marigold-500` | `#F2A33A` | `#F5B04E` | Paid buttons, destination dot, attention | `--yf-saffron / --color-accent` |
+| `--pw-marigold-500` | `#F2A33A` | `#F2B66B` | Paid buttons, destination dot, attention | `--yf-saffron / --color-accent` |
 | `--pw-marigold-300` | `#F6CF8E` | `#8A6526` | Borders of paid tints | — |
 | `--pw-marigold-100` | `#FBE7C6` | `#33240F` | Paid and warning panels | `--yf-saffron-100` |
 | `--pw-marigold-50` | `#FFF4E0` | `#2B2212` | Buy box, sealed day ground | — |
@@ -292,8 +292,8 @@ the role it was named for and wrong here, and it moves when that role moves.
 
 | Fill | Ink | Light | Night |
 |------|-----|-------|-------|
-| `--pw-sea-700` | `--pw-on-sea` | 7.38:1 | 7.53:1 |
-| `--pw-marigold-500` | `--pw-on-marigold` | 7.74:1 | 9.76:1 |
+| `--pw-sea-700` | `--pw-on-sea` | 7.38:1 | 8.53:1 |
+| `--pw-marigold-500` | `--pw-on-marigold` | 7.74:1 | 10.18:1 |
 | `--pw-bloom-500` | `--pw-on-bloom` | 4.62:1 | 7.52:1 |
 
 The member avatar tones are the reference case. Sea and marigold once borrowed
@@ -325,7 +325,7 @@ One recipe per level. The shadow hue follows the surface palette. On Linen it is
 | `--elev-3` | `0 4px 10px rgba(30,26,22,.08), 0 32px 60px -28px rgba(30,26,22,.55)` | `0 32px 60px -28px rgba(0,0,0,.85)` | Menus, sheets, dialogs, buy card on a cover |
 | `--glow-sea` | `inset 0 1px 0 rgba(255,255,255,.22), 0 6px 14px -6px rgba(11,95,103,.6)` | same | Primary buttons, selected tab |
 | `--glow-marigold` | `inset 0 1px 0 rgba(255,255,255,.5), 0 8px 18px -8px rgba(178,104,12,.6)` | same | Paid buttons |
-| `--ring` | `0 0 0 3px var(--yf-teal-600)` (#0D8D82) | `0 0 0 3px var(--yf-teal-600)` (#3FB8AC) | Keyboard focus (repo token, unchanged): 3.8:1 on paper, 4.0:1 on card |
+| `--ring` | `0 0 0 3px var(--yf-teal-600)` (#0D8D82) | `0 0 0 3px var(--yf-teal-600)` (#66CDBC) | Keyboard focus (repo token, unchanged): 3.8:1 on paper, 4.0:1 on card |
 
 The existing `--shadow`, `--shadow-soft`, `--shadow-card` and `--shadow-card-hover` would become aliases of `--elev-1`, `--elev-1`, `--elev-1` and `--elev-2`.
 

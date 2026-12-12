@@ -44,54 +44,13 @@ import { Select } from '../../../components/Select'
 import { COVER_TYPES, coverFileError, uploadCover } from '../../../lib/coverUpload'
 import { CoverMedia } from '../../../components/CoverMedia'
 import { coverAttemptsFor } from '../../../lib/coverAttempts'
-import { coverPlanFor, type CoverPlan } from '../../../lib/regionArt'
-import { regionFor } from '../../../lib/tripsPage'
-import { sizedCoverUrl } from '../../../lib/tripThumb'
+import { useDayCover } from '../../../hooks/useDayCover'
 import { currentUser } from '../../../store/store'
 import { Mascot } from '../../../components/mascot/Mascot'
 import { warningHead } from '../../../lib/mascot'
 import { dayHeaderLabel } from './dayLabel'
 import { earlyArrivalPlacement } from './earlyArrivalPlacement'
 
-/**
- * The day's cover plan: the traveller's own upload when there is one, else the
- * generated scene for where the day goes.
- *
- * The day gets its own `regionArt` plan rather than a live Wikipedia lookup.
- * A lookup was the obvious idea and it failed in practice: 9 of 10 real stop
- * names ("Panaji market", "Colva beach", "Candolim beach") resolve to nothing,
- * and the one that did resolve — "South Goa" — returned a district locator MAP,
- * which the card drew as a 132px band of cartography. The generated scenes are
- * local, always available, and the same artwork the trip's own cover uses, so a
- * day card and its trip header never disagree about what a place looks like.
- */
-function useDayCover(day: ItineraryDay, trip: Pick<Trip, 'id' | 'coverEmoji' | 'destinations' | 'startLocation'> | undefined): CoverPlan {
-  return useMemo(() => {
-    const places = day.stops.filter(s => !s.auto).map(s => s.title.trim()).filter(Boolean)
-    const regionEvidence: string[] = [...(trip?.destinations ?? [])]
-    if (trip?.startLocation) regionEvidence.push(trip.startLocation)
-    return coverPlanFor({
-      // Sized on the way in, like every other cover surface, so a day cover
-      // stored before sizing existed is still requested at the full width.
-      userCover: day.coverImageUrl ? sizedCoverUrl(day.coverImageUrl) : '',
-      fallbackEmoji: trip?.coverEmoji,
-      // The region matcher reads the trip's destinations AND its start place. The
-      // table is deliberately narrow — "Palolem" alone is not "Goa" — but a start
-      // place names the state ("Panaji, Goa"), which resolves a trip whose
-      // destinations are only towns. Trip-level evidence also keeps a day card
-      // and its trip header on the same region's artwork.
-      region: regionFor({ destinations: regionEvidence }),
-      // The day's index picks the scene, so consecutive days step through the
-      // region's family instead of repeating one image. A hash of the day's text
-      // looked nicer but collided: "Panaji market" and "Colva beach" hashed to
-      // the same Goa scene, and two neighbouring days drew the same picture.
-      seed: trip?.id ?? 'day',
-      sceneIndex: day.index,
-      placeCount: Math.max(1, places.length),
-      destinations: places.length ? places : day.title ? [day.title] : [],
-    })
-  }, [day.coverImageUrl, day.index, day.title, day.stops, trip])
-}
 /**
  * The stop's kind, drawn as the artboard's duotone tile icon. Each kind gets a
  * distinct glyph so the tile reads by shape as well as by tint — colour alone
@@ -885,16 +844,12 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
     ? [
         `Based in ${journey.startTitle}`,
         ...(visitCount > 0 ? [`${visitCount} visit${visitCount !== 1 ? 's' : ''}`] : []),
-        `${formatHM(journey.startTime, timeFormat)} → ${formatHM(sim.endsAt, timeFormat)}`,
       ]
     : [
         ...(visitCount > 0 ? [`${visitCount} stop${visitCount !== 1 ? 's' : ''}`] : []),
         // #671: the distance stat still names whose number it is.
         distanceStatLabel(journey, roadState),
         `${hasAirLeg ? 'travel' : 'drive'} ${minutesToHM(journey.driveMinutes)}`,
-        // The mockup writes the window as a bare clock pair; "start"/"ends ~"
-        // were words the two times already carry.
-        `${formatHM(journey.startTime, timeFormat)} → ${formatHM(sim.endsAt, timeFormat)}`,
       ]
 
   // PW-07: the day's own date, derived from the trip start. Manual weekday and
@@ -1065,6 +1020,10 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
                 {seg}
               </React.Fragment>
             ))}
+            <span className="day-stat-window">
+              <span className="stat-sep" aria-hidden="true">·</span>
+              {formatHM(journey.startTime, timeFormat)} → {formatHM(sim.endsAt, timeFormat)}
+            </span>
           </div>
           {/* The day-progress bar is gone. It drew one unlabeled fill against
               the day's window, and the five-segment time budget inside the

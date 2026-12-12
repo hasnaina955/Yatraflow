@@ -13,6 +13,19 @@
 .tpl-blank-link { display: none; }
 .tpl-blank-link:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; border-radius: 999px; }
 
+.gcf .tpl-strip[hidden] { display: none; }
+.tpl-toggle {
+  display: inline-flex; align-items: center; gap: var(--space-3);
+  min-height: 44px; padding: 0; border: 0; background: none;
+  color: inherit; font: inherit; font-size: 16px; cursor: pointer;
+}
+.tpl-toggle:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.tpl-toggle svg { transition: transform var(--motion-fast) var(--ease-paper); }
+.tpl-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) {
+  .tpl-toggle svg { transition: none; }
+}
+
 /* On a phone the templates form one row of 236px cards. The next card peeks past
    the edge. Each card snaps to the row start, and scroll-padding keeps a focused
    card in view. The row keeps its scrollbar, so no control is hidden. */
@@ -1073,6 +1086,10 @@ html.native-shell .app-shell:not(:has(> .topnav)) > main {
    sideways is 740px wide but still a phone, so it keeps the compact form. The
    counter stays visible: hiding it would leave only the six segments, and the
    reference frame (740 x 360) shows "Step 3 of 6" beside them. */
+@media (max-height: 560px) {
+  .gcf .tpl-warm:has(.tpl-toggle) { margin-block: var(--space-4); }
+  .gcf:has(.tpl-toggle) .ct-progress { padding-block: var(--space-4); }
+}
 @media (max-height: 499px) {
   .ct-progress { margin-bottom: 10px; }
   .ct-nav { margin-top: 12px; padding-top: 10px; }
@@ -1355,6 +1372,10 @@ html.native-shell .app-shell:not(:has(> .topnav)) > main {
   .gcf .crew-card-t { flex-wrap: wrap; }
   .gcf .ct-bud > .v { flex-wrap: wrap; }
   .gcf .tpl-warm { margin-top: 16px; }
+  .gcf .tpl-helper { min-height: 44px; font-size: 12px; }
+  .gcf .tpl-warm-head:has(.tpl-toggle) { align-items: center; justify-content: space-between; }
+  .gcf .tpl-warm-head:has(.tpl-toggle) .tpl-blank-link { margin: 0; }
+  .gcf .tpl-strip[hidden] + .tpl-helpers { margin-top: 0; }
   .gcf .ct-review { display: contents; }
   .gcf .ct-review > h2 { order: 0; }
   .gcf .ct-review > .ct-hint { order: 1; margin-bottom: 0; }

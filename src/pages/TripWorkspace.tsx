@@ -4,6 +4,7 @@
 // Overview / Timeline / Map / Group input / Budget / Share. The former
 // Suggestions and Decisions tabs merged into `group` (old slugs redirect).
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ArrowLeft, ChevronDown, UserPlus } from 'lucide-react'
 import type { Trip } from '../data/types'
 import { useDb, tripById, currentUser, roleOf, canEdit, canComment, trackTripPreview, tripPreviewPending, observeTripPreview, userById, readSharedTrip, useIdentityGeneration, admitTripPreview } from '../store/store'
 import { SaveTripPack } from '../components/SaveTripPack'
@@ -829,16 +830,33 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
   // the clear path: focusForDay(id, null) is the 'all' state.
   const sharedDay = trip ? dayFromFocus(focus, trip.id) : 'all'
   const consumeMapTarget = useCallback(() => setMapTarget(null), [])
+  // Browser Back still leaves the trip. A return through the Board tab
+  // restores the stop that opened Timeline, including its horizontal column.
+  const mapReturn = useRef<{ tripId: string; stopId: string } | null>(null)
+  const boardReturn = useRef<{ tripId: string; stopId: string } | null>(null)
+  useLayoutEffect(() => {
+    if (tab !== 'map' || mapReturn.current?.tripId !== tripId) mapReturn.current = null
+    const target = boardReturn.current
+    if (!target) return
+    if (target.tripId !== tripId || (tab !== 'timeline' && tab !== 'map')) boardReturn.current = null
+    if (tab !== 'board' || target.tripId !== tripId) return
+    const row = document.querySelector<HTMLElement>(`.board-row[data-stop-id="${CSS.escape(target.stopId)}"]`)
+    if (!row) return
+    row.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
+    // Arrow keys move through the tab list. Keep that keyboard focus intact.
+    if (!document.activeElement?.matches('.yf-tabbar :focus-visible')) {
+      row.querySelector<HTMLElement>('.board-actions-toggle, .board-time-link')?.focus({ preventScroll: true })
+    }
+  }, [tab, tripId])
   const headerExtraRef = useRef<HTMLDivElement | null>(null)
   const [headerExtraInert, setHeaderExtraInert] = useState(false)
-  const headerFolded = foldWorkspaceHeader(tab)
-  // #1051: on a phone the scrolling tabs dock the rail under the app bar. Map
-  // and Board keep it in their slim folded bar.
-  // The first value is the real match, so a phone paints the dock at once and
-  // never shows the rail jump out of the cover.
-  // #1051 / row 27a: the shared phone rule (lib/phoneChrome.ts). It must match
-  // the `max-width: 720px` cover rules in `16-motion-and-cover-v2.css`.
+  // Keep the same rail mounted across phone tabs so its glider and scroll
+  // position survive a change of view. Full-screen Map owns its own controls.
   const phoneWidth = usePhoneWidth()
+  const headerFolded = foldWorkspaceHeader(tab) && (!phoneWidth || tab === 'map')
+  const [detailsTrip, setDetailsTrip] = useState<string | null>(null)
+  const detailsOpen = detailsTrip === tripId
+  const hideExtra = headerFolded || (phoneWidth && !detailsOpen)
   const tabsDocked = phoneWidth && !headerFolded
   // A tab change can move the rail between the cover and the dock, which
   // remounts it. Keep keyboard focus on the selected tab when that happens.
@@ -853,7 +871,7 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
   useEffect(() => { refocusRail.current = false }, [tab])
 
   useEffect(() => {
-    if (!headerFolded) {
+    if (!hideExtra) {
       // Inertness depends on the live focus location, which render cannot read.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setHeaderExtraInert(false)
@@ -865,7 +883,7 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
       document.getElementById(workspaceTabId(tab))?.focus()
     }
     setHeaderExtraInert(true)
-  }, [headerFolded, tab])
+  }, [hideExtra, tab])
 
   useEffect(() => {
     if (headerExtraRef.current) headerExtraRef.current.inert = headerExtraInert
@@ -919,10 +937,20 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
   function openMap(target?: MapTarget) {
     if (!trip) return
     const next = resolveMapFocus(trip, target)
+    if (tab === 'timeline' && target?.kind === 'stop' && next.dayIndex != null) {
+      mapReturn.current = { tripId, stopId: target.stopId }
+      if (!next.target) toast('This stop has no map pin. Showing its day instead.')
+    }
     setMapTarget(next.target)
     if (next.dayIndex != null) setFocusedDay(next.dayIndex)
     else setFocus(focusForDay(trip.id, null))
     setTab('map')
+  }
+
+  function backFromMap() {
+    const previous = mapReturn.current
+    if (previous?.tripId === tripId) openTimeline({ stopId: previous.stopId })
+    else setTab('overview')
   }
 
   // #1064 Universal Add. The workspace publishes this trip's scope, and `goAdd`
@@ -1062,23 +1090,40 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
           </div>
           <div className="yf-cover-content">
             <div className="yf-cover-top">
-              <button type="button" className="yf-back" onClick={() => onNavigate('trips')}>← All trips</button>
+              <button type="button" className="yf-back" onClick={() => onNavigate('trips')}>
+                {phoneWidth ? <ArrowLeft size={17} aria-hidden /> : '←'} All trips
+              </button>
               {editable && (
-                <button type="button" className="btn btn-outline btn-sm yf-invite" onClick={() => setTab('share')}>Invite & share</button>
+                <button type="button" className="btn btn-outline btn-sm yf-invite" onClick={() => setTab('share')} aria-label="Invite & share">
+                  {phoneWidth ? <UserPlus size={18} aria-hidden /> : 'Invite & share'}
+                </button>
               )}
             </div>
             <div className="yf-head-row">
               <div className="yf-head-text">
                 <h1 className="yf-header-title yf-trip-title" title={trip.name}>{trip.name}</h1>
-                <div className="yf-fold">
+                {phoneWidth && (
+                  <button type="button" className="yf-route-toggle" aria-expanded={detailsOpen}
+                    aria-controls="yf-trip-details" onClick={() => setDetailsTrip(detailsOpen ? null : tripId)}>
+                    {fmtDateRange(trip.startDate, trip.endDate)}
+                    <span aria-hidden>·</span>
+                    {trip.travellers} {trip.travellers === 1 ? 'traveller' : 'travellers'}
+                    {presenceRow.kind === 'peers' && <span className="yf-live-dot" aria-label="Members online" />}
+                    <ChevronDown size={16} aria-hidden />
+                  </button>
+                )}
+                {!phoneWidth && <div className="yf-fold">
                   <div className="yf-fold-in">
                     <p className="yf-head-meta yf-fade" title={headerMeta}>{headerMeta}</p>
                   </div>
-                </div>
+                </div>}
               </div>
             </div>
-            <div className="yf-extra" ref={headerExtraRef}>
+            <div className="yf-extra" ref={headerExtraRef} id="yf-trip-details" data-open={detailsOpen}>
               <div className="yf-fade">
+                {phoneWidth && <p className="yf-route-info">
+                  {trip.startLocation} → {trip.destinations.join(' → ')} · {cap(trip.transportMode)} · {cap(trip.travelStyle)}
+                </p>}
                 <div className="yf-members" aria-label="Members">
                   <span className="yf-avatars">
                     {(() => {
@@ -1118,13 +1163,13 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
           </div>
         </header>
       </div>
-      {!isNative && me && role === 'owner' && !db.cachedAt && !pending && tab === 'overview' &&
-        <SaveTripPack key={me.id + ':' + trip.id} trip={trip} ownerId={me.id} corrections={legCorrections} />}
       {/* #1051: on a phone the rail leaves the cover and sticks under the
           floating app bar. The wrapper keeps `yf-page`, so the rail keeps its
           own look rules. */}
       {tabsDocked && <div className="yf-page yf-tabdock">{tabRail}</div>}
 
+      {!isNative && me && role === 'owner' && !db.cachedAt && !pending && tab === 'overview' &&
+        <SaveTripPack key={me.id + ':' + trip.id} trip={trip} ownerId={me.id} corrections={legCorrections} />}
       {TABS.map(([key]) => <div className="tab-panel" key={key} role="tabpanel" id={workspacePanelId(key)} aria-labelledby={workspaceTabId(key)} hidden={tab !== key}>
       {tab === key && <>
       {/* The Overview matrix reads the SAME corridor halts and the SAME road
@@ -1137,14 +1182,17 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
       {tab === 'board' && (
         <React.Suspense fallback={<StateBlock kind="loading" size="compact" title="Loading board" />}>
           <BoardView trip={effective} editable={editable} applyChange={applyChange} health={health} totals={totals} legCorrections={legCorrections} previewOpen={!!pending} road={road}
-            onOpenOverview={() => setTab('overview')} onOpenTimeline={() => setTab('timeline')}
+            onOpenOverview={() => setTab('overview')} onOpenTimeline={stopId => {
+              boardReturn.current = { tripId, stopId }
+              openTimeline({ stopId })
+            }}
             dayFocus={sharedDay} onDayFocusChange={(day) => setFocus(focusForDay(trip!.id, day === 'all' ? null : day))} />
         </React.Suspense>
       )}
       {tab === 'map' && (
         <React.Suspense fallback={<MapTabSkeleton />}>
           <MapTab trip={effective} editable={editable} applyChange={applyChange}
-            onBackToTrip={() => setTab('overview')}
+            onBackToTrip={backFromMap}
             suggestionCache={suggestionCache} onInputsHash={publishMapInputs}
             onCorridorState={publishCorridor}
             journeyDays={journeyDays} presence={journeyDays.presence} crewSeeds={crewSeeds} roadBinding={roadBinding} currentRoad={currentRoadBinding}

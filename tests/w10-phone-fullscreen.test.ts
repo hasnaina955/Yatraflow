@@ -77,7 +77,9 @@ describe('W10 phone full screen', () => {
     const workspace = read('src', 'pages', 'TripWorkspace.tsx')
     expect(workspace).toContain("useMedia('(max-width: 760px)') && tab === 'map'")
     expect(workspace).toContain("data-map-fullscreen={phoneMapFullscreen ? 'true' : undefined}")
-    expect(workspace).toContain("onBackToTrip={() => setTab('overview')}")
+    expect(workspace).toContain('onBackToTrip={backFromMap}')
+    expect(workspace).toContain("if (previous?.tripId === tripId) openTimeline({ stopId: previous.stopId })")
+    expect(workspace).toContain("else setTab('overview')")
   })
 
   it('hides the trip header and gives the map the viewport in the phone query', () => {

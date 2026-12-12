@@ -7,6 +7,7 @@
 // Mechanical extraction from src/pages/TripWorkspace.tsx (M3.4) — no behavior changes.
 // Includes DaySection, DayWeatherChip, TravelPanel, HaltPlanRow,
 // MoveStopModal and ClampedText — the whole timeline hot path.
+import { useDayCoverHint } from '../../hooks/useDayCover'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { dayStripItems } from '../../lib/dayStrip'
 import { loadSavedIds, saveSavedIds, flipSavedId } from '../../lib/uiPrefs'
@@ -58,7 +59,7 @@ import type { RoadStatus } from '../../lib/tripRoad'
 
 import { loadOpenDay, loadReviewAll, saveOpenDay, saveReviewAll } from '../../lib/uiPrefs'
 import { accordionNext } from '../../lib/daySummary'
-import { scrollBehavior, motionTiming } from '../../lib/motion'
+import { prefersReducedMotion, scrollBehavior, motionTiming } from '../../lib/motion'
 import { toast } from '../../components/ui'
 import { StopEditor, type StopFormValues } from '../../components/StopEditor'
 import { RemoteEditBanner } from '../../components/RemoteEditBanner'
@@ -215,10 +216,7 @@ export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorre
   // whose own data changed — so the cover takes these three scalars instead.
   // Without them a closed day's cover had no region evidence at all and fell
   // back to the neutral scene.
-  const dayCoverHint = useMemo(
-    () => ({ id: trip.id, coverEmoji: trip.coverEmoji, destinations: trip.destinations, startLocation: trip.startLocation }),
-    [trip.id, trip.coverEmoji, trip.destinations, trip.startLocation],
-  )
+  const dayCoverHint = useDayCoverHint(trip)
   // MR7: what the day strip shows — the place each day sits in, and the day the
   // route moves on. Pure and unit-tested in lib/dayStrip.ts.
   const dayStrip = useMemo(() => dayStripItems(days), [days])
@@ -626,9 +624,16 @@ export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorre
    *  for the expand to settle — a row scrolled mid-expansion drifts out of the
    *  centred spot. Then it scrolls the row to centre and flashes it once.
    *  A row that never appears does nothing. */
+  // A late accordion callback must never select a different tab's stop.
+  const pendingStop = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(pendingStop.current), [trip.id])
   function focusStopRow(stopId: string) {
+    window.clearTimeout(pendingStop.current)
     let tries = 0
     const land = (row: HTMLElement) => {
+      if (!row.isConnected || row.closest('[aria-hidden="true"]')) return
+      if (!row.hasAttribute('tabindex')) row.tabIndex = -1
+      row.focus({ preventScroll: true })
       row.scrollIntoView({ behavior: scrollBehavior(), block: 'center' })
       row.classList.add('tl-stop-flash')
       const clear = () => row.classList.remove('tl-stop-flash')
@@ -637,12 +642,13 @@ export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorre
       window.setTimeout(clear, motionTiming('--motion-slower').duration * 2 + 250)
     }
     const seek = () => {
-      const row = document.querySelector<HTMLElement>(`[data-stop-id="${CSS.escape(stopId)}"]`)
-      if (!row) {
-        if (tries++ < 40) window.setTimeout(seek, 50)
+      const row = document.querySelector<HTMLElement>(`.tl-row[data-stop-id="${CSS.escape(stopId)}"]`)
+      if (!row || row.closest('[aria-hidden="true"]') || getComputedStyle(row).visibility === 'hidden') {
+        if (tries++ < 40) pendingStop.current = window.setTimeout(seek, 50)
         return
       }
-      window.setTimeout(() => land(row), motionTiming('--motion-slower').duration + 250)
+      const duration = prefersReducedMotion() ? 0 : motionTiming('--motion-slower').duration
+      pendingStop.current = window.setTimeout(() => land(row), duration)
     }
     seek()
   }
@@ -666,6 +672,7 @@ export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorre
       onFocusConsumed?.()
       return
     }
+    window.clearTimeout(pendingStop.current)
     jumpToDay(focusDay)
     if (focusStopId) focusStopRow(focusStopId)
     onFocusConsumed?.()
@@ -1001,7 +1008,9 @@ export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorre
                     <span className="tl-ribbon-card-day">{it.label}{it.dateLabel && <span className="tl-ribbon-card-date"> · {it.dateLabel}</span>}</span>
                     <span className={`tl-ribbon-dot ${it.tone}`} role="img" aria-label={it.toneLabel} />
                   </span>
-                  {route && <span className="tl-ribbon-card-place">{route}</span>}
+                  {route && <span className="tl-ribbon-card-place" title={route}>
+                    {it.changesCity && it.from && <span className="tl-ribbon-origin">{it.from} → </span>}{it.place}
+                  </span>}
                   <span className="tl-ribbon-card-meta">
                     {it.stopCount} {it.stopCount === 1 ? 'stop' : 'stops'}{it.km != null ? ` · ${it.km} km` : ''}
                   </span>

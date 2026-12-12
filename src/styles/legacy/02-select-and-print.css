@@ -3443,7 +3443,7 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
 @media (max-width: 720px) {
   .tl-toolbar {
     overflow-x: visible;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: var(--space-2);
     padding: 0;
     background: none;
@@ -3451,8 +3451,9 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
     border-radius: 0;
   }
   .tl-toolbar-sep { display: none; }
-  .tl-toolbar .view-pillbar { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; }
-  .tl-toolbar .view-pillbar .tab-btn { flex: none; justify-content: center; padding: 0 10px; }
+  /* Move the edit switch down before it can cover either view choice. */
+  .tl-toolbar .view-pillbar { flex: 1 1 max-content; min-width: 0; flex-wrap: nowrap; }
+  .tl-toolbar .view-pillbar .tab-btn { flex: 1 0 auto; justify-content: center; padding: 0 10px; }
   .tl-edit-switch { height: 44px; padding: 0 12px 0 8px; gap: 8px; background: var(--pw-soft); }
   .tl-edit-hint { display: none; }
   .tl-edit-label { font-size: 13px; }

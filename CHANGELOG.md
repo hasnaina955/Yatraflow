@@ -3977,3 +3977,19 @@ leading bytes out of code spans twice (see `adf5f66` and the `[0.43.0]` repair n
 [0.44.0]: https://github.com/hasnaina955/Yatraflow/compare/v0.43.0...v0.44.0
 [0.43.0]: https://github.com/hasnaina955/Yatraflow/compare/v0.42.0...v0.43.0
 [0.42.0]: https://github.com/hasnaina955/Yatraflow/releases
+
+## [0.100.0] - 2026-12-12
+### Added
+
+- **A Ladakh bike rent page compares rent per day in Manali, Leh and Delhi.** The new page at /ladakh-bike-rent/ lists eight bikes by town, with a dated source for each column. It explains the rule on Manali bikes in Ladakh from dated reports. It also shows deposits, documents and a full trip cost with rented bikes. The rates live in calculators/data/bike-rent.json. The Ladakh calculator reads its rent default from the same file, so the two pages cannot disagree. The calculator rent FAQ, the hub, the Ladakh and Spiti guides, the sitemap and llms.txt link to the page.
+
+- **The calculators, the hub and the guides carry BreadcrumbList schema.** A calculator names the home page, the hub and itself. A guide names the home page, Explore and itself.
+
+- **The web home page is now an illustrated trip planner.** Visitors can explore four days in Kerala, vote in a sample group, move a stop and compare road trip costs. Pull the receipt to copy or share the estimate. The full calculator remains available for cars, bikes, buses and trains. The page ends with five illustrated postcards. Its colours come from the Papercut tokens. The installed app keeps the current home page.
+
+### Changed
+
+- **The Ladakh calculator rent default is now ₹1,200 to ₹2,500 a bike a day.** It was ₹1,500 to ₹2,500. The new range is the Classic 350 and the Himalayan 411 in Manali and Leh, from the shared rates file.
+
+- **More crawler-readable pages link to the FAQ and the creator pages.** The calculator footers, the hub, the guides, the listing intros and the home footer link to the FAQ. They also link to the creator pages.
+

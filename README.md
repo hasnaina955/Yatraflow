@@ -99,9 +99,17 @@ _Recent release highlights, newest first. See [CHANGELOG.md](CHANGELOG.md) for t
 
 Pending notes live in [change fragments](changelog.d/README.md). The release owner assembles them into the public record.
 
+## The v0.100.0 release
+
+The repository is at v0.100.0. See the [release record](CHANGELOG.md) for its full scope.
+
+- **The web home page is now an illustrated trip planner.** Visitors explore four days in Kerala, vote in a sample group, move a stop and pull a cost receipt. The page ends with five illustrated postcards. The installed app keeps the current home page.
+- **A Ladakh bike rent page compares rent per day in Manali, Leh and Delhi.** The Ladakh calculator reads its rent default from the same rates file.
+- **The calculators, the hub and the guides carry BreadcrumbList schema.**
+- **More crawler-readable pages link to the FAQ and the creator pages.**
+
 ## The v0.99.1 release
 
-The repository is at v0.99.1. See the [release record](CHANGELOG.md) for its full scope.
 
 - **A signed-in user can delete their own account from Profile, Account.** They type their account email to confirm. A seller's sold plans stay for the buyers who paid.
 - **A public `/delete-account` page gives the steps, the email route and what we keep.** Google Play links to it.

@@ -1206,6 +1206,12 @@ Row policies cannot protect authors or ballots inside JSON arrays. Check stored 
    `tests/invite-lookup-schema-parity.test.ts` is the model.
  6bw. **Foreign keys take implicit row locks, so cooperating RPCs need one order (learned 2026-12-10, #1142).** Lock shared profiles before trips and access rows in stable ID order. Inserts can lock profiles through foreign keys. Use two PostgreSQL sessions to prove both transaction orders, including rows already in the target state.
 
+6bx. **A scan that skips a bad row must also free what the row blocks (learned 2026-12-13, #1214).** Checkout asks the gateway about each live order. An order from before a key change answered "not found", and the first plan was to skip it.
+   The row stayed `pending`. The index `purchase_orders_one_pending_per_buyer_pub` then refused the row of the next order.
+   The buyer would have traded the 503 for a loop of 409 answers. End the row first, then go on.
+   Before you skip a row in a scan, read each constraint and index that names its state. Then ask what the next write hits.
+   `tests/payments-rail-db.test.ts` pins the index behaviour.
+
 6bv. **A dark-mode accent fill must use the accent's bright stops, not a mix with `--pw-paper`.** `color-mix` with the near-black paper pulls marigold toward brown. Use `--pw-marigold-ink` and `--pw-marigold-500` with a medium opacity, then check the fill in both themes.
 
 - **A store hook that renders at build time needs a server snapshot (learned 2026-11-26, #1042).** `useSyncExternalStore(subscribe, get)` throws "Missing getServerSnapshot" in the prerender. Pass the same getter as the third argument. `tests/use-sync-server-snapshot.test.ts` parses every call under `src`, so a hook split over several lines is still counted.

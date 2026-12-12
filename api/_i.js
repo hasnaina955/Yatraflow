@@ -5,7 +5,7 @@
 import { resolveOrigin } from './_origin.js'
 import { escapeHtml } from './_escape.js'
 import { artCardImage, defaultCard, fitOg, ogImageTags, twitterImageTags, OG_DESCRIPTION_MAX, OG_TITLE_MAX } from './_shareCard.js'
-import { cleanRouteSummary, planBody, renderBodyHTML, touristTripJsonLd } from './_publicBody.js'
+import { cleanRouteSummary, planBody, renderBodyHTML, touristTripJsonLd, guideBreadcrumbJsonLd } from './_publicBody.js'
 import { extractGuideId, guidePath, guideSlugSegment, isPrivateTripId, isPublicGuideAddress, isPublicGuideId } from '../src/lib/guideAddress.js'
 import pilotCampaigns from '../src/data/growthCampaigns.json' with { type: 'json' }
 import artManifest from '../src/assets/art/manifest.json' with { type: 'json' }
@@ -288,6 +288,7 @@ ${ogImageTags(image)}
 ${twitterImageTags(image)}
 <link rel="canonical" href="${escapeHtml(canonical)}" />
 ${trip ? `<script type="application/ld+json">${touristTripJsonLd(publication, trip, canonical)}</script>` : ''}
+${trip && canonical.startsWith(`${origin}/trip/`) ? `<script type="application/ld+json">${guideBreadcrumbJsonLd(publication, canonical, origin)}</script>` : ''}
 ${redirects ? `<script>location.replace(${JSON.stringify(target)})</script>` : ''}
 </head>
 <body>${trip ? renderBodyHTML(publication, trip, target) : `<p>Opening <a href="${escapeHtml(target)}">this itinerary</a>…</p>`}</body>

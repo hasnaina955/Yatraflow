@@ -31,6 +31,24 @@ export const FEATURED_GUIDES = Object.freeze([
   { id: 'pub_90e51ae086f2', path: '/trip/rann-of-kutch-itinerary-5-days', title: 'Rann of Kutch: Bhuj, Dhordo and Dholavira', summary: '5 days · Bhuj, the white desert and Dholavira', calculator: null },
 ])
 
+/** Creator pages that a crawler can reach from the calculators, the Explore and
+ *  Creators intros and the guide pages. Before this list, no page a crawler
+ *  can read linked to a creator page. `yatraflow` is the brand handle, reserved
+ *  for the brand account, BRAND_CREATOR_ID in src/lib/creatorHandle.js.
+ *  Both handles are in the live sitemap. Remove a handle here when its page goes.
+ *  @type {readonly { handle: string, path: `/creators/${string}`, label: string }[]} */
+export const FEATURED_CREATORS = Object.freeze([
+  { handle: 'yatraflow', path: '/creators/yatraflow', label: 'Guides by YatraFlow' },
+  { handle: 'hasnain', path: '/creators/hasnain', label: 'Routes by Hasnain' },
+])
+
+/** The page that compares bike rent in Manali, Leh and Delhi. The Ladakh and
+ *  Spiti guides link to it, because both are bike routes. */
+export const BIKE_RENT_PATH = '/ladakh-bike-rent/'
+
+/** The guides whose readers ride a bike, so they get a link to the bike rent page. */
+export const BIKE_RENT_GUIDE_IDS = Object.freeze(['pub_aed09cb9e3c5', 'pub_usoazm90lrp'])
+
 /** The calculator slug for each calculator key. The sitemap and the manifest list the same slugs. */
 export const CALCULATOR_SLUGS = Object.freeze({
   goa: 'goa-trip-cost-calculator',

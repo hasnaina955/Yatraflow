@@ -9,7 +9,7 @@
 // locked. It never prints notes, times, costs, links or place ids.
 
 import { escapeHtml } from './_escape.js'
-import { CALCULATOR_SLUGS, featuredGuide } from '../src/lib/featuredGuides.js'
+import { BIKE_RENT_GUIDE_IDS, BIKE_RENT_PATH, CALCULATOR_SLUGS, FEATURED_CREATORS, featuredGuide } from '../src/lib/featuredGuides.js'
 
 export const LOCKED_MARKER = 'Locked —'
 
@@ -141,7 +141,8 @@ ${moreLinksHTML(publication)}
 }
 
 /** Plain links from a guide to the pages a reader goes to next: Explore, the
- *  calculator that prices the same trip, and the calculator hub. The app shows
+ *  calculator that prices the same trip, the bike rent page for a bike route,
+ *  the calculator hub, the brand's creator page and the FAQ. The app shows
  *  the same Explore link on the page. Before this, the only link on the card
  *  was the app link, so a crawler that reached a guide found no way on. */
 export function moreLinksHTML(publication) {
@@ -152,8 +153,28 @@ export function moreLinksHTML(publication) {
     const dest = guide.calculator.charAt(0).toUpperCase() + guide.calculator.slice(1)
     links.push([`/${slug}/`, `Work out the ${dest} trip cost for your group`])
   }
+  if (guide && BIKE_RENT_GUIDE_IDS.includes(guide.id)) links.push([BIKE_RENT_PATH, 'Bike rent in Manali, Leh and Delhi'])
   links.push(['/trip-cost-calculators/', 'All India trip cost calculators'])
+  // A featured guide is YatraFlow's own, so it links to the brand's creator page.
+  const brand = FEATURED_CREATORS.find(creator => creator.handle === 'yatraflow')
+  if (guide && brand) links.push([brand.path, 'More guides by YatraFlow'])
+  links.push(['/faq', 'YatraFlow FAQ'])
   return `<nav aria-label="More from YatraFlow"><ul>${links.map(([href, label]) => `<li><a href="${escapeHtml(href)}">${escapeHtml(label)}</a></li>`).join('')}</ul></nav>`
+}
+
+/** schema.org BreadcrumbList for a guide: home, Explore, the guide. */
+export function guideBreadcrumbJsonLd(publication, canonical, origin) {
+  const data = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'YatraFlow', item: `${origin}/` },
+      { '@type': 'ListItem', position: 2, name: 'Explore itineraries', item: `${origin}/explore` },
+      { '@type': 'ListItem', position: 3, name: text(publication?.title, 200) || 'Itinerary', item: canonical },
+    ],
+  }
+  // `<` is escaped so no value can close the script element.
+  return JSON.stringify(data).replace(/</g, '\\u003c')
 }
 
 /** schema.org TouristTrip. No rating, no offer, no price: the page claims

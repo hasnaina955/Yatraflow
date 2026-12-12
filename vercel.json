@@ -200,6 +200,11 @@
       "source": "/trip-cost-calculators",
       "destination": "/trip-cost-calculators/",
       "permanent": true
+    },
+    {
+      "source": "/ladakh-bike-rent",
+      "destination": "/ladakh-bike-rent/",
+      "permanent": true
     }
   ],
   "rewrites": [
@@ -454,7 +459,7 @@
       "transforms": [{ "type": "request.path", "op": "set", "args": "/api/_dispatch/creator-claim/og" }]
     },
     {
-      "source": "/((?!api/|i/|c/|sitemap.xml|calculators/|og/|trip-cost-calculators/|goa-trip-cost-calculator/|rajasthan-trip-cost-calculator/|meghalaya-trip-cost-calculator/|ladakh-trip-cost-calculator/|sw.js|manifest.webmanifest|robots.txt)(?:trips|new|creator-hub|profile|purchases|auth|admin|dmca|claim|(?:created|pub|trip|creator|creators|share|join|invite)/[^/]+|mytrips/[^/]+(?:/(?:overview|board|map|timeline|group|budget|share|settings|suggestions|decisions))?)/?)",
+      "source": "/((?!api/|i/|c/|sitemap.xml|calculators/|og/|trip-cost-calculators/|goa-trip-cost-calculator/|rajasthan-trip-cost-calculator/|meghalaya-trip-cost-calculator/|ladakh-trip-cost-calculator/|ladakh-bike-rent/|sw.js|manifest.webmanifest|robots.txt)(?:trips|new|creator-hub|profile|purchases|auth|admin|dmca|claim|(?:created|pub|trip|creator|creators|share|join|invite)/[^/]+|mytrips/[^/]+(?:/(?:overview|board|map|timeline|group|budget|share|settings|suggestions|decisions))?)/?)",
       "destination": "/app.html"
     }
   ]

@@ -10,7 +10,7 @@
   "seasonNote": "The Manali–Leh highway is shut by snow from about November to May, so plan a summer ride. This page keeps its October 2026 price check.",
   "pricesChecked": "October 2026",
   "datePublished": "2026-10-10",
-  "dateModified": "2026-11-25",
+  "dateModified": "2026-12-11",
   "ogImage": "/og/calc-ladakh.png",
   "faqTitle": "Questions about Ladakh trip costs",
   "hubBlurb": "Bike routes from Manali, Leh or a full Delhi loop, with permits and fuel counted.",
@@ -147,18 +147,19 @@
       },
       "offLabel": "Not included, you ride your own bike",
       "rateLabel": "Rent per bike per day",
-      "rate": {
-        "low": 1500,
-        "high": 2500
-      },
+      "rateFrom": "bike-rent",
       "params": {
         "low": "rl",
         "high": "rh"
       },
-      "hint": "2026 listings for common models run about this much a day. A Himalayan 450 or the July and August peak costs more. Deposits are refundable and not counted. Replace both numbers with the quote you have.",
+      "hint": "Shop listings for the Classic 350 and the Himalayan 411 in Manali and Leh run about this much a day. A Himalayan 450 or the July and August peak costs more. Deposits are refundable and not counted. Replace both numbers with the quote you have.",
       "source": {
         "label": "sourced",
         "href": "#src-rent"
+      },
+      "hintLink": {
+        "text": "See rates by bike and town.",
+        "href": "/ladakh-bike-rent/"
       }
     },
     {
@@ -276,11 +277,15 @@
     },
     {
       "q": "Is it cheaper to take my own bike or rent one?",
-      "a": "Usually your own bike costs less on the road, because you only pay for fuel. A rented bike adds a daily rent for every bike, and often a refundable deposit. Your own bike has its own costs that this tool does not count: servicing before the trip, spares, and moving the bike by road or rail if you start far away. Switch the bike option above and compare both totals. Common models list at about ₹1,500 to ₹2,500 a day in 2026, so replace that range with the quote you have."
+      "a": "Usually your own bike costs less on the road, because you only pay for fuel. A rented bike adds a daily rent for every bike, and often a refundable deposit. Your own bike has its own costs that this tool does not count: servicing before the trip, spares, and moving the bike by road or rail if you start far away. Switch the bike option above and compare both totals. Common models list at about {rentRange} a day in Manali and Leh, so replace that range with the quote you have."
     },
     {
       "q": "What does a bike cost to rent in Manali or Leh?",
-      "a": "Rental shop listings for 2026 put the Classic 350 and the Himalayan 411 at about ₹1,500 to ₹2,500 a bike a day, and the Himalayan 450 at about ₹2,000 to ₹3,800. July and August cost more. Shops usually take a refundable deposit, and this page does not count it. If you plan to pick up the bike in Manali and leave it in Leh, ask the shop if it allows that and what it charges. Pick Rented bikes above, and the rent line multiplies the daily rate by your bikes and days. Replace both numbers with the quote you get."
+      "a": "Shop listings put the Classic 350 and the Himalayan 411 at about {rentRange} a bike a day in Manali and Leh, and July and August cost more. The Ladakh bike rent page has the rates by model and town, the deposits and the rule on Manali bikes.",
+      "link": {
+        "text": "Ladakh bike rent page",
+        "href": "/ladakh-bike-rent/"
+      }
     },
     {
       "q": "How do I work out a Ladakh bike trip cost from Kolkata, West Bengal, Odisha or Assam?",
@@ -296,7 +301,11 @@
     },
     {
       "q": "Can I ride a bike rented outside Ladakh into Leh?",
-      "a": "Local rules on outside rental bikes have changed over the years, and they may change again. We do not state a rule here. Before you book, ask your rental company and check with local authorities in Ladakh what applies to your bike and your dates."
+      "a": "Rental guides checked in 2026 say a bike rented outside Ladakh can ride to Leh, but checkposts stop it on sightseeing routes such as Nubra and Pangong. This comes from an agreement between the bike unions, not a government order, so ask your shop and read the dated sources on the Ladakh bike rent page.",
+      "link": {
+        "text": "Ladakh bike rent page",
+        "href": "/ladakh-bike-rent/"
+      }
     },
     {
       "q": "Why does the calculator show a range instead of one number?",
@@ -304,7 +313,11 @@
     },
     {
       "q": "Manali ya Leh me bike rent kitna hai?",
-      "a": "2026 ki rental shop listings me Classic 350 aur Himalayan 411 lagbhag ₹1,500 se ₹2,500 per bike per day hai, aur Himalayan 450 lagbhag ₹2,000 se ₹3,800. July aur August me rate zyada hota hai. Deposit wapas milta hai, isliye yeh page use nahi ginta. Upar Rented bikes chunein aur apni shop ka quote daalein."
+      "a": "2026 ki rental shop listings me Classic 350 aur Himalayan 411 Manali aur Leh me lagbhag {rentRange} per bike per day hai. Model aur shehar ke hisaab se rates Ladakh bike rent page par hain.",
+      "link": {
+        "text": "Ladakh bike rent page",
+        "href": "/ladakh-bike-rent/"
+      }
     },
     {
       "q": "Kolkata, Odisha ya Assam se bike se Ladakh jane me kitna kharcha aata hai?",
@@ -337,23 +350,19 @@
     {
       "id": "src-rent",
       "kind": "Sourced",
-      "text": "Bike rent of about ₹1,500 to ₹2,500 per bike per day, covering the Classic 350 and Himalayan 411 in 2026 shop listings (the Himalayan 450 lists higher, at ₹2,000 to ₹3,800). These are market examples from rental shops, not an official tariff: ",
+      "text": "Bike rent of about {rentRange} per bike per day: the Classic 350 and the Himalayan 411 in Manali and Leh shop listings, read from the same rates file as the bike rent page. These are market examples from rental shops, not an official tariff: ",
       "links": [
         {
-          "text": "Discover with Dheeraj, Leh rental rates",
-          "href": "https://discoverwithdheeraj.com/leh-ladakh-bike-rental-rates/"
+          "text": "Ladakh bike rent rates by model and town",
+          "href": "/ladakh-bike-rent/"
         },
         {
           "text": "Discover with Dheeraj, Manali rentals",
           "href": "https://discoverwithdheeraj.com/how-to-hire-or-rent-a-bike-or-motorcycle-in-manali/"
         },
         {
-          "text": "Ladakh Bikers",
-          "href": "https://ladakhbikers.com/blog/leh-bike-rental-rates-2026/"
-        },
-        {
-          "text": "Rent n Hop",
-          "href": "https://www.rentnhop.com/blogs/leh-ladakh-bike-rental-rates-list-2026-2027"
+          "text": "WanderOn, bike on rent in Leh",
+          "href": "https://wanderon.in/blogs/bike-on-rent-in-leh"
         }
       ]
     },

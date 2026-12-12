@@ -1,0 +1,109 @@
+{
+  "note": "Bike rent per day for a Ladakh trip, by model and town. Shop listings, not an official tariff. Read by scripts/build-calculators.mjs for the /ladakh-bike-rent/ page AND for the Ladakh calculator's rent default, so the two pages cannot disagree. Recheck in March and July.",
+  "checked": "December 2026",
+  "checkedOn": "2026-12-11",
+  "datePublished": "2026-12-11",
+  "dateModified": "2026-12-11",
+  "towns": [
+    {
+      "key": "manali",
+      "name": "Manali",
+      "source": "src-manali",
+      "deposit": { "low": 1000, "high": 15000 }
+    },
+    {
+      "key": "leh",
+      "name": "Leh",
+      "source": "src-leh",
+      "deposit": { "low": 3000, "high": 25000 }
+    },
+    {
+      "key": "delhi",
+      "name": "Delhi",
+      "source": "src-delhi",
+      "deposit": null
+    }
+  ],
+  "models": [
+    {
+      "key": "scooty",
+      "name": "Scooty or Activa",
+      "rates": { "manali": { "low": 500, "high": 800 }, "leh": { "low": 800, "high": 1200 }, "delhi": { "low": 399, "high": 399 } }
+    },
+    {
+      "key": "avenger",
+      "name": "Avenger or Pulsar",
+      "rates": { "manali": { "low": 800, "high": 1200 }, "leh": { "low": 1200, "high": 1200 }, "delhi": null }
+    },
+    {
+      "key": "hunter-350",
+      "name": "Hunter 350",
+      "rates": { "manali": { "low": 1000, "high": 1200 }, "leh": { "low": 1800, "high": 1800 }, "delhi": { "low": 1099, "high": 1099 } }
+    },
+    {
+      "key": "classic-350",
+      "name": "Classic 350",
+      "rates": { "manali": { "low": 1200, "high": 1500 }, "leh": { "low": 1800, "high": 1800 }, "delhi": { "low": 1099, "high": 1099 } }
+    },
+    {
+      "key": "meteor-350",
+      "name": "Meteor 350",
+      "rates": { "manali": { "low": 1200, "high": 1800 }, "leh": { "low": 1800, "high": 1800 }, "delhi": { "low": 1149, "high": 1149 } }
+    },
+    {
+      "key": "himalayan-411",
+      "name": "Himalayan 411",
+      "rates": { "manali": { "low": 1500, "high": 2500 }, "leh": { "low": 2000, "high": 2500 }, "delhi": { "low": 1299, "high": 1299 } }
+    },
+    {
+      "key": "himalayan-450",
+      "name": "Himalayan 450",
+      "rates": { "manali": { "low": 2000, "high": 3500 }, "leh": { "low": 3000, "high": 3500 }, "delhi": null }
+    },
+    {
+      "key": "interceptor-650",
+      "name": "Interceptor 650",
+      "rates": { "manali": null, "leh": { "low": 3500, "high": 3500 }, "delhi": null }
+    }
+  ],
+  "calculatorDefault": {
+    "models": ["classic-350", "himalayan-411"],
+    "towns": ["manali", "leh"]
+  },
+  "gearPerDay": { "low": 300, "high": 800 },
+  "parkedShare": "about half the daily rate",
+  "lehBikeToManali": { "low": 10000, "high": 15000 },
+  "sources": [
+    {
+      "id": "src-manali",
+      "kind": "Manali rates",
+      "text": "Manali rates and deposits by model (the Himalayan 411 is listed as the Himalayan BS6), the rule that a Manali bike is not used for sightseeing in Ladakh, the parking charge of about half the daily rate while the bike waits in Leh, and the checks before you ride off. The page says its rates were cross-checked in November 2026: ",
+      "links": [{ "text": "Discover with Dheeraj, Manali rentals", "href": "https://discoverwithdheeraj.com/how-to-hire-or-rent-a-bike-or-motorcycle-in-manali/" }]
+    },
+    {
+      "id": "src-leh",
+      "kind": "Leh rates",
+      "text": "Leh rates, given as 2026 union rates reported in August 2026 and checked on 19 October 2026, the deposit range, riding gear at ₹300 to ₹800 a day, and what third-party insurance covers. A second Leh list gives the same figures for the common models: ",
+      "links": [
+        { "text": "WanderOn, bike on rent in Leh", "href": "https://wanderon.in/blogs/bike-on-rent-in-leh" },
+        { "text": "Discover with Dheeraj, Leh rental rates", "href": "https://discoverwithdheeraj.com/leh-ladakh-bike-rental-rates/" }
+      ]
+    },
+    {
+      "id": "src-delhi",
+      "kind": "Delhi rates",
+      "text": "Delhi rates from one rental company's 2026 price guide, updated on 8 December 2026. These are city rental rates. The page does not say whether the company lets a bike go to Ladakh, so ask before you book: ",
+      "links": [{ "text": "Rent n Hop, bike rent in Delhi per day", "href": "https://www.rentnhop.com/blogs/bike-rent-in-delhi-per-day-complete-2026-pricing-guide" }]
+    },
+    {
+      "id": "src-rule",
+      "kind": "The Manali bike rule",
+      "text": "The Leh union's 2022 statement on Himachal bikes past Sarchu, the 2023 request to ban rental bikes from Himachal with no ban ordered, and a Leh list from 2023-24 on taking a Leh bike to Manali for ₹10,000 to ₹15,000 extra: ",
+      "links": [
+        { "text": "The Tribune, July 8, 2022", "href": "https://www.tribuneindia.com/news/himachal/leh-union-not-to-allow-hp-bikes-beyond-sarchu-410420" },
+        { "text": "The Tribune, May 26, 2023", "href": "https://www.tribuneindia.com/news/j-k/amid-tussle-ladakh-l-g-urged-to-ban-rental-bikes-from-manali-511473" },
+        { "text": "Vargis Khan, Leh rental rates", "href": "https://vargiskhan.com/log/?p=18974" }
+      ]
+    }
+  ]
+}

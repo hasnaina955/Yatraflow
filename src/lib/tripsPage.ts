@@ -207,6 +207,20 @@ export function otherTripsEmptyKind({ matchCount, otherCount, hasFilters }: {
   return hasFilters ? 'no-match' : 'no-trips'
 }
 
+/** The pinned trip and memories have their own cards. An undated trip
+ *  still needs the grid even when it is the only trip. Keep an active search
+ *  reachable if a refresh reduces the total to one. */
+export function tripBrowserLayout({ phone, total, hasFilters, otherCount, exiting }: {
+  phone: boolean
+  total: number
+  hasFilters: boolean
+  otherCount: number
+  exiting: boolean
+}) {
+  const tools = !phone || total > 1 || hasFilters
+  return { tools, section: tools || otherCount > 0 || exiting }
+}
+
 // ============ The My trips hero ============
 // The headline, the stat row, the postcards and the handwritten note all read
 // the user's own trips. Each helper takes `today` and the trip list, so none of

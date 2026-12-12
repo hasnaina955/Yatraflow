@@ -3,13 +3,13 @@ import { isNative } from '../lib/native'
 // ============ My trips ============
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useArrival } from '../lib/useArrival'
-import { ChevronDown, Compass, Plus, Rocket, ShoppingBag, Trash2, X } from 'lucide-react'
+import { ChevronDown, Compass, Download, Plus, Rocket, ShoppingBag, Trash2, X } from 'lucide-react'
 import { InlineIcon } from '../components/icons'
 import { useTrips, useTrashedTrips, useUsers, useSessionUserId, useSliceReads, useTrashLoaded, useTrashFailed, tripsForUser, trashTrip, restoreTrashedTrip, restoreTrashedTripById, permanentlyDeleteTrip, fetchTrashedTrips, rereadTrips, addDemoTrips, duplicateTripPersisted } from '../store/store'
 import { collectWarnings, formatInrShort, scoreWarnings, type TripTotals } from '../lib/engine'
 import { cardTotals } from '../lib/tripRoad'
 import { cap } from '../lib/labels'
-import { toast, undoToast, ConfirmDialog } from '../components/ui'
+import { toast, undoToast, ConfirmDialog, usePhoneWidth } from '../components/ui'
 import { loadDraft, saveDraft, clearDraft, draftIsWorthKeeping, draftAgeLabel, type StoredDraft } from '../lib/createDraft'
 import { readinessFromDraft } from '../lib/createReadiness'
 import { createFunnelOn } from '../lib/featureFlags'
@@ -17,12 +17,13 @@ import { ImportTripButton } from '../components/ImportTripButton'
 import { sliceState, emptyCopyFor, readState, rowsView } from '../lib/readState'
 import type { Trip } from '../data/types'
 import { TRAVEL_STYLES } from '../data/types'
-import { compareSoonest, countsLine, greetingCounts, greetingDateLabel, greetingHeadline, otherTripsEmptyKind, pickUpNext, splitByMemory, travelSoFar, whenBucket } from '../lib/tripsPage'
+import { compareSoonest, countsLine, greetingCounts, greetingDateLabel, greetingHeadline, otherTripsEmptyKind, pickUpNext, splitByMemory, travelSoFar, tripBrowserLayout, whenBucket } from '../lib/tripsPage'
 import { dayStrip, isReadyToGo, openChecks } from '../lib/tripDayStrip'
 import { layoutFromPref, startOfLocalDay, TRIPS_LAYOUT_PREF } from '../lib/tripsCard'
 import { loadPref, savePref } from '../lib/uiPrefs'
 import { usePresenceList, presenceAttrs } from '../lib/usePresenceList'
 import { TripArtSprite } from '../components/trips/TripArt'
+import { TripTools } from '../components/trips/TripTools'
 import { MyTripsGreeting } from '../components/trips/MyTripsGreeting'
 import { DraftBanner } from '../components/trips/DraftBanner'
 import { MemoriesSection } from '../components/trips/MemoriesSection'
@@ -48,6 +49,7 @@ function BudgetText({ totals }: { totals: TripTotals }) {
 export function TripsListPage({ onNavigate }: { onNavigate: (r: string) => void }) {
   // Slice subscriptions: this page only re-renders when trips, profiles or the
   // session actually change — not on every unrelated store commit.
+  const phone = usePhoneWidth()
   const allTrips = useTrips()
   const users = useUsers()
   const meId = useSessionUserId()
@@ -111,7 +113,9 @@ export function TripsListPage({ onNavigate }: { onNavigate: (r: string) => void 
     if (!viewChangedByUser.current) return
     viewChangedByUser.current = false
     if (view === 'trash') trashHeadingRef.current?.focus()
-    else (headerTrashToggleRef.current ?? heroTrashToggleRef.current)?.focus()
+    else if (heroTrashToggleRef.current?.closest('[inert]')) {
+      rootRef.current?.querySelector<HTMLButtonElement>('.mt-greet .mt-tools-toggle')?.focus()
+    } else (headerTrashToggleRef.current ?? heroTrashToggleRef.current)?.focus()
   }, [view])
 
   // The clock is read at the top of the render. Every date rule below works in
@@ -286,12 +290,12 @@ export function TripsListPage({ onNavigate }: { onNavigate: (r: string) => void 
     viewChangedByUser.current = true
     setView(v => v === 'trash' ? 'trips' : 'trash')
   }
-  // The Trash toggle lives in the "Coming up" header. That header is drawn
-  // only when trips are ready and the list is not the first-run empty state,
-  // and never in the Trash view. In every other case the greeting header carries the
-  // toggle, so the Trash stays reachable while trips load, after a failed read
-  // with no trips, and when there are no trips at all.
-  const showsOtherTripsHeader = !isTrashView && tripsReady && !(trips.length === 0 && !hasFilters)
+  // On phones Trash always lives under More, even when the catalog is empty.
+  const showsOtherTripsHeader = !isTrashView && tripsReady && !(trips.length === 0 && !hasFilters) && !phone
+  const browser = tripBrowserLayout({ phone, total: mine.length, hasFilters, otherCount: otherTrips.length, exiting: tripsExiting })
+  const hideEmptyGrid = filtersMatchOnlyMemories || (phone && (otherEmptyKind === 'no-trips' || otherEmptyKind === 'none-other'))
+  const secondaryClass = phone ? 'btn btn-quiet' : 'btn btn-secondary'
+  const filterCount = Number(style !== 'all') + Number(sortKey !== 'soonest')
 
   async function confirmDelete() {
     if (!pendingDelete) return
@@ -306,6 +310,7 @@ export function TripsListPage({ onNavigate }: { onNavigate: (r: string) => void 
     <div className="container trips-page page-enter" ref={rootRef} data-arriving="">
       <TripArtSprite />
       <MyTripsGreeting
+        phone={phone}
         dateLabel={greetingDateLabel(today)}
         title={greetingHeadline(me?.profile.name, today)}
         counts={greetingCountsText}
@@ -317,13 +322,12 @@ export function TripsListPage({ onNavigate }: { onNavigate: (r: string) => void 
             {/* I-20: the shelf has to be reachable from where people look for
                 their travel — a bought plan is not one of your trips, so it gets
                 its own list rather than a row among them. */}
-            <button className="btn btn-secondary" onClick={() => onNavigate('/purchases')}>
+            <button className={secondaryClass} onClick={() => onNavigate('/purchases')}>
               <InlineIcon icon={ShoppingBag} size={15} gap={5} />My purchases
             </button>
-            {!isNative && <button type="button" className="btn btn-secondary" onClick={() => onNavigate(PACKS_PATH)}>Saved offline</button>}
-            <ImportTripButton ownerId={meId} onNavigate={onNavigate} label="Import a plan" className="btn btn-secondary" />
-            {/* The Trash button lives in the "Coming up" header. When that
-                header is not drawn, the button stays here instead. */}
+            {!isNative && <button type="button" className={secondaryClass} onClick={() => onNavigate(PACKS_PATH)}>{phone && <Download size={15} aria-hidden />}Saved offline</button>}
+            <ImportTripButton ownerId={meId} onNavigate={onNavigate} label="Import a plan" className={secondaryClass} />
+            {/* On desktop the catalog takes this button when available. */}
             {!showsOtherTripsHeader && (
               <button ref={heroTrashToggleRef} type="button" className="btn btn-quiet" aria-pressed={isTrashView} onClick={toggleTrash}><InlineIcon icon={Trash2} size={15} gap={5} />Trash</button>
             )}
@@ -403,7 +407,7 @@ export function TripsListPage({ onNavigate }: { onNavigate: (r: string) => void 
           body="Start from scratch with dates and budget, or copy a public itinerary from Explore."
           actions={
             <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
-              <button className="btn btn-secondary" onClick={() => onNavigate('/new')}>Plan your first trip</button>
+              {!phone && <button className="btn btn-secondary" onClick={() => onNavigate('/new')}>Plan your first trip</button>}
               <button className="btn btn-secondary" onClick={addDemoTrips} title="Adds 3 sample trips: Kerala, Goa & Rajasthan, to your account"><InlineIcon icon={Rocket} size={15} gap={5} />Load demo trips</button>
               <button className="btn btn-secondary" onClick={() => onNavigate('/explore')}>Explore itineraries</button>
             </div>
@@ -444,38 +448,40 @@ export function TripsListPage({ onNavigate }: { onNavigate: (r: string) => void 
 
           <SavedShelfSection trips={mine} />
 
-          <section aria-labelledby={otherTitleId}>
+          {browser.section && <section aria-labelledby={otherTitleId}>
             {/* One row, as in the mockup: the heading and its count, then search, pace
                 chips, the sort chip, the Grid | List switch, Clear and Trash. */}
             <div className="mt-listhead mt-block">
               <div className="mt-listhead-title">
-                <h2 className="mt-section-title" id={otherTitleId}>Coming up</h2>
-                <span className="mt-count">{otherTrips.length} {otherTrips.length === 1 ? 'trip' : 'trips'}</span>
+                <h2 className="mt-section-title" id={otherTitleId}>{phone && !otherTrips.length ? 'Find a trip' : 'Coming up'}</h2>
+                {(!phone || otherTrips.length > 0) && <span className="mt-count">{otherTrips.length} {otherTrips.length === 1 ? 'trip' : 'trips'}</span>}
               </div>
-              <div className="mt-listhead-tools" role="search" aria-label="Filter your trips">
+              {browser.tools && <div className="mt-listhead-tools" role="search" aria-label="Filter your trips">
                 <SearchField value={q} onChange={setQ} label="Search your trips"
                   placeholder="Search places or stops" shortPlaceholder="Search trips" pill />
-                <div className="mt-chips" role="group" aria-label="Travel style">
-                  <FilterChip pressed={style === 'all'} onClick={() => setStyle('all')}>All</FilterChip>
-                  {TRAVEL_STYLES.filter(st => styleCounts.get(st)).map(st => (
-                    <FilterChip key={st} pressed={style === st} onClick={() => setStyle(style === st ? 'all' : st)}>
-                      {cap(st)}
-                    </FilterChip>
-                  ))}
-                </div>
-                <label className="mt-sort">
-                  <span className="sr-only">Sort by</span>
-                  <select value={sortKey} onChange={e => setSortKey(e.target.value as SortKey)}>
-                    <option value="soonest">Soonest first</option>
-                    <option value="recent">Recently edited</option>
-                    <option value="name">Name A–Z</option>
-                    <option value="length-desc">Longest first</option>
-                    <option value="budget-asc">Budget: low → high</option>
-                    <option value="budget-desc">Budget: high → low</option>
-                  </select>
-                  <ChevronDown size={14} aria-hidden />
-                </label>
-                <ViewSwitch layout={layout} onChange={pickLayout} />
+                <TripTools phone={phone} label="Filters" count={filterCount}>
+                  <div className="mt-chips" role="group" aria-label="Travel style">
+                    <FilterChip pressed={style === 'all'} onClick={() => setStyle('all')}>All</FilterChip>
+                    {TRAVEL_STYLES.filter(st => styleCounts.get(st)).map(st => (
+                      <FilterChip key={st} pressed={style === st} onClick={() => setStyle(style === st ? 'all' : st)}>
+                        {cap(st)}
+                      </FilterChip>
+                    ))}
+                  </div>
+                  <label className="mt-sort">
+                    <span className="sr-only">Sort by</span>
+                    <select value={sortKey} onChange={e => setSortKey(e.target.value as SortKey)}>
+                      <option value="soonest">Soonest first</option>
+                      <option value="recent">Recently edited</option>
+                      <option value="name">Name A–Z</option>
+                      <option value="length-desc">Longest first</option>
+                      <option value="budget-asc">Budget: low → high</option>
+                      <option value="budget-desc">Budget: high → low</option>
+                    </select>
+                    <ChevronDown size={14} aria-hidden />
+                  </label>
+                  {(!phone || otherTrips.length > 0) && <ViewSwitch layout={layout} onChange={pickLayout} />}
+                </TripTools>
                 {/* Shown only while a search, a chip or a sort choice is active. The
                     empty-results block keeps its own Clear filters button. */}
                 {hasFilters && (
@@ -483,15 +489,15 @@ export function TripsListPage({ onNavigate }: { onNavigate: (r: string) => void 
                     <X size={13} aria-hidden />Clear filters
                   </button>
                 )}
-                <button ref={headerTrashToggleRef} type="button" className="btn btn-quiet mt-trash" aria-pressed={isTrashView} onClick={toggleTrash}><InlineIcon icon={Trash2} size={15} gap={5} />Trash</button>
-              </div>
+                {showsOtherTripsHeader && <button ref={headerTrashToggleRef} type="button" className="btn btn-quiet mt-trash" aria-pressed={isTrashView} onClick={toggleTrash}><InlineIcon icon={Trash2} size={15} gap={5} />Trash</button>}
+              </div>}
             </div>
 
             <p className="sr-only" role="status">{trips.length} {trips.length === 1 ? 'trip matches' : 'trips match'}</p>
 
             {/* 'no-trips' never reaches this list: the page-level branch above
                 shows the first-run copy for it, so it renders nothing here. */}
-            {filtersMatchOnlyMemories && !tripsExiting ? null : otherEmptyKind === 'no-trips' && !tripsExiting ? (
+            {hideEmptyGrid && !tripsExiting ? null : otherEmptyKind === 'no-trips' && !tripsExiting ? (
               // Only past trips exist, so nothing is coming up. The page-level
               // branch handles the user with no trips at all.
               <StateBlock
@@ -540,7 +546,7 @@ export function TripsListPage({ onNavigate }: { onNavigate: (r: string) => void 
                 })}
               </div>
             ) : null}
-          </section>
+          </section>}
 
           <MemoriesSection
             titleId={memoriesTitleId}

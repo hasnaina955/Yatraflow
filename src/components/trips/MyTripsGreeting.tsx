@@ -4,14 +4,16 @@
 // the buttons in, so each button keeps its handler there. The h1 is the page
 // title.
 import type { ReactNode } from 'react'
+import { TripTools } from './TripTools'
 
-export function MyTripsGreeting({ dateLabel, title, counts, primary, secondary }: {
+export function MyTripsGreeting({ dateLabel, title, counts, primary, secondary, phone }: {
   dateLabel: string
   title: string
   /** The counts line. Empty or null hides it, so a loading read never shows a row of zeros. */
   counts: string | null
   /** The one main button. */
   primary: ReactNode
+  phone?: boolean
   /** Quiet buttons that sit beside it. */
   secondary: ReactNode
 }) {
@@ -23,8 +25,9 @@ export function MyTripsGreeting({ dateLabel, title, counts, primary, secondary }
         {counts && <p className="mt-greet-counts">{counts}</p>}
       </div>
       <div className="mt-greet-actions">
-        {secondary}
-        {primary}
+        {phone && primary}
+        {phone === undefined ? secondary : <TripTools phone={phone} label="More">{secondary}</TripTools>}
+        {!phone && primary}
       </div>
     </header>
   )

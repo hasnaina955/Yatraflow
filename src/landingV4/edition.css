@@ -78,8 +78,8 @@
   width: 100%;
   aspect-ratio: 3.15;
   border-radius: 18px;
-  background: #c5dfcf;
-  box-shadow: 0 2px 4px #55340012;
+  background: var(--pw-ok-100);
+  box-shadow: 0 2px 4px color-mix(in srgb,var(--pw-marigold-ink) 7%,transparent);
 }
 .yf-v4 .hill-country {
   position: absolute;
@@ -93,14 +93,14 @@
 .yf-v4 .highway {
   position: absolute;
   inset: 78% 0 0;
-  background: linear-gradient(#ebc684 0 7%, #f9dfae 7% 11%, #544f4c 11% 15%, #404044 15% 92%, #222b2d 92%);
+  background: linear-gradient(var(--pw-marigold-300) 0 7%, var(--pw-marigold-100) 7% 11%, var(--pw-sea-900) 11% 15%, var(--pw-ink) 15% 92%, var(--pw-ink) 92%);
 }
 .yf-v4 .highway:after {
   content: '';
   position: absolute;
   inset: 61% 0 auto;
   height: 2px;
-  background: repeating-linear-gradient(90deg, #fff8d5 0 24px, transparent 24px 46px);
+  background: repeating-linear-gradient(90deg, var(--pw-marigold-100) 0 24px, transparent 24px 46px);
   background-position: calc(-365px * var(--at)) 0;
 }
 .yf-v4 .van-track {
@@ -113,7 +113,7 @@
   width: 28%;
   position: relative;
   left: calc(var(--at) * 100%);
-  filter: drop-shadow(0 1px 1px #371a1366);
+  filter: drop-shadow(0 1px 1px color-mix(in srgb,var(--pw-ink) 40%,transparent));
 }
 .yf-v4 .wagon svg {
   display: block;
@@ -138,7 +138,7 @@
   left: 0;
   right: 0;
   border-radius: 10px;
-  background: #95a99d50;
+  background: color-mix(in srgb,var(--pw-route) 31%,transparent);
   height: 5px;
 }
 .yf-v4 .drive-line:before {
@@ -146,7 +146,7 @@
   position: absolute;
   inset: 0 auto 0 0;
   border-radius: 10px;
-  background: #0c786a;
+  background: var(--pw-lagoon-600);
   width: calc(100% * var(--at));
 }
 .yf-v4 .drive-line i {
@@ -157,10 +157,10 @@
   height: var(--track);
   translate: 0 -50%;
   border-radius: 50%;
-  background: #087669;
+  background: var(--pw-lagoon-600);
   box-shadow:
-    0 2px 6px #113b3240,
-    inset 0 0 0 3px #fffaf0;
+    0 2px 6px color-mix(in srgb,var(--pw-sea-900) 25%,transparent),
+    inset 0 0 0 3px var(--pw-paper);
   transition: scale var(--motion-fast);
 }
 .yf-v4 .drive-line i:after {
@@ -169,7 +169,7 @@
   margin: 8px auto;
   width: 3px;
   height: 8px;
-  border-inline: 1px solid #fff;
+  border-inline: 1px solid var(--pw-raised);
 }
 .yf-v4 .drive-view #drive {
   appearance: none;
@@ -209,10 +209,10 @@
   font-size: 14px;
 }
 .yf-v4 .budget .receipt {
-  filter: drop-shadow(0 2px 2px #2816050b) drop-shadow(0 20px 23px #4731161e);
+  filter: drop-shadow(0 2px 2px color-mix(in srgb,var(--pw-ink) 4%,transparent)) drop-shadow(0 20px 23px color-mix(in srgb,var(--pw-ink-2) 12%,transparent));
   isolation: isolate;
   --stock: var(--base);
-  --grain: repeating-linear-gradient(32deg, #74542602 0 1px, transparent 1px 3px);
+  --grain: repeating-linear-gradient(32deg, color-mix(in srgb,var(--pw-marigold-ink) 1%,transparent) 0 1px, transparent 1px 3px);
   min-width: 0;
 }
 .yf-v4 .receipt .estimate,
@@ -232,10 +232,10 @@
   border-radius: 0;
   background: repeating-linear-gradient(
     -55deg,
-    #117869 0 12px,
-    #f8f1df 12px 19px,
-    #fa995b 19px 31px,
-    #f8f1df 31px 38px
+    var(--pw-lagoon-600) 0 12px,
+    var(--pw-marigold-50) 12px 19px,
+    var(--pw-marigold-500) 19px 31px,
+    var(--pw-marigold-50) 31px 38px
   );
 }
 .yf-v4 .ticket-top,
@@ -265,9 +265,9 @@
 .yf-v4 .yf-postage {
   width: clamp(63px, 6vw, 86px);
   padding: 6px 6px 4px;
-  background-color: #ffedd0;
-  box-shadow: inset 0 0 0 1px #bd904e;
-  color: #714528;
+  background-color: var(--pw-marigold-100);
+  box-shadow: inset 0 0 0 1px var(--pw-time-stop);
+  color: var(--pw-marigold-ink);
   text-align: center;
   font: 750 9px/1.7 'Sora';
   text-transform: uppercase;
@@ -282,8 +282,8 @@
   mask: none;
   outline: 3px dotted var(--stock);
   outline-offset: -1px;
-  border: 1px dashed #be9768;
-  box-shadow: 0 2px 4px #4f311e20;
+  border: 1px dashed var(--pw-time-stop);
+  box-shadow: 0 2px 4px color-mix(in srgb,var(--pw-ink-2) 13%,transparent);
 }
 @keyframes yf-imprint {
   from {
@@ -330,20 +330,20 @@
   display: grid;
   place-items: center;
   border-radius: 10px;
-  background: #d9f1e9;
-  color: #19594e;
+  background: var(--pw-lagoon-100);
+  color: var(--pw-sea-700);
   margin-right: 4px;
 }
 .yf-v4 .fare-icon .yf-glyph {
   color: inherit;
 }
 .yf-v4 .fare-icon:has(+ #rooms) {
-  background: #ffebcd;
-  color: #864820;
+  background: var(--pw-marigold-100);
+  color: var(--pw-marigold-ink);
 }
 .yf-v4 .fare-icon:has(+ #meals) {
-  background: #eee5fd;
-  color: #60498c;
+  background: var(--pw-bloom-100);
+  color: var(--pw-ink-2);
 }
 .yf-v4 .receipt .estimate .fine {
   font-size: 13px;
@@ -373,7 +373,7 @@
   right: 4%;
   z-index: 4;
   pointer-events: none;
-  background: repeating-linear-gradient(to right, #8c968e 0 6px, transparent 6px 11px);
+  background: repeating-linear-gradient(to right, var(--pw-route) 0 6px, transparent 6px 11px);
   transform: scaleX(var(--cut, 1));
   transform-origin: var(--seam-side, right);
 }
@@ -449,7 +449,7 @@
   font-weight: 750;
 }
 .yf-v4 .receipt .share a {
-  background: #087568;
+  background: var(--pw-lagoon-600);
   color: white;
 }
 .yf-v4 .receipt .share a .yf-glyph {
@@ -531,8 +531,8 @@
 }
 .yf-v4 .yf-end,
 .yf-v4.night .yf-end {
-  background: #0a302f;
-  color: #fffaf0;
+  background: var(--pw-lagoon-100);
+  color: var(--pw-sea-900);
   border: none;
   margin: 0;
   padding: 0;
@@ -605,7 +605,7 @@
 .yf-v4 .yf-backdrop:after {
   content: '';
   z-index: -1;
-  background: linear-gradient(#0c1d30a6, #351c3226 35%, transparent 59%, #0a302f80 80%, #0a302f 100%);
+  background: linear-gradient(color-mix(in srgb,var(--pw-ink) 65%,transparent), color-mix(in srgb,var(--pw-ink) 15%,transparent) 35%, transparent 59%, color-mix(in srgb,var(--pw-sea-900) 50%,transparent) 80%, var(--pw-sea-900) 100%);
 }
 .yf-v4.night .postcard-art {
   filter: brightness(0.7) saturate(0.87);
@@ -617,12 +617,12 @@
   text-align: center;
   translate: 0 calc(42px * var(--unseen, 0));
   pointer-events: none;
-  filter: drop-shadow(0 3px 14px #34203047);
+  filter: drop-shadow(0 3px 14px color-mix(in srgb,var(--pw-ink) 28%,transparent));
 }
 .yf-v4 .travel-title > span {
   font: 720 min(15.4vw, 24svh)/1 'Sora';
   letter-spacing: -0.085em;
-  color: #fffbed;
+  color: var(--pw-paper);
 }
 .yf-v4 .travel-title em,
 .yf-v4.night .travel-title em {
@@ -638,7 +638,7 @@
   left: 50%;
   translate: -50% 0;
   overflow: visible;
-  filter: drop-shadow(1px 2px 2px #1a201d33);
+  filter: drop-shadow(1px 2px 2px color-mix(in srgb,var(--pw-ink) 20%,transparent));
 }
 .yf-v4 .yf-gallery,
 .yf-v4 .yf-credits,
@@ -662,7 +662,7 @@
   gap: 7px;
 }
 .yf-v4 .yf-gallery strong .yf-glyph {
-  color: #ffc775;
+  color: var(--pw-marigold-500);
   width: 1em;
   height: 1em;
 }
@@ -674,22 +674,22 @@
   margin-bottom: 9px;
 }
 .yf-v4 .yf-directions button {
-  background: #142f2b63;
+  background: color-mix(in srgb,var(--pw-sea-900) 39%,transparent);
   backdrop-filter: blur(10px);
   border-radius: 50%;
   width: 58px;
   height: 58px;
   display: grid;
   place-items: center;
-  border: 1px solid #fff9;
+  border: 1px solid color-mix(in srgb,var(--pw-raised) 60%,transparent);
   color: white;
 }
 .yf-v4 .yf-directions button:first-child {
   transform: rotate(180deg);
 }
 .yf-v4 .yf-directions button:hover {
-  background: #fff9eb;
-  color: #153936;
+  background: var(--pw-marigold-50);
+  color: var(--pw-sea-900);
 }
 .yf-v4 .yf-directions svg {
   width: 25px;
@@ -698,17 +698,17 @@
 .yf-v4 .yf-credits {
   flex-wrap: wrap;
   padding: 21px 0 max(35px, env(safe-area-inset-bottom));
-  border-top: 1px solid #fff4;
+  border-top: 1px solid color-mix(in srgb,var(--pw-raised) 27%,transparent);
   font-size: 14px;
 }
 .yf-v4 .yf-credits p {
   flex-basis: 100%;
-  color: #b8cec7;
+  color: var(--pw-route);
   font-size: 13px;
   margin: 0;
 }
 .yf-v4 .yf-end a:hover {
-  color: #fbc471;
+  color: var(--pw-marigold-500);
 }
 .yf-v4 .go-home {
   min-height: 44px;
@@ -834,11 +834,11 @@
 }
 /* Continue the postcard into the shared footer only while this route is mounted. */
 main:has(.yf-story) + .footer {
-  --text: #fffaf0;
-  --text-3: #c6dfd7;
-  --line: #ffffff40;
+  --text: var(--pw-paper);
+  --text-3: var(--pw-sunken);
+  --line: color-mix(in srgb,var(--pw-raised) 25%,transparent);
   margin-top: 0;
-  background: #0a302f;
+  background: var(--pw-sea-900);
   color: var(--text-3);
 }
 main:has(.yf-story) + .footer a {

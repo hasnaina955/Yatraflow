@@ -249,7 +249,7 @@ export function Destinations({ play, calculate, choose }: Props) {
     <section className="destinations reveal" aria-labelledby="destitle">
       <div className="shell">
         <div className="sectiontext">
-          <span className="smallhead">Five road trips across India</span>
+          <span className="smallhead">Five trips to plan together</span>
           <h2 id="destitle">
             <Headline>Where to next?</Headline>
           </h2>

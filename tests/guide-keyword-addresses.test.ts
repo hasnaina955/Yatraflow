@@ -40,6 +40,7 @@ const OLD_ADDRESSES: Record<string, string> = {
   pub_kerala2026: 'kerala-hills-backwaters-pub_kerala2026',
   pub_kashmir2026: 'kashmir-valley-in-six-pub_kashmir2026',
   pub_coorg2026: 'coorg-loop-from-bangalore-pub_coorg2026',
+  pub_ajmer2026: 'ajmer-sharif-ziyarat-in-2-days-pub_ajmer2026',
 }
 
 const entries = Object.entries(GUIDE_KEYWORD_ADDRESSES)

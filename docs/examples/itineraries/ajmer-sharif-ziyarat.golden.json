@@ -1,0 +1,240 @@
+{
+  "formatVersion": 3,
+  "trip": {
+    "name": "Ajmer Sharif ziyarat in 2 days",
+    "startLocation": "Ajmer",
+    "startLocationCoords": {
+      "lat": 26.4499,
+      "lng": 74.6399
+    },
+    "destinations": [
+      "Sarwar",
+      "Ajmer"
+    ],
+    "destinationCoords": [
+      {
+        "lat": 26.07,
+        "lng": 75.0
+      },
+      {
+        "lat": 26.4499,
+        "lng": 74.6399
+      }
+    ],
+    "startDate": "2027-01-09",
+    "endDate": "2027-01-10",
+    "travellers": 2,
+    "transportMode": "taxi",
+    "roundTrip": false,
+    "stayStyle": "budget",
+    "budgetPerPersonInr": 1800,
+    "travelStyle": "spiritual",
+    "coverEmoji": "🕌",
+    "visibility": "public",
+    "days": [
+      {
+        "id": "d1",
+        "index": 0,
+        "title": "Ajmer on foot: Dargah Sharif after Fajr, Taragarh, then Ana Sagar at dusk",
+        "startTime": "06:30",
+        "stops": [
+          {
+            "id": "d1-dargah",
+            "title": "Dargah Sharif of Khwaja Garib Nawaz",
+            "category": "sightseeing",
+            "locationName": "Dargah Sharif, Ajmer",
+            "lat": 26.45613,
+            "lng": 74.62817,
+            "visitMinutes": 120,
+            "openTime": "05:00",
+            "closeTime": "21:00",
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 1,
+            "sourceUrl": "https://www.incredibleindia.gov.in/en/rajasthan/ajmer/ajmer-sharif",
+            "notes": "Gates are open 5 AM to 9 PM in winter (Incredible India and the shrine timetable); Urs hours may run later. Cover your head, remove your shoes and carry little: there are security checks at the gates. During the Urs, the roads around the Dargah are no-vehicle zones, with barriers from Delhi Gate to Nizam Gate and entry in stages, so park near GCA or Dayanand College and walk in (Patrika, 8 Dec 2026)."
+          },
+          {
+            "id": "d1-jhonpra",
+            "title": "Adhai Din Ka Jhonpra",
+            "category": "sightseeing",
+            "locationName": "Adhai Din Ka Jhonpra, Ajmer",
+            "lat": 26.455071,
+            "lng": 74.6252024,
+            "visitMinutes": 30,
+            "openTime": "06:00",
+            "closeTime": "19:00",
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 2,
+            "sourceUrl": "https://www.incredibleindia.gov.in/en/rajasthan/ajmer/adhai-din-ka-jhonpra",
+            "notes": "Next to the Dargah by a narrow lane, so walk over. Open 6 AM to 7 PM (Incredible India)."
+          },
+          {
+            "id": "d1-taragarh",
+            "title": "Taragarh and Miran Saheb ki Dargah",
+            "category": "sightseeing",
+            "locationName": "Taragarh Fort, Ajmer",
+            "lat": 26.442154,
+            "lng": 74.618288,
+            "visitMinutes": 90,
+            "openTime": "09:00",
+            "closeTime": "18:30",
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 3,
+            "sourceUrl": "https://www.incredibleindia.gov.in/en/rajasthan/ajmer/taragarh-fort",
+            "notes": "On Taragarh hill above the Dargah; Miran Saheb ki Dargah is inside the fort. Fort hours are 9 AM to 6:30 PM (Incredible India). Take a taxi up: the road distance and whether shared jeeps run are not checked, so ask in town."
+          },
+          {
+            "id": "d1-lunch",
+            "title": "Lunch and a midday rest in town",
+            "category": "food",
+            "locationName": "Ajmer city",
+            "lat": 26.4499,
+            "lng": 74.6399,
+            "visitMinutes": 120,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 4,
+            "notes": "Rest through the middle of the day. About an hour after Zohr there is a Khidmat at the Dargah: the main doors close and entry is by the southern door (shrine timetable on khawajagharibnawaz.com, not an official site)."
+          },
+          {
+            "id": "d1-anasagar",
+            "title": "Chilla Sharif, then Ana Sagar at Daulat Bagh",
+            "category": "nature",
+            "locationName": "Daulat Bagh, Ana Sagar, Ajmer",
+            "lat": 26.46951,
+            "lng": 74.6322,
+            "visitMinutes": 90,
+            "openTime": "08:00",
+            "closeTime": "20:00",
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 5,
+            "weatherSensitive": true,
+            "sourceUrl": "https://www.incredibleindia.gov.in/en/rajasthan/ajmer/anasagar-lake",
+            "notes": "The Chilla is a small cave on the hillside over Ana Sagar (Dargah-side sources); its visiting hours are not checked. Daulat Bagh, the garden on the lake shore, is open 8 AM to 8 PM (Incredible India)."
+          },
+          {
+            "id": "d1-stay",
+            "title": "Night in Ajmer",
+            "category": "hotel",
+            "locationName": "Ajmer city",
+            "lat": 26.4499,
+            "lng": 74.6399,
+            "visitMinutes": 30,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 6,
+            "notes": "Stay in town so the Dargah and Taragarh are a short ride away. Book early in Urs week, when the town fills."
+          }
+        ]
+      },
+      {
+        "id": "d2",
+        "index": 1,
+        "title": "Sarwar Sharif and back to Ajmer",
+        "startTime": "08:00",
+        "stops": [
+          {
+            "id": "d2-sarwar",
+            "title": "Sarwar Sharif, Dargah of Khwaja Fakhruddin Chishti",
+            "category": "sightseeing",
+            "locationName": "Sarwar, Ajmer district",
+            "lat": 26.07,
+            "lng": 75.0,
+            "visitMinutes": 120,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 1,
+            "sourceUrl": "https://theislamicheritage.com/detail/Sarwar-Sharif-Dargah",
+            "notes": "About 60 km from Ajmer by road; Rome2Rio puts it at about 1 hour by car, and the plan allows more for traffic. The pin marks Sarwar town. Visiting hours are not checked, so confirm locally before you leave. The same rules apply: cover your head, remove your shoes and carry little."
+          },
+          {
+            "id": "d2-lunch",
+            "title": "Lunch in Sarwar",
+            "category": "food",
+            "locationName": "Sarwar, Ajmer district",
+            "lat": 26.07,
+            "lng": 75.0,
+            "visitMinutes": 60,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 2,
+            "notes": "Eat in town before the drive back."
+          },
+          {
+            "id": "d2-back",
+            "title": "Back in Ajmer",
+            "category": "hotel",
+            "locationName": "Ajmer city",
+            "lat": 26.4499,
+            "lng": 74.6399,
+            "visitMinutes": 30,
+            "entryFeeInrPerPerson": 0,
+            "transportCostInrTotal": 0,
+            "priority": "must-do",
+            "status": "confirmed",
+            "orderInDay": 3,
+            "notes": "Return the same way. Leave time for the Dargah again in the evening if you want a second visit."
+          }
+        ]
+      }
+    ],
+    "expenses": [],
+    "fixedCommitments": []
+  },
+  "publication": {
+    "id": "ajmer-sharif-ziyarat",
+    "title": "Ajmer Sharif ziyarat in 2 days",
+    "tagline": "Day 1 on foot in Ajmer: Dargah Sharif after Fajr, Adhai Din Ka Jhonpra, Taragarh, then Ana Sagar. Day 2 by road to Sarwar Sharif.",
+    "coverImageUrl": "https://www.yatraflow.in/art/rajasthan-v1.webp",
+    "routeSummary": [
+      "Ajmer",
+      "Dargah Sharif",
+      "Adhai Din Ka Jhonpra",
+      "Taragarh",
+      "Ana Sagar",
+      "Sarwar Sharif",
+      "Ajmer"
+    ],
+    "durationDays": 2,
+    "estimatedBudgetPerPersonInr": 1800,
+    "travelStyle": "spiritual",
+    "bestSeason": "October to March. Winter nights are cold: 9 to 13 °C and days 23 to 26 °C in mid-December 2026 (IMD forecast, 12 Dec 2026).",
+    "travelTips": [
+      "During the Urs, park near GCA or Dayanand College and walk: the roads around the Dargah are no-vehicle zones, with barriers from Delhi Gate to Nizam Gate and entry in stages (Patrika, 8 Dec 2026).",
+      "Cover your head, remove your shoes and carry little. There are security checks at the Dargah gates.",
+      "About an hour after Zohr there is a Khidmat: the main doors close and entry is by the southern door (shrine timetable on khawajagharibnawaz.com, not an official site).",
+      "Go to the Dargah early. Gates open at 5 AM in winter, before the crowds build (Incredible India).",
+      "Pack a warm layer for the evening at Ana Sagar and for the early start."
+    ],
+    "warningsAndAssumptions": [
+      "Urs 2026 dates from Dargah-side and local sources: Chhathi Sharif on 16 Dec and Bada Qul on 19 Dec. No official Dargah Committee notice was found, so confirm locally.",
+      "Gate hours can change during the Urs. All hours here were checked in December 2026 on Incredible India and the shrine timetable.",
+      "Not checked: Chilla Sharif hours, Sarwar Sharif hours, the Taragarh road distance and whether shared jeeps run, and Urs-week gate hours.",
+      "The cost is an app estimate for one budget room and local taxis, not a quote. Meals are not included. Entry is free at every stop in this plan."
+    ],
+    "freeDayIndexes": [
+      0,
+      1
+    ]
+  }
+}

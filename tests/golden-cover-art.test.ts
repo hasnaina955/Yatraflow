@@ -153,6 +153,7 @@ const files = readdirSync(DIR).filter(file => file.endsWith('.golden.json')).sor
  * table is the pin that keeps it right.
  */
 const EXPECTED: Record<string, readonly string[]> = {
+  'ajmer-sharif-ziyarat.golden.json': ['rajasthan-v1'],
   'andaman-islands-hopper.golden.json': ['andaman-and-nicobar-islands-v1'],
   'coorg-loop-from-bangalore.golden.json': ['karnataka-v1'],
   'goa-north-to-south.golden.json': ['dest-goa-v2'],

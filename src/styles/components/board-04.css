@@ -120,12 +120,22 @@
   .board-row.is-carried .board-stop { transform: none; }
 }
 
-/* Coarse pointers: extend the hit area of the two compact Board controls
+@media (max-width: 720px) {
+  .board-stop .stop-title { font-size: 14px; }
+  .board-stop-meta { font-size: 12px; }
+}
+
+/* Coarse pointers: extend the hit area of the compact Board controls
    without a visual change. Fit route grows 6px on each side (7px of panel
    text sits above it). The stop title grows only up and down, so it stays
    clear of the move and status buttons at its right. */
 @media (pointer: coarse) {
-  .board-actions-toggle { display: inline-flex; align-items: center; justify-content: center; flex: none; border: 0; background: transparent; color: var(--text-2); min-width: 32px; min-height: 32px; }
+  .board-actions-toggle {
+    display: inline-flex; align-items: center; justify-content: center; flex: none;
+    border: 0; background: transparent; color: var(--text-2);
+    /* Use the row padding to keep the icon and stop name in place. */
+    min-width: 44px; min-height: 44px; margin: calc(-1 * var(--space-3));
+  }
   .board-stop.stop-card { flex-wrap: wrap; }
   .board-stop .board-stop-actions { display: none; position: static; flex: 0 0 100%; flex-wrap: wrap; justify-content: center; gap: 4px; margin: 0; transform: none; }
   .board-stop.actions-open .board-stop-actions { display: flex; }

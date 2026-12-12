@@ -760,6 +760,8 @@
    desktop element. The selectors carry the container flag and doubled class
    names so they outrank every folded-header rule above without `!important`. */
 .yf-workspace[data-canvas='true'] .yf-page.yf-page[data-compact='true'] .yf-trip-head {
+  /* The folded bar shows solid teal in place of the photo. */
+  --pw-cover-ink: var(--pw-on-sea);
   /* Row 1 (44px) plus the pill band (pill, its bottom offset and a 6px gap). */
   height: calc(var(--space-4) + 44px + var(--space-3) + var(--yf-pill-h) + var(--space-7a));
   min-height: 0;

@@ -885,16 +885,12 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
     ? [
         `Based in ${journey.startTitle}`,
         ...(visitCount > 0 ? [`${visitCount} visit${visitCount !== 1 ? 's' : ''}`] : []),
-        `${formatHM(journey.startTime, timeFormat)} → ${formatHM(sim.endsAt, timeFormat)}`,
       ]
     : [
         ...(visitCount > 0 ? [`${visitCount} stop${visitCount !== 1 ? 's' : ''}`] : []),
         // #671: the distance stat still names whose number it is.
         distanceStatLabel(journey, roadState),
         `${hasAirLeg ? 'travel' : 'drive'} ${minutesToHM(journey.driveMinutes)}`,
-        // The mockup writes the window as a bare clock pair; "start"/"ends ~"
-        // were words the two times already carry.
-        `${formatHM(journey.startTime, timeFormat)} → ${formatHM(sim.endsAt, timeFormat)}`,
       ]
 
   // PW-07: the day's own date, derived from the trip start. Manual weekday and
@@ -1065,6 +1061,10 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
                 {seg}
               </React.Fragment>
             ))}
+            <span className="day-stat-window">
+              <span className="stat-sep" aria-hidden="true">·</span>
+              {formatHM(journey.startTime, timeFormat)} → {formatHM(sim.endsAt, timeFormat)}
+            </span>
           </div>
           {/* The day-progress bar is gone. It drew one unlabeled fill against
               the day's window, and the five-segment time budget inside the

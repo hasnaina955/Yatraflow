@@ -95,6 +95,34 @@
   .tl-day-section .day-header:has(.day-rename-btn) .day-warn-pill { margin-inline-end: 88px; }
   .tl-day-section > .day-cover:not(.is-folded) + .day-header .day-badge-date { width: var(--space-14); }
 
+  /* Let the date and thumbnail share the height of the title and stats. */
+  .tl-day-section.day-closed > .day-header { grid-template-rows: auto 1fr; }
+  .tl-day-section.day-closed .day-badge-lead { grid-row: 1 / 3; }
+  .tl-day-section.day-closed .day-header > .day-collapse { margin-inline: 0; }
+  .tl-day-section.day-closed .day-title-row h3 {
+    align-self: center;
+    margin-inline-start: 0;
+  }
+  .tl-day-section.day-closed .day-header .small.muted.num {
+    grid-column: 2;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  .tl-day-section.day-closed .day-header .tl-save-heart {
+    grid-row: 2;
+    align-self: center;
+  }
+  .tl-day-section.day-closed .day-header .day-warn-pill {
+    grid-row: auto;
+    margin-inline-end: 0;
+    overflow-wrap: anywhere;
+  }
+  @media (max-width: 480px) {
+    .tl-day-section.day-closed .day-badge-lead { flex-direction: column-reverse; }
+    .tl-day-section.day-closed .day-stat-window { display: block; }
+    .tl-day-section.day-closed .day-stat-window .stat-sep { display: none; }
+  }
+
   .tl-day-section :is(.tl-row, .tl-legrow, .tl-end) {
     grid-template-columns: 68px minmax(0, 1fr);
     gap: var(--space-2);

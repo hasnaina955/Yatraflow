@@ -13,8 +13,9 @@ import { CREATE_PATH, signupThenCreatePath } from '../lib/routes'
 import { useReveal } from '../hooks/useReveal'
 import { useDb, currentUser } from '../store/store'
 
-// Preserve the full static home page for crawlers. Only web clients load the interactive preview.
-const TravelLanding = import.meta.env.VITE_YATRAFLOW_LANDING_V4 === 'true' && !isNative && !import.meta.env.SSR
+// Web visitors get the illustrated home page. The prerender keeps the full static page for crawlers,
+// and the installed app keeps the classic page.
+const TravelLanding = !isNative && !import.meta.env.SSR
   ? lazy(() => import('../landingV4/TravelLanding'))
   : null
 

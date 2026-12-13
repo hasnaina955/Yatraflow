@@ -489,3 +489,10 @@
   font: 700 13px/1.2 var(--font-body); box-shadow: var(--shadow-sm);
 }
 body:has(.tl-drag-position[data-incoming=true]) .tl-drag-position[data-incoming=false] { display: none; }
+
+.tl-day-section .tl-board-return {
+  min-height: 44px;
+  margin-top: var(--space-4);
+  gap: var(--space-3);
+  white-space: normal;
+}

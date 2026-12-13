@@ -154,7 +154,7 @@ function DayNavigation({ previous, next, dayIndex, firstStop, onDay, onStop }: {
 
 // ================= Timeline =================
 
-export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorrections, roadStatus, suggestionCache, journeyDays, onOpenBoard, onOpenMap, focusDay, focusStopId, focusBlock, onFocusConsumed, projectedWriter, identityGeneration, ownerTripId, projectedController, projectedAvailability }: {
+export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorrections, roadStatus, suggestionCache, journeyDays, onOpenBoard, boardReturnStopId, onOpenMap, focusDay, focusStopId, focusBlock, onFocusConsumed, projectedWriter, identityGeneration, ownerTripId, projectedController, projectedAvailability }: {
   trip: Trip
   editable: boolean
   /** `onKept` runs only when the user keeps the staged change — the hook the
@@ -172,6 +172,7 @@ export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorre
   journeyDays: WorkspaceJourneyDays
   /** M5: the doc's §6.3 "Open in Board" bridge — Board now exists. */
   onOpenBoard?: () => void
+  boardReturnStopId?: string
   /** Phone stop sheet: focus one stop on the map through the workspace target. */
   onOpenMap?: (target: MapTarget) => void
   /** Phase 3 (the living plan): the map's halt label handed us a day to open.
@@ -1107,6 +1108,8 @@ export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorre
             onStatus={handleStatus}
             onStatusPreview={handleStatusWithPreview}
             onShowOnMap={handleShowOnMap}
+            boardReturnStopId={boardReturnStopId}
+            onBackToBoard={boardReturnStopId && day.stops.some(s => s.id === boardReturnStopId) ? onOpenBoard : undefined}
             dayNumbers={tripDayNumbers}
             savedIds={savedIds}
             onToggleSaved={toggleSaved}

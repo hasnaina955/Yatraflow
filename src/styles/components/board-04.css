@@ -120,25 +120,22 @@
   .board-row.is-carried .board-stop { transform: none; }
 }
 
-@media (max-width: 720px) {
-  .board-col .board-stop-title-btn { display: flex; align-items: center; min-height: 24px; }
+/* The same explicit disclosure serves a mouse, touch and the keyboard.
+   Keep the name visible while the traveller chooses an action. */
+.board-col .board-stop-title-btn { display: flex; align-items: center; min-height: 24px; }
+.board-actions-toggle {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  border: 0; background: transparent; color: var(--text-2); cursor: pointer;
+  min-width: 44px; min-height: 44px; margin: calc(-1 * var(--space-3));
+  border-radius: var(--radius-sm);
+  transition: background var(--motion-fast) var(--ease-paper);
 }
-
-/* Coarse pointers: extend the hit area of the compact Board controls
-   without a visual change. Fit route grows 6px on each side (7px of panel
-   text sits above it). The stop title grows only up and down, so it stays
-   clear of the move and status buttons at its right. */
+.board-actions-toggle:hover, .board-actions-toggle[aria-expanded='true'] { color: var(--ink-teal); background: var(--teal-soft); }
+.board-stop.stop-card { flex-wrap: wrap; }
+.board-stop .board-stop-actions { display: none; flex: 0 0 100%; padding: var(--space-2); border-radius: var(--radius-sm); }
+.board-stop.actions-open { border-color: var(--ink-teal); scroll-margin-block: var(--space-4) calc(var(--bottom-ui-offset, 0px) + var(--space-5)); }
+.board-stop :is(.board-actions-toggle, .board-time-link, .move-btn):focus-visible { outline: 2px solid var(--ink-teal); outline-offset: -2px; }
 @media (pointer: coarse), (max-width: 720px) {
-  .board-actions-toggle {
-    display: inline-flex; align-items: center; justify-content: center; flex: none;
-    border: 0; background: transparent; color: var(--text-2);
-    /* Use the row padding to keep the icon and stop name in place. */
-    min-width: 44px; min-height: 44px; margin: calc(-1 * var(--space-3));
-  }
-  .board-stop.stop-card { flex-wrap: wrap; }
-  .board-stop .board-stop-actions { display: none; position: static; flex: 0 0 100%; flex-wrap: wrap; justify-content: center; gap: 4px; margin: 0; transform: none; }
-  .board-stop.actions-open .board-stop-actions { display: flex; }
-  .board-stop-actions .move-btn { width: 40px; height: 40px; }
   .board-fit, .board-stop-title-btn { position: relative; }
   .board-fit::after, .board-stop-title-btn::after {
     content: ''; position: absolute; inset: -6px; border-radius: inherit;
@@ -257,60 +254,78 @@
     border-radius: var(--radius);
   }
   .board-col .board-col-zone--add b { font-size: 14px; font-weight: 700; }
-  .board-time-link {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 44px;
-    min-height: 44px;
-    gap: var(--space-3);
-    color: var(--teal-deep);
-    background: var(--teal-soft);
-    border: 0;
-    border-radius: var(--radius-sm);
-    font: 700 13px var(--font-body);
-    cursor: pointer;
-  }
-  .board-stop-actions .board-time-link { flex: 1 0 100%; }
 }
+.board-time-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  gap: var(--space-3);
+  color: var(--teal-deep);
+  background: var(--teal-soft);
+  border: 0;
+  border-radius: var(--radius-sm);
+  font: 700 13px var(--font-body);
+  cursor: pointer;
+}
+
 @media (max-width: 720px) and (prefers-reduced-motion: no-preference) {
   .board-day-art { transition: transform var(--motion-slow) var(--ease-paper); }
   .board-pulse-toggle > svg { transition: transform var(--motion-med) var(--ease-paper); }
   .board-health { transition: grid-template-rows var(--motion-slow) var(--ease-paper); }
-  .board-stop.actions-open .board-stop-actions { animation: panelIn var(--motion-med) var(--ease-paper); }
   .board-stop .board-stop-icon { transition: transform var(--motion-med) var(--ease-paper); }
   .board-stop:active .board-stop-icon { transform: scale(.9); }
 }
 
-@media (max-width: 720px) {
-  .board-col .board-stop-actions .move-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    height: auto;
-    min-height: 52px;
-    flex-direction: column;
-    gap: var(--space-2);
-    color: var(--text-2);
-    font: 600 12px var(--font-body);
-  }
-  .board-col .board-stop-actions .move-btn--danger { color: var(--ink-coral); }
-  .board-stop-actions .move-btn svg { width: 16px; height: 16px; }
-  .board-col button.board-col-zone--add { display: flex; justify-content: center; align-items: center; }
-  .board-col .board-stop .board-stop-actions { flex-wrap: wrap; }
-  .board-stop.actions-open .board-stop-actions {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(44px, 1fr));
-    align-items: center;
-    justify-items: center;
-    gap: var(--space-2);
-    box-shadow: none;
-    background: var(--bg-soft);
-  }
-  .board-stop-actions .move-btns { display: contents; }
-  .board-stop-actions .board-time-link { grid-column: 1 / -1; width: 100%; }
+@media (prefers-reduced-motion: no-preference) {
+  .board-stop.actions-open .board-stop-actions { animation: panelIn var(--motion-med) var(--ease-paper); }
 }
+@media (min-width: 721px) {
+  .board-cols .board-col { flex-basis: clamp(252px, 22vw, 288px); }
+  .board-col .board-col-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-2) var(--space-4);
+    padding: var(--space-5);
+  }
+  .board-col-day, .board-col-subtitle, .board-col-load { grid-column: 1; }
+  .board-col-subtitle { font: 700 16px/1.3 var(--font-display); }
+  .board-col-load { color: var(--text-2); font-size: 12px; }
+  .board-day-art { grid-area: 1 / 2 / 4; width: 64px; height: 50px; overflow: hidden; border-radius: var(--radius-sm); }
+  .board-day-art .board-art-image { width: 100%; height: 100%; object-fit: cover; }
+  .board-col-header:has(.board-warning-toggle) .board-day-art { align-self: end; height: 36px; }
+  .board-col .board-stop .stop-title { font-size: 14px; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
+  .board-col .board-stop-meta { color: var(--text-2); font-size: 12px; }
+  .board-col .board-stop-icon { color: var(--kind-c, var(--ink-teal)); background: color-mix(in srgb, currentColor 12%, var(--card)); }
+}
+@media (max-width: 720px) {
+  .board-col button.board-col-zone--add { display: flex; justify-content: center; align-items: center; }
+}
+.board-col .board-stop-actions .move-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: auto;
+  min-height: 52px;
+  flex-direction: column;
+  gap: var(--space-2);
+  color: var(--text-2);
+  font: 600 12px var(--font-body);
+}
+.board-col .board-stop-actions .move-btn--danger { color: var(--ink-coral); }
+.board-stop-actions .move-btn svg { width: 16px; height: 16px; }
+.board-stop.actions-open .board-stop-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(44px, 1fr));
+  align-items: center;
+  justify-items: center;
+  gap: var(--space-2);
+  box-shadow: none;
+  background: var(--bg-soft);
+}
+.board-stop-actions .move-btns { display: contents; }
+.board-stop-actions .board-time-link { grid-column: 1 / -1; width: 100%; }
 @media (max-width: 720px) and (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: view(inline)) {
     .board-cols .board-col { view-timeline-name: --day-swipe; view-timeline-axis: inline; }

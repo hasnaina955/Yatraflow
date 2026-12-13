@@ -13,7 +13,7 @@ import { Heart } from 'lucide-react'
 import { savedDayId, savedStopId, loadFlag, saveFlag } from '../../../lib/uiPrefs'
 import { confirmedVisitMinutes } from '../../../lib/hoursContext'
 import {
-  ArrowRight, Armchair, GripVertical, BedDouble, Car, ChevronDown, ChevronUp, CircleCheck, CircleHelp, Clock, CloudRain, CloudSun,
+  ArrowLeft, ArrowRight, Armchair, GripVertical, BedDouble, Car, ChevronDown, ChevronUp, CircleCheck, CircleHelp, Clock, CloudRain, CloudSun,
   Copy, Droplets, ExternalLink, Flag, Fuel, Landmark, Lock, MapPin, Mountain,
   MoveHorizontal, MoreHorizontal, Moon, PenLine, Pencil, Pin, PlaneTakeoff, Plus, Route as RouteIcon, Trash2, TriangleAlert, Utensils,
 } from 'lucide-react'
@@ -468,7 +468,7 @@ function onStopMenuToggle(event: React.SyntheticEvent<HTMLDetailsElement>) {
 // (whose travel panel searches against the whole itinerary). A closed card
 // therefore cannot read the trip at all: `trip` is optional, so a `trip.x` on
 // the collapsed path is a compile error rather than a stale render.
-export const DaySection = React.memo(function DaySection({ day, trip, dayCover, navigation, facts, savedIds, onToggleSaved, editable, open, reviewMode, inView, onToggleOpen, onInsertHere, onAdd, onEdit, onDelete, onMoveWithinDay, onReorderDay, onMoveBetweenDays, onMoveStopIn, onRenameDay, onSetCover, onCopyDay, onAddQuickStop, onSetDayStart, onSuggestDayStart, onAddPlannedHalts, onLinkCommitment, warnings, onStatus, onStatusPreview, onShowOnMap, dayNumbers, legCorrections, roadStatus, suggestionCache, dayTotals, journeyDay, journeyStatus, onAddProjectedRow, projectedAddBusy, previewOpen, projectedAddError, onRetryProjectedRow, projectedRetryAvailable, projectedTerminal, projectedUnresolved, projectedRetryBlockedReason, projectedAvailability }: {
+export const DaySection = React.memo(function DaySection({ day, trip, dayCover, navigation, facts, savedIds, onToggleSaved, editable, open, reviewMode, inView, onToggleOpen, onInsertHere, onAdd, onEdit, onDelete, onMoveWithinDay, onReorderDay, onMoveBetweenDays, onMoveStopIn, onRenameDay, onSetCover, onCopyDay, onAddQuickStop, onSetDayStart, onSuggestDayStart, onAddPlannedHalts, onLinkCommitment, warnings, onStatus, onStatusPreview, onShowOnMap, boardReturnStopId, onBackToBoard, dayNumbers, legCorrections, roadStatus, suggestionCache, dayTotals, journeyDay, journeyStatus, onAddProjectedRow, projectedAddBusy, previewOpen, projectedAddError, onRetryProjectedRow, projectedRetryAvailable, projectedTerminal, projectedUnresolved, projectedRetryBlockedReason, projectedAvailability }: {
   day: Trip['days'][number]
   /** MR8: this trip's saved ids, and the one toggle every heart on the page uses. */
   savedIds: string[]
@@ -532,6 +532,8 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
   onStatusPreview?: (stop: ItineraryStop, status: ItineraryStop['status']) => void
   /** Phone sheet: focus this stop on the map through the workspace map target. */
   onShowOnMap?: (stopId: string) => void
+  boardReturnStopId?: string
+  onBackToBoard?: () => void
   /** All day numbers on this trip, for real "Move to another day" hints. */
   dayNumbers?: number[]
   /** S3: the shared day model. Optional until S4 declares the panel props. */
@@ -1243,6 +1245,11 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
           // #555: this row's own schedule facts, keyed by stop id — never by
           // the rendered index (rejected rows shift positional reads).
           const row = simRows.get(s.id)
+          const backToBoard = onBackToBoard && boardReturnStopId === s.id && (
+            <button type="button" className="btn btn-sm btn-outline tl-board-return" onClick={onBackToBoard}>
+              <ArrowLeft size={15} aria-hidden />Back to Board
+            </button>
+          )
           const isAnchor = s.auto === true
           if (isAnchor) {
             const cleanName = (s.locationName || s.title).replace(/ \((start|end)\)$/, '')
@@ -1260,6 +1267,7 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
                   </div>
                   <div className="tl-node-body">
                     <span>Based in {cleanName}</span>
+                    {backToBoard}
                   </div>
                 </div>
               )
@@ -1276,6 +1284,7 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
                   <span>
                     {i === 0 ? `Start: ${cleanName}` : isFinal ? `Destination: ${cleanName}` : cleanName}
                   </span>
+                  {backToBoard}
                   {isFinal && <span className="small muted tl-arrive-gap">Arrives ~{row?.arrive ? formatHM(row.arrive, timeFormat) : '--:--'}</span>}
                 </div>
               </div>
@@ -1384,6 +1393,7 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
                     {hours && <div className="stop-meta">Open {hours}</div>}
                   </>
                 )}
+                {backToBoard}
                 {earlyArrivalPlacement(i, firstLegVisible, i > 0 && ordered[i - 1].auto === true) === 'stop' && renderEarlyArrival(s)}
                 {s.departTime && s.arrivalTime && (
                   <div className="stop-meta">Dep {formatHM(s.departTime, timeFormat)} · arr {formatHM(s.arrivalTime, timeFormat)}{s.legDistanceKm ? ` · ${s.legDistanceKm.toFixed(0)} km` : ''}</div>

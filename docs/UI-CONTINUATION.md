@@ -1,6 +1,6 @@
 # YatraFlow UI continuation
 
-*Local checkpoint on 13 December 2026. The remote draft still ends at `29f4a35f`. The local branch `codex/desktop-stop-actions` restores the kit at `98e313f3` and adds the map return. Use `git log -1 -- docs/UI-CONTINUATION.md` for the local revision. Check GitHub before resuming.*
+*Local checkpoint on 13 December 2026. The remote draft still ends at `29f4a35f`. The local branch `codex/desktop-stop-actions` restores the kit at `98e313f3` and adds the map return at `240575a3`. The latest local work connects Board and Timeline. Use `git log -1 -- docs/UI-CONTINUATION.md` for the local revision. Check GitHub before resuming.*
 
 ## Start the next session here
 
@@ -105,6 +105,15 @@ The trip creation equivalent is a traveler choosing a rental car. Carry the illu
 7. `TripWorkspace.openMap` records the source stop when launched from Timeline. A missing pin falls back to its day with a message. `backFromMap` resolves the previous stop for the same trip. Reuse these functions. Test with a valid pin, a missing pin and a stop removed while away.
 8. `afterDayLayout` waits for stable position and height. A manual wheel, touch or key cancels a pending jump. Keep the latest request in charge. Test rapid changes, late artwork and the last day when there is too little content to place the heading at the top.
 
+### Board stop actions · 13 December 2026
+
+- **Starting point.** On `240575a3`, hover covered Fort Aguada with six icons at 1024 and 1440 px. The 721 px touch view cut off the name. Only phones had Show in Timeline. At 390 px the last commands opened below the screen.
+- **Change.** See the day artwork and the full stop name. Use the three dots to open the actions below the name. Escape closes the actions and restores focus. Viewers can go straight to Timeline. Back to Board appears on the source stop and restores its column and control.
+- **Evidence.** Compared Day 2 before and after at 390, 721, 1024 and 1440 px. The two middle widths used dark mode and reduced motion. At 1440 px the controls grew from 22 × 24 to 77 × 52 px. At 390 px the last row cleared the lower edge. Each return focused the Fort Aguada button.
+- **Move a stop.** Up and a mouse drag put Fort Aguada before Candolim beach. Move day and a drag to Day 3 both put it before Colva beach. The cross-day drag twice blocked the first click on Remove change. The source card can disappear before the browser sends a click. A new press now clears the drag handler. One click restored the original order in all four cases.
+- **Checks.** The focused run passed 197 tests in 11 files. TypeScript and the Vite fixture build passed. Run `node dev/board-return-check.mjs` with the same settings as the map check below. The Day 4 check ran at 320, 721, 1100 and 1440 px. It opened the editor, closed it with Escape and returned from Timeline to Palolem beach. A fresh visit to Timeline cleared Back to Board.
+- **Limits.** The Chromium runs used the sample Goa trip with external requests blocked. Live map tiles, the signed-in shell, saved changes and physical devices still need checks.
+
 ### Map return · 13 December 2026
 
 - **Starting point.** Draft #1241 was open. The portable patch matched the checkpoint. The local branch now includes the patch. Do not apply it twice.
@@ -138,6 +147,8 @@ The order below is a recommendation. Finish a coherent journey and collect evide
 - Switch from Day 2 to 4 and back quickly. Scroll during the fold. Try empty days, deleted stops, a long title, stale routing, failed terrain and a late map load. Check narrow landscape and a keyboard-only return. Pass when there is one clear destination, no unexpected second jump and a predictable way back.
 
 ### 2. Desktop route and Board
+
+The stop menu and return journey are complete in the fixture. Next, check the route at 1100 px with a long stop name and a fixed check-in time. Check the cost panel at high zoom. Verify Undo after Keep in a disposable signed-in trip.
 
 Inspect the 721 px transition, a small laptop, 1100 px split layout, 1440 px and a large screen at zoom. Keep the day's plan near the fixed-time and cost context. Compare arrow and drag outcomes. Check a menu at the lower edge and a long place name beside several badges. Open Edit with the keyboard and return. Retain the useful information while reducing duplicate labels. On Board test horizontally scrolling days, first and last cards, moving across days, undo and focus restoration. Repeat on a phone with the bottom dock present.
 

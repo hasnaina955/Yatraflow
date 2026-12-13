@@ -190,7 +190,7 @@ describe('the workspace markup consumes the rules', () => {
 
   it('keeps one phone rail through Board and passes the stop to Timeline', () => {
     expect(ws).toContain("foldWorkspaceHeader(tab) && (!phoneWidth || tab === 'map')")
-    expect(ws).toContain('boardReturn.current = { tripId, stopId }')
+    expect(ws).toContain('setBoardReturn({ tripId, stopId })')
     const board = codeOf('../src/components/BoardView.tsx')
     expect(board).toContain('onClick={() => onOpenTimeline(s.id)}')
     const trip = tripFixture()

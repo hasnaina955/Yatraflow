@@ -515,6 +515,21 @@ function springBack(cur: Active, carriedRect: { left: number; top: number }) {
   }
 }
 
+// A cross-list drop can unmount the pressed row before the browser emits
+// click. In that case the next pointer press must still work on its first try.
+// A keyboard or assistive click (detail 0) never belongs to the drag.
+export function suppressDropClick(target: Window): void {
+  const guard = new AbortController()
+  const options = { capture: true, signal: guard.signal }
+  target.addEventListener('pointerdown', () => guard.abort(), options)
+  target.addEventListener('click', event => {
+    guard.abort()
+    if (event.detail === 0) return
+    event.preventDefault()
+    event.stopPropagation()
+  }, options)
+}
+
 function finish(drop: boolean) {
   const cur = active
   if (!cur) { clearPress(); return }
@@ -550,8 +565,7 @@ function finish(drop: boolean) {
     carryRect = null
     springBack(cur, r)
   }
-  // swallow the click that follows finger-lift so no button underneath fires
-  window.addEventListener('click', e => { e.preventDefault(); e.stopPropagation() }, { capture: true, once: true })
+  if (drop) suppressDropClick(window)
   cleanupBinding()
 }
 

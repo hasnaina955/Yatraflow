@@ -142,6 +142,8 @@ Fixture proof covers owner, public and hub views in both themes at 1280px and 39
 - [x] **Itinerary navigation.** Preview stops on the Overview day cards on phones. Open a stop in Timeline. Keep the selected day below the tabs and provide shortcuts to nearby days.
 - [x] **Timeline stops on phones.** Put arrival and departure above each stop. Show the travel mode between stops. Let people choose a visit duration when they insert a stop.
 - [x] **Stop actions and editing.** Keep all actions visible on small screens. Show the new position during a drag. Add duration buttons and mark the selected option.
+- [x] **First click after a drag.** Let the traveller remove a change with one click after a move across days.
+- [x] **Board stop actions.** Keep the stop name visible. Show labels for the actions. Open a stop in Timeline and return to its card on Board.
 - [x] **Map return from Timeline.** Highlight the stop on the map. Keep its menu closed until the traveller selects the pin. Return to the stop or its original day if the stop was removed.
 - [x] **Desktop stop controls.** Make the full menu row clickable. Support keyboard navigation and Escape. Open a stop on the map. Show its position during a drag.
 - [x] **Guided trip creation on phones.** Keep the trip ticket and progress visible. Offer illustrated first stops. Show the selected date range and trip length.

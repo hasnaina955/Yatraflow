@@ -5,8 +5,35 @@ import {
   HORIZONTAL_EDGE_ZONE_PX, HORIZONTAL_EDGE_SCROLL_SPEED,
   encodeDropKey, parseDropKey, longPressActivated, movedPx,
   edgeScrollDelta, horizontalEdgeScrollDelta, nextHorizontalSnapScroll,
-  isInteractiveTarget, warpFor, dropIndexForSlot, glideOffsetPx, insertionIndexFor,
+  isInteractiveTarget, suppressDropClick, warpFor, dropIndexForSlot, glideOffsetPx, insertionIndexFor,
 } from '../src/lib/touchDnd'
+
+describe('click after a drop', () => {
+  function drop() {
+    const target = new EventTarget()
+    suppressDropClick(target as Window)
+    return {
+      press: () => target.dispatchEvent(new Event('pointerdown')),
+      click: (detail: number) => target.dispatchEvent(new CustomEvent('click', { cancelable: true, detail })),
+    }
+  }
+
+  it('blocks only the trailing click from the release', () => {
+    const drag = drop()
+    expect(drag.click(1)).toBe(false)
+    expect(drag.click(1)).toBe(true)
+  })
+
+  it('lets the next press through when moving the row removed the click target', () => {
+    const drag = drop()
+    drag.press()
+    expect(drag.click(1)).toBe(true)
+  })
+
+  it('lets keyboard activation through without a new pointer press', () => {
+    expect(drop().click(0)).toBe(true)
+  })
+})
 
 describe('drop keys', () => {
   it('encode → parse round-trips instance and index', () => {

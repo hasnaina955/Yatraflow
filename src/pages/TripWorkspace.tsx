@@ -502,11 +502,13 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
   // tab of this trip (for example the Overview next step to the timeline)
   // keeps this workspace mounted. Follow the route's tab when it changes
   // (state adjusted during render, React's pattern for a prop change).
+  const [boardReturn, setBoardReturn] = useState<{ tripId: string; stopId: string } | null>(null)
   const [mapReturn, setMapReturn] = useState<MapReturn | null>(null)
   const [mapTarget, setMapTarget] = useState<MapTarget | null>(null)
   const [tabFromRoute, setTabFromRoute] = useState(initialTab)
   if (tabFromRoute !== initialTab) {
     setTabFromRoute(initialTab)
+    if (tab === 'board' && initialTab !== 'board') setBoardReturn(null)
     if (initialTab !== 'map') {
       setMapReturn(null)
       setMapTarget(null)
@@ -530,6 +532,7 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
       updates App's route without writing a history entry or tripping App's
       scroll-reset; browser Back still leaves the trip rather than cycling tabs. */
   function setTab(t: TabKey) {
+    if (tab === 'board' && t !== 'board') setBoardReturn(null)
     if (t !== 'map') {
       setMapReturn(null)
       setMapTarget(null)
@@ -850,12 +853,12 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
   }, [])
   // Browser Back still leaves the trip. A return through the Board tab
   // restores the stop that opened Timeline, including its horizontal column.
-  const boardReturn = useRef<{ tripId: string; stopId: string } | null>(null)
+  if (boardReturn && (boardReturn.tripId !== tripId || !['board', 'timeline', 'map'].includes(tab))) {
+    setBoardReturn(null)
+  }
   useLayoutEffect(() => {
-    const target = boardReturn.current
-    if (!target) return
-    if (target.tripId !== tripId || (tab !== 'timeline' && tab !== 'map')) boardReturn.current = null
-    if (tab !== 'board' || target.tripId !== tripId) return
+    const target = boardReturn
+    if (tab !== 'board' || target?.tripId !== tripId) return
     const row = document.querySelector<HTMLElement>(`.board-row[data-stop-id="${CSS.escape(target.stopId)}"]`)
     if (!row) return
     row.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
@@ -863,7 +866,7 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
     if (!document.activeElement?.matches('.yf-tabbar :focus-visible')) {
       row.querySelector<HTMLElement>('.board-actions-toggle, .board-time-link')?.focus({ preventScroll: true })
     }
-  }, [tab, tripId])
+  }, [tab, tripId, boardReturn])
   const headerExtraRef = useRef<HTMLDivElement | null>(null)
   const [headerExtraInert, setHeaderExtraInert] = useState(false)
   // Keep the same rail mounted across phone tabs so its glider and scroll
@@ -1204,13 +1207,13 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
       {tab === 'overview' && <OverviewTab trip={effective} editable={editable} onOpenDecisions={() => setTab('group')} onOpenTimeline={openTimeline} onOpenMap={openMap} onInvite={() => setTab('share')} health={health} totals={totals} road={road} legCorrections={legCorrections} corridorSegments={suggestionCache.cache.map?.segments} mapInputs={mapInputs} mapCache={suggestionCache.cache.map} />}
       {/* key: the timeline holds per-trip view state (open-day accordion) —
           remount it when the workspace switches trips (e.g. browser back/forward). */}
-      {tab === 'timeline' && <TimelineTab key={effective.id} trip={effective} editable={editable} applyChange={applyChange} previewOpen={!!pending} legCorrections={legCorrections} roadStatus={road.status} suggestionCache={suggestionCache} journeyDays={journeyDays} onOpenBoard={() => setTab('board')} onOpenMap={openMap} focusDay={timelineFocusDay} focusStopId={timelineFocusStop} focusBlock={timelineFocusBlock} onFocusConsumed={clearTimelineFocus} projectedWriter={projectedWriterHop} identityGeneration={identityGeneration} ownerTripId={tripId} projectedController={timelineWriterController} projectedAvailability={projectedAvailability} />}
+      {tab === 'timeline' && <TimelineTab key={effective.id} trip={effective} editable={editable} applyChange={applyChange} previewOpen={!!pending} legCorrections={legCorrections} roadStatus={road.status} suggestionCache={suggestionCache} journeyDays={journeyDays} onOpenBoard={() => setTab('board')} boardReturnStopId={boardReturn?.stopId} onOpenMap={openMap} focusDay={timelineFocusDay} focusStopId={timelineFocusStop} focusBlock={timelineFocusBlock} onFocusConsumed={clearTimelineFocus} projectedWriter={projectedWriterHop} identityGeneration={identityGeneration} ownerTripId={tripId} projectedController={timelineWriterController} projectedAvailability={projectedAvailability} />}
       {tab === 'board' && (
         <React.Suspense fallback={<StateBlock kind="loading" size="compact" title="Loading board" />}>
           <BoardView trip={effective} editable={editable} applyChange={applyChange} health={health} totals={totals} legCorrections={legCorrections} previewOpen={!!pending} road={road}
             onOpenOverview={() => setTab('overview')} onOpenTimeline={stopId => {
-              boardReturn.current = { tripId, stopId }
               openTimeline({ stopId })
+              setBoardReturn({ tripId, stopId })
             }}
             dayFocus={sharedDay} onDayFocusChange={(day) => setFocus(focusForDay(trip!.id, day === 'all' ? null : day))} />
         </React.Suspense>

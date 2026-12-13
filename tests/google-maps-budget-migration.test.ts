@@ -30,3 +30,27 @@ it('reserves Google quota atomically on the server in the Pacific billing month'
     await db.close()
   }
 }, 30_000)
+
+it('resets all users for 2026-12-13 UTC without touching other days', async () => {
+  const db = new PGlite()
+  try {
+    await db.exec('create role anon; create role authenticated; create role service_role;')
+    await db.exec(sql('20261118_provider_quota'))
+    await db.exec(sql('20261207_google_maps_free_tier'))
+    await db.exec(`
+      insert into public.google_maps_user_daily_usage (user_id, day, used) values
+        ('00000000-0000-4000-8000-000000000001', date '2026-12-13', 60),
+        ('00000000-0000-4000-8000-000000000002', date '2026-12-13', 12),
+        ('00000000-0000-4000-8000-000000000001', date '2026-12-12', 60);
+    `)
+    await db.exec(sql('20261213_reset_maps_daily_quota'))
+    const remaining = await db.query<{ user_id: string; day: string; used: number }>(
+      "select user_id::text, day::text, used from public.google_maps_user_daily_usage order by day, user_id",
+    )
+    expect(remaining.rows).toEqual([
+      { user_id: '00000000-0000-4000-8000-000000000001', day: '2026-12-12', used: 60 },
+    ])
+  } finally {
+    await db.close()
+  }
+}, 30_000)

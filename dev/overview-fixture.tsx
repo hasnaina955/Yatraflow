@@ -19,6 +19,8 @@ import { ExplorePage } from '../src/pages/Explore'
 import { OfflineBanner } from '../src/components/OfflineBanner'
 import { ToastZone } from '../src/components/ui'
 import { TripWorkspace } from '../src/pages/TripWorkspace'
+import { TripsListPage } from '../src/pages/TripsList'
+import { sampleTripList } from './my-trips-fixture'
 import { TripsHero } from '../src/components/trips/TripsHero'
 import { heroPostcards } from '../src/lib/tripsPage'
 import { installSettingsWriteFixture } from './settings-write-fixture'
@@ -416,6 +418,12 @@ if (SURFACE === 'explore') {
   db.sliceReads = { 'suggested itineraries': 'ok', profiles: 'ok', trips: 'ok' }
 }
 
+if (SURFACE === 'trips') {
+  db.trips = sampleTripList(trip, params.get('list') ?? 'many')
+  db.published = seedData.published
+  db.sliceReads = { ...db.sliceReads, 'suggested itineraries': 'ok', profiles: 'ok' }
+}
+
 document.documentElement.dataset.theme = THEME
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
@@ -426,6 +434,8 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         <CreateTripPage onNavigate={() => undefined} />
       ) : SURFACE === 'explore' ? (
         <ExplorePage onNavigate={() => undefined} />
+      ) : SURFACE === 'trips' ? (
+        <TripsListPage onNavigate={() => undefined} />
       ) : SURFACE === 'hero' ? (
         <TripsHero
           headline={{ lead: 'Next stop,', accent: 'Panaji.' }}

@@ -270,7 +270,7 @@ describe('Coming up toolbar row', () => {
   const page = () => src('../src/pages/TripsList.tsx')
 
   it('sorts Soonest first by default', () => {
-    expect(page()).toContain("useState<SortKey>('soonest')")
+    expect(page()).toContain("useState<SortKey>(returnTo?.sortKey ?? 'soonest')")
   })
 
   it('has no When filter, and nothing imports one', () => {

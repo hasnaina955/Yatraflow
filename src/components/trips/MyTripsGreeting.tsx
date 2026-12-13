@@ -4,9 +4,10 @@
 // the buttons in, so each button keeps its handler there. The h1 is the page
 // title.
 import type { ReactNode } from 'react'
+import { Search } from 'lucide-react'
 import { TripTools } from './TripTools'
 
-export function MyTripsGreeting({ dateLabel, title, counts, primary, secondary, phone }: {
+export function MyTripsGreeting({ dateLabel, title, counts, primary, secondary, phone, onFind }: {
   dateLabel: string
   title: string
   /** The counts line. Empty or null hides it, so a loading read never shows a row of zeros. */
@@ -14,6 +15,7 @@ export function MyTripsGreeting({ dateLabel, title, counts, primary, secondary, 
   /** The one main button. */
   primary: ReactNode
   phone?: boolean
+  onFind?: () => void
   /** Quiet buttons that sit beside it. */
   secondary: ReactNode
 }) {
@@ -26,6 +28,11 @@ export function MyTripsGreeting({ dateLabel, title, counts, primary, secondary, 
       </div>
       <div className="mt-greet-actions">
         {phone && primary}
+        {onFind && (
+          <button type="button" className="btn btn-secondary mt-greet-find" aria-label="Search trips" onClick={onFind}>
+            <Search size={18} aria-hidden /><span>Search</span>
+          </button>
+        )}
         {phone === undefined ? secondary : <TripTools phone={phone} label="More">{secondary}</TripTools>}
         {!phone && primary}
       </div>

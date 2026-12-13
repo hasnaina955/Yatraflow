@@ -1022,7 +1022,7 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
     return <div className="container page-enter"><StateBlock kind="failed" titleLevel="h1" title="Could not open this trip" actions={<button className="btn btn-outline btn-sm" onClick={() => setReadResult(null)}>Try again</button>} /></div>
   }
   if (!trip && readState === 'unavailable') {
-    return <div className="container page-enter"><StateBlock kind="empty" titleLevel="h1" art={<Mascot pose="lost" size={140} />} title="Trip not found" body="This trip may be deleted or private, or the link may be wrong." actions={<button className="btn btn-outline btn-sm" onClick={() => onNavigate('trips')}>Back to my trips</button>} /></div>
+    return <div className="container page-enter"><StateBlock kind="empty" titleLevel="h1" art={<Mascot pose="lost" size={140} />} title="Trip not found" body="This trip may be deleted or private, or the link may be wrong." actions={<button className="btn btn-outline btn-sm" onClick={() => onNavigate('/trips')}>Back to my trips</button>} /></div>
   }
   if (!trip) {
     return <div className="container page-enter"><StateBlock kind="loading" titleLevel="h1" title="Loading trip" /></div>
@@ -1122,7 +1122,7 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
           </div>
           <div className="yf-cover-content">
             <div className="yf-cover-top">
-              <button type="button" className="yf-back" onClick={() => onNavigate('trips')}>
+              <button type="button" className="yf-back" onClick={() => onNavigate('/trips')}>
                 {phoneWidth ? <ArrowLeft size={17} aria-hidden /> : '←'} All trips
               </button>
               {editable && (

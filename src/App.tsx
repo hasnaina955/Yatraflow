@@ -17,6 +17,7 @@ import { useDb, currentUser, privateUser, useUsers, useNotifications, usePublish
 import type { InvitePreviewIdentity } from './lib/inviteLookup'
 import { requestTripJoin } from './lib/joinRequests'
 import { authNext } from './lib/authNext'
+import { keepsTripList, type TripListReturn } from './lib/tripListReturn'
 import { Avatar, BrandMark, ToastZone, useClickOutside, toast, usePhoneWidth } from './components/ui'
 import { BottomNav } from './components/BottomNav'
 import { PhoneAccountPopover, PhoneDrawer, PhoneTopHeader } from './components/PhoneChrome'
@@ -547,6 +548,14 @@ export default function App() {
   // segment still matches the switch. Pages read their own params from the
   // address via lib/router's currentQuery().
   const parts = routeParts(route)
+  // Keep one return address in memory, separate from browser history and
+  // persisted preferences. Never carry a private search between sessions.
+  const listSession = `${useIdentityGeneration()}:${sessionUserId}`
+  const [listReturn, setListReturn] = useState<TripListReturn | null>(null)
+  if (listReturn && !keepsTripList(listReturn, listSession, parts)) setListReturn(null)
+  function rememberTrip(saved: Omit<TripListReturn, 'session'>) {
+    setListReturn({ ...saved, session: listSession })
+  }
   // A guided step and the one-time template input change the address while
   // keeping the live form mounted (createPanelKey). In-trip tab switches share
   // one trip panel key (tripPanelKey) so switching tabs keeps the workspace
@@ -836,7 +845,7 @@ export default function App() {
           : <LandingPage onNavigate={navigate} />
         break
       case 'trips':
-        page = <Suspense fallback={lazyRouteFallback}><TripsListPage onNavigate={navigate} /></Suspense>
+        page = <Suspense fallback={lazyRouteFallback}><TripsListPage key={listSession} onNavigate={navigate} initial={listReturn} onOpenTrip={rememberTrip} /></Suspense>
         break
       case CREATE_SEGMENT:
         page = <Suspense fallback={lazyRouteFallback}><CreateTripPage onNavigate={navigate} /></Suspense>
@@ -847,7 +856,7 @@ export default function App() {
       case 'mytrips':
         page = parts[1]
           ? <Suspense fallback={lazyRouteFallback}><TripWorkspace tripId={parts[1]} initialTab={parts[2]} route={route} onNavigate={navigate} /></Suspense>
-          : <Suspense fallback={lazyRouteFallback}><TripsListPage onNavigate={navigate} /></Suspense>
+          : <Suspense fallback={lazyRouteFallback}><TripsListPage key={listSession} onNavigate={navigate} initial={listReturn} onOpenTrip={rememberTrip} /></Suspense>
         break
       case 'trip': {
         const target = parts[1] ?? ''

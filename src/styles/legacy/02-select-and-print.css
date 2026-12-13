@@ -413,7 +413,9 @@
   margin-top: 12px; padding-top: 12px;
   border-top: 1px solid var(--line);
 }
-.tps-dep { display: inline-flex; align-items: center; gap: 6px; }
+/* #1236 — the echo wraps to its own line on a narrow screen. It never
+   squeezes the time input. */
+.tps-dep { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .tps-arrow { font-size: 18px; color: var(--text-3); }
 .tps-eta { display: flex; flex-direction: column; gap: 1px; }
 .tps-eta b { font-size: 16px; color: var(--teal-deep); font-family: var(--font-display); }

@@ -52,6 +52,7 @@ import { isoAddDays } from '../lib/weather'
 import { PillNav } from '../components/PillNav'
 import { haptic, HAPTIC } from '../lib/haptics'
 import { useTimeFormat, formatHM, validHM } from '../lib/timefmt'
+import { TimeEcho } from '../components/TimeEcho'
 import { cap, modeLabel } from '../lib/labels'
 import { readBenchPrefill } from '../lib/planBench'
 import {
@@ -1506,9 +1507,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                     aria-describedby={guided && errs.dayStartTime ? 'ct-day-start-error ct-day-start-hint' : 'ct-day-start-hint'}
                     onChange={e => patchFields({ dayStartTime: e.target.value })}
                   />
-                  {f.dayStartTime && (
-                    <span className="time-preview">= {formatHM(f.dayStartTime, timeFormat)}</span>
-                  )}
+                  <TimeEcho hm={f.dayStartTime} />
                 </div>
                 {guided && errs.dayStartTime && <p className="err-text" id="ct-day-start-error" role="status">{errs.dayStartTime}</p>}
                 <p className="hint-text" id="ct-day-start-hint">

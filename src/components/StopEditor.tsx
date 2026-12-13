@@ -15,6 +15,7 @@ import { roadLegBetween } from '../lib/routing'
 import { groundAssumptions, hmToMinutes, addMinutesToClock, formatInr } from '../lib/engine'
 import { titleCase, statusLabel } from '../lib/labels'
 import { useTimeFormat, formatHM } from '../lib/timefmt'
+import { TimeEcho } from './TimeEcho'
 import { STOP_PRIORITY_CHOICES, stopEditorSummaries, type StopPlanFacts } from '../lib/stopForm'
 
 export interface StopFormValues {
@@ -343,11 +344,11 @@ export function StopEditor({ open, onClose, initial, resetKey, onSave, dayLabel,
                   const dep = e.target.value
                   setV(prev => ({ ...prev, departTime: dep, arrivalTime: dep && prev.legTravelMinutes ? addMinutesToClock(hmToMinutes(dep), prev.legTravelMinutes) : prev.arrivalTime }))
                 }} />
-                {v.departTime && <div className="time-preview small muted">= {formatHM(v.departTime, timeFormat)}</div>}
+                <TimeEcho hm={v.departTime} className="small muted" />
               </Field>
               <Field label="Arrive at">
                 <input type="time" className="input" value={v.arrivalTime} onChange={e => set('arrivalTime', e.target.value)} />
-                {v.arrivalTime && <div className="time-preview small muted">= {formatHM(v.arrivalTime, timeFormat)}</div>}
+                <TimeEcho hm={v.arrivalTime} className="small muted" />
               </Field>
             </div>
             {legPreview && (

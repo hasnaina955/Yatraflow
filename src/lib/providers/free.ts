@@ -102,18 +102,17 @@ async function searchMappls(q: string, count: number): Promise<PlaceHit[]> {
     .slice(0, count)
     .map(l => {
       const isPoi = (l.type ?? '').toUpperCase() === 'POI'
-      // last comma segment of the address is usually the state — decent admin label
+      // The state can precede a trailing country.
       const segs = (l.placeAddress ?? '').split(',').map(s => s.trim()).filter(Boolean)
+      if (foldPlaceName(segs[segs.length - 1]) === 'india') segs.pop()
+      const admin1 = segs[segs.length - 1]
       return {
         id: `mappls_${l.eLoc}`,
         name: l.placeName,
         latitude: 0, longitude: 0,   // resolved on pick via resolveHitCoords
-        admin1: segs[segs.length - 1],
+        admin1,
         kind: (isPoi ? 'poi' : 'place') as PlaceHit['kind'],
-        // A POI reads as a POI by its kind. Each other result is a state by its
-        // name, or takes the type of its Mappls code. CITY gives no type here,
-        // and the merge in searchPlacesFree asks Open-Meteo about it (#1234).
-        placeType: isPoi ? undefined : placeTypeFromMappls({ type: l.type, name: l.placeName }),
+        placeType: isPoi ? undefined : placeTypeFromMappls({ type: l.type, name: l.placeName, region: admin1 }),
         description: l.placeAddress || undefined,
         eLoc: l.eLoc,
         source: 'mappls' as const,
@@ -162,6 +161,7 @@ export async function resolveHitCoords(hit: PlaceHit): Promise<PlaceHit> {
  */
 export interface FreeSearchOpts {
   indiaOnly?: boolean
+  autocomplete?: boolean
   /** The trip's route geometry ([lng, lat][], OSRM format) — corridor for hit ranking. */
   routeCoords?: [number, number][] | null
   /** Corridor anchors to rank against when no route geometry is available. */
@@ -177,31 +177,28 @@ export async function searchPlacesFree(q: string, opts?: FreeSearchOpts): Promis
     searchOpenMeteo(needle, indiaOnly, 5).catch(() => [] as PlaceHit[]),
     searchWikipediaPois(needle, 5).catch(() => [] as PlaceHit[]),
   ])
-  // A place is identified by its name and its region. Open-Meteo places are kept by
-  // name and region, so a village named Goa in Karnataka never hides the state of Goa.
-  // A Mappls hit is dropped only when an Open-Meteo place has the same name and region.
-  // Otherwise it keeps its place in the merge. Mappls reports the last address segment
-  // as admin1. Its own code comment calls that the state, and no live response has
-  // checked it. A Wikipedia hit is a point of interest with no region. It yields to any
-  // same-named place, from Open-Meteo or Mappls, so the typeahead never lists "Goa" twice.
-  const identity = (h: PlaceHit): string =>
-    JSON.stringify([h.name.trim().toLowerCase(), (h.admin1 ?? '').trim().toLowerCase()])
-  const openMeteoIdentities = new Set(places.map(identity))
-  // A Mappls result with no type yet takes the type of a place Open-Meteo knows
-  // under the same name (#1234). With no such place the type stays unknown, and
-  // the badge reads "Place".
-  const meteoTypeByName = new Map(places.map(h => [foldPlaceName(h.name), h.placeType] as const))
-  for (const hit of mappls) {
-    if (hit.kind === 'place' && !hit.placeType) hit.placeType = meteoTypeByName.get(foldPlaceName(hit.name))
+  // Name search omits this state even for its full name. Verified 13 Dec 2026
+  // at https://geocoding-api.open-meteo.com/v1/get?id=1258899 (IN, ADM1).
+  const prefix = foldPlaceName(needle)
+  if (opts?.autocomplete && prefix.length >= 5 && 'rajasthan'.startsWith(prefix)) {
+    places.unshift({
+      id: 1258899, name: 'Rajasthan', admin1: 'Rajasthan', country: 'India', country_code: 'IN',
+      latitude: 26.58333, longitude: 73.83333, kind: 'place', placeType: 'state', source: 'open-meteo',
+    })
   }
+  // Prefer a coordinate-bearing match only within the same region. Never
+  // transfer a type from a namesake in another region.
+  const identity = (h: PlaceHit): string =>
+    JSON.stringify([foldPlaceName(h.name), foldPlaceName(h.placeType === 'state' ? h.name : h.admin1)])
+  const openMeteoIdentities = new Set(places.map(identity))
   const placeNames = new Set(
-    [...mappls, ...places].filter(h => h.kind === 'place').map(h => h.name.trim().toLowerCase()),
+    [...mappls, ...places].filter(h => h.kind === 'place').map(h => foldPlaceName(h.name)),
   )
   const seen = new Set<string>()
   const out: PlaceHit[] = []
   for (const hit of [...mappls, ...places, ...pois]) {
     if (hit.source === 'mappls' && openMeteoIdentities.has(identity(hit))) continue
-    if (hit.source === 'wikipedia' && placeNames.has(hit.name.trim().toLowerCase())) continue
+    if (hit.source === 'wikipedia' && hit.placeType !== 'state' && placeNames.has(foldPlaceName(hit.name))) continue
     const key = identity(hit)
     if (seen.has(key)) continue
     seen.add(key)

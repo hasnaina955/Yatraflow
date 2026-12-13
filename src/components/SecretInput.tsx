@@ -16,6 +16,11 @@ export function secretIsOpen(state: SecretOpenState, hideKey: string | number | 
   return state.open && state.at === hideKey
 }
 
+export function secretAnnouncement(state: SecretOpenState, hideKey: string | number | undefined, label: string) {
+  if (state === SECRET_CLOSED) return null
+  return `${label} ${secretIsOpen(state, hideKey) ? 'shown' : 'hidden'}.`
+}
+
 /** The state after one press on the button. */
 export function toggleSecret(state: SecretOpenState, hideKey: string | number | undefined): SecretOpenState {
   return { open: !secretIsOpen(state, hideKey), at: hideKey }
@@ -33,7 +38,7 @@ export interface SecretInputProps extends InputHTMLAttributes<HTMLInputElement> 
 export function SecretInput({ secretLabel = 'password', hideKey, className, ref, ...rest }: SecretInputProps) {
   const [open, setOpen] = useState<SecretOpenState>(SECRET_CLOSED)
   const shown = secretIsOpen(open, hideKey)
-  const [announcement, setAnnouncement] = useState<string | null>(null)
+  const announcement = secretAnnouncement(open, hideKey, secretLabel)
   const inputRef = useRef<HTMLInputElement>(null)
   const caret = useRef<[number, number] | null>(null)
 
@@ -57,9 +62,6 @@ export function SecretInput({ secretLabel = 'password', hideKey, className, ref,
     const input = inputRef.current
     if (input) caret.current = [input.selectionStart ?? input.value.length, input.selectionEnd ?? input.value.length]
     setOpen(toggleSecret(open, hideKey))
-    // A pointer press leaves the focus in the field, so the button itself
-    // announces nothing. This line does.
-    setAnnouncement(`${secretLabel} ${shown ? 'hidden' : 'shown'}.`)
   }
 
   return (
@@ -69,7 +71,7 @@ export function SecretInput({ secretLabel = 'password', hideKey, className, ref,
         type="button"
         className="input-secret-toggle"
         aria-pressed={shown}
-        aria-label={shown ? `Hide ${secretLabel}` : `Show ${secretLabel}`}
+        aria-label={`Show ${secretLabel}`}
         disabled={rest.disabled}
         onPointerDown={e => { e.preventDefault() }}
         onMouseDown={e => { e.preventDefault() }}

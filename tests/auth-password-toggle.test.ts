@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import {
-  SecretInput, SECRET_CLOSED, secretIsOpen, toggleSecret, type SecretInputProps,
+  SecretInput, SECRET_CLOSED, secretIsOpen, secretAnnouncement, toggleSecret, type SecretInputProps,
 } from '../src/components/SecretInput'
 import { Field } from '../src/components/ui'
 
@@ -112,8 +112,10 @@ describe('the toggle itself', () => {
     expect(component).toContain('input.setSelectionRange(range[0], range[1])')
   })
 
-  it('announces the change of state', () => {
-    expect(component).toContain("setAnnouncement(`${secretLabel} ${shown ? 'hidden' : 'shown'}.`)")
+  it('derives the live text from the current mask and keeps the toggle name stable', () => {
+    expect(component).toContain("secretAnnouncement(open, hideKey, secretLabel)")
+    expect(component).toContain('aria-label={`Show ${secretLabel}`}')
+    expect(component).toContain('aria-pressed={shown}')
   })
 
   it('hides the secret again when the hide key changes', () => {
@@ -127,6 +129,13 @@ describe('the toggle itself', () => {
 describe('the hide rule', () => {
   const login = 'login|0|0'
   const signup = 'signup|1|0'
+
+  it.each([signup, 'login|0|1'])('reports a reset and another reveal at %s', next => {
+    const open = toggleSecret(SECRET_CLOSED, login)
+    expect(secretAnnouncement(open, login, 'password')).toBe('password shown.')
+    expect(secretAnnouncement(open, next, 'password')).toBe('password hidden.')
+    expect(secretAnnouncement(toggleSecret(open, next), next, 'password')).toBe('password shown.')
+  })
 
   it('starts closed', () => {
     expect(secretIsOpen(SECRET_CLOSED, login)).toBe(false)

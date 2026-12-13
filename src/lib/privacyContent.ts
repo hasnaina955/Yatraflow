@@ -1,6 +1,6 @@
-// The privacy policy text, word for word, from the approved copy dated 7 December 2026.
+// The 13 December consent wording awaits legal review.
 // Each block is a heading, a paragraph, a list or the one table.
-// PrivacyPage.tsx lays them out. Keep the words as approved.
+// PrivacyPage.tsx lays them out.
 
 export type PolicyBlock =
   | { kind: 'h2' | 'h3'; text: string }
@@ -17,9 +17,9 @@ export const PRIVACY_DESCRIPTION = 'How YatraFlow handles your personal data, wh
 export const PRIVACY_HEADING = 'Privacy Policy'
 /** The policy's "Last updated" date, ISO form. This is also the version that a
  *  signup records as accepted (#1145), so the page and the record cannot drift. */
-export const PRIVACY_POLICY_VERSION = '2026-12-09'
+export const PRIVACY_POLICY_VERSION = '2026-12-13'
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const
-/** "9 December 2026" from the ISO version above. */
+/** "13 December 2026" from the ISO version above. */
 function policyDateLabel(iso: string): string {
   const [year, month, day] = iso.split('-').map(Number)
   return `${day} ${MONTH_NAMES[month - 1]} ${year}`

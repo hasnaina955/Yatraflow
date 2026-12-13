@@ -120,7 +120,7 @@ describe('facade: searchPlaces', () => {
     expect(hits[0]).toMatchObject({ name: 'Munnar', source: 'open-meteo' })
   })
 
-  it('with a key it prefers Google suggestions and keeps free results underneath', async () => {
+  it('with a usable Google suggestion it skips every fallback', async () => {
     vi.stubEnv('VITE_GOOGLE_MAPS_API_KEY', 'test-key')
     const f = routeFetch([
       [/places:autocomplete/, AUTOCOMPLETE_MUNNAR],
@@ -130,7 +130,8 @@ describe('facade: searchPlaces', () => {
     vi.stubGlobal('fetch', f)
     const hits = await searchPlaces('munnar')
     expect(hits[0]).toMatchObject({ name: 'Munnar', placeId: 'PID1', source: 'google', kind: 'place' })
-    expect(hits.some(h => h.source === 'open-meteo')).toBe(true)
+    expect(f).toHaveBeenCalledTimes(1)
+    expect(hits).toHaveLength(1)
   })
 
   it('on Google failure it silently falls back to the free stack', async () => {

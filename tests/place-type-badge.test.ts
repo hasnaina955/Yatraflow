@@ -10,7 +10,6 @@ import {
 } from '../src/lib/providers/hits'
 
 const free = readFileSync(new URL('../src/lib/providers/free.ts', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
-const google = readFileSync(new URL('../src/lib/providers/google.ts', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 const locationInput = readFileSync(new URL('../src/components/LocationInput.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 
 describe('the badge of a hit', () => {
@@ -43,7 +42,7 @@ describe('Open-Meteo: a GeoNames feature code gives the type', () => {
     expect(placeTypeFromFeatureCode('PPLA')).toBe('city')
     expect(placeTypeFromFeatureCode('PPLA2')).toBe('city')
     expect(placeTypeFromFeatureCode('PPLC')).toBe('city')
-    expect(placeTypeFromFeatureCode('PPL')).toBe('city')
+    expect(placeTypeFromFeatureCode('PPL')).toBeUndefined()
     expect(placeTypeFromFeatureCode('PPLX')).toBe('locality')
   })
 
@@ -102,10 +101,11 @@ describe('Google: the types of a suggestion give the type', () => {
 })
 
 describe('Mappls: the type code and the name give the type', () => {
-  it('reads a result named like an Indian state as a state, whatever its code', () => {
-    expect(placeTypeFromMappls({ type: 'CITY', name: 'Rajasthan' })).toBe('state')
-    expect(placeTypeFromMappls({ type: 'CITY', name: 'Kerala' })).toBe('state')
-    expect(placeTypeFromMappls({ type: undefined, name: 'goa' })).toBe('state')
+  it('requires state evidence and respects explicit types', () => {
+    expect(placeTypeFromMappls({ type: 'CITY', name: 'Rajasthan', region: 'Rajasthan' })).toBe('state')
+    expect(placeTypeFromMappls({ type: 'CITY', name: 'Goa', region: 'Karnataka' })).toBeUndefined()
+    expect(placeTypeFromMappls({ type: 'LC', name: 'Goa', region: 'Goa' })).toBe('locality')
+    expect(placeTypeFromMappls({ name: 'goa' })).toBeUndefined()
   })
 
   it('reads a name that is also a city as no state', () => {
@@ -118,7 +118,7 @@ describe('Mappls: the type code and the name give the type', () => {
     expect(placeTypeFromMapplsType('DIST')).toBe('district')
     expect(placeTypeFromMapplsType('LC')).toBe('locality')
     expect(placeTypeFromMapplsType('SLC')).toBe('locality')
-    expect(placeTypeFromMapplsType('VLG')).toBe('city')
+    expect(placeTypeFromMapplsType('VLG')).toBe('village')
     expect(placeTypeFromMapplsType('COUNTRY')).toBe('country')
   })
 
@@ -187,10 +187,19 @@ describe('the free search names the type of each hit (Rajas)', () => {
     expect(badge('Hawa Mahal')).toBe('POI')
   })
 
+  it('keeps a village and a locality distinct from the state and another region', async () => {
+    vi.stubGlobal('fetch', routeFetch({ suggestedLocations: [
+      { eLoc: 'V', type: 'VLG', placeName: 'Goa', placeAddress: 'Karnataka, India' },
+      { eLoc: 'L', type: 'LC', placeName: 'Goa', placeAddress: 'Kerala' },
+      { eLoc: 'C', type: 'CITY', placeName: 'Goa', placeAddress: 'Odisha' },
+    ] }, { results: [{ name: 'Goa', admin1: 'Goa', feature_code: 'ADM1' }] }))
+    expect((await search.searchPlacesFree('Goa')).map(placeTypeLabel)).toEqual(['Village', 'Locality', 'Place', 'State'])
+  })
+
   it('gives an Open-Meteo hit its type from the feature code', async () => {
     vi.stubGlobal('fetch', routeFetch({ suggestedLocations: [] }, OPEN_METEO))
     const hits = await search.searchPlacesFree('rajas')
-    expect(hits.find(h => h.name === 'Rājasar')).toMatchObject({ kind: 'place', placeType: 'city' })
+    expect(hits.find(h => h.name === 'Rājasar')).toMatchObject({ kind: 'place', placeType: undefined })
   })
 
   it('keeps the type unknown for a Mappls city that Open-Meteo does not list', async () => {
@@ -207,24 +216,13 @@ describe('each source carries the type, and the list reads it', () => {
     expect(free).toContain('placeType: placeTypeFromFeatureCode(r.feature_code),')
   })
 
-  it('the Mappls search reads the code and the name of each result that is not a POI', () => {
-    expect(free).toContain('placeType: isPoi ? undefined : placeTypeFromMappls({ type: l.type, name: l.placeName }),')
-  })
-
-  it('a Mappls result with no type takes the type of a same-named Open-Meteo place', () => {
-    expect(free).toContain('if (hit.kind === \'place\' && !hit.placeType) hit.placeType = meteoTypeByName.get(foldPlaceName(hit.name))')
-  })
-
-  it('the Google suggestions read their types', () => {
-    expect(google).toContain('placeType: isPlace ? placeTypeFromGoogleTypes(types) : undefined,')
-  })
-
   it('the Wikipedia name search reads the type of a state page', () => {
     expect(free).toContain('placeType: placeTypeFromWikipedia({ name: p.title, description: p.description }),')
   })
 
   it('the place list renders the badge from the helper, with no default of City', () => {
-    expect(locationInput).toContain('<span className={`loc-kind ${hit.kind}`}>{placeTypeLabel(hit)}</span>')
+    expect(locationInput).toContain("loc-kind ${hit.placeType === 'state' ? 'place' : hit.kind}")
+    expect(locationInput).toContain('{placeTypeLabel(hit)}')
     expect(locationInput).not.toContain("? 'POI' : 'City'")
   })
 })

@@ -51,21 +51,15 @@ class MapSharedQuotaFallbackError extends Error {
   }
 }
 
-/**
- * Search cities AND points of interest at once. Google autocomplete first
- * (India-best coverage, real place ids) with the free stack merged underneath
- * so small towns never disappear; without a Google key this is exactly the
- * old free search.
- */
+/** Only fall back when Google has no usable suggestions. */
 export async function searchPlaces(q: string, opts?: { indiaOnly?: boolean }): Promise<PlaceHit[]> {
   const needle = q.trim()
   if (needle.length < 2) return []
-  if (!googleEnabled()) return searchPlacesFree(q, opts)
-  const [google, free] = await Promise.all([
-    googleAutocomplete(needle, opts?.indiaOnly ?? true).catch(() => [] as PlaceHit[]),
-    searchPlacesFree(q, opts).catch(() => [] as PlaceHit[]),
-  ])
-  return dedupePlaceHits([...google, ...free])
+  if (googleEnabled()) {
+    const suggestions = await googleAutocomplete(needle, opts?.indiaOnly ?? true).catch(() => [])
+    if (suggestions.length) return suggestions
+  }
+  return searchPlacesFree(needle, { ...opts, autocomplete: true })
 }
 
 /** Cross-provider dedupe: same name AND same ~100 m location is one place.

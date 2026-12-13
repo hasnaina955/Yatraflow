@@ -40,6 +40,7 @@ interface Props {
  *  WHICH label a pin belongs to (Settings' start pin, #410) speaks the same
  *  formula this component types — a private copy would drift from the box. */
 export function pickLabel(hit: PlaceHit): string {
+  if (hit.placeType === 'state' && hit.name === hit.admin1) return hit.name
   return hit.name + (hit.kind === 'place' && hit.admin1 ? `, ${hit.admin1}` : '')
 }
 
@@ -83,6 +84,8 @@ export function LocationInput({ value, onChange, onPick, placeholder, error, err
     // A query under 2 characters cancels too. A late answer then cannot refill the list.
     latest.cancel()
     if (q.trim().length < 2) { setHits([]); setLoading(false); setSearched(false); return }
+    setHits([])
+    setSearched(false)
     setLoading(true)
     debounceRef.current = setTimeout(async () => {
       // Take the id when the search fires. Only the newest id may apply its answer.
@@ -202,7 +205,7 @@ export function LocationInput({ value, onChange, onPick, placeholder, error, err
                 </span>
                 {/* #1234 — the badge names the type the provider gave. A place
                     with no known type reads "Place". */}
-                <span className={`loc-kind ${hit.kind}`}>{placeTypeLabel(hit)}</span>
+                <span className={`loc-kind ${hit.placeType === 'state' ? 'place' : hit.kind}`}>{placeTypeLabel(hit)}</span>
               </button>
             </li>
           ))}

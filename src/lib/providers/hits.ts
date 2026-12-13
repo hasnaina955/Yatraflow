@@ -55,7 +55,7 @@ export interface PlaceFacts {
 /** How fine a place a hit is, when a provider says. `kind` stays the coarse
  *  split that the ranking and the pick flows read. The type only names the
  *  badge in the place list (#1234). */
-export type PlaceType = 'country' | 'state' | 'district' | 'city' | 'locality'
+export type PlaceType = 'country' | 'state' | 'district' | 'city' | 'locality' | 'village'
 
 /** The badge text of each place type. */
 export const PLACE_TYPE_LABEL: Readonly<Record<PlaceType, string>> = {
@@ -64,6 +64,7 @@ export const PLACE_TYPE_LABEL: Readonly<Record<PlaceType, string>> = {
   district: 'District',
   city: 'City',
   locality: 'Locality',
+  village: 'Village',
 }
 
 /** The badge of a hit. A point of interest reads "POI". The page of a state on
@@ -83,7 +84,7 @@ export function placeTypeFromFeatureCode(code: unknown): PlaceType | undefined {
   // PCL is a political entity and TERR is a territory, so both are a country.
   if (c.startsWith('PCL') || c === 'TERR') return 'country'
   // PPLC and PPLA are seats of an administration, so they are real cities.
-  if (/^PPL[CA]?[234]?$/.test(c)) return 'city'
+  if (/^PPL(C|A[234]?)$/.test(c)) return 'city'
   if (c === 'PPLX') return 'locality'
   return undefined
 }
@@ -113,7 +114,7 @@ export function placeTypeFromMapplsType(type: unknown): PlaceType | undefined {
   if (t === 'STATE' || t === 'REGION') return 'state'
   if (t === 'DIST' || t === 'DISTRICT' || t === 'SDIST' || t === 'SUBDISTRICT' || t === 'SUB_DISTRICT') return 'district'
   if (['LC', 'LOCALITY', 'SLC', 'SSLC', 'SUBLOCALITY', 'SUB_LOCALITY', 'SUBSUBLOCALITY', 'SUB_SUB_LOCALITY'].includes(t)) return 'locality'
-  if (t === 'VLG' || t === 'VILLAGE' || t === 'TOWN') return 'city'
+  if (t === 'VLG' || t === 'VILLAGE') return 'village'
   return undefined
 }
 
@@ -127,13 +128,14 @@ export function foldPlaceName(name: unknown): string {
  *  these names reads as the city, because that is what a traveller types. */
 const CITY_STATE_NAMES: ReadonlySet<string> = new Set(['delhi', 'chandigarh', 'puducherry', 'pondicherry'])
 
-/** A place type for a Mappls autosuggest result. A name that is an Indian
- *  state or union territory is a state. Each other result takes the type of
- *  its Mappls code, and undefined when the code says CITY only. */
-export function placeTypeFromMappls(args: { type?: unknown; name?: unknown }): PlaceType | undefined {
+// A Mappls CITY can be a state. Check the state address as well as the name.
+export function placeTypeFromMappls(args: { type?: unknown; name?: unknown; region?: unknown }): PlaceType | undefined {
+  const type = placeTypeFromMapplsType(args.type)
+  if (type || foldPlaceName(args.type) !== 'city') return type
   const name = foldPlaceName(args.name)
-  if (name && !CITY_STATE_NAMES.has(name) && INDIA_STATES.some(s => foldPlaceName(s.name) === name)) return 'state'
-  return placeTypeFromMapplsType(args.type)
+  if (name && name === foldPlaceName(args.region) && !CITY_STATE_NAMES.has(name)
+    && INDIA_STATES.some(s => foldPlaceName(s.name) === name)) return 'state'
+  return undefined
 }
 
 /** A state type for a page of Wikipedia, which comes as a point of interest.

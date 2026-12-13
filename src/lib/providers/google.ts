@@ -1,7 +1,7 @@
 // ============ Google Places provider — data-only usage (report §3) ============
 // App requests use a quota-guarded server endpoint with fixed billing tiers.
 // Text Search requests Pro fields only. The app measures detours from its route.
-import { normWords, hasCoords, spurKm, projectOntoPolyline, type PlaceHit, type PlacePhotoRef, type HaltPurpose } from './hits'
+import { normWords, hasCoords, spurKm, projectOntoPolyline, placeTypeFromGoogleTypes, type PlaceHit, type PlacePhotoRef, type HaltPurpose } from './hits'
 import { placeHoursFromPeriods, localISODate, type PlaceHours } from './hours'
 import { familyFromType, familyFromName, type PlaceFamily } from './families'
 import { quotaAllows, quotaCount, type QuotaSku } from './quota'
@@ -134,6 +134,7 @@ export async function googleAutocomplete(q: string, indiaOnly = true, signal?: A
       latitude: 0, longitude: 0,  // resolved on pick via googleResolveHitCoords
       admin1: segs[segs.length - 1],
       kind: (isPlace ? 'place' : 'poi') as PlaceHit['kind'],
+      placeType: isPlace ? placeTypeFromGoogleTypes(types) : undefined,
       description: secondary || undefined,
       placeId: p.placeId,
       source: 'google' as const,

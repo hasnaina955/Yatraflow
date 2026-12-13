@@ -5,7 +5,7 @@
 // Google call fails, or the Phase-B quota guard trips (providers/quota.ts) —
 // with the free stack in charge the app behaves exactly as it always has.
 import { haversineKm } from '../geo'
-import { hasCoords, distToNearest, normWords, rankAndCap, spurKm, circleCoverage, type NearbyOpts, type PlaceHit, type HaltPurpose } from './hits'
+import { hasCoords, distToNearest, normWords, rankAndCap, spurKm, circleCoverage, foldPlaceName, placeTypeFromFeatureCode, placeTypeFromMappls, type NearbyOpts, type PlaceHit, type HaltPurpose } from './hits'
 import { familyFromOsmTags, type PlaceFamily } from './families'
 import { queriesForPurpose, queriesForFamily } from '../purposeQueries'
 import { cap } from '../labels'
@@ -43,6 +43,7 @@ async function searchOpenMeteo(q: string, indiaOnly: boolean, count: number): Pr
     country: r.country as string | undefined,
     country_code: r.country_code as string | undefined,
     kind: 'place' as const,
+    placeType: placeTypeFromFeatureCode(r.feature_code),
     source: 'open-meteo' as const,
   }))
 }
@@ -108,6 +109,10 @@ async function searchMappls(q: string, count: number): Promise<PlaceHit[]> {
         latitude: 0, longitude: 0,   // resolved on pick via resolveHitCoords
         admin1: segs[segs.length - 1],
         kind: (isPoi ? 'poi' : 'place') as PlaceHit['kind'],
+        // A POI reads as a POI by its kind. Each other result is a state by its
+        // name, or takes the type of its Mappls code. CITY gives no type here,
+        // and the merge in searchPlacesFree asks Open-Meteo about it (#1234).
+        placeType: isPoi ? undefined : placeTypeFromMappls({ type: l.type, name: l.placeName }),
         description: l.placeAddress || undefined,
         eLoc: l.eLoc,
         source: 'mappls' as const,
@@ -181,6 +186,13 @@ export async function searchPlacesFree(q: string, opts?: FreeSearchOpts): Promis
   const identity = (h: PlaceHit): string =>
     JSON.stringify([h.name.trim().toLowerCase(), (h.admin1 ?? '').trim().toLowerCase()])
   const openMeteoIdentities = new Set(places.map(identity))
+  // A Mappls result with no type yet takes the type of a place Open-Meteo knows
+  // under the same name (#1234). With no such place the type stays unknown, and
+  // the badge reads "Place".
+  const meteoTypeByName = new Map(places.map(h => [foldPlaceName(h.name), h.placeType] as const))
+  for (const hit of mappls) {
+    if (hit.kind === 'place' && !hit.placeType) hit.placeType = meteoTypeByName.get(foldPlaceName(hit.name))
+  }
   const placeNames = new Set(
     [...mappls, ...places].filter(h => h.kind === 'place').map(h => h.name.trim().toLowerCase()),
   )

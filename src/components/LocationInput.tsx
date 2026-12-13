@@ -6,7 +6,7 @@ import { searchPlaces } from '../lib/geocode'
 import type { PlaceHit } from '../lib/geocode'
 import { createLatestRequest } from '../lib/latestRequest'
 import type { LatestRequest } from '../lib/latestRequest'
-import { hasCoords } from '../lib/providers/hits'
+import { hasCoords, placeTypeLabel } from '../lib/providers/hits'
 import { useResolvePick } from './ResolvePickDialog'
 
 export type { PlaceHit } from '../lib/geocode'
@@ -200,7 +200,9 @@ export function LocationInput({ value, onChange, onPick, placeholder, error, err
                   <span className="loc-name">{hit.name}</span>
                   <span className="loc-region">{labelFor(hit)}</span>
                 </span>
-                <span className={`loc-kind ${hit.kind}`}>{hit.kind === 'poi' ? 'POI' : 'City'}</span>
+                {/* #1234 — the badge names the type the provider gave. A place
+                    with no known type reads "Place". */}
+                <span className={`loc-kind ${hit.kind}`}>{placeTypeLabel(hit)}</span>
               </button>
             </li>
           ))}

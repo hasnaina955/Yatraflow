@@ -1,4 +1,4 @@
-// Run against the local Overview fixture. No account or map service required.
+// Run against the local Overview fixture. You do not need an account or a map service.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 

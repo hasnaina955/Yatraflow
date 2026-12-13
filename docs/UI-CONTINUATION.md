@@ -1,6 +1,6 @@
 # YatraFlow UI continuation
 
-*Local checkpoint on 13 December 2026. The remote draft still ends at `29f4a35f`. The local branch `codex/desktop-stop-actions` restores the kit at `98e313f3` and adds the map return at `240575a3`. The latest local work connects Board and Timeline. Use `git log -1 -- docs/UI-CONTINUATION.md` for the local revision. Check GitHub before resuming.*
+*Local checkpoint on 13 December 2026. The remote draft still ends at `29f4a35f`. The local branch `codex/desktop-stop-actions` restores the kit at `98e313f3` and adds the map return at `240575a3`. Commit `fa191a30` connects Board and Timeline. The latest work covers the Timeline day brief. Use `git log -1 -- docs/UI-CONTINUATION.md` for the local revision. Check GitHub before resuming.*
 
 ## Start the next session here
 
@@ -105,6 +105,15 @@ The trip creation equivalent is a traveler choosing a rental car. Carry the illu
 7. `TripWorkspace.openMap` records the source stop when launched from Timeline. A missing pin falls back to its day with a message. `backFromMap` resolves the previous stop for the same trip. Reuse these functions. Test with a valid pin, a missing pin and a stop removed while away.
 8. `afterDayLayout` waits for stable position and height. A manual wheel, touch or key cancels a pending jump. Keep the latest request in charge. Test rapid changes, late artwork and the last day when there is too little content to place the heading at the top.
 
+### Route and day brief · 13 December 2026
+
+- **Starting point.** On `fa191a30`, a long title pushed the heart into the badges. At 960 × 640 the day brief started at 817 px. The fixed times started at 1073 px. At 320 px the departure time ran past the panel edge.
+- **Route.** The heart stays with the title on desktop. Badges have their own line. An address appears only if it differs from the name. The departure clock wraps on a small screen.
+- **Day brief.** At 1100 px and above, the group estimate sits above the breakdown beside the route. Below 1100 px, use the shortcut above the route. Back to route returns focus to that shortcut.
+- **Fixed times.** Choose the fixed time on the hotel stop. Press Tab and Enter to return from the details to the hotel. Show stop uses the active stop from the same schedule as the fixed time.
+- **Evidence.** Open `dev/overview-fixture.html?tab=timeline&route=long` and expand Day 2. The group estimate stayed at ₹7,530 and hotel check-in stayed at 3 PM. Run `node dev/route-brief-check.mjs` with the browser settings below. The keyboard journey passed at 320, 721, 960, 1100 and 1440 px. The first three used dark mode and reduced motion. The 1440 px view used short names. The focused suite passed 179 tests in 13 files.
+- **Limits.** Chromium used sample data with external requests blocked. The zoom check used 960 × 640 CSS pixels at 1.5× pixel density. Real browser zoom, live trip data and physical devices still need checks.
+
 ### Board stop actions · 13 December 2026
 
 - **Starting point.** On `240575a3`, hover covered Fort Aguada with six icons at 1024 and 1440 px. The 721 px touch view cut off the name. Only phones had Show in Timeline. At 390 px the last commands opened below the screen.
@@ -148,7 +157,7 @@ The order below is a recommendation. Finish a coherent journey and collect evide
 
 ### 2. Desktop route and Board
 
-The stop menu and return journey are complete in the fixture. Next, check the route at 1100 px with a long stop name and a fixed check-in time. Check the cost panel at high zoom. Verify Undo after Keep in a disposable signed-in trip.
+The fixture covers the stop menu, return journey, long stop names and the fixed check-in. Next, verify Undo after Keep in a disposable signed-in trip. Check the cost panel with browser zoom and multiple commitments. Continue with the selection audit below when the live trip is unavailable.
 
 Inspect the 721 px transition, a small laptop, 1100 px split layout, 1440 px and a large screen at zoom. Keep the day's plan near the fixed-time and cost context. Compare arrow and drag outcomes. Check a menu at the lower edge and a long place name beside several badges. Open Edit with the keyboard and return. Retain the useful information while reducing duplicate labels. On Board test horizontally scrolling days, first and last cards, moving across days, undo and focus restoration. Repeat on a phone with the bottom dock present.
 

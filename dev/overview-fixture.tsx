@@ -50,6 +50,8 @@ const MEMBER_COUNT = params.get('members') === '4' ? 4 : 3
 const ROUND_TRIP = params.get('roundTrip') === '1'
 const BUDGET_PER_PERSON = Number(params.get('budgetPerPerson') ?? params.get('budget') ?? 16000)
 const PACE = params.get('pace') ?? 'relaxed'
+// Day 2 tests a long stop title, a different address and a fixed hotel arrival.
+const LONG_ROUTE = params.get('route') === 'long'
 const LONG_END = params.get('end') === 'long'
 // PW-13: `budget=tagged` gives the two fixture expenses a payer and one settled
 // record, so the balances card and the settled history have something to draw.
@@ -179,8 +181,10 @@ const trip: Trip = {
       title: 'Candolim coast',
       stops: [
         stop('candolim-beach', 'Candolim beach', 15.5185, 73.7628, 0, 'beach'),
-        stop('aguada', 'Fort Aguada', 15.4926, 73.7737, 1),
-        stop('night-1', 'Night in Candolim', 15.5185, 73.7628, 2, 'hotel', 'Candolim'),
+        stop('aguada', LONG_ROUTE ? 'Fort Aguada Lighthouse and the Seventeenth Century Portuguese Sea Fort' : 'Fort Aguada',
+          15.4926, 73.7737, 1, 'sightseeing', LONG_ROUTE ? 'Sinquerim, Candolim, North Goa' : undefined),
+        stop('night-1', LONG_ROUTE ? 'Night at the Candolim Beach Heritage Hotel and Spa' : 'Night in Candolim',
+          15.5185, 73.7628, 2, 'hotel', 'Candolim'),
       ],
     },
     {

@@ -143,6 +143,8 @@ Fixture proof covers owner, public and hub views in both themes at 1280px and 39
 - [x] **Timeline stops on phones.** Put arrival and departure above each stop. Show the travel mode between stops. Let people choose a visit duration when they insert a stop.
 - [x] **Stop actions and editing.** Keep all actions visible on small screens. Show the new position during a drag. Add duration buttons and mark the selected option.
 - [x] **First click after a drag.** Let the traveller remove a change with one click after a move across days.
+- [x] **Timeline day brief.** Show the group estimate near the route. Link fixed times and their stops in both directions.
+- [x] **Route details.** Keep badges clear of long stop names and fit the departure clock on a small screen.
 - [x] **Board stop actions.** Keep the stop name visible. Show labels for the actions. Open a stop in Timeline and return to its card on Board.
 - [x] **Map return from Timeline.** Highlight the stop on the map. Keep its menu closed until the traveller selects the pin. Return to the stop or its original day if the stop was removed.
 - [x] **Desktop stop controls.** Make the full menu row clickable. Support keyboard navigation and Escape. Open a stop on the map. Show its position during a drag.

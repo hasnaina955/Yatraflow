@@ -689,7 +689,7 @@ export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorre
    *  centred spot. Then it scrolls the row to centre and flashes it once.
    *  A row that never appears does nothing. */
   // A late accordion callback must never select a different tab's stop.
-  function focusStopRow(stopId: string, alreadyOpen = false) {
+  const focusStopRow = useCallback((stopId: string, alreadyOpen = false) => {
     cancelJump()
     let tries = 0
     const land = (row: HTMLElement) => {
@@ -713,7 +713,7 @@ export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorre
       pendingStop.current = window.setTimeout(() => land(row), duration)
     }
     seek()
-  }
+  }, [cancelJump])
 
   // Phase 3 (the living plan): a halt label on the map asked for this day's
   // plan — open its accordion and bring the card into view. Runs after mount
@@ -1108,6 +1108,7 @@ export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorre
             onStatus={handleStatus}
             onStatusPreview={handleStatusWithPreview}
             onShowOnMap={handleShowOnMap}
+            onFocusStop={focusStopRow}
             boardReturnStopId={boardReturnStopId}
             onBackToBoard={boardReturnStopId && day.stops.some(s => s.id === boardReturnStopId) ? onOpenBoard : undefined}
             dayNumbers={tripDayNumbers}

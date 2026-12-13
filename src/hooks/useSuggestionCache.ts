@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { SegmentHit, HaltPlanItem, DrivingPlanDay } from '../lib/ridePlan'
 import type { PlaceHit } from '../lib/providers/hits'
 import type { VehicleProfile } from '../data/types'
+import { MapScanContinuation } from '../lib/providers/mapScanBudget'
 
 export interface SuggestionCache {
   map: { segments: SegmentHit[]; plan?: DrivingPlanDay[]; inputsHash: string; scopeKm: number; ts: number; fetchedAt?: number | null; coverage?: import('../lib/providers/hits').DiscoveryCoverage } | null
@@ -213,6 +214,10 @@ function save(tripId: string, cache: SuggestionCache) {
 
 export function useSuggestionCache(tripId: string, dayCount: number) {
   const [cache, setCache] = useState<SuggestionCache>(() => load(tripId, dayCount))
+  // The Map page unmounts when a traveller opens another workspace tab. Keep
+  // its completed request promises for this trip's cache lifetime so More can
+  // spend only the unused calls after the page mounts again.
+  const [mapScanContinuation] = useState(() => new MapScanContinuation())
 
   // #414: any shrink of the day grid (settings save, a direct reconcile
   // caller, a remote edit) prunes the tail keys here — one eviction point the
@@ -259,16 +264,17 @@ export function useSuggestionCache(tripId: string, dayCount: number) {
   }, [tripId])
 
   const clearMap = useCallback(() => {
+    mapScanContinuation.clear()
     setCache(prev => {
       const next: SuggestionCache = { ...prev, map: null, fraction: null }
       save(tripId, next)
       return next
     })
-  }, [tripId])
+  }, [tripId, mapScanContinuation])
 
   // Memoized so consumers (TimelineTab → memoized DaySection, MapTab) can take
   // this object as a prop without re-rendering on every parent render — the
   // reference only changes when the cache contents (or tripId) actually do.
-  return useMemo(() => ({ cache, setMapCache, setFractionCache, setHaltCache, clearMap }),
-    [cache, setMapCache, setFractionCache, setHaltCache, clearMap])
+  return useMemo(() => ({ cache, setMapCache, setFractionCache, setHaltCache, clearMap, mapScanContinuation }),
+    [cache, setMapCache, setFractionCache, setHaltCache, clearMap, mapScanContinuation])
 }

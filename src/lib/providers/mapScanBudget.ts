@@ -9,23 +9,42 @@ export class MapScanBudget {
   private readonly queue: (() => void)[] = []
   private active = 0
   private stopped: { error: unknown } | null = null
+  private readonly controller = new AbortController()
+  readonly signal: AbortSignal
+  private completed = false
 
   private deferred = false
   private failed = false
 
   constructor(
     private readonly isQuotaError: (error: unknown) => boolean,
-    readonly signal?: AbortSignal,
+    signal?: AbortSignal,
     private limit: typeof MAP_SCAN_FIRST_PASS | typeof MAP_SCAN_CALL_LIMIT = MAP_SCAN_CALL_LIMIT,
-  ) {}
+  ) {
+    this.signal = this.controller.signal
+    if (signal?.aborted) this.controller.abort(signal.reason)
+    else signal?.addEventListener('abort', () => this.controller.abort(signal.reason), { once: true })
+  }
+
+  get isComplete() { return this.completed }
+
+  complete() { this.completed = true }
 
   canExpand() {
     return this.deferred && !this.failed && !this.stopped && !this.signal?.aborted && this.limit === MAP_SCAN_FIRST_PASS
   }
 
+  /** Prevent queued work from starting when a workspace cache is discarded. */
+  abort() {
+    this.controller.abort()
+    this.stopped ??= { error: new DOMException('Scan cancelled', 'AbortError') }
+    this.queue.splice(0).forEach(run => run())
+  }
+
   expand() {
     if (!this.canExpand()) return false
     this.limit = MAP_SCAN_CALL_LIMIT
+    this.completed = false
     return true
   }
 
@@ -56,5 +75,48 @@ export class MapScanBudget {
 
   private pump() {
     while (this.queue.length && this.active < MAP_SCAN_CONCURRENCY) this.queue.shift()?.()
+  }
+}
+
+/** One completed scan can survive a Map tab remount inside the trip workspace. */
+export class MapScanContinuation {
+  private current: { key: string; budget: MapScanBudget; owner: object; completedHash: string | null } | null = null
+  private dailyResetAt: number | null = null
+
+  get(key: string, owner: object, resumeHash: string | null, create: () => MapScanBudget) {
+    const current = this.current
+    if (current?.key === key && current.owner === owner) return current.budget
+    if (current?.key === key && resumeHash != null && current.completedHash === resumeHash) {
+      current.owner = owner
+      return current.budget
+    }
+    this.clear()
+    const budget = create()
+    this.current = { key, budget, owner, completedHash: null }
+    return budget
+  }
+
+  complete(key: string, owner: object, inputsHash: string) {
+    const current = this.current
+    if (current?.key !== key || current.owner !== owner) return
+    current.completedHash = inputsHash
+    current.budget.complete()
+  }
+
+  release(key: string, owner: object) {
+    if (this.current?.key !== key || this.current.owner !== owner || this.current.budget.isComplete) return
+    this.clear()
+  }
+
+  setDailyResetAt(resetAt: number | null) { this.dailyResetAt = resetAt }
+
+  getDailyResetAt(now = Date.now()) {
+    if (this.dailyResetAt != null && this.dailyResetAt <= now) this.dailyResetAt = null
+    return this.dailyResetAt
+  }
+
+  clear() {
+    this.current?.budget.abort()
+    this.current = null
   }
 }

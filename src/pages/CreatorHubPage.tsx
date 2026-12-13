@@ -2,13 +2,13 @@
 // Standalone home for creator-account management, extracted from the old
 // "Creator mode" + "My publications" cards in Profile. Reached from the gated
 // "Creator hub" nav pill (and the Profile gateway card). Requires a creator
-// account; non-creators see an enable call-to-action.
+// account. Other members see how invitations and free publication work.
 //
 // SHAPE (2026-09-23): rebuilt as a working dashboard rather than a settings
 // page. The page now leads with performance — one ruled KPI strip, then the
 // recorded-traffic trend for the selected window — because "how are my
 // publications doing" is the question a creator arrives with. The creator
-// profile (bio, socials, the disable switch) now has its own Profile tab.
+// profile, picks and posts have a separate Profile tab.
 //
 // The trend and the per-publication rows are ONE derivation over ONE clock
 // (`now` is computed once and handed to both builders), so the chart can never
@@ -24,7 +24,7 @@ import { creatorPostsApi, type CreatorPostsApi } from '../lib/creatorPosts'
 import { useCreatorFollowerCount } from '../hooks/useCreatorFollows'
 import { creatorFollowerCountLabel, type CreatorFollowApi, type CreatorValue } from '../lib/creatorFollows'
 import { InlineIcon } from '../components/icons'
-import { ChevronDown, Copy, ExternalLink, Pencil } from 'lucide-react'
+import { ChevronDown, Copy, ExternalLink, Pencil, Plus } from 'lucide-react'
 import { PillNav } from '../components/PillNav'
 import { TrendChart, type UnlockRead } from '../components/TrendChart'
 import { motionTiming, prefersReducedMotion } from '../lib/motion'
@@ -43,7 +43,7 @@ import {
 } from '../lib/pubFunnel'
 import { formatInr } from '../lib/engine'
 import { formatHM, useTimeFormat } from '../lib/timefmt'
-import { Chip, ConfirmDialog, CopyButton, Field, toast } from '../components/ui'
+import { Avatar, Chip, ConfirmDialog, Field, toast } from '../components/ui'
 import { activityFeed, grossByMonth, kpiWindows, readiness } from '../lib/creatorHub'
 import { CrDelta } from '../components/creator/CrDelta'
 import { CrMeterRow } from '../components/creator/CrMeterRow'
@@ -59,7 +59,10 @@ import { livePublicationCount, pubRowStatus } from '../lib/pubRowStatus'
 import { placeShortName } from '../lib/creatorCopy'
 import { visibleRoutePlaces } from '../lib/publicPlace'
 import { postCaption } from '../lib/postCaption'
-import { currentPublicShareUrl } from '../lib/shareUrl'
+import { CreatorShare } from '../components/creator/CreatorShare'
+import { ExploreCover } from '../components/explore/ExploreCover'
+import { creatorShowcase } from '../lib/creatorStorefront'
+import { currentCreatorShareUrl, currentPublicShareUrl } from '../lib/shareUrl'
 import { nativeCopyText } from '../lib/native'
 import { appLink } from '../lib/appLink'
 import { sliceState, rowsView, pubsPanel, type RowsView } from '../lib/readState'
@@ -197,6 +200,9 @@ export function CreatorHubPage({ onNavigate, followsApi, postsApi = creatorPosts
 
   // #704: Save creator profile is disabled while its write is in flight.
   const [savingCreator, setSavingCreator] = useState(false)
+  const [profileResult, setProfileResult] = useState<string>()
+  const youtubeField = useRef<HTMLInputElement>(null)
+  const instagramField = useRef<HTMLInputElement>(null)
   const [savingHandle, setSavingHandle] = useState(false)
   const [creatorHandleDraft, setCreatorHandleDraft] = useState(me?.profile.creatorHandle ?? '')
   const [handleError, setHandleError] = useState<string | undefined>(undefined)
@@ -320,32 +326,39 @@ export function CreatorHubPage({ onNavigate, followsApi, postsApi = creatorPosts
   const loggedIn = Boolean(me)
   useEffect(() => { if (!loggedIn) onNavigate('/auth') })
   if (!me) return null
-  const hour = new Date(headerNow).getHours()
-  const greeting = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'
+  const { cover } = creatorShowcase(myPubs, me.id, me.profile.featuredPubId)
+  const publicUrl = currentCreatorShareUrl(me.id, me.profile.creatorHandle)
   const nextPayout = CREATOR_SELLING_LOCKED || sales === null ? null : payoutStatus(payoutWalk(sales.rows, headerNow).balanceInr, headerNow)
 
   return (
     <div className="container yf-page hub-page page-enter">
-      <PageHeader
-        kicker="For creators"
-        headline={{ lead: 'Creator', accent: 'hub' }}
-        meta={<>
-          <p className="muted small">Good {greeting}, {me.profile.name}{nextPayout && nextPayout.clearsInr > 0 ? ` · Next payout run ${longDate(nextPayout.dueAt)}` : ''}</p>
-          <p className="small"><a className="text-link" {...appLink('/for-creators')}>About YatraFlow for creators</a></p>
-        </>}
-        actions={me.profile.isCreator ? (
-          <>
+      <div className="cr-hub-mast">
+        {me.profile.isCreator && cover && <div className="cr-hub-art" aria-hidden="true">
+          <ExploreCover pub={cover} sizes="(min-width: 1160px) 560px, 51vw" eager />
+        </div>}
+        <PageHeader
+          headline={{ lead: 'Creator', accent: 'hub' }}
+          meta={<>
+            <div className="cr-hub-byline">
+              <Avatar user={me} size="sm" />
+              <strong>{me.profile.name}</strong>
+              {me.profile.creatorHandle && <span>@{me.profile.creatorHandle}</span>}
+            </div>
+            {nextPayout && nextPayout.clearsInr > 0 && <p>Next payout run {longDate(nextPayout.dueAt)}</p>}
+          </>}
+        />
+        {me.profile.isCreator && <div className="cr-hub-links">
+          <a className="btn btn-primary btn-sm" {...appLink('/trips')}><Plus size={16} aria-hidden />Publish a route</a>
           <a className="btn btn-outline btn-sm" {...appLink(creatorPath(me))}>
-            <InlineIcon icon={ExternalLink} size={13} gap={5} />View public page
+            <ExternalLink size={15} aria-hidden />View page
           </a>
-          <CopyButton text={`${window.location.origin}${creatorPath(me)}`} />
-          <a className="btn btn-primary btn-sm" {...appLink('/trips')}>Publish a route</a>
-          </>
-        ) : undefined}
-      />
-
-      {me.profile.isCreator && <CreatorSalesNotice />}
-      {me.profile.isCreator && <CreatorIndiaRank creatorId={me.id} />}
+          <CreatorShare url={publicUrl} />
+        </div>}
+      </div>
+      <div className="cr-hub-context">
+        {me.profile.isCreator && <CreatorIndiaRank creatorId={me.id} />}
+        <a className="text-link" {...appLink('/for-creators')}>Creator guide</a>
+      </div>
       {!me.profile.isCreator ? (
         <StateBlock kind="empty" titleLevel="h2" title="Creator mode is by invite"
           body="Creator mode is granted by invite. Everyone can plan trips and publish free guides on Explore." />
@@ -370,7 +383,7 @@ export function CreatorHubPage({ onNavigate, followsApi, postsApi = creatorPosts
               moment a creator needed both — and recovery came from an alert instead.
               While the first read is still in flight there is nothing settled to
               stamp, and the tiles say "Reading…". */}
-          {(salesAt !== null || salesError) && (
+          {(hubTab === 'overview' || hubTab === 'earnings') && (salesAt !== null || salesError) && (
             <div className="row-between hub-read-stamp">
               <span className="small muted">
                 {salesAt !== null ? `Sales read ${formatHM(readAtHM(salesAt), timeFmt)}` : 'Sales not read yet'}
@@ -395,9 +408,9 @@ export function CreatorHubPage({ onNavigate, followsApi, postsApi = creatorPosts
               onRetrySales={() => { setSalesRetry(n => n + 1) }}
               publishedView={publishedView} publishedRetrying={publishedRetrying} onRetryPublished={retryPublished}
               tripsView={tripsView} tripsRetrying={tripsRetrying} onRetryTrips={retryTrips}
-              asideExtra={<HubPostVisits posts={posts} visits={postVisits} pubs={myPubs}
+              asideExtra={<><CreatorSalesNotice /><HubPostVisits posts={posts} visits={postVisits} pubs={myPubs}
                 windowLabel={FUNNEL_WINDOWS.find(w => w.days === funnelDays)?.label ?? `${funnelDays} days`}
-                retry={() => setPostAttempt(n => n + 1)} />} />
+                retry={() => setPostAttempt(n => n + 1)} /></>} />
             </section>
           ) : !CREATOR_SELLING_LOCKED && hubTab === 'earnings' ? (
             <section role="tabpanel" id="hub-panel-earnings" aria-labelledby="hub-tab-earnings">
@@ -424,11 +437,9 @@ export function CreatorHubPage({ onNavigate, followsApi, postsApi = creatorPosts
               <Chip tone="ok">Enabled</Chip>
             </div>
             <p className="hint-text cr-hub-profile-note">
-              Publishing to Explore is open to everyone. Do it from any trip&apos;s Share tab.
-              Creator mode is a branding badge: your bio and social links appear
-              on the itineraries you publish.
+              Your bio and social links appear on your public page and published routes.
             </p>
-            <div className="form-row">
+            <div className="cr-hub-handle">
               <Field
                 label="Public page handle"
                 error={handleError}
@@ -438,6 +449,7 @@ export function CreatorHubPage({ onNavigate, followsApi, postsApi = creatorPosts
                   className="input"
                   type="text"
                   value={creatorHandleDraft}
+                  disabled={savingHandle}
                   onChange={e => {
                     setCreatorHandleDraft(e.target.value)
                     if (handleError) setHandleError(undefined)
@@ -475,14 +487,29 @@ export function CreatorHubPage({ onNavigate, followsApi, postsApi = creatorPosts
                 </button>
               </div>
             </div>
-            <Field label="Creator bio"><textarea className="textarea" value={creatorBio} onChange={e => { setCreatorBio(e.target.value) }} placeholder="Tell readers who you are and why they should trust your routes." /></Field>
+            <Field label="Creator bio">
+              <textarea className="textarea" rows={4} disabled={savingCreator} value={creatorBio}
+                onChange={e => { setCreatorBio(e.target.value); setProfileResult(undefined) }}
+                placeholder="Tell readers about the trips you plan." />
+            </Field>
             <div className="form-row">
-              <Field label="YouTube link" error={socialErrors.youtube}><input className="input" type="url" inputMode="url" value={youtube} onChange={e => { setYoutube(e.target.value); if (socialErrors.youtube) setSocialErrors(s => ({ ...s, youtube: undefined })) }} placeholder="https://youtube.com/@…" /></Field>
-              <Field label="Instagram link" error={socialErrors.instagram}><input className="input" type="url" inputMode="url" value={instagram} onChange={e => { setInstagram(e.target.value); if (socialErrors.instagram) setSocialErrors(s => ({ ...s, instagram: undefined })) }} placeholder="https://instagram.com/…" /></Field>
+              <Field label="YouTube link" error={socialErrors.youtube}>
+                <input className="input" type="url" inputMode="url" ref={youtubeField} disabled={savingCreator}
+                  value={youtube} placeholder="https://youtube.com/@…" onChange={e => {
+                    setYoutube(e.target.value)
+                    setProfileResult(undefined)
+                    if (socialErrors.youtube) setSocialErrors(s => ({ ...s, youtube: undefined }))
+                  }} />
+              </Field>
+              <Field label="Instagram link" error={socialErrors.instagram}>
+                <input className="input" type="url" inputMode="url" ref={instagramField} disabled={savingCreator}
+                  value={instagram} placeholder="https://instagram.com/…" onChange={e => {
+                    setInstagram(e.target.value)
+                    setProfileResult(undefined)
+                    if (socialErrors.instagram) setSocialErrors(s => ({ ...s, instagram: undefined }))
+                  }} />
+              </Field>
             </div>
-            <CreatorPicksEditor key={me.id} me={me} pubs={myPubs} read={publishedRead} />
-            <CreatorPostsEditor key={`posts-${me.id}`} me={me} pubs={myPubs} pubsRead={publishedRead} posts={posts} api={postsApi}
-              onChanged={() => setPostAttempt(n => n + 1)} onRetry={() => setPostAttempt(n => n + 1)} />
             <div className="hub-profile-actions">
               <button className="btn btn-primary btn-sm" disabled={savingCreator} onClick={async () => {
                 const yt = youtube.trim()
@@ -492,19 +519,36 @@ export function CreatorHubPage({ onNavigate, followsApi, postsApi = creatorPosts
                   instagram: ig && !isValidSocialUrl(ig) ? 'Enter a full link starting with http:// or https://' : undefined,
                 }
                 setSocialErrors(nextErrors)
-                if (nextErrors.youtube || nextErrors.instagram) return
+                if (nextErrors.youtube || nextErrors.instagram) {
+                  const invalid = nextErrors.youtube ? youtubeField : instagramField
+                  invalid.current?.focus()
+                  return
+                }
+                const bio = creatorBio.trim()
+                const links = me.profile.socialLinks
+                const bioChanged = bio !== (me.profile.creatorBio ?? '')
+                const linksChanged = yt !== (links?.youtube ?? '') || ig !== (links?.instagram ?? '')
+                if (!bioChanged && !linksChanged) {
+                  setProfileResult('No changes to save')
+                  return
+                }
+                setProfileResult(undefined)
                 setSavingCreator(true)
                 const r = await updateProfile({
-                  creatorBio: creatorBio.trim() || undefined,
-                  socialLinks: (yt || ig)
-                    ? { youtube: yt || undefined, instagram: ig || undefined }
-                    : undefined,
+                  // Omitted fields stay unchanged. Empty strings and objects clear saved values.
+                  ...(bioChanged && { creatorBio: bio }),
+                  ...(linksChanged && { socialLinks: { ...(yt && { youtube: yt }), ...(ig && { instagram: ig }) } }),
                 })
                 setSavingCreator(false)
                 if (r.ok) toast('Creator profile saved')
                 else toast(r.error ?? PROFILE_NOT_SAVED, 'err')
+                setProfileResult(r.ok ? 'Saved to your public page' : r.error ?? PROFILE_NOT_SAVED)
               }}>Save creator profile</button>
+              <span role="status">{savingCreator ? 'Saving…' : profileResult}</span>
             </div>
+            <CreatorPicksEditor key={me.id} me={me} pubs={myPubs} read={publishedRead} />
+            <CreatorPostsEditor key={`posts-${me.id}`} me={me} pubs={myPubs} pubsRead={publishedRead} posts={posts} api={postsApi}
+              onChanged={() => setPostAttempt(n => n + 1)} onRetry={() => setPostAttempt(n => n + 1)} />
           </Surface>
           </section>
         </>

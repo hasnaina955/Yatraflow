@@ -5,7 +5,7 @@
 // accepts a `PublicUser`. No class names, no markup.
 import { describe, expect, it } from 'vitest'
 import type { PublicUser, PublishedItinerary } from '../src/data/types'
-import { filterByStart, leadRoute, publishingSince, startPlaces, storefrontFigures, storefrontSections } from '../src/lib/creatorStorefront'
+import { creatorShowcase, filterByStart, leadRoute, publishingSince, startPlaces, storefrontFigures, storefrontSections } from '../src/lib/creatorStorefront'
 
 const NOW = Date.UTC(2026, 10, 15, 12)
 
@@ -147,5 +147,32 @@ describe('leadRoute', () => {
     const winner = pub({ id: 'winner', copies: 9 })
     const gone = pub({ id: 'gone', copies: 50, unpublishedAt: NOW })
     expect(leadRoute([winner, gone])).toBe(winner)
+  })
+})
+
+describe('the Hub and the public cover', () => {
+  const newest = pub({ id: 'new', publishedAt: NOW, copies: 0 })
+  const favourite = pub({ id: 'popular', copies: 9 })
+  const retired = pub({ id: 'old', copies: 200, unpublishedAt: NOW })
+  const other = pub({ id: 'foreign', creatorId: 'c2', copies: 99 })
+
+  it('honours a live pick and never borrows a retired or unrelated cover', () => {
+    const rows = [favourite, other, retired, newest]
+    const chosen = creatorShowcase(rows, 'c1', 'new')
+    expect(chosen.cover).toBe(newest)
+    expect(chosen.featured).toBe(newest)
+    expect(chosen.pubs).toEqual([newest, favourite])
+    for (const id of ['old', 'foreign', undefined]) {
+      expect(creatorShowcase(rows, 'c1', id).cover).toBe(favourite)
+    }
+    expect(creatorShowcase([other, retired], 'c1').cover).toBeUndefined()
+  })
+
+  it('uses the latest route for artwork alone when there is no feature', () => {
+    const rows = [pub({ copies: 1 }), newest]
+    const result = creatorShowcase(rows, 'c1')
+    expect(result.cover).toBe(newest)
+    expect(result.featured).toBeUndefined()
+    expect(rows[1]).toBe(newest)
   })
 })

@@ -18,7 +18,7 @@ import type { InvitePreviewIdentity } from './lib/inviteLookup'
 import { requestTripJoin } from './lib/joinRequests'
 import { authNext } from './lib/authNext'
 import { keepsTripList, type TripListReturn } from './lib/tripListReturn'
-import { keepsExplore, type ExploreReturn } from './lib/exploreReturn'
+import { keepsExplore, type CreatorReturn, type ExploreReturn } from './lib/exploreReturn'
 import { Avatar, BrandMark, ToastZone, useClickOutside, toast, usePhoneWidth } from './components/ui'
 import { BottomNav } from './components/BottomNav'
 import { PhoneAccountPopover, PhoneDrawer, PhoneTopHeader } from './components/PhoneChrome'
@@ -564,6 +564,11 @@ export default function App() {
   function rememberGuide(saved: Omit<ExploreReturn, 'session'>) {
     setExploreReturn({ ...saved, session: listSession })
   }
+  const [creatorReturn, setCreatorReturn] = useState<CreatorReturn | null>(null)
+  if (creatorReturn && !keepsExplore(creatorReturn, listSession, currentRoute())) setCreatorReturn(null)
+  function rememberCreatorGuide(saved: Omit<CreatorReturn, 'session'>) {
+    setCreatorReturn({ ...saved, session: listSession })
+  }
   function navigateFromGuide(to: string) {
     navigate(to === '/explore' && exploreReturn ? exploreReturn.from : to)
   }
@@ -810,14 +815,14 @@ export default function App() {
     page = <Suspense fallback={lazyRouteFallback}><AboutPage /></Suspense>
   } else if (!me) {
     // public pages stay accessible logged-out; everything else funnels to auth/landing
-    if (parts[0] === 'pub' && parts[1]) page = <Suspense fallback={lazyRouteFallback}><PublicItineraryPage key={parts[1]} slug={parts[1]} onNavigate={navigateFromGuide} /></Suspense>
+    if (parts[0] === 'pub' && parts[1]) page = <Suspense fallback={lazyRouteFallback}><PublicItineraryPage key={parts[1]} slug={parts[1]} onNavigate={navigateFromGuide} creatorBack={creatorReturn?.from} /></Suspense>
     else if (parts[0] === 'trip' && parts[1] && isPublicGuideAddress(parts[1])) {
       const pubId = extractGuideId(parts[1])!
-      page = <Suspense fallback={lazyRouteFallback}><PublicItineraryPage key={pubId} slug={pubId} onNavigate={navigateFromGuide} /></Suspense>
+      page = <Suspense fallback={lazyRouteFallback}><PublicItineraryPage key={pubId} slug={pubId} onNavigate={navigateFromGuide} creatorBack={creatorReturn?.from} /></Suspense>
     }
-    else if (parts[0] === 'creator' && parts[1]) page = <Suspense fallback={lazyRouteFallback}><CreatorPage creatorId={parts[1]} onNavigate={navigate} /></Suspense>
+    else if (parts[0] === 'creator' && parts[1]) page = <Suspense fallback={lazyRouteFallback}><CreatorPage key={listSession} initial={creatorReturn} onOpenGuide={rememberCreatorGuide} creatorId={parts[1]} onNavigate={navigate} /></Suspense>
     else if (parts[0] === 'explore') page = <Suspense fallback={lazyRouteFallback}><ExplorePage key={listSession} onNavigate={navigate} initial={exploreReturn} onOpenGuide={rememberGuide} /></Suspense>
-    else if (parts[0] === 'creators' && parts[1]) page = <Suspense fallback={lazyRouteFallback}><CreatorPage creatorId={parts[1]} onNavigate={navigate} /></Suspense>
+    else if (parts[0] === 'creators' && parts[1]) page = <Suspense fallback={lazyRouteFallback}><CreatorPage key={listSession} initial={creatorReturn} onOpenGuide={rememberCreatorGuide} creatorId={parts[1]} onNavigate={navigate} /></Suspense>
     else if (parts[0] === 'creators') page = <Suspense fallback={lazyRouteFallback}><CreatorRankingsPage /></Suspense>
     // A creator's DM answer must open for a signed-out reader, so this page
     // sits beside explore rather than inside the signed-in switch.
@@ -873,7 +878,7 @@ export default function App() {
         const target = parts[1] ?? ''
         const pubId = extractGuideId(target)
         if (pubId) {
-          page = <Suspense fallback={lazyRouteFallback}><PublicItineraryPage key={pubId} slug={pubId} onNavigate={navigateFromGuide} /></Suspense>
+          page = <Suspense fallback={lazyRouteFallback}><PublicItineraryPage key={pubId} slug={pubId} onNavigate={navigateFromGuide} creatorBack={creatorReturn?.from} /></Suspense>
         } else if (isPrivateTripId(target)) {
           page = <Suspense fallback={lazyRouteFallback}><TripWorkspace tripId={target} initialTab={parts[2]} route={route} onNavigate={navigate} /></Suspense>
         } else {
@@ -886,17 +891,17 @@ export default function App() {
         break
       case 'creators':
         page = parts[1]
-          ? <Suspense fallback={lazyRouteFallback}><CreatorPage creatorId={parts[1]} onNavigate={navigate} /></Suspense>
+          ? <Suspense fallback={lazyRouteFallback}><CreatorPage key={listSession} initial={creatorReturn} onOpenGuide={rememberCreatorGuide} creatorId={parts[1]} onNavigate={navigate} /></Suspense>
           : <Suspense fallback={lazyRouteFallback}><CreatorRankingsPage /></Suspense>
         break
       case 'for-creators':
         page = <Suspense fallback={lazyRouteFallback}><ForCreatorsPage /></Suspense>
         break
       case 'pub':
-        page = <Suspense fallback={lazyRouteFallback}><PublicItineraryPage key={parts[1]} slug={parts[1] ?? ''} onNavigate={navigateFromGuide} /></Suspense>
+        page = <Suspense fallback={lazyRouteFallback}><PublicItineraryPage key={parts[1]} slug={parts[1] ?? ''} onNavigate={navigateFromGuide} creatorBack={creatorReturn?.from} /></Suspense>
         break
       case 'creator':
-        page = <Suspense fallback={lazyRouteFallback}><CreatorPage creatorId={parts[1] ?? ''} onNavigate={navigate} /></Suspense>
+        page = <Suspense fallback={lazyRouteFallback}><CreatorPage key={listSession} initial={creatorReturn} onOpenGuide={rememberCreatorGuide} creatorId={parts[1] ?? ''} onNavigate={navigate} /></Suspense>
         break
       case 'profile':
         page = <Suspense fallback={lazyRouteFallback}><ProfilePage onNavigate={navigate} /></Suspense>
@@ -908,7 +913,7 @@ export default function App() {
         page = <Suspense fallback={lazyRouteFallback}><PurchasesPage onNavigate={navigate} /></Suspense>
         break
       case 'creator-hub':
-        page = <Suspense fallback={lazyRouteFallback}><CreatorHubPage onNavigate={navigate} /></Suspense>
+        page = <Suspense fallback={lazyRouteFallback}><CreatorHubPage key={listSession} onNavigate={navigate} /></Suspense>
         break
       case 'auth':
         // A logged-in user landing on /auth (e.g. right after the invite

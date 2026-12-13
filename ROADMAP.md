@@ -143,6 +143,7 @@ Fixture proof covers owner, public and hub views in both themes at 1280px and 39
 - [x] **Timeline stops on phones.** Put arrival and departure above each stop. Show the travel mode between stops. Let people choose a visit duration when they insert a stop.
 - [x] **Stop actions and editing.** Keep all actions visible on small screens. Show the new position during a drag. Add duration buttons and mark the selected option.
 - [x] **First click after a drag.** Let the traveller remove a change with one click after a move across days.
+- [x] **Creator Hub and public routes.** Match the cover and link. Fit small screens. Keep route filters and focus when a reader returns from a guide.
 - [x] **Profile details and navigation.** Fit long names on a phone and keep sections in reach. Keep edits through a failed save or a late reply. Send only the fields that changed.
 - [x] **Explore and the public guide.** Keep the published route and cover together. Return to the selected card with the same filters. Give the planning budget room on narrow cards.
 - [x] **My Trips.** Search by place and stop. Count past trips in results. Keep dates clear of long names and return to the same card after a visit to the trip.

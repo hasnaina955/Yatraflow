@@ -5,7 +5,8 @@ import { EMPTY_READINESS_MESSAGE, readiness, kpiWindows, type ReadinessKey } fro
 import { ownerActivityCsv, type OwnerRead, type OwnerReads } from '../../lib/creatorOwnerReads'
 import { funnelWindowStart, formatPct } from '../../lib/pubFunnel'
 import { appLink } from '../../lib/appLink'
-import { Avatar, CopyButton } from '../ui'
+import { CreatorShare } from './CreatorShare'
+import { Avatar } from '../ui'
 import { StateBlock } from '../page/StateBlock'
 import { CrMeterRow } from './CrMeterRow'
 import type { ReadState } from '../../lib/readState'
@@ -86,7 +87,7 @@ export function OwnerLayer({ creator, pubs, pubsRead, retryPubs, shareLink, now,
         <div className="cr-own-actions">
           <button className="btn btn-secondary btn-sm" onClick={onPreview}>Preview as a visitor</button>
           <a className="btn btn-secondary btn-sm" {...appLink('/creator-hub')}>Edit page</a>
-          <CopyButton text={shareLink} label="Share" />
+          <CreatorShare url={shareLink} />
         </div>
       </div>
       <div className="cr-own-grid">

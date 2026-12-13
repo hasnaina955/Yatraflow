@@ -543,6 +543,23 @@
   .pi-page .pi-hero-scrim { background: linear-gradient(180deg, rgba(8, 24, 34, .7), rgba(8, 24, 34, .86)); }
 }
 @media (max-width: 720px) {
+  /* Keep the route visible above the title, even with a long access panel. */
+  .pi-page .pi-hero:has(.pi-hero-photo) {
+    --pi-panorama: clamp(148px, 44vw, 236px);
+    background: var(--pw-ticket-head);
+  }
+  .pi-page .pi-hero .pi-hero-photo { height: var(--pi-panorama); }
+  .pi-page .pi-hero:has(.pi-hero-photo) .pi-hero-scrim {
+    height: var(--pi-panorama);
+    background: linear-gradient(180deg, transparent 55%, var(--pw-ticket-head));
+  }
+  .pi-page .pi-hero:has(.pi-hero-photo) .pi-hero-back {
+    margin-bottom: calc(var(--pi-panorama) - var(--space-17));
+    --btn-min-height: 44px;
+  }
+  .pi-page .pi-hero .pi-hero-copy { gap: var(--space-4); }
+  .pi-page .pi-hero .pi-hero-sub { font: var(--pw-body); }
+  .pi-page .pi-hero .pi-hero-facts li { padding-inline: var(--space-4); }
   .pi-ride-intro--photos { grid-template-columns: minmax(0, 1fr); }
   .pi-ride-intro .pi-hero-title { font-size: clamp(28px, 8vw, 36px); }
   .pi-ride-intro .pi-hero-tabs { grid-column: 1; grid-row: 2; }

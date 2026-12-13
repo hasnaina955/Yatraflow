@@ -3,7 +3,8 @@ import { usePublished, useUsers, useSessionUserId, useDb, rereadPublicSlices } f
 import { rowsView, sliceState } from '../lib/readState'
 import { rankCreators, rankOf, rankTableRows } from '../lib/creatorRank'
 import { appLink } from '../lib/appLink'
-import { TRAVEL_STYLES, type PublishedItinerary, type TravelStyle } from '../data/types'
+import { TRAVEL_STYLES, type TravelStyle } from '../data/types'
+import { countNoun } from '../lib/creatorCopy'
 import { cap } from '../lib/labels'
 import { PageHeader } from '../components/page/PageHeader'
 import { StateBlock } from '../components/page/StateBlock'
@@ -13,12 +14,6 @@ import { RankTable } from '../components/creator/RankTable'
 
 const TABLE_PAGE_SIZE = 25
 
-/** The styles actually represented by live routes. Chips only ever name
- *  something the filter can find. */
-function stylesInLiveRoutes(pubs: PublishedItinerary[]): TravelStyle[] {
-  return TRAVEL_STYLES.filter(style => pubs.some(pub => pub.travelStyle === style))
-}
-
 export function CreatorRankingsPage() {
   const published = usePublished()
   const users = useUsers()
@@ -27,10 +22,17 @@ export function CreatorRankingsPage() {
   const [style, setStyle] = useState<TravelStyle | undefined>(undefined)
   const [visibleCount, setVisibleCount] = useState(TABLE_PAGE_SIZE)
 
-  const read = sliceState(sliceReads, 'suggested itineraries')
+  const publications = sliceState(sliceReads, 'suggested itineraries')
+  const profiles = sliceState(sliceReads, 'profiles')
+  const read = publications === 'failed' || profiles === 'failed' ? 'failed'
+    : publications === 'reading' || profiles === 'reading' ? 'reading' : 'ready'
   const retryRead = () => { void rereadPublicSlices() }
-  const liveStyles = useMemo(() => stylesInLiveRoutes(published), [published])
-  const ranked = useMemo(() => rankCreators(published, users, { style }), [published, users, style])
+  const all = useMemo(() => rankCreators(published, users), [published, users])
+  const filters = useMemo(() => TRAVEL_STYLES.map(candidate => ({
+    candidate, rows: rankCreators(published, users, { style: candidate }),
+  })).filter(option => option.rows.length > 0), [published, users])
+  const active = filters.find(option => option.candidate === style)
+  const ranked = active?.rows ?? all
   const view = rowsView(read, ranked.length)
   const table = rankTableRows(ranked)
   const myRank = me ? rankOf(ranked, me) : undefined
@@ -44,30 +46,27 @@ export function CreatorRankingsPage() {
       <PageHeader
         kicker="Creator rankings"
         headline={{ lead: 'Most forked', accent: 'creators' }}
-        lede="Ranked by forks of live public routes. Ties go to more live routes, then name."
-        meta={<p className="small muted"><a className="text-link" {...appLink('/for-creators')}>Publishing your own routes? See YatraFlow for creators</a></p>}
+        lede="See whose public routes travellers copy most often."
+        meta={<p className="small muted"><a className="text-link" {...appLink('/for-creators')}>How to publish a route</a></p>}
       />
 
-      <div className="cr-card cr-rk-filter" role="group" aria-label="Ranking filters">
-        <span className="cr-rk-filter__scope">India · {ranked.length}</span>
-        <span className="cr-rk-filter__divider" aria-hidden="true" />
+      {all.length > 0 && <div className="cr-rk-filter" role="group" aria-label="Ranking filters">
+        <span className="cr-rk-filter__scope" aria-live="polite">{countNoun(ranked.length, 'creator')} in India</span>
         <div className="cr-rk-filter__chips">
-          {liveStyles.map(candidate => (
-            <FilterChip
-              key={candidate}
-              pressed={style === candidate}
-              count={rankCreators(published, users, { style: candidate }).length}
+          <FilterChip pressed={!active} onClick={() => { setStyle(undefined); setVisibleCount(TABLE_PAGE_SIZE) }}>
+            All styles
+          </FilterChip>
+          {filters.map(({ candidate, rows }) => (
+            <FilterChip key={candidate} pressed={active?.candidate === candidate} count={rows.length}
               onClick={() => {
-                const next = style === candidate ? undefined : candidate
-                setStyle(next)
+                setStyle(active?.candidate === candidate ? undefined : candidate)
                 setVisibleCount(TABLE_PAGE_SIZE)
-              }}
-            >
+              }}>
               {cap(candidate)}
             </FilterChip>
           ))}
         </div>
-      </div>
+      </div>}
 
       {view === 'reading' && (
         <StateBlock kind="loading" titleLevel="h2" title="Loading creator rankings…" body="One moment." />
@@ -77,11 +76,12 @@ export function CreatorRankingsPage() {
           kind="failed"
           titleLevel="h2"
           title="Could not load creator rankings."
-          body="The request failed, which is not the same as there being no ranked creators. Try again."
+          body="Check your connection and try again."
           actions={<button type="button" className="btn btn-primary" onClick={retryRead}>Try again</button>}
         />
       )}
-      {view === 'empty' && <StateBlock kind="empty" titleLevel="h2" title="No ranked creators yet" />}
+      {view === 'empty' && <StateBlock kind="empty" titleLevel="h2" title="No ranked creators yet"
+        actions={<a className="btn btn-outline" {...appLink('/explore')}>Explore routes</a>} />}
       {view === 'kept' && (
         <StateBlock
           kind="kept"

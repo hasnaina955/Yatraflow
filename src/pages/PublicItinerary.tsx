@@ -127,7 +127,7 @@ function PurchaseLoadState({ onRetry, retrying, centered }: {
   )
 }
 
-export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavigate: (r: string) => void }) {
+export function PublicItineraryPage({ slug, onNavigate, creatorBack }: { slug: string; creatorBack?: string; onNavigate: (r: string) => void }) {
   const db = useDb()
   const timeFormat = useTimeFormat()
   const me = currentUser(db)
@@ -623,7 +623,7 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
       <div className="container page-enter">
         <EmptyState icon={<TriangleAlert size={38} aria-hidden />} title="This itinerary is no longer published"
           body="The creator took it off Explore, so it is no longer on sale. If you unlocked it, sign in with the account that bought it and the full plan is still yours. Otherwise browse what’s published now."
-          action={<button className="btn btn-primary" onClick={() => onNavigate('/explore')}>Back to Explore</button>} />
+          action={<button className="btn btn-primary" onClick={() => onNavigate(creatorBack ?? '/explore')}>{creatorBack ? 'Back to creator' : 'Back to Explore'}</button>} />
       </div>
     )
   }
@@ -638,7 +638,7 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
                and says plainly that the page cannot tell them apart. */
             <EmptyState icon={<Link2 size={38} aria-hidden />} title="This itinerary didn’t load"
               body="Unpublished, mistyped, or a dropped connection. We can’t tell which from here. Ask whoever shared it for a fresh link, or browse what’s published now."
-              action={<button className="btn btn-primary" onClick={() => onNavigate('/explore')}>Back to Explore</button>} />}
+              action={<button className="btn btn-primary" onClick={() => onNavigate(creatorBack ?? '/explore')}>{creatorBack ? 'Back to creator' : 'Back to Explore'}</button>} />}
       </div>
     )
   }
@@ -1003,7 +1003,7 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
           onCover={setHeroEl}
           photo={hasPhoto ? heroMedia : undefined}
           art={hasPhoto ? undefined : heroMedia}
-          back={<button className="btn btn-sm btn-ghost pi-hero-back" onClick={() => onNavigate('/explore')}>← Explore</button>}
+          back={<button className="btn btn-sm btn-ghost pi-hero-back" onClick={() => onNavigate(creatorBack ?? '/explore')}>← {creatorBack ? 'Creator page' : 'Explore'}</button>}
           kicker={`${cap(pub.travelStyle)} itinerary`}
           title={pub.title}
           subtitle={pub.tagline}

@@ -8,7 +8,7 @@
 import { countNoun } from '../lib/creatorCopy'
 import { useCreatorFollows } from '../hooks/useCreatorFollows'
 import { creatorFollowerCountLabel, type CreatorFollowApi } from '../lib/creatorFollows'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link2 } from 'lucide-react'
 import { useSessionUserId, usePublished, userById, useDb, rereadPublicSlices } from '../store/store'
 import { creatorPath, resolveCreatorByParam } from '../lib/creatorHandle'
@@ -18,9 +18,10 @@ import { forkPublication } from '../lib/forkPub'
 import { currentCreatorShareUrl } from '../lib/shareUrl'
 import { useSavedPubs } from '../lib/savedPubs'
 import { sliceState, emptyCopyFor, rowsView } from '../lib/readState'
-import { livePubs } from '../lib/livePubs'
+import { appLink } from '../lib/appLink'
+import { exploreDeparture, restoreExploreLink, type CreatorReturn } from '../lib/exploreReturn'
 import {
-  storefrontFigures, publishingSince, leadRoute, storefrontSections,
+  storefrontFigures, publishingSince, creatorShowcase,
 } from '../lib/creatorStorefront'
 import { FeaturedCard } from '../components/explore/FeaturedCard'
 import { StoreHero } from '../components/creator/StoreHero'
@@ -28,7 +29,7 @@ import { StoreStatesGrid } from '../components/creator/StoreStatesGrid'
 import { StoreFeaturedFacts } from '../components/creator/StoreFeaturedFacts'
 import { StoreWeekend } from '../components/creator/StoreWeekend'
 import { CreatorIndiaRank } from '../components/creator/CreatorIndiaRank'
-import { creatorPick, plannedKilometres } from '../lib/creatorFacts'
+import { plannedKilometres } from '../lib/creatorFacts'
 import { StoreLibrary } from '../components/creator/StoreLibrary'
 import { StoreBand } from '../components/creator/StoreBand'
 import { StorePosts } from '../components/creator/StorePosts'
@@ -81,6 +82,8 @@ function syncCreatorDocumentTitle(name: string): void {
 
 type CreatorPageProps = {
   creatorId: string
+  initial?: CreatorReturn | null
+  onOpenGuide?: (saved: Omit<CreatorReturn, 'session'>) => void
   followsApi?: CreatorFollowApi
   postsApi?: CreatorPostsApi
   onNavigate: (r: string) => void
@@ -95,12 +98,16 @@ export function CreatorPage(props: CreatorPageProps) {
   const creatorId = resolved?.id ?? (UUID_PARAM_RE.test(props.creatorId) ? props.creatorId : '')
   return (
     <div className="page-enter cr-store-page">
-      <CreatorPageInner {...props} creatorId={creatorId} />
+      <CreatorPageInner key={creatorId} {...props} creatorId={creatorId} />
     </div>
   )
 }
 
-function CreatorPageInner({ creatorId, onNavigate, ownerReads, onOwnerRetry, onPageVisit = bumpCreatorPageView, followsApi, postsApi = creatorPostsApi }: CreatorPageProps) {
+function CreatorPageInner({ creatorId, initial, onOpenGuide, onNavigate, ownerReads, onOwnerRetry, onPageVisit = bumpCreatorPageView, followsApi, postsApi = creatorPostsApi }: CreatorPageProps) {
+  const root = useRef<HTMLDivElement>(null)
+  const pending = useRef(initial)
+  const [start, setStart] = useState(initial?.start ?? null)
+  const [thisMonth, setThisMonth] = useState(initial?.thisMonth ?? false)
   const me = useSessionUserId()
   const published = usePublished()
   const { sliceReads } = useDb()
@@ -129,29 +136,19 @@ function CreatorPageInner({ creatorId, onNavigate, ownerReads, onOwnerRetry, onP
   // disagree deliberately. The stat tiles below read this same filtered list,
   // so they claim only what a visitor can actually see; a buyer who kept the
   // plan reaches it through their purchases shelf, which gates nothing away.
-  const pubs = useMemo(
-    () => livePubs(published.filter(p => p.creatorId === creatorId)).sort((a, b) => b.publishedAt - a.publishedAt),
-    [published, creatorId],
+  const { pubs, pick, featured, cover: lead } = useMemo(
+    () => creatorShowcase(published, creatorId, creator?.profile.featuredPubId),
+    [published, creatorId, creator?.profile.featuredPubId],
   )
-  // One decision point for the figures, the "publishing since" chip, the
-  // featured pick and the section layout (the P2 read model).
   const figures = useMemo(() => storefrontFigures(pubs, pubsRead), [pubs, pubsRead])
   const since = useMemo(() => publishingSince(pubs), [pubs])
-  const pick = creatorPick(pubs, creatorId, creator?.profile.featuredPubId)
-  const featured = pick ?? leadRoute(pubs, 3)
   const km = plannedKilometres(pubs)
   const [month] = useState(() => new Date().getMonth())
-  // The read model takes the public shape. When the viewer IS the creator the
-  // cached row is the account's own private row, so the page hands over a
-  // public view of it instead of widening the model's input.
-  const sections = creator
-    ? storefrontSections({ user: { id: creator.id, kind: 'public', profile: creator.profile }, pubs, read: pubsRead })
-    : undefined
   // #704 / R23: a failed refresh keeps the rows already on screen and says so.
   // Only a failed read with nothing retained hides the list.
   const pubsView = rowsView(pubsRead, pubs.length)
   const isOwner = me === creatorId && creatorId !== ''
-  const [previewCreator, setPreviewCreator] = useState<string | null>(null)
+  const [preview, setPreview] = useState(initial?.preview ?? false)
   const [ownerAttempt, setOwnerAttempt] = useState(0)
   const [postAttempt, setPostAttempt] = useState(0)
   // G8: a disabled or missing creator gets no post read. The database hides their posts too.
@@ -193,6 +190,16 @@ function CreatorPageInner({ creatorId, onNavigate, ownerReads, onOwnerRetry, onP
     void onPageVisit(creatorId, creatorPageSource(window.location.search), me, creatorPostRef(window.location.search))
   }, [creator, creatorUnavailable, profileRead, isOwner, creatorId, me, onPageVisit])
 
+  useEffect(() => {
+    if (!pending.current || !creator || creatorUnavailable || pubsRead === 'reading') return
+    if (pending.current.shelf === 'posts' && posts.kind === 'reading') return
+    const frame = requestAnimationFrame(() => {
+      if (root.current && pending.current) restoreExploreLink(root.current, pending.current)
+      pending.current = null
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [creator, creatorUnavailable, pubsRead, posts.kind])
+
   if (!creator || creatorUnavailable) {
     // A broken read is not an absent creator. The distinction is the whole bug.
     // A disabled creator is an absent creator too, and gets the same not-found
@@ -218,28 +225,39 @@ function CreatorPageInner({ creatorId, onNavigate, ownerReads, onOwnerRetry, onP
     )
   }
 
-  // #362: the copied link is the SERVER path (`/c/<id>`), which carries the
-  // creator's own card to a link preview. The hash form never leaves the
-  // browser, so sharing it unfurled as the app shell.
+  // The public handle and the legacy /c/ path both serve a creator preview.
   const shareLink = currentCreatorShareUrl(creatorId, creator.profile.creatorHandle)
-  const lead = featured ?? pubs[0]
   const featuredKicker = pick ? `Featured by ${creator.profile.name}` : featured ? `Most forked of ${countNoun(pubs.length, 'route')}` : undefined
 
   return (
-    <>
+    <div ref={root} onClickCapture={event => {
+      const departure = exploreDeparture(event)
+      if (!departure || !(event.target instanceof Element)) return
+      const shelf = event.target.closest('.cr-store-featured') ? 'featured'
+        : event.target.closest('.cr-store-seasonal') ? 'seasonal'
+        : event.target.closest('.cr-store-posts') ? 'posts' : 'library'
+      onOpenGuide?.({ ...departure, shelf, from: currentRoute(), start, thisMonth, preview })
+    }}>
+      {isOwner && <div className="container cr-store-tools">
+        <a className="text-link" {...appLink('/creator-hub')}>Creator hub</a>
+        <button type="button" className="btn btn-outline btn-sm" aria-pressed={preview}
+          onClick={() => setPreview(!preview)}>{preview ? 'Back to your view' : 'Visitor view'}</button>
+      </div>}
       <StoreHero
         creator={creator}
         heading={<h1>{creator.profile.name}</h1>}
         cover={lead}
         publishingSince={since}
         shareUrl={shareLink}
-        followerCount={<span className={follows.count.kind === 'failed' ? 'cr-tile__value--none' : undefined}>{creatorFollowerCountLabel(follows.count)}</span>}
+        followerCount={follows.count.kind === 'ready'
+          ? `${creatorFollowerCountLabel(follows.count)} ${follows.count.value === 1 ? 'follower' : 'followers'}`
+          : follows.count.kind === 'reading' ? 'Loading followers…' : undefined}
         follow={!isOwner && creator.profile.isCreator ? <div className="cr-store-follow">
           <button type="button" className="btn btn-outline cr-store-follow-button"
             disabled={follows.busy || follows.following.kind === 'reading'}
             aria-pressed={follows.following.kind === 'ready' ? follows.following.value : undefined}
             aria-label={follows.following.kind === 'failed' ? 'Retry follow status' : undefined}
-            onClick={() => { if (!me) onNavigate('/auth'); else if (follows.following.kind === 'failed') follows.refresh(); else void follows.toggle() }}>
+            onClick={() => { if (!me) onNavigate(`/auth?next=${encodeURIComponent(creatorPath(creator))}`); else if (follows.following.kind === 'failed') follows.refresh(); else void follows.toggle() }}>
             {follows.busy ? 'Saving…' : follows.following.kind === 'failed' ? 'Retry' : follows.following.kind === 'reading' ? 'Loading…' : follows.following.value ? 'Following' : 'Follow'}
           </button>
           {follows.following.kind === 'failed' && <span role="status">Follow status: Unavailable</span>}
@@ -250,14 +268,14 @@ function CreatorPageInner({ creatorId, onNavigate, ownerReads, onOwnerRetry, onP
         rank={<CreatorIndiaRank creatorId={creatorId} />}
         routeCount={pubs.length}
         showBrowse={pubs.length > 0}
-        tabs={sections?.coverTabs === true && sections.pubsView !== 'empty'}
+        hasFeatured={!!featured}
       />
 
       {follows.count.kind === 'failed' && <p className="container cr-store-follow-retry" role="status">
         YatraFlow followers: Unavailable. <button type="button" className="btn btn-ghost btn-sm" onClick={follows.refresh}>Retry follower count</button>
       </p>}
       {featured && (
-        <section className="container cr-store-featured" aria-label="Featured route">
+        <section className="container cr-store-featured" id="creator-featured" tabIndex={-1} aria-label="Featured route">
           <FeaturedCard
             pub={featured}
             creator={creator}
@@ -293,6 +311,8 @@ function CreatorPageInner({ creatorId, onNavigate, ownerReads, onOwnerRetry, onP
           </section>}
 
       <StoreLibrary
+        start={start} setStart={setStart} thisMonth={thisMonth} setThisMonth={setThisMonth}
+        owner={isOwner && !preview}
         name={creator.profile.name}
         pubs={pubs}
         view={pubsView}
@@ -308,15 +328,11 @@ function CreatorPageInner({ creatorId, onNavigate, ownerReads, onOwnerRetry, onP
         emptyIsNotCreator={!creator.profile.isCreator}
       />
 
-      <StorePosts creatorName={creator.profile.name} posts={posts} pubs={pubs} isOwner={isOwner}
+      <StorePosts creatorName={creator.profile.name} posts={posts} pubs={pubs} isOwner={isOwner && !preview}
         retry={() => { setPostAttempt(n => n + 1) }} />
 
-      {!me && <StoreBand />}
-      {isOwner && (previewCreator === ownerIdentity
-        ? <div className="container cr-own-preview">
-            <button className="btn btn-secondary btn-sm" onClick={() => { setPreviewCreator(null) }}>Back to your view</button>
-          </div>
-        : <OwnerLayer creator={{ id: creator.id, kind: 'public', profile: creator.profile }} pubs={pubs}
+      {(!me || (isOwner && preview)) && <StoreBand />}
+      {isOwner && !preview && <OwnerLayer creator={{ id: creator.id, kind: 'public', profile: creator.profile }} pubs={pubs}
             pubsRead={pubsRead} retryPubs={retry} shareLink={shareLink} now={ownerNow}
             reads={ownerReads ?? { sales, funnel, sources, visits }}
             retry={() => {
@@ -324,7 +340,11 @@ function CreatorPageInner({ creatorId, onNavigate, ownerReads, onOwnerRetry, onP
               if (onOwnerRetry) onOwnerRetry()
               else setOwnerAttempt(attempt => attempt + 1)
             }}
-            onPreview={() => { setPreviewCreator(ownerIdentity) }} />)}
-    </>
+            onPreview={() => {
+              setPreview(true)
+              root.current?.querySelector<HTMLButtonElement>('.cr-store-tools button')?.focus()
+              window.scrollTo({ top: 0, behavior: 'instant' })
+            }} />}
+    </div>
   )
 }

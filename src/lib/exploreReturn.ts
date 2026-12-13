@@ -3,11 +3,21 @@ import { shouldHandleAppLink } from './appLink'
 import { extractGuideId } from './guideAddress'
 import { routeParts } from './pageTitle'
 
-export interface ExploreReturn {
+interface GuideOrigin {
   session: string
   from: string
   guideId: string
   top: number
+}
+
+export interface CreatorReturn extends GuideOrigin {
+  shelf: 'featured' | 'library' | 'seasonal' | 'posts'
+  start: string | null
+  thisMonth: boolean
+  preview: boolean
+}
+
+export interface ExploreReturn extends GuideOrigin {
   savedOnly: boolean
   freeOnly: boolean
   visibleCount: number
@@ -21,7 +31,7 @@ function guideIdOf(route: string) {
   return page === 'pub' ? segment : null
 }
 
-export function keepsExplore(saved: ExploreReturn, session: string, route: string): boolean {
+export function keepsExplore(saved: GuideOrigin, session: string, route: string): boolean {
   return saved.session === session && (route === saved.from || guideIdOf(route) === saved.guideId)
 }
 
@@ -39,12 +49,13 @@ export function exploreDeparture(event: MouseEvent<HTMLDivElement>) {
   if (guideId) return { guideId, top: layoutTop(link) - window.scrollY }
 }
 
-export function restoreExploreLink(root: HTMLElement, saved: ExploreReturn) {
-  const link = Array.from(root.querySelectorAll<HTMLAnchorElement>('a[href]'))
+export function restoreExploreLink(root: HTMLElement, saved: ExploreReturn | CreatorReturn) {
+  const scope = 'shelf' in saved ? root.querySelector(`.cr-store-${saved.shelf}`) : root
+  const link = scope && Array.from(scope.querySelectorAll<HTMLAnchorElement>('a[href]'))
     .find(a => guideIdOf(a.getAttribute('href') ?? '') === saved.guideId && !a.closest('[inert]'))
   if (!link) {
     // The guide may have left the catalog or the reader's Saved list.
-    root.querySelector<HTMLElement>('#explore-results')?.focus()
+    root.querySelector<HTMLElement>('shelf' in saved ? '#creator-library' : '#explore-results')?.focus()
     return
   }
   link.focus({ preventScroll: true })

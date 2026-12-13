@@ -6,6 +6,7 @@ import {
   WORKSPACE_TABS,
   foldWorkspaceHeader,
   resolveMapFocus,
+  resolveMapReturn,
   resolveTimelineFocus,
   workspacePanelId,
   workspaceTabId,
@@ -133,6 +134,20 @@ describe('workspace focus targets', () => {
   it('finds the day for a stop-only request', () => {
     expect(resolveTimelineFocus(trip, { stopId: 'stop-b' }))
       .toEqual({ dayIndex: 1, stopId: 'stop-b', block: null })
+  })
+
+  it('returns to the current stop after a move, even without a map pin', () => {
+    const source = { tripId: trip.id, dayId: 'day-0', stopId: 'stop-without-place' }
+    expect(resolveMapReturn(trip, source)).toEqual({ dayIndex: 2, stop: trip.days[2].stops[0] })
+    expect(resolveMapReturn(trip, { ...source, tripId: 'other' })).toBeNull()
+  })
+
+  it('uses the original day ID after deletion and never substitutes an unrelated day', () => {
+    const source = { tripId: trip.id, dayId: 'day-1', stopId: 'gone' }
+    const changed = { ...trip, days: [{ ...trip.days[1], index: 0, stops: [] }] }
+    expect(resolveMapReturn(changed, source)).toEqual({ dayIndex: 0, stop: null })
+    expect(resolveMapReturn({ ...trip, days: [] }, source)).toBeNull()
+    expect(resolveMapReturn(trip, null)).toBeNull()
   })
 
   it('maps the trip-wide target without inventing a day', () => {

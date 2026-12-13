@@ -22,7 +22,7 @@ function revealDayChip(strip: HTMLDivElement, chip: HTMLButtonElement) {
   strip.scrollLeft = railScrollToReveal(strip.scrollLeft, strip.scrollWidth, strip.clientWidth, left, left + chipBox.width)
 }
 
-export function MapPhoneDay({ trip, journey, activeDay, allDays, onShowAll, onDayChange, onBack, endTown, ribbonOpen, onToggleRibbon }: { trip: Trip; journey: Journey | null; activeDay: number; allDays: boolean; onShowAll: () => void; onDayChange: (index: number) => void; onBack?: (() => void) | undefined; /** The town the day ends in. Absent keeps the last stop's name. */ endTown?: string | null; ribbonOpen?: boolean; onToggleRibbon?: () => void }) {
+export function MapPhoneDay({ trip, journey, activeDay, allDays, onShowAll, onDayChange, onBack, returnName, backRef, endTown, ribbonOpen, onToggleRibbon }: { trip: Trip; journey: Journey | null; activeDay: number; allDays: boolean; onShowAll: () => void; onDayChange: (index: number) => void; onBack?: (() => void) | undefined; returnName?: string | null | undefined; backRef?: React.Ref<HTMLButtonElement> | undefined; /** The town the day ends in. Absent keeps the last stop's name. */ endTown?: string | null; ribbonOpen?: boolean; onToggleRibbon?: () => void }) {
   const days = [...trip.days].sort((a, b) => a.index - b.index)
   const at = days.findIndex(day => day.index === activeDay)
   const day = days[at]
@@ -46,7 +46,7 @@ export function MapPhoneDay({ trip, journey, activeDay, allDays, onShowAll, onDa
   return <div className="mv2-phone-day" aria-label="Map day">
     {/* W10: the board's left chevron is the way back to the trip. It is the
         leftmost control and keeps its own 44 px hit area. */}
-    {onBack && <button type="button" className="mv2-phone-day-back" aria-label="Back to trip" onClick={onBack}><ArrowLeft size={18} /></button>}
+    {onBack && <button type="button" className="mv2-phone-day-back" ref={backRef} aria-label={returnName ? `Back to ${returnName} in Timeline` : 'Back to trip'} onClick={onBack}><ArrowLeft size={18} /></button>}
     <button type="button" className="mv2-icon-btn mv2-phone-day-step" disabled={at <= 0} aria-label="Previous map day" onClick={() => { const previous = days[at - 1]; if (previous) onDayChange(previous.index) }}><ChevronLeft size={16} /></button>
     <div className="mv2-phone-day-copy">
       <span className="mv2-phone-day-label"><i className="mv2-day-dot" style={{ '--mv2-day-tone': dayColor(activeDay) } as CSSProperties} aria-hidden="true" />{allDays ? 'All days' : `Day ${activeDay + 1} · Map`}</span>

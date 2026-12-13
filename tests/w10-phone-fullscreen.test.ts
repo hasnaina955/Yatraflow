@@ -70,6 +70,7 @@ describe('W10 phone full screen', () => {
 
   it('draws the back control only when the trip can take it back', () => {
     expect(pill()).toContain('aria-label="Back to trip"')
+    expect(pill({ returnName: 'Fort Aguada' })).toContain('aria-label="Back to Fort Aguada in Timeline"')
     expect(pill({ onBack: undefined })).not.toContain('Back to trip')
   })
 
@@ -78,7 +79,7 @@ describe('W10 phone full screen', () => {
     expect(workspace).toContain("useMedia('(max-width: 760px)') && tab === 'map'")
     expect(workspace).toContain("data-map-fullscreen={phoneMapFullscreen ? 'true' : undefined}")
     expect(workspace).toContain('onBackToTrip={backFromMap}')
-    expect(workspace).toContain("if (previous?.tripId === tripId) openTimeline({ stopId: previous.stopId })")
+    expect(workspace).toContain("if (previous?.stop) openTimeline({ stopId: previous.stop.id })")
     expect(workspace).toContain("else setTab('overview')")
   })
 

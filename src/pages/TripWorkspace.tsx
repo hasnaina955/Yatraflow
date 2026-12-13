@@ -55,6 +55,8 @@ import {
   WORKSPACE_TABS,
   foldWorkspaceHeader,
   resolveMapFocus,
+  resolveMapReturn,
+  type MapReturn,
   resolveTimelineFocus,
   workspacePanelId,
   workspaceTabId,
@@ -500,9 +502,15 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
   // tab of this trip (for example the Overview next step to the timeline)
   // keeps this workspace mounted. Follow the route's tab when it changes
   // (state adjusted during render, React's pattern for a prop change).
+  const [mapReturn, setMapReturn] = useState<MapReturn | null>(null)
+  const [mapTarget, setMapTarget] = useState<MapTarget | null>(null)
   const [tabFromRoute, setTabFromRoute] = useState(initialTab)
   if (tabFromRoute !== initialTab) {
     setTabFromRoute(initialTab)
+    if (initialTab !== 'map') {
+      setMapReturn(null)
+      setMapTarget(null)
+    }
     setTabState(sanitizeTab(initialTab))
   }
   // W10: the Map tab owns the whole phone screen. This attribute is the one
@@ -522,6 +530,10 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
       updates App's route without writing a history entry or tripping App's
       scroll-reset; browser Back still leaves the trip rather than cycling tabs. */
   function setTab(t: TabKey) {
+    if (t !== 'map') {
+      setMapReturn(null)
+      setMapTarget(null)
+    }
     setTabState(t)
     const seg = routeParts(currentRoute())
     if (t === 'overview') seg.splice(2)
@@ -576,7 +588,6 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
   // against this trip's cache would brand the matrix stale forever.
   const [mapInputs, setMapInputs] = useState<{ hash: string; scopeKm: number } | null>(null)
   const mapInputsRef = useRef<{ hash: string; scopeKm: number } | null>(null)
-  const [mapTarget, setMapTarget] = useState<MapTarget | null>(null)
   // S3: the Map publishes its corridor snapshot; the workspace keeps it across
   // tab switches. A foreign trip or an older query context is refused.
   const [corridorSnapshot, setCorridorSnapshot] = useState<CorridorSnapshot | null>(null)
@@ -589,6 +600,7 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
   const [dnaTick, setDnaTick] = useState(0)
   useEffect(() => {
     setMapInputs(null)
+    setMapReturn(null)
     mapInputsRef.current = null
     setMapTarget(null)
     setCorridorSnapshot(null)
@@ -829,13 +841,17 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
   // trips) reads as 'all', never as another trip's day. `setFocus` is also
   // the clear path: focusForDay(id, null) is the 'all' state.
   const sharedDay = trip ? dayFromFocus(focus, trip.id) : 'all'
-  const consumeMapTarget = useCallback(() => setMapTarget(null), [])
+  const consumeMapTarget = useCallback(() => setMapTarget(null), [setMapTarget])
+  const previous = tab === 'map' && trip ? resolveMapReturn(trip, mapReturn) : null
+  const returnName = previous && (previous.stop?.title || `Day ${previous.dayIndex + 1}`)
+  const focusMapBack = useCallback((button: HTMLButtonElement | null) => {
+    // A late map chunk must not take focus from someone already using the page.
+    if (document.activeElement === document.body) button?.focus({ preventScroll: true })
+  }, [])
   // Browser Back still leaves the trip. A return through the Board tab
   // restores the stop that opened Timeline, including its horizontal column.
-  const mapReturn = useRef<{ tripId: string; stopId: string } | null>(null)
   const boardReturn = useRef<{ tripId: string; stopId: string } | null>(null)
   useLayoutEffect(() => {
-    if (tab !== 'map' || mapReturn.current?.tripId !== tripId) mapReturn.current = null
     const target = boardReturn.current
     if (!target) return
     if (target.tripId !== tripId || (tab !== 'timeline' && tab !== 'map')) boardReturn.current = null
@@ -938,7 +954,8 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
     if (!trip) return
     const next = resolveMapFocus(trip, target)
     if (tab === 'timeline' && target?.kind === 'stop' && next.dayIndex != null) {
-      mapReturn.current = { tripId, stopId: target.stopId }
+      const day = trip.days.find(d => d.index === next.dayIndex)
+      if (day) setMapReturn({ tripId, dayId: day.id, stopId: target.stopId })
       if (!next.target) toast('This stop has no map pin. Showing its day instead.')
     }
     setMapTarget(next.target)
@@ -948,8 +965,11 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
   }
 
   function backFromMap() {
-    const previous = mapReturn.current
-    if (previous?.tripId === tripId) openTimeline({ stopId: previous.stopId })
+    if (previous?.stop) openTimeline({ stopId: previous.stop.id })
+    else if (previous) {
+      toast('This stop is no longer in the trip. Showing its day instead.')
+      openTimeline({ dayIndex: previous.dayIndex })
+    }
     else setTab('overview')
   }
 
@@ -1118,6 +1138,12 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
                   </div>
                 </div>}
               </div>
+              {returnName && !phoneMapFullscreen && (
+                <button type="button" className="yf-map-return" ref={focusMapBack} onClick={backFromMap}
+                  title={`Back to ${returnName} in Timeline`}>
+                  <ArrowLeft size={17} aria-hidden /><span>Back to {returnName}</span>
+                </button>
+              )}
             </div>
             <div className="yf-extra" ref={headerExtraRef} id="yf-trip-details" data-open={detailsOpen}>
               <div className="yf-fade">
@@ -1193,6 +1219,8 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
         <React.Suspense fallback={<MapTabSkeleton />}>
           <MapTab trip={effective} editable={editable} applyChange={applyChange}
             onBackToTrip={backFromMap}
+            returnName={returnName} returnStopId={previous?.stop?.id ?? null}
+            backRef={returnName && phoneMapFullscreen ? focusMapBack : undefined}
             suggestionCache={suggestionCache} onInputsHash={publishMapInputs}
             onCorridorState={publishCorridor}
             journeyDays={journeyDays} presence={journeyDays.presence} crewSeeds={crewSeeds} roadBinding={roadBinding} currentRoad={currentRoadBinding}

@@ -1,6 +1,6 @@
 # YatraFlow UI continuation
 
-*Checkpoint recorded 13 December 2026. Check GitHub again before resuming.*
+*Local checkpoint on 13 December 2026. The remote draft still ends at `29f4a35f`. The local branch `codex/desktop-stop-actions` restores the kit at `98e313f3` and adds the map return. Use `git log -1 -- docs/UI-CONTINUATION.md` for the local revision. Check GitHub before resuming.*
 
 ## Start the next session here
 
@@ -91,6 +91,7 @@ The trip creation equivalent is a traveler choosing a rental car. Carry the illu
 | `36c4a310` and `9ed88c2c` | Overview day cards preview stops. Jump to a stop, clear sticky tabs, move between days and announce the day first. | `OverviewDayCard.tsx`, `OverviewTab.tsx`, `TimelineTab.tsx`, `dayLanding.ts`. Test Day 2 to Day 4 during a fold. |
 | `df91ee60` | Phone time range above the stop, numbered rail, travel mode in the compact leg and a title that opens actions in edit mode. Quick insert shows its neighbors and 15, 30, 60 and 90 minute presets. | `timeline/DaySection.tsx`, `timeline/QuickAddStop.tsx`, `workspace-timeline.css`. Verify empty submission, Escape and focus back on Insert. |
 | `29f4a35f` | Shared stop editor with current plan, 30, 60 and 90 minute shortcuts and checked choices. Phone sheet fits short screens. The grip shows the day and position during a drag. | `StopEditor.tsx`, `StopActionsSheet.tsx`, `DaySection.tsx`, `touchDnd.ts`. The phone sheet and grip were phone specific at this commit. |
+| Local map return | A ring marks the Timeline stop. Back returns to the stop or its original day. | Check the route with live tiles and a signed-in account. |
 | Local desktop continuation | Full-width menu rows, Escape and keyboard navigation, a map shortcut, larger reorder arrows and live drag feedback. | `DaySection.tsx`, `02-select-and-print.css`, `workspace-timeline.css`, `timeline-review.test.ts`. Confirm map return and touch laptop behavior. |
 
 ### Subtle details worth preserving
@@ -104,14 +105,24 @@ The trip creation equivalent is a traveler choosing a rental car. Carry the illu
 7. `TripWorkspace.openMap` records the source stop when launched from Timeline. A missing pin falls back to its day with a message. `backFromMap` resolves the previous stop for the same trip. Reuse these functions. Test with a valid pin, a missing pin and a stop removed while away.
 8. `afterDayLayout` waits for stable position and height. A manual wheel, touch or key cancels a pending jump. Keep the latest request in charge. Test rapid changes, late artwork and the last day when there is too little content to place the heading at the top.
 
-### Latest session record
+### Map return · 13 December 2026
+
+- **Starting point.** Draft #1241 was open. The portable patch matched the checkpoint. The local branch now includes the patch. Do not apply it twice.
+- **Problem.** At 320 × 568 the Open in Board button hid the pin. At 390 × 844 the menu covered the retry button. On desktop the menu held the only direct return to the stop. Focus fell to the page body.
+- **Change.** Show the source stop in the desktop itinerary and on the map. Keep pin actions available on click. Focus the return button. Follow a moved stop by ID. If the stop disappears, use the original day ID. Browser Back still leaves the trip.
+- **Evidence.** Use the Goa Overview fixture. Open Day 2 and select Show on the map for Fort Aguada. Chromium ran with external requests blocked. The 320 and 1024 px runs used dark mode and reduced motion. The 390 and 1440 px runs used light mode and motion. On both phones the pin stayed clear of the sheet at peek and half height. Back restored focus to the stop at all four widths. Enter activated the desktop return. A separate 390 px dark run from Board restored the same Board action after the round trip.
+- **Missing pin.** In a separate fixture run at 390 px, Fort Aguada had zero coordinates. Other pins stayed visible. The map omitted Fort Aguada and Back restored focus to its Timeline row.
+- **Checks.** The focused run from `29f4a35f` passed 157 tests in 11 files with no skips. The Vite fixture build passed. Run `node dev/map-return-check.mjs` against the Overview fixture for the 320 and 1440 px checks. Set `VERIFY_BROWSER` to the Chromium path and `OVERVIEW_FIXTURE_URL` to the fixture URL. The script blocks external HTTPS requests. The UI, CSS, prose and changelog checks passed. The changed source files matched the lint baseline. The full release check remains open.
+- **Next.** Repeat with live tiles. Pan before raising the sheet. Switch days rapidly and test browser Back from the signed-in shell. Check landscape, a physical phone and a touch laptop. The fixture cannot prove these paths.
+
+### Earlier desktop session
 
 - **13 December 2026** — Pushed the two Timeline checkpoints to the existing draft. The next local commit starts at `29f4a35f`. Use `git log -1 -- docs/UI-CONTINUATION.md` to identify the local revision or read the first line of the portable patch.
 - **Problem** — At 1100 and 1440 px, a 156 px menu label sat in a 28 px button. Escape left the menu open. The wide layout applied arrow sizes to every button in the group.
 - **Change** — Scope the size to the arrows. Give the menu full rows, a keyboard path and a map command. Let it open above the trigger near the lower edge. Keep the position preview visible during mouse reordering.
 - **Evidence** — At 1024, 1100 and 1440 px, all five rows measured 190 × 36 px. At 721 px with touch input, each measured 190 × 44 px. Chromium checks covered clicking the far edge of Edit, focus return, Arrow keys, Home, End, Escape and outside clicks. At each size, drag feedback changed from stop 2 to stop 3.
 - **Map** — The sample at 1440 px reached the Map tab from the new command. At 320 and 390 px, Back to trip restored focus to Fort Aguada. The fixture had no live map tiles. Check real pin placement, desktop return and browser history next.
-- **First action next time** — Open Day 2 on a laptop. Choose Show on the map for Fort Aguada. Inspect where the marker lands and how to return to the same stop. Then repeat on a phone with a partial sheet. Record the result before changing the navigation.
+- **Original follow-up** — Open Day 2 on a laptop. Choose Show on the map for Fort Aguada. Inspect where the marker lands and how to return to the same stop. Then repeat on a phone with a partial sheet. Record the result before changing the navigation.
 
 ## Next work in order
 

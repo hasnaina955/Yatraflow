@@ -13,6 +13,12 @@ async function checkChoices(page) {
   assert.equal(await tiles.locator('button').count(), 9)
   assert.equal(await tiles.locator('.ct-choice-art').count(), 9)
   assert.equal(await tiles.locator('[aria-pressed=true]').count(), 1)
+  const selected = tiles.locator('[aria-pressed=true]')
+  assert.ok(await selected.evaluate(el => {
+    const style = getComputedStyle(el)
+    return ['::before', '::after'].every(part => getComputedStyle(el, part).content === 'none') &&
+      style.boxShadow.includes('inset') && parseFloat(style.borderRadius) < 24
+  }))
   const bad = await page.locator('.ct-mode, .ct-local-fares, .transport-answer-pair button, .trip-dock button').evaluateAll(controls =>
     controls.filter(el => {
       const box = el.getBoundingClientRect()

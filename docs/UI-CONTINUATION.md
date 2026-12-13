@@ -1,6 +1,6 @@
 # YatraFlow UI continuation
 
-*Local checkpoint on 13 December 2026. The remote draft still ends at `29f4a35f`. The local branch `codex/desktop-stop-actions` restores the kit at `98e313f3` and adds the map return at `240575a3`. Commit `fa191a30` connects Board and Timeline. Commit `d13a63e1` adds the Timeline day brief. Commit `d6a194c8` adds checked choices and live estimates in Trip Settings. Commit `3f13fb67` covers Explore filters and Budget expenses. Commit `6870c855` covers Group decisions and Share permissions. The latest changes cover both Create Trip forms. Use `git log -1 -- docs/UI-CONTINUATION.md` for the local revision. Check GitHub before resuming.*
+*Local checkpoint on 13 December 2026. The remote draft still ends at `29f4a35f`. The local branch `codex/desktop-stop-actions` restores the kit at `98e313f3` and adds the map return at `240575a3`. Commit `fa191a30` connects Board and Timeline. Commit `d13a63e1` adds the Timeline day brief. Commit `d6a194c8` adds checked choices and live estimates in Trip Settings. Commit `3f13fb67` covers Explore filters and Budget expenses. Commit `6870c855` covers Group decisions and Share permissions. Commit `fbb051de` covers both Create Trip forms. The latest changes remove corner checks from Create Trip and keep Budget history available. Use `git log -1 -- docs/UI-CONTINUATION.md` for the local revision. Check GitHub before resuming.*
 
 ## Start the next session here
 
@@ -105,6 +105,15 @@ The trip creation equivalent is a traveler choosing a rental car. Carry the illu
 7. `TripWorkspace.openMap` records the source stop when launched from Timeline. A missing pin falls back to its day with a message. `backFromMap` resolves the previous stop for the same trip. Reuse these functions. Test with a valid pin, a missing pin and a stop removed while away.
 8. `afterDayLayout` waits for stable position and height. A manual wheel, touch or key cancels a pending jump. Keep the latest request in charge. Test rapid changes, late artwork and the last day when there is too little content to place the heading at the top.
 
+### Create Trip selections and Budget balances · 13 December 2026
+
+- **Create Trip.** The owner asked to remove the corner checks. Both forms use an outline and tint for the selected answer. Keep the pressed state and keyboard focus. The check on a completed step still marks progress.
+- **Budget.** At `fbb051de`, the last payment hid the history and its Reopen button. At 320 px, the Mark settled label extended past its button. The summary now names your balance, group split and share. It uses the exact share that the account owes after rounding.
+- **Example.** Fuel costs ₹4,800 across three accounts. Each share is ₹1,600. The owner gets back ₹3,200. The cruise has no payer and stays outside the split. Settle Fuel to open the history. Settle the cruise, then reopen Fuel. Focus follows each expense. A viewer can read the history.
+- **Checks.** The focused run passed 808 tests across 50 files. Both Create Trip forms passed at seven widths. The Budget check passed ten cases, including loading, a failed read, an empty list, viewer access and the last settlement. Run `node dev/budget-settlement-check.mjs` with `OVERVIEW_FIXTURE_URL` and `VERIFY_BROWSER`.
+- **Preview.** The local review server uses the app shell with sample data. The same shell showed the balance change and its reversal on phone and desktop. No account, payment, live write or production build was tested.
+- **Final video.** The owner wants an animated before and after video for X after the UI work. Keep matching screens and record the actual interactions. The eight second train clip is a motion test. Finish the full reel after the remaining journeys. Keep the edit files outside the repository.
+
 ### Create Trip and train fares · 13 December 2026
 
 - **Starting point.** At `6870c855`, the Local switch in the full form was 21 px high. At 320 px, the print button extended past the screen. The bill total could differ from the sum of its items.
@@ -182,7 +191,7 @@ The trip creation equivalent is a traveler choosing a rental car. Carry the illu
 
 ## Next work in order
 
-Next, check the Budget balance and settlements in section 4. Compare empty, failed, split and settled states.
+Next, check Trip Settings in section 4. Test unsaved changes, a failed save and a return on a short screen. The live Group and Share checks still need two accounts.
 
 The order below is a recommendation. Finish a coherent journey and collect evidence before widening scope. The owner may redirect the next slice.
 
@@ -211,7 +220,7 @@ The six surfaces have browser evidence above. Live checks remain open.
 
 | Surface | Choice and current mark | Keys and restrictions | Next check |
 | --- | --- | --- | --- |
-| Create trip | Both forms mark the selected mode. Train has a separate switch and a fare estimate. | Enter or Space selects a mode. Space changes the fare. Mixed requires an answer about driving. | Save a trip and check the fare in the workspace. |
+| Create trip | A teal outline and tint mark the selected mode in both forms. Train has a separate switch and a fare estimate. | Enter or Space selects a mode. Space changes the fare. Mixed requires an answer about driving. | Save a trip and check the fare in the workspace. |
 | Explore | Checks mark quick picks, duration and style. A filled heart marks Saved. | Enter or Space toggles a filter. The shared chip has no disabled state. | Check a long catalog and a signed-in search. |
 | Trip Settings | One pressed button per answered question. A check and outline mark the answer. | Tab reaches the buttons. Enter and Space select. Viewers see disabled controls and an explanation. | Save and reopen a disposable trip. Verify a second member sees the changes. |
 | Budget | Per person and Optional have separate checks. The form shows their effect on the total. | Enter or Space toggles each one. Editing depends on trip access. | Save and reopen an expense with a second editor on a disposable trip. |
@@ -222,7 +231,7 @@ The six surfaces have browser evidence above. Live checks remain open.
 
 | Area | First task and result to prove |
 | --- | --- |
-| Budget | Find the group total and what I owe. Add one expense without competing primary actions. Compare empty, failed, split and settled states. Keep totals visible and verify currency and rounding. |
+| Budget | The fixture covers balances, the final settlement and Reopen. Check that another account sees the updated balance after a live save. |
 | Group and Share | The fixture covers vote changes, read-only access and link replacement. Check two sessions on a disposable trip before any live invitation. |
 | Trip Settings | Find one setting, edit, save and return. Test section navigation, sticky controls, safe area, unsaved changes and a failed save on a short screen. |
 | My Trips, Explore, Profile | Recheck empty, long and slow states. Keep the same destination between card and detail. Preserve query and filter state on return. Verify real profile persistence separately. |

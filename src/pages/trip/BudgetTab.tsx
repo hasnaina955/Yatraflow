@@ -511,12 +511,30 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
   const openPayable = openTaggedLines(trip.expenses, memberIds)
   const openPayableTotal = linesTotal(openPayable, trip.travellers)
   const balances = computeBalances(members, trip.expenses, trip.travellers, userById)
+  const mine = balances.find(row => row.id === me?.id)
+  // The split assigns the odd paise to specific accounts. Use this member's
+  // actual share when available, even when the average rounds differently.
+  const includedIds = new Set(openPayable.map(e => e.id))
+  const splitExcluded = openExpenses.filter(e => !includedIds.has(e.id))
+  const settlementRef = useRef<HTMLDivElement>(null)
+  const movedExpense = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    const id = movedExpense.current
+    if (id === null) return
+    movedExpense.current = null
+    const action = settlementRef.current?.querySelector<HTMLButtonElement>(`button[data-expense="${CSS.escape(id)}"]`)
+    if (!action) return
+    const history = action.closest('details')
+    if (history) history.open = true
+    action.focus({ preventScroll: true })
+    action.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+  }, [trip.expenses])
   const fairShare = fairSharePerHead(members.length, openPayableTotal)
   const tagged = openPayable.length > 0
   // #548 card copy: name the split's population when the counts diverge.
   const sharePer = members.length === trip.travellers ? 'each' : 'per account'
   const splitNote = members.length !== trip.travellers
-    ? ` Your ${trip.travellers} travellers share it across ${members.length} account${members.length === 1 ? '' : 's'}.`
+    ? ` Your group has ${trip.travellers} travellers on ${members.length} accounts.`
     : ''
   const transfers = settleBalances(balances)
   const maxBalance = Math.max(1, ...balances.map(b => Math.abs(b.bal)))
@@ -941,7 +959,9 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
         <Surface className="card bud-panel bud-crew-card">
           <div className="bud-card-head">
             <h3 className="bud-card-title">Who paid · who owes</h3>
-            <span className="bud-card-note">Split equally over the open tagged lines</span>
+            {ledgerReady && tagged && members.length > 1 && (
+              <span className="bud-card-note">Split across {members.length} accounts</span>
+            )}
           </div>
           {/* #383: the balances read the same list the ledger does — one
               status, both consumers. A failed read must not print as a
@@ -964,15 +984,34 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
           {expensesRead === 'ready' && (members.length < 2
             ? <p className="hint-text bud-crew-invite">{tagged && <>Average share is {formatSettlementInr(fairShare)} {sharePer}. </>}Invite your crew from the Share tab, then tag who paid on expense lines. Who owes whom shows up here.</p>
             : <>
-                <p className="hint-text bud-crew-status">
-                  {tagged
-                    ? <>Average share is {formatSettlementInr(fairShare)} {sharePer}, counted over the {openPayable.length} open tagged line{openPayable.length !== 1 ? 's' : ''}.
-                      {splitNote}
-                    </>
-                    : settledExpenses.length > 0
-                      ? <>Every tagged line is squared up. Nothing left to split.</>
-                      : <>Nothing to split yet. Tag who paid on expense lines and balances appear here. The estimates above are your planning figure, not a debt.</>}
-                </p>
+                <div role="status" aria-atomic="true">
+                  {tagged ? (
+                    <div className="bud-my-split">
+                      {mine && <strong>
+                        {mine.bal > 0 ? 'You get back' : mine.bal < 0 ? 'You owe' : 'You’re even'}
+                        {mine.bal !== 0 && <b>{formatSettlementInr(Math.abs(mine.bal))}</b>}
+                      </strong>}
+                      <div><span>Group split</span><b>{formatSettlementInr(openPayableTotal)}</b></div>
+                      {mine
+                        ? <div><span>Your share</span><b>{formatSettlementInr(mine.paid - mine.bal)}</b></div>
+                        : <div><span>Average share</span><b>{formatSettlementInr(fairShare)}</b></div>}
+                    </div>
+                  ) : (
+                    <p className="hint-text bud-crew-status">
+                      {openExpenses.length > 0 ? 'No outstanding balance between members.'
+                        : settledExpenses.length > 0 ? 'All expenses settled.'
+                        : 'Nothing to split yet. Add an expense and choose who paid. The estimates above are your planning figure, not a debt.'}
+                    </p>
+                  )}
+                  {(splitExcluded.length > 0 || (tagged && splitNote)) && (
+                    <p className="hint-text bud-hint-note">
+                      {splitExcluded.length === 1
+                        ? <>{splitExcluded[0].label} is outside the split. No current member is listed as payer.</>
+                        : splitExcluded.length > 1 && <>{splitExcluded.length} expenses have no payer in this group and stay outside the split.</>}
+                      {tagged && splitNote}
+                    </p>
+                  )}
+                </div>
                 {tagged && (
                   <>
                     <div className="bud-balances" ref={balancesRef} data-motion-paused={!visible || !balancesInView}>
@@ -988,7 +1027,7 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
                         const barW = (Math.abs(bal) / maxBalance) * half
                         return (
                           <div key={b.id} className="bud-bal-row">
-                            <span className="bud-bal-who"><Avatar user={b.user} tone={toneFor(b.user)} /> {nameOf(b.user)}</span>
+                            <span className="bud-bal-who"><Avatar user={b.user} tone={toneFor(b.user)} /> <span>{b.id === me?.id ? 'You' : nameOf(b.user)}</span></span>
                             <span className="bud-bal-track" role="img"
                               aria-label={bal === 0 ? `${nameOf(b.user)} is settled` : bal > 0 ? `${nameOf(b.user)} gets back ${formatSettlementInr(bal)}` : `${nameOf(b.user)} owes ${formatSettlementInr(-bal)}`}>
                               <svg ref={i === 0 ? balRef : undefined} height="24" aria-hidden="true">
@@ -1017,80 +1056,84 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
                         {transfers.map((t, i) => (
                           <div key={`${t.from.id}-${t.to.id}-${i}`} className="bud-transfer-row">
                             <Avatar user={t.from.user} tone={toneFor(t.from.user)} />
-                            <span>{nameOf(t.from.user)} → {nameOf(t.to.user)}</span>
+                            <span>{t.from.id === me?.id ? 'You' : nameOf(t.from.user)} → {t.to.id === me?.id ? 'You' : nameOf(t.to.user)}</span>
                             <b>{formatSettlementInr(t.amount)}</b>
                           </div>
                         ))}
-                        <p className="hint-text bud-transfer-note">The app records money per expense line. Move the money outside the app, then mark each line settled below.</p>
+                        <p className="hint-text bud-transfer-note">Pay each other outside YatraFlow. The app records money per expense line.</p>
                       </div>
-                    )}
-                    {openPayable.length > 0 && (
-                      <p className="hint-text bud-hint-note">
-                        <b>{formatSettlementInr(openPayableTotal)}</b> across {openPayable.length} tagged line{openPayable.length !== 1 ? 's' : ''} still to square up. Mark each settled as the money moves.
-                      </p>
-                    )}
-                    {canSettle && openExpenses.length > 0 && (
-                      <div className="settled-strip bud-settle-strip">
-                        <span className="hint-text bud-settle-lead">
-                          <b>Settle up:</b> mark a line squared up. It leaves the balances and moves to the settled history below.
-                        </span>
-                        <div className="settled-list">
-                          {openExpenses.map(e => (
-                            <div key={e.id} className="settled-row">
-                              <span className="settled-label">{e.label}</span>
-                              <span className="num muted small">{formatInr(lineTotal(e, trip.travellers))}</span>
-                              <button
-                                type="button"
-                                className="btn btn-sm btn-outline settled-btn"
-                                aria-label={`Mark ${e.label} settled`}
-                                onClick={() => {
-                                  if (refuseWhileStaged(previewOpen)) return
-                                  if (!me?.id) return
-                                  // #384: the store re-checks the role — this
-                                  // is the affordance, not the guard. The
-                                  // handler stays synchronous, so there is
-                                  // no busy state to keep honest.
-                                  markExpenseSettled(trip.id, e.id, me.id)
-                                  toast(`Marked “${e.label}” settled`)
-                                }}
-                              >Mark settled</button>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                    {settledExpenses.length > 0 && (
-                      <details className="settled-history">
-                        <summary>{settledExpenses.length} settled · {formatInr(settledTotal)} already squared up</summary>
-                        <div className="settled-list">
-                          {settledExpenses.map(e => (
-                            <div key={e.id} className="settled-row is-done">
-                              <span className="settled-label">{e.label}</span>
-                              <span className="num muted small">{formatInr(lineTotal(e, trip.travellers))}</span>
-                              {canSettle && (
-                                <button
-                                  type="button"
-                                  className="icon-btn"
-                                  aria-label={`Reopen ${e.label}`}
-                                  onClick={() => {
-                                    if (refuseWhileStaged(previewOpen)) return
-                                    // #384: the reopen path now needs the
-                                    // session too — the hole the settle path
-                                    // already closed.
-                                    if (!me?.id) return
-                                    markExpenseUnsettled(trip.id, e.id, me.id)
-                                    toast(`Reopened “${e.label}”`)
-                                  }}
-                                ><RotateCcw size={14} /></button>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      </details>
                     )}
                   </>
                 )}
               </>)}
+          {/* Keep the history and its reverse action when the last split disappears. */}
+          {ledgerReady && (
+            <div ref={settlementRef}>
+              {canSettle && openExpenses.length > 0 && (
+                <div className="settled-strip bud-settle-strip">
+                  <span className="hint-text bud-settle-lead">
+                    Mark an expense settled once everyone has paid.
+                  </span>
+                  <div className="settled-list">
+                    {openExpenses.map(e => (
+                      <div key={e.id} className="settled-row">
+                        <span className="settled-label">{e.label}</span>
+                        <span className="num muted small">{formatSettlementInr(lineTotal(e, trip.travellers))}</span>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline settled-btn"
+                          data-expense={e.id}
+                          aria-label={`Mark ${e.label} settled`}
+                          onClick={() => {
+                            if (refuseWhileStaged(previewOpen)) return
+                            if (!me?.id) return
+                            // #384: the store re-checks the role — this
+                            // is the affordance, not the guard. The
+                            // handler stays synchronous, so there is
+                            // no busy state to keep honest.
+                            movedExpense.current = e.id
+                            markExpenseSettled(trip.id, e.id, me.id)
+                            toast(`Marked “${e.label}” settled`)
+                          }}
+                        >Mark settled</button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {settledExpenses.length > 0 && (
+                <details className="settled-history">
+                  <summary>Settled ({settledExpenses.length}) · {formatSettlementInr(settledTotal)}</summary>
+                  <div className="settled-list">
+                    {settledExpenses.map(e => (
+                      <div key={e.id} className="settled-row is-done">
+                        <span className="settled-label">{e.label}</span>
+                        <span className="num muted small">{formatSettlementInr(lineTotal(e, trip.travellers))}</span>
+                        {canSettle && (
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-ghost"
+                            data-expense={e.id}
+                            aria-label={`Reopen ${e.label}`}
+                            onClick={() => {
+                              if (refuseWhileStaged(previewOpen)) return
+                              // #384: the reopen path now needs the
+                              // session too — the hole the settle path
+                              // already closed.
+                              if (!me?.id) return
+                              movedExpense.current = e.id
+                              markExpenseUnsettled(trip.id, e.id, me.id)
+                              toast(`Reopened “${e.label}”`)
+                            }}
+                          ><RotateCcw size={14} aria-hidden /> Reopen</button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              )}
+            </div>
+          )}
         </Surface>
 
         <Surface className="card bud-panel bud-optional-card">

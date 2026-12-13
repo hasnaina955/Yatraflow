@@ -406,6 +406,24 @@
 .bud-bal-note { font-size: 12px; font-weight: 400; color: var(--text-3); }
 
 /* ---- settlement ---- */
+.bud-my-split {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4); padding: var(--space-5); border-radius: var(--radius-sm);
+  background: var(--teal-soft); font-variant-numeric: tabular-nums;
+  font-size: 13px; color: var(--text-2); overflow-wrap: anywhere;
+}
+.bud-my-split strong {
+  grid-column: 1 / -1; display: flex; align-items: baseline;
+  flex-wrap: wrap; justify-content: space-between; gap: var(--space-2);
+  padding-bottom: var(--space-4); border-bottom: 1px solid var(--pw-line);
+  font-size: 15px; color: var(--ink-teal);
+}
+.bud-my-split strong b { font: 700 24px/1.25 var(--font-display); letter-spacing: -.025em; }
+.bud-my-split div b { display: block; font-size: 16px; color: var(--text); margin-top: var(--space-1); }
+.bud-my-split div:last-child { text-align: right; }
+.bud-bal-who > span:last-child { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.bud-transfer-row > span { min-width: 0; overflow-wrap: anywhere; }
+
 .bud-transfers {
   display: flex; flex-direction: column; gap: var(--space-4);
   margin-top: var(--space-5); padding-top: var(--space-4);
@@ -417,9 +435,9 @@
   padding: var(--space-4a) var(--space-5); border-radius: var(--radius-sm);
   background: var(--pw-soft); font-size: 13px;
 }
-.bud-transfer-row b { margin-left: auto; font-variant-numeric: tabular-nums; }
+.bud-transfer-row b { margin-left: auto; flex: none; font-variant-numeric: tabular-nums; }
 .bud-transfer-note { margin: var(--space-2) 0 0; }
-.bud-hint-note { margin-top: var(--space-4); }
+.bud-hint-note { margin: var(--space-3) 0; overflow-wrap: anywhere; }
 .bud-settle-strip { margin-top: var(--space-5); }
 .bud-settle-lead { margin: 0; }
 .settled-strip { border-top: 1px dashed var(--pw-line); padding-top: var(--space-3); }
@@ -432,7 +450,8 @@
 .settled-row:last-child { border-bottom: none; }
 .settled-row.is-done .settled-label { color: var(--text-3); text-decoration: line-through; text-decoration-thickness: 1px; }
 .settled-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.settled-btn { flex: none; }
+.settled-row button { flex: none; min-height: 44px; scroll-margin-block: 152px 104px; }
+.settled-btn { white-space: nowrap; }
 .settled-history { margin-top: var(--space-4a); font-size: 13px; }
 .settled-history summary { cursor: pointer; padding: var(--space-2) 0; color: var(--text-3); font-weight: 600; }
 .settled-history summary:hover { color: var(--text-2); }
@@ -728,9 +747,12 @@
   /* A phone card is too narrow for one line, so the figure wraps there. */
   .bud-glance-figure { flex-wrap: wrap; }
   .bud-bal-head { display: none; }
+  .bud-my-split { gap: var(--space-3); padding: var(--space-4); }
+  .bud-transfer-row { gap: var(--space-3); padding: var(--space-3); }
   .bud-bal-row {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: 'who amount' 'bar bar';
+    padding-block: var(--space-2);
     row-gap: var(--space-1);
   }
   .bud-bal-who { grid-area: who; }
@@ -806,8 +828,15 @@
   .settled-history summary { min-height: 44px; padding: 12px 0; }
   /* Sizing only, through the page's own containers: the shared icon control keeps
      its own paint, and this module never names it. */
-  .bud-row-actions > button,
-  .settled-row > button { width: 44px; height: 44px; }
+  .bud-row-actions > button { width: 44px; height: 44px; }
+}
+@media (max-width: 540px) {
+  .settled-row {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-1) var(--space-3);
+  }
+  .settled-row > button { grid-column: 2; grid-row: 1 / 3; padding-inline: var(--space-3); }
+  .settled-label { overflow-wrap: anywhere; white-space: normal; }
 }
 /* Only the real table has columns; the phone's block box does not. The action
    column widens to hold two 44px controls and their gap. */

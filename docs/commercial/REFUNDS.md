@@ -1,15 +1,18 @@
 # Refunds
 
-The product rule for `payment.refunded` events (Razorpay), decided with #554.
-`api/payments-webhook.js` carries the figures; `apply_order_refund`
-(supabase/migrations/20261003_partial_refund_record.sql) makes the decision;
-this file records what the decision IS.
+The product rule for Razorpay refund events, decided with #554 and corrected with #593.
+Razorpay sends `refund.processed` when the money comes back. It sends no `payment.refunded` event.
+`api/payments-webhook.js` carries the figures. `apply_order_refund` makes the decision.
+Its current body is in `supabase/migrations/20261127a_paid_access_boundary.sql`.
+This file records what the decision is.
+The manual side is in `docs/PAYMENTS-RECONCILIATION.md`, under "Manual exceptions".
 
 ## The rule
 
 - **Full refund** — the cumulative refunded amount has reached the ORDER's own
-  captured amount (`amount_inr * 100`): revoke as always. The order flips
-  `paid → failed`, the entitlement is deleted, the sale leaves the ledger.
+  captured amount (`amount_inr * 100`): revoke as always.
+  The order ends as `failed`, from `pending` or from `paid` (migration 20261127a).
+  The entitlement is deleted, `failed` is final, and the sale leaves the ledger.
 - **Partial refund** — anything less: the entitlement and the `paid` status
   SURVIVE, and the cumulative refunded paise is recorded on the order
   (`refunded_paise`). The buyer keeps the plan; the money story is not a

@@ -208,6 +208,7 @@
 .board-stop .stop-main { flex: 1; min-width: 0; flex-direction: column; align-items: stretch; gap: 0; text-align: start; }
 
 .board-stop.stop-card {
+  flex-wrap: wrap;
   align-items: center; gap: 8px; min-height: 44px; padding: 8px 9px; border-radius: 12px;
   border-color: var(--line);
   background: var(--card);

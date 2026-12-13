@@ -1,6 +1,6 @@
 # YatraFlow UI continuation
 
-*Local checkpoint on 13 December 2026. The remote draft still ends at `29f4a35f`. The local branch `codex/desktop-stop-actions` restores the kit at `98e313f3` and adds the map return at `240575a3`. Commit `fa191a30` connects Board and Timeline. The latest work covers the Timeline day brief. Use `git log -1 -- docs/UI-CONTINUATION.md` for the local revision. Check GitHub before resuming.*
+*Local checkpoint on 13 December 2026. The remote draft still ends at `29f4a35f`. The local branch `codex/desktop-stop-actions` restores the kit at `98e313f3` and adds the map return at `240575a3`. Commit `fa191a30` connects Board and Timeline. Commit `d13a63e1` adds the Timeline day brief. The latest work covers Trip Settings, choice marks and live estimates. Use `git log -1 -- docs/UI-CONTINUATION.md` for the local revision. Check GitHub before resuming.*
 
 ## Start the next session here
 
@@ -105,6 +105,17 @@ The trip creation equivalent is a traveler choosing a rental car. Carry the illu
 7. `TripWorkspace.openMap` records the source stop when launched from Timeline. A missing pin falls back to its day with a message. `backFromMap` resolves the previous stop for the same trip. Reuse these functions. Test with a valid pin, a missing pin and a stop removed while away.
 8. `afterDayLayout` waits for stable position and height. A manual wheel, touch or key cancels a pending jump. Keep the latest request in charge. Test rapid changes, late artwork and the last day when there is too little content to place the heading at the top.
 
+### Trip Settings · 13 December 2026
+
+- **Starting point.** On `d13a63e1` the Rented motorcycle label needed 145 px in a 109 px button at 320 px. The driving hint used fixed hours. The original trip total stayed on screen after a change of stay.
+- **Choices.** Settings uses the same artwork and travel style descriptions as Create trip. A check follows the pressed button. On a small phone transport modes use a single column. Driver choices and travel styles keep two columns.
+- **Estimates.** The plan summary and travel card use the same validated draft and road measurements as the preview. In the Goa rental example, change Balanced to Shoestring. The stay estimate drops from ₹12,800 to ₹4,800. The trip estimate drops from ₹30,416 to ₹22,416. On Relaxed, choose Take turns and then 3 drivers. The daily limit moves from 8 h 30 min to 10 h 30 min and then 11 h 30 min.
+- **Return.** Train hides the driver questions. Mixed asks whether you drive. You can discard the draft before answering. On a phone, Discard sits beside Save settings. Both the rate and the total return to their original values.
+- **Evidence.** Use `dev/overview-fixture.html?tab=settings&mode=rental` and `dev/trip-settings-fixture.html?role=viewer&theme=dark`. Run `node dev/settings-choices-check.mjs` with the browser variables below. The 320 and 1024 px checks used dark mode with reduced motion. The 390 and 1280 px checks used light mode. It checks keyboard focus, tap targets, visible checks, cost changes, passenger modes, Discard and read-only choices. The lowest measured contrast for selected text in the four initial groups was 6.59 to 1.
+- **Verification.** The focused runs passed 476 tests across 29 files with no skips. The SQL setup exceeded 10 seconds. The rerun allowed 60 seconds for setup. The repository timeout stayed the same. TypeScript, both fixture builds, CSS, UI, prose and changelog checks passed. The changed source files stayed within the lint baseline.
+- **Board.** The design system check found two rules for `.board-stop.stop-card`. The original rule now includes wrapping. The Board return check passed at 320, 721, 1100 and 1440 px. The last run also covered a move across days and Remove change.
+- **Limits.** Chromium used sample data. Check saved edits, real permissions, the full phone shell and physical devices separately.
+
 ### Route and day brief · 13 December 2026
 
 - **Starting point.** On `fa191a30`, a long title pushed the heart into the badges. At 960 × 640 the day brief started at 817 px. The fixed times started at 1073 px. At 320 px the departure time ran past the panel edge.
@@ -164,6 +175,19 @@ Inspect the 721 px transition, a small laptop, 1100 px split layout, 1440 px and
 ### 3. Remaining selections, typography and color
 
 Inventory selectable rows in creation, filters, trip settings, expense splits, group decisions and share permissions. Record the choice type, selected mark, disabled reason and keyboard semantics. Check contrast in both themes and the effect of each choice. Use native controls or existing accessible primitives. Give high-value travel options appropriate art. Keep repeated utility choices compact. Audit title wrapping, card baselines, amounts, metadata and focus rings. Review computed dark colors on older CSS surfaces before changing shared tokens.
+
+#### Selection inventory · 13 December 2026
+
+The Settings row has browser evidence above. The other rows record a source review. Start the next comparison with Explore filters and Budget expense choices.
+
+| Surface | Choice and current mark | Keys and restrictions | Next check |
+| --- | --- | --- | --- |
+| Create trip | Guided travel, stay, drivers and style use illustrated pressed buttons with checks. | Enter or Space selects a button. The vehicle mode controls which follow-up questions appear. | Compare the guided path and the full form. Verify the Local switch for Train. |
+| Explore | `FilterChip` uses pressed buttons with a fill and an optional count. | Enter or Space toggles a filter. The shared chip has no disabled state. | Distinguish active filters from counts. Try Saved with zero results and clear it. |
+| Trip Settings | One pressed button per answered question. A check and outline mark the answer. | Tab reaches the buttons. Enter and Space select. Viewers see disabled controls and an explanation. | Save and reopen a disposable trip. Verify a second member sees the changes. |
+| Budget | Per person and Optional are independent pressed chips with a fill. | Enter or Space toggles each one. Editing depends on trip access. | Show the split amount and both active marks together. Test three travellers and an empty budget. |
+| Group decisions | One native radio per option. The vote share and recommendation are separate from the selected radio. | Arrow keys change the choice. Space selects. Locked decisions and members without comment access cannot vote. | Check a pending choice against a different leading option before submitting. |
+| Share | The Joins as control uses pressed role buttons and a moving highlight. | Enter or Space selects a role. The handler ignores another selection during a pending invite change. | Verify busy feedback, the role description and access with a disposable link. |
 
 ### 4. Utility journeys
 

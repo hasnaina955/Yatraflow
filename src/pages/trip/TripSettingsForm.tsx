@@ -6,7 +6,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import {
-  AlignLeft, CalendarDays, Car, CarFront, ChevronDown, ChevronUp, MapPin, Pencil, Plus, Share2, Trash2, TriangleAlert, Users, X,
+  AlignLeft, CalendarDays, Car, CarFront, Check, ChevronDown, ChevronUp, MapPin, Pencil, Plus, Share2, Trash2, TriangleAlert, Users, X,
 } from 'lucide-react'
 import type { Trip, TransportMode } from '../../data/types'
 import { TRANSPORT_MODES, TRAVEL_STYLES, STAY_STYLES } from '../../data/types'
@@ -16,7 +16,7 @@ import { settingsPreview } from '../../lib/settingsPreview'
 import type { LegEstimate } from '../../lib/engine'
 import { healthBandClass, healthBandTone } from '../../lib/healthBand'
 import { cap } from '../../lib/labels'
-import { InlineIcon, modeIcon } from '../../components/icons'
+import { InlineIcon } from '../../components/icons'
 import { transportPolicy } from '../../lib/transportPolicy'
 import { CREW_MAX, CREW_MIN, clampCrew } from '../../lib/crew'
 import { defaultVehicleProfile, parseCapacityL, parseVehicleEconomy } from '../../lib/vehicleProfile'
@@ -24,7 +24,10 @@ import { zipDests, splitDests, renameDest, type DestPair } from '../../lib/destP
 import { Field, RangeDial, StickyFormBar, toast, undoToast, useMedia } from '../../components/ui'
 import { Select } from '../../components/Select'
 import { DateRangeCalendar } from '../../components/DateRangeCalendar'
-import { PillNav } from '../../components/PillNav'
+import { TripChoiceArt } from '../../components/TripChoiceArt'
+import { STAY_RATE_PER_NIGHT } from '../../lib/rates'
+import { wheelCapHoursForParty } from '../../lib/ridePlan'
+import { STYLE_COPY } from '../../lib/travelStyleCopy'
 import { LocationInput, pickLabel } from '../../components/LocationInput'
 import type { StartPin } from '../../lib/startPin'
 import { coordsForText, pinMatchesText } from '../../lib/startPin'
@@ -49,9 +52,6 @@ const DEFAULT_DRIVE_AFTER_DINNER_MIN = 120
  *  the existing degraders measure it honestly without a position. */
 const START_UNPINNED = 'The start pin is off. The text now names a different city. Pick the city to pin it on the map again.'
 const START_DROPPED = 'The stored start pin named a different city, so it was not saved. Pick the city to pin it.'
-
-/** Icon per transport mode — the ONE map lives in components/icons (modeIcon);
- *  this file used to keep a private copy that drifted from the bench's. */
 
 /** The form's editable field set. `destinations` lives in the pair array
  *  beside it (#411) — this shape is the scalar fields only. */
@@ -533,21 +533,21 @@ const TRIP_SETTINGS_NOT_SAVED = 'Settings not saved. They stay here, and the app
  *  strip never grows past them, because the tiles are a choice, not a gallery. */
 const COVER_THUMB_SLOTS = 3
 
-/** The one-line sublabel under each mode card. It is prose on purpose: the
- *  artboard says what a mode costs you in the day, where the bare km/h number
- *  this replaced said nothing a traveller could act on. The speed it quotes is
- *  `MODE_SPEED`'s own number, written out — the planner still reads the table,
- *  so the two cannot disagree about the mode, only about how it is said. */
+// Use the planner's speeds and room rates on both sides of a selection.
 const MODE_NOTE: Record<TransportMode, string> = {
-  car: '~42 km/h on hills',
-  rental: '~42 km/h, plus the day rate',
-  motorcycle: '~44 km/h, more breaks',
-  'rented-motorcycle': '~44 km/h, plus the day rate',
-  train: 'Fares, not fuel',
-  bus: 'Fares, fixed times',
-  flight: 'Fares, airport transfers',
-  taxi: '~38 km/h, metered',
-  mixed: 'A blend of the modes',
+  car: `~${MODE_SPEED.car} km/h on hills`,
+  rental: `~${MODE_SPEED.rental} km/h + day rate`,
+  motorcycle: `~${MODE_SPEED.motorcycle} km/h · more breaks`,
+  'rented-motorcycle': `~${MODE_SPEED['rented-motorcycle']} km/h + day rate`,
+  train: 'Rail fares',
+  bus: 'Fares and fixed times',
+  flight: 'Airport transfers',
+  taxi: `~${MODE_SPEED.taxi} km/h · metered`,
+  mixed: 'Combine modes',
+}
+
+function ChoiceCheck() {
+  return <Check className="tset-check" size={18} strokeWidth={3} aria-hidden />
 }
 
 export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, onOpenShare }: {
@@ -763,14 +763,16 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
   // V2 derived values: the stopped-day count for the day grid, and the
   // engine's read over the trip AS DRAFTED (the validated patch and
   // reconciled days drive the preview).
-  const daysWithStops = trip.days.filter(d => d.stops.some(s => s.status !== 'rejected')).length
   const preview = useMemo(() => {
     const valid = settingsDryRun(f, dests, startPin, trip)
     if (!valid.ok) return null
     const protectedIdx = new Set([...trip.fixedCommitments, ...(trip.flights ?? [])].map(c => c.dayIndex))
     const rec = reconcileDays(trip.days, f.startDate, f.endDate, protectedIdx)
     if (rec.error) return null
-    return settingsPreview(trip, valid.patch, rec.days, legCorrections)
+    return {
+      ...settingsPreview(trip, valid.patch, rec.days, legCorrections),
+      daysWithStops: rec.days.filter(d => d.stops.some(s => s.status !== 'rejected')).length,
+    }
   }, [trip, f, dests, startPin, legCorrections])
   const engineRead = preview?.health
   const topWarning = engineRead?.warnings[0]
@@ -780,6 +782,14 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
   const dirtyFields = dry.ok ? settingsDirtyFields(dry.patch, trip) : []
   const editedSections = new Set(dirtyFields.map(k => SECTION_OF_FIELD[k]).filter(Boolean) as string[])
   const dirtyCount = dirtyFields.length
+  // A new Mixed trip has no valid patch until the driving question is answered.
+  // The traveller can still discard this draft, including any earlier edits.
+  const draftTitle = !dry.ok ? 'Check your settings' : dirtyCount === 0 ? 'No unsaved changes'
+    : `${dirtyCount} unsaved change${dirtyCount === 1 ? '' : 's'}`
+  const discardButton = (
+    <button type="button" className="tset-discard" disabled={!editable || savingSettings || (dry.ok && !dirtyCount)}
+      onClick={() => reseedFrom(trip)}>Discard</button>
+  )
   /** How many saved fields each section carries, so the rail's badge can show
    *  the count the artboard shows rather than a bare mark. */
   const editedPerSection = new Map<string, number>()
@@ -802,7 +812,8 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
     lateDays = new Set([...dayMarks.late].filter(k => !leavingDays.includes(k)).concat(enteringDays))
     setDayMarks({ live: new Set(gridKeys), late: lateDays })
   }
-  const tripTotals = computeTotals(trip, legCorrections)
+  const tripTotals = preview?.totals ?? computeTotals(trip, legCorrections)
+  const drivingHours = showsDriving ? wheelCapHoursForParty(f) : null
   /** What the plan already costs each head, read from the engine's own total
    *  and split by the party being drafted. The budget dial is read against
    *  this, so "over target" is a measurement, not a warning we invented. */
@@ -905,7 +916,7 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
       <div className="tset-savecard">
         <div className="tset-save-head">
           <span className="tset-dot" aria-hidden="true" />
-          <span className="disp tset-save-title">{dirtyCount === 0 ? 'No unsaved changes' : `${dirtyCount} unsaved change${dirtyCount === 1 ? '' : 's'}`}</span>
+          <span className="disp tset-save-title">{draftTitle}</span>
         </div>
         <p className="tset-save-sub">Here is what happens to the plan when you save.</p>
         {/* The three diffs the artboard asks for, each read from the same
@@ -975,8 +986,7 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
               }
             }
           }}>{savingSettings ? 'Saving…' : 'Save changes'}</button>
-          <button type="button" className="tset-discard" disabled={!dirtyCount || savingSettings}
-            onClick={() => reseedFrom(trip)}>Discard</button>
+          {discardButton}
         </div>
         <span className="tset-save-foot">Saving applies these settings to everyone on the trip.</span>
       </div>
@@ -989,9 +999,9 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
           <span className="tset-nav-lbl">The plan at a glance</span>
           {preview?.estimated && <p className="muted small">Route changes need fresh road measurements after saving.</p>}
           <div className="tset-glance-grid">
-            <div className="tset-stat"><span className="tset-stat-v">{tripTotals.totalDistanceKm > 0 ? `${Math.round(tripTotals.totalDistanceKm)} km` : '–'}</span><span className="tset-stat-k">Road measured</span></div>
-            <div className="tset-stat"><span className="tset-stat-v">{minutesToHM(tripTotals.totalTravelMinutes)}</span><span className="tset-stat-k">Driving</span></div>
-            <div className="tset-stat"><span className="tset-stat-v">{tripTotals.stopCount} stops</span><span className="tset-stat-k">On {daysWithStops} of {dayCount} days</span></div>
+            <div className="tset-stat"><span className="tset-stat-v">{tripTotals.totalDistanceKm > 0 ? `${Math.round(tripTotals.totalDistanceKm)} km` : '–'}</span><span className="tset-stat-k">{preview.estimated ? 'Est. distance' : 'Road measured'}</span></div>
+            <div className="tset-stat"><span className="tset-stat-v">{minutesToHM(tripTotals.totalTravelMinutes)}</span><span className="tset-stat-k">{showsDriving ? 'Driving' : 'Travel time'}</span></div>
+            <div className="tset-stat"><span className="tset-stat-v">{tripTotals.stopCount} stops</span><span className="tset-stat-k">On {preview.daysWithStops} of {dayCount} days</span></div>
             <div className="tset-stat"><span className="tset-stat-v">{formatInr(tripTotals.totalCostInr)}</span><span className="tset-stat-k">Plan total, estimate</span></div>
           </div>
           <div className="tset-read">
@@ -1392,41 +1402,28 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
             )}
             <div className="field">
               <span className="flab">Spending style</span>
-              <PillNav className="seg" role="group" aria-label="Budget preference" activeKey={f.stayStyle}>
+              <div className="tset-stays" role="group" aria-label="Budget preference">
                 {STAY_STYLES.map(s => (
                   <button key={s} type="button" data-pill-key={s} disabled={!editable}
                     aria-pressed={f.stayStyle === s}
-                    className={`seg-btn${f.stayStyle === s ? ' on' : ''}`}
+                    className="tset-pick"
                     onClick={() => setF(x => ({ ...x, stayStyle: s }))}>
-                    {spendingStyleLabel(s)}
+                    <TripChoiceArt stay={s} />
+                    <b>{spendingStyleLabel(s)}</b>
+                    <span>{formatInr(STAY_RATE_PER_NIGHT[s])}</span>
+                    <ChoiceCheck />
                   </button>
                 ))}
-              </PillNav>
+              </div>
+              <span className="tset-effect" role="status">
+                {formatInr(STAY_RATE_PER_NIGHT[f.stayStyle])} per room per night
+                {preview && <> · {formatInr(tripTotals.lodgingInr)} estimated for stays</>}
+              </span>
               <span className="hint-text">{SPENDING_STYLE_HINT}</span>
             </div>
           </Surface>
 
       {/* ---------- Q3 · the machine ---------- */}
-      {/* Mixed asks whenever the trip IS Mixed, not only while unanswered
-          (2026-10-19). Gating on the open question made Yes a one-way door: the
-          buttons vanished on click, and a reloaded answered trip showed none.
-          Only the VALIDATION uses `mustAnswerDriving`. */}
-      {f.transportMode === 'mixed' && (
-        <Surface as="section" className="tsx-card" aria-label="Will you drive any part of this trip?">
-          <header className="tsx-head tsx-head--plain">
-            <h3 className="tsx-q">Will you drive any part of this trip?</h3>
-            <p className="tsx-a">This trip mixes ways of travelling. Your answer sets the driving options. Nothing changes until you pick one.</p>
-          </header>
-          <div className="transport-answer-pair" role="group" aria-label="Will you drive any part of this trip?" data-sel={f.drivesPart === true ? '0' : f.drivesPart === false ? '1' : 'none'}>
-            <button type="button" className={`crew-btn${f.drivesPart === true ? ' on' : ''}`}
-              aria-pressed={f.drivesPart === true} disabled={!editable}
-              onClick={() => setF(s => ({ ...s, drivesPart: true }))}>Yes, I drive</button>
-            <button type="button" className={`crew-btn${f.drivesPart === false ? ' on' : ''}`}
-              aria-pressed={f.drivesPart === false} disabled={!editable}
-              onClick={() => setF(s => ({ ...s, drivesPart: false }))}>No, passenger only</button>
-          </div>
-        </Surface>
-      )}
       <Surface as="section" className="tsx-card tsx-card--machine" id="tset-travel" aria-label={showsDriving ? 'What moves you, and who is behind the wheel' : 'What moves you'}>
         <header className="tsx-head">
           <span className="tsx-ico" aria-hidden="true"><Car size={18} /></span>
@@ -1435,14 +1432,11 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
             <p className="tsx-a">Sets drive times, rest breaks and fuel cost.</p>
           </span>
         </header>
-        {/* Transport mode — bench mode grid. The sublabel is prose, not the raw
-            speed number: "~40 km/h on hills" says what the mode costs a day,
-            where a bare "42" was a number nobody could act on. */}
+        {/* Each mode pairs its illustration with a speed or pricing cue. */}
         <div className="bench-block bench-mode-block">
-          <span className="bench-eyebrow">How you travel</span>
           <div className="bench-mode-grid" role="group" aria-label="Transport mode">
             {TRANSPORT_MODES.map(m => (
-              <button key={m} type="button" className={`bench-mode-btn${f.transportMode === m ? ' on' : ''}`}
+              <button key={m} type="button" className={`bench-mode-btn tset-pick${f.transportMode === m ? ' on' : ''}`}
                 aria-pressed={f.transportMode === m} disabled={!editable}
                 onClick={() => {
                   // #412: the vehicle fields are READ against the mode's own
@@ -1465,14 +1459,35 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
                     capacity: String(d.capacity), vehicleEconomy: String(d.economy),
                   }))
                 }}>
-                {modeIcon(m)}
+                <TripChoiceArt mode={m} />
+                <ChoiceCheck />
                 <b className="bench-mode-name">{m === 'rental' ? 'Car rental' : m === 'rented-motorcycle' ? 'Rented motorcycle' : cap(m)}</b>
-                <span className="bench-mode-speed">{MODE_NOTE[m] ?? `~${MODE_SPEED[m] ?? 40} km/h`}</span>
+                <span className="bench-mode-speed">{MODE_NOTE[m]}</span>
               </button>
             ))}
           </div>
-          <p className="bench-hint">Car and motorcycle switch cost math to fuel: distance ÷ economy × pump price.</p>
+          {preview && (
+            <p className="tset-effect" role="status">
+              Estimated trip total <b>{formatInr(tripTotals.totalCostInr)}</b>
+            </p>
+          )}
         </div>
+        {f.transportMode === 'mixed' && (
+          <Surface as="section" className="tsx-card tset-mixed" aria-label="Will you drive any part of this trip?">
+            <header className="tsx-head tsx-head--plain">
+              <h3 className="tsx-q">Will you drive any part of this trip?</h3>
+              <p className="tsx-a">Choose Yes to set drivers and breaks.</p>
+            </header>
+            <div className="transport-answer-pair" role="group" aria-label="Will you drive any part of this trip?" data-sel={f.drivesPart === true ? '0' : f.drivesPart === false ? '1' : 'none'}>
+              <button type="button" className={`crew-btn${f.drivesPart === true ? ' on' : ''}`}
+                aria-pressed={f.drivesPart === true} disabled={!editable}
+                onClick={() => setF(s => ({ ...s, drivesPart: true }))}><ChoiceCheck />Yes, I drive</button>
+              <button type="button" className={`crew-btn${f.drivesPart === false ? ' on' : ''}`}
+                aria-pressed={f.drivesPart === false} disabled={!editable}
+                onClick={() => setF(s => ({ ...s, drivesPart: false }))}><ChoiceCheck />No, passenger only</button>
+            </div>
+          </Surface>
+        )}
         {/* Who's driving — the artboard's two-option segment over the stored
             count (#142). "Take turns" is every count above one: a trip stored
             with 2 or 3 drivers keeps that number, and the planner reads it. */}
@@ -1481,18 +1496,18 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
             <div className="tset-driver-pace-pair">
               <div className="field">
                 <span className="flab">Who&apos;s driving</span>
-                <PillNav className="seg" role="group" aria-label="Drivers sharing the wheel"
-                  activeKey={(f.driverCount ?? 1) === 1 ? 'one' : 'turns'}>
-                  <button type="button" data-pill-key="one" disabled={!editable}
+                <div className="tset-drivers" role="group" aria-label="Drivers sharing the wheel">
+                  <button type="button" className="tset-pick" disabled={!editable}
                     aria-pressed={(f.driverCount ?? 1) === 1}
-                    className={`seg-btn${(f.driverCount ?? 1) === 1 ? ' on' : ''}`}
-                    onClick={() => setF(x => ({ ...x, driverCount: undefined }))}>One driver</button>
-                  <button type="button" data-pill-key="turns" disabled={!editable}
+                    onClick={() => setF(x => ({ ...x, driverCount: undefined }))}>
+                    <TripChoiceArt drivers={1} />One driver<ChoiceCheck />
+                  </button>
+                  <button type="button" className="tset-pick" disabled={!editable}
                     aria-pressed={(f.driverCount ?? 1) > 1}
-                    className={`seg-btn${(f.driverCount ?? 1) > 1 ? ' on' : ''}`}
-                    onClick={() => setF(x => ({ ...x, driverCount: f.driverCount ?? 2 }))}>Take turns</button>
-                </PillNav>
-                <span className="hint-text">Taking turns allows up to 9 h a day; one driver caps at 6 h.</span>
+                    onClick={() => setF(x => ({ ...x, driverCount: x.driverCount === 3 ? 3 : 2 }))}>
+                    <TripChoiceArt drivers={f.driverCount === 3 ? 3 : 2} />Take turns<ChoiceCheck />
+                  </button>
+                </div>
                 {/* A party that already rotates keeps its own number, so the
                     choice is still reachable after "Take turns" is picked. */}
                 {(f.driverCount ?? 1) > 1 && (
@@ -1500,13 +1515,18 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
                     {[2, 3].map(n => (
                       <button key={n} type="button" className={`bench-crew-btn${f.driverCount === n ? ' on' : ''}`}
                         aria-pressed={f.driverCount === n} disabled={!editable}
-                        onClick={() => setF(x => ({ ...x, driverCount: n }))}>{n} drivers</button>
+                        onClick={() => setF(x => ({ ...x, driverCount: n }))}><ChoiceCheck />{n} drivers</button>
                     ))}
                   </div>
                 )}
+                {drivingHours != null && (
+                  <span className="tset-effect" role="status">
+                    Daily driving limit <b>{minutesToHM(drivingHours * 60)}</b>
+                  </span>
+                )}
               </div>
               <div className="field">
-                <span className="flab">Pace</span>
+                <span className="flab">Travel style</span>
                 {/* The approved row grid keeps all ten choices in view. */}
                 <div className="tset-pace-rows" role="group" aria-label="Travel style">
                   {TRAVEL_STYLES.map(s => (
@@ -1514,11 +1534,13 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
                       aria-pressed={f.travelStyle === s}
                       className={`seg-btn tset-pace-row${f.travelStyle === s ? ' on' : ''}`}
                       onClick={() => setF(x => ({ ...x, travelStyle: s }))}>
-                      {cap(s)}
+                      <TripChoiceArt style={s} />
+                      <span>{cap(s)}</span>
+                      <ChoiceCheck />
                     </button>
                   ))}
                 </div>
-                <span className="hint-text">Relaxed leaves 2 h free and ends days by 8 pm; packed pushes further. It never touches pricing.</span>
+                <span className="hint-text" role="status">{STYLE_COPY[f.travelStyle]}</span>
               </div>
             </div>
             <div className="tset-tog-pair">
@@ -1685,6 +1707,7 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
           </div>
         )}
         {writeErr && <span className="err-text" role="alert">{writeErr}</span>}
+        {editable && discardButton}
         <button className="btn btn-primary" disabled={!canSave || savingSettings}
           title={canSave ? undefined : dry.ok ? 'No changes' : dry.reason} onClick={() => {
           // #408: the Preview and this button run the SAME dry run. A refusal

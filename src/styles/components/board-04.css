@@ -131,7 +131,6 @@
   transition: background var(--motion-fast) var(--ease-paper);
 }
 .board-actions-toggle:hover, .board-actions-toggle[aria-expanded='true'] { color: var(--ink-teal); background: var(--teal-soft); }
-.board-stop.stop-card { flex-wrap: wrap; }
 .board-stop .board-stop-actions { display: none; flex: 0 0 100%; padding: var(--space-2); border-radius: var(--radius-sm); }
 .board-stop.actions-open { border-color: var(--ink-teal); scroll-margin-block: var(--space-4) calc(var(--bottom-ui-offset, 0px) + var(--space-5)); }
 .board-stop :is(.board-actions-toggle, .board-time-link, .move-btn):focus-visible { outline: 2px solid var(--ink-teal); outline-offset: -2px; }

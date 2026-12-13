@@ -226,6 +226,6 @@ describe('P12 — the measured artboard gaps stay closed', () => {
     // The ten styles wrap into rows rather than scrolling off the right edge,
     // and the row reaches 44px on a coarse pointer.
     expect(css).toMatch(/\.tset-pace-rows \{[\s\S]*?grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/)
-    expect(css).toContain('.tset-pace-row { height: 44px; }')
+    expect(css).toMatch(/\.tset-main \.tset-pace-row \{[^}]*min-height: 44px;[^}]*height: auto;/)
   })
 })

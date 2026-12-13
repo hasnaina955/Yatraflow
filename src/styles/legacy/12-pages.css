@@ -722,6 +722,9 @@
 }
 .tset-discard:hover:not(:disabled) { background: var(--pw-soft); border-color: var(--pw-line); }
 .tset-discard:disabled { opacity: .5; cursor: not-allowed; }
+.tsx-form > .ts-savebar { flex-wrap: wrap; }
+.tsx-form > .ts-savebar > :is(.set-save-state, .err-text, .ts-savebar-note) { flex: 1 0 100%; }
+.tsx-form > .ts-savebar .tset-discard:focus-visible { outline: 3px solid var(--ink-teal); outline-offset: 2px; }
 .tset-save-foot { font: var(--pw-caption); color: var(--pw-ink-3); text-align: center; }
 
 .tset-glance {
@@ -941,18 +944,8 @@
 .tset-when-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tset-when-was { margin-inline-start: auto; flex: none; }
 
-/* The artboard's mode card: a stacked icon, name and prose sublabel in a
-   wrapping grid. The shared `.bench-mode-btn` is a one-line row with
-   `text-transform: capitalize`, which title-cased the sublabel ("~42 Km/H On
-   Hills") — prose is not a name, so the transform is dropped here. */
-.tset-main .bench-mode-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+/* Keep the transport labels and units in sentence case. */
 .tset-main .bench-mode-btn {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 14px;
-  border-radius: var(--radius);
-  background: var(--pw-card);
   text-transform: none;
   box-shadow: 0 0 0 3px transparent;
   transition:
@@ -962,19 +955,6 @@
     box-shadow var(--motion-fast) var(--ease-paper),
     transform var(--motion-instant) var(--ease-paper);
 }
-.tset-main .bench-mode-btn.on { background: var(--pw-lagoon-50); border-color: var(--pw-lagoon-600); box-shadow: 0 0 0 3px var(--pw-lagoon-100); color: var(--pw-ink); }
-.tset-main .bench-mode-name { font: var(--pw-ui); font-weight: 700; color: var(--pw-ink); }
-.tset-main .bench-mode-speed {
-  margin-left: 0;
-  padding: 0;
-  background: none;
-  font: var(--pw-caption);
-  font-weight: 500;
-  color: var(--pw-ink-2);
-  white-space: normal;
-}
-.tset-main .bench-mode-btn.on .bench-mode-speed { background: none; color: var(--pw-ink-2); }
-
 /* The artboard's group row: a fixed 220px traveller column and the budget
    taking the rest, so the stepper never stretches to the width of a slider. */
 .tset-group-pair { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 18px; align-items: start; }
@@ -1059,8 +1039,8 @@
   color: var(--pw-risk);
 }
 .tset-over b { font-weight: 700; }
-/* The driver answer and the ten-style pace control share one row on desktop.
-   The pace track scrolls sideways so every style stays reachable on a phone. */
+/* The two side panels can leave little space even on a large screen. */
+#tset-travel { container: travel / inline-size; }
 .tset-driver-pace-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .tset-driver-pace-pair > .field { min-width: 0; }
 /* The segment scrolls when its options exceed the available width. */
@@ -1094,25 +1074,8 @@
 .tset-pace-rows {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
+  gap: var(--space-3);
   max-width: 100%;
-}
-.tset-pace-row {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  height: 40px;
-  padding: 0 var(--space-5);
-  border-radius: var(--radius-sm);
-  background: var(--pw-soft);
-  text-align: start;
-}
-.tset-pace-row.on, .tset-pace-row.on:hover:not(:disabled) {
-  background: var(--pw-sea-700);
-  color: var(--pw-on-sea);
-}
-@media (pointer: coarse) {
-  .tset-pace-row { height: 44px; }
 }
 
 /* The people strip is one row, as the artboard draws it: the stack, the copy
@@ -1184,7 +1147,6 @@
   /* The group row and the two read-back pairs are two columns of a 343px card
      at 390px: each column would be 160px and the budget figure overflows it. */
   .tset-group-pair, .tset-when-pair, .tset-tog-pair { grid-template-columns: minmax(0, 1fr); }
-  .tset-driver-pace-pair { grid-template-columns: minmax(0, 1fr); }
   /* The 34px avatar stack, the copy and the Share verb no longer fit one
      phone row. Keep the avatar and copy together, then give the verb its own
      full-width row. */
@@ -1198,7 +1160,6 @@
     justify-self: start;
   }
   .tset-budget-head { flex-direction: column; align-items: flex-start; gap: 2px; }
-  .tset-main .bench-mode-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* Five columns of a 104px strip at 390px leaves each tile 48px wide. The
      current cover keeps the wide slot and the rest fall under it. */
   .tset-coverstrip {
@@ -1748,4 +1709,139 @@
     }
     @keyframes prof-cover-pan { to { translate: 0 7%; scale: 1.16; } }
   }
+}
+
+/* Travel choices use the prints from trip creation. The width of the editor
+   depends on the two side panels, so size the cards from their own column. */
+@container travel (max-width: 860px) {
+  .tset-driver-pace-pair { grid-template-columns: minmax(0, 1fr); }
+}
+.tset-main .bench-mode-grid, .tset-stays, .tset-drivers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+.tset-drivers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tset-main .tset-pick, .tset-main .tset-pace-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 44px;
+  height: auto;
+  padding: 10px 6px 12px;
+  gap: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--text);
+  background: linear-gradient(color-mix(in srgb, var(--teal-soft) 22%, var(--card)), var(--card));
+  font: 700 14px/1.35 var(--font-body);
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  scroll-margin-block: 10rem 7rem;
+}
+.tset-main .tset-pick { flex-direction: column; justify-content: flex-start; }
+.tset-main .tset-pick .bench-mode-name {
+  max-width: 100%; white-space: normal; overflow: visible; text-wrap: balance;
+  font: inherit; color: var(--text);
+}
+.tset-main .tset-pick .bench-mode-speed {
+  max-width: 100%; text-wrap: balance; white-space: normal;
+  margin: 0; padding: 0; background: none;
+  font: 500 13px/1.4 var(--font-body);
+  color: var(--text-2);
+}
+.tset-main .tset-pick.on .bench-mode-speed { background: transparent; color: var(--text-2); }
+.tset-main .ct-choice-art {
+  width: 76px; height: 50px; flex: none; display: block;
+  color: color-mix(in srgb, var(--color-primary) 16%, var(--card));
+}
+.tset-main .tset-stays .ct-choice-art { width: 86px; height: 58px; }
+.tset-stays .tset-pick span { font: 700 15px/1.4 var(--font-display); color: var(--ink-teal); }
+.tset-main .tset-pace-row, .tset-drivers .tset-pick {
+  flex-direction: row; justify-content: start; gap: var(--space-4);
+  padding: var(--space-3) 34px var(--space-3) var(--space-4);
+  text-align: start;
+}
+.tset-main .tset-pace-row .ct-choice-art { width: 50px; height: 36px; }
+.tset-main .tset-check {
+  display: none; flex: none; border-radius: 50%;
+  color: var(--color-primary-foreground);
+  background: var(--color-primary); padding: 2px;
+}
+.tset-main [aria-pressed=true] > .tset-check { display: block; }
+.tset-main :is(.tset-pick, .tset-pace-row) > .tset-check {
+  position: absolute; inset-block-start: 6px; inset-inline-end: 6px;
+}
+.tset-main .tset-pace-row > .tset-check, .tset-main .tset-drivers .tset-check {
+  inset-block-start: calc(50% - 9px); inset-inline-end: 10px;
+}
+.tset-main :is(.tset-pick, .tset-pace-row)[aria-pressed=true] {
+  background: var(--teal-soft);
+  color: var(--text);
+  border-color: var(--color-primary);
+  box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+.tset-main :is(.tset-pick, .tset-pace-row):disabled { opacity: 1; background-image: none; cursor: not-allowed; }
+.tset-main :is(.tset-pick, .tset-pace-row, .bench-crew-btn, .crew-btn):focus-visible {
+  outline: 3px solid var(--ink-teal); outline-offset: 2px;
+}
+.tset-effect {
+  display: flex; gap: var(--space-2) var(--space-4); align-items: baseline;
+  flex-wrap: wrap; justify-content: space-between;
+  font: 600 13px/1.5 var(--font-body); color: var(--ink-teal);
+}
+.tset-effect b { font: 700 16px/1.35 var(--font-display); font-variant-numeric: tabular-nums; }
+.bench-mode-block .tset-effect { margin: var(--space-5) 0 0; }
+.tset-main .tset-mixed { padding: 0; background: transparent; border: none; box-shadow: none; }
+.tset-main .tset-mixed .tsx-head { margin-bottom: var(--space-4); }
+.tset-main .tset-choice-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+.tset-main .tset-choice-row button, .tset-main .tset-mixed .transport-answer-pair .crew-btn {
+  display: flex; flex-direction: row; gap: var(--space-2); align-items: center; justify-content: center;
+  min-height: 44px; height: auto; align-self: stretch; width: 100%; padding: 8px 4px; scroll-margin-block: 10rem 7rem;
+  transition: none;
+  font: 600 14px/1.35 var(--font-body); white-space: normal;
+}
+.tset-main :is(.tset-choice-row, .tset-mixed) .tset-check { background: none; color: inherit; }
+@container (max-width: 460px) {
+  .tset-main .bench-mode-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tset-main .bench-mode-btn:last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 540px) {
+  .tset-stays { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+  .tset-stays .tset-pick {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto 18px;
+    padding: var(--space-3); gap: var(--space-3); text-align: start;
+  }
+  .tset-main .tset-stays .ct-choice-art { width: 48px; height: 36px; }
+  .tset-main .tset-stays .tset-check { position: static; }
+  .tset-main .tset-pace-row, .tset-drivers .tset-pick {
+    padding: 6px 2px 10px; flex-direction: column;
+    justify-content: center; gap: var(--space-1); text-align: center;
+  }
+  .tset-main .tset-pace-row > .tset-check, .tset-main .tset-drivers .tset-check {
+    inset-block-start: 4px; inset-inline-end: 4px;
+  }
+}
+@container (max-width: 294px) {
+  .tset-main .bench-mode-grid { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+  .tset-main .bench-mode-grid .tset-pick {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 6px;
+    padding: 8px 25px 8px 5px; text-align: start;
+  }
+  .tset-main .bench-mode-grid .ct-choice-art { width: 56px; height: 40px; grid-row: span 2; }
+  .tset-main .bench-mode-grid .bench-mode-name { align-self: end; }
+  .tset-main .bench-mode-grid .bench-mode-speed { align-self: start; }
+}
+@media (hover: hover) {
+  .tset-main :is(.tset-pick, .tset-pace-row):hover:not(:disabled) { border-color: var(--ink-teal); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tset-main .tset-pick, .tset-main .tset-pace-row {
+    transition: border-color var(--motion-fast) var(--ease-paper), box-shadow var(--motion-fast) var(--ease-paper), transform var(--motion-instant) var(--ease-paper);
+  }
+  .tset-main .tset-check { animation: tsetBadgePop var(--motion-fast) var(--ease-out); }
 }

@@ -1,7 +1,8 @@
 import { extractBearerToken, getAuthUser } from './_auth.js'
 import { supabaseServiceHeaders } from './_supabase-headers.js'
 
-const GOOGLE_MAPS_DAILY_USER_LIMIT = 60
+// The launch pilot can opt into 80. All other values use the safe default.
+const mapsDailyUserLimit = () => process.env.GOOGLE_MAPS_DAILY_USER_LIMIT === '80' ? 80 : 60
 const places = 'https://places.googleapis.com/v1'
 const searchFields = 'places.id,places.displayName,places.location,places.formattedAddress,places.primaryTypeDisplayName,places.primaryType,places.types'
 const autocompleteFields = 'suggestions.placePrediction.placeId,suggestions.placePrediction.text.text,suggestions.placePrediction.structuredFormat.mainText.text,suggestions.placePrediction.structuredFormat.secondaryText.text,suggestions.placePrediction.types'
@@ -89,11 +90,15 @@ export default async function handler(req, res) {
     const daily = await fetch(backend + '/rest/v1/rpc/consume_google_maps_user_quota', {
       method: 'POST',
       headers: supabaseServiceHeaders(SUPABASE_SERVICE_ROLE_KEY, { 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ p_user_id: user.id, p_limit: GOOGLE_MAPS_DAILY_USER_LIMIT }),
+      body: JSON.stringify({ p_user_id: user.id, p_limit: mapsDailyUserLimit() }),
       signal: AbortSignal.timeout(2500),
     })
     if (!daily.ok) return send(503, { error: 'Maps quota unavailable' })
-    if ((await daily.json()) !== true) return send(429, { code: 'MAPS_USER_DAILY_LIMIT', error: 'Daily Maps limit reached' })
+    if ((await daily.json()) !== true) {
+      const now = new Date()
+      const resetAt = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)
+      return send(429, { code: 'MAPS_USER_DAILY_LIMIT', error: 'Daily Maps limit reached', resetAt })
+    }
     const quota = await fetch(backend + '/rest/v1/rpc/consume_provider_quota', {
       method: 'POST',
       headers: supabaseServiceHeaders(SUPABASE_SERVICE_ROLE_KEY, { 'Content-Type': 'application/json' }),

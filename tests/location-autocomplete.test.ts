@@ -136,12 +136,26 @@ describe('state suggestions and destination pins', () => {
     expect(fetcher).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps the Google state alone and prefers it over an earlier exact city', async () => {
+  it.each(['Rajasthan', 'Rajasthan, India'])('prefers Google state %s over an earlier exact city', async name => {
     const { searchPlaces, fetcher } = await setup()
-    fetcher.mockResolvedValueOnce(predictions(['Rajasthan', 'locality'], ['Rajasthan', 'administrative_area_level_1']))
+    fetcher.mockResolvedValueOnce(predictions(['Rajasthan', 'locality'], [name, 'administrative_area_level_1']))
     const hits = await searchPlaces('Rajasthan', calcDestinationOptions('Rajasthan'))
     expect(hits.map(placeTypeLabel)).toEqual(['City', 'State'])
-    expect(calcDestHit('Rajasthan', hits)).toMatchObject({ placeId: '1', source: 'google' })
+    const state = calcDestHit('Rajasthan', hits)
+    expect(state).toMatchObject({ placeId: '1', source: 'google' })
+    expect(calcDestHit('Rajasthan, India', hits)).toBe(state)
+    expect(calcDestinationOptions('Rajasthan').acceptSuggestions([hits[1]])).toBe(true)
+    expect(calcDestStop({ ...hits[1], latitude: 26.58333, longitude: 73.83333 })?.name).toBe('Rajasthan, India')
+    expect(fetcher).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not shorten arbitrary country or region suffixes', async () => {
+    const { searchPlaces, fetcher } = await setup()
+    fetcher.mockResolvedValueOnce(predictions(['Rajasthan, Nepal', 'administrative_area_level_1'], ['Rajasthan, India', 'locality']))
+    const hits = await searchPlaces('Rajas')
+    expect(hits.map(h => h.source)).toEqual(['google', 'google', 'open-meteo'])
+    expect(calcDestHit('Rajasthan', hits.slice(0, 2))).toBeNull()
+    expect(calcDestHit('Rajasthan, Nepal', hits)).toBe(hits[0])
     expect(fetcher).toHaveBeenCalledTimes(1)
   })
 
@@ -169,7 +183,7 @@ describe('state suggestions and destination pins', () => {
       { id: 1, name: 'Rajasthan', feature_code: 'PPL', admin1: 'Rajasthan', latitude: 27, longitude: 75 },
       { id: 2, name: 'Rajasthan', feature_code: 'PPL', admin1: 'Rajasthan', latitude: 27, longitude: 75 },
     ] })).mockResolvedValueOnce(Response.json({ query: { pages: { 1: {
-      pageid: 1, title: 'Rajasthan', description: 'State in India', coordinates: [{ lat: 26.58, lon: 73.83 }],
+      pageid: 1, title: 'Rajasthan, India', description: 'State in India', coordinates: [{ lat: 26.58, lon: 73.83 }],
     } } } }))
     const hits = await searchPlaces('Rajas')
     expect(hits.map(placeTypeLabel)).toEqual(['POI', 'Locality', 'City', 'State', 'Place'])
@@ -190,4 +204,39 @@ describe('state suggestions and destination pins', () => {
     expect(hits.map(placeTypeLabel)).toEqual(['Village', 'Place', 'Place', 'State'])
     expect(calcDestHit('Goa', hits)?.source).toBe('wikipedia')
   })
+})
+
+describe('free provider identity', () => {
+  it('keeps two same-region localities without shared coordinates or identity', async () => {
+    const { searchPlaces, fetcher } = await setup(false)
+    fetcher.mockResolvedValueOnce(Response.json({ suggestedLocations: [
+      { eLoc: 'A', type: 'LC', placeName: 'Civil Lines', placeAddress: 'Ajmer, Rajasthan, India' },
+    ] })).mockResolvedValueOnce(Response.json({ results: [
+      { id: 1, name: 'Civil Lines', admin1: 'Rajasthan', admin2: 'Jaipur', feature_code: 'PPLX', latitude: 26.91, longitude: 75.79 },
+    ] })).mockResolvedValueOnce(Response.json({}))
+    const hits = await searchPlaces('Civil Lines')
+    expect(hits.map(h => h.id)).toEqual(['mappls_A', 1])
+    expect(hits.map(placeTypeLabel)).toEqual(['Locality', 'Locality'])
+    expect(fetcher).toHaveBeenCalledTimes(3)
+  })
+
+  it.each(['Capital of Rajasthan, India', 'City in Rajasthan, India', 'Town in Rajasthan, India'])(
+    'omits a corroborated Jaipur article (%s) and keeps attractions and other regions', async description => {
+      const { searchPlaces, fetcher } = await setup(false)
+      fetcher.mockResolvedValueOnce(Response.json({ suggestedLocations: [
+        { eLoc: 'J', type: 'CITY', placeName: 'Jaipur', placeAddress: 'Rajasthan, India' },
+        { eLoc: 'B', type: 'CITY', placeName: 'Jaipur', placeAddress: 'Odisha, India' },
+      ] })).mockResolvedValueOnce(Response.json({ results: [
+        { id: 1269034, name: 'Jaipur', admin1: 'Rajasthan', country_code: 'IN', feature_code: 'PPLA', latitude: 26.91, longitude: 75.79 },
+      ] })).mockResolvedValueOnce(Response.json({ query: { pages: {
+        1: { pageid: 1, title: 'Jaipur', description, coordinates: [{ lat: 26.92, lon: 75.82 }] },
+        2: { pageid: 2, title: 'Hawa Mahal', description: 'Palace in Jaipur, Rajasthan, India', coordinates: [{ lat: 26.9239, lon: 75.8267 }] },
+        3: { pageid: 3, title: 'Jaipur', description: 'Town in Odisha, India', coordinates: [{ lat: 20.1, lon: 85.9 }] },
+        4: { pageid: 4, title: 'Jaipur', description: 'Museum in Rajasthan, India', coordinates: [{ lat: 26.95, lon: 75.81 }] },
+      } } }))
+      const hits = await searchPlaces('Jaipur')
+      expect(hits.map(h => h.id)).toEqual(['mappls_B', 1269034, 'wiki_2', 'wiki_3', 'wiki_4'])
+      expect(hits.map(placeTypeLabel)).toEqual(['Place', 'City', 'POI', 'POI', 'POI'])
+      expect(fetcher).toHaveBeenCalledTimes(3)
+    })
 })

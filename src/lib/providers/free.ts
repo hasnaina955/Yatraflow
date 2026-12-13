@@ -5,7 +5,7 @@
 // Google call fails, or the Phase-B quota guard trips (providers/quota.ts) —
 // with the free stack in charge the app behaves exactly as it always has.
 import { haversineKm } from '../geo'
-import { hasCoords, distToNearest, normWords, rankAndCap, spurKm, circleCoverage, foldPlaceName, placeTypeFromFeatureCode, placeTypeFromMappls, placeTypeFromWikipedia, type NearbyOpts, type PlaceHit, type HaltPurpose } from './hits'
+import { hasCoords, distToNearest, normWords, rankAndCap, spurKm, circleCoverage, canonicalPlaceName, foldPlaceName, placeTypeFromFeatureCode, placeTypeFromMappls, placeTypeFromWikipedia, type NearbyOpts, type PlaceHit, type HaltPurpose } from './hits'
 import { familyFromOsmTags, type PlaceFamily } from './families'
 import { queriesForPurpose, queriesForFamily } from '../purposeQueries'
 import { cap } from '../labels'
@@ -157,17 +157,29 @@ export function verifiedStateSuggestion(query: string): PlaceHit | undefined {
 }
 
 function sameSuggestion(a: PlaceHit, b: PlaceHit): boolean {
-  if (foldPlaceName(a.name) !== foldPlaceName(b.name)) return false
+  if (foldPlaceName(canonicalPlaceName(a)) !== foldPlaceName(canonicalPlaceName(b))) return false
   if (a.country_code && b.country_code && a.country_code !== b.country_code) return false
   if (a.placeType === 'state' || b.placeType === 'state') return a.placeType === b.placeType
   if (a.kind !== b.kind || foldPlaceName(a.admin1) !== foldPlaceName(b.admin1)) return false
-  if (a.placeType !== b.placeType) {
-    return a.source === 'mappls' && !a.placeType && b.source === 'open-meteo' && b.placeType === 'city'
+  if (a.source === 'mappls' && (!a.placeType || a.placeType === 'city') && b.source === 'open-meteo' && b.placeType === 'city') {
+    return !!a.admin1
   }
+  if (a.placeType !== b.placeType) return false
   if (hasCoords(a) && hasCoords(b)) {
     return haversineKm(a.latitude, a.longitude, b.latitude, b.longitude) < 0.1
   }
-  return a.source !== b.source || a.id === b.id
+  return a.source === b.source && a.id === b.id
+}
+
+// An article about the city itself can have a different centre from its map pin.
+// A shared title alone says nothing about a fort, station or other attraction.
+function repeatsCity(article: PlaceHit, places: readonly PlaceHit[]): boolean {
+  const match = /^(?:capital of|city in|town in)\s+([^,]+),\s*india\.?$/i.exec(article.description?.trim() ?? '')
+  if (!match) return false
+  return places.some(place => place.placeType === 'city' && hasCoords(place) &&
+    (!place.country_code || place.country_code === 'IN') &&
+    foldPlaceName(place.name) === foldPlaceName(article.name) &&
+    foldPlaceName(place.admin1) === foldPlaceName(match[1]))
 }
 
 /**
@@ -206,7 +218,8 @@ export async function searchPlacesFree(q: string, opts?: FreeSearchOpts): Promis
   if (state) places.unshift(state)
   // Only a matching type can replace an explicit Mappls result. An ambiguous
   // CITY also yields to a confirmed city in the same region.
-  const coordinateHits = [...places, ...pois]
+  const settlements = [...mappls, ...places]
+  const coordinateHits = [...places, ...pois.filter(article => !repeatsCity(article, settlements))]
   const out: PlaceHit[] = []
   for (const hit of [...mappls, ...coordinateHits]) {
     if (hit.source === 'mappls' && coordinateHits.some(other => sameSuggestion(hit, other))) continue

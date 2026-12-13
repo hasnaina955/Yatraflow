@@ -15,7 +15,7 @@ export { hasCoords } from './providers/hits'
 import { plannerDrives } from './transportPolicy'
 import type { TransportMode } from '../data/types'
 
-import { foldPlaceName, hasCoords, rankAndCap, filterPlannedNearby, kmFromStartForHit, circleCoverage, type HaltPurpose, type NearbyOpts, type PlaceHit } from './providers/hits'
+import { canonicalPlaceName, foldPlaceName, hasCoords, rankAndCap, filterPlannedNearby, kmFromStartForHit, circleCoverage, type HaltPurpose, type NearbyOpts, type PlaceHit } from './providers/hits'
 import type { PlaceFamily } from './providers/families'
 import { haversineKm } from './geo'
 import {
@@ -82,7 +82,7 @@ export async function searchPlaces(q: string, opts?: SuggestionOptions): Promise
       else {
         const state = verifiedStateSuggestion(needle)
         if (state && !suggestions.some(h =>
-          h.placeType === 'state' && foldPlaceName(h.name.split(',')[0]) === foldPlaceName(state.name))) {
+          h.placeType === 'state' && foldPlaceName(canonicalPlaceName(h)) === foldPlaceName(state.name))) {
           suggestions.push(state)
         }
         return suggestions
@@ -176,7 +176,12 @@ export async function searchPlacesText(q: string, opts?: SearchTextOpts): Promis
 export async function resolveHitCoords(hit: PlaceHit): Promise<PlaceHit> {
   if (hasCoords(hit)) return hit
   if (hit.source === 'google' && hit.placeId) {
-    try { if (googleEnabled()) return await googleResolveHitCoords(hit) } catch { /* Try a non-Google result. */ }
+    try {
+      const resolved = googleEnabled() ? await googleResolveHitCoords(hit) : hit
+      if (hasCoords(resolved)) return resolved
+    } catch { /* Try a non-Google result. */ }
+    const state = hit.placeType === 'state' ? verifiedStateSuggestion(canonicalPlaceName(hit)) : undefined
+    if (state && foldPlaceName(canonicalPlaceName(hit)) === foldPlaceName(state.name)) return state
     if (!googleMapsProxyEnabled()) return hit
     const free = await searchPlacesFree(hit.name).catch(() => [])
     return free.find(other => hasCoords(other) && other.name.trim().toLowerCase() === hit.name.trim().toLowerCase() &&

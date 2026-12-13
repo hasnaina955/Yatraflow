@@ -130,6 +130,11 @@ export function foldPlaceName(name: unknown): string {
   return typeof name === 'string' ? name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase() : ''
 }
 
+// Only a state can use the short form of a title such as "Punjab, India".
+export function canonicalPlaceName(hit: Pick<PlaceHit, 'name' | 'placeType'>): string {
+  return hit.placeType === 'state' ? hit.name.replace(/,\s*India\s*$/i, '').trim() : hit.name
+}
+
 /** Union territories that share their name with a city. A hit with one of
  *  these names reads as the city, because that is what a traveller types. */
 const CITY_STATE_NAMES: ReadonlySet<string> = new Set(['delhi', 'chandigarh', 'puducherry', 'pondicherry'])
@@ -151,7 +156,7 @@ export function placeTypeFromWikipedia(args: { name?: unknown; description?: unk
   const description = typeof args.description === 'string' ? args.description.trim().toLowerCase() : ''
   if (!/^(state|union territory)\b/.test(description)) return undefined
   // A title can carry a disambiguation: "Punjab, India".
-  const name = foldPlaceName(typeof args.name === 'string' ? args.name.split(',')[0] : args.name)
+  const name = foldPlaceName(typeof args.name === 'string' ? canonicalPlaceName({ name: args.name, placeType: 'state' }) : args.name)
   if (!name || CITY_STATE_NAMES.has(name)) return undefined
   return INDIA_STATES.some(s => foldPlaceName(s.name) === name) ? 'state' : undefined
 }

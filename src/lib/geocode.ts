@@ -44,6 +44,13 @@ import { visitDatesForPlan } from './hoursContext'
 import { resolveVehicleRange } from './vehicleProfile'
 import { addMinutesToClock } from './engine'
 
+class MapSharedQuotaFallbackError extends Error {
+  constructor(readonly fallbackError: unknown) {
+    super('Free Maps search failed after the shared Places quota was reached')
+    this.name = 'MapSharedQuotaFallbackError'
+  }
+}
+
 /**
  * Search cities AND points of interest at once. Google autocomplete first
  * (India-best coverage, real place ids) with the free stack merged underneath
@@ -266,6 +273,17 @@ export async function searchNearbyPoisMulti(
     : distinct.slice(0, 12)
   if (capped.length === 0) return []
   const route = opts.routeCoords ?? []
+  const freeFallback = async (cause: unknown) => {
+    try {
+      return await searchNearbyPoisMultiFree(capped, radiusM, count, opts, opts.purposes, opts.families)
+    } catch (fallbackError) {
+      if (opts.signal?.aborted || (fallbackError instanceof DOMException && fallbackError.name === 'AbortError')) throw fallbackError
+      if (opts.mapBudget && opts.rejectOnFailure && cause instanceof QuotaExhaustedError && cause.dailyResetAt == null) {
+        throw new MapSharedQuotaFallbackError(fallbackError)
+      }
+      throw fallbackError
+    }
+  }
   if (googleEnabled() && route.length >= 2) {
     try {
       const hits = await googleNearbyAlongRoute({
@@ -289,12 +307,15 @@ export async function searchNearbyPoisMulti(
       return rankAndCap(hits, capped, radiusM, count, opts)
     } catch (err) {
       if (opts.signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) throw err
-      if (err instanceof QuotaExhaustedError && (err.dailyResetAt != null || opts.mapBudget)) throw err
+      // A tagged account-day refusal must reach the Map UI. An untagged
+      // refusal from the shared provider budget stops paid work, then uses
+      // the free providers below.
+      if (err instanceof QuotaExhaustedError && err.dailyResetAt != null) throw err
       if (!googleMapsProxyEnabled()) {
         if (opts.rejectOnFailure || err instanceof QuotaExhaustedError) throw err
         return []
       }
-      return searchNearbyPoisMultiFree(capped, radiusM, count, opts, opts.purposes, opts.families)
+      return freeFallback(err)
     }
   } else if (googleEnabled()) {
     // No route geometry (road measurement failed/pending): a multi-anchor
@@ -317,12 +338,12 @@ export async function searchNearbyPoisMulti(
       return rankAndCap(hits, capped, radiusM, count, opts)
     } catch (err) {
       if (opts.signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) throw err
-      if (err instanceof QuotaExhaustedError && (err.dailyResetAt != null || opts.mapBudget)) throw err
+      if (err instanceof QuotaExhaustedError && err.dailyResetAt != null) throw err
       if (!googleMapsProxyEnabled()) {
         if (opts.rejectOnFailure || err instanceof QuotaExhaustedError) throw err
         return []
       }
-      return searchNearbyPoisMultiFree(capped, radiusM, count, opts, opts.purposes, opts.families)
+      return freeFallback(err)
     }
   }
   return searchNearbyPoisMultiFree(capped, radiusM, count, opts, opts.purposes, opts.families)
@@ -407,18 +428,29 @@ export async function planJourneyHalts(
     : Promise.all([
         searchCitiesAlong(cityAnchors, radiusM, 8).catch(() => [] as PlaceHit[]),
         googleCitiesAlong(cityAnchors, radiusM, 8, opts.signal, opts.mapBudget).catch((err: unknown) => {
-          if (opts.signal?.aborted || (err instanceof QuotaExhaustedError && (err.dailyResetAt != null || opts.mapBudget || !googleMapsProxyEnabled()))) throw err
+          if (opts.signal?.aborted || (err instanceof QuotaExhaustedError && (err.dailyResetAt != null || !googleMapsProxyEnabled()))) throw err
           return [] as PlaceHit[]
         }),
       ]).then(([towns, localities]) => [...towns, ...localities])
-  const [hits, cities] = await Promise.all([
-    searchNearbyPoisMulti(anchors, radiusM, 16, { ...opts, purposes }).catch((err: unknown) => {
+  const poiSearch = searchNearbyPoisMulti(anchors, radiusM, 16, { ...opts, purposes }).then(
+    hits => ({ hits, fallbackError: undefined as MapSharedQuotaFallbackError | undefined }),
+    (error: unknown) => {
+      opts.signal?.throwIfAborted()
+      if (error instanceof DOMException && error.name === 'AbortError') throw error
+      if (error instanceof QuotaExhaustedError && error.dailyResetAt != null) throw error
+      if (error instanceof MapSharedQuotaFallbackError) return { hits: [] as PlaceHit[], fallbackError: error }
       // #704: the Map tab asks to hear a failed search. Other callers keep the empty list.
-      if (opts.rejectOnFailure) throw err
-      return [] as PlaceHit[]
-    }),
+      if (opts.rejectOnFailure) throw error
+      return { hits: [] as PlaceHit[], fallbackError: undefined }
+    },
+  )
+  const [poiResult, cities] = await Promise.all([
+    poiSearch,
     citySearch,
   ])
+  opts.signal?.throwIfAborted()
+  const sharedQuotaFallback = poiResult.fallbackError
+  const hits = poiResult.hits
   // A city that sits nowhere near any halt must not fill one: rural circles
   // often return zero localities while the start-city circle returns many,
   // and without this guard those start-city suburbs won the far halts by
@@ -458,7 +490,22 @@ export async function planJourneyHalts(
     dnaVector: opts.dnaVector,
     visitDates: visitDatesForPlan(segments, opts.tripStartDate),
   }
-  const assigned = assignSegmentHits(unplanned, segments, anchors, assignOpts)
+  const assigned = sharedQuotaFallback
+    ? (() => {
+        const rows = assignSegmentHits([], segments, anchors, assignOpts)
+        const overnightRows = assignSegmentHits(
+          unplanned.filter(hit => hit.isPopulatedPlace),
+          segments.filter(row => row.purpose === 'overnight'),
+          anchors,
+          assignOpts,
+        )
+        let overnightIndex = 0
+        return rows.map(row => row.segment.purpose === 'overnight' ? overnightRows[overnightIndex++] ?? row : row)
+      })()
+    : assignSegmentHits(unplanned, segments, anchors, assignOpts)
+  if (sharedQuotaFallback && !assigned.some(row => row.segment.purpose === 'overnight' && row.hit?.isPopulatedPlace)) {
+    throw sharedQuotaFallback.fallbackError
+  }
   // Unassigned corridor hits surface as See & do — otherwise the sightseeing
   // column is empty by construction (the planner never makes 'sight' segments).
   const full = [...assigned, ...leftoverAsSight(unplanned, assigned, anchors, assignOpts)]

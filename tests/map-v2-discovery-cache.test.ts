@@ -29,6 +29,7 @@ vi.mock('../src/lib/tripDna', async importOriginal => ({
 }))
 
 import { useCorridorCache, type CorridorCacheArgs } from '../src/pages/trip/map/useCorridorCache'
+import type { MapScanBudget } from '../src/lib/providers/mapScanBudget'
 import { QuotaExhaustedError } from '../src/lib/providers/google'
 
 function deferred<T>() {
@@ -45,8 +46,8 @@ function input(dayIndex = 0): CorridorCacheArgs {
     discoveryDay: { dayIndex, routeGeometry: null, stayBase: { lat: 12 + dayIndex, lng: 77 }, purposes: ['sight'] },
     anchors: [{ lat: 25, lng: 80 }], routeGeometry: null, scopeKm: 10,
     dayRainPct: null, dayWeatherCode: null, crewSeeds: [], dnaTick: 0,
-    pois: [], setPois: vi.fn(), nearbyOpts: {}, planKm: 0, wholeTripMin: 0,
-    drivingPlan: { outbound: [], inbound: [] } as unknown as CorridorCacheArgs['drivingPlan'],
+    setPois: vi.fn(), nearbyOpts: {}, planKm: 0, wholeTripMin: 0,
+    drivingPlan: { outbound: [], inbound: [], clock: { verdict: 'defer' } } as unknown as CorridorCacheArgs['drivingPlan'],
     refreshTick: 0,
     suggestionCache: { cache: { map: null, fraction: null, halts: {} }, setMapCache: vi.fn(), setFractionCache: vi.fn(), setHaltCache: vi.fn(), clearMap: vi.fn() },
   }
@@ -55,7 +56,9 @@ function render(args: CorridorCacheArgs) {
   runtime.cursor = 0
   runtime.effects = []
   const result = useCorridorCache(args)
-  return { result, start: () => runtime.effects.map(effect => effect()).filter((cleanup): cleanup is () => void => typeof cleanup === 'function') }
+  return { result, start: (keepBudget = false) => runtime.effects
+    .map((effect, index) => keepBudget && index === 2 ? undefined : effect())
+    .filter((cleanup): cleanup is () => void => typeof cleanup === 'function') }
 }
 async function settle() { await new Promise(resolve => setImmediate(resolve)) }
 
@@ -152,5 +155,88 @@ describe('day scan ownership and evidence', () => {
     render(args).start()
     await settle()
     expect(render(args).result.fetchedAt).toBeNull()
+  })
+})
+
+describe('Map scan quota and repeated visits', () => {
+  it('does not start a fallback when the daily limit is returned', async () => {
+    const resetAt = Date.now() + 60_000
+    runtime.scan.mockRejectedValueOnce(new QuotaExhaustedError('textSearchPro', resetAt))
+    const args = input()
+    const cleanups = render(args).start()
+    await settle()
+    expect(render(args).result).toMatchObject({ dailyResetAt: resetAt, scanQuotaOut: true, scanFailed: false })
+    cleanups.forEach(cleanup => cleanup())
+    render({ ...args, refreshTick: 1 }).start()
+    await settle()
+    expect(runtime.scan).toHaveBeenCalledTimes(1)
+  })
+
+  it('waits for whole-trip road measurement before starting a scan', async () => {
+    const args = { ...input(), discoveryDay: undefined, roadPending: true }
+    render(args).start()
+    await settle()
+    expect(runtime.scan).not.toHaveBeenCalled()
+  })
+
+  it('reuses a complete empty whole-trip result without a fraction request', async () => {
+    const args = { ...input(), discoveryDay: undefined,
+      anchors: [{ lat: 12, lng: 77 }, { lat: 12.2, lng: 77.2 }] }
+    const hash = render(args).result.mapInputsHash
+    args.suggestionCache.cache.map = { segments: [], inputsHash: hash, scopeKm: 10, ts: Date.now() }
+    args.suggestionCache.cache.fraction = { hits: [hit], inputsHash: hash, scopeKm: 10, ts: Date.now() }
+    render(args).start()
+    await settle()
+    expect(runtime.scan).not.toHaveBeenCalled()
+    expect(render(args).result.fractionPois).toEqual([hit])
+  })
+})
+
+describe('adaptive Places scans', () => {
+  function fakePass(hits: number, onPaid: (id: number) => void) {
+    runtime.scan.mockImplementation(async (_, __, ___, opts) => {
+      const budget: MapScanBudget = opts.mapBudget
+      const rows = await Promise.all(Array.from({ length: 8 }, (_, id) => budget.request(String(id), async () => {
+        onPaid(id)
+        return { id }
+      })))
+      return rows.flatMap((row, id) => row.id != null && (id < hits || id >= 4)
+        ? [{ ...hit, id: `option-${id}`, latitude: 12.01 + id * 0.001, name: `Test pick ${id}` }] : [])
+    })
+  }
+
+  it('stops after four requests when there are enough distinct picks', async () => {
+    const sent: number[] = []
+    fakePass(4, n => sent.push(n))
+    const args = input()
+    render(args).start()
+    await settle()
+    expect(sent).toEqual([0, 1, 2, 3])
+    expect(render(args).result.canSearchMore).toBe(true)
+  })
+
+  it('spends only the remaining four when the user asks for more', async () => {
+    const sent: number[] = []
+    fakePass(4, n => sent.push(n))
+    const args = input()
+    const cleanups = render(args).start()
+    await settle()
+    expect(render(args).result.canSearchMore).toBe(true)
+    // The click changes only the scan effect, not the provider scope.
+    cleanups.at(-1)?.()
+    render({ ...args, moreTick: 1 }).start(true)
+    await settle()
+    expect(sent).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
+    expect(render(args).result.canSearchMore).toBe(false)
+  })
+
+  it('automatically extends a sparse result without sending the first four again', async () => {
+    const sent: number[] = []
+    fakePass(1, n => sent.push(n))
+    const args = input()
+    render(args).start()
+    await settle()
+    expect(sent).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
+    expect(render(args).result).toMatchObject({ canSearchMore: false, scanFailed: false })
   })
 })

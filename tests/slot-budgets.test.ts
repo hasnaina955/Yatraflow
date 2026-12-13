@@ -234,12 +234,12 @@ describe('#346 — fills and deletes filter locally', () => {
     // function bodies were checked above.
   })
 
-  it('the two-call protocol survives only where it is legitimate', () => {
-    // Refresh button + endpoint-change are input changes, not local filters.
+  it('refresh forces a new scan without discarding valid cached rows', () => {
+    // Endpoint changes invalidate the route. A retry of the same route keeps
+    // its rows if the next request fails or is refused by a quota guard.
     const clears = [...mapTab.matchAll(/suggestionCache\.clearMap\(\)/g)].length
-    expect(clears).toBe(2)
-    // The Refresh button and the failed-note Retry share one handler with the same two calls.
-    expect(mapTab).toMatch(/const retryScan = \(\) => \{ suggestionCache\.clearMap\(\); setRefreshTick\(t => t \+ 1\) \}/)
+    expect(clears).toBe(1)
+    expect(mapTab).toMatch(/const retryScan = \(\) => \{ if \(!quotaOut && !loadingPois\) setRefreshTick\(t => t \+ 1\) \}/)
     expect(mapTab).toMatch(/onClick=\{retryScan\}/)
   })
 

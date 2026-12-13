@@ -1,3 +1,4 @@
+import type { MapScanBudget } from './providers/mapScanBudget'
 // ============ Place search facade ============
 // The web app can use Google through its quota-guarded server endpoint.
 // Provider errors fall back to the non-Google stack. The route and the trip
@@ -173,7 +174,7 @@ export async function requireHitCoords(hit: PlaceHit): Promise<PlaceHit | null> 
  * provider scan consumes. Family SELECTION stays the caller's decision, so an
  * absent or empty list leaves every request exactly as it was.
  */
-export type FamilyScanOpts = NearbyOpts & { families?: readonly PlaceFamily[] }
+export type FamilyScanOpts = NearbyOpts & { families?: readonly PlaceFamily[]; mapBudget?: MapScanBudget }
 
 /** Single-anchor convenience wrapper (empty-day chips). */
 export async function searchNearbyPois(lat: number, lng: number, radiusM = 10000, count = 10, opts: FamilyScanOpts = {}): Promise<PlaceHit[]> {
@@ -203,21 +204,30 @@ async function googlePointScan(
   purposes?: HaltPurpose[],
   onCoverage?: NearbyOpts['onCoverage'],
   routeCoords?: NearbyOpts['routeCoords'],
+  budget?: MapScanBudget,
+  pointQueryLimit = 2,
 ): Promise<PlaceHit[]> {
   const out: PlaceHit[] = []
   const seen = new Set<string | number>()
   let failedAnchors = 0
   let lastError: unknown = null
   const scanned: typeof anchors = []
-  for (const a of anchors.slice(0, maxAnchors)) {
+  const samples = budget && anchors.length > maxAnchors
+    ? Array.from({ length: maxAnchors }, (_, index) => anchors[Math.round(index * (anchors.length - 1) / (maxAnchors - 1))])
+    : anchors.slice(0, maxAnchors)
+  // Give the first pass both ends before it spends calls in the middle.
+  const points = budget && samples.length === 3 ? [samples[0], samples[2], samples[1]] : samples
+  for (const [index, a] of points.entries()) {
     try {
       if (signal?.aborted) throw new DOMException('The request was aborted.', 'AbortError')
+      let searched = false
       const hits = await googleNearbyAtPoint({
         lat: a.lat, lng: a.lng, radiusM, count, signal,
+        ...(budget ? { budget, queryLimit: pointQueryLimit, queryOffset: index * pointQueryLimit, onSearched: () => { searched = true } } : {}),
         ...(purposes && purposes.length > 0 ? { purposes } : {}),
         ...(families && families.length > 0 ? { families } : {}),
       })
-      scanned.push(a)
+      if (!budget || searched) scanned.push(a)
       for (const h of hits) {
         if (!h.id || seen.has(h.id)) continue
         seen.add(h.id)
@@ -249,13 +259,18 @@ export async function searchNearbyPoisMulti(
   count = 16,
   opts: FamilyScanOpts = {},
 ): Promise<PlaceHit[]> {
-  const capped = anchors.filter(a => Number.isFinite(a.lat) && Number.isFinite(a.lng)).slice(0, 12)
+  const valid = anchors.filter(a => Number.isFinite(a.lat) && Number.isFinite(a.lng))
+  const distinct = opts.mapBudget ? [...new Map(valid.map(a => [`${a.lat.toFixed(4)}|${a.lng.toFixed(4)}`, a])).values()] : valid
+  const capped = distinct.length > 12 && opts.mapBudget
+    ? Array.from({ length: 12 }, (_, index) => distinct[Math.round(index * (distinct.length - 1) / 11)])
+    : distinct.slice(0, 12)
   if (capped.length === 0) return []
   const route = opts.routeCoords ?? []
   if (googleEnabled() && route.length >= 2) {
     try {
       const hits = await googleNearbyAlongRoute({
         routeCoords: route, count,
+        ...(opts.mapBudget ? { budget: opts.mapBudget, queryLimit: isRoundTripRoute(route) ? 4 : 5 } : {}),
         includeFuel: opts.includeFuel, purposes: opts.purposes, signal: opts.signal,
         // Ticket 09: the provider already turns families into text queries and
         // classifies their hits. Forward them; an empty list changes nothing.
@@ -268,12 +283,13 @@ export async function searchNearbyPoisMulti(
       // Search-Along-Route results — the road never leaves the start area.
       // Supplement with point searches at the first anchors.
       if (isRoundTripRoute(route)) {
-        const pointHits = await googlePointScan(capped, radiusM, count, 4, opts.signal, opts.families, opts.purposes, opts.onCoverage, opts.routeCoords)
+        const pointHits = await googlePointScan(capped, radiusM, count, opts.mapBudget ? 2 : 4, opts.signal, opts.families, opts.purposes, opts.onCoverage, opts.routeCoords, opts.mapBudget, 1)
         return rankAndCap(pointHits, capped, radiusM, count, opts)
       }
       return rankAndCap(hits, capped, radiusM, count, opts)
     } catch (err) {
       if (opts.signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) throw err
+      if (err instanceof QuotaExhaustedError && (err.dailyResetAt != null || opts.mapBudget)) throw err
       if (!googleMapsProxyEnabled()) {
         if (opts.rejectOnFailure || err instanceof QuotaExhaustedError) throw err
         return []
@@ -289,9 +305,10 @@ export async function searchNearbyPoisMulti(
     // day chips) keep the one-anchor search.
     try {
       const hits = capped.length >= 2
-        ? await googlePointScan(capped, radiusM, count, 6, opts.signal, opts.families, opts.purposes, opts.onCoverage, opts.routeCoords)
+        ? await googlePointScan(capped, radiusM, count, opts.mapBudget ? 3 : 6, opts.signal, opts.families, opts.purposes, opts.onCoverage, opts.routeCoords, opts.mapBudget)
         : await googleNearbyAtPoint({
             lat: capped[0].lat, lng: capped[0].lng, radiusM, count,
+            ...(opts.mapBudget ? { budget: opts.mapBudget, queryLimit: 6 } : {}),
             includeFuel: opts.includeFuel, signal: opts.signal,
             ...(opts.purposes && opts.purposes.length > 0 ? { purposes: opts.purposes } : {}),
             ...(opts.families && opts.families.length > 0 ? { families: opts.families } : {}),
@@ -300,6 +317,7 @@ export async function searchNearbyPoisMulti(
       return rankAndCap(hits, capped, radiusM, count, opts)
     } catch (err) {
       if (opts.signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) throw err
+      if (err instanceof QuotaExhaustedError && (err.dailyResetAt != null || opts.mapBudget)) throw err
       if (!googleMapsProxyEnabled()) {
         if (opts.rejectOnFailure || err instanceof QuotaExhaustedError) throw err
         return []
@@ -383,12 +401,13 @@ export async function planJourneyHalts(
         }),
       ]
     : anchors
-  const citySearch: Promise<PlaceHit[]> = !googleMode
+  const needsGoogleCities = googleMode && (!opts.mapBudget || segments.some(s => s.purpose === 'overnight'))
+  const citySearch: Promise<PlaceHit[]> = !needsGoogleCities
     ? searchCitiesAlong(anchors, radiusM, 8).catch(() => [] as PlaceHit[])
     : Promise.all([
         searchCitiesAlong(cityAnchors, radiusM, 8).catch(() => [] as PlaceHit[]),
-        googleCitiesAlong(cityAnchors, radiusM, 8, opts.signal).catch((err: unknown) => {
-          if (opts.signal?.aborted || (!googleMapsProxyEnabled() && err instanceof QuotaExhaustedError)) throw err
+        googleCitiesAlong(cityAnchors, radiusM, 8, opts.signal, opts.mapBudget).catch((err: unknown) => {
+          if (opts.signal?.aborted || (err instanceof QuotaExhaustedError && (err.dailyResetAt != null || opts.mapBudget || !googleMapsProxyEnabled()))) throw err
           return [] as PlaceHit[]
         }),
       ]).then(([towns, localities]) => [...towns, ...localities])

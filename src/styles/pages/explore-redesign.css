@@ -245,7 +245,7 @@
 .ex-page .ex-hero-search:focus-within { box-shadow: var(--elev-1), var(--ring); }
 .ex-page .ex-hero-search-go { flex: none; min-height: 46px; padding: 0 22px; border-radius: var(--radius-pill); }
 .ex-page .ex-quick { display: flex; flex-wrap: wrap; gap: 8px; max-width: 660px; }
-.ex-page .ex-quick-chip { min-height: 34px; padding: 0 14px; font-size: 13px; }
+.ex-page .ex-quick-chip { min-height: 44px; padding: 0 14px; font-size: 13px; }
 .ex-page .ex-quick-chip:hover { transform: translateY(-1px); background: var(--pw-lagoon-50); }
 
 /* ---- Filter bar: a raised card, a segmented length group, tealed chips ---- */
@@ -269,12 +269,16 @@
 .ex-seg[data-layout='long']::before { left: calc(4px + (100% - 8px) * .75); }
 .ex-seg button {
   position: relative; z-index: 1;
-  height: 34px; padding: 0 10px; border: 0; border-radius: var(--radius-sm); background: transparent;
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  min-height: 44px; padding: 0 8px; border: 0; border-radius: var(--radius-sm); background: transparent;
   color: var(--text-2); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer;
   transition: color var(--motion-fast) var(--ease-out);
 }
 .ex-seg button:hover { color: var(--text); }
-.ex-seg button[aria-pressed='true'] { color: var(--text); font-weight: 700; }
+.ex-seg button[aria-pressed='true'] { color: var(--ink-teal); }
+.ex-seg button[aria-pressed=false] > svg { visibility: hidden; }
+.ex-page .ex-filterbar button:focus-visible { outline: 2px solid var(--ink-teal); outline-offset: 2px; }
+.ex-page .ex-seg button:focus-visible { outline-offset: -2px; }
 .ex-seg button:focus-visible { outline: none; box-shadow: var(--ring); }
 @media (min-width: 641px) {
   .ex-page .ex-select { flex: 0 1 auto; min-width: 160px; }
@@ -282,7 +286,7 @@
 }
 /* The select trigger's 40px, 13.5px look is the `.ex-select` variant in the
    select's own file (select.css). */
-.ex-page .ex-chip { min-height: 36px; border-color: var(--line); background: var(--card); font-size: 13.5px; }
+.ex-page .ex-chip { min-height: 44px; border-color: var(--line); background: var(--card); font-size: 13.5px; }
 .ex-page .ex-chip:hover { background: var(--pw-lagoon-50); }
 .ex-page .ex-chip[aria-pressed='true'] {
   background: var(--color-primary); border-color: var(--color-primary); color: var(--color-primary-foreground);
@@ -291,28 +295,24 @@
   padding: 1px 8px; border-radius: var(--radius-pill); background: var(--pw-sunken); color: var(--text-2);
   font-size: 11.5px;
 }
-.ex-page .ex-chip[aria-pressed='true'] .ex-chip-count { background: rgb(255 255 255 / .2); color: inherit; opacity: 1; }
+.ex-page .ex-chip[aria-pressed='true'] .ex-chip-count { background: color-mix(in srgb, currentColor 12%, transparent); color: inherit; opacity: 1; }
 .ex-page .ex-chip-saved svg { color: var(--danger); }
 .ex-page .ex-chip-saved[aria-pressed='true'] svg { color: inherit; }
 .ex-page .ex-chip-divider { display: none; }
+.ex-page .ex-filterbar .ex-clear { min-height: 44px; }
 @media (min-width: 641px) {
   .ex-page .ex-chip-row .ex-chip { padding-inline: 10px; gap: 5px; }
   .ex-page .ex-chip-row .ex-chip-count { padding-inline: 6px; }
 }
 @media (max-width: 640px) {
-  /* The open fold holds the length group. Its buttons do not wrap, so without
-     `min-width: 0` they prop the fold open wider than the bar and the page
-     scrolls sideways. The group scrolls inside itself instead. */
   .ex-page .ex-selects.is-open { min-width: 0; }
-  /* The measured glider follows the active option in the scroll box. */
-  .ex-page .ex-selects.is-open .ex-seg { flex: 1 1 100%; min-width: 0; }
-  .ex-seg button { min-height: 44px; padding: 4px 6px; white-space: nowrap; line-height: 1.2; }
+  .ex-page .ex-selects.is-open .ex-seg {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex: 1 1 100%; min-width: 0;
+  }
+  .ex-seg button { padding: 4px; white-space: normal; line-height: 1.3; }
   .ex-page .ex-hero-search { min-height: 54px; }
   .ex-page .ex-hero-search-go { padding: 0 16px; }
-}
-@media (max-width: 720px), (pointer: coarse) {
-  .ex-page .ex-chip { min-height: 44px; }
-  .ex-seg button { min-height: 44px; }
 }
 
 /* ---- Featured card: cover left, the route, facts and actions on the right ---- */
@@ -640,21 +640,28 @@ article.ex-card[data-id] .ex-card-foot { flex-wrap: nowrap; gap: 8px; }
     border: 0;
   }
   .ex-page .ex-filter-row, .ex-page .ex-chip-row { display: contents; }
-  .ex-page .ex-filters-toggle { --btn-padding: 0 14px; }
+  .ex-page .ex-filters-toggle { --btn-padding: 0 14px; min-height: 44px; }
   .ex-page .ex-selects.is-open { order: 1; }
+  /* Keep the selected style visible after a keyboard or phone selection. */
   .ex-page .ex-chips {
-    order: 2;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    overscroll-behavior-x: contain;
-    /* Keep the last style and its focus ring clear of the scroll cue. */
-    padding: 3px 23px 3px 3px;
-    scroll-padding-inline: 3px 23px;
-    mask-image: linear-gradient(to left, transparent, black 20px);
-    margin: -3px;
+    order: 2; display: grid; flex: 1 1 100%; min-width: 0;
+    grid-template-columns: repeat(auto-fit, minmax(min(132px, 100%), 1fr));
   }
-  .ex-page .ex-clear { --btn-padding: 0 5px; --btn-font-size: 13px; }
+  .ex-page .ex-chips .ex-chip {
+    display: grid; grid-template-columns: 15px minmax(0, 1fr) 20px;
+    gap: 2px; padding: 4px 6px; white-space: normal;
+    font-size: 13px; line-height: 1.3; overflow-wrap: anywhere;
+  }
+  .ex-page .ex-chips .ex-chip-count { min-width: 20px; padding-inline: 3px; }
+  .ex-page .ex-filterbar .ex-clear { padding-inline: 5px; font-size: 13px; }
+}
+@media (max-width: 390px) {
+  .ex-page .ex-filters-toggle { --btn-padding: 0 8px; gap: 4px; font-size: 13px; }
+  .ex-page .ex-chip-saved { padding-inline: 8px; gap: 4px; font-size: 13px; }
+  .ex-page .ex-filterbar .ex-clear { gap: 3px; }
+}
+@media (max-width: 350px) {
+  .ex-page .ex-filters-toggle > svg, .ex-page .ex-clear > svg { display: none; }
 }
 @media (max-width: 959px) and (prefers-reduced-motion: no-preference) {
   .ex-page .ex-postcard { animation: ex-fan var(--motion-slower) var(--ease-paper) backwards; }

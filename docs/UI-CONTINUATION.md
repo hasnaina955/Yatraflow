@@ -1,6 +1,6 @@
 # YatraFlow UI continuation
 
-*Local checkpoint on 13 December 2026. The remote draft still ends at `29f4a35f`. The local branch `codex/desktop-stop-actions` restores the kit at `98e313f3` and adds the map return at `240575a3`. Commit `fa191a30` connects Board and Timeline. Commit `d13a63e1` adds the Timeline day brief. The latest work covers Trip Settings, choice marks and live estimates. Use `git log -1 -- docs/UI-CONTINUATION.md` for the local revision. Check GitHub before resuming.*
+*Local checkpoint on 13 December 2026. The remote draft still ends at `29f4a35f`. The local branch `codex/desktop-stop-actions` restores the kit at `98e313f3` and adds the map return at `240575a3`. Commit `fa191a30` connects Board and Timeline. Commit `d13a63e1` adds the Timeline day brief. Commit `d6a194c8` adds checked choices and live estimates in Trip Settings. The latest changes cover Explore filters and Budget expenses. Use `git log -1 -- docs/UI-CONTINUATION.md` for the local revision. Check GitHub before resuming.*
 
 ## Start the next session here
 
@@ -105,6 +105,15 @@ The trip creation equivalent is a traveler choosing a rental car. Carry the illu
 7. `TripWorkspace.openMap` records the source stop when launched from Timeline. A missing pin falls back to its day with a message. `backFromMap` resolves the previous stop for the same trip. Reuse these functions. Test with a valid pin, a missing pin and a stop removed while away.
 8. `afterDayLayout` waits for stable position and height. A manual wheel, touch or key cancels a pending jump. Keep the latest request in charge. Test rapid changes, late artwork and the last day when there is too little content to place the heading at the top.
 
+### Explore filters and Budget expenses · 13 December 2026
+
+- **Starting point.** At `d6a194c8`, the last duration and the selected Packed style ran off the edge at 320 px. The expense editor was 649 px wide in a 229 px area. The expense options were 28 px tall. The closed form hid both choices.
+- **Explore.** Select 3 days or less and Packed. The checks mark the two answers. The sample catalog shows one match in five. Saved shows zero matches in a new browser. Turn off Saved keeps the filters and returns focus to Saved. Clear filters returns focus to All styles. The keyboard test caught a lost focus target when reduced motion skipped the exit.
+- **Budget.** Enter ₹450 for a ferry in a trip with three travellers. Per person changes the group total to ₹1,350. Optional keeps that amount in the estimate. Close Options and check both the calculation and the optional label. The phone ledger keeps the payer, amount and actions on the screen. Edit Sunset cruise and cancel. Focus returns to that expense.
+- **Evidence.** Use `node dev/filters-expenses-check.mjs` with the browser variables below. The checks use a new browser context for each width. The comparison uses the same sample data on both revisions. The recording shows the phone form and the amount before and after a change.
+- **Verification.** The focused suite passed 430 tests in 22 files. The browser check covers 320, 390, 721 and 1280 px. The 320 and 721 px checks use dark mode with reduced motion. The viewer cannot add or edit a line. An isolated 390 px run added the optional ferry at ₹1,350. The amount returned to ₹450 after an edit. Optional stayed on.
+- **Limits.** The sample catalog and the Goa trip are separate examples. These checks do not cover a signed-in save, a live catalog, a physical phone or a payment.
+
 ### Trip Settings · 13 December 2026
 
 - **Starting point.** On `d13a63e1` the Rented motorcycle label needed 145 px in a 109 px button at 320 px. The driving hint used fixed hours. The original trip total stayed on screen after a change of stay.
@@ -178,14 +187,14 @@ Inventory selectable rows in creation, filters, trip settings, expense splits, g
 
 #### Selection inventory · 13 December 2026
 
-The Settings row has browser evidence above. The other rows record a source review. Start the next comparison with Explore filters and Budget expense choices.
+Explore, Trip Settings and Budget have browser evidence above. The other rows record a source review. Check Group decisions and Share permissions next.
 
 | Surface | Choice and current mark | Keys and restrictions | Next check |
 | --- | --- | --- | --- |
 | Create trip | Guided travel, stay, drivers and style use illustrated pressed buttons with checks. | Enter or Space selects a button. The vehicle mode controls which follow-up questions appear. | Compare the guided path and the full form. Verify the Local switch for Train. |
-| Explore | `FilterChip` uses pressed buttons with a fill and an optional count. | Enter or Space toggles a filter. The shared chip has no disabled state. | Distinguish active filters from counts. Try Saved with zero results and clear it. |
+| Explore | Checks mark quick picks, duration and style. A filled heart marks Saved. | Enter or Space toggles a filter. The shared chip has no disabled state. | Check a long catalog and a signed-in search. |
 | Trip Settings | One pressed button per answered question. A check and outline mark the answer. | Tab reaches the buttons. Enter and Space select. Viewers see disabled controls and an explanation. | Save and reopen a disposable trip. Verify a second member sees the changes. |
-| Budget | Per person and Optional are independent pressed chips with a fill. | Enter or Space toggles each one. Editing depends on trip access. | Show the split amount and both active marks together. Test three travellers and an empty budget. |
+| Budget | Per person and Optional have separate checks. The form shows their effect on the total. | Enter or Space toggles each one. Editing depends on trip access. | Save and reopen an expense with a second editor on a disposable trip. |
 | Group decisions | One native radio per option. The vote share and recommendation are separate from the selected radio. | Arrow keys change the choice. Space selects. Locked decisions and members without comment access cannot vote. | Check a pending choice against a different leading option before submitting. |
 | Share | The Joins as control uses pressed role buttons and a moving highlight. | Enter or Space selects a role. The handler ignores another selection during a pending invite change. | Verify busy feedback, the role description and access with a disposable link. |
 
@@ -220,6 +229,8 @@ Use a clean clone and the repo's supported Node version. Node 24 is a good start
 | `/dev/overview-fixture.html?tab=overview&theme=light` | Four-day Goa trip. Compare the day cards, stop preview and jump. |
 | `/dev/overview-fixture.html?tab=timeline&theme=dark` | Open the second day and find Fort Aguada. Test the title, actions, editor, Insert, reorder and fallback. |
 | `/dev/overview-fixture.html?tab=board&long=1&theme=dark` | Long heading, column scroll, keyboard navigation and return. |
+| `/dev/overview-fixture.html?surface=explore` | Select a short trip, Packed and Saved. Turn off Saved, then clear the filters. |
+| `/dev/overview-fixture.html?tab=budget&budget=tagged&travellers=3` | Check the group total and Cancel. Try `role=viewer` and `empty=1` separately. |
 | `/dev/overview-fixture.html?tab=budget&budget=tagged&categories=4` | Split amounts and overflow. Repeat with `empty=1`. |
 | `/dev/overview-fixture.html?tab=settings&theme=light` | Scroll, edits and save controls on a short screen. |
 | `/dev/map-workspace-fixture.html?scenario=goa` | Inspect the sample map separately. Confirm its active data mode before claiming a network result. |

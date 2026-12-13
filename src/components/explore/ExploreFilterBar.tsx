@@ -5,7 +5,7 @@
 // owns the state and the URL. This bar only shows it and reports taps. The
 // frame, the stacking host and the phone Filters fold come from FilterBar. This
 // file only fills its slots.
-import { ArrowDownUp, Heart } from 'lucide-react'
+import { ArrowDownUp, Check, Heart } from 'lucide-react'
 import { Select } from '../Select'
 import { FilterChip } from '../filters/FilterChip'
 import { FilterBar } from '../page/FilterBar'
@@ -19,7 +19,9 @@ const DURATION_OPTIONS = [
   { value: 'medium', label: '4–6 days' },
   { value: 'long', label: '7+ days' },
 ]
-const DURATION_ITEMS = DURATION_OPTIONS.map(option => ({ key: option.value, label: option.label }))
+// Reserve the check's space so labels stay still as the selection changes.
+const mark = <Check size={15} strokeWidth={3} aria-hidden />
+const DURATION_ITEMS = DURATION_OPTIONS.map(option => ({ key: option.value, label: option.label, icon: mark }))
 const BUDGET_OPTIONS = [
   { value: '', label: 'Any budget' },
   { value: '10000', label: 'Under ₹10k' },
@@ -77,9 +79,9 @@ export function ExploreFilterBar({
       }
       chips={
         <div className="ex-chips" role="group" aria-label="Travel style">
-          <FilterChip pressed={style === 'all'} onClick={onAllStyles}>All styles</FilterChip>
+          <FilterChip showCheck pressed={style === 'all'} onClick={onAllStyles}>All styles</FilterChip>
           {styles.map(option => (
-            <FilterChip key={option.value} pressed={style === option.value} count={option.count}
+            <FilterChip key={option.value} showCheck pressed={style === option.value} count={option.count}
               onClick={() => onToggleStyle(option.value)}>
               {option.label}
             </FilterChip>

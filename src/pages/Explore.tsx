@@ -218,6 +218,12 @@ export function ExplorePage({ onNavigate }: { onNavigate: (r: string) => void })
     syncUrl({ q: '', style: 'all', max: '', dur: 'all' })
   }
 
+  // Keep the search and the other filters when leaving an empty Saved view.
+  function leaveSaved() {
+    setSavedOnly(false)
+    rootRef.current?.querySelector<HTMLButtonElement>('.ex-chip-saved')?.focus()
+  }
+
   /** The hero's quick picks. Each one toggles a filter the filter bar already has,
    *  through the same setters and the same URL write, so it can never disagree
    *  with the length group or the budget select. */
@@ -329,7 +335,7 @@ export function ExplorePage({ onNavigate }: { onNavigate: (r: string) => void })
         <div className="ex-main" id="explore-results" tabIndex={-1}>
           <div className="ex-head">
             <h2 className="ex-section-title" id="explore-results-title">Itineraries</h2>
-            {pubsRead === 'ready' && pubs.length > 0 && <p className="ex-result-count">Showing {pubs.length} of {liveCount}</p>}
+            {pubsRead === 'ready' && liveCount > 0 && <p className="ex-result-count">Showing {pubs.length} of {liveCount}</p>}
           </div>
 
           {/* ---- Filter bar: travel-style chips, Saved, and the three selects ---- */}
@@ -388,7 +394,8 @@ export function ExplorePage({ onNavigate }: { onNavigate: (r: string) => void })
           ) : pubs.length === 0 ? (
             // The empty copy waits until the last card has left the grid. The grid
             // sits in the same fragment shape as below, so it is not remounted.
-            cardsExiting ? <>{gridBlock}</> : <ExploreEmpty kind={emptyKind} onClear={clearFilters} onNavigate={onNavigate} />
+            cardsExiting ? <>{gridBlock}</> : <ExploreEmpty kind={emptyKind} onNavigate={onNavigate}
+              onClear={() => { clearFilters(); jumpToResults() }} onLeaveSaved={savedOnly ? leaveSaved : undefined} />
           ) : (
             <>
               {/* Only when something is left after the featured pick — otherwise
@@ -420,22 +427,26 @@ export function ExplorePage({ onNavigate }: { onNavigate: (r: string) => void })
 }
 
 /** The grid's empty copy. Each kind names one cause (see savedEmptyKind). */
-function ExploreEmpty({ kind, onClear, onNavigate }: {
+function ExploreEmpty({ kind, onClear, onLeaveSaved, onNavigate }: {
   kind: SavedEmptyKind
+  onLeaveSaved?: () => void
   onClear: () => void
   onNavigate: (r: string) => void
 }) {
   const clearButton = <button className="btn btn-secondary" type="button" onClick={onClear}>Clear filters</button>
+  const leaveSaved = onLeaveSaved && (
+    <button className="btn btn-secondary" type="button" onClick={onLeaveSaved}>Turn off Saved</button>
+  )
   if (kind === 'no-saved') {
     return (
       <ExploreStateBlock kind="empty" art={<Mascot pose="love" size={140} />} title="You haven’t saved any itineraries yet"
-        body="Tap the heart on a plan to keep it here, ready to fork." actions={clearButton} />
+        body="Tap the heart on a plan to save it in this browser." actions={leaveSaved} />
     )
   }
   if (kind === 'no-match') {
     return (
       <ExploreStateBlock kind="empty" art={<Mascot pose="head-curious" size={120} />} title="Nothing matches those filters"
-        body="Try widening the budget or clearing a filter." actions={clearButton} />
+        body="Try widening the budget or clearing a filter." actions={<>{leaveSaved}{clearButton}</>} />
     )
   }
   if (kind === 'no-catalog-signed-in') {

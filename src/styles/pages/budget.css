@@ -488,19 +488,18 @@
 /* ---- ledger ---- */
 .bud-lines { padding-bottom: var(--space-8); }
 .bud-line-tools { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
-/* The mockup's filters are 34px pills on the field fill, not a sunken segmented
-   track. All three app states stay: each one filters real records, and the
-   mockup's two labels ("All days", "Paid · estimate") describe a day range and a
-   status group, which is not the same filter. */
+/* Reserve each check so the other two filters stay in place. */
 .bud-filter-group {
-  display: inline-flex; gap: var(--space-4); border-radius: var(--radius-pill);
+  display: inline-flex; gap: var(--space-2); border-radius: var(--radius-pill);
 }
 .bud-filter {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
   border: 0; background: var(--pw-soft); border-radius: var(--radius-pill);
-  min-height: 34px; padding: 0 var(--space-5); font-size: 12.5px; font-weight: 700;
+  min-height: 44px; padding: 0 var(--space-4a); font-size: 13px; font-weight: 700;
   color: var(--text-2);
 }
-.bud-filter.is-on { background: var(--card); color: var(--text); box-shadow: var(--elev-press); }
+.bud-filter.is-on { background: var(--teal-soft); color: var(--ink-teal); box-shadow: inset 0 0 0 1px var(--color-primary); }
+.bud-filter[aria-pressed=false] svg { visibility: hidden; }
 .bud-filter:focus-visible { outline: none; box-shadow: var(--ring); }
 /* The shared legacy table recipe sets display:block, which shrink-wraps the
    columns to their intrinsic width and left a 396px dead strip inside the panel.
@@ -510,10 +509,6 @@
    The row is a 46px card with a 6px gap and a 12px radius, and no rule between
    rows. A table row cannot paint a radius, so the outer cells carry it. */
 .bud-lines .bud-lines-table { margin-top: var(--space-4); }
-/* The phone's table is wider than the card, so this box owns the sideways
-   scroll. The fade on its right edge is the cue that more columns follow: the
-   row controls used to sit past the card with nothing to say so. The fade is a
-   mask, so it never paints over the last column once the box is scrolled. */
 .bud-ledger-scroll { max-width: 100%; }
 .bud-lines .bud-lines-table > thead > tr > th,
 .bud-lines .bud-lines-table > tbody > tr > th,
@@ -563,7 +558,9 @@
   text-align: left; text-transform: none; letter-spacing: 0;
   font-size: 13.5px; font-weight: 400; color: var(--text);
 }
-.bud-lines .bud-lines-table > tbody > tr:hover > * { background: var(--pw-soft); }
+@media (hover: hover) and (min-width: 721px) {
+  .bud-lines .bud-lines-table > tbody > tr:hover > * { background: var(--pw-soft); }
+}
 .bud-lines .bud-line-name { font-weight: 700; }
 .bud-line-name {
   display: inline-flex; align-items: center; gap: var(--space-3);
@@ -601,7 +598,7 @@
    button's documented variables; the shared control keeps its own recipe. */
 .bud-lines .bud-line-tools > .btn {
   --btn-font-size: 12.5px; --btn-weight: 700;
-  --btn-padding: 0 var(--space-5); --btn-min-height: 34px;
+  --btn-padding: 0 var(--space-5); --btn-min-height: 44px;
 }
 /* The mockup's footer line: the count, and the way back to every line. The link
    keeps the shared link's own weight, as the empty-line hint beside it does. */
@@ -617,16 +614,70 @@
   background: var(--pw-lagoon-50);
 }
 .quick-add-row {
-  display: grid; grid-template-columns: minmax(0, 1fr) 110px auto auto;
+  display: grid; grid-template-columns: minmax(0, 1fr) 140px auto;
   gap: var(--space-4); align-items: center;
 }
 .quick-add-row .qa-amount { text-align: right; }
+.quick-add-row > input { min-width: 0; }
+.expense-edit .quick-add-row { grid-template-columns: minmax(0, 1fr) 140px; margin-bottom: var(--space-4a); }
+.bud-lines :is(.expense-edit, .quick-add) .btn {
+  --btn-min-height: 44px; --btn-font-size: 13px; --btn-padding: 0 12px;
+}
+.bud-lines :is(.expense-edit, .quick-add) { scroll-margin-block: 8rem; text-align: start; }
+.bud-lines :is(input, select, button) { scroll-margin-block: 7rem; }
+.bud-lines :is(.expense-edit, .quick-add) :is(input, select) { min-height: 44px; }
+.bud-expense-options {
+  display: flex; flex-wrap: wrap; gap: var(--space-3);
+}
+.bud-expense-options button {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  min-height: 44px; padding: 5px 12px; border: 1px solid var(--line);
+  background: var(--card); color: var(--text);
+  border-radius: var(--radius-sm); font: 600 14px/1.3 var(--font-body);
+  cursor: pointer;
+}
+.bud-expense-options svg {
+  flex: none; padding: 1px; color: transparent;
+  border: 1px solid var(--text-2); border-radius: 4px;
+}
+.bud-expense-options button[aria-pressed=true] {
+  color: var(--ink-teal); background: var(--teal-soft); border-color: var(--color-primary);
+}
+.bud-expense-options button[aria-pressed=true] svg {
+  background: var(--color-primary); color: var(--color-primary-foreground); border-color: transparent;
+}
+.bud-expense-options button:focus-visible, .bud-row-actions button:focus-visible {
+  outline: 2px solid var(--ink-teal); outline-offset: 2px;
+}
+@media (hover: hover) {
+  .bud-expense-options button:hover { border-color: var(--ink-teal); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bud-expense-options button, .bud-expense-options svg, .bud-filter {
+    transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
+  }
+}
+.bud-capture-end {
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4a);
+  padding-top: var(--space-4a); margin-top: var(--space-4a); border-top: 1px solid var(--line);
+}
+.bud-expense-preview {
+  display: flex; flex: 1 1 180px; flex-wrap: wrap; align-items: baseline;
+  justify-content: space-between; gap: var(--space-2) var(--space-5);
+  color: var(--text-2); font: 500 14px/1.45 var(--font-body);
+  font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+}
+.bud-expense-preview strong { color: var(--ink-amber); }
+.bud-expense-preview b { color: var(--ink-teal); font: 700 16px/1.4 var(--font-display); }
+.expense-edit .bud-expense-preview {
+  margin-top: var(--space-5); padding-top: var(--space-4a); border-top: 1px solid var(--line);
+}
 .quick-add-more { margin-top: var(--space-4a); }
 .expense-edit {
   padding: var(--space-5); border: 1px solid var(--pw-line);
   border-radius: var(--radius); background: var(--pw-soft);
 }
-.bud-editor-actions { display: flex; gap: var(--space-4); margin-top: var(--space-4a); }
+.bud-editor-actions { display: flex; flex-wrap: wrap; gap: var(--space-4); margin-top: var(--space-4a); }
 .bud-state { animation: errIn var(--motion-med) var(--ease-out); }
 
 /* ---- motion ---- */
@@ -704,28 +755,42 @@
   .bud-cat-table tbody th { overflow-wrap: break-word; }
   .bud-line-tools { width: 100%; justify-content: space-between; }
   .bud-line-amount-inline {
-    display: flex; align-items: center; gap: var(--space-3);
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3);
     margin-top: var(--space-2); font-size: 13px;
   }
   .bud-line-amount-inline b { font-variant-numeric: tabular-nums; }
-  /* The ledger scrolls sideways on a phone; the fading right edge says so. The
-     table keeps its own overflow for legacy consumers, so inside this box it
-     hands the scroll over — one scroller, one cue. */
-  .bud-ledger-scroll {
-    overflow-x: auto; -webkit-overflow-scrolling: touch;
-    mask-image: linear-gradient(to right, rgb(0 0 0 / 1) calc(100% - 28px), rgb(0 0 0 / 0) 100%);
-  }
+  /* Keep every field inside the ledger, including the editor spanning seven cells. */
   .bud-ledger-scroll > .bud-lines-table { overflow: visible; }
-  /* The name field owns its row. Four columns squeezed it to 68px inside a
-     275px row; the amount, Add and the options control sit under it. */
-  .quick-add-row { grid-template-columns: minmax(0, 1fr) auto auto; }
-  .quick-add-row > :first-child { grid-column: 1 / -1; }
-  /* The block table cannot show the row-card gap, so it keeps a rule between
-     rows instead. */
-  .bud-lines .bud-lines-table > tbody > tr > th,
-  .bud-lines .bud-lines-table > tbody > tr > td {
-    border-bottom: 1px solid var(--pw-line-soft);
+  .bud-lines-table > thead {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
   }
+  .bud-lines-table > tbody { display: block; }
+  .bud-lines-table > tbody > tr {
+    display: grid; grid-template-columns: 26px minmax(0, 1fr) auto;
+    gap: var(--space-2) var(--space-4); align-items: center;
+    padding-block: var(--space-5); border-top: 1px solid var(--line);
+  }
+  .bud-lines .bud-lines-table > tbody > tr > :is(th, td) {
+    min-width: 0; padding: 0; white-space: normal; overflow-wrap: anywhere;
+  }
+  .bud-lines-table > tbody > tr > th { grid-column: 2 / -1; }
+  .bud-lines-table > tbody > tr > td:is(:nth-child(3), :nth-child(4)) { grid-column: 1 / 3; }
+  .bud-lines-table > tbody > tr > td:is(:nth-child(5), :nth-child(6)) { display: none; }
+  .bud-lines-table > tbody > tr > td:nth-child(7) { grid-column: 3; grid-row: 2 / 4; }
+  .bud-lines .bud-lines-table > tbody > tr > td[colspan] { grid-column: 1 / -1; padding: 0; }
+  .bud-lines-table .bud-payer { white-space: normal; }
+  .bud-row-actions > button { width: 44px; height: 44px; }
+  .quick-add-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .quick-add-row > :first-child { grid-column: 1 / -1; }
+  .expense-edit .quick-add-row { grid-template-columns: minmax(0, 1fr); }
+  .bud-expense-options button { flex: 1 1 auto; font-size: 13px; padding-inline: 5px; }
+  .bud-lines .bud-editor-actions .btn { flex: 1 1 auto; --btn-padding: 0 8px; }
+  .bud-filter { padding-inline: 7px; }
+}
+@media (max-width: 370px) {
+  .bud-capture-end .btn { flex: 1 1 100%; }
+  .bud-expense-options { gap: var(--space-3); }
+  .bud-expense-options button { gap: var(--space-1); padding-inline: 3px; }
 }
 
 /* A finger needs 44x44: the filters, the summary toggles, the ledger's row

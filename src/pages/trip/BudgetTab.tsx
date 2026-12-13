@@ -12,7 +12,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
-  BedDouble, Car, Check, Fuel, LifeBuoy, Mountain, MoreHorizontal, Pencil,
+  BedDouble, Car, Check, ChevronDown, ChevronUp, Fuel, LifeBuoy, Mountain, Pencil,
   RotateCcw, Ticket, TrainFront, Trash2, Utensils,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -26,13 +26,13 @@ import {
 import { computeTotals, getAssumptions, formatInr, isRoundTrip, safeToSpendPerDay } from '../../lib/engine'
 import { splitDaySpend } from '../../lib/budgetDaySplit'
 import { largestRemainderShares } from '../../lib/budgetShares'
-import { amountRefusal } from '../../lib/expenseAmount'
+import { allowedAmount, amountRefusal } from '../../lib/expenseAmount'
 import { sliceState, emptyCopyFor } from '../../lib/readState'
 import { computeBalances, settleBalances, fairSharePerHead, formatSettlementInr, linesTotal, openTaggedLines } from '../../lib/settlement'
 import { loadFlag, saveFlag } from '../../lib/uiPrefs'
 import { titleCase as baseTitleCase } from '../../lib/labels'
 import { avatarToneFor, assignAvatarTones, type AvatarTone } from '../../lib/avatarTone'
-import { Avatar, Chip, Field, toast, undoToast, useInView, usePageVisible } from '../../components/ui'
+import { Avatar, Field, toast, undoToast, useInView, usePageVisible } from '../../components/ui'
 import { StateBlock } from '../../components/page/StateBlock'
 import { Surface } from '../../components/page/Surface'
 import { refuseWhileStaged } from '../../lib/mutationLifecycle'
@@ -160,6 +160,24 @@ function PayerSelect({ members, value, onChange, id, 'aria-describedby': describ
   )
 }
 
+// Keep the calculation visible even when the extra fields are folded away.
+// The optional flag affects the breakdown. It never removes this line from the total.
+function ExpensePreview({ form, travellers }: { form: FormState; travellers: number }) {
+  const amount = allowedAmount(Number(form.amount))
+  const total = amount === null ? null : lineTotal({ amountInr: amount, perPerson: form.perPerson }, travellers)
+  return (
+    <div className="bud-expense-preview" role="status" aria-atomic="true">
+      <span>
+        {form.optional && <strong>Optional · </strong>}
+        {form.perPerson
+          ? <>{amount === null ? 'Per person' : formatSettlementInr(amount)} × {travellers} {travellers === 1 ? 'traveller' : 'travellers'}</>
+          : 'Whole group'}
+      </span>
+      {total !== null && Number.isFinite(total) && <b>Group total {formatSettlementInr(total)}</b>}
+    </div>
+  )
+}
+
 /** Category / payer / flags / stop-attach — shared by quick-add and edit. */
 function ExpenseFormFields({ trip, members, form, setForm }: {
   trip: Trip
@@ -186,12 +204,18 @@ function ExpenseFormFields({ trip, members, form, setForm }: {
             {trip.days.flatMap(d => d.stops.map(s => <option key={s.id} value={s.id}>{`Day ${d.index + 1}: ${s.title}`}</option>))}
           </select>
         </Field>
-        <Field label="Flags">
-          <span className="chip-row">
-            <Chip onClick={() => setForm(f => ({ ...f, perPerson: !f.perPerson }))} active={form.perPerson} aria-pressed={form.perPerson}>Per person</Chip>
-            <Chip onClick={() => setForm(f => ({ ...f, optional: !f.optional }))} active={form.optional} aria-pressed={form.optional}>Optional</Chip>
-          </span>
-        </Field>
+        <div className="field">
+          <span className="flab">Expense options</span>
+          <div className="bud-expense-options" role="group" aria-label="Expense options">
+            {(['perPerson', 'optional'] as const).map(key => (
+              <button key={key} type="button" aria-pressed={form[key]}
+                onClick={() => setForm(f => ({ ...f, [key]: !f[key] }))}>
+                <Check size={16} strokeWidth={3} aria-hidden />
+                {key === 'perPerson' ? 'Per person' : 'Optional'}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
     </>
   )
@@ -245,7 +269,7 @@ function expenseDayLabel(trip: Trip, e: Expense): string {
   return day ? `Day ${day.index + 1}` : 'Whole trip'
 }
 
-function lineTotal(e: Expense, travellers: number): number {
+function lineTotal(e: Pick<Expense, 'amountInr' | 'perPerson'>, travellers: number): number {
   return e.amountInr * (e.perPerson ? travellers : 1)
 }
 
@@ -355,6 +379,15 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
   const toneFor = (user: ToneUser) => toneFrom(toneMap, user)
   const [editingId, setEditingId] = useState<ID | null>(null)
   const [adding, setAdding] = useState(false)
+  const ledgerRef = useRef<HTMLDivElement>(null)
+
+  function finishEdit(id: ID) {
+    setEditingId(null)
+    // The edit button returns when React replaces the form with the original row.
+    requestAnimationFrame(() => ledgerRef.current?.querySelector<HTMLButtonElement>(
+      `[data-expense-id="${CSS.escape(id)}"] .bud-row-actions button`,
+    )?.focus())
+  }
   const [lineFilter, setLineFilter] = useState<'all' | 'open' | 'settled'>('all')
   const [watchOptional, setWatchOptional] = useState<boolean>(() => loadFlag('optional_watch', false))
   // The parent's staged ref is stable across a role remount. A standalone
@@ -368,7 +401,8 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
     handlers: editable && canWrite ? {
       'add-expense': () => {
         setAdding(true)
-        requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.quick-add input')?.focus())
+        // If already open, return to the existing input. A new form focuses on mount.
+        document.querySelector<HTMLInputElement>('.quick-add input')?.focus()
       },
     } : {},
   })
@@ -1149,6 +1183,7 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
               {(['all', 'open', 'settled'] as const).map(f => (
                 <button key={f} type="button" className={lineFilter === f ? 'bud-filter is-on' : 'bud-filter'}
                   aria-pressed={lineFilter === f} onClick={() => setLineFilter(f)}>
+                  <Check size={14} strokeWidth={3} aria-hidden />
                   {f === 'all' ? 'All' : f === 'open' ? 'Open' : 'Settled'}
                 </button>
               ))}
@@ -1156,7 +1191,7 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
             {editable && canWrite && (
               <button type="button" className="btn btn-primary" aria-expanded={adding}
                 onClick={() => setAdding(v => !v)}>
-                {adding ? 'Close capture' : '+ Add expense'}
+                {adding ? 'Cancel expense' : '+ Add expense'}
               </button>
             )}
           </div>
@@ -1191,7 +1226,7 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
               body="Add the big ones first (stay, fuel, food)." />
           </div>
         ) : (
-            <div className="bud-ledger-scroll">
+            <div className="bud-ledger-scroll" ref={ledgerRef}>
             <table className="compare-table bud-lines-table" tabIndex={0} aria-label="Expense lines">
               <thead>
                 <tr>
@@ -1211,12 +1246,12 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
                   return editingId === e.id && editable && canWrite ? (
                     <tr key={e.id}>
                       <td colSpan={7}>
-                        <ExpenseEditor trip={trip} members={members} expense={e} onDone={() => setEditingId(null)}
+                        <ExpenseEditor trip={trip} members={members} expense={e} onDone={() => finishEdit(e.id)}
                           meId={me?.id} canWrite={canWrite} previewOpen={previewOpen} />
                       </td>
                     </tr>
                   ) : (
-                    <tr key={e.id}>
+                    <tr key={e.id} data-expense-id={e.id}>
                       <td><span className={`bud-line-cat ${catClass(e.category)}`} aria-hidden="true"><Icon size={12} /></span></td>
                       <th scope="row">
                         <span className="bud-line-name">
@@ -1307,6 +1342,8 @@ const EMPTY_FORM: FormState = { label: '', amount: '', category: 'food', perPers
 function QuickAdd({ trip, members, meId, canWrite, previewOpen }: { trip: Trip; members: { userId: ID }[]; meId?: ID; canWrite: boolean; previewOpen?: boolean }) {
   const [form, setForm] = useState<FormState>({ ...EMPTY_FORM, paidBy: meId ?? '' })
   const [more, setMore] = useState(false)
+  const nameRef = useRef<HTMLInputElement>(null)
+  useLayoutEffect(() => { nameRef.current?.focus() }, [])
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -1327,11 +1364,10 @@ function QuickAdd({ trip, members, meId, canWrite, previewOpen }: { trip: Trip; 
   return (
     <form className="quick-add" onSubmit={submit}>
       <div className="quick-add-row">
-        <input className="input" placeholder="What was it: e.g. Houseboat boarding" aria-label="Expense name" value={form.label} onChange={e => setForm(f => ({ ...f, label: e.target.value }))} />
+        <input ref={nameRef} className="input" placeholder="Expense name" aria-label="Expense name" value={form.label} onChange={e => setForm(f => ({ ...f, label: e.target.value }))} />
         <input className="input qa-amount" type="number" min={0} placeholder="₹" aria-label="Amount in rupees" value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} />
-        <button type="submit" className="btn btn-primary btn-sm">Add</button>
-        <button type="button" className="icon-btn" aria-expanded={more} aria-label={more ? 'Hide expense options' : 'Show expense options'} onClick={() => setMore(m => !m)}>
-          <MoreHorizontal size={16} />
+        <button type="button" className="btn btn-secondary" aria-expanded={more} aria-label={more ? 'Hide expense options' : 'Show expense options'} onClick={() => setMore(m => !m)}>
+          Options {more ? <ChevronUp size={16} aria-hidden /> : <ChevronDown size={16} aria-hidden />}
         </button>
       </div>
       {more && (
@@ -1339,6 +1375,10 @@ function QuickAdd({ trip, members, meId, canWrite, previewOpen }: { trip: Trip; 
           <ExpenseFormFields trip={trip} members={members} form={form} setForm={setForm} />
         </div>
       )}
+      <div className="bud-capture-end">
+        <ExpensePreview form={form} travellers={trip.travellers} />
+        <button type="submit" className="btn btn-primary">Add</button>
+      </div>
     </form>
   )
 }
@@ -1353,6 +1393,8 @@ function ExpenseEditor({ trip, members, expense, onDone, meId, canWrite, preview
   previewOpen?: boolean
 }) {
   const [form, setForm] = useState<FormState>(stateFromExpense(expense))
+  const nameRef = useRef<HTMLInputElement>(null)
+  useLayoutEffect(() => { nameRef.current?.focus() }, [])
   // The line as this editor opened it — the baseline the patch is measured
   // against. A ref, not the prop: the prop can move under us when a
   // collaborator's edit lands, and measuring against THAT would resend every
@@ -1386,13 +1428,14 @@ function ExpenseEditor({ trip, members, expense, onDone, meId, canWrite, preview
   return (
     <form className="expense-edit" onSubmit={submit}>
       <div className="quick-add-row">
-        <input className="input" aria-label="Expense name" value={form.label} onChange={e => setForm(f => ({ ...f, label: e.target.value }))} />
+        <input ref={nameRef} className="input" aria-label="Expense name" value={form.label} onChange={e => setForm(f => ({ ...f, label: e.target.value }))} />
         <input className="input qa-amount" type="number" min={0} aria-label="Amount in rupees" value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} />
       </div>
       <ExpenseFormFields trip={trip} members={members} form={form} setForm={setForm} />
+      <ExpensePreview form={form} travellers={trip.travellers} />
       <div className="bud-editor-actions">
-        <button type="submit" className="btn btn-primary btn-sm">Save changes</button>
-        <button type="button" className="btn btn-outline btn-sm" onClick={onDone}>Cancel</button>
+        <button type="submit" className="btn btn-primary">Save changes</button>
+        <button type="button" className="btn btn-outline" onClick={onDone}>Cancel</button>
       </div>
     </form>
   )

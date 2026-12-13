@@ -161,6 +161,7 @@
 .ex-chip-count { font-size: 12px; font-weight: 700; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .ex-chip[aria-pressed='true'] .ex-chip-count { color: inherit; opacity: .8; }
 .ex-chip svg { flex: none; }
+.ex-chip[aria-pressed=false] > .ex-chip-check { visibility: hidden; }
 .ex-chip-saved[aria-pressed='true'] { background: var(--saffron-soft); border-color: var(--saffron); color: var(--ink-amber); }
 .ex-chip-saved[aria-pressed='true'] .ex-chip-count { color: inherit; }
 .ex-chip-divider { width: 1px; height: 24px; margin-inline: 4px; background: var(--ex-line-strong); }

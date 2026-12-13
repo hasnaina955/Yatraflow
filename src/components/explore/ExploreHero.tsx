@@ -73,7 +73,7 @@ export function ExploreHero({ stats, forks, query, onQueryChange, onSearch, quic
       secondary={
         <div className="ex-quick" role="group" aria-label="Quick picks">
           {quickPicks.map(pick => (
-            <FilterChip key={pick.key} className="ex-quick-chip" pressed={pick.pressed} onClick={pick.onToggle}>
+            <FilterChip key={pick.key} className="ex-quick-chip" showCheck pressed={pick.pressed} onClick={pick.onToggle}>
               {pick.label}
             </FilterChip>
           ))}

@@ -13,6 +13,8 @@ import type { RoadLeg } from '../src/lib/routing'
 import { buildRoadChain, setRoadMeasureForTests } from '../src/lib/tripRoad'
 import { setElevationTileLoaderForTests } from '../src/lib/elevationTiles'
 import { clearWeatherCacheForTests, setWeatherTransportForTests } from '../src/lib/weather'
+import { seedData } from '../src/data/seed'
+import { ExplorePage } from '../src/pages/Explore'
 import { TripWorkspace } from '../src/pages/TripWorkspace'
 import { TripsHero } from '../src/components/trips/TripsHero'
 import { heroPostcards } from '../src/lib/tripsPage'
@@ -38,7 +40,7 @@ const PLACE = params.get('place')
 const START = params.get('start') ?? 'Panaji, Goa'
 // 'workspace' is the trip screen; 'hero' is the My trips hero, whose postcards
 // draw the same plan through the same renderer.
-const SURFACE = params.get('surface') === 'hero' ? 'hero' : 'workspace'
+const SURFACE = params.get('surface') ?? 'workspace'
 const WEATHER = params.get('weather') ?? 'ok'
 const ELEVATION = params.get('elev') ?? 'ok'
 const ROAD = params.get('road') ?? 'ok'
@@ -88,29 +90,23 @@ const stop = (
   orderInDay,
 })
 
+const SESSION_ID = params.get('role') === 'viewer' ? VIEWER_ID : OWNER_ID
+
+// Only the synthetic member who opens the workspace has a signed-in profile.
+function fixtureMember(id: string, name: string): CachedUser {
+  const profile = { name, isCreator: false, creatorAvailable: true }
+  if (id !== SESSION_ID) return { id, kind: 'public', profile }
+  return {
+    id, kind: 'private', email: `${id}@example.invalid`, createdAt: 1,
+    profile: { ...profile, languages: ['en'], travelStyles: ['balanced'] },
+  }
+}
+
 const users: CachedUser[] = [
-  {
-    id: OWNER_ID,
-    kind: 'private',
-    email: 'fixture-owner@example.invalid',
-    profile: { name: 'Owner One', languages: ['en'], travelStyles: ['balanced'], isCreator: false, creatorAvailable: true },
-    createdAt: 1,
-  },
-  {
-    id: EDITOR_ID,
-    kind: 'public',
-    profile: { name: 'Editor Two', isCreator: false, creatorAvailable: true },
-  },
-  {
-    id: VIEWER_ID,
-    kind: 'public',
-    profile: { name: 'Viewer Three', isCreator: false, creatorAvailable: true },
-  },
-  {
-    id: SECOND_VIEWER_ID,
-    kind: 'public',
-    profile: { name: 'Traveller Four', isCreator: false, creatorAvailable: true },
-  },
+  fixtureMember(OWNER_ID, 'Owner One'),
+  fixtureMember(EDITOR_ID, 'Editor Two'),
+  fixtureMember(VIEWER_ID, 'Viewer Three'),
+  fixtureMember(SECOND_VIEWER_ID, 'Traveller Four'),
 ]
 
 const COVERS: Record<string, Pick<Trip, 'coverEmoji' | 'coverImageUrl'>> = {
@@ -153,7 +149,7 @@ const trip: Trip = {
   ],
   startDate: '2026-11-02',
   endDate: '2026-11-06',
-  travellers: 2,
+  travellers: params.get('travellers') === '3' ? 3 : 2,
   transportMode: MODE as Trip['transportMode'],
   roundTrip: ROUND_TRIP,
   budgetPerPersonInr: Number.isFinite(BUDGET_PER_PERSON) && BUDGET_PER_PERSON >= 0
@@ -394,7 +390,7 @@ db.decisions = [decision]
 db.activity = [activity]
 db.notifications = []
 db.published = []
-db.sessionUserId = OWNER_ID
+db.sessionUserId = SESSION_ID
 db.ready = true
 db.sliceReads = READ === 'reading'
   ? { decisions: 'ok', activity: 'ok' }
@@ -402,12 +398,21 @@ db.sliceReads = READ === 'reading'
     ? { decisions: 'ok', activity: 'ok', trips: 'failed' }
     : { decisions: 'ok', activity: 'ok', trips: 'ok' }
 
+// Keep Explore on the same local catalog through filter and URL changes.
+if (SURFACE === 'explore') {
+  db.published = seedData.published
+  db.trips = seedData.trips
+  db.sliceReads = { 'suggested itineraries': 'ok', profiles: 'ok', trips: 'ok' }
+}
+
 document.documentElement.dataset.theme = THEME
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <>
-      {SURFACE === 'hero' ? (
+      {SURFACE === 'explore' ? (
+        <ExplorePage onNavigate={() => undefined} />
+      ) : SURFACE === 'hero' ? (
         <TripsHero
           headline={{ lead: 'Next stop,', accent: 'Panaji.' }}
           lede="Fixture hero: the same postcards the My trips page draws."

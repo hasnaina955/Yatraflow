@@ -33,6 +33,10 @@ export interface FilterBarProps {
   className?: string
 }
 
+function firstChip(row: HTMLElement) {
+  return row.querySelector<HTMLButtonElement>('.ex-chip')
+}
+
 export function FilterBar({
   label,
   search,
@@ -47,12 +51,11 @@ export function FilterBar({
 }: FilterBarProps) {
   const selectsId = useId()
   const [selectsOpen, setSelectsOpen] = useState(false)
-  // The Clear button stays mounted for a short exit after onClear goes away.
-  // Keyboard focus then moves to the first style chip, because the button goes inert.
+  // The fallback also handles a filter reset triggered outside this bar.
   const { entries: clearEntries, attachList: attachClearRow } = usePresenceList(
     onClear ? ['clear'] : [],
     key => key,
-    { fallbackFocus: row => row.querySelector<HTMLElement>('.ex-chip') },
+    { fallbackFocus: firstChip },
   )
   const hasSelects = selects !== undefined && selects !== null
   const hasTrailing = trailing !== undefined && trailing !== null
@@ -85,7 +88,13 @@ export function FilterBar({
             </>
           ) : null}
           {clearEntries.map(({ key, exiting }) => (
-            <button key={key} type="button" className="btn btn-quiet ex-clear" onClick={onClear} {...presenceAttrs({ exiting })}>
+            <button key={key} type="button" className="btn btn-quiet ex-clear" {...presenceAttrs({ exiting })}
+              onClick={event => {
+                // Reduced motion skips the exit. Move focus before Clear unmounts.
+                const row = event.currentTarget.parentElement
+                if (row) firstChip(row)?.focus()
+                onClear?.()
+              }}>
               <X size={13} aria-hidden />{clearLabel}
             </button>
           ))}

@@ -53,8 +53,8 @@ export interface PlaceFacts {
 }
 
 /** How fine a place a hit is, when a provider says. `kind` stays the coarse
- *  split that the ranking and the pick flows read. The type only names the
- *  badge in the place list (#1234). */
+ *  split that the ranking and the pick flows read. The type also separates namesakes
+ *  in the place list (#1234). */
 export type PlaceType = 'country' | 'state' | 'district' | 'city' | 'locality' | 'village'
 
 /** The badge text of each place type. */
@@ -67,11 +67,16 @@ export const PLACE_TYPE_LABEL: Readonly<Record<PlaceType, string>> = {
   village: 'Village',
 }
 
+// Wikipedia ranks state pages with its other articles. Show them as places.
+export function placeDisplayKind(hit: Pick<PlaceHit, 'kind' | 'placeType'>): PlaceHit['kind'] {
+  return hit.placeType === 'state' ? 'place' : hit.kind
+}
+
 /** The badge of a hit. A point of interest reads "POI". The page of a state on
  *  Wikipedia is the state, so it reads "State". A place with no known type
  *  reads "Place", never "City". */
 export function placeTypeLabel(hit: { kind: 'place' | 'poi'; placeType?: PlaceType }): string {
-  if (hit.kind === 'poi') return hit.placeType === 'state' ? 'State' : 'POI'
+  if (placeDisplayKind(hit) === 'poi') return 'POI'
   return hit.placeType ? PLACE_TYPE_LABEL[hit.placeType] : 'Place'
 }
 
@@ -114,6 +119,7 @@ export function placeTypeFromMapplsType(type: unknown): PlaceType | undefined {
   if (t === 'STATE' || t === 'REGION') return 'state'
   if (t === 'DIST' || t === 'DISTRICT' || t === 'SDIST' || t === 'SUBDISTRICT' || t === 'SUB_DISTRICT') return 'district'
   if (['LC', 'LOCALITY', 'SLC', 'SSLC', 'SUBLOCALITY', 'SUB_LOCALITY', 'SUBSUBLOCALITY', 'SUB_SUB_LOCALITY'].includes(t)) return 'locality'
+  if (t === 'TOWN') return 'city'
   if (t === 'VLG' || t === 'VILLAGE') return 'village'
   return undefined
 }
@@ -159,8 +165,7 @@ export interface PlaceHit {
   country?: string
   country_code?: string
   kind: 'place' | 'poi'
-  /** How fine a place this is, when the provider says it. Only a badge reads
-   *  it. Undefined on a `place` means the type is unknown. */
+  /** How fine a place this is, when the provider says it. Undefined on a `place` means the type is unknown. */
   placeType?: PlaceType
   description?: string     // e.g. "Waterfall in Athirapilly, India"
   thumb?: string           // small image URL (Wikipedia only)

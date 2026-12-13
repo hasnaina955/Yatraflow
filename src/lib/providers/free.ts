@@ -145,6 +145,31 @@ export async function resolveHitCoords(hit: PlaceHit): Promise<PlaceHit> {
   return hit
 }
 
+// Name search omits this state even for its full name. Verified 13 Dec 2026
+// at https://geocoding-api.open-meteo.com/v1/get?id=1258899 (IN, ADM1).
+export function verifiedStateSuggestion(query: string): PlaceHit | undefined {
+  const prefix = foldPlaceName(query)
+  if (prefix.length < 5 || !'rajasthan'.startsWith(prefix)) return undefined
+  return {
+    id: 1258899, name: 'Rajasthan', admin1: 'Rajasthan', country: 'India', country_code: 'IN',
+    latitude: 26.58333, longitude: 73.83333, kind: 'place', placeType: 'state', source: 'open-meteo',
+  }
+}
+
+function sameSuggestion(a: PlaceHit, b: PlaceHit): boolean {
+  if (foldPlaceName(a.name) !== foldPlaceName(b.name)) return false
+  if (a.country_code && b.country_code && a.country_code !== b.country_code) return false
+  if (a.placeType === 'state' || b.placeType === 'state') return a.placeType === b.placeType
+  if (a.kind !== b.kind || foldPlaceName(a.admin1) !== foldPlaceName(b.admin1)) return false
+  if (a.placeType !== b.placeType) {
+    return a.source === 'mappls' && !a.placeType && b.source === 'open-meteo' && b.placeType === 'city'
+  }
+  if (hasCoords(a) && hasCoords(b)) {
+    return haversineKm(a.latitude, a.longitude, b.latitude, b.longitude) < 0.1
+  }
+  return a.source !== b.source || a.id === b.id
+}
+
 /**
  * Search cities AND points of interest at once (free stack).
  * Mappls suggestions first (best India coverage, when a key is configured),
@@ -177,31 +202,15 @@ export async function searchPlacesFree(q: string, opts?: FreeSearchOpts): Promis
     searchOpenMeteo(needle, indiaOnly, 5).catch(() => [] as PlaceHit[]),
     searchWikipediaPois(needle, 5).catch(() => [] as PlaceHit[]),
   ])
-  // Name search omits this state even for its full name. Verified 13 Dec 2026
-  // at https://geocoding-api.open-meteo.com/v1/get?id=1258899 (IN, ADM1).
-  const prefix = foldPlaceName(needle)
-  if (opts?.autocomplete && prefix.length >= 5 && 'rajasthan'.startsWith(prefix)) {
-    places.unshift({
-      id: 1258899, name: 'Rajasthan', admin1: 'Rajasthan', country: 'India', country_code: 'IN',
-      latitude: 26.58333, longitude: 73.83333, kind: 'place', placeType: 'state', source: 'open-meteo',
-    })
-  }
-  // Prefer a coordinate-bearing match only within the same region. Never
-  // transfer a type from a namesake in another region.
-  const identity = (h: PlaceHit): string =>
-    JSON.stringify([foldPlaceName(h.name), foldPlaceName(h.placeType === 'state' ? h.name : h.admin1)])
-  const openMeteoIdentities = new Set(places.map(identity))
-  const placeNames = new Set(
-    [...mappls, ...places].filter(h => h.kind === 'place').map(h => foldPlaceName(h.name)),
-  )
-  const seen = new Set<string>()
+  const state = opts?.autocomplete ? verifiedStateSuggestion(needle) : undefined
+  if (state) places.unshift(state)
+  // Only a matching type can replace an explicit Mappls result. An ambiguous
+  // CITY also yields to a confirmed city in the same region.
+  const coordinateHits = [...places, ...pois]
   const out: PlaceHit[] = []
-  for (const hit of [...mappls, ...places, ...pois]) {
-    if (hit.source === 'mappls' && openMeteoIdentities.has(identity(hit))) continue
-    if (hit.source === 'wikipedia' && hit.placeType !== 'state' && placeNames.has(foldPlaceName(hit.name))) continue
-    const key = identity(hit)
-    if (seen.has(key)) continue
-    seen.add(key)
+  for (const hit of [...mappls, ...coordinateHits]) {
+    if (hit.source === 'mappls' && coordinateHits.some(other => sameSuggestion(hit, other))) continue
+    if (out.some(other => sameSuggestion(hit, other))) continue
     out.push(hit)
   }
   // Route-aware ranking: without corridor geometry this is provider order

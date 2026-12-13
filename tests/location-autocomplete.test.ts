@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { placeTypeLabel } from '../src/lib/providers/hits'
+import { calcDestinationOptions, calcDestHit, calcDestStop } from '../src/lib/calcPrefill'
+import { placeDisplayKind, placeTypeLabel } from '../src/lib/providers/hits'
 import { pickPlaceDraft } from '../src/lib/placeDraft'
 
 afterEach(() => {
@@ -21,8 +22,8 @@ async function setup(google = true, mappls = true) {
     return Response.json({})
   })
   vi.stubGlobal('fetch', fetcher)
-  const { searchPlaces } = await import('../src/lib/geocode')
-  return { searchPlaces, calls, fetcher }
+  const { searchPlaces, autocompleteFallbackCounts } = await import('../src/lib/geocode')
+  return { searchPlaces, calls, fetcher, autocompleteFallbackCounts }
 }
 
 describe('LocationInput autocomplete', () => {
@@ -42,7 +43,7 @@ describe('LocationInput autocomplete', () => {
   })
 
   it.each(['empty', 'blank', 'network', 'quota'])('starts fallback only after %s', async reason => {
-    const { searchPlaces, calls, fetcher } = await setup()
+    const { searchPlaces, calls, fetcher, autocompleteFallbackCounts } = await setup()
     let finish!: () => void
     fetcher.mockImplementationOnce(() => new Promise((resolve, reject) => {
       calls.push('google')
@@ -60,15 +61,19 @@ describe('LocationInput autocomplete', () => {
     finish()
     await pending
     expect(calls).toEqual(['google', 'mappls', 'meteo', 'wiki'])
+    const counts = autocompleteFallbackCounts()
+    expect(counts[reason === 'network' ? 'failed' : reason === 'quota' ? 'quota' : 'empty']).toBe(1)
+    expect(Object.values(counts).reduce((a, b) => a + b)).toBe(1)
     expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body)).includedRegionCodes).toEqual(['IN'])
     expect(fetcher.mock.calls[2][0]).toContain('countryCode=IN')
   })
 
   it.each(['disabled', 'local cap'])('skips Google on %s', async reason => {
-    const { searchPlaces, calls } = await setup(reason !== 'disabled')
+    const { searchPlaces, calls, autocompleteFallbackCounts } = await setup(reason !== 'disabled')
     if (reason === 'local cap') vi.spyOn(await import('../src/lib/providers/quota'), 'quotaAllows').mockReturnValue(false)
     await searchPlaces('Goa')
     expect(calls).toEqual(['mappls', 'meteo', 'wiki'])
+    expect(autocompleteFallbackCounts()[reason === 'disabled' ? 'disabled' : 'quota']).toBe(1)
   })
 
   it.each(['Rajas', ' RĀJASth ', 'Rajasthan'])('picks one verified state for %s without either key', async q => {
@@ -99,5 +104,90 @@ describe('LocationInput autocomplete', () => {
     const hits = await searchPlaces('Goa')
     expect(hits.map(placeTypeLabel)).toEqual(['Place', 'State'])
     expect(hits[1].kind).toBe('poi')
+    expect(placeDisplayKind(hits[1])).toBe('place')
+    expect(calcDestHit('Goa', hits)).toBe(hits[1])
+  })
+})
+
+function predictions(...rows: [string, string][]) {
+  return Response.json({ suggestions: rows.map(([name, type], i) => ({
+    placePrediction: { placeId: String(i), structuredFormat: {
+      mainText: { text: name }, secondaryText: { text: 'India' },
+    }, types: [type] },
+  })) })
+}
+
+describe('state suggestions and destination pins', () => {
+  it.each(['Rajas', 'Rājasth', 'Rajasthan'])('adds a local state after Google for %s with one request', async q => {
+    const { searchPlaces, fetcher, autocompleteFallbackCounts } = await setup()
+    fetcher.mockResolvedValueOnce(predictions(['Rajas', 'locality'], ['Rajasthan', 'point_of_interest']))
+    const hits = await searchPlaces(q)
+    expect(hits.map(h => h.source)).toEqual(['google', 'google', 'open-meteo'])
+    expect(hits[2]).toMatchObject({ id: 1258899, placeType: 'state' })
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    expect(Object.values(autocompleteFallbackCounts()).every(n => n === 0)).toBe(true)
+  })
+
+  it('keeps one Google state in the ordinary list when the title includes the country', async () => {
+    const { searchPlaces, fetcher } = await setup()
+    fetcher.mockResolvedValueOnce(predictions(['Rajasthan, India', 'administrative_area_level_1']))
+    const hits = await searchPlaces('Rajas')
+    expect(hits.map(h => h.source)).toEqual(['google'])
+    expect(fetcher).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the Google state alone and prefers it over an earlier exact city', async () => {
+    const { searchPlaces, fetcher } = await setup()
+    fetcher.mockResolvedValueOnce(predictions(['Rajasthan', 'locality'], ['Rajasthan', 'administrative_area_level_1']))
+    const hits = await searchPlaces('Rajasthan', calcDestinationOptions('Rajasthan'))
+    expect(hits.map(placeTypeLabel)).toEqual(['City', 'State'])
+    expect(calcDestHit('Rajasthan', hits)).toMatchObject({ placeId: '1', source: 'google' })
+    expect(fetcher).toHaveBeenCalledTimes(1)
+  })
+
+  it('only the calculator rejects a longer name and a same-name POI before fallback', async () => {
+    const { searchPlaces, fetcher, autocompleteFallbackCounts } = await setup(true, false)
+    const google = () => predictions(['Goa Velha', 'locality'], ['Goa', 'point_of_interest'])
+    fetcher.mockResolvedValueOnce(google()).mockResolvedValueOnce(google())
+      .mockResolvedValueOnce(Response.json({ results: [
+        { id: 1, name: 'Goa', feature_code: 'PPL', admin1: 'Karnataka', latitude: 15.27, longitude: 74.6 },
+        { id: 2, name: 'Goa', feature_code: 'ADM1', admin1: 'Goa', latitude: 15.3, longitude: 74.1 },
+      ] })).mockResolvedValueOnce(Response.json({}))
+    expect((await searchPlaces('Goa')).map(h => h.source)).toEqual(['google', 'google'])
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    const hits = await searchPlaces('Goa', calcDestinationOptions('Goa'))
+    expect(calcDestStop(calcDestHit('Goa', hits))).toEqual({ name: 'Goa', lat: 15.3, lng: 74.1 })
+    expect(fetcher).toHaveBeenCalledTimes(4)
+    expect(autocompleteFallbackCounts().ineligible).toBe(1)
+  })
+
+  it('keeps explicit types in one region and only one state with coordinates', async () => {
+    const { searchPlaces, fetcher } = await setup(false)
+    fetcher.mockResolvedValueOnce(Response.json({ suggestedLocations: ['STATE', 'POI', 'LC', 'TOWN'].map(type => ({
+      eLoc: type, placeName: 'Rajasthan', placeAddress: 'Rajasthan, India', type,
+    })) })).mockResolvedValueOnce(Response.json({ results: [
+      { id: 1, name: 'Rajasthan', feature_code: 'PPL', admin1: 'Rajasthan', latitude: 27, longitude: 75 },
+      { id: 2, name: 'Rajasthan', feature_code: 'PPL', admin1: 'Rajasthan', latitude: 27, longitude: 75 },
+    ] })).mockResolvedValueOnce(Response.json({ query: { pages: { 1: {
+      pageid: 1, title: 'Rajasthan', description: 'State in India', coordinates: [{ lat: 26.58, lon: 73.83 }],
+    } } } }))
+    const hits = await searchPlaces('Rajas')
+    expect(hits.map(placeTypeLabel)).toEqual(['POI', 'Locality', 'City', 'State', 'Place'])
+    expect(calcDestHit('Rajasthan', hits)?.id).toBe(1258899)
+  })
+
+  it('preserves a village, a generic settlement and a Wikipedia state in one region', async () => {
+    const { searchPlaces, fetcher } = await setup(false)
+    fetcher.mockResolvedValueOnce(Response.json({ suggestedLocations: [
+      { eLoc: 'v', placeName: 'Goa', placeAddress: 'Goa, India', type: 'VLG' },
+    ] })).mockResolvedValueOnce(Response.json({ results: [
+      { id: 1, name: 'Goa', admin1: 'Goa', feature_code: 'PPL', latitude: 15.2, longitude: 74.3 },
+      { id: 2, name: 'Goa', admin1: 'Goa', feature_code: 'PPL', latitude: 15.5, longitude: 74.6 },
+    ] })).mockResolvedValueOnce(Response.json({ query: { pages: { 1: {
+      pageid: 1, title: 'Goa', description: 'State in India', coordinates: [{ lat: 15.3, lon: 74.1 }],
+    } } } }))
+    const hits = await searchPlaces('Goa')
+    expect(hits.map(placeTypeLabel)).toEqual(['Village', 'Place', 'Place', 'State'])
+    expect(calcDestHit('Goa', hits)?.source).toBe('wikipedia')
   })
 })

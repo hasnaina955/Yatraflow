@@ -58,7 +58,7 @@ import { readBenchPrefill } from '../lib/planBench'
 import {
   CALC_RENTAL_BAND,
   readCalcPrefill, clearCalcPrefill, prefillFromSearch, calcPrefillTripName, calcPlannerMode, calcPartyLimitText, calcDraftScope,
-  calcDestAction, calcDestHit, calcDestNote, calcDestStop, stageCalcDest, withCalcPinTimeout,
+  calcDestAction, calcDestinationOptions, calcDestHit, calcDestNote, calcDestStop, stageCalcDest, withCalcPinTimeout,
   type CalcDestOutcome, type CalcDestPhase,
 } from '../lib/calcPrefill'
 import { resolveFixtureStops } from '../lib/calcPreviewFixture'
@@ -151,7 +151,7 @@ function Money({ v, animate }: { v: number | null | undefined; animate: boolean 
 async function pinCalcDest(dest: string): Promise<CalcDestOutcome> {
   let hits: PlaceHit[]
   try {
-    hits = await searchPlaces(dest, { indiaOnly: true })
+    hits = await searchPlaces(dest, calcDestinationOptions(dest))
   } catch {
     return { phase: 'failed' }
   }

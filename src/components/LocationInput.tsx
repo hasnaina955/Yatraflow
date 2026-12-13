@@ -6,7 +6,7 @@ import { searchPlaces } from '../lib/geocode'
 import type { PlaceHit } from '../lib/geocode'
 import { createLatestRequest } from '../lib/latestRequest'
 import type { LatestRequest } from '../lib/latestRequest'
-import { hasCoords, placeTypeLabel } from '../lib/providers/hits'
+import { hasCoords, placeDisplayKind, placeTypeLabel } from '../lib/providers/hits'
 import { useResolvePick } from './ResolvePickDialog'
 
 export type { PlaceHit } from '../lib/geocode'
@@ -197,7 +197,7 @@ export function LocationInput({ value, onChange, onPick, placeholder, error, err
                 <span className="loc-ico" aria-hidden="true">
                   {hit.thumb
                     ? <img className="loc-thumb" src={hit.thumb} alt="" loading="lazy" />
-                    : <span className="loc-pin">{hit.kind === 'poi' ? '🏞️' : '📍'}</span>}
+                    : <span className="loc-pin">{placeDisplayKind(hit) === 'poi' ? '🏞️' : '📍'}</span>}
                 </span>
                 <span className="loc-texts">
                   <span className="loc-name">{hit.name}</span>
@@ -205,7 +205,7 @@ export function LocationInput({ value, onChange, onPick, placeholder, error, err
                 </span>
                 {/* #1234 — the badge names the type the provider gave. A place
                     with no known type reads "Place". */}
-                <span className={`loc-kind ${hit.placeType === 'state' ? 'place' : hit.kind}`}>{placeTypeLabel(hit)}</span>
+                <span className={`loc-kind ${placeDisplayKind(hit)}`}>{placeTypeLabel(hit)}</span>
               </button>
             </li>
           ))}

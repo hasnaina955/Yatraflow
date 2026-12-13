@@ -15,11 +15,12 @@ export { hasCoords } from './providers/hits'
 import { plannerDrives } from './transportPolicy'
 import type { TransportMode } from '../data/types'
 
-import { hasCoords, rankAndCap, filterPlannedNearby, kmFromStartForHit, circleCoverage, type HaltPurpose, type NearbyOpts, type PlaceHit } from './providers/hits'
+import { foldPlaceName, hasCoords, rankAndCap, filterPlannedNearby, kmFromStartForHit, circleCoverage, type HaltPurpose, type NearbyOpts, type PlaceHit } from './providers/hits'
 import type { PlaceFamily } from './providers/families'
 import { haversineKm } from './geo'
 import {
   searchPlacesFree,
+  verifiedStateSuggestion,
   searchNearbyPoisMultiFree,
   searchCitiesAlong,
   resolveHitCoords as resolveFreeHitCoords,
@@ -51,15 +52,44 @@ class MapSharedQuotaFallbackError extends Error {
   }
 }
 
-/** Only fall back when Google has no usable suggestions. */
-export async function searchPlaces(q: string, opts?: { indiaOnly?: boolean }): Promise<PlaceHit[]> {
+// Page-local diagnostics only. No query, address or provider response is stored.
+const fallbackCounts = { disabled: 0, quota: 0, failed: 0, empty: 0, ineligible: 0 }
+export function autocompleteFallbackCounts() {
+  return { ...fallbackCounts }
+}
+
+interface SuggestionOptions {
+  indiaOnly?: boolean
+  /** Automatic picks can use only a result that matches the destination. */
+  acceptSuggestions?: (hits: readonly PlaceHit[]) => boolean
+}
+
+export async function searchPlaces(q: string, opts?: SuggestionOptions): Promise<PlaceHit[]> {
   const needle = q.trim()
   if (needle.length < 2) return []
-  if (googleEnabled()) {
-    const suggestions = await googleAutocomplete(needle, opts?.indiaOnly ?? true).catch(() => [])
-    if (suggestions.length) return suggestions
+  const indiaOnly = opts?.indiaOnly ?? true
+  if (!googleEnabled()) {
+    fallbackCounts.disabled++
+  } else {
+    const suggestions = await googleAutocomplete(needle, indiaOnly).catch(error => {
+      if (error instanceof QuotaExhaustedError) fallbackCounts.quota++
+      else fallbackCounts.failed++
+      return null
+    })
+    if (suggestions) {
+      if (!suggestions.length) fallbackCounts.empty++
+      else if (opts?.acceptSuggestions && !opts.acceptSuggestions(suggestions)) fallbackCounts.ineligible++
+      else {
+        const state = verifiedStateSuggestion(needle)
+        if (state && !suggestions.some(h =>
+          h.placeType === 'state' && foldPlaceName(h.name.split(',')[0]) === foldPlaceName(state.name))) {
+          suggestions.push(state)
+        }
+        return suggestions
+      }
+    }
   }
-  return searchPlacesFree(needle, { ...opts, autocomplete: true })
+  return searchPlacesFree(needle, { indiaOnly, autocomplete: true })
 }
 
 /** Cross-provider dedupe: same name AND same ~100 m location is one place.

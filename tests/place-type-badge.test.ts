@@ -221,7 +221,7 @@ describe('each source carries the type, and the list reads it', () => {
   })
 
   it('the place list renders the badge from the helper, with no default of City', () => {
-    expect(locationInput).toContain("loc-kind ${hit.placeType === 'state' ? 'place' : hit.kind}")
+    expect(locationInput).toContain("loc-kind ${placeDisplayKind(hit)}")
     expect(locationInput).toContain('{placeTypeLabel(hit)}')
     expect(locationInput).not.toContain("? 'POI' : 'City'")
   })

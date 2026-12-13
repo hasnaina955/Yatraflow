@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import {
   foldPlaceName, placeTypeFromFeatureCode, placeTypeFromGoogleTypes, placeTypeFromMappls,
-  placeTypeFromMapplsType, placeTypeLabel,
+  placeTypeFromMapplsType, placeTypeFromWikipedia, placeTypeLabel,
 } from '../src/lib/providers/hits'
 
 const free = readFileSync(new URL('../src/lib/providers/free.ts', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
@@ -17,6 +17,11 @@ describe('the badge of a hit', () => {
   it('reads POI for a point of interest', () => {
     expect(placeTypeLabel({ kind: 'poi' })).toBe('POI')
     expect(placeTypeLabel({ kind: 'poi', placeType: 'city' })).toBe('POI')
+  })
+
+  it('reads State for the page of a state on Wikipedia, which comes as a point of interest', () => {
+    expect(placeTypeLabel({ kind: 'poi', placeType: 'state' })).toBe('State')
+    expect(placeTypeLabel({ kind: 'poi', placeType: 'country' })).toBe('POI')
   })
 
   it('reads the name of a known place type', () => {
@@ -50,6 +55,32 @@ describe('Open-Meteo: a GeoNames feature code gives the type', () => {
 
   it('reads the code without case or spaces', () => {
     expect(placeTypeFromFeatureCode(' adm1 ')).toBe('state')
+  })
+
+  it('maps a country: a political entity or a territory', () => {
+    for (const code of ['PCLI', 'PCLD', 'PCLIX', 'PCLS', 'TERR', 'pcli']) {
+      expect(placeTypeFromFeatureCode(code), String(code)).toBe('country')
+    }
+  })
+})
+
+describe('Wikipedia: the description and the title give the type of a state page', () => {
+  it('reads a state that Wikidata describes as a state', () => {
+    expect(placeTypeFromWikipedia({ name: 'Rajasthan', description: 'State in northwestern India' })).toBe('state')
+    expect(placeTypeFromWikipedia({ name: 'Punjab, India', description: 'State in northern India' })).toBe('state')
+    expect(placeTypeFromWikipedia({ name: 'Ladakh', description: 'Union territory of India' })).toBe('state')
+  })
+
+  it('reads no state from a page that is not described as one', () => {
+    expect(placeTypeFromWikipedia({ name: 'Punjab', description: 'Region in South Asia' })).toBeUndefined()
+    expect(placeTypeFromWikipedia({ name: 'Jaipur', description: 'Capital of Rajasthan, India' })).toBeUndefined()
+    expect(placeTypeFromWikipedia({ name: 'Rajasthan', description: undefined })).toBeUndefined()
+    expect(placeTypeFromWikipedia({})).toBeUndefined()
+  })
+
+  it('reads no state from a name that is also a city, or from a page outside India', () => {
+    expect(placeTypeFromWikipedia({ name: 'Delhi', description: 'State in India' })).toBeUndefined()
+    expect(placeTypeFromWikipedia({ name: 'California', description: 'State in the United States' })).toBeUndefined()
   })
 })
 
@@ -186,6 +217,10 @@ describe('each source carries the type, and the list reads it', () => {
 
   it('the Google suggestions read their types', () => {
     expect(google).toContain('placeType: isPlace ? placeTypeFromGoogleTypes(types) : undefined,')
+  })
+
+  it('the Wikipedia name search reads the type of a state page', () => {
+    expect(free).toContain('placeType: placeTypeFromWikipedia({ name: p.title, description: p.description }),')
   })
 
   it('the place list renders the badge from the helper, with no default of City', () => {

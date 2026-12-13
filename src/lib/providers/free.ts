@@ -5,7 +5,7 @@
 // Google call fails, or the Phase-B quota guard trips (providers/quota.ts) —
 // with the free stack in charge the app behaves exactly as it always has.
 import { haversineKm } from '../geo'
-import { hasCoords, distToNearest, normWords, rankAndCap, spurKm, circleCoverage, foldPlaceName, placeTypeFromFeatureCode, placeTypeFromMappls, type NearbyOpts, type PlaceHit, type HaltPurpose } from './hits'
+import { hasCoords, distToNearest, normWords, rankAndCap, spurKm, circleCoverage, foldPlaceName, placeTypeFromFeatureCode, placeTypeFromMappls, placeTypeFromWikipedia, type NearbyOpts, type PlaceHit, type HaltPurpose } from './hits'
 import { familyFromOsmTags, type PlaceFamily } from './families'
 import { queriesForPurpose, queriesForFamily } from '../purposeQueries'
 import { cap } from '../labels'
@@ -79,6 +79,7 @@ async function searchWikipediaPois(q: string, count: number): Promise<PlaceHit[]
       longitude: p.coordinates![0].lon,
       country: undefined,
       kind: 'poi' as const,
+      placeType: placeTypeFromWikipedia({ name: p.title, description: p.description }),
       description: p.description,
       thumb: p.thumbnail?.source,
       source: 'wikipedia' as const,

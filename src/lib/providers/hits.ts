@@ -66,10 +66,11 @@ export const PLACE_TYPE_LABEL: Readonly<Record<PlaceType, string>> = {
   locality: 'Locality',
 }
 
-/** The badge of a hit. A point of interest reads "POI". A place with no known
- *  type reads "Place", never "City". */
+/** The badge of a hit. A point of interest reads "POI". The page of a state on
+ *  Wikipedia is the state, so it reads "State". A place with no known type
+ *  reads "Place", never "City". */
 export function placeTypeLabel(hit: { kind: 'place' | 'poi'; placeType?: PlaceType }): string {
-  if (hit.kind === 'poi') return 'POI'
+  if (hit.kind === 'poi') return hit.placeType === 'state' ? 'State' : 'POI'
   return hit.placeType ? PLACE_TYPE_LABEL[hit.placeType] : 'Place'
 }
 
@@ -79,6 +80,8 @@ export function placeTypeFromFeatureCode(code: unknown): PlaceType | undefined {
   const c = typeof code === 'string' ? code.trim().toUpperCase() : ''
   if (c === 'ADM1') return 'state'
   if (c === 'ADM2' || c === 'ADM3' || c === 'ADM4') return 'district'
+  // PCL is a political entity and TERR is a territory, so both are a country.
+  if (c.startsWith('PCL') || c === 'TERR') return 'country'
   // PPLC and PPLA are seats of an administration, so they are real cities.
   if (/^PPL[CA]?[234]?$/.test(c)) return 'city'
   if (c === 'PPLX') return 'locality'
@@ -131,6 +134,18 @@ export function placeTypeFromMappls(args: { type?: unknown; name?: unknown }): P
   const name = foldPlaceName(args.name)
   if (name && !CITY_STATE_NAMES.has(name) && INDIA_STATES.some(s => foldPlaceName(s.name) === name)) return 'state'
   return placeTypeFromMapplsType(args.type)
+}
+
+/** A state type for a page of Wikipedia, which comes as a point of interest.
+ *  Wikidata describes an Indian state as "State in …" or as a union territory.
+ *  The name alone is not enough: the page "Punjab" is a region. */
+export function placeTypeFromWikipedia(args: { name?: unknown; description?: unknown }): PlaceType | undefined {
+  const description = typeof args.description === 'string' ? args.description.trim().toLowerCase() : ''
+  if (!/^(state|union territory)\b/.test(description)) return undefined
+  // A title can carry a disambiguation: "Punjab, India".
+  const name = foldPlaceName(typeof args.name === 'string' ? args.name.split(',')[0] : args.name)
+  if (!name || CITY_STATE_NAMES.has(name)) return undefined
+  return INDIA_STATES.some(s => foldPlaceName(s.name) === name) ? 'state' : undefined
 }
 
 export interface PlaceHit {

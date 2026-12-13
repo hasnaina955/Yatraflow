@@ -138,6 +138,8 @@ The Android APK is built by `.github/workflows/yatraflow-apk.yml`, so a Vercel v
 5. Set `VITE_GOOGLE_MAPS_PROXY=on` in the web build. Check a signed-in search and drive route. Check that failed reservations use the other providers without a Google call.
 6. At cutover, retire the old browser key in Google Cloud. Remove `VITE_GOOGLE_MAPS_API_KEY` from Vercel. Old app builds and other integrations can still use that key until it is retired.
 
+The default per-account limit is 60 proxy requests per UTC day. Set the server variable `GOOGLE_MAPS_DAILY_USER_LIMIT` to `80` for the pilot after you check current billing usage and pricing eligibility. Leave it unset to use 60. The shared monthly limits stay in place. The Map tab starts searches with up to four Places calls. It can use up to four more for sparse results or when the user asks for more results.
+
 The app reserves quota before a request goes to Google. Failed calls keep their reservation because Google may have accepted them. Text Search does not request hours, ratings, photos or routing summaries. The app calculates positions along the road from the existing route. Google photo requests are off in web builds. Signed-out users and native builds use the non-Google providers. Google Maps links still work.
 
 

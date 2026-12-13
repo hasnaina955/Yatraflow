@@ -99,8 +99,9 @@ describe('the Map tab turns the failure into its own note (#704)', () => {
     expect(geocode).not.toContain('searchNearbyPoisMulti(anchors, radiusM, 16, { ...opts, purposes }).catch(() => [] as PlaceHit[])')
   })
 
-  it('both Map-tab searches ask to hear a failure', () => {
-    expect(corridorCache.match(/rejectOnFailure: true/g)?.length).toBe(2)
+  it('the main, selected-day and fraction scans share the failure policy', () => {
+    expect(corridorCache).toContain('const failurePolicy = { rejectOnFailure: true, mapBudget }')
+    expect(corridorCache.match(/\.\.\.failurePolicy/g)?.length).toBe(3)
   })
 
   it('the cache hook exposes the failure to the Map tab', () => {

@@ -13,7 +13,13 @@ import type { CreateStep } from '../lib/createSteps'
 import { CREATE_STEPS, CREATE_ACTION_LABEL, stepNumber } from '../lib/createSteps'
 import { reachableSteps, stepCounterLabel, stepIsLink, remainingStepsLabel } from '../lib/createProgress'
 import { previousStep, nextStep } from '../lib/createStepUrl'
-import { Check, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Ticket } from 'lucide-react'
+import type { CoverPlan } from '../lib/regionArt'
+import { CoverMedia } from './CoverMedia'
+
+const STEP_TITLE: Record<CreateStep, string> = {
+  where: 'Route', how: 'Transport', when: 'Dates', who: 'Group', budget: 'Budget', review: 'Review',
+}
 
 /** The progress line: a counter and six segments on a phone, a labelled list of
  *  links from tablet width up. One list, two presentations, so they cannot
@@ -26,11 +32,13 @@ export function StepProgress({ step, errors, onGo }: {
   const reachable = reachableSteps(errors)
   return (
     <nav className="ct-progress" aria-label="Progress">
-      <span className="ct-progress-count">{stepCounterLabel(step)}</span>
+      <span className="ct-progress-count">
+        <b key={step}>{STEP_TITLE[step]}</b>{stepCounterLabel(step)}
+      </span>
       <ol className="ct-progress-list">
         {CREATE_STEPS.map(s => {
           const done = s !== step && stepNumber(s) < stepNumber(step) && reachable.includes(s)
-          const label = s.charAt(0).toUpperCase() + s.slice(1)
+          const label = STEP_TITLE[s]
           const inner = (
             <>
               <span className="ct-progress-n" aria-hidden>{done ? <Check size={14} /> : stepNumber(s)}</span>{label}
@@ -58,12 +66,13 @@ export function StepProgress({ step, errors, onGo }: {
 }
 
 /** Back, the honest "what is left" line, and Next. */
-export function StepNav({ step, errors, onGo, submitting = false, failed = false, peek, onPeek }: {
+export function StepNav({ step, errors, onGo, submitting = false, failed = false, cover, peek, onPeek }: {
   step: CreateStep
   errors: Record<string, string>
   onGo: (step: CreateStep) => void
   submitting?: boolean
   failed?: boolean
+  cover?: CoverPlan
   peek?: string
   onPeek?: () => void
 }) {
@@ -72,7 +81,12 @@ export function StepNav({ step, errors, onGo, submitting = false, failed = false
   const isReview = next === null
   return (
     <div className="ct-nav">
-      {onPeek && <button type="button" className="gcf-peek" onClick={onPeek} aria-label="Open trip ticket">{peek}<ChevronRight size={16} aria-hidden /></button>}
+      {onPeek && <button type="button" className="gcf-peek" onClick={onPeek} aria-label={`Open trip ticket, ${peek}`}>
+        <span className="gcf-peek-art" aria-hidden="true">
+          {cover ? <CoverMedia plan={cover} ratio="1:1" sizes="44px" /> : <Ticket size={21} />}
+        </span>
+        <span><b>Trip ticket</b><small>{peek}</small></span>
+      </button>}
       {back ? (
         <button type="button" className="btn btn-outline ct-back" onClick={() => { onGo(back) }}><ChevronLeft size={16} aria-hidden />Back</button>
       ) : <span />}
@@ -82,7 +96,7 @@ export function StepNav({ step, errors, onGo, submitting = false, failed = false
         // moves focus to the field that needs one, which is more use than a dead
         // button that explains nothing.
         <button type="button" className="btn btn-primary ct-next" onClick={() => { onGo(next) }}>
-          Next: {next.charAt(0).toUpperCase() + next.slice(1)} <ChevronRight size={16} aria-hidden />
+          {STEP_TITLE[next]} <ChevronRight size={16} aria-hidden />
         </button>
       )}
       {isReview && (
@@ -115,6 +129,10 @@ export function useStepFocus(step: CreateStep, enabled: boolean) {
     const heading = document.querySelector<HTMLElement>('.ct-panel > *:not([hidden]) h2')
     if (!heading) return
     heading.setAttribute('tabindex', '-1')
+    // Place each new step below the progress bar.
+    if (window.matchMedia('(max-width: 699px), (max-height: 499px)').matches) {
+      window.scrollTo({ top: 0, behavior: 'instant' })
+    }
     heading.focus()
   }, [step, enabled])
 }

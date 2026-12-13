@@ -23,7 +23,7 @@ import { InlineIcon, modeIcon, MODE_ICONS } from '../components/icons'
 import { estimateTripStarter, buildOutlineSeedStops, vehicleProfileFor } from '../lib/tripStarter'
 import { transportPolicy } from '../lib/transportPolicy'
 import { sanitizeTankL, sanitizeRentPerDayInr } from '../lib/tripRow'
-import { TRIP_TEMPLATES, applyTemplate, templateFromRange, fmtBand, templateFromQuery, queryWithoutTemplate } from '../lib/tripTemplates'
+import { TEMPLATE_COORDS, TRIP_TEMPLATES, applyTemplate, templateFromRange, fmtBand, templateFromQuery, queryWithoutTemplate } from '../lib/tripTemplates'
 import { regionFor, regionBand, nationalBand } from '../lib/budgetBenchmarks'
 import { createFunnelOn } from '../lib/featureFlags'
 import { createReadiness, readinessFromDraft, readinessLine } from '../lib/createReadiness'
@@ -70,6 +70,8 @@ import { TripArt, TripArtSprite } from '../components/trips/TripArt'
 import { regionFor as artRegionFor } from '../lib/tripsPage'
 import { isChosenCoverEmoji, coverPlanFor } from '../lib/regionArt'
 import { CoverMedia } from '../components/CoverMedia'
+import { ART_MANIFEST } from '../lib/regionArt'
+import { placeArtIdFor, placeFallbacksFrom } from '../lib/placeArt'
 import { RegionArt } from '../components/RegionArt'
 import { isCommitEnter } from '../lib/imeEnter'
 
@@ -164,7 +166,11 @@ async function pinCalcDest(dest: string): Promise<CalcDestOutcome> {
   }
 }
 
-const SHORT_PHONE = '(max-width: 699px) and (max-height: 760px)'
+const stopArt = placeFallbacksFrom(ART_MANIFEST)
+const STOP_IDEAS = ['Munnar, Kerala', 'Udaipur, Rajasthan', 'Palolem, Goa', 'Kasol, Himachal Pradesh']
+  .map(name => ({ name, city: name.split(',')[0], art: placeArtIdFor([name], name, stopArt) }))
+
+const COMPACT_CREATE = '(max-width: 699px), (max-height: 499px)'
 
 export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void }) {
   const db = useDb()
@@ -490,7 +496,7 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
   const [flowStarted, setFlowStarted] = useState(false)
   const [templatesOpen, setTemplatesOpen] = useState(false)
   const phone = usePhoneWidth()
-  const shortPhone = useMedia(SHORT_PHONE, typeof window !== 'undefined' && window.matchMedia?.(SHORT_PHONE).matches)
+  const compactFlow = useMedia(COMPACT_CREATE, typeof window !== 'undefined' && window.matchMedia?.(COMPACT_CREATE).matches)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [returnToReview, setReturnToReview] = useState(false)
   /** Move to a step as a real navigation, so Back returns to the previous one. */
@@ -689,12 +695,13 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
     setDests(tDests)
     setReturnCount(0)
     setStartCoords(null) // template coords live on the dests; start geocodes on submit path
+    setTemplatesOpen(false)
     setTplId(t.id)
     // The template's day count lands as a date window (mirrors applyDayOutShape
     // semantics: keep any picked start date, extend by days-1).
     const start = f.startDate || isoDay(new Date())
     patchFields({ startDate: start, endDate: isoAddDays(start, t.prefill.days - 1), datesLater: false })
-    toast(`${t.name} loaded - two taps from done`)
+    toast(`${t.name} loaded. You can edit each stop.`)
   }
 
   /** Same as last trip: recognition over recall - the second trip should
@@ -719,7 +726,9 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
 
   /** Start blank: clears any picked card, leaves the form exactly as it is. */
   function clearTemplate() {
+    setTemplatesOpen(false)
     setFlowStarted(true)
+    if (createFunnelOn('guided')) requestAnimationFrame(() => document.getElementById('gcf-start-location')?.focus())
     if (tplId == null) return
     setTplId(null)
     haptic(HAPTIC.tick)
@@ -734,8 +743,8 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
     const start = f.startDate || today
     patchFields({ startDate: start, endDate: isoAddDays(start, days - 1), roundTrip: true, datesLater: false })
     toast(days === 1
-      ? 'Day out: one round-trip day. The bill includes meals, with no overnight stay.'
-      : 'Weekend dash: two days there and back. Check the accommodation estimate below.')
+      ? 'One day, including the return journey.'
+      : 'Two days, including the return journey.')
   }
 
   // Auto-fill: the rounded-up rough take lands in the budget field whenever it
@@ -1114,7 +1123,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
   // The guided shell is opt-in, so the long form is byte-for-byte the old
   // behaviour while the flag is off. `guided` gates every step-visibility rule.
   const guided = createFunnelOn('guided')
-  const compactTemplates = guided && shortPhone
+  const compactTemplates = guided && compactFlow
   useStepFocus(step, guided)
 
   const outbound = dests.slice(0, dests.length - returnCount)
@@ -1207,10 +1216,17 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
           <h2>{compactTemplates ? (
             <button type="button" className="tpl-toggle" aria-expanded={templatesOpen}
               aria-controls="trip-templates" onClick={() => setTemplatesOpen(open => !open)}>
-              Browse templates <ChevronDown size={16} aria-hidden />
+              <span className="gcf-template-art" aria-hidden="true">
+                <RegionArt id={TRIP_TEMPLATES[0].artId} ratio="21:9" sizes="(max-width: 699px) 100vw, 680px" eager fallback={null} />
+              </span>
+              <span className="gcf-template-title">
+                <small>{TRIP_TEMPLATES.length} ready-made routes</small>
+                Browse templates
+              </span>
+              <ChevronDown size={20} aria-hidden />
             </button>
           ) : 'Start from a real trip'}</h2>
-          <button type="button" className="tpl-blank-link" onClick={clearTemplate}>Start blank</button>
+          {!compactTemplates && <button type="button" className="tpl-blank-link" onClick={clearTemplate}>Start blank</button>}
           <span className="why">Or start with your own route</span>
         </div>
         <div className="tpl-strip" id="trip-templates" hidden={compactTemplates && !templatesOpen}>
@@ -1243,10 +1259,11 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
               </button>
             </div>
         <div className="tpl-helpers">
+              {compactTemplates && <button type="button" className="tpl-blank-link" onClick={clearTemplate}>Start blank</button>}
               {lastTrip && (
                 <button type="button" className="tpl-helper" key="same-as-last" onClick={copyLastTrip}
                   title={`Party, mode, style and budget from "${lastTrip.name}"`}>
-                  {guided && phone ? 'Copy last trip settings' : <>Same as {lastTrip.name.length > 18 ? lastTrip.name.slice(0, 18) + '\u2026' : lastTrip.name}</>}
+                  {guided && phone ? 'Reuse settings' : <>Same as {lastTrip.name.length > 18 ? lastTrip.name.slice(0, 18) + '\u2026' : lastTrip.name}</>}
                 </button>
               )}
               <button type="button" className="tpl-helper" key="demo" onClick={() => onNavigate('/trips')}>
@@ -1375,7 +1392,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
               {guided && (
                 <div className="ct-stops-row">
                   <span className="ct-stops-lab">Stops</span>
-                  <span className="ct-stops-hint">Use the arrows to change the order</span>
+                  {dests.length > 1 && <span className="ct-stops-hint">Use arrows to reorder</span>}
                 </div>
               )}
               <div className="ct-chips" role="list" aria-label="Stops in order">
@@ -1413,7 +1430,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                   errorId={errs.destinations ? 'ct-dest-err' : undefined}
                   error={errs.destinations}
                   onPick={p => addDest({ name: p.name + (p.admin1 ? `, ${p.admin1}` : ''), lat: p.latitude, lng: p.longitude }, false)}
-                  placeholder={dests.length === 0 ? 'Type a place to add your first stop - e.g. Munnar' : 'Type a place to add the next stop'}
+                  placeholder={dests.length === 0 ? 'Add a stop, e.g. Munnar' : 'Add another stop'}
                 />
                 {calcDestLine && <p className="ct-hint" role="status">{calcDestLine}</p>}
                 {/* #375: the escape hatch that keeps the new block honest. A place
@@ -1428,6 +1445,29 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                   </button>
                 )}
               </div>
+
+              {guided && createFunnelOn('templates') && !dests.length && !destInput.trim() && !templatesOpen && (
+                <section className="gcf-stop-ideas" aria-label="First stop ideas">
+                  <b>Ideas for your first stop</b>
+                  <div>
+                    {STOP_IDEAS.filter(stop => stop.city.toLowerCase() !== f.startLocation.split(',')[0].trim().toLowerCase())
+                      .slice(0, 3).map(stop => (
+                        <button type="button" key={stop.name} aria-label={`Add ${stop.name} as your first stop`}
+                          onClick={() => {
+                            haptic(HAPTIC.select)
+                            addDest({ name: stop.name, ...TEMPLATE_COORDS[stop.name] }, false)
+                            requestAnimationFrame(() => {
+                              if (!f.startLocation.trim()) document.getElementById('gcf-start-location')?.focus()
+                              else focusAddStop()
+                            })
+                          }}>
+                          <RegionArt id={stop.art} ratio="1:1" sizes="(max-width: 699px) 30vw, 180px" fallback={null} />
+                          <Plus size={22} aria-hidden /><span>{stop.city}</span>
+                        </button>
+                      ))}
+                  </div>
+                </section>
+              )}
 
               {createFunnelOn('iq') && iq && (
                 <p className="route-iq" role="status">
@@ -1472,7 +1512,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
             <span className="ct-n">3</span>
             <div className="ct-q-body">
               <h2>{guided ? 'When do you leave?' : 'When?'}</h2>
-              <p className="ct-hint">{guided ? 'Pick the first and last day, or decide later. The bill follows your dates.' : 'The clock walk and every window on the trip starts here.'}</p>
+              <p className="ct-hint">{guided ? 'Pick your first and last day, or decide later.' : 'The clock walk and every window on the trip starts here.'}</p>
               <div className="ct-q-field">
                 <div className="crew-row" role="group" aria-label="Date choice">
                   <button type="button" className={`crew-btn${!f.datesLater ? ' on' : ''}`}
@@ -1483,14 +1523,14 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                     onClick={() => { haptic(HAPTIC.select); patchFields({ datesLater: true, startDate: '', endDate: '' }) }}>Decide later</button>
                 </div>
               </div>
-              {!f.datesLater && guided && <div className="gcf-presets" role="group" aria-label="Trip shape presets">
-                <button type="button" className="btn btn-outline" onClick={() => applyDayOutShape(1)}>A day out</button>
-                <button type="button" className="btn btn-outline" onClick={() => applyDayOutShape(2)}>Weekend dash</button>
-                <button type="button" className="btn btn-outline" onClick={() => fieldRefs.current.startDate?.focus()}>The full route</button>
+              {!f.datesLater && guided && <div className="gcf-presets" role="group" aria-label="Round trip presets">
+                <span>Round trip</span>
+                <button type="button" className="btn btn-outline" onClick={() => applyDayOutShape(1)}>1 day</button>
+                <button type="button" className="btn btn-outline" onClick={() => applyDayOutShape(2)}>2 days</button>
               </div>}
               {!f.datesLater ? (
                 <div className="ct-q-field">
-                  {guided ? <CreateFlowCalendar key={f.startDate.slice(0, 7)} start={f.startDate} end={f.endDate} error={errs.startDate || errs.endDate}
+                  {guided ? <CreateFlowCalendar days={bill.days} start={f.startDate} end={f.endDate} error={errs.startDate || errs.endDate}
                     registerRef={el => { fieldRefs.current.startDate = el; fieldRefs.current.endDate = el }}
                     onChange={({ startDate, endDate }) => patchFields({ startDate, endDate, datesLater: false })} /> : <DateRangeCalendar
                     start={f.startDate} end={f.endDate}
@@ -2079,6 +2119,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
           </div>
           {guided && returnToReview && step !== 'review' && <button type="button" className="btn btn-outline gcf-return-review" onClick={() => goToStep('review')}>Back to Review</button>}
           {guided && <StepNav step={step} errors={errs} onGo={goToStep} submitting={submitting} failed={!!saveError}
+            cover={compactFlow && outbound.length > 0 ? ticketCoverPlan : undefined}
             peek={`${outbound.length} stop${outbound.length === 1 ? '' : 's'}${bill.roadKm != null ? ` · ${Math.round(bill.roadKm)} km` : ''}`}
             onPeek={() => setTicketOpen(true)} />}
           {guided && step === 'review' && <div className="gcf-review-actions">

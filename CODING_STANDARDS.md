@@ -1231,6 +1231,10 @@ Row policies cannot protect authors or ballots inside JSON arrays. Check stored 
 
 6bv. **Do not pin a pending fragment path in a test.** A release deletes the files in `changelog.d/pending/`, so the test fails on the release branch. Read `CHANGELOG.md`, or accept the note in either place. Example: `tests/admin-campaign-attribution.test.ts`.
 
+6ca. **State that follows a prop change is derived, not copied in an effect (learned 2026-12-13, #1233).** `react-hooks/set-state-in-effect` is in the lint ratchet. Keep the key at which the person acted, then compare it with the current key. `secretIsOpen` in `src/components/PasswordInput.tsx` is the pattern.
+
+6cb. **A new padding, gap or margin value must sit on the spacing ladder (learned 2026-12-13, #1233).** `tests/design-system.test.ts` fails a new off-ladder `px` value in those properties. The steps are 2, 4, 6, 8, 10, 12, 14, 16, 18 and 20. Then come 22, 24, 28, 32, 40, 48, 56, 64 and 80. Use the `--space-*` token of that step. A width or a height can be 44px.
+
 ## 2. Conventions (`AGENTS.md` §4)
 
 - **The trip cost calculator pages are generated: rebuild them with the model.** `calculators/engine.mjs`, `client.mjs`, `template.html`, `shared.css` and every `destinations/*.json` are sources. `public/<slug>/index.html`, `public/calculators/*` and `calculators/manifest.json` are output. Run `npm run calculators:build` after any edit to a source, then commit both sides. `tests/calculators.test.ts` compares the committed bytes with a fresh render, so a missed build fails the gate. A new destination is one JSON file plus its entry in `DESTINATION_ORDER`.

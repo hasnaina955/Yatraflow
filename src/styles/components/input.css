@@ -33,6 +33,25 @@
    (#1235). The browser default for a placeholder is lighter in some browsers
    and darker in others. */
 .input--placeholder-muted::placeholder { color: var(--text-3); opacity: 1; }
+
+/* A secret field with a show and hide button inside its right edge (#1233).
+   The button keeps the 44px touch floor. The text stops before the button, so
+   a press on the text never lands on the button. Its motion is a colour
+   change only. */
+.input-secret { position: relative; display: block; }
+.input-secret .input { padding-right: var(--space-14); }
+.input-secret-toggle {
+  position: absolute; right: 0; top: 50%; translate: 0 -50%;
+  display: grid; place-items: center;
+  width: 44px; height: 44px; padding: 0; margin: 0;
+  border: 0; border-radius: var(--input-radius, var(--radius-sm));
+  background: transparent; color: var(--text-3); cursor: pointer;
+  transition: color var(--motion-instant) var(--ease-paper), background-color var(--motion-fast) var(--ease-paper);
+}
+.input-secret-toggle:hover:not(:disabled) { color: var(--text-2); background: color-mix(in srgb, var(--text-3) 14%, transparent); }
+.input-secret-toggle:focus-visible { outline: none; box-shadow: var(--ring); }
+.input-secret-toggle:disabled { opacity: .55; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .input-secret-toggle { transition: none; } }
 .flight-w-airline { width: 140px; }
 .flight-w-flight { width: 96px; }
 .flight-w-fare { width: 110px; }

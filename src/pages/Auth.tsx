@@ -18,6 +18,7 @@ import { passwordMeter } from '../lib/passwordMeter'
 import { MISSING_BACKEND_MESSAGE } from '../lib/authErrors'
 import { calcPrefillForAuth, calcPrefillBannerText, calcPrefillEmailRedirect, buildCalcPrefillPath } from '../lib/calcPrefill'
 import { Field } from '../components/ui'
+import { PasswordInput } from '../components/PasswordInput'
 import { DobPicker } from '../components/DobPicker'
 import { AuthCoverArt } from '../components/AuthCover'
 
@@ -110,6 +111,8 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
 
   const [saving, setSaving] = useState(false)
   const [googleSaving, setGoogleSaving] = useState(false)
+  /** Counts the submits. The password hides again at each one (#1233). */
+  const [submitCount, setSubmitCount] = useState(0)
   // A calculator visitor arrives here from /new with their estimate stashed
   // (src/lib/calcPrefill.ts). The sentence names only what the row carries,
   // and it is read once on mount. The row is NOT cleared: the create form
@@ -178,6 +181,7 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
+    setSubmitCount(count => count + 1)
     setError(null)
     setNotice(null)
     setOutgoingMessage(null)
@@ -362,7 +366,9 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
             </Field>
             <div className="auth-password">
               <Field label="Password" lead={<Lock size={15} aria-hidden="true" />} hint={meter.text} hideHintFromAssistiveTech={mode === 'login'} error={passwordErr ?? undefined}>
-                <input className="input" type="password" name="password" data-short={mode === 'signup' && meter.short ? 'true' : undefined} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} minLength={mode === 'signup' ? 8 : undefined} value={password} onChange={e => { setPassword(e.target.value); if (passwordErr) setPasswordErr(null) }} placeholder="••••••••" ref={passwordRef} />
+                {/* #1233 — the eye button shows and hides the password. A change of
+                    tab, and each submit, hide it again. */}
+                <PasswordInput name="password" data-short={mode === 'signup' && meter.short ? 'true' : undefined} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} minLength={mode === 'signup' ? 8 : undefined} value={password} onChange={e => { setPassword(e.target.value); if (passwordErr) setPasswordErr(null) }} placeholder="••••••••" ref={passwordRef} hideKey={`${mode}|${signupVisit}|${submitCount}`} />
               </Field>
             </div>
             <div className="sr-only" role="status" aria-live="polite">{notice}</div>

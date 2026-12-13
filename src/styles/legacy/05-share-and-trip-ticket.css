@@ -15,9 +15,9 @@
 .shr-field-label, .shr-join-label { font-size: 11px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: var(--text-2); }
 .shr-invite-field { display: flex; flex-direction: column; gap: 8px; }
 .shr-share-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
-.shr-join-tile { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; padding: 14px 16px; border-radius: 16px; background: var(--bg-soft); }
+.shr-join-tile { container-type: inline-size; display: flex; flex-direction: column; gap: 6px; margin-top: 16px; padding: 14px 16px; border-radius: 16px; background: var(--bg-soft); }
 .shr-join-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.shr-join-code { font-family: var(--font-display); font-size: 22px; font-weight: 800; letter-spacing: .1em; white-space: nowrap; color: var(--teal-deep); }
+.shr-join-code { font-family: var(--font-display); font-size: clamp(14px, 7.6cqi, 22px); font-weight: 800; letter-spacing: .06em; overflow-wrap: anywhere; color: var(--ink-teal); }
 .shr-invite-link { gap: 10px; }
 .shr-invite-link > svg { flex: none; color: var(--text-2); }
 .shr-invite-link code { direction: ltr; text-align: left; }
@@ -48,7 +48,14 @@
 /* Joins as (#1012). The role control reuses .shr-seg; its glider moves to the viewer key. */
 .shr-seg[data-layout='viewer']::before { left: calc(50% + 1px); }
 .shr-role-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
-.shr-role-control[data-busy] { pointer-events: none; opacity: .6; }
+.shr-role { display: grid; gap: 8px; padding: 12px 0; margin-top: 4px; border-block: 1px solid var(--line); }
+.shr-role p { margin: 0; line-height: 1.5; color: var(--text-2); }
+.shr-role strong { color: var(--text); }
+.shr-role-control .shr-seg button { min-height: 44px; gap: 4px; padding: 0 12px; }
+.shr-role-control [aria-pressed='false'] svg { visibility: hidden; }
+.shr-role-control [aria-disabled='true'] { cursor: progress; }
+.shr-invite-field .btn, .shr-join-head .btn { min-height: 44px; }
+.shr-invite-field [inert], .shr-join-tile[inert] { opacity: .55; user-select: none; }
 .shr-role-value { font-size: 14px; font-weight: 700; animation: shr-fade-in var(--motion-fast) var(--ease-paper) backwards; }
 .shr-role-fade { animation: shr-fade-in var(--motion-fast) var(--ease-paper) backwards; }
 .shr-reset-link { align-self: flex-start; color: var(--danger); border-color: var(--danger); transition: background-color var(--motion-instant) var(--ease-paper), scale var(--motion-instant) var(--ease-paper); }

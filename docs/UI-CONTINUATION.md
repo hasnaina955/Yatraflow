@@ -1,6 +1,6 @@
 # YatraFlow UI continuation
 
-*Local checkpoint on 13 December 2026. The remote draft still ends at `29f4a35f`. The local branch `codex/desktop-stop-actions` restores the kit at `98e313f3` and adds the map return at `240575a3`. Commit `fa191a30` connects Board and Timeline. Commit `d13a63e1` adds the Timeline day brief. Commit `d6a194c8` adds checked choices and live estimates in Trip Settings. The latest changes cover Explore filters and Budget expenses. Use `git log -1 -- docs/UI-CONTINUATION.md` for the local revision. Check GitHub before resuming.*
+*Local checkpoint on 13 December 2026. The remote draft still ends at `29f4a35f`. The local branch `codex/desktop-stop-actions` restores the kit at `98e313f3` and adds the map return at `240575a3`. Commit `fa191a30` connects Board and Timeline. Commit `d13a63e1` adds the Timeline day brief. Commit `d6a194c8` adds checked choices and live estimates in Trip Settings. Commit `3f13fb67` covers Explore filters and Budget expenses. The latest changes cover Group decisions and Share permissions. Use `git log -1 -- docs/UI-CONTINUATION.md` for the local revision. Check GitHub before resuming.*
 
 ## Start the next session here
 
@@ -105,6 +105,15 @@ The trip creation equivalent is a traveler choosing a rental car. Carry the illu
 7. `TripWorkspace.openMap` records the source stop when launched from Timeline. A missing pin falls back to its day with a message. `backFromMap` resolves the previous stop for the same trip. Reuse these functions. Test with a valid pin, a missing pin and a stop removed while away.
 8. `afterDayLayout` waits for stable position and height. A manual wheel, touch or key cancels a pending jump. Keep the latest request in charge. Test rapid changes, late artwork and the last day when there is too little content to place the heading at the top.
 
+### Group decisions and Share permissions · 13 December 2026
+
+- **Starting point.** At `3f13fb67`, the recommendation covered part of Palolem at 320 px. The radio moved to Colva before the vote changed. The invite code extended past its tile.
+- **Group.** The recommendation sits below the beach name. The radio marks the selection. A separate line shows the current vote. Cancel returns focus to Palolem. Change vote keeps the count at 100% for Palolem until the reply arrives. After success, each beach has 50%. A failed vote keeps the choice for a retry.
+- **Share.** A check marks the confirmed role. The owner sees what the next change does. A switch to Editor replaces the code after confirmation. A switch to Viewer keeps the code. An uncertain result hides the old link and code until a new read confirms access.
+- **Evidence.** Run `node dev/group-share-check.mjs` with the browser variables below. The Goa fixture uses local replies for votes and links. Compare the two revisions at 320 and 1024 px in dark mode with reduced motion. Repeat at 390 and 1280 px in light mode. The phone recording shows Cancel and a second choice that changes the vote.
+- **Verification.** The focused run passed 824 tests across 33 files with no skips. Chromium covered keyboard focus, a vote retry, a closed poll, a viewer, link reset and a lost reply. The shared rail test caught a redundant duration rule in Explore. The Explore and Budget checks passed at 320, 390, 721 and 1280 px.
+- **Limits.** The checks used Chromium with external requests blocked. They did not verify a live join, a second account, a physical phone or a production build.
+
 ### Explore filters and Budget expenses · 13 December 2026
 
 - **Starting point.** At `d6a194c8`, the last duration and the selected Packed style ran off the edge at 320 px. The expense editor was 649 px wide in a 229 px area. The expense options were 28 px tall. The closed form hid both choices.
@@ -187,7 +196,7 @@ Inventory selectable rows in creation, filters, trip settings, expense splits, g
 
 #### Selection inventory · 13 December 2026
 
-Explore, Trip Settings and Budget have browser evidence above. The other rows record a source review. Check Group decisions and Share permissions next.
+The five workspace and catalog surfaces have browser evidence above. Next, compare guided creation with the full form. Choose Train and check the Local switch.
 
 | Surface | Choice and current mark | Keys and restrictions | Next check |
 | --- | --- | --- | --- |
@@ -195,15 +204,15 @@ Explore, Trip Settings and Budget have browser evidence above. The other rows re
 | Explore | Checks mark quick picks, duration and style. A filled heart marks Saved. | Enter or Space toggles a filter. The shared chip has no disabled state. | Check a long catalog and a signed-in search. |
 | Trip Settings | One pressed button per answered question. A check and outline mark the answer. | Tab reaches the buttons. Enter and Space select. Viewers see disabled controls and an explanation. | Save and reopen a disposable trip. Verify a second member sees the changes. |
 | Budget | Per person and Optional have separate checks. The form shows their effect on the total. | Enter or Space toggles each one. Editing depends on trip access. | Save and reopen an expense with a second editor on a disposable trip. |
-| Group decisions | One native radio per option. The vote share and recommendation are separate from the selected radio. | Arrow keys change the choice. Space selects. Locked decisions and members without comment access cannot vote. | Check a pending choice against a different leading option before submitting. |
-| Share | The Joins as control uses pressed role buttons and a moving highlight. | Enter or Space selects a role. The handler ignores another selection during a pending invite change. | Verify busy feedback, the role description and access with a disposable link. |
+| Group decisions | A native radio marks the choice. A check marks the current vote. | Arrow keys change the choice. Space selects. Locked decisions and members without comment access cannot vote. | Check a vote from a second account during a change. |
+| Share | The Joins as control marks the confirmed role with a check. | Enter or Space selects a role. The buttons wait for the reply. | Verify the new and old codes in a disposable trip with a second account. |
 
 ### 4. Utility journeys
 
 | Area | First task and result to prove |
 | --- | --- |
 | Budget | Find the group total and what I owe. Add one expense without competing primary actions. Compare empty, failed, split and settled states. Keep totals visible and verify currency and rounding. |
-| Group and Share | Find the next unresolved decision. Cast a vote or review invite access. Keep role and consequence clear. Check revoked links and read-only states. Use disposable fixtures and avoid real invitations. |
+| Group and Share | The fixture covers vote changes, read-only access and link replacement. Check two sessions on a disposable trip before any live invitation. |
 | Trip Settings | Find one setting, edit, save and return. Test section navigation, sticky controls, safe area, unsaved changes and a failed save on a short screen. |
 | My Trips, Explore, Profile | Recheck empty, long and slow states. Keep the same destination between card and detail. Preserve query and filter state on return. Verify real profile persistence separately. |
 | Creator and public pages | Compare owner and public identity, readable artwork crops, social links, empty shelves and desktop density. Review sign-in and onboarding at the point a traveler needs them. |
@@ -229,6 +238,8 @@ Use a clean clone and the repo's supported Node version. Node 24 is a good start
 | `/dev/overview-fixture.html?tab=overview&theme=light` | Four-day Goa trip. Compare the day cards, stop preview and jump. |
 | `/dev/overview-fixture.html?tab=timeline&theme=dark` | Open the second day and find Fort Aguada. Test the title, actions, editor, Insert, reorder and fallback. |
 | `/dev/overview-fixture.html?tab=board&long=1&theme=dark` | Long heading, column scroll, keyboard navigation and return. |
+| `/dev/overview-fixture.html?tab=group&ballot=voted` | Choose Colva. Try `ballot=retry` and `ballot=locked` separately. |
+| `/dev/overview-fixture.html?tab=share&invite=viewer` | Choose Editor. Try `invite=unknown` to lose the reply. Choose Try again to recover the link. |
 | `/dev/overview-fixture.html?surface=explore` | Select a short trip, Packed and Saved. Turn off Saved, then clear the filters. |
 | `/dev/overview-fixture.html?tab=budget&budget=tagged&travellers=3` | Check the group total and Cancel. Try `role=viewer` and `empty=1` separately. |
 | `/dev/overview-fixture.html?tab=budget&budget=tagged&categories=4` | Split amounts and overflow. Repeat with `empty=1`. |

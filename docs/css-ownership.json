@@ -628,6 +628,7 @@
         "gin-decision-options",
         "gin-option",
         "gin-radio",
+        "gin-ballot",
         "gin-option-label",
         "gin-option-detail",
         "gin-option-end",

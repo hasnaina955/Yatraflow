@@ -47,9 +47,11 @@ export interface SegmentedTabsProps {
    * its own name, focus and handler.
    */
   ink?: boolean
+  /** Block toggle changes during a write while keeping the focused button reachable. */
+  toggleBusy?: boolean
 }
 
-export function SegmentedTabs({ semantics, items, value, onChange, label, className, ink }: SegmentedTabsProps) {
+export function SegmentedTabs({ semantics, items, value, onChange, label, className, ink, toggleBusy }: SegmentedTabsProps) {
   const keys = useMemo(() => items.map(item => item.key), [items])
   const activate = useCallback((key: string) => onChange(key), [onChange])
   // The hook is called for both semantics so the hook order never changes. A
@@ -60,7 +62,8 @@ export function SegmentedTabs({ semantics, items, value, onChange, label, classN
     return (
       <PillNav className={className} role="group" aria-label={label} activeKey={value}>
         {items.map(item => (
-          <button key={item.key} type="button" data-pill-key={item.key} aria-pressed={value === item.key} onClick={() => onChange(item.key)}>
+          <button key={item.key} type="button" data-pill-key={item.key} aria-pressed={value === item.key}
+            aria-disabled={toggleBusy || undefined} onClick={() => { if (!toggleBusy) onChange(item.key) }}>
             {item.icon}{item.label}
           </button>
         ))}

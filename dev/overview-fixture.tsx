@@ -18,6 +18,7 @@ import { ExplorePage } from '../src/pages/Explore'
 import { TripWorkspace } from '../src/pages/TripWorkspace'
 import { TripsHero } from '../src/components/trips/TripsHero'
 import { heroPostcards } from '../src/lib/tripsPage'
+import { installGroupShareFixture } from './group-share-fixture'
 import { getSnapshot } from '../src/store/store'
 
 const TRIP_ID = 'fixture-trip'
@@ -237,7 +238,8 @@ const decision: TripDecision = {
     { id: 'palolem', label: 'Palolem' },
     { id: 'colva', label: 'Colva' },
   ],
-  votesByUserId: { [EDITOR_ID]: 'palolem' },
+  votesByUserId: { [EDITOR_ID]: 'palolem', ...(params.get('ballot') === 'voted' ? { [OWNER_ID]: 'palolem' } : {}) },
+  ...(params.get('ballot') === 'locked' ? { closesAt: Date.now() - 60_000 } : {}),
   comments: [],
   status: 'open',
   raisedBy: EDITOR_ID,
@@ -382,6 +384,7 @@ setRoadMeasureForTests(async points => {
 // Build the chain once so a bad fixture coordinate fails loudly here.
 buildRoadChain(trip)
 
+if (params.has('ballot') || params.has('invite')) installGroupShareFixture(trip, SESSION_ID, params)
 const db = getSnapshot()
 db.users = users
 db.trips = [trip]

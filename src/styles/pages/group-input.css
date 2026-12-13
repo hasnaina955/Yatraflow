@@ -43,7 +43,7 @@
 .gin-option-form > :first-child { flex: 1; min-width: 0; }
 
 /* Decision cards: option rows, vote bars and the footer */
-.gin-decision { display: grid; gap: 10px; }
+.gin-decision { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; overflow-wrap: anywhere; }
 .gin-decision-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .gin-decision-head-text { display: grid; gap: 4px; min-width: 0; }
 .gin-sub { margin: 0; }
@@ -59,9 +59,22 @@
 .gin-fill--lead { opacity: 1; }
 .gin-option-end { flex: none; }
 .gin-option-pct { display: inline-block; min-width: 36px; text-align: right; font-size: 13px; font-weight: 700; color: var(--text-2); }
-.gin-option-meta { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
-@media (hover: hover) { .gin-option:hover { border-color: var(--line); background-color: var(--pw-lagoon-100); } }
-.gin-option:focus-within { box-shadow: var(--ring); }
+.gin-option-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.gin-option-meta .gin-pop { margin-right: auto; }
+.gin-option-meta .gin-option-detail { flex-basis: 100%; }
+@media (hover: hover) { .gin-option:has(:enabled):hover { border-color: var(--line); background-color: var(--pw-lagoon-100); } }
+.gin-option:has(:disabled) { cursor: default; }
+.gin-option:has(:checked) { border-color: var(--teal); background: var(--teal-soft); }
+.gin-option:has(:focus-visible) { box-shadow: var(--ring); }
+.gin-ballot { display: grid; gap: 6px; color: var(--text-2); font-size: 14px; }
+.gin-ballot output { display: grid; gap: 4px; }
+.gin-ballot svg { vertical-align: text-bottom; color: var(--ink-teal); }
+.gin-ballot strong { color: var(--text); }
+.gin-ballot[data-draft] output > :last-child { color: var(--ink-amber); font-weight: 700; }
+.gin-decision .gin-foot button { min-height: 44px; }
+.gin-ballot .gin-foot { gap: 16px; }
+.gin-ballot .btn { flex: 1; }
+.gin-ballot [aria-disabled='true'] { cursor: progress; }
 .gin-guide-block { margin-top: 10px; }
 .gin-guide-note { margin: 0; }
 .gin-guide-rec { margin: 4px 0 0; }

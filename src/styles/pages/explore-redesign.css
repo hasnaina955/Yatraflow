@@ -310,7 +310,7 @@
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
     flex: 1 1 100%; min-width: 0;
   }
-  .ex-seg button { padding: 4px; white-space: normal; line-height: 1.3; }
+  .ex-seg button { padding: 4px; line-height: 1.3; }
   .ex-page .ex-hero-search { min-height: 54px; }
   .ex-page .ex-hero-search-go { padding: 0 16px; }
 }

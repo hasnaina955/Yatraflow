@@ -103,8 +103,14 @@ describe('#704 — the Profile page says "saved" only on success', () => {
   const src = read('../src/pages/Profile.tsx')
 
   it('waits for the write before it says "Profile saved"', () => {
-    expect(src).toMatch(/const r = await updateProfile\(\{/)
-    expect(src).toMatch(/if \(r\.ok\) \{ toast\('Profile saved'\); return \}/)
+    const write = src.indexOf('const r = await updateProfile(values)')
+    const success = src.indexOf('if (r.ok) {', write)
+    const toast = src.indexOf("toast('Profile saved')")
+    expect(write).toBeGreaterThan(-1)
+    expect(success).toBeGreaterThan(write)
+    expect(toast).toBeGreaterThan(success)
+    expect(toast).toBeLessThan(src.indexOf('return', success))
+    expect(src.slice(success, toast)).toContain('setDraft(current => current === f ? null : current)')
   })
 
   it('disables the save button while the write is in flight', () => {

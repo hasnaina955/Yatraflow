@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { InlineIcon } from '../components/icons'
 import {
-  Bell, Bot, ChevronRight, CreditCard, Download, Link2, LogOut, Mail, Moon, ShieldCheck,
+  Bell, Bot, Check, ChevronDown, ChevronRight, CreditCard, Download, Link2, LogOut, Mail, Moon, ShieldCheck,
   SlidersHorizontal, Sparkles, Sun, UserRound,
 } from 'lucide-react'
 import { TravelStyle } from '../data/types'
@@ -10,7 +10,7 @@ import { TRAVEL_STYLES } from '../data/types'
 import {
   useDb, useIsAdmin, currentUser, updateProfile, PROFILE_NOT_SAVED, tripsForUser, logout, notificationsFor, markAllNotificationsRead,
 } from '../store/store'
-import { Avatar, Chip, Field, toast, undoToast } from '../components/ui'
+import { Avatar, Chip, Field, toast, undoToast, usePhoneWidth } from '../components/ui'
 import { useTimeFormat, setTimeFormat, formatHM, type TimeFormat } from '../lib/timefmt'
 import { isNative } from '../lib/native'
 import { apkUpdateCheck } from '../lib/apkUpdateRuntime'
@@ -28,12 +28,16 @@ import {
   type AiProviderConfig, type JevConfig,
 } from '../lib/aiProvider'
 import { AI_COMPANION_ENABLED } from '../lib/featureFlags'
+import { profileDetails, type ProfileDraft } from '../lib/profileDetails'
 import { cap } from '../lib/labels'
 import { isIosSafari, isStandalone, onInstallAvailability, promptInstall } from '../lib/pwaInstall'
 import { scrollBehavior } from '../lib/motion'
 import { watchSectionHash } from '../lib/sectionNavigation'
 import { appLink } from '../lib/appLink'
 import { creatorPath } from '../lib/creatorHandle'
+import { RegionArt } from '../components/RegionArt'
+import { ART_MANIFEST, artIdFor } from '../lib/regionArt'
+import { placeArtIdFor, placeFallbacksFrom } from '../lib/placeArt'
 import { PageHeader } from '../components/page/PageHeader'
 import { Surface } from '../components/page/Surface'
 import { StateBlock } from '../components/page/StateBlock'
@@ -50,7 +54,7 @@ import { DeleteAccountCard } from '../components/profile/DeleteAccountCard'
 const SECTIONS = [
   ['details', 'Your details', UserRound],
   ['styles', 'Travel styles', Sparkles],
-  ['display', 'Display and appearance', SlidersHorizontal],
+  ['display', 'Appearance', SlidersHorizontal],
   ['notify', 'Notifications', Bell],
   ['accounts', 'Connected accounts', Link2],
   ['creator', 'Creator hub', CreditCard],
@@ -112,7 +116,7 @@ function Section({ id, label, hidden, accent, children }: {
   children: ReactNode
 }) {
   return (
-    <section id={`prof-${id}`} className="prof-section" aria-label={label} hidden={hidden} data-accent={accent}>
+    <section id={`prof-${id}`} className="prof-section" aria-label={label} tabIndex={-1} hidden={hidden} data-accent={accent}>
       {children}
     </section>
   )
@@ -198,6 +202,19 @@ function UpdatePanel({ onRenderable }: { onRenderable: (renderable: boolean) => 
   )
 }
 
+/** Resolve a saved city against the local artwork without a location request. */
+function ProfileScene({ city }: { city?: string }) {
+  const art = useMemo(() => {
+    const name = city?.trim()
+    return (name && placeArtIdFor([name], name, placeFallbacksFrom(ART_MANIFEST))) || artIdFor('generic', 'profile')
+  }, [city])
+  return (
+    <div className="prof-scene" aria-hidden="true">
+      <RegionArt id={art} ratio="16:9" sizes="100vw" fallback={null} eager />
+    </div>
+  )
+}
+
 export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void }) {
   const db = useDb()
   const isAdmin = useIsAdmin()
@@ -209,7 +226,10 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
   // wins. Everything below stays above the guard, because a hook under an early
   // return crashes when the store hydrates after mount.
   const [activeSection, setActiveSection] = useState<string>('details')
-  /** On a phone the rail is a sideways strip. Keep the marked item in view. */
+  const phone = usePhoneWidth()
+  const [sectionsOpen, setSectionsOpen] = useState(false)
+  const sectionToggle = useRef<HTMLButtonElement>(null)
+  /** The tablet rail scrolls sideways. Keep its marked item in view. */
   const navRef = useRef<HTMLElement>(null)
   // A rail click states an intent that geometry cannot always honour: on a short
   // page the document clamps at its bottom before the clicked section reaches
@@ -226,21 +246,15 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
     else if (row.right > rail.right) nav.scrollLeft += row.right - rail.right
   }, [activeSection])
 
-  const [f, setF] = useState(() => ({
-    name: me?.profile.name ?? '',
-    homeCity: me?.profile.homeCity ?? '',
-    languages: (me?.profile.languages ?? ['en']).join(', '),
-  }))
+  // The account may arrive after the first paint. Follow saved data until
+  // the user starts editing, and keep their draft through a refused save.
+  const [draft, setDraft] = useState<ProfileDraft | null>(null)
   const [nameErr, setNameErr] = useState<string | null>(null)
   // #704: the save button is disabled while the write is in flight, and a
   // refused save says why beside it. The typed values in `f` are never reset.
   const [saving, setSaving] = useState(false)
   const [saveErr, setSaveErr] = useState<string | null>(null)
-  // The Save details card sits well below "Your details" — the field this
-  // button validates (Display name) is off-screen from it, so a failed save
-  // rendered its error out of sight and the click read as "save did nothing".
-  // F-15: hold the input so a failed save can take the user to the problem
-  // (same as StopEditor).
+  // Return focus to the invalid field, even if the keyboard hides it.
   const nameRef = useRef<HTMLInputElement>(null)
   // Browser push opt-in (local Notification API — no server, no background
   // delivery; pings only while the app is open in a background tab).
@@ -350,6 +364,15 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
     if (!r.ok) toast(r.error ?? PROFILE_NOT_SAVED, 'err')
   }
 
+  const [, currentLabel, CurrentIcon] = shownSections.find(([key]) => key === activeSection) ?? SECTIONS[0]
+  const f = draft?.owner === me.id ? draft : {
+    owner: me.id,
+    name: me.profile.name,
+    homeCity: me.profile.homeCity ?? '',
+    languages: (me.profile.languages ?? []).join(', '),
+  }
+  const { values, dirty } = profileDetails(f, me.profile)
+
   const socialLinks = me.profile.socialLinks ?? {}
   const socialRows = ([
     ['YouTube', socialLinks.youtube],
@@ -358,21 +381,52 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
 
   return (
     <div className="container form-page yf-page page-enter prof-page">
-      <PageHeader
-        headline={{ lead: 'Profile & settings' }}
-        lede={<>{tripCount} trip{tripCount !== 1 ? 's' : ''} · {me.email}</>}
-      />
+      {phone ? (
+        <header className="prof-identity">
+          <ProfileScene city={me.profile.homeCity} />
+          <PageHeader headline={{ lead: 'Profile & settings' }} />
+          <span className="prof-trip-count">{tripCount} trip{tripCount !== 1 ? 's' : ''}</span>
+          <div className="prof-person">
+            <Avatar user={me} size="lg" />
+            <div>
+              <strong>{me.profile.name}</strong>
+              <span>{me.email}</span>
+            </div>
+          </div>
+        </header>
+      ) : (
+        <PageHeader
+          headline={{ lead: 'Profile & settings' }}
+          lede={<>{tripCount} trip{tripCount !== 1 ? 's' : ''} · {me.email}</>}
+        />
+      )}
 
-      {/* The artboard's three columns: the rail, the form, the supporting rail.
-          At 1180 the supporting rail drops under the form; at 860 the rail
-          becomes a sideways strip that scrolls with the page. */}
       <div className="prof-grid">
         <nav ref={navRef} className="prof-nav yf-surface" aria-label="Settings sections">
+          {phone && (
+            <button className="prof-section-toggle" ref={sectionToggle} type="button"
+              aria-expanded={sectionsOpen} onClick={() => setSectionsOpen(open => !open)}
+              onKeyDown={e => { if (e.key === 'Escape') setSectionsOpen(false) }}>
+              <CurrentIcon size={18} aria-hidden />
+              <span>{currentLabel}</span>
+              <span>Sections</span>
+              <ChevronDown size={16} aria-hidden />
+            </button>
+          )}
           <span className="prof-nav-lbl">Profile and settings</span>
           {shownSections.map(([key, label, Icon]) => (
             <a key={key} href={`#prof-${key}`}
               className="prof-nav-item"
-              onClick={() => {
+              hidden={phone && !sectionsOpen}
+              onKeyDown={event => {
+                if (phone && event.key === 'Escape') {
+                  setSectionsOpen(false)
+                  sectionToggle.current?.focus()
+                }
+              }}
+              onClick={event => {
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+                if (phone) setSectionsOpen(false)
                 // The row stays marked until the reader gives an input that means
                 // "I am scrolling on my own". A timer cannot tell a programmatic
                 // jump from a real one, and this page is short enough that a jump
@@ -398,7 +452,7 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
               <span className="prof-tile prof-hub-tile" aria-hidden="true"><Sparkles size={18} /></span>
               <span className="prof-hub-copy">
                 <strong className="prof-hub-title">Creator hub</strong>
-                <span className="prof-hub-sub">Manage your creator profile, links and itineraries</span>
+                {!phone && <span className="prof-hub-sub">Manage your creator profile, links and itineraries</span>}
               </span>
               <ChevronRight size={18} className="prof-hub-chev" aria-hidden="true" />
             </button>
@@ -407,19 +461,21 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
             <Surface className="prof-panel">
               <PanelHead icon={UserRound} title="Your details"
                 note="Shown on trips you share and on the itineraries you publish." />
-              <div className="prof-avatar-row">
-                <Avatar user={me} size="lg" />
-                <div className="prof-avatar-copy">
-                  <b>Avatars use your initials in this MVP.</b>
-                  <span className="muted small">Photo avatars are not built yet.</span>
+              {!phone && (
+                <div className="prof-avatar-row">
+                  <Avatar user={me} size="lg" />
+                  <div className="prof-avatar-copy">
+                    <b>{me.profile.name}</b>
+                    {me.profile.homeCity && <span className="muted small">{me.profile.homeCity}</span>}
+                  </div>
                 </div>
-              </div>
+              )}
               <div className="prof-pair">
-                <Field label="Display name" error={nameErr ?? undefined}><input className="input" ref={nameRef} autoComplete="name" value={f.name} onChange={e => { setF(x => ({ ...x, name: e.target.value })); if (nameErr) setNameErr(null) }} /></Field>
-                <Field label="Home city"><input className="input" autoComplete="address-level2" value={f.homeCity} onChange={e => setF(x => ({ ...x, homeCity: e.target.value }))} placeholder="e.g. Kochi" /></Field>
+                <Field label="Display name" error={nameErr ?? undefined}><input className="input" ref={nameRef} autoComplete="name" value={f.name} onChange={e => { setDraft({ ...f, name: e.target.value }); if (nameErr) setNameErr(null) }} /></Field>
+                <Field label="Home city"><input className="input" autoComplete="address-level2" value={f.homeCity} onChange={e => setDraft({ ...f, homeCity: e.target.value })} placeholder="e.g. Kochi" /></Field>
               </div>
               <Field label="Languages you speak" hint="Comma separated. E.g. en, hi, ml">
-                <input className="input" value={f.languages} onChange={e => setF(x => ({ ...x, languages: e.target.value }))} />
+                <input className="input" value={f.languages} onChange={e => setDraft({ ...f, languages: e.target.value })} />
               </Field>
               {/* The Save control sits beside the fields it validates. The
                   handler, the pending state, the refusal message and the
@@ -442,15 +498,19 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
                   setSaving(true)
                   // #704: "Profile saved" waits for the server. A refused save keeps
                   // the typed values in the form and says why beside the button.
-                  const r = await updateProfile({
-                    name: f.name.trim(),
-                    homeCity: f.homeCity.trim() || undefined,
-                    languages: f.languages.split(',').map(s => s.trim()).filter(Boolean),
-                  })
+                  const r = await updateProfile(values)
                   setSaving(false)
-                  if (r.ok) { toast('Profile saved'); return }
+                  if (r.ok) {
+                    // Keep edits made while the save was in flight.
+                    setDraft(current => current === f ? null : current)
+                    toast('Profile saved')
+                    return
+                  }
                   setSaveErr(r.error ?? PROFILE_NOT_SAVED)
                 }}>Save profile</button>
+                <span className="prof-edit-status" role="status">
+                  {saving ? 'Saving…' : dirty && !saveErr ? 'Unsaved changes' : ''}
+                </span>
                 {saveErr && <p className="err-text" role="alert">{saveErr}</p>}
               </div>
             </Surface>
@@ -459,11 +519,13 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
           <Section id="styles" label="Travel styles" accent="teal">
             <Surface className="prof-panel">
               <PanelHead icon={Sparkles} title="Travel styles"
-                note="Pick all that fit. Helps collaborators know what kind of trip to invite you to."
+                note="Choose how you like to travel. Changes save automatically."
                 mark={<Chip tone="teal">{me.profile.travelStyles.length} picked</Chip>} />
               <div className="prof-style-grid">
                 {TRAVEL_STYLES.map(s => (
-                  <FilterChip key={s} className="prof-chip" pressed={me.profile.travelStyles.includes(s)} onClick={() => toggleStyle(s)}>{cap(s)}</FilterChip>
+                  <FilterChip key={s} className="prof-chip" pressed={me.profile.travelStyles.includes(s)} onClick={() => toggleStyle(s)}>
+                    {cap(s)}{phone && me.profile.travelStyles.includes(s) && <Check size={15} aria-hidden />}
+                  </FilterChip>
                 ))}
               </div>
             </Surface>

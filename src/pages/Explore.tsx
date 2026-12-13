@@ -223,7 +223,7 @@ export function ExplorePage({ onNavigate }: { onNavigate: (r: string) => void })
    *  with the length group or the budget select. */
   const quickPicks: QuickPick[] = [
     {
-      key: 'weekend', label: 'Weekend · 3 days or less', pressed: duration === 'short',
+      key: 'weekend', label: 'Up to 3 days', pressed: duration === 'short',
       onToggle: () => {
         const next = duration === 'short' ? 'all' : 'short'
         setDuration(next); syncUrl({ dur: next })
@@ -249,7 +249,7 @@ export function ExplorePage({ onNavigate }: { onNavigate: (r: string) => void })
   function searchPlace(name: string) {
     setQ(name); setStyle('all'); setMaxBudget(''); setDuration('all'); setSavedOnly(false); setFreeOnly(false)
     syncUrl({ q: name, style: 'all', max: '', dur: 'all' })
-    document.getElementById('explore-results')?.scrollIntoView({ block: 'start' })
+    jumpToResults()
   }
 
   const stylesWithCounts = STYLES.filter(s => (styleCounts.get(s) ?? 0) > 0)
@@ -299,10 +299,30 @@ export function ExplorePage({ onNavigate }: { onNavigate: (r: string) => void })
       needsLogin={!me} onFork={forkTrip} onToggleSave={toggleHeart} />
   )
 
+  // A suggestion outside the search belongs after the matches, including
+  // the empty result. Never show a stale feature over a failed catalog read.
+  const featuredCard = (
+    <>
+      {pubsRead === 'ready' && featured && (
+        <FeaturedCard
+          key={featured.id}
+          pub={featured}
+          creator={userOf(users, featured.creatorId)}
+          kicker={<>Featured itinerary{featuredOutsideFilters && <> · outside your filters</>}</>}
+          healthScore={featuredHealth}
+          saved={isSaved(featured.id)}
+          needsLogin={!me}
+          onFork={() => forkTrip(featured.id)}
+          onToggleSave={() => toggleHeart(featured.id)}
+        />
+      )}
+    </>
+  )
+
   return (
     <div className="container ex-page page-enter" ref={rootRef} data-arriving="">
       <TripArtSprite />
-      <ExploreHero stats={heroStats} forks={forkCount} onSearch={jumpToResults}
+      <ExploreHero stats={pubsRead === 'ready' ? heroStats.filter(stat => stat.value > 0) : []} forks={pubsRead === 'ready' ? forkCount : 0} onSearch={jumpToResults}
         query={q} onQueryChange={value => { setQ(value); syncUrl({ q: value }) }} quickPicks={quickPicks} />
 
       <div className="ex-layout">
@@ -344,26 +364,7 @@ export function ExplorePage({ onNavigate }: { onNavigate: (r: string) => void })
               : pubsRead === 'reading' ? 'Loading the catalog' : 'The catalog could not be loaded'}
           </p>
 
-          {/* ---- Featured itinerary: credibility explained (§6.10) ----
-              #395 — gated on the READ, not only on a featured plan existing. A
-              failed re-read KEEPS the rows it already had (a dropped connection
-              must not discard a catalog the reader was already looking at), so
-              `featured` can be truthy while the grid below is saying it could not
-              load the catalog — one card contradicting the sentence right under
-              it. The read's state owns the whole surface until Retry settles it. */}
-          {pubsRead === 'ready' && featured && (
-            <FeaturedCard
-              key={featured.id}
-              pub={featured}
-              creator={userOf(users, featured.creatorId)}
-              kicker={<>Featured itinerary{featuredOutsideFilters && <> · outside your filters</>}</>}
-              healthScore={featuredHealth}
-              saved={isSaved(featured.id)}
-              needsLogin={!me}
-              onFork={() => forkTrip(featured.id)}
-              onToggleSave={() => toggleHeart(featured.id)}
-            />
-          )}
+          {!featuredOutsideFilters && featuredCard}
 
           {shelfPicks.length > 0 && <TrendingShelf pubs={shelfPicks} users={users} isSaved={isSaved} needsLogin={!me}
             onFork={forkTrip} onToggleSave={toggleHeart} />}
@@ -404,6 +405,7 @@ export function ExplorePage({ onNavigate }: { onNavigate: (r: string) => void })
               )}
             </>
           )}
+          {featuredOutsideFilters && featuredCard}
         </div>
 
         <div className="ex-aside">

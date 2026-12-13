@@ -49,3 +49,7 @@
 @media (max-width: 640px) {
   .ex-search--pill { --search-field-flex: 1 1 100%; }
 }
+
+@media (max-width: 720px) {
+  .ex-page .ex-hero-search .ex-search-input:placeholder-shown { padding-right: 10px; }
+}

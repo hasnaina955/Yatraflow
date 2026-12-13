@@ -294,7 +294,11 @@
 .ex-page .ex-chip[aria-pressed='true'] .ex-chip-count { background: rgb(255 255 255 / .2); color: inherit; opacity: 1; }
 .ex-page .ex-chip-saved svg { color: var(--danger); }
 .ex-page .ex-chip-saved[aria-pressed='true'] svg { color: inherit; }
-.ex-page .ex-chip-divider { height: 24px; background: var(--line); }
+.ex-page .ex-chip-divider { display: none; }
+@media (min-width: 641px) {
+  .ex-page .ex-chip-row .ex-chip { padding-inline: 10px; gap: 5px; }
+  .ex-page .ex-chip-row .ex-chip-count { padding-inline: 6px; }
+}
 @media (max-width: 640px) {
   /* The open fold holds the length group. Its buttons do not wrap, so without
      `min-width: 0` they prop the fold open wider than the bar and the page
@@ -566,3 +570,109 @@ article.ex-card[data-id] .ex-card-foot { flex-wrap: nowrap; gap: 8px; }
 .ex-card .ex-card-foot .ex-byline > .avatar, .ex-card .ex-card-foot .ex-byline > svg { flex: none; }
 .ex-card .ex-card-foot .ex-fork { flex: none; padding-inline: 12px; }
 .ex-page .ex-hero h1 > em { display: block; width: fit-content; margin-bottom: .18em; }
+
+/* A small fan of destination prints beside the headline in the single column layout. */
+@media (max-width: 959px) {
+  .ex-page .ex-hero { position: relative; }
+  .ex-page .ex-hero h1 { max-width: 66%; }
+  .ex-page .ex-hero-visual {
+    display: block;
+    position: absolute;
+    top: 14px;
+    right: 2%;
+    width: min(31%, 154px);
+    aspect-ratio: 1.22;
+    pointer-events: none;
+  }
+  .ex-page .ex-postcards { display: block; }
+  .ex-page .ex-postcard {
+    width: 72%;
+    padding: 4px;
+    border: 1px solid var(--line-soft);
+    border-radius: 10px;
+    box-shadow: var(--elev-2);
+    transform-origin: 50% 90%;
+  }
+  .ex-page .ex-postcard-art { border-radius: 6px; }
+  .ex-page .ex-postcard figcaption, .ex-page .ex-forks-note, .ex-page .ex-route-line { display: none; }
+  .ex-page .ex-pc-1 { --ex-rot: -14deg; left: 6%; top: 14%; }
+  .ex-page .ex-pc-2 { --ex-rot: 12deg; left: 25%; top: 4%; }
+  .ex-page .ex-pc-3 { --ex-rot: -4deg; left: 15%; top: 26%; z-index: 5; }
+  .ex-page .ex-hero:hover .ex-postcard { transform: rotate(var(--ex-rot)); }
+}
+@media (max-width: 720px) {
+  .ex-page .ex-hero { padding-top: 14px; }
+  .ex-page .ex-hero .ex-kicker { margin-bottom: 6px; }
+  .ex-page .ex-hero h1 {
+    font-size: clamp(25px, 7.1vw, 40px);
+    line-height: 1.08;
+    letter-spacing: -.04em;
+  }
+  .ex-page .ex-hero h1 > em { font-size: 1.16em; }
+  .ex-page .ex-hero-lede { font-size: 14px; margin-top: 12px; }
+  .ex-page .ex-hero-actions { margin-top: 12px; gap: 10px; }
+  .ex-page .ex-hero-search { padding: 4px; gap: 4px; }
+  .ex-page .ex-quick { gap: 6px; }
+  .ex-page .ex-quick .ex-chip { padding: 0 10px; font-size: 13px; }
+  .ex-page .ex-hero .ex-stats { margin-top: 12px; gap: 4px 14px; }
+  .ex-page .ex-hero .ex-stat dt { color: var(--text-2); }
+  .ex-page .ex-layout { margin-top: 20px; }
+  .ex-page .ex-main { gap: 12px; }
+  .ex-page .ex-section-title { font: 700 22px/1.25 var(--font-display); letter-spacing: -.03em; }
+  .ex-page .ex-result-count { font-size: 13px; color: var(--text-2); }
+  .ex-page .ex-feature-title { font-size: 20px; line-height: 1.25; }
+}
+@media (max-width: 360px) {
+  .ex-page .ex-quick .ex-chip { padding: 0 8px; font-size: 12px; }
+  .ex-page .ex-hero .ex-stats { gap: 4px 9px; }
+  .ex-page .ex-hero .ex-stat dt { font-size: 12px; }
+  .ex-page .ex-hero .ex-stat dd { font-size: 13px; }
+}
+@media (max-width: 640px) {
+  .ex-page .ex-filterbar {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 0;
+    box-shadow: none;
+    background: none;
+    border: 0;
+  }
+  .ex-page .ex-filter-row, .ex-page .ex-chip-row { display: contents; }
+  .ex-page .ex-filters-toggle { --btn-padding: 0 14px; }
+  .ex-page .ex-selects.is-open { order: 1; }
+  .ex-page .ex-chips {
+    order: 2;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+    /* Keep the last style and its focus ring clear of the scroll cue. */
+    padding: 3px 23px 3px 3px;
+    scroll-padding-inline: 3px 23px;
+    mask-image: linear-gradient(to left, transparent, black 20px);
+    margin: -3px;
+  }
+  .ex-page .ex-clear { --btn-padding: 0 5px; --btn-font-size: 13px; }
+}
+@media (max-width: 959px) and (prefers-reduced-motion: no-preference) {
+  .ex-page .ex-postcard { animation: ex-fan var(--motion-slower) var(--ease-paper) backwards; }
+  .ex-page .ex-pc-2 { animation-delay: var(--stagger-step); }
+  .ex-page .ex-pc-3 { animation-delay: calc(2 * var(--stagger-step)); }
+  @keyframes ex-fan { from { opacity: 0; transform: translateY(10px) rotate(0deg) scale(.92); } }
+  .ex-page .ex-hero:focus-within .ex-pc-1 { transform: rotate(-22deg) translateY(-4px); }
+  .ex-page .ex-hero:focus-within .ex-pc-2 { transform: rotate(20deg) translateY(-6px); }
+  .ex-page .ex-hero:focus-within .ex-pc-3 { transform: rotate(0deg) translateY(4px); }
+  @supports (animation-timeline: view()) {
+    .ex-page .ex-feature-cover { view-timeline-name: --ex-scenery; }
+    .ex-page .ex-feature-cover .ex-cover-img {
+      animation: ex-scenery-pan linear both;
+      animation-timeline: --ex-scenery;
+    }
+    @keyframes ex-scenery-pan {
+      from { translate: 0 -5%; scale: 1.12; }
+      to { translate: 0 5%; scale: 1.12; }
+    }
+  }
+}

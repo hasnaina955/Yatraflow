@@ -1641,3 +1641,111 @@
 @media (prefers-reduced-motion: reduce) {
   .prof-delete-confirm, .prof-delete-error { animation: none; }
 }
+
+/* The profile cover uses the saved city. The form below owns draft values. */
+@media (max-width: 720px) {
+  .prof-page .prof-identity {
+    isolation: isolate;
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 28px 8px;
+    overflow: hidden;
+    margin: 14px 0 10px;
+    border-radius: var(--radius-lg);
+    padding: 16px;
+    color: var(--pw-on-cover);
+    background: var(--pw-sunken);
+  }
+  .prof-scene, .prof-scene::after { position: absolute; inset: 0; z-index: -1; }
+  .prof-scene::after {
+    content: '';
+    z-index: 2;
+    background: linear-gradient(to top, rgb(9 18 24 / .95), rgb(9 18 24 / .42) 56%, rgb(9 18 24 / .14)),
+      linear-gradient(to right, rgb(9 18 24 / .62), transparent 92%);
+  }
+  .prof-identity .yf-header { padding: 0; margin: 0; border: 0; }
+  .prof-identity .yf-header-title {
+    margin: 0;
+    color: inherit;
+    font: 700 12px/1.4 var(--font-body);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+  .prof-trip-count {
+    padding: 4px 10px;
+    border: 1px solid rgb(255 255 255 / .28);
+    border-radius: var(--radius-pill);
+    background: rgb(9 18 24 / .62);
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .prof-person { display: flex; grid-column: 1 / -1; align-items: center; gap: 12px; }
+  .prof-person > div { min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
+  .prof-person strong { display: block; margin-bottom: 3px; font: 700 clamp(21px, 5.8vw, 28px)/1.2 var(--font-display); letter-spacing: -.03em; }
+  .prof-grid { gap: 14px; }
+  .prof-page .prof-nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 4px;
+    gap: 4px;
+    overflow: visible;
+  }
+  .prof-section-toggle {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: var(--radius);
+    background: transparent;
+    font: 700 14px/1.35 var(--font-body);
+    text-align: start;
+    color: var(--text);
+  }
+  .prof-section-toggle span:first-of-type { flex: 1; }
+  .prof-section-toggle span:last-of-type, .prof-section-toggle svg { color: var(--ink-teal); }
+  .prof-section-toggle span:last-of-type { font-size: 13px; }
+  .prof-section-toggle[aria-expanded="true"] { background: var(--bg-soft); }
+  .prof-section-toggle[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+  .prof-section-toggle:focus-visible { outline: 2px solid var(--teal-deep); }
+  .prof-nav .prof-nav-item { gap: 7px; min-height: 46px; padding: 8px; white-space: normal; font-size: 13px; }
+  .prof-nav .prof-nav-item[hidden] { display: none; }
+  .prof-nav .prof-nav-item svg { display: block; }
+  .prof-page .yf-surface.prof-panel { padding: 16px; }
+  .prof-main { gap: 14px; }
+  .prof-main .prof-hub-row { padding: 8px 14px; }
+  .prof-main .prof-hub-tile { width: 32px; height: 32px; }
+  .prof-page .prof-head { gap: 10px; }
+  .prof-page .prof-head-note { color: var(--text-2); }
+  .prof-page .prof-pair { gap: 10px; }
+  .prof-page .prof-save-row { gap: 8px; }
+  .prof-style-grid { gap: 8px; }
+  .prof-style-grid .prof-chip { justify-content: space-between; min-height: 46px; padding-inline: 10px; gap: 4px; }
+  .prof-style-grid .prof-chip svg { flex: none; }
+}
+.prof-edit-status { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.prof-edit-status:empty { display: none; }
+@media (max-width: 360px) {
+  .prof-page .prof-pair { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .prof-page .prof-head:has(.prof-head-mark) { flex-wrap: wrap; }
+  .prof-page .prof-head:has(.prof-head-mark) .prof-head-copy { flex-basis: calc(100% - 50px); }
+  .prof-page .prof-head-mark { margin-inline-start: 46px; }
+}
+@media (max-width: 720px) and (prefers-reduced-motion: no-preference) {
+  .prof-section-toggle svg:last-child { transition: transform var(--motion-med) var(--ease-paper); }
+  .prof-style-grid .prof-chip svg, .prof-edit-status:not(:empty) { animation: panelIn var(--motion-med) var(--ease-paper); }
+  @supports (animation-timeline: view()) {
+    .prof-identity { view-timeline-name: --prof-cover; }
+    .prof-scene .yf-art-img {
+      animation: prof-cover-pan linear both;
+      animation-timeline: --prof-cover;
+      animation-range: exit 0% exit 100%;
+    }
+    @keyframes prof-cover-pan { to { translate: 0 7%; scale: 1.16; } }
+  }
+}

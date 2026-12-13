@@ -11,16 +11,16 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Calendar, ChevronDown, ChevronUp, Pin, TriangleAlert, X, ArrowRight, Printer, Plus,
   Car, Bike, Bus, TrainFront, Plane, KeyRound, CarTaxiFront, Shuffle, Fuel, Wallet,
-  PenLine, Users,
+  PenLine, Users, CalendarClock, MoonStar, Armchair, Gauge,
 } from 'lucide-react'
 import type { FixedCommitment, LatLngPoint, TransportMode, TravelStyle, Trip } from '../data/types'
-import { TRAVEL_STYLES, TRANSPORT_MODES } from '../data/types'
+import { STAY_STYLES, TRAVEL_STYLES, TRANSPORT_MODES } from '../data/types'
 import { useDb, currentUser, createTripPersisted, retryCreateTrip, useTrips, tripsForUser } from '../store/store'
 import { FUEL_PRICE_INR_PER_L, defaultFuelEconomyKmL, isFuelEconomyMode, parseFuelEconomyKmL, parseFuelPricePerL, isImplausibleFuelEconomy, MODE_SPEED, minutesToHM } from '../lib/engine'
 import { planDriveDays, isSelfDrivenMode } from '../lib/ridePlan'
 import { CREW_CHIPS, CREW_MAX, CREW_MIN, clampCrew } from '../lib/crew'
 import { InlineIcon, modeIcon, MODE_ICONS } from '../components/icons'
-import { estimateTripStarter, buildOutlineSeedStops, vehicleProfileFor } from '../lib/tripStarter'
+import { estimateTripStarter, starterRoomCount, buildOutlineSeedStops, vehicleProfileFor } from '../lib/tripStarter'
 import { transportPolicy } from '../lib/transportPolicy'
 import { sanitizeTankL, sanitizeRentPerDayInr } from '../lib/tripRow'
 import { TEMPLATE_COORDS, TRIP_TEMPLATES, applyTemplate, templateFromRange, fmtBand, templateFromQuery, queryWithoutTemplate } from '../lib/tripTemplates'
@@ -53,6 +53,8 @@ import { PillNav } from '../components/PillNav'
 import { haptic, HAPTIC } from '../lib/haptics'
 import { useTimeFormat, formatHM, validHM } from '../lib/timefmt'
 import { cap, modeLabel } from '../lib/labels'
+import { TripChoiceArt } from '../components/TripChoiceArt'
+import { STAY_RATE_PER_NIGHT } from '../lib/rates'
 import { readBenchPrefill } from '../lib/planBench'
 import {
   CALC_RENTAL_BAND,
@@ -113,6 +115,18 @@ const MODE_TILE_META: Record<TransportMode, { hint: string }> = {
  *  could be switched to a mode it was impossible to create. */
 const MODE_TILES = TRANSPORT_MODES.map(mode => ({ mode, icon: MODE_ICONS[mode], ...MODE_TILE_META[mode] }))
 
+// The small tile names distinguish hire from ownership. Other surfaces
+// keep the full travel mode labels.
+const MODE_NAME: Partial<Record<TransportMode, string>> = {
+  car: 'Own car', motorcycle: 'Own bike', 'rented-motorcycle': 'Bike rental',
+}
+
+const STYLE_HINT: Record<TravelStyle, string> = {
+  relaxed: 'Unhurried days', balanced: 'Time to explore', packed: 'Fewer detours',
+  adventure: 'Trails & outdoors', luxury: 'Special treats', budget: 'Spend less',
+  family: 'All ages', spiritual: 'Sacred sites', 'food-focused': 'Local flavours', creator: 'Landmarks & art',
+}
+
 /** Explainer copy — grounded in what the style really tunes later: halt cadence
  *  (cadenceForCrew), daily detour budget (STYLE_DELTA, relaxed +15 / packed −15
  *  around the 45-min base) and the suggestion category priors in
@@ -126,7 +140,7 @@ const STYLE_COPY: Record<TravelStyle, string> = {
   adventure: 'Suggestions favour treks, trails and outdoor stops.',
   luxury: 'Uses the standard driving pace. Choose accommodation separately above.',
   budget: 'Uses the standard driving pace. Choose accommodation separately above.',
-  family: 'Groups of five or more get more frequent driving breaks with any style.',
+  family: 'Plan for the whole family. Groups of five or more get more frequent driving breaks.',
   spiritual: 'Suggestions favour temples and sacred sites.',
   'food-focused': 'Suggestions favour local food stops.',
   creator: 'Suggestions favour landmarks and museums.',
@@ -420,6 +434,7 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
   // date range cannot split-brain two surfaces into different answers.
   // 0 means "Pick your dates" on every one of them.
   const dayCount = bill.days
+  const roomCount = starterRoomCount(f.travellers)
   const billPriced = bill.days > 0 && bill.perHead != null && bill.perHead > 0
   // #378: pinned plans were indexed against the day count at add time and
   // never re-checked — a shortened trip left rows pointing at days that no
@@ -1517,10 +1532,10 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                 <div className="crew-row" role="group" aria-label="Date choice">
                   <button type="button" className={`crew-btn${!f.datesLater ? ' on' : ''}`}
                     aria-pressed={!f.datesLater}
-                    onClick={() => { haptic(HAPTIC.select); patchFields({ datesLater: false }) }}>Pick dates</button>
+                    onClick={() => { haptic(HAPTIC.select); patchFields({ datesLater: false }) }}>{guided && <Calendar size={17} aria-hidden />}Pick dates</button>
                   <button type="button" className={`crew-btn${f.datesLater ? ' on' : ''}`}
                     aria-pressed={f.datesLater}
-                    onClick={() => { haptic(HAPTIC.select); patchFields({ datesLater: true, startDate: '', endDate: '' }) }}>Decide later</button>
+                    onClick={() => { haptic(HAPTIC.select); patchFields({ datesLater: true, startDate: '', endDate: '' }) }}>{guided && <CalendarClock size={17} aria-hidden />}Decide later</button>
                 </div>
               </div>
               {!f.datesLater && guided && <div className="gcf-presets" role="group" aria-label="Round trip presets">
@@ -1586,8 +1601,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                 <span className="ct-lbl">Transport</span>
                 <div className="ct-modes" role="group" aria-label="Transport mode">
                   {MODE_TILES.map(t => {
-                    // The local-train switch belongs to the train pill, so the
-                    // pill and its switch stay siblings inside one tile.
+                    // The long form keeps its local fare switch inside the tile.
                     const pill = (
                       <button key={t.mode} type="button" data-choice={t.mode} className={`ct-mode${f.transportMode === t.mode ? ' on' : ''}`}
                         aria-pressed={f.transportMode === t.mode}
@@ -1596,12 +1610,17 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                           haptic(HAPTIC.select)
                           patchFields(t.mode !== 'train' && f.localTrain ? { transportMode: t.mode, localTrain: false } : { transportMode: t.mode })
                         }}>
-                        <t.icon size={13} aria-hidden />
-                        <span>{modeLabel(t.mode)}</span>
-                        <small>{t.hint}</small>
+                        {guided ? <>
+                          {step === 'how' && <TripChoiceArt mode={t.mode} />}
+                          <span>{MODE_NAME[t.mode] ?? modeLabel(t.mode)}</span>
+                        </> : <>
+                          <t.icon size={13} aria-hidden />
+                          <span>{modeLabel(t.mode)}</span>
+                          <small>{t.hint}</small>
+                        </>}
                       </button>
                     )
-                    if (t.mode !== 'train') return pill
+                    if (guided || t.mode !== 'train') return pill
                     return (
                       <span key="train" className="mode-tile">
                         {pill}
@@ -1618,6 +1637,21 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                     )
                   })}
                 </div>
+                {guided && <>
+                  <div className="ct-choice-note" role="status">
+                    {modeIcon(f.transportMode, 17)}
+                    <span>{MODE_TILE_META[f.transportMode].hint}</span>
+                    {bill.transportCost != null && <b>~₹{bill.transportCost.toLocaleString('en-IN')}</b>}
+                  </div>
+                  {f.transportMode === 'train' && (
+                    <label className="ts-switch ct-local-fares">
+                      <span>Local or suburban fares</span>
+                      <input type="checkbox" role="switch" checked={f.localTrain}
+                        onChange={e => { haptic(HAPTIC.toggle); patchFields({ localTrain: e.target.checked }) }} />
+                      <span className="ts-switch-track" aria-hidden />
+                    </label>
+                  )}
+                </>}
               </div>
               {/* Mixed is the one mode that asks (2026-10-19). The question sits
                   directly under the mode row it qualifies. */}
@@ -1627,10 +1661,10 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                   <div className="transport-answer-pair" role="group" aria-labelledby="ct-mixed-driving-label" aria-describedby={errs.drivesPart ? 'gcf-driving-error' : undefined} data-sel={f.drivesPart === true ? '0' : f.drivesPart === false ? '1' : 'none'}>
                     <button type="button" className={`crew-btn${f.drivesPart === true ? ' on' : ''}`}
                       aria-pressed={f.drivesPart === true}
-                      onClick={() => { haptic(HAPTIC.select); patchFields({ drivesPart: true }) }}>Yes, I drive</button>
+                      onClick={() => { haptic(HAPTIC.select); patchFields({ drivesPart: true }) }}>{guided && <Gauge size={17} aria-hidden />}Yes, I drive</button>
                     <button type="button" className={`crew-btn${f.drivesPart === false ? ' on' : ''}`}
                       aria-pressed={f.drivesPart === false}
-                      onClick={() => { haptic(HAPTIC.select); patchFields({ drivesPart: false }) }}>No, passenger only</button>
+                      onClick={() => { haptic(HAPTIC.select); patchFields({ drivesPart: false }) }}>{guided && <Armchair size={17} aria-hidden />}No, passenger only</button>
                   </div>
                   {f.drivesPart === undefined && (
                     <p className="adv-hint" id="gcf-driving-error" role="status">{errs.drivesPart || 'Answer this to create the trip.'}</p>
@@ -1900,26 +1934,47 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                         {[1, 2, 3].map(n => (
                           <button key={n} type="button" className={`crew-btn${(f.driverCount ?? 1) === n ? ' on' : ''}`}
                             aria-pressed={(f.driverCount ?? 1) === n}
-                            onClick={() => { haptic(HAPTIC.select); patchFields({ driverCount: n === 1 ? undefined : n }) }}>{n} {n === 1 ? 'driver' : 'drivers'}</button>
+                            onClick={() => { haptic(HAPTIC.select); patchFields({ driverCount: n === 1 ? undefined : n }) }}>
+                            {guided && step === 'who' && <TripChoiceArt drivers={n} />}
+                            {n} {n === 1 ? 'driver' : 'drivers'}
+                          </button>
                         ))}
                       </div>
                     </Field>
-                    {guided && <label className="ts-switch gcf-vulnerable"><span>Travelling with children or older travellers</span><input type="checkbox" role="switch" checked={!!f.hasVulnerable} onChange={e => patchFields({ hasVulnerable: e.target.checked || undefined })} /><span className="ts-switch-track" aria-hidden /></label>}
-                    <Field label={guided ? 'After dinner' : 'Pace of the party'}>
-                      <div className="crew-row" role="group" aria-label="Party pace">
-                        {!guided && <button type="button" className={`crew-btn${!f.hasVulnerable ? ' on' : ''}`} aria-pressed={!f.hasVulnerable}
-                          onClick={() => { haptic(HAPTIC.select); patchFields({ hasVulnerable: undefined }) }}>Adults only</button>}
-                        {!guided && <button type="button" className={`crew-btn${f.hasVulnerable ? ' on' : ''}`} aria-pressed={f.hasVulnerable}
-                          title="Children or older travellers. Shorter days and earlier dinner."
-                          onClick={() => { haptic(HAPTIC.select); patchFields({ hasVulnerable: true }) }}>Children or older travellers</button>}
-                        {/* #122 dhaba case — opt-in post-dinner driving */}
-                        <button type="button" className={`crew-btn${f.driveAfterDinnerMin ? ' on' : ''}`} aria-pressed={!!f.driveAfterDinnerMin}
-                          title="Allow up to two hours of driving after dinner"
-                          onClick={() => { haptic(HAPTIC.select); patchFields({ driveAfterDinnerMin: f.driveAfterDinnerMin ? undefined : 120 }) }}>
-                          Drive after dinner
-                        </button>
+                    {guided ? (
+                      <div className="gcf-drive-options">
+                        <label className="ts-switch">
+                          <Users size={18} aria-hidden />
+                          <span>Travelling with children or older travellers<small>Shorter days and earlier dinner</small></span>
+                          <input type="checkbox" role="switch" checked={!!f.hasVulnerable}
+                            onChange={e => patchFields({ hasVulnerable: e.target.checked || undefined })} />
+                          <span className="ts-switch-track" aria-hidden />
+                        </label>
+                        <label className="ts-switch">
+                          <MoonStar size={18} aria-hidden />
+                          <span>Drive after dinner<small>Allow up to two hours</small></span>
+                          <input type="checkbox" role="switch" checked={!!f.driveAfterDinnerMin}
+                            onChange={e => { haptic(HAPTIC.select); patchFields({ driveAfterDinnerMin: e.target.checked ? 120 : undefined }) }} />
+                          <span className="ts-switch-track" aria-hidden />
+                        </label>
                       </div>
-                    </Field>
+                    ) : (
+                      <Field label="Pace of the party">
+                        <div className="crew-row" role="group" aria-label="Party pace">
+                          <button type="button" className={`crew-btn${!f.hasVulnerable ? ' on' : ''}`} aria-pressed={!f.hasVulnerable}
+                            onClick={() => { haptic(HAPTIC.select); patchFields({ hasVulnerable: undefined }) }}>Adults only</button>
+                          <button type="button" className={`crew-btn${f.hasVulnerable ? ' on' : ''}`} aria-pressed={f.hasVulnerable}
+                            title="Children or older travellers. Shorter days and earlier dinner."
+                            onClick={() => { haptic(HAPTIC.select); patchFields({ hasVulnerable: true }) }}>Children or older travellers</button>
+                          {/* #122 dhaba case — opt-in post-dinner driving */}
+                          <button type="button" className={`crew-btn${f.driveAfterDinnerMin ? ' on' : ''}`} aria-pressed={!!f.driveAfterDinnerMin}
+                            title="Allow up to two hours of driving after dinner"
+                            onClick={() => { haptic(HAPTIC.select); patchFields({ driveAfterDinnerMin: f.driveAfterDinnerMin ? undefined : 120 }) }}>
+                            Drive after dinner
+                          </button>
+                        </div>
+                      </Field>
+                    )}
                   </div>
                 )}
                 </div>
@@ -1991,24 +2046,45 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
 
             <div className="ct-rrow">
               <span className="ct-lbl">Accommodation</span>
+              {guided && <span className="ct-rate-unit">Estimated rate per room per night</span>}
               <span className="ct-tier" role="group" aria-label="Accommodation tier">
-                {(['budget', 'comfort', 'luxury'] as const).map(st => (
+                {STAY_STYLES.map(st => (
                   <button key={st} type="button" data-choice={st} className={f.stayStyle === st ? 'on' : ''}
                     aria-pressed={f.stayStyle === st}
-                    onClick={() => { haptic(HAPTIC.select); patchFields({ stayStyle: st }) }}>{cap(st)}</button>
+                    onClick={() => { haptic(HAPTIC.select); patchFields({ stayStyle: st }) }}>
+                    {guided && step === 'budget' && <TripChoiceArt stay={st} />}
+                    <span>{cap(st)}</span>
+                    {guided && <small>₹{STAY_RATE_PER_NIGHT[st].toLocaleString('en-IN')}</small>}
+                  </button>
                 ))}
               </span>
-              <span className="ct-party-sub">Sets the accommodation estimate. Your route stays the same.</span>
+              {guided ? (
+                <span className="ct-choice-note" role="status">
+                  <MoonStar size={17} aria-hidden />
+                  {bill.nights > 0 ? <>
+                    <span>{bill.nights} {bill.nights === 1 ? 'night' : 'nights'} · {roomCount} {roomCount === 1 ? 'room' : 'rooms'}</span>
+                    <b>~₹{bill.stayCost.toLocaleString('en-IN')}</b>
+                  </> : bill.days === 1 ? 'Day trip without an overnight stay' : 'Pick dates to estimate your stay'}
+                </span>
+              ) : <span className="ct-party-sub">Sets the accommodation estimate. Your route stays the same.</span>}
             </div>
 
             <details className={guided ? 'gcf-budget-details' : undefined} open>
-              <summary hidden={!guided}>Travel style</summary>
-              <span className="ct-lbl">{guided ? 'Choose one' : 'Travel style. Choose one'}</span>
-              <div className="ct-styles" role="group" aria-label="Travel style" style={{ marginTop: 6 }}>
+              <summary hidden={!guided}>
+                Travel style
+                <span className="ct-picked-style">{cap(f.travelStyle)}</span>
+                <ChevronDown size={17} aria-hidden />
+              </summary>
+              <span className="ct-lbl">{guided ? 'Choose one. Room rates stay the same.' : 'Travel style. Choose one'}</span>
+              <div className="ct-styles" role="group" aria-label="Travel style">
                 {TRAVEL_STYLES.map(st => (
                   <button key={st} type="button" data-choice={st} className={`ct-style${f.travelStyle === st ? ' on' : ''}`}
                     aria-pressed={f.travelStyle === st}
-                    onClick={() => { haptic(HAPTIC.select); patchFields({ travelStyle: st }) }}>{cap(st)}</button>
+                    onClick={() => { haptic(HAPTIC.select); patchFields({ travelStyle: st }) }}>
+                    {guided && step === 'budget' && <TripChoiceArt style={st} />}
+                    <span>{cap(st)}</span>
+                    {guided && <small>{STYLE_HINT[st]}</small>}
+                  </button>
                 ))}
               </div>
               <p className="hint-text style-copy" role="status"><b>{cap(f.travelStyle)}.</b> {STYLE_COPY[f.travelStyle]}</p>

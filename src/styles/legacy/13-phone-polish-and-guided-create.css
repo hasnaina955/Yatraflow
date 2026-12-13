@@ -1257,7 +1257,14 @@ html.native-shell .app-shell:not(:has(> .topnav)) > main {
 .gcf .crew-row { display: flex; gap: 6px; padding: 4px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg-soft); }
 .gcf .crew-row .crew-btn { flex: 1; width: auto; min-height: 44px; font-size: 14px; border: 0; border-radius: 999px; background: transparent; }
 .gcf .crew-row .crew-btn.on { background: var(--teal-deep); color: var(--card); }
-.gcf-vulnerable { display: flex; justify-content: space-between; gap: 16px; margin: 20px 0; font-size: 14px; font-weight: 600; }
+.gcf-drive-options { margin-top: 14px; }
+.gcf-drive-options .ts-switch {
+  display: grid; grid-template-columns: auto 1fr auto; gap: 10px;
+  min-height: 52px; padding: 8px 0; color: var(--text); font-size: 14px;
+}
+.gcf-drive-options .ts-switch + .ts-switch { border-top: 1px solid var(--border); }
+.gcf-drive-options svg { color: var(--ink-teal); }
+.gcf-drive-options small { display: block; color: var(--text-2); font-weight: 500; font-size: 13px; }
 .gcf .ct-bud-card { padding: 16px; margin-top: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
 .gcf .ct-bud-card > .ct-rrow { display: flex; flex-wrap: wrap; gap: 12px; }
 .gcf .ct-bud {
@@ -1273,7 +1280,7 @@ html.native-shell .app-shell:not(:has(> .topnav)) > main {
 .gcf .ct-budget .why { display: none; }
 .gcf .ct-refine { padding: 0; border: 0; background: transparent; }
 .gcf .ct-refine > .ct-lbl { display: none; }
-.gcf .ct-refine > .ct-rrow { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+.gcf .ct-refine > .ct-rrow { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
 .gcf .ct-tier { display: flex; padding: 4px; border: 1px solid var(--line); background: var(--bg-soft); border-radius: 999px; }
 .gcf .ct-tier button { flex: 1; min-height: 44px; font-size: 15px; border-radius: 999px; }
 .gcf .ct-tier button.on { background: var(--teal-deep); color: var(--card); }
@@ -1544,7 +1551,6 @@ html.native-shell .app-shell:not(:has(> .topnav)) > main {
   width: 4px; height: 4px; border-radius: 50%; background: currentColor;
 }
 .gcf .gcf-day-grid button:focus-visible { outline-offset: -2px; }
-.gcf .ct-modes .ct-mode:last-child:nth-child(odd) { grid-column: 1 / -1; min-height: 64px; }
 
 @media (max-width: 699px), (max-height: 499px) {
   .gcf.trip-starter .tpl-warm:has(.tpl-toggle) { margin: 14px 0 10px; }
@@ -1678,4 +1684,133 @@ html.native-shell .app-shell:not(:has(> .topnav)) > main {
   .gcf-stop-ideas button:nth-child(3) { animation-delay: calc(2 * var(--stagger-step)); }
   .gcf-stop-ideas button .yf-art-img { transition: scale var(--motion-slow) var(--ease-paper); }
   .gcf-stop-ideas button:is(:hover, :focus-visible, :active) .yf-art-img { scale: 1.1; }
+}
+
+/* Guided choices share a check mark, a paper surface and a coloured print.
+   Retain the compact text controls in the single-page form. */
+.gcf .ct-q-body .ct-modes,
+.gcf .ct-refine .ct-tier,
+.gcf .crew-custom .crew-row:has(.ct-choice-art) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  overflow: visible;
+}
+.gcf .ct-refine .ct-styles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.gcf .ct-panel button:has(> .ct-choice-art) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: auto;
+  min-width: 0;
+  padding: 10px 4px 12px;
+  color: var(--text);
+  font: 700 14px/1.35 var(--font-body);
+  text-align: center;
+  white-space: normal;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--choice-tint) 8%, var(--card)), var(--card) 90%);
+  border-color: color-mix(in srgb, var(--text) 13%, var(--card));
+  box-shadow: 0 2px 3px rgb(20 39 45 / .04);
+}
+.gcf .ct-panel button > .ct-choice-art {
+  display: block; flex: none;
+  width: min(84px, 88%); height: auto;
+  color: color-mix(in srgb, var(--choice-tint) 23%, var(--card));
+}
+.gcf .ct-panel .ct-style > .ct-choice-art { width: 90px; }
+.gcf .ct-panel .crew-btn > .ct-choice-art { width: 60px; }
+.gcf .ct-panel button:has(.ct-choice-art) small {
+  display: block; font-size: 12px; font-weight: 500; color: var(--text-2);
+  line-height: 1.35; font-variant-numeric: tabular-nums;
+}
+.gcf .ct-panel .ct-tier button small { font-size: 14px; color: var(--ink-teal); font-weight: 700; }
+.gcf .ct-panel .ct-style > span { font: 700 15px/1.35 var(--font-display); letter-spacing: -.025em; }
+.gcf .ct-panel button[aria-pressed="true"]:has(> .ct-choice-art) {
+  color: var(--ink-teal); border-color: var(--color-primary);
+  background: linear-gradient(var(--teal-soft), color-mix(in srgb, var(--color-primary) 5%, var(--card)));
+  box-shadow: inset 0 0 0 1px var(--color-primary), var(--elev-1);
+}
+.gcf .ct-panel button:has(> .ct-choice-art)::before {
+  content: ''; position: absolute; right: 6px; top: 6px;
+  width: 20px; height: 20px; border-radius: 50%;
+  background: var(--color-primary); opacity: 0; scale: .6;
+}
+.gcf .ct-panel button:has(> .ct-choice-art)[aria-pressed="true"]::before { opacity: 1; scale: 1; }
+.gcf .ct-panel button:has(> .ct-choice-art)::after {
+  right: 13px; top: 10px; color: var(--color-primary-foreground);
+}
+.gcf .ct-panel button:has(> .ct-choice-art):focus-visible {
+  outline: 3px solid var(--ink-teal); outline-offset: 3px;
+}
+.ct-choice-shine { opacity: 0; transform-origin: center; }
+[aria-pressed="true"] .ct-choice-shine { opacity: 1; }
+.ct-choice-drawing { transform-origin: 48px 52px; }
+.ct-choice-note {
+  display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  color: var(--text-2); font: 600 13px/1.45 var(--font-body); min-height: 32px;
+}
+.ct-choice-note > svg { color: var(--ink-teal); flex: none; }
+.ct-choice-note > b { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--ink-teal); }
+.ct-modes + .ct-choice-note { margin-top: 10px; }
+.gcf .ct-local-fares { display: flex; width: 100%; min-height: 46px; justify-content: space-between; font-size: 14px; }
+.gcf .ct-refine > .ct-rrow > .ct-lbl,
+.gcf .gcf-budget-details > summary {
+  color: var(--text); font: 700 18px/1.35 var(--font-display); letter-spacing: -.03em;
+}
+.gcf .gcf-budget-details { border-top: 1px solid var(--line); padding-top: 8px; }
+.gcf .gcf-budget-details > summary {
+  display: flex; align-items: center; gap: 8px; padding: 8px 0;
+  list-style: none;
+}
+.gcf-budget-details > summary::-webkit-details-marker { display: none; }
+.gcf-budget-details[open] > summary svg { transform: rotate(180deg); }
+.ct-picked-style { margin-left: auto; font: 700 13px/1.3 var(--font-body); color: var(--ink-teal); letter-spacing: 0; }
+.ct-rate-unit, .gcf .gcf-budget-details > .ct-lbl { font: 500 13px/1.4 var(--font-body); color: var(--text-2); }
+.gcf .ct-panel .style-copy { margin-top: 12px; font-size: 14px; }
+.gcf .ct-panel .crew-btn:has(> svg:not(.ct-choice-art)) {
+  display: flex; align-items: center; justify-content: flex-start; gap: 8px;
+  padding: 10px 26px 10px 12px; min-height: 50px; height: auto;
+}
+.gcf .crew-btn > svg:not(.ct-choice-art) { color: var(--ink-teal); flex: none; }
+.gcf .ct-panel .crew-btn:has(> svg:not(.ct-choice-art))::after { top: calc(50% - 6px); }
+@media (min-width: 480px) {
+  .gcf .ct-refine .ct-style:has(> .ct-choice-art) {
+    display: grid; grid-template-columns: 64px 1fr; grid-template-rows: 1fr 1fr;
+    text-align: start; gap: 3px 7px; padding: 14px 20px 14px 8px;
+  }
+  .gcf .ct-refine .ct-style .ct-choice-art { grid-row: span 2; width: 64px; }
+  .gcf .ct-refine .ct-style > span { align-self: end; }
+  .gcf .ct-refine .ct-style > small { align-self: start; }
+}
+@media (max-width: 374px) {
+  .gcf .ct-q-body .ct-modes, .gcf .ct-refine .ct-tier, .gcf .crew-custom .crew-row:has(.ct-choice-art) { gap: 6px; }
+  .gcf .ct-panel button:has(> .ct-choice-art) { font-size: 13px; padding: 11px 2px 9px; }
+  .gcf .ct-panel .ct-tier button small { font-size: 13px; }
+  .gcf .ct-panel .ct-style > span { font-size: 14px; }
+  .gcf .ct-panel .crew-btn:has(> svg:not(.ct-choice-art)) { font-size: 13px; padding-inline: 7px 22px; gap: 5px; }
+}
+@media (hover: hover) {
+  .gcf .ct-panel button:has(.ct-choice-art):hover { border-color: var(--ink-teal); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gcf .ct-panel button:has(.ct-choice-art)::before { transition: opacity var(--motion-fast), scale var(--motion-med) var(--ease-paper); }
+  .ct-choice-drawing { transition: translate var(--motion-med) var(--ease-paper); }
+  @media (hover: hover) {
+    button:hover .ct-choice-drawing { translate: 0 -3px; }
+  }
+  .ct-panel [aria-pressed="true"] .ct-choice-drawing { animation: ct-print-select var(--motion-slow) var(--ease-paper); }
+  .ct-panel [aria-pressed="true"] .ct-choice-shine { animation: ct-print-shine var(--motion-slow) var(--ease-paper) backwards; }
+  .ct-panel [aria-pressed="true"]:is([data-choice="train"], [data-choice="bus"], [data-choice="car"], [data-choice="taxi"], [data-choice="rental"], [data-choice*="motorcycle"]) .ct-choice-drawing { animation-name: ct-drive; }
+  .ct-panel [aria-pressed="true"][data-choice="flight"] .ct-choice-drawing { animation-name: ct-takeoff; }
+  @keyframes ct-print-select { from { transform: scale(.87) rotate(-6deg); } 65% { transform: rotate(3deg); } }
+  @keyframes ct-print-shine { from { opacity: 0; scale: .6; } 70% { scale: 1.08; } }
+  @keyframes ct-drive { from { transform: translateX(-10px); } 70% { transform: translateX(2px) rotate(-2deg); } }
+  @keyframes ct-takeoff { from { transform: translate(-12px, 9px) rotate(10deg); } }
 }

@@ -30,7 +30,7 @@
     "src/pages/CreateTrip.tsx": {
       "EmptyState": 0,
       "loadingBlock": 0,
-      "inlineStyle": 10,
+      "inlineStyle": 9,
       "rawH1": 0
     },
     "src/pages/CreatorHubPage.tsx": {

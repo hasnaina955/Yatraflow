@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  estimateTripStarter, buildOutlineSeedStops, ROAD_FACTOR,
+  estimateTripStarter, starterRoomCount, buildOutlineSeedStops, ROAD_FACTOR,
 } from '../src/lib/tripStarter'
 import { haversineKm } from '../src/lib/geo'
 import type { LatLngPoint } from '../src/data/types'
@@ -99,6 +99,12 @@ describe('estimateTripStarter — transport by mode', () => {
 })
 
 describe('estimateTripStarter — stay, food, per head', () => {
+  it.each([[1, 1], [2, 1], [3, 2], [5, 3]])('shows and bills the same rooms for %i travellers', (travellers, rooms) => {
+    const bill = estimateTripStarter({ ...base, travellers })
+    expect(starterRoomCount(travellers)).toBe(rooms)
+    expect(bill.stayCost).toBe(bill.nights * rooms * 3200)
+  })
+
   it('bills stay via rooms and the budget tier, meals per head per day', () => {
     const b = estimateTripStarter({ ...base, travellers: 4, stayStyle: 'comfort' })
     expect(b.stayCost).toBe(6 * 2 * 3200) // comfort ₹3200, 4 crew → 2 rooms

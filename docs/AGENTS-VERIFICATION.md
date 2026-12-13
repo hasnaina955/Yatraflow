@@ -73,6 +73,10 @@ It does not prove hosted two-connection concurrency.
 
 UI work on signed-in pages must be proven on the signed-in dev server, with `verify-yatraflow` (`signin`, `drive --signin`). `dev/` fixtures are a supplementary check, not acceptance proof.
 
+**The Profile fixture reads the real Profile page without a session.** Its native mock must export each function of the real module. When it did not, the fixture stopped at a module error and no Profile check could run. `tests/profile-fixture-native-mock.test.ts` pins that.
+
+**The device clock in a headless browser follows the regional format of the machine.** The `locale` option of Playwright does not change it. On 2026-12-13 the dev machine read `en-IN` and a 12-hour clock for each Playwright `locale`. A browser started with `--lang=de-DE` read a 24-hour clock. Use that flag to check a time echo in both directions.
+
 **Run browser sampling after the test suite finishes.** Parallel test workers can cause test timeouts and missed animation frames. You must keep these checks separate on a busy machine.
 
 The global reduced-motion rule sets transition durations to `.01ms`.

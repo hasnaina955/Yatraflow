@@ -57,6 +57,17 @@ function GoogleMark() {
   )
 }
 
+/** The consent line, with the declaration of 18 or older (#1237). It stands
+ *  under each way in: the Google button, and the button of the email form. */
+function ConsentLine() {
+  return (
+    <p className="hint-text auth-consent">
+      By continuing, you agree to YatraFlow’s <a className="text-link" {...appLink('/terms')}>Terms</a> and{' '}
+      <a className="text-link" {...appLink('/privacy')}>Privacy Policy</a> and confirm you’re 18 or older.
+    </p>
+  )
+}
+
 export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
   const db = useDb()
   const me = currentUser(db)
@@ -99,9 +110,6 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
 
   const [saving, setSaving] = useState(false)
   const [googleSaving, setGoogleSaving] = useState(false)
-  const [adultConfirmed, setAdultConfirmed] = useState(false)
-  const [adultErr, setAdultErr] = useState<string | null>(null)
-  const adultRef = useRef<HTMLInputElement>(null)
   // A calculator visitor arrives here from /new with their estimate stashed
   // (src/lib/calcPrefill.ts). The sentence names only what the row carries,
   // and it is read once on mount. The row is NOT cleared: the create form
@@ -156,12 +164,8 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
     setError(null)
     setNotice(null)
     setOutgoingMessage(null)
-    setAdultErr(null)
-    if (!adultConfirmed) {
-      setAdultErr('Confirm that you are 18 or older to continue.')
-      adultRef.current?.focus()
-      return
-    }
+    // #1237 — no tick comes before Google. The consent line under the button
+    // carries the declaration of 18 or older.
     setGoogleSaving(true)
     const failSafe = setTimeout(() => setGoogleSaving(false), 10000)
     const r = await loginWithGoogle(nextRoute())
@@ -272,7 +276,7 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
     if (mode === 'login' && key === 'signup') setSignupVisit(visit => visit + 1)
     setMode(key === 'signup' ? 'signup' : 'login')
     if (error || notice) setOutgoingMessage({ error, notice })
-    setError(null); setNotice(null); setNameErr(null); setEmailErr(null); setPasswordErr(null); setDobErr(null); setAdultErr(null)
+    setError(null); setNotice(null); setNameErr(null); setEmailErr(null); setPasswordErr(null); setDobErr(null)
   }
 
   return (
@@ -323,17 +327,6 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
               App Link. A custom-scheme callback can be claimed by any app. */}
           {!isNative && (
           <div className="auth-oauth">
-            <label className="auth-adult-check" data-invalid={adultErr ? 'true' : undefined}>
-              <input
-                ref={adultRef}
-                type="checkbox"
-                checked={adultConfirmed}
-                disabled={saving || googleSaving}
-                onChange={e => { setAdultConfirmed(e.target.checked); if (adultErr) setAdultErr(null) }}
-              />
-              <span>I confirm I am 18 or older.</span>
-            </label>
-            {adultErr && <div className="err-text auth-adult-error">{adultErr}</div>}
             <button
               type="button"
               className="btn btn-outline auth-google-btn"
@@ -343,6 +336,7 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
               {googleSaving ? <RefreshCw className="auth-spin" size={15} aria-hidden="true" /> : <GoogleMark />}
               <span>{googleSaving ? 'Opening Google…' : 'Continue with Google'}</span>
             </button>
+            <ConsentLine />
             <div className="auth-divider" aria-hidden="true"><span>Or use email</span></div>
           </div>
           )}
@@ -386,10 +380,7 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
                 <span aria-hidden={mode !== 'signup'} className="auth-signup-copy">{saving ? 'Creating account…' : 'Create account'}</span>
               </span>
             </button>
-            <p className="hint-text">
-                By continuing, you agree to our{' '}
-                <a className="text-link" {...appLink('/privacy')}>Privacy Policy</a>.
-            </p>
+            <ConsentLine />
             <div className="auth-reset-clip" inert={mode !== 'login'} aria-hidden={mode !== 'login'}>
               <p className="hint-text auth-reset-help">
                 Forgot your password? Resets aren’t self-serve yet.{' '}

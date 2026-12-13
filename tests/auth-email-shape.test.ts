@@ -75,7 +75,7 @@ describe('the Auth form refuses a reserved example address before any request (#
 
   it('clears the field error when the visitor types or changes tab', () => {
     expect(auth).toContain('onChange={e => { setEmail(e.target.value); if (emailErr) setEmailErr(null) }}')
-    expect(auth).toContain('setNameErr(null); setEmailErr(null); setPasswordErr(null); setDobErr(null); setAdultErr(null)')
+    expect(auth).toContain('setNameErr(null); setEmailErr(null); setPasswordErr(null); setDobErr(null)')
     expect(auth).toMatch(/setEmailErr\(null\)\n\s*setPasswordErr\(null\)\n\s*setDobErr\(null\)\n\s*setSaving\(true\)/)
   })
 

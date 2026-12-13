@@ -90,8 +90,8 @@ describe('the ways to the page', () => {
     expect(app).toContain("{...appLink('/privacy')}>Privacy Policy</a>")
   })
 
-  it('links from the sign-up form, under its consent line', () => {
-    expect(auth).toContain('By continuing, you agree to our')
+  it('links from the consent line of the auth form', () => {
+    expect(auth).toContain('By continuing, you agree to YatraFlow’s')
     expect(auth).toContain("{...appLink('/privacy')}>Privacy Policy</a>")
   })
 

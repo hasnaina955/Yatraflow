@@ -11,7 +11,7 @@ import {
   useDb, useIsAdmin, currentUser, updateProfile, PROFILE_NOT_SAVED, tripsForUser, logout, notificationsFor, markAllNotificationsRead,
 } from '../store/store'
 import { Avatar, Chip, Field, toast, undoToast } from '../components/ui'
-import { PasswordInput } from '../components/PasswordInput'
+import { SecretInput } from '../components/SecretInput'
 import { useTimeFormat, setTimeFormat, formatHM, type TimeFormat } from '../lib/timefmt'
 import { isNative } from '../lib/native'
 import { apkUpdateCheck } from '../lib/apkUpdateRuntime'
@@ -800,7 +800,7 @@ function AiProviderCard() {
       </Field>
       <Field label="API key" hint="Stored locally on this device; leave blank to keep the saved one.">
         {/* #1233 — the eye button shows the key, so a person can check a paste. */}
-        <PasswordInput
+        <SecretInput
           secretLabel="API key" autoComplete="off" spellCheck={false}
           placeholder={saved ? '•••••••• (saved)' : 'sk-…'}
           value={cfg.apiKey} disabled={testing} onChange={e => set({ apiKey: e.target.value })}
@@ -899,7 +899,7 @@ function JevCard() {
         />
       </Field>
       <Field label="TypeSafe API key" hint="Stored locally on this device only.">
-        <PasswordInput
+        <SecretInput
           secretLabel="API key" autoComplete="off" spellCheck={false}
           placeholder={saved ? '•••••••• (saved)' : 'ts-…'}
           value={cfg.apiKey} disabled={testing} onChange={e => setCfg(c => ({ ...c, apiKey: e.target.value }))}

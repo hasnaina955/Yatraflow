@@ -18,7 +18,7 @@ import { passwordMeter } from '../lib/passwordMeter'
 import { MISSING_BACKEND_MESSAGE } from '../lib/authErrors'
 import { calcPrefillForAuth, calcPrefillBannerText, calcPrefillEmailRedirect, buildCalcPrefillPath } from '../lib/calcPrefill'
 import { Field } from '../components/ui'
-import { PasswordInput } from '../components/PasswordInput'
+import { SecretInput } from '../components/SecretInput'
 import { DobPicker } from '../components/DobPicker'
 import { AuthCoverArt } from '../components/AuthCover'
 
@@ -368,7 +368,7 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
               <Field label="Password" lead={<Lock size={15} aria-hidden="true" />} hint={meter.text} hideHintFromAssistiveTech={mode === 'login'} error={passwordErr ?? undefined}>
                 {/* #1233 — the eye button shows and hides the password. A change of
                     tab, and each submit, hide it again. */}
-                <PasswordInput name="password" data-short={mode === 'signup' && meter.short ? 'true' : undefined} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} minLength={mode === 'signup' ? 8 : undefined} value={password} onChange={e => { setPassword(e.target.value); if (passwordErr) setPasswordErr(null) }} placeholder="••••••••" ref={passwordRef} hideKey={`${mode}|${signupVisit}|${submitCount}`} />
+                <SecretInput name="password" data-short={mode === 'signup' && meter.short ? 'true' : undefined} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} minLength={mode === 'signup' ? 8 : undefined} value={password} onChange={e => { setPassword(e.target.value); if (passwordErr) setPasswordErr(null) }} placeholder="••••••••" ref={passwordRef} hideKey={`${mode}|${signupVisit}|${submitCount}`} />
               </Field>
             </div>
             <div className="sr-only" role="status" aria-live="polite">{notice}</div>

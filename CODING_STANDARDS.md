@@ -1231,9 +1231,11 @@ Row policies cannot protect authors or ballots inside JSON arrays. Check stored 
 
 6bv. **Do not pin a pending fragment path in a test.** A release deletes the files in `changelog.d/pending/`, so the test fails on the release branch. Read `CHANGELOG.md`, or accept the note in either place. Example: `tests/admin-campaign-attribution.test.ts`.
 
-6ca. **State that follows a prop change is derived, not copied in an effect (learned 2026-12-13, #1233).** `react-hooks/set-state-in-effect` is in the lint ratchet. Keep the key at which the person acted, then compare it with the current key. `secretIsOpen` in `src/components/PasswordInput.tsx` is the pattern.
+6ca. **State that follows a prop change is derived, not copied in an effect (learned 2026-12-13, #1233).** `react-hooks/set-state-in-effect` is in the lint ratchet. Keep the key at which the person acted, then compare it with the current key. `secretIsOpen` in `src/components/SecretInput.tsx` is the pattern.
 
 6cb. **A new padding, gap or margin value must sit on the spacing ladder (learned 2026-12-13, #1233).** `tests/design-system.test.ts` fails a new off-ladder `px` value in those properties. The steps are 2, 4, 6, 8, 10, 12, 14, 16, 18 and 20. Then come 22, 24, 28, 32, 40, 48, 56, 64 and 80. Use the `--space-*` token of that step. A width or a height can be 44px.
+
+6cc. **The secret scan of Codacy reads a JSX tag as a hard-coded credential (learned 2026-12-13, #1233).** This happens when the tag name ends in `Password` and the first attribute is `name="password"`. The scan reads the word, the next word and `=` as one assignment. Name a field for a secret `SecretInput`. Read the annotations of the scan on each PR. `docs/AGENTS-VERIFICATION.md` §3.1 says how.
 
 ## 2. Conventions (`AGENTS.md` §4)
 

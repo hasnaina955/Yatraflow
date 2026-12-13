@@ -7,18 +7,18 @@ import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import {
-  PasswordInput, SECRET_CLOSED, secretIsOpen, toggleSecret, type PasswordInputProps,
-} from '../src/components/PasswordInput'
+  SecretInput, SECRET_CLOSED, secretIsOpen, toggleSecret, type SecretInputProps,
+} from '../src/components/SecretInput'
 import { Field } from '../src/components/ui'
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
-const component = read('../src/components/PasswordInput.tsx')
+const component = read('../src/components/SecretInput.tsx')
 const auth = read('../src/pages/Auth.tsx')
 const profile = read('../src/pages/Profile.tsx')
 const inputCss = read('../src/styles/components/input.css')
 
-function render(props: PasswordInputProps = {}) {
-  return renderToString(createElement(PasswordInput, props))
+function render(props: SecretInputProps = {}) {
+  return renderToString(createElement(SecretInput, props))
 }
 
 function inputTag(html: string) {
@@ -77,7 +77,7 @@ describe('the button', () => {
 
 function inField(field: { hint?: string; error?: string }) {
   const html = renderToString(
-    createElement(Field, { label: 'Password', ...field, children: createElement(PasswordInput, { name: 'password' }) }),
+    createElement(Field, { label: 'Password', ...field, children: createElement(SecretInput, { name: 'password' }) }),
   )
   return { html, tag: inputTag(html) }
 }
@@ -107,8 +107,8 @@ describe('the toggle itself', () => {
   })
 
   it('keeps the focus and the caret in the field on a pointer press', () => {
-    expect(component).toContain('onPointerDown={e => e.preventDefault()}')
-    expect(component).toContain('onMouseDown={e => e.preventDefault()}')
+    expect(component).toContain('onPointerDown={e => { e.preventDefault() }}')
+    expect(component).toContain('onMouseDown={e => { e.preventDefault() }}')
     expect(component).toContain('input.setSelectionRange(range[0], range[1])')
   })
 
@@ -169,7 +169,7 @@ describe('the auth form', () => {
 
   it('uses the shared field for the password, on both tabs', () => {
     expect(at).toBeGreaterThan(-1)
-    expect(auth.match(/<PasswordInput /g)).toHaveLength(1)
+    expect(auth.match(/<SecretInput /g)).toHaveLength(1)
     expect(field).toContain('hint={meter.text}')
     expect(field).toContain("autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}")
     expect(field).toContain("data-short={mode === 'signup' && meter.short ? 'true' : undefined}")
@@ -195,8 +195,8 @@ describe('the auth form', () => {
 
 describe('the API key fields on Profile', () => {
   it('get the same button, with the name of their secret', () => {
-    expect(profile).toContain("import { PasswordInput } from '../components/PasswordInput'")
-    expect(profile.match(/<PasswordInput\n\s+secretLabel="API key"/g)).toHaveLength(2)
+    expect(profile).toContain("import { SecretInput } from '../components/SecretInput'")
+    expect(profile.match(/<SecretInput\n\s+secretLabel="API key"/g)).toHaveLength(2)
   })
 })
 

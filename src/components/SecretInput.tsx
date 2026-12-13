@@ -21,7 +21,7 @@ export function toggleSecret(state: SecretOpenState, hideKey: string | number | 
   return { open: !secretIsOpen(state, hideKey), at: hideKey }
 }
 
-export interface PasswordInputProps extends InputHTMLAttributes<HTMLInputElement> {
+export interface SecretInputProps extends InputHTMLAttributes<HTMLInputElement> {
   /** The word that the labels of the button use for the secret. */
   secretLabel?: 'password' | 'API key'
   /** The field closes when this value changes. A page changes it when a tab
@@ -30,7 +30,7 @@ export interface PasswordInputProps extends InputHTMLAttributes<HTMLInputElement
   ref?: Ref<HTMLInputElement>
 }
 
-export function PasswordInput({ secretLabel = 'password', hideKey, className, ref, ...rest }: PasswordInputProps) {
+export function SecretInput({ secretLabel = 'password', hideKey, className, ref, ...rest }: SecretInputProps) {
   const [open, setOpen] = useState<SecretOpenState>(SECRET_CLOSED)
   const shown = secretIsOpen(open, hideKey)
   const [announcement, setAnnouncement] = useState<string | null>(null)
@@ -71,8 +71,8 @@ export function PasswordInput({ secretLabel = 'password', hideKey, className, re
         aria-pressed={shown}
         aria-label={shown ? `Hide ${secretLabel}` : `Show ${secretLabel}`}
         disabled={rest.disabled}
-        onPointerDown={e => e.preventDefault()}
-        onMouseDown={e => e.preventDefault()}
+        onPointerDown={e => { e.preventDefault() }}
+        onMouseDown={e => { e.preventDefault() }}
         onClick={toggle}
       >
         {shown ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}

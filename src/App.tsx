@@ -18,6 +18,7 @@ import type { InvitePreviewIdentity } from './lib/inviteLookup'
 import { requestTripJoin } from './lib/joinRequests'
 import { authNext } from './lib/authNext'
 import { keepsTripList, type TripListReturn } from './lib/tripListReturn'
+import { keepsExplore, type ExploreReturn } from './lib/exploreReturn'
 import { Avatar, BrandMark, ToastZone, useClickOutside, toast, usePhoneWidth } from './components/ui'
 import { BottomNav } from './components/BottomNav'
 import { PhoneAccountPopover, PhoneDrawer, PhoneTopHeader } from './components/PhoneChrome'
@@ -556,6 +557,16 @@ export default function App() {
   function rememberTrip(saved: Omit<TripListReturn, 'session'>) {
     setListReturn({ ...saved, session: listSession })
   }
+  const [exploreReturn, setExploreReturn] = useState<ExploreReturn | null>(null)
+  // Explore replaces its filters without notifying the shell. The address
+  // bar holds the latest query, even if a native hash event is still pending.
+  if (exploreReturn && !keepsExplore(exploreReturn, listSession, currentRoute())) setExploreReturn(null)
+  function rememberGuide(saved: Omit<ExploreReturn, 'session'>) {
+    setExploreReturn({ ...saved, session: listSession })
+  }
+  function navigateFromGuide(to: string) {
+    navigate(to === '/explore' && exploreReturn ? exploreReturn.from : to)
+  }
   // A guided step and the one-time template input change the address while
   // keeping the live form mounted (createPanelKey). In-trip tab switches share
   // one trip panel key (tripPanelKey) so switching tabs keeps the workspace
@@ -799,13 +810,13 @@ export default function App() {
     page = <Suspense fallback={lazyRouteFallback}><AboutPage /></Suspense>
   } else if (!me) {
     // public pages stay accessible logged-out; everything else funnels to auth/landing
-    if (parts[0] === 'pub' && parts[1]) page = <Suspense fallback={lazyRouteFallback}><PublicItineraryPage key={parts[1]} slug={parts[1]} onNavigate={navigate} /></Suspense>
+    if (parts[0] === 'pub' && parts[1]) page = <Suspense fallback={lazyRouteFallback}><PublicItineraryPage key={parts[1]} slug={parts[1]} onNavigate={navigateFromGuide} /></Suspense>
     else if (parts[0] === 'trip' && parts[1] && isPublicGuideAddress(parts[1])) {
       const pubId = extractGuideId(parts[1])!
-      page = <Suspense fallback={lazyRouteFallback}><PublicItineraryPage key={pubId} slug={pubId} onNavigate={navigate} /></Suspense>
+      page = <Suspense fallback={lazyRouteFallback}><PublicItineraryPage key={pubId} slug={pubId} onNavigate={navigateFromGuide} /></Suspense>
     }
     else if (parts[0] === 'creator' && parts[1]) page = <Suspense fallback={lazyRouteFallback}><CreatorPage creatorId={parts[1]} onNavigate={navigate} /></Suspense>
-    else if (parts[0] === 'explore') page = <Suspense fallback={lazyRouteFallback}><ExplorePage onNavigate={navigate} /></Suspense>
+    else if (parts[0] === 'explore') page = <Suspense fallback={lazyRouteFallback}><ExplorePage key={listSession} onNavigate={navigate} initial={exploreReturn} onOpenGuide={rememberGuide} /></Suspense>
     else if (parts[0] === 'creators' && parts[1]) page = <Suspense fallback={lazyRouteFallback}><CreatorPage creatorId={parts[1]} onNavigate={navigate} /></Suspense>
     else if (parts[0] === 'creators') page = <Suspense fallback={lazyRouteFallback}><CreatorRankingsPage /></Suspense>
     // A creator's DM answer must open for a signed-out reader, so this page
@@ -862,7 +873,7 @@ export default function App() {
         const target = parts[1] ?? ''
         const pubId = extractGuideId(target)
         if (pubId) {
-          page = <Suspense fallback={lazyRouteFallback}><PublicItineraryPage key={pubId} slug={pubId} onNavigate={navigate} /></Suspense>
+          page = <Suspense fallback={lazyRouteFallback}><PublicItineraryPage key={pubId} slug={pubId} onNavigate={navigateFromGuide} /></Suspense>
         } else if (isPrivateTripId(target)) {
           page = <Suspense fallback={lazyRouteFallback}><TripWorkspace tripId={target} initialTab={parts[2]} route={route} onNavigate={navigate} /></Suspense>
         } else {
@@ -871,7 +882,7 @@ export default function App() {
         break
       }
       case 'explore':
-        page = <Suspense fallback={lazyRouteFallback}><ExplorePage onNavigate={navigate} /></Suspense>
+        page = <Suspense fallback={lazyRouteFallback}><ExplorePage key={listSession} onNavigate={navigate} initial={exploreReturn} onOpenGuide={rememberGuide} /></Suspense>
         break
       case 'creators':
         page = parts[1]
@@ -882,7 +893,7 @@ export default function App() {
         page = <Suspense fallback={lazyRouteFallback}><ForCreatorsPage /></Suspense>
         break
       case 'pub':
-        page = <Suspense fallback={lazyRouteFallback}><PublicItineraryPage key={parts[1]} slug={parts[1] ?? ''} onNavigate={navigate} /></Suspense>
+        page = <Suspense fallback={lazyRouteFallback}><PublicItineraryPage key={parts[1]} slug={parts[1] ?? ''} onNavigate={navigateFromGuide} /></Suspense>
         break
       case 'creator':
         page = <Suspense fallback={lazyRouteFallback}><CreatorPage creatorId={parts[1] ?? ''} onNavigate={navigate} /></Suspense>

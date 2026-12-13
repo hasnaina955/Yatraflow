@@ -19,7 +19,7 @@ import { isConfirmedNotForSale, isNotForSale } from '../lib/sellerApproval'
 import { forkPublication } from '../lib/forkPub'
 import { emptyLockedDay, fullPlanRead, hasWireLockedDay, isWireLocked, lockedDayCounts, lockedDayTitle, numberedSummary, planStopCount, readableDayStart, wireLockedSummary } from '../lib/lockedDay'
 import { describePreviewSplit } from '../lib/previewSplit'
-import { buildJourney, simulateDay, scheduleRowsById, originOf, minutesToHM, formatInr, getAssumptions, computeTotals, isRoundTrip, hmToMinutes } from '../lib/engine'
+import { buildJourney, simulateDay, scheduleRowsById, originOf, minutesToHM, formatInr, getAssumptions, computeTotals, hmToMinutes } from '../lib/engine'
 import { cap, titleCase } from '../lib/labels'
 import { useTimeFormat, formatHM, formatHMRange } from '../lib/timefmt'
 import { Mascot } from '../components/mascot/Mascot'
@@ -59,7 +59,8 @@ import { TripArt } from '../components/trips/TripArt'
 import { regionFor } from '../lib/tripsPage'
 import { pubArtFamily, pubArtId } from '../lib/pubDayArt'
 import { pickMosaicPhotos } from '../lib/rideMosaic'
-import { artIdFromCoverUrl } from '../lib/artCover'
+import { publicationIdentity } from '../lib/publicationIdentity'
+import { CoverMedia } from '../components/CoverMedia'
 
 /** The words of a day title that may name places: "Jaipur → Jodhpur" gives both. */
 function titlePlaces(title: string): string[] {
@@ -651,13 +652,12 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
   const stopsInPlan = hasLockedDays ? planStopCount(trip.days) : totalsN.stopCount
 
   const creator = userById(pub.creatorId)
-  // The stored cover is not necessarily sized: a row written before the sizing
-  // fix holds the raw Wikimedia upload (a live publication shipped 1,305 KB as
-  // its hero). Sized at render, so existing rows are fixed without a backfill.
-  // #360 — a row with NO stored cover renders the branded background, and that
-  // is the point rather than a gap: it is what `api/i.js` already serves such
-  // a row as its card, so the two agree. `undefined` rather than a suggestion.
-  const heroSrc = pub.coverImageUrl && !artIdFromCoverUrl(pub.coverImageUrl) ? sizedCoverUrl(pub.coverImageUrl) : undefined
+  const { cover, route } = publicationIdentity(pub)
+  const hasPhoto = cover.candidates[0]?.kind === 'user'
+  const heroMedia = (
+    <CoverMedia plan={cover} ratio="16:10" sizes="100vw" eager
+      className="pub-hero-photo pi-hero-photo" emojiClassName="itin-cover-fallback" />
+  )
   // #230 — what leaves through the copy button names the button it left
   // through. Display and copy are the same string: the code box shows exactly
   // what lands on the clipboard.
@@ -1001,15 +1001,13 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
         </div>
         <TripKitHero
           onCover={setHeroEl}
-          photo={heroSrc
-            ? <img className="pub-hero-photo pi-hero-photo" src={heroSrc} alt="" aria-hidden="true" width={1600} height={900} loading="eager" decoding="async" onError={(e) => { e.currentTarget.hidden = true }} />
-            : null}
-          art={heroSrc ? undefined : artIdFromCoverUrl(pub.coverImageUrl) ? <RegionArt id={artIdFromCoverUrl(pub.coverImageUrl)!} ratio="16:10" sizes="100vw" eager fallback={<TripArt region={artRegion} />} /> : artFor('cover', [], '100vw', true)}
+          photo={hasPhoto ? heroMedia : undefined}
+          art={hasPhoto ? undefined : heroMedia}
           back={<button className="btn btn-sm btn-ghost pi-hero-back" onClick={() => onNavigate('/explore')}>← Explore</button>}
           kicker={`${cap(pub.travelStyle)} itinerary`}
           title={pub.title}
           subtitle={pub.tagline}
-          route={[trip.startLocation, ...trip.destinations, ...(isRoundTrip(trip) && trip.startLocation ? [trip.startLocation] : [])].filter(Boolean).join(' → ')}
+          route={route.join(' → ')}
           facts={heroFacts}
           byline={byline}
           ride={view === 'ride' ? {
@@ -1087,7 +1085,7 @@ export function PublicItineraryPage({ slug, onNavigate }: { slug: string; onNavi
             sub={`by ${creatorName} · ${pub.durationDays} days`}
             priceLabel={stickyMode === 'unlock' ? formatInr(price ?? 0) : unlocked && price !== undefined ? 'Yours' : 'Free'}
             priceNote={stickyMode === 'unlock' ? 'one payment' : undefined}
-            thumb={heroSrc ? <img src={heroSrc} alt="" decoding="async" /> : artFor('cover', [], '48px')}
+            thumb={<CoverMedia plan={cover} ratio="1:1" sizes="48px" emojiClassName="itin-cover-fallback" />}
             ctaLabel={stickyMode === 'unlock' ? (buying ? 'Opening payments…' : 'Unlock full plan') : forkLabel}
             mode={stickyMode}
             disabled={stickyMode === 'unlock' && buying}

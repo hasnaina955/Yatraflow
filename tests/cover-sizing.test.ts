@@ -44,13 +44,13 @@ describe('sizedCoverUrl on a stored cover', () => {
 describe('every stored-cover surface is wired to the sizer', () => {
   it('the public itinerary hero sizes the stored cover', () => {
     const page = read('../src/pages/PublicItinerary.tsx')
-    // #914 — a photo cover goes through the sizer. A stored artwork cover is
-    // drawn by RegionArt instead, so its WebP never becomes the hero photo.
-    expect(page).toMatch(/const heroSrc = pub\.coverImageUrl && !artIdFromCoverUrl\(pub\.coverImageUrl\) \? sizedCoverUrl\(pub\.coverImageUrl\) : undefined/)
-    expect(page).toMatch(/artIdFromCoverUrl\(pub\.coverImageUrl\) \? <RegionArt/)
+    const identity = read('../src/lib/publicationIdentity.ts')
+    // Both the hero and its sticky thumbnail use the same sized publication.
+    expect(identity).toContain('artIdFromCoverUrl(pub.coverImageUrl)')
+    expect(identity).toContain('pub.coverImageUrl && !scene ? sizedCoverUrl(pub.coverImageUrl) : undefined')
+    expect(page).toContain('publicationIdentity(pub)')
+    expect(page.match(/<CoverMedia plan=\{cover\}/g)).toHaveLength(2)
     expect(page).not.toMatch(/useDestinationCover|heroAuto/)
-    // the hero must render the sized value, never the raw column
-    expect(page).toMatch(/src=\{heroSrc\}/)
     expect(page).not.toMatch(/src=\{pub\.coverImageUrl/)
   })
 

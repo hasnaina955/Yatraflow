@@ -24,6 +24,7 @@ import { sampleTripList } from './my-trips-fixture'
 import { TripsHero } from '../src/components/trips/TripsHero'
 import { heroPostcards } from '../src/lib/tripsPage'
 import { installSettingsWriteFixture } from './settings-write-fixture'
+import { installExploreFixture } from './explore-fixture'
 import { installGroupShareFixture } from './group-share-fixture'
 import { getSnapshot } from '../src/store/store'
 
@@ -413,9 +414,16 @@ db.sliceReads = READ === 'reading'
 
 // Keep Explore on the same local catalog through filter and URL changes.
 if (SURFACE === 'explore') {
-  db.published = seedData.published
-  db.trips = seedData.trips
-  db.sliceReads = { 'suggested itineraries': 'ok', profiles: 'ok', trips: 'ok' }
+  const longCatalog = params.get('catalog') === 'long'
+  db.published = longCatalog ? installExploreFixture() : seedData.published
+  db.trips = longCatalog ? [] : seedData.trips
+  if (longCatalog) {
+    db.users = [...users, fixtureMember('u_demo', 'Asha Rao'), fixtureMember('u_arjun', 'Arjun Das'), fixtureMember('u_devika', 'Devika Rai')]
+    if (params.has('guest')) db.sessionUserId = null
+  }
+  if (params.has('empty') || READ !== 'ready') db.published = []
+  db.sliceReads = { profiles: 'ok', trips: 'ok' }
+  if (READ !== 'reading') db.sliceReads['suggested itineraries'] = READ === 'failed' ? 'failed' : 'ok'
 }
 
 if (SURFACE === 'trips') {

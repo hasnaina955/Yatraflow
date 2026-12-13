@@ -1,7 +1,8 @@
 // ============ Explore public itineraries — discover, trust and fork (CTI §6.10) ============
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { exploreDeparture, restoreExploreLink, type ExploreReturn } from '../lib/exploreReturn'
 import { useArrival } from '../lib/useArrival'
-import { currentQuery, onRouteChange, replaceRoute } from '../lib/router'
+import { currentQuery, currentRoute, onRouteChange, replaceRoute } from '../lib/router'
 import { Compass } from 'lucide-react'
 import { usePublished, useUsers, useTrips, useSessionUserId, useDb, rereadPublicSlices } from '../store/store'
 import type { PublishedItinerary, CachedUser } from '../data/types'
@@ -60,7 +61,11 @@ function filtersFromRoute() {
   }
 }
 
-export function ExplorePage({ onNavigate }: { onNavigate: (r: string) => void }) {
+export function ExplorePage({ onNavigate, initial, onOpenGuide }: {
+  onNavigate: (r: string) => void
+  initial?: ExploreReturn | null
+  onOpenGuide?: (saved: Omit<ExploreReturn, 'session'>) => void
+}) {
   // The list waits for the hero and the filters while the page arrives (10-explore.css).
   const rootRef = useRef<HTMLDivElement>(null)
   useArrival(rootRef)
@@ -84,17 +89,6 @@ export function ExplorePage({ onNavigate }: { onNavigate: (r: string) => void })
   const [style, setStyle] = useState(f0.style)
   const [maxBudget, setMaxBudget] = useState<number | ''>(f0.maxBudget)
   const [duration, setDuration] = useState<'all' | 'short' | 'medium' | 'long'>(f0.duration)
-  // A navigation that drops the query — clicking "Explore" while filtered, or
-  // Back — lands on a clean URL, but this page is already mounted, so the
-  // filters would survive and the view would disagree with the address bar and
-  // with whatever that URL is shared to. Re-seed on a real route change;
-  // `syncUrl`'s replaceState notifies none, so typing is untouched.
-  useEffect(() => {
-    return onRouteChange(() => {
-      const f = filtersFromRoute()
-      setQ(f.q); setStyle(f.style); setMaxBudget(f.maxBudget); setDuration(f.duration); setSortKey(f.sortKey)
-    })
-  }, [])
   // ♡ Saved — device-local favourites (localStorage), not part of the schema
   // (#395). Deliberately NOT synced into the URL, unlike every other filter on
   // this page: the hash is shareable, so a `savedOnly` in it would hand the next
@@ -102,16 +96,45 @@ export function ExplorePage({ onNavigate }: { onNavigate: (r: string) => void })
   // catalog on their device — when what they were sent was a catalogue. The
   // other filters describe the ITINERARIES (which anyone can see); this one
   // describes the READER, and that is the line the URL must not cross.
-  const [savedOnly, setSavedOnly] = useState(false)
+  const [savedOnly, setSavedOnly] = useState(initial?.savedOnly ?? false)
   // "Free plans" quick pick: a plan is free when it has no storefront price. Like
   // Saved, it stays out of the URL: it is a view of the catalog, not an address.
-  const [freeOnly, setFreeOnly] = useState(false)
+  const [freeOnly, setFreeOnly] = useState(initial?.freeOnly ?? false)
   // P4 pagination: show the first page; "Load more" widens the window. Reset
   // to the first page whenever the result set's shape changes (filter/sort
   // edits), but NOT when `published` updates live (realtime insert) — a new
   // row appearing shouldn't yank the user back to the top.
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
-  useEffect(() => { setVisibleCount(PAGE_SIZE) }, [q, style, maxBudget, duration, savedOnly, freeOnly, sortKey])
+  const [visibleCount, setVisibleCount] = useState(initial?.visibleCount ?? PAGE_SIZE)
+  const filterKey = JSON.stringify([q, style, maxBudget, duration, savedOnly, freeOnly, sortKey])
+  const [previousFilters, setPreviousFilters] = useState(filterKey)
+  if (previousFilters !== filterKey) {
+    setPreviousFilters(filterKey)
+    setVisibleCount(PAGE_SIZE)
+  }
+
+  // A navigation that drops the query — clicking "Explore" while filtered, or
+  // Back — lands on a clean URL, but this page is already mounted, so the
+  // filters would survive and the view would disagree with the address bar and
+  // with whatever that URL is shared to. Re-seed on a real route change;
+  // `syncUrl`'s replaceState notifies none, so typing is untouched.
+  useEffect(() => {
+    return onRouteChange(() => {
+      if (currentRoute().split('?')[0] !== '/explore') return
+      setSavedOnly(false); setFreeOnly(false); setVisibleCount(PAGE_SIZE)
+      const f = filtersFromRoute()
+      setQ(f.q); setStyle(f.style); setMaxBudget(f.maxBudget); setDuration(f.duration); setSortKey(f.sortKey)
+    })
+  }, [])
+
+  const pendingReturn = useRef(initial)
+  useLayoutEffect(() => {
+    if (pubsRead !== 'ready' || !pendingReturn.current) return
+    const frame = requestAnimationFrame(() => {
+      if (rootRef.current && pendingReturn.current) restoreExploreLink(rootRef.current, pendingReturn.current)
+      pendingReturn.current = null
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [pubsRead])
 
   /** Write the current filters back into the hash query (F-22). replaceState —
       filter fiddling shouldn't spam history or retrigger App's scroll-reset. */
@@ -326,7 +349,11 @@ export function ExplorePage({ onNavigate }: { onNavigate: (r: string) => void })
   )
 
   return (
-    <div className="container ex-page page-enter" ref={rootRef} data-arriving="">
+    <div className="container ex-page page-enter" ref={rootRef} data-arriving=""
+      onClickCapture={event => {
+        const departure = exploreDeparture(event)
+        if (departure) onOpenGuide?.({ ...departure, from: currentRoute(), savedOnly, freeOnly, visibleCount })
+      }}>
       <TripArtSprite />
       <ExploreHero stats={pubsRead === 'ready' ? heroStats.filter(stat => stat.value > 0) : []} forks={pubsRead === 'ready' ? forkCount : 0} onSearch={jumpToResults}
         query={q} onQueryChange={value => { setQ(value); syncUrl({ q: value }) }} quickPicks={quickPicks} />

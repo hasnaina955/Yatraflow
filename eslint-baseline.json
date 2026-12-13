@@ -1,6 +1,6 @@
 {
   "generatedBy": "npm run lint:ratchet -- --update",
-  "errors": 126,
+  "errors": 125,
   "warnings": 25,
   "files": {
     "src/App.tsx": {
@@ -65,7 +65,6 @@
       "react-hooks/exhaustive-deps": 2
     },
     "src/pages/Explore.tsx": {
-      "react-hooks/set-state-in-effect": 1,
       "react-hooks/exhaustive-deps": 1
     },
     "src/pages/Profile.tsx": {

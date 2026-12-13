@@ -1,6 +1,6 @@
 # YatraFlow UI continuation
 
-*Local checkpoint on 13 December 2026. The remote draft still ends at `29f4a35f`. The local branch `codex/desktop-stop-actions` restores the kit at `98e313f3` and adds the map return at `240575a3`. Commit `fa191a30` connects Board and Timeline. Commit `d13a63e1` adds the Timeline day brief. Commit `d6a194c8` adds checked choices and live estimates in Trip Settings. Commit `3f13fb67` covers Explore filters and Budget expenses. Commit `6870c855` covers Group decisions and Share permissions. Commit `fbb051de` covers both Create Trip forms. Commit `1f9b0bc8` removes corner checks from Create Trip and keeps Budget history available. Commit `ae7db3de` keeps settings drafts across trip tabs and adds a retry for a failed sync. The latest changes cover search, cards and the return to My Trips. Use `git log -1 -- docs/UI-CONTINUATION.md` for the local revision. Check GitHub before resuming.*
+*Local checkpoint on 13 December 2026. The remote draft still ends at `29f4a35f`. The local branch `codex/desktop-stop-actions` restores the kit at `98e313f3` and adds the map return at `240575a3`. Commit `fa191a30` connects Board and Timeline. Commit `d13a63e1` adds the Timeline day brief. Commit `d6a194c8` adds checked choices and live estimates in Trip Settings. Commit `3f13fb67` covers Explore filters and Budget expenses. Commit `6870c855` covers Group decisions and Share permissions. Commit `fbb051de` covers both Create Trip forms. Commit `1f9b0bc8` removes corner checks from Create Trip and keeps Budget history available. Commit `ae7db3de` keeps settings drafts across trip tabs and adds a retry for a failed sync. Commit `7042976a` covers search, cards and the return to My Trips. The latest changes keep the guide cover and the return to Explore consistent. Use `git log -1 -- docs/UI-CONTINUATION.md` for the local revision. Check GitHub before resuming.*
 
 ## Start the next session here
 
@@ -105,6 +105,15 @@ The trip creation equivalent is a traveler choosing a rental car. Carry the illu
 7. `TripWorkspace.openMap` records the source stop when launched from Timeline. A missing pin falls back to its day with a message. `backFromMap` resolves the previous stop for the same trip. Reuse these functions. Test with a valid pin, a missing pin and a stop removed while away.
 8. `afterDayLayout` waits for stable position and height. A manual wheel, touch or key cancels a pending jump. Keep the latest request in charge. Test rapid changes, late artwork and the last day when there is too little content to place the heading at the top.
 
+### Explore and the public guide · 13 December 2026
+
+- **Starting point.** At `7042976a`, the three-day Goa card showed Mumbai. The guide showed Goa and added a return to Mumbai. Its Explore button cleared the search and sent the traveller to the top of the list.
+- **One guide.** Use the name and stops from the publication. Keep a return leg only if the author included it. Use the same cover on the card, guide and small preview. Show the selected photo or artwork first. For automatic art, try the destinations before the start.
+- **Return.** Search, style, budget, duration and order stay in the address. Saved, Free plans, the number of loaded cards and the position of the selected guide stay in memory. Back and the guide's Explore button restore focus to that guide. A different session or guide clears the return.
+- **Cards.** On a narrow card the four facts use two rows. A long title or creator name can wrap. The heart has a 44 px touch target.
+- **Verification.** The focused run passed 603 tests in 27 files. In Chromium at 390 px, open Free plans, load more and choose the three-day Goa guide. The Explore button returned to the same link at 5832 px. The phone check also covered an empty catalog, a slow read and a failed read.
+- **Reproduce.** Set `OVERVIEW_FIXTURE_URL` and `VERIFY_BROWSER`, then run `node dev/explore-guide-check.mjs`. Use `EXPLORE_SHELL=1` on the review build that mounts App to test the real router. The sample catalog uses local public reads. No live account or purchase was used.
+
 ### My Trips · 13 December 2026
 
 - **Starting point.** At `ae7db3de`, search for Goa and open the last upcoming trip. Back cleared the search. The same scroll position showed a different card. All trips could also open the wrong address from a workspace tab. At 320 px the date covered the title. At 800 px the next task broke across many lines.
@@ -208,7 +217,7 @@ The trip creation equivalent is a traveler choosing a rental car. Carry the illu
 
 ## Next work in order
 
-Next, check Explore in section 4. Open a destination from filtered results. Compare the name, cover and route with the detail view. Return and check the filters, position and focus. The live Group and Share checks still need two accounts.
+Next, check Profile in section 4. Edit a long name and change sections. Check the draft, save state, error recovery and return focus on a phone. The live Group and Share checks still need two accounts.
 
 The order below is a recommendation. Finish a coherent journey and collect evidence before widening scope. The owner may redirect the next slice.
 
@@ -252,7 +261,8 @@ The six surfaces have browser evidence above. Live checks remain open.
 | Group and Share | The fixture covers vote changes, read-only access and link replacement. Check two sessions on a disposable trip before any live invitation. |
 | Trip Settings | The fixture covers drafts, failed saves and retries. Check the changes from another account and test the phone keyboard on a real device. |
 | My Trips | The fixture covers filters, empty states, long cards and both returns. Check a real account and a phone keyboard. |
-| Explore and Profile | Check empty, long and slow states. Keep the same destination between card and detail. Preserve query and filter state on return. Verify real profile persistence separately. |
+| Explore | The sample catalog covers both returns, long names, a visitor and a failed read. Check real guides after a refresh. |
+| Profile | Check long names, section changes and failed saves. Verify real profile persistence separately. |
 | Creator and public pages | Compare owner and public identity, readable artwork crops, social links, empty shelves and desktop density. Review sign-in and onboarding at the point a traveler needs them. |
 | Final device pass | Test iOS Safari with the software keyboard, Android on a slower device, a touch laptop, large text, safe areas and reduced motion. Capture a short, honest walkthrough at normal speed. |
 
@@ -280,6 +290,7 @@ Use a clean clone and the repo's supported Node version. Node 24 is a good start
 | `/dev/overview-fixture.html?tab=share&invite=viewer` | Choose Editor. Try `invite=unknown` to lose the reply. Choose Try again to recover the link. |
 | `/dev/overview-fixture.html?surface=create&template=goa-weekend&step=how` | Choose Train and change the fare. Remove the template to check a blank route. |
 | `/dev/overview-fixture.html?surface=trips` | Search for Goa or reunion. Try `list=empty`, `list=one` and `list=memory`. For a slow or failed read add `read=reading` or `read=failed` to `list=empty`. |
+| `/dev/overview-fixture.html?surface=explore&catalog=long` | Choose Free plans and Load more. Try `guest=1`, `empty=1`, `read=reading` and `read=failed` separately. |
 | `/dev/overview-fixture.html?surface=explore` | Select a short trip, Packed and Saved. Turn off Saved, then clear the filters. |
 | `/dev/overview-fixture.html?tab=budget&budget=tagged&travellers=3` | Check the group total and Cancel. Try `role=viewer` and `empty=1` separately. |
 | `/dev/overview-fixture.html?tab=budget&budget=tagged&categories=4` | Split amounts and overflow. Repeat with `empty=1`. |

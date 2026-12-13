@@ -5,10 +5,7 @@
 // Every call site already passes a whole publication, so the id costs them
 // nothing. No photo is fetched for a card.
 import type { PublishedItinerary } from '../../data/types'
-import { regionFor } from '../../lib/tripsPage'
-import { visibleRoutePlaces } from '../../lib/publicPlace'
-import { coverPlanFor } from '../../lib/regionArt'
-import { sizedCoverUrl } from '../../lib/tripThumb'
+import { publicationIdentity } from '../../lib/publicationIdentity'
 import { CoverMedia } from '../CoverMedia'
 
 /**
@@ -82,21 +79,10 @@ export function ExploreCover({ pub, sizes = EX_GRID_SIZES, eager = false, ratio 
    *  card, so it passes "21:9" to aim the focal point at the band's own shape. */
   ratio?: string
 }) {
-  const coverUrl = pub.coverImageUrl ? sizedCoverUrl(pub.coverImageUrl) : ''
-  const places = visibleRoutePlaces(pub.routeSummary)
-  // The publication's route stops go in as they are, so a stop the India place
-  // layer knows (a jurisdiction or a named destination) can win over the
-  // seven-region collapse.
-  const plan = coverPlanFor({
-    userCover: coverUrl,
-    region: regionFor({ destinations: places }),
-    seed: pub.id,
-    placeCount: places.length,
-    destinations: places,
-  })
+  const { cover } = publicationIdentity(pub)
   return (
     <CoverMedia
-      plan={plan}
+      plan={cover}
       ratio={ratio}
       sizes={sizes}
       eager={eager}

@@ -226,7 +226,7 @@
 }
 @media (max-width: 720px) {
   .ex-page .ex-forksteps .ex-steps { grid-auto-flow: row; }
-  .ex-page .ex-places { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ex-page .ex-places { grid-template-columns: repeat(auto-fit, minmax(min(164px, 100%), 1fr)); }
 }
 .ex-page .ex-section-title { font-size: 30px; }
 .ex-page .ex-result-count { font-size: 13.5px; }
@@ -357,6 +357,8 @@
 }
 .ex-page .ex-feature-title { font-size: clamp(22px, 1.2rem + .6vw, 28px); font-weight: 800; line-height: 1.15; }
 .ex-page .ex-feature-tagline { font-size: 14.5px; color: var(--text-2); }
+.ex-page :is(.ex-feature-title, .ex-feature-tagline, .ex-card-title, .ex-card-desc) { overflow-wrap: anywhere; }
+.ex-page .ex-byline > span:not(.avatar) { white-space: normal; overflow-wrap: anywhere; }
 .ex-page .ex-feature .ex-credibility { font-size: 12.5px; }
 .ex-page .ex-feature-foot { padding-top: 0; }
 .ex-page .ex-feature .ex-fork { min-height: 38px; padding: 0 16px; margin-left: 0; }
@@ -365,6 +367,7 @@
 /* A phone or a touch screen gets 44px targets. These selectors name `.ex-feature`
    and so outrank the shared 44px Fork rule in the legacy module. */
 @media (max-width: 720px), (pointer: coarse) {
+  .ex-page .ex-save { width: 44px; height: 44px; }
   .ex-page .ex-feature .ex-fork { min-height: 44px; }
   .ex-page .ex-feature-save { width: 44px; min-height: 44px; height: 44px; }
 }
@@ -372,14 +375,15 @@
 /* The route: dot, line, dot, line, then a larger last dot, with the names under. */
 .ex-feature .ex-route { gap: 0; margin: 4px 0 2px; }
 .ex-feature .ex-trail {
-  display: flex; justify-content: space-between; margin: 0;
+  display: flex; justify-content: space-between; align-items: flex-start; row-gap: 10px; margin: 0;
   color: var(--text-2); font-size: 12.5px; font-weight: 700; line-height: 1.3; text-wrap: initial;
 }
+/* Size stops by name so each label can move to the next line with its dot. */
 .ex-feature .ex-trail li {
-  position: relative; display: block; flex: 1 1 0; min-width: 0; padding: 20px 6px 0 0;
-  white-space: normal; overflow-wrap: normal;
+  position: relative; display: block; flex: 1 1 auto; min-width: 0; max-width: 100%; padding: 20px 10px 0 0;
+  white-space: normal; overflow-wrap: anywhere;
 }
-.ex-feature .ex-trail li:last-child { flex: none; max-width: 38%; padding-right: 0; text-align: right; }
+.ex-feature .ex-trail li:last-child { flex: none; padding-right: 0; text-align: right; }
 .ex-feature .ex-trail li::before {
   content: ''; position: absolute; top: 0; left: 0; width: 10px; height: 10px; margin: 0;
   border-radius: 50%; border: 2.5px solid var(--pw-marigold-500); background: var(--card);
@@ -402,23 +406,16 @@
 }
 .ex-feature .ex-trail li:only-child::before { left: 0; right: auto; }
 .ex-feature .ex-trail li:only-child { text-align: left; }
-/* Five stops share a phone's width. A smaller size keeps a ten-letter stop name
-   whole in most cases. The break rule stays as the guard against overflow. */
-@media (max-width: 480px) {
-  .ex-feature .ex-trail { font-size: 11.5px; }
-}
 
-/* ---- Facts: four across with dashed rules, on the card and the feature ---- */
+/* ---- Facts on cards and the feature ---- */
 .ex-card[data-id] .ex-facts,
 .ex-page .ex-feature .ex-facts {
   display: flex; flex-wrap: nowrap; justify-content: space-between; gap: 8px 12px;
   margin: 10px 0 0; padding: 10px 0;
   border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line);
 }
-/* One row at every width. A wrapping row left "Forks" alone on a second line
-   at three columns. The budget figure is the only wide fact, so it alone may
-   shrink and break after the slash. The other three keep their size. The
-   order is the one `cardColumns()` returns: days, budget, places, forks. */
+/* On wider cards the three short facts keep their size. The planning budget
+   uses the remaining width between days and places. */
 .ex-card[data-id] .ex-facts > div,
 .ex-page .ex-feature .ex-facts > div { flex: none; }
 .ex-card[data-id] .ex-facts > div:nth-child(2),
@@ -429,6 +426,18 @@
 .ex-page .ex-feature .ex-facts > div:nth-child(2) dt { white-space: normal; }
 .ex-page .ex-feature .ex-facts dd {
   color: var(--text); font-family: var(--font-display); font-size: 15px; font-weight: 700; line-height: 1.25;
+}
+/* Measure the card itself. A tablet grid can be narrower than a phone card.
+   Keep the stretched title link positioned against the full article. */
+.ex-page .ex-card[data-id], .ex-page .ex-feature-body { container: ex-trip / inline-size; }
+.ex-page .ex-card[data-id] .ex-facts { margin-top: auto; }
+.ex-page .ex-card .ex-card-desc { margin-bottom: 4px; }
+.ex-page .ex-facts dd { overflow-wrap: anywhere; }
+@container ex-trip (max-width: 306px) {
+  .ex-page .ex-card[data-id] .ex-facts, .ex-page .ex-feature .ex-facts {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
+    gap: 10px 12px;
+  }
 }
 
 /* ---- Grid and card: the mockup's gap, lift and creator mark ---- */
@@ -555,11 +564,7 @@ article.ex-card[data-id]:hover { transform: translateY(-3px); }
 }
 .ex-page .ex-trend-cards { margin-top: 0; }
 
-/* Places stay in one column in the side column. The rail is 330px; two
-   columns leave about 70px for the name, which broke real names such as
-   "Chandratal" inside the word. The mockup's two columns hold shorter names. */
 .ex-page .ex-places .ex-place { gap: 8px; }
-.ex-page .ex-places .ex-place-name { overflow-wrap: normal; }
 
 /* The card foot stays on one row at three columns: the creator on the left and
    the compact Fork pill on the right. The name is never cut. A very long name

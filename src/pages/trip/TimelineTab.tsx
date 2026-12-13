@@ -606,7 +606,7 @@ export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorre
     const el = ribbonDaysRef.current
     if (!el) return
     const minNeeded = ribbonDays.length * 112 + Math.max(0, ribbonDays.length - 1) * 22 + 28
-    const check = () => setRibbonOverflows(el.clientWidth > 0 && el.clientWidth < minNeeded)
+    const check = () => { setRibbonOverflows(el.clientWidth > 0 && el.clientWidth < minNeeded) }
     check()
     if (typeof ResizeObserver === 'undefined') {
       window.addEventListener('resize', check)

@@ -232,7 +232,7 @@ export function TripsListPage({ onNavigate, initial, onOpenTrip }: {
     const field = rootRef.current?.querySelector<HTMLInputElement>('.mt-listhead input[type="search"]')
     if (!field) return
     field.focus({ preventScroll: true })
-    // Up next returns above the field when a search clears. Scroll after that render.
+    // Up next disappears on the first search term and returns on clear. Wait for that layout.
     requestAnimationFrame(() => {
       if (document.activeElement === field) field.scrollIntoView({ block: 'center', behavior: 'instant' })
     })
@@ -240,7 +240,7 @@ export function TripsListPage({ onNavigate, initial, onOpenTrip }: {
 
   function changeSearch(value: string) {
     setQ(value)
-    if (!value) focusTripSearch()
+    if (!value || isSearching !== Boolean(value.trim())) focusTripSearch()
   }
 
   // P4 - the unfinished trip shows up where people look for their trips. It is

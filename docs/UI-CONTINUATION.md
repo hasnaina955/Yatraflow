@@ -1,6 +1,6 @@
 # YatraFlow UI continuation
 
-*Local checkpoint on 13 December 2026. The remote draft still ends at `29f4a35f`. The local branch `codex/desktop-stop-actions` restores the kit at `98e313f3` and adds the map return at `240575a3`. Commit `fa191a30` connects Board and Timeline. Commit `d13a63e1` adds the Timeline day brief. Commit `d6a194c8` adds checked choices and live estimates in Trip Settings. Commit `3f13fb67` covers Explore filters and Budget expenses. Commit `6870c855` covers Group decisions and Share permissions. Commit `fbb051de` covers both Create Trip forms. Commit `1f9b0bc8` removes corner checks from Create Trip and keeps Budget history available. Commit `ae7db3de` keeps settings drafts across trip tabs and adds a retry for a failed sync. Commit `7042976a` covers search, cards and the return to My Trips. Commit `397cb38d` keeps the guide cover and the return to Explore consistent. Commit `26ff81e4` covers Profile navigation and save recovery. The latest changes cover Creator Hub and public pages. Use `git log -1 -- docs/UI-CONTINUATION.md` for the local revision. Check GitHub before resuming.*
+*Local checkpoint on 13 December 2026. The remote draft still ends at `29f4a35f`. The local branch `codex/desktop-stop-actions` restores the kit at `98e313f3` and adds the map return at `240575a3`. Commit `fa191a30` connects Board and Timeline. Commit `d13a63e1` adds the Timeline day brief. Commit `d6a194c8` adds checked choices and live estimates in Trip Settings. Commit `3f13fb67` covers Explore filters and Budget expenses. Commit `6870c855` covers Group decisions and Share permissions. Commit `fbb051de` covers both Create Trip forms. Commit `1f9b0bc8` removes corner checks from Create Trip and keeps Budget history available. Commit `ae7db3de` keeps settings drafts across trip tabs and adds a retry for a failed sync. Commit `7042976a` covers search, cards and the return to My Trips. Commit `397cb38d` keeps the guide cover and the return to Explore consistent. Commit `26ff81e4` covers Profile navigation and save recovery. Commit `df5ea281` covers Creator Hub and public pages. The latest changes keep the search field, guide cover and sign-up link in view. Use `git log -1 -- docs/UI-CONTINUATION.md` for the local revision. Check GitHub before resuming.*
 
 ## Start the next session here
 
@@ -105,6 +105,14 @@ The trip creation equivalent is a traveler choosing a rental car. Carry the illu
 7. `TripWorkspace.openMap` records the source stop when launched from Timeline. A missing pin falls back to its day with a message. `backFromMap` resolves the previous stop for the same trip. Reuse these functions. Test with a valid pin, a missing pin and a stop removed while away.
 8. `afterDayLayout` waits for stable position and height. A manual wheel, touch or key cancels a pending jump. Keep the latest request in charge. Test rapid changes, late artwork and the last day when there is too little content to place the heading at the top.
 
+### Search and navigation on phones · 13 December 2026
+
+- At `df5ea281`, a smooth scroll could stop at the footer when a guide opened. Reset the position immediately on a page change. Keep the existing behavior for the same route and for replacements.
+- In Explore, select Free plans and load more. Open the Goa guide. Check its top with motion on and off. The Explore link and browser Back both restored the card, focus and position.
+- In My Trips, the first search term removes Up next. Keep the field in view when that section moves. Check the first letter, another letter, spaces and clear. The tests reduced the viewport height to simulate a keyboard.
+- At 375 px with text at 130%, the sign-up button extended 45 px past the header. Check the shorter label at 19 widths with text at 100%, 130% and 150%.
+- Chromium covered 14 screens in six configurations. These included a touch laptop, landscape, larger text, safe areas, slower processing, both themes and reduced motion. All data came from local samples. The WebKit download failed. A physical device check remains open.
+
 ### Creator Hub and public pages · 13 December 2026
 
 - At `26ff81e4`, a featured budget broke across two lines at 390 px. The first library filter scrolled out of sight. Returning from a guide opened Explore.
@@ -155,7 +163,7 @@ The trip creation equivalent is a traveler choosing a rental car. Carry the illu
 - **Example.** Fuel costs ₹4,800 across three accounts. Each share is ₹1,600. The owner gets back ₹3,200. The cruise has no payer and stays outside the split. Settle Fuel to open the history. Settle the cruise, then reopen Fuel. Focus follows each expense. A viewer can read the history.
 - **Checks.** The focused run passed 808 tests across 50 files. Both Create Trip forms passed at seven widths. The Budget check passed ten cases, including loading, a failed read, an empty list, viewer access and the last settlement. Run `node dev/budget-settlement-check.mjs` with `OVERVIEW_FIXTURE_URL` and `VERIFY_BROWSER`.
 - **Preview.** The local review server uses the app shell with sample data. The same shell showed the balance change and its reversal on phone and desktop. No account, payment, live write or production build was tested.
-- **Final video.** The owner wants an animated before and after video for X after the UI work. Keep matching screens and record the actual interactions. The eight second train clip is a motion test. Finish the full reel after the remaining journeys. Keep the edit files outside the repository.
+- **Final video.** The 24 second edit compares the Goa cover, Back, train fares and Creator Hub. The separate recording follows a creator through the library and back at normal speed. The viewer has 127 screenshot pairs. Keep the media and edit files outside this repository.
 
 ### Create Trip and train fares · 13 December 2026
 
@@ -234,7 +242,7 @@ The trip creation equivalent is a traveler choosing a rental car. Carry the illu
 
 ## Next work in order
 
-Next, run the final device checks in section 4. The live Group and Share checks still need two accounts. Keep the comparison slider for each screen. Save the final before and after video until the review is complete.
+Next, check physical phones and live accounts in section 4. The local review includes both videos and the comparison slider. Check the keyboard on Safari and confirm writes with a second account before release.
 
 The order below is a recommendation. Finish a coherent journey and collect evidence before widening scope. The owner may redirect the next slice.
 
@@ -281,7 +289,7 @@ The six surfaces have browser evidence above. Live checks remain open.
 | Explore | The sample catalog covers both returns, long names, a visitor and a failed read. Check real guides after a refresh. |
 | Profile | The fixture covers long names, section changes and failed saves. Check the saved values with a live account and a phone keyboard. |
 | Creator and public pages | The samples cover identity, links, empty and long libraries, guide return and save recovery. Check sign-in, follows and saved changes with two accounts. |
-| Final device pass | Test iOS Safari with the software keyboard, Android on a slower device, a touch laptop, large text, safe areas and reduced motion. Capture a short, honest walkthrough at normal speed. |
+| Final device pass | The Chromium checks and walkthrough use local data. Test the software keyboard on iOS Safari and a slower Android phone. Check safe areas and large text on both. |
 
 Once the core path works, try a postcard becoming a trip cover. Let the ticket fill as choices change. Consider a small celebration after a successful creation. A failed save must never celebrate. The owner has not approved every idea in this list.
 

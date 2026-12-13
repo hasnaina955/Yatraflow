@@ -367,7 +367,8 @@ export default function App() {
       if (event?.type === 'popstate' && nextRoute === route) return
       setRoute(nextRoute)
       setMobileNav(false)
-      if (!isReplacingRoute()) window.scrollTo({ top: 0, behavior: scrollBehavior() })
+      // A new page can interrupt a smooth scroll and inherit the old page's offset.
+      if (!isReplacingRoute()) window.scrollTo({ top: 0, behavior: nextRoute === route ? scrollBehavior() : 'instant' })
     })
   }, [route])
 
@@ -1084,7 +1085,10 @@ export default function App() {
           {!me && !sessionUserId && parts[0] !== 'auth' && (showSignedOutNav ? (
             <>
               <a className="btn btn-outline btn-sm" {...appLink(calcPreviewArrival ? previewLoginPath : '/auth')} onClickCapture={handlePreviewAuthClick}>Log in</a>
-              <a className="btn btn-primary btn-sm" {...appLink(calcPreviewArrival ? previewSignupPath : '/auth?mode=signup')} onClickCapture={handlePreviewAuthClick}>Start planning free</a>
+              <a className="btn btn-primary btn-sm" {...appLink(calcPreviewArrival ? previewSignupPath : '/auth?mode=signup')} onClickCapture={handlePreviewAuthClick}>
+                <span className="topnav-signup">Start planning free</span>
+                <span className="topnav-compact">Plan free</span>
+              </a>
             </>
           ) : null)}
         </div>

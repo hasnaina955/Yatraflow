@@ -886,7 +886,7 @@
     {
       "id": "topnav-collapse",
       "file": "src/styles/components/topnav-collapse.css",
-      "owned": ["topnav-extra"],
+      "owned": ["topnav-extra", "topnav-signup", "topnav-compact"],
       "configClasses": [],
       "variables": []
     }

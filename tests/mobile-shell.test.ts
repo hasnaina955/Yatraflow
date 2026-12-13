@@ -163,6 +163,13 @@ describe('bottom navigation is the phone primary nav (shell and phone web)', () 
     expect(tray).not.toMatch(/\{!me && !sessionUserId && <>\s*<a className=\{`nav-link \$\{route === '\/how-it-works'/)
   })
 
+  it('keeps a single, compact sign-up label beside Log in when space is tight', () => {
+    const collapse = source('src/styles/components/topnav-collapse.css')
+    expect(source('src/App.tsx')).toMatch(/className="topnav-signup">Start planning free<\/span>\s*<span className="topnav-compact">Plan free/)
+    expect(collapse).toMatch(/\.topnav-compact \{\s*display: none;/)
+    expect(collapse).toMatch(/@media \(max-width: 980px\) \{\s*\.topnav-signup \{\s*display: none;\s*\}\s*\.topnav-compact \{\s*display: inline;/)
+  })
+
   it('moves the two added topnav items into the tray between 721px and 860px, where they would overflow', () => {
     // Measured in the browser: beside Explore, the pair overflowed the bar by 18px at 721px,
     // and "How it works" wrapped onto three lines. Explore stays inline in that band.

@@ -7,8 +7,9 @@ import { familyFromType, familyFromName, type PlaceFamily } from './families'
 import { quotaAllows, quotaCount, type QuotaSku } from './quota'
 import { queriesForPurpose, familyQueryEntries } from '../purposeQueries'
 import { encodePolyline } from './polyline'
+import { DEFERRED_MAP_RESPONSE, type MapScanBudget } from './mapScanBudget'
 
-import { fixtureGoogleKey, googleMapsProxyEnabled, requestGoogleMaps } from './googleMapsTransport'
+import { fixtureGoogleKey, googleMapsProxyEnabled, nextMapsDailyReset, requestGoogleMaps } from './googleMapsTransport'
 
 const PLACES = 'https://places.googleapis.com/v1'
 const REGION_CODE = 'IN'
@@ -24,10 +25,17 @@ export function googleEnabled(): boolean {
 
 /** Thrown when the Phase-B soft cap says no more events for a SKU this month. */
 export class QuotaExhaustedError extends Error {
-  constructor(sku: QuotaSku) {
+  constructor(sku: QuotaSku, readonly dailyResetAt: number | null = null) {
     super(`Google Places quota reached for ${sku}. The app will use other providers.`)
     this.name = 'QuotaExhaustedError'
   }
+}
+
+async function placesQuotaError(sku: QuotaSku, res: Response, proxy: boolean) {
+  const details = proxy ? await res.json().catch(() => null) : null
+  const resetAt = details?.code !== 'MAPS_USER_DAILY_LIMIT' ? null
+    : typeof details.resetAt === 'number' ? details.resetAt : nextMapsDailyReset()
+  return new QuotaExhaustedError(sku, resetAt)
 }
 
 function requestSignal(signal: AbortSignal | undefined): AbortSignal {
@@ -38,7 +46,12 @@ function requestSignal(signal: AbortSignal | undefined): AbortSignal {
   return Any.any ? Any.any([signal, timeout]) : timeout
 }
 
-async function placesPost(path: string, sku: QuotaSku, body: unknown, fieldMask: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
+async function placesPost(path: string, sku: QuotaSku, body: unknown, fieldMask: string, signal?: AbortSignal, budget?: MapScanBudget): Promise<Record<string, unknown>> {
+  if (budget) {
+    const scanSignal = budget.signal ?? signal
+    return budget.request(JSON.stringify([path, sku, body, fieldMask]),
+      () => placesPost(path, sku, body, fieldMask, scanSignal), scanSignal)
+  }
   if (!quotaAllows(sku)) throw new QuotaExhaustedError(sku)
   const proxy = googleMapsProxyEnabled()
   if (!proxy && !apiKey()) throw new Error('places: no Maps transport configured')
@@ -55,7 +68,7 @@ async function placesPost(path: string, sku: QuotaSku, body: unknown, fieldMask:
       body: JSON.stringify(body),
       signal: requestSignal(signal),
     })
-  if (res.status === 429) throw new QuotaExhaustedError(sku)
+  if (res.status === 429) throw await placesQuotaError(sku, res, proxy)
   if (!res.ok) throw new Error(`places ${path} → HTTP ${res.status}`)
   if (signal?.aborted) throw new DOMException('The request was aborted.', 'AbortError')
   quotaCount(sku) // count the event only once a non-aborted request completed
@@ -151,7 +164,7 @@ export async function googleResolveHitCoords(hit: PlaceHit, signal?: AbortSignal
       signal: requestSignal(signal),
     },
   )
-  if (res.status === 429) throw new QuotaExhaustedError('placeDetails')
+  if (res.status === 429) throw await placesQuotaError('placeDetails', res, proxy)
   if (!res.ok) throw new Error(`places details → HTTP ${res.status}`)
   if (signal?.aborted) throw new DOMException('The request was aborted.', 'AbortError')
   quotaCount('placeDetails')
@@ -317,6 +330,8 @@ export interface AlongRouteArgs {
    */
   families?: readonly PlaceFamily[]
   signal?: AbortSignal
+  budget?: MapScanBudget
+  queryLimit?: number
 }
 
 /**
@@ -477,8 +492,12 @@ export async function googleNearbyAlongRoute(args: AlongRouteArgs): Promise<Plac
     : staticQueries
   // Ticket 09: family scans ride the same event structure — one Text Search
   // event per family query, results classified into the family's category.
-  const queries = [...new Map([...purposeQueries, ...familyQueryEntries(args.families ?? [])]
+  const uniqueQueries = [...new Map([...purposeQueries, ...familyQueryEntries(args.families ?? [])]
     .map(query => [`${query.textQuery}\u0000${query.includedType ?? ''}`, query])).values()]
+  // Select one query per category before using remaining budget for synonyms.
+  const primary = uniqueQueries.filter((q, i) => uniqueQueries.findIndex(first => first.cat === q.cat) === i)
+  const queries = args.queryLimit == null ? uniqueQueries
+    : [...primary, ...uniqueQueries.filter(q => !primary.includes(q))].slice(0, args.queryLimit)
   const responses = await Promise.all(queries.map(qv =>
     placesPost('/places:searchText', 'textSearchPro', {
       textQuery: qv.textQuery,
@@ -487,7 +506,7 @@ export async function googleNearbyAlongRoute(args: AlongRouteArgs): Promise<Plac
       maxResultCount: 10,
       languageCode: 'en',
       regionCode: REGION_CODE,
-    }, NEARBY_FIELD_MASK, args.signal) as Promise<{ places?: GooglePlace[]; routingSummaries?: RoutingSummary[] }>,
+    }, NEARBY_FIELD_MASK, args.signal, args.budget) as Promise<{ places?: GooglePlace[]; routingSummaries?: RoutingSummary[] }>,
   ))
   // {lat,lng} form of the same polyline the search ran along — the detour
   // reference for every hit (spurKm). Engine-free: the polyline may have been
@@ -519,6 +538,10 @@ export interface AtPointArgs {
   purposes?: HaltPurpose[]
   families?: readonly PlaceFamily[]
   signal?: AbortSignal
+  budget?: MapScanBudget
+  queryLimit?: number
+  queryOffset?: number
+  onSearched?: () => void
 }
 
 /**
@@ -536,8 +559,13 @@ export async function googleNearbyAtPoint(args: AtPointArgs): Promise<PlaceHit[]
     : staticQueries
   // Ticket 09: family scans ride the same event structure as the along-route
   // scan — one Text Search event per family query.
-  const queries = [...new Map([...purposeQueries, ...familyQueryEntries(args.families ?? [])]
+  const uniqueQueries = [...new Map([...purposeQueries, ...familyQueryEntries(args.families ?? [])]
     .map(query => [`${query.textQuery}\u0000${query.includedType ?? ''}`, query])).values()]
+  // Select one query per category before using remaining budget for synonyms.
+  const primary = uniqueQueries.filter((q, i) => uniqueQueries.findIndex(first => first.cat === q.cat) === i)
+  const offset = primary.length > 0 ? (args.queryOffset ?? 0) % primary.length : 0
+  const queries = args.queryLimit == null ? uniqueQueries
+    : [...primary.slice(offset), ...primary.slice(0, offset), ...uniqueQueries.filter(q => !primary.includes(q))].slice(0, args.queryLimit)
   const responses = await Promise.all(queries.map(qv =>
     placesPost('/places:searchText', 'textSearchPro', {
       textQuery: qv.textQuery,
@@ -548,8 +576,9 @@ export async function googleNearbyAtPoint(args: AtPointArgs): Promise<PlaceHit[]
       maxResultCount: 10,
       languageCode: 'en',
       regionCode: REGION_CODE,
-    }, POINT_FIELD_MASK, args.signal) as Promise<{ places?: GooglePlace[] }>,
+    }, POINT_FIELD_MASK, args.signal, args.budget) as Promise<{ places?: GooglePlace[] }>,
   ))
+  if (responses.some(response => response !== DEFERRED_MAP_RESPONSE)) args.onSearched?.()
   return hitsFromResponses(responses, queries, null)
 }
 
@@ -615,8 +644,11 @@ export async function googleCitiesAlong(
   radiusM = 35000,
   count = 8,
   signal?: AbortSignal,
+  budget?: MapScanBudget,
 ): Promise<PlaceHit[]> {
-  const capped = anchors.filter(a => Number.isFinite(a.lat) && Number.isFinite(a.lng)).slice(0, 6)
+  const valid = anchors.filter(a => Number.isFinite(a.lat) && Number.isFinite(a.lng))
+  // In bounded scans, use the overnight anchors before the start anchor.
+  const capped = budget && valid.length > 2 ? valid.slice(1).filter((_, i, a) => i === 0 || i === a.length - 1) : valid.slice(0, 6)
   if (capped.length === 0) return []
   // Nearby Search with the locality TYPE — Text Search matches text against
   // POI NAMES ("Top N Town Ice Cream"), so a textQuery like 'towns and
@@ -641,7 +673,7 @@ export async function googleCitiesAlong(
       maxResultCount: 8,
       languageCode: 'en',
       regionCode: REGION_CODE,
-    }, NEARBY_SEARCH_FIELD_MASK, signal) as Promise<{ places?: GooglePlace[] }>,
+    }, NEARBY_SEARCH_FIELD_MASK, signal, budget) as Promise<{ places?: GooglePlace[] }>,
   ))
   const seen = new Set<string>()
   const out: PlaceHit[] = []

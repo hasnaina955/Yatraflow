@@ -1580,3 +1580,5 @@ The editor primitives are the default; a script is the exception.
 **Offline trip packs need a cold-start test.** Test the built app in a fresh browser tab without a connection, including an expired session. Keep the read-only reader in the app shell. A local session can select an account’s copies, but it cannot grant server access.
 
 **Custom database settings are not authority.** A SQL role can set a custom setting. Bind any trigger bypass to a trusted role or a separate authority check.
+
+- Share one request budget across all paid Places calls in a Map scan, including the town lookup and short-drive fallback. Keep the daily refusal separate from the monthly limit.

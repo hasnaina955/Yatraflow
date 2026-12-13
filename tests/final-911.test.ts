@@ -145,7 +145,7 @@ describe('failed lens note retry', () => {
   it('wires one scan retry to the Refresh button and to the Drive, Stay and Gap decks', () => {
     const tab = read('src/pages/trip/MapTab.tsx')
     expect(tab).toContain('const retryScan')
-    expect(tab).toMatch(/onRetry=\{retryScan\}/)
+    expect(tab).toMatch(/onRetry=\{quotaOut \|\| loadingPois \? undefined : retryScan\}/)
     const panel = read('src/pages/trip/map/MapLensPanel.tsx')
     expect(panel.match(/props\.onRetry == null \? \{\} : \{ onRetry: props\.onRetry \}/g)?.length ?? 0).toBeGreaterThanOrEqual(3)
     for (const deck of ['DriveTabs', 'StayDeck', 'GapDeck']) expect(read(`src/components/map/lenses/${deck}.tsx`)).toMatch(/<LensPhaseNote[^>]*\{\.\.\.\(\w*\.?onRetry == null/)

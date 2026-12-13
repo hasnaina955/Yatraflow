@@ -15,6 +15,7 @@ function response() {
   return res
 }
 function env() {
+  vi.stubEnv('GOOGLE_MAPS_DAILY_USER_LIMIT', undefined)
   vi.stubEnv('GOOGLE_MAPS_SERVER_KEY', 'server-test-key')
   vi.stubEnv('SUPABASE_URL', 'https://db.example')
   vi.stubEnv('SUPABASE_ANON_KEY', 'anon-test-key')
@@ -89,6 +90,21 @@ describe('Google Maps free-tier proxy', () => {
     expect(fetch.mock.calls.map(([url]) => url)).toEqual([auth, daily])
     expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ p_user_id: user.id, p_limit: 60 })
   })
+
+  it.each([['80', 80], ['800', 60], ['invalid', 60]] as const)(
+    'limits the opt-in daily cap (%s) without weakening the shared cap', async (limit, expected) => {
+      env()
+      vi.stubEnv('GOOGLE_MAPS_DAILY_USER_LIMIT', limit)
+      const fetch = vi.fn().mockResolvedValueOnce(Response.json(user))
+        .mockResolvedValueOnce(Response.json(true)).mockResolvedValueOnce(Response.json(false))
+      vi.stubGlobal('fetch', fetch)
+      const res = response()
+      await handler(request, res)
+      expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ p_user_id: user.id, p_limit: expected })
+      expect(fetch.mock.calls.map(([url]) => url)).toEqual([auth, daily, quota])
+      expect(res.status).toHaveBeenCalledWith(429)
+    },
+  )
 
   it('rejects missing or invalid authentication before reserving anything', async () => {
     env()

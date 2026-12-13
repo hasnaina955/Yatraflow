@@ -1586,3 +1586,4 @@ The editor primitives are the default; a script is the exception.
 **Custom database settings are not authority.** A SQL role can set a custom setting. Bind any trigger bypass to a trusted role or a separate authority check.
 
 - Share one request budget across all paid Places calls in a Map scan, including the town lookup and short-drive fallback. Keep the daily refusal separate from the monthly limit.
+- Test a Map tab switch with a real unmount. Restore the remaining calls with the matching results. At the daily reset, discard the stopped budget as well as the message.

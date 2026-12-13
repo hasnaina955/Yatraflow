@@ -396,3 +396,81 @@
   .tl-day-section .day-header .tl-save-heart { width: 44px; height: 44px; }
   .tl-day-section .tl-day-tools { gap: 8px; margin-bottom: 12px; }
 }
+
+/* Put both times above the stop on phones. The line continues through each leg. */
+@media (max-width: 720px) {
+  .tl-day-section .tl-row:is(.tl-anchor, :has(> .stop-card)),
+  .tl-day-section .tl-legrow {
+    grid-template-columns: 24px minmax(0, 1fr);
+    column-gap: 8px;
+    margin-bottom: 0;
+  }
+  .tl-day-section .tl-row:is(.tl-anchor, :has(> .stop-card)) {
+    grid-template-columns: 24px max-content minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    row-gap: 6px;
+    border-radius: var(--radius-sm);
+  }
+  .tl-row:is(.tl-anchor, :has(> .stop-card)) > .tl-gutter { display: contents; }
+  .tl-row:is(.tl-anchor, :has(> .stop-card)) .tl-line {
+    grid-column: 1; grid-row: 1 / -1;
+  }
+  .tl-row:is(.tl-anchor, :has(> .stop-card)) .tl-rail-num {
+    grid-area: 1 / 1; width: 24px; height: 24px; margin: 0;
+    z-index: 1; font: 700 12px/1 var(--font-body);
+  }
+  .tl-row:is(.tl-anchor, :has(> .stop-card)) .tl-time {
+    grid-area: 1 / 2; align-self: center; justify-self: start; font-size: 13px;
+  }
+  .tl-row:is(.tl-anchor, :has(> .stop-card)) .tl-time.tl-dep {
+    display: inline-flex; align-items: center; gap: 6px; grid-column: 3;
+    color: var(--text-2);
+  }
+  .tl-row:is(.tl-anchor, :has(> .stop-card)) .tl-dep svg { color: var(--ink-teal); }
+  .tl-day-section .tl-anchor > :is(.tl-node-body, .travel-endpoint) { grid-area: 2 / 2 / auto / -1; padding-top: 0; }
+  .tl-day-section .tl-row > .stop-card { grid-area: 2 / 2 / auto / -1; padding: 8px 12px 12px; }
+  .tl-day-section .stop-main { align-items: center; }
+  .tl-day-section .stop-main .stop-title {
+    min-height: 44px; font: 700 16px/1.3 var(--font-display); letter-spacing: -.025em;
+    text-align: start; color: var(--text); white-space: normal;
+  }
+  .tl-day-section .stop-main button.stop-title { border: 0; background: none; padding-block: 0; padding-inline-start: 4px; cursor: pointer; }
+  .tl-day-section .stop-main button.stop-title:active { color: var(--ink-teal); }
+  .tl-day-section .stop-card .stop-meta { font-size: 13px; line-height: 1.45; }
+  .tl-day-section .stop-card .stop-tags { gap: 4px 6px; }
+  .tl-day-section .tl-legrow .tl-gutter-leg { display: grid; grid-template-columns: 24px; }
+  .tl-day-section .tl-legrow .tl-line-leg { grid-column: 1; }
+  .tl-day-section .tl-legrow .tl-leg-cell { padding-block: 6px; min-height: 48px; }
+  .tl-day-section .travel-leg .travel-leg-line { color: var(--ink-teal); font-weight: 700; }
+  .tl-day-section .travel-leg .travel-leg-origin { margin-top: 2px; line-height: 1.4; color: var(--text-2); }
+  .tl-day-section .tl-leg-cell .leg-insert {
+    border: 1px dashed var(--ink-teal); background: var(--teal-soft); color: var(--ink-teal);
+  }
+}
+.tl-insert-position {
+  display: flex; align-items: center; gap: 10px; padding: 12px;
+  border-radius: var(--radius-sm); background: var(--teal-soft); color: var(--ink-teal);
+  font-size: 14px; line-height: 1.5; margin: 0 0 16px; overflow-wrap: anywhere;
+}
+.tl-insert-position svg { flex: none; }
+.tl-duration {
+  display: grid; grid-template-columns: auto repeat(4, minmax(0, 1fr)); gap: 6px;
+  align-items: center; color: var(--ink-teal); margin-bottom: 18px;
+}
+.tl-duration button {
+  min-height: 44px; padding: 4px; background: var(--bg-soft); color: var(--text-2);
+  font: 700 13px/1.3 var(--font-body); border: 1px solid transparent;
+  border-radius: var(--radius-sm); cursor: pointer;
+}
+.tl-duration button[aria-pressed=true] { background: var(--color-primary); color: var(--color-primary-foreground); }
+.tl-quick-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+@media (max-width: 380px) {
+  .tl-quick-actions .btn { --btn-padding: 8px 10px; --btn-font-size: 13px; }
+  .tl-duration button { font-size: 12px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tl-duration button, .tl-day-section .tl-leg-cell .leg-insert {
+    transition: transform var(--motion-fast) var(--ease-paper), background-color var(--motion-fast), color var(--motion-fast);
+  }
+  .tl-duration button:active, .tl-day-section .tl-leg-cell .leg-insert:active { transform: scale(.96); }
+}

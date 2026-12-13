@@ -29,7 +29,7 @@ import { hasUserPlannedStop, sameDaySectionProps, type DayCardFacts, type DayTot
 import type { LegEstimate, ScheduleWarning, OptimizeDayResult } from '../../../lib/engine'
 import { stayDaySummary } from '../../../lib/daySummary'
 import { insertionSlotBetween } from '../../../lib/stopOrder'
-import { insertionWhere } from '../../../lib/labels'
+import { insertionWhere, modeLabel } from '../../../lib/labels'
 import { dayKindLabel, dayTypeOf, hasAirLeg as journeyHasAirLeg, isStayJourney, type DayType } from '../../../lib/dayKind'
 import { fixedRowsFor, fixedStopIdsOf, waitingMinutesFor, worstFixedTone } from '../../../lib/fixedTimes'
 import { openExternal } from '../../../lib/native'
@@ -195,9 +195,9 @@ function LegSummary({ leg, inrPerKm, mode, compact }: { leg: ScheduledLeg; inrPe
     return (
       <>
         <span className="travel-leg-line">
-          <MetaIcon icon={Car} tone="money" /> ~{leg.distanceKm.toFixed(0)} km · {durationLabel(leg.durationMinutes)} · ≈ ₹{cost}
+          <MetaIcon icon={MODE_ICONS[estimateMode] ?? Car} tone="money" /> ~{leg.distanceKm.toFixed(0)} km · {durationLabel(leg.durationMinutes)} · ≈ ₹{cost}
         </span>
-        <span className="travel-leg-origin">From {from} ({estimateMode})</span>
+        <span className="travel-leg-origin">From {from} · {modeLabel(estimateMode)}</span>
       </>
     )
   }
@@ -219,7 +219,7 @@ import { useSuggestionCache } from '../../../hooks/useSuggestionCache'
 import { searchNearbyPois } from '../../../lib/geocode'
 import type { PlaceHit } from '../../../lib/geocode'
 import { nearbyHitKey } from '../../../lib/providers/hits'
-import { InlineIcon, MetaIcon } from '../../../components/icons'
+import { InlineIcon, MetaIcon, MODE_ICONS } from '../../../components/icons'
 import { fetchDailyWeather, forecastAvailable, isoAddDays, weatherAnchor, wmoInfo } from '../../../lib/weather'
 import type { DayWeather } from '../../../lib/weather'
 import { useWeatherRefreshTick } from '../../../hooks/useWeatherRefresh'
@@ -1296,8 +1296,8 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
                 <div className="tl-gutter">
                   <span className="tl-time tl-arr"><span className="sr-only">Arrival: </span>{row?.arrive ? formatHM(row.arrive, timeFormat) : '--:--'}</span>
                   <span className="tl-line" aria-hidden="true" />
-                  <span className="tl-time tl-dep"><span className="sr-only">Departure: </span>{!phoneSheet && <span aria-hidden="true">to </span>}{row?.depart ? formatHM(row.depart, timeFormat) : '--:--'}</span>
-                  <span className="tl-rail-num" aria-hidden="true">{!phoneSheet && i + 1}</span>
+                  <span className="tl-time tl-dep"><span className="sr-only">Departure: </span>{phoneSheet ? <ArrowRight size={14} aria-hidden /> : <span aria-hidden="true">to </span>}{row?.depart ? formatHM(row.depart, timeFormat) : '--:--'}</span>
+                  <span className="tl-rail-num" aria-hidden="true">{i + 1}</span>
                 </div>
                 <div
                   className={`stop-card kind-${kind} status-${s.status} ${stopFixed ? 'is-fixed' : ''} ${foreignOver === i && dragging === null ? 'foreign-over' : ''}`}
@@ -1312,7 +1312,10 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
                 </span>
                 <div className="stop-body">
                 <div className="stop-toprow">
-                  <span className="stop-title">{s.title}</span>
+                  {phoneSheet && editable ? (
+                    <button type="button" className="stop-title" aria-haspopup="dialog"
+                      onClick={() => setSheet({ stopId: s.id, open: true })}>{s.title}</button>
+                  ) : <span className="stop-title">{s.title}</span>}
                   {/* MR8: save the experience. The heart is a real button, not a
                       glyph on the row, so it is reachable by keyboard and the
                       press state is announced. */}

@@ -192,7 +192,7 @@
     "src/pages/trip/timeline/QuickAddStop.tsx": {
       "EmptyState": 0,
       "loadingBlock": 0,
-      "inlineStyle": 2,
+      "inlineStyle": 0,
       "rawH1": 0
     },
     "src/pages/trip/timeline/ToolbarMenu.tsx": {

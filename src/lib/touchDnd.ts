@@ -176,6 +176,12 @@ export function insertionIndexFor(
   return k >= dragging ? k + 1 : k
 }
 
+/** The preview and drop share one destination. Slots still include the carried row. */
+export function dropIndexForSlot(from: number, slot: number | null): number {
+  if (slot === null) return from
+  return slot > from ? slot - 1 : slot
+}
+
 /**
  * STABLE layout boxes for a list's rows: viewport tops that the glide
  * transforms do NOT move (getBoundingClientRect rides the translations, and

@@ -474,3 +474,18 @@
   }
   .tl-duration button:active, .tl-day-section .tl-leg-cell .leg-insert:active { transform: scale(.96); }
 }
+
+@media (max-width: 720px) {
+  .tl-stop-grip {
+    grid-area: 1 / 3; justify-self: end; display: grid; place-items: center;
+    width: 44px; height: 34px; margin-block: -5px; touch-action: none; user-select: none; color: var(--text-2); cursor: grab;
+  }
+  .tl-drag-position {
+    position: fixed; top: calc(12px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
+    left: 50%; transform: translateX(-50%); z-index: var(--z-toast); pointer-events: none;
+    padding: 10px 16px; border-radius: var(--radius-pill); white-space: nowrap;
+    background: var(--color-primary); color: var(--color-primary-foreground);
+    font: 700 13px/1.2 var(--font-body); box-shadow: var(--shadow-sm);
+  }
+  body:has(.tl-drag-position[data-incoming=true]) .tl-drag-position[data-incoming=false] { display: none; }
+}

@@ -6,12 +6,13 @@
 // Mechanical extraction from src/pages/TripWorkspace.tsx (M3.4) — no behavior changes.
 // Includes DaySection, DayWeatherChip, TravelPanel, HaltPlanRow,
 // MoveStopModal and ClampedText — the whole timeline hot path.
+import { createPortal } from 'react-dom'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Heart } from 'lucide-react'
 import { savedDayId, savedStopId, loadFlag, saveFlag } from '../../../lib/uiPrefs'
 import { confirmedVisitMinutes } from '../../../lib/hoursContext'
 import {
-  ArrowRight, Armchair, BedDouble, Car, ChevronDown, ChevronUp, CircleCheck, CircleHelp, Clock, CloudRain, CloudSun,
+  ArrowRight, Armchair, GripVertical, BedDouble, Car, ChevronDown, ChevronUp, CircleCheck, CircleHelp, Clock, CloudRain, CloudSun,
   Copy, Droplets, ExternalLink, Flag, Fuel, Landmark, Lock, MapPin, Mountain,
   MoveHorizontal, MoreHorizontal, Moon, PenLine, Pencil, Pin, PlaneTakeoff, Plus, Route as RouteIcon, Trash2, TriangleAlert, Utensils,
 } from 'lucide-react'
@@ -214,7 +215,7 @@ function linkStopOptions(stops: ItineraryStop[]): { value: string; label: string
   return [{ value: '', label: 'No linked stop' }, ...stops.filter(s => s.status !== 'rejected').map(s => ({ value: String(s.id), label: s.title }))]
 }
 
-import { glideOffsetPx, insertionIndexFor, rowLayoutBoxes, cancelRowSettle, cancelListSettles, settleRow } from '../../../lib/touchDnd'
+import { dropIndexForSlot, glideOffsetPx, insertionIndexFor, rowLayoutBoxes, cancelRowSettle, cancelListSettles, settleRow } from '../../../lib/touchDnd'
 import { useSuggestionCache } from '../../../hooks/useSuggestionCache'
 import { searchNearbyPois } from '../../../lib/geocode'
 import type { PlaceHit } from '../../../lib/geocode'
@@ -638,7 +639,7 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
       // every arrow press to a no-op and the buttons silently did nothing.
       const toIdx = source === 'command'
         ? commandToIdx
-        : (() => { const idx = insertRef.current ?? fromIdx; return idx > fromIdx ? idx - 1 : idx })()
+        : dropIndexForSlot(fromIdx, insertRef.current)
       // consume the carry rect on EVERY self-drop: a no-op slot (released at
       // rest) must not leak the engine's rect into a later FLIP pass
       const rect = takeCarryRect()
@@ -680,6 +681,8 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
     },
   )
   useEffect(() => { if (dragging === null) setInsertIdx(null) }, [dragging])
+
+  const previewIndex = dragging === null ? null : dropIndexForSlot(dragging, insertIdx)
 
   /** Live glide offset for row i while a drag is open: rows between the
    *  carried slot and the insertion index slide toward the carried row's
@@ -1298,6 +1301,9 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
                   <span className="tl-line" aria-hidden="true" />
                   <span className="tl-time tl-dep"><span className="sr-only">Departure: </span>{phoneSheet ? <ArrowRight size={14} aria-hidden /> : <span aria-hidden="true">to </span>}{row?.depart ? formatHM(row.depart, timeFormat) : '--:--'}</span>
                   <span className="tl-rail-num" aria-hidden="true">{i + 1}</span>
+                  {phoneSheet && editable && (
+                    <span className="tl-stop-grip" aria-hidden="true"><GripVertical size={18} /></span>
+                  )}
                 </div>
                 <div
                   className={`stop-card kind-${kind} status-${s.status} ${stopFixed ? 'is-fixed' : ''} ${foreignOver === i && dragging === null ? 'foreign-over' : ''}`}
@@ -1657,6 +1663,12 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
           </div>
         </>}
       </Modal>
+      {phoneSheet && editable && (previewIndex !== null || foreignOver !== null) && createPortal(
+        <div className="tl-drag-position" data-incoming={foreignOver !== null}>
+          Day {day.index + 1} · Stop {(foreignOver ?? previewIndex ?? 0) + 1} of {ordered.length + (foreignOver !== null ? 1 : 0)}
+        </div>,
+        document.body,
+      )}
       {phoneSheet && editable && sheet && sheetStop && (
         <StopActionsSheet
           key={sheetStop.id}

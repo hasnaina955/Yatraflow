@@ -5,7 +5,7 @@ import {
   HORIZONTAL_EDGE_ZONE_PX, HORIZONTAL_EDGE_SCROLL_SPEED,
   encodeDropKey, parseDropKey, longPressActivated, movedPx,
   edgeScrollDelta, horizontalEdgeScrollDelta, nextHorizontalSnapScroll,
-  isInteractiveTarget, warpFor, glideOffsetPx, insertionIndexFor,
+  isInteractiveTarget, warpFor, dropIndexForSlot, glideOffsetPx, insertionIndexFor,
 } from '../src/lib/touchDnd'
 
 describe('drop keys', () => {
@@ -250,3 +250,15 @@ describe('mouse activation constants', () => {
   it('a mouse drag starts after a small movement, well under the touch cancel', () => {
     expect(MOUSE_START_PX).toBeLessThan(MOVE_CANCEL_PX)
   })})
+
+describe('stop position during a drag', () => {
+  it('shows the original position before a hover and on either side of the same row', () => {
+    for (const slot of [null, 1, 2]) expect(dropIndexForSlot(1, slot)).toBe(1)
+  })
+
+  it('matches the first and last positions after the carried row leaves the list', () => {
+    const boxes = [0, 100, 200].map(top => ({ top, height: 80 }))
+    expect(dropIndexForSlot(1, insertionIndexFor(boxes, 10, 1))).toBe(0)
+    expect(dropIndexForSlot(1, insertionIndexFor(boxes, 290, 1))).toBe(2)
+  })
+})

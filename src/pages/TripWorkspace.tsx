@@ -551,6 +551,15 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
 
   const role = me && trip ? roleOf(trip, me.id) : null
   const editable = canEdit(role)
+  // Retain only this member's unfinished form, including its conflict baseline.
+  // A fresh visit to a clean form reads the latest trip.
+  const settingsKey = `${identityGeneration}:${me?.id}:${editable}:${tripId}`
+  const [draftKey, setDraftKey] = useState<string | null>(null)
+  const hasSettingsDraft = editable && draftKey === settingsKey
+  const onSettingsDraft = useCallback((dirty: boolean) => {
+    setDraftKey(dirty ? settingsKey : null)
+  }, [settingsKey])
+  if (draftKey && !hasSettingsDraft) setDraftKey(null)
   // The same role source as `editable`: owner, editor and commenter vote and comment.
   const commentable = canComment(role)
 
@@ -926,12 +935,12 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
   // in-app hash-nav guard from the audit is deliberately skipped: intercepting
   // every hashchange in App would need pending state lifted app-wide, and the
   // beforeunload layer already covers the common accident — F5 / tab close.)
-  useEffect(() => {
-    if (!pending) return
+  useLayoutEffect(() => {
+    if (!pending && !hasSettingsDraft) return
     const onBeforeUnload = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = '' }
     window.addEventListener('beforeunload', onBeforeUnload)
     return () => window.removeEventListener('beforeunload', onBeforeUnload)
-  }, [pending])
+  }, [pending, hasSettingsDraft])
 
   function scrollToDay(dayIndex: number) {
     const el = document.getElementById(`day-card-${dayIndex}`)
@@ -1244,12 +1253,14 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
       {tab === 'group' && <GroupInputTab trip={effective} editable={editable} canComment={commentable} me={me} previewOpen={!!pending} slotResolution={groupInputResolution} />}
       {tab === 'budget' && <BudgetTab key={editable ? 'budget-edit' : 'budget-view'} trip={effective} totals={totals} editable={editable} previewOpen={!!pending} stagedRef={pendingRef} onOpenSettings={() => setTab('settings')} />}
       {tab === 'share' && <ShareTab trip={trip} me={me} editable={editable} onNavigate={onNavigate} legCorrections={legCorrections} />}
-      {/* key=trip.id: TripSettingsForm holds local draft state in useState
-           seeded from the trip at mount and never re-syncs, so without the key
-           a quick trip-switch keeps the previous trip's draft visible until a
-           reload (#213). */}
-      {tab === 'settings' && <TripSettingsForm key={trip.id} trip={trip} editable={editable} legCorrections={legCorrections} onOpenDay={dayIndex => openTimeline({ dayIndex })} onOpenShare={() => setTab('share')} />}
-      </>}</div>)}
+      </>}
+      {key === 'settings' && (tab === key || hasSettingsDraft) && (
+        <React.Activity key={settingsKey} mode={tab === key ? 'visible' : 'hidden'}>
+          <TripSettingsForm key={trip.id} trip={trip} editable={editable} onDraftChange={onSettingsDraft}
+            legCorrections={legCorrections} onOpenDay={dayIndex => openTimeline({ dayIndex })} onOpenShare={() => setTab('share')} />
+        </React.Activity>
+      )}
+      </div>)}
 
       {/* The impact sheet is position:fixed, so it paints in the same place either
           way — but it renders AFTER the tab panel so that Tab from the row just

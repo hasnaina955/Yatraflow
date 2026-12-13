@@ -68,12 +68,12 @@ describe('P12 — the section titles read the settings artboard scale', () => {
 })
 
 describe('P12 — the in-flight save is its own block (R22, R23)', () => {
-  it('a save in flight renders a compact loading block', () => {
-    expect(code).toMatch(/\{savingSettings && \(\s*<div className="set-save-state">\s*<StateBlock kind="loading" size="compact" title="Saving your settings\." \/>/)
+  it('a desktop save in flight renders a compact loading block', () => {
+    expect(code).toMatch(/\{sending && !showBottomSave && \(\s*<div className="set-save-state">\s*<StateBlock kind="loading" size="compact" title="Saving your settings\." \/>/)
   })
 
   it('a refused save keeps the alert role it had', () => {
-    expect(code).toContain('{writeErr && <span className="err-text" role="alert">{writeErr}</span>}')
+    expect(code).toContain('{writeErr && !sync && <span className="err-text" role="alert">{writeErr}</span>}')
   })
 
   it('the three field-level roles stay exactly where they were', () => {

@@ -709,6 +709,11 @@
 .tset-was { color: var(--pw-ink-4); text-decoration: line-through; }
 .tset-save-actions { display: flex; gap: 8px; margin-top: 2px; }
 .tset-save-btn { flex: 1; }
+.tset-sync { display: inline-flex; align-items: center; gap: 6px; font: var(--pw-ui); color: var(--pw-ink-2); }
+.tsx-form > .ts-savebar .tset-save-actions { width: 100%; }
+@media (min-width: 721px) {
+  .tsx-form > .ts-savebar .tset-save-actions { max-width: 340px; }
+}
 .tset-discard {
   height: 44px;
   padding: 0 16px;

@@ -3,15 +3,16 @@
 // blocks, big-value heads, mode grid, crew buttons, slider dials with drag
 // bubbles) and a live "settings bill" receipt on the right mirrors every choice
 // before it is saved. The sticky save bar spans both columns.
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import {
-  AlignLeft, CalendarDays, Car, CarFront, Check, ChevronDown, ChevronUp, MapPin, Pencil, Plus, Share2, Trash2, TriangleAlert, Users, X,
+  AlignLeft, CalendarDays, Car, CarFront, Check, ChevronDown, ChevronUp, CloudOff, MapPin, Pencil, Plus, Share2, Trash2, TriangleAlert, Users, X,
 } from 'lucide-react'
 import type { Trip, TransportMode } from '../../data/types'
 import { TRANSPORT_MODES, TRAVEL_STYLES, STAY_STYLES } from '../../data/types'
-import { currentUser, updateTrip, reconcileDays, tripWriteVerdict, membersOf, roleOf, trashTrip, restoreTrashedTrip, useSessionUserId, useUsers } from '../../store/store'
+import { currentUser, updateTrip, reconcileDays, tripWriteVerdict, resolveQueuedTripWrite, getIdentityGeneration, membersOf, roleOf, trashTrip, restoreTrashedTrip, useSessionUserId, useUsers } from '../../store/store'
 import { FUEL_PRICE_INR_PER_L, defaultFuelEconomyKmL, MODE_SPEED, computeTotals, formatInr, isFuelEconomyMode, minutesToHM, parseFuelEconomyKmL, isImplausibleFuelEconomy, parseFuelPricePerL } from '../../lib/engine'
+import { pendingWrites, subscribePendingWrites } from '../../lib/writeQueue'
 import { settingsPreview } from '../../lib/settingsPreview'
 import type { LegEstimate } from '../../lib/engine'
 import { healthBandClass, healthBandTone } from '../../lib/healthBand'
@@ -525,8 +526,54 @@ function BlockedDayLinks({ blocked, onOpenDay }: { blocked?: number[]; onOpenDay
   )
 }
 
-/** #704: the line a refused settings save shows. The edit stays in the cache and the durable queue, and the queue retries it. */
-const TRIP_SETTINGS_NOT_SAVED = 'Settings not saved. They stay here, and the app will retry.'
+const TRIP_SETTINGS_NOT_SAVED = 'Could not confirm the save.'
+
+// A local cache update makes the form look clean before the server answers.
+// Follow the same editor + trip slot as Saved edits, including after a tab
+// switch, a background sync, or a retry from the global banner.
+function useSettingsSync(tripId: string, userId: string | null) {
+  const [writeErr, setWriteErr] = useState<string | null>(null)
+  const [sync, setSync] = useState<'sending' | 'offline' | 'retry' | 'review' | 'unknown' | null>(null)
+  useEffect(() => {
+    if (!userId) return
+    let read = 0
+    let queued = false
+    async function refresh() {
+      const request = ++read
+      try {
+        const writes = await pendingWrites()
+        if (read !== request) return
+        const write = writes.find(w => w.ownerId === userId && w.tripId === tripId)
+        if (queued && !write) setWriteErr(null)
+        queued = !!write
+        if (!write) return setSync(null)
+        if (write.reason || write.state === 'conflict') return setSync('review')
+        // The tab can reopen before the original save has settled.
+        const inFlight = tripWriteVerdict(tripId)
+        if (inFlight) {
+          setSync('sending')
+          await inFlight
+          if (request === read) void refresh()
+          return
+        }
+        setSync(navigator.onLine ? 'retry' : 'offline')
+      } catch {
+        if (request === read) setSync('unknown')
+      }
+    }
+    const unsubscribe = subscribePendingWrites(refresh)
+    window.addEventListener('offline', refresh)
+    window.addEventListener('online', refresh)
+    void refresh()
+    return () => {
+      read++
+      unsubscribe()
+      window.removeEventListener('offline', refresh)
+      window.removeEventListener('online', refresh)
+    }
+  }, [tripId, userId])
+  return { sync, writeErr, setWriteErr }
+}
 
 /** How many route photos the cover strip shows beside the current cover and
  *  the upload tile. The artboard draws three beside a wide current slot; the
@@ -550,7 +597,8 @@ function ChoiceCheck() {
   return <Check className="tset-check" size={18} strokeWidth={3} aria-hidden />
 }
 
-export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, onOpenShare }: {
+export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, onOpenShare, onDraftChange }: {
+  onDraftChange?: (dirty: boolean) => void
   trip: Trip
   editable: boolean
   legCorrections?: Record<string, LegEstimate>
@@ -568,8 +616,7 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
   const meId = useSessionUserId()
   const users = useUsers()
   const showBottomSave = useMedia('(max-width: 1180px)')
-  /** #704: the last write the server did not keep. Shown beside the Save button; the draft stays. */
-  const [writeErr, setWriteErr] = useState<string | null>(null)
+  const { sync, writeErr, setWriteErr } = useSettingsSync(trip.id, editable ? meId : null)
   /** #704: true from the Save click until the server answers. Save stays disabled meanwhile. */
   const [savingSettings, setSavingSettings] = useState(false)
   const [f, setFState] = useState(() => formFromTrip(trip))
@@ -731,6 +778,9 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
   // draft is disabled ("No changes"), and a refusal pending is disabled too.
   const canSave = dry.ok && settingsAreDirty(dry.patch, trip)
 
+  const hasDraft = editable && (canSave || !dry.ok || !!destInput.trim() || renamingDest !== null)
+  useLayoutEffect(() => { onDraftChange?.(hasDraft) }, [hasDraft, onDraftChange])
+
   // Derived values the bench-style blocks and the live receipt read from.
   // #213 Phase 5: clampCrew, not Math.min(12,…) — the old clamp misrepresented a
   // larger party as 12 and any chip tap then dropped it.
@@ -784,11 +834,97 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
   const dirtyCount = dirtyFields.length
   // A new Mixed trip has no valid patch until the driving question is answered.
   // The traveller can still discard this draft, including any earlier edits.
-  const draftTitle = !dry.ok ? 'Check your settings' : dirtyCount === 0 ? 'No unsaved changes'
-    : `${dirtyCount} unsaved change${dirtyCount === 1 ? '' : 's'}`
+  const review = sync === 'review'
+  const sending = savingSettings || sync === 'sending'
+  const retry = !sending && !hasDraft && (sync === 'retry' || sync === 'offline')
+  const draftTitle = !dry.ok ? 'Check your settings'
+    : dirtyCount ? `${dirtyCount} unsaved change${dirtyCount === 1 ? '' : 's'}`
+    : sending ? 'Saving changes…' : review ? 'Review saved edits'
+    : sync === 'unknown' || (writeErr && !sync) ? 'Save unconfirmed'
+    : sync ? 'Waiting to sync' : 'No unsaved changes'
+
+  function saveSettings() {
+    if (!dry.ok) return
+    if (!editable || sending || !canSave || review) return
+    if (dry.startCoordsDropped) setStartNotice(START_DROPPED)
+    setWriteErr(null)
+    if (updateTrip(trip.id, dry.patch)) {
+      ownSaveRef.current = true
+      const verdict = tripWriteVerdict(trip.id)
+      if (verdict) {
+        const generation = getIdentityGeneration()
+        setSavingSettings(true)
+        void verdict.then(saved => {
+          if (generation !== getIdentityGeneration()) return
+          setSavingSettings(false)
+          if (saved) toast('Trip settings updated', 'ok', { replaceKey: `trip-sync:${generation}:${trip.id}` })
+          else setWriteErr(TRIP_SETTINGS_NOT_SAVED)
+        })
+        return
+      }
+    }
+    setWriteErr(TRIP_SETTINGS_NOT_SAVED)
+  }
+
+  async function recoverSettings() {
+    if (!editable || savingSettings) return
+    if (review) {
+      const summary = document.querySelector<HTMLElement>('.offline-banner-summary [role="status"]')
+      summary?.focus({ preventScroll: true })
+      summary?.scrollIntoView({ block: 'center' })
+      return
+    }
+    if (!retry || !navigator.onLine) return
+    const generation = getIdentityGeneration()
+    setSavingSettings(true)
+    setWriteErr(null)
+    const saved = await resolveQueuedTripWrite(trip.id, 'retry').catch(() => false)
+    if (generation !== getIdentityGeneration()) return
+    setSavingSettings(false)
+    if (saved) toast('Trip changes synced', 'ok', { replaceKey: `trip-sync:${generation}:${trip.id}` })
+    else setWriteErr(TRIP_SETTINGS_NOT_SAVED)
+  }
   const discardButton = (
-    <button type="button" className="tset-discard" disabled={!editable || savingSettings || (dry.ok && !dirtyCount)}
+    <button type="button" className="tset-discard" disabled={!hasDraft || sending}
       onClick={() => reseedFrom(trip)}>Discard</button>
+  )
+  const saveActions = (
+    <>
+      {!editable && (
+        <span className="ts-savebar-note hint-text" role="status">
+          <InlineIcon icon={TriangleAlert} size={12} gap={3} />Only editors can change trip settings. Ask an editor on this trip, or duplicate it to edit your own copy.
+        </span>
+      )}
+      {sync === 'unknown' && <span className="err-text" role="alert">Could not check saved edits.</span>}
+      {writeErr && !sync && <span className="err-text" role="alert">{writeErr}</span>}
+      {sending && !showBottomSave && (
+        <div className="set-save-state">
+          <StateBlock kind="loading" size="compact" title="Saving your settings." />
+        </div>
+      )}
+      <div className="tset-save-actions" aria-live="polite">
+        {(review || retry) && !savingSettings ? (
+          <>
+            {review && hasDraft ? discardButton : (
+              <span className="tset-sync">
+                <CloudOff size={17} aria-hidden />
+                {review ? 'Sync paused' : sync === 'offline' ? 'Offline' : 'On this device'}
+              </span>
+            )}
+            <button type="button" className="btn btn-primary tset-save-btn" onClick={recoverSettings}
+              disabled={sync === 'offline'}>{review ? 'Review edits' : 'Retry sync'}</button>
+          </>
+        ) : (
+          <>
+            {editable && discardButton}
+            <button type="button" className="btn btn-primary tset-save-btn" disabled={!editable || !canSave || sending}
+              title={canSave ? undefined : dry.ok ? 'No changes' : dry.reason} onClick={saveSettings}>
+              {sending ? 'Saving…' : showBottomSave ? 'Save settings' : 'Save changes'}
+            </button>
+          </>
+        )}
+      </div>
+    </>
   )
   /** How many saved fields each section carries, so the rail's badge can show
    *  the count the artboard shows rather than a bare mark. */
@@ -918,7 +1054,11 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
           <span className="tset-dot" aria-hidden="true" />
           <span className="disp tset-save-title">{draftTitle}</span>
         </div>
-        <p className="tset-save-sub">Here is what happens to the plan when you save.</p>
+        {!showBottomSave && (retry || review) && saveActions}
+        <p className="tset-save-sub">{review ? 'Check the saved copy before you continue.'
+          : sync === 'offline' ? 'Reconnect to share your changes with the group.'
+          : retry ? 'Your changes are still on this device. Sync them to share with the group.'
+          : 'Here is what happens to the plan when you save.'}</p>
         {/* The three diffs the artboard asks for, each read from the same
             dry run and preview the Save button uses, so a diff can never
             promise something the write refuses. An arrow appears only when a
@@ -953,41 +1093,7 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
             <span>{topWarning ? topWarning.detail : 'No warnings against the engine’s assumptions.'}</span>
           </div>
         )}
-        {/* #413: a viewer used to get a vanished bar under disabled inputs —
-            permissioned read as broken. The bar renders for everyone; a
-            viewer gets it disabled with the reason said out loud. */}
-        {!editable && (
-          <span className="ts-savebar-note hint-text" role="status">
-            <InlineIcon icon={TriangleAlert} size={12} gap={3} />Only editors can change trip settings. Ask an editor on this trip, or duplicate it to edit your own copy.
-          </span>
-        )}
-        {savingSettings && (
-          <div className="set-save-state">
-            <StateBlock kind="loading" size="compact" title="Saving your settings." />
-          </div>
-        )}
-        {writeErr && <span className="err-text" role="alert">{writeErr}</span>}
-        <div className="tset-save-actions">
-          <button className="btn btn-primary tset-save-btn" disabled={!canSave || savingSettings}
-            title={canSave ? undefined : dry.ok ? 'No changes' : dry.reason} onClick={() => {
-            if (!dry.ok) return
-            if (dry.startCoordsDropped) setStartNotice(START_DROPPED)
-            setWriteErr(null)
-            if (updateTrip(trip.id, dry.patch)) {
-              ownSaveRef.current = true
-              const verdict = tripWriteVerdict(trip.id)
-              if (verdict) {
-                setSavingSettings(true)
-                void verdict.then(saved => {
-                  setSavingSettings(false)
-                  if (saved) toast('Trip settings updated')
-                  else setWriteErr(TRIP_SETTINGS_NOT_SAVED)
-                })
-              }
-            }
-          }}>{savingSettings ? 'Saving…' : 'Save changes'}</button>
-          {discardButton}
-        </div>
+        {!showBottomSave && !retry && !review && saveActions}
         <span className="tset-save-foot">Saving applies these settings to everyone on the trip.</span>
       </div>
 
@@ -1689,51 +1795,7 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
       </div>
 
       {/* Narrow layouts keep the same verbs reachable past the panel. */}
-      <StickyFormBar show={showBottomSave}>
-        {/* #413: a viewer used to get a vanished bar under disabled inputs —
-            permissioned read as broken. The narrow bar renders for everyone; a
-            viewer gets it disabled with the reason said out loud. */}
-        {!editable && (
-          <span className="ts-savebar-note hint-text" role="status">
-            <InlineIcon icon={TriangleAlert} size={12} gap={3} />Only editors can change trip settings. Ask an editor on this trip, or duplicate it to edit your own copy.
-          </span>
-        )}
-        {/* #704: a save in flight is its own answer, so it gets its own block
-            with its own role. The failed line keeps its own markup: it is
-            pinned verbatim by tests/trip-settings-result.test.ts. */}
-        {savingSettings && (
-          <div className="set-save-state">
-            <StateBlock kind="loading" size="compact" title="Saving your settings." />
-          </div>
-        )}
-        {writeErr && <span className="err-text" role="alert">{writeErr}</span>}
-        {editable && discardButton}
-        <button className="btn btn-primary" disabled={!canSave || savingSettings}
-          title={canSave ? undefined : dry.ok ? 'No changes' : dry.reason} onClick={() => {
-          // #408: the Preview and this button run the SAME dry run. A refusal
-          // is already rendered inline (and in the receipt) — clicking Save on
-          // a refused form is a no-op, never a toast that fades.
-          if (!dry.ok) return
-          if (dry.startCoordsDropped) setStartNotice(START_DROPPED)
-          setWriteErr(null)
-          if (updateTrip(trip.id, dry.patch)) {
-            // Our own save moves updatedAt — rebase the remote-edit watch so
-            // the banner cannot fire on ourselves (#414).
-            ownSaveRef.current = true
-            // #704: "Trip settings updated" waits for the server. The cache
-            // already holds the edit, so the page reads the saved values meanwhile.
-            const verdict = tripWriteVerdict(trip.id)
-            if (verdict) {
-              setSavingSettings(true)
-              void verdict.then(saved => {
-                setSavingSettings(false)
-                if (saved) toast('Trip settings updated')
-                else setWriteErr(TRIP_SETTINGS_NOT_SAVED)
-              })
-            }
-          }
-        }}>{savingSettings ? 'Saving…' : 'Save settings'}</button>
-      </StickyFormBar>
+      <StickyFormBar show={showBottomSave}>{saveActions}</StickyFormBar>
     </div>
   )
 }

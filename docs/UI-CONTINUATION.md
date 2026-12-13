@@ -1,6 +1,6 @@
 # YatraFlow UI continuation
 
-*Local checkpoint on 13 December 2026. The remote draft still ends at `29f4a35f`. The local branch `codex/desktop-stop-actions` restores the kit at `98e313f3` and adds the map return at `240575a3`. Commit `fa191a30` connects Board and Timeline. Commit `d13a63e1` adds the Timeline day brief. Commit `d6a194c8` adds checked choices and live estimates in Trip Settings. Commit `3f13fb67` covers Explore filters and Budget expenses. Commit `6870c855` covers Group decisions and Share permissions. Commit `fbb051de` covers both Create Trip forms. The latest changes remove corner checks from Create Trip and keep Budget history available. Use `git log -1 -- docs/UI-CONTINUATION.md` for the local revision. Check GitHub before resuming.*
+*Local checkpoint on 13 December 2026. The remote draft still ends at `29f4a35f`. The local branch `codex/desktop-stop-actions` restores the kit at `98e313f3` and adds the map return at `240575a3`. Commit `fa191a30` connects Board and Timeline. Commit `d13a63e1` adds the Timeline day brief. Commit `d6a194c8` adds checked choices and live estimates in Trip Settings. Commit `3f13fb67` covers Explore filters and Budget expenses. Commit `6870c855` covers Group decisions and Share permissions. Commit `fbb051de` covers both Create Trip forms. Commit `1f9b0bc8` removes corner checks from Create Trip and keeps Budget history available. The latest changes keep settings drafts across trip tabs and let travellers retry a failed sync. Use `git log -1 -- docs/UI-CONTINUATION.md` for the local revision. Check GitHub before resuming.*
 
 ## Start the next session here
 
@@ -105,6 +105,14 @@ The trip creation equivalent is a traveler choosing a rental car. Carry the illu
 7. `TripWorkspace.openMap` records the source stop when launched from Timeline. A missing pin falls back to its day with a message. `backFromMap` resolves the previous stop for the same trip. Reuse these functions. Test with a valid pin, a missing pin and a stop removed while away.
 8. `afterDayLayout` waits for stable position and height. A manual wheel, touch or key cancels a pending jump. Keep the latest request in charge. Test rapid changes, late artwork and the last day when there is too little content to place the heading at the top.
 
+### Trip Settings recovery · 13 December 2026
+
+- **Starting point.** At `1f9b0bc8`, rename the Goa trip and open Budget. Settings lost the new name on return. After a failed save, the card said “No unsaved changes”. The error covered the controls on a 320 px phone.
+- **Trip tabs.** An unfinished form stays in memory for the current trip, account and edit access. The form keeps the draft and its original version. Discard restores the current trip. A reload or tab close asks about unsaved changes. The draft ends when you leave the workspace.
+- **Save and retry.** Settings checks this editor’s queued copy of the trip. Retry sync sends that copy. Review edits moves focus to Saved edits for a conflict. A successful retry replaces the earlier error for this trip. It keeps any new text in the form.
+- **Checks.** The focused run passed 545 tests in 34 files with no skips. Run `node dev/settings-recovery-check.mjs` and `node dev/settings-choices-check.mjs` with `OVERVIEW_FIXTURE_URL` and `VERIFY_BROWSER`. The local fixture uses the app queue and a sample server response. A reload starts a new sample session. Compare the failure and retry at 320 × 568, 390 × 768 and 1280 × 720. Check both themes, touch, keyboard, reduced motion and viewer access.
+- **Limits.** The live database, another account and a real phone keyboard still need a separate check. The preview uses sample data.
+
 ### Create Trip selections and Budget balances · 13 December 2026
 
 - **Create Trip.** The owner asked to remove the corner checks. Both forms use an outline and tint for the selected answer. Keep the pressed state and keyboard focus. The check on a completed step still marks progress.
@@ -191,7 +199,7 @@ The trip creation equivalent is a traveler choosing a rental car. Carry the illu
 
 ## Next work in order
 
-Next, check Trip Settings in section 4. Test unsaved changes, a failed save and a return on a short screen. The live Group and Share checks still need two accounts.
+Next, check My Trips in section 4. Search a long list, open a trip and return. Check the search text, list position and focus. Repeat with an empty list. The live Group and Share checks still need two accounts.
 
 The order below is a recommendation. Finish a coherent journey and collect evidence before widening scope. The owner may redirect the next slice.
 
@@ -233,7 +241,7 @@ The six surfaces have browser evidence above. Live checks remain open.
 | --- | --- |
 | Budget | The fixture covers balances, the final settlement and Reopen. Check that another account sees the updated balance after a live save. |
 | Group and Share | The fixture covers vote changes, read-only access and link replacement. Check two sessions on a disposable trip before any live invitation. |
-| Trip Settings | Find one setting, edit, save and return. Test section navigation, sticky controls, safe area, unsaved changes and a failed save on a short screen. |
+| Trip Settings | The fixture covers drafts, failed saves and retries. Check the changes from another account and test the phone keyboard on a real device. |
 | My Trips, Explore, Profile | Recheck empty, long and slow states. Keep the same destination between card and detail. Preserve query and filter state on return. Verify real profile persistence separately. |
 | Creator and public pages | Compare owner and public identity, readable artwork crops, social links, empty shelves and desktop density. Review sign-in and onboarding at the point a traveler needs them. |
 | Final device pass | Test iOS Safari with the software keyboard, Android on a slower device, a touch laptop, large text, safe areas and reduced motion. Capture a short, honest walkthrough at normal speed. |
@@ -265,6 +273,7 @@ Use a clean clone and the repo's supported Node version. Node 24 is a good start
 | `/dev/overview-fixture.html?tab=budget&budget=tagged&travellers=3` | Check the group total and Cancel. Try `role=viewer` and `empty=1` separately. |
 | `/dev/overview-fixture.html?tab=budget&budget=tagged&categories=4` | Split amounts and overflow. Repeat with `empty=1`. |
 | `/dev/overview-fixture.html?tab=settings&theme=light` | Scroll, edits and save controls on a short screen. |
+| `/dev/overview-fixture.html?tab=settings&settingsSave=retry` | Rename the trip, switch to Budget and return. Save, then retry. Use `settingsSave=conflict` to review a newer version or `settingsSave=ok` to save on the first try. |
 | `/dev/map-workspace-fixture.html?scenario=goa` | Inspect the sample map separately. Confirm its active data mode before claiming a network result. |
 | `/dev/profile-fixture.html?view=full` | Profile sections, changes and responsive layout. |
 

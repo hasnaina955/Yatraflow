@@ -5781,7 +5781,8 @@ async function sendQueuedTripWrite(entry: QueuedWrite, scope: IdentityScope, acc
     await retainQueuedState(entry, scope, retryState)
     if (live()) toast(shouldRetry({ attempts })
       ? 'Changes are still on this device. Retry from Saved edits.'
-      : 'Changes could not sync. Retry or download your copy from Saved edits.', 'err')
+      : 'Changes could not sync. Retry or download your copy from Saved edits.', 'err',
+    { replaceKey: `trip-sync:${scope.epoch}:${entry.tripId}` })
     return false
   }
   try {

@@ -16,21 +16,27 @@ import { clearWeatherCacheForTests, setWeatherTransportForTests } from '../src/l
 import { seedData } from '../src/data/seed'
 import { CreateTripPage } from '../src/pages/CreateTrip'
 import { ExplorePage } from '../src/pages/Explore'
+import { OfflineBanner } from '../src/components/OfflineBanner'
+import { ToastZone } from '../src/components/ui'
 import { TripWorkspace } from '../src/pages/TripWorkspace'
 import { TripsHero } from '../src/components/trips/TripsHero'
 import { heroPostcards } from '../src/lib/tripsPage'
+import { installSettingsWriteFixture } from './settings-write-fixture'
 import { installGroupShareFixture } from './group-share-fixture'
 import { getSnapshot } from '../src/store/store'
 
+const params = new URLSearchParams(location.search)
+const settingsSave = params.get('settingsSave')
 const TRIP_ID = 'fixture-trip'
-const OWNER_ID = 'fixture-owner'
+// Each simulated server starts from the original trip. Give it a new editor
+// so a queued conflict from the previous sample stays in its own session.
+const OWNER_ID = settingsSave ? `fixture-owner-${crypto.randomUUID()}` : 'fixture-owner'
 const EDITOR_ID = 'fixture-editor'
 // A third member, so the stack proves the mockup's three-circle case: the
 // reported bug was three circles in one pale mint reading as a single block.
 const VIEWER_ID = 'fixture-viewer'
 const SECOND_VIEWER_ID = 'fixture-second-viewer'
 
-const params = new URLSearchParams(location.search)
 const THEME = params.get('theme') === 'dark' ? 'dark' : 'light'
 const MODE = params.get('mode') ?? 'rental'
 // Default to a trip with NO manual cover, so the fixture proves the real
@@ -386,6 +392,7 @@ setRoadMeasureForTests(async points => {
 buildRoadChain(trip)
 
 if (params.has('ballot') || params.has('invite')) installGroupShareFixture(trip, SESSION_ID, params)
+if (settingsSave) installSettingsWriteFixture(trip, SESSION_ID, settingsSave)
 const db = getSnapshot()
 db.users = users
 db.trips = [trip]
@@ -414,6 +421,7 @@ document.documentElement.dataset.theme = THEME
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <>
+      {settingsSave && <><OfflineBanner /><ToastZone /></>}
       {SURFACE === 'create' ? (
         <CreateTripPage onNavigate={() => undefined} />
       ) : SURFACE === 'explore' ? (

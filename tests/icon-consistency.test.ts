@@ -76,8 +76,16 @@ describe('#3 — one mode-icon vocabulary', () => {
     expect(offenders.map(rel)).toEqual([])
   })
 
-  it('every mode-bearing surface imports the shared source', () => {
-    for (const f of ['pages/CreateTrip.tsx', 'pages/trip/TripSettingsForm.tsx', 'components/PlanBench.tsx']) {
+  it('the two illustrated transport grids use the same mode art', () => {
+    for (const f of ['pages/CreateTrip.tsx', 'pages/trip/TripSettingsForm.tsx']) {
+      const source = readFileSync(join(SRC, f), 'utf8')
+      expect(source).toMatch(/import \{ TripChoiceArt \} from '[^']*components\/TripChoiceArt'/)
+      expect(source).toMatch(/<TripChoiceArt mode=\{(m|mode)\}/)
+    }
+  })
+
+  it('surfaces with mode glyphs import the shared icon source', () => {
+    for (const f of ['pages/CreateTrip.tsx', 'components/PlanBench.tsx']) {
       const s = readFileSync(join(SRC, f), 'utf8')
       const m = /import \{([^}]*)\} from '([^']*icons)'/.exec(s)
       expect(m, `${f} no longer imports components/icons`).not.toBeNull()

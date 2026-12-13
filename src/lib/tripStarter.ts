@@ -60,6 +60,8 @@ export interface StarterBill {
   stayFormula: string
   mealCost: number
   mealFormula: string
+  /** Sum before rounding each share. Older saved bills lack this field. */
+  total?: number | null
   perHead: number | null
   rangeKm: number | null
 }
@@ -214,7 +216,7 @@ export function estimateTripStarter(input: StarterTripInput): StarterBill {
 
   return {
     days, nights, roadKm, transportCost, transportFormula,
-    stayCost, stayFormula, mealCost, mealFormula, perHead, rangeKm,
+    stayCost, stayFormula, mealCost, mealFormula, total, perHead, rangeKm,
   }
 }
 

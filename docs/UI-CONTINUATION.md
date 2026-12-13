@@ -1,6 +1,6 @@
 # YatraFlow UI continuation
 
-*Local checkpoint on 13 December 2026. The remote draft still ends at `29f4a35f`. The local branch `codex/desktop-stop-actions` restores the kit at `98e313f3` and adds the map return at `240575a3`. Commit `fa191a30` connects Board and Timeline. Commit `d13a63e1` adds the Timeline day brief. Commit `d6a194c8` adds checked choices and live estimates in Trip Settings. Commit `3f13fb67` covers Explore filters and Budget expenses. The latest changes cover Group decisions and Share permissions. Use `git log -1 -- docs/UI-CONTINUATION.md` for the local revision. Check GitHub before resuming.*
+*Local checkpoint on 13 December 2026. The remote draft still ends at `29f4a35f`. The local branch `codex/desktop-stop-actions` restores the kit at `98e313f3` and adds the map return at `240575a3`. Commit `fa191a30` connects Board and Timeline. Commit `d13a63e1` adds the Timeline day brief. Commit `d6a194c8` adds checked choices and live estimates in Trip Settings. Commit `3f13fb67` covers Explore filters and Budget expenses. Commit `6870c855` covers Group decisions and Share permissions. The latest changes cover both Create Trip forms. Use `git log -1 -- docs/UI-CONTINUATION.md` for the local revision. Check GitHub before resuming.*
 
 ## Start the next session here
 
@@ -105,6 +105,15 @@ The trip creation equivalent is a traveler choosing a rental car. Carry the illu
 7. `TripWorkspace.openMap` records the source stop when launched from Timeline. A missing pin falls back to its day with a message. `backFromMap` resolves the previous stop for the same trip. Reuse these functions. Test with a valid pin, a missing pin and a stop removed while away.
 8. `afterDayLayout` waits for stable position and height. A manual wheel, touch or key cancels a pending jump. Keep the latest request in charge. Test rapid changes, late artwork and the last day when there is too little content to place the heading at the top.
 
+### Create Trip and train fares · 13 December 2026
+
+- **Starting point.** At `6870c855`, the Local switch in the full form was 21 px high. At 320 px, the print button extended past the screen. The bill total could differ from the sum of its items.
+- **Choices.** Both forms use the same nine illustrated buttons and a separate train fare switch. The Goa template has 74 km between mapped stops. Local changes the estimate from ₹118 to ₹33. The rates stay the same. A blank route shows the rate and explains which points the estimate needs.
+- **Ticket and bill.** The ticket and Review name the fare. The bill shows ₹33 for travel, ₹12,800 for the stay and ₹7,200 for meals. The total stays at ₹20,033 when the estimate per person rounds to ₹5,008. The summary after creation uses the original total when available.
+- **Evidence.** Compare the two forms at 320 and 1024 px in dark mode with reduced motion. Repeat at 390 and 1280 px in light mode. The phone recording shows both fares and the ticket. Check the printed bill above the phone controls.
+- **Verification.** The focused run passed 787 tests across 46 files with no skips. Chromium checked both forms from 320 to 1440 px. The checks cover Review edits, print and hide, keyboard focus, Mixed travel and a blank route.
+- **Limits.** The checks used local builds with external requests blocked. No trip was submitted. The production build, account data and physical phones remain unverified.
+
 ### Group decisions and Share permissions · 13 December 2026
 
 - **Starting point.** At `3f13fb67`, the recommendation covered part of Palolem at 320 px. The radio moved to Colva before the vote changed. The invite code extended past its tile.
@@ -173,6 +182,8 @@ The trip creation equivalent is a traveler choosing a rental car. Carry the illu
 
 ## Next work in order
 
+Next, check the Budget balance and settlements in section 4. Compare empty, failed, split and settled states.
+
 The order below is a recommendation. Finish a coherent journey and collect evidence before widening scope. The owner may redirect the next slice.
 
 ### 1. Day navigation and the map return
@@ -196,11 +207,11 @@ Inventory selectable rows in creation, filters, trip settings, expense splits, g
 
 #### Selection inventory · 13 December 2026
 
-The five workspace and catalog surfaces have browser evidence above. Next, compare guided creation with the full form. Choose Train and check the Local switch.
+The six surfaces have browser evidence above. Live checks remain open.
 
 | Surface | Choice and current mark | Keys and restrictions | Next check |
 | --- | --- | --- | --- |
-| Create trip | Guided travel, stay, drivers and style use illustrated pressed buttons with checks. | Enter or Space selects a button. The vehicle mode controls which follow-up questions appear. | Compare the guided path and the full form. Verify the Local switch for Train. |
+| Create trip | Both forms mark the selected mode. Train has a separate switch and a fare estimate. | Enter or Space selects a mode. Space changes the fare. Mixed requires an answer about driving. | Save a trip and check the fare in the workspace. |
 | Explore | Checks mark quick picks, duration and style. A filled heart marks Saved. | Enter or Space toggles a filter. The shared chip has no disabled state. | Check a long catalog and a signed-in search. |
 | Trip Settings | One pressed button per answered question. A check and outline mark the answer. | Tab reaches the buttons. Enter and Space select. Viewers see disabled controls and an explanation. | Save and reopen a disposable trip. Verify a second member sees the changes. |
 | Budget | Per person and Optional have separate checks. The form shows their effect on the total. | Enter or Space toggles each one. Editing depends on trip access. | Save and reopen an expense with a second editor on a disposable trip. |
@@ -240,6 +251,7 @@ Use a clean clone and the repo's supported Node version. Node 24 is a good start
 | `/dev/overview-fixture.html?tab=board&long=1&theme=dark` | Long heading, column scroll, keyboard navigation and return. |
 | `/dev/overview-fixture.html?tab=group&ballot=voted` | Choose Colva. Try `ballot=retry` and `ballot=locked` separately. |
 | `/dev/overview-fixture.html?tab=share&invite=viewer` | Choose Editor. Try `invite=unknown` to lose the reply. Choose Try again to recover the link. |
+| `/dev/overview-fixture.html?surface=create&template=goa-weekend&step=how` | Choose Train and change the fare. Remove the template to check a blank route. |
 | `/dev/overview-fixture.html?surface=explore` | Select a short trip, Packed and Saved. Turn off Saved, then clear the filters. |
 | `/dev/overview-fixture.html?tab=budget&budget=tagged&travellers=3` | Check the group total and Cancel. Try `role=viewer` and `empty=1` separately. |
 | `/dev/overview-fixture.html?tab=budget&budget=tagged&categories=4` | Split amounts and overflow. Repeat with `empty=1`. |
@@ -247,7 +259,9 @@ Use a clean clone and the repo's supported Node version. Node 24 is a good start
 | `/dev/map-workspace-fixture.html?scenario=goa` | Inspect the sample map separately. Confirm its active data mode before claiming a network result. |
 | `/dev/profile-fixture.html?view=full` | Profile sections, changes and responsive layout. |
 
-The overview fixture mounts TripWorkspace directly. The phone gallery also used a temporary browser harness with PhoneTopHeader, BottomNav and UniversalAdd around the fixture. A fixture's no-op navigation callback cannot prove browser history, native back or authenticated redirects. Inspect the full app shell separately. Never put credentials, private itineraries or unredacted network captures in the pack.
+For Create Trip, start separate Vite instances with `VITE_CREATE_FUNNEL=templates,guided` and `VITE_CREATE_FUNNEL=templates`. Set `GUIDED_CREATE_URL` and `FULL_CREATE_URL` to their respective fixture URLs without query strings. Set `VERIFY_BROWSER` to the Chromium path. Run `node dev/create-transport-check.mjs`.
+
+The default overview fixture mounts TripWorkspace directly. The phone gallery also used a temporary browser harness with PhoneTopHeader, BottomNav and UniversalAdd around the fixture. A fixture's no-op navigation callback cannot prove browser history, native back or authenticated redirects. Inspect the full app shell separately. Never put credentials, private itineraries or unredacted network captures in the pack.
 
 ### Minimum useful comparisons for this work
 

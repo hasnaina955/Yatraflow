@@ -891,14 +891,6 @@ html.native-shell .app-shell:not(:has(> .topnav)) > main {
   .update-notice { animation: none; }
 }
 
-/* Train pill room for its Local switch (Create Trip, 2026-10-19).
-   .mode-tile:has(.mode-local-switch) .mode-btn reserves the space, but Create
-   renders .ct-mode inside the tile, so the reservation never applied and the
-   absolutely positioned switch covered the Train label. Same value as the rule
-   above; the pill Create actually renders is what needs it. Appended rather
-   than edited so the line-keyed design-system baseline stays valid. */
-.mode-tile:has(.mode-local-switch) .ct-mode { padding-bottom: 34px; }
-
 /* A dedicated group prevents answer decoration from painting shared form layouts. */
 .transport-answer-pair { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; border-radius: 999px; }
 .transport-answer-pair::before {
@@ -925,7 +917,7 @@ html.native-shell .app-shell:not(:has(> .topnav)) > main {
    The two answers to the one question Mixed asks. Every selector here is new,
    so no top-level selector is declared twice, and the rules sit at the very
    end of the file. Appending keeps the line-keyed design-system baseline valid
-   (AGENTS.md 4). The pair's layout, its moving wash and the padded Train pill
+   (AGENTS.md 4). The pair's layout, its moving wash and the Train fare row
    stay in the block the pair already carries, in its merged position. */
 
 /* .crew-btn is a 36px round counter in the crew rows, and the 720px block
@@ -1207,7 +1199,6 @@ html.native-shell .app-shell:not(:has(> .topnav)) > main {
 .gcf .ct-mode > svg { display: none; }
 .gcf .ct-mode small { color: var(--text-2); font-size: 12px; font-weight: 400; }
 .gcf .ct-mode.on { background: var(--teal-soft); border-color: var(--teal-deep); box-shadow: inset 0 0 0 1px var(--teal-deep); }
-.gcf .mode-tile { min-width: 0; }
 .gcf .ct-q:has(.ct-modes) > .ct-q-body > .ct-hint { display: none; }
 .gcf .ct-q-field:has(.ct-modes) > .ct-lbl { display: none; }
 .gcf .transport-answer-pair { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg-soft); gap: 4px; margin-top: 8px; }
@@ -1466,11 +1457,6 @@ html.native-shell .app-shell:not(:has(> .topnav)) > main {
 @media (hover: hover) {
   .trip-starter :is(.ct-mode, .ct-style, .ct-tier button, .crew-btn):hover { border-color: var(--text); background: color-mix(in srgb, var(--choice-tint) 12%, var(--card)); }
 }
-.trip-starter .ct-modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.trip-starter .ct-mode { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-content: start; align-items: center; gap: 5px 6px; width: 100%; min-height: 92px; }
-.trip-starter .ct-mode > svg { display: block; color: var(--ink-teal); width: 18px; height: 18px; }
-.trip-starter .ct-mode small { display: block; grid-column: 1 / -1; color: color-mix(in srgb, var(--text) 92%, var(--choice-tint)); font-size: 12px; font-weight: 400; line-height: 1.4; }
-.trip-starter .mode-tile { min-width: 0; }
 .trip-starter .ct-tier, .trip-starter .crew-row { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; border: 0; border-radius: 0; background: transparent; overflow: visible; }
 .trip-starter .ct-tier button, .trip-starter .crew-row .crew-btn { flex: 1; width: auto; min-height: 52px; padding: 12px 26px 12px 10px; border: 1px solid color-mix(in srgb, var(--text) 19%, var(--card)); border-radius: 8px; background: color-mix(in srgb, var(--choice-tint) 4%, var(--card)); }
 .trip-starter .ct-tier button.on, .trip-starter .crew-row .crew-btn.on { border-color: var(--ink-teal); background: color-mix(in srgb, var(--choice-tint) 14%, var(--card)); color: var(--text); }
@@ -1494,9 +1480,8 @@ html.native-shell .app-shell:not(:has(> .topnav)) > main {
 .trip-starter input::placeholder { color: var(--text-2); opacity: 1; }
 @keyframes create-choice-settle { from { transform: translateY(2px); } to { transform: translateY(0); } }
 @media (max-width: 600px) {
-  .trip-starter .ct-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .trip-starter .ct-styles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .trip-starter:not(.gcf) :is(.ct-modes, .ct-styles) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
+  .trip-starter:not(.gcf) .ct-styles { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
   .trip-starter .crew-invite-row { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1686,9 +1671,9 @@ html.native-shell .app-shell:not(:has(> .topnav)) > main {
   .gcf-stop-ideas button:is(:hover, :focus-visible, :active) .yf-art-img { scale: 1.1; }
 }
 
-/* Guided choices share a check mark, a paper surface and a coloured print.
-   Retain the compact text controls in the single-page form. */
-.gcf .ct-q-body .ct-modes,
+/* Both forms share the illustrated transport choices. Stay and style
+   illustrations are specific to the guided flow. */
+.ct-panel .ct-q-body .ct-modes,
 .gcf .ct-refine .ct-tier,
 .gcf .crew-custom .crew-row:has(.ct-choice-art) {
   display: grid;
@@ -1702,7 +1687,7 @@ html.native-shell .app-shell:not(:has(> .topnav)) > main {
   gap: 10px;
   margin-top: 12px;
 }
-.gcf .ct-panel button:has(> .ct-choice-art) {
+.trip-starter .ct-panel button:has(> .ct-choice-art) {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1719,7 +1704,7 @@ html.native-shell .app-shell:not(:has(> .topnav)) > main {
   border-color: color-mix(in srgb, var(--text) 13%, var(--card));
   box-shadow: 0 2px 3px rgb(20 39 45 / .04);
 }
-.gcf .ct-panel button > .ct-choice-art {
+.trip-starter .ct-panel button > .ct-choice-art {
   display: block; flex: none;
   width: min(84px, 88%); height: auto;
   color: color-mix(in srgb, var(--choice-tint) 23%, var(--card));
@@ -1732,21 +1717,21 @@ html.native-shell .app-shell:not(:has(> .topnav)) > main {
 }
 .gcf .ct-panel .ct-tier button small { font-size: 14px; color: var(--ink-teal); font-weight: 700; }
 .gcf .ct-panel .ct-style > span { font: 700 15px/1.35 var(--font-display); letter-spacing: -.025em; }
-.gcf .ct-panel button[aria-pressed="true"]:has(> .ct-choice-art) {
+.trip-starter .ct-panel button[aria-pressed="true"]:has(> .ct-choice-art) {
   color: var(--ink-teal); border-color: var(--color-primary);
   background: linear-gradient(var(--teal-soft), color-mix(in srgb, var(--color-primary) 5%, var(--card)));
   box-shadow: inset 0 0 0 1px var(--color-primary), var(--elev-1);
 }
-.gcf .ct-panel button:has(> .ct-choice-art)::before {
+.trip-starter .ct-panel button:has(> .ct-choice-art)::before {
   content: ''; position: absolute; right: 6px; top: 6px;
   width: 20px; height: 20px; border-radius: 50%;
   background: var(--color-primary); opacity: 0; scale: .6;
 }
-.gcf .ct-panel button:has(> .ct-choice-art)[aria-pressed="true"]::before { opacity: 1; scale: 1; }
-.gcf .ct-panel button:has(> .ct-choice-art)::after {
+.trip-starter .ct-panel button:has(> .ct-choice-art)[aria-pressed="true"]::before { opacity: 1; scale: 1; }
+.trip-starter .ct-panel button:has(> .ct-choice-art)::after {
   right: 13px; top: 10px; color: var(--color-primary-foreground);
 }
-.gcf .ct-panel button:has(> .ct-choice-art):focus-visible {
+.trip-starter .ct-panel button:has(> .ct-choice-art):focus-visible {
   outline: 3px solid var(--ink-teal); outline-offset: 3px;
 }
 .ct-choice-shine { opacity: 0; transform-origin: center; }
@@ -1759,7 +1744,33 @@ html.native-shell .app-shell:not(:has(> .topnav)) > main {
 .ct-choice-note > svg { color: var(--ink-teal); flex: none; }
 .ct-choice-note > b { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--ink-teal); }
 .ct-modes + .ct-choice-note { margin-top: 10px; }
-.gcf .ct-local-fares { display: flex; width: 100%; min-height: 46px; justify-content: space-between; font-size: 14px; }
+/* Keep the switch next to the estimate and out of the mode button. */
+.ct-train-fares { margin-top: 12px; padding: 0 14px; border-radius: var(--radius-sm); background: var(--bg-soft); border: 1px solid var(--line); }
+.ct-train-fares .ct-choice-note { padding-block: 12px; gap: 4px 8px; }
+.ct-train-fares strong { font-size: 14px; color: var(--text); }
+.ct-train-fares b { font: 700 16px/1.35 var(--font-display); }
+.ct-train-fares .ct-choice-note > span { flex-basis: 100%; font-weight: 500; text-wrap: balance; }
+.ct-train-fares .ct-local-fares {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  width: 100%; min-height: 52px; padding-block: 8px; border-top: 1px solid var(--line);
+  font: 600 14px/1.4 var(--font-body); color: var(--text); white-space: normal;
+}
+.ct-train-fares .ts-switch-track { background: var(--text-2); }
+.ct-train-fares input:checked + .ts-switch-track { background: var(--color-primary); }
+.ct-train-fares input:focus-visible + .ts-switch-track { outline: 2px solid var(--text); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .ct-train-fares .ts-switch-track, .ct-train-fares .ts-switch-track::after { transition: none; }
+}
+@media (max-width: 480px) {
+  /* Give the grid the whole panel width. Keep the question number beside the title. */
+  .trip-starter:not(.gcf) .ct-q:has(.ct-modes) {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 8px; align-items: center;
+  }
+  .trip-starter:not(.gcf) .ct-q-body:has(.ct-modes) { display: contents; }
+  .trip-starter:not(.gcf) .ct-q-body:has(.ct-modes) > :not(h2) { grid-column: 1 / -1; }
+  .trip-starter .ct-panel .transport-answer-pair { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .trip-starter .ct-panel .transport-answer-pair .crew-btn { justify-content: flex-start; min-height: 44px; padding-block: 8px; }
+}
 .gcf .ct-refine > .ct-rrow > .ct-lbl,
 .gcf .gcf-budget-details > summary {
   color: var(--text); font: 700 18px/1.35 var(--font-display); letter-spacing: -.03em;
@@ -1790,17 +1801,17 @@ html.native-shell .app-shell:not(:has(> .topnav)) > main {
   .gcf .ct-refine .ct-style > small { align-self: start; }
 }
 @media (max-width: 374px) {
-  .gcf .ct-q-body .ct-modes, .gcf .ct-refine .ct-tier, .gcf .crew-custom .crew-row:has(.ct-choice-art) { gap: 6px; }
-  .gcf .ct-panel button:has(> .ct-choice-art) { font-size: 13px; padding: 11px 2px 9px; }
+  .ct-panel .ct-q-body .ct-modes, .gcf .ct-refine .ct-tier, .gcf .crew-custom .crew-row:has(.ct-choice-art) { gap: 6px; }
+  .trip-starter .ct-panel button:has(> .ct-choice-art) { font-size: 13px; padding: 11px 2px 9px; }
   .gcf .ct-panel .ct-tier button small { font-size: 13px; }
   .gcf .ct-panel .ct-style > span { font-size: 14px; }
   .gcf .ct-panel .crew-btn:has(> svg:not(.ct-choice-art)) { font-size: 13px; padding-inline: 7px 22px; gap: 5px; }
 }
 @media (hover: hover) {
-  .gcf .ct-panel button:has(.ct-choice-art):hover { border-color: var(--ink-teal); }
+  .trip-starter .ct-panel button:has(.ct-choice-art):hover { border-color: var(--ink-teal); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .gcf .ct-panel button:has(.ct-choice-art)::before { transition: opacity var(--motion-fast), scale var(--motion-med) var(--ease-paper); }
+  .trip-starter .ct-panel button:has(.ct-choice-art)::before { transition: opacity var(--motion-fast), scale var(--motion-med) var(--ease-paper); }
   .ct-choice-drawing { transition: translate var(--motion-med) var(--ease-paper); }
   @media (hover: hover) {
     button:hover .ct-choice-drawing { translate: 0 -3px; }

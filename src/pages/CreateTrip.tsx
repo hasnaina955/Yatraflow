@@ -16,10 +16,10 @@ import {
 import type { FixedCommitment, LatLngPoint, TransportMode, TravelStyle, Trip } from '../data/types'
 import { STAY_STYLES, TRAVEL_STYLES, TRANSPORT_MODES } from '../data/types'
 import { useDb, currentUser, createTripPersisted, retryCreateTrip, useTrips, tripsForUser } from '../store/store'
-import { FUEL_PRICE_INR_PER_L, defaultFuelEconomyKmL, isFuelEconomyMode, parseFuelEconomyKmL, parseFuelPricePerL, isImplausibleFuelEconomy, MODE_SPEED, minutesToHM } from '../lib/engine'
+import { FUEL_PRICE_INR_PER_L, defaultFuelEconomyKmL, isFuelEconomyMode, parseFuelEconomyKmL, parseFuelPricePerL, isImplausibleFuelEconomy, resolveTransportPricing, MODE_SPEED, minutesToHM } from '../lib/engine'
 import { planDriveDays, isSelfDrivenMode } from '../lib/ridePlan'
 import { CREW_CHIPS, CREW_MAX, CREW_MIN, clampCrew } from '../lib/crew'
-import { InlineIcon, modeIcon, MODE_ICONS } from '../components/icons'
+import { InlineIcon, modeIcon } from '../components/icons'
 import { estimateTripStarter, starterRoomCount, buildOutlineSeedStops, vehicleProfileFor } from '../lib/tripStarter'
 import { transportPolicy } from '../lib/transportPolicy'
 import { sanitizeTankL, sanitizeRentPerDayInr } from '../lib/tripRow'
@@ -96,9 +96,7 @@ interface DestDraft {
 
 /** Per-mode tile copy. The Record is EXHAUSTIVE over TransportMode, so adding a
  *  mode to TRANSPORT_MODES in src/data/types.ts is a compile error here until it
- *  gets a tile — the grid can't silently fall behind the vocabulary again.
- *  The GLYPH is no longer listed here: it comes from the one MODE_ICONS map in
- *  components/icons, so this file only owns the copy. */
+ *  gets a tile. The grid uses the same art as Trip Settings. */
 const MODE_TILE_META: Record<TransportMode, { hint: string }> = {
   car: { hint: 'Your car and fuel' },
   rental: { hint: 'Fuel and daily rent' },
@@ -110,11 +108,6 @@ const MODE_TILE_META: Record<TransportMode, { hint: string }> = {
   taxi: { hint: 'Taxi fare estimate' },
   mixed: { hint: 'Combine transport modes' },
 }
-
-/** Mode tiles for the transport grid — every mode a trip can BE (#213 Phase 5).
- *  This used to be a hand-rolled six, missing `taxi` and `mixed`, so a trip
- *  could be switched to a mode it was impossible to create. */
-const MODE_TILES = TRANSPORT_MODES.map(mode => ({ mode, icon: MODE_ICONS[mode], ...MODE_TILE_META[mode] }))
 
 // The small tile names distinguish hire from ownership. Other surfaces
 // keep the full travel mode labels.
@@ -847,6 +840,7 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
 
   function printBill() {
     if (!bill.perHead) { toast('Add a date range and at least one geocoded stop to price the trip.', 'err'); return }
+    if (billPrinted) { setBillPrinted(false); return }
     haptic(HAPTIC.success)
     setBillPrinted(true)
     // #379: focus follows the reveal. Without this the bill appears below the fold
@@ -1117,8 +1111,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
   // the traveller looked at it" - the Mixed answer is the only hard gate, and it
   // is the one submit() also enforces.
   const howDone = !drivingPolicy.mustAnswerDriving
-  // The guided shell is opt-in, so the long form is byte-for-byte the old
-  // behaviour while the flag is off. `guided` gates every step-visibility rule.
+  // The guided shell is opt-in. Both forms use the same transport answers.
   const guided = createFunnelOn('guided')
   const compactTemplates = guided && compactFlow
   useStepFocus(step, guided)
@@ -1161,14 +1154,23 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
       ? (bill.days > 0 ? `Decide later · ${bill.days} day${bill.days !== 1 ? 's' : ''}` : 'Decide later')
       : 'Pick your dates'
 
+  // The ticket and Review use the same answer. Keep a driver's settings
+  // for a return to the car without showing them on a passenger journey.
+  const trainPricing = f.transportMode === 'train'
+    ? resolveTransportPricing({ transportMode: 'train', localTrain: f.localTrain })
+    : null
+  const fareName = trainPricing?.localTrain ? 'Local fare' : 'Standard fare'
+  const travelAnswer = trainPricing ? `Train · ${fareName}`
+    : f.transportMode === 'mixed' && f.drivesPart === false ? 'Mixed · Passenger only'
+    : modeLabel(f.transportMode)
   const guidedTicket = <CreateFlowTicket title={f.name.trim() || (outbound.length ? `${f.startLocation.split(',')[0]} to ${outbound[outbound.length - 1].name.split(',')[0]}` : ticketTitle)}
     route={ticketRoute.split(' → ').join(', ')} dates={dateLabel}
     departure={f.dayStartTime ? formatHM(f.dayStartTime, timeFormat) : ''}
-    mode={f.transportMode} travel={`${modeLabel(f.transportMode)}${f.driverCount ? `, ${f.driverCount} drivers` : ''}`}
+    mode={f.transportMode} travel={`${travelAnswer}${drivingPolicy.showsDrivingControls && f.driverCount ? `, ${f.driverCount} drivers` : ''}`}
     fuel={fuelMode ? ticketFuelSegments(f.fuelEconomy, f.fuelPrice, f.tankL).join(' · ') : ''}
     party={`${f.travellers} traveller${f.travellers === 1 ? '' : 's'}`}
     budget={`₹${f.budgetPerPersonInr.toLocaleString('en-IN')} per person`}
-    total={bill.days > 0 && bill.perHead != null && bill.perHead > 0 ? bill.perHead * f.travellers : null}
+    total={bill.total ?? null}
     perHead={bill.days > 0 && bill.perHead != null && bill.perHead > 0 ? bill.perHead : null}
     cover={ticketCoverPlan}
     failed={!!saveError} review={step === 'review'} onChange={changeFromReview} />
@@ -1307,7 +1309,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                   name: f.name, startLocation: f.startLocation,
                   stopNames: dests.map(d => d.name),
                   startDate: f.startDate, endDate: f.endDate, datesLater: f.datesLater, days: bill.days,
-                  travellers: f.travellers, transportLabel: modeLabel(f.transportMode),
+                  travellers: f.travellers, transportLabel: travelAnswer,
                   budgetPerPersonInr: f.budgetPerPersonInr,
                   hasCover: !!f.coverImageUrl.trim(), commitmentCount: commitments.length,
                 }).map(line => (
@@ -1582,58 +1584,43 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
               <div className="ct-q-field">
                 <span className="ct-lbl">Transport</span>
                 <div className="ct-modes" role="group" aria-label="Transport mode">
-                  {MODE_TILES.map(t => {
-                    // The long form keeps its local fare switch inside the tile.
-                    const pill = (
-                      <button key={t.mode} type="button" data-choice={t.mode} className={`ct-mode${f.transportMode === t.mode ? ' on' : ''}`}
-                        aria-pressed={f.transportMode === t.mode}
-                        title={t.hint}
-                        onClick={() => {
-                          haptic(HAPTIC.select)
-                          patchFields(t.mode !== 'train' && f.localTrain ? { transportMode: t.mode, localTrain: false } : { transportMode: t.mode })
-                        }}>
-                        {guided ? <>
-                          {step === 'how' && <TripChoiceArt mode={t.mode} />}
-                          <span>{MODE_NAME[t.mode] ?? modeLabel(t.mode)}</span>
-                        </> : <>
-                          <t.icon size={13} aria-hidden />
-                          <span>{modeLabel(t.mode)}</span>
-                          <small>{t.hint}</small>
-                        </>}
-                      </button>
-                    )
-                    if (guided || t.mode !== 'train') return pill
-                    return (
-                      <span key="train" className="mode-tile">
-                        {pill}
-                        {f.transportMode === 'train' && (
-                          <label className="ts-switch mode-local-switch">
-                            <input type="checkbox" role="switch" checked={f.localTrain}
-                              onChange={e => { haptic(HAPTIC.toggle); patchFields({ localTrain: e.target.checked }) }}
-                              aria-label="Local / suburban train fares (much cheaper)" />
-                            <span className="ts-switch-track" aria-hidden="true"></span>
-                            <span className="ts-switch-label">Local</span>
-                          </label>
-                        )}
-                      </span>
-                    )
-                  })}
+                  {TRANSPORT_MODES.map(mode => (
+                    <button key={mode} type="button" data-choice={mode} className={`ct-mode${f.transportMode === mode ? ' on' : ''}`}
+                      aria-pressed={f.transportMode === mode}
+                      title={MODE_TILE_META[mode].hint}
+                      onClick={() => {
+                        haptic(HAPTIC.select)
+                        patchFields({ transportMode: mode, localTrain: mode === 'train' && f.localTrain })
+                      }}>
+                      {(!guided || step === 'how') && <TripChoiceArt mode={mode} />}
+                      <span>{MODE_NAME[mode] ?? modeLabel(mode)}</span>
+                    </button>
+                  ))}
                 </div>
-                {guided && <>
+                {trainPricing ? (
+                  <div className="ct-train-fares">
+                    <div className="ct-choice-note" role="status" aria-atomic="true" id="ct-train-estimate">
+                      {modeIcon('train', 17)}
+                      <strong>{fareName}</strong>
+                      {bill.transportCost != null && <b>≈₹{bill.transportCost.toLocaleString('en-IN')}</b>}
+                      <span>{bill.roadKm == null
+                        ? `₹${trainPricing.inrPerKm}/km · Add two mapped places for an estimate.`
+                        : `${bill.roadKm.toLocaleString('en-IN')} km × ₹${trainPricing.inrPerKm}/km${orderedPoints.includes(null) ? ' · Mapped stops only' : ''}`}</span>
+                    </div>
+                    <label className="ts-switch ct-local-fares">
+                      <span>Local or suburban fares</span>
+                      <input type="checkbox" role="switch" checked={f.localTrain} aria-describedby="ct-train-estimate"
+                        onChange={e => { haptic(HAPTIC.toggle); patchFields({ localTrain: e.target.checked }) }} />
+                      <span className="ts-switch-track" aria-hidden />
+                    </label>
+                  </div>
+                ) : (
                   <div className="ct-choice-note" role="status">
                     {modeIcon(f.transportMode, 17)}
                     <span>{MODE_TILE_META[f.transportMode].hint}</span>
                     {bill.transportCost != null && <b>~₹{bill.transportCost.toLocaleString('en-IN')}</b>}
                   </div>
-                  {f.transportMode === 'train' && (
-                    <label className="ts-switch ct-local-fares">
-                      <span>Local or suburban fares</span>
-                      <input type="checkbox" role="switch" checked={f.localTrain}
-                        onChange={e => { haptic(HAPTIC.toggle); patchFields({ localTrain: e.target.checked }) }} />
-                      <span className="ts-switch-track" aria-hidden />
-                    </label>
-                  )}
-                </>}
+                )}
               </div>
               {/* Mixed is the one mode that asks (2026-10-19). The question sits
                   directly under the mode row it qualifies. */}
@@ -2182,7 +2169,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
             onPeek={() => setTicketOpen(true)} />}
           {guided && step === 'review' && <div className="gcf-review-actions">
             <p className="hint-text">Creates the trip and opens your rough day plan.</p>
-            <button type="button" className="btn btn-outline" disabled={!billPriced} onClick={() => {
+            <button type="button" className="btn btn-outline" disabled={!billPriced} aria-expanded={billPrinted && billPriced} onClick={() => {
               setBillPrinted(value => !value)
               requestAnimationFrame(() => document.querySelector<HTMLElement>('.gcf-printed-bill')?.focus())
             }}><Printer size={16} aria-hidden />{billPrinted && billPriced ? 'Hide the rough bill' : 'Print the rough bill'}</button>
@@ -2190,8 +2177,10 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
             {billPrinted && billPriced && <div className="gcf-printed-bill" role="region" aria-label="Rough trip bill" tabIndex={-1}>
               <h3>Rough trip bill</h3>
               <div className="bill-row"><span>Transport</span><b><Money v={bill.transportCost} animate={!reduced} /></b></div>
+              {trainPricing && <p className="hint-text">{bill.transportFormula}</p>}
               <div className="bill-row"><span>Stay</span><b><Money v={bill.stayCost} animate={!reduced} /></b></div>
               <div className="bill-row"><span>Food</span><b><Money v={bill.mealCost} animate={!reduced} /></b></div>
+              <div className="bill-row bill-total"><span>Total</span><b><Money v={bill.total} animate={!reduced} /></b></div>
               <p className="hint-text">Excludes tolls, parking and entry fees.</p>
             </div>}
           </div>}
@@ -2223,7 +2212,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
               </p>
               <div className="tk-rows">
                 <div className="tk-row"><span className="ic"><Calendar size={13} aria-hidden /></span><b>{dateLabel}</b></div>
-                <div className="tk-row"><span className="ic">{modeIcon(f.transportMode, 12)}</span><span className="lab">{f.travellers} traveller{f.travellers !== 1 ? 's' : ''}</span><b>· {modeLabel(f.transportMode)}{f.transportMode === 'train' && f.localTrain ? ' · local' : ''}</b></div>
+                <div className="tk-row"><span className="ic">{modeIcon(f.transportMode, 12)}</span><span className="lab">{f.travellers} traveller{f.travellers !== 1 ? 's' : ''}</span><b>· {travelAnswer}</b></div>
                 {fuelMode && ticketFuelSegments(f.fuelEconomy, f.fuelPrice, f.tankL).length > 0 && (
                   <div className="tk-row"><span className="ic"><Fuel size={13} aria-hidden /></span><span className="lab">{ticketFuelSegments(f.fuelEconomy, f.fuelPrice, f.tankL).join(' · ')}</span></div>
                 )}
@@ -2245,8 +2234,8 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
               <div className="bill-row bill-dim"><span>Entries &amp; tolls</span><b>Excluded</b></div>
               {bill.days > 0 && bill.perHead != null && bill.perHead > 0 && (
                 <>
-                  <div className="bill-row bill-total"><span>Total</span><b className="mono">{'\u20B9 '}<Money v={Math.round(bill.perHead * f.travellers)} animate={!reduced} /></b></div>
-                  <div className="bill-perhead"><span className="mono">{'\u20B9 '}<Money v={bill.perHead} animate={!reduced} /></span><span className="per">/ head</span></div>
+                  <div className="bill-row bill-total"><span>Total</span><b className="mono"><Money v={bill.total} animate={!reduced} /></b></div>
+                  <div className="bill-perhead"><span className="mono"><Money v={bill.perHead} animate={!reduced} /></span><span className="per">/ head</span></div>
                 </>
               )}
               <p className="tk-fine">
@@ -2282,7 +2271,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
               {submitting ? CREATE_ACTION_BUSY_LABEL : <>{CREATE_ACTION_LABEL} <ArrowRight size={16} aria-hidden /></>}
             </button>
             <div className="tk-subrow">
-              <button type="button" className="tk-cancel" onClick={printBill} disabled={!billPriced}>
+              <button type="button" className="tk-cancel" onClick={printBill} disabled={!billPriced} aria-expanded={billPrinted && billPriced}>
                 {billPrinted && billPriced ? 'Hide the rough bill' : 'Print the rough bill'}
               </button>
               <button type="button" className="tk-cancel" onClick={() => onNavigate('/trips')}>Cancel</button>
@@ -2301,8 +2290,8 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                         <p className="bill-formula">{bill.stayFormula}</p>
                         <div className="bill-row"><span>Food</span><b className="mono"><Money v={bill.mealCost} animate={!reduced} /></b></div>
                         <p className="bill-formula">{bill.mealFormula}</p>
-                        <div className="bill-row bill-total"><span>Total</span><b className="mono">{'\u20B9 '}<Money v={bill.perHead != null ? Math.round(bill.perHead * f.travellers) : null} animate={!reduced} /></b></div>
-                        <div className="bill-perhead"><span className="mono">{'\u20B9 '}<Money v={bill.perHead ?? 0} animate={!reduced} /></span><span className="per">/ head</span></div>
+                        <div className="bill-row bill-total"><span>Total</span><b className="mono"><Money v={bill.total} animate={!reduced} /></b></div>
+                        <div className="bill-perhead"><span className="mono"><Money v={bill.perHead ?? 0} animate={!reduced} /></span><span className="per">/ head</span></div>
                         <p className="bill-note">An estimate that updates when the route is measured. Excludes tolls, parking and entry fees.</p>
                       </div>
                     </div>
@@ -2338,7 +2327,8 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
         <button type="submit" form="yf-create-form" className="dock-cta" disabled={submitting}>
           {submitting ? CREATE_ACTION_BUSY_LABEL : <>{CREATE_ACTION_LABEL} <ArrowRight size={15} aria-hidden /></>}
         </button>
-        <button type="button" className="dock-secondary" onClick={printBill} disabled={!bill.perHead} aria-label="Print the rough bill"><Printer size={15} aria-hidden /></button>
+        <button type="button" className="dock-secondary" onClick={printBill} disabled={!billPriced}
+          aria-expanded={billPrinted && billPriced} aria-label={billPrinted && billPriced ? 'Hide the rough bill' : 'Print the rough bill'}><Printer size={15} aria-hidden /></button>
       </div>
     </div>
   )

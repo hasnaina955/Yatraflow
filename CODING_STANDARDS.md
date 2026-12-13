@@ -1219,6 +1219,8 @@ Row policies cannot protect authors or ballots inside JSON arrays. Check stored 
 
 6bv. **Do not pin a pending fragment path in a test.** A release deletes the files in `changelog.d/pending/`, so the test fails on the release branch. Read `CHANGELOG.md`, or accept the note in either place. Example: `tests/admin-campaign-attribution.test.ts`.
 
+6bw. **Keep the group total when you round each share.** Pass the sum of the items to the ticket, bill and summary. Four shares of ₹5,008 lose one rupee from a ₹20,033 bill. Test a total that the group cannot divide evenly.
+
 ## 2. Conventions (`AGENTS.md` §4)
 
 - **The trip cost calculator pages are generated: rebuild them with the model.** `calculators/engine.mjs`, `client.mjs`, `template.html`, `shared.css` and every `destinations/*.json` are sources. `public/<slug>/index.html`, `public/calculators/*` and `calculators/manifest.json` are output. Run `npm run calculators:build` after any edit to a source, then commit both sides. `tests/calculators.test.ts` compares the committed bytes with a fresh render, so a missed build fails the gate. A new destination is one JSON file plus its entry in `DESTINATION_ORDER`.

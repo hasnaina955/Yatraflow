@@ -89,6 +89,9 @@ describe('estimateTripStarter — transport by mode', () => {
     expect(express.transportCost).toBe(Math.round(express.roadKm! * 1.6))
     expect(local.transportCost).toBe(Math.round(local.roadKm! * 0.45))
     expect(local.transportFormula).toContain('local train')
+    expect(local.total).toBe(local.transportCost! + local.stayCost + local.mealCost)
+    expect(local.perHead).toBe(Math.round(local.total! / base.travellers))
+    expect(estimateTripStarter({ ...base, mode: 'train', orderedPoints: [] }).total).toBeNull()
     expect(local.transportCost!).toBeLessThan(express.transportCost!)
   })
   it('ignores the local flag for every mode except train', () => {

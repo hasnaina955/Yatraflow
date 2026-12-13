@@ -14,6 +14,7 @@ import { buildRoadChain, setRoadMeasureForTests } from '../src/lib/tripRoad'
 import { setElevationTileLoaderForTests } from '../src/lib/elevationTiles'
 import { clearWeatherCacheForTests, setWeatherTransportForTests } from '../src/lib/weather'
 import { seedData } from '../src/data/seed'
+import { CreateTripPage } from '../src/pages/CreateTrip'
 import { ExplorePage } from '../src/pages/Explore'
 import { TripWorkspace } from '../src/pages/TripWorkspace'
 import { TripsHero } from '../src/components/trips/TripsHero'
@@ -413,7 +414,9 @@ document.documentElement.dataset.theme = THEME
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <>
-      {SURFACE === 'explore' ? (
+      {SURFACE === 'create' ? (
+        <CreateTripPage onNavigate={() => undefined} />
+      ) : SURFACE === 'explore' ? (
         <ExplorePage onNavigate={() => undefined} />
       ) : SURFACE === 'hero' ? (
         <TripsHero

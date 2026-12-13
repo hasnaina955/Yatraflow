@@ -143,6 +143,8 @@ Fixture proof covers owner, public and hub views in both themes at 1280px and 39
 - [x] **Timeline stops on phones.** Put arrival and departure above each stop. Show the travel mode between stops. Let people choose a visit duration when they insert a stop.
 - [x] **Stop actions and editing.** Keep all actions visible on small screens. Show the new position during a drag. Add duration buttons and mark the selected option.
 - [x] **First click after a drag.** Let the traveller remove a change with one click after a move across days.
+- [x] **Create Trip travel choices.** Show the same transport choices on both forms. Show the train rate, selected fare and estimate. Keep the print control visible on a small phone.
+- [x] **Create Trip totals.** Keep the sum of the items on the ticket, bill and summary. Round the amount per traveller separately.
 - [x] **Group decisions.** Keep each option readable. Show the current vote and the new choice. Let the voter cancel or retry.
 - [x] **Share permissions.** Mark the confirmed role and explain what happens to the link and code. Hide an unconfirmed link after a change.
 - [x] **Explore filters.** Mark active choices. Keep the selected style and duration visible on a phone. Let travellers turn off Saved without losing their search.

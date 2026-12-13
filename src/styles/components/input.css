@@ -28,6 +28,11 @@
 
 /* Inline controls keep their compact size beside a label. */
 .input--compact { width: auto; padding: 5px 8px; font-size: 13px; }
+
+/* A placeholder that must not read as a filled-in value sits in the muted ink
+   (#1235). The browser default for a placeholder is lighter in some browsers
+   and darker in others. */
+.input--placeholder-muted::placeholder { color: var(--text-3); opacity: 1; }
 .flight-w-airline { width: 140px; }
 .flight-w-flight { width: 96px; }
 .flight-w-fare { width: 110px; }

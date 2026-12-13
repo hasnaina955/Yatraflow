@@ -6,7 +6,7 @@ import { SegmentedTabs } from '../components/page/SegmentedTabs'
 import { useDb, currentUser, login, loginWithGoogle, signup } from '../store/store'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { isAdultSignup } from '../lib/ageGate'
-import { looksLikeEmail } from '../lib/emailShape'
+import { isReservedEmailDomain, looksLikeEmail } from '../lib/emailShape'
 import { currentQuery, replaceRoute } from '../lib/router'
 import { ACCOUNT_DELETED_NOTICE } from '../lib/accountDeletion'
 import { authNext, isInviteNext } from '../lib/authNext'
@@ -81,10 +81,13 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
    *  focused (review finding 5 — the password check used to post to the
    *  form-level alert instead). */
   const [nameErr, setNameErr] = useState<string | null>(null)
+  // #1235 — a reserved example address is named on the email field itself.
+  const [emailErr, setEmailErr] = useState<string | null>(null)
   const [passwordErr, setPasswordErr] = useState<string | null>(null)
   const [dob, setDob] = useState('')
   const [dobErr, setDobErr] = useState<string | null>(null)
   const nameRef = useRef<HTMLInputElement>(null)
+  const emailRef = useRef<HTMLInputElement>(null)
   const passwordRef = useRef<HTMLInputElement>(null)
   const dobRef = useRef<HTMLInputElement>(null)
   // Today as YYYY-MM-DD (local): the date input's max, so the picker cannot
@@ -175,12 +178,22 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
     setNotice(null)
     setOutgoingMessage(null)
     setNameErr(null)
+    setEmailErr(null)
     setPasswordErr(null)
     setDobErr(null)
     setSaving(true)
     // Safety net: if the session never materialises (e.g. hydration failure),
     // re-enable the form so the user isn't stuck on a disabled button.
     const failSafe = setTimeout(() => setSaving(false), 10000)
+    // #1235 — a reserved example address is refused before any request. A
+    // request that is never sent gives the browser no password to save.
+    if (email.trim() && isReservedEmailDomain(email)) {
+      clearTimeout(failSafe)
+      setEmailErr('Enter your own email address. "name@example.com" is a placeholder, not a real address.')
+      setSaving(false)
+      emailRef.current?.focus()
+      return
+    }
     // The form sets noValidate, so the browser shows no bubble of its own. A
     // filled email field with the wrong shape gets the form error line here.
     if (email.trim() && !looksLikeEmail(email)) {
@@ -259,7 +272,7 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
     if (mode === 'login' && key === 'signup') setSignupVisit(visit => visit + 1)
     setMode(key === 'signup' ? 'signup' : 'login')
     if (error || notice) setOutgoingMessage({ error, notice })
-    setError(null); setNotice(null); setNameErr(null); setPasswordErr(null); setDobErr(null); setAdultErr(null)
+    setError(null); setNotice(null); setNameErr(null); setEmailErr(null); setPasswordErr(null); setDobErr(null); setAdultErr(null)
   }
 
   return (
@@ -347,7 +360,12 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
                 </Field>
               </div>
             </div>
-            <Field label="Email" lead={<Mail size={15} aria-hidden="true" />}><input className="input" type="email" name="email" autoComplete="email" spellCheck={false} value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" /></Field>
+            {/* #1235 — the placeholder is a prompt. An example address here read
+                as a filled-in value, and a browser then saved it as a login. */}
+            <Field label="Email" lead={<Mail size={15} aria-hidden="true" />} error={emailErr ?? undefined}>
+              <input className="input input--placeholder-muted" type="email" name="email" autoComplete="email" spellCheck={false} value={email} ref={emailRef}
+                onChange={e => { setEmail(e.target.value); if (emailErr) setEmailErr(null) }} placeholder="Your email" />
+            </Field>
             <div className="auth-password">
               <Field label="Password" lead={<Lock size={15} aria-hidden="true" />} hint={meter.text} hideHintFromAssistiveTech={mode === 'login'} error={passwordErr ?? undefined}>
                 <input className="input" type="password" name="password" data-short={mode === 'signup' && meter.short ? 'true' : undefined} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} minLength={mode === 'signup' ? 8 : undefined} value={password} onChange={e => { setPassword(e.target.value); if (passwordErr) setPasswordErr(null) }} placeholder="••••••••" ref={passwordRef} />

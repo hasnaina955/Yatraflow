@@ -135,13 +135,14 @@ describe('store Google OAuth actions', () => {
 })
 
 describe('Google OAuth wiring pins', () => {
-  it('gates Google sign-in on 18+ confirmation in Auth.tsx', () => {
+  it('needs no tick before Google sign-in: the consent line carries the 18+ declaration (#1237)', () => {
     const auth = source('../src/pages/Auth.tsx')
-    const gate = auth.indexOf('if (!adultConfirmed)')
-    const call = auth.indexOf('await loginWithGoogle(')
-    expect(gate).toBeGreaterThan(-1)
-    expect(call).toBeGreaterThan(-1)
-    expect(gate).toBeLessThan(call)
+    expect(auth).not.toContain('adultConfirmed')
+    expect(auth).not.toContain('type="checkbox"')
+    expect(auth).toContain('By continuing, you agree to YatraFlow’s')
+    expect(auth).toContain('<ConsentLine />')
+    expect(auth.indexOf('onClick={startGoogleAuth}')).toBeGreaterThan(-1)
+    expect(auth.indexOf('await loginWithGoogle(')).toBeGreaterThan(-1)
   })
 
   it('registers Android deep-link intent filter and the native PKCE client', () => {

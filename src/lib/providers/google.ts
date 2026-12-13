@@ -1,7 +1,7 @@
 // ============ Google Places provider — data-only usage (report §3) ============
 // App requests use a quota-guarded server endpoint with fixed billing tiers.
 // Text Search requests Pro fields only. The app measures detours from its route.
-import { normWords, hasCoords, spurKm, projectOntoPolyline, type PlaceHit, type PlacePhotoRef, type HaltPurpose } from './hits'
+import { normWords, hasCoords, spurKm, projectOntoPolyline, placeTypeFromGoogleTypes, type PlaceHit, type PlacePhotoRef, type HaltPurpose } from './hits'
 import { placeHoursFromPeriods, localISODate, type PlaceHours } from './hours'
 import { familyFromType, familyFromName, type PlaceFamily } from './families'
 import { quotaAllows, quotaCount, type QuotaSku } from './quota'
@@ -89,13 +89,6 @@ const AUTOCOMPLETE_MASK = [
   'suggestions.placePrediction.types',
 ].join(',')
 
-/** prediction types that mean "a populated place", not a POI */
-const GEO_TYPES = new Set([
-  'locality', 'sublocality', 'sublocality_level_1', 'neighborhood',
-  'administrative_area_level_1', 'administrative_area_level_2', 'administrative_area_level_3',
-  'postal_town', 'postal_code', 'country', 'geocode',
-])
-
 interface PlacePrediction {
   placeId?: string
   text?: { text?: string }
@@ -122,18 +115,20 @@ export async function googleAutocomplete(q: string, indiaOnly = true, signal?: A
   }, AUTOCOMPLETE_MASK, signal)
   const preds = ((data.suggestions ?? []) as { placePrediction?: PlacePrediction }[])
     .map(s => s.placePrediction)
-    .filter((p): p is PlacePrediction => !!p?.placeId)
+    .filter((p): p is PlacePrediction => !!p?.placeId?.trim() && !!(p.structuredFormat?.mainText?.text?.trim() || p.text?.text?.trim()))
   return preds.slice(0, 5).map(p => {
     const secondary = p.structuredFormat?.secondaryText?.text ?? ''
     const segs = secondary.split(',').map(s => s.trim()).filter(Boolean)
     const types = p.types ?? []
-    const isPlace = types.some(t => GEO_TYPES.has(t))
+    const placeType = placeTypeFromGoogleTypes(types)
+    const isPoi = !placeType && types.some(t => t === 'point_of_interest' || t === 'establishment' || t === 'tourist_attraction')
     return {
       id: `gpred_${p.placeId}`,
-      name: p.structuredFormat?.mainText?.text ?? p.text?.text ?? '',
+      name: p.structuredFormat?.mainText?.text?.trim() || p.text?.text?.trim() || '',
       latitude: 0, longitude: 0,  // resolved on pick via googleResolveHitCoords
       admin1: segs[segs.length - 1],
-      kind: (isPlace ? 'place' : 'poi') as PlaceHit['kind'],
+      kind: (isPoi ? 'poi' : 'place') as PlaceHit['kind'],
+      placeType,
       description: secondary || undefined,
       placeId: p.placeId,
       source: 'google' as const,

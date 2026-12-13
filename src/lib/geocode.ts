@@ -15,11 +15,12 @@ export { hasCoords } from './providers/hits'
 import { plannerDrives } from './transportPolicy'
 import type { TransportMode } from '../data/types'
 
-import { hasCoords, rankAndCap, filterPlannedNearby, kmFromStartForHit, circleCoverage, type HaltPurpose, type NearbyOpts, type PlaceHit } from './providers/hits'
+import { canonicalPlaceName, foldPlaceName, hasCoords, rankAndCap, filterPlannedNearby, kmFromStartForHit, circleCoverage, type HaltPurpose, type NearbyOpts, type PlaceHit } from './providers/hits'
 import type { PlaceFamily } from './providers/families'
 import { haversineKm } from './geo'
 import {
   searchPlacesFree,
+  verifiedStateSuggestion,
   searchNearbyPoisMultiFree,
   searchCitiesAlong,
   resolveHitCoords as resolveFreeHitCoords,
@@ -51,21 +52,44 @@ class MapSharedQuotaFallbackError extends Error {
   }
 }
 
-/**
- * Search cities AND points of interest at once. Google autocomplete first
- * (India-best coverage, real place ids) with the free stack merged underneath
- * so small towns never disappear; without a Google key this is exactly the
- * old free search.
- */
-export async function searchPlaces(q: string, opts?: { indiaOnly?: boolean }): Promise<PlaceHit[]> {
+// Page-local diagnostics only. No query, address or provider response is stored.
+const fallbackCounts = { disabled: 0, quota: 0, failed: 0, empty: 0, ineligible: 0 }
+export function autocompleteFallbackCounts() {
+  return { ...fallbackCounts }
+}
+
+interface SuggestionOptions {
+  indiaOnly?: boolean
+  /** Automatic picks can use only a result that matches the destination. */
+  acceptSuggestions?: (hits: readonly PlaceHit[]) => boolean
+}
+
+export async function searchPlaces(q: string, opts?: SuggestionOptions): Promise<PlaceHit[]> {
   const needle = q.trim()
   if (needle.length < 2) return []
-  if (!googleEnabled()) return searchPlacesFree(q, opts)
-  const [google, free] = await Promise.all([
-    googleAutocomplete(needle, opts?.indiaOnly ?? true).catch(() => [] as PlaceHit[]),
-    searchPlacesFree(q, opts).catch(() => [] as PlaceHit[]),
-  ])
-  return dedupePlaceHits([...google, ...free])
+  const indiaOnly = opts?.indiaOnly ?? true
+  if (!googleEnabled()) {
+    fallbackCounts.disabled++
+  } else {
+    const suggestions = await googleAutocomplete(needle, indiaOnly).catch(error => {
+      if (error instanceof QuotaExhaustedError) fallbackCounts.quota++
+      else fallbackCounts.failed++
+      return null
+    })
+    if (suggestions) {
+      if (!suggestions.length) fallbackCounts.empty++
+      else if (opts?.acceptSuggestions && !opts.acceptSuggestions(suggestions)) fallbackCounts.ineligible++
+      else {
+        const state = verifiedStateSuggestion(needle)
+        if (state && !suggestions.some(h =>
+          h.placeType === 'state' && foldPlaceName(canonicalPlaceName(h)) === foldPlaceName(state.name))) {
+          suggestions.push(state)
+        }
+        return suggestions
+      }
+    }
+  }
+  return searchPlacesFree(needle, { indiaOnly, autocomplete: true })
 }
 
 /** Cross-provider dedupe: same name AND same ~100 m location is one place.
@@ -152,7 +176,12 @@ export async function searchPlacesText(q: string, opts?: SearchTextOpts): Promis
 export async function resolveHitCoords(hit: PlaceHit): Promise<PlaceHit> {
   if (hasCoords(hit)) return hit
   if (hit.source === 'google' && hit.placeId) {
-    try { if (googleEnabled()) return await googleResolveHitCoords(hit) } catch { /* Try a non-Google result. */ }
+    try {
+      const resolved = googleEnabled() ? await googleResolveHitCoords(hit) : hit
+      if (hasCoords(resolved)) return resolved
+    } catch { /* Try a non-Google result. */ }
+    const state = hit.placeType === 'state' ? verifiedStateSuggestion(canonicalPlaceName(hit)) : undefined
+    if (state && foldPlaceName(canonicalPlaceName(hit)) === foldPlaceName(state.name)) return state
     if (!googleMapsProxyEnabled()) return hit
     const free = await searchPlacesFree(hit.name).catch(() => [])
     return free.find(other => hasCoords(other) && other.name.trim().toLowerCase() === hit.name.trim().toLowerCase() &&

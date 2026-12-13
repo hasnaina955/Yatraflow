@@ -18,9 +18,9 @@ Other legacy sections keep their order. Shared tokens and motion remain in legac
   Shared form layout classes must not generate selection decoration.
 
 - Browser-native `<input type="time">` follows the OS format **by design** and
-  cannot be forced to 12h — don't replace it. The convention: keep the native
-  input and echo the app preference as a live `.time-preview` ("= 6:30 PM")
-  under it (see StopEditor / timefmt).
+  cannot be forced to 12h — don't replace it. Keep the native input, and render
+  `TimeEcho` after it. The echo shows "Shows as 6:30 PM", in the clock of the app.
+  It renders only when the clock of the device differs from that clock (#1236).
 
 - **Mobile**: breakpoint is **720px**. `src/styles.css` is an import list.
   Do not add rules to it. Put new CSS in the file under `src/styles/` that owns

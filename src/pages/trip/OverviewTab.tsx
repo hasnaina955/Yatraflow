@@ -31,6 +31,8 @@ import { Surface } from '../../components/page/Surface'
 import { InlineIcon, wmoIcon } from '../../components/icons'
 import { StateBlock } from '../../components/page/StateBlock'
 import { rowsView, sliceState, type RowsView } from '../../lib/readState'
+import { OverviewDayCard } from '../../components/trips/OverviewDayCard'
+import { dayHeaderLabel } from './timeline/dayLabel'
 import { OverviewRouteCard } from '../../components/trips/OverviewRouteCard'
 import { TripArt } from '../../components/trips/TripArt'
 import { RegionArt } from '../../components/RegionArt'
@@ -46,7 +48,7 @@ import { dayStrip } from '../../lib/tripDayStrip'
 import { dayStripItems } from '../../lib/dayStrip'
 import { buildDayCards } from '../../lib/dayCards'
 import { roadStateOf } from '../../lib/roadStatLabel'
-import { daysToCheckLabel, overviewDayMetaLine, overviewDayTitle, overviewRibbonLine } from '../../lib/dayKind'
+import { daysToCheckLabel, overviewDayMetaLine, overviewRibbonLine } from '../../lib/dayKind'
 import type { LegEstimate } from '../../lib/engine'
 
 // ================= Overview =================
@@ -375,23 +377,20 @@ export function OverviewTab({ trip, onOpenDecisions, onOpenTimeline, onOpenMap, 
               const last = stripItem?.place ?? places[places.length - 1]
               const route = first && last && first !== last ? `${first} to ${last}` : first || `Day ${cell.dayNumber}`
               const facts = dayCards.byDay.get(day.index)
-              const meta = facts
-                ? overviewDayMetaLine(facts.journey, stops.length, roadStateOf(road?.status, facts.journey, legCorrections))
-                : `${stops.length} stop${stops.length === 1 ? '' : 's'}`
-              const title = overviewDayTitle(route, day.index, day.title, places as string[])
+              const meta = facts && stops.length
+                ? overviewDayMetaLine(facts.journey, 0, roadStateOf(road?.status, facts.journey, legCorrections))
+                : ''
+              const label = dayHeaderLabel(day.index, day.title)
+              const title = label.number ? label.title : route
               const date = trip.startDate ? new Date(`${isoAddDays(trip.startDate, day.index)}T00:00`) : null
-              const validDate = date && !Number.isNaN(date.getTime()) ? date : null
-              const content = <>
-                <span className="ovw-day-date">{validDate ? <><span>{validDate.toLocaleDateString('en-IN', { weekday: 'short' })}</span><b>{validDate.getDate()}</b><small>{validDate.toLocaleDateString('en-IN', { month: 'short' })}</small></> : <>Day <b>{cell.dayNumber}</b></>}</span>
-                <span className="ovw-day-body">
-                  <strong>{title}</strong>
-                  <span className="ovw-day-meta">{meta}</span>
-                  <span className={`ovw-day-status is-${cell.tone}`}><i aria-hidden="true" /><b>{cell.label}</b></span>
-                </span>
-              </>
-              return onOpenTimeline ? (
-                <button key={day.id} type="button" className="ovw-day-card" onClick={() => onOpenTimeline({ dayIndex: day.index })}>{content}</button>
-              ) : <div key={day.id} className="ovw-day-card">{content}</div>
+              return (
+                <OverviewDayCard key={day.id} trip={trip} day={day} cell={cell}
+                  date={date && !Number.isNaN(date.getTime()) ? date : null}
+                  title={title} route={route} meta={meta} stops={stops} facts={facts} timeFormat={timeFormat}
+                  onOpen={onOpenTimeline ? () => onOpenTimeline({ dayIndex: day.index }) : undefined}
+                  onStop={onOpenTimeline ? stopId => onOpenTimeline({ dayIndex: day.index, stopId }) : undefined}
+                />
+              )
             })}
           </div>
         )}

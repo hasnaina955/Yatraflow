@@ -429,7 +429,7 @@ const PHONE_SHEET_QUERY = '(max-width: 720px)'
 // (whose travel panel searches against the whole itinerary). A closed card
 // therefore cannot read the trip at all: `trip` is optional, so a `trip.x` on
 // the collapsed path is a compile error rather than a stale render.
-export const DaySection = React.memo(function DaySection({ day, trip, dayCover, facts, savedIds, onToggleSaved, editable, open, reviewMode, inView, onToggleOpen, onInsertHere, onAdd, onEdit, onDelete, onMoveWithinDay, onReorderDay, onMoveBetweenDays, onMoveStopIn, onRenameDay, onSetCover, onCopyDay, onAddQuickStop, onSetDayStart, onSuggestDayStart, onAddPlannedHalts, onLinkCommitment, warnings, onStatus, onStatusPreview, onShowOnMap, dayNumbers, legCorrections, roadStatus, suggestionCache, dayTotals, journeyDay, journeyStatus, onAddProjectedRow, projectedAddBusy, previewOpen, projectedAddError, onRetryProjectedRow, projectedRetryAvailable, projectedTerminal, projectedUnresolved, projectedRetryBlockedReason, projectedAvailability }: {
+export const DaySection = React.memo(function DaySection({ day, trip, dayCover, navigation, facts, savedIds, onToggleSaved, editable, open, reviewMode, inView, onToggleOpen, onInsertHere, onAdd, onEdit, onDelete, onMoveWithinDay, onReorderDay, onMoveBetweenDays, onMoveStopIn, onRenameDay, onSetCover, onCopyDay, onAddQuickStop, onSetDayStart, onSuggestDayStart, onAddPlannedHalts, onLinkCommitment, warnings, onStatus, onStatusPreview, onShowOnMap, dayNumbers, legCorrections, roadStatus, suggestionCache, dayTotals, journeyDay, journeyStatus, onAddProjectedRow, projectedAddBusy, previewOpen, projectedAddError, onRetryProjectedRow, projectedRetryAvailable, projectedTerminal, projectedUnresolved, projectedRetryBlockedReason, projectedAvailability }: {
   day: Trip['days'][number]
   /** MR8: this trip's saved ids, and the one toggle every heart on the page uses. */
   savedIds: string[]
@@ -453,7 +453,8 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
    *  so scrolling a ten-day plan does not fire ten fetches at once. Always true
    *  outside review, which is exactly the previous behaviour. */
   inView: boolean
-  onToggleOpen: (dayIndex: number) => void
+  navigation?: React.ReactNode
+  onToggleOpen: (dayIndex: number, opening: boolean) => void
   /** #422: insert a stop between two existing ones — the leg's own control hands
    *  over the slot it was opened on (resolved from the neighbouring row ids) */
   onInsertHere: (dayIndex: number, slot: number) => void
@@ -787,7 +788,7 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
   // Both clips hand focus back here when they unmount under the keyboard user's
   // feet (see SmoothCollapse's fallbackFocus).
   const collapseRef = useRef<HTMLButtonElement>(null)
-  const onCollapseClick = useCallback(() => onToggleOpen(day.index), [onToggleOpen, day.index])
+  const onCollapseClick = useCallback(() => onToggleOpen(day.index, collapsed), [onToggleOpen, day.index, collapsed])
   const [editingTitle, setEditingTitle] = useState(false)
   const [titleDraft, setTitleDraft] = useState(day.title ?? '')
   const [nearby, setNearby] = useState<PlaceHit[]>([])
@@ -903,7 +904,7 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
     : 0
 
   return (
-    <div className={`day-section tl-day-section${collapsed ? ' day-closed' : ''}${collapsed && isStayDay ? ' day-stay-collapsed' : ''}${dragging !== null ? ' drag-live' : ''}${reviewMode ? ' day-review' : ''}`} id={`day-card-${day.index}`}>
+    <div className={`day-section tl-day-section${collapsed ? ' day-closed' : ''}${collapsed && isStayDay ? ' day-stay-collapsed' : ''}${dragging !== null ? ' drag-live' : ''}${reviewMode ? ' day-review' : ''}`} id={`day-card-${day.index}`} tabIndex={-1} role="group" aria-label={headerLabel.number ? `${headerLabel.number}, ${headerLabel.title}` : headerLabel.title}>
       {/* The artboard splits the cover in two. An OPEN day draws the 132px
           gradient band, and the header pulls up into it so the date badge
           overlaps the photo. A COLLAPSED day draws only an 84x60 thumbnail at
@@ -1080,6 +1081,7 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
           as a defect. Inside the clip they are simply part of the surface that
           is expanding. */}
       <SmoothCollapse open={!collapsed} fallbackFocus={collapseRef} fold={fold}>
+      {navigation}
       {editable && (
         <div className="tl-day-tools">
           {optResult.changed && !isStayDay && (

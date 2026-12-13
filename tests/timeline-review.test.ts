@@ -67,7 +67,10 @@ describe('review never touches the saved open day (#421)', () => {
   })
 
   it('jump-to-day scrolls in review without opening a day', () => {
-    const jump = slice(tab, 'function jumpToDay(dayIndex: number)', 'scrollIntoView({ behavior: scrollBehavior(), block: \'start\' })')
+    const jump = slice(tab, 'function jumpToDay(dayIndex: number)', 'alignDay(dayIndex)')
+    const align = slice(tab, 'const alignDay = useCallback', '}, [cancelJump])')
+    expect(align).toContain('afterDayLayout(el,')
+    expect(align).toContain("scrollIntoView({ behavior: scrollBehavior(), block: 'start' })")
     expect(jump).toMatch(/openDay\(dayIndex\)/)
     expect(jump).not.toMatch(/saveOpenDay|setOpenDayIndex/)
   })

@@ -59,7 +59,7 @@ export function OverviewDayCard({ trip, day, cell, date, title, route, meta, sto
         <button className="ovw-stop-toggle" type="button" aria-expanded={expanded} aria-controls={listId}
           onClick={() => { setVisited(true); setExpanded(value => !value) }}>
           <ListTree size={17} aria-hidden />
-          <span>{stops.length} {stops.length === 1 ? 'stop' : 'stops'}<span className="sr-only"> on {dayName}</span></span>
+          <span><span className="sr-only">{dayName}, </span>{stops.length} {stops.length === 1 ? 'stop' : 'stops'}</span>
           {facts && <span className="ovw-stop-window">{formatHM(facts.journey.startTime, timeFormat)} – {formatHM(facts.sim.endsAt, timeFormat)}</span>}
           <ChevronDown size={17} aria-hidden />
         </button>

@@ -145,6 +145,15 @@ describe('a stop card carries one menu, not a row of buttons', () => {
     expect(actions).not.toMatch(/<button className="icon-btn" onClick=\{\(\) => onEdit/)
   })
 
+  it('keeps the arrow size off the menu rows and uses the same map target as the phone', () => {
+    expect(css).not.toMatch(/\.day-layout \.stop-actions button\s*\{[^}]*width:/)
+    expect(css).toContain('.tl-day-section .move-btns > .move-btn')
+    const menu = day.slice(day.indexOf('<details className="stop-more"'), day.indexOf('</details>', day.indexOf('<details className="stop-more"')))
+    expect(menu).toContain('onKeyDown={onStopMenuKey}')
+    expect(menu).toContain('onShowOnMap(s.id)')
+    expect(menu).toContain('Show on the map')
+  })
+
   it('styles the menu so its labels never wrap and it clears the next card', () => {
     expect(css).toMatch(/\.stop-more-menu > button \{[^}]*white-space: nowrap/)
     expect(css).toMatch(/\.stop-card:has\(\.stop-more\[open\]\) \{ position: relative; z-index:/)

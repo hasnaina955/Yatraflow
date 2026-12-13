@@ -6,6 +6,7 @@
 // Mechanical extraction from src/pages/TripWorkspace.tsx (M3.4) — no behavior changes.
 // Includes DaySection, DayWeatherChip, TravelPanel, HaltPlanRow,
 // MoveStopModal and ClampedText — the whole timeline hot path.
+import { moveActive, type ListboxMove } from '../../../lib/listbox'
 import { createPortal } from 'react-dom'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Heart } from 'lucide-react'
@@ -417,6 +418,43 @@ function useFold(open: boolean): FoldState {
 }
 
 const PHONE_SHEET_QUERY = '(max-width: 720px)'
+
+function closeStopMenu(menu: HTMLDetailsElement) {
+  menu.open = false
+  // Return focus before a dialog records its opener.
+  menu.querySelector('summary')?.focus({ preventScroll: true })
+}
+
+function onStopMenuKey(event: React.KeyboardEvent<HTMLDetailsElement>) {
+  const menu = event.currentTarget
+  if (menu.open && (event.key === 'Escape' || event.key === 'Tab')) {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+    }
+    closeStopMenu(menu)
+    return
+  }
+  const keys: Record<string, ListboxMove> = { ArrowDown: 'down', ArrowUp: 'up', Home: 'home', End: 'end' }
+  const move = keys[event.key]
+  if (!move || (!menu.open && (move === 'home' || move === 'end'))) return
+  event.preventDefault()
+  const items = Array.from(menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
+  const index = items.indexOf(document.activeElement as HTMLButtonElement)
+  menu.open = true
+  const next = index < 0 ? (move === 'up' ? items.length - 1 : 0) : moveActive(items.length, index, move)
+  items[next]?.focus({ preventScroll: true })
+}
+
+function onStopMenuToggle(event: React.SyntheticEvent<HTMLDetailsElement>) {
+  const menu = event.currentTarget
+  const list = menu.querySelector<HTMLElement>('.stop-more-menu')
+  if (!menu.open || !list) return
+  const rect = menu.getBoundingClientRect()
+  const below = window.innerHeight - rect.bottom
+  menu.toggleAttribute('data-above', below < list.offsetHeight + 12 && rect.top > below)
+  if (!list.contains(document.activeElement)) list.querySelector('button')?.focus({ preventScroll: true })
+}
 
 // React.memo on the timeline hot path: TimelineTab re-renders on every store
 // commit (the shell's useDb feeds the tab counts), but with stable props each
@@ -1366,16 +1404,23 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
                       phone the arrows and the popover give way to one sheet. */}
                   {!phoneSheet && (
                     <div className="move-btns">
-                      <button className="move-btn" disabled={i === 0} onClick={() => moveUp(i)} aria-label={`Move ${s.title} up`}><ChevronUp size={12} aria-hidden /></button>
-                      <button className="move-btn" disabled={i === ordered.length - 1} onClick={() => moveDown(i)} aria-label={`Move ${s.title} down`}><ChevronDown size={12} aria-hidden /></button>
+                      <button className="move-btn" disabled={i === 0} onClick={() => moveUp(i)} aria-label={`Move ${s.title} up`} title="Move earlier"><ChevronUp size={16} aria-hidden /></button>
+                      <button className="move-btn" disabled={i === ordered.length - 1} onClick={() => moveDown(i)} aria-label={`Move ${s.title} down`} title="Move later"><ChevronDown size={16} aria-hidden /></button>
                     </div>
                   )}
                   {!phoneSheet ? (
-                    <details className="stop-more">
-                      <summary className="icon-btn" aria-label={`More actions for ${s.title}`} title="More actions">
+                    <details className="stop-more" onKeyDown={onStopMenuKey} onToggle={onStopMenuToggle}
+                      onClickCapture={e => {
+                        if ((e.target as Element).closest('[role="menuitem"]')) closeStopMenu(e.currentTarget)
+                      }}
+                      onBlur={e => {
+                        if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false
+                      }}>
+                      <summary className="icon-btn" aria-haspopup="menu" aria-label={`More actions for ${s.title}`} title="More actions">
                         <MoreHorizontal size={16} aria-hidden />
                       </summary>
-                      <div className="stop-more-menu" role="menu">
+                      <div className="stop-more-menu" role="menu" aria-label={`Actions for ${s.title}`}
+                        onMouseDown={e => e.preventDefault()}>
                         <button type="button" role="menuitem" onClick={() => onEdit(s.id)}>
                           <Pencil size={14} aria-hidden />Edit
                         </button>
@@ -1389,6 +1434,11 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
                         <button type="button" role="menuitem" onClick={() => onMoveBetweenDays(s)}>
                           <MoveHorizontal size={14} aria-hidden />Move to another day
                         </button>
+                        {onShowOnMap && (
+                          <button type="button" role="menuitem" onClick={() => onShowOnMap(s.id)}>
+                            <MapPin size={14} aria-hidden />Show on the map
+                          </button>
+                        )}
                         <button type="button" role="menuitem" className="danger" onClick={() => onDelete(s.id, day.index)}>
                           <Trash2 size={14} aria-hidden />Delete
                         </button>
@@ -1663,7 +1713,7 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
           </div>
         </>}
       </Modal>
-      {phoneSheet && editable && (previewIndex !== null || foreignOver !== null) && createPortal(
+      {editable && (previewIndex !== null || foreignOver !== null) && createPortal(
         <div className="tl-drag-position" data-incoming={foreignOver !== null}>
           Day {day.index + 1} · Stop {(foreignOver ?? previewIndex ?? 0) + 1} of {ordered.length + (foreignOver !== null ? 1 : 0)}
         </div>,

@@ -3262,18 +3262,34 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
 @media (pointer: coarse) {
   .brief-tool { min-height: 44px; }
 }
-/* The brief narrows the rail, so the six inline stop actions move into a
-   compact two-column cluster on a fine pointer. Touch keeps the 44px row. */
-@media (min-width: 1100px) and (pointer: fine) {
-  .day-layout .stop-actions {
-    display: grid;
-    grid-template-columns: repeat(2, 28px);
-    gap: 2px;
-    align-content: start;
-    justify-items: center;
+/* Keep the compact sizing on the arrows. The menu needs its full row width. */
+@media (min-width: 721px) {
+  .tl-day-section .stop-actions { flex-direction: column; gap: var(--space-2); }
+  .tl-day-section .move-btns { gap: 2px; }
+  .tl-day-section .move-btns > .move-btn {
+    display: grid; place-items: center; width: 32px; height: 32px;
+    color: var(--pw-ink-2); background: var(--pw-soft); border-radius: var(--radius-sm);
   }
-  .day-layout .stop-actions .move-btns { display: contents; }
-  .day-layout .stop-actions button { width: 28px; height: 28px; }
+  .tl-day-section .move-btns > .move-btn:is(:hover, :focus-visible):enabled,
+  .tl-day-section .stop-more[open] > summary {
+    color: var(--ink-teal); background: var(--teal-soft);
+  }
+  .tl-day-section .stop-card:has(.stop-actions) .stop-tile { cursor: grab; }
+  .tl-day-section .stop-card:focus-within { border-color: var(--ink-teal); }
+  .stop-more[data-above] > .stop-more-menu { top: auto; bottom: calc(100% + var(--space-2)); }
+  .stop-more-menu > button:focus-visible { outline-offset: -3px; background: var(--pw-soft); }
+  .stop-more-menu > button:not(.danger) > svg { color: var(--ink-teal); }
+}
+@media (min-width: 721px) and (pointer: coarse) {
+  .tl-day-section .move-btns > .move-btn, .stop-more-menu > button { min-height: 44px; min-width: 44px; }
+}
+@media (min-width: 721px) and (prefers-reduced-motion: no-preference) {
+  .stop-more[open] > .stop-more-menu {
+    transform-origin: top right;
+    animation: popIn var(--motion-fast) var(--ease-paper);
+  }
+  .stop-more[open][data-above] > .stop-more-menu { transform-origin: bottom right; }
+  .stop-more-menu > button { transition: background-color var(--motion-fast) var(--ease-paper); }
 }
 
 /* The stop number moves onto the rail: a ringed dot that covers the line. */

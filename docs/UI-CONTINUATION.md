@@ -1,0 +1,226 @@
+# YatraFlow UI continuation
+
+*Checkpoint recorded 13 December 2026. Check GitHub again before resuming.*
+
+## Start the next session here
+
+Copy this brief into the new session. Attach this file and the visual pack if you have it.
+
+> Continue YatraFlow from the latest verified checkpoint. Read AGENTS.md and this handover, then compare the live branch with the ledger below. Preserve my edits. Show me which journey you picked and why. Inspect the actual app before editing. Use the V4 homepage as the quality reference and my travel artwork as the visual source. Give the interaction a clear purpose, visible response, and a graceful way back. Make it work on a 320 px phone and with a mouse and keyboard. Compare the same real components before and after in light and dark. Test reduced motion and the awkward states. Fix what the evidence reveals. Keep the changes small enough to review together. Update this ledger, show the result, and tell me what remains unverified. Keep the existing PR as a checkpoint until I request another push. Start with the first unfinished journey below unless I give you a new direction.
+
+This is an implementation thread. The earlier local audit asked for discussion first. The owner then asked for implementation, reviewed several rounds and requested safe checkpoints. Follow the latest request in the new session. A review request alone does not authorize a push.
+
+## Where the work lives
+
+- Repository [hasnaina955/Yatraflow](https://github.com/hasnaina955/Yatraflow). Base branch `test`. [Draft PR #1241](https://github.com/hasnaina955/Yatraflow/pull/1241) uses `codex/itinerary-interactions`. It started at `9ed88c2c` for this pass.
+- Latest synchronized checkpoint at handover **`29f4a35f`**. Verify it against the live PR. The local branch called `codex/timeline-stops` supplied the two Timeline commits. Do not assume the local branch name exists on GitHub.
+- Local continuation branch **`codex/desktop-stop-actions`** adds the desktop work below. This branch and this document are separate from the pushed checkpoint. The portable patch includes both.
+- The V4 homepage entered the repository through [#1229](https://github.com/hasnaina955/Yatraflow/pull/1229). The mobile work starts after `bfddc107`. Avoid restarting from the old local handoff, the landing branch or an earlier mobile experiment.
+
+### Recover without losing work
+
+Run these from the clone. They inspect the current state and fetch refs without changing working files.
+
+```sh
+git status -sb
+git remote -v
+git log -12 --oneline --decorate
+gh pr view 1241 --repo hasnaina955/Yatraflow --json state,isDraft,baseRefName,headRefName,headRefOid,mergedAt
+git fetch origin test codex/itinerary-interactions
+git log --left-right --oneline origin/codex/itinerary-interactions...HEAD
+git diff --stat origin/test...HEAD
+```
+
+If the PR has merged, inspect its merge commit on the current target first. A squash can change every hash. Compare the files before applying a patch. If local work differs, preserve it in place. Use a fresh worktree for a separate session. Never force-push to recover this state.
+
+If you have the portable kit and want the exact local follow-up, extract it outside the clone. Check whether your branch already has the desktop work. From a clone that contains the checkpoint, use a new worktree and a new local branch. Replace the sample patch path with the extracted file path.
+
+```sh
+git worktree add -b continue-yatra-ui ../yatra-ui-next 29f4a35f
+cd ../yatra-ui-next
+git apply --check /path/to/YatraFlow-After-1241.patch
+git apply --index /path/to/YatraFlow-After-1241.patch
+git diff --cached --check
+git diff --cached --stat
+```
+
+This leaves the patch staged for review. Alternatively, use `git am` with this patch in a fresh worktree to keep the author and message. Use one method only. The patch depends on the checkpoint. It does not contain the full repository.
+
+## What the owner is asking for
+
+Can a traveler see where their previous tap took them? The homepage gave the trip a sense of place. The planner must keep that sense of place while making the next decision obvious.
+
+| Preference | Make it concrete | A sign to revise |
+| --- | --- | --- |
+| The V4 landing experience | Study the illustrated drive, receipt calculator, paper edge and landscape footer. Identify one memorable response to an action in the current journey. | Replaying a page entrance every time a tab opens, constant floating, or a scroll effect that delays a task. |
+| Use the existing art | Match the destination across My Trips, Overview and the day cover. Keep the landmark or vehicle in the crop. Use the existing fallback for a missing destination. | A stock placeholder, a generic icon stretched into a hero, a mismatched city, text on a busy illustration. |
+| Choices with character | Give a choice an appropriate image or symbol, a short label, and the consequence when it matters. Mark the active item with a check and a programmatic state. | A grid of identical outlines, color as the only signal, or six checked boxes that still leave the fare unclear. |
+| Phones deserve the whole experience | Put the first useful action within reach. Preserve a visible grip, thumb access, reading order and safe areas. Let a sheet scroll as one surface. | A sticky bar hides the focused field, the last action is clipped, or dragging captures ordinary scrolling. |
+| Desktop deserves its own layout | Use the width for context such as the route and day brief together. Keep arrow keys, focus and pointer actions predictable. | A stretched phone sheet, dead space, or an action that can only be found on hover. |
+| Calm light and dark | Keep the existing neutral paper. Reserve teal for purpose and warm accents for route markers, attention and artwork. Separate dark layers with lightness. | A yellow veil, a cyan wash, muddy charcoal panels, unreadable metadata or several nested borders. |
+| Show the work | Compare the same stop, scroll position, data, viewport and theme. A short recording must show a real choice, consequence and return. | A polished still with a broken back action, a concept image presented as shipped code, or an unsupported claim about a real device. |
+
+### A concrete bar for craft
+
+Use Fort Aguada on Day 2 of the Goa example. The opening day and artwork must agree. Tap the stop. Its name and time remain the subject of the next view. Choose a visit duration. The number and pressed state agree in the same frame. A custom value clears the preset. Return to the same stop. Hold the grip and move down. The preview changes from position 2 to 3, stays clear of the bottom dock and disappears on cancel. The arrows provide the same ordering choice. Test again with motion disabled. If someone loses their place, fix the transition before adding another effect.
+
+The trip creation equivalent is a traveler choosing a rental car. Carry the illustrated choice, driver context and cost through the ticket. Let them change their mind and go back without losing dates. Use the real calculation and explain an unknown cost. Avoid invented fares, distances, opening hours or availability.
+
+## Visual and interaction rules
+
+- Read `DESIGN_TOKENS.md`, `docs/MOTION-TOKENS.md`, `docs/ART-PIPELINE.md` and `docs/UI-REVIEW-CHECKLIST.md`. The code in `src/styles/tokens.css` and computed styles for the active theme establish the current values. Earlier design boards and audit proposals can differ.
+- The paper token is `#F8F5F0`. The dark paper, card and raised steps are `#13181C`, `#1E262B` and `#2B353B`. Ink is `#F4F2EC`, secondary ink `#B5C1C4` and accent mint `#66CDBC`. Use semantic variables in code. Check foreground on selected mint, overlays on art, disabled states, route lines and focus rings. Inspect the final composited color. Aim for WCAG AA contrast.
+- Use Sora for display, important numbers and titles. Use Plus Jakarta Sans for body and controls. Current roles include 22 px small display, 18 px title and 15 px body. Use 14 px UI, 13 px metadata and 12 px caption. Keep the 11 px kicker rare. Give long Indian place names room. Check ₹ amounts, lakh grouping, 12/24 hour times, mixed case and multiline labels. Keep phone inputs legible at 16 px. Check browser zoom.
+- Align the title, time, metadata and action edges. Use the existing space tokens. Make related items feel closer than the next group. Start with 44 px frequent touch targets. At the narrowest width, move information onto a second line before reducing type. Check actual hit areas and overlaps.
+- In the active token layer, instant, fast, medium, slow and slower are 90, 160, 240, 360 and 560 ms. Use the variables. Prefer `--ease-paper` for arrival and `--ease-exit` for departure. Use `--ease-settle` sparingly. Press first, selection second, then the movement of rows or a sheet. Keep the initiating object visible. Do not stack three animations on one tap.
+- Use `src/lib/motion.ts` for timing and scroll behavior. Respect reduced motion in CSS and JavaScript. Set the final state immediately, keep focus and selection feedback, and cancel stale work when the user reverses direction. Test rapid taps. Animate transform and opacity when possible. Reserve scroll choreography for storytelling surfaces.
+- Use `src/landingV4/TravelLanding.tsx`, `Hero.tsx`, `Calculator.tsx`, `Tear.tsx` and the CSS in that folder as the creative reference. The strongest detail to borrow is how an interaction changes a meaningful object. Keep planning screens fast and quiet between actions.
+
+## Progress ledger
+
+“Implemented” means code exists at the listed checkpoint. It does not imply a merge, deployment, live write or physical device pass. The public landing work is separate from the draft. Use `git show --stat <hash>` to inspect one decision at a time.
+
+| Checkpoint | What changed | Where to resume or verify |
+| --- | --- | --- |
+| #1229, V4 | Illustrated web home, interactive calculator, paper tear and landscape ending. This is the reference the owner liked. | `src/landingV4/`. Preserve the existing artwork and phone performance. Avoid reopening this surface by default. |
+| `2702bc1e` | Stable phone trip header and tabs across Overview, Board and Timeline. Board to Timeline stop focus and return context. Graphite dark tokens. | `TripWorkspace.tsx`, `BoardView.tsx`, `PillNav.tsx`, `tokens.css`. Retest the dock and back path with real app chrome. |
+| `f99ef49e` | My Trips leads with the useful next trip or a memory. Secondary tools move under More. Search still serves larger collections. | `TripsList.tsx`, `MyTripsGreeting.tsx`, `MemoriesSection.tsx`, `tripsPage.ts`. Compare empty, one past trip and many trips. |
+| `ec87dc4a` | Explore leads with matching trips. Profile has clearer navigation and tracks unsaved changes. Artwork returns to phone layouts. | `Explore.tsx`, `ExploreHero.tsx`, `Profile.tsx`, `profileDetails.ts`. Verify failed saves and long labels. |
+| `ccb25d2c` | Guided Create Trip, first stops, ticket, progress, date range and length. | `CreateTrip.tsx`, `CreateFlowShell.tsx`, `CreateFlowCalendar.tsx`, `tripStarter.ts`. Check short viewports and keyboard overlap. |
+| `3e42dfca` | Transport, driver, accommodation and style options gain identity and cost or meaning. | `TripChoiceArt.tsx`, `CreateTrip.tsx`. The request covers selection boxes throughout the app. Audit remaining controls separately. |
+| `36c4a310` and `9ed88c2c` | Overview day cards preview stops. Jump to a stop, clear sticky tabs, move between days and announce the day first. | `OverviewDayCard.tsx`, `OverviewTab.tsx`, `TimelineTab.tsx`, `dayLanding.ts`. Test Day 2 to Day 4 during a fold. |
+| `df91ee60` | Phone time range above the stop, numbered rail, travel mode in the compact leg and a title that opens actions in edit mode. Quick insert shows its neighbors and 15, 30, 60 and 90 minute presets. | `timeline/DaySection.tsx`, `timeline/QuickAddStop.tsx`, `workspace-timeline.css`. Verify empty submission, Escape and focus back on Insert. |
+| `29f4a35f` | Shared stop editor with current plan, 30, 60 and 90 minute shortcuts and checked choices. Phone sheet fits short screens. The grip shows the day and position during a drag. | `StopEditor.tsx`, `StopActionsSheet.tsx`, `DaySection.tsx`, `touchDnd.ts`. The phone sheet and grip were phone specific at this commit. |
+| Local desktop continuation | Full-width menu rows, Escape and keyboard navigation, a map shortcut, larger reorder arrows and live drag feedback. | `DaySection.tsx`, `02-select-and-print.css`, `workspace-timeline.css`, `timeline-review.test.ts`. Confirm map return and touch laptop behavior. |
+
+### Subtle details worth preserving
+
+1. On the original 320 px layout the time column left about 186 px for the card. The time now sits above the card, with more room for the name and metadata. Keep the numbered line continuous through travel legs and day anchors. Test names much longer than Fort Aguada.
+2. A phone action list once clipped the map command because its flex child shrank within an overflow boundary. Let the entire sheet scroll. Check the very last row, the close affordance, Escape and where focus returns.
+3. The shared Modal captures the opener and focuses the first field. An extra input autofocus ran too early and lost the opener. Use the shared initial focus behavior. Test repeated openings and the path from one dialog to another.
+4. A pointer drag uses a slot that includes the carried row. An arrow command already has a destination. `dropIndexForSlot` resolves only the former. Keep the preview and the actual drop on the same calculation. Do not reorder the DOM during a drag. Measure stable row geometry and preserve the existing settle behavior.
+5. On a phone, limit `touch-action: none` to the grip. Otherwise the browser can cancel the drag on the first move or the page can lose ordinary scrolling. The bottom dock obscured a label attached to the moving row. Use a noninteractive layer above the route. Test dragging up and down, cancellation and holding near the viewport edge.
+6. Preserve the shared remove preview and undo path. The phone status change can open an impact preview. Desktop has its own group status behavior. Check owner, collaborator and viewer separately. Do not add a second write path to achieve an animation.
+7. `TripWorkspace.openMap` records the source stop when launched from Timeline. A missing pin falls back to its day with a message. `backFromMap` resolves the previous stop for the same trip. Reuse these functions. Test with a valid pin, a missing pin and a stop removed while away.
+8. `afterDayLayout` waits for stable position and height. A manual wheel, touch or key cancels a pending jump. Keep the latest request in charge. Test rapid changes, late artwork and the last day when there is too little content to place the heading at the top.
+
+### Latest session record
+
+- **13 December 2026** — Pushed the two Timeline checkpoints to the existing draft. The next local commit starts at `29f4a35f`. Use `git log -1 -- docs/UI-CONTINUATION.md` to identify the local revision or read the first line of the portable patch.
+- **Problem** — At 1100 and 1440 px, a 156 px menu label sat in a 28 px button. Escape left the menu open. The wide layout applied arrow sizes to every button in the group.
+- **Change** — Scope the size to the arrows. Give the menu full rows, a keyboard path and a map command. Let it open above the trigger near the lower edge. Keep the position preview visible during mouse reordering.
+- **Evidence** — At 1024, 1100 and 1440 px, all five rows measured 190 × 36 px. At 721 px with touch input, each measured 190 × 44 px. Chromium checks covered clicking the far edge of Edit, focus return, Arrow keys, Home, End, Escape and outside clicks. At each size, drag feedback changed from stop 2 to stop 3.
+- **Map** — The sample at 1440 px reached the Map tab from the new command. At 320 and 390 px, Back to trip restored focus to Fort Aguada. The fixture had no live map tiles. Check real pin placement, desktop return and browser history next.
+- **First action next time** — Open Day 2 on a laptop. Choose Show on the map for Fort Aguada. Inspect where the marker lands and how to return to the same stop. Then repeat on a phone with a partial sheet. Record the result before changing the navigation.
+
+## Next work in order
+
+The order below is a recommendation. Finish a coherent journey and collect evidence before widening scope. The owner may redirect the next slice.
+
+### 1. Day navigation and the map return
+
+**Scenario** — Open a day preview, choose Fort Aguada, inspect the route on Map and go back. Repeat from Board. The chosen place and day must stay obvious throughout.
+
+- Trace `TripWorkspace.tsx` through `TimelineTab.tsx`, `DaySection.tsx`, `MapTab.tsx` and `src/pages/trip/map/`. Check `docs/redesign/map-v2/IMPLEMENTATION.md` for the map's constraints. Reuse stop IDs and existing focus resolvers. Distinguish the app Back control from browser history.
+- Record the initial day, selected stop, scroll, focus, sheet height and pin location. Compare the return with the starting view. Inspect sticky tab overlap and a pin under a partially expanded sheet. A missing coordinate must never produce a fake pin.
+- Try one continuous highlight from the day preview to the destination row. Match the selected marker to the stop's visual identity. Use instant framing with reduced motion. Do not move the map on every rerender or fight user pan.
+- Switch from Day 2 to 4 and back quickly. Scroll during the fold. Try empty days, deleted stops, a long title, stale routing, failed terrain and a late map load. Check narrow landscape and a keyboard-only return. Pass when there is one clear destination, no unexpected second jump and a predictable way back.
+
+### 2. Desktop route and Board
+
+Inspect the 721 px transition, a small laptop, 1100 px split layout, 1440 px and a large screen at zoom. Keep the day's plan near the fixed-time and cost context. Compare arrow and drag outcomes. Check a menu at the lower edge and a long place name beside several badges. Open Edit with the keyboard and return. Retain the useful information while reducing duplicate labels. On Board test horizontally scrolling days, first and last cards, moving across days, undo and focus restoration. Repeat on a phone with the bottom dock present.
+
+### 3. Remaining selections, typography and color
+
+Inventory selectable rows in creation, filters, trip settings, expense splits, group decisions and share permissions. Record the choice type, selected mark, disabled reason and keyboard semantics. Check contrast in both themes and the effect of each choice. Use native controls or existing accessible primitives. Give high-value travel options appropriate art. Keep repeated utility choices compact. Audit title wrapping, card baselines, amounts, metadata and focus rings. Review computed dark colors on older CSS surfaces before changing shared tokens.
+
+### 4. Utility journeys
+
+| Area | First task and result to prove |
+| --- | --- |
+| Budget | Find the group total and what I owe. Add one expense without competing primary actions. Compare empty, failed, split and settled states. Keep totals visible and verify currency and rounding. |
+| Group and Share | Find the next unresolved decision. Cast a vote or review invite access. Keep role and consequence clear. Check revoked links and read-only states. Use disposable fixtures and avoid real invitations. |
+| Trip Settings | Find one setting, edit, save and return. Test section navigation, sticky controls, safe area, unsaved changes and a failed save on a short screen. |
+| My Trips, Explore, Profile | Recheck empty, long and slow states. Keep the same destination between card and detail. Preserve query and filter state on return. Verify real profile persistence separately. |
+| Creator and public pages | Compare owner and public identity, readable artwork crops, social links, empty shelves and desktop density. Review sign-in and onboarding at the point a traveler needs them. |
+| Final device pass | Test iOS Safari with the software keyboard, Android on a slower device, a touch laptop, large text, safe areas and reduced motion. Capture a short, honest walkthrough at normal speed. |
+
+Once the core path works, try a postcard becoming a trip cover. Let the ticket fill as choices change. Consider a small celebration after a successful creation. A failed save must never celebrate. The owner has not approved every idea in this list.
+
+## How to work and prove a change
+
+1. Read the current root `AGENTS.md` and local instructions. Check the PR, owners, branch, current issues and any claims. Preserve existing work. Use the current repo rules for claims, prior art, licensing, CSS ownership, verification and release. Keep the user’s art. Do not borrow protected assets.
+2. Start with a concrete journey and name the baseline problem. Record viewport, theme, sample data, exact selection, scroll and focus. Measure a target's actual rectangle. Check the DOM for clipping and then inspect the pixels. A zero horizontal overflow result can still hide the last button.
+3. Make the smallest coherent change across the component, its owner stylesheet and tests. Inspect the CSS cascade at the breakpoint. An ancestor rule targeting every button can resize a nested menu. Prefer direct children or dedicated classes. Preserve the data model, permissions, keyboard paths and undo.
+4. Compare before and after in the same state. Repeat on a phone and desktop. Include the first awkward case in the proof. Test a fast reversal, focus return, offscreen actions and a failed or cancelled operation. Add deterministic regression tests for changed behavior. Use browser checks for geometry and input.
+5. Update the ledger, `ROADMAP.md` and the pending change fragment in the same work. Link new docs in `docs/README.md`. Use one final-state entry per fragment. Follow the repo's Simplified Technical English rules. Keep galleries, generated builds, temporary scripts and environment files out of source commits.
+6. Run focused checks for each change. Run the complete verification on the exact clean checkpoint before pushing. Record the revision, pass and skip counts, build result and any warnings. Recheck the PR head after the push. Report separate statuses for local, pushed, merged, deployed and tested with a real account.
+
+### Reproduce the fixture
+
+Use a clean clone and the repo's supported Node version. Node 24 is a good starting point. Install with `npm ci` if needed. Clear `NODE_ENV` before installing so dev tools are present. Start from the repo root with `npm run dev -- --host 127.0.0.1` and use the port Vite prints.
+
+| Local route | What to check |
+| --- | --- |
+| `/dev/overview-fixture.html?tab=overview&theme=light` | Four-day Goa trip. Compare the day cards, stop preview and jump. |
+| `/dev/overview-fixture.html?tab=timeline&theme=dark` | Open the second day and find Fort Aguada. Test the title, actions, editor, Insert, reorder and fallback. |
+| `/dev/overview-fixture.html?tab=board&long=1&theme=dark` | Long heading, column scroll, keyboard navigation and return. |
+| `/dev/overview-fixture.html?tab=budget&budget=tagged&categories=4` | Split amounts and overflow. Repeat with `empty=1`. |
+| `/dev/overview-fixture.html?tab=settings&theme=light` | Scroll, edits and save controls on a short screen. |
+| `/dev/map-workspace-fixture.html?scenario=goa` | Inspect the sample map separately. Confirm its active data mode before claiming a network result. |
+| `/dev/profile-fixture.html?view=full` | Profile sections, changes and responsive layout. |
+
+The overview fixture mounts TripWorkspace directly. The phone gallery also used a temporary browser harness with PhoneTopHeader, BottomNav and UniversalAdd around the fixture. A fixture's no-op navigation callback cannot prove browser history, native back or authenticated redirects. Inspect the full app shell separately. Never put credentials, private itineraries or unredacted network captures in the pack.
+
+### Minimum useful comparisons for this work
+
+| View | Reason |
+| --- | --- |
+| 320 × 568, dark and reduced motion | Short sheets, wrapping, scrolling, safe area and instant state changes. |
+| 390 × 844, light with motion | Normal phone path, artwork crop, press response, sticky layers and a long press. |
+| 430 px and landscape | Larger touch targets, software keyboard and available height. |
+| 720 and 721 px | Phone sheet switches to desktop actions. Check hybrid pointer devices. |
+| 1024, 1100 and 1440 px | Narrow desktop, start of the wide split and normal laptop or desktop. Compare both themes and keyboard focus. |
+
+These are recommended probes. A viewport in Chromium does not qualify as a physical phone. Repeat at larger text size and 200 percent zoom. Check that page scroll, sideways tab scroll and drag handles each have a clear purpose.
+
+### Commands and limits
+
+```sh
+git diff --check
+git diff --cached --check
+npm run test:changed -- --base HEAD --extra tests/touchDnd.test.ts --extra tests/stop-actions-sheet.test.ts --extra tests/timeline-review.test.ts
+npm run check:ui
+npm run check:css
+npm run lint:ste
+npm run changelog:check
+npm run verify
+```
+
+For a committed batch replace `HEAD` with the actual batch parent. Select tests for the current surfaces. Include `day-landing`, `workspace-header`, `stop-editor-redesign`, `design-system`, `page-consistency` and `ui-label-capitals` as relevant. Check the emitted test list. Reduce a ratchet when a violation disappears. Avoid relaxing a baseline to pass a new violation.
+
+**Verification record**
+
+- Previous PR head `9ed88c2c` passed the full check with 12,454 tests and two skips.
+- `df91ee60` passed 735 focused tests. `29f4a35f` passed 786 focused tests. The phone checks used sample data at 320 and 390 px. The earlier stop layout pass also inspected 1440 px. Simulated touch covered movement, cancellation and normal scrolling. It did not verify a persisted cross-day write.
+- Full `npm run verify` at `29f4a35f` passed with 12,456 tests and two skips. The build generated 14 static pages. The lint count matched the existing baseline. Vite reported large chunks.
+- Local desktop checks cover full rows, keyboard selection, Escape, edit and focus return. The local run passed 787 tests across 53 files. TypeScript and the Vite build passed. Run the full check again before a new push.
+- The Cloud fixture environment had no Supabase configuration. Verify login, synchronization, viewer permissions, persisted edits, undo after refresh and real navigation on an authorized test account. See `.agents/skills/verify-yatraflow/SKILL.md`. Local compilation can succeed without the credentials. Keep them out of the bundle.
+
+### Visual references in the portable pack
+
+Open `START.html` after extracting the archive. Watch the V4 phone clip for the creative direction. Then compare the trip workspace, creation, itinerary, stop cards and editor. The HTML comparisons are captured states. They are useful for composition and density. Use the running code to judge motion, latency, touch, focus and data. The videos show selected paths and do not establish complete coverage.
+
+### Update after every session
+
+Append a short record using these fields. Keep the top checkpoint and first unfinished journey current. Move completed plans into the ledger. Preserve the reason for a change when a test or screenshot exposed a problem.
+
+| Field | What the next person needs |
+| --- | --- |
+| Revision | Date, starting commit, final commit, active branch, remote head and PR state. |
+| Experience | Exact task, first friction, design decision and trade-off. |
+| Evidence | Fixture or live account, viewport, theme, input, screenshots or clip and the result. |
+| Verification | Commands, pass and skip counts, build, warnings and anything not checked. |
+| Next | One reproducible starting action, outstanding risk and the next decision. |
+
+End the session with a brief user-facing summary and links. Be specific about what improved on each device. Mention limitations and keep the next action small enough to verify.

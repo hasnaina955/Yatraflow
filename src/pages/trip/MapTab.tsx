@@ -1077,14 +1077,15 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   useEffect(() => { onCorridorStateRef.current = onCorridorState }, [onCorridorState])
   const publishedCorridorKeyRef = useRef<string | null>(null)
   const corridorSnapshot = useMemo<CorridorSnapshot | null>(() => {
-    if (corridorSource === 'none') return null
+    const publishQuotaClear = corridorSource === 'none' && anchors.length > 0 && (scanQuotaOut || dailyResetAt != null)
+    if (corridorSource === 'none' && !publishQuotaClear) return null
     return {
       tripId: trip.id,
       inputsHash: poisInputsHash ?? mapInputsHash,
       scopeKm: poisScopeKm ?? scopeKm,
-      status: corridorStatus,
-      source: corridorSource,
-      pois,
+      status: publishQuotaClear ? 'quota' : corridorStatus,
+      source: corridorSource === 'none' ? 'scan' : corridorSource,
+      pois: publishQuotaClear ? [] : pois,
       anchors,
       routePolyline: routePolyline ?? null,
       drivingPlan,
@@ -1098,7 +1099,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
       coverage: scanCoverage,
       discoveryDayIndex,
     }
-  }, [scanFetchedAt, scanCoverage, discoveryDayIndex, corridorSource, trip.id, mapInputsHash, scopeKm, poisInputsHash, poisScopeKm, corridorStatus, pois, anchors, routePolyline, drivingPlan, dayAttribution, dayAttributionKey, altPool, detourMinFor, detourKmFor, budgetHeldIds])
+  }, [scanFetchedAt, scanCoverage, discoveryDayIndex, corridorSource, scanQuotaOut, dailyResetAt, trip.id, mapInputsHash, scopeKm, poisInputsHash, poisScopeKm, corridorStatus, pois, anchors, routePolyline, drivingPlan, dayAttribution, dayAttributionKey, altPool, detourMinFor, detourKmFor, budgetHeldIds])
   useEffect(() => {
     const next = corridorSnapshot
     // P2: an initial `none` while a route exists is "not initialized yet", not

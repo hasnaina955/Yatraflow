@@ -654,12 +654,10 @@ export async function searchNearbyPoisMultiFree(
     searchNearbyWikipedia(capped, radiusM, Math.min(count, 6), opts.signal),
     searchNearbyMappls(capped[0], radiusM, count, opts.includeFuel, opts.signal, opts.rejectOnFailure),
   ]
-  const [osm, wiki, mappls] = await Promise.all(reads.map(read => read.catch((error: unknown) => {
-    opts.signal?.throwIfAborted()
-    if (opts.rejectOnFailure) throw error
-    return [] as PlaceHit[]
-  })))
+  const outcomes = await Promise.allSettled(reads)
   opts.signal?.throwIfAborted()
+  const failed = outcomes.find((outcome): outcome is PromiseRejectedResult => outcome.status === 'rejected')
+  const [osm, wiki, mappls] = outcomes.map(outcome => outcome.status === 'fulfilled' ? outcome.value : [])
   opts.onCoverage?.(circleCoverage(opts.routeCoords?.map(([lng, lat]) => ({ lat, lng })) ?? null, capped, Math.min(radiusM, 10000)))
   // merge in trust order (OSM verified → Wikipedia → Mappls), dedupe by name
   const seen = new Set<string>()
@@ -671,7 +669,12 @@ export async function searchNearbyPoisMultiFree(
     merged.push(h)
   }
   // home-zone filter + tourist ranking + per-category caps (shared with the Google path)
-  return rankAndCap(merged, capped, radiusM, count, opts)
+  const ranked = rankAndCap(merged, capped, radiusM, count, opts)
+  // A Map fallback can use any successful provider. Keep its usable results
+  // when another provider is down, but preserve the error when the fallback
+  // produced nothing and at least one source failed.
+  if (opts.rejectOnFailure && ranked.length === 0 && failed) throw failed.reason
+  return ranked
 }
 
 /**

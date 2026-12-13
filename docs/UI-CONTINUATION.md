@@ -1,6 +1,6 @@
 # YatraFlow UI continuation
 
-*Local checkpoint on 13 December 2026. The remote draft still ends at `29f4a35f`. The local branch `codex/desktop-stop-actions` restores the kit at `98e313f3` and adds the map return at `240575a3`. Commit `fa191a30` connects Board and Timeline. Commit `d13a63e1` adds the Timeline day brief. Commit `d6a194c8` adds checked choices and live estimates in Trip Settings. Commit `3f13fb67` covers Explore filters and Budget expenses. Commit `6870c855` covers Group decisions and Share permissions. Commit `fbb051de` covers both Create Trip forms. Commit `1f9b0bc8` removes corner checks from Create Trip and keeps Budget history available. Commit `ae7db3de` keeps settings drafts across trip tabs and adds a retry for a failed sync. Commit `7042976a` covers search, cards and the return to My Trips. The latest changes keep the guide cover and the return to Explore consistent. Use `git log -1 -- docs/UI-CONTINUATION.md` for the local revision. Check GitHub before resuming.*
+*Local checkpoint on 13 December 2026. The remote draft still ends at `29f4a35f`. The local branch `codex/desktop-stop-actions` restores the kit at `98e313f3` and adds the map return at `240575a3`. Commit `fa191a30` connects Board and Timeline. Commit `d13a63e1` adds the Timeline day brief. Commit `d6a194c8` adds checked choices and live estimates in Trip Settings. Commit `3f13fb67` covers Explore filters and Budget expenses. Commit `6870c855` covers Group decisions and Share permissions. Commit `fbb051de` covers both Create Trip forms. Commit `1f9b0bc8` removes corner checks from Create Trip and keeps Budget history available. Commit `ae7db3de` keeps settings drafts across trip tabs and adds a retry for a failed sync. Commit `7042976a` covers search, cards and the return to My Trips. Commit `397cb38d` keeps the guide cover and the return to Explore consistent. The latest changes cover Profile navigation and save recovery. Use `git log -1 -- docs/UI-CONTINUATION.md` for the local revision. Check GitHub before resuming.*
 
 ## Start the next session here
 
@@ -104,6 +104,14 @@ The trip creation equivalent is a traveler choosing a rental car. Carry the illu
 6. Preserve the shared remove preview and undo path. The phone status change can open an impact preview. Desktop has its own group status behavior. Check owner, collaborator and viewer separately. Do not add a second write path to achieve an animation.
 7. `TripWorkspace.openMap` records the source stop when launched from Timeline. A missing pin falls back to its day with a message. `backFromMap` resolves the previous stop for the same trip. Reuse these functions. Test with a valid pin, a missing pin and a stop removed while away.
 8. `afterDayLayout` waits for stable position and height. A manual wheel, touch or key cancels a pending jump. Keep the latest request in charge. Test rapid changes, late artwork and the last day when there is too little content to place the heading at the top.
+
+### Profile edits and sections · 13 December 2026
+
+- **Starting point.** At `397cb38d`, a long name was cut off in the 390 px form. A jump to Travel styles left the picker above the screen. A tap outside did not close it. The form sent every field on save. An empty city became an omitted field in the request.
+- **Navigation.** A phone keeps the picker within reach. Close it with Escape or a tap outside. Arrow Down focuses the current link. The same link can take you back to its section. A native route keeps its fragment. Tablets show the links in rows.
+- **Edit.** Your details shows Unsaved in the menu while edits need a save. Press Enter or Save profile. A failed write keeps the draft and offers Try again. The form confirms success after the reply. Only changed fields go into the request. A cleared city sends an empty string. Later edits survive a slow reply. Each account gets its own form.
+- **Verification.** Chromium checked a long name, a failed save, a section change and a retry. The widths were 320, 390, 800 and 1280 px. All 18 save checks passed. At 320 px opening and closing the picker left Travel styles at 78 px. A separate check captured the request for a cleared city. The tests used a local account and simulated replies. They did not check a live account or a device keyboard.
+- **Reproduce.** Serve the Profile fixture with `vite.profile-fixture.config.ts`. Set `PROFILE_FIXTURE_BASE` and `VERIFY_BROWSER`, then run `node dev/profile-save-contract.mjs`. To check the menu, use the long name and the retry option below.
 
 ### Explore and the public guide · 13 December 2026
 
@@ -217,7 +225,7 @@ The trip creation equivalent is a traveler choosing a rental car. Carry the illu
 
 ## Next work in order
 
-Next, check Profile in section 4. Edit a long name and change sections. Check the draft, save state, error recovery and return focus on a phone. The live Group and Share checks still need two accounts.
+Next, check Creator and public pages in section 4. Compare the creator identity, artwork and links on the public page and in the hub. Check empty and long shelves. The live Group and Share checks still need two accounts.
 
 The order below is a recommendation. Finish a coherent journey and collect evidence before widening scope. The owner may redirect the next slice.
 
@@ -262,7 +270,7 @@ The six surfaces have browser evidence above. Live checks remain open.
 | Trip Settings | The fixture covers drafts, failed saves and retries. Check the changes from another account and test the phone keyboard on a real device. |
 | My Trips | The fixture covers filters, empty states, long cards and both returns. Check a real account and a phone keyboard. |
 | Explore | The sample catalog covers both returns, long names, a visitor and a failed read. Check real guides after a refresh. |
-| Profile | Check long names, section changes and failed saves. Verify real profile persistence separately. |
+| Profile | The fixture covers long names, section changes and failed saves. Check the saved values with a live account and a phone keyboard. |
 | Creator and public pages | Compare owner and public identity, readable artwork crops, social links, empty shelves and desktop density. Review sign-in and onboarding at the point a traveler needs them. |
 | Final device pass | Test iOS Safari with the software keyboard, Android on a slower device, a touch laptop, large text, safe areas and reduced motion. Capture a short, honest walkthrough at normal speed. |
 
@@ -297,7 +305,7 @@ Use a clean clone and the repo's supported Node version. Node 24 is a good start
 | `/dev/overview-fixture.html?tab=settings&theme=light` | Scroll, edits and save controls on a short screen. |
 | `/dev/overview-fixture.html?tab=settings&settingsSave=retry` | Rename the trip, switch to Budget and return. Save, then retry. Use `settingsSave=conflict` to review a newer version or `settingsSave=ok` to save on the first try. |
 | `/dev/map-workspace-fixture.html?scenario=goa` | Inspect the sample map separately. Confirm its active data mode before claiming a network result. |
-| `/dev/profile-fixture.html?view=full` | Profile sections, changes and responsive layout. |
+| `/dev/profile-fixture.html?view=full&identity=long&save=retry` | Change a field and save. Switch sections and try again. Use `save=slow` to edit during a write or `save=ok` for a normal reply. |
 
 For Create Trip, start separate Vite instances with `VITE_CREATE_FUNNEL=templates,guided` and `VITE_CREATE_FUNNEL=templates`. Set `GUIDED_CREATE_URL` and `FULL_CREATE_URL` to their respective fixture URLs without query strings. Set `VERIFY_BROWSER` to the Chromium path. Run `node dev/create-transport-check.mjs`.
 

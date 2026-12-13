@@ -1270,6 +1270,12 @@
     box-shadow var(--motion-fast) var(--ease-paper);
 }
 .prof-nav-item > span { min-width: 0; }
+.prof-draft-label { display: none; }
+.prof-grid:has(.prof-save-row > button:enabled) .prof-draft-label {
+  display: block;
+  font-size: 12px;
+  color: var(--text-2);
+}
 .prof-nav-item:hover { background: var(--pw-soft); color: var(--pw-ink); }
 .prof-nav-item:focus-visible { outline: 2px solid var(--pw-lagoon-600); outline-offset: 2px; }
 .prof-nav-item svg { flex: none; color: var(--pw-ink-3); }
@@ -1348,10 +1354,12 @@
 }
 .prof-avatar-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .prof-avatar-copy b { font-size: 14.5px; font-weight: 700; color: var(--text); }
+.prof-page :is(.yf-header-lede, .prof-avatar-copy, .prof-preview-id, .prof-preview-bio) { overflow-wrap: anywhere; }
 .prof-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-6); }
 /* The Save control sits under the fields it validates, at the end of their
    column, so the action and the values it writes are in one view. */
 .prof-save-row { display: flex; align-items: center; gap: var(--space-5); flex-wrap: wrap; }
+.prof-save-row .err-text { flex-basis: 100%; min-width: 0; overflow-wrap: anywhere; margin: 0; }
 
 /* Profile travel styles take the two-column row grid from Pace. */
 /* Each chip keeps its teal pressed colour. The shared chip stays unchanged. */
@@ -1416,7 +1424,7 @@
 .prof-link-name, .prof-data-row b { font-size: 13px; font-weight: 700; color: var(--text); }
 .prof-link-url {
   font-size: 13px; color: var(--pw-sea-700); text-decoration: none;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  min-width: 0; overflow-wrap: anywhere;
 }
 .prof-link-url:hover { text-decoration: underline; }
 .prof-link-url:focus-visible { outline: 2px solid var(--pw-lagoon-600); outline-offset: 2px; border-radius: var(--radius-mark); }
@@ -1430,7 +1438,8 @@
 @media (pointer: coarse) {
   .prof-nav-item { min-height: 44px; }
   .prof-chip { min-height: 44px; }
-  .prof-link-name, .prof-link-url { min-height: 44px; display: flex; align-items: center; }
+  .prof-link-url { min-height: 44px; display: flex; align-items: center; }
+  .prof-page .input { min-height: 44px; }
 }
 /* ---------- Profile: the phone rail ----------
    The sideways strip scrolls with the page so it does not cover the form.
@@ -1451,6 +1460,11 @@
   .prof-nav-item { flex: none; white-space: nowrap; }
   /* The icon takes 26px of a 390px strip and buys nothing at this size. */
   .prof-nav-item svg { display: none; }
+}
+/* Tablets show all sections directly. Keep the last links in sight. */
+@media (min-width: 721px) and (max-width: 860px) {
+  .prof-page .prof-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .prof-nav .prof-nav-item { justify-content: center; white-space: normal; text-align: center; }
 }
 
 /* ---------- Profile: the section accent ----------
@@ -1650,15 +1664,27 @@
   .prof-person { display: flex; grid-column: 1 / -1; align-items: center; gap: 12px; }
   .prof-person > div { min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
   .prof-person strong { display: block; margin-bottom: 3px; font: 700 clamp(21px, 5.8vw, 28px)/1.2 var(--font-display); letter-spacing: -.03em; }
-  .prof-grid { gap: 14px; }
+  /* Reserve the collapsed row so opening the picker doesn't move the section
+     underneath it or change the current section while choosing a link. */
+  .prof-grid { gap: 14px; grid-template-rows: 54px; }
   .prof-page .prof-nav {
+    position: sticky;
+    top: var(--prof-picker-top);
+    z-index: var(--z-strip);
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     padding: 4px;
     gap: 4px;
-    overflow: visible;
+    max-height: min(52dvh, 320px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block-start: 68px;
+    background: var(--card);
   }
   .prof-section-toggle {
+    position: sticky;
+    top: -4px;
+    z-index: var(--z-content);
     grid-column: 1 / -1;
     display: flex;
     justify-content: flex-start;
@@ -1668,7 +1694,7 @@
     padding: 8px 12px;
     border: 0;
     border-radius: var(--radius);
-    background: transparent;
+    background: var(--card);
     font: 700 14px/1.35 var(--font-body);
     text-align: start;
     color: var(--text);
@@ -1696,8 +1722,19 @@
 }
 .prof-edit-status { font-size: 13px; font-weight: 600; color: var(--text-2); }
 .prof-edit-status:empty { display: none; }
-@media (max-width: 360px) {
+@media (max-width: 480px) {
+  .prof-person { display: grid; grid-template-columns: auto minmax(0, 1fr); row-gap: 8px; }
+  .prof-person > div { display: contents; }
+  .prof-person strong { margin: 0; }
+  .prof-person > div > span { grid-column: 1 / -1; }
   .prof-page .prof-pair { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .prof-preview-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; }
+  .prof-preview-head .chip { grid-column: 2; justify-self: start; }
+  .prof-link-row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .prof-data-row { grid-template-columns: 3px minmax(0, 1fr); gap: 4px 12px; }
+  .prof-data-rail { grid-row: span 2; }
+}
+@media (max-width: 360px) {
   .prof-page .prof-head:has(.prof-head-mark) { flex-wrap: wrap; }
   .prof-page .prof-head:has(.prof-head-mark) .prof-head-copy { flex-basis: calc(100% - 50px); }
   .prof-page .prof-head-mark { margin-inline-start: 46px; }

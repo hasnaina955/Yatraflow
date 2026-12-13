@@ -13,7 +13,7 @@ const BASE = process.env.PROFILE_FIXTURE_BASE ?? 'http://127.0.0.1:5199'
 const results = []
 const check = (name, pass, detail) => results.push({ name, pass, detail })
 
-const browser = await chromium.launch()
+const browser = await chromium.launch({ executablePath: process.env.VERIFY_BROWSER })
 
 /** Every case starts from the same page with any Supabase REST call trapped. */
 async function open(handler) {
@@ -83,7 +83,7 @@ const totals = { escaped: [] }
   }))
   await page.fill(nameInput(), 'Refused Name')
   await page.click('.prof-save-row button')
-  await page.waitForTimeout(1200)
+  await page.locator('.prof-save-row [role=alert]').waitFor()
 
   const m = await page.evaluate(() => {
     const alert = document.querySelector('.err-text')
@@ -99,6 +99,7 @@ const totals = { escaped: [] }
   })
   check('save/refusal shows a message beside the button', m.alertText !== null && m.alertRole === 'alert', JSON.stringify(m))
   check('save/refusal keeps the typed name', m.inputValue === 'Refused Name', JSON.stringify(m))
+  check('save/refusal offers a retry', m.buttonLabel === 'Try again', JSON.stringify(m))
   check('save/refusal re-enables the button', m.buttonDisabled === false, JSON.stringify(m))
   check('save/refusal sent exactly one write', seen.length === 1 && seen[0].method === 'PATCH', JSON.stringify(seen))
   totals.escaped.push(...escaped)
@@ -122,13 +123,15 @@ const totals = { escaped: [] }
     return { disabled: btn?.disabled ?? null, label: btn?.textContent?.trim() ?? null }
   })
   release()
-  await page.waitForTimeout(900)
+  await page.locator('.prof-edit-status').filter({ hasText: 'Profile saved' }).waitFor()
   const after = await page.evaluate(() => {
     const btn = document.querySelector('.prof-save-row button')
     return { disabled: btn?.disabled ?? null, label: btn?.textContent?.trim() ?? null, err: document.querySelector('.err-text')?.textContent ?? null }
   })
   check('save/in flight the button is disabled', during.disabled === true, JSON.stringify(during))
-  check('save/after success the button is usable again', after.disabled === false && after.err === null, JSON.stringify(after))
+  check('save/confirmed values cannot be submitted twice', after.disabled === true && after.err === null, JSON.stringify(after))
+  await page.fill(nameInput(), 'Another name')
+  check('save/editing again enables the button', await page.locator('.prof-save-row button').isEnabled())
   totals.escaped.push(...escaped)
   await page.close()
 }
@@ -142,7 +145,7 @@ const totals = { escaped: [] }
   })
   await page.fill(nameInput(), '  Saved Name  ')
   await page.click('.prof-save-row button')
-  await page.waitForTimeout(1200)
+  await page.locator('.prof-edit-status').filter({ hasText: 'Profile saved' }).waitFor()
 
   const m = await page.evaluate(() => {
     const btn = document.querySelector('.prof-save-row button')
@@ -150,8 +153,31 @@ const totals = { escaped: [] }
   })
   const body = payload ? JSON.parse(payload) : null
   check('save/success sends the trimmed name', body?.name === 'Saved Name', `payload=${payload}`)
-  check('save/success leaves no error', m.err === null && m.disabled === false, JSON.stringify(m))
+  check('save/success leaves no error', m.err === null && m.disabled === true, JSON.stringify(m))
+  check('save/unchanged fields stay out of the request', Object.keys(body ?? {}).join() === 'name', payload)
   check('save/success is a single write', seen.length === 1, JSON.stringify(seen))
+  totals.escaped.push(...escaped)
+  await page.close()
+}
+
+// An explicit clear must survive JSON. Keep text typed after the request.
+{
+  let release
+  const gate = new Promise(resolve => { release = resolve })
+  const { page, seen, escaped } = await open(async route => {
+    await gate
+    await route.fulfill({ status: 204, body: '' })
+  })
+  const city = page.locator('input[autocomplete="address-level2"]')
+  await city.fill('')
+  await city.press('Enter')
+  await page.locator('.prof-edit-status').filter({ hasText: 'Saving' }).waitFor()
+  await page.fill(nameInput(), 'Newer text')
+  release()
+  await page.locator('.prof-edit-status').filter({ hasText: 'Unsaved changes' }).waitFor()
+  check('save/clear sends an empty city', seen.length === 1 && JSON.parse(seen[0].body).home_city === '', JSON.stringify(seen))
+  check('save/typing during a request keeps the new edit', await page.inputValue(nameInput()) === 'Newer text' &&
+    await city.inputValue() === '' && await page.locator('.prof-save-row button').isEnabled())
   totals.escaped.push(...escaped)
   await page.close()
 }
@@ -163,7 +189,7 @@ await browser.close()
 const leaked = totals.escaped
 check('save/no request reached the hosted backend', leaked.length === 0, JSON.stringify(leaked))
 
-for (const r of results) console.log(`${r.pass ? 'PASS' : 'FAIL'} ${r.name} — ${r.detail}`)
+for (const r of results) console.log(`${r.pass ? 'PASS' : 'FAIL'} ${r.name}${r.detail ? ' — ' + r.detail : ''}`)
 const failed = results.filter(r => !r.pass)
 console.log(`\n${results.length - failed.length}/${results.length} passed`)
 process.exit(failed.length === 0 ? 0 : 1)

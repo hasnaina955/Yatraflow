@@ -14,6 +14,7 @@
 // STATE knobs, all in the query string:
 //   theme=light|dark      platform=web|native     update=none|current|newer|unconfigured
 //   install=none|available|ios|installed          view=full|empty
+//   identity=long         save=ok|retry|slow (local profile writes only)
 // Whatever the mocks draw is LAYOUT EVIDENCE ONLY. It says nothing about how the
 // native runtime, the update feed or a real install prompt behave on a device.
 import React from 'react'
@@ -31,6 +32,7 @@ import { getSnapshot, _installUsersForTest } from '../src/store/store'
 import { ProfilePage } from '../src/pages/Profile'
 import { AI_COMPANION_ENABLED } from '../src/lib/featureFlags'
 import { isNative } from '../src/lib/native'
+import { installProfileWriteFixture } from './profile-write-fixture'
 
 const params = new URLSearchParams(location.search)
 const THEME = params.get('theme') === 'dark' ? 'dark' : 'light'
@@ -42,14 +44,17 @@ const INSTALL = params.get('install') ?? 'none'
 const CHROME = params.get('chrome') !== 'none'
 
 const USER_ID = 'fixture-profile-user'
+const save = params.get('save')
+const longName = params.get('identity') === 'long'
+if (save === 'ok' || save === 'retry' || save === 'slow') installProfileWriteFixture(USER_ID, save)
 
 const user: CachedUser = {
   id: USER_ID,
   kind: 'private',
-  email: 'fixture-profile@example.invalid',
+  email: longName ? 'ananya.krishnamurthy.travel@example.invalid' : 'fixture-profile@example.invalid',
   createdAt: 1,
   profile: {
-    name: 'Fixture Traveller',
+    name: longName ? 'Ananya Krishnamurthy Iyer' : save ? 'Meera Nair' : 'Fixture Traveller',
     homeCity: VIEW === 'full' ? 'Kochi' : undefined,
     languages: VIEW === 'full' ? ['en', 'hi', 'ml'] : ['en'],
     travelStyles: VIEW === 'full' ? ['balanced', 'food-focused', 'adventure'] : [],

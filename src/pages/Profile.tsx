@@ -5,7 +5,7 @@ import {
   Bell, Bot, Check, ChevronDown, ChevronRight, CreditCard, Download, Link2, LogOut, Mail, Moon, ShieldCheck,
   SlidersHorizontal, Sparkles, Sun, UserRound,
 } from 'lucide-react'
-import { TravelStyle } from '../data/types'
+import type { PrivateUser, TravelStyle } from '../data/types'
 import { TRAVEL_STYLES } from '../data/types'
 import {
   useDb, useIsAdmin, currentUser, updateProfile, PROFILE_NOT_SAVED, tripsForUser, logout, notificationsFor, markAllNotificationsRead,
@@ -28,12 +28,12 @@ import {
   type AiProviderConfig, type JevConfig,
 } from '../lib/aiProvider'
 import { AI_COMPANION_ENABLED } from '../lib/featureFlags'
-import { profileDetails, type ProfileDraft } from '../lib/profileDetails'
+import { profileDetails, remainingProfileEdits, type ProfileDraft } from '../lib/profileDetails'
 import { cap } from '../lib/labels'
 import { isIosSafari, isStandalone, onInstallAvailability, promptInstall } from '../lib/pwaInstall'
 import { scrollBehavior } from '../lib/motion'
 import { watchSectionHash } from '../lib/sectionNavigation'
-import { appLink } from '../lib/appLink'
+import { appLink, shouldHandleAppLink } from '../lib/appLink'
 import { creatorPath } from '../lib/creatorHandle'
 import { RegionArt } from '../components/RegionArt'
 import { ART_MANIFEST, artIdFor } from '../lib/regionArt'
@@ -215,6 +215,77 @@ function ProfileScene({ city }: { city?: string }) {
   )
 }
 
+/** Keyed by account. A late answer can update only the form that sent it. */
+function ProfileDetailsForm({ me }: { me: PrivateUser }) {
+  const [draft, setDraft] = useState<ProfileDraft>({})
+  const [nameErr, setNameErr] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const [saveErr, setSaveErr] = useState<string | null>(null)
+  const nameRef = useRef<HTMLInputElement>(null)
+  const { form, values, dirty } = profileDetails(draft, me.profile)
+
+  function edit(field: keyof ProfileDraft, value: string) {
+    setDraft(current => ({ ...current, [field]: value }))
+    if (field === 'name') setNameErr(null)
+    setSaveErr(null)
+    setSaved(false)
+  }
+
+  async function save() {
+    if (saving || !dirty || currentUser()?.id !== me.id) return
+    setSaveErr(null)
+    if (!form.name.trim()) {
+      setNameErr('Pick a display name. It shows on shared trips.')
+      const el = nameRef.current
+      if (el) {
+        el.scrollIntoView({ behavior: scrollBehavior(), block: 'center' })
+        el.focus({ preventScroll: true })
+      }
+      return
+    }
+    setNameErr(null)
+    setSaving(true)
+    // The store changes optimistically. Its reply alone confirms the save.
+    const r = await updateProfile(values)
+    setSaving(false)
+    if (r.ok) {
+      setDraft(current => remainingProfileEdits(current, draft))
+      setSaved(true)
+      return
+    }
+    setSaveErr(r.error ?? PROFILE_NOT_SAVED)
+  }
+
+  return (
+    <form noValidate onSubmit={event => { event.preventDefault(); void save() }}>
+      <div className="prof-pair">
+        <Field label="Display name" error={nameErr ?? undefined}>
+          <input className="input" ref={nameRef} required autoComplete="name"
+            value={form.name} onChange={e => edit('name', e.target.value)} />
+        </Field>
+        <Field label="Home city">
+          <input className="input" autoComplete="address-level2" placeholder="e.g. Kochi"
+            value={form.homeCity} onChange={e => edit('homeCity', e.target.value)} />
+        </Field>
+      </div>
+      <Field label="Languages you speak" hint="Separate language codes with commas, e.g. en, hi, ml.">
+        <input className="input" autoCapitalize="none" spellCheck={false}
+          value={form.languages} onChange={e => edit('languages', e.target.value)} />
+      </Field>
+      <div className="prof-save-row">
+        <button type="submit" className="btn btn-primary" disabled={saving || !dirty}>
+          {saveErr && dirty ? 'Try again' : 'Save profile'}
+        </button>
+        <span className="prof-edit-status" role="status">
+          {saving ? 'Saving…' : dirty ? (saveErr ? '' : 'Unsaved changes') : saved ? 'Profile saved' : ''}
+        </span>
+        {saveErr && dirty && <p className="err-text" role="alert">{saveErr}</p>}
+      </div>
+    </form>
+  )
+}
+
 export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void }) {
   const db = useDb()
   const isAdmin = useIsAdmin()
@@ -231,6 +302,27 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
   const sectionToggle = useRef<HTMLButtonElement>(null)
   /** The tablet rail scrolls sideways. Keep its marked item in view. */
   const navRef = useRef<HTMLElement>(null)
+  if (!phone && sectionsOpen) setSectionsOpen(false)
+  useEffect(() => {
+    if (!sectionsOpen) return
+    const outside = (event: Event) => {
+      if (event.target instanceof Node && !navRef.current?.contains(event.target)) setSectionsOpen(false)
+    }
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      event.preventDefault()
+      setSectionsOpen(false)
+      sectionToggle.current?.focus({ preventScroll: true })
+    }
+    document.addEventListener('click', outside)
+    document.addEventListener('focusin', outside)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('click', outside)
+      document.removeEventListener('focusin', outside)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [sectionsOpen])
   // A rail click states an intent that geometry cannot always honour: on a short
   // page the document clamps at its bottom before the clicked section reaches
   // the reading line, so honest measurement would mark the row above it. The
@@ -244,18 +336,8 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
     const rail = nav.getBoundingClientRect(), row = item.getBoundingClientRect()
     if (row.left < rail.left) nav.scrollLeft += row.left - rail.left
     else if (row.right > rail.right) nav.scrollLeft += row.right - rail.right
-  }, [activeSection])
+  }, [activeSection, phone])
 
-  // The account may arrive after the first paint. Follow saved data until
-  // the user starts editing, and keep their draft through a refused save.
-  const [draft, setDraft] = useState<ProfileDraft | null>(null)
-  const [nameErr, setNameErr] = useState<string | null>(null)
-  // #704: the save button is disabled while the write is in flight, and a
-  // refused save says why beside it. The typed values in `f` are never reset.
-  const [saving, setSaving] = useState(false)
-  const [saveErr, setSaveErr] = useState<string | null>(null)
-  // Return focus to the invalid field, even if the keyboard hides it.
-  const nameRef = useRef<HTMLInputElement>(null)
   // Browser push opt-in (local Notification API — no server, no background
   // delivery; pings only while the app is open in a background tab).
   const [notifApi] = useState(() => browserNotifSupported())
@@ -303,7 +385,8 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
     // reading line follows the document's scroll padding. The mark follows
     // anchor jumps.
     const mark = () => {
-      if (railClick.current) return
+      // Keep the current section selected while the reader chooses a destination.
+      if (railClick.current || sectionToggle.current?.getAttribute('aria-expanded') === 'true') return
       const raw = getComputedStyle(document.documentElement).scrollPaddingTop
       const line = Number.parseFloat(raw) || 0
       let active = els[0]
@@ -320,8 +403,13 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
     els.forEach(el => io.observe(el))
     const unwatchHash = watchSectionHash(els.map(el => el.id), id => {
       railClick.current = id !== null
-      if (id) setActiveSection(id.replace('prof-', ''))
-      else mark()
+      if (!id) return mark()
+      setActiveSection(id.replace('prof-', ''))
+      // A delayed section can appear while someone is typing. Never move
+      // focus from their field when the observer reconnects.
+      if (document.activeElement === document.body || navRef.current?.contains(document.activeElement)) {
+        document.getElementById(id)?.focus({ preventScroll: true })
+      }
     })
     // An intersection fires only when a section crosses the band. Scrolling
     // between two crossings changes which section is at the line without any
@@ -333,7 +421,10 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
     // The reader's own gestures release the rail's click intent. A wheel, a
     // touch drag, a key press or a drag on the scrollbar is the reader taking
     // over; a smooth scroll from the jump is not, so it keeps the mark.
-    const release = () => { railClick.current = false }
+    const release = (event: Event) => {
+      if (sectionToggle.current && event.target instanceof Node && navRef.current?.contains(event.target)) return
+      railClick.current = false
+    }
     for (const type of ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const) {
       window.addEventListener(type, release, { passive: true })
     }
@@ -365,14 +456,6 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
   }
 
   const [, currentLabel, CurrentIcon] = shownSections.find(([key]) => key === activeSection) ?? SECTIONS[0]
-  const f = draft?.owner === me.id ? draft : {
-    owner: me.id,
-    name: me.profile.name,
-    homeCity: me.profile.homeCity ?? '',
-    languages: (me.profile.languages ?? []).join(', '),
-  }
-  const { values, dirty } = profileDetails(f, me.profile)
-
   const socialLinks = me.profile.socialLinks ?? {}
   const socialRows = ([
     ['YouTube', socialLinks.youtube],
@@ -405,8 +488,16 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
         <nav ref={navRef} className="prof-nav yf-surface" aria-label="Settings sections">
           {phone && (
             <button className="prof-section-toggle" ref={sectionToggle} type="button"
+              aria-controls={shownSections.map(([key]) => `prof-link-${key}`).join(' ')}
               aria-expanded={sectionsOpen} onClick={() => setSectionsOpen(open => !open)}
-              onKeyDown={e => { if (e.key === 'Escape') setSectionsOpen(false) }}>
+              onKeyDown={event => {
+                if (event.key !== 'ArrowDown') return
+                event.preventDefault()
+                setSectionsOpen(true)
+                requestAnimationFrame(() => {
+                  navRef.current?.querySelector<HTMLAnchorElement>('[aria-current="true"]')?.focus()
+                })
+              }}>
               <CurrentIcon size={18} aria-hidden />
               <span>{currentLabel}</span>
               <span>Sections</span>
@@ -415,17 +506,23 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
           )}
           <span className="prof-nav-lbl">Profile and settings</span>
           {shownSections.map(([key, label, Icon]) => (
-            <a key={key} href={`#prof-${key}`}
+            <a key={key} href={`#prof-${key}`} id={`prof-link-${key}`}
               className="prof-nav-item"
               hidden={phone && !sectionsOpen}
-              onKeyDown={event => {
-                if (phone && event.key === 'Escape') {
-                  setSectionsOpen(false)
-                  sectionToggle.current?.focus()
-                }
-              }}
               onClick={event => {
-                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+                if (!shouldHandleAppLink(event)) return
+                const target = document.getElementById(`prof-${key}`)
+                // Native owns the fragment for routing. A repeated web link
+                // already has its history entry. For both, jump after the
+                // phone picker collapses so scroll padding clears the header.
+                if (isNative || target?.matches(':target')) {
+                  event.preventDefault()
+                  requestAnimationFrame(() => {
+                    if (!target?.isConnected) return
+                    target.focus({ preventScroll: true })
+                    target.scrollIntoView({ block: 'start', behavior: scrollBehavior() })
+                  })
+                }
                 if (phone) setSectionsOpen(false)
                 // The row stays marked until the reader gives an input that means
                 // "I am scrolling on my own". A timer cannot tell a programmatic
@@ -437,7 +534,7 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
               }}
               aria-current={activeSection === key ? 'true' : undefined}>
               <Icon size={16} aria-hidden />
-              <span>{label}</span>
+              <span>{label}{key === 'details' && <small className="prof-draft-label">Unsaved</small>}</span>
             </a>
           ))}
         </nav>
@@ -470,49 +567,7 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
                   </div>
                 </div>
               )}
-              <div className="prof-pair">
-                <Field label="Display name" error={nameErr ?? undefined}><input className="input" ref={nameRef} autoComplete="name" value={f.name} onChange={e => { setDraft({ ...f, name: e.target.value }); if (nameErr) setNameErr(null) }} /></Field>
-                <Field label="Home city"><input className="input" autoComplete="address-level2" value={f.homeCity} onChange={e => setDraft({ ...f, homeCity: e.target.value })} placeholder="e.g. Kochi" /></Field>
-              </div>
-              <Field label="Languages you speak" hint="Comma separated. E.g. en, hi, ml">
-                <input className="input" value={f.languages} onChange={e => setDraft({ ...f, languages: e.target.value })} />
-              </Field>
-              {/* The Save control sits beside the fields it validates. The
-                  handler, the pending state, the refusal message and the
-                  scroll-to-error are the ones this page always had. */}
-              <div className="prof-save-row">
-                <button className="btn btn-primary" disabled={saving} onClick={async () => {
-                  // Inline validation — the name silently reverting to the old one
-                  // read as "save doesn't work". Say so, next to the field.
-                  if (!f.name.trim()) {
-                    setNameErr('Pick a display name. It shows on shared trips.')
-                    // F-15: the message renders next to Display name, which this
-                    // button is scrolled away from — take the user to it (scroll,
-                    // then focus with preventScroll so the scroll is ours).
-                    const el = nameRef.current
-                    if (el) { el.scrollIntoView({ behavior: scrollBehavior(), block: 'center' }); el.focus({ preventScroll: true }) }
-                    return
-                  }
-                  setNameErr(null)
-                  setSaveErr(null)
-                  setSaving(true)
-                  // #704: "Profile saved" waits for the server. A refused save keeps
-                  // the typed values in the form and says why beside the button.
-                  const r = await updateProfile(values)
-                  setSaving(false)
-                  if (r.ok) {
-                    // Keep edits made while the save was in flight.
-                    setDraft(current => current === f ? null : current)
-                    toast('Profile saved')
-                    return
-                  }
-                  setSaveErr(r.error ?? PROFILE_NOT_SAVED)
-                }}>Save profile</button>
-                <span className="prof-edit-status" role="status">
-                  {saving ? 'Saving…' : dirty && !saveErr ? 'Unsaved changes' : ''}
-                </span>
-                {saveErr && <p className="err-text" role="alert">{saveErr}</p>}
-              </div>
+              <ProfileDetailsForm key={me.id} me={me} />
             </Surface>
           </Section>
 

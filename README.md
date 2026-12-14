@@ -99,9 +99,17 @@ _Recent release highlights, newest first. See [CHANGELOG.md](CHANGELOG.md) for t
 
 Pending notes live in [change fragments](changelog.d/README.md). The release owner assembles them into the public record.
 
-## The v0.100.0 release
+## The v0.101.0 release
 
-The repository is at v0.100.0. See the [release record](CHANGELOG.md) for its full scope.
+The repository is at v0.101.0. See the [release record](CHANGELOG.md) for the full list of changes.
+
+- **Plan a day around booked departures.** In Timeline, select **Plan my day** to compare nearby sights and meals. Review the travel times and group cost before you save.
+- **Start a trip in six steps.** Choose a route from the illustrated list or add your own stops. Create Trip keeps your edits if you need to retry a save.
+- **Find the right stop on a phone.** Open a day in Overview and tap a stop to see it in Timeline. Move stops on the Board and review your share of expenses in Budget.
+- **Use fewer Google searches.** Plan my day reuses recent Map results. Each search can make one Google request for sights and one for meals. The app stops automatic retries when it reaches a rate limit.
+- **Install YatraFlow.** Use the home page or phone menu when your browser offers installation. On iPhone and iPad, the app shows the steps for Safari.
+
+## The v0.100.0 release
 
 - **The web home page is now an illustrated trip planner.** Visitors explore four days in Kerala, vote in a sample group, move a stop and pull a cost receipt. The page ends with five illustrated postcards. The installed app keeps the current home page.
 - **A Ladakh bike rent page compares rent per day in Manali, Leh and Delhi.** The Ladakh calculator reads its rent default from the same rates file.

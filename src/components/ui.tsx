@@ -659,8 +659,12 @@ export function CopyButton({ text, label = 'Copy link', variant = 'primary', onC
   return (
     <button
       className={`btn btn-sm ${done || variant === 'outline' ? 'btn-outline' : 'btn-primary'}`}
-      onClick={() => {
-        void nativeCopyText(text)
+      onClick={async () => {
+        if (!await nativeCopyText(text)) {
+          setDone(false)
+          toast('Could not copy. Select the text and copy it manually.', 'err')
+          return
+        }
         setDone(true)
         toast('Copied to clipboard')
         setTimeout(() => setDone(false), 1800)

@@ -603,6 +603,13 @@
       "variables": []
     },
     {
+      "id": "snapshot-preview",
+      "file": "src/styles/pages/snapshot-preview.css",
+      "owned": [".snapshot-*"],
+      "configClasses": [],
+      "variables": []
+    },
+    {
       "id": "group-input",
       "file": "src/styles/pages/group-input.css",
       "owned": [

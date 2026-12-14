@@ -174,6 +174,62 @@ async function checkShare(page, theme, width) {
   }
 }
 
+async function checkSharingJourney(page) {
+  await page.goto(url + '?tab=share&invite=viewer')
+  const copy = page.getByRole('button', { name: 'Copy link', exact: true })
+  await copy.waitFor()
+  // The fixture never writes an actual invitation to the machine clipboard.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+      writeText: async () => { throw new Error('Clipboard blocked') },
+    } })
+  })
+  await copy.click()
+  await page.getByText('Could not copy.', { exact: false }).waitFor()
+  assert.equal(await copy.innerText(), 'Copy link')
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async text => { window.fixtureCopy = text }
+  })
+  await copy.click()
+  await page.getByText('Copied to clipboard', { exact: true }).waitFor()
+  const code = await page.locator('.shr-join-code').innerText()
+  assert.equal(await page.evaluate(() => window.fixtureCopy), new URL('/join/' + code, url).href)
+  await page.getByRole('button', { name: 'Show QR' }).click()
+  await page.getByAltText('QR code for the invite link').waitFor()
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog').waitFor({ state: 'hidden' })
+
+  await page.locator('#share-tab-publish').click()
+  await page.getByRole('button', { name: 'More details' }).click()
+  const tagline = page.locator('#pub-more-details input').first()
+  await tagline.fill('A quiet week by the sea')
+  await page.setViewportSize({ width: 1100, height: 850 })
+  await page.locator('.shr-columns').waitFor()
+  assert.equal(await tagline.inputValue(), 'A quiet week by the sea')
+  await page.setViewportSize({ width: 390, height: 850 })
+  await page.locator('#share-tab-record').waitFor()
+  assert.equal(await tagline.inputValue(), 'A quiet week by the sea')
+  await page.locator('#share-tab-record').click()
+  await page.getByText('Create snapshot link', { exact: true }).click()
+  const link = await page.locator('.shr-snapshot-url').innerText()
+  assert.equal(new URL(link).origin, new URL(url).origin)
+  assert.match(new URL(link).hash, /^#\/share\/yf1_/)
+  await page.goto(link)
+  await page.locator('.snapshot-preview').waitFor()
+  await page.locator('.snapshot-days summary').first().press('Enter')
+  await page.locator('.snapshot-days ol li').first().waitFor()
+  await page.locator('.snapshot-privacy summary').press('Space')
+  await page.locator('.snapshot-privacy details[open] p').first().waitFor()
+  for (const width of [320, 390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 820 })
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  }
+  // A second snapshot must never display the previous itinerary or retry its import.
+  await page.goto(new URL('/#/share/yf1_bad-link', url).href)
+  await page.getByText('This snapshot didn’t load').waitFor()
+  assert.equal(await page.locator('.snapshot-preview').count(), 0)
+}
+
 try {
   for (const [width, theme] of [[320, 'dark'], [390, 'light'], [1024, 'dark'], [1280, 'light']]) {
     const page = await browser.newPage({
@@ -188,6 +244,7 @@ try {
     await checkGroup(page, theme, width)
     console.log(width, theme, 'Group passed')
     await checkShare(page, theme, width)
+    if (width === 390) await checkSharingJourney(page)
     assert.deepEqual(errors, [])
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     console.log(width, theme, 'Share passed')

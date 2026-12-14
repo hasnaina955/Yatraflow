@@ -103,7 +103,7 @@ export function mountDeck(root, sound) {
   }
   function arrival() {
     if (still || scrollY) return
-    all('.copy>.smallhead,h1>span,.copy>p,.actions').forEach((el, i) => {
+    all('.copy>.smallhead,h1>span,.copy>p,.actions,.install-link').forEach((el, i) => {
       fx(
         el,
         [

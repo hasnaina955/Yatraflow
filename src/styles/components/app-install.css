@@ -1,0 +1,83 @@
+/* In flow so the landing deck measures the action with the rest of the copy. */
+.yf-v4 button.install-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 8px;
+  background: none;
+  color: var(--teal-deep);
+  font: 700 13px var(--font-body);
+}
+
+/* A late browser offer must leave the desktop planning buttons in place. */
+@media (min-width: 781px) {
+  .yf-v4 button.install-link {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    padding-inline: 0;
+  }
+}
+
+/* Short landscape windows still have Install in the public menu. */
+@media (max-width: 860px) and (max-height: 480px) {
+  .yf-v4 button.install-link {
+    display: none;
+  }
+}
+
+.install-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.install-intro {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--teal-soft);
+  color: var(--teal-deep);
+  font-weight: 600;
+}
+
+.install-intro img {
+  border-radius: 14px;
+}
+
+.install-intro p {
+  margin: 0;
+}
+
+.install-steps {
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.install-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  counter-increment: step;
+  line-height: 1.55;
+  padding: 10px 0;
+}
+
+.install-steps li::before {
+  content: counter(step);
+  flex: none;
+  color: var(--teal-deep);
+  font-weight: 800;
+}
+
+.install-steps svg {
+  flex: none;
+  order: 1;
+  margin-left: auto;
+  color: var(--teal-deep);
+}

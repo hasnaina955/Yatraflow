@@ -342,8 +342,10 @@ Row policies cannot protect authors or ballots inside JSON arrays. Check stored 
    just a line in the release notes), a source-text test keeping the documented
    phase list identical to the `createFunnelOn()` call sites (a typo in the
    deployed value darkens exactly one phase while the rest light up), and a
-   **production-only warning** in `vite.config.ts` — warn, never abort, because
-   a preview branch dark-running a phase is what the flag is for.
+   build warning in `vite.config.ts`. Check `guided` on the shared `test` preview
+   too. Templates can appear while the six-step planner stays off. Confirm
+   the sidebar on the deployed desktop page. Local dev enables all phases by
+   default, so a local screenshot alone cannot confirm the deployment.
  6o. **The issue auto-close parser cannot read negation — "this does not close
    #N" closes #N (learned 2026-09-25, PR #443).** The workflow that mirrors the
    tracker for `test` matches GitHub's own grammar — a closing keyword

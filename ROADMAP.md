@@ -1062,7 +1062,7 @@ The Papercut track has separate user authorization. Keep these behavioral ruling
 | P8 | Auth and DMCA |
 | P9 | Profile |
 | P10 | The creator hub |
-| P11 | Create trip, with the guided flag on. Local mock verification. The legacy form remains with the flag off. |
+| P11 | Create trip. Check both forms locally. Confirm the six-step sidebar on the deployed desktop preview with `guided` on. |
 | P12 | The workspace tabs |
 | P14 | The Android home |
 | P15 | Admin |

@@ -202,17 +202,12 @@
 .span7 { grid-column: span 7; }
 .span5 { grid-column: span 5; }
 .span12 { grid-column: span 12; }
-/* The original .form-row intent (and .commitment-row's grid tracks) was a
+/* The original .form-row intent was a
    RESPONSIVE row; the flex override that won globally dropped that, so 4-field
    rows compressed instead of wrapping. flex-basis 160px mirrors the dead grid's
    minmax(160px,1fr): fields grow to fill, wrap when they can't each keep 160px. */
 .form-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
 .form-row .field { flex: 1 1 160px; min-width: 0; }
-/* Weight by content (the grid's 2fr/1fr/.8fr intent, in flex terms): the
-   commitment name gets the grow; "Day" holds 1–2 digits, not half the row. */
-.commitment-row > .field:first-child { flex: 2 1 200px; }
-.commitment-row > .field:nth-child(2) { flex: 1.2 1 150px; }
-.commitment-row > .field:nth-child(3), .commitment-row > .field:nth-child(4) { flex: .6 1 96px; }
 
 /* Return-stops switch (on/off configuration → role="switch" is honest here) */
 .ts-switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; font-weight: 600; color: var(--yf-text-muted); }

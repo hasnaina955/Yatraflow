@@ -58,21 +58,28 @@ const FUNNEL_PHASES = ['templates', 'budget', 'readiness', 'drafts', 'crew', 'mo
  * warning in the build log is the cheapest place to catch it, because the
  * variable has to be right *before* the build that bakes it.
  *
- * A warning and never an abort, deliberately: a preview branch dark-running a
- * phase is the whole point of the flag (test before main), so only the
- * production environment is worth shouting about. CI and local builds have no
- * `VERCEL_ENV` and stay quiet, which keeps `npm run verify` output clean.
+ * Check the six-step planner on the shared test preview too. Keep other preview
+ * branches quiet so they can test individual phases. Never change the list.
  */
-function warnDeployFlags(env: Record<string, string>) {
-  if (process.env.VERCEL_ENV !== 'production') return
+export function warnDeployFlags(env: Record<string, string>) {
+  const testPreview = process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_GIT_COMMIT_REF === 'test'
+  if (process.env.VERCEL_ENV !== 'production' && !testPreview) return
 
   const raw = (env.VITE_CREATE_FUNNEL ?? '').trim()
   const on = raw.split(',').map((p) => p.trim()).filter(Boolean)
+  if ((testPreview || on.length > 0) && !on.includes('guided')) {
+    console.warn(
+      `[yatraflow] WARNING — /new will show the long form without the six-step planner. ` +
+      `Check VITE_CREATE_FUNNEL in Vercel ${testPreview ? 'Preview and the test branch override' : 'Production'}. ` +
+      `For the six-step planner, include guided and redeploy. See docs/DEPLOYMENT.md.`,
+    )
+  }
+  if (testPreview) return
   if (on.length === 0) {
     console.warn(
       `\n[yatraflow] WARNING — VITE_CREATE_FUNNEL is not set for the "production" environment, ` +
       `so this build ships the create funnel DARK: /new renders the bare form with no templates, ` +
-      `budget band, readiness checklist, drafts, crew collector, moment-after screen or input IQ. ` +
+      `budget band, readiness checklist, drafts, crew collector, moment-after screen, input IQ or guided planner. ` +
       `That is the default, not a deploy failure — Vite inlines the value, so the switch has to be ` +
       `set before the build that bakes it. Fix: Vercel → Settings → Environment Variables → ` +
       `VITE_CREATE_FUNNEL=${FUNNEL_PHASES.join(',')} → tick Production, Preview and Development → ` +

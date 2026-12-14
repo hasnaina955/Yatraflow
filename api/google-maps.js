@@ -94,31 +94,30 @@ function mapsBackend() {
   const local = url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
   if ((url.protocol !== 'https:' && !local) || url.username || url.password ||
       url.pathname !== '/' || url.search || url.hash) throw new Error('Invalid Maps backend')
-  return url.origin
-}
 
-const quotaProcedures = new Set([
-  'reserve_google_maps_quota', 'release_google_maps_quota',
-  'consume_google_maps_user_quota', 'consume_provider_quota',
-])
-
-function postQuota(backend, serviceKey, procedure, args, signal) {
-  if (!quotaProcedures.has(procedure)) throw new Error('Invalid quota procedure')
-  const target = new URL('/rest/v1/rpc/', backend)
-  target.pathname += procedure
-  return fetch(target.href, {
-    method: 'POST',
-    redirect: 'error',
-    headers: supabaseServiceHeaders(serviceKey, { 'Content-Type': 'application/json' }),
-    body: JSON.stringify(args),
-    signal,
+  // Bind the four endpoints to this request's configured project. Callers
+  // provide only JSON and a cancellation signal, never a path or a host.
+  const reserve = new URL('/rest/v1/rpc/reserve_google_maps_quota', url).href
+  const release = new URL('/rest/v1/rpc/release_google_maps_quota', url).href
+  const daily = new URL('/rest/v1/rpc/consume_google_maps_user_quota', url).href
+  const shared = new URL('/rest/v1/rpc/consume_provider_quota', url).href
+  const headers = supabaseServiceHeaders(process.env.SUPABASE_SERVICE_ROLE_KEY, { 'Content-Type': 'application/json' })
+  const post = (args, signal) => ({
+    method: 'POST', redirect: 'error', headers, signal, body: JSON.stringify(args),
   })
+  return {
+    origin: url.origin,
+    reserve: (args, signal) => fetch(reserve, post(args, signal)),
+    release: (args, signal) => fetch(release, post(args, signal)),
+    consumeDaily: (args, signal) => fetch(daily, post(args, signal)),
+    consumeShared: (args, signal) => fetch(shared, post(args, signal)),
+  }
 }
 
-async function releaseQuotaBestEffort(backend, serviceKey, userId, sku, day, month) {
+async function releaseQuotaBestEffort(backend, userId, sku, day, month) {
   if (!day && !month) return
   try {
-    await postQuota(backend, serviceKey, 'release_google_maps_quota', {
+    await backend.release({
       p_user_id: userId,
       p_sku: sku,
       p_day: day ?? null,
@@ -129,13 +128,13 @@ async function releaseQuotaBestEffort(backend, serviceKey, userId, sku, day, mon
   } catch { /* Best-effort pre-dispatch compensation. */ }
 }
 
-async function reserveQuota(backend, serviceKey, userId, sku, entry) {
+async function reserveQuota(backend, userId, sku, entry) {
   if (entry.controller.signal.aborted || entry.subscribers === 0) {
     return { status: 499, body: { error: 'Request cancelled' }, atomicReserved: false, day: null, month: null }
   }
   // Once sent, the transaction may commit even if this client disconnects.
   // Keep its bounded reply so we can release the exact reserved buckets.
-  const atomic = await postQuota(backend, serviceKey, 'reserve_google_maps_quota', {
+  const atomic = await backend.reserve({
     p_user_id: userId, p_limit: mapsDailyUserLimit(), p_sku: sku,
   }, AbortSignal.timeout(2500))
   if (atomic.ok) {
@@ -157,7 +156,7 @@ async function reserveQuota(backend, serviceKey, userId, sku, entry) {
   if (entry.controller.signal.aborted || entry.subscribers === 0) {
     return { status: 499, body: { error: 'Request cancelled' }, atomicReserved: false, day: null, month: null }
   }
-  const daily = await postQuota(backend, serviceKey, 'consume_google_maps_user_quota', {
+  const daily = await backend.consumeDaily({
     p_user_id: userId, p_limit: mapsDailyUserLimit(),
   }, combineSignals(entry.controller.signal, 2500))
   if (!daily.ok) return { status: 503, body: { error: 'Maps quota unavailable' }, atomicReserved: false, day: null, month: null }
@@ -165,7 +164,7 @@ async function reserveQuota(backend, serviceKey, userId, sku, entry) {
   if (entry.controller.signal.aborted || entry.subscribers === 0) {
     return { status: 499, body: { error: 'Request cancelled' }, atomicReserved: false, day: null, month: null }
   }
-  const quota = await postQuota(backend, serviceKey, 'consume_provider_quota', {
+  const quota = await backend.consumeShared({
     p_sku: sku,
   }, combineSignals(entry.controller.signal, 2500))
   if (!quota.ok) return { status: 503, body: { error: 'Maps quota unavailable' }, atomicReserved: false, day: null, month: null }
@@ -173,12 +172,12 @@ async function reserveQuota(backend, serviceKey, userId, sku, entry) {
   return { status: 200, body: null, atomicReserved: false, day: null, month: null }
 }
 
-async function runSharedCall(inflightKey, backend, key, serviceKey, user, call, entry) {
+async function runSharedCall(inflightKey, backend, key, user, call, entry) {
   let atomicReserved = false
   let reservedDay = null
   let reservedMonth = null
   try {
-    const reservation = await reserveQuota(backend, serviceKey, user.id, call.sku, entry)
+    const reservation = await reserveQuota(backend, user.id, call.sku, entry)
     atomicReserved = reservation.atomicReserved
     reservedDay = reservation.day
     reservedMonth = reservation.month
@@ -186,7 +185,7 @@ async function runSharedCall(inflightKey, backend, key, serviceKey, user, call, 
       return { status: reservation.status, body: reservation.body }
     }
     if (entry.controller.signal.aborted || entry.subscribers === 0) {
-      if (atomicReserved) await releaseQuotaBestEffort(backend, serviceKey, user.id, call.sku, reservedDay, reservedMonth)
+      if (atomicReserved) await releaseQuotaBestEffort(backend, user.id, call.sku, reservedDay, reservedMonth)
       return { status: 499, body: { error: 'Request cancelled' } }
     }
     // Do not refund a reservation once upstream dispatch starts. Google might have accepted the call.
@@ -210,7 +209,7 @@ async function runSharedCall(inflightKey, backend, key, serviceKey, user, call, 
     return { status: 200, body: await upstream.json() }
   } catch (error) {
     if (atomicReserved && !entry.upstreamDispatched) {
-      await releaseQuotaBestEffort(backend, serviceKey, user.id, call.sku, reservedDay, reservedMonth)
+      await releaseQuotaBestEffort(backend, user.id, call.sku, reservedDay, reservedMonth)
     }
     if (entry.controller.signal.aborted) return { status: 499, body: { error: 'Request cancelled' } }
     if (error?.name === 'TimeoutError') return { status: 504, body: { error: 'Maps timed out' } }
@@ -295,7 +294,7 @@ export default async function handler(req, res) {
   try {
     if (disconnect.signal.aborted) return send(499, { error: 'Request cancelled' })
     const backend = mapsBackend()
-    const user = await getAuthUser(backend, SUPABASE_ANON_KEY, token, combineSignals(disconnect.signal, 2500))
+    const user = await getAuthUser(backend.origin, SUPABASE_ANON_KEY, token, combineSignals(disconnect.signal, 2500))
     if (disconnect.signal.aborted) return send(499, { error: 'Request cancelled' })
     if (!user) return send(401, { error: 'Sign-in required' })
     if (user.is_anonymous === true || (!user.email_confirmed_at && !user.phone_confirmed_at)) {
@@ -321,7 +320,7 @@ export default async function handler(req, res) {
     }
     disconnect.signal.addEventListener('abort', detach, { once: true })
     if (!entry.promise) {
-      entry.promise = runSharedCall(inflightKey, backend, key, SUPABASE_SERVICE_ROLE_KEY, user, call, entry)
+      entry.promise = runSharedCall(inflightKey, backend, key, user, call, entry)
     }
 
     try {

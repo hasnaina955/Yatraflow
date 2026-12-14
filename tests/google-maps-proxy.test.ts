@@ -128,6 +128,25 @@ describe('Google Maps free-tier proxy', () => {
     expect(res.json).toHaveBeenCalledWith({ places: [] })
   })
 
+  it('keeps quota and provider destinations fixed when the request contains URL fields', async () => {
+    env()
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(Response.json(user))
+      .mockResolvedValueOnce(Response.json({ status: 'granted', day: '2026-12-14', month: '2026-12-01' }))
+      .mockResolvedValueOnce(Response.json({ places: [] }))
+    vi.stubGlobal('fetch', fetch)
+    const res = response()
+    const url = 'https://example.invalid/other'
+    const input = { textQuery: url, url, backend: url, procedure: 'release_google_maps_quota' }
+    await handler({ ...request, body: { op: 'text', url, request: input } }, res)
+    expect(res.status).toHaveBeenCalledWith(200)
+    expect(fetch.mock.calls.map(([target]) => target)).toEqual([auth, atomicReserve, googleSearch])
+    expect(JSON.parse(fetch.mock.calls[2][1].body)).toEqual({
+      textQuery: url, languageCode: 'en', regionCode: 'IN', maxResultCount: 8,
+    })
+    expect(fetch.mock.calls[2][1].headers).not.toHaveProperty('apikey')
+  })
+
   it('rejects a user over the daily limit atomically without touching shared quota', async () => {
     env()
     const fetch = vi.fn().mockResolvedValueOnce(Response.json(user)).mockResolvedValueOnce(Response.json({ status: 'daily_limit' }))
@@ -170,6 +189,7 @@ describe('Google Maps free-tier proxy', () => {
     const res = response()
     await handler(request, res)
     expect(fetch.mock.calls.map(([url]) => url)).toEqual([auth, atomicReserve, daily, quota, googleSearch])
+    expect(fetch.mock.calls.every(([, init]) => init.redirect === 'error')).toBe(true)
     expect(res.status).toHaveBeenCalledWith(200)
   })
 
@@ -215,7 +235,7 @@ describe('Google Maps free-tier proxy', () => {
     expect(fetch.mock.calls[1]?.[1]?.signal?.aborted).toBe(false)
     releaseReserve(Response.json({ status: 'granted', day: '2026-12-14', month: '2026-12-01' }))
     await pending
-    expect(fetch).toHaveBeenCalledWith(atomicRelease, expect.anything())
+    expect(fetch).toHaveBeenCalledWith(atomicRelease, expect.objectContaining({ redirect: 'error' }))
     expect(fetch.mock.calls.map(([url]) => url)).toEqual([auth, atomicReserve, atomicRelease])
     expect(JSON.parse(String(fetch.mock.calls[2]?.[1]?.body))).toEqual({
       p_user_id: user.id,

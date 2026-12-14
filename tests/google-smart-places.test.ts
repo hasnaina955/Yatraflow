@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildRequest } from '../api/google-maps.js'
-import { googleResolveHitCoords, googleSmartPlaces, NEARBY_FIELD_MASK, QuotaExhaustedError } from '../src/lib/providers/google'
+import { googleAutocomplete, googleCitiesAlong, googleResolveHitCoords, googleSearchText, googleSmartPlaces, NEARBY_FIELD_MASK, QuotaExhaustedError } from '../src/lib/providers/google'
 import { decodePolyline, encodePolyline } from '../src/lib/providers/polyline'
 import { quotaCount, quotaResetForTests, quotaUsed, SOFT_CAPS } from '../src/lib/providers/quota'
 
@@ -44,6 +44,25 @@ describe('Smart day Google search budget', () => {
     vi.unstubAllEnvs()
     vi.unstubAllGlobals()
     quotaResetForTests()
+  })
+
+  it('posts only to the fixed endpoint for each search, even when the query looks like a URL', async () => {
+    vi.stubEnv('VITE_GOOGLE_MAPS_PROXY', 'off')
+    vi.stubEnv('VITE_GOOGLE_MAPS_API_KEY', 'fixture')
+    request.mockImplementation(async () => Response.json({}))
+    const query = 'https://example.invalid/other'
+    await googleAutocomplete(query)
+    await googleSearchText(query)
+    await googleCitiesAlong([point])
+    expect(request.mock.calls.map(([target]) => target)).toEqual([
+      'https://places.googleapis.com/v1/places:autocomplete',
+      'https://places.googleapis.com/v1/places:searchText',
+      'https://places.googleapis.com/v1/places:searchNearby',
+    ])
+    expect(request.mock.calls.every(([, init]) => init?.redirect === 'error')).toBe(true)
+    expect(JSON.parse(String(request.mock.calls[0][1]?.body)).input).toBe(query)
+    expect(JSON.parse(String(request.mock.calls[1][1]?.body)).textQuery).toBe(query)
+    expect([quotaUsed('autocomplete'), quotaUsed('textSearchPro'), quotaUsed('nearbySearch')]).toEqual([1, 1, 1])
   })
 
   it('rejects invalid place IDs before quota or transport and confines valid IDs to the detail path', async () => {

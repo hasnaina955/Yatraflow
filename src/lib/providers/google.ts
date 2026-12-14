@@ -66,15 +66,24 @@ function requestSignal(signal: AbortSignal | undefined): AbortSignal {
 // Keep the billing SKU, proxy operation and direct endpoint together.
 // Direct Google requests are only enabled by the test transport.
 const placeSearch = {
-  autocomplete: { sku: 'autocomplete', op: 'autocomplete', url: 'https://places.googleapis.com/v1/places:autocomplete' },
-  nearbySearch: { sku: 'nearbySearch', op: 'nearby', url: 'https://places.googleapis.com/v1/places:searchNearby' },
-  textSearchPro: { sku: 'textSearchPro', op: 'text', url: 'https://places.googleapis.com/v1/places:searchText' },
+  autocomplete: {
+    sku: 'autocomplete', op: 'autocomplete',
+    send: (init: RequestInit) => fetch('https://places.googleapis.com/v1/places:autocomplete', init),
+  },
+  nearbySearch: {
+    sku: 'nearbySearch', op: 'nearby',
+    send: (init: RequestInit) => fetch('https://places.googleapis.com/v1/places:searchNearby', init),
+  },
+  textSearchPro: {
+    sku: 'textSearchPro', op: 'text',
+    send: (init: RequestInit) => fetch('https://places.googleapis.com/v1/places:searchText', init),
+  },
 } as const
 
 type PlaceSearch = (typeof placeSearch)[keyof typeof placeSearch]
 
 async function placesPost(search: PlaceSearch, body: unknown, fieldMask: string, signal?: AbortSignal, budget?: MapScanBudget): Promise<Record<string, unknown>> {
-  const { sku, op, url } = search
+  const { sku, op, send } = search
   if (budget) {
     const scanSignal = budget.signal ?? signal
     return budget.request(JSON.stringify([sku, body, fieldMask]),
@@ -90,7 +99,7 @@ async function placesPost(search: PlaceSearch, body: unknown, fieldMask: string,
     if (cooldown) await cooldown
     const res = proxy
       ? await requestGoogleMaps(op, body, signal)
-      : await fetch(url, {
+      : await send({
         method: 'POST',
         redirect: 'error',
         headers: {

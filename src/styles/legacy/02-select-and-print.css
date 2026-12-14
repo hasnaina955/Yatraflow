@@ -430,22 +430,12 @@
   margin: 10px 0 0; font-size: 12.5px; color: var(--text-2);
 }
 .travel-panel-night b { color: var(--text); font-weight: 700; }
-.travel-panel-add {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
-  margin-top: 12px; padding-top: 12px;
-  border-top: 1px solid var(--line);
-}
-/* A closed planner with nothing in it is not a section: no divider, no padding,
-   no gap. The halt rows and the stale warning bring it back on their own, so
-   this only ever hides an empty band. */
-.halt-planner:not(.is-open):not(.has-plan) { margin-top: 0; padding-top: 0; border-top: 0; }
-/* The halt form is a disclosure. Closed it costs one row; open it grows in
-   place on the same 0fr→1fr grid the day body uses, so the stop rows below
-   travel with it instead of jumping. The fields fade in on the same beat. */
+/* The disclosure sits directly under its trigger. Keep padding inside the
+   clipped row so both opening and closing flow from a real zero height. */
+.halt-planner { margin-top: 12px; overflow-anchor: none; container-type: inline-size; }
 .halt-planner-toggle {
-  display: inline-flex; align-items: center; gap: 2px;
-  flex: none;
-  padding: 5px 12px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 44px; width: 100%; padding: 5px 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
   background: none; color: var(--teal-deep);
@@ -456,12 +446,8 @@
 .halt-planner-toggle:focus-visible { outline: 2px solid var(--teal-deep); outline-offset: 2px; }
 .halt-planner-form {
   display: grid; grid-template-rows: 0fr;
-  transition: grid-template-rows var(--motion-med) var(--ease-paper);
+  transition: grid-template-rows var(--motion-slow) var(--ease-resize);
 }
-/* A planner whose form has never been opened must contribute no height at all.
-   The 0fr row alone kept the fields' content box alive, which left a band under
-   a panel nobody had touched. */
-.halt-planner:not(.is-open) .halt-planner-fields { display: none; }
 .halt-planner-form.open { grid-template-rows: 1fr; }
 .halt-planner-fields {
   overflow: hidden; min-height: 0;
@@ -470,8 +456,13 @@
   transition: opacity var(--motion-med) var(--ease-paper);
 }
 .halt-planner-form.open .halt-planner-fields { opacity: 1; }
-@media (pointer: coarse) {
-  .halt-planner-toggle { min-height: 44px; padding-block: 0; }
+.halt-planner-toggle[aria-expanded='true'] { background: var(--teal-soft); border-color: transparent; }
+.halt-planner-toggle[aria-expanded='true'] svg { transform: rotate(45deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .halt-planner-toggle {
+    transition: background-color var(--motion-med) var(--ease-paper), border-color var(--motion-med) var(--ease-paper);
+  }
+  .halt-planner-toggle svg { transition: transform var(--motion-med) var(--ease-paper); }
 }
 @media (prefers-reduced-motion: reduce) {
   .halt-planner-form, .halt-planner-fields { transition: none; }
@@ -761,7 +752,9 @@
 .tl-ribbon-warn .warn-item { padding: 8px 10px; }
 .tl-ribbon-days {
   flex: 1; min-width: 0; position: relative;
-  display: flex; align-items: center; gap: 22px;
+  display: flex; align-items: stretch; gap: 22px;
+  overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: thin;
+  padding: 3px;
 }
 /* The route line is the ribbon's spine: it runs behind the cards from the
    first day to the last, ending in the trip's destination dot. */
@@ -776,7 +769,7 @@
   border-radius: var(--radius-pill); background: var(--pw-marigold-500);
 }
 .tl-ribbon-card {
-  position: relative; flex: 1; min-width: 0;
+  position: relative; flex: 1 0 10.5rem; min-width: 0;
   display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
   padding: 10px 12px; text-align: start; cursor: pointer;
   background: var(--pw-soft);
@@ -820,11 +813,12 @@
   max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .tl-ribbon-card-meta {
+  max-width: 100%;
   font-size: 12px; color: var(--text-2);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .tl-ribbon-card-bar {
-  display: block; width: 100%; height: 4px; margin-top: 4px;
+  display: block; width: 100%; height: 4px; margin-top: auto;
   background: var(--pw-sunken); border-radius: var(--radius-pill);
   overflow: hidden;
   transition: background-color var(--motion-med) var(--ease-paper);
@@ -861,36 +855,28 @@
     scroll-snap-type: x proximity;
     scroll-padding-inline: 2px;
   }
-  /* Four days must all fit without scrolling, so the cards SHARE the row
-     instead of each reserving 150px. The 70px floor is what keeps a longer
-     trip scrollable: five cards cannot shrink below it. */
-  .tl-ribbon-card {
-    flex: 1 1 0; min-width: 70px; max-width: none; scroll-snap-align: start;
-    padding: 8px 10px; gap: 2px;
+  /* The day header owns the route and the numbers on small screens.
+     Never truncate the day number, even with enlarged browser text. */
+  .tl-ribbon .tl-ribbon-days { gap: 6px; scrollbar-width: none; }
+  .tl-ribbon-days::-webkit-scrollbar { display: none; }
+  .tl-ribbon-days .tl-ribbon-card {
+    flex: 1 0 0; min-width: max-content; min-height: 44px; scroll-snap-align: start;
+    padding: 8px; gap: 6px; justify-content: center;
   }
   .tl-ribbon-card:last-of-type { margin-inline-end: 0; }
-}
-/* A phone card carries what the mockup's chip carries — the day, the place and
-   the state dot — plus our progress bar. The stop count line is what it drops:
-   at four cards across a 390px screen it was the first line to truncate
-   ("3 st…"), and the count is on the day card a tap away.
-
-   The totals lose their eyebrow for the same reason: "Trip total" plus figure
-   plus sub is 388px of text in 332px, so the label forced the sub onto a third
-   line. Without it the three numbers share one row, which is what the mockup
-   draws. The word is a label, not a datum — the section is already named. */
-@media (max-width: 430px) {
-  .tl-ribbon-card-meta { display: none; }
+  .tl-ribbon-card-top { gap: 6px; }
+  .tl-ribbon-card-day { font-size: 13px; }
+  .tl-ribbon-card-bar { margin-top: 0; height: 3px; }
+  .tl-ribbon-card-date, .tl-ribbon-card-meta, .tl-ribbon-card-place { display: none; }
   .tl-ribbon-total > .tl-ribbon-eyebrow { display: none; }
-  /* The eyebrow reads "Day 1 · Mon 2" in a 37px box, so the card showed
-     "Day …" and dropped the number — the one digit the chip exists to say.
-     Four cards across a 390px screen cannot carry the date too, and the
-     mockup's chip carries the day alone. The date is not lost: the day card's
-     own date tile carries it in full. */
-  .tl-ribbon-card-date { display: none; }
 }
-@media (pointer: coarse), (max-width: 720px) {
-  .tl-ribbon-card { min-height: 40px; }
+@media (max-width: 360px) {
+  .tl-ribbon-days .tl-ribbon-card { padding-inline: 4px; }
+  .tl-ribbon-card-top { gap: 4px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tl-ribbon-card { transition-property: border-color, background-color, box-shadow, transform; }
+  .tl-ribbon-card:active { transform: scale(.96); }
 }
 @media (prefers-reduced-motion: reduce) {
   .tl-ribbon, .tl-ribbon-total, .tl-ribbon-card, .tl-ribbon-card-day, .tl-ribbon-card-bar { transition: none; }

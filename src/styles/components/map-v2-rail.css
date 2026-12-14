@@ -1442,6 +1442,19 @@
 .mv2-workspace .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show) { width: 28px; padding: 0; }
 .mv2-workspace .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show) .maplibregl-ctrl-attrib-button { top: 2px; right: 2px; }
 .mv2-workspace .maplibregl-ctrl-attrib.maplibregl-compact-show { padding: var(--space-2) var(--space-11) var(--space-2) var(--space-5); border-radius: var(--radius-sm); }
+@media (max-width: 760px) {
+  .mv2-workspace .maplibregl-ctrl-attrib.maplibregl-compact {
+    min-height: 44px; display: flex; align-items: center;
+  }
+  .mv2-workspace .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show) { width: 44px; }
+  .mv2-workspace .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-button,
+  .mv2-workspace .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show) .maplibregl-ctrl-attrib-button {
+    top: 0; right: 0; width: 44px; height: 44px;
+    background-size: 26px; background-position: center; background-repeat: no-repeat;
+  }
+  .mv2-workspace .maplibregl-ctrl-attrib.maplibregl-compact-show { padding-inline-end: 48px; overflow-wrap: anywhere; }
+}
+
 
 /* ---- Live suggestion states on top of the deck ---- */
 .mv2-workspace .mv2-suggestion-notes:empty { display: none; }

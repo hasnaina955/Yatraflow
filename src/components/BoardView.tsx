@@ -736,7 +736,7 @@ const BoardColumn = React.memo(function BoardColumn({ day, dayCover, onOpenTimel
       {sev && <button ref={warningButtonRef} type="button" className={`board-warning-toggle sev-${sev}`} aria-expanded={warningsOpen} aria-controls={`board-warnings-${day.id}`} aria-label={`${warnings.length} warning${warnings.length === 1 ? '' : 's'} for Day ${day.index + 1}`} onClick={event => {
         if (warningsOpen) event.currentTarget.focus({ preventScroll: true })
         setWarningsOpen(!warningsOpen)
-      }}><InlineIcon icon={TriangleAlert} size={12} gap={3} />{warnings.length}</button>}
+      }}><span><InlineIcon icon={TriangleAlert} size={14} gap={4} />{warnings.length}</span></button>}
       {sev && typeof document !== 'undefined' && createPortal(<div ref={warningPanelRef} id={`board-warnings-${day.id}`} className={`board-warnings popover${warningsOpen ? ' is-open' : ''}`} style={warningPosition} aria-hidden={!warningsOpen} inert={!warningsOpen} role="region" aria-label={`Warnings for Day ${day.index + 1}`} tabIndex={0}>{warnings.map((warning, index) => <p key={index} tabIndex={0}>{warning.title}: {warning.detail} {warning.fix}</p>)}</div>, document.body)}
       </div>
 

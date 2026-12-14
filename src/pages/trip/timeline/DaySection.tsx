@@ -9,7 +9,7 @@
 import { moveActive, type ListboxMove } from '../../../lib/listbox'
 import { createPortal } from 'react-dom'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Heart } from 'lucide-react'
+import { Heart, ImagePlus } from 'lucide-react'
 import { savedDayId, savedStopId, loadFlag, saveFlag } from '../../../lib/uiPrefs'
 import { confirmedVisitMinutes } from '../../../lib/hoursContext'
 import {
@@ -25,7 +25,7 @@ import {
 } from '../../../lib/engine'
 import type { ScheduledLeg } from '../../../lib/engine'
 import { durationLabel } from '../../../lib/routeIq'
-import { distanceStatLabel, roadStateOf, type RoadState } from '../../../lib/roadStatLabel'
+import { compactDistanceLabel, distanceStatLabel, roadStateOf, type RoadState } from '../../../lib/roadStatLabel'
 import type { RoadStatus } from '../../../lib/tripRoad'
 import { hasUserPlannedStop, sameDaySectionProps, type DayCardFacts, type DayTotals } from '../../../lib/dayCards'
 import type { LegEstimate, ScheduleWarning, OptimizeDayResult } from '../../../lib/engine'
@@ -159,9 +159,12 @@ function DayCover({ day, trip, editable, onSetCover, folded = false, nodeRef }: 
             <button
               type="button" className="day-cover-btn" disabled={busy}
               onClick={() => fileRef.current?.click()}
-              title="Replace this day’s cover"
+              aria-label={busy ? 'Uploading…' : 'Change day cover'} title="Replace this day’s cover"
             >
-              {busy ? 'Uploading…' : 'Change day cover'}
+              {busy ? 'Uploading…' : <>
+                <ImagePlus size={17} aria-hidden />
+                <span>Change day cover</span>
+              </>}
             </button>
             <button
               type="button" className="day-cover-clear" onClick={() => onSetCover(day.index, undefined)}
@@ -893,6 +896,9 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
   // Header stats as segments, in the artboard's order: what the day holds, how
   // far, how long driving, then the window — the same reading order as the
   // mockup's "2 stops · ~140 km · 3h 50m driving · 07:00 → 20:30".
+  const [showRoad, setShowRoad] = useState(false)
+  const distance = compactDistanceLabel(journey, roadState)
+  const roadDetail = distanceStatLabel(journey, roadState)
   const statSegments: React.ReactNode[] = isStayDay
     ? [
         `Based in ${journey.startTitle}`,
@@ -900,9 +906,13 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
       ]
     : [
         ...(visitCount > 0 ? [`${visitCount} stop${visitCount !== 1 ? 's' : ''}`] : []),
-        // #671: the distance stat still names whose number it is.
-        distanceStatLabel(journey, roadState),
-        `${hasAirLeg ? 'travel' : 'drive'} ${minutesToHM(journey.driveMinutes)}`,
+        collapsed ? <span title={roadDetail}>{distance}</span> : (
+          <button type="button" className="tl-distance" aria-expanded={showRoad}
+            aria-label={`${distance}. Distance details`} onClick={() => setShowRoad(value => !value)}>
+            {distance}
+          </button>
+        ),
+        `${minutesToHM(journey.driveMinutes)} ${hasAirLeg ? 'travel' : 'drive'}`,
       ]
 
   // PW-07: the day's own date, derived from the trip start. Manual weekday and
@@ -1077,6 +1087,11 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
               <span className="stat-sep" aria-hidden="true">·</span>
               {formatHM(journey.startTime, timeFormat)} → {formatHM(sim.endsAt, timeFormat)}
             </span>
+            {!isStayDay && (
+              <div className="tl-road-detail" aria-hidden={collapsed || !showRoad}>
+                <div><span>{roadDetail}</span></div>
+              </div>
+            )}
           </div>
           {/* The day-progress bar is gone. It drew one unlabeled fill against
               the day's window, and the five-segment time budget inside the

@@ -114,3 +114,10 @@ export function distanceStatLabel(journey: DistanceJourney, state: RoadState): s
       return `~${km} km · straight-line estimate. Road not measured yet`
   }
 }
+
+/** Keep the source visible even when the full road status is folded. */
+export function compactDistanceLabel(journey: Pick<DistanceJourney, 'distanceKm'>, state: RoadState): string {
+  const km = Math.round(journey.distanceKm)
+  if (state === 'ok') return `${km} km by road`
+  return `~${km} km ${state === 'partial' ? 'mixed' : 'direct'}`
+}

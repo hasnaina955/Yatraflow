@@ -204,7 +204,7 @@
     "src/pages/trip/timeline/TravelPanel.tsx": {
       "EmptyState": 0,
       "loadingBlock": 0,
-      "inlineStyle": 8,
+      "inlineStyle": 3,
       "rawH1": 0
     },
     "src/pages/trip/TimelineTab.tsx": {

@@ -292,7 +292,6 @@
   .board-col-load { color: var(--text-2); font-size: 12px; }
   .board-day-art { grid-area: 1 / 2 / 4; width: 64px; height: 50px; overflow: hidden; border-radius: var(--radius-sm); }
   .board-day-art .board-art-image { width: 100%; height: 100%; object-fit: cover; }
-  .board-col-header:has(.board-warning-toggle) .board-day-art { align-self: end; height: 36px; }
   .board-col .board-stop .stop-title { font-size: 14px; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
   .board-col .board-stop-meta { color: var(--text-2); font-size: 12px; }
   .board-col .board-stop-icon { color: var(--kind-c, var(--ink-teal)); background: color-mix(in srgb, currentColor 12%, var(--card)); }

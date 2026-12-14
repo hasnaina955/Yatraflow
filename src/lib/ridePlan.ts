@@ -1923,3 +1923,19 @@ export function reasonForSegmentHit(r: SegmentHit, detour: number | null): strin
 
 // re-export the pure position helper so callers reach the planner's own API
 export { kmFromStartForHit }
+
+/** Start in the middle of the remaining ride, at most 100 km ahead. */
+export function suggestedHaltKm(distanceKm: number, plan: readonly Pick<HaltPlanItem, 'km'>[]): number {
+  const end = Math.round(distanceKm)
+  const last = plan.reduce((km, item) => Math.max(km, item.km), 0)
+  return Math.max(1, Math.min(end, Math.round(last + Math.min(100, (end - last) / 2))))
+}
+
+/** A clear field is still being edited. Never substitute a different halt. */
+export function haltDraftError(km: number, minutes: number, distanceKm: number): string | null {
+  const end = Math.round(distanceKm)
+  if (!Number.isFinite(end) || end < 1) return 'Set a route of at least 1 km first.'
+  if (!Number.isInteger(km) || km < 1 || km > end) return `Enter a distance from 1 to ${end} km.`
+  if (!Number.isInteger(minutes) || minutes < 5 || minutes > 480) return 'Enter a duration from 5 to 480 minutes.'
+  return null
+}

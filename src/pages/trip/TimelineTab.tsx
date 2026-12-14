@@ -552,7 +552,12 @@ export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorre
   // ONE observer over the day cards, with a generous rootMargin so a day warms
   // just before it arrives. The flag decides provider-backed extras only — what
   // a day shows from its own resolved facts is never gated by it.
-  const [visibleDays, setVisibleDays] = useState<ReadonlySet<number>>(() => new Set<number>())
+  const [observedDays, setVisibleDays] = useState<ReadonlySet<number>>(() => new Set<number>())
+  // A long jump can otherwise mount several travel panels ABOVE its target
+  // during the scroll. Prepare the landing pair first, then hand off to the
+  // observer. It keeps recording the real viewport in case of interruption.
+  const [landingDays, setLandingDays] = useState<ReadonlySet<number> | null>(null)
+  const visibleDays = landingDays ?? observedDays
   const dayIndexSig = days.map(d => d.index).join(',')
   useEffect(() => {
     if (!reviewAll || typeof IntersectionObserver === 'undefined') {
@@ -625,18 +630,52 @@ export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorre
   // A page that loads in Whole trip starts on the first day, which is also what
   // the measure below settles on at the top of the page. Starting from null made
   // the ribbon fade its current card in after first paint: a load must not animate.
+  // While the page glides past intermediate days, keep the destination
+  // selected. A manual scroll hands control straight back to the reader.
+  const selectDestination = useRef<((index: number) => void) | null>(null)
   const [currentDay, setCurrentDay] = useState<number | null>(() => (reviewAll && days.length ? days[0].index : null))
   useEffect(() => {
-    if (!reviewAll) { setCurrentDay(null); return }
+    if (!reviewAll) { setCurrentDay(null); setLandingDays(null); return }
     let raf = 0
+    let idle: number | undefined
+    let navigating = false
+    const sequence = dayIndexSig.split(',').map(Number)
+    const settleDelay = motionTiming('--motion-med').duration + 100
+    const resume = () => {
+      if (!navigating) return
+      navigating = false
+      setLandingDays(null)
+      window.clearTimeout(idle)
+      onScroll()
+    }
+    const interrupt = () => {
+      if (!navigating) return
+      // A wheel or touch can arrive after the browser has started a smooth
+      // scroll. Stop that scroll as well as any pending focus callback.
+      cancelJump()
+      window.scrollTo({ top: window.scrollY, behavior: 'instant' })
+      resume()
+    }
+    selectDestination.current = index => {
+      navigating = true
+      const position = sequence.indexOf(index)
+      setLandingDays(new Set(sequence.slice(Math.max(0, position - 1), position + 1)))
+      setCurrentDay(index)
+      onScroll()
+    }
     const measure = () => {
       raf = 0
+      if (navigating) {
+        // scrollend is not available on every WebView. This also handles
+        // a tap on a target that was already at the top of the viewport.
+        window.clearTimeout(idle)
+        idle = window.setTimeout(resume, settleDelay)
+        return
+      }
       const line = stackRef.current
       let best: number | null = null
       let first: number | null = null
-      for (const part of dayIndexSig.split(',')) {
-        if (!part) continue
-        const idx = Number(part)
+      for (const idx of sequence) {
         const el = document.getElementById(`day-card-${idx}`)
         if (!el) continue
         if (first === null) first = idx
@@ -650,12 +689,23 @@ export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorre
     measure()
     window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('resize', onScroll)
+    window.addEventListener('scrollend', resume)
+    window.addEventListener('pointerdown', interrupt, { passive: true })
+    window.addEventListener('wheel', interrupt, { passive: true })
+    window.addEventListener('keydown', interrupt)
     return () => {
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', onScroll)
+      window.removeEventListener('scrollend', resume)
+      window.removeEventListener('pointerdown', interrupt)
+      window.removeEventListener('wheel', interrupt)
+      window.removeEventListener('keydown', interrupt)
+      selectDestination.current = null
+      if (navigating) setLandingDays(null)
+      window.clearTimeout(idle)
       if (raf) cancelAnimationFrame(raf)
     }
-  }, [reviewAll, dayIndexSig])
+  }, [reviewAll, dayIndexSig, cancelJump])
 
   // Keep the active day in the horizontal strip without scrolling the page.
   useEffect(() => {
@@ -669,16 +719,15 @@ export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorre
     }
   }, [currentDay, openDayIndex, reviewAll])
 
-  /** Where the header's generic "+ Add stop" lands: the day you are in (the
-   *  accordion), or — in review, where no single day is "the" day — the first
-   *  day actually on screen. Day 1 is the last resort, as it always was. */
+  // Add to the selected day. visibleDays also includes preloaded neighbours.
   const addTargetDay = reviewAll
-    ? (visibleDays.size ? Math.min(...visibleDays) : 0)
+    ? (currentDay ?? days[0]?.index ?? 0)
     : (openDayIndex >= 0 ? openDayIndex : 0)
 
   /** Day-jump rail: open the day (accordion) and scroll a long timeline
    *  straight to its card. */
   function jumpToDay(dayIndex: number) {
+    if (reviewAll) selectDestination.current?.(dayIndex)
     openDay(dayIndex)
     alignDay(dayIndex)
   }
@@ -1062,8 +1111,14 @@ export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorre
             {ribbonDays.map(it => {
               const current = reviewAll ? currentDay === it.dayIndex : openDayIndex === it.dayIndex
               const route = it.changesCity && it.from && it.place ? `${it.from} → ${it.place}` : it.place
+              const summary = [
+                it.label, it.dateLabel, route, it.toneLabel,
+                `${it.stopCount} ${it.stopCount === 1 ? 'stop' : 'stops'}`,
+                it.km != null ? `${it.km} km` : '', `${it.planned}% of the day planned`,
+              ].filter(Boolean).join(', ')
               return (
                 <button key={`d${it.dayIndex}`} type="button" className="tl-ribbon-card"
+                  aria-label={summary} title={summary}
                   aria-current={current ? 'true' : undefined}
                   onClick={() => jumpToDay(it.dayIndex)}>
                   <span className="tl-ribbon-card-top">

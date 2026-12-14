@@ -1,6 +1,6 @@
 # YatraFlow UI continuation
 
-*Local checkpoint on 13 December 2026. The remote draft still ends at `29f4a35f`. The local branch `codex/desktop-stop-actions` restores the kit at `98e313f3` and adds the map return at `240575a3`. Commit `fa191a30` connects Board and Timeline. Commit `d13a63e1` adds the Timeline day brief. Commit `d6a194c8` adds checked choices and live estimates in Trip Settings. Commit `3f13fb67` covers Explore filters and Budget expenses. Commit `6870c855` covers Group decisions and Share permissions. Commit `fbb051de` covers both Create Trip forms. Commit `1f9b0bc8` removes corner checks from Create Trip and keeps Budget history available. Commit `ae7db3de` keeps settings drafts across trip tabs and adds a retry for a failed sync. Commit `7042976a` covers search, cards and the return to My Trips. Commit `397cb38d` keeps the guide cover and the return to Explore consistent. Commit `26ff81e4` covers Profile navigation and save recovery. Commit `df5ea281` covers Creator Hub and public pages. The latest changes keep the search field, guide cover and sign-up link in view. Use `git log -1 -- docs/UI-CONTINUATION.md` for the local revision. Check GitHub before resuming.*
+*Local checkpoint on 14 December 2026. Draft PR #1241 includes the global polish pass through `305aa556`. The phone fixes below are local on `codex/desktop-stop-actions`. Check GitHub before you resume.*
 
 ## Start the next session here
 
@@ -13,8 +13,8 @@ This is an implementation thread. The earlier local audit asked for discussion f
 ## Where the work lives
 
 - Repository [hasnaina955/Yatraflow](https://github.com/hasnaina955/Yatraflow). Base branch `test`. [Draft PR #1241](https://github.com/hasnaina955/Yatraflow/pull/1241) uses `codex/itinerary-interactions`. It started at `9ed88c2c` for this pass.
-- Latest synchronized checkpoint at handover **`29f4a35f`**. Verify it against the live PR. The local branch called `codex/timeline-stops` supplied the two Timeline commits. Do not assume the local branch name exists on GitHub.
-- Local continuation branch **`codex/desktop-stop-actions`** adds the desktop work below. This branch and this document are separate from the pushed checkpoint. The portable patch includes both.
+- Latest synchronized checkpoint **`305aa556`**. Verify it against the live PR. The local and remote branch names differ.
+- The local continuation branch **`codex/desktop-stop-actions`** includes the phone changes below. The older portable kit starts at `29f4a35f`.
 - The V4 homepage entered the repository through [#1229](https://github.com/hasnaina955/Yatraflow/pull/1229). The mobile work starts after `bfddc107`. Avoid restarting from the old local handoff, the landing branch or an earlier mobile experiment.
 
 ### Recover without losing work
@@ -104,6 +104,15 @@ The trip creation equivalent is a traveler choosing a rental car. Carry the illu
 6. Preserve the shared remove preview and undo path. The phone status change can open an impact preview. Desktop has its own group status behavior. Check owner, collaborator and viewer separately. Do not add a second write path to achieve an animation.
 7. `TripWorkspace.openMap` records the source stop when launched from Timeline. A missing pin falls back to its day with a message. `backFromMap` resolves the previous stop for the same trip. Reuse these functions. Test with a valid pin, a missing pin and a stop removed while away.
 8. `afterDayLayout` waits for stable position and height. A manual wheel, touch or key cancels a pending jump. Keep the latest request in charge. Test rapid changes, late artwork and the last day when there is too little content to place the heading at the top.
+
+### Timeline, Board and Map on phones · 14 December 2026
+
+- Reproduce the four-day Kerala trip at 436 px. The old cards showed the date and distance above 430 px. These details no longer fit four cards. The phone row now shows the day number, status and progress. Each button still names the date, route and counts.
+- Tap the distance for the full road status. Compare a measured route with a partial estimate and a failed measurement.
+- Select Day 4, then tap Day 2 during the scroll. Check the active day, focus and Add stop together. Repeat on a ten-day trip with the last day off screen. Try a manual scroll before the jump ends.
+- Open the halt planner near the phone dock. Clear each field and enter an invalid value. Check the arrival time with a break and buffer. Plan a second halt, remove one and check the change preview. Escape returns focus to the button.
+- Day 3 on Board keeps its warning count clear of the picture. Open the warnings and return to the card. On Map, open the credits above Add. The local checks used sample data with external tiles and place search off.
+- Compare the incoming changes to the day row on `test` before you update the draft. Keep the narrow layout and the long trip checks.
 
 ### Search and navigation on phones · 13 December 2026
 

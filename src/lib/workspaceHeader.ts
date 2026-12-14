@@ -82,6 +82,18 @@ export function resolveTimelineFocus(
   return { dayIndex: day.index, stopId, block: null }
 }
 
+export type MapReturn = { tripId: string; dayId: string; stopId: string }
+
+/** Follow a moved stop. If it disappeared, keep its original day even after renumbering. */
+export function resolveMapReturn(trip: WorkspaceTrip, source: MapReturn | null) {
+  if (!source || source.tripId !== trip.id) return null
+  const day = trip.days.find(d => d.stops.some(s => s.id === source.stopId))
+  const stop = day?.stops.find(s => s.id === source.stopId)
+  if (day && stop) return { dayIndex: day.index, stop }
+  const original = trip.days.find(d => d.id === source.dayId)
+  return original ? { dayIndex: original.index, stop: null } : null
+}
+
 export type ResolvedMapFocus = {
   dayIndex: number | null
   target: MapTarget | null

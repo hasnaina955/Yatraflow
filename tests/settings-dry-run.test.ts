@@ -94,6 +94,13 @@ function trip4(fill: 'none' | 'tail-stops' = 'none'): Trip {
 
 beforeEach(() => { state.tables = {}; state.sessionUser = null })
 
+it('keeps a named trip from losing its name when a different section is saved', () => {
+  const trip = trip4()
+  const form = { ...formFromTrip(trip), name: '   ', travellers: 5 }
+  expect(settingsDryRun(form, [], null, trip)).toEqual({ ok: false, reason: 'Enter a trip name.' })
+  expect(settingsDryRun({ ...form, name: 'South coast' }, [], null, trip).ok).toBe(true)
+})
+
 // ================= #411 — one pair array, split only at the boundary =================
 
 describe('#411 — the name/coord pair boundary', () => {
@@ -383,7 +390,7 @@ describe('#413 — the dirty compare is over the saved field set, by value', () 
     expect(form).not.toMatch(/<StickyFormBar show=\{editable\}>/)
     // Disabled exactly when a click would not write.
     expect(form).toMatch(/const canSave = dry\.ok && settingsAreDirty\(dry\.patch, trip\)/)
-    expect(form).toMatch(/disabled=\{!canSave \|\| savingSettings\}/)
+    expect(form).toMatch(/disabled=\{!editable \|\| !canSave \|\| sending\}/)
     // The permissioned line for viewers.
     expect(form).toMatch(/Only editors can change trip settings/)
     expect(form).toMatch(/\{!editable && \(/)

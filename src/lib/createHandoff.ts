@@ -90,6 +90,7 @@ export function readHandoff(tripId: string, opts: { store?: HandoffStore | null 
         stayFormula: str(rawBill.stayFormula),
         mealCost: num(rawBill.mealCost, 0) as number,
         mealFormula: str(rawBill.mealFormula),
+        total: num(rawBill.total),
         perHead: num(rawBill.perHead),
         rangeKm: num(rawBill.rangeKm),
       }
@@ -110,11 +111,10 @@ export function readHandoff(tripId: string, opts: { store?: HandoffStore | null 
   }
 }
 
-/** Stamps the handoff with the bill that was just printed. Kept here so the
- *  two callers (the create page and its tests) cannot disagree about shape. */
+/** Keep the original total. Only older bills need the rounded-share fallback. */
 export function billTotal(bill: StarterBill | null, travellers: number): number | null {
   if (!bill || bill.perHead == null) return null
-  return Math.round(bill.perHead * Math.max(1, travellers))
+  return bill.total ?? Math.round(bill.perHead * Math.max(1, travellers))
 }
 
 export function clearHandoff(opts: { store?: HandoffStore | null } = {}): boolean {

@@ -41,10 +41,9 @@ const POSTCARDS: { region: TripRegion; place: string; className: string }[] = [
 /**
  * The widest `.ex-postcard` is 42.3% of `.ex-hero-visual`, which caps at 520px,
  * less its own 8px side padding (the PR914 Explore block in styles.css):
- * 520 * .423 - 16 = 204. The postcards are `display: none` below 960px, so no
- * smaller case exists.
+ * 520 * .423 - 16 = 204. The compact fan uses up to 104px per print.
  */
-const POSTCARD_SIZES = '204px'
+const POSTCARD_SIZES = '(max-width: 959px) 104px, 204px'
 
 export interface QuickPick { key: string; label: string; pressed: boolean; onToggle: () => void }
 
@@ -60,9 +59,9 @@ export function ExploreHero({ stats, forks, query, onQueryChange, onSearch, quic
 }) {
   return (
     <PageHero
-      kicker="Explore · plans from the community"
-      headline={{ lead: 'Find a plan, fork it,', accent: 'make it yours.' }}
-      lede="Timed Indian itineraries you can fork, adjust, and make yours."
+      kicker="Community trips"
+      headline={{ lead: 'Explore India,', accent: 'your way.' }}
+      lede="Find itineraries you can fork, adjust, and make yours."
       primary={
         <form className="ex-hero-search" role="search" aria-label="Search itineraries"
           onSubmit={event => { event.preventDefault(); onSearch() }}>
@@ -74,7 +73,7 @@ export function ExploreHero({ stats, forks, query, onQueryChange, onSearch, quic
       secondary={
         <div className="ex-quick" role="group" aria-label="Quick picks">
           {quickPicks.map(pick => (
-            <FilterChip key={pick.key} className="ex-quick-chip" pressed={pick.pressed} onClick={pick.onToggle}>
+            <FilterChip key={pick.key} className="ex-quick-chip" showCheck pressed={pick.pressed} onClick={pick.onToggle}>
               {pick.label}
             </FilterChip>
           ))}

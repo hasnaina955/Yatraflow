@@ -13,3 +13,26 @@
     display: inline-flex;
   }
 }
+
+/* Allow room for enlarged text beside Log in, including the narrowest
+   width where the full navigation returns. Both labels use one link. */
+.topnav-compact {
+  display: none;
+}
+
+@media (max-width: 980px) {
+  .topnav-signup {
+    display: none;
+  }
+
+  .topnav-compact {
+    display: inline;
+  }
+}
+
+/* At 150% text the wordmark needs a little more room than the mark. */
+@media (max-width: 500px) {
+  .topnav-inner:has(.topnav-compact) .brand span {
+    display: none;
+  }
+}

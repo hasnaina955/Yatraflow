@@ -43,6 +43,8 @@ export interface TimelineProjectedWriterHop {
   /** The CURRENT committed trip, read before staging and at acknowledgement. No
    *  fallback to the displayed/effective trip is allowed. */
   currentTrip: () => Trip | undefined
+  /** Check the workspace owner and pending preview again after resolution. */
+  canStageSmartDay?: () => boolean
   /** Acknowledged, verified saves only. Never called for an uncertain write. */
   onAcknowledged: (completion: WriterCompletion) => void
   /** Optional honest copy for an unconfirmed write. No success claim. */

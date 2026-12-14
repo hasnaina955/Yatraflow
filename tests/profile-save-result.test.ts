@@ -103,19 +103,37 @@ describe('#704 — the Profile page says "saved" only on success', () => {
   const src = read('../src/pages/Profile.tsx')
 
   it('waits for the write before it says "Profile saved"', () => {
-    expect(src).toMatch(/const r = await updateProfile\(\{/)
-    expect(src).toMatch(/if \(r\.ok\) \{ toast\('Profile saved'\); return \}/)
+    const write = src.indexOf('const r = await updateProfile(values)')
+    const success = src.indexOf('if (r.ok) {', write)
+    const saved = src.indexOf('setSaved(true)')
+    expect(write).toBeGreaterThan(-1)
+    expect(success).toBeGreaterThan(write)
+    expect(saved).toBeGreaterThan(success)
+    expect(saved).toBeLessThan(src.indexOf('return', success))
+    expect(src.slice(success, saved)).toContain('setDraft(current => remainingProfileEdits(current, draft))')
+    expect(src).toContain("saved ? 'Profile saved'")
+    expect(src).not.toContain("toast('Profile saved')")
   })
 
-  it('disables the save button while the write is in flight', () => {
-    expect(src).toMatch(/<button className="btn btn-primary" disabled=\{saving\} onClick=\{async \(\) => \{/)
-    expect(src).toMatch(/setSaving\(true\)/)
-    expect(src).toMatch(/setSaving\(false\)/)
+  it('gives each account its own form, draft and result', () => {
+    expect(src).toContain('<ProfileDetailsForm key={me.id} me={me} />')
+    const editor = src.slice(src.indexOf('function ProfileDetailsForm'), src.indexOf('export function ProfilePage'))
+    expect(editor).toContain('useState<ProfileDraft>({})')
+    expect(editor).toContain('currentUser()?.id !== me.id')
+    expect(editor).toContain('setSaveErr(null)')
+    expect(editor).toContain('setSaved(false)')
+  })
+
+  it('uses one submit handler and prevents duplicate or unchanged writes', () => {
+    expect(src).toContain('<form noValidate onSubmit=')
+    expect(src).toContain('<button type="submit" className="btn btn-primary" disabled={saving || !dirty}')
+    expect(src).toContain('if (saving || !dirty ||')
+    expect(src).toMatch(/setSaving\(true\)[\s\S]*?const r = await updateProfile\(values\)\s*setSaving\(false\)/)
   })
 
   it('shows a refused save beside the button and keeps the typed values', () => {
     expect(src).toMatch(/setSaveErr\(r\.error \?\? PROFILE_NOT_SAVED\)/)
-    expect(src).toMatch(/\{saveErr && <p className="err-text" role="alert">\{saveErr\}<\/p>\}/)
+    expect(src).toContain('{saveErr && dirty && <p className="err-text" role="alert">{saveErr}</p>}')
     // The draft is never reseeded from the cache on a failed save.
     expect(src).not.toMatch(/setF\(formFrom/)
   })

@@ -11,19 +11,19 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Calendar, ChevronDown, ChevronUp, Pin, TriangleAlert, X, ArrowRight, Printer, Plus,
   Car, Bike, Bus, TrainFront, Plane, KeyRound, CarTaxiFront, Shuffle, Fuel, Wallet,
-  PenLine, Users,
+  PenLine, Users, CalendarClock, MoonStar, Armchair, Gauge,
 } from 'lucide-react'
 import type { FixedCommitment, LatLngPoint, TransportMode, TravelStyle, Trip } from '../data/types'
-import { TRAVEL_STYLES, TRANSPORT_MODES } from '../data/types'
+import { STAY_STYLES, TRAVEL_STYLES, TRANSPORT_MODES } from '../data/types'
 import { useDb, currentUser, createTripPersisted, retryCreateTrip, useTrips, tripsForUser } from '../store/store'
-import { FUEL_PRICE_INR_PER_L, defaultFuelEconomyKmL, isFuelEconomyMode, parseFuelEconomyKmL, parseFuelPricePerL, isImplausibleFuelEconomy, MODE_SPEED, minutesToHM } from '../lib/engine'
+import { FUEL_PRICE_INR_PER_L, defaultFuelEconomyKmL, isFuelEconomyMode, parseFuelEconomyKmL, parseFuelPricePerL, isImplausibleFuelEconomy, resolveTransportPricing, MODE_SPEED, minutesToHM } from '../lib/engine'
 import { planDriveDays, isSelfDrivenMode } from '../lib/ridePlan'
 import { CREW_CHIPS, CREW_MAX, CREW_MIN, clampCrew } from '../lib/crew'
-import { InlineIcon, modeIcon, MODE_ICONS } from '../components/icons'
-import { estimateTripStarter, buildOutlineSeedStops, vehicleProfileFor } from '../lib/tripStarter'
+import { InlineIcon, modeIcon } from '../components/icons'
+import { estimateTripStarter, starterRoomCount, buildOutlineSeedStops, vehicleProfileFor } from '../lib/tripStarter'
 import { transportPolicy } from '../lib/transportPolicy'
 import { sanitizeTankL, sanitizeRentPerDayInr } from '../lib/tripRow'
-import { TRIP_TEMPLATES, applyTemplate, templateFromRange, fmtBand, templateFromQuery, queryWithoutTemplate } from '../lib/tripTemplates'
+import { TEMPLATE_COORDS, TRIP_TEMPLATES, applyTemplate, templateFromRange, fmtBand, templateFromQuery, queryWithoutTemplate } from '../lib/tripTemplates'
 import { regionFor, regionBand, nationalBand } from '../lib/budgetBenchmarks'
 import { createFunnelOn } from '../lib/featureFlags'
 import { createReadiness, readinessFromDraft, readinessLine } from '../lib/createReadiness'
@@ -45,7 +45,7 @@ import { routeIq, routeIqLine, type RoutePoint } from '../lib/routeIq'
 import { seasonNoteFor, monthOfIso } from '../lib/seasonality'
 import { radarLines } from '../lib/createRadar'
 import { fetchTripThumbUrl, sizedCoverUrl } from '../lib/tripThumb'
-import { Field, Chip, toast, Odometer, useMedia, FormErrorSummary, Modal } from '../components/ui'
+import { Field, Chip, toast, Odometer, useMedia, usePhoneWidth, FormErrorSummary, Modal } from '../components/ui'
 import { Select } from '../components/Select'
 import { DateRangeCalendar, fmtDay, isoDay } from '../components/DateRangeCalendar'
 import { isoAddDays } from '../lib/weather'
@@ -54,6 +54,9 @@ import { haptic, HAPTIC } from '../lib/haptics'
 import { useTimeFormat, formatHM, validHM } from '../lib/timefmt'
 import { TimeEcho } from '../components/TimeEcho'
 import { cap, modeLabel } from '../lib/labels'
+import { STYLE_COPY } from '../lib/travelStyleCopy'
+import { TripChoiceArt } from '../components/TripChoiceArt'
+import { STAY_RATE_PER_NIGHT } from '../lib/rates'
 import { readBenchPrefill } from '../lib/planBench'
 import {
   CALC_RENTAL_BAND,
@@ -71,6 +74,8 @@ import { TripArt, TripArtSprite } from '../components/trips/TripArt'
 import { regionFor as artRegionFor } from '../lib/tripsPage'
 import { isChosenCoverEmoji, coverPlanFor } from '../lib/regionArt'
 import { CoverMedia } from '../components/CoverMedia'
+import { ART_MANIFEST } from '../lib/regionArt'
+import { placeArtIdFor, placeFallbacksFrom } from '../lib/placeArt'
 import { RegionArt } from '../components/RegionArt'
 import { isCommitEnter } from '../lib/imeEnter'
 
@@ -92,9 +97,7 @@ interface DestDraft {
 
 /** Per-mode tile copy. The Record is EXHAUSTIVE over TransportMode, so adding a
  *  mode to TRANSPORT_MODES in src/data/types.ts is a compile error here until it
- *  gets a tile — the grid can't silently fall behind the vocabulary again.
- *  The GLYPH is no longer listed here: it comes from the one MODE_ICONS map in
- *  components/icons, so this file only owns the copy. */
+ *  gets a tile. The grid uses the same art as Trip Settings. */
 const MODE_TILE_META: Record<TransportMode, { hint: string }> = {
   car: { hint: 'Your car and fuel' },
   rental: { hint: 'Fuel and daily rent' },
@@ -107,28 +110,16 @@ const MODE_TILE_META: Record<TransportMode, { hint: string }> = {
   mixed: { hint: 'Combine transport modes' },
 }
 
-/** Mode tiles for the transport grid — every mode a trip can BE (#213 Phase 5).
- *  This used to be a hand-rolled six, missing `taxi` and `mixed`, so a trip
- *  could be switched to a mode it was impossible to create. */
-const MODE_TILES = TRANSPORT_MODES.map(mode => ({ mode, icon: MODE_ICONS[mode], ...MODE_TILE_META[mode] }))
+// The small tile names distinguish hire from ownership. Other surfaces
+// keep the full travel mode labels.
+const MODE_NAME: Partial<Record<TransportMode, string>> = {
+  car: 'Own car', motorcycle: 'Own bike', 'rented-motorcycle': 'Bike rental',
+}
 
-/** Explainer copy — grounded in what the style really tunes later: halt cadence
- *  (cadenceForCrew), daily detour budget (STYLE_DELTA, relaxed +15 / packed −15
- *  around the 45-min base) and the suggestion category priors in
- *  computeCategoryBias. It does NOT price anything: the bed is the Budget
- *  preference dial's job, and the two dials are deliberately independent
- *  (see `stayKeyFor` in lib/engine.ts). Never claim more than the algorithm does. */
-const STYLE_COPY: Record<TravelStyle, string> = {
-  relaxed: 'More frequent driving breaks and more time for suggested detours.',
-  packed: 'Longer stretches between driving breaks and less time for detours.',
-  balanced: 'Regular driving breaks and time for suggested detours.',
-  adventure: 'Suggestions favour treks, trails and outdoor stops.',
-  luxury: 'Uses the standard driving pace. Choose accommodation separately above.',
-  budget: 'Uses the standard driving pace. Choose accommodation separately above.',
-  family: 'Groups of five or more get more frequent driving breaks with any style.',
-  spiritual: 'Suggestions favour temples and sacred sites.',
-  'food-focused': 'Suggestions favour local food stops.',
-  creator: 'Suggestions favour landmarks and museums.',
+const STYLE_HINT: Record<TravelStyle, string> = {
+  relaxed: 'Unhurried days', balanced: 'Time to explore', packed: 'Fewer detours',
+  adventure: 'Trails & outdoors', luxury: 'Special treats', budget: 'Spend less',
+  family: 'All ages', spiritual: 'Sacred sites', 'food-focused': 'Local flavours', creator: 'Landmarks & art',
 }
 
 const EMOJIS = ['🧭', '🏔️', '🏖️', '🛕', '🚗', '🚂', '🌴', '🎒']
@@ -164,6 +155,12 @@ async function pinCalcDest(dest: string): Promise<CalcDestOutcome> {
     return { phase: 'failed' }
   }
 }
+
+const stopArt = placeFallbacksFrom(ART_MANIFEST)
+const STOP_IDEAS = ['Munnar, Kerala', 'Udaipur, Rajasthan', 'Palolem, Goa', 'Kasol, Himachal Pradesh']
+  .map(name => ({ name, city: name.split(',')[0], art: placeArtIdFor([name], name, stopArt) }))
+
+const COMPACT_CREATE = '(max-width: 699px), (max-height: 499px)'
 
 export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void }) {
   const db = useDb()
@@ -413,6 +410,7 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
   // date range cannot split-brain two surfaces into different answers.
   // 0 means "Pick your dates" on every one of them.
   const dayCount = bill.days
+  const roomCount = starterRoomCount(f.travellers)
   const billPriced = bill.days > 0 && bill.perHead != null && bill.perHead > 0
   // #378: pinned plans were indexed against the day count at add time and
   // never re-checked — a shortened trip left rows pointing at days that no
@@ -487,6 +485,9 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
   const [step, setStep] = useState<CreateStep>(() => stepFromQuery(currentQuery()))
   const [ticketOpen, setTicketOpen] = useState(false)
   const [flowStarted, setFlowStarted] = useState(false)
+  const [templatesOpen, setTemplatesOpen] = useState(false)
+  const phone = usePhoneWidth()
+  const compactFlow = useMedia(COMPACT_CREATE, typeof window !== 'undefined' && window.matchMedia?.(COMPACT_CREATE).matches)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [returnToReview, setReturnToReview] = useState(false)
   /** Move to a step as a real navigation, so Back returns to the previous one. */
@@ -685,12 +686,13 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
     setDests(tDests)
     setReturnCount(0)
     setStartCoords(null) // template coords live on the dests; start geocodes on submit path
+    setTemplatesOpen(false)
     setTplId(t.id)
     // The template's day count lands as a date window (mirrors applyDayOutShape
     // semantics: keep any picked start date, extend by days-1).
     const start = f.startDate || isoDay(new Date())
     patchFields({ startDate: start, endDate: isoAddDays(start, t.prefill.days - 1), datesLater: false })
-    toast(`${t.name} loaded - two taps from done`)
+    toast(`${t.name} loaded. You can edit each stop.`)
   }
 
   /** Same as last trip: recognition over recall - the second trip should
@@ -715,7 +717,9 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
 
   /** Start blank: clears any picked card, leaves the form exactly as it is. */
   function clearTemplate() {
+    setTemplatesOpen(false)
     setFlowStarted(true)
+    if (createFunnelOn('guided')) requestAnimationFrame(() => document.getElementById('gcf-start-location')?.focus())
     if (tplId == null) return
     setTplId(null)
     haptic(HAPTIC.tick)
@@ -730,8 +734,8 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
     const start = f.startDate || today
     patchFields({ startDate: start, endDate: isoAddDays(start, days - 1), roundTrip: true, datesLater: false })
     toast(days === 1
-      ? 'Day out: one round-trip day. The bill includes meals, with no overnight stay.'
-      : 'Weekend dash: two days there and back. Check the accommodation estimate below.')
+      ? 'One day, including the return journey.'
+      : 'Two days, including the return journey.')
   }
 
   // Auto-fill: the rounded-up rough take lands in the budget field whenever it
@@ -837,6 +841,7 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
 
   function printBill() {
     if (!bill.perHead) { toast('Add a date range and at least one geocoded stop to price the trip.', 'err'); return }
+    if (billPrinted) { setBillPrinted(false); return }
     haptic(HAPTIC.success)
     setBillPrinted(true)
     // #379: focus follows the reveal. Without this the bill appears below the fold
@@ -1107,9 +1112,9 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
   // the traveller looked at it" - the Mixed answer is the only hard gate, and it
   // is the one submit() also enforces.
   const howDone = !drivingPolicy.mustAnswerDriving
-  // The guided shell is opt-in, so the long form is byte-for-byte the old
-  // behaviour while the flag is off. `guided` gates every step-visibility rule.
+  // The guided shell is opt-in. Both forms use the same transport answers.
   const guided = createFunnelOn('guided')
+  const compactTemplates = guided && compactFlow
   useStepFocus(step, guided)
 
   const outbound = dests.slice(0, dests.length - returnCount)
@@ -1150,14 +1155,23 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
       ? (bill.days > 0 ? `Decide later · ${bill.days} day${bill.days !== 1 ? 's' : ''}` : 'Decide later')
       : 'Pick your dates'
 
+  // The ticket and Review use the same answer. Keep a driver's settings
+  // for a return to the car without showing them on a passenger journey.
+  const trainPricing = f.transportMode === 'train'
+    ? resolveTransportPricing({ transportMode: 'train', localTrain: f.localTrain })
+    : null
+  const fareName = trainPricing?.localTrain ? 'Local fare' : 'Standard fare'
+  const travelAnswer = trainPricing ? `Train · ${fareName}`
+    : f.transportMode === 'mixed' && f.drivesPart === false ? 'Mixed · Passenger only'
+    : modeLabel(f.transportMode)
   const guidedTicket = <CreateFlowTicket title={f.name.trim() || (outbound.length ? `${f.startLocation.split(',')[0]} to ${outbound[outbound.length - 1].name.split(',')[0]}` : ticketTitle)}
     route={ticketRoute.split(' → ').join(', ')} dates={dateLabel}
     departure={f.dayStartTime ? formatHM(f.dayStartTime, timeFormat) : ''}
-    mode={f.transportMode} travel={`${modeLabel(f.transportMode)}${f.driverCount ? `, ${f.driverCount} drivers` : ''}`}
+    mode={f.transportMode} travel={`${travelAnswer}${drivingPolicy.showsDrivingControls && f.driverCount ? `, ${f.driverCount} drivers` : ''}`}
     fuel={fuelMode ? ticketFuelSegments(f.fuelEconomy, f.fuelPrice, f.tankL).join(' · ') : ''}
     party={`${f.travellers} traveller${f.travellers === 1 ? '' : 's'}`}
     budget={`₹${f.budgetPerPersonInr.toLocaleString('en-IN')} per person`}
-    total={bill.days > 0 && bill.perHead != null && bill.perHead > 0 ? bill.perHead * f.travellers : null}
+    total={bill.total ?? null}
     perHead={bill.days > 0 && bill.perHead != null && bill.perHead > 0 ? bill.perHead : null}
     cover={ticketCoverPlan}
     failed={!!saveError} review={step === 'review'} onChange={changeFromReview} />
@@ -1199,11 +1213,23 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
       <section className="tpl-warm" aria-label="Start from a real trip">
         <TripArtSprite />
         <div className="tpl-warm-head">
-          <h2>Start from a real trip</h2>
-          <button type="button" className="tpl-blank-link" onClick={clearTemplate}>Start blank</button>
+          <h2>{compactTemplates ? (
+            <button type="button" className="tpl-toggle" aria-expanded={templatesOpen}
+              aria-controls="trip-templates" onClick={() => setTemplatesOpen(open => !open)}>
+              <span className="gcf-template-art" aria-hidden="true">
+                <RegionArt id={TRIP_TEMPLATES[0].artId} ratio="21:9" sizes="(max-width: 699px) 100vw, 680px" eager fallback={null} />
+              </span>
+              <span className="gcf-template-title">
+                <small>{TRIP_TEMPLATES.length} ready-made routes</small>
+                Browse templates
+              </span>
+              <ChevronDown size={20} aria-hidden />
+            </button>
+          ) : 'Start from a real trip'}</h2>
+          {!compactTemplates && <button type="button" className="tpl-blank-link" onClick={clearTemplate}>Start blank</button>}
           <span className="why">Or start with your own route</span>
         </div>
-<div className="tpl-strip">
+        <div className="tpl-strip" id="trip-templates" hidden={compactTemplates && !templatesOpen}>
               {TRIP_TEMPLATES.map(t => (
                 <button type="button" className={`tpl-card${tplId === t.id ? ' on' : ''}`} key={t.id}
                   onClick={() => pickTemplate(t)}
@@ -1233,14 +1259,15 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
               </button>
             </div>
         <div className="tpl-helpers">
+              {compactTemplates && <button type="button" className="tpl-blank-link" onClick={clearTemplate}>Start blank</button>}
               {lastTrip && (
                 <button type="button" className="tpl-helper" key="same-as-last" onClick={copyLastTrip}
                   title={`Party, mode, style and budget from "${lastTrip.name}"`}>
-                  Same as {lastTrip.name.length > 18 ? lastTrip.name.slice(0, 18) + '\u2026' : lastTrip.name}
+                  {guided && phone ? 'Reuse settings' : <>Same as {lastTrip.name.length > 18 ? lastTrip.name.slice(0, 18) + '\u2026' : lastTrip.name}</>}
                 </button>
               )}
               <button type="button" className="tpl-helper" key="demo" onClick={() => onNavigate('/trips')}>
-                Not sure? Take a demo trip
+                {guided && phone ? 'Try a demo' : 'Not sure? Take a demo trip'}
               </button>
         </div>
       </section>
@@ -1283,7 +1310,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                   name: f.name, startLocation: f.startLocation,
                   stopNames: dests.map(d => d.name),
                   startDate: f.startDate, endDate: f.endDate, datesLater: f.datesLater, days: bill.days,
-                  travellers: f.travellers, transportLabel: modeLabel(f.transportMode),
+                  travellers: f.travellers, transportLabel: travelAnswer,
                   budgetPerPersonInr: f.budgetPerPersonInr,
                   hasCover: !!f.coverImageUrl.trim(), commitmentCount: commitments.length,
                 }).map(line => (
@@ -1365,7 +1392,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
               {guided && (
                 <div className="ct-stops-row">
                   <span className="ct-stops-lab">Stops</span>
-                  <span className="ct-stops-hint">Use the arrows to change the order</span>
+                  {dests.length > 1 && <span className="ct-stops-hint">Use arrows to reorder</span>}
                 </div>
               )}
               <div className="ct-chips" role="list" aria-label="Stops in order">
@@ -1403,7 +1430,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                   errorId={errs.destinations ? 'ct-dest-err' : undefined}
                   error={errs.destinations}
                   onPick={p => addDest({ name: p.name + (p.admin1 ? `, ${p.admin1}` : ''), lat: p.latitude, lng: p.longitude }, false)}
-                  placeholder={dests.length === 0 ? 'Type a place to add your first stop - e.g. Munnar' : 'Type a place to add the next stop'}
+                  placeholder={dests.length === 0 ? 'Add a stop, e.g. Munnar' : 'Add another stop'}
                 />
                 {calcDestLine && <p className="ct-hint" role="status">{calcDestLine}</p>}
                 {/* #375: the escape hatch that keeps the new block honest. A place
@@ -1418,6 +1445,29 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                   </button>
                 )}
               </div>
+
+              {guided && createFunnelOn('templates') && !dests.length && !destInput.trim() && !templatesOpen && (
+                <section className="gcf-stop-ideas" aria-label="First stop ideas">
+                  <b>Ideas for your first stop</b>
+                  <div>
+                    {STOP_IDEAS.filter(stop => stop.city.toLowerCase() !== f.startLocation.split(',')[0].trim().toLowerCase())
+                      .slice(0, 3).map(stop => (
+                        <button type="button" key={stop.name} aria-label={`Add ${stop.name} as your first stop`}
+                          onClick={() => {
+                            haptic(HAPTIC.select)
+                            addDest({ name: stop.name, ...TEMPLATE_COORDS[stop.name] }, false)
+                            requestAnimationFrame(() => {
+                              if (!f.startLocation.trim()) document.getElementById('gcf-start-location')?.focus()
+                              else focusAddStop()
+                            })
+                          }}>
+                          <RegionArt id={stop.art} ratio="1:1" sizes="(max-width: 699px) 30vw, 180px" fallback={null} />
+                          <Plus size={22} aria-hidden /><span>{stop.city}</span>
+                        </button>
+                      ))}
+                  </div>
+                </section>
+              )}
 
               {createFunnelOn('iq') && iq && (
                 <p className="route-iq" role="status">
@@ -1462,25 +1512,25 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
             <span className="ct-n">3</span>
             <div className="ct-q-body">
               <h2>{guided ? 'When do you leave?' : 'When?'}</h2>
-              <p className="ct-hint">{guided ? 'Pick the first and last day, or decide later. The bill follows your dates.' : 'The clock walk and every window on the trip starts here.'}</p>
+              <p className="ct-hint">{guided ? 'Pick your first and last day, or decide later.' : 'The clock walk and every window on the trip starts here.'}</p>
               <div className="ct-q-field">
                 <div className="crew-row" role="group" aria-label="Date choice">
                   <button type="button" className={`crew-btn${!f.datesLater ? ' on' : ''}`}
                     aria-pressed={!f.datesLater}
-                    onClick={() => { haptic(HAPTIC.select); patchFields({ datesLater: false }) }}>Pick dates</button>
+                    onClick={() => { haptic(HAPTIC.select); patchFields({ datesLater: false }) }}>{guided && <Calendar size={17} aria-hidden />}Pick dates</button>
                   <button type="button" className={`crew-btn${f.datesLater ? ' on' : ''}`}
                     aria-pressed={f.datesLater}
-                    onClick={() => { haptic(HAPTIC.select); patchFields({ datesLater: true, startDate: '', endDate: '' }) }}>Decide later</button>
+                    onClick={() => { haptic(HAPTIC.select); patchFields({ datesLater: true, startDate: '', endDate: '' }) }}>{guided && <CalendarClock size={17} aria-hidden />}Decide later</button>
                 </div>
               </div>
-              {!f.datesLater && guided && <div className="gcf-presets" role="group" aria-label="Trip shape presets">
-                <button type="button" className="btn btn-outline" onClick={() => applyDayOutShape(1)}>A day out</button>
-                <button type="button" className="btn btn-outline" onClick={() => applyDayOutShape(2)}>Weekend dash</button>
-                <button type="button" className="btn btn-outline" onClick={() => fieldRefs.current.startDate?.focus()}>The full route</button>
+              {!f.datesLater && guided && <div className="gcf-presets" role="group" aria-label="Round trip presets">
+                <span>Round trip</span>
+                <button type="button" className="btn btn-outline" onClick={() => applyDayOutShape(1)}>1 day</button>
+                <button type="button" className="btn btn-outline" onClick={() => applyDayOutShape(2)}>2 days</button>
               </div>}
               {!f.datesLater ? (
                 <div className="ct-q-field">
-                  {guided ? <CreateFlowCalendar key={f.startDate.slice(0, 7)} start={f.startDate} end={f.endDate} error={errs.startDate || errs.endDate}
+                  {guided ? <CreateFlowCalendar days={bill.days} start={f.startDate} end={f.endDate} error={errs.startDate || errs.endDate}
                     registerRef={el => { fieldRefs.current.startDate = el; fieldRefs.current.endDate = el }}
                     onChange={({ startDate, endDate }) => patchFields({ startDate, endDate, datesLater: false })} /> : <DateRangeCalendar
                     start={f.startDate} end={f.endDate}
@@ -1533,39 +1583,43 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
               <div className="ct-q-field">
                 <span className="ct-lbl">Transport</span>
                 <div className="ct-modes" role="group" aria-label="Transport mode">
-                  {MODE_TILES.map(t => {
-                    // The local-train switch belongs to the train pill, so the
-                    // pill and its switch stay siblings inside one tile.
-                    const pill = (
-                      <button key={t.mode} type="button" data-choice={t.mode} className={`ct-mode${f.transportMode === t.mode ? ' on' : ''}`}
-                        aria-pressed={f.transportMode === t.mode}
-                        title={t.hint}
-                        onClick={() => {
-                          haptic(HAPTIC.select)
-                          patchFields(t.mode !== 'train' && f.localTrain ? { transportMode: t.mode, localTrain: false } : { transportMode: t.mode })
-                        }}>
-                        <t.icon size={13} aria-hidden />
-                        <span>{modeLabel(t.mode)}</span>
-                        <small>{t.hint}</small>
-                      </button>
-                    )
-                    if (t.mode !== 'train') return pill
-                    return (
-                      <span key="train" className="mode-tile">
-                        {pill}
-                        {f.transportMode === 'train' && (
-                          <label className="ts-switch mode-local-switch">
-                            <input type="checkbox" role="switch" checked={f.localTrain}
-                              onChange={e => { haptic(HAPTIC.toggle); patchFields({ localTrain: e.target.checked }) }}
-                              aria-label="Local / suburban train fares (much cheaper)" />
-                            <span className="ts-switch-track" aria-hidden="true"></span>
-                            <span className="ts-switch-label">Local</span>
-                          </label>
-                        )}
-                      </span>
-                    )
-                  })}
+                  {TRANSPORT_MODES.map(mode => (
+                    <button key={mode} type="button" data-choice={mode} className={`ct-mode${f.transportMode === mode ? ' on' : ''}`}
+                      aria-pressed={f.transportMode === mode}
+                      title={MODE_TILE_META[mode].hint}
+                      onClick={() => {
+                        haptic(HAPTIC.select)
+                        patchFields({ transportMode: mode, localTrain: mode === 'train' && f.localTrain })
+                      }}>
+                      {(!guided || step === 'how') && <TripChoiceArt mode={mode} />}
+                      <span>{MODE_NAME[mode] ?? modeLabel(mode)}</span>
+                    </button>
+                  ))}
                 </div>
+                {trainPricing ? (
+                  <div className="ct-train-fares">
+                    <div className="ct-choice-note" role="status" aria-atomic="true" id="ct-train-estimate">
+                      {modeIcon('train', 17)}
+                      <strong>{fareName}</strong>
+                      {bill.transportCost != null && <b>≈₹{bill.transportCost.toLocaleString('en-IN')}</b>}
+                      <span>{bill.roadKm == null
+                        ? `₹${trainPricing.inrPerKm}/km · Add two mapped places for an estimate.`
+                        : `${bill.roadKm.toLocaleString('en-IN')} km × ₹${trainPricing.inrPerKm}/km${orderedPoints.includes(null) ? ' · Mapped stops only' : ''}`}</span>
+                    </div>
+                    <label className="ts-switch ct-local-fares">
+                      <span>Local or suburban fares</span>
+                      <input type="checkbox" role="switch" checked={f.localTrain} aria-describedby="ct-train-estimate"
+                        onChange={e => { haptic(HAPTIC.toggle); patchFields({ localTrain: e.target.checked }) }} />
+                      <span className="ts-switch-track" aria-hidden />
+                    </label>
+                  </div>
+                ) : (
+                  <div className="ct-choice-note" role="status">
+                    {modeIcon(f.transportMode, 17)}
+                    <span>{MODE_TILE_META[f.transportMode].hint}</span>
+                    {bill.transportCost != null && <b>~₹{bill.transportCost.toLocaleString('en-IN')}</b>}
+                  </div>
+                )}
               </div>
               {/* Mixed is the one mode that asks (2026-10-19). The question sits
                   directly under the mode row it qualifies. */}
@@ -1575,10 +1629,10 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                   <div className="transport-answer-pair" role="group" aria-labelledby="ct-mixed-driving-label" aria-describedby={errs.drivesPart ? 'gcf-driving-error' : undefined} data-sel={f.drivesPart === true ? '0' : f.drivesPart === false ? '1' : 'none'}>
                     <button type="button" className={`crew-btn${f.drivesPart === true ? ' on' : ''}`}
                       aria-pressed={f.drivesPart === true}
-                      onClick={() => { haptic(HAPTIC.select); patchFields({ drivesPart: true }) }}>Yes, I drive</button>
+                      onClick={() => { haptic(HAPTIC.select); patchFields({ drivesPart: true }) }}>{guided && <Gauge size={17} aria-hidden />}Yes, I drive</button>
                     <button type="button" className={`crew-btn${f.drivesPart === false ? ' on' : ''}`}
                       aria-pressed={f.drivesPart === false}
-                      onClick={() => { haptic(HAPTIC.select); patchFields({ drivesPart: false }) }}>No, passenger only</button>
+                      onClick={() => { haptic(HAPTIC.select); patchFields({ drivesPart: false }) }}>{guided && <Armchair size={17} aria-hidden />}No, passenger only</button>
                   </div>
                   {f.drivesPart === undefined && (
                     <p className="adv-hint" id="gcf-driving-error" role="status">{errs.drivesPart || 'Answer this to create the trip.'}</p>
@@ -1848,26 +1902,47 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                         {[1, 2, 3].map(n => (
                           <button key={n} type="button" className={`crew-btn${(f.driverCount ?? 1) === n ? ' on' : ''}`}
                             aria-pressed={(f.driverCount ?? 1) === n}
-                            onClick={() => { haptic(HAPTIC.select); patchFields({ driverCount: n === 1 ? undefined : n }) }}>{n} {n === 1 ? 'driver' : 'drivers'}</button>
+                            onClick={() => { haptic(HAPTIC.select); patchFields({ driverCount: n === 1 ? undefined : n }) }}>
+                            {guided && step === 'who' && <TripChoiceArt drivers={n} />}
+                            {n} {n === 1 ? 'driver' : 'drivers'}
+                          </button>
                         ))}
                       </div>
                     </Field>
-                    {guided && <label className="ts-switch gcf-vulnerable"><span>Travelling with children or older travellers</span><input type="checkbox" role="switch" checked={!!f.hasVulnerable} onChange={e => patchFields({ hasVulnerable: e.target.checked || undefined })} /><span className="ts-switch-track" aria-hidden /></label>}
-                    <Field label={guided ? 'After dinner' : 'Pace of the party'}>
-                      <div className="crew-row" role="group" aria-label="Party pace">
-                        {!guided && <button type="button" className={`crew-btn${!f.hasVulnerable ? ' on' : ''}`} aria-pressed={!f.hasVulnerable}
-                          onClick={() => { haptic(HAPTIC.select); patchFields({ hasVulnerable: undefined }) }}>Adults only</button>}
-                        {!guided && <button type="button" className={`crew-btn${f.hasVulnerable ? ' on' : ''}`} aria-pressed={f.hasVulnerable}
-                          title="Children or older travellers. Shorter days and earlier dinner."
-                          onClick={() => { haptic(HAPTIC.select); patchFields({ hasVulnerable: true }) }}>Children or older travellers</button>}
-                        {/* #122 dhaba case — opt-in post-dinner driving */}
-                        <button type="button" className={`crew-btn${f.driveAfterDinnerMin ? ' on' : ''}`} aria-pressed={!!f.driveAfterDinnerMin}
-                          title="Allow up to two hours of driving after dinner"
-                          onClick={() => { haptic(HAPTIC.select); patchFields({ driveAfterDinnerMin: f.driveAfterDinnerMin ? undefined : 120 }) }}>
-                          Drive after dinner
-                        </button>
+                    {guided ? (
+                      <div className="gcf-drive-options">
+                        <label className="ts-switch">
+                          <Users size={18} aria-hidden />
+                          <span>Travelling with children or older travellers<small>Shorter days and earlier dinner</small></span>
+                          <input type="checkbox" role="switch" checked={!!f.hasVulnerable}
+                            onChange={e => patchFields({ hasVulnerable: e.target.checked || undefined })} />
+                          <span className="ts-switch-track" aria-hidden />
+                        </label>
+                        <label className="ts-switch">
+                          <MoonStar size={18} aria-hidden />
+                          <span>Drive after dinner<small>Allow up to two hours</small></span>
+                          <input type="checkbox" role="switch" checked={!!f.driveAfterDinnerMin}
+                            onChange={e => { haptic(HAPTIC.select); patchFields({ driveAfterDinnerMin: e.target.checked ? 120 : undefined }) }} />
+                          <span className="ts-switch-track" aria-hidden />
+                        </label>
                       </div>
-                    </Field>
+                    ) : (
+                      <Field label="Pace of the party">
+                        <div className="crew-row" role="group" aria-label="Party pace">
+                          <button type="button" className={`crew-btn${!f.hasVulnerable ? ' on' : ''}`} aria-pressed={!f.hasVulnerable}
+                            onClick={() => { haptic(HAPTIC.select); patchFields({ hasVulnerable: undefined }) }}>Adults only</button>
+                          <button type="button" className={`crew-btn${f.hasVulnerable ? ' on' : ''}`} aria-pressed={f.hasVulnerable}
+                            title="Children or older travellers. Shorter days and earlier dinner."
+                            onClick={() => { haptic(HAPTIC.select); patchFields({ hasVulnerable: true }) }}>Children or older travellers</button>
+                          {/* #122 dhaba case — opt-in post-dinner driving */}
+                          <button type="button" className={`crew-btn${f.driveAfterDinnerMin ? ' on' : ''}`} aria-pressed={!!f.driveAfterDinnerMin}
+                            title="Allow up to two hours of driving after dinner"
+                            onClick={() => { haptic(HAPTIC.select); patchFields({ driveAfterDinnerMin: f.driveAfterDinnerMin ? undefined : 120 }) }}>
+                            Drive after dinner
+                          </button>
+                        </div>
+                      </Field>
+                    )}
                   </div>
                 )}
                 </div>
@@ -1939,24 +2014,45 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
 
             <div className="ct-rrow">
               <span className="ct-lbl">Accommodation</span>
+              {guided && <span className="ct-rate-unit">Estimated rate per room per night</span>}
               <span className="ct-tier" role="group" aria-label="Accommodation tier">
-                {(['budget', 'comfort', 'luxury'] as const).map(st => (
+                {STAY_STYLES.map(st => (
                   <button key={st} type="button" data-choice={st} className={f.stayStyle === st ? 'on' : ''}
                     aria-pressed={f.stayStyle === st}
-                    onClick={() => { haptic(HAPTIC.select); patchFields({ stayStyle: st }) }}>{cap(st)}</button>
+                    onClick={() => { haptic(HAPTIC.select); patchFields({ stayStyle: st }) }}>
+                    {guided && step === 'budget' && <TripChoiceArt stay={st} />}
+                    <span>{cap(st)}</span>
+                    {guided && <small>₹{STAY_RATE_PER_NIGHT[st].toLocaleString('en-IN')}</small>}
+                  </button>
                 ))}
               </span>
-              <span className="ct-party-sub">Sets the accommodation estimate. Your route stays the same.</span>
+              {guided ? (
+                <span className="ct-choice-note" role="status">
+                  <MoonStar size={17} aria-hidden />
+                  {bill.nights > 0 ? <>
+                    <span>{bill.nights} {bill.nights === 1 ? 'night' : 'nights'} · {roomCount} {roomCount === 1 ? 'room' : 'rooms'}</span>
+                    <b>~₹{bill.stayCost.toLocaleString('en-IN')}</b>
+                  </> : bill.days === 1 ? 'Day trip without an overnight stay' : 'Pick dates to estimate your stay'}
+                </span>
+              ) : <span className="ct-party-sub">Sets the accommodation estimate. Your route stays the same.</span>}
             </div>
 
             <details className={guided ? 'gcf-budget-details' : undefined} open>
-              <summary hidden={!guided}>Travel style</summary>
-              <span className="ct-lbl">{guided ? 'Choose one' : 'Travel style. Choose one'}</span>
-              <div className="ct-styles" role="group" aria-label="Travel style" style={{ marginTop: 6 }}>
+              <summary hidden={!guided}>
+                Travel style
+                <span className="ct-picked-style">{cap(f.travelStyle)}</span>
+                <ChevronDown size={17} aria-hidden />
+              </summary>
+              <span className="ct-lbl">{guided ? 'Choose one. Room rates stay the same.' : 'Travel style. Choose one'}</span>
+              <div className="ct-styles" role="group" aria-label="Travel style">
                 {TRAVEL_STYLES.map(st => (
                   <button key={st} type="button" data-choice={st} className={`ct-style${f.travelStyle === st ? ' on' : ''}`}
                     aria-pressed={f.travelStyle === st}
-                    onClick={() => { haptic(HAPTIC.select); patchFields({ travelStyle: st }) }}>{cap(st)}</button>
+                    onClick={() => { haptic(HAPTIC.select); patchFields({ travelStyle: st }) }}>
+                    {guided && step === 'budget' && <TripChoiceArt style={st} />}
+                    <span>{cap(st)}</span>
+                    {guided && <small>{STYLE_HINT[st]}</small>}
+                  </button>
                 ))}
               </div>
               <p className="hint-text style-copy" role="status"><b>{cap(f.travelStyle)}.</b> {STYLE_COPY[f.travelStyle]}</p>
@@ -2067,11 +2163,12 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
           </div>
           {guided && returnToReview && step !== 'review' && <button type="button" className="btn btn-outline gcf-return-review" onClick={() => goToStep('review')}>Back to Review</button>}
           {guided && <StepNav step={step} errors={errs} onGo={goToStep} submitting={submitting} failed={!!saveError}
+            cover={compactFlow && outbound.length > 0 ? ticketCoverPlan : undefined}
             peek={`${outbound.length} stop${outbound.length === 1 ? '' : 's'}${bill.roadKm != null ? ` · ${Math.round(bill.roadKm)} km` : ''}`}
             onPeek={() => setTicketOpen(true)} />}
           {guided && step === 'review' && <div className="gcf-review-actions">
             <p className="hint-text">Creates the trip and opens your rough day plan.</p>
-            <button type="button" className="btn btn-outline" disabled={!billPriced} onClick={() => {
+            <button type="button" className="btn btn-outline" disabled={!billPriced} aria-expanded={billPrinted && billPriced} onClick={() => {
               setBillPrinted(value => !value)
               requestAnimationFrame(() => document.querySelector<HTMLElement>('.gcf-printed-bill')?.focus())
             }}><Printer size={16} aria-hidden />{billPrinted && billPriced ? 'Hide the rough bill' : 'Print the rough bill'}</button>
@@ -2079,8 +2176,10 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
             {billPrinted && billPriced && <div className="gcf-printed-bill" role="region" aria-label="Rough trip bill" tabIndex={-1}>
               <h3>Rough trip bill</h3>
               <div className="bill-row"><span>Transport</span><b><Money v={bill.transportCost} animate={!reduced} /></b></div>
+              {trainPricing && <p className="hint-text">{bill.transportFormula}</p>}
               <div className="bill-row"><span>Stay</span><b><Money v={bill.stayCost} animate={!reduced} /></b></div>
               <div className="bill-row"><span>Food</span><b><Money v={bill.mealCost} animate={!reduced} /></b></div>
+              <div className="bill-row bill-total"><span>Total</span><b><Money v={bill.total} animate={!reduced} /></b></div>
               <p className="hint-text">Excludes tolls, parking and entry fees.</p>
             </div>}
           </div>}
@@ -2112,7 +2211,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
               </p>
               <div className="tk-rows">
                 <div className="tk-row"><span className="ic"><Calendar size={13} aria-hidden /></span><b>{dateLabel}</b></div>
-                <div className="tk-row"><span className="ic">{modeIcon(f.transportMode, 12)}</span><span className="lab">{f.travellers} traveller{f.travellers !== 1 ? 's' : ''}</span><b>· {modeLabel(f.transportMode)}{f.transportMode === 'train' && f.localTrain ? ' · local' : ''}</b></div>
+                <div className="tk-row"><span className="ic">{modeIcon(f.transportMode, 12)}</span><span className="lab">{f.travellers} traveller{f.travellers !== 1 ? 's' : ''}</span><b>· {travelAnswer}</b></div>
                 {fuelMode && ticketFuelSegments(f.fuelEconomy, f.fuelPrice, f.tankL).length > 0 && (
                   <div className="tk-row"><span className="ic"><Fuel size={13} aria-hidden /></span><span className="lab">{ticketFuelSegments(f.fuelEconomy, f.fuelPrice, f.tankL).join(' · ')}</span></div>
                 )}
@@ -2134,8 +2233,8 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
               <div className="bill-row bill-dim"><span>Entries &amp; tolls</span><b>Excluded</b></div>
               {bill.days > 0 && bill.perHead != null && bill.perHead > 0 && (
                 <>
-                  <div className="bill-row bill-total"><span>Total</span><b className="mono">{'\u20B9 '}<Money v={Math.round(bill.perHead * f.travellers)} animate={!reduced} /></b></div>
-                  <div className="bill-perhead"><span className="mono">{'\u20B9 '}<Money v={bill.perHead} animate={!reduced} /></span><span className="per">/ head</span></div>
+                  <div className="bill-row bill-total"><span>Total</span><b className="mono"><Money v={bill.total} animate={!reduced} /></b></div>
+                  <div className="bill-perhead"><span className="mono"><Money v={bill.perHead} animate={!reduced} /></span><span className="per">/ head</span></div>
                 </>
               )}
               <p className="tk-fine">
@@ -2171,7 +2270,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
               {submitting ? CREATE_ACTION_BUSY_LABEL : <>{CREATE_ACTION_LABEL} <ArrowRight size={16} aria-hidden /></>}
             </button>
             <div className="tk-subrow">
-              <button type="button" className="tk-cancel" onClick={printBill} disabled={!billPriced}>
+              <button type="button" className="tk-cancel" onClick={printBill} disabled={!billPriced} aria-expanded={billPrinted && billPriced}>
                 {billPrinted && billPriced ? 'Hide the rough bill' : 'Print the rough bill'}
               </button>
               <button type="button" className="tk-cancel" onClick={() => onNavigate('/trips')}>Cancel</button>
@@ -2190,8 +2289,8 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                         <p className="bill-formula">{bill.stayFormula}</p>
                         <div className="bill-row"><span>Food</span><b className="mono"><Money v={bill.mealCost} animate={!reduced} /></b></div>
                         <p className="bill-formula">{bill.mealFormula}</p>
-                        <div className="bill-row bill-total"><span>Total</span><b className="mono">{'\u20B9 '}<Money v={bill.perHead != null ? Math.round(bill.perHead * f.travellers) : null} animate={!reduced} /></b></div>
-                        <div className="bill-perhead"><span className="mono">{'\u20B9 '}<Money v={bill.perHead ?? 0} animate={!reduced} /></span><span className="per">/ head</span></div>
+                        <div className="bill-row bill-total"><span>Total</span><b className="mono"><Money v={bill.total} animate={!reduced} /></b></div>
+                        <div className="bill-perhead"><span className="mono"><Money v={bill.perHead ?? 0} animate={!reduced} /></span><span className="per">/ head</span></div>
                         <p className="bill-note">An estimate that updates when the route is measured. Excludes tolls, parking and entry fees.</p>
                       </div>
                     </div>
@@ -2227,7 +2326,8 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
         <button type="submit" form="yf-create-form" className="dock-cta" disabled={submitting}>
           {submitting ? CREATE_ACTION_BUSY_LABEL : <>{CREATE_ACTION_LABEL} <ArrowRight size={15} aria-hidden /></>}
         </button>
-        <button type="button" className="dock-secondary" onClick={printBill} disabled={!bill.perHead} aria-label="Print the rough bill"><Printer size={15} aria-hidden /></button>
+        <button type="button" className="dock-secondary" onClick={printBill} disabled={!billPriced}
+          aria-expanded={billPrinted && billPriced} aria-label={billPrinted && billPriced ? 'Hide the rough bill' : 'Print the rough bill'}><Printer size={15} aria-hidden /></button>
       </div>
     </div>
   )

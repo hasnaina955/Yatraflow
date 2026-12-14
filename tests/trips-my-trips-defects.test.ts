@@ -16,6 +16,14 @@ const src = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8')
 const page = () => src('../src/pages/TripsList.tsx')
 const storeSrc = () => src('../src/store/store.ts')
 
+describe('My Trips search position', () => {
+  it('keeps search visible as Up next leaves or returns without scrolling on every letter', () => {
+    const p = page()
+    expect(p).toContain('if (!value || isSearching !== Boolean(value.trim())) focusTripSearch()')
+    expect(p).toContain("if (document.activeElement === field) field.scrollIntoView({ block: 'center', behavior: 'instant' })")
+  })
+})
+
 describe('#385 — one reset for both Clear filters buttons', () => {
   it('defines a single helper that resets every filter field', () => {
     const p = page()

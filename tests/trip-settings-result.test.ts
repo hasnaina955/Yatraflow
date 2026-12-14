@@ -186,22 +186,23 @@ describe('#704 — the settings form says "updated" only on a true verdict', () 
     expect(src).toMatch(/if \(updateTrip\(trip\.id, dry\.patch\)\) \{/)
     expect(src).toMatch(/const verdict = tripWriteVerdict\(trip\.id\)/)
     expect(src).toMatch(/void verdict\.then\(saved => \{/)
-    expect(src).toMatch(/if \(saved\) toast\('Trip settings updated'\)/)
-    expect(src.indexOf("toast('Trip settings updated')")).toBeGreaterThan(src.indexOf('tripWriteVerdict(trip.id)'))
+    expect(src).toMatch(/if \(saved\) toast\('Trip settings updated', 'ok',/)
+    expect(src.indexOf("toast('Trip settings updated',")).toBeGreaterThan(src.indexOf('tripWriteVerdict(trip.id)'))
   })
 
   it('shows a refused save beside the Save button', () => {
     expect(src).toMatch(/const \[writeErr, setWriteErr\] = useState<string \| null>\(null\)/)
     expect(src).toMatch(/else setWriteErr\(TRIP_SETTINGS_NOT_SAVED\)/)
-    expect(src).toMatch(/\{writeErr && <span className="err-text" role="alert">\{writeErr\}<\/span>\}/)
+    expect(src).toMatch(/\{writeErr && !sync && <span className="err-text" role="alert">\{writeErr\}<\/span>\}/)
   })
 
   it('disables Save and reads Saving… until the verdict settles', () => {
     expect(src).toMatch(/const \[savingSettings, setSavingSettings\] = useState\(false\)/)
+    expect(src).toContain("const sending = savingSettings || sync === 'sending'")
     expect(src).toMatch(/setSavingSettings\(true\)/)
     expect(src).toMatch(/setSavingSettings\(false\)/)
-    expect(src).toMatch(/disabled=\{!canSave \|\| savingSettings\}/)
-    expect(src).toContain("{savingSettings ? 'Saving…' : 'Save settings'}")
+    expect(src).toMatch(/disabled=\{!editable \|\| !canSave \|\| sending\}/)
+    expect(src).toContain("{sending ? 'Saving…' : showBottomSave ? 'Save settings' : 'Save changes'}")
   })
 
   it('every draft setter clears a refused save before it writes, so the next edit clears the refusal', () => {
@@ -210,7 +211,15 @@ describe('#704 — the settings form says "updated" only on a true verdict', () 
     expect(src).toMatch(/const setDests = \(next: Parameters<typeof setDestsState>\[0\]\) => \{ setWriteErr\(null\); setDestsState\(next\) \}/)
   })
 
-  it('a refused save says the settings stay here and the app will retry', () => {
-    expect(src).toContain("const TRIP_SETTINGS_NOT_SAVED = 'Settings not saved. They stay here, and the app will retry.'")
+  it('an unconfirmed save does not promise a retry for a conflict', () => {
+    expect(src).toContain("const TRIP_SETTINGS_NOT_SAVED = 'Could not confirm the save.'")
+    expect(src).toContain("if (write.reason || write.state === 'conflict') return setSync('review')")
+  })
+
+  it('uses the queued copy for retry and leaves conflict choices to Saved edits', () => {
+    const recovery = src.slice(src.indexOf('async function recoverSettings'), src.indexOf('const discardButton'))
+    expect(recovery).toContain("resolveQueuedTripWrite(trip.id, 'retry')")
+    expect(recovery).not.toMatch(/updateTrip\(|'replace'|'discard'/)
+    expect(src.match(/updateTrip\(trip\.id, dry\.patch\)/g)).toHaveLength(1)
   })
 })

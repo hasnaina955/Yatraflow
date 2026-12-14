@@ -218,7 +218,10 @@ export function PillNav({ activeKey, className, role = 'presentation', 'aria-lab
     }
     const revealFocused = (event: FocusEvent) => {
       const el = event.target
-      if (el instanceof HTMLElement && el.parentElement === wrap && el.hasAttribute('data-pill-key')) reveal(el, true)
+      // A pointer can land on a partially visible button. Moving it between
+      // pointerdown and click loses the click when reduced motion is on.
+      // Keyboard focus needs the reveal. Pointer selection reveals on change.
+      if (el instanceof HTMLElement && el.parentElement === wrap && el.hasAttribute('data-pill-key') && el.matches(':focus-visible')) reveal(el, true)
     }
     let settleFrame = requestAnimationFrame(() => {
       settleFrame = requestAnimationFrame(() => { if (live) remeasure() })

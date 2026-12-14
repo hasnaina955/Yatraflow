@@ -30,7 +30,7 @@
     "src/pages/CreateTrip.tsx": {
       "EmptyState": 0,
       "loadingBlock": 0,
-      "inlineStyle": 10,
+      "inlineStyle": 9,
       "rawH1": 0
     },
     "src/pages/CreatorHubPage.tsx": {
@@ -192,7 +192,7 @@
     "src/pages/trip/timeline/QuickAddStop.tsx": {
       "EmptyState": 0,
       "loadingBlock": 0,
-      "inlineStyle": 2,
+      "inlineStyle": 0,
       "rawH1": 0
     },
     "src/pages/trip/timeline/ToolbarMenu.tsx": {
@@ -204,7 +204,7 @@
     "src/pages/trip/timeline/TravelPanel.tsx": {
       "EmptyState": 0,
       "loadingBlock": 0,
-      "inlineStyle": 8,
+      "inlineStyle": 3,
       "rawH1": 0
     },
     "src/pages/trip/TimelineTab.tsx": {
@@ -228,7 +228,7 @@
     "src/pages/TripsList.tsx": {
       "EmptyState": 0,
       "loadingBlock": 0,
-      "inlineStyle": 5,
+      "inlineStyle": 4,
       "rawH1": 0
     },
     "src/pages/TripWorkspace.tsx": {

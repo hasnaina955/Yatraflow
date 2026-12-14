@@ -85,11 +85,13 @@ describe('Profile: the page keeps the Save handler and its error path', () => {
   it('keeps validation, the pending state and the scroll-to-error beside the fields', () => {
     expect(TSX).toContain("setNameErr('Pick a display name. It shows on shared trips.')")
     expect(TSX).toContain('el.scrollIntoView({ behavior: scrollBehavior(), block: \'center\' })')
-    expect(TSX).toContain('disabled={saving}')
+    expect(TSX).toContain('disabled={saving || !dirty}')
     expect(TSX).toContain('setSaveErr(r.error ?? PROFILE_NOT_SAVED)')
     // The control sits in the details section, under the fields it validates.
     const details = TSX.slice(TSX.indexOf('<Section id="details"'), TSX.indexOf('<Section id="styles"'))
-    expect(details).toContain('>Save profile</button>')
+    expect(details).toContain('<ProfileDetailsForm key={me.id}')
+    const form = TSX.slice(TSX.indexOf('function ProfileDetailsForm'), TSX.indexOf('export function ProfilePage'))
+    expect(form).toMatch(/<button type="submit"[^>]*>\s*\{saveErr && dirty \? 'Try again' : 'Save profile'\}\s*<\/button>/)
   })
 
   it('keeps instant-save on the chips and the hooks above the guard', () => {

@@ -60,6 +60,8 @@ export interface StarterBill {
   stayFormula: string
   mealCost: number
   mealFormula: string
+  /** Sum before rounding each share. Older saved bills lack this field. */
+  total?: number | null
   perHead: number | null
   rangeKm: number | null
 }
@@ -103,6 +105,15 @@ export function vehicleProfileFor(input: { mode: TransportMode; tankL?: number; 
   })
 }
 
+function crewSize(travellers: number): number {
+  return finitePos(travellers) ? Math.round(travellers) : 1
+}
+
+/** The create form and the stay estimate both assume two people per room. */
+export function starterRoomCount(travellers: number): number {
+  return Math.ceil(crewSize(travellers) / 2)
+}
+
 /** The whole rough bill in one pure pass — every line carries its formula. */
 export function estimateTripStarter(input: StarterTripInput): StarterBill {
   // The one day count (#376): local-midnight parse, 0 on bad dates — the same
@@ -112,8 +123,8 @@ export function estimateTripStarter(input: StarterTripInput): StarterBill {
   const days = rangeDays > 0 ? rangeDays : (finitePos(input.plannedDays) ? Math.min(90, Math.round(input.plannedDays)) : 0)
   const nights = Math.max(0, days - 1)
 
-  const crew = finitePos(input.travellers) ? Math.round(input.travellers) : 1
-  const rooms = Math.ceil(crew / 2)
+  const crew = crewSize(input.travellers)
+  const rooms = starterRoomCount(input.travellers)
   const stayRate = STAY_RATE_PER_NIGHT[input.stayStyle]
   const stayCost = nights * rooms * stayRate
   const stayFormula = `${nights} night${nights === 1 ? '' : 's'} × ${rooms} room${rooms === 1 ? '' : 's'} × ₹${stayRate}`
@@ -205,7 +216,7 @@ export function estimateTripStarter(input: StarterTripInput): StarterBill {
 
   return {
     days, nights, roadKm, transportCost, transportFormula,
-    stayCost, stayFormula, mealCost, mealFormula, perHead, rangeKm,
+    stayCost, stayFormula, mealCost, mealFormula, total, perHead, rangeKm,
   }
 }
 

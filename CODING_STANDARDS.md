@@ -1237,6 +1237,8 @@ Row policies cannot protect authors or ballots inside JSON arrays. Check stored 
 
 6cc. **The secret scan of Codacy reads a JSX tag as a hard-coded credential (learned 2026-12-13, #1233).** This happens when the tag name ends in `Password` and the first attribute is `name="password"`. The scan reads the word, the next word and `=` as one assignment. Name a field for a secret `SecretInput`. Read the annotations of the scan on each PR. `docs/AGENTS-VERIFICATION.md` §3.1 says how.
 
+6cd. **Keep the group total when you round each share.** Pass the sum of the items to the ticket, bill and summary. Four shares of ₹5,008 lose one rupee from a ₹20,033 bill. Test a total that the group cannot divide evenly.
+
 ## 2. Conventions (`AGENTS.md` §4)
 
 - **The trip cost calculator pages are generated: rebuild them with the model.** `calculators/engine.mjs`, `client.mjs`, `template.html`, `shared.css` and every `destinations/*.json` are sources. `public/<slug>/index.html`, `public/calculators/*` and `calculators/manifest.json` are output. Run `npm run calculators:build` after any edit to a source, then commit both sides. `tests/calculators.test.ts` compares the committed bytes with a fresh render, so a missed build fails the gate. A new destination is one JSON file plus its entry in `DESTINATION_ORDER`.
@@ -1506,6 +1508,8 @@ process.
 
 - **A shared component's paint offset must be geometry the container owns, not a number the component invents (learned 2026-10-29).** `PillNav` measured its glider as `item.height - 8` and `item.top + 4`. Those numbers came from one control shape and applied to all fifteen callsites. A 44px active pill painted 36px tall. In the workspace rail (6px padding, 1px border, 58px outer) the fill sat 11px in where the source has 7. The result was a flat pill, not a concentric one. The rule: a nested capsule takes its spacing from the container's padding and border. The component measures the item's border box and adds nothing. Put the arithmetic in a pure module (`src/lib/pillGeometry.ts`). Test it at every real control shape (`tests/pill-geometry.test.ts`). A source-only pin cannot see this class of bug. A test that only matches the component's own text will pass while every rendered pill is wrong.
 
+- **Check long jumps with unloaded days.** A travel panel that opens above the target moves it during a scroll. In Whole trip, prepare the destination and its neighbor before scrolling. Check the final header position, active day and Add stop target together.
+
 - **The active pill must clear the edge fade.** The browser applies snap to programmatic scroll. Use the active pill's snap position when the fade covers the pill. Test the pill against the opaque area of the rail.
 
 - **A stack of overlapping avatars must not paint one colour (learned 2026-10-29).** Three initials circles in the same pale mint merge where they overlap. The stack then reads as one block, not as three people. Give each member a tone from the approved token trio. Two properties must hold together. The tone must be stable for an identity, so a rerender or a reorder does not reshuffle the colours. Neighbours must also differ, which a plain hash cannot promise. The stack resolves collisions in `assignAvatarTones`. Only a colliding member moves. A real photo still wins over a tone. Keep the visible circle and its hit target separate. The target may be 44px tall. A negative margin on a wide target either cancels the overlap or steals the neighbour's hits. `tests/avatar-tone.test.ts` pins the distinctness, the stability and the stylesheet pairing.
@@ -1575,7 +1579,7 @@ The editor primitives are the default; a script is the exception.
 **Map counts and clocks.** Label totals of alternative picks as alternatives. Filled slots read the shared schedule, not search windows.
 
 **Planned detour spend.** Alternatives do not spend the day budget. Sum known costs by planned stop ID. Subtract this spend before a pick can fit. Show distinct unknown and empty states.
-**Proposal previews.** A preview must derive from the proposed trip. An Apply action that adds empty days must not show the current journey as a preview.
+**Proposal previews.** A preview must derive from the proposed trip. Use the same measured legs, return drive and group cost in the suggestion and the impact preview. Check the schedule again after the traveller removes a stop. After you insert a break, recalculate both legs for the arrival time. The visit and buffer alone can miss extra travel time. An Apply action that adds empty days must not show the current journey as a preview.
 
 - Map UI labels start with a capital and use short label and value pairs. Use middle dots between facts. Keep full sentences in tooltips, accessible names, and suggestion help only.
 - Every visible label in `src/` starts with a capital or a number, not only on the Map. `tests/ui-label-capitals.test.ts` scans all of `src/`. Fix the string. Allowlist only a piece that follows other words, a unit after a number, or text that never shows. Give each entry a reason.

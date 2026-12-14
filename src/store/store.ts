@@ -5781,7 +5781,8 @@ async function sendQueuedTripWrite(entry: QueuedWrite, scope: IdentityScope, acc
     await retainQueuedState(entry, scope, retryState)
     if (live()) toast(shouldRetry({ attempts })
       ? 'Changes are still on this device. Retry from Saved edits.'
-      : 'Changes could not sync. Retry or download your copy from Saved edits.', 'err')
+      : 'Changes could not sync. Retry or download your copy from Saved edits.', 'err',
+    { replaceKey: `trip-sync:${scope.epoch}:${entry.tripId}` })
     return false
   }
   try {
@@ -7048,6 +7049,17 @@ type DecisionBallotOwnership = {
 const suggestionBallotOwners = new Map<string, SuggestionBallotOwnership>()
 const decisionBallotOwners = new Map<string, DecisionBallotOwnership>()
 
+/** The Group card counts the last confirmed vote while the store stages a
+ *  replacement. A realtime update can change that baseline before the receipt. */
+export function confirmedDecisionFor(d: TripDecision, userId: ID): TripDecision {
+  const owner = decisionBallotOwners.get(`${d.id}:${userId}`)
+  if (!owner || owner.confirmed === d.votesByUserId[userId]) return d
+  const votesByUserId = { ...d.votesByUserId }
+  if (owner.confirmed) votesByUserId[userId] = owner.confirmed
+  else delete votesByUserId[userId]
+  return { ...d, votesByUserId }
+}
+
 function claimSuggestionBallot(
   suggestionId: ID,
   userId: ID,
@@ -7418,6 +7430,9 @@ async function runContributionCommand(args: {
     // action with fresh ids, and the optimistic ballot is server-backed now.
     settlePendingCollab(args.pendingKey)
     releaseBallotOwnership(args.ballotOwnership)
+    // A successful ballot receipt can omit the row. Publish its confirmation
+    // even if the voter left the tab and returned during the request.
+    if (args.command.type === 'decision.ballot' && !receipt.decision) commit()
     // Only THIS action's overlay retires (gate round 4, C1): a comment still
     // in flight or unresolved keeps its owner until ITS action settles.
     commentDrafts.delete(draftKey(args.rowKind, args.rowId, args.commandId))

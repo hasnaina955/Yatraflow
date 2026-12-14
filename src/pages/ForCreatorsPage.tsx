@@ -1,7 +1,5 @@
 // ============ For Indian travel creators ============
-// The destination for a creator's "what is YatraFlow?" reply. The page is
-// deliberately static: it reads no store data and renders for signed-out
-// visitors, so the link works in a DM, a comment reply or a bio.
+// Visitors can read the page without signing in. The main action depends on creator access.
 //
 // The h1 is the locked C17 creator line, word for word. The page never states
 // a payout, an amount or a date. What is live today and what is building next
@@ -14,7 +12,7 @@ import { CreatorSalesNotice } from '../components/CreatorSalesNotice'
 import { InlineIcon } from '../components/icons'
 import { PageHeader } from '../components/page/PageHeader'
 import { appLink } from '../lib/appLink'
-import { useSessionUserId } from '../store/store'
+import { currentUser, useDb } from '../store/store'
 
 /** The three live surfaces the page links to. */
 const CREATOR_HUB = '/creator-hub'
@@ -22,10 +20,9 @@ const RANKINGS = '/creators'
 const INSTAGRAM = 'https://www.instagram.com/yatraflow.in/'
 
 const STEPS = [
-  'Your audience keeps commenting on your Reel.',
-  'Instead of a notes screenshot or a PDF that breaks on a phone, you send one live YatraFlow link.',
-  'Your follower opens your timed day-by-day plan. They see the stops, realistic drive hours, stay tips and the rupee budget. Then they fork it into a group workspace to plan with friends.',
-  'Your name, profile and original post stay attached to the route everywhere it is shared.',
+  'Add the stops, overnight stays and costs for a trip you know well.',
+  'Open Share, publish the route on Explore and copy the public link.',
+  'Reply with the link. Readers can copy the trip and adjust the schedule with friends.',
 ] as const
 
 const LIVE: { title: string; body: string; icon: LucideIcon }[] = [
@@ -40,7 +37,7 @@ const LIVE: { title: string; body: string; icon: LucideIcon }[] = [
     icon: Link2,
   },
   {
-    title: 'Real trip logistics, not a text wall',
+    title: 'Day plans and costs',
     body: 'Every itinerary you publish shows structured days, stop order, drive times, the budget breakdown in rupees, travel tips and warnings. When a follower forks your route for five friends next weekend, YatraFlow recalculates the schedule and the per-person split.',
     icon: Route,
   },
@@ -88,12 +85,9 @@ const THREAD = [
 ] as const
 
 export function ForCreatorsPage() {
-  const sessionUserId = useSessionUserId()
-  // A signed-in creator lands on the hub. A signed-out visitor signs up first
-  // and returns to the same place, so the main action works in both states.
-  const storefrontPath: `/${string}` = sessionUserId
-    ? CREATOR_HUB
-    : `/auth?mode=signup&next=${encodeURIComponent(CREATOR_HUB)}`
+  const me = currentUser(useDb())
+  const actionPath = me?.profile.isCreator ? CREATOR_HUB : me ? '/trips' : '/auth?mode=signup&next=%2Ftrips'
+  const actionLabel = me?.profile.isCreator ? 'Open creator hub' : me ? 'Choose a trip' : 'Start planning free'
   return (
     <div className="container yf-page page-enter fcr-page">
       <div className="fcr-hero">
@@ -102,24 +96,22 @@ export function ForCreatorsPage() {
             className="fcr-head"
             kicker="For Indian travel creators"
             headline={{ lead: 'Turn the trips you post into plans your followers can actually follow.' }}
-            lede={'Your best Reels take days on the road to shoot, and then they vanish down an algorithm feed while people keep commenting \u201citinerary please\u201d.'}
+            lede="When someone asks for your itinerary, send one link with the stops, travel times and budget."
           />
-          <CreatorSalesNotice />
+          <img className="fcr-panorama" src="/art/dest-leh-v2.webp" width={640} height={400} alt="" />
           <div className="fcr-hero__actions">
-            <a className="btn btn-primary btn-lg btn-trail" {...appLink(storefrontPath)}>
-              Start your storefront
+            <a className="btn btn-primary btn-lg btn-trail" {...appLink(actionPath)}>
+              {actionLabel}
               <span className="btn-trail-icon" aria-hidden="true"><InlineIcon icon={ArrowRight} size={15} gap={0} /></span>
             </a>
             <a className="btn btn-outline btn-lg" {...appLink(RANKINGS)}>See creator rankings</a>
           </div>
           <div className="fcr-hero-note">
             <p className="fcr-hero-fact">
-              <b>One clean, forkable route page.</b> YatraFlow turns every India trip you have done into
-              a page you can drop into comment replies, DMs or your bio. In the same place it builds a
-              portfolio of your routes, states covered and real trip usage, which followers and brands
-              can see.
+              <b>Anyone can publish a free route.</b> Open a trip and choose Share to publish it on Explore.
             </p>
-            <p className="fcr-reassure">Zero posting obligation · You keep full credit and control.</p>
+            <p className="fcr-reassure">Creator profiles and the creator hub are available by invitation.</p>
+            <CreatorSalesNotice />
           </div>
         </div>
 
@@ -160,10 +152,9 @@ export function ForCreatorsPage() {
 
       <section className="fcr-section" aria-labelledby="fcr-built">
         <div className="fcr-section-head">
-          <h2 id="fcr-built" className="fcr-section-title">Built with your engagement, not against it</h2>
+          <h2 id="fcr-built" className="fcr-section-title">From a comment to a trip</h2>
           <p className="fcr-section-lede">
-            We know how Instagram works. A “comment ITINERARY” line drives your Reel reach. You should not
-            have to kill your comments to save yourself from retyping the same twelve-line reply.
+            Keep the conversation on your post. Share the full plan in one reply.
           </p>
         </div>
         <ol className="fcr-flow">
@@ -179,7 +170,7 @@ export function ForCreatorsPage() {
       <section className="fcr-section" aria-labelledby="fcr-live">
         <div className="fcr-section-head">
           <h2 id="fcr-live" className="fcr-section-title">What is live for creators today</h2>
-          <p className="fcr-section-lede">No waiting list. These four surfaces already work on YatraFlow.</p>
+          <p className="fcr-section-lede">Invited creators can connect their published routes to their profile and social posts.</p>
         </div>
         <div className="fcr-card-grid">
           {LIVE.map(item => (
@@ -201,8 +192,7 @@ export function ForCreatorsPage() {
         <div className="fcr-section-head">
           <h2 id="fcr-next" className="fcr-section-title">Where we are taking the creator hub next</h2>
           <p className="fcr-section-lede">
-            This will not be another link-in-bio page. The goal is a proof-backed credential layer for
-            Indian travel creators.
+            We are working on ways to show which places you know and how travellers use your routes.
           </p>
         </div>
         <div className="fcr-next-grid">
@@ -236,8 +226,8 @@ export function ForCreatorsPage() {
           ))}
         </ol>
         <div className="fcr-cta">
-          <a className="btn btn-primary btn-lg btn-trail" {...appLink(storefrontPath)}>
-            Start your storefront
+          <a className="btn btn-primary btn-lg btn-trail" {...appLink(actionPath)}>
+            {actionLabel}
             <span className="btn-trail-icon" aria-hidden="true"><InlineIcon icon={ArrowRight} size={15} gap={0} /></span>
           </a>
           <p className="fcr-cta__note">

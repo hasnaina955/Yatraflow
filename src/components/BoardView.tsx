@@ -6,9 +6,11 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
-  ArrowLeft, ChevronDown, ChevronUp, CircleCheck, CircleHelp, Loader2, LocateFixed, Map as MapIcon,
+  ArrowLeft, ListOrdered, ChevronDown, ChevronUp, CircleCheck, CircleHelp, Loader2, LocateFixed, Map as MapIcon,
   MoveHorizontal, Plus, RefreshCw, Trash2, TriangleAlert, GripVertical, MoreHorizontal, Pencil,
 } from 'lucide-react'
+import { CoverMedia } from './CoverMedia'
+import { useDayCover, useDayCoverHint } from '../hooks/useDayCover'
 import { prefersReducedMotion } from '../lib/motion'
 import {
   activeStopsInOrder, carryStopLinkedRecords, moveActiveStopWithinDay, moveStopToDay, nextOrderInDay,
@@ -51,7 +53,7 @@ const NO_WARNINGS: ScheduleWarning[] = []
 const LazyTripMap = React.lazy(() => import('./TripMap').then(m => ({ default: m.TripMap })))
 const MemoTripMap = React.memo(LazyTripMap)
 
-export function BoardView({ trip, editable, applyChange, health, totals, onOpenOverview, legCorrections, previewOpen, road, dayFocus, onDayFocusChange }: {
+export function BoardView({ trip, editable, applyChange, health, totals, onOpenOverview, onOpenTimeline, legCorrections, previewOpen, road, dayFocus, onDayFocusChange }: {
   trip: Trip
   editable: boolean
   /** The 4th argument is the follow-up a staged change runs once the user KEEPS
@@ -72,10 +74,7 @@ export function BoardView({ trip, editable, applyChange, health, totals, onOpenO
    *  the destination tail — instead of self-measuring a shorter stops-only road
    *  while its own figures come from the full chain. */
   road?: TripRoadView
-  /** Kept for API compatibility: the board no longer navigates away to add a
-      stop — StopEditor opens in place. TripWorkspace still passes it; a future
-      pass can drop it from both ends. */
-  onOpenTimeline?: () => void
+  onOpenTimeline?: (stopId: string) => void
   /** #425 PR 2: the shared day-focus axis — the SAME selection the workspace
       hands the Map tab. `number` = that day's route + its column highlighted,
       'all' = whole trip. Owned by the workspace; the board only reports. */
@@ -104,6 +103,8 @@ export function BoardView({ trip, editable, applyChange, health, totals, onOpenO
   // viewport live (rotate a tablet, resize a window); the first render already
   // reads the real width, so a phone never mounts the map for one frame.
   const phone = useMedia(BOARD_PHONE_QUERY, boardIsPhone())
+  const [pulseOpen, setPulseOpen] = useState(false)
+  const dayCover = useDayCoverHint(trip)
   const showMap = showBoardMap(phone)
   const peek = boardPeekActive(mapFocus, phone)
   // A peek request must not survive a trip through phone width and back.
@@ -327,7 +328,7 @@ export function BoardView({ trip, editable, applyChange, health, totals, onOpenO
       <div className="row-between board-head">
         <div>
           <h2>Trip board</h2>
-          <p className="muted small">{editable ? (showMap ? 'Drag to move · Click a day to focus' : 'Hold and drag to move · Tap a day to highlight') : (showMap ? 'Click a day to focus' : 'Tap a day to highlight')}</p>
+          <p className="muted small">{editable ? (showMap ? 'Drag to move · Click a day to focus' : 'Hold a stop to move it') : (showMap ? 'Click a day to focus' : 'Tap a day to highlight')}</p>
         </div>
         {editable && (
           <div style={{ display: 'flex', gap: 8 }}>
@@ -393,37 +394,60 @@ export function BoardView({ trip, editable, applyChange, health, totals, onOpenO
 
           {/* Trip Pulse — health, decisions, budget (doc §6.4) */}
           <div className="glass board-pulse">
-            <span className="pulse-label">Trip pulse</span>
-            <div className="board-pulse-row">
-              {/* Colour from the BAND the engine stated, never from score cuts
-                  re-invented here: the old `>=70 ok | >=40 mid` painted a
-                  45-point “Unrealistic” trip in reassuring blue (#369). */}
-              <b className={`health-num-big ${healthBandClass(health.band)}`}>
-                {health.score}
-              </b>
-              <span className={`board-pulse-band ${healthBandClass(health.band)}`}>
-                {health.band}{warn.total > 0 ? ' · needs attention' : ''}
-              </span>
-            </div>
-            <div className="health-bar" aria-hidden="true">
-              <i className={healthBandClass(health.band)} style={{ width: `${Math.max(4, health.score)}%` }} />
-            </div>
-            <div className="board-pulse-lines">
-              {/* Every warning counts here — day-scoped and trip-wide — and
-                  “overloaded” is said only for days the engine calls over-full
-                  (density / fatigue / travel). */}
-              {warn.total > 0 && <span title={warn.lines}><InlineIcon icon={TriangleAlert} size={12} gap={3} />{warn.summary}</span>}
-              {/* Warnings that belong to no day (accommodation churn) need a
-                  home of their own — they used to be dropped on the floor. */}
-              {warn.tripWide.length > 0 && (
-                <span title={warningLines(warn.tripWide)}>
-                  <InlineIcon icon={TriangleAlert} size={12} gap={3} />{warn.tripWide[0].title}{warn.tripWide.length > 1 ? ` +${warn.tripWide.length - 1}` : ''}
+            {phone && (
+              <button type="button" className="board-pulse-toggle" aria-controls="board-health"
+                aria-expanded={pulseOpen} onClick={() => setPulseOpen(value => !value)}>
+                <span className={`board-score board-pulse-band ${healthBandClass(health.band)}`}>
+                  <svg viewBox="0 0 44 44" aria-hidden>
+                    <circle cx="22" cy="22" r="19" pathLength="100" />
+                    <circle cx="22" cy="22" r="19" pathLength="100" strokeDasharray={`${health.score} 100`} />
+                  </svg>
+                  {health.score}
                 </span>
-              )}
-              {openDecisions > 0 && <span>{openDecisions} open decision{openDecisions === 1 ? '' : 's'}</span>}
-              <span>{formatInr(totals.totalCostInr)} est. budget{optionalExpenses > 0 ? ` · ${optionalExpenses} optional item${optionalExpenses === 1 ? '' : 's'}` : ''}</span>
+                <span className="board-pulse-summary">
+                  <strong>Trip pulse · {health.band}</strong>
+                  <span>{warn.total ? warn.summary : 'No warnings'}{openDecisions > 0 && ` · ${openDecisions} open decision${openDecisions === 1 ? '' : 's'}`}</span>
+                </span>
+                <ChevronDown size={18} aria-hidden />
+              </button>
+            )}
+            <div id="board-health" className="board-health" inert={phone && !pulseOpen}>
+              <div>
+                {!phone && <>
+                  <span className="pulse-label">Trip pulse</span>
+                  <div className="board-pulse-row">
+                    {/* Colour from the BAND the engine stated, never from score cuts
+                        re-invented here: the old `>=70 ok | >=40 mid` painted a
+                        45-point “Unrealistic” trip in reassuring blue (#369). */}
+                    <b className={`health-num-big ${healthBandClass(health.band)}`}>
+                      {health.score}
+                    </b>
+                    <span className={`board-pulse-band ${healthBandClass(health.band)}`}>
+                      {health.band}{warn.total > 0 ? ' · needs attention' : ''}
+                    </span>
+                  </div>
+                  <div className="health-bar" aria-hidden="true">
+                    <i className={healthBandClass(health.band)} style={{ width: `${Math.max(4, health.score)}%` }} />
+                  </div>
+                </>}
+                <div className="board-pulse-lines">
+                  {/* Every warning counts here — day-scoped and trip-wide — and
+                      “overloaded” is said only for days the engine calls over-full
+                      (density / fatigue / travel). */}
+                  {warn.total > 0 && <span title={warn.lines}><InlineIcon icon={TriangleAlert} size={12} gap={3} />{warn.summary}</span>}
+                  {/* Warnings that belong to no day (accommodation churn) need a
+                      home of their own — they used to be dropped on the floor. */}
+                  {warn.tripWide.length > 0 && (
+                    <span title={warningLines(warn.tripWide)}>
+                      <InlineIcon icon={TriangleAlert} size={12} gap={3} />{warn.tripWide[0].title}{warn.tripWide.length > 1 ? ` +${warn.tripWide.length - 1}` : ''}
+                    </span>
+                  )}
+                  {openDecisions > 0 && <span>{openDecisions} open decision{openDecisions === 1 ? '' : 's'}</span>}
+                  <span>{formatInr(totals.totalCostInr)} est. budget{optionalExpenses > 0 ? ` · ${optionalExpenses} optional item${optionalExpenses === 1 ? '' : 's'}` : ''}</span>
+                </div>
+                <button type="button" className="board-pulse-link" onClick={onOpenOverview}>Open health advice →</button>
+              </div>
             </div>
-            <button type="button" className="board-pulse-link" onClick={onOpenOverview}>Open health advice →</button>
           </div>
         </div>
 
@@ -449,7 +473,7 @@ export function BoardView({ trip, editable, applyChange, health, totals, onOpenO
                 onDelete={handleDelete}
                 onStatus={handleStatus}
                 onAdd={handleAdd}
-                onEdit={handleEdit} />
+                onEdit={handleEdit} dayCover={dayCover} onOpenTimeline={onOpenTimeline} />
             )
           })}
         </div>
@@ -484,7 +508,19 @@ export function BoardView({ trip, editable, applyChange, health, totals, onOpenO
 // handlers, booleans and the day object itself (immutable between writes) — so
 // a column bails out unless ITS day, focus or warnings changed. The map is
 // memoized separately above.
-const BoardColumn = React.memo(function BoardColumn({ day, allDays, editable, transportMode, flightJourney, flight, loadLabel, date, warnings, focused, hasMap, onToggleFocus, onMoveStopIn, onReorder, onDelete, onStatus, onAdd, onEdit }: {
+function BoardDayArt({ day, trip }: {
+  day: Trip['days'][number]
+  trip: ReturnType<typeof useDayCoverHint>
+}) {
+  const plan = useDayCover(day, trip)
+  return (
+    <span className="board-day-art" aria-hidden>
+      <CoverMedia plan={plan} ratio="84:60" sizes="84px" className="board-art-image" alt="" />
+    </span>
+  )
+}
+
+const BoardColumn = React.memo(function BoardColumn({ day, dayCover, onOpenTimeline, allDays, editable, transportMode, flightJourney, flight, loadLabel, date, warnings, focused, hasMap, onToggleFocus, onMoveStopIn, onReorder, onDelete, onStatus, onAdd, onEdit }: {
   day: Trip['days'][number]
   allDays: Trip['days']
   editable: boolean
@@ -504,6 +540,8 @@ const BoardColumn = React.memo(function BoardColumn({ day, allDays, editable, tr
   onDelete: (stopId: string, dayIndex: number) => void
   onStatus: (stop: ItineraryStop, status: ItineraryStop['status']) => void
   onAdd: (dayIndex: number) => void
+  dayCover: ReturnType<typeof useDayCoverHint>
+  onOpenTimeline?: (stopId: string) => void
   onEdit: (stopId: string) => void
 }) {
   // Keyboard/touch alternative to dragging: ▲▼ reorders within the day, the
@@ -545,9 +583,16 @@ const BoardColumn = React.memo(function BoardColumn({ day, allDays, editable, tr
     return () => { document.removeEventListener('keydown', onKey); document.removeEventListener('click', onClick) }
   }, [warningsOpen])
   const [openActions, setOpenActions] = useState<string | null>(null)
+  const actionId = React.useId()
   const [moveStop, setMoveStop] = useState<ItineraryStop | null>(null)
   const ordered = useMemo(() => activeStopsInOrder(day), [day])
   const stopsRef = useRef<HTMLDivElement>(null)
+  // Reveal the last command even when the card opens at the bottom of the list.
+  useLayoutEffect(() => {
+    if (!openActions) return
+    const card = stopsRef.current?.querySelector<HTMLElement>('.board-stop.actions-open')
+    card?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+  }, [openActions])
   // A live carry unclips the stop list so the card can cross into the next
   // day. A list that is scrolled must keep its clip: without it the list loses
   // its scroll offset, the rows jump by that offset, and the card and the drop
@@ -683,6 +728,7 @@ const BoardColumn = React.memo(function BoardColumn({ day, allDays, editable, tr
         aria-pressed={focused} title={hasMap
           ? (focused ? `Show the whole route again` : `Focus the map on Day ${day.index + 1}`)
           : (focused ? `Clear the highlight on Day ${day.index + 1}` : `Highlight Day ${day.index + 1}`)}>
+        <BoardDayArt day={day} trip={dayCover} />
         <span className="board-col-day"><i style={{ backgroundColor: dayColor(day.index) }} />Day {day.index + 1}{date && <span className="board-col-date">{new Date(`${date}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' })}</span>}</span>
         {day.title && <span className="board-col-subtitle" title={day.title}>{day.title}</span>}
         {loadLabel && <span className={`board-col-load load-${loadLabel.includes('long') ? 'long' : loadLabel.includes('full') ? 'full' : loadLabel.includes('light') ? 'light' : 'stay'}`}><span className="board-load-track"><span className="board-load-fill" /></span>{loadLabel}</span>}
@@ -690,7 +736,7 @@ const BoardColumn = React.memo(function BoardColumn({ day, allDays, editable, tr
       {sev && <button ref={warningButtonRef} type="button" className={`board-warning-toggle sev-${sev}`} aria-expanded={warningsOpen} aria-controls={`board-warnings-${day.id}`} aria-label={`${warnings.length} warning${warnings.length === 1 ? '' : 's'} for Day ${day.index + 1}`} onClick={event => {
         if (warningsOpen) event.currentTarget.focus({ preventScroll: true })
         setWarningsOpen(!warningsOpen)
-      }}><InlineIcon icon={TriangleAlert} size={12} gap={3} />{warnings.length}</button>}
+      }}><span><InlineIcon icon={TriangleAlert} size={14} gap={4} />{warnings.length}</span></button>}
       {sev && typeof document !== 'undefined' && createPortal(<div ref={warningPanelRef} id={`board-warnings-${day.id}`} className={`board-warnings popover${warningsOpen ? ' is-open' : ''}`} style={warningPosition} aria-hidden={!warningsOpen} inert={!warningsOpen} role="region" aria-label={`Warnings for Day ${day.index + 1}`} tabIndex={0}>{warnings.map((warning, index) => <p key={index} tabIndex={0}>{warning.title}: {warning.detail} {warning.fix}</p>)}</div>, document.body)}
       </div>
 
@@ -699,6 +745,7 @@ const BoardColumn = React.memo(function BoardColumn({ day, allDays, editable, tr
         {flightJourney && <BoardFlightJourney journey={flightJourney} flight={flight} />}
         {ordered.map((s, i) => {
           const { kind, label, mode } = stopPresentation(s, transportMode)
+          const actionsId = `${actionId}-actions-${i}`
           // The place often equals the stop name ("Panaji market"): show it
           // only when it adds a fact the title does not already carry.
           const place = s.locationName.trim()
@@ -715,7 +762,12 @@ const BoardColumn = React.memo(function BoardColumn({ day, allDays, editable, tr
               title={meta ? `${s.title} · ${meta}` : s.title}
               style={{ transform: glideOffset(i) != null ? `translateY(${glideOffset(i)}px)` : undefined }}
               {...(editable ? dndHandlers(i) : {})}>
-              <div className={`board-stop stop-card kind-${kind} status-${s.status} ${foreignOver === i && dragging === null ? 'foreign-over' : ''}${openActions === s.id ? ' actions-open' : ''}`}>
+              <div onKeyDown={event => {
+                if (event.key !== 'Escape' || openActions !== s.id) return
+                event.stopPropagation()
+                setOpenActions(null)
+                event.currentTarget.querySelector<HTMLButtonElement>('.board-actions-toggle')?.focus({ preventScroll: true })
+              }} className={`board-stop stop-card kind-${kind} status-${s.status} ${foreignOver === i && dragging === null ? 'foreign-over' : ''}${openActions === s.id ? ' actions-open' : ''}`}>
                 {editable && <GripVertical className="board-stop-grip" size={13} aria-hidden />}
                 <span className="board-stop-icon" aria-label={label}>{mode ? modeIcon(mode, 14) : <KindIcon kind={kind} size={14} />}</span>
                 <div className="stop-main">
@@ -730,24 +782,32 @@ const BoardColumn = React.memo(function BoardColumn({ day, allDays, editable, tr
                   )}
                   {s.visitMinutes > 0 && <span className="board-stop-meta">{minutesToHM(s.visitMinutes)}</span>}
                 </div>
-                {editable && <button type="button" className="board-actions-toggle" aria-label={`Actions for ${s.title}`} aria-expanded={openActions === s.id} onClick={() => setOpenActions(openActions === s.id ? null : s.id)}><MoreHorizontal size={16} aria-hidden /></button>}
+                {!editable && onOpenTimeline && (
+                  <button type="button" className="board-time-link" title="Show in Timeline" aria-label={`Show ${s.title} in Timeline`}
+                    onClick={() => onOpenTimeline(s.id)}><ListOrdered size={18} aria-hidden /></button>
+                )}
+                {editable && <button type="button" className="board-actions-toggle" aria-label={`Actions for ${s.title}`} aria-controls={actionsId} aria-expanded={openActions === s.id} onClick={() => setOpenActions(openActions === s.id ? null : s.id)}><MoreHorizontal size={16} aria-hidden /></button>}
                 {editable && (
-                  <div className="stop-actions board-stop-actions">
-                    <button type="button" className="move-btn" onClick={() => onEdit(s.id)} aria-label={`Edit ${s.title}`}><Pencil size={13} aria-hidden /></button>
+                  <div id={actionsId} className="stop-actions board-stop-actions" role="group" aria-label={`Stop actions for ${s.title}`}>
+                    {onOpenTimeline && (
+                      <button type="button" className="board-time-link" title="Show in Timeline" aria-label={`Show ${s.title} in Timeline`}
+                        onClick={() => onOpenTimeline(s.id)}><ListOrdered size={16} aria-hidden />Show in Timeline</button>
+                    )}
+                    <button type="button" className="move-btn" onClick={() => onEdit(s.id)} aria-label={`Edit ${s.title}`}><Pencil size={13} aria-hidden /><span>Edit</span></button>
                     <div className="move-btns">
                       <button type="button" className="move-btn" disabled={i === 0}
                         onClick={() => onReorder(day.index, i, i - 1)} aria-label={`Move ${s.title} up`}>
-                        <ChevronUp size={13} aria-hidden />
+                        <ChevronUp size={13} aria-hidden /><span>Up</span>
                       </button>
                       <button type="button" className="move-btn" disabled={i === ordered.length - 1}
                         onClick={() => onReorder(day.index, i, i + 1)} aria-label={`Move ${s.title} down`}>
-                        <ChevronDown size={13} aria-hidden />
+                        <ChevronDown size={13} aria-hidden /><span>Down</span>
                       </button>
                     </div>
                     {allDays.length > 1 && (
                       <button type="button" className="move-btn" onClick={() => setMoveStop(s)}
                         title="Move to another day" aria-label={`Move ${s.title} to another day`}>
-                        <MoveHorizontal size={13} aria-hidden />
+                        <MoveHorizontal size={13} aria-hidden /><span>Move day</span>
                       </button>
                     )}
                     {/* Status rides the same lightweight group signal the
@@ -756,17 +816,17 @@ const BoardColumn = React.memo(function BoardColumn({ day, allDays, editable, tr
                     {s.status === 'confirmed'
                       ? <button type="button" className="move-btn" onClick={() => onStatus(s, 'maybe')}
                         title={`Mark ${s.title} maybe`} aria-label={`Mark ${s.title} maybe`}>
-                        <CircleHelp size={13} aria-hidden />
+                        <CircleHelp size={13} aria-hidden /><span>Maybe</span>
                       </button>
                       : <button type="button" className="move-btn" onClick={() => onStatus(s, 'confirmed')}
                         title={`Mark ${s.title} confirmed`} aria-label={`Mark ${s.title} confirmed`}>
-                        <CircleCheck size={13} aria-hidden />
+                        <CircleCheck size={13} aria-hidden /><span>Confirm</span>
                       </button>}
                     <button type="button" className="move-btn move-btn--danger"
                       onClick={() => onDelete(s.id, day.index)}
                       title={`Delete ${s.title}. You'll see the impact first; Undo is offered after Keep`}
                       aria-label={`Delete ${s.title}`}>
-                      <Trash2 size={13} aria-hidden />
+                      <Trash2 size={13} aria-hidden /><span>Delete</span>
                     </button>
                   </div>
                 )}

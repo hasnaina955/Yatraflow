@@ -116,7 +116,7 @@ describe('publication-reachable anchor wiring', () => {
   it('links the creator hub to the for-creators page through appLink, under the agreed label', () => {
     // Shown to every creator, so the label names the page and makes no claim about the reader.
     const hub = readFileSync(new URL('../src/pages/CreatorHubPage.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
-    expect(hub).toMatch(/<a className="text-link" \{\.\.\.appLink\('\/for-creators'\)\}>About YatraFlow for creators<\/a>/)
+    expect(hub).toMatch(/<a className="text-link" \{\.\.\.appLink\('\/for-creators'\)\}>Creator guide<\/a>/)
     expect(hub).not.toContain('New to publishing?')
   })
 })

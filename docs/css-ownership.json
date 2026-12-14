@@ -419,7 +419,10 @@
         "bud-day-name",
         "bud-delta-bad",
         "bud-delta-ok",
+        "bud-capture-end",
         "bud-editor-actions",
+        "bud-expense-options",
+        "bud-expense-preview",
         "bud-empty-line",
         "bud-essential-bar",
         "bud-essential-fill",
@@ -459,6 +462,7 @@
         "bud-lines-foot",
         "bud-method",
         "bud-mini-track",
+        "bud-my-split",
         "bud-note",
         "bud-optional-card",
         "bud-optional-check",
@@ -548,6 +552,13 @@
       "variables": []
     },
     {
+      "id": "workspace-settings",
+      "file": "src/styles/pages/workspace-settings.css",
+      "owned": [],
+      "configClasses": [],
+      "variables": []
+    },
+    {
       "id": "workspace-timeline",
       "file": "src/styles/pages/workspace-timeline.css",
       "owned": [],
@@ -625,6 +636,7 @@
         "gin-decision-options",
         "gin-option",
         "gin-radio",
+        "gin-ballot",
         "gin-option-label",
         "gin-option-detail",
         "gin-option-end",
@@ -881,7 +893,7 @@
     {
       "id": "topnav-collapse",
       "file": "src/styles/components/topnav-collapse.css",
-      "owned": ["topnav-extra"],
+      "owned": ["topnav-extra", "topnav-signup", "topnav-compact"],
       "configClasses": [],
       "variables": []
     }

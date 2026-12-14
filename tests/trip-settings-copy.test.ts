@@ -139,7 +139,7 @@ describe('Trip settings artboard copy and controls', () => {
     const travelHead = source.slice(travelStart, modeBlock)
     expect(travelHead).toContain('<span className="tsx-ico" aria-hidden="true"><Car size={18} /></span>')
     expect(travelHead).not.toContain('modeIcon(f.transportMode)')
-    expect(source).toContain('{modeIcon(m)}')
+    expect(source).toContain('<TripChoiceArt mode={m} />')
   })
 
   it('exposes the driver and pace hooks Ling styles, and keeps the product extras', () => {

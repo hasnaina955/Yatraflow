@@ -750,6 +750,9 @@ describe('gate round 4 — ballot ownership and per-action draft ownership', () 
     admitRow(store, 'decisions', voted)
     fake.hold = true
     const vote = store.voteOnDecision(D1, 'opt-2')
+    const optimistic = store.getSnapshot().decisions.find(x => x.id === D1)!
+    expect(store.confirmedDecisionFor(optimistic, fake.actor).votesByUserId[fake.actor]).toBe('opt-1')
+    expect(optimistic.votesByUserId[fake.actor]).toBe('opt-2')
     const comment = store.addCommentToDecision(fake.trip, D1, 'concurrent comment')
     expect(fake.held).toHaveLength(2)
     fake.held[0].resolve({ data: { status: 'forbidden', tripRevision: 0 }, error: null })
@@ -878,6 +881,8 @@ describe('gate round 5 — chained ballot refusals and in-flight comment drafts'
     fake.hold = true
     const first = store.voteOnDecision(D1, 'opt-1')
     const second = store.voteOnDecision(D1, 'opt-2')
+    const optimistic = store.getSnapshot().decisions.find(x => x.id === D1)!
+    expect(store.confirmedDecisionFor(optimistic, fake.actor).votesByUserId[fake.actor]).toBeUndefined()
     expect(fake.held).toHaveLength(2)
     fake.held[0].resolve({ data: { status: 'forbidden', tripRevision: 0 }, error: null })
     expect((await first).status).toBe('forbidden')

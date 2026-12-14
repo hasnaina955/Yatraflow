@@ -13,8 +13,29 @@ const declarations = (block: string) => Object.fromEntries(
     .map(match => [match[1], match[2].replace(/\s+/g, '')]),
 )
 
+// The original artboard stays intact. These are the deliberate dark theme
+// changes. All other roles must still match the supplied source.
+const graphite = {
+  'pw-paper': '#13181C',
+  'pw-sunken': '#191F23',
+  'pw-soft': '#232D32',
+  'pw-card': '#1E262B',
+  'pw-raised': '#2B353B',
+  'pw-line': '#39464C',
+  'pw-line-soft': '#303B40',
+  'pw-ink': '#F4F2EC',
+  'pw-ink-2': '#B5C1C4',
+  'pw-ink-3': '#9BAEB4',
+  'pw-ink-4': '#82959B',
+  'pw-on-sea': '#0D2422',
+  'pw-sea-700': '#66CDBC',
+  'pw-lagoon-600': '#66CDBC',
+  'pw-lagoon-400': '#81D8C8',
+  'pw-marigold-500': '#F2B66B',
+}
+
 describe('Papercut motion foundation', () => {
-  it('keeps every supplied root and dark token value in the runtime foundation', () => {
+  it('matches the supplied tokens with the graphite dark palette', () => {
     const sourceRoot = sourceCss.match(/^:root\s*\{([\s\S]*?)\n\}/m)?.[1] ?? ''
     const sourceDark = sourceCss.match(/^\[data-theme='dark'\]\s*\{([\s\S]*?)\n\}/m)?.[1] ?? ''
     const runtime = css.slice(css.indexOf('/* Papercut foundations */'), css.indexOf('/* ===== Papercut motion foundation ===== */'))
@@ -29,7 +50,7 @@ describe('Papercut motion foundation', () => {
       expect(runtimePairs.has(`${name}=${value}`), `--${name}`).toBe(true)
     }
     const darkDeclarations = declarations(runtimeDark)
-    for (const [name, value] of Object.entries(declarations(sourceDark))) {
+    for (const [name, value] of Object.entries({ ...declarations(sourceDark), ...graphite })) {
       expect(darkDeclarations[name], `--${name}`).toBe(value)
     }
   })
@@ -41,12 +62,7 @@ describe('Papercut motion foundation', () => {
       '--pw-ink: #22201E', '--pw-ink-2: #57524C', '--pw-ink-3: #6B645C',
       '--pw-ink-4: #8C857B',
     ]
-    const dark = [
-      '--pw-paper: #0C1420', '--pw-sunken: #101B2B', '--pw-soft: #182740',
-      '--pw-card: #16233A', '--pw-raised: #1A2A44', '--pw-line: #27395A',
-      '--pw-line-soft: #1E3050', '--pw-ink: #E8EFF5', '--pw-ink-2: #ADBCCF',
-      '--pw-ink-3: #8FA0B5', '--pw-ink-4: #5F757F',
-    ]
+    const dark = Object.entries(graphite).map(([name, value]) => `--${name}: ${value}`)
     for (const value of [...light, ...dark]) expect(css).toContain(value)
     expect(css).toContain('--shadow-navy-rgb: 34, 32, 30')
     expect(css).toContain("--font-serif: 'Playfair Display'")

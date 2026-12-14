@@ -10,11 +10,14 @@
   .ts-layout { grid-template-columns: 1fr; }
   .span7, .span5 { grid-column: 1 / -1; }
   .trip-starter { padding-bottom: 118px; }
+  /* The root already reserves the header, bottom inset and 12px dock gap.
+     Reserve just the action bar here so the receipt fits on short phones. */
+  .trip-starter:not(.gcf) :is(button, input, .bill-printer) { scroll-margin-bottom: 130px; }
+  .trip-dock .dock-secondary { width: 44px; height: 44px; }
+  .trip-dock .dock-meta { flex: 1; }
   /* One primary CTA, not two: the fixed dock owns it here, so the ticket's own
      button steps aside rather than duplicating it in the flow. */
   .tk-cta { display: none; }
-  /* When the dock's "Print bill" scrolls the bill in, land clear of the nav. */
-  .bill-printer { scroll-margin-top: calc(var(--nav-h, 64px) + 16px); }
   .trip-dock {
     display: flex; position: fixed; left: 12px; right: 12px; bottom: calc(12px + var(--bottom-ui-offset));
     z-index: var(--z-dock); align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--radius);
@@ -44,6 +47,18 @@
   .crew-btn { min-width: 40px; height: 40px; }
   .mode-grid { grid-template-columns: 1fr 1fr; }
   .trip-dock { left: 10px; right: 10px; }
+}
+
+@media (max-width: 540px) {
+  .trip-starter:not(.gcf) { padding-bottom: calc(146px + var(--bottom-ui-offset)); }
+  .trip-dock:not([hidden]) {
+    display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px;
+    gap: 8px 10px; padding: 8px; color: var(--text); background: var(--card);
+  }
+  .trip-dock .dock-meta > span { display: block; color: var(--text-2); line-height: 1.35; }
+  .trip-dock .dock-meta .dock-ready { display: none; }
+  .trip-dock .dock-secondary { grid-column: 3; grid-row: 1; }
+  .trip-dock .dock-cta { grid-column: 1 / -1; margin: 0; justify-content: center; }
 }
 
 /* ============ Native app home (shell only — pages/NativeHome.tsx) ============

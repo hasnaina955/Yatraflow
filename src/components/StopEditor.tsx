@@ -3,7 +3,7 @@ import React, { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore
 import { InlineIcon } from './icons'
 import type { ItineraryStop, StopCategory, StopStatus, Trip } from '../data/types'
 import { STOP_CATEGORIES, STOP_STATUSES } from '../data/types'
-import { Car } from 'lucide-react'
+import { Car, Check, Clock, Heart, Star, Timer } from 'lucide-react'
 import { Modal, Field } from './ui'
 import { Select } from './Select'
 import { LocationInput } from './LocationInput'
@@ -276,14 +276,28 @@ export function StopEditor({ open, onClose, initial, resetKey, onSave, dayLabel,
               placeholder="Search, e.g. Idukki district, Kerala"
             />
           </Field>
-              <Field label="Visit duration (min)" error={errs.visitMinutes}>
-                <input type="number" min={0} step={5} className="input" ref={el => { fieldRefs.current.visitMinutes = el }} aria-invalid={!!errs.visitMinutes} value={v.visitMinutes} onChange={e => set('visitMinutes', Number(e.target.value))} />
-              </Field>
+          <div className="stop-editor-duration">
+            <Field label="Visit duration (min)" error={errs.visitMinutes}>
+              <input type="number" min={0} step={5} className="input" ref={el => { fieldRefs.current.visitMinutes = el }} aria-invalid={!!errs.visitMinutes} value={v.visitMinutes} onChange={e => set('visitMinutes', Number(e.target.value))} />
+            </Field>
+            <div role="group" aria-label="Visit duration presets">
+              {[30, 60, 90].map(minutes => (
+                <button key={minutes} type="button" aria-pressed={v.visitMinutes === minutes}
+                  onClick={() => set('visitMinutes', minutes)}>{minutes} min</button>
+              ))}
+            </div>
+          </div>
           <Field label="Priority">
             <div className="stop-editor-priority" role="group" aria-label="Priority">
-              {STOP_PRIORITY_CHOICES.map(choice => <button key={choice.value} type="button" className="clickable-chip"
-                aria-label={choice.accessibleLabel} aria-pressed={v.priority === choice.value}
-                onClick={() => set('priority', choice.value)}>{choice.label}</button>)}
+              {STOP_PRIORITY_CHOICES.map(choice => {
+                const Icon = { 'must-do': Star, 'nice-to-have': Heart, optional: Timer }[choice.value]
+                return <button key={choice.value} type="button"
+                  aria-label={choice.accessibleLabel} aria-pressed={v.priority === choice.value}
+                  onClick={() => set('priority', choice.value)}>
+                  <Icon size={17} aria-hidden />{choice.label}
+                  {v.priority === choice.value && <Check size={14} aria-hidden />}
+                </button>
+              })}
             </div>
           </Field>
         </div>
@@ -408,7 +422,7 @@ export function PlanFactsRow({ facts, timeFormat }: { facts: StopPlanFacts; time
     facts.distanceKm != null ? `${facts.distanceKm.toFixed(1)} km` : '',
     facts.driveMin != null ? `drive ${Math.round(facts.driveMin)} min` : '',
   ].filter(Boolean)
-  return parts.length ? <p className="stop-editor-plan">In the plan: {parts.join(' · ')}</p> : null
+  return parts.length ? <p className="stop-editor-plan"><Clock size={18} aria-hidden /><span><strong>Current plan</strong>{parts.join(' · ')}</span></p> : null
 }
 
 function editorIsPhone() { return window.matchMedia('(max-width: 639px)').matches }

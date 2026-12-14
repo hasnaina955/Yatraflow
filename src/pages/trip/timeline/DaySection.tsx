@@ -6,14 +6,16 @@
 // Mechanical extraction from src/pages/TripWorkspace.tsx (M3.4) — no behavior changes.
 // Includes DaySection, DayWeatherChip, TravelPanel, HaltPlanRow,
 // MoveStopModal and ClampedText — the whole timeline hot path.
+import { moveActive, type ListboxMove } from '../../../lib/listbox'
+import { createPortal } from 'react-dom'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Heart } from 'lucide-react'
+import { Heart, ImagePlus } from 'lucide-react'
 import { savedDayId, savedStopId, loadFlag, saveFlag } from '../../../lib/uiPrefs'
 import { confirmedVisitMinutes } from '../../../lib/hoursContext'
 import {
-  ArrowRight, Armchair, BedDouble, Car, ChevronDown, ChevronUp, CircleCheck, CircleHelp, Clock, CloudRain, CloudSun,
+  ArrowLeft, ArrowRight, Armchair, GripVertical, BedDouble, Car, ChevronDown, ChevronUp, CircleCheck, CircleHelp, Clock, CloudRain, CloudSun,
   Copy, Droplets, ExternalLink, Flag, Fuel, Landmark, Lock, MapPin, Mountain,
-  MoveHorizontal, MoreHorizontal, Moon, PenLine, Pencil, Pin, PlaneTakeoff, Plus, Route as RouteIcon, Trash2, TriangleAlert, Utensils,
+  MoveHorizontal, MoreHorizontal, Moon, PenLine, Pencil, Pin, PlaneTakeoff, Plus, Route as RouteIcon, Sparkles, Trash2, TriangleAlert, Utensils,
 } from 'lucide-react'
 import type { ChangeEvent } from 'react'
 import type { Trip, ItineraryStop, ItineraryDay } from '../../../data/types'
@@ -23,18 +25,18 @@ import {
 } from '../../../lib/engine'
 import type { ScheduledLeg } from '../../../lib/engine'
 import { durationLabel } from '../../../lib/routeIq'
-import { distanceStatLabel, roadStateOf, type RoadState } from '../../../lib/roadStatLabel'
+import { compactDistanceLabel, distanceStatLabel, roadStateOf, type RoadState } from '../../../lib/roadStatLabel'
 import type { RoadStatus } from '../../../lib/tripRoad'
 import { hasUserPlannedStop, sameDaySectionProps, type DayCardFacts, type DayTotals } from '../../../lib/dayCards'
 import type { LegEstimate, ScheduleWarning, OptimizeDayResult } from '../../../lib/engine'
 import { stayDaySummary } from '../../../lib/daySummary'
 import { insertionSlotBetween } from '../../../lib/stopOrder'
-import { insertionWhere } from '../../../lib/labels'
+import { insertionWhere, modeLabel } from '../../../lib/labels'
 import { dayKindLabel, dayTypeOf, hasAirLeg as journeyHasAirLeg, isStayJourney, type DayType } from '../../../lib/dayKind'
 import { fixedRowsFor, fixedStopIdsOf, waitingMinutesFor, worstFixedTone } from '../../../lib/fixedTimes'
 import { openExternal } from '../../../lib/native'
 import { useTimeFormat, formatHM, formatHMRange } from '../../../lib/timefmt'
-import { motionTiming, prefersReducedMotion } from '../../../lib/motion'
+import { motionTiming, prefersReducedMotion, scrollBehavior } from '../../../lib/motion'
 import { stopPresentation, type StopKind } from '../../../lib/stopKind'
 import { statusLabel } from '../../../lib/labels'
 import { Chip, Modal, toast, useMedia, useReorder } from '../../../components/ui'
@@ -44,54 +46,13 @@ import { Select } from '../../../components/Select'
 import { COVER_TYPES, coverFileError, uploadCover } from '../../../lib/coverUpload'
 import { CoverMedia } from '../../../components/CoverMedia'
 import { coverAttemptsFor } from '../../../lib/coverAttempts'
-import { coverPlanFor, type CoverPlan } from '../../../lib/regionArt'
-import { regionFor } from '../../../lib/tripsPage'
-import { sizedCoverUrl } from '../../../lib/tripThumb'
+import { useDayCover } from '../../../hooks/useDayCover'
 import { currentUser } from '../../../store/store'
 import { Mascot } from '../../../components/mascot/Mascot'
 import { warningHead } from '../../../lib/mascot'
 import { dayHeaderLabel } from './dayLabel'
 import { earlyArrivalPlacement } from './earlyArrivalPlacement'
 
-/**
- * The day's cover plan: the traveller's own upload when there is one, else the
- * generated scene for where the day goes.
- *
- * The day gets its own `regionArt` plan rather than a live Wikipedia lookup.
- * A lookup was the obvious idea and it failed in practice: 9 of 10 real stop
- * names ("Panaji market", "Colva beach", "Candolim beach") resolve to nothing,
- * and the one that did resolve — "South Goa" — returned a district locator MAP,
- * which the card drew as a 132px band of cartography. The generated scenes are
- * local, always available, and the same artwork the trip's own cover uses, so a
- * day card and its trip header never disagree about what a place looks like.
- */
-function useDayCover(day: ItineraryDay, trip: Pick<Trip, 'id' | 'coverEmoji' | 'destinations' | 'startLocation'> | undefined): CoverPlan {
-  return useMemo(() => {
-    const places = day.stops.filter(s => !s.auto).map(s => s.title.trim()).filter(Boolean)
-    const regionEvidence: string[] = [...(trip?.destinations ?? [])]
-    if (trip?.startLocation) regionEvidence.push(trip.startLocation)
-    return coverPlanFor({
-      // Sized on the way in, like every other cover surface, so a day cover
-      // stored before sizing existed is still requested at the full width.
-      userCover: day.coverImageUrl ? sizedCoverUrl(day.coverImageUrl) : '',
-      fallbackEmoji: trip?.coverEmoji,
-      // The region matcher reads the trip's destinations AND its start place. The
-      // table is deliberately narrow — "Palolem" alone is not "Goa" — but a start
-      // place names the state ("Panaji, Goa"), which resolves a trip whose
-      // destinations are only towns. Trip-level evidence also keeps a day card
-      // and its trip header on the same region's artwork.
-      region: regionFor({ destinations: regionEvidence }),
-      // The day's index picks the scene, so consecutive days step through the
-      // region's family instead of repeating one image. A hash of the day's text
-      // looked nicer but collided: "Panaji market" and "Colva beach" hashed to
-      // the same Goa scene, and two neighbouring days drew the same picture.
-      seed: trip?.id ?? 'day',
-      sceneIndex: day.index,
-      placeCount: Math.max(1, places.length),
-      destinations: places.length ? places : day.title ? [day.title] : [],
-    })
-  }, [day.coverImageUrl, day.index, day.title, day.stops, trip])
-}
 /**
  * The stop's kind, drawn as the artboard's duotone tile icon. Each kind gets a
  * distinct glyph so the tile reads by shape as well as by tint — colour alone
@@ -198,9 +159,12 @@ function DayCover({ day, trip, editable, onSetCover, folded = false, nodeRef }: 
             <button
               type="button" className="day-cover-btn" disabled={busy}
               onClick={() => fileRef.current?.click()}
-              title="Replace this day’s cover"
+              aria-label={busy ? 'Uploading…' : 'Change day cover'} title="Replace this day’s cover"
             >
-              {busy ? 'Uploading…' : 'Change day cover'}
+              {busy ? 'Uploading…' : <>
+                <ImagePlus size={17} aria-hidden />
+                <span>Change day cover</span>
+              </>}
             </button>
             <button
               type="button" className="day-cover-clear" onClick={() => onSetCover(day.index, undefined)}
@@ -236,9 +200,9 @@ function LegSummary({ leg, inrPerKm, mode, compact }: { leg: ScheduledLeg; inrPe
     return (
       <>
         <span className="travel-leg-line">
-          <MetaIcon icon={Car} tone="money" /> ~{leg.distanceKm.toFixed(0)} km · {durationLabel(leg.durationMinutes)} · ≈ ₹{cost}
+          <MetaIcon icon={MODE_ICONS[estimateMode] ?? Car} tone="money" /> ~{leg.distanceKm.toFixed(0)} km · {durationLabel(leg.durationMinutes)} · ≈ ₹{cost}
         </span>
-        <span className="travel-leg-origin">From {from} ({estimateMode})</span>
+        <span className="travel-leg-origin">From {from} · {modeLabel(estimateMode)}</span>
       </>
     )
   }
@@ -255,12 +219,12 @@ function linkStopOptions(stops: ItineraryStop[]): { value: string; label: string
   return [{ value: '', label: 'No linked stop' }, ...stops.filter(s => s.status !== 'rejected').map(s => ({ value: String(s.id), label: s.title }))]
 }
 
-import { glideOffsetPx, insertionIndexFor, rowLayoutBoxes, cancelRowSettle, cancelListSettles, settleRow } from '../../../lib/touchDnd'
+import { dropIndexForSlot, glideOffsetPx, insertionIndexFor, rowLayoutBoxes, cancelRowSettle, cancelListSettles, settleRow } from '../../../lib/touchDnd'
 import { useSuggestionCache } from '../../../hooks/useSuggestionCache'
 import { searchNearbyPois } from '../../../lib/geocode'
 import type { PlaceHit } from '../../../lib/geocode'
 import { nearbyHitKey } from '../../../lib/providers/hits'
-import { InlineIcon, MetaIcon } from '../../../components/icons'
+import { InlineIcon, MetaIcon, MODE_ICONS } from '../../../components/icons'
 import { fetchDailyWeather, forecastAvailable, isoAddDays, weatherAnchor, wmoInfo } from '../../../lib/weather'
 import type { DayWeather } from '../../../lib/weather'
 import { useWeatherRefreshTick } from '../../../hooks/useWeatherRefresh'
@@ -318,12 +282,12 @@ function ClampedText({ children, className }: { children: React.ReactNode; class
     const el = measurerRef.current
     if (!el) return
     const check = () => setOverflows(el.scrollHeight > el.clientHeight + 1)
-    check()
     if (typeof ResizeObserver !== 'undefined') {
       const ro = new ResizeObserver(check)
       ro.observe(el)
       return () => ro.disconnect()
     }
+    check()
   }, [children])
 
   return (
@@ -379,6 +343,10 @@ function OwnFoldClip({ open, children, fallbackFocus, onExpanded }: {
   return <FoldClip open={open} fold={fold} fallbackFocus={fallbackFocus} onExpanded={onExpanded}>{children}</FoldClip>
 }
 
+function focusDisclosure(control?: React.RefObject<HTMLButtonElement | null>) {
+  control?.current?.focus({ preventScroll: true })
+}
+
 function FoldClip({ open, fold, children, fallbackFocus, onExpanded }: {
   open: boolean
   fold: FoldState
@@ -388,6 +356,14 @@ function FoldClip({ open, fold, children, fallbackFocus, onExpanded }: {
 }) {
   const { mounted, expanded } = fold
   const clipRef = useRef<HTMLDivElement>(null)
+  // A full day can disappear in the same commit. Move focus before React
+  // detaches the node, while its active descendant is still identifiable.
+  const attachClip = useCallback((node: HTMLDivElement | null) => {
+    if (!node && clipRef.current?.contains(document.activeElement)) {
+      focusDisclosure(fallbackFocus)
+    }
+    clipRef.current = node
+  }, [fallbackFocus])
   // The newest callback runs when the open class lands, never a stale one.
   const expandedCallback = useRef(onExpanded)
   useEffect(() => { expandedCallback.current = onExpanded })
@@ -405,7 +381,7 @@ function FoldClip({ open, fold, children, fallbackFocus, onExpanded }: {
   }, [open, fallbackFocus])
   if (!mounted) return null
   return (
-    <div ref={clipRef} className={`day-body-clip${expanded ? ' open' : ''}`} aria-hidden={!expanded}>
+    <div ref={attachClip} className={`day-body-clip${expanded ? ' open' : ''}`} aria-hidden={!expanded}>
       <div className="day-body-clip-inner">{children}</div>
     </div>
   )
@@ -458,6 +434,43 @@ function useFold(open: boolean): FoldState {
 
 const PHONE_SHEET_QUERY = '(max-width: 720px)'
 
+function closeStopMenu(menu: HTMLDetailsElement) {
+  menu.open = false
+  // Return focus before a dialog records its opener.
+  menu.querySelector('summary')?.focus({ preventScroll: true })
+}
+
+function onStopMenuKey(event: React.KeyboardEvent<HTMLDetailsElement>) {
+  const menu = event.currentTarget
+  if (menu.open && (event.key === 'Escape' || event.key === 'Tab')) {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+    }
+    closeStopMenu(menu)
+    return
+  }
+  const keys: Record<string, ListboxMove> = { ArrowDown: 'down', ArrowUp: 'up', Home: 'home', End: 'end' }
+  const move = keys[event.key]
+  if (!move || (!menu.open && (move === 'home' || move === 'end'))) return
+  event.preventDefault()
+  const items = Array.from(menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
+  const index = items.indexOf(document.activeElement as HTMLButtonElement)
+  menu.open = true
+  const next = index < 0 ? (move === 'up' ? items.length - 1 : 0) : moveActive(items.length, index, move)
+  items[next]?.focus({ preventScroll: true })
+}
+
+function onStopMenuToggle(event: React.SyntheticEvent<HTMLDetailsElement>) {
+  const menu = event.currentTarget
+  const list = menu.querySelector<HTMLElement>('.stop-more-menu')
+  if (!menu.open || !list) return
+  const rect = menu.getBoundingClientRect()
+  const below = window.innerHeight - rect.bottom
+  menu.toggleAttribute('data-above', below < list.offsetHeight + 12 && rect.top > below)
+  if (!list.contains(document.activeElement)) list.querySelector('button')?.focus({ preventScroll: true })
+}
+
 // React.memo on the timeline hot path: TimelineTab re-renders on every store
 // commit (the shell's useDb feeds the tab counts), but with stable props each
 // DaySection bails out unless ITS day data actually changed (M3.1 made trip
@@ -470,7 +483,7 @@ const PHONE_SHEET_QUERY = '(max-width: 720px)'
 // (whose travel panel searches against the whole itinerary). A closed card
 // therefore cannot read the trip at all: `trip` is optional, so a `trip.x` on
 // the collapsed path is a compile error rather than a stale render.
-export const DaySection = React.memo(function DaySection({ day, trip, dayCover, facts, savedIds, onToggleSaved, editable, open, reviewMode, inView, onToggleOpen, onInsertHere, onAdd, onEdit, onDelete, onMoveWithinDay, onReorderDay, onMoveBetweenDays, onMoveStopIn, onRenameDay, onSetCover, onCopyDay, onAddQuickStop, onSetDayStart, onSuggestDayStart, onAddPlannedHalts, onLinkCommitment, warnings, onStatus, onStatusPreview, onShowOnMap, dayNumbers, legCorrections, roadStatus, suggestionCache, dayTotals, journeyDay, journeyStatus, onAddProjectedRow, projectedAddBusy, previewOpen, projectedAddError, onRetryProjectedRow, projectedRetryAvailable, projectedTerminal, projectedUnresolved, projectedRetryBlockedReason, projectedAvailability }: {
+export const DaySection = React.memo(function DaySection({ day, trip, dayCover, navigation, onFocusStop, facts, savedIds, onToggleSaved, editable, open, reviewMode, inView, onToggleOpen, onInsertHere, onAdd, onEdit, onDelete, onMoveWithinDay, onReorderDay, onMoveBetweenDays, onMoveStopIn, onRenameDay, onSetCover, onCopyDay, onPlanDay, onAddQuickStop, onSetDayStart, onSuggestDayStart, onAddPlannedHalts, onLinkCommitment, warnings, onStatus, onStatusPreview, onShowOnMap, boardReturnStopId, onBackToBoard, dayNumbers, legCorrections, roadStatus, suggestionCache, dayTotals, journeyDay, journeyStatus, onAddProjectedRow, projectedAddBusy, previewOpen, projectedAddError, onRetryProjectedRow, projectedRetryAvailable, projectedTerminal, projectedUnresolved, projectedRetryBlockedReason, projectedAvailability }: {
   day: Trip['days'][number]
   /** MR8: this trip's saved ids, and the one toggle every heart on the page uses. */
   savedIds: string[]
@@ -494,7 +507,9 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
    *  so scrolling a ten-day plan does not fire ten fetches at once. Always true
    *  outside review, which is exactly the previous behaviour. */
   inView: boolean
-  onToggleOpen: (dayIndex: number) => void
+  navigation?: React.ReactNode
+  onFocusStop?: (id: string, alreadyOpen: boolean) => void
+  onToggleOpen: (dayIndex: number, opening: boolean) => void
   /** #422: insert a stop between two existing ones — the leg's own control hands
    *  over the slot it was opened on (resolved from the neighbouring row ids) */
   onInsertHere: (dayIndex: number, slot: number) => void
@@ -519,6 +534,7 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
   /** set or clear this day's own cover photo (undefined clears it) */
   onSetCover: (dayIndex: number, url: string | undefined) => void
   onCopyDay: (dayIndex: number) => void
+  onPlanDay?: (day: ItineraryDay) => void
   onAddQuickStop: (dayIndex: number, stop: Omit<ItineraryStop, 'id' | 'orderInDay'>) => void
   /** set the day's ride/drive start time (long-ride planner) */
   onSetDayStart: (dayIndex: number, time: string) => void
@@ -533,6 +549,8 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
   onStatusPreview?: (stop: ItineraryStop, status: ItineraryStop['status']) => void
   /** Phone sheet: focus this stop on the map through the workspace map target. */
   onShowOnMap?: (stopId: string) => void
+  boardReturnStopId?: string
+  onBackToBoard?: () => void
   /** All day numbers on this trip, for real "Move to another day" hints. */
   dayNumbers?: number[]
   /** S3: the shared day model. Optional until S4 declares the panel props. */
@@ -611,6 +629,14 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
     }
     return byStop
   }, [fixedRows])
+  const briefId = React.useId()
+  const briefButton = useRef<HTMLButtonElement>(null)
+  const fixedId = (id: string) => `${briefId}-fixed-${id}`
+  function showBriefTarget(target: HTMLElement | null) {
+    if (!target) return
+    target.focus({ preventScroll: true })
+    target.scrollIntoView({ behavior: scrollBehavior(), block: 'start' })
+  }
   const fixedClashes = fixedRows.filter(r => r.tone === 'clash').length
   const fixedInvalid = fixedRows.filter(r => r.tone === 'invalid').length
   const fixedTight = fixedRows.some(r => r.tone === 'tight')
@@ -678,7 +704,7 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
       // every arrow press to a no-op and the buttons silently did nothing.
       const toIdx = source === 'command'
         ? commandToIdx
-        : (() => { const idx = insertRef.current ?? fromIdx; return idx > fromIdx ? idx - 1 : idx })()
+        : dropIndexForSlot(fromIdx, insertRef.current)
       // consume the carry rect on EVERY self-drop: a no-op slot (released at
       // rest) must not leak the engine's rect into a later FLIP pass
       const rect = takeCarryRect()
@@ -720,6 +746,8 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
     },
   )
   useEffect(() => { if (dragging === null) setInsertIdx(null) }, [dragging])
+
+  const previewIndex = dragging === null ? null : dropIndexForSlot(dragging, insertIdx)
 
   /** Live glide offset for row i while a drag is open: rows between the
    *  carried slot and the insertion index slide toward the carried row's
@@ -776,11 +804,9 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
   // uiPrefs.loadOpenDay). This component is controlled: `open` in, `onToggleOpen`
   // out — the old local collapsed useState + per-day localStorage map is retired.
   const collapsed = !open
-  // The cover and the body are one gesture: both read this fold, so the photo
-  // keeps its place in the layout until the body has finished closing instead
-  // of vanishing on the first frame (measured: cover height was -1 by 69ms
-  // while the card still had 900px left to travel).
-  const fold = useFold(open)
+  // Commit the full day's geometry once. The cover and itinerary share
+  // this switch. Only small disclosures need the measured fold transition.
+  const fold = { mounted: open, expanded: open }
   const timeFormat = useTimeFormat()
   const phoneSheet = useMedia(PHONE_SHEET_QUERY,
     typeof window !== 'undefined' && (window.matchMedia?.(PHONE_SHEET_QUERY).matches ?? false))
@@ -828,7 +854,7 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
   // Both clips hand focus back here when they unmount under the keyboard user's
   // feet (see SmoothCollapse's fallbackFocus).
   const collapseRef = useRef<HTMLButtonElement>(null)
-  const onCollapseClick = useCallback(() => onToggleOpen(day.index), [onToggleOpen, day.index])
+  const onCollapseClick = useCallback(() => onToggleOpen(day.index, collapsed), [onToggleOpen, day.index, collapsed])
   const [editingTitle, setEditingTitle] = useState(false)
   const [titleDraft, setTitleDraft] = useState(day.title ?? '')
   const [nearby, setNearby] = useState<PlaceHit[]>([])
@@ -881,20 +907,23 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
   // Header stats as segments, in the artboard's order: what the day holds, how
   // far, how long driving, then the window — the same reading order as the
   // mockup's "2 stops · ~140 km · 3h 50m driving · 07:00 → 20:30".
+  const [showRoad, setShowRoad] = useState(false)
+  const distance = compactDistanceLabel(journey, roadState)
+  const roadDetail = distanceStatLabel(journey, roadState)
   const statSegments: React.ReactNode[] = isStayDay
     ? [
         `Based in ${journey.startTitle}`,
         ...(visitCount > 0 ? [`${visitCount} visit${visitCount !== 1 ? 's' : ''}`] : []),
-        `${formatHM(journey.startTime, timeFormat)} → ${formatHM(sim.endsAt, timeFormat)}`,
       ]
     : [
         ...(visitCount > 0 ? [`${visitCount} stop${visitCount !== 1 ? 's' : ''}`] : []),
-        // #671: the distance stat still names whose number it is.
-        distanceStatLabel(journey, roadState),
-        `${hasAirLeg ? 'travel' : 'drive'} ${minutesToHM(journey.driveMinutes)}`,
-        // The mockup writes the window as a bare clock pair; "start"/"ends ~"
-        // were words the two times already carry.
-        `${formatHM(journey.startTime, timeFormat)} → ${formatHM(sim.endsAt, timeFormat)}`,
+        collapsed ? <span title={roadDetail}>{distance}</span> : (
+          <button type="button" className="tl-distance" aria-expanded={showRoad}
+            aria-label={`${distance}. Distance details`} onClick={() => setShowRoad(value => !value)}>
+            {distance}
+          </button>
+        ),
+        `${minutesToHM(journey.driveMinutes)} ${hasAirLeg ? 'travel' : 'drive'}`,
       ]
 
   // PW-07: the day's own date, derived from the trip start. Manual weekday and
@@ -948,7 +977,7 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
     : 0
 
   return (
-    <div className={`day-section tl-day-section${collapsed ? ' day-closed' : ''}${collapsed && isStayDay ? ' day-stay-collapsed' : ''}${dragging !== null ? ' drag-live' : ''}${reviewMode ? ' day-review' : ''}`} id={`day-card-${day.index}`}>
+    <div className={`day-section tl-day-section${collapsed ? ' day-closed' : ''}${collapsed && isStayDay ? ' day-stay-collapsed' : ''}${dragging !== null ? ' drag-live' : ''}${reviewMode ? ' day-review' : ''}`} id={`day-card-${day.index}`} tabIndex={-1} role="group" aria-label={headerLabel.number ? `${headerLabel.number}, ${headerLabel.title}` : headerLabel.title}>
       {/* The artboard splits the cover in two. An OPEN day draws the 132px
           gradient band, and the header pulls up into it so the date badge
           overlaps the photo. A COLLAPSED day draws only an 84x60 thumbnail at
@@ -1065,6 +1094,15 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
                 {seg}
               </React.Fragment>
             ))}
+            <span className="day-stat-window">
+              <span className="stat-sep" aria-hidden="true">·</span>
+              {formatHM(journey.startTime, timeFormat)} → {formatHM(sim.endsAt, timeFormat)}
+            </span>
+            {!isStayDay && (
+              <div className="tl-road-detail" aria-hidden={collapsed || !showRoad}>
+                <div><span>{roadDetail}</span></div>
+              </div>
+            )}
           </div>
           {/* The day-progress bar is gone. It drew one unlabeled fill against
               the day's window, and the five-segment time budget inside the
@@ -1121,8 +1159,19 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
           as a defect. Inside the clip they are simply part of the surface that
           is expanding. */}
       <SmoothCollapse open={!collapsed} fallbackFocus={collapseRef} fold={fold}>
+      {navigation}
       {editable && (
         <div className="tl-day-tools">
+          {onPlanDay && (
+            <button type="button" className="smart-day-open" aria-haspopup="dialog"
+              aria-label={`Plan my day · Day ${day.index + 1}`} disabled={previewOpen || projectedAddBusy || projectedUnresolved}
+              onClick={event => {
+                event.currentTarget.focus({ preventScroll: true })
+                onPlanDay(day)
+              }}>
+              <Sparkles size={16} aria-hidden />Plan my day
+            </button>
+          )}
           {optResult.changed && !isStayDay && (
             <button
               className="btn btn-outline btn-sm"
@@ -1147,15 +1196,18 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
             </span>
           )}
           <button
-            className="btn btn-outline btn-sm is-day-dup"
+            className="btn btn-outline btn-sm is-day-dup tl-day-copy"
+            aria-label={facts.hasNextDay ? `Copy to Day ${day.index + 2}` : 'Copy'}
             disabled={ordered.length === 0 || !facts.hasNextDay}
             onClick={() => onCopyDay(day.index)}
             title={!facts.hasNextDay ? 'No next day to copy to' : ordered.length ? `Copy these stops to Day ${day.index + 2}` : 'Nothing to copy yet'}
-          ><InlineIcon icon={Copy} size={13} gap={4} />{facts.hasNextDay ? `Copy to Day ${day.index + 2}` : 'Copy'}</button>
+          ><Copy size={16} aria-hidden /><span>{facts.hasNextDay ? `Copy to Day ${day.index + 2}` : 'Copy'}</span></button>
           {/* The cover control lives on the cover strip itself ("Change day
               cover"), so the header carries no Cover button: a day without a
               photo simply has none, exactly as the artboard shows. */}
-          <button className="btn btn-outline btn-sm is-day-dup" onClick={() => onAdd(day.index)}>+ Add here</button>
+          <button className="btn btn-outline btn-sm is-day-dup tl-day-add" onClick={() => onAdd(day.index)} aria-label="Add here">
+            <Plus size={15} aria-hidden /><span>Add here</span>
+          </button>
         </div>
       )}
       {!isStayDay && (
@@ -1179,10 +1231,21 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
       )}
       {(!reviewMode || inView) && <DayWeatherChip day={day} startDate={facts.startDate} />}
 
+      {/* When the brief follows the last stop, keep its essentials near the route. */}
+      <button type="button" ref={briefButton} className="tl-brief-jump" aria-controls={briefId}
+        onClick={() => showBriefTarget(document.getElementById(briefId))}>
+        <span>Day brief <ChevronDown size={16} aria-hidden /></span>
+        {dayTotal && <span>Est. for group <b>{formatInr(dayTotal.totalInr)}</b></span>}
+        {fixedRows.length > 0 && (
+          <span><Lock size={14} aria-hidden />{fixedRows.length === 1
+            ? `${fixedRows[0].fc.title} · ${formatHM(fixedRows[0].fc.time, timeFormat)}`
+            : `${fixedRows.length} fixed times`}</span>
+        )}
+      </button>
       <div className="day-layout">
       <div className="day-main">
       {bodyTrip && <TravelPanel trip={bodyTrip} day={day} editable={editable} journey={journey} suggestionCache={suggestionCache} legCorrections={legCorrections}
-        journeyDay={journeyDay} journeyStatus={journeyStatus}
+        journeyDay={journeyDay} journeyStatus={journeyStatus} smartPlanning={editable && !!onPlanDay}
         onAddProjectedRow={onAddProjectedRow} projectedAddBusy={projectedAddBusy} previewOpen={previewOpen}
         projectedAddError={projectedAddError} onRetryProjectedRow={onRetryProjectedRow} projectedRetryAvailable={projectedRetryAvailable} projectedTerminal={projectedTerminal} projectedUnresolved={projectedUnresolved} projectedRetryBlockedReason={projectedRetryBlockedReason} projectedAvailability={projectedAvailability}
         onSetDayStart={onSetDayStart} onAddPlannedHalts={onAddPlannedHalts} />}
@@ -1241,6 +1304,11 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
           // #555: this row's own schedule facts, keyed by stop id — never by
           // the rendered index (rejected rows shift positional reads).
           const row = simRows.get(s.id)
+          const backToBoard = onBackToBoard && boardReturnStopId === s.id && (
+            <button type="button" className="btn btn-sm btn-outline tl-board-return" onClick={onBackToBoard}>
+              <ArrowLeft size={15} aria-hidden />Back to Board
+            </button>
+          )
           const isAnchor = s.auto === true
           if (isAnchor) {
             const cleanName = (s.locationName || s.title).replace(/ \((start|end)\)$/, '')
@@ -1258,6 +1326,7 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
                   </div>
                   <div className="tl-node-body">
                     <span>Based in {cleanName}</span>
+                    {backToBoard}
                   </div>
                 </div>
               )
@@ -1274,6 +1343,7 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
                   <span>
                     {i === 0 ? `Start: ${cleanName}` : isFinal ? `Destination: ${cleanName}` : cleanName}
                   </span>
+                  {backToBoard}
                   {isFinal && <span className="small muted tl-arrive-gap">Arrives ~{row?.arrive ? formatHM(row.arrive, timeFormat) : '--:--'}</span>}
                 </div>
               </div>
@@ -1284,12 +1354,15 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
           /* The artboard outlines a stop that a fixed clock governs, so the card
              the day cannot move reads apart from the ones it can. */
           const stopFixed = (fixedByStop.get(String(s.id))?.length ?? 0) > 0
+          const place = s.locationName?.trim() ?? ''
+          const address = place.toLowerCase() === s.title.trim().toLowerCase() ? '' : place
           const duration = minutesToHM(s.visitMinutes)
+          // Suggestions default to zero until the traveller enters a fee.
           const hasEntryFee = Number.isFinite(s.entryFeeInrPerPerson)
           const entry = hasEntryFee
             ? s.entryFeeInrPerPerson > 0
               ? `₹${s.entryFeeInrPerPerson}${phoneSheet ? ' each' : '/person'}`
-              : phoneSheet ? 'Free entry' : 'free entry'
+              : s.status === 'suggested' ? '' : phoneSheet ? 'Free entry' : 'free entry'
             : ''
           const transport = Number.isFinite(s.transportCostInrTotal) && s.transportCostInrTotal > 0
             ? `₹${s.transportCostInrTotal} transport`
@@ -1307,7 +1380,8 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
                 const worstTone = worstFixedTone(rows) ?? 'ok'
                 const worst = rows.find(r => r.tone === worstTone) ?? rows[0]
                 return (
-                  <span
+                  <button type="button" aria-controls={fixedId(worst.fc.id)}
+                    onClick={() => showBriefTarget(document.getElementById(fixedId(worst.fc.id)))}
                     className={`stop-fixed-pill is-${worst.tone}`}
                     title={rows.map(r => `${r.fc.title} at ${formatHM(r.fc.time, timeFormat)}`).join('\n')}
                   >
@@ -1315,7 +1389,8 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
                     Fixed {formatHM(worst.fc.time, timeFormat)}
                     {worst.tone === 'clash' ? ' · clash' : ''}
                     {rows.length > 1 ? ` +${rows.length - 1}` : ''}
-                  </span>
+                    <ChevronDown size={12} aria-hidden />
+                  </button>
                 )
               })()}
               <span className={`stop-kind-tag kind-${kind}`}>{label}</span>
@@ -1335,8 +1410,11 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
                 <div className="tl-gutter">
                   <span className="tl-time tl-arr"><span className="sr-only">Arrival: </span>{row?.arrive ? formatHM(row.arrive, timeFormat) : '--:--'}</span>
                   <span className="tl-line" aria-hidden="true" />
-                  <span className="tl-time tl-dep"><span className="sr-only">Departure: </span>{!phoneSheet && <span aria-hidden="true">to </span>}{row?.depart ? formatHM(row.depart, timeFormat) : '--:--'}</span>
-                  <span className="tl-rail-num" aria-hidden="true">{!phoneSheet && i + 1}</span>
+                  <span className="tl-time tl-dep"><span className="sr-only">Departure: </span>{phoneSheet ? <ArrowRight size={14} aria-hidden /> : <span aria-hidden="true">to </span>}{row?.depart ? formatHM(row.depart, timeFormat) : '--:--'}</span>
+                  <span className="tl-rail-num" aria-hidden="true">{i + 1}</span>
+                  {phoneSheet && editable && (
+                    <span className="tl-stop-grip" aria-hidden="true"><GripVertical size={18} /></span>
+                  )}
                 </div>
                 <div
                   className={`stop-card kind-${kind} status-${s.status} ${stopFixed ? 'is-fixed' : ''} ${foreignOver === i && dragging === null ? 'foreign-over' : ''}`}
@@ -1351,7 +1429,10 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
                 </span>
                 <div className="stop-body">
                 <div className="stop-toprow">
-                  <span className="stop-title">{s.title}</span>
+                  {phoneSheet && editable ? (
+                    <button type="button" className="stop-title" aria-haspopup="dialog"
+                      onClick={() => setSheet({ stopId: s.id, open: true })}>{s.title}</button>
+                  ) : <span className="stop-title">{s.title}</span>}
                   {/* MR8: save the experience. The heart is a real button, not a
                       glyph on the row, so it is reachable by keyboard and the
                       press state is announced. */}
@@ -1364,23 +1445,24 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
                   >
                     <Heart size={13} aria-hidden fill={stopSaved ? 'currentColor' : 'none'} />
                   </button>
-                  {phoneSheet ? <div className="stop-tags">{stopTags}</div> : stopTags}
+                  <div className="stop-tags">{stopTags}</div>
                 </div>
                 {phoneSheet ? (
-                  <div className="stop-meta">{[durationLabel(s.visitMinutes), entry, phoneHours, s.locationName, transport].filter(Boolean).join(' · ')}</div>
+                  <div className="stop-meta">{[durationLabel(s.visitMinutes), entry, phoneHours, address, transport].filter(Boolean).join(' · ')}</div>
                 ) : (
                   <>
                     <div className="stop-meta">
-                      {[s.locationName, `${duration} here`, entry, transport].filter(Boolean).join(' · ')}
+                      {[address, `${duration} here`, entry, transport].filter(Boolean).join(' · ')}
                     </div>
                     {hours && <div className="stop-meta">Open {hours}</div>}
                   </>
                 )}
+                {backToBoard}
                 {earlyArrivalPlacement(i, firstLegVisible, i > 0 && ordered[i - 1].auto === true) === 'stop' && renderEarlyArrival(s)}
                 {s.departTime && s.arrivalTime && (
                   <div className="stop-meta">Dep {formatHM(s.departTime, timeFormat)} · arr {formatHM(s.arrivalTime, timeFormat)}{s.legDistanceKm ? ` · ${s.legDistanceKm.toFixed(0)} km` : ''}</div>
                 )}
-                {s.description && <ClampedText className="stop-desc">{s.description}</ClampedText>}
+                {s.description && s.description.trim() !== address && <ClampedText className="stop-desc">{s.description}</ClampedText>}
                 {s.notes && <ClampedText className="stop-desc muted"><InlineIcon icon={PenLine} size={12} gap={3} />{s.notes}</ClampedText>}
                 {s.sourceUrl && <a href={s.sourceUrl} target="_blank" rel="noreferrer" className="small" onClick={e => { e.preventDefault(); openExternal(s.sourceUrl!) }}>Source <InlineIcon icon={ExternalLink} size={11} gap={0} className="tl-source-gap" /></a>}
                 </div>
@@ -1396,16 +1478,23 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
                       phone the arrows and the popover give way to one sheet. */}
                   {!phoneSheet && (
                     <div className="move-btns">
-                      <button className="move-btn" disabled={i === 0} onClick={() => moveUp(i)} aria-label={`Move ${s.title} up`}><ChevronUp size={12} aria-hidden /></button>
-                      <button className="move-btn" disabled={i === ordered.length - 1} onClick={() => moveDown(i)} aria-label={`Move ${s.title} down`}><ChevronDown size={12} aria-hidden /></button>
+                      <button className="move-btn" disabled={i === 0} onClick={() => moveUp(i)} aria-label={`Move ${s.title} up`} title="Move earlier"><ChevronUp size={16} aria-hidden /></button>
+                      <button className="move-btn" disabled={i === ordered.length - 1} onClick={() => moveDown(i)} aria-label={`Move ${s.title} down`} title="Move later"><ChevronDown size={16} aria-hidden /></button>
                     </div>
                   )}
                   {!phoneSheet ? (
-                    <details className="stop-more">
-                      <summary className="icon-btn" aria-label={`More actions for ${s.title}`} title="More actions">
+                    <details className="stop-more" onKeyDown={onStopMenuKey} onToggle={onStopMenuToggle}
+                      onClickCapture={e => {
+                        if ((e.target as Element).closest('[role="menuitem"]')) closeStopMenu(e.currentTarget)
+                      }}
+                      onBlur={e => {
+                        if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false
+                      }}>
+                      <summary className="icon-btn" aria-haspopup="menu" aria-label={`More actions for ${s.title}`} title="More actions">
                         <MoreHorizontal size={16} aria-hidden />
                       </summary>
-                      <div className="stop-more-menu" role="menu">
+                      <div className="stop-more-menu" role="menu" aria-label={`Actions for ${s.title}`}
+                        onMouseDown={e => e.preventDefault()}>
                         <button type="button" role="menuitem" onClick={() => onEdit(s.id)}>
                           <Pencil size={14} aria-hidden />Edit
                         </button>
@@ -1419,6 +1508,11 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
                         <button type="button" role="menuitem" onClick={() => onMoveBetweenDays(s)}>
                           <MoveHorizontal size={14} aria-hidden />Move to another day
                         </button>
+                        {onShowOnMap && (
+                          <button type="button" role="menuitem" onClick={() => onShowOnMap(s.id)}>
+                            <MapPin size={14} aria-hidden />Show on the map
+                          </button>
+                        )}
                         <button type="button" role="menuitem" className="danger" onClick={() => onDelete(s.id, day.index)}>
                           <Trash2 size={14} aria-hidden />Delete
                         </button>
@@ -1514,17 +1608,22 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
         )}
       </div>
       </div>
-      <aside className="day-brief" aria-label={`Day ${day.index + 1} brief`}>
-        <div className="brief-card">
-          <div className="brief-kicker">Day brief</div>
+      <aside className="day-brief" id={briefId} tabIndex={-1} aria-label={`Day ${day.index + 1} brief`}>
+        <div className="brief-card tl-brief-summary">
+          <div className="tl-brief-heading">
+            <div className="brief-kicker">Day brief</div>
+            <button type="button" className="tl-brief-back" onClick={() => showBriefTarget(briefButton.current)}>
+              <ChevronUp size={16} aria-hidden />Back to route
+            </button>
+          </div>
           <div className="brief-grid">
             <div><b>{minutesToHM(budgetDrive)}</b><span>Driving</span></div>
             <div><b>{minutesToHM(budgetDwell)}</b><span>At stops</span></div>
             <div><b>{formatHM(sim.endsAt, timeFormat)}</b><span>Back at {journey.endTitle}</span></div>
-            <div>
-              <b>{dayTotal ? formatInr(dayTotal.totalInr) : 'Not available'}</b>
-              <span>Est. for the group</span>
-            </div>
+          </div>
+          <div className="tl-brief-cost">
+            <span>Est. for the group</span>
+            <b>{dayTotal ? formatInr(dayTotal.totalInr) : 'Not available'}</b>
           </div>
           {dayTotal && (dayTotal.transportInr > 0 || dayTotal.expensesInr > 0) && (
             <dl className="brief-lines">
@@ -1552,6 +1651,7 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
               {fixedRows.map(row => {
                 const { fc, arrival, spareMin, tone } = row
                 const clock = formatHM(fc.time, timeFormat)
+                const linked = row.at == null ? undefined : sim.activeStops[row.at]
                 const status = tone === 'unlinked'
                   ? 'No stop linked. Pick the stop this deadline belongs to.'
                   : tone === 'invalid'
@@ -1562,7 +1662,7 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
                       ? `Clashes: you arrive ~${arrival ? formatHM(arrival, timeFormat) : 'after the fixed time'}.`
                       : `On time, ${minutesToHM(Math.max(0, spareMin ?? 0))} spare${arrival ? ` · arrive ~${formatHM(arrival, timeFormat)}` : ''}.`
                 return (
-                  <div key={fc.id} className={`fixed-time-row is-${tone}`}>
+                  <div key={fc.id} id={fixedId(fc.id)} tabIndex={-1} role="group" aria-label={fc.title} className={`fixed-time-row is-${tone}`}>
                     <span className="fixed-time-mark" aria-hidden="true">
                       {tone === 'clash' || tone === 'tight' || tone === 'invalid'
                         ? <TriangleAlert size={15} />
@@ -1574,6 +1674,12 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
                       <b>{fc.title} · {clock}</b>
                       <span>{status}</span>
                       {fc.notes && <span className="fixed-time-note">{fc.notes}</span>}
+                      {linked && onFocusStop && (
+                        <button type="button" className="tl-linked-stop" aria-label={`Show stop for ${fc.title}, ${linked.title}`}
+                          onClick={() => onFocusStop(linked.id, true)}>
+                          Show stop <ArrowRight size={15} aria-hidden />
+                        </button>
+                      )}
                       {editable && fc.type !== 'hotel-checkin' && (
                         <div className="fixed-time-link">
                           <Select
@@ -1693,6 +1799,12 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
           </div>
         </>}
       </Modal>
+      {editable && (previewIndex !== null || foreignOver !== null) && createPortal(
+        <div className="tl-drag-position" data-incoming={foreignOver !== null}>
+          Day {day.index + 1} · Stop {(foreignOver ?? previewIndex ?? 0) + 1} of {ordered.length + (foreignOver !== null ? 1 : 0)}
+        </div>,
+        document.body,
+      )}
       {phoneSheet && editable && sheet && sheetStop && (
         <StopActionsSheet
           key={sheetStop.id}

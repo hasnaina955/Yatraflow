@@ -12,6 +12,7 @@
 //     to TimelineTab, which commits through the ONE add path
 //     (`applyChange` + `insertStopAt`) that the editor's add branch uses too.
 import React, { useState } from 'react'
+import { Clock, MapPinPlus } from 'lucide-react'
 import type { Trip } from '../../../data/types'
 import { STOP_CATEGORIES } from '../../../data/types'
 import { Field, Modal } from '../../../components/ui'
@@ -119,16 +120,17 @@ export function QuickAddStop({ target, trip, onClose, onAdd, onMore }: {
     <>
       <Modal open={!!target} onClose={onClose} title={target ? `Add a stop · Day ${target.dayIndex + 1}` : 'Add a stop'}>
         {target && (
-          <form onSubmit={submit} noValidate>
+          <form className="tl-quick" onSubmit={submit} noValidate>
             {/* The insertion slot, in words. Announced with the dialog and
                 repeated under the fields, so keyboard and screen-reader users
                 know where the stop will land before they fill anything in. */}
-            <p className="hint-text" style={{ marginTop: 0 }} role="note" aria-label="Insertion position">
-              Inserting <b>{where}</b> on Day {target.dayIndex + 1}.
+            <p className="tl-insert-position" role="note" aria-label="Insertion position">
+              <MapPinPlus size={20} aria-hidden />
+              <span>Inserting <b>{where}</b> on Day {target.dayIndex + 1}.</span>
             </p>
             <Field label="Stop name" error={errs.title}>
               <input className="input" value={v.title} disabled={busy} aria-invalid={!!errs.title}
-                onChange={e => set('title', e.target.value)} placeholder="e.g. Coffee at the ghat road" autoFocus />
+                onChange={e => set('title', e.target.value)} placeholder="e.g. Coffee at the ghat road" />
             </Field>
             <Field label="Location / area" hint={v.geocoded ? 'Pinned to a real place on the map' : 'Start typing and pick a suggestion to pin it on the map'} error={errs.locationName}>
               <LocationInput
@@ -136,7 +138,7 @@ export function QuickAddStop({ target, trip, onClose, onAdd, onMore }: {
                 disabled={busy}
                 onChange={val => { set('locationName', val); if (v.geocoded) setV(prev => ({ ...prev, geocoded: false, placeId: '' })) }}
                 onPick={onPlacePicked}
-                placeholder="Search the place this stop is at"
+                placeholder="Search for a place"
               />
             </Field>
             <div className="form-row">
@@ -149,10 +151,17 @@ export function QuickAddStop({ target, trip, onClose, onAdd, onMore }: {
                   aria-invalid={!!errs.visitMinutes} onChange={e => set('visitMinutes', Number(e.target.value))} />
               </Field>
             </div>
-            <div style={{ display: 'flex', gap: 9, justifyContent: 'flex-end', marginTop: 6 }}>
+            <div className="tl-duration" role="group" aria-label="Visit duration presets">
+              <Clock size={17} aria-hidden />
+              {[15, 30, 60, 90].map(minutes => (
+                <button key={minutes} type="button" disabled={busy} aria-pressed={v.visitMinutes === minutes}
+                  onClick={() => set('visitMinutes', minutes)}>{minutes} min</button>
+              ))}
+            </div>
+            <div className="tl-quick-actions">
               <button type="button" className="btn btn-ghost" disabled={busy} onClick={onClose}>Cancel</button>
               <button type="button" className="btn btn-outline" disabled={busy}
-                onClick={() => onMore(target.dayIndex, target.slot, v)}>More details…</button>
+                onClick={() => onMore(target.dayIndex, target.slot, v)}>More details</button>
               <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Adding…' : 'Add stop'}</button>
             </div>
           </form>

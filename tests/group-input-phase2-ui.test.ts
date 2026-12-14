@@ -42,8 +42,10 @@ describe('the closing-time lock line', () => {
 describe('the closing-time lock UI', () => {
   it('locks the radios and drops the Vote button once the closing time has passed', () => {
     expect(tab).toContain('const locked = open && isVoteClosed(d, now)')
-    expect(tab).toMatch(/disabled=\{locked \|\| !canComment\} onChange=\{\(\) => setPick\(o\.id\)\}/)
-    expect(tab).toMatch(/\{!locked && canComment && \(\s*<button type="button" className="btn btn-primary btn-sm" disabled=\{!pick \|\| pick === myOptionId\}/)
+    expect(tab).toContain('disabled={locked || !canComment || vote.busy}')
+    expect(tab).toMatch(/\{!locked && canComment && \(\s*<div className="gin-ballot"[\s\S]*?\{draft && \([\s\S]*?onClick=\{castVote\}/)
+    expect(tab).toContain('if (!draft || !vote.claim()) return')
+    expect(tab).toContain('const draft = canComment && !locked && (vote.busy || pick !== myOptionId)')
   })
   it('says who picks a tie, and keeps the resolve controls for editors', () => {
     expect(tab).toContain("outcome.kind === 'tie' ? '. An editor picks the winner.' : ''")
@@ -81,7 +83,7 @@ describe('the closing-time lock UI', () => {
     expect(tab).toContain('Raised by {raiser}{dayLabel ? ` · ${dayLabel}` : \'\'} · {voterCount} of {memberCount} voted')
   })
   it('leaves a server refusal to the shared report path', () => {
-    expect(tab).toMatch(/void voteOnDecision\(d\.id, pick\)\.then\(o => reportCollabOutcome\(o\)\)/)
+    expect(tab).toMatch(/const outcome = await voteOnDecision\(d\.id, draft\.id\)\s+reportCollabOutcome\(outcome\)/)
   })
 })
 

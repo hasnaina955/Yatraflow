@@ -22,6 +22,7 @@ import type { PublishedItinerary, Trip } from '../src/data/types'
 // The catalog's own predicate, imported rather than re-implemented: a test that
 // asserts its own copy of a filter proves only that the copy agrees with itself.
 import { livePubs } from '../src/lib/livePubs'
+import { creatorShowcase, storefrontFigures } from '../src/lib/creatorStorefront'
 
 const { calls, rpcCalls, probe, toast } = vi.hoisted(() => ({
   /** Every chained query the store built, in order. */
@@ -409,11 +410,17 @@ describe('#350 — Explore shows only what is live', () => {
 })
 
 describe('#585 — the creator public page shows only what is live', () => {
-  it('is the filter the public catalog and its stat tiles use', () => {
+  it('excludes retired and other creators’ routes from the public catalog, cover and figures', () => {
+    const visible = pub()
+    const retired = pub({ id: 'retired', unpublishedAt: 1_710_000_000_000, views: 900, copies: 90 })
+    const other = pub({ id: 'other', creatorId: 'elsewhere', copies: 100 })
+    const { pubs, cover } = creatorShowcase([retired, other, visible], CREATOR, retired.id)
+    expect(pubs).toEqual([visible])
+    expect(cover).toBe(visible)
+    expect(storefrontFigures(pubs, 'ready')).toEqual({ liveRoutes: 1, views: 40, forks: 3, free: 0, paid: 1 })
     const page = readFileSync(new URL('../src/pages/CreatorPage.tsx', import.meta.url), 'utf8')
-    // One filtered memo feeds the cards AND the three stat tiles (Itineraries,
-    // total views, total forks) — the tiles claim only what a visitor can see.
-    expect(page).toMatch(/livePubs\(published\.filter\(p => p\.creatorId === creatorId\)\)/)
+    expect(page).toContain('creatorShowcase(published, creatorId,')
+    expect(page).toContain('storefrontFigures(pubs, pubsRead)')
   })
 
   it('shares one predicate copy with Explore — no page keeps its own', () => {
@@ -421,7 +428,8 @@ describe('#585 — the creator public page shows only what is live', () => {
     expect(lib).toContain('export function livePubs(')
     const explore = readFileSync(new URL('../src/pages/Explore.tsx', import.meta.url), 'utf8')
     expect(explore).toMatch(/import \{ livePubs \} from '\.\.\/lib\/livePubs'/)
-    const creator = readFileSync(new URL('../src/pages/CreatorPage.tsx', import.meta.url), 'utf8')
-    expect(creator).toMatch(/import \{ livePubs \} from '\.\.\/lib\/livePubs'/)
+    const storefront = readFileSync(new URL('../src/lib/creatorStorefront.ts', import.meta.url), 'utf8')
+    expect(storefront).toContain("import { livePubs } from './livePubs'")
+    expect(storefront).toContain('const pubs = livePubs(published.filter(')
   })
 })

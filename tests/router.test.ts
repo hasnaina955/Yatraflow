@@ -294,7 +294,7 @@ describe('tripPanelKey and in-trip tab route sync (#1087)', () => {
     const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
     const ws = readFileSync(new URL('../src/pages/TripWorkspace.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
     expect(app).toContain(': tripPanelKey(route)')
-    expect(app).toContain('if (!isReplacingRoute()) window.scrollTo(')
+    expect(app).toContain("if (!isReplacingRoute()) window.scrollTo({ top: 0, behavior: nextRoute === route ? scrollBehavior() : 'instant' })")
     // Signed-out /new redirect keeps plain replaceRoute + explicit setRoute.
     expect(app).toContain('replaceRoute(signupThenCreatePath())')
     // Only setTab notifies App; legacy slug self-heal on mount stays silent.

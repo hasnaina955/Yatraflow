@@ -52,7 +52,7 @@ button.ua-caption { cursor: pointer; }
 }
 .ua-pill[data-state='hidden'] { opacity: 0; transform: translateY(8px); pointer-events: none; }
 /* On the full-screen phone Map, show a 56px round "+" 12px above the peek sheet
-   handle and shift the attribution chip left so the two controls stay clear. */
+   handle and centre the map credits directly above it. */
 @media (max-width: 760px) {
   .ua-pill[data-map-fab='true'] {
     bottom: var(--ua-map-bottom, calc(18px + var(--bottom-ui-offset)));
@@ -73,7 +73,8 @@ button.ua-caption { cursor: pointer; }
     border-radius: 50%;
   }
   body:has(.ua-pill[data-map-fab='true']:not([data-state='hidden'])) .yf-workspace[data-map-fullscreen='true'] .mv2-workspace[data-snap='peek'] .maplibregl-ctrl-bottom-right {
-    right: calc(84px + var(--safe-area-inset-right, env(safe-area-inset-right, 0px)));
+    right: calc(21px + var(--safe-area-inset-right, env(safe-area-inset-right, 0px)));
+    max-width: calc(100% - 44px);
   }
 }
 .ua-pill-main, .ua-pill-more {
@@ -295,6 +296,17 @@ button.ua-caption { cursor: pointer; }
   outline-offset: -4px;
 }
 
+/* A second line keeps the target day visible beside the four phone tabs.
+   Recalculate intrinsic width on rotation and when the display font loads. */
+@media (min-width: 361px) {
+  .ua-opt3[data-extended='true'] .ua-opt3-label:has(.ua-label-line + .ua-label-line) {
+    width: max-content; line-height: 1.22;
+  }
+}
+@media (min-width: 431px) {
+  .ua-opt3-label .ua-label-line { display: inline; }
+  .ua-opt3-label .ua-label-line + .ua-label-line::before { content: ' · '; }
+}
 @media (max-width: 360px) {
   /* Narrow phones (360px and under): drop the label only. It stays in the DOM
      at zero width, so the button keeps its accessible name. The "+" keeps the primary action and

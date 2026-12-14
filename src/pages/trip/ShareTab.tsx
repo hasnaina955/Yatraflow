@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { scrollBehavior } from '../../lib/motion'
 import { InlineIcon } from '../../components/icons'
-import { CalendarDays, ChevronRight, Download, Link2, Lock } from 'lucide-react'
+import { CalendarDays, Check, ChevronRight, Download, Link2, Lock } from 'lucide-react'
 import type { Trip, PublishedItinerary } from '../../data/types'
 import { useDb, currentUser, userById, setMemberRole, removeMember, restoreMember, readMemberAccess, publishItinerary, readSellerApproved, unpublishItinerary, ensureInviteCode, rereadPublicSlices, setInviteRole, resetInviteLink, type InviteLinkOutcome } from '../../store/store'
 import type { AccessMember, MemberAccessState } from '../../lib/memberAccess'
@@ -49,7 +49,10 @@ import { useTabAdd } from '../../lib/universalAddStore'
 const SHARE_WIDE_QUERY = '(min-width: 1100px)'
 // The link role, as the Joins as control and the read-only line name it (#1012).
 const ROLE_LABEL = { editor: 'Editor', viewer: 'Viewer' } as const
-const ROLE_ITEMS = [{ key: 'editor', label: 'Editor' }, { key: 'viewer', label: 'Viewer' }] as const
+const ROLE_ITEMS = [
+  { key: 'editor', label: 'Editor', icon: <Check size={16} aria-hidden /> },
+  { key: 'viewer', label: 'Viewer', icon: <Check size={16} aria-hidden /> },
+] as const
 
 function mailtoUrl(subject: string, body: string): string {
   return `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
@@ -733,6 +736,7 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
   const [pendingRemove, setPendingRemove] = useState<NonNullable<Trip['members']>[number] | null>(null)
   const [memberBusy, setMemberBusy] = useState(false)
   const [accessRead, setAccessRead] = useState<{ key: string; state: MemberAccessState | null } | null>(null)
+  const [checkLink, setCheckLink] = useState(false)
   const [accessTry, setAccessTry] = useState(0)
   // The key holds the access version too. A newer version makes the read stale, so the page waits for a fresh one (#1012).
   const accessKeyAt = (version: number) => `${trip.id}:${me.id}:${accessTry}:${version}`
@@ -762,6 +766,7 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
     void readMemberAccess(trip.id).then(state => {
       if (!alive) return
       setAccessRead({ key: accessKey, state })
+      if (state?.inviteRole) setCheckLink(false)
     })
     return () => { alive = false }
   }, [trip.id, accessKey])
@@ -769,7 +774,17 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
   // Link role and reset (#1012). The page shows the role the server confirmed, never the one it asked for.
   const [roleAsk, setRoleAsk] = useState(false)
   const [resetAsk, setResetAsk] = useState(false)
-  const [inviteBusy, setInviteBusy] = useState(false)
+  const [inviteChange, setInviteChange] = useState<'editor' | 'viewer' | 'reset' | null>(null)
+  const inviteBusy = inviteChange !== null
+  const unverifiedLink = checkLink && !readRole
+  const roleHint = readRole === 'editor'
+    ? 'Editors can change the plan.'
+    : 'Viewers have read-only access.'
+  const changeHint = !isOwner
+    ? 'Only the owner can change this role.'
+    : readRole === 'editor'
+      ? 'A switch to Viewer keeps this link and code.'
+      : 'A switch to Editor replaces this link and code.'
 
   // Settles one link change: a done outcome installs its read; the other two say what is still true.
   function settleInvite(outcome: InviteLinkOutcome, copy: { done: string; unchanged: string; unknown: string }) {
@@ -781,26 +796,30 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
     } else if (outcome.status === 'unsent') {
       toast('We could not check the link. Nothing changed. Try again.', 'err')
     } else {
+      // The previous link may have been revoked. Do not offer it again until
+      // the access read confirms the current code and role.
+      setCheckLink(true)
+      setAccessTry(n => n + 1)
       toast(copy.unknown, 'err')
     }
   }
   async function applyInviteRole(role: 'editor' | 'viewer') {
     if (inviteBusy) return
-    setInviteBusy(true)
+    setInviteChange(role)
     try {
       const outcome = await setInviteRole(trip.id, role)
       settleInvite(outcome, role === 'editor'
         ? { done: 'New link ready. The old link no longer works.', unchanged: 'Could not change the link. The old link still works.', unknown: 'We could not confirm the change. Check the link before you share it.' }
         : { done: 'New members join as viewers', unchanged: 'Could not change the link. The old link still works.', unknown: 'We could not confirm the change. Check the link before you share it.' })
-    } finally { setInviteBusy(false) }
+    } finally { setInviteChange(null) }
   }
   async function resetLink() {
     if (inviteBusy) return
-    setInviteBusy(true)
+    setInviteChange('reset')
     try {
       const outcome = await resetInviteLink(trip.id)
       settleInvite(outcome, { done: 'New link ready. The old link no longer works.', unchanged: 'Could not reset the link. The old link still works.', unknown: 'We could not confirm the reset. Check the link before you share it.' })
-    } finally { setInviteBusy(false) }
+    } finally { setInviteChange(null) }
   }
   // Viewer to Editor asks first, because the old link and code stop working. Editor to Viewer applies at once.
   function chooseRole(next: string) {
@@ -883,8 +902,8 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
               and the code are two different things, so they are two blocks. */}
           <div ref={inviteFieldRef} tabIndex={-1} className="shr-invite-field" role="group" aria-labelledby="share-invite-label">
             <span className="shr-field-label" id="share-invite-label">Invite link</span>
-            {inviteLink ? (
-              <div className="share-link-box shr-invite-link"><InlineIcon icon={Link2} size={14} gap={0} /><code title={inviteLink}>{inviteLink}</code><CopyButton text={inviteLink} /></div>
+            {unverifiedLink ? null : inviteLink ? (
+              <div className="share-link-box shr-invite-link" inert={inviteBusy}><InlineIcon icon={Link2} size={14} gap={0} /><code title={inviteLink}>{inviteLink}</code><CopyButton text={inviteLink} /></div>
             ) : mintFailed ? (
               // The code is a write, so its three outcomes are three
               // statements. The failed one used to be a polite hint line, which a
@@ -899,8 +918,8 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
                 <StateBlock kind="loading" size="compact" title="Making your invite link…" />
               </div>
             )}
-            {inviteLink && (
-              <div className="shr-share-buttons">
+            {!unverifiedLink && inviteLink && (
+              <div className="shr-share-buttons" inert={inviteBusy}>
                 <button type="button" className="btn btn-outline btn-sm" onClick={() => openExternal(whatsAppSendUrl(inviteText()))}>WhatsApp</button>
                 <button type="button" className="btn btn-outline btn-sm" onClick={() => openExternal(mailtoUrl('Join our YatraFlow trip', inviteText()))}>Email</button>
                 <button type="button" className="btn btn-outline btn-sm" onClick={() => { void openQr() }}>Show QR</button>
@@ -913,19 +932,27 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
               </div>
             ) : accessFailed ? (
               <div className="shr-state">
-                <StateBlock kind="failed" size="compact" title="We could not check who joins."
+                <StateBlock kind="failed" size="compact" title={unverifiedLink ? 'We could not confirm the link.' : 'We could not check who joins.'}
                   actions={<button type="button" className="btn btn-outline btn-sm" onClick={() => setAccessTry(n => n + 1)}>Try again</button>} />
               </div>
             ) : readRole ? (
-              <div className="shr-role-row">
-                <span className="shr-field-label">Joins as</span>
-                {isOwner ? (
-                  <div className="shr-role-control" data-busy={inviteBusy || undefined}>
-                    <SegmentedTabs semantics="toggle" className="shr-seg" label="Joins as" items={ROLE_ITEMS} value={readRole} onChange={chooseRole} />
-                  </div>
-                ) : (
-                  <span key={readRole} className="shr-role-value">{ROLE_LABEL[readRole]}</span>
-                )}
+              <div className="shr-role">
+                <div className="shr-role-row">
+                  <span className="shr-field-label">Joins as</span>
+                  {isOwner ? (
+                    <div className="shr-role-control" aria-busy={inviteBusy}>
+                      <SegmentedTabs semantics="toggle" className="shr-seg" label="Joins as" items={ROLE_ITEMS}
+                        value={readRole} onChange={chooseRole} toggleBusy={inviteBusy} />
+                    </div>
+                  ) : (
+                    <span key={readRole} className="shr-role-value">{ROLE_LABEL[readRole]}</span>
+                  )}
+                </div>
+                <p className="small" role="status" aria-atomic="true">
+                  {inviteChange
+                    ? inviteChange === 'reset' ? 'Replacing the link and code…' : `Updating access to ${ROLE_LABEL[inviteChange]}…`
+                    : <><strong>{roleHint}</strong> {changeHint}</>}
+                </p>
               </div>
             ) : null}
             {/* The codes section answers the link, reset and role questions. */}
@@ -934,8 +961,8 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
               <button type="button" className="btn btn-outline btn-sm shr-reset-link" disabled={inviteBusy} onClick={() => setResetAsk(true)}>Reset link</button>
             )}
           </div>
-          {inviteCode && (
-            <div className="shr-join-tile">
+          {!unverifiedLink && inviteCode && (
+            <div className="shr-join-tile" inert={inviteBusy}>
               {/* The label and Copy share the top line. The code is 14 characters, so it
                   needs the full tile width, and Copy beside it would not fit at 1100. */}
               <div className="shr-join-head">
@@ -1171,7 +1198,7 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
       <ConfirmDialog
         open={roleAsk}
         title="Make a new editor link?"
-        body="The current link and code stop working. People on the trip keep their role."
+        body="New editors can change the trip plan. The current link and code stop working. People on the trip keep their role."
         confirmLabel="Make new link"
         onConfirm={() => { void applyInviteRole('editor') }}
         onClose={() => setRoleAsk(false)}

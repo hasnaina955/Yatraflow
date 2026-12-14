@@ -267,6 +267,9 @@ export interface WriterActionDeps {
   roadBinding?: WriterRoadBinding
   /** The live measured-road binding. Needed when `roadBinding` is present. */
   currentRoad?: () => WriterRoadBinding | null
+  /** A reviewed batch can reject changes after resolution. Other
+   *  callers still get the usual per-item placement and skip reporting. */
+  acceptPlan?: (planned: readonly WriterPlannedItem[]) => boolean
   /** Synchronous after gate admission, before any resolver await. */
   onOperationStart?: (operationId: string) => void
 }
@@ -941,7 +944,7 @@ export async function stageWriterPicks(deps: WriterActionDeps, request: {
         const note = notesByIndex.get(index)
         resolved.push({
           itemId: item.itemId, slotKey: item.slotKey, hit: pinned, stopId: item.stopId, dayId, dayIndex: item.dayIndex,
-          ...(note ? { notes: note } : {}),
+          ...(note != null ? { notes: note } : {}),
         })
       }
     }
@@ -1001,6 +1004,18 @@ export async function stageWriterPicks(deps: WriterActionDeps, request: {
       operationId,
       unresolved: skipped,
       skipped,
+    }
+  }
+
+  if (deps.acceptPlan) {
+    let accepted = false
+    try {
+      accepted = deps.acceptPlan(planned)
+    } finally {
+      if (!accepted) releaseNewOperation()
+    }
+    if (!accepted) {
+      return { status: 'refused', reason: 'no-placements', operationId, unresolved: skipped, skipped }
     }
   }
 

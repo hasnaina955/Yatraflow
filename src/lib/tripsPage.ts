@@ -10,6 +10,19 @@ import { nextTripStep, plannedDayRatio, type NextStep, type NextStepKind } from 
 export type WhenKey = 'all' | 'upcoming' | 'past' | 'draft'
 export type TripStatus = 'live' | 'upcoming' | 'past' | 'draft'
 
+/** Match every word, in any order, across the trip name, route and stops. */
+export function tripSearch(query: string) {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  return (trip: Pick<Trip, 'name' | 'startLocation' | 'destinations' | 'days'>) => {
+    if (!words.length) return true
+    const text = [
+      trip.name, trip.startLocation, ...trip.destinations,
+      ...(trip.days ?? []).flatMap(day => day.stops.map(stop => stop.title)),
+    ].join(' ').toLowerCase()
+    return words.every(word => text.includes(word))
+  }
+}
+
 /** The parts of a Trip these functions read. A full Trip fits. */
 export type TripDates = Pick<Trip, 'startDate' | 'endDate'>
 export type TripPlan = TripDates & Pick<Trip, 'days'>
@@ -205,6 +218,20 @@ export function otherTripsEmptyKind({ matchCount, otherCount, hasFilters }: {
   if (otherCount > 0) return 'none'
   if (matchCount > 0) return 'none-other'
   return hasFilters ? 'no-match' : 'no-trips'
+}
+
+/** The pinned trip and memories have their own cards. An undated trip
+ *  still needs the grid even when it is the only trip. Keep an active search
+ *  reachable if a refresh reduces the total to one. */
+export function tripBrowserLayout({ phone, total, hasFilters, otherCount, exiting }: {
+  phone: boolean
+  total: number
+  hasFilters: boolean
+  otherCount: number
+  exiting: boolean
+}) {
+  const tools = !phone || total > 1 || hasFilters
+  return { tools, section: tools || otherCount > 0 || exiting }
 }
 
 // ============ The My trips hero ============

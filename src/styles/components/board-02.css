@@ -3,8 +3,7 @@
    declaration is unchanged. Rules the board shares with another family stay
    in the legacy file. */
 
-/* The actions sit beside the stop text on desktop, so they need no divider.
-   The phone block in board-04.css adds it where the actions wrap below. */
+/* The stop title opens the editor. The action grid lives in board-04.css. */
 
 .board-stop-title-btn {
   border: none; background: none; padding: 0; text-align: inherit; color: inherit;
@@ -176,7 +175,8 @@
 
 .board-col-subtitle {
   font-size: 14px; font-weight: 700; color: var(--text);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  white-space: normal; overflow-wrap: anywhere; text-align: start;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
 }
 
 .board-col-load { display: flex; align-items: center; gap: 6px; font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -189,7 +189,28 @@
 .load-stay { --load-color: var(--board-day-color); --load-width: 25%; }
 @keyframes board-load-in { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
-.board-warning-toggle { position: absolute; top: 5px; right: 8px; display: flex; align-items: center; justify-content: end; min-width: 28px; min-height: 24px; border: 0; padding: 3px; background: transparent; color: var(--danger); cursor: pointer; font: inherit; font-size: 11px; font-weight: 700; }
+/* The warning and the focus button are siblings. Reserve the end of the
+   date row for the warning so neither its ink nor its hit area touches the art. */
+.board-col-header:has(.board-warning-toggle) .board-col-day {
+  grid-column: 1 / -1; min-height: 30px; padding-inline-end: 56px; flex-wrap: wrap;
+}
+.board-col-header:has(.board-warning-toggle) .board-day-art { grid-row: 2 / 4; }
+.board-warning-toggle {
+  position: absolute; inset-block-start: 5px; inset-inline-end: 10px;
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 44px; min-height: 44px; padding: 0; border: 0;
+  border-radius: var(--radius-sm); background: transparent;
+  color: var(--danger); cursor: pointer; font: 700 12px/1.2 var(--font-body);
+}
+.board-warning-toggle > span {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 5px 9px; border-radius: var(--radius-pill); background: var(--card);
+  transition: background-color var(--motion-fast) var(--ease-paper);
+}
+.board-warning-toggle.sev-medium { color: var(--ink-amber); }
+.board-warning-toggle:is(:hover, [aria-expanded='true']) > span {
+  background: color-mix(in srgb, currentColor 12%, var(--card));
+}
 .board-warning-toggle:focus-visible { outline: 2px solid var(--teal-deep); outline-offset: 2px; }
 .board-warnings { position: fixed; z-index: var(--z-nav-glass); width: min(320px, calc(100% - 16px)); overflow-y: auto; overscroll-behavior: contain; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow-soft); opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(-4px); transition: opacity var(--motion-fast) var(--ease-exit), transform var(--motion-fast) var(--ease-exit), visibility var(--motion-fast) var(--ease-exit); }
 .board-warnings.is-open { opacity: 1; visibility: visible; pointer-events: auto; transform: translateY(0); transition: opacity var(--motion-med) var(--ease-paper), transform var(--motion-med) var(--ease-paper); }
@@ -204,15 +225,12 @@
 .board-stop { position: relative; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 9px; box-shadow: none; }
 .board-stop-grip { flex: none; color: var(--text-3); }
 .board-stop-icon { display: flex; align-items: center; justify-content: center; flex: none; width: 26px; height: 26px; border-radius: 8px; background: var(--card-soft); color: var(--text-2); }
-.board-actions-toggle { display: none; }
-.board-stop-actions { position: absolute; z-index: 2; right: 0; top: 50%; transform: translateY(-50%); padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); box-shadow: var(--shadow-soft); opacity: 0; pointer-events: none; transition: opacity var(--motion-fast) var(--ease-paper); }
-.board-stop:hover .board-stop-actions, .board-stop:focus-within .board-stop-actions, .board-stop.actions-open .board-stop-actions { opacity: 1; pointer-events: auto; }
-
 /* The shared .stop-main is a flex row (Timeline card). On the Board the kicker,
    title and meta stack, one line each, so the meta keeps the column width. */
 .board-stop .stop-main { flex: 1; min-width: 0; flex-direction: column; align-items: stretch; gap: 0; text-align: start; }
 
 .board-stop.stop-card {
+  flex-wrap: wrap;
   align-items: center; gap: 8px; min-height: 44px; padding: 8px 9px; border-radius: 12px;
   border-color: var(--line);
   background: var(--card);

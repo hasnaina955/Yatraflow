@@ -16,8 +16,8 @@ describe('the privacy policy version', () => {
   })
 
   it('is the date the privacy page prints', () => {
-    expect(PRIVACY_POLICY_VERSION).toBe('2026-12-13')
-    expect(PRIVACY_UPDATED).toBe('Last updated: 13 December 2026')
+    expect(PRIVACY_POLICY_VERSION).toBe('2026-12-14')
+    expect(PRIVACY_UPDATED).toBe('Last updated: 14 December 2026')
   })
 })
 
@@ -28,6 +28,7 @@ describe('needsPrivacyConsent', () => {
   })
 
   it('is false for an older recorded version', () => {
+    expect(needsPrivacyConsent('2026-12-13')).toBe(false)
     expect(needsPrivacyConsent('2026-12-09')).toBe(false)
     expect(needsPrivacyConsent('2026-11-01')).toBe(false)
   })

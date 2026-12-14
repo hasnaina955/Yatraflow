@@ -38,7 +38,7 @@ describe('the /privacy route', () => {
 describe('the policy text', () => {
   it('carries the contact address, the date and the Google limited-use line', () => {
     expect(page).toContain('privacy@yatraflow.in')
-    expect(PRIVACY_UPDATED).toBe('Last updated: 13 December 2026')
+    expect(PRIVACY_UPDATED).toBe('Last updated: 14 December 2026')
     expect(page).toContain('Limited Use')
   })
 
@@ -91,7 +91,7 @@ describe('the ways to the page', () => {
   })
 
   it('links from the consent line of the auth form', () => {
-    expect(auth).toContain('By continuing, you agree to YatraFlow’s')
+    expect(auth).toContain('You consent to the use of your personal data to create and manage your account')
     expect(auth).toContain("{...appLink('/privacy')}>Privacy Policy</a>")
   })
 

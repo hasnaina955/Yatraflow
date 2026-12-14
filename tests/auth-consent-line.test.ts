@@ -3,8 +3,23 @@
 // sign-in. It is gone. The consent line names the Terms, the Privacy Policy and
 // the declaration. The email sign-up keeps its date of birth check. The scan
 // folds CRLF to LF.
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { Capacitor } from '@capacitor/core'
+import { AuthPage } from '../src/pages/Auth'
 import { readFileSync } from 'node:fs'
+
+// Render the signed-out page without a session, network requests or video.
+vi.mock('../src/store/store', () => ({ useDb: () => ({}), currentUser: () => null }))
+vi.mock('../src/lib/supabase', () => ({ isSupabaseConfigured: true }))
+vi.mock('../src/components/AuthCover', () => ({ AuthCoverArt: () => null }))
+vi.mock('../src/lib/native', () => ({ get isNative() { return Capacitor.isNativePlatform() } }))
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 const auth = read('../src/pages/Auth.tsx')
@@ -37,30 +52,37 @@ describe('the standalone 18+ checkbox is gone', () => {
 })
 
 describe('the consent line', () => {
-  const line = auth.slice(auth.indexOf('function ConsentLine()'), auth.indexOf('export function AuthPage'))
+  const signup = 'By continuing, you confirm that you’re 18 or older and agree to our Terms. You consent to the use of your personal data to create and manage your account and provide YatraFlow’s services, as explained in our Privacy Policy.'
+  const login = 'By logging in, you confirm you’re 18 or older. See our Terms and Privacy Policy.'
 
-  it('names the Terms, the Privacy Policy and the declaration of 18 or older', () => {
-    expect(line).toContain('By continuing, you agree to YatraFlow’s')
-    expect(line).toContain("{...appLink('/terms')}>Terms</a>")
-    expect(line).toContain("{...appLink('/privacy')}>Privacy Policy</a>")
-    expect(line).toContain('and confirm you’re 18 or older.')
-  })
+  for (const native of [false, true]) {
+    for (const mode of ['login', 'signup']) {
+      it(`shows the right notice for each button on ${native ? 'native' : 'web'} ${mode}`, () => {
+        vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(native)
+        const prefix = native ? '#' : ''
+        vi.stubGlobal('location', new URL(`https://www.yatraflow.in${prefix}/auth?mode=${mode}`))
+        const html = renderToStaticMarkup(createElement(AuthPage, { onNavigate: () => {} }))
+        expect(html).toContain(`data-mode="${mode}"`)
+        expect(html).not.toContain('type="checkbox"')
+        expect(html.includes('Continue with Google')).toBe(!native)
+        const notices = [...html.matchAll(/<p id="(auth-\w+-consent)" class="hint-text auth-consent">(.+?)<\/p>/g)]
+        expect(notices.map(([, id]) => id)).toEqual(native
+          ? ['auth-email-consent']
+          : ['auth-google-consent', 'auth-email-consent'])
+        for (const [, id, body] of notices) {
+          expect(html).toContain(`aria-describedby="${id}"`)
+          expect(body).toContain(`href="${prefix}/terms">Terms</a>`)
+          expect(body).toContain(`href="${prefix}/privacy">Privacy Policy</a>`)
+          const emailLogin = id === 'auth-email-consent' && mode === 'login'
+          expect(body.replace(/<[^>]*>/g, '')).toBe(emailLogin ? login : signup)
+        }
+      })
+    }
+  }
 
-  it('stands under the Google button and under the button of the email form', () => {
-    expect(auth.match(/<ConsentLine \/>/g)).toHaveLength(2)
-    const google = auth.indexOf('className="btn btn-outline auth-google-btn"')
-    const first = auth.indexOf('<ConsentLine />')
-    const divider = auth.indexOf('className="auth-divider"')
-    expect(google).toBeLessThan(first)
-    expect(first).toBeLessThan(divider)
-    const submit = auth.indexOf('className="btn btn-primary auth-submit"')
-    const second = auth.indexOf('<ConsentLine />', first + 1)
-    expect(submit).toBeLessThan(second)
-  })
-
-  it('reaches both pages through the shared link helper', () => {
-    expect(line).not.toContain('href="/terms"')
-    expect(line).not.toContain('href="/privacy"')
+  it('uses the shared link helper for both pages', () => {
+    expect(auth).toContain("{...appLink('/terms')}>Terms</a>")
+    expect(auth).toContain("{...appLink('/privacy')}>Privacy Policy</a>")
   })
 
   it('is a hint line under Google, centred in the block', () => {
@@ -77,14 +99,17 @@ describe('the email sign-up keeps its date of birth check', () => {
 })
 
 describe('the policy text matches the new flow', () => {
-  it('the privacy policy names the consent line and the email sign-up check', () => {
-    expect(privacy).toContain('When you continue to sign in or sign up, you confirm that you are 18 or older.')
-    expect(privacy).toContain('When you sign up with your email, we also ask for your date of birth.')
-    expect(privacy).toContain('We never store your date of birth.')
-    expect(privacy).not.toContain('we ask you to confirm your age')
+  it('distinguishes the local date check from the Google declaration', () => {
+    expect(privacy).toContain('When you create or use a YatraFlow account, you confirm that you are 18 or older.')
+    expect(privacy).toContain('For email sign-up, we also ask for your date of birth.')
+    expect(privacy).toContain('Your browser or app checks it on your device.')
+    expect(privacy).toContain('We do not retain your date of birth.')
+    expect(privacy).toContain('For Google sign-in on the web, we rely on your age declaration.')
+    expect(privacy).toContain('We do not use Google sign-in to verify your age.')
   })
 
-  it('the terms keep the rule that a user is at least 18', () => {
-    expect(terms).toContain('You must be at least 18 years old.')
+  it('the Terms keep both age and contractual capacity as account conditions', () => {
+    expect(terms).toContain('To create or use a YatraFlow account, you must be at least 18 years old.')
+    expect(terms).toContain('legally able to enter into a binding contract under the Indian Contract Act, 1872')
   })
 })

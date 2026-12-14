@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom'
 import { ArrowRight, Check, ChevronDown, Clock3, Compass, LoaderCircle, RefreshCw, Sparkles } from 'lucide-react'
 import { Modal } from '../../../components/ui'
 import type { ItineraryDay, Trip } from '../../../data/types'
-import { addMinutesToClock, formatInr, getAssumptions, type LegEstimate } from '../../../lib/engine'
+import { addMinutesToClock, formatInr, getAssumptions, hmToMinutes, type LegEstimate } from '../../../lib/engine'
+import { DINNER_WINDOW } from '../../../lib/ridePlan'
 import { durationLabel } from '../../../lib/routeIq'
 import { formatHM, useTimeFormat, type TimeFormat } from '../../../lib/timefmt'
 import { evaluateSmartDay, smartDayGaps, smartDayPlan, type SmartDayInput, type SmartDayPlan } from '../../../lib/smartDayPlan'
@@ -181,8 +182,15 @@ function SmartDayReview({ input, best, writer, onClose }: {
     if (!omitted.size) return plan
     return evaluateSmartDay(input, plan.picks.filter(p => !omitted.has(p.row.key)).map(p => p.sourceRow ?? p.row))
   }, [input, plan, omitted])
+  const assumptions = getAssumptions(input.trip)
+  const dinnerNote = DINNER_WINDOW[0] + assumptions.bufferMinutesPerStop >= hmToMinutes(assumptions.dayEnd) &&
+    (input.mealSlots?.some(s => s.key === 'dinner' && s.state !== 'filled') ||
+      input.projection.rows.some(r => r.slotKey === 'dinner' && r.actions.add))
+    ? `Dinner starts at ${clock(DINNER_WINDOW[0], fmt)}. The meal and its buffer cannot fit before the ${formatHM(assumptions.dayEnd, fmt)} finish.`
+    : ''
   if (!plan.picks.length) {
-    return <Notice title="Leave this time open" text={reasons[plan.reason ?? 'no-options']} />
+    const reason = reasons[plan.reason ?? 'no-options']
+    return <Notice title="Leave this time open" text={dinnerNote ? `${reason} ${dinnerNote}` : reason} />
   }
   const { fit, preview, picks } = current
   const active = new Map(picks.map(p => [p.row.key, p]))
@@ -194,7 +202,7 @@ function SmartDayReview({ input, best, writer, onClose }: {
   const sources = { google: 'Google Maps', mappls: 'Mappls', 'open-meteo': 'Open-Meteo', wikipedia: 'Wikipedia', osm: 'OpenStreetMap' }
   const provider = [...new Set(display.flatMap(p => p.row.source ? [sources[p.row.source]] : []))].join(' · ')
   const visits = picks.reduce((n, pick) => n + pick.stop.visitMinutes, 0)
-  const buffers = picks.length * getAssumptions(input.trip).bufferMinutesPerStop
+  const buffers = picks.length * assumptions.bufferMinutesPerStop
   const otherTime = fit ? fit.addedMinutes - visits - buffers - fit.addedDriveMinutes : 0
 
   function toggle(key: string) {
@@ -267,10 +275,12 @@ function SmartDayReview({ input, best, writer, onClose }: {
                 <dl>
                   <div><dt>Visits</dt><dd>{signed(visits)}</dd></div>
                   <div><dt>Stop buffers</dt><dd>{signed(buffers)}</dd></div>
-                  <div><dt>Driving, including detours</dt><dd>{signed(fit.addedDriveMinutes)}</dd></div>
+                  <div><dt>Driving in the preview</dt><dd>{signed(fit.addedDriveMinutes)}</dd></div>
                   {otherTime !== 0 && <div><dt>Other schedule changes</dt><dd>{signed(otherTime)}</dd></div>}
                   <div><dt>Group trip estimate</dt><dd>{formatInr(fit.totalCostInr)}</dd></div>
                 </dl>
+                {fit.reservedMinutes > 0 && <p>Time left excludes {durationLabel(fit.reservedMinutes)} for detours beyond the drive in the preview.</p>}
+                {dinnerNote && <p>{dinnerNote}</p>}
                 <p>Finish includes the last visit and its buffer. Drive times can change when the new route is measured. Meals and unlisted fees may cost extra.</p>
               </details>
             </>}

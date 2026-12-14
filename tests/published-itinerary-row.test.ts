@@ -65,6 +65,13 @@ describe('publishedItineraryRow', () => {
     expect(present.unpublished_at).toBeNull()
   })
 
+  it('writes the hidden marker of a staged publish, so the row stays off Explore (QA F4)', () => {
+    expect(publishedItineraryRow(pub({ unpublishedAt: 1_765_000_000_000 }), opts).unpublished_at).toBe(1_765_000_000_000)
+    // Without the column the marker cannot go out, and the store refuses a staged publish.
+    const absent = publishedItineraryRow(pub({ unpublishedAt: 1 }), { ...opts, hasUnpublishedCol: false })
+    expect('unpublished_at' in absent).toBe(false)
+  })
+
   it('spreads the optional column patch', () => {
     const row = publishedItineraryRow(pub({ plannedKm: 120 }), { ...opts, columnPatch: { planned_km: 120 } })
     expect(row.planned_km).toBe(120)

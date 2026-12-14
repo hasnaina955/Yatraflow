@@ -1,6 +1,10 @@
 /* Workspace timeline: the Ride along row look.
    Owner module for the .tl-* overrides introduced with the published itinerary. */
 
+/* Reserve room for the stop rows before the day enters the warm-up area.
+   A jump still has a real header and a stable scroll target for each day. */
+.tl-day-section[data-summary] { min-block-size: 100svh; }
+
 /* ==== Workspace Timeline: Ride along look ==== */
 /* The editor timeline draws a stop the way the published Ride along does: a
    bold arrival over "to {departure}", a 28px ring on a 2px dashed rail, flag

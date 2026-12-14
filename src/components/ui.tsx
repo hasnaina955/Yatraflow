@@ -61,11 +61,12 @@ export function Modal({ open, onClose, title, children, initialFocus, variant = 
     const timer = window.setTimeout(() => setPresent(false), duration)
     return () => window.clearTimeout(timer)
   }, [open, variant])
-  useEffect(() => {
+  const closeFromKeyboard = React.useEffectEvent(onClose)
+  React.useLayoutEffect(() => {
     if (!open) return
     const previouslyFocused = document.activeElement as HTMLElement | null
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { onClose(); return }
+      if (e.key === 'Escape') { closeFromKeyboard(); return }
       // trap Tab focus inside the dialog so keyboard users can't wander behind it
       if (e.key === 'Tab' && dialogRef.current) {
         const focusables = Array.from(
@@ -87,19 +88,17 @@ export function Modal({ open, onClose, title, children, initialFocus, variant = 
     // focus the first sensible control so keyboard users can start typing
     // immediately - callers can override via `initialFocus` (ConfirmDialog
     // aims at Cancel so a stray Enter can't confirm a destructive action)
-    const t = setTimeout(() => {
-      const el = (initialFocus ? dialogRef.current?.querySelector<HTMLElement>(initialFocus) : null)
-        ?? bodyRef.current?.querySelector<HTMLElement>('input:not([type=hidden]):not([disabled]), textarea, select')
-        ?? dialogRef.current?.querySelector<HTMLElement>('button')
-      el?.focus()
-    }, 30)
+    // Move focus before paint. An open Board row also handles Escape.
+    const el = (initialFocus ? dialogRef.current?.querySelector<HTMLElement>(initialFocus) : null)
+      ?? bodyRef.current?.querySelector<HTMLElement>('input:not([type=hidden]):not([disabled]), textarea:not([disabled]), select:not([disabled])')
+      ?? dialogRef.current?.querySelector<HTMLElement>('button:not([disabled])')
+    el?.focus({ preventScroll: true })
     return () => {
       window.removeEventListener('keydown', onKey)
       document.body.style.overflow = prevOverflow
-      clearTimeout(t)
-      if (previouslyFocused?.isConnected) previouslyFocused.focus()
+      if (previouslyFocused?.isConnected) previouslyFocused.focus({ preventScroll: true })
     }
-  }, [open, onClose, initialFocus])
+  }, [open, initialFocus])
   if (!open && (variant !== 'stop-editor' || !present)) return null
   return (
     <div className={`modal-overlay${!open ? ' modal-overlay-exiting' : ''}`} onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>

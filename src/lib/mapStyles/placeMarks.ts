@@ -153,6 +153,8 @@ export interface LayoutMark extends MarkBox {
   follows?: string
   drawW?: number
   drawH?: number
+  /** Hide this label when its stop shares a tap target with another stop. */
+  hideWhenCrowded?: boolean
   /** Optional pill anchors, relative to the host box's centre. */
   alternates?: [number, number][]
   /** Optional travel limit for a pill. The default is CLOCK_MAX_TRAVEL. */
@@ -178,7 +180,14 @@ export function layoutMarks(marks: LayoutMark[], opts: { gap?: number; maxSteps?
   const first = resolveMarkCollisions(solid.map(m => ({ ...m, fixed: m.layer === 'stop' || m.layer === 'pick' })), { ...opts, bounds: undefined })
   const out = new Map<string, MarkSpot>(first)
   const fixed = solid.map(m => { const spot = first.get(m.id)!; return { id: m.id, x: m.x + spot.dx, y: m.y + spot.dy, w: m.drawW ?? m.w, h: m.drawH ?? m.h } })
-  const clocks = marks.filter(m => m.layer === 'clock').map(m => {
+  const clocks = marks.filter(m => {
+    if (m.layer !== 'clock') return false
+    if (!m.hideWhenCrowded) return true
+    const host = solid.find(s => s.layer === 'stop' && s.id === m.follows)
+    if (!host || !solid.some(s => s.layer === 'stop' && s !== host && overlaps(host, s, 0))) return true
+    out.set(m.id, { dx: 0, dy: 0, hidden: true })
+    return false
+  }).map(m => {
     const anchor = m.follows ? first.get(m.follows) : undefined
     const x = m.x + (anchor?.dx ?? 0)
     const y = m.y + (anchor?.dy ?? 0)

@@ -20,11 +20,12 @@
 .select[aria-invalid='true'] { border-color: var(--danger); }
 .select:focus-visible { outline: none; box-shadow: var(--ring); }
 .cselect { position: relative; }
+.cselect.compact { min-width: 0; max-width: 100%; }
 .cselect-trigger {
   display: flex; align-items: center; gap: 8px;
   text-align: left; background-color: var(--card-soft); color: var(--text);
 }
-.cselect-trigger.compact { width: auto; padding: 5px 26px 5px 10px; font-size: 13px; }
+.cselect-trigger.compact { width: auto; max-width: 100%; padding: 5px 26px 5px 10px; font-size: 13px; }
 .cselect-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cselect-ico { display: inline-flex; flex: none; color: var(--text-2); }
 .cselect-pop {

@@ -77,6 +77,7 @@
   grid-auto-rows: auto;
 }
 .tset-grid .tset-cover-slot { height: 76px; }
+.tset-grid .tset-coverstrip > [role="status"] { grid-column: 1 / -1; }
 .tset-grid .tset-cover-slot--now {
   grid-column: 1 / -1;
   height: clamp(126px, 28vw, 194px);

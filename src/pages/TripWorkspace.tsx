@@ -877,10 +877,11 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
     if (tab !== 'board' || target?.tripId !== tripId) return
     const row = document.querySelector<HTMLElement>(`.board-row[data-stop-id="${CSS.escape(target.stopId)}"]`)
     if (!row) return
-    row.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
+    const control = row.querySelector<HTMLElement>('.board-actions-toggle, .board-time-link')
+    ;(control ?? row).scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
     // Arrow keys move through the tab list. Keep that keyboard focus intact.
     if (!document.activeElement?.matches('.yf-tabbar :focus-visible')) {
-      row.querySelector<HTMLElement>('.board-actions-toggle, .board-time-link')?.focus({ preventScroll: true })
+      control?.focus({ preventScroll: true })
     }
   }, [tab, tripId, boardReturn])
   const headerExtraRef = useRef<HTMLDivElement | null>(null)
@@ -1095,6 +1096,7 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
         if (!isTabKey(key)) return
         const active = document.activeElement
         refocusRail.current = active instanceof Element && !!active.closest('.yf-tabbar')
+        if (phoneWidth && key !== tab) setDetailsTrip(null)
         setTab(key)
       }}
       items={TABS.map(([key, label]) => ({
@@ -1240,7 +1242,7 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
           <MapTab trip={effective} editable={editable} applyChange={applyChange}
             onBackToTrip={backFromMap}
             returnName={returnName} returnStopId={previous?.stop?.id ?? null}
-            backRef={returnName && phoneMapFullscreen ? focusMapBack : undefined}
+            backRef={phoneMapFullscreen ? focusMapBack : undefined}
             suggestionCache={suggestionCache} onInputsHash={publishMapInputs}
             onCorridorState={publishCorridor}
             journeyDays={journeyDays} presence={journeyDays.presence} crewSeeds={crewSeeds} roadBinding={roadBinding} currentRoad={currentRoadBinding}

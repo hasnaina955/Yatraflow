@@ -60,6 +60,31 @@ function context(rows: JourneyRow[], override: Partial<Trip> = {}): SmartDayInpu
   }
 }
 
+// A measured two-hour route. Each detour contributes half its minutes
+// on the way to a stop and the rest on the return to the main road.
+function measuredRoute(rows: JourneyRow[]): SmartDayInput {
+  const input = context(rows)
+  const day = input.trip.days[0]
+  day.startTime = '09:00'
+  day.stops[0].visitMinutes = 15
+  const project = createSmartDayProjection({
+    trip: input.trip, road: { routeKmOf: lat => Math.round((lat - 10) * 100), road: { routeKey: 'road' } },
+  })
+  const points = [
+    { ...point(0), spur: 0 }, ...rows.map(r => ({ lat: r.hit.latitude, lng: r.hit.longitude, spur: r.detourMin ?? 0 })),
+    { ...point(12), spur: 0 },
+  ]
+  const legs: Record<string, LegEstimate> = {}
+  for (const from of points) {
+    for (const to of points) {
+      if (from === to) continue
+      const durationMinutes = Math.round(Math.abs(from.lat - to.lat) * 200) + (from.spur + to.spur) / 2
+      legs[legKey(from, to)] = { durationMinutes, distanceKm: durationMinutes / 2 }
+    }
+  }
+  return { ...input, legCorrections: legs, preview: choices => project(choices, 0) }
+}
+
 describe('Smart day selection over the production stop writer and schedule', () => {
   it('lets a morning visit bring lunch inside its window and rechecks on removal', () => {
     const lunch = row('Lunch', 5, { category: 'food' })
@@ -133,9 +158,11 @@ describe('Smart day selection over the production stop writer and schedule', () 
   it('leaves time free when a long diversion would consume the last margin', () => {
     const distant = { ...row('Distant walk', 4), detourMin: 44 }
     const input = context([distant])
-    input.trip.days[0].startTime = '16:40'
-    expect(evaluateSmartDay(input, [distant]).fit?.slackMinutes).toBe(0)
+    input.trip.days[0].startTime = '15:56'
+    expect(evaluateSmartDay(input, [distant]).fit).toMatchObject({ reservedMinutes: 44, slackMinutes: 0 })
     expect(smartDayPlan(input).reason).toBe('poor-fit')
+    input.trip.days[0].startTime = '16:40'
+    expect(smartDayPlan(input).reason).toBe('day-end')
   })
 
   it('spends only the selected detours and never treats unknown travel as zero', () => {
@@ -171,6 +198,45 @@ describe('Smart day selection over the production stop writer and schedule', () 
     expect(best.picks.map(p => p.row)).toEqual([temple, beach])
     expect(best.fit?.detourMinutes).toBe(12)
     expect(smartDayPlan({ ...input, plannedDetourMin: 34 }).picks.map(p => p.row)).toEqual([gallery])
+  })
+
+  it('finds a pair when neither of the two best singles can afford a second stop', () => {
+    const reviews = { rating: 4.8, ratingCount: 200 }
+    const input = measuredRoute([
+      { ...row('Fort', 2.2, { category: 'sightseeing', ...reviews }), detourMin: 12 },
+      { ...row('Temple', 4.8, { category: 'temple', ...reviews }), detourMin: 12 },
+      { ...row('Trail', 6.5), detourMin: 6 },
+      { ...row('Gallery', 8.4, { category: 'museum' }), detourMin: 6 },
+    ])
+    const plan = smartDayPlan({ ...input, plannedDetourMin: 30 })
+    expect(plan.preview?.proposedTrip.days[0].stops.map(s => s.title)).toEqual(['Trail', 'Gallery', 'Destination'])
+    expect(plan.fit).toMatchObject({ addedDriveMinutes: 12, detourMinutes: 12, reservedMinutes: 0 })
+  })
+
+  it('tries the early trail that makes lunch possible when every single scores zero or less', () => {
+    const trail = { ...row('Early trail', 1.5), detourMin: 44 }
+    const lunch = { ...row('Early lunch', 6.2, { category: 'food' }), detourMin: 0 }
+    const input = measuredRoute([
+      { ...row('Late beach', 9.5, { category: 'beach' }), detourMin: 42 },
+      { ...row('Late temple', 8.8, { category: 'temple' }), detourMin: 42 },
+      trail, lunch,
+    ])
+    expect(evaluateSmartDay(input, [lunch]).reason).toBe('window')
+    const plan = smartDayPlan(input)
+    expect(plan.preview?.proposedTrip.days[0].stops.map(s => s.title)).toEqual(['Early trail', 'Early lunch', 'Destination'])
+    expect(plan.fit).toMatchObject({ addedDriveMinutes: 44, detourMinutes: 44 })
+    expect(plan.picks.find(p => p.row === lunch)?.arrivalMin).toBe(751)
+  })
+
+  it('includes the final shift correction in the 27-preview ceiling', () => {
+    const rows = Array.from({ length: 8 }, (_, i) => row('Gallery ' + i, i + 1, {
+      hours: { basis: 'pattern', pattern: [{ startDay: 1, startMin: 540, endMin: 1140 }] },
+    }))
+    const input = context(rows)
+    const preview = vi.fn(input.preview)
+    const result = smartDayPlan({ ...input, preview })
+    expect(result.picks[0].stop.openTime).toBe('09:00')
+    expect(preview.mock.calls.length).toBeLessThanOrEqual(27)
   })
 
   it('rejects an excluded entity even under another name and preserves unrelated equal raw IDs', () => {

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  estimateTripStarter, starterRoomCount, buildOutlineSeedStops, ROAD_FACTOR,
+  estimateTripStarter, excludedStarterLegs, starterRoomCount, buildOutlineSeedStops, ROAD_FACTOR,
 } from '../src/lib/tripStarter'
 import { haversineKm } from '../src/lib/geo'
 import type { LatLngPoint } from '../src/data/types'
@@ -32,6 +32,27 @@ describe('estimateTripStarter — dates', () => {
 })
 
 describe('estimateTripStarter — road km', () => {
+  it('names excluded legs and never joins the stops across a missing point', () => {
+    const orderedPoints = [KOCHI, null, THEKKADY, VARKALA]
+    expect(excludedStarterLegs(orderedPoints, ['Kochi', 'Munnar', 'Thekkady', 'Varkala']))
+      .toEqual(['Kochi → Munnar', 'Munnar → Thekkady'])
+    expect(estimateTripStarter({ ...base, orderedPoints }).roadKm)
+      .toBe(estimateTripStarter({ ...base, orderedPoints: [THEKKADY, VARKALA] }).roadKm)
+    expect(estimateTripStarter({ ...base, orderedPoints: [KOCHI, null, MUNNAR] }).roadKm).toBeNull()
+  })
+
+  it('includes the origin on the original QA route and preserves the exact partial split', () => {
+    const stops = [{ lat: 15.0093, lng: 74.0225 }, { lat: 14.55, lng: 74.3 }]
+    const train = {
+      ...base, endDate: '2026-09-14', mode: 'train' as const, travellers: 4,
+      orderedPoints: [{ lat: 15.4909, lng: 73.8278 }, ...stops],
+    }
+    expect(estimateTripStarter(train)).toMatchObject({ roadKm: 146, transportCost: 234 })
+    expect(estimateTripStarter({ ...train, localTrain: true })).toMatchObject({ roadKm: 146, transportCost: 66 })
+    expect(estimateTripStarter({ ...train, localTrain: true, orderedPoints: [null, ...stops] }))
+      .toMatchObject({ roadKm: 74, transportCost: 33, total: 20033, perHead: 5008 })
+  })
+
   it('chains geocoded points and applies the road factor', () => {
     const h = haversineKm(KOCHI.lat, KOCHI.lng, MUNNAR.lat, MUNNAR.lng)
     const b = estimateTripStarter(base)

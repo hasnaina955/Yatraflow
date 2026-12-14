@@ -143,6 +143,8 @@ Fixture proof covers owner, public and hub views in both themes at 1280px and 39
 - [x] **Timeline stops on phones.** Put arrival and departure above each stop. Show the travel mode between stops. Let people choose a visit duration when they insert a stop.
 - [x] **Stop actions and editing.** Keep all actions visible on small screens. Show the new position during a drag. Add duration buttons and mark the selected option.
 - [x] **First click after a drag.** Let the traveller remove a change with one click after a move across days.
+- [x] **Trip planning checks before release.** Protect meal times and booked departures. Keep the selected day and Board action in view on long trips.
+- [x] **Drafts and publication.** Keep edits on a retry. Check for shared changes before a save. Keep a new listing hidden until its trip is public. Confirm removal before reporting success.
 - [x] **Smart day planning in Timeline.** Find nearby sights and meals for one day. Check the full schedule, fixed times and group cost. Let the traveller compare alternatives and remove stops before the impact preview. Keep Add a break for manual plans.
 - [x] **Google search limits for Plan my day.** Reuse fresh places from Map. Check free results against the itinerary before a paid search. Allow one Google search for sights and one for meals per request. Wait for an empty route result before Map starts a second search.
 - [x] **Day navigation and trip settings on phones.** Let long jumps land directly. Keep the day still as a traveller plans a break. Use the route calculation for its arrival time. Show one settings section at a time and keep one draft across sections.

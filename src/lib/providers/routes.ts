@@ -9,10 +9,20 @@
 // catches and falls back to OSRM. The Phase-B quota guard (quota.ts) gates
 // each call BEFORE it goes out, so the app silently drops to the free stack
 // long before paid events can fire.
-import { quotaAllows, quotaCount, reserveSharedQuota, type QuotaSku } from './quota'
+import { reserveLocalQuota, reserveSharedQuota, type QuotaSku } from './quota'
 import { decodePolyline } from './polyline'
 import { requestSignal } from './requestSignal'
-import { fixtureGoogleKey, googleMapsProxyEnabled, requestGoogleMaps } from './googleMapsTransport'
+import {
+  fixtureGoogleKey,
+  googleMapsProxyEnabled,
+  parseRetryAfterMs,
+  recordUpstreamCooldown,
+  requestGoogleMaps,
+  UpstreamRateLimitError,
+  waitForUpstreamCooldown,
+} from './googleMapsTransport'
+
+export { UpstreamRateLimitError }
 
 const ROUTES = 'https://routes.googleapis.com/directions/v2:computeRoutes'
 
@@ -94,21 +104,21 @@ export async function googleRoute(
   const sku: QuotaSku = 'routes'
   if (!routesEnabled()) throw new Error('routes: no Google key configured')
   if (signal?.aborted) throw new DOMException('routes: caller aborted', 'AbortError')
-  if (!quotaAllows(sku)) throw new QuotaExhaustedError(sku)
   const proxy = googleMapsProxyEnabled()
-  // The server reserves quota atomically. The RPC below remains for mocked tests.
-  if (!proxy && !(await reserveSharedQuota(sku, signal))) throw new QuotaExhaustedError(sku)
-  const body = {
-    origin: { location: { latLng: { latitude: a.lat, longitude: a.lng } } },
-    destination: { location: { latLng: { latitude: b.lat, longitude: b.lng } } },
-    ...(via.length ? { intermediates: via.map(p => ({ location: { latLng: { latitude: p.lat, longitude: p.lng } } })) } : {}),
-    travelMode: travelModeFor(travelMode),
-    routingPreference: 'TRAFFIC_UNAWARE',
-    units: 'METRIC',
-  }
-  const res = proxy
-    ? await requestGoogleMaps('route', body, signal)
-    : await fetch(ROUTES, {
+  const reservation = proxy ? null : reserveLocalQuota(sku)
+  if (!proxy && !reservation) throw new QuotaExhaustedError(sku)
+  try {
+    // The server reserves quota atomically. The RPC below remains for mocked tests.
+    if (!proxy && !(await reserveSharedQuota(sku, signal))) throw new QuotaExhaustedError(sku)
+    const body = {
+      origin: { location: { latLng: { latitude: a.lat, longitude: a.lng } } },
+      destination: { location: { latLng: { latitude: b.lat, longitude: b.lng } } },
+      ...(via.length ? { intermediates: via.map(p => ({ location: { latLng: { latitude: p.lat, longitude: p.lng } } })) } : {}),
+      travelMode: travelModeFor(travelMode),
+      routingPreference: 'TRAFFIC_UNAWARE',
+      units: 'METRIC',
+    }
+    const sendDirect = () => fetch(ROUTES, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -118,10 +128,31 @@ export async function googleRoute(
       body: JSON.stringify(body),
       signal: requestSignal(signal),
     })
-  if (res.status === 429 && proxy) throw new QuotaExhaustedError(sku)
-  if (!res.ok) throw new RoutesHttpError(res.status)
-  quotaCount(sku) // count only once a request actually went out
-  const data = (await res.json()) as RoutesResponse
+    const cooldown = !proxy && waitForUpstreamCooldown(signal)
+    if (cooldown) await cooldown
+    const res = proxy
+      ? await requestGoogleMaps('route', body, signal)
+      : await sendDirect()
+    if (!proxy && res.status === 429 && res.headers?.has?.('retry-after')) {
+      const retryAfterMs = parseRetryAfterMs(undefined, res.headers.get('retry-after'))
+      recordUpstreamCooldown(retryAfterMs)
+      throw new UpstreamRateLimitError(sku, retryAfterMs)
+    }
+    if (res.status === 429 && proxy) {
+      const details = typeof res.clone === 'function'
+        ? await res.clone().json().catch(() => null)
+        : await res.json().catch(() => null)
+      if (details?.code === 'MAPS_UPSTREAM_RATE_LIMIT') {
+        const retryAfterMs = parseRetryAfterMs(details.retryAfterMs, res.headers?.get?.('retry-after'))
+        throw new UpstreamRateLimitError(sku, retryAfterMs)
+      }
+      throw new QuotaExhaustedError(sku)
+    }
+    if (!res.ok) throw new RoutesHttpError(res.status)
+    if (signal?.aborted) throw new DOMException('routes: caller aborted', 'AbortError')
+    const data = (await res.json()) as RoutesResponse
+    if (signal?.aborted) throw new DOMException('routes: caller aborted', 'AbortError')
+    reservation?.commit() // count only once a request actually went out
   const r = data.routes?.[0]
   if (!r || typeof r.distanceMeters !== 'number' || !r.duration) {
     throw new RoutesRefusalError('routes: empty/malformed response')
@@ -169,6 +200,9 @@ export async function googleRoute(
     return { legs: out }
   }
   return { km: r.distanceMeters / 1000, min: seconds / 60, coords }
+  } finally {
+    reservation?.release()
+  }
 }
 
 /** The server answered with a non-OK status. */

@@ -56,7 +56,10 @@ vi.mock('../src/lib/supabase', () => {
     builder.then = (res: (v: { data: unknown; error: unknown }) => unknown) =>
       Promise.resolve(state.errors[table]
         ? { data: null, error: state.errors[table] }
-        : { data: updated && table === 'trips' ? [{ id: filters.id, write_version: Number(filters.write_version) + 1 }] : state.tables[table] ?? [], error: null }).then(res)
+        : { data: updated && table === 'trips' ? [{ id: filters.id, write_version: Number(filters.write_version) + 1 }]
+          // An accepted publication UPDATE returns its one row: the acknowledgement (QA F4/F5).
+          : updated && table === 'published_itineraries' ? [{ id: filters.id }]
+          : state.tables[table] ?? [], error: null }).then(res)
     return builder
   }
   const chain: Record<string, unknown> = { on: () => chain, subscribe: () => ({}) }
@@ -503,7 +506,7 @@ describe('#704 R23 — a publish reports its outcome, and only an accepted write
     expect(toastSpy).not.toHaveBeenCalled()
   })
 
-  it('a refused public page reports { ok: false }, keeps the accepted row, restores the trip, and toasts nothing', async () => {
+  it('a refused public page reports { ok: false }, keeps the accepted row HIDDEN, restores the trip, and toasts nothing', async () => {
     const store = await freshStore()
     signedIn([])
     await signIn(store)
@@ -512,10 +515,13 @@ describe('#704 R23 — a publish reports its outcome, and only an accepted write
     state.errors = { trips: { message: 'visibility refused' } }
     expect(await store.publishItinerary(payloadFor('tripA'))).toEqual({
       ok: false,
-      error: 'The publication saved, but its public page could not be opened. Publish again to retry.',
+      error: store.PUBLISH_UNCONFIRMED,
     })
-    // The row the server accepted stays, as it did before this change.
-    expect(store.getSnapshot().published.some(p => p.tripId === 'tripA')).toBe(true)
+    // QA F4: the row the server accepted stays, but HIDDEN. A live row here was
+    // an Explore listing over a closed public page.
+    const row = store.getSnapshot().published.find(p => p.tripId === 'tripA')
+    expect(row).toBeDefined()
+    expect(typeof row?.unpublishedAt).toBe('number')
     // The trip's own visibility goes back to the value it had before the publish.
     expect(store.getSnapshot().trips.find(t => t.id === 'tripA')?.visibility).toBe('private')
     expect(toastSpy).not.toHaveBeenCalled()
@@ -525,7 +531,9 @@ describe('#704 R23 — a publish reports its outcome, and only an accepted write
     const storeSrc = codeOf(read('../src/store/store.ts'))
     expect(storeSrc).toMatch(/export async function publishItinerary\([\s\S]*?\): Promise<\{ ok: boolean; error\?: string \}> \{/)
     const start = storeSrc.indexOf('export async function publishItinerary')
-    const body = storeSrc.slice(start, storeSrc.indexOf('\n}\n', start))
+    const writer = storeSrc.indexOf('async function writePublication(', start)
+    expect(writer).toBeGreaterThan(start)
+    const body = storeSrc.slice(start, storeSrc.indexOf('\n}\n', writer))
     expect(body).not.toContain('toast(')
     expect(body).toContain('return { ok: true }')
   })

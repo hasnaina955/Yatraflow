@@ -154,7 +154,7 @@ const DEFAULT_WARNINGS = ['All costs are estimates based on typical prices. Veri
  *  now chooses which days are the free preview, whether the itinerary is
  *  premium at all (empty/₹0 price = entirely free), and the reader-facing
  *  copy — pre-filled from the live publication when updating. */
-function PublicationForm({ trip: rawTrip, pub, draft, live = true, isOwner, creatorId, isCreator, onDone, onWriting, saveErr, setSaveErr, publishRead, legCorrections, hiddenCard }: {
+function PublicationForm({ trip: rawTrip, pub, draft, live = true, unpublishing, isOwner, creatorId, isCreator, onDone, onWriting, saveErr, setSaveErr, publishRead, legCorrections, hiddenCard }: {
   legCorrections?: Record<string, LegEstimate>
   trip: Trip
   pub: PublishedItinerary | undefined
@@ -167,6 +167,7 @@ function PublicationForm({ trip: rawTrip, pub, draft, live = true, isOwner, crea
    *  should not retype their tagline — but its button offers publishing again
    *  rather than "update", because nothing is live to update. */
   live?: boolean
+  unpublishing: boolean
   isOwner: boolean
   creatorId: string
   isCreator: boolean
@@ -370,6 +371,7 @@ function PublicationForm({ trip: rawTrip, pub, draft, live = true, isOwner, crea
     if (busy) return
     // #704: the same rule as the disabled button, enforced again here.
     if (!publishReady) return
+    if (unpublishing) return
     // The publication's cover IS the link preview: api/i.js serves it as
     // og:image/twitter:image. A chosen photo wins; otherwise the generated
     // artwork for the plan is stored, so the link never falls to the brand card.
@@ -596,7 +598,7 @@ function PublicationForm({ trip: rawTrip, pub, draft, live = true, isOwner, crea
           disables the button inside it, and the button keeps its own owner and
           write rules. */}
       <fieldset className="ts-submit-gate" disabled={!publishReady}>
-        <button className="btn btn-saffron" disabled={!isOwner || busy} onClick={() => void submit()}>
+        <button className="btn btn-saffron" disabled={!isOwner || busy || unpublishing} onClick={() => void submit()}>
           {busy ? 'Publishing…' : pub && live ? 'Update publication' : 'Publish to Explore'}
         </button>
       </fieldset>
@@ -771,6 +773,9 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
     return () => { alive = false }
   }, [trip.id, accessKey])
   const [pendingUnpublish, setPendingUnpublish] = useState(false)
+  // QA F5: true while the unpublish write is in flight. The plan is still live
+  // until the server confirms, so the panel says so and the button waits.
+  const [unpublishing, setUnpublishing] = useState(false)
   // Link role and reset (#1012). The page shows the role the server confirmed, never the one it asked for.
   const [roleAsk, setRoleAsk] = useState(false)
   const [resetAsk, setResetAsk] = useState(false)
@@ -860,13 +865,21 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
     finally { setMemberBusy(false); setAccessTry(n => n + 1) }
   }
 
-  function confirmUnpublish() {
+  async function confirmUnpublish() {
     // The store refuses a non-creator write anyway; without this guard the
     // refusal was swallowed and the success toast fired over it.
-    if (!isOwner) { setPendingUnpublish(false); return }
-    unpublishItinerary(trip.id)
     setPendingUnpublish(false)
-    toast('Unpublished. Removed from Explore')
+    if (!isOwner || unpublishing || frozenKey !== null) return
+    // QA F5: the removal is confirmed only after the server acknowledges it.
+    // A refused write changes nothing, so the button comes back for a retry.
+    setUnpublishing(true)
+    try {
+      const outcome = await unpublishItinerary(trip.id)
+      if (outcome.ok) toast('Unpublished. Removed from Explore')
+      else toast(outcome.error, 'err')
+    } finally {
+      setUnpublishing(false)
+    }
   }
 
   // #1012 R2: the member list. usePresenceList plays a removed member's exit. A
@@ -1099,7 +1112,7 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
               when the publication changes (#704). The hidden card sits inside the
               form, just above Publish. Until then it shows on its own. */}
           {mount.mounted ? (
-            <PublicationForm key={formKey} legCorrections={legCorrections} trip={trip} pub={pub} draft={draft} live={pubLive} isOwner={isOwner} creatorId={me.id} isCreator={currentUser(db)?.profile.isCreator === true}
+            <PublicationForm key={formKey} legCorrections={legCorrections} trip={trip} pub={pub} draft={draft} live={pubLive} unpublishing={unpublishing} isOwner={isOwner} creatorId={me.id} isCreator={currentUser(db)?.profile.isCreator === true}
               hiddenCard={hiddenCard}
               publishRead={publishRead}
               onDone={wasPublished => {
@@ -1111,7 +1124,11 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
               saveErr={saveErr} setSaveErr={setSaveErr} />
           ) : hiddenCard}
           {pub && isOwner && pubLive && (
-            <button className="btn btn-ghost btn-sm shr-unpublish-action" onClick={() => setPendingUnpublish(true)}>Unpublish</button>
+            <button className="btn btn-ghost btn-sm shr-unpublish-action" disabled={unpublishing || frozenKey !== null} aria-busy={unpublishing}
+              onClick={() => setPendingUnpublish(true)}>{unpublishing ? 'Unpublishing…' : 'Unpublish'}</button>
+          )}
+          {pub && isOwner && pubLive && unpublishing && (
+            <p className="hint-text" role="status">Still live on Explore until the server confirms.</p>
           )}
           {pubLink && <div className="share-link-box shr-publication-link"><code title={pubLink}>{pubLink}</code><CopyButton text={pubLink} label="Copy" /></div>}
         </Surface>
@@ -1215,9 +1232,9 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
       <ConfirmDialog
         open={pendingUnpublish}
         title="Unpublish this itinerary?"
-        body="It leaves Explore immediately and stops selling. The trip itself is not touched, and anyone who already unlocked it keeps the full plan. You can publish it again anytime from this tab."
+        body="It leaves Explore and stops selling when the server confirms. The trip itself is not touched, and anyone who already unlocked it keeps the full plan. You can publish it again anytime from this tab."
         confirmLabel="Unpublish"
-        onConfirm={confirmUnpublish}
+        onConfirm={() => { void confirmUnpublish() }}
         onClose={() => setPendingUnpublish(false)}
       />
     </div>

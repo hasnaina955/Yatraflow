@@ -483,7 +483,7 @@ function onStopMenuToggle(event: React.SyntheticEvent<HTMLDetailsElement>) {
 // (whose travel panel searches against the whole itinerary). A closed card
 // therefore cannot read the trip at all: `trip` is optional, so a `trip.x` on
 // the collapsed path is a compile error rather than a stale render.
-export const DaySection = React.memo(function DaySection({ day, trip, dayCover, navigation, onFocusStop, facts, savedIds, onToggleSaved, editable, open, reviewMode, inView, onToggleOpen, onInsertHere, onAdd, onEdit, onDelete, onMoveWithinDay, onReorderDay, onMoveBetweenDays, onMoveStopIn, onRenameDay, onSetCover, onCopyDay, onPlanDay, onAddQuickStop, onSetDayStart, onSuggestDayStart, onAddPlannedHalts, onLinkCommitment, warnings, onStatus, onStatusPreview, onShowOnMap, boardReturnStopId, onBackToBoard, dayNumbers, legCorrections, roadStatus, suggestionCache, dayTotals, journeyDay, journeyStatus, onAddProjectedRow, projectedAddBusy, previewOpen, projectedAddError, onRetryProjectedRow, projectedRetryAvailable, projectedTerminal, projectedUnresolved, projectedRetryBlockedReason, projectedAvailability }: {
+export const DaySection = React.memo(function DaySection({ day, trip, dayCover, navigation, onFocusStop, facts, savedIds, onToggleSaved, editable, open, reviewMode, deferDetails, inView, onToggleOpen, onInsertHere, onAdd, onEdit, onDelete, onMoveWithinDay, onReorderDay, onMoveBetweenDays, onMoveStopIn, onRenameDay, onSetCover, onCopyDay, onPlanDay, onAddQuickStop, onSetDayStart, onSuggestDayStart, onAddPlannedHalts, onLinkCommitment, warnings, onStatus, onStatusPreview, onShowOnMap, boardReturnStopId, onBackToBoard, dayNumbers, legCorrections, roadStatus, suggestionCache, dayTotals, journeyDay, journeyStatus, onAddProjectedRow, projectedAddBusy, previewOpen, projectedAddError, onRetryProjectedRow, projectedRetryAvailable, projectedTerminal, projectedUnresolved, projectedRetryBlockedReason, projectedAvailability }: {
   day: Trip['days'][number]
   /** MR8: this trip's saved ids, and the one toggle every heart on the page uses. */
   savedIds: string[]
@@ -502,6 +502,8 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
   /** #421 all-days review: the mode owns openness — no per-day disclosure, the
    *  header becomes the sticky label for its day */
   reviewMode: boolean
+  /** Keep the header and stop names until this day first comes into view. */
+  deferDetails: boolean
   /** #421: is this card near the viewport? The provider-backed extras (weather
    *  chip, nearby search) and the live-trip hand-off gate on it in review mode,
    *  so scrolling a ten-day plan does not fire ten fetches at once. Always true
@@ -804,6 +806,11 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
   // uiPrefs.loadOpenDay). This component is controlled: `open` in, `onToggleOpen`
   // out — the old local collapsed useState + per-day localStorage map is retired.
   const collapsed = !open
+  // Keep visited panels in place. A change above the viewport would
+  // shift the current day and could discard a draft or a focused control.
+  const [visited, setVisited] = useState(false)
+  if (visited && !reviewMode) setVisited(false)
+  if (!visited && reviewMode && inView) setVisited(true)
   // Commit the full day's geometry once. The cover and itinerary share
   // this switch. Only small disclosures need the measured fold transition.
   const fold = { mounted: open, expanded: open }
@@ -941,6 +948,19 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
   // The header's two labels come from one function: an untitled dated day used
   // to print "Day 3 Day 3" (#995).
   const headerLabel = dayHeaderLabel(day.index, day.title)
+  const label = headerLabel.number ? `${headerLabel.number}, ${headerLabel.title}` : headerLabel.title
+  // Use the same root as the full card. The observer, keyboard focus and
+  // pending scroll all keep their target when the detailed rows appear.
+  if (deferDetails && !visited && !inView) {
+    return (
+      <div className="day-section tl-day-section day-review" id={`day-card-${day.index}`}
+        data-summary="true" tabIndex={0} role="group" aria-label={label}
+        onFocus={() => setVisited(true)}>
+        <h3>{label}</h3>
+        {ordered.length > 0 && <ol>{ordered.map(stop => <li key={stop.id}>{stop.title}</li>)}</ol>}
+      </div>
+    )
+  }
   // The mockup's time budget, from real minutes. Halts are split out of the
   // dwell total because the journey already classifies each point: a food or
   // rest stop is a `halt`, everything else is a `visit`.
@@ -977,7 +997,7 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
     : 0
 
   return (
-    <div className={`day-section tl-day-section${collapsed ? ' day-closed' : ''}${collapsed && isStayDay ? ' day-stay-collapsed' : ''}${dragging !== null ? ' drag-live' : ''}${reviewMode ? ' day-review' : ''}`} id={`day-card-${day.index}`} tabIndex={-1} role="group" aria-label={headerLabel.number ? `${headerLabel.number}, ${headerLabel.title}` : headerLabel.title}>
+    <div className={`day-section tl-day-section${collapsed ? ' day-closed' : ''}${collapsed && isStayDay ? ' day-stay-collapsed' : ''}${dragging !== null ? ' drag-live' : ''}${reviewMode ? ' day-review' : ''}`} id={`day-card-${day.index}`} tabIndex={-1} role="group" aria-label={label}>
       {/* The artboard splits the cover in two. An OPEN day draws the 132px
           gradient band, and the header pulls up into it so the date badge
           overlaps the photo. A COLLAPSED day draws only an 84x60 thumbnail at
@@ -1158,6 +1178,7 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
           the first frame, which is the "snap then settle" the motion doc names
           as a defect. Inside the clip they are simply part of the surface that
           is expanding. */}
+      {fold.mounted && (
       <SmoothCollapse open={!collapsed} fallbackFocus={collapseRef} fold={fold}>
       {navigation}
       {editable && (
@@ -1729,6 +1750,7 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
       </aside>
       </div>
       </SmoothCollapse>
+      )}
 
       {/* Optimize-day preview: the before/after is straight-line distance math
           from the pure engine helper, rescaled to road km for display;

@@ -335,6 +335,7 @@
 .mv2-key-route { height: 5px; background: var(--color-primary); border-radius: var(--radius-pill); }
 .mv2-key-route.is-estimated { height: 0; border-top: 3px dashed var(--ink-amber); background: transparent; }
 .mv2-workspace .maplibregl-marker:has(.mv2-map-stop) { z-index: 2; }
+.mv2-workspace .maplibregl-marker:has(.mv2-map-stop[aria-current='location']) { z-index: 3; }
 .mv2-workspace .maplibregl-marker:has(.yf-map-pin-idea--active), .mv2-workspace .maplibregl-marker:has(.yf-map-pin-search--active) { z-index: 3; }
 @media (pointer: coarse) {
   .mv2-workspace .mv2-map-stop::before, .mv2-workspace .yf-map-pin-idea::before { inset: auto; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }

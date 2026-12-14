@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 const read = (rel: string) => readFileSync(join(process.cwd(), rel), 'utf8').replace(/\r\n/g, '\n')
 const CSS = read('src/styles/legacy/02-select-and-print.css')
 const TSX = read('src/pages/trip/TimelineTab.tsx')
+const day = read('src/pages/trip/timeline/DaySection.tsx')
 
 describe('many-day Timeline ribbon layout and overflow', () => {
   it('gives desktop day cards a minimum width and horizontal scroll instead of squishing them', () => {
@@ -30,5 +31,25 @@ describe('many-day Timeline ribbon layout and overflow', () => {
     expect(TSX).toContain("data-overflow={ribbonOverflows ? 'true' : undefined}")
     expect(TSX).toContain('ResizeObserver')
     expect(TSX).toContain('el.scrollTo({ left: targetLeft, behavior: scrollBehavior() })')
+  })
+
+  it('keeps the last explicit selection after the scroll settles, even below the sticky line', () => {
+    const tracker = TSX.slice(TSX.indexOf('const resume = () =>'), TSX.indexOf('const ribbonDaysRef'))
+    expect(tracker.slice(0, tracker.indexOf('const interrupt'))).not.toContain('selected = false')
+    expect(tracker).toMatch(/const interrupt = \(\) => \{[^}]*selected = false/)
+    expect(tracker).toMatch(/selectDestination\.current = index => \{\s*selected = true/)
+    expect(tracker).toMatch(/if \(selected\) return\s+const line = stackRef\.current/)
+    expect(TSX).toMatch(/const addTargetDay = reviewAll\s+\? \(currentDay \?\?/)
+  })
+
+  it('keeps deferred days available for focus, search and screen readers', () => {
+    const preview = day.slice(day.indexOf('if (deferDetails && !visited && !inView)'), day.indexOf('const budgetWindow'))
+    expect(preview).toContain('id={`day-card-${day.index}`}')
+    expect(preview).toContain('onFocus={() => setVisited(true)}')
+    expect(preview).toContain('{stop.title}')
+    expect(day).toMatch(/\{fold\.mounted && \(\s*<SmoothCollapse open=\{!collapsed\}/)
+    expect(TSX).toContain("reviewAll && !showAllDetails && typeof IntersectionObserver !== 'undefined'")
+    expect(TSX).toContain('Load all day details')
+    expect(TSX).toContain('selectDestination.current?.(focusDay)')
   })
 })

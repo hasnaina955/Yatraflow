@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildRequest } from '../api/google-maps.js'
 import { googleSmartPlaces, NEARBY_FIELD_MASK, QuotaExhaustedError } from '../src/lib/providers/google'
 import { decodePolyline, encodePolyline } from '../src/lib/providers/polyline'
-import { quotaResetForTests, quotaUsed, SOFT_CAPS } from '../src/lib/providers/quota'
+import { quotaCount, quotaResetForTests, quotaUsed, SOFT_CAPS } from '../src/lib/providers/quota'
 
 vi.mock('../src/lib/supabase', () => ({
   isSupabaseConfigured: true,
@@ -120,5 +120,25 @@ describe('Smart day Google search budget', () => {
     expect(await googleSmartPlaces({ ...sight, routeCoords: [[76, 10], [0, 0]] })).toEqual([])
     await expect(googleSmartPlaces({ ...meal, signal: AbortSignal.abort() })).rejects.toHaveProperty('name', 'AbortError')
     expect(request).not.toHaveBeenCalled()
+  })
+
+  it('enforces the local quota cap under concurrent parallel requests at 27,999', async () => {
+    for (let i = 0; i < SOFT_CAPS.textSearchPro - 1; i++) quotaCount('textSearchPro')
+    expect(quotaUsed('textSearchPro')).toBe(27_999)
+    let release!: (res: Response) => void
+    request.mockImplementationOnce(() => new Promise<Response>(resolve => { release = resolve }))
+    const first = googleSmartPlaces(sight)
+    const second = googleSmartPlaces(meal)
+    const duplicate = googleSmartPlaces(sight)
+    const settled = Promise.allSettled([first, second, duplicate])
+    await vi.waitFor(() => expect(request).toHaveBeenCalledOnce())
+    release(Response.json({ places: [venue('fort', 'tourist_attraction')] }))
+    const [r1, r2, same] = await settled
+    expect(same).toEqual(r1)
+    expect(r1.status).toBe('fulfilled')
+    expect(r2.status).toBe('rejected')
+    if (r2.status === 'rejected') expect(r2.reason).toBeInstanceOf(QuotaExhaustedError)
+    expect(request).toHaveBeenCalledOnce()
+    expect(quotaUsed('textSearchPro')).toBe(SOFT_CAPS.textSearchPro)
   })
 })

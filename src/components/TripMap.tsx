@@ -1335,10 +1335,12 @@ export function TripMap({ trip, onOpenStop, nearbyPois = [], onAddNearby, focusD
   useEffect(() => { spreadMarksRef.current = spreadMarks })
   // Lay out the marks for the camera as it is now. The boxes are where stops and pills end up.
   const layoutOnMap = useCallback((map: MapRef, bounds?: MarkBounds) => {
+    const compact = map.getContainer().clientWidth <= 760
     const marks: LayoutMark[] = spreadMarksRef.current.map(m => {
       const { x, y } = map.project([m.lng, m.lat])
       return {
         id: m.id, layer: m.layer, follows: m.follows, w: m.w, h: m.h, drawW: m.drawW, drawH: m.drawH,
+        hideWhenCrowded: compact && m.id.startsWith('clock:') && m.id !== `clock:${returnStopId}`,
         x: x + m.ox + (m.layer === 'clock' ? m.x : 0), y: y + m.oy + (m.layer === 'clock' ? m.y : 0),
         ...(m.alternates ? { alternates: m.alternates } : {}),
         ...(m.maxTravel != null ? { maxTravel: m.maxTravel } : {}),
@@ -1355,7 +1357,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = [], onAddNearby, focusD
       return [{ layer: m.layer, x: m.x + spot.dx + (anchor?.dx ?? 0), y: m.y + spot.dy + (anchor?.dy ?? 0), w: m.w, h: m.h }]
     })
     return { spots, boxes }
-  }, [])
+  }, [returnStopId])
   // The ring dependency is CONTENT, not array identity — see lib/map/stayRings.
   const stayRingsKey = stayRingsDependencyKey(stayRings)
   const stayRingsRef = useRef(stayRings)

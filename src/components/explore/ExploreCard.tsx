@@ -55,9 +55,11 @@ export function ExploreCard({
   // The pill says "Fork" for every visitor, as in the mockup. A signed-out click
   // leads to the login page, and the accessible name below says so.
   const label = forkLabel ?? 'Fork'
-  const enterDelay: CSSProperties | undefined = enterIndex == null ? undefined : { animationDelay: staggerDelayAfter(enterIndex, '--ex-list-at') }
+  const enterDelay: CSSProperties | undefined = enterIndex == null || presence?.['data-presence'] === 'exit'
+    ? undefined
+    : { animationDelay: staggerDelayAfter(enterIndex, '--ex-list-at') }
   return (
-    <article className={`ex-card${enterIndex == null ? '' : ' ex-enter'}`} data-id={pub.id}
+    <article className={`ex-card${enterDelay ? ' ex-enter' : ''}`} data-id={pub.id}
       style={enterDelay} {...presence}>
       <div className="ex-cover-wrap">
         <ExploreCover pub={pub} sizes={sizes} eager={eager} />

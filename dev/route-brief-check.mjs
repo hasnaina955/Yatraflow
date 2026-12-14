@@ -36,7 +36,13 @@ try {
     await hotel.waitFor()
     await page.evaluate(() => document.fonts.ready)
     assert.equal(await jump.isVisible(), stacked)
-    assert.match(await brief.locator('.tl-brief-cost').innerText(), /₹7,530/)
+    // The fixture measures Panaji to Candolim and a return trip to Aguada.
+    // Its road factor is 1.18 and the car costs ₹7.50 per km.
+    const travel = Math.round((7.610852 + 2 * 3.107756) * 1.18 * 7.5)
+    const inr = value => '₹' + value.toLocaleString('en-IN')
+    await brief.locator('.brief-lines').getByText(inr(travel), { exact: true }).waitFor()
+    assert.deepEqual(await brief.locator('.brief-lines dd').allInnerTexts(), [inr(travel), '₹4,200', '₹3,200'])
+    assert.equal(await brief.locator('.tl-brief-cost b').innerText(), inr(travel + 4200 + 3200))
     assert.match(await fixed.innerText(), /Hotel check-in · 3:00 PM/)
     assert.doesNotMatch(await day.locator('[data-stop-id="candolim-beach"] .stop-meta').innerText(), /Candolim beach/)
     if (width !== 1440) assert.match(await day.locator('[data-stop-id="aguada"] .stop-meta').innerText(), /Sinquerim/)

@@ -745,10 +745,8 @@
 
 .mx-row {
   display: grid;
-  /* Mockup grid: 42px part columns, a 34px Filled column and 6px gaps. The
-     11px header floor makes "Stretch" wider than its column, so the proof
-     checks that no two headings touch. */
-  grid-template-columns: minmax(0, 1fr) repeat(6, 42px) 34px;
+  /* Give the longest heading and its padding room at the 11px type floor. */
+  grid-template-columns: minmax(0, 1fr) repeat(6, 50px) 44px;
   align-items: center;
   gap: var(--space-3);
 }

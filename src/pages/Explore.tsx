@@ -399,7 +399,7 @@ export function ExplorePage({ onNavigate, initial, onOpenGuide }: {
 
           {!featuredOutsideFilters && featuredCard}
 
-          {shelfPicks.length > 0 && <TrendingShelf pubs={shelfPicks} users={users} isSaved={isSaved} needsLogin={!me}
+          {pubsRead === 'ready' && <TrendingShelf pubs={shelfPicks} users={users} isSaved={isSaved} needsLogin={!me}
             onFork={forkTrip} onToggleSave={toggleHeart} />}
 
           {pubsRead !== 'ready' ? (
@@ -511,7 +511,7 @@ function ExploreGrid({ entries, attachList, users, isSaved, needsLogin, onFork, 
     <div className="ex-grid" ref={attachList}>
       {entries.map(({ item: p, key, exiting }, index) => (
         <ExploreCard key={key} pub={p} creator={userOf(users, p.creatorId)} saved={isSaved(p.id)} eager={index < 3}
-          enterIndex={exiting ? 0 : index % PAGE_SIZE} presence={presenceAttrs({ exiting })}
+          enterIndex={index % PAGE_SIZE} presence={presenceAttrs({ exiting })}
           onFork={() => onFork(p.id)} onToggleSave={() => onToggleSave(p.id)} needsLogin={needsLogin} />
       ))}
     </div>

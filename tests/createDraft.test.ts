@@ -31,6 +31,15 @@ const payload = {
 }
 
 describe('create drafts - the unfinished trip that waits', () => {
+  it('resumes a known starting point and discards invalid coordinates', () => {
+    const store = fakeStore()
+    const startCoords = { lat: 9.9312, lng: 76.2673 }
+    saveDraft({ ...payload, startCoords }, { store })
+    expect(loadDraft({ store })?.startCoords).toEqual(startCoords)
+    saveDraft({ ...payload, startCoords: { lat: 91, lng: 76 } }, { store })
+    expect(loadDraft({ store })?.startCoords).toBeUndefined()
+  })
+
   it('round-trips a draft through the store', () => {
     const store = fakeStore()
     expect(saveDraft(payload, { store, now: new Date('2026-02-01T10:00:00Z') })).toBe(true)

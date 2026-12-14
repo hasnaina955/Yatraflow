@@ -49,9 +49,8 @@ function refused(reason: Refusal): SmartDayPlan {
   return { picks: [], fit: null, preview: null, reason }
 }
 
-// Limit expensive schedule runs on a phone. Eight singles, at most thirteen
-// pairs from the two best singles, then six extensions of the best pair.
-// If all eight fail, try up to 19 more single visits.
+// Bound writer previews on a phone, including any final shift correction.
+// Prefer strong singles and pairs, then try other affordable combinations.
 const POOL_LIMIT = 8
 const PICK_LIMIT = 3
 const MAX_TRIALS = 27
@@ -280,6 +279,7 @@ function selectPlan(input: SmartDayInput): SmartDayPlan {
   const pool = ranked.slice(0, POOL_LIMIT)
   if (!pool.length) return refused('detour-budget')
   const maxPicks = input.trip.travelStyle === 'relaxed' ? 2 : PICK_LIMIT
+  const trialLimit = MAX_TRIALS - Number(ranked.some(o => o.row.hit.hours))
   let best: SmartDayPlan = refused('no-options')
   // An empty gap scores zero. A barely feasible diversion must
   // still offer enough value to justify its drive and loss of free time.
@@ -289,12 +289,17 @@ function selectPlan(input: SmartDayInput): SmartDayPlan {
   for (let size = 1; size <= maxPicks && seeds.length; size++) {
     const seen = new Set<string>()
     const successes: { choices: Option[]; score: number }[] = []
-    for (const seed of seeds) {
+    // Leave room to extend the best pair with each remaining option. If
+    // there is no feasible pair yet, spend those trials looking for one.
+    const extensions = size === 2 && maxPicks === 3 ? Math.max(0, pool.length - 2) : 0
+    extend: for (const seed of seeds) {
       // Try all options as extensions. A place that was closed on its own
       // can open in time after an earlier visit shifts its arrival.
       for (const next of pool) {
+        if (trials >= trialLimit - (successes.length ? extensions : 0)) break extend
         if (!compatible(seed.map(o => o.row), next.row)) continue
         const choices = pool.filter(o => seed.includes(o) || o === next)
+        if (choices.reduce((sum, o) => sum + (o.row.detourMin ?? Infinity), plannedDetourMin) > budget) continue
         const key = choices.map(o => pool.indexOf(o)).join(',')
         if (seen.has(key)) continue
         seen.add(key)
@@ -313,12 +318,12 @@ function selectPlan(input: SmartDayInput): SmartDayPlan {
         }
       }
     }
-    seeds = successes.sort((a, b) => b.score - a.score).slice(0, size === 1 ? 2 : 1).map(s => s.choices)
+    seeds = successes.sort((a, b) => b.score - a.score).map(s => s.choices)
   }
   if (!best.fit) {
     // An affordable backup may lie beyond the first eight. Keep the
     // original work limit even if a low-value single seeded a pair.
-    for (const backup of ranked.slice(POOL_LIMIT, POOL_LIMIT + Math.max(0, MAX_TRIALS - trials))) {
+    for (const backup of ranked.slice(POOL_LIMIT, POOL_LIMIT + trialLimit - trials)) {
       const proposal = search.evaluate([backup.row])
       if (!proposal.fit) continue
       if (utility([backup], proposal.fit) > 0) return proposal

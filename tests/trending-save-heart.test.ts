@@ -12,6 +12,8 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { CachedUser, PublishedItinerary } from '../src/data/types'
 import { TrendingShelf } from '../src/components/explore/TrendingShelf'
+import { ExploreCard } from '../src/components/explore/ExploreCard'
+import { presenceAttrs } from '../src/lib/usePresenceList'
 import { readCssSource } from '../scripts/css-source-graph.mjs'
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
@@ -78,6 +80,20 @@ describe('trending save heart: one heart for both cards', () => {
     expect(html.match(/class="ex-save"/g)).toHaveLength(2)
     expect(html).toContain('aria-label="Save Plan p1"')
     expect(html).toContain('aria-label="Save Plan p2"')
+  })
+
+  it('keeps the trending cards in the exit list and drops their entry delay as they leave', () => {
+    const live = shelf([])
+    expect(live.match(/data-presence="live"/g)).toHaveLength(2)
+    expect(live).toContain('--ex-list-at')
+    expect(explorePage).toContain("pubsRead === 'ready' && <TrendingShelf")
+    const leaving = renderToStaticMarkup(createElement(ExploreCard, {
+      pub: plan('p1'), creator, saved: false, enterIndex: 0, presence: presenceAttrs({ exiting: true }),
+      onFork: () => {}, onToggleSave: () => {},
+    }))
+    expect(leaving).toContain('data-presence="exit"')
+    expect(leaving).toMatch(/<article [^>]*aria-hidden="true"/)
+    expect(leaving).not.toMatch(/<article [^>]*(?:animation-delay|ex-enter)/)
   })
 
   it('shows only the saved plan as pressed', () => {

@@ -321,12 +321,13 @@ describe('truthful row facts and authority', () => {
 })
 
 describe('actual TravelPanel render', () => {
-  it('keeps the closed halt editor inert and next to its trigger, before suggestions', () => {
+  it('leaves the break dialog and its inputs unmounted until an editor requests them', () => {
     const html = renderPanel()
     expect(html).toMatch(/class="halt-planner-toggle" aria-expanded="false"/)
-    expect(html).toMatch(/class="halt-planner-form" inert="" aria-hidden="true"/)
-    expect(html.indexOf('halt-planner-form')).toBeLessThan(html.indexOf('travel-panel-suggestions'))
-    expect(html).toContain('aria-label="Halt type"')
+    expect(html).toContain('aria-haspopup="dialog"')
+    expect(html).toContain('Plan a break')
+    expect(html).not.toContain('aria-label="Halt type"')
+    expect(html).not.toContain('Halt duration in minutes')
     expect(renderPanel({ editable: false })).not.toContain('halt-planner')
   })
 

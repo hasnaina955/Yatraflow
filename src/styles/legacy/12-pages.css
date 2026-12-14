@@ -388,8 +388,7 @@
   align-items: start;
 }
 
-/* The nav is the artboard's jump list. It is an anchor list, not a tablist:
-   every section is on the page at once, and the marks say which carry edits. */
+/* The section menu marks groups that carry edits in the shared draft. */
 .tset-nav {
   position: sticky;
   top: calc(12px + var(--nav-h) + 10px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
@@ -993,13 +992,19 @@
 .tset-stepper button:hover:not(:disabled) { background: var(--pw-lagoon-100); }
 .tset-stepper button:focus-visible { outline: 2px solid var(--pw-lagoon-600); outline-offset: 2px; }
 .tset-stepper button:disabled { opacity: .45; cursor: not-allowed; }
-.tset-stepper b {
+.tset-stepper input {
+  appearance: textfield;
+  border: none;
+  background: transparent;
+  height: 44px;
   width: 48px;
   text-align: center;
   font-size: 22px;
   font-variant-numeric: tabular-nums;
   color: var(--pw-ink);
 }
+.tset-stepper input::-webkit-inner-spin-button,
+.tset-stepper input::-webkit-outer-spin-button { appearance: none; margin: 0; }
 .tset-budget-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .tset-budget-sum { font: var(--pw-caption); color: var(--pw-ink-2); }
 .tset-budget-sum b { font: var(--pw-title); font-size: 20px; color: var(--pw-ink); }
@@ -1030,7 +1035,8 @@
    read against a real number. The risk colour is the artboard's: over target
    is the one thing this line must say out loud. */
 .tset-scale { display: flex; justify-content: space-between; gap: 8px; font: var(--pw-caption); color: var(--pw-ink-2); }
-.tset-scale-plan { color: var(--pw-risk); font-weight: 700; }
+.tset-scale-plan { color: var(--pw-sea-700); font-weight: 700; }
+.tset-scale-plan[data-over="true"] { color: var(--pw-risk); }
 /* The over-budget strip: a risk-tinted band under the budget dial. */
 .tset-over {
   display: flex;

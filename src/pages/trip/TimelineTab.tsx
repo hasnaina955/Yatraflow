@@ -9,6 +9,7 @@
 // MoveStopModal and ClampedText — the whole timeline hot path.
 import { useDayCoverHint } from '../../hooks/useDayCover'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { stopsWithBreaks } from './timeline/breakStops'
 import { afterDayLayout } from '../../lib/dayLanding'
 import { dayStripItems } from '../../lib/dayStrip'
 import { loadSavedIds, saveSavedIds, flipSavedId } from '../../lib/uiPrefs'
@@ -271,10 +272,10 @@ export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorre
     setRevealStep(on && motionTiming('--stagger-step').duration > 0 ? 1 : on ? REVEAL_STEPS : 0)
   }, [trip.id, reviewAll])
   useEffect(() => {
-    if (!reviewAll || revealStep >= REVEAL_STEPS) return
+    if (!reviewAll || revealStep >= Math.min(REVEAL_STEPS, trip.days.length)) return
     const id = window.setTimeout(() => setRevealStep(s => s + 1), motionTiming('--stagger-step').duration)
     return () => window.clearTimeout(id)
-  }, [reviewAll, revealStep])
+  }, [reviewAll, revealStep, trip.days.length])
   // (TripWorkspace keys this component by trip id, so a trip switch remounts
   // it and this init re-reads the right trip — no reset effect needed.)
   const cancelLanding = useRef<(() => void) | undefined>(undefined)
@@ -291,7 +292,20 @@ export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorre
     if (!el) return
     cancelLanding.current = afterDayLayout(el, () => {
       el.focus({ preventScroll: true })
-      el.scrollIntoView({ behavior: scrollBehavior(), block: 'start' })
+      // Native smooth scrolling through several screens mounts intermediate
+      // panels and can spend more than a second on places we are skipping.
+      const offset = el.getBoundingClientRect().top - stackRef.current
+      if (Math.abs(offset) < 2) return
+      if (Math.abs(offset) < Math.min(180, window.innerHeight / 4)) {
+        el.scrollIntoView({ behavior: scrollBehavior(), block: 'start' })
+        return
+      }
+      el.scrollIntoView({ behavior: 'instant', block: 'start' })
+      if (!prefersReducedMotion()) {
+        const header = el.querySelector<HTMLElement>('.day-header')
+        header?.animate?.([{ translate: `0 ${Math.sign(offset) * 6}px`, opacity: .7 }, { translate: '0 0', opacity: 1 }],
+          motionTiming('--motion-fast'))
+      }
     })
   }, [cancelJump])
 
@@ -727,16 +741,18 @@ export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorre
   /** Day-jump rail: open the day (accordion) and scroll a long timeline
    *  straight to its card. */
   function jumpToDay(dayIndex: number) {
-    if (reviewAll) selectDestination.current?.(dayIndex)
+    if (reviewAll) {
+      // A tap can arrive while later cards are still waiting to open. Finish
+      // the batch before measuring so the destination cannot drift away.
+      if (revealStep < Math.min(REVEAL_STEPS, days.length)) setRevealStep(REVEAL_STEPS)
+      selectDestination.current?.(dayIndex)
+    }
     openDay(dayIndex)
     alignDay(dayIndex)
   }
 
-  /** Deep-link target: the stop row. The day body mounts one commit after the
-   *  accordion opens (SmoothCollapse), so seek the row first. The land waits
-   *  for the expand to settle — a row scrolled mid-expansion drifts out of the
-   *  centred spot. Then it scrolls the row to centre and flashes it once.
-   *  A row that never appears does nothing. */
+  /** Wait for the target row and its travel panel before centring the stop.
+   *  A missing stop leaves the page in place. */
   // A late accordion callback must never select a different tab's stop.
   const focusStopRow = useCallback((stopId: string, alreadyOpen = false) => {
     cancelJump()
@@ -758,7 +774,7 @@ export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorre
         if (tries++ < 40) pendingStop.current = window.setTimeout(seek, 50)
         return
       }
-      const duration = alreadyOpen || prefersReducedMotion() ? 0 : motionTiming('--motion-slower').duration
+      const duration = alreadyOpen || prefersReducedMotion() ? 0 : motionTiming('--motion-fast').duration
       pendingStop.current = window.setTimeout(() => land(row), duration)
     }
     seek()
@@ -899,17 +915,7 @@ export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorre
       // #563 — refuse a stale dayIndex, never crash (same as the reorder guard).
       const day = draft.days.find(d => d.index === dayIndex)
       if (!day) { toast('That day is no longer on this trip.', 'err'); return }
-      const j = buildJourney(draft, day, legCorrections) // existing stop → km lookup
-      // Position stops on the day's ROAD polyline when the routing layer has
-      // resolved one — the halt planner's km are road km, so ordering against
-      // the straight-line chord would slot the halt at the wrong place.
-      const road = dayRoadPolyline(j.points, legCorrections)
-      const posOf = (p: { lat: number; lng: number }) => kmFromStartForHit({ latitude: p.lat, longitude: p.lng }, road ?? j.points) ?? 0
-      const merged = [
-        ...day.stops.map(s => ({ km: posOf(s), s: structuredClone(s) })),
-        ...halts.map(h => ({ km: h.km, s: { ...h.stop, id: pendingStopId(), orderInDay: 0 } })),
-      ].sort((a, b) => a.km - b.km)
-      day.stops = merged.map((m, i) => ({ ...m.s, orderInDay: i + 1 }))
+      day.stops = stopsWithBreaks(draft, day, halts, legCorrections, pendingStopId)
     }, 'add', dayIndex)
   }, [legCorrections])
 

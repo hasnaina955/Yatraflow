@@ -8,7 +8,6 @@ export function afterDayLayout(card: HTMLElement, land: () => void): () => void 
   let frame: number
   let lastTop = NaN
   let lastHeight = NaN
-  let stableFrames = 0
   const cancel = () => {
     cancelAnimationFrame(frame)
     window.removeEventListener('touchstart', cancel)
@@ -20,10 +19,11 @@ export function afterDayLayout(card: HTMLElement, land: () => void): () => void 
     const rect = card.getBoundingClientRect()
     const top = rect.top + window.scrollY
     const settled = Math.abs(top - lastTop) < 0.5 && Math.abs(rect.height - lastHeight) < 0.5
-    stableFrames = settled ? stableFrames + 1 : 0
     lastTop = top
     lastHeight = rect.height
-    if (stableFrames >= 3) {
+    // Whole days now commit at their final height. Two matching samples
+    // still catch late layout changes without waiting two more frames.
+    if (settled) {
       cancel()
       land()
     } else {

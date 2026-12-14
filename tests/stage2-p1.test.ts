@@ -169,8 +169,6 @@ describe('Stage 2 P1 regressions', () => {
       // #414: the halt stamp rides along the same way — the plan-inputs hash
       // the entry is checked against on read.
       haltInputsHash: 'hash-0', setHaltStale: vi.fn(),
-      // The component measures its existing rows before the cache write.
-      results: { current: null }, previousHeight: { current: null },
       resolving: false, searchCommitting: false,
     }
     // The scenario: a search IS in flight when the user commits a plan edit.

@@ -197,7 +197,6 @@ main:focus { outline: none; }
 .hp-preview b, .halt-plan-summary b { color: var(--ink-teal); white-space: nowrap; }
 .halt-planner :is(button, input[type="number"], .hp-pin) { min-height: 44px; }
 .halt-plan-list { display: flex; flex-direction: column; gap: 6px; }
-.halt-plan-results { display: flow-root; }
 .halt-planner .halt-plan-list { padding-top: 10px; }
 .halt-plan-row { align-items: flex-start; overflow-wrap: anywhere; }
 .halt-plan-row .ride-spot-main { min-width: 0; }
@@ -220,7 +219,6 @@ main:focus { outline: none; }
     transition: background-color var(--motion-fast), color var(--motion-fast), transform var(--motion-fast) var(--ease-paper);
   }
   .hp-types button:active { transform: scale(.96); }
-  .halt-plan-row, .halt-plan-summary { animation: popover-in var(--motion-med) var(--ease-paper); }
 }
 
 /* Ride-plan purpose chips — colour-coded stop type on suggested halt cards */

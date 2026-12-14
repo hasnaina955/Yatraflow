@@ -5,7 +5,7 @@
 // Mechanical extraction from src/pages/TripWorkspace.tsx (M3.4) — no behavior changes.
 // Includes DaySection, DayWeatherChip, TravelPanel, HaltPlanRow,
 // MoveStopModal and ClampedText — the whole timeline hot path.
-import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
 
   BedDouble, Coffee, Eye, ExternalLink, Fuel,
@@ -14,16 +14,16 @@ import {
 } from 'lucide-react'
 import type { Trip, ItineraryStop } from '../../../data/types'
 import {
-  getAssumptions, minutesToHM, hmToMinutes, formatInr,
+  buildJourney, getAssumptions, minutesToHM, hmToMinutes, formatInr,
   addMinutesToClock, FUEL_PRICE_INR_PER_L, dayRoadPolyline, isAirMode,
 } from '../../../lib/engine'
-import { motionTiming, prefersReducedMotion, scrollBehavior } from '../../../lib/motion'
+import { createPortal } from 'react-dom'
 import { MODE_SPEED } from '../../../lib/engine'
 import type { Journey, LegEstimate } from '../../../lib/engine'
 import { openExternal } from '../../../lib/native'
 import { googleMapsDirectionsUrl } from '../../../lib/externalMaps'
 import { useTimeFormat, formatHM } from '../../../lib/timefmt'
-import { toast } from '../../../components/ui'
+import { Modal, toast } from '../../../components/ui'
 import { useSuggestionCache } from '../../../hooks/useSuggestionCache'
 import { searchNearbyPoisMulti, searchCitiesAlong, corridorAnchors, reasonForHit, filterPlannedNearby, asymmetricDetourMinutes, googleEnabled, googleCitiesAlong, anchorHash, routeHash } from '../../../lib/geocode'
 import { intendedVisitMinutes, visitDatesForPlan } from '../../../lib/hoursContext'
@@ -43,6 +43,7 @@ import { cap } from '../shared'
 import type { TimeFormat } from '../../../lib/timefmt'
 import type { JourneyRow } from '../../../lib/journeyProjection'
 import type { JourneyDay, JourneyStatus } from '../journey/journeyDays'
+import { stopsWithBreaks } from './breakStops'
 import { journeyRowMeta, travelJourneyRows } from './travelJourneyRows'
 import { timelineAddUnavailableCopy, type TimelineAddAvailability } from './timelineAddAvailability'
 function modeLabelMode(m: string): string {
@@ -150,51 +151,22 @@ export function TravelPanel({ trip, day, editable, journey, onSetDayStart, onAdd
   // Set when a persisted plan was DROPPED for staleness — the note says so out
   // loud instead of the halts silently disappearing (#414's "party changed").
   const [haltStale, setHaltStale] = useState(false)
-  const plannerToggle = useRef<HTMLButtonElement>(null)
-  const plannerForm = useRef<HTMLDivElement>(null)
-  const results = useRef<HTMLDivElement>(null)
-  const previousHeight = useRef<number | null>(null)
   const [draftKm, setDraftKm] = useState<string | null>(null)
   const [draftMin, setDraftMin] = useState('20')
   const [draftPurpose, setDraftPurpose] = useState<HaltPurpose>('meal')
   const [resolving, setResolving] = useState(false)
   const [searched, setSearched] = useState(false)
-  // The halt form is a disclosure, not a permanent block: on every expanded day
-  // it stood ~180px tall before the first stop, most of it explanation. The
-  // planner's rows stay visible whenever a plan exists; only the form folds.
+  // Manual km breaks are optional. Mount the editor only on request,
+  // outside the scrolling day, so opening it never moves the itinerary.
   const [plannerOpen, setPlannerOpen] = useState(false)
-  // Open only as much space as the controls need above the phone dock.
-  // The form is still folded here. Its inner grid already has its full size.
-  useLayoutEffect(() => {
-    const button = plannerToggle.current
-    const form = plannerForm.current
-    if (!plannerOpen || !button || !form) return
-    const dock = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0
-    const bottom = window.innerHeight - Math.max(16, dock)
-    const rect = button.getBoundingClientRect()
-    const needed = rect.bottom + form.offsetHeight + 12 - bottom
-    const ribbon = document.querySelector('.tl-root-review .tl-ribbon')
-    const top = ribbon?.getBoundingClientRect().bottom ?? parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)
-    const space = rect.top - (top || 0) - 12
-    if (needed > 0 && space > 0) window.scrollBy({ top: Math.min(needed, space), behavior: scrollBehavior() })
-  }, [plannerOpen])
-  // Exchange the form for its summary on the same beat. Start from the
-  // current painted height, including a partially completed previous edit.
-  useLayoutEffect(() => {
-    const from = previousHeight.current
-    previousHeight.current = null
-    const el = results.current
-    if (from == null || !el?.animate || prefersReducedMotion()) return
-    const to = el.offsetHeight
-    if (from === to) return
-    const motion = motionTiming('--motion-slow')
-    const easing = getComputedStyle(el).getPropertyValue('--ease-resize').trim() || motion.easing
-    const animation = el.animate(
-      [{ height: `${from}px`, overflow: 'clip' }, { height: `${to}px`, overflow: 'clip' }],
-      { duration: motion.duration, easing },
-    )
-    return () => animation.cancel()
-  }, [plan])
+  const [addingBreak, setAddingBreak] = useState(false)
+  const closePlanner = useCallback(() => setPlannerOpen(false), [])
+  const breakPanel = useRef<HTMLDivElement>(null)
+  const editingBreak = addingBreak || plan.length === 0
+  useEffect(() => {
+    if (!plannerOpen) return
+    breakPanel.current?.focus({ preventScroll: true })
+  }, [plannerOpen, editingBreak, plan.length])
   const spotRequest = useRef(0)
   useLayoutEffect(() => {
     ++spotRequest.current
@@ -278,17 +250,12 @@ export function TravelPanel({ trip, day, editable, journey, onSetDayStart, onAdd
   // `hotel` (see addHaltsToDay), so the category is the honest test here.
   const nightHalt = journey.halts.find(h => h.category === 'hotel') ?? null
 
-  // Each planned halt adds its duration and the per-stop buffer to arrival.
+  // Slack reserves the visit and buffer. The arrival clock below also reroutes.
   // Finite-guarded (#343): a stored halt with a missing/NaN minutes value used
   // to turn the arrival preview into `NaNh NaNm` — the same class of hole the
   // visitMinutes guard closed in the engine.
   const planMinutes = plan.reduce((a, p) => a + (Number.isFinite(p.minutes) ? p.minutes : 0), 0)
   const planBuffer = plan.length * A.bufferMinutesPerStop
-  // The last visit ends after arrival. Add breaks to the same clock shown
-  // in the travel panel, without counting the final visit a second time.
-  const previewAt = (extra: number) => formatHM(
-    addMinutesToClock(hmToMinutes(journey.arrivalTime), planMinutes + planBuffer + extra), timeFormat,
-  )
   const kmText = draftKm ?? String(suggestedHaltKm(journey.distanceKm, plan))
   const draftError = haltDraftError(Number(kmText), Number(draftMin), journey.distanceKm)
 
@@ -305,7 +272,6 @@ export function TravelPanel({ trip, day, editable, journey, onSetDayStart, onAdd
       setResolving(false)
       toast('Plan changed. The spot search was restarted. Press search again when ready.')
     }
-    previousHeight.current = results.current?.offsetHeight ?? null
     setPlan(next)
     const sorted = [...next].sort((a, b) => a.km - b.km)
     const segments = segmentsFromPlan(sorted, journey.distanceKm || 0, journey.driveMinutes)
@@ -320,15 +286,13 @@ export function TravelPanel({ trip, day, editable, journey, onSetDayStart, onAdd
     if (draftError) return
     const km = Number(kmText)
     const minutes = Number(draftMin)
-    plannerToggle.current?.focus({ preventScroll: true })
-    setPlannerOpen(false)
+    setAddingBreak(false)
     setDraftKm(null)
     commitPlan([...plan, { id: `pl-${Date.now()}-${plan.length}`, km, minutes, purpose: draftPurpose, hit: null, pin: false }])
     setSearched(false)
   }
 
   function removePlanHalt(id: string) {
-    plannerToggle.current?.focus({ preventScroll: true })
     commitPlan(plan.filter(p => p.id !== id))
   }
 
@@ -451,11 +415,10 @@ export function TravelPanel({ trip, day, editable, journey, onSetDayStart, onAdd
   }
 
   /** Turn the planned halts into real day stops (pinned spot, else generic at the route km). */
-  function addHaltsToDay() {
-    if (plan.length === 0) return
+  function breakStops(items: HaltPlanDraft[]) {
     const genericTitle = (purpose: HaltPurpose) =>
       purpose === 'meal' ? 'Meal break' : purpose === 'fuel' ? 'Fuel stop' : purpose === 'overnight' ? 'Overnight stay' : 'Break: tea & stretch'
-    const halts = plan.map(item => {
+    return items.map(item => {
       const useSpot = item.pin && item.hit
       // Unpinned halts sit ON the road at the requested road-km: interpolate
       // along the routing provider's geometry when it has resolved, so the
@@ -480,7 +443,21 @@ export function TravelPanel({ trip, day, editable, journey, onSetDayStart, onAdd
         } as Omit<ItineraryStop, 'id' | 'orderInDay'>,
       }
     })
-    onAddPlannedHalts(day.index, halts)
+  }
+
+  function arrivalWithBreaks(includeDraft: boolean) {
+    const items = includeDraft
+      ? [...plan, { id: 'draft', km: Number(kmText), minutes: Number(draftMin), purpose: draftPurpose, hit: null, pin: false }]
+      : plan
+    const stops = stopsWithBreaks(trip, day, breakStops(items), legCorrections)
+    const projected = buildJourney(trip, { ...day, stops }, legCorrections)
+    return formatHM(projected.arrivalTime, timeFormat)
+  }
+
+  function addHaltsToDay() {
+    if (plan.length === 0) return
+    closePlanner()
+    onAddPlannedHalts(day.index, breakStops(plan))
   }
 
   const title = isReturn
@@ -561,7 +538,7 @@ export function TravelPanel({ trip, day, editable, journey, onSetDayStart, onAdd
           <span className="warn-icon"><TriangleAlert size={13} aria-hidden /></span>
           <div>
             <div className="warn-title">~{minutesToHM(journey.driveMinutes)} behind the wheel with no halt</div>
-            <div className="warn-fix">Riding more than ~6–7 h in one go is a fatigue risk. Add a halt or split the drive across two days.</div>
+            <div className="warn-fix">Riding more than ~6–7 h in one go is a fatigue risk. Plan a break or split the drive across two days.</div>
           </div>
         </div>
       )}
@@ -585,91 +562,97 @@ export function TravelPanel({ trip, day, editable, journey, onSetDayStart, onAdd
       )}
 
       {editable && (
-        <div className="halt-planner">
-          <button type="button" ref={plannerToggle} className="halt-planner-toggle"
-            aria-expanded={plannerOpen} aria-controls={`halt-planner-${day.index}`}
-            onClick={() => setPlannerOpen(open => !open)}>
-            <Plus size={16} aria-hidden />
-            {plannerOpen ? 'Close planner' : plan.length > 0 ? 'Plan another halt' : 'Add a halt'}
+        <div className="halt-actions">
+          <button type="button" className="halt-planner-toggle" aria-expanded={plannerOpen} aria-haspopup="dialog"
+            onClick={event => {
+              event.currentTarget.focus({ preventScroll: true })
+              setAddingBreak(false)
+              setPlannerOpen(true)
+            }}>
+            <Coffee size={16} aria-hidden />
+            {plan.length > 0 ? `Review breaks (${plan.length})` : 'Plan a break'}
           </button>
           {haltStale && (
             <div className="hint-text ts-warn-note">
               <InlineIcon icon={TriangleAlert} size={12} gap={3} />Trip details changed. Review the halt distances and search again.
             </div>
           )}
-          <div id={`halt-planner-${day.index}`} className={`halt-planner-form${plannerOpen ? ' open' : ''}`}
-            inert={!plannerOpen} aria-hidden={!plannerOpen}
-            onKeyDown={event => {
-              if (event.key !== 'Escape') return
-              event.stopPropagation()
-              plannerToggle.current?.focus({ preventScroll: true })
-              setPlannerOpen(false)
-            }}>
-            <div className="halt-planner-fields">
-              <div className="halt-planner-inputs" ref={plannerForm}>
-                <div className="hp-types" role="group" aria-label="Halt type">
-                  {(['meal', 'stretch', 'fuel', 'overnight'] as const).map(purpose => {
-                    const { Icon, label } = HALT_PURPOSE_META[purpose]
-                    return (
-                      <button key={purpose} type="button" aria-pressed={draftPurpose === purpose}
-                        onClick={() => setDraftPurpose(purpose)}>
-                        <Icon size={16} aria-hidden />{label}
+          {plannerOpen && createPortal(
+            <Modal open title={`Day ${day.index + 1} · ${editingBreak ? 'Plan a break' : 'Review breaks'}`}
+              onClose={closePlanner} initialFocus=".halt-planner">
+              <div className="halt-planner" ref={breakPanel} tabIndex={-1}>
+                <div className="hp-route">{journey.startTitle} → {journey.endTitle} · {Math.round(journey.distanceKm)} km</div>
+                {editingBreak ? (
+                  <>
+                    <div className="halt-planner-inputs">
+                      <div className="hp-types" role="group" aria-label="Halt type">
+                        {(['meal', 'stretch', 'fuel', 'overnight'] as const).map(purpose => {
+                          const { Icon, label } = HALT_PURPOSE_META[purpose]
+                          return (
+                            <button key={purpose} type="button" aria-pressed={draftPurpose === purpose}
+                              onClick={() => setDraftPurpose(purpose)}>
+                              <Icon size={16} aria-hidden />{label}
+                            </button>
+                          )
+                        })}
+                      </div>
+                      <label className="hp-field">
+                        After (km)
+                        <input type="number" inputMode="numeric" min={1} max={Math.round(journey.distanceKm)} value={kmText}
+                          className="input input--compact" onChange={e => setDraftKm(e.target.value)}
+                          aria-label="Halt after how many km" />
+                      </label>
+                      <label className="hp-field">
+                        Duration (min)
+                        <input type="number" inputMode="numeric" min={5} max={480} value={draftMin}
+                          className="input input--compact" onChange={e => setDraftMin(e.target.value)}
+                          aria-label="Halt duration in minutes" />
+                      </label>
+                      <div className="hp-preview" role="status">
+                        {draftError || <>Arrive ~<b>{arrivalWithBreaks(true)}</b></>}
+                      </div>
+                      <button type="button" className="btn btn-primary btn-sm" onClick={addPlanHalt} disabled={!!draftError}>
+                        Review break
                       </button>
-                    )
-                  })}
-                </div>
-                <label className="hp-field">
-                  After (km)
-                  <input type="number" inputMode="numeric" min={1} max={Math.round(journey.distanceKm)} value={kmText}
-                    className="input input--compact" onChange={e => setDraftKm(e.target.value)}
-                    aria-label="Halt after how many km" />
-                </label>
-                <label className="hp-field">
-                  Duration (min)
-                  <input type="number" inputMode="numeric" min={5} max={480} value={draftMin}
-                    className="input input--compact" onChange={e => setDraftMin(e.target.value)}
-                    aria-label="Halt duration in minutes" />
-                </label>
-                <div className="hp-preview" role="status">
-                  {draftError || <>Arrive ~<b>{previewAt(Number(draftMin) + A.bufferMinutesPerStop)}</b></>}
-                </div>
-                <button type="button" className="btn btn-primary btn-sm" onClick={addPlanHalt} disabled={!!draftError}>
-                  Plan halt
-                </button>
-              </div>
-            </div>
-          </div>
-          <div className="halt-plan-results" ref={results}>
-            {plan.length > 0 && (
-              <>
-                <div className="halt-plan-list">
-                  {plan.map(item => (
-                    <HaltPlanRow key={item.id} item={item}
-                      onRemove={() => removePlanHalt(item.id)}
-                      onTogglePin={() => togglePin(item.id)} />
-                  ))}
-                </div>
-                <div className="halt-plan-summary">
-                  <span className="small muted" role="status">
-                    {plan.length} halt{plan.length !== 1 ? 's' : ''} {planBuffer > 0 && ` · ${planBuffer} min buffer`} · Arrive ~<b>{previewAt(0)}</b>
-                  </span>
-                  <div className="halt-plan-actions">
-                    <button className="btn btn-outline btn-sm" onClick={resolveSpots} disabled={resolving}>
-                      {resolving ? 'Searching the route…'
-                        : plan.some(p => p.hit) ? <><InlineIcon icon={RotateCcw} size={13} gap={4} />Search again</>
-                        : <><InlineIcon icon={Search} size={13} gap={4} />Find places</>}
+                    </div>
+                    {plan.length > 0 && <button type="button" className="hp-another"
+                      onClick={() => setAddingBreak(false)}>Back to planned breaks</button>}
+                  </>
+                ) : (
+                  <>
+                    <div className="halt-plan-list">
+                      {plan.map(item => (
+                        <HaltPlanRow key={item.id} item={item}
+                          onRemove={() => removePlanHalt(item.id)}
+                          onTogglePin={() => togglePin(item.id)} />
+                      ))}
+                    </div>
+                    <button type="button" className="hp-another" onClick={() => setAddingBreak(true)}>
+                      <Plus size={15} aria-hidden />Another break
                     </button>
-                    <button className="btn btn-primary btn-sm" onClick={addHaltsToDay}><InlineIcon icon={Plus} size={13} gap={4} />Add to Day {day.index + 1}</button>
-                  </div>
-                </div>
-                {searched && !plan.some(p => p.hit) && (
-                  <span className="small muted" role="status">
-                    No nearby places found. You can still add these breaks on the route.
-                  </span>
+                    <div className="halt-plan-summary">
+                      <span className="small muted" role="status">
+                        {plan.length} break{plan.length !== 1 ? 's' : ''} {planBuffer > 0 && ` · ${planBuffer} min buffer`} · Arrive ~<b>{arrivalWithBreaks(false)}</b>
+                      </span>
+                      <div className="halt-plan-actions">
+                        <button className="btn btn-outline btn-sm" onClick={resolveSpots} disabled={resolving}>
+                          {resolving ? 'Searching the route…'
+                            : plan.some(p => p.hit) ? <><InlineIcon icon={RotateCcw} size={13} gap={4} />Search again</>
+                            : <><InlineIcon icon={Search} size={13} gap={4} />Find places</>}
+                        </button>
+                        <button className="btn btn-primary btn-sm" onClick={addHaltsToDay}><InlineIcon icon={Plus} size={13} gap={4} />Add to Day {day.index + 1}</button>
+                      </div>
+                    </div>
+                    {searched && !plan.some(p => p.hit) && (
+                      <span className="small muted" role="status">
+                        No nearby places found. You can still add these breaks on the route.
+                      </span>
+                    )}
+                  </>
                 )}
-              </>
-            )}
-          </div>
+              </div>
+            </Modal>, document.body,
+          )}
         </div>
       )}
 

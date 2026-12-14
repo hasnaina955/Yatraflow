@@ -37,6 +37,14 @@ describe('Timeline day navigation', () => {
     expect(land).toHaveBeenCalledOnce()
   })
 
+  it('lands as soon as two successive measurements agree', () => {
+    const { frame, land } = layout()
+    frame(200, 900)
+    expect(land).not.toHaveBeenCalled()
+    frame(200, 900)
+    expect(land).toHaveBeenCalledOnce()
+  })
+
   it.each(['touchstart', 'wheel', 'keydown'])('respects user navigation via %s', type => {
     const { viewport, frame, land } = layout()
     frame(200, 900)

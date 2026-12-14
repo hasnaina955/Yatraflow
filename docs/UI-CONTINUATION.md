@@ -105,6 +105,20 @@ The trip creation equivalent is a traveler choosing a rental car. Carry the illu
 7. `TripWorkspace.openMap` records the source stop when launched from Timeline. A missing pin falls back to its day with a message. `backFromMap` resolves the previous stop for the same trip. Reuse these functions. Test with a valid pin, a missing pin and a stop removed while away.
 8. `afterDayLayout` waits for stable position and height. A manual wheel, touch or key cancels a pending jump. Keep the latest request in charge. Test rapid changes, late artwork and the last day when there is too little content to place the heading at the top.
 
+### Day navigation and Trip Settings · 14 December 2026
+
+- Check the Kerala trip in Chromium with motion on and off. Select Day 4 and then Day 2 during the jump. Repeat on ten days. The selected card, focus and Add stop must agree. On long jumps the header gives a short cue. A full day takes its final height in one update. Small disclosures keep the shared fold.
+- Check the break sheet on Day 1. Add a 20 minute meal at 35 km. The simple sum of visit and buffer once gave 1:22 PM. The two new legs add another ten minutes to the estimate. Verify 1:32 PM in the sheet and 13:32 for the final arrival in the impact preview. Check Escape and focus on the opener.
+- In Trip Settings on a phone, edit the trip name. Return to the list, change the group size and save once. Repeat with a refused write and a version conflict. A viewer must see the permission note and no trash action. Check the URL fragment, browser history and keyboard focus on a narrow screen and a desktop.
+
+#### What the halt planner still does
+
+Commit `ddd2931b` replaced a list of suggested breaks with a distance and duration editor. It can place a generic stop even when no shop or restaurant is available. With road geometry it follows the road. With estimates it uses the line through the stops. A nearby search can replace the generic stop with a real place. The plan stays in the local cache until a change makes it stale. The trip changes only when the traveller accepts the impact preview.
+
+Map already has **Fill the day** for editable days with candidates. `batchSelection` in `dayPlan.ts` selects the top candidate for each empty slot and marks duplicates. `useMapWriters.ts` stages the picks. Timeline reads the shared route snapshot via `journeyDays.ts` and `travelJourneyRows.ts`. It waits for Map to scan. The separate spare-time prompt in `TravelPanel.tsx` still gets its candidates from the manual break search.
+
+**Recommendation for review.** Put smart suggestions first. Let Timeline request a scan and share Map's batch preview. Test provider results, closed places, detours, duplicate picks, short gaps and unavailable results on real routes. Move the spare-time prompt to that shared source before retiring the manual search. Keep a simple break option under Add stop for travellers who need a precise pause or lack coverage. Keep the shared ride planner and existing itinerary stops.
+
 ### Timeline, Board and Map on phones · 14 December 2026
 
 - Reproduce the four-day Kerala trip at 436 px. The old cards showed the date and distance above 430 px. These details no longer fit four cards. The phone row now shows the day number, status and progress. Each button still names the date, route and counts.

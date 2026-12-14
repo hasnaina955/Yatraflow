@@ -430,43 +430,18 @@
   margin: 10px 0 0; font-size: 12.5px; color: var(--text-2);
 }
 .travel-panel-night b { color: var(--text); font-weight: 700; }
-/* The disclosure sits directly under its trigger. Keep padding inside the
-   clipped row so both opening and closing flow from a real zero height. */
-.halt-planner { margin-top: 12px; overflow-anchor: none; container-type: inline-size; }
-.halt-planner-toggle {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: 44px; width: 100%; padding: 5px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
-  background: none; color: var(--teal-deep);
-  font: 700 12.5px/1.2 var(--font-body);
-  cursor: pointer;
+/* A manual break is a secondary action on the route. */
+.halt-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.halt-planner-toggle, .hp-another {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 44px;
+  padding: 0 4px; border: 0; background: none; color: var(--ink-teal);
+  font: 700 13px/1.3 var(--font-body); cursor: pointer; border-radius: var(--radius-sm);
 }
-.halt-planner-toggle:hover { border-color: var(--teal-deep); }
-.halt-planner-toggle:focus-visible { outline: 2px solid var(--teal-deep); outline-offset: 2px; }
-.halt-planner-form {
-  display: grid; grid-template-rows: 0fr;
-  transition: grid-template-rows var(--motion-slow) var(--ease-resize);
-}
-.halt-planner-form.open { grid-template-rows: 1fr; }
-.halt-planner-fields {
-  overflow: hidden; min-height: 0;
-  display: flex; flex-direction: column; gap: 8px;
-  opacity: 0;
-  transition: opacity var(--motion-med) var(--ease-paper);
-}
-.halt-planner-form.open .halt-planner-fields { opacity: 1; }
-.halt-planner-toggle[aria-expanded='true'] { background: var(--teal-soft); border-color: transparent; }
-.halt-planner-toggle[aria-expanded='true'] svg { transform: rotate(45deg); }
-@media (prefers-reduced-motion: no-preference) {
-  .halt-planner-toggle {
-    transition: background-color var(--motion-med) var(--ease-paper), border-color var(--motion-med) var(--ease-paper);
-  }
-  .halt-planner-toggle svg { transition: transform var(--motion-med) var(--ease-paper); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .halt-planner-form, .halt-planner-fields { transition: none; }
-}
+.halt-planner-toggle:focus-visible, .hp-another:focus-visible { outline: 2px solid var(--teal-deep); }
+.halt-planner { container-type: inline-size; outline: none; }
+.hp-route { font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
+.modal:has(.halt-planner) { --dialog-max-width: 430px; }
+.halt-planner-toggle:hover, .hp-another:hover { background: var(--teal-soft); }
 
 /* ---------- Flight card (flight-mode trips only) ---------- */
 .flight-card {

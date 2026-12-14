@@ -94,6 +94,13 @@ function trip4(fill: 'none' | 'tail-stops' = 'none'): Trip {
 
 beforeEach(() => { state.tables = {}; state.sessionUser = null })
 
+it('keeps a named trip from losing its name when a different section is saved', () => {
+  const trip = trip4()
+  const form = { ...formFromTrip(trip), name: '   ', travellers: 5 }
+  expect(settingsDryRun(form, [], null, trip)).toEqual({ ok: false, reason: 'Enter a trip name.' })
+  expect(settingsDryRun({ ...form, name: 'South coast' }, [], null, trip).ok).toBe(true)
+})
+
 // ================= #411 — one pair array, split only at the boundary =================
 
 describe('#411 — the name/coord pair boundary', () => {

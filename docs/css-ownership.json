@@ -552,6 +552,13 @@
       "variables": []
     },
     {
+      "id": "workspace-settings",
+      "file": "src/styles/pages/workspace-settings.css",
+      "owned": [],
+      "configClasses": [],
+      "variables": []
+    },
+    {
       "id": "workspace-timeline",
       "file": "src/styles/pages/workspace-timeline.css",
       "owned": [],

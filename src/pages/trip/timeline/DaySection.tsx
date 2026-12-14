@@ -282,12 +282,12 @@ function ClampedText({ children, className }: { children: React.ReactNode; class
     const el = measurerRef.current
     if (!el) return
     const check = () => setOverflows(el.scrollHeight > el.clientHeight + 1)
-    check()
     if (typeof ResizeObserver !== 'undefined') {
       const ro = new ResizeObserver(check)
       ro.observe(el)
       return () => ro.disconnect()
     }
+    check()
   }, [children])
 
   return (
@@ -343,6 +343,10 @@ function OwnFoldClip({ open, children, fallbackFocus, onExpanded }: {
   return <FoldClip open={open} fold={fold} fallbackFocus={fallbackFocus} onExpanded={onExpanded}>{children}</FoldClip>
 }
 
+function focusDisclosure(control?: React.RefObject<HTMLButtonElement | null>) {
+  control?.current?.focus({ preventScroll: true })
+}
+
 function FoldClip({ open, fold, children, fallbackFocus, onExpanded }: {
   open: boolean
   fold: FoldState
@@ -352,6 +356,14 @@ function FoldClip({ open, fold, children, fallbackFocus, onExpanded }: {
 }) {
   const { mounted, expanded } = fold
   const clipRef = useRef<HTMLDivElement>(null)
+  // A full day can disappear in the same commit. Move focus before React
+  // detaches the node, while its active descendant is still identifiable.
+  const attachClip = useCallback((node: HTMLDivElement | null) => {
+    if (!node && clipRef.current?.contains(document.activeElement)) {
+      focusDisclosure(fallbackFocus)
+    }
+    clipRef.current = node
+  }, [fallbackFocus])
   // The newest callback runs when the open class lands, never a stale one.
   const expandedCallback = useRef(onExpanded)
   useEffect(() => { expandedCallback.current = onExpanded })
@@ -369,7 +381,7 @@ function FoldClip({ open, fold, children, fallbackFocus, onExpanded }: {
   }, [open, fallbackFocus])
   if (!mounted) return null
   return (
-    <div ref={clipRef} className={`day-body-clip${expanded ? ' open' : ''}`} aria-hidden={!expanded}>
+    <div ref={attachClip} className={`day-body-clip${expanded ? ' open' : ''}`} aria-hidden={!expanded}>
       <div className="day-body-clip-inner">{children}</div>
     </div>
   )
@@ -791,11 +803,9 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
   // uiPrefs.loadOpenDay). This component is controlled: `open` in, `onToggleOpen`
   // out — the old local collapsed useState + per-day localStorage map is retired.
   const collapsed = !open
-  // The cover and the body are one gesture: both read this fold, so the photo
-  // keeps its place in the layout until the body has finished closing instead
-  // of vanishing on the first frame (measured: cover height was -1 by 69ms
-  // while the card still had 900px left to travel).
-  const fold = useFold(open)
+  // Commit the full day's geometry once. The cover and itinerary share
+  // this switch. Only small disclosures need the measured fold transition.
+  const fold = { mounted: open, expanded: open }
   const timeFormat = useTimeFormat()
   const phoneSheet = useMedia(PHONE_SHEET_QUERY,
     typeof window !== 'undefined' && (window.matchMedia?.(PHONE_SHEET_QUERY).matches ?? false))

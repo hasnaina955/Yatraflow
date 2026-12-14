@@ -675,3 +675,19 @@ body:has(.tl-drag-position[data-incoming=true]) .tl-drag-position[data-incoming=
   }
   .tl-day-section .day-header .day-warn-pill { max-width: 28%; overflow-wrap: anywhere; }
 }
+
+/* Changing a whole day moves thousands of pixels of content. Keep the
+   layout stable during the feedback. Small disclosures still use the shared
+   fold animation, including the short stay summary inside the header. */
+.tl-day-section > .day-body-clip,
+.tl-day-section > .day-body-clip > .day-body-clip-inner,
+.tl-day-section > .day-cover,
+.tl-day-section > .day-cover + .day-header,
+.tl-day-section > .day-header,
+.page-enter > .tl-ribbon,
+.page-enter > .tl-ribbon .tl-ribbon-total { transition: none; }
+.tl-day-section > .day-body-clip:not(.open),
+.tl-day-section > .day-cover.is-folded { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .tl-day-section .day-collapse-icon { transition-duration: var(--motion-fast); }
+}

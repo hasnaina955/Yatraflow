@@ -62,3 +62,4 @@
 }
 /* The Map scope follows the workspace target floor. */
 .mv2-lens-scope-band .cselect-trigger { min-height: 44px; }
+.commitment-row .cselect-trigger { min-height: 46px; border-radius: 12px; background-color: var(--card); }

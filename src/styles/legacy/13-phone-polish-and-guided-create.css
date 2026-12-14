@@ -1160,8 +1160,8 @@ html.native-shell .app-shell:not(:has(> .topnav)) > main {
 
 /* Approved guided Create trip: the question, step list and live ticket. */
 .container.form-page.gcf { max-width: 1248px; padding: 16px 24px 24px; }
-.gcf .yf-header { margin-bottom: 16px; border: 0; padding-bottom: 0; }
-.gcf :is(.yf-header-kicker, .yf-header-lede) { display: none; }
+.trip-starter .yf-header { margin-bottom: 16px; border: 0; padding-bottom: 0; }
+.trip-starter :is(.yf-header-kicker, .yf-header-lede) { display: none; }
 .gcf .yf-header-title { font-size: 44px; }
 .container.form-page.gcf .ts-layout { display: grid; grid-template-columns: 200px minmax(0, 560px) 320px; gap: 24px; justify-content: space-between; align-items: start; }
 .gcf .ct-flow { grid-column: 2; gap: 12px; }
@@ -1170,11 +1170,12 @@ html.native-shell .app-shell:not(:has(> .topnav)) > main {
 .gcf .ct-q-body { min-width: 0; }
 .gcf .ct-n { display: none; }
 .gcf :is(.ct-q h2, .ct-review h2, .ct-budget h2) { margin: 0; font-family: var(--font-body); font-size: 18px; line-height: 1.3; font-weight: 800; }
-.gcf :is(.ct-hint, .ct-party-sub, .hint-text) { color: var(--text-2); font-size: 13px; line-height: 1.6; }
-.gcf .ct-hint { margin: 4px 0 16px; }
-.gcf :is(.ct-lbl, .field-label, .mini-lab) { font-size: 13px; font-weight: 700; color: var(--text-2); letter-spacing: 0; text-transform: none; }
+.trip-starter :is(.ct-hint, .ct-party-sub, .hint-text) { color: var(--text-2); font-size: 13px; line-height: 1.6; }
+.trip-starter .ct-hint { margin: 4px 0 16px; }
+.trip-starter :is(.ct-lbl, .field-label, .mini-lab) { font-size: 13px; font-weight: 700; color: var(--text-2); letter-spacing: 0; text-transform: none; }
 .gcf .ct-q-field { margin-top: 16px; }
-.gcf :is(.input, .loc-input, .namebox-in) { min-height: 46px; --input-radius: 12px; --input-background: var(--card); font-size: 15px; --input-color: var(--text); }
+.trip-starter :is(.input, .loc-input, .namebox-in) { min-height: 46px; --input-radius: 12px; --input-background: var(--card); --input-color: var(--text); }
+.gcf :is(.input, .loc-input, .namebox-in) { font-size: 15px; }
 .gcf :is(input, textarea) { caret-color: var(--teal-deep); }
 .gcf ::selection { background: var(--teal-soft); color: var(--text); }
 .gcf :is(button, input, summary):focus-visible { outline: 2px solid var(--teal-deep); outline-offset: 3px; }
@@ -1231,15 +1232,14 @@ html.native-shell .app-shell:not(:has(> .topnav)) > main {
 .gcf-day-grid button.in-range { background: var(--teal-soft); }
 .gcf-day-grid button.edge { border-radius: 999px; background: var(--teal-deep); color: var(--card); font-weight: 800; }
 .gcf-day-grid button:hover:not(.edge) { background: var(--teal-soft); }
-.gcf .ct-party { margin: 10px 0 16px; gap: 12px; }
-.gcf .ct-step { border: 0; background: transparent; gap: 16px; }
-.gcf .ct-step button { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); font-size: 22px; }
-.gcf .ct-step b { font-size: 28px; }
-.gcf .crew-card { padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
-.gcf .crew-card-t { font-size: 14px; }
-.gcf .crew-card-t .why { font-size: 12px; }
-.gcf .crew-invite-row { margin-top: 12px; }
-.gcf .crew-chip { min-height: 40px; padding: 8px 12px; font-size: 14px; background: var(--card); border: 1px solid var(--line); }
+.trip-starter .ct-party { margin: 10px 0 16px; gap: 12px; }
+.trip-starter .ct-step { border: 0; background: transparent; gap: 16px; }
+.trip-starter .ct-step button { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); font-size: 22px; }
+.trip-starter .ct-step b { font-size: 28px; }
+.trip-starter .crew-card { padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+.trip-starter .crew-card-t { font-size: 14px; }
+.trip-starter .crew-card-t .why { font-size: 12px; }
+.trip-starter .crew-chip { min-height: 40px; padding: 8px 12px; font-size: 14px; background: var(--card); border: 1px solid var(--line); }
 .gcf .adv-drawer { border: 0; padding: 0; background: transparent; margin-top: 20px; }
 .gcf .adv-drawer > summary { display: none; }
 .gcf .adv-body { padding: 0; }
@@ -1256,22 +1256,19 @@ html.native-shell .app-shell:not(:has(> .topnav)) > main {
 .gcf-drive-options .ts-switch + .ts-switch { border-top: 1px solid var(--border); }
 .gcf-drive-options svg { color: var(--ink-teal); }
 .gcf-drive-options small { display: block; color: var(--text-2); font-weight: 500; font-size: 13px; }
-.gcf .ct-bud-card { padding: 16px; margin-top: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
-.gcf .ct-bud-card > .ct-rrow { display: flex; flex-wrap: wrap; gap: 12px; }
-.gcf .ct-bud {
+.trip-starter .ct-bud-card { padding: 16px; margin-top: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+.trip-starter .ct-bud-card > .ct-rrow { display: flex; flex-wrap: wrap; gap: 12px; }
+.trip-starter .ct-bud {
   display: flex; flex-direction: column-reverse; align-items: stretch; flex: 1 1 100%;
   max-width: none; padding: 0; border: 0; background: transparent; gap: 16px;
 }
-.gcf .ct-bud > .v { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 30px; font-weight: 800; }
-.gcf .ct-bud .v small { font-size: 12px; color: var(--text-2); font-weight: 600; text-transform: none; letter-spacing: 0; }
-.gcf .ct-bud input[type='range'] { width: 100%; accent-color: var(--teal-deep); }
-.gcf .ct-bud-exact { display: flex; align-items: center; gap: 8px; padding: 0; border: 0; border-radius: 0; font-size: 13px; }
-.gcf .ct-bud-exact input { width: 144px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); background: var(--bg); font-size: 15px; border-radius: 12px; }
-.gcf .ct-mini { min-height: 40px; padding: 8px 12px; font-size: 13px; }
-.gcf .ct-budget .why { display: none; }
-.gcf .ct-refine { padding: 0; border: 0; background: transparent; }
-.gcf .ct-refine > .ct-lbl { display: none; }
-.gcf .ct-refine > .ct-rrow { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.trip-starter .ct-bud > .v { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 30px; font-weight: 800; }
+.trip-starter .ct-bud .v small { font-size: 12px; color: var(--text-2); font-weight: 600; text-transform: none; letter-spacing: 0; }
+.trip-starter .ct-bud input[type='range'] { width: 100%; accent-color: var(--teal-deep); }
+.trip-starter .ct-bud-exact { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0; border: 0; border-radius: 0; font-size: 13px; }
+.trip-starter .ct-bud-exact input { width: 144px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); background: var(--bg); font-size: 15px; border-radius: 12px; }
+.trip-starter .ct-refine { container: trip-choices / inline-size; padding: 0; border: 0; background: transparent; }
+.trip-starter .ct-refine > .ct-rrow { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
 .gcf .ct-tier { display: flex; padding: 4px; border: 1px solid var(--line); background: var(--bg-soft); border-radius: 999px; }
 .gcf .ct-tier button { flex: 1; min-height: 44px; font-size: 15px; border-radius: 999px; }
 .gcf .ct-tier button.on { background: var(--teal-deep); color: var(--card); }
@@ -1365,10 +1362,10 @@ html.native-shell .app-shell:not(:has(> .topnav)) > main {
   .gcf .ct-nav > span:empty { display: none; }
   .gcf .ct-nav :is(.ct-next, .ct-create) { width: 100%; flex: 1 1 100%; margin: 0; min-height: 48px; font-size: 16px; }
   .gcf .gcf-peek { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 36px; padding: 0; border: 0; background: transparent; color: var(--text-2); font: inherit; font-size: 14px; font-weight: 700; }
-  .gcf .crew-invite-row { flex-wrap: wrap; }
-  .gcf .crew-invite-row .input { flex-basis: 100%; }
-  .gcf .crew-card-t { flex-wrap: wrap; }
-  .gcf .ct-bud > .v { flex-wrap: wrap; }
+  .trip-starter .crew-invite-row { flex-wrap: wrap; }
+  .trip-starter .crew-invite-row .input { flex-basis: 100%; }
+  .trip-starter .crew-card-t { flex-wrap: wrap; }
+  .trip-starter .ct-bud > .v { flex-wrap: wrap; }
   .gcf .tpl-warm { margin-top: 16px; }
   .gcf .tpl-helper { min-height: 44px; font-size: 12px; }
   .gcf .tpl-warm-head:has(.tpl-toggle) { align-items: center; justify-content: space-between; }
@@ -1452,22 +1449,18 @@ html.native-shell .app-shell:not(:has(> .topnav)) > main {
 .trip-starter .transport-answer-pair::before { display: none; }
 .trip-starter .transport-answer-pair .crew-btn { min-height: 52px; border-radius: 8px; padding: 12px 10px; }
 .trip-starter .transport-answer-pair .crew-btn.on { background: color-mix(in srgb, var(--choice-tint) 17%, var(--card)); color: var(--text); }
-.trip-starter .ct-styles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.trip-starter .ct-mini { min-height: 44px; border-radius: 8px; transition: transform var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out); }
+.trip-starter .ct-mini { min-height: 44px; padding: 8px 12px; font-size: 13px; border-radius: 8px; transition: transform var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out); }
 .trip-starter .ct-mini:active { transform: translateY(2px); }
-.trip-starter .crew-invite-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: end; gap: 12px; }
+.trip-starter .crew-invite-row { display: grid; margin-top: 12px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: end; gap: 12px; }
 .trip-starter .crew-invite-row label { display: grid; gap: 6px; color: var(--text); font-size: 13px; font-weight: 600; }
 .trip-starter .crew-invite-row .input { width: 100%; min-width: 0; }
 .trip-starter .crew-invite-row button { grid-column: 1 / -1; justify-self: start; min-height: 44px; border-radius: 8px; }
 .trip-starter .crew-invite-row button:disabled { background: var(--card); color: var(--text-2); opacity: 1; cursor: not-allowed; }
 .trip-starter #ct-crew-feedback:empty { display: none; }
 .trip-starter .ct-bud-exact, .trip-starter .ct-party-sub { text-transform: none; }
-.trip-starter .ct-bud-exact input { min-height: 44px; }
 .trip-starter input::placeholder { color: var(--text-2); opacity: 1; }
 @keyframes create-choice-settle { from { transform: translateY(2px); } to { transform: translateY(0); } }
 @media (max-width: 600px) {
-  .trip-starter .ct-styles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .trip-starter:not(.gcf) .ct-styles { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
   .trip-starter .crew-invite-row { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1656,17 +1649,47 @@ html.native-shell .app-shell:not(:has(> .topnav)) > main {
   .gcf-stop-ideas button:is(:hover, :focus-visible, :active) .yf-art-img { scale: 1.1; }
 }
 
-/* Both forms share the illustrated transport choices. Stay and style
-   illustrations are specific to the guided flow. */
+/* The single-page form has a wider column and no step rail. */
+.trip-starter:not(.gcf) .ct-panel { gap: 24px; }
+.trip-starter:not(.gcf) .ct-panel h2 {
+  font: 700 20px/1.35 var(--font-display); letter-spacing: -.03em;
+}
+.trip-starter:not(.gcf) :is(.ct-q, .ct-budget) { padding-top: 22px; border-top: 1px solid var(--line); }
+.trip-starter:not(.gcf) .tpl-name { align-items: center; }
+.trip-starter:not(.gcf) .tpl-nameblock .why { display: none; }
+.trip-starter:not(.gcf) .ct-q-field { margin-top: 14px; }
+.trip-starter:not(.gcf) .ct-party .ct-mini { margin-inline-start: auto; }
+.trip-starter .ct-opt-head { flex-wrap: wrap; gap: 4px 10px; }
+.trip-starter .ct-opt-head .ct-lbl { font: 700 18px/1.35 var(--font-display); letter-spacing: -.03em; color: var(--text); }
+.trip-starter .ct-pinned-head { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 20px; }
+
+/* A desktop can still have a narrow form between the rail and the ticket.
+   Reserve room for native time controls including the meridiem and picker. */
+.commitment-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px 12px; }
+.commitment-row > .field { min-width: 0; }
+.commitment-row .input { width: 100%; min-width: 0; }
+.commitment-row .label { font-size: 13px; font-weight: 600; }
+.commitment-row > .btn { grid-column: 1 / -1; justify-self: start; min-height: 44px; }
+@container trip-extras (min-width: 17rem) {
+  .commitment-row { grid-template-columns: minmax(0, 1fr) minmax(9.5rem, 1.25fr); }
+  .commitment-row > .field:is(:first-child, :nth-child(2), :nth-child(5)) { grid-column: 1 / -1; }
+}
+@container trip-extras (min-width: 29rem) {
+  .commitment-row { grid-template-columns: minmax(0, 1fr) minmax(10rem, 1.2fr) minmax(0, 1.65fr); }
+  .commitment-row > .field:first-child { grid-column: span 2; }
+  .commitment-row > .field:is(:nth-child(2), :nth-child(5)) { grid-column: auto; }
+}
+
+/* Both forms share the illustrated transport, driver, stay and style choices. */
 .ct-panel .ct-q-body .ct-modes,
-.gcf .ct-refine .ct-tier,
-.gcf .crew-custom .crew-row:has(.ct-choice-art) {
+.trip-starter .ct-refine .ct-tier,
+.trip-starter .crew-custom .crew-row:has(.ct-choice-art) {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
   overflow: visible;
 }
-.gcf .ct-refine .ct-styles {
+.trip-starter .ct-refine .ct-styles {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
@@ -1694,14 +1717,14 @@ html.native-shell .app-shell:not(:has(> .topnav)) > main {
   width: min(84px, 88%); height: auto;
   color: color-mix(in srgb, var(--choice-tint) 23%, var(--card));
 }
-.gcf .ct-panel .ct-style > .ct-choice-art { width: 90px; }
-.gcf .ct-panel .crew-btn > .ct-choice-art { width: 60px; }
-.gcf .ct-panel button:has(.ct-choice-art) small {
+.trip-starter .ct-panel .ct-style > .ct-choice-art { width: min(90px, 85%); }
+.trip-starter .ct-panel .crew-btn > .ct-choice-art { width: 60px; }
+.trip-starter .ct-panel button:has(.ct-choice-art) small {
   display: block; font-size: 12px; font-weight: 500; color: var(--text-2);
   line-height: 1.35; font-variant-numeric: tabular-nums;
 }
-.gcf .ct-panel .ct-tier button small { font-size: 14px; color: var(--ink-teal); font-weight: 700; }
-.gcf .ct-panel .ct-style > span { font: 700 15px/1.35 var(--font-display); letter-spacing: -.025em; }
+.trip-starter .ct-panel .ct-tier button small { font-size: 14px; color: var(--ink-teal); font-weight: 700; }
+.trip-starter .ct-panel .ct-style > span { font: 700 15px/1.35 var(--font-display); letter-spacing: -.025em; }
 .trip-starter .ct-panel button[aria-pressed="true"]:has(> .ct-choice-art) {
   color: var(--ink-teal); border-color: var(--color-primary);
   background: linear-gradient(var(--teal-soft), color-mix(in srgb, var(--color-primary) 10%, var(--card)));
@@ -1739,47 +1762,47 @@ html.native-shell .app-shell:not(:has(> .topnav)) > main {
 }
 @media (max-width: 480px) {
   /* Give the grid the whole panel width. Keep the question number beside the title. */
-  .trip-starter:not(.gcf) .ct-q:has(.ct-modes) {
+  .trip-starter:not(.gcf) .ct-q {
     display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 8px; align-items: center;
   }
-  .trip-starter:not(.gcf) .ct-q-body:has(.ct-modes) { display: contents; }
-  .trip-starter:not(.gcf) .ct-q-body:has(.ct-modes) > :not(h2) { grid-column: 1 / -1; }
+  .trip-starter:not(.gcf) .ct-q-body { display: contents; }
+  .trip-starter:not(.gcf) .ct-q-body > :not(h2) { grid-column: 1 / -1; }
   .trip-starter .ct-panel .transport-answer-pair { display: grid; grid-template-columns: minmax(0, 1fr); }
   .trip-starter .ct-panel .transport-answer-pair .crew-btn { justify-content: flex-start; min-height: 44px; padding-block: 8px; }
 }
-.gcf .ct-refine > .ct-rrow > .ct-lbl,
-.gcf .gcf-budget-details > summary {
+.trip-starter .ct-refine > .ct-rrow > .ct-lbl,
+.trip-starter .gcf-budget-details > summary {
   color: var(--text); font: 700 18px/1.35 var(--font-display); letter-spacing: -.03em;
 }
-.gcf .gcf-budget-details { border-top: 1px solid var(--line); padding-top: 8px; }
-.gcf .gcf-budget-details > summary {
+.trip-starter .gcf-budget-details { border-top: 1px solid var(--line); padding-top: 8px; }
+.trip-starter .gcf-budget-details > summary {
   display: flex; align-items: center; gap: 8px; padding: 8px 0;
   list-style: none;
 }
 .gcf-budget-details > summary::-webkit-details-marker { display: none; }
 .gcf-budget-details[open] > summary svg { transform: rotate(180deg); }
 .ct-picked-style { margin-left: auto; font: 700 13px/1.3 var(--font-body); color: var(--ink-teal); letter-spacing: 0; }
-.ct-rate-unit, .gcf .gcf-budget-details > .ct-lbl { font: 500 13px/1.4 var(--font-body); color: var(--text-2); }
-.gcf .ct-panel .style-copy { margin-top: 12px; font-size: 14px; }
+.ct-rate-unit, .trip-starter .gcf-budget-details > .ct-lbl { font: 500 13px/1.4 var(--font-body); color: var(--text-2); }
+.trip-starter .ct-panel .style-copy { margin-top: 12px; font-size: 14px; }
 .gcf .ct-panel .crew-btn:has(> svg:not(.ct-choice-art)) {
   display: flex; align-items: center; justify-content: flex-start; gap: 8px;
   padding: 10px 12px; min-height: 50px; height: auto;
 }
 .gcf .crew-btn > svg:not(.ct-choice-art) { color: var(--ink-teal); flex: none; }
-@media (min-width: 480px) {
-  .gcf .ct-refine .ct-style:has(> .ct-choice-art) {
+@container trip-choices (min-width: 28rem) {
+  .trip-starter .ct-refine .ct-style:has(> .ct-choice-art) {
     display: grid; grid-template-columns: 64px 1fr; grid-template-rows: 1fr 1fr;
     text-align: start; gap: 3px 7px; padding: 14px 8px;
   }
-  .gcf .ct-refine .ct-style .ct-choice-art { grid-row: span 2; width: 64px; }
-  .gcf .ct-refine .ct-style > span { align-self: end; }
-  .gcf .ct-refine .ct-style > small { align-self: start; }
+  .trip-starter .ct-refine .ct-style .ct-choice-art { grid-row: span 2; width: 64px; }
+  .trip-starter .ct-refine .ct-style > span { align-self: end; }
+  .trip-starter .ct-refine .ct-style > small { align-self: start; }
 }
 @media (max-width: 374px) {
-  .ct-panel .ct-q-body .ct-modes, .gcf .ct-refine .ct-tier, .gcf .crew-custom .crew-row:has(.ct-choice-art) { gap: 6px; }
+  .ct-panel .ct-q-body .ct-modes, .trip-starter .ct-refine .ct-tier, .trip-starter .crew-custom .crew-row:has(.ct-choice-art) { gap: 6px; }
   .trip-starter .ct-panel button:has(> .ct-choice-art) { font-size: 13px; padding: 11px 2px 9px; }
-  .gcf .ct-panel .ct-tier button small { font-size: 13px; }
-  .gcf .ct-panel .ct-style > span { font-size: 14px; }
+  .trip-starter .ct-panel .ct-tier button small { font-size: 13px; }
+  .trip-starter .ct-panel .ct-style > span { font-size: 14px; }
   .gcf .ct-panel .crew-btn:has(> svg:not(.ct-choice-art)) { font-size: 13px; padding-inline: 7px; gap: 5px; }
 }
 @media (hover: hover) {

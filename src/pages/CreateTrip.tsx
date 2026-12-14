@@ -1254,7 +1254,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
               <button type="button" className="tpl-blank" key="blank" onClick={clearTemplate}>
                 <span>
                   Start blank
-                  <small>{guided ? 'Six short steps. Most take one tap.' : 'Three questions and a live ticket'}</small>
+                  <small>{guided ? 'Six short steps. Most take one tap.' : 'Build your own route'}</small>
                 </span>
               </button>
             </div>
@@ -1372,6 +1372,8 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
               budgetPerHead={f.budgetPerPersonInr} transport={bill.transportCost} stay={bill.stayCost} meal={bill.mealCost} />
           )}
 
+          {/* The full form numbers questions in reading order. The guided
+              stepper has its own order and hides the inline numbers. */}
           {/* ---- 1 - Where ---- */}
           <div className={`ct-q${whereDone ? ' done' : ''}`} hidden={guided && step !== 'where'}>
             <span className="ct-n">1</span>
@@ -1509,10 +1511,10 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
 
           {/* ---- 3 - When ---- */}
           <div className={`ct-q${whenDone ? ' done' : ''}`} hidden={guided && step !== 'when'}>
-            <span className="ct-n">3</span>
+            <span className="ct-n">2</span>
             <div className="ct-q-body">
-              <h2>{guided ? 'When do you leave?' : 'When?'}</h2>
-              <p className="ct-hint">{guided ? 'Pick your first and last day, or decide later.' : 'The clock walk and every window on the trip starts here.'}</p>
+              <h2>When do you leave?</h2>
+              <p className="ct-hint">Pick your first and last day, or decide later.</p>
               <div className="ct-q-field">
                 <div className="crew-row" role="group" aria-label="Date choice">
                   <button type="button" className={`crew-btn${!f.datesLater ? ' on' : ''}`}
@@ -1576,7 +1578,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                leg moves here in step 5 of the build; until then it stays where
                it is, so this commit changes no behaviour. ---- */}
           <div className={`ct-q${howDone ? ' done' : ''}`} hidden={guided && step !== 'how'}>
-            <span className="ct-n">2</span>
+            <span className="ct-n">3</span>
             <div className="ct-q-body">
               <h2>How are you travelling?</h2>
               <p className="ct-hint">This sets the speeds, the costs and the driving limits.</p>
@@ -1772,7 +1774,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                   <div className="crew-card-t">
                     <Users size={13} aria-hidden />
                     <b>Bring the crew</b>
-                    <span className="why">Optional. Prepare invitations for later.</span>
+                    <span className="why">Optional</span>
                   </div>
                   <div className="crew-invite-row">
                     <label htmlFor="ct-crew-name">Name
@@ -1790,7 +1792,11 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                     <button type="button" className="btn btn-outline btn-sm" onClick={addCrewMember}
                       disabled={crew.length >= crewLimit || (!crewName.trim() && !crewMobile.trim())}>Add crew member</button>
                   </div>
-                  <p className="hint-text" id="ct-crew-help">Add a name, an Indian mobile number, or both. No invitation is sent here.</p>
+                  <p className="hint-text" id="ct-crew-help">
+                    {crewLimit === 0
+                      ? 'Add another traveller to prepare an invitation.'
+                      : 'Enter a name, an Indian mobile number, or both. Send invitations after you create the trip.'}
+                  </p>
                   <p className={crewFeedback?.field ? 'err-text' : 'hint-text'} id="ct-crew-feedback" role="status">{crewFeedback?.message}</p>
                   {crew.length > 0 && (
                     <div className="crew-chips">
@@ -1812,11 +1818,6 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                       ))}
                     </div>
                   )}
-                  <p className="hint-text">
-                    {crewLimit === 0
-                      ? 'One traveller - nobody to invite. Add the crew from the trip’s Share tab.'
-                      : <>You're the <b className="crew-planner">planner</b> - the crew votes, you decide. The invite is ready for each of them the moment the trip exists.</>}
-                  </p>
                 </div>
               )}
               {/* The drawer holds only fuel/vehicle and driving party dials. With neither
@@ -1903,7 +1904,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                           <button key={n} type="button" className={`crew-btn${(f.driverCount ?? 1) === n ? ' on' : ''}`}
                             aria-pressed={(f.driverCount ?? 1) === n}
                             onClick={() => { haptic(HAPTIC.select); patchFields({ driverCount: n === 1 ? undefined : n }) }}>
-                            {guided && step === 'who' && <TripChoiceArt drivers={n} />}
+                            {(!guided || step === 'who') && <TripChoiceArt drivers={n} />}
                             {n} {n === 1 ? 'driver' : 'drivers'}
                           </button>
                         ))}
@@ -1959,9 +1960,8 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
               {/* A question, like every other step heading. "Budget per head"
                   named the field; this asks what the step wants to know. */}
               <h2>What is your budget?</h2>
-              <span className="why">Per person, for the whole trip</span>
             </div>
-            {guided && <p className="ct-hint">Per person, for the whole trip. Change it at any time.</p>}
+            <p className="ct-hint">Per person, for the whole trip. Change it at any time.</p>
             <div className="ct-bud-card">
               <div className="ct-rrow">
                 <div className="ct-bud">
@@ -2010,48 +2010,44 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
           {/* ---- Refine: accommodation sets the stay estimate. Travel style
                sets pace and suggestion preferences independently. ---- */}
           <div className="ct-refine" hidden={guided && step !== 'budget'}>
-            <span className="ct-lbl">Refine the trip</span>
-
             <div className="ct-rrow">
               <span className="ct-lbl">Accommodation</span>
-              {guided && <span className="ct-rate-unit">Estimated rate per room per night</span>}
+              <span className="ct-rate-unit">Estimated rate per room per night</span>
               <span className="ct-tier" role="group" aria-label="Accommodation tier">
                 {STAY_STYLES.map(st => (
                   <button key={st} type="button" data-choice={st} className={f.stayStyle === st ? 'on' : ''}
                     aria-pressed={f.stayStyle === st}
                     onClick={() => { haptic(HAPTIC.select); patchFields({ stayStyle: st }) }}>
-                    {guided && step === 'budget' && <TripChoiceArt stay={st} />}
+                    {(!guided || step === 'budget') && <TripChoiceArt stay={st} />}
                     <span>{cap(st)}</span>
-                    {guided && <small>₹{STAY_RATE_PER_NIGHT[st].toLocaleString('en-IN')}</small>}
+                    <small>₹{STAY_RATE_PER_NIGHT[st].toLocaleString('en-IN')}</small>
                   </button>
                 ))}
               </span>
-              {guided ? (
-                <span className="ct-choice-note" role="status">
-                  <MoonStar size={17} aria-hidden />
-                  {bill.nights > 0 ? <>
-                    <span>{bill.nights} {bill.nights === 1 ? 'night' : 'nights'} · {roomCount} {roomCount === 1 ? 'room' : 'rooms'}</span>
-                    <b>~₹{bill.stayCost.toLocaleString('en-IN')}</b>
-                  </> : bill.days === 1 ? 'Day trip without an overnight stay' : 'Pick dates to estimate your stay'}
-                </span>
-              ) : <span className="ct-party-sub">Sets the accommodation estimate. Your route stays the same.</span>}
+              <span className="ct-choice-note" role="status">
+                <MoonStar size={17} aria-hidden />
+                {bill.nights > 0 ? <>
+                  <span>{bill.nights} {bill.nights === 1 ? 'night' : 'nights'} · {roomCount} {roomCount === 1 ? 'room' : 'rooms'}</span>
+                  <b>~₹{bill.stayCost.toLocaleString('en-IN')}</b>
+                </> : bill.days === 1 ? 'Day trip without an overnight stay' : 'Pick dates to estimate your stay'}
+              </span>
             </div>
 
-            <details className={guided ? 'gcf-budget-details' : undefined} open>
-              <summary hidden={!guided}>
+            <details className="gcf-budget-details" open>
+              <summary>
                 Travel style
                 <span className="ct-picked-style">{cap(f.travelStyle)}</span>
                 <ChevronDown size={17} aria-hidden />
               </summary>
-              <span className="ct-lbl">{guided ? 'Choose one. Room rates stay the same.' : 'Travel style. Choose one'}</span>
+              <span className="ct-lbl">Choose one. Room rates stay the same.</span>
               <div className="ct-styles" role="group" aria-label="Travel style">
                 {TRAVEL_STYLES.map(st => (
                   <button key={st} type="button" data-choice={st} className={`ct-style${f.travelStyle === st ? ' on' : ''}`}
                     aria-pressed={f.travelStyle === st}
                     onClick={() => { haptic(HAPTIC.select); patchFields({ travelStyle: st }) }}>
-                    {guided && step === 'budget' && <TripChoiceArt style={st} />}
+                    {(!guided || step === 'budget') && <TripChoiceArt style={st} />}
                     <span>{cap(st)}</span>
-                    {guided && <small>{STYLE_HINT[st]}</small>}
+                    <small>{STYLE_HINT[st]}</small>
                   </button>
                 ))}
               </div>
@@ -2104,9 +2100,9 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
               </div>
             </Field>
 
-          <div className="ct-opt-head" style={{ marginTop: 16 }}>
+            <div className="ct-opt-head ct-pinned-head">
               <span className="ct-lbl">Pinned plans</span>
-              <span className="ct-party-sub">Optional. Trains, weddings or other plans with a fixed time.</span>
+              <span className="ct-party-sub">For trains, events and other fixed times.</span>
             </div>
             {createFunnelOn('iq') && radar.length > 0 && (
               <div className="ct-radar" role="status">
@@ -2132,7 +2128,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                 ))}
               </div>
             )}
-            <div className="form-row commitment-row">
+            <div className="commitment-row">
               <Field label="What">
                 <input id="ct-composer-input" className="input" value={c.title} onChange={e => setC(x => ({ ...x, title: e.target.value }))} placeholder="e.g. Houseboat boarding" aria-invalid={!!errs.composerRow} aria-describedby={errs.composerRow ? 'ct-composer-err' : undefined} />
                 {errs.composerRow && <p className="err-text" id="ct-composer-err" role="status" aria-live="polite">{errs.composerRow}</p>}
@@ -2158,7 +2154,9 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                   aria-label="Destination this deadline is checked against"
                   options={[{ value: '', label: 'No linked stop' }, ...dests.map(d => ({ value: d.name, label: d.name }))]} />
               </Field>
-              <button type="button" className="btn btn-outline" onClick={addCommitment} style={{ height: 42 }}>Add pinned plan</button>
+              <button type="button" className="btn btn-outline" onClick={addCommitment}>
+                <Plus size={16} aria-hidden /> Add pinned plan
+              </button>
             </div>
           </div>
           {guided && returnToReview && step !== 'review' && <button type="button" className="btn btn-outline gcf-return-review" onClick={() => goToStep('review')}>Back to Review</button>}

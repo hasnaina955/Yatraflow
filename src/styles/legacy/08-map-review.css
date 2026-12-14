@@ -518,7 +518,7 @@
 .ct-style:active { transform: scale(.97); }
 .ct-style:focus-visible:not(.on) { border-color: var(--teal); outline: none; }
 @media (hover: hover) { .ct-style:hover:not(.on) { border-color: var(--teal); } }
-.ct-optional { display: flex; flex-direction: column; gap: 12px; padding-top: 16px; border-top: 1px solid var(--line); }
+.ct-optional { container: trip-extras / inline-size; display: flex; flex-direction: column; gap: 12px; padding-top: 16px; border-top: 1px solid var(--line); }
 .ct-opt-head { display: flex; align-items: baseline; gap: 8px; }
 /* ============================================================
    Create Trip - the ticket rail, to the mockup's spec
@@ -582,9 +582,6 @@
 .ts-rail .tear::before, .ts-rail .tear::after { background: var(--bg); }
 /* the selected emoji must be visible on the page surface */
 .chip-row .chip.on { border-color: var(--teal); background: var(--teal-soft); color: var(--teal-deep); }
-/* the pinned-plans time control needs room for its own meridiem - it used to
-   clip to '02:00 P' in the 0.8fr track */
-.commitment-row input[type="time"] { min-width: 118px; }
 /* the dock's print action is a quiet secondary beside the primary, not a gate */
 .dock-secondary { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--card); color: var(--text-2); cursor: pointer; }
 .dock-secondary:hover:not(:disabled), .dock-secondary:focus-visible:not(:disabled) { border-color: var(--teal); color: var(--teal-deep); outline: none; }

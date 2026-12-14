@@ -2,9 +2,6 @@
    a text label, never the only carrier of the meaning */
 .opt-dot { width: 8px; height: 8px; border-radius: 999px; flex: none; }
 .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
-/* Commitments: deliberate 5-track layout on wide screens, but it collapses
-   instead of squeezing selects into ~60px columns on phones. */
-.commitment-row { grid-template-columns: 2fr 1fr .8fr .8fr auto; align-items: end; gap: 10px; }
 /* An error is new information and it also shifts everything below it, so it
    arrives rather than pops — briefly, and from the field it belongs to. The
    global reduced-motion switch collapses the duration to .01ms. */

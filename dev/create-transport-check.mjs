@@ -100,8 +100,53 @@ async function checkReview(page) {
   await answer.locator('button').press('Space')
 }
 
+async function checkPlannerLayout(page, fixture, guided, width) {
+  await page.goto(fixture.replace('step=how', 'step=budget') + '&template=goa-weekend')
+  await page.locator('.ct-tier:visible').waitFor()
+  await page.evaluate(() => document.fonts.ready)
+  if (guided) {
+    assert.equal(await page.locator('.ct-progress-item').count(), 6)
+    if (width >= 1024) {
+      const list = page.locator('.ct-progress-list')
+      assert.ok(await list.isVisible())
+      assert.equal(await list.evaluate(el => getComputedStyle(el).flexDirection), 'column')
+    }
+  } else {
+    assert.deepEqual(await page.locator('.ct-n:visible').allTextContents(), ['1', '2', '3', '4'])
+  }
+  for (const group of ['.ct-tier', '.ct-styles']) {
+    const choices = page.locator(group)
+    assert.equal(await choices.locator('.ct-choice-art').count(), await choices.locator('button').count())
+    assert.equal(await choices.locator('[aria-pressed=true]').count(), 1)
+    assert.ok(await choices.evaluate(el => [...el.children].every(b => b.scrollWidth <= b.clientWidth + 1)))
+  }
+  if (guided) {
+    await page.locator('.ct-next').press('Enter')
+    await page.locator('.gcf-details-toggle').press('Enter')
+  }
+  const row = page.locator('.commitment-row')
+  await row.waitFor()
+  const overflow = await row.locator('.field').evaluateAll(fields => fields.filter(field => {
+    const box = field.getBoundingClientRect()
+    const control = field.querySelector('input, button').getBoundingClientRect()
+    return control.left < box.left - 1 || control.right > box.right + 1 || control.height < 44
+  }).map(field => field.innerText))
+  assert.deepEqual(overflow, [])
+  const time = row.locator('input[type=time]')
+  assert.ok((await time.boundingBox()).width >= 150)
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await row.locator('#ct-composer-input').fill('Boarding')
+  await time.fill('16:15')
+  await row.getByRole('button', { name: 'Add pinned plan' }).press('Enter')
+  await page.getByRole('button', { name: 'Remove Boarding' }).press('Enter')
+  assert.equal(await page.getByRole('button', { name: 'Remove Boarding' }).count(), 0)
+}
+
 async function run(page, url, guided, theme, width) {
   const fixture = url + '?surface=create&step=how&theme=' + theme
+  // Each navigation starts a fresh fixture, including builds that save drafts.
+  await page.addInitScript(() => localStorage.removeItem('yf.createDraft.v1'))
+  await checkPlannerLayout(page, fixture, guided, width)
   await page.goto(fixture + '&template=goa-weekend')
   const choose = key => page.locator('.ct-mode[data-choice="' + key + '"]').press('Enter')
   await choose('train')
@@ -147,7 +192,7 @@ const browser = await chromium.launch({ executablePath: process.env.VERIFY_BROWS
 try {
   for (const [width, height, theme] of [
     [320, 568, 'dark'], [390, 844, 'light'], [720, 810, 'dark'], [721, 810, 'light'],
-    [1024, 810, 'dark'], [1280, 900, 'light'], [1440, 900, 'dark'],
+    [1024, 810, 'dark'], [1250, 886, 'light'], [1280, 900, 'light'], [1440, 900, 'dark'],
   ]) {
     for (const [mode, url] of variants) {
       const page = await browser.newPage({

@@ -1117,8 +1117,8 @@ export default function App() {
               a submit. Repeating them in the chrome gave the accent two owners
               on one screen — and two controls a screen apart that both said
               "Log in". */}
-          {!guestPhone && !me && !sessionUserId && parts[0] !== 'auth' && (showSignedOutNav ? (
-            <>
+          {!me && !sessionUserId && parts[0] !== 'auth' && (showSignedOutNav ? (
+            !guestPhone && <>
               {loginLink}
               <a className="btn btn-primary btn-sm" {...appLink(calcPreviewArrival ? previewSignupPath : '/auth?mode=signup')} onClickCapture={handlePreviewAuthClick}>
                 <span className="topnav-signup">Start planning free</span>

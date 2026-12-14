@@ -2,15 +2,16 @@
 // stop order, visit length and road evidence, and the schedule for feasibility.
 // This module neither discovers places nor writes to the itinerary.
 import type { ItineraryStop, Trip } from '../data/types'
+import type { DaySlot } from './daySlots'
 import { dayDetourBudgetForDay } from './detourBudget'
-import { addMinutesToClock, computeCategoryBias } from './engine'
+import { addMinutesToClock, buildJourney, computeCategoryBias, getAssumptions, hmToMinutes } from './engine'
 import { visitDateForDay } from './hoursContext'
 import { openingVerdict } from './providers/hours'
 import type { LegCorrections } from './impact'
 import type { JourneyProjection, JourneyRow } from './journeyProjection'
 import { isAlreadyAdded, isSameEntity, placeIdentity } from './placeIdentity'
 import { calibratedQuality, hasCoords } from './providers/hits'
-import { isSightCategory } from './ridePlan'
+import { BREAKFAST_WINDOW, DINNER_WINDOW, LUNCH_WINDOW, isSightCategory } from './ridePlan'
 import { prepareSmartDayFit, type SmartDayFitReason, type SmartDayFitResult } from './smartDayFit'
 
 export interface SmartDayPreview {
@@ -25,6 +26,7 @@ export interface SmartDayInput {
   preview: (rows: readonly JourneyRow[]) => SmartDayPreview | null
   legCorrections?: LegCorrections
   plannedDetourMin?: number | null
+  mealSlots?: readonly DaySlot[]
   excludeKeys?: ReadonlySet<string>
 }
 
@@ -192,6 +194,36 @@ function utility(choices: Option[], fit: Fit): number {
   const hoursKnown = choices.length - fit.unverifiedHours.length
   return score + 2 * hoursKnown - 14 * repeats -
     Math.max(fit.addedDriveMinutes, fit.detourMinutes) / 4 - Math.max(0, 30 - fit.slackMinutes) / 3
+}
+
+/** Ask for a missing kind of stop only after the writer has placed the
+ * candidates and the schedule has checked them together. A closed restaurant
+ * or a duplicate sight cannot fill a gap. */
+export function smartDayGaps(input: SmartDayInput, plan = smartDayPlan(input)): ('sight' | 'meal')[] {
+  const { trip, projection, legCorrections, plannedDetourMin = 0 } = input
+  const day = trip.days.find(d => d.index === projection.dayIndex)
+  if (!day || day.id !== projection.dayId || trip.id !== projection.tripId ||
+      plannedDetourMin == null || plannedDetourMin > dayDetourBudgetForDay(trip, day.index)) return []
+  const journey = buildJourney(trip, day, legCorrections)
+  const active = journey.points.filter(p => (!p.synthesized || p.kind !== 'start') && !p.stop.id.startsWith('journey_air_'))
+  const capacity = Math.min(6 - active.length, trip.travelStyle === 'relaxed' ? 2 : PICK_LIMIT)
+  const start = hmToMinutes(journey.startTime) + (journey.startDayOffset ?? 0) * 1440
+  const assumptions = getAssumptions(trip)
+  const finish = hmToMinutes(assumptions.dayEnd)
+  const room = finish - start - journey.driveMinutes - journey.dwellMinutes
+  if (capacity < 1 || room <= assumptions.bufferMinutesPerStop) return []
+
+  const meals = plan.picks.filter(p => meal(p.row))
+  const sights = plan.picks.length - meals.length
+  const openMeal = input.mealSlots
+    ? input.mealSlots.some(slot => slot.kind === 'meal' && slot.state !== 'filled' && !slot.vote &&
+      slot.windowMin && start <= slot.windowMin[1] && slot.windowMin[0] + assumptions.bufferMinutesPerStop < finish)
+    : [BREAKFAST_WINDOW, LUNCH_WINDOW, DINNER_WINDOW].some(([from, until]) =>
+      start <= until && from + assumptions.bufferMinutesPerStop < finish)
+  const gaps: ('sight' | 'meal')[] = []
+  if (sights < Math.min(2, capacity - meals.length)) gaps.push('sight')
+  if (openMeal && !meals.length) gaps.push('meal')
+  return gaps
 }
 
 export function smartDayPlan(input: SmartDayInput): SmartDayPlan {

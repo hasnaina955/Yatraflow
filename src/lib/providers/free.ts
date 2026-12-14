@@ -380,8 +380,12 @@ function scanSignal(signal: AbortSignal | undefined, timeoutMs: number): AbortSi
   return signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs)
 }
 
-async function fetchOverpass(query: string, signal?: AbortSignal, rejectOnFailure = false): Promise<OverpassElement[]> {
-  for (const endpoint of OVERPASS_ENDPOINTS) {
+export async function fetchOverpass(
+  query: string, signal?: AbortSignal, rejectOnFailure = false, endpointMode: 'public' | 'mirrors' = 'mirrors',
+): Promise<OverpassElement[]> {
+  // The web Content Security Policy permits only the public endpoint. A
+  // single request must use that host even when the mirror comes first.
+  for (const endpoint of endpointMode === 'public' ? [PUBLIC_OVERPASS] : OVERPASS_ENDPOINTS) {
     try {
       const res = await fetch(endpoint, {
         method: 'POST',
@@ -390,7 +394,8 @@ async function fetchOverpass(query: string, signal?: AbortSignal, rejectOnFailur
         signal: scanSignal(signal, 20000),
       })
       if (!res.ok) continue
-      const data = (await res.json()) as { elements?: OverpassElement[] }
+      const data = (await res.json()) as { elements?: OverpassElement[]; remark?: string }
+      if (endpointMode === 'public' && data.remark && !data.elements?.length) throw new Error('Overpass query incomplete')
       if (!Array.isArray(data.elements)) throw new Error('Invalid Overpass response')
       return data.elements
     } catch {
@@ -422,6 +427,14 @@ async function searchNearbyOverpass(
     anchors.map(a => `nwr(around:${radius},${a.lat},${a.lng})[${sel}];`)
   ).join('')
   const elements = await fetchOverpass(`[out:json][timeout:20];(${stmts});out center tags ${Math.max(60, count * 6)};`, signal, rejectOnFailure)
+  return nearbyOsmHits(elements, anchors)
+}
+
+export function nearbyOsmHits(
+  elements: OverpassElement[],
+  anchors: { lat: number; lng: number }[],
+  readHours?: (tag: string) => PlaceHit['hours'],
+): PlaceHit[] {
   const byName = new Map<string, PlaceHit>() // of same-named POIs keep only the nearest
   for (const el of elements) {
     const tags = el.tags ?? {}
@@ -445,6 +458,7 @@ async function searchNearbyOverpass(
       // coordinates above stay exactly as the classifier produced them.
       ...(familyFact ?? {}),
     }
+    if (readHours && tags.opening_hours) hit.hours = readHours(tags.opening_hours)
     const prev = byName.get(hit.name.toLowerCase())
     if (!prev || distToNearest(hit, anchors) < distToNearest(prev, anchors)) {
       byName.set(hit.name.toLowerCase(), hit)
@@ -460,7 +474,7 @@ async function searchNearbyOverpass(
 const WIKI_JUNK =
   /village|\btown\b|\bcity\b|municipality|settlement|hamlet|suburb|census|railway|station|district|tehsil|taluk|taluka|mandal|highway|\broad\b|bridge|canal|airport|constituency|community development block|\bblock\b|\bpanchayat\b/
 
-async function searchNearbyWikipedia(anchors: { lat: number; lng: number }[], radiusM: number, count: number, signal?: AbortSignal): Promise<PlaceHit[]> {
+export async function searchNearbyWikipedia(anchors: { lat: number; lng: number }[], radiusM: number, count: number, signal?: AbortSignal): Promise<PlaceHit[]> {
   const per = Math.max(3, Math.ceil((count * 2) / anchors.length))
   const lists = await Promise.all(anchors.map(a => searchNearbyPoisWikipedia(a.lat, a.lng, radiusM, per, signal)))
   return lists
@@ -594,16 +608,14 @@ async function searchNearbyPoisWikipedia(lat: number, lng: number, radiusM = 100
 }
 
 // ============ Opening hours from OpenStreetMap ============
-// In free mode (no Google key) hours come from OSM's free Overpass API
-// (ODbL — attribution in-app not required for this use, but we credit it in
-// the UI hint anyway). In Google mode the facade's nearby search already
-// returns hours on the hits (zero extra SKU events); this Overpass lookup
-// stays as the free-mode path for manually typed stops.
+// A manual stop can ask Overpass for hours. Smart planning instead
+// reads them from the original batch. Text Search Pro omits hours.
 // Mirrors tried in order; the public overpass-api.de is often saturated.
 
+const PUBLIC_OVERPASS = 'https://overpass-api.de/api/interpreter'
 const OVERPASS_ENDPOINTS = [
   'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
-  'https://overpass-api.de/api/interpreter',
+  PUBLIC_OVERPASS,
 ]
 
 interface OpeningHours {

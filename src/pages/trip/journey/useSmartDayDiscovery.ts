@@ -3,46 +3,51 @@ import type { Trip } from '../../../data/types'
 import { loadPref } from '../../../lib/uiPrefs'
 import { readScopeMinutes, scopeStorageKey, type ScopeMinutes } from '../map/minuteScope'
 import {
-  discoverSmartDay, prepareSmartDay, type SmartDayInput, type SmartDayQuery, type SmartDayResult,
+  discoverSmartDay, prepareSmartDay, type SmartDayInput, type SmartDayOptions, type SmartDayResult,
 } from './smartDayDiscovery'
+import { mapRevision, type SmartDayRequest, type SmartDaySession } from './smartDaySession'
 
 export interface SmartDayDiscovery extends SmartDayResult {
   readonly dayIndex: number | null
-  scan: (dayIndex: number) => void
+  scan: (dayIndex: number, options?: { refresh?: boolean }) => void
   cancel: () => void
 }
 
-interface Input extends Omit<SmartDayInput, 'trip' | 'dayIndex' | 'scopeMinutes'> {
+interface Input extends Omit<SmartDayInput, 'trip' | 'dayIndex' | 'scopeMinutes'>, SmartDayOptions {
   trip: Trip | null
   enabled?: boolean
+  session: SmartDaySession
+  /** A route can become available without a change to the stay location. */
+  assessmentKey?: string
 }
 
-interface Run {
-  query: SmartDayQuery
-  dayIndex: number
+interface Run extends SmartDayRequest {
+  session: SmartDaySession
   scopeMinutes: ScopeMinutes
-  tripId: string
-  identityGeneration: number
   result?: SmartDayResult
 }
 
 /** Only scan() starts a search. A new day or a closed preview
  * stops the search. A different route needs a new search request. */
 export function useSmartDayDiscovery(input: Input): SmartDayDiscovery {
-  const { trip, legCorrections, identityGeneration, dnaVector, enabled = true } = input
+  const { trip, legCorrections, identityGeneration, dnaVector, enabled = true, session, mapSnapshot } = input
   const [run, setRun] = useState<Run | null>(null)
   const latest = useRef(input)
   useLayoutEffect(() => { latest.current = input })
-  const scan = useCallback((dayIndex: number) => {
+  const scan = useCallback((dayIndex: number, { refresh = false } = {}) => {
     const options = latest.current
     const current = options.trip
     if (!current || options.enabled === false) return
     const scopeMinutes = readScopeMinutes(loadPref(scopeStorageKey(current.id), ''))
     const query = prepareSmartDay({ ...options, trip: current, dayIndex, scopeMinutes })
+    const revision = mapRevision(options.mapSnapshot)
     setRun(previous => {
       if (previous && !previous.result && previous.dayIndex === dayIndex && previous.query?.key === query?.key
-        && previous.tripId === current.id && previous.identityGeneration === options.identityGeneration) return previous
-      return { dayIndex, query, scopeMinutes, tripId: current.id, identityGeneration: options.identityGeneration }
+        && previous.tripId === current.id && previous.identityGeneration === options.identityGeneration
+        && previous.session === options.session && previous.mapRevision === revision
+        && previous.assessmentKey === options.assessmentKey) return previous
+      return { dayIndex, query, scopeMinutes, tripId: current.id, identityGeneration: options.identityGeneration,
+        session: options.session, mapRevision: revision, assessmentKey: options.assessmentKey, refresh }
     })
   }, [])
   const cancel = useCallback(() => setRun(null), [])
@@ -53,21 +58,25 @@ export function useSmartDayDiscovery(input: Input): SmartDayDiscovery {
     if (!enabled || !trip || dayIndex == null) return undefined
     return prepareSmartDay({ trip, dayIndex, identityGeneration, legCorrections, dnaVector, scopeMinutes })?.key
   }, [enabled, trip, dayIndex, identityGeneration, legCorrections, dnaVector, scopeMinutes])
-  const stale = run && (!enabled || run.tripId !== trip?.id || run.identityGeneration !== identityGeneration || run.query?.key !== key)
+  const stale = run && (!enabled || run.tripId !== trip?.id || run.identityGeneration !== identityGeneration
+    || run.query?.key !== key || run.session !== session || run.mapRevision !== mapRevision(mapSnapshot)
+    || run.assessmentKey !== input.assessmentKey)
   if (stale) setRun(null)
 
-  // The request and its completion are a pair. A provider that ignores abort
-  // still cannot replace the next day's rows or write after unmount.
+  // Each listener owns its own cleanup, even when two effects share a search.
   useEffect(() => {
     if (!run || run.result) return
-    const controller = new AbortController()
+    const { mapSnapshot, assess } = latest.current
+    const request = { ...run, mapRevision: mapRevision(mapSnapshot, Date.now()) }
+    const job = run.session.acquire(request, signal => discoverSmartDay(run.query, signal, undefined, { mapSnapshot, assess }))
+    let listening = true
     const finish = (result: SmartDayResult) => {
-      if (!controller.signal.aborted) setRun(current => current === run ? { ...run, result } : current)
+      if (listening) setRun(current => current === run ? { ...run, result } : current)
     }
-    void discoverSmartDay(run.query, controller.signal).then(finish, () => {
+    void job.promise.then(finish, () => {
       finish({ status: 'failed', snapshot: null, hits: [] })
     })
-    return () => controller.abort()
+    return () => { listening = false; job.release() }
   }, [run])
 
   const active = stale ? null : run

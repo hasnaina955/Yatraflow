@@ -15,7 +15,8 @@ export function installSettingsWriteFixture(trip: Trip, userId: string, mode: st
       settingsFixture: {
         writes,
         receive(change: Partial<Pick<Trip, 'travellers' | 'name'>>) {
-          const latest = tripById(trip.id)!
+          const latest = tripById(trip.id)
+          if (!latest) throw new Error('The shared trip is missing from the settings fixture')
           _seedServedCopyForTest({ ...latest, ...change, writeVersion: ++version }, latest.updatedAt + 1)
         },
       },

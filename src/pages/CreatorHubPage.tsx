@@ -413,7 +413,7 @@ export function CreatorHubPage({ onNavigate, followsApi, postsApi = creatorPosts
 
           {hubTab === 'overview' ? (
             <section role="tabpanel" id="hub-panel-overview" aria-labelledby="hub-tab-overview">
-              <HubOverview followerCount={followerCount} onRetryFollowers={() => setFollowerAttempt(value => value + 1)} myPubs={myPubs} onUnpublish={setUnpubTarget} unpublishing={unpublishing} onNavigate={onNavigate}
+              <HubOverview followerCount={followerCount} onRetryFollowers={() => { setFollowerAttempt(value => value + 1) }} myPubs={myPubs} onUnpublish={setUnpubTarget} unpublishing={unpublishing} onNavigate={onNavigate}
               daily={daily} dailyAt={dailyAt} salesRows={sales?.rows ?? []} funnelError={funnelError}
               onRetry={() => { setFunnelRetry(n => n + 1) }} days={funnelDays} onDays={setFunnelDays}
               funnelReading={funnelReading}

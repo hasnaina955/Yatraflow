@@ -703,9 +703,9 @@ const BoardColumn = React.memo(function BoardColumn({ day, dayCover, onOpenTimel
     // A returning Board can change width as the workspace header settles.
     // Do not animate that layout shift as a drop. It moves the focused
     // button outside its column even though the stops did not move.
-    const previousOrder = prev && Array.from(prev.keys())
-    const reordered = previousOrder && (previousOrder.length !== now.size ||
-      Array.from(now.keys()).some((id, index) => id !== previousOrder[index]))
+    const previousOrder = prev?.keys()
+    const reordered = prev && (prev.size !== now.size ||
+      Array.from(now.keys()).some(id => id !== previousOrder?.next().value))
     if (prev && (dropped || reordered) && !prefersReducedMotion()) {
       for (const [id, p] of now) {
         const q = dropped && dropped.id === id ? dropped : prev.get(id)

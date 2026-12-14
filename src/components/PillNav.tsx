@@ -191,7 +191,7 @@ export function PillNav({ activeKey, className, role = 'presentation', 'aria-lab
     const paintOverflow = (state: ReturnType<typeof railOverflow>) => {
       if (wrap.dataset.overflow !== state) wrap.dataset.overflow = state
     }
-    const syncOverflow = () => paintOverflow(readOverflow())
+    const syncOverflow = () => { paintOverflow(readOverflow()) }
     const measureWidth = () => `${wrap.clientWidth}:${wrap.scrollWidth}:${active?.offsetLeft}:${active?.offsetWidth}`
     const layout = (animate: boolean) => {
       const overflow = readOverflow()
@@ -220,7 +220,7 @@ export function PillNav({ activeKey, className, role = 'presentation', 'aria-lab
     // wherever the row happened to be would read as a second, unasked-for
     // movement.
     let live = true
-    const remeasure = () => layout(false)
+    const remeasure = () => { layout(false) }
     const revealAfterResize = () => {
       if (active) reveal(active, false)
       remeasure()

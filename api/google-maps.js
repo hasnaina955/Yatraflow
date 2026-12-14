@@ -67,10 +67,11 @@ function createDisconnectController(req, res) {
 }
 
 function parseUpstreamRetryAfterMs(headerValue) {
-  if (typeof headerValue !== 'string' || !headerValue.trim()) return DEFAULT_UPSTREAM_RETRY_MS
+  if (typeof headerValue !== 'string' || headerValue.length > 80 || !headerValue.trim()) return DEFAULT_UPSTREAM_RETRY_MS
   const trimmed = headerValue.trim()
   let ms = Number.NaN
-  if (/^\d+(?:\.\d+)?$/.test(trimmed)) {
+  const parts = trimmed.split('.')
+  if (parts.length <= 2 && parts.every(part => /^\d+$/.test(part))) {
     ms = Math.round(Number(trimmed) * 1000)
   } else {
     const at = Date.parse(trimmed)
@@ -86,22 +87,45 @@ function dailyLimitResult() {
   return { status: 429, body: { code: 'MAPS_USER_DAILY_LIMIT', error: 'Daily Maps limit reached', resetAt } }
 }
 
+// Only the server configuration selects the backend. Reject credentials and
+// paths before attaching a bearer token or a service key to any request.
+function mapsBackend() {
+  const url = new URL(process.env.SUPABASE_URL)
+  const local = url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+  if ((url.protocol !== 'https:' && !local) || url.username || url.password ||
+      url.pathname !== '/' || url.search || url.hash) throw new Error('Invalid Maps backend')
+  return url.origin
+}
+
+const quotaProcedures = new Set([
+  'reserve_google_maps_quota', 'release_google_maps_quota',
+  'consume_google_maps_user_quota', 'consume_provider_quota',
+])
+
+function postQuota(backend, serviceKey, procedure, args, signal) {
+  if (!quotaProcedures.has(procedure)) throw new Error('Invalid quota procedure')
+  const target = new URL('/rest/v1/rpc/', backend)
+  target.pathname += procedure
+  return fetch(target.href, {
+    method: 'POST',
+    redirect: 'error',
+    headers: supabaseServiceHeaders(serviceKey, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(args),
+    signal,
+  })
+}
+
 async function releaseQuotaBestEffort(backend, serviceKey, userId, sku, day, month) {
   if (!day && !month) return
   try {
-    await fetch(backend + '/rest/v1/rpc/release_google_maps_quota', {
-      method: 'POST',
-      headers: supabaseServiceHeaders(serviceKey, { 'Content-Type': 'application/json' }),
-      body: JSON.stringify({
-        p_user_id: userId,
-        p_sku: sku,
-        p_day: day ?? null,
-        p_month: month ?? null,
-        p_release_daily: Boolean(day),
-        p_release_shared: Boolean(month),
-      }),
-      signal: AbortSignal.timeout(2000),
-    })
+    await postQuota(backend, serviceKey, 'release_google_maps_quota', {
+      p_user_id: userId,
+      p_sku: sku,
+      p_day: day ?? null,
+      p_month: month ?? null,
+      p_release_daily: Boolean(day),
+      p_release_shared: Boolean(month),
+    }, AbortSignal.timeout(2000))
   } catch { /* Best-effort pre-dispatch compensation. */ }
 }
 
@@ -109,14 +133,11 @@ async function reserveQuota(backend, serviceKey, userId, sku, entry) {
   if (entry.controller.signal.aborted || entry.subscribers === 0) {
     return { status: 499, body: { error: 'Request cancelled' }, atomicReserved: false, day: null, month: null }
   }
-  const atomic = await fetch(backend + '/rest/v1/rpc/reserve_google_maps_quota', {
-    method: 'POST',
-    headers: supabaseServiceHeaders(serviceKey, { 'Content-Type': 'application/json' }),
-    body: JSON.stringify({ p_user_id: userId, p_limit: mapsDailyUserLimit(), p_sku: sku }),
-    // Once sent, the transaction may commit even if this client disconnects.
-    // Keep its bounded reply so we can release the exact reserved buckets.
-    signal: AbortSignal.timeout(2500),
-  })
+  // Once sent, the transaction may commit even if this client disconnects.
+  // Keep its bounded reply so we can release the exact reserved buckets.
+  const atomic = await postQuota(backend, serviceKey, 'reserve_google_maps_quota', {
+    p_user_id: userId, p_limit: mapsDailyUserLimit(), p_sku: sku,
+  }, AbortSignal.timeout(2500))
   if (atomic.ok) {
     const payload = await atomic.json()
     const verdict = typeof payload === 'string' ? payload : payload?.status
@@ -136,23 +157,17 @@ async function reserveQuota(backend, serviceKey, userId, sku, entry) {
   if (entry.controller.signal.aborted || entry.subscribers === 0) {
     return { status: 499, body: { error: 'Request cancelled' }, atomicReserved: false, day: null, month: null }
   }
-  const daily = await fetch(backend + '/rest/v1/rpc/consume_google_maps_user_quota', {
-    method: 'POST',
-    headers: supabaseServiceHeaders(serviceKey, { 'Content-Type': 'application/json' }),
-    body: JSON.stringify({ p_user_id: userId, p_limit: mapsDailyUserLimit() }),
-    signal: combineSignals(entry.controller.signal, 2500),
-  })
+  const daily = await postQuota(backend, serviceKey, 'consume_google_maps_user_quota', {
+    p_user_id: userId, p_limit: mapsDailyUserLimit(),
+  }, combineSignals(entry.controller.signal, 2500))
   if (!daily.ok) return { status: 503, body: { error: 'Maps quota unavailable' }, atomicReserved: false, day: null, month: null }
   if ((await daily.json()) !== true) return { ...dailyLimitResult(), atomicReserved: false, day: null, month: null }
   if (entry.controller.signal.aborted || entry.subscribers === 0) {
     return { status: 499, body: { error: 'Request cancelled' }, atomicReserved: false, day: null, month: null }
   }
-  const quota = await fetch(backend + '/rest/v1/rpc/consume_provider_quota', {
-    method: 'POST',
-    headers: supabaseServiceHeaders(serviceKey, { 'Content-Type': 'application/json' }),
-    body: JSON.stringify({ p_sku: sku }),
-    signal: combineSignals(entry.controller.signal, 2500),
-  })
+  const quota = await postQuota(backend, serviceKey, 'consume_provider_quota', {
+    p_sku: sku,
+  }, combineSignals(entry.controller.signal, 2500))
   if (!quota.ok) return { status: 503, body: { error: 'Maps quota unavailable' }, atomicReserved: false, day: null, month: null }
   if ((await quota.json()) !== true) return { status: 429, body: { error: 'Maps quota reached' }, atomicReserved: false, day: null, month: null }
   return { status: 200, body: null, atomicReserved: false, day: null, month: null }
@@ -193,11 +208,13 @@ async function runSharedCall(inflightKey, backend, key, serviceKey, user, call, 
     }
     if (!upstream.ok) return { status: upstream.status === 400 ? 400 : 502, body: { error: 'Map provider unavailable' } }
     return { status: 200, body: await upstream.json() }
-  } catch {
+  } catch (error) {
     if (atomicReserved && !entry.upstreamDispatched) {
       await releaseQuotaBestEffort(backend, serviceKey, user.id, call.sku, reservedDay, reservedMonth)
     }
     if (entry.controller.signal.aborted) return { status: 499, body: { error: 'Request cancelled' } }
+    if (error?.name === 'TimeoutError') return { status: 504, body: { error: 'Maps timed out' } }
+    if (entry.upstreamDispatched) return { status: 502, body: { error: 'Map provider unavailable' } }
     return { status: 503, body: { error: 'Maps unavailable' } }
   } finally {
     if (inFlightCalls.get(inflightKey) === entry) inFlightCalls.delete(inflightKey)
@@ -274,10 +291,10 @@ export default async function handler(req, res) {
   }
   const call = buildRequest(input?.op, input?.request)
   if (!call) return send(400, { error: 'Invalid request' })
-  const backend = SUPABASE_URL.replace(/\/+$/, '')
   const disconnect = createDisconnectController(req, res)
   try {
     if (disconnect.signal.aborted) return send(499, { error: 'Request cancelled' })
+    const backend = mapsBackend()
     const user = await getAuthUser(backend, SUPABASE_ANON_KEY, token, combineSignals(disconnect.signal, 2500))
     if (disconnect.signal.aborted) return send(499, { error: 'Request cancelled' })
     if (!user) return send(401, { error: 'Sign-in required' })

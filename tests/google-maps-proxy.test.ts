@@ -44,6 +44,35 @@ afterEach(() => {
 })
 
 describe('Google Maps free-tier proxy', () => {
+  it.each(['http://db.example', 'https://db.example/nested', 'https://db.example/?key=value', 'https://name@db.example', 'not a URL'])(
+    'refuses an invalid backend before sending any credentials (%s)', async backend => {
+      env()
+      vi.stubEnv('SUPABASE_URL', backend)
+      const fetch = vi.fn()
+      vi.stubGlobal('fetch', fetch)
+      const res = response()
+      await handler(request, res)
+      expect(res.status).toHaveBeenCalledWith(503)
+      expect(fetch).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each([['TimeoutError', 504], ['NetworkError', 502]] as const)(
+    'handles an upstream %s without a retry or a quota refund', async (name, expected) => {
+      env()
+      const fetch = vi.fn()
+        .mockResolvedValueOnce(Response.json(user))
+        .mockResolvedValueOnce(Response.json({ status: 'granted', day: '2026-12-14', month: '2026-12-01' }))
+        .mockRejectedValueOnce(new DOMException('Provider connection failed', name))
+      vi.stubGlobal('fetch', fetch)
+      const res = response()
+      await handler(request, res)
+      expect(res.status).toHaveBeenCalledWith(expected)
+      expect(fetch.mock.calls.map(([url]) => url)).toEqual([auth, atomicReserve, googleSearch])
+      expect(fetch.mock.calls.map(([, init]) => init.redirect)).toEqual(['error', 'error', 'error'])
+    },
+  )
+
   it('fixes Text Search to Pro even with a malicious client field mask', () => {
     const out = buildRequest('text', {
       textQuery: 'cafes', mask: '*', sku: 'maps_autocomplete',
@@ -270,6 +299,9 @@ describe('Google Maps free-tier proxy', () => {
   it.each([
     ['2', 2000, '2'],
     ['3600', 5000, '5'],
+    ['0.45', 450, '1'],
+    ['0', 250, '1'],
+    ['1'.repeat(1000), 1000, '1'],
     [null, 1000, '1'],
   ] as const)(
     'distinguishes upstream HTTP 429 (Retry-After: %s) from 502 connectivity failures with bounded delay',

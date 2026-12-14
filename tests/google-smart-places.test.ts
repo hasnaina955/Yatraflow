@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildRequest } from '../api/google-maps.js'
-import { googleSmartPlaces, NEARBY_FIELD_MASK, QuotaExhaustedError } from '../src/lib/providers/google'
+import { googleResolveHitCoords, googleSmartPlaces, NEARBY_FIELD_MASK, QuotaExhaustedError } from '../src/lib/providers/google'
 import { decodePolyline, encodePolyline } from '../src/lib/providers/polyline'
 import { quotaCount, quotaResetForTests, quotaUsed, SOFT_CAPS } from '../src/lib/providers/quota'
 
@@ -44,6 +44,25 @@ describe('Smart day Google search budget', () => {
     vi.unstubAllEnvs()
     vi.unstubAllGlobals()
     quotaResetForTests()
+  })
+
+  it('rejects invalid place IDs before quota or transport and confines valid IDs to the detail path', async () => {
+    vi.stubEnv('VITE_GOOGLE_MAPS_PROXY', 'off')
+    vi.stubEnv('VITE_GOOGLE_MAPS_API_KEY', 'fixture')
+    const hit = { kind: 'place', id: 'sample', name: 'Sample', latitude: NaN, longitude: NaN } as const
+    for (const placeId of ['.', '..', 'a/b', 'a?query', 'x'.repeat(256)]) {
+      const invalid = { ...hit, placeId }
+      expect(await googleResolveHitCoords(invalid)).toBe(invalid)
+    }
+    expect(request).not.toHaveBeenCalled()
+    expect(quotaUsed('placeDetails')).toBe(0)
+    request.mockResolvedValueOnce(Response.json({ location: { latitude: 10, longitude: 76 } }))
+    const result = await googleResolveHitCoords({ ...hit, placeId: 'Goa_123-ABC' })
+    expect(result).toMatchObject({ latitude: 10, longitude: 76 })
+    expect(request).toHaveBeenCalledOnce()
+    expect(request).toHaveBeenCalledWith('https://places.googleapis.com/v1/places/Goa_123-ABC?languageCode=en',
+      expect.objectContaining({ redirect: 'error' }))
+    expect(quotaUsed('placeDetails')).toBe(1)
   })
 
   it('uses one road search for sights across families with valid coordinates and local detours', async () => {

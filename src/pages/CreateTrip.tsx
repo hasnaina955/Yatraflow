@@ -869,7 +869,7 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
     <div className="ct-save-err">
       <span className="chip chip-danger" role="alert">{saveError}</span>
       {savedVersion ? (
-        <button type="button" className="btn btn-sm btn-ghost" onClick={() => onNavigate(`/mytrips/${savedVersion}`)}>
+        <button type="button" className="btn btn-sm btn-ghost" onClick={() => { onNavigate(`/mytrips/${savedVersion}`) }}>
           Open saved trip
         </button>
       ) : <button type="submit" form="yf-create-form" className="btn btn-sm btn-ghost" disabled={submitting}>

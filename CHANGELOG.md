@@ -16,6 +16,192 @@ All notable changes to YatraFlow. Format loosely follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.101.0] - 2026-12-14
+
+### Added
+
+- **One test file now runs the money path on a real database engine.** It applies the schema and the payment migrations to an in-process Postgres (PGlite). It proves that a signed-in buyer cannot write an order or a grant. Only the server role can grant or refund. No path grants after a full refund. (#776, #868)
+
+- **Use Plan my day in Timeline to compare nearby sights and meals. Check travel time, stop buffers and the group cost before you keep the changes.**
+
+- **The password field on `/auth` and the two API key fields on Profile have a show and hide button.** The button has a 44px target and tells a screen reader the new state. A pointer press keeps the focus and the caret in the field. The password hides again on a tab change and after each submit. The status also reports when the field hides the password again. (#1233)
+
+- **Install YatraFlow from the home page or phone menu.** Select Install YatraFlow when your browser offers it. Safari on iPhone and iPad shows the steps to add the app to your Home Screen.
+
+- **The owner gets an email for each new sign-up.** A database job runs every 5 minutes and sends one plain-text email through Brevo for each new account. The email shows the name, the email address, the sign-up time in IST, the sign-up method and the UTM source. The job sends nothing until the Brevo key and the owner address are in Supabase Vault.
+
+### Changed
+
+- **Check your vote.** Compare your new choice with your current vote. Cancel keeps your vote. You can retry if the change fails.
+
+- **Check invite access.** A check shows the current role. You can see which role changes replace the link and code.
+
+- **Profile has a section menu on phones.** The cover uses your saved home city. A message shows when you have unsaved changes to your details.
+
+- **Tests cover the public creator catalog and shared links.** They check retired routes, saved filters, the creator guide and publishing alerts.
+
+- **The coding standards have a new pitfall rule for a scan that skips a row.** The rule comes from #1214: a skipped `pending` order still blocked the next order. The fragment guide now states the format of the `--message` text. (#1214)
+
+- **The coding standards have a pitfall rule for an audit evidence table.** Rule 6by comes from #776: a table built from memory misread one check and missed two. Read the live issue text before a tick. (#776)
+
+- **Preview a day in Overview on your phone.** Tap the stop count to see the times. Tap a stop to open it in Timeline. In the day view, jump to the first stop or switch to the previous or next day.
+
+- **Open Timeline days without a long scroll. Review breaks with updated arrival times. Browse trip settings by section and save edits together.**
+
+- **Trip choices have their own illustrations.** Compare transport costs and nightly room rates as you plan. Each travel style has a short description. You can change your style and keep the same room rate.
+
+- **Sign-up now explains what you agree to and how YatraFlow uses your data.** Email sign-up and Continue with Google show the full notice. Email login shows a short reminder. Each notice states the age limit of 18 and links to the Terms and Privacy Policy. Neither tab asks you to tick a box. Email sign-up checks your date of birth on your device. Google sign-in relies on your age declaration. The Privacy Policy version is 14 December 2026. Earlier consent stays on file. (#1237)
+
+- **Find a trip and keep your place.** Search for words from a trip name, destination or stop. The results include past trips. Open a trip and go back to the same card, search and filters.
+
+- **Edit and move stops on phones.** Hold the grip next to the time and drag to see the new position. Select a visit duration and mark stops you must visit. You can scroll to each action on small screens.
+
+- **Explore shows matching trips first.** On phones, a smaller search area leaves more room for destination art and the first trip.
+
+- **See your choices in Trip Settings.** A check marks the selected stay, transport, drivers and travel style. On a phone you can discard changes beside the Save button.
+
+- **Compare train fares in Create Trip.** Both forms show the rate and estimated cost for mapped stops. The ticket and Review show your selected fare.
+
+- **You can add your first stop from an illustrated list.** On phones, open the template list to load a full route. The trip ticket stays beside the next step. The calendar shows the selected dates and the number of days.
+
+- **Open a Board stop in Timeline.** Select the three dots to see actions below the stop name. Choose Show in Timeline to see its schedule. Use Back to Board to return to the same stop. Viewers can open Timeline directly from the card.
+
+- **The phone header gives the YatraFlow name and Log in more room.** When you sign out, open the menu to start a free plan or switch between light and dark mode.
+
+- **Desktop Timeline.** Click anywhere in a stop menu row or use the arrow keys. Press Escape to return to the stop. Open the stop on the map or drag it to see its new position.
+
+- **Timeline shows shorter day summaries on phones.** Tap the distance for details. Preview the arrival time before adding a halt.
+
+- **Plan my day reuses recent Map results and checks free sources first. Each search can ask Google once for sights and once for meals.**
+
+- **Check your Explore filters.** Checks show the selected trip length and travel style. Turn off Saved to see matches for the same search.
+
+- **See the group cost before you add an expense.** Per person shows the amount for all travellers. The total and the Optional label stay visible when you close Options.
+
+- **The payment reconciliation guide now matches the code and lists the manual exceptions.** It covers who can write each table, the three writers of a failed order, and the checkout decision table. A new section covers the manual exceptions. It tells an operator what to do when a buyer paid without an unlock or paid twice. It also covers a refund that did not land and an order the gateway has never seen. (#776)
+
+- **Check the day’s costs and fixed times in Timeline.** Open Day brief above the route on a narrow screen. Choose a fixed time on a stop to read its details. Use Show stop to return to the matching stop.
+
+- **See your share in Budget.** Compare your balance with the group split. You can see which expenses have no payer in the group.
+
+- **Pick an answer in Create Trip.** A teal outline and tint show your choice. The corner check is gone.
+
+- **Open the same route from the creator page and the hub.** Both show the same cover and public link. Readers can filter by place and month. The publishing guide explains which features need an invitation.
+
+- **Stop times are easier to read on phones.** Tap a stop name to open its actions while you edit. When you insert a stop, choose a visit duration or enter the number of minutes.
+
+- **The phone workspace keeps the trip tabs in one place.** Select the dates to see the route and members. Select Trip pulse to see warnings and costs.
+
+- **Board and Timeline show the same artwork for each day.** Open a stop menu and select Show in Timeline. If you open the map from that stop, Back to trip returns to it. Select Board to find the same stop again.
+
+- **Dark mode uses graphite surfaces and mint actions.** The light background stays the same.
+
+- **Switch settings sections from anywhere on a phone.** The section menu stays in reach and marks unsaved profile edits. Long names have more room. Tablets show the section links in rows.
+
+- **My Trips on phones gives the next trip and memories more space.** Select More for purchases, offline trips, imports and Trash. For two or more trips, use the search field and select Filters to sort the list.
+
+### Fixed
+
+- **Collapsed Timeline cards on phones give day names more room and keep trip details close to the title.**
+
+- **Read decisions and invite codes on a phone.** The recommendation leaves room for the option name. The code fits inside its panel.
+
+- **Recover an invite link.** If the app cannot confirm a change, it hides the old link and code. Try again to check access.
+
+- **Create Trip keeps your edits when you try again.** It uses the same trip ID. If the server saved an earlier version, the form shows a warning and keeps your edits.
+
+- **Trip estimates include the starting point from the template.** The form lists route sections that lack map pins. The templates now use the correct locations for Jodhpur, Kasol and Gokarna.
+
+- **The step count stays in view with large text.** On a narrow phone, the count can move below the step name.
+
+- **Whole trip loads day details as you scroll.** On a long Timeline, the ribbon and Add stop keep the day you select, including the last day. A pending jump no longer takes focus from a stop menu. Select More timeline options and then Load all day details to read every day at once.
+
+- **Both Timeline view buttons stay visible on phones.** The edit switch moves down when space is tight.
+
+- **Board stop names and durations use larger text on phones.** Stop menus have a 44 px touch target.
+
+- **The compact Board and Map headers use contrasting text on teal.** The trip title and All trips link follow the theme.
+
+- **Keep your trip settings draft.** Switch to another tab on the same trip and return to your edits. If a save fails, retry it from Settings. If the shared plan changed, review the saved copy first.
+
+- **Create Trip shows the starting location above the pinned controls on short phones.** Select Browse templates to see the route cards. The buttons for trip settings and the demo have larger touch targets.
+
+- **Escape closes the stop editor as soon as it opens.** Focus returns to Edit on the Board. A change in column width no longer moves the button out of reach.
+
+- **The log in and sign-up form refuses an address at a reserved example domain.** The reserved domains are `example.com`, `example.org`, `example.net`, `.example`, `.test` and `.invalid`. Such an address gets an error on the email field before any request is sent. The browser then never offers to save it as a login. The email placeholder reads "Your email". (#1235)
+
+- **Read trip cards on small screens.** Long titles stay clear of the date. List view shows the date on phones and gives the next action more room on tablets.
+
+- **Pinned plans now leave room for the time picker and linked stop.** Both trip forms show illustrated choices for stays and travel styles. The long form numbers its questions in reading order.
+
+- **Explore waits for the public trip page before it lists a new plan.** For private trips and trips shared by link, the app saves a hidden plan first. If the listing fails, the app tries to restore the previous visibility. If it cannot confirm the result, it tells you to check Settings and Explore. Share and Creator hub wait for the server before they confirm removal. You can retry a refused request.
+
+- **Open guides at the top.** After you scroll through Explore, a guide opens at its cover. Back returns to the selected trip.
+
+- **Keep search in view in My Trips.** You can see the field when you start or clear a search.
+
+- **Fit the sign-up button on narrow screens.** The shorter label leaves room for larger text.
+
+- **Preview a change before you save.** Trip Settings shows the daily driving limit for your group. The stay and trip estimates update when you change your choices.
+
+- **Check the group total.** The ticket, bill and summary keep the sum of the items when the app rounds each share.
+
+- **Print or hide the bill on a phone.** The button stays on screen. The bill fits above the controls on a narrow phone.
+
+- **Checkout now ends a pending order that the gateway has never seen.** Razorpay's not-found answer used to stop the buyer with a 503, after a test or live key change. Checkout now sets that order to failed and starts a fresh one. An order younger than 15 minutes, and every other gateway error, keeps the 503, so nobody is charged twice. (#1214)
+
+- **Timeline day cards stay readable and scroll sideways on long trips.** On desktop, each day card keeps a minimum width instead of shrinking when a trip has many days. The active day card stays in view as you move through the itinerary.
+
+- **Long choices fit compact menus on phones.** Creator Hub also gives the rank and guide links larger tap targets.
+
+- **Map search uses a short hint on phones.** The map hides time labels that could refer to more than one stop.
+
+- **Explore cards fade out when you apply a filter, including cards in Trending now.** With reduced motion, the cards leave at once.
+
+- **The halt planner checks the distance and duration.** Short drives start with a break halfway along the route.
+
+- **Board warnings and map credits have separate space.** Check warnings beside the date and open map credits above Add.
+
+- **Return to the same guide in Explore.** Back and the Explore button keep the filters, loaded cards and list position. Saved and Free plans stay out of shared links.
+
+- **See the same destination on the card and in the guide.** Both use the published cover and route. Narrow cards give the planning budget more room.
+
+- **Edit expenses on a phone.** The fields and actions fit inside each row. Cancel returns to the same expense.
+
+- **Google Maps skips duplicate searches and stops automatic retries after a rate limit.** When all callers leave before a search starts, the proxy cancels the search. With the new quota functions, the server reserves daily and monthly capacity together. A refusal leaves both counts unchanged. The proxy uses fixed destinations and refuses redirects when it sends credentials.
+
+- **Map suggestions stay with the selected day when search pauses.** You can switch tabs and return to More picks without repeating the first search. A new day clears the daily limit. If Google reaches the shared limit, the Map tries free sources. (#1238)
+
+- **Keep shared changes when you edit trip settings.** A trip rename keeps the latest traveller count. If two editors change the same setting, choose which version to keep before you save.
+
+- **Load route photos on request.** In Name & cover, select Show route photos to search for images. You can retry a failed search.
+
+- **Reopen the last settled expense.** The history stays available after you settle the last expense. Keyboard focus follows the expense between lists. The buttons fit on a narrow phone.
+
+- **Use the first click after a drag.** After you drag a stop to another day, Keep change and Remove change respond to the first click.
+
+- **Return to the same route after reading a guide.** Keep the filters, scroll position and keyboard focus. Narrow screens show the full budget.
+
+- **Clear a creator bio or the last social link.** A failed save keeps the draft. If the browser blocks copying, select the public link to copy it.
+
+- **The place search badge names the real type of each result.** A state reads "State", a country "Country", a city "City" and a locality "Locality". A result with no known type reads "Place". Before, each result that was not a point of interest read "City". Open-Meteo, Mappls and Google each give the type. A page of a state on Wikipedia reads "State" too. The list asks Google first and uses the free providers only if Google gives no usable result. Type "Rajas" to find Rajasthan even when Google omits the state. A town reads "City" and a village reads "Village". The list keeps distinct localities and omits a second entry for the same city on Wikipedia. The trip calculator matches a state with or without the suffix ", India". (#1234)
+
+- **Retry a profile save without losing your edits.** Save only changed fields, including a cleared home city. A failed save keeps the draft. The form confirms a successful save and keeps changes made while it waited.
+
+- **The Map tab uses fewer Google searches per scan.** It starts with up to four calls and reuses recent results. It shows the reset time if you reach the daily limit. (#1238)
+
+- **Return to a stop from the map.** Show on the map highlights the stop and leaves its menu closed. Use Back to return to that stop in Timeline. If someone removed the stop, Back opens its original day when available.
+
+- **The time echo under a native time input shows only when the clocks differ.** A native time picker follows the clock of the device. The echo shows "Shows as 6:30 PM", in the clock of the app. It renders only when that clock differs from the clock of the device. The stop editor, the travel panel and the create flow share one `TimeEcho` component. The departure row wraps on a narrow screen. (#1236)
+
+- **Read long stop names and departure times.** The save button stays beside the stop name. Badges have their own line. A small screen shows the full departure time below the label.
+
+- **The roadmap and the refund rule now describe the refund behaviour that shipped in v0.91.0.** A full refund ends a `pending` order or a `paid` order, and no path grants afterwards. The roadmap said the gap was still open. (#868)
+
+- **Smart Day protects booked departures and named meals.** It checks stops after a station visit. Lunch stays in its time window even without a saved meal slot.
+
+- **Smart Day checks more pairs of stops.** An early visit can make lunch possible. The planner reserves time for extra detours and rejects shortcuts that rely on estimated roads.
+
 ## [0.100.0] - 2026-12-12
 
 ### Added

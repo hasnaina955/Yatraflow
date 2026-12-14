@@ -42,6 +42,17 @@ export const UPDATE_KIND_LABEL: Record<UpdateKind, string> = {
 /** Recent release cards, newest first. See updatesArchive for earlier releases. */
 export const UPDATES_ENTRIES: readonly UpdateEntry[] = [
   {
+    version: '0.101.0',
+    date: '2026-12-14',
+    title: 'Find time for a stop before your next train',
+    bullets: [
+      { kind: 'new', text: 'In Timeline, tap Plan my day to find sights and meals that fit around booked departures. Check travel times and the group cost before you save.' },
+      { kind: 'better', text: 'On your phone, tap the stop count in Overview to see the day’s schedule. Tap a stop to jump to it in Timeline.' },
+      { kind: 'fixed', text: 'Create Trip keeps your edits if you need to try saving again.' },
+      { kind: 'new', text: 'Look for Install YatraFlow on the home page or in the phone menu. On iPhone and iPad, it shows how to add YatraFlow to your Home Screen.' },
+    ],
+  },
+  {
     version: '0.100.0',
     date: '2026-12-12',
     title: 'A new home page you can play with',

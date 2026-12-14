@@ -23,7 +23,7 @@ export const ALLOWLIST: Allowed[] = [
   ...entry('src/components/StopEditor.tsx', ['this stop'], 'MID: fallback after the arrow in the leg line'),
   ...entry('src/components/storefront/ride/RideLockedPreview.tsx', ['opens with the full plan.', 'open together.'], 'MID: end of a sentence that starts with the day range'),
   ...entry('src/components/TrendChart.tsx', ['reading…', 'not read'], 'MID: value after the "Unlocks" label on one line'),
-  ...entry('src/pages/CreateTrip.tsx', ['planner', 'rented car', 'below', 'above', 'within'], 'MID: word inside a hint sentence'),
+  ...entry('src/pages/CreateTrip.tsx', ['rented car', 'below', 'above', 'within'], 'MID: word inside a hint sentence'),
   ...entry('src/pages/CreatorHubPage.tsx', ['net', 'gross'], 'MID: basis word after "Lifetime"'),
   ...entry('src/pages/PublicItinerary.tsx', ['day', 'days'], 'MID: "Read the free {day or days} first"'),
   ...entry('src/pages/Purchases.tsx', ['it', 'them'], 'MID: end of "updated since you bought it or them"'),

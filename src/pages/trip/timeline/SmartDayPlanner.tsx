@@ -6,8 +6,12 @@ import type { ItineraryDay, Trip } from '../../../data/types'
 import { addMinutesToClock, formatInr, getAssumptions, type LegEstimate } from '../../../lib/engine'
 import { durationLabel } from '../../../lib/routeIq'
 import { formatHM, useTimeFormat, type TimeFormat } from '../../../lib/timefmt'
-import { evaluateSmartDay, smartDayPlan, type SmartDayInput, type SmartDayPlan } from '../../../lib/smartDayPlan'
-import { useJourneyDays, type UseJourneyDaysInput } from '../journey/useJourneyDays'
+import { evaluateSmartDay, smartDayGaps, smartDayPlan, type SmartDayInput, type SmartDayPlan } from '../../../lib/smartDayPlan'
+import type { SmartDayMapSnapshot } from '../journey/smartDayReuse'
+import type { SmartDaySession } from '../journey/smartDaySession'
+import type { CorridorSnapshot } from '../map/corridorSnapshot'
+import { buildJourneyDays } from '../journey/journeyDays'
+import { captureManualPicks, type UseJourneyDaysInput } from '../journey/useJourneyDays'
 import { useSmartDayDiscovery } from '../journey/useSmartDayDiscovery'
 import { detourDisplay } from '../map/detourRule'
 import { plannedDriveBudget } from '../map/LensRailExtras'
@@ -15,12 +19,13 @@ import { type TimelineAddAvailability, timelineAddUnavailableCopy } from './time
 import type { TimelineProjectedWriter } from './useTimelineProjectedWriter'
 
 export type SmartDayContext = Pick<UseJourneyDaysInput,
-  'decisions' | 'dnaVector' | 'dnaTick' | 'slotManual' | 'netAddedRoad' | 'presence' | 'identityGeneration'>
+  'decisions' | 'dnaVector' | 'dnaTick' | 'slotManual' | 'netAddedRoad' | 'presence' | 'identityGeneration'> & { mapSnapshot?: SmartDayMapSnapshot | null }
 
 interface Props {
   trip: Trip
   day: ItineraryDay
   context: SmartDayContext
+  session: SmartDaySession
   legCorrections?: Record<string, LegEstimate>
   writer: TimelineProjectedWriter
   availability?: TimelineAddAvailability
@@ -71,12 +76,48 @@ function Notice({ title, text, retry, busy }: {
   )
 }
 
-/** Discover only after a traveller requests a plan. Keep the day's search
- * separate from the Map snapshot, which can cover a different part of the trip. */
-export function SmartDayPlanner({ trip, day, context, legCorrections, writer, availability, onClose }: Props) {
+// Share one projected schedule between the search quality check and the sheet.
+// Each settings or route change creates a new projection. A different candidate
+// pool gets a new schedule even when the trip has not changed.
+function plannerForDay({ trip, day, context, legCorrections, project }: {
+  trip: Trip; day: ItineraryDay; context: SmartDayContext
+  legCorrections?: Record<string, LegEstimate>; project: NonNullable<TimelineProjectedWriter['projectSmartDayRows']>
+}) {
+  const plans = new WeakMap<CorridorSnapshot, { revision: string; input: SmartDayInput; best: SmartDayPlan }>()
+  return (snapshot: CorridorSnapshot) => {
+    const previous = plans.get(snapshot)
+    if (previous) return previous
+    const projection = buildJourneyDays({
+      ...context, trip, snapshot, legCorrections, editable: true,
+      manualPicksByDay: captureManualPicks(trip, snapshot, context.slotManual),
+    }).byDay.get(day.index)
+    if (!projection) return null
+    const used = plannedDriveBudget(projection.dayStops, projection.projection.rows, projection.budgetMin, true)
+    const input: SmartDayInput = {
+      trip, projection: projection.projection, legCorrections, mealSlots: projection.slots,
+      preview: rows => project(rows, day.index),
+      plannedDetourMin: used.kind === 'empty' ? 0 : used.usedMin,
+    }
+    const model = { revision: projection.revision, input, best: smartDayPlan(input) }
+    plans.set(snapshot, model)
+    return model
+  }
+}
+
+/** Discover only after the traveller opens the sheet. */
+export function SmartDayPlanner({ trip, day, context, session, legCorrections, writer, availability, onClose }: Props) {
   const air = availability?.kind === 'road-unmeasured' && availability.reason === 'air-journey'
   const pending = availability?.kind === 'road-unmeasured' && availability.reason === 'pending'
+  const { projectSmartDayRows } = writer
+  const prepare = useMemo(() => projectSmartDayRows && availability?.kind !== 'road-unmeasured'
+    ? plannerForDay({ trip, day, context, legCorrections, project: projectSmartDayRows })
+    : null, [trip, day, context, legCorrections, availability?.kind, projectSmartDayRows])
   const { scan, snapshot, status, dayIndex, hits } = useSmartDayDiscovery({
+    session, mapSnapshot: context.mapSnapshot, assessmentKey: prepare ? 'ready' : 'unmeasured',
+    assess: result => {
+      const model = result.snapshot && prepare?.(result.snapshot)
+      return model ? smartDayGaps(model.input, model.best) : []
+    },
     trip, legCorrections, dnaVector: context.dnaVector, identityGeneration: context.identityGeneration, enabled: !air,
   })
   const [requested, setRequested] = useState(false)
@@ -86,21 +127,8 @@ export function SmartDayPlanner({ trip, day, context, legCorrections, writer, av
     return () => window.clearTimeout(id)
   }, [air, pending, scan, day.index])
 
-  const projection = useJourneyDays({
-    ...context, trip, legCorrections, editable: true,
-    snapshot: status === 'ready' && dayIndex === day.index ? snapshot : null,
-  }).byDay.get(day.index)
-  const { projectSmartDayRows } = writer
-  const input = useMemo<SmartDayInput | null>(() => {
-    if (!projection || !projectSmartDayRows || availability?.kind === 'road-unmeasured') return null
-    const used = plannedDriveBudget(projection.dayStops, projection.projection.rows, projection.budgetMin, true)
-    return {
-      trip, projection: projection.projection, legCorrections,
-      preview: rows => projectSmartDayRows(rows, day.index),
-      plannedDetourMin: used.kind === 'empty' ? 0 : used.usedMin,
-    }
-  }, [projection, projectSmartDayRows, availability, trip, legCorrections, day.index])
-  const retry = () => scan(day.index)
+  const model = status === 'ready' && dayIndex === day.index && snapshot ? prepare?.(snapshot) : null
+  const retry = () => scan(day.index, { refresh: true })
   const unavailable = timelineAddUnavailableCopy(availability)
 
   function content() {
@@ -112,7 +140,7 @@ export function SmartDayPlanner({ trip, day, context, legCorrections, writer, av
     if (status === 'quota') return <Notice title="Search paused" text="The place provider has reached its limit. Try again later." />
     if (status === 'needs-anchor') return <Notice title="Where does the day start?" text="Pin a starting location or a stop on the map, then try again." />
     if (status === 'empty') return <Notice title="No places found nearby" text="Try another day or add a stop you already know." retry={retry} />
-    if (!input || !projection) return (
+    if (!model) return (
       <>
         <Notice title="Route needed" text={unavailable ?? 'Reopen this day when your route is available.'} />
         {hits.length > 0 && <details className="smart-day-math">
@@ -121,7 +149,7 @@ export function SmartDayPlanner({ trip, day, context, legCorrections, writer, av
         </details>}
       </>
     )
-    return <SmartDayReview key={projection.revision} input={input} writer={writer} onClose={onClose} />
+    return <SmartDayReview key={model.revision} input={model.input} best={model.best} writer={writer} onClose={onClose} />
   }
 
   return createPortal(
@@ -131,8 +159,8 @@ export function SmartDayPlanner({ trip, day, context, legCorrections, writer, av
   )
 }
 
-function SmartDayReview({ input, writer, onClose }: {
-  input: SmartDayInput; writer: TimelineProjectedWriter; onClose: () => void
+function SmartDayReview({ input, best, writer, onClose }: {
+  input: SmartDayInput; best: SmartDayPlan; writer: TimelineProjectedWriter; onClose: () => void
 }) {
   const fmt = useTimeFormat()
   const pending = useRef<AbortController | null>(null)
@@ -141,7 +169,6 @@ function SmartDayReview({ input, writer, onClose }: {
   const [removed, setRemoved] = useState<ReadonlySet<string>>(() => new Set())
   const [removedOther, setRemovedOther] = useState<ReadonlySet<string>>(() => new Set())
   const [refused, setRefused] = useState(false)
-  const best = useMemo(() => smartDayPlan(input), [input])
   const alternative = useMemo(() => other
     ? smartDayPlan({ ...input, excludeKeys: new Set(best.picks.map(p => p.row.key)) })
     : null, [input, best, other])

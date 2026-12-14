@@ -31,6 +31,8 @@ import { placeIdentity } from '../lib/placeIdentity'
 import type { PlaceHit } from '../lib/providers/hits'
 import { useJourneyDays } from './trip/journey/useJourneyDays'
 import type { JourneyNetAddedRoad, WorkspaceJourneyDays } from './trip/journey/journeyDays'
+import { googleEnabled } from '../lib/providers/google'
+import type { SmartDayMapSnapshot } from './trip/journey/smartDayReuse'
 import { corridorSnapshotKey, type CorridorSnapshot } from './trip/map/corridorSnapshot'
 // Board also embeds TripMap (so it pulls the same lazy map chunk) — load the whole
 // view lazily so the Board tab never adds app-start cost either. TripMap itself
@@ -602,7 +604,7 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
   const mapInputsRef = useRef<{ hash: string; scopeKm: number } | null>(null)
   // S3: the Map publishes its corridor snapshot; the workspace keeps it across
   // tab switches. A foreign trip or an older query context is refused.
-  const [corridorSnapshot, setCorridorSnapshot] = useState<CorridorSnapshot | null>(null)
+  const [corridorSnapshot, setCorridorSnapshot] = useState<SmartDayMapSnapshot | null>(null)
   // Session identity lifted from MapTab: one owner for the producer and the Map.
   const [addedIds, setAddedIds] = useState<Set<string>>(() => new Set())
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(() => new Set())
@@ -637,11 +639,16 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
     const current = mapInputsRef.current
     // A snapshot from another query/scope is not this workspace's context.
     if (current && (incoming.inputsHash !== current.hash || incoming.scopeKm !== current.scopeKm)) return
+    const providerMode = googleEnabled() ? 'google' : 'free'
     setCorridorSnapshot(prev => {
-      if (prev && prev.tripId === incoming.tripId && corridorSnapshotKey(prev) === corridorSnapshotKey(incoming)) return prev
-      return incoming
+      if (prev && prev.tripId === incoming.tripId && prev.identityGeneration === identityGeneration &&
+          prev.providerMode === providerMode && prev.tripRevision === trip?.updatedAt &&
+          corridorSnapshotKey(prev) === corridorSnapshotKey(incoming)) return prev
+      return { ...incoming, identityGeneration, providerMode, tripRevision: trip?.updatedAt }
     })
-  }, [tripId])
+  }, [tripId, identityGeneration, trip?.updatedAt])
+  const smartMapSnapshot = mapInputs && corridorSnapshot?.inputsHash === mapInputs.hash &&
+    corridorSnapshot.scopeKm === mapInputs.scopeKm ? corridorSnapshot : null
 
   // Pending change: a proposed plan held until the user keeps or discards it.
   const [pending, setPending] = useState<PendingChange | null>(null)
@@ -1217,7 +1224,7 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
       {/* key: the timeline holds per-trip view state (open-day accordion) —
           remount it when the workspace switches trips (e.g. browser back/forward). */}
       {tab === 'timeline' && <TimelineTab key={effective.id} trip={effective} editable={editable} applyChange={applyChange} previewOpen={!!pending} legCorrections={legCorrections} roadStatus={road.status} suggestionCache={suggestionCache} journeyDays={journeyDays} onOpenBoard={() => setTab('board')} boardReturnStopId={boardReturn?.stopId} onOpenMap={openMap} focusDay={timelineFocusDay} focusStopId={timelineFocusStop} focusBlock={timelineFocusBlock} onFocusConsumed={clearTimelineFocus} projectedWriter={projectedWriterHop} identityGeneration={identityGeneration} ownerTripId={tripId} projectedController={timelineWriterController} projectedAvailability={projectedAvailability}
-        smartContext={{ decisions, dnaVector, dnaTick, slotManual, netAddedRoad: journeyNetAddedRoad, presence: journeyPresence, identityGeneration }} />}
+        smartContext={{ mapSnapshot: smartMapSnapshot, decisions, dnaVector, dnaTick, slotManual, netAddedRoad: journeyNetAddedRoad, presence: journeyPresence, identityGeneration }} />}
       {tab === 'board' && (
         <React.Suspense fallback={<StateBlock kind="loading" size="compact" title="Loading board" />}>
           <BoardView trip={effective} editable={editable} applyChange={applyChange} health={health} totals={totals} legCorrections={legCorrections} previewOpen={!!pending} road={road}

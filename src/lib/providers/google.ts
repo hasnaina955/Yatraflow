@@ -170,11 +170,9 @@ export async function googleResolveHitCoords(hit: PlaceHit, signal?: AbortSignal
   return { ...hit, latitude: lat, longitude: lng }
 }
 
-// ============ 2+3. Search-Along-Route POIs + opening hours ============
-// One Text Search Pro event per category query (3, +1 for fuel on self-drive
-// trips), each biased along the WHOLE route polyline with routingSummaries
-// giving the real road detour per place. Opening hours ride on the same
-// events via the FieldMask — zero extra SKU events, no Place Details calls.
+// ============ 2+3. Search-Along-Route POIs ============
+// Each text query costs one Pro event. The Pro field mask excludes hours,
+// ratings and routing summaries. The mapper can read richer fixtures.
 
 interface GooglePlace {
   id?: string
@@ -330,20 +328,6 @@ export interface AlongRouteArgs {
 }
 
 /**
- * Nearby ideas via Places Search-Along-Route: 3–4 Text Search Pro events per
- * scan (vs 6+ per-anchor free calls), each place carrying its real road
- * detour. Note: routes whose origin ≈ destination (round trips) can
- * legitimately return zero results — the facade falls back to the free stack
- * when that happens.
- */
-/**
- * Shared mapper: Text Search responses (one per category query) → PlaceHits,
- * deduped across queries. `routePolyline` is only present for
- * Search-Along-Route (hits get their road position from routingSummaries leg0
- * and their detour from the geometric spur against the polyline); point
- * searches pass null.
- */
-/**
  * Map Google's machine place type → the app's category taxonomy. The category
  * must describe WHAT THE PLACE IS, not the query that found it — queries are
  * purpose-driven ("highway dhabas"), so a dhaba's category must be 'food',
@@ -410,6 +394,8 @@ export function classifyGooglePlace(
   return { category: primaryCat ?? fallback }
 }
 
+/** Group results across queries. A route supplies the local distance and
+ * detour calculation. Point searches leave those values to the caller. */
 function hitsFromResponses(
   responses: { places?: GooglePlace[]; routingSummaries?: RoutingSummary[] }[],
   queries: { textQuery: string; cat: string; includedType?: string }[],
@@ -539,14 +525,7 @@ export interface AtPointArgs {
   onSearched?: () => void
 }
 
-/**
- * Nearby ideas around ONE anchor via Text Search with a circular locationBias —
- * the single-anchor counterpart of Search-Along-Route (used by the Timeline's
- * empty-day chips, which have no route geometry). Same Text Search Pro SKU and
- * the same tourist queries, so hits carry reported opening hours; no road
- * detours (routingSummaries don't exist here — hits keep straight-line
- * distance-to-anchor fallbacks via detourKm).
- */
+/** One Text Search Pro request for each distinct query at this anchor. */
 export async function googleNearbyAtPoint(args: AtPointArgs): Promise<PlaceHit[]> {
   const staticQueries = args.includeFuel ? [...ALONG_ROUTE_QUERIES, FUEL_QUERY] : ALONG_ROUTE_QUERIES
   const purposeQueries = args.purposes && args.purposes.length > 0
@@ -575,6 +554,72 @@ export async function googleNearbyAtPoint(args: AtPointArgs): Promise<PlaceHit[]
   ))
   if (responses.some(response => response !== DEFERRED_MAP_RESPONSE)) args.onSearched?.()
   return hitsFromResponses(responses, queries, null)
+}
+
+const SMART_QUERIES = {
+  sight: { textQuery: 'tourist attractions, natural landmarks and historic sites', cat: 'sightseeing' },
+  meal: { textQuery: 'restaurants and cafes', cat: 'food' },
+}
+
+function smartPin(lat?: number, lng?: number): boolean {
+  return lat != null && lng != null && Number.isFinite(lat) && Number.isFinite(lng)
+    && lat !== 0 && lng !== 0 && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
+}
+
+/** Keep both endpoints inside the proxy's polyline limit. Only the search
+ * bias uses this sample. The detour calculation uses the complete road. */
+function smartSearchLine(route: [number, number][]): string {
+  let sample = route
+  let encoded = encodePolyline(sample)
+  while (encoded.length > 48_000) {
+    sample = sample.filter((_, i) => i % 2 === 0 || i === sample.length - 1)
+    encoded = encodePolyline(sample)
+  }
+  return encoded
+}
+
+/** One missing part of a day costs at most one Text Search Pro request.
+ * No category expansion, pagination or automatic point search on a miss. */
+export async function googleSmartPlaces(args: {
+  query: 'sight' | 'meal'
+  routeCoords?: [number, number][] | null
+  point?: { lat: number; lng: number }
+  radiusM: number
+  signal?: AbortSignal
+}): Promise<PlaceHit[]> {
+  args.signal?.throwIfAborted()
+  const { point, routeCoords: route, radiusM } = args
+  const query = SMART_QUERIES[args.query]
+  const road = route && route.length >= 2 ? route : null
+  if (road && !road.every(([lng, lat]) => smartPin(lat, lng))) return []
+  const bias = road
+    ? { searchAlongRouteParameters: { polyline: { encodedPolyline: smartSearchLine(road) } } }
+    : point && smartPin(point.lat, point.lng) && Number.isFinite(radiusM) && radiusM > 0
+      ? { locationBias: { circle: { center: { latitude: point.lat, longitude: point.lng }, radius: Math.min(50_000, radiusM) } } }
+      : null
+  if (!bias) return []
+  const response = await placesPost('/places:searchText', 'textSearchPro', {
+    textQuery: query.textQuery, ...bias, maxResultCount: 10, languageCode: 'en', regionCode: REGION_CODE,
+  }, NEARBY_FIELD_MASK, args.signal) as { places?: GooglePlace[] }
+  // A strict tourist_attraction type excludes genuine sights. Check the
+  // evidence locally before a town or bad pin can hide a venue of the same name.
+  const places = (response.places ?? []).filter(p => {
+    if (!smartPin(p.location?.latitude, p.location?.longitude)) return false
+    const types = [p.primaryType ?? '', ...(p.types ?? [])]
+    if (placeTypeFromGoogleTypes(types) || types.some(t => t === 'political' || t === 'postal_code' || t === 'geocode')) return false
+    // A query hint alone cannot establish that a place serves meals or is
+    // worth a visit. Check the provider type or a known sight name.
+    const { category } = classifyGooglePlace(p, '')
+    if (args.query === 'meal') {
+      return category === 'food' || category === 'cafe' ||
+        (!category && types.some(t => /(?:^|_)restaurant$/.test(t)))
+    }
+    if (category) return category !== 'hotel' && category !== 'travel' && category !== 'transport-hub' &&
+      category !== 'food' && category !== 'cafe' && p.primaryType !== 'store'
+    return types.includes('tourist_attraction') || !!familyFromName(p.displayName?.text)
+  })
+  const line = road?.map(([lng, lat]) => ({ lat, lng })) ?? null
+  return hitsFromResponses([{ places }], [query], line)
 }
 
 // ============ 5. Free-form Text Search (search-to-add surfaces) ============

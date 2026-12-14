@@ -117,13 +117,22 @@ Commit `ddd2931b` replaced a list of suggested breaks with a distance and durati
 
 ### Smart day planning · 14 December 2026
 
-In Timeline, turn editing on and select **Plan my day**. The place search runs for the selected day when the sheet opens. It uses the route or a known location and leaves the Map search intact. If the road measurement fails, nearby names can still appear without times. A preview needs a measured route. **Add a break** still handles a precise pause or a road with no nearby venues.
+In Timeline, turn editing on and select **Plan my day**. The place search runs for the selected day when the sheet opens. It uses the route or a known location. It can read recent Map results without a new Map search. If the road measurement fails, nearby names can still appear without times. A preview needs a measured route. **Add a break** still handles a precise pause or a road with no nearby venues.
 
 - `smartDayPlan.ts` compares up to 27 combinations. It suggests up to three stops, or two for a relaxed trip. It considers preferences, variety, meal times, review counts and detours. It can leave time free. It can miss a better combination outside the search limit.
 - `smartDayFit.ts` checks the proposed stop order with the itinerary engine. It counts visit time, buffers, changed drives and the return home. It protects reported opening hours, fixed bookings, the driving limit, the next rest period and the group budget. Unknown hours need a check. Unpriced meals and fees can increase the total.
 - Select **Other ideas** to compare a different set. Remove one stop and check the arrival times again. A lunch stop can become too early. **How this fits** shows the time calculation and the group estimate.
 - **Preview changes** uses the existing batch writer. **Keep change** accepts the proposal. Check that **Remove change** returns to the same day without a new search. Check split shifts and overnight closing times against the saved stop.
 - Map still uses its own **Fill the day** selection. The spare-time prompt in the break editor still uses the manual search. Check live provider coverage and saved trips before retiring that search.
+
+#### Google request limits for Plan my day
+
+- The Timeline tab keeps up to eight searches in memory. A match lasts five minutes for places or 20 seconds for an empty response. **Try again** can repeat an empty search sooner. The planner shares a search in progress and clears the session when you leave Timeline or change accounts. No new place data goes to disk.
+- The planner can use a live Map scan less than 15 minutes old. The traveller, trip revision, scope and route must match. It calculates detours and arrival times again for the selected day. The whole trip Map waits for a successful empty result before it runs its fallback.
+- With the Google proxy on, the planner first checks whether the available places fit the day. If it needs more, it sends up to six search points in one OpenStreetMap request. It may ask Wikipedia once for sights. The time limits are three seconds and 1.5 seconds respectively. These requests can add latency.
+- A missing sight or meal can trigger one Google Text Search Pro request each. The planner uses one road or one base. It never repeats a paid query at each pin. It makes no Place Details calls. The Google field mask excludes hours and ratings. Check unknown hours before travel. A duplicate without hours cannot replace a known closure.
+- The Goa test kept the same stops and times. Google requests fell from 11 to two when free sources had no results. A full free set took zero. The empty loop took two instead of 55. An unmeasured six-point drive took zero instead of 66 requests before quota checks. These are simulated request counts for the planner. Road calculations and other searches have their own costs.
+- Run `tests/smart-day-budget-integration.test.ts` with the session, Map reuse and provider tests. Compare live venue coverage, latency and billed usage separately before you forecast savings.
 
 ### Timeline, Board and Map on phones · 14 December 2026
 

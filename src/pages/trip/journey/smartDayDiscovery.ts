@@ -8,8 +8,8 @@ import {
 import { haversineKm } from '../../../lib/geo'
 import { searchNearbyPoisMulti, type FamilyScanOpts } from '../../../lib/geocode'
 import { isWireLocked } from '../../../lib/lockedDay'
-import { isAlreadyAdded, isSameEntity, placeIdentity } from '../../../lib/placeIdentity'
-import { googleEnabled, QuotaExhaustedError } from '../../../lib/providers/google'
+import { isAlreadyAdded, isSameEntity, normalizePlaceName, placeIdentity } from '../../../lib/placeIdentity'
+import { googleSmartPlaces, googleEnabled, QuotaExhaustedError } from '../../../lib/providers/google'
 import {
   anchorHash, asymmetricDetourKm, asymmetricDetourMinutes, corridorAnchors,
   corridorPickCount, hasCoords, polylineKm, routeHash, ROUTE_STRETCH_KM,
@@ -17,6 +17,8 @@ import {
 } from '../../../lib/providers/hits'
 import { deriveDrivingPlan, isSightCategory, leftoverAsSight } from '../../../lib/ridePlan'
 import type { DnaVector } from '../../../lib/tripDna'
+import { smartDayFree } from '../../../lib/providers/smartDayFree'
+import { reusableMapHits, type SmartDayMapSnapshot } from './smartDayReuse'
 import type { CorridorSnapshot } from '../map/corridorSnapshot'
 import { DEFAULT_SCOPE_MINUTES, scopeKmForMinutes, type ScopeMinutes } from '../map/minuteScope'
 import { dayDiscoveryContext, dayStayBase } from '../map/useCorridorCache'
@@ -106,10 +108,11 @@ export function prepareSmartDay(input: SmartDayInput) {
     transportMode: trip.transportMode, travelStyle: trip.travelStyle, travellers: trip.travellers,
     speedKmph, rejectOnFailure: true, ...(dnaVector ? { dnaVector } : {}),
   }
+  const providerMode: 'google' | 'free' = googleEnabled() ? 'google' : 'free'
   const inputsHash = planInputsHash({
     ...trip, anchorsHash: anchorHash(anchors), routeHash: routeHash(routeGeometry),
     speedKmph, scopeKm, dnaVector, categoryBias, purposes: context.purposes, families: opts.families,
-    dayStartTimes: [journey.startTime], providerMode: googleEnabled() ? 'google' : 'free',
+    dayStartTimes: [journey.startTime], providerMode,
     discoveryContext: JSON.stringify(['timeline', identityGeneration, trip.id, day.id, dayIndex, trip.startDate]),
   })
   // The Map route hash samples the line. Match the whole road here so an
@@ -117,58 +120,132 @@ export function prepareSmartDay(input: SmartDayInput) {
   const key = JSON.stringify([inputsHash, context.key, journey.driveMinutes, journey.distanceKm,
     stops.map(s => [s.id, s.orderInDay, s.visitMinutes, s.status, s.openTime, s.closeTime]),
     trip.fixedCommitments, trip.flights, trip.updatedAt])
-  return { key, trip, dayIndex, journey, anchors, routePolyline, inputsHash, opts, scopeKm, scopeMinutes, speedKmph }
+  return { key, trip, dayIndex, identityGeneration, providerMode, journey, anchors, routePolyline, inputsHash, opts, scopeKm, scopeMinutes, speedKmph }
 }
 
 export type SmartDayQuery = ReturnType<typeof prepareSmartDay>
+export type SmartDayPurpose = 'meal' | 'sight'
+export interface SmartDayOptions {
+  mapSnapshot?: SmartDayMapSnapshot | null
+  /** Return only the openings a feasible schedule has not covered yet. */
+  assess?: (result: SmartDayResult) => readonly SmartDayPurpose[]
+}
+
+// A second provider can return the same venue with a different id. Suppress
+// a second suggestion at the same pin without equating two provider records.
+function sameVenue(a: PlaceHit, b: PlaceHit): boolean {
+  if (isSameEntity(a, b)) return true
+  return a.source !== b.source && normalizePlaceName(a.name) === normalizePlaceName(b.name)
+    && haversineKm(a.latitude, a.longitude, b.latitude, b.longitude) < 0.1
+}
+
+// Keep a whole provider record, including its id and attribution. A duplicate
+// with no hours cannot override a known closing time or a split shift.
+function hoursEvidence(hit: PlaceHit): number {
+  if (hit.hours?.observed?.dates?.length) return 3
+  if (hit.hours?.pattern?.length || hit.hours?.observed?.intervals.length) return 2
+  return hit.openTime || hit.closeTime ? 1 : 0
+}
+
+function gapsWithoutSchedule(result: SmartDayResult): SmartDayPurpose[] {
+  const kinds = new Set(result.hits.map(hit => hit.category))
+  const gaps: SmartDayPurpose[] = []
+  if ([...kinds].filter(isSightCategory).length < 2) gaps.push('sight')
+  if (!kinds.has('food') && !kinds.has('cafe')) gaps.push('meal')
+  return gaps
+}
 
 export async function discoverSmartDay(
   query: SmartDayQuery,
   signal: AbortSignal,
-  search = searchNearbyPoisMulti,
+  search?: typeof searchNearbyPoisMulti,
+  options: SmartDayOptions = {},
 ): Promise<SmartDayResult> {
   signal.throwIfAborted()
   if (!query) return { status: 'needs-anchor', snapshot: null, hits: [] }
-  const { trip, dayIndex, journey, anchors, routePolyline, inputsHash, scopeKm, scopeMinutes, opts, speedKmph } = query
+  const { routePolyline, anchors, opts, scopeKm, providerMode } = query
   const radiusM = scopeKm * 1000
   const locations = routePolyline ? roadSearchAnchors(routePolyline, radiusM) : pointSearchAnchors(anchors)
   const count = corridorPickCount(polylineKm(opts.routeCoords))
+  const assess = options.assess ?? gapsWithoutSchedule
+  const pool = reusableMapHits(query, options.mapSnapshot)
   let coverage: DiscoveryCoverage | null = null
-  let pool: PlaceHit[]
+  if (pool.length) {
+    const fromMap = candidates(query, pool, options.mapSnapshot?.coverage ?? null)
+    if (fromMap.hits.length && !assess(fromMap).length) return fromMap
+  }
+
+  // The regular facade can launch many Google queries for each anchor. On
+  // Google-enabled trips use a bounded free lookup and explicitly budget
+  // any follow-up. A failed free provider cannot erase usable Map results.
+  const google = providerMode === 'google'
+  const lookup = search ?? (google ? smartDayFree : searchNearbyPoisMulti)
+  let failure: 'failed' | 'quota' | undefined
   try {
-    pool = await search(locations, radiusM, count, {
+    const nearby = await lookup(locations, radiusM, count, {
       ...opts, signal, onCoverage: value => { coverage = value },
     })
+    pool.push(...nearby.slice(0, count))
   } catch (error) {
-    signal.throwIfAborted()
-    return { status: error instanceof QuotaExhaustedError ? 'quota' : 'failed', snapshot: null, hits: [] }
+    failure = error instanceof QuotaExhaustedError ? 'quota' : 'failed'
   }
   signal.throwIfAborted()
+  let result = candidates(query, pool, coverage)
+  // Unmeasured drives cannot stage a preview. Avoid a paid point search
+  // for every stop. A single base can use one circle when the writer is ready.
+  const point = !routePolyline && locations.length === 1 ? locations[0] : undefined
+  if (google && (routePolyline || point)) {
+    const gaps = assess(result)
+    const requests = (['sight', 'meal'] as const).filter(kind => gaps.includes(kind))
+    signal.throwIfAborted()
+    const batches = await Promise.allSettled(requests.map(kind => googleSmartPlaces({
+      query: kind, routeCoords: opts.routeCoords, point, radiusM, signal,
+    })))
+    signal.throwIfAborted()
+    const extra: PlaceHit[] = []
+    for (const batch of batches) {
+      if (batch.status === 'fulfilled') extra.push(...batch.value)
+      else if (batch.reason instanceof QuotaExhaustedError) failure = 'quota'
+      else failure ??= 'failed'
+    }
+    if (extra.length) result = candidates(query, [...pool, ...extra], coverage)
+  }
+  if (failure && !result.hits.length) return { status: failure, snapshot: null, hits: [] }
+  return result
+}
+
+/** Assign every source to today's schedule with the same detour and identity rules. */
+function candidates(
+  query: NonNullable<SmartDayQuery>, pool: readonly PlaceHit[], coverage: DiscoveryCoverage | null,
+): SmartDayResult {
+  const { trip, dayIndex, journey, anchors, routePolyline, inputsHash, scopeKm, scopeMinutes, speedKmph } = query
   const detourMinFor = (hit: PlaceHit) => asymmetricDetourMinutes(hit, anchors, routePolyline, speedKmph)
   const detourKmFor = (hit: PlaceHit) => asymmetricDetourKm(hit, anchors, routePolyline)
   const presence = placeIdentity(trip)
-  const scheduled = trip.days.find(d => d.index === dayIndex)?.stops.filter(s => s.status !== 'rejected') ?? []
+  const scheduled = placeIdentity({ days: trip.days.filter(d => d.index === dayIndex) })
   const planned: PlaceHit[] = []
   const hits: PlaceHit[] = []
-  for (const hit of pool.slice(0, count)) {
+  for (const hit of pool) {
     if (hit.kind !== 'poi' || hit.isPopulatedPlace || hit.category === 'travel' || !hit.name?.trim() || !hasCoords(hit)
       || Math.abs(hit.latitude) > 90 || Math.abs(hit.longitude) > 180) continue
     if (!isSightCategory(hit.category) && hit.category !== 'food' && hit.category !== 'cafe') continue
     if (isAlreadyAdded(hit, presence)) {
       // Only the current day's own stop may carry its cost into the
       // detour budget. Never offer it as a new candidate.
-      if (scheduled.some(stop => isSameEntity(stop, hit))
+      if (isAlreadyAdded(hit, scheduled)
         && !planned.some(other => isSameEntity(other, hit))) planned.push(hit)
       continue
     }
-    if (hits.some(other => isSameEntity(other, hit))) continue
     const cost = detourMinFor(hit)
     if (cost != null && cost > scopeMinutes) continue
-    hits.push(hit)
+    const index = hits.findIndex(other => sameVenue(other, hit))
+    if (index < 0) hits.push(hit)
+    else if (cost != null && (detourMinFor(hits[index]) == null ||
+      hoursEvidence(hit) > hoursEvidence(hits[index]))) hits[index] = hit
   }
   // Food stays in the slot pool. It must pass the shared meal window and
   // opening-hours checks, never appear as a generic sightseeing suggestion.
-  const pois = leftoverAsSight([...hits, ...planned], [], anchors, { routePolyline: routePolyline ?? undefined }, count)
+  const pois = leftoverAsSight([...hits, ...planned], [], anchors, { routePolyline: routePolyline ?? undefined }, pool.length)
   const distance = journey.distanceKm
   const snapshot: CorridorSnapshot = {
     tripId: trip.id, inputsHash, scopeKm, discoveryDayIndex: dayIndex, source: 'scan', status: 'ready',

@@ -9,6 +9,7 @@
 // MoveStopModal and ClampedText — the whole timeline hot path.
 import { useDayCoverHint } from '../../hooks/useDayCover'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createSmartDaySession } from './journey/smartDaySession'
 import { SmartDayPlanner, type SmartDayContext } from './timeline/SmartDayPlanner'
 import { stopsWithBreaks } from './timeline/breakStops'
 import { afterDayLayout } from '../../lib/dayLanding'
@@ -1006,6 +1007,11 @@ export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorre
   // Stable props for the memoized DaySection: the day numbers come from the
   // trip's days, and the map bridge reads the latest callback through a ref so
   // a workspace re-render never re-renders every day card.
+  const smartSession = useMemo(() => {
+    void trip.id
+    void identityGeneration
+    return createSmartDaySession()
+  }, [trip.id, identityGeneration])
   const [planningDay, setPlanningDay] = useState<{ id: string; index: number; owner?: number } | null>(null)
   const startPlanning = useCallback((day: Trip['days'][number]) => {
     setPlanningDay({ id: day.id, index: day.index, owner: identityGeneration })
@@ -1025,7 +1031,7 @@ export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorre
   return (
     <div className={reviewAll ? 'tl-root-review' : undefined}>
       {plannerDay && planEditable && smartContext && !previewOpen && (
-        <SmartDayPlanner key={plannerDay.id} trip={trip} day={plannerDay} context={smartContext}
+        <SmartDayPlanner key={plannerDay.id} session={smartSession} trip={trip} day={plannerDay} context={smartContext}
           legCorrections={legCorrections} writer={projectedAdd} availability={projectedAvailability}
           onClose={closePlanner} />
       )}

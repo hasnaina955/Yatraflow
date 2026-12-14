@@ -27,6 +27,10 @@ export async function nativeShareImage(): Promise<'shared' | 'copied' | 'downloa
 
 export function openExternal(): void { /* synthetic: nothing navigates */ }
 
+export async function openAuthBrowser(): Promise<boolean> { return false }
+
+export async function closeAuthBrowser(): Promise<void> { /* synthetic: no browser sheet is open */ }
+
 export async function nativeLocate(): Promise<GeolocationPosition | null> { return null }
 
 export function nativeWatch(

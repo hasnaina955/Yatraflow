@@ -1,6 +1,6 @@
 // ============ POST /api/checkout — create a Razorpay order (M7) ============
 import { supabaseServiceHeaders } from './_supabase-headers.js'
-import { markOrderPaid } from './_order-mark.js'
+import { markOrderPaid, failOrderUnknownToGateway } from './_order-mark.js'
 // The browser sends ONLY the publication id; the price is read server-side
 // from the published_itineraries row. A tampered request body cannot change
 // what is charged. The buyer is the caller's own Supabase JWT `sub` — never
@@ -98,11 +98,14 @@ async function fetchEntitlements(supabaseUrl, serviceKey, userId, pubId, signal)
  *  lets rows that already exist be recovered instead of stranded.
  *
  *  `failed` rows are excluded — that is the terminal, non-payable state, and
- *  several may accumulate honestly (each failed grant, each refund). */
+ *  several may accumulate honestly (each failed grant, each refund).
+ *
+ *  #1214 — `created_at` rides along. A young order is never ended on a
+ *  not-found answer (see `DEAD_ORDER_MIN_AGE_MS`). */
 async function fetchLiveOrders(supabaseUrl, serviceKey, userId, pubId, signal) {
   const url = `${supabaseUrl.replace(/\/+$/, '')}/rest/v1/purchase_orders` +
     `?user_id=eq.${encodeURIComponent(userId)}&pub_id=eq.${encodeURIComponent(pubId)}` +
-    `&select=razorpay_order_id,amount_inr,status&status=in.(pending,paid)&order=created_at.desc`
+    `&select=razorpay_order_id,amount_inr,status,created_at&status=in.(pending,paid)&order=created_at.desc`
   const response = await fetch(url, {
     headers: supabaseServiceHeaders(serviceKey),
     signal,
@@ -129,17 +132,67 @@ async function createRazorpayOrder(keyId, keySecret, amountPaise, receipt, signa
   return body.id
 }
 
+/** #1214 — the one gateway answer that proves no payment can sit on an order:
+ *  Razorpay's not-found error, for an id this key pair has never seen. The
+ *  status alone proves nothing: a 400 also carries a bad key and an order
+ *  older than 180 days. Status and description must both agree. */
+const GATEWAY_ORDER_NOT_FOUND = 'the id provided does not exist'
+
+/** A row younger than this is never ended on a not-found answer. No payment
+ *  on an ended row can be recovered. So the row gets time to reach the
+ *  gateway. A row from a key change is hours old, so it waits for nothing. */
+const DEAD_ORDER_MIN_AGE_MS = 15 * 60 * 1000
+
+function gatewaySaysOrderIsMissing(status, body) {
+  if (status !== 400 && status !== 404) return false
+  const error = body?.error
+  if (error?.code !== 'BAD_REQUEST_ERROR') return false
+  return typeof error.description === 'string'
+    && error.description.trim().replace(/\.+$/, '').toLowerCase() === GATEWAY_ORDER_NOT_FOUND
+}
+
 /** The gateway's own view of the order — the truth our local row can only
  *  mirror. 'created' = still payable; 'paid'/'captured' = money moved;
  *  'attempted' = a payment started but did not complete. */
+// #1214 — 'missing' is the answer for an order the gateway has never seen,
+// so no payment can exist on it. Every other failed read is 'unknown', where
+// the double-charge guard holds.
 async function fetchGatewayOrderStatus(keyId, keySecret, razorpayOrderId, signal) {
   const response = await fetch(`https://api.razorpay.com/v1/orders/${encodeURIComponent(razorpayOrderId)}`, {
     headers: { authorization: `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString('base64')}` },
     signal,
   })
-  if (!response.ok) return 'unknown'
+  if (!response.ok) {
+    const body = await response.json().catch(() => null)
+    return gatewaySaysOrderIsMissing(response.status, body) ? 'missing' : 'unknown'
+  }
   const order = await response.json()
   return typeof order?.status === 'string' ? order.status : 'unknown'
+}
+
+/** A row with no readable age is never old enough. */
+function isOldEnoughToEnd(order) {
+  const createdAt = Date.parse(order.created_at ?? '')
+  return Number.isFinite(createdAt) && Date.now() - createdAt >= DEAD_ORDER_MIN_AGE_MS
+}
+
+/** #1214 — end a dead pending row, and say whether it is ended. A dead row
+ *  must leave `pending`: the one-pending-order index refuses the row of the
+ *  next order while it stays. Any failure leaves it live, and the caller then
+ *  stops with the double-charge guard on. */
+async function endDeadOrder(serviceKey, order, signal) {
+  const id = order.razorpay_order_id
+  try {
+    const result = await failOrderUnknownToGateway(serviceKey, id, signal)
+    if (result.retired || result.state === 'already-failed') {
+      console.warn(`[yatraflow] checkout: order ${id} is unknown to the gateway — its row is now failed`)
+      return true
+    }
+    console.error(`[yatraflow] checkout: order ${id} is unknown to the gateway, but its row reads ${result.state}`)
+  } catch (err) {
+    console.error(`[yatraflow] checkout: could not end order ${id} that the gateway does not know`, err)
+  }
+  return false
 }
 
 /** #595 — the real payment id behind a captured order, read from the gateway's
@@ -293,7 +346,7 @@ export default async function handler(req, res) {
     const payable = [] // orders the gateway says are still payable: { order, gatewayStatus }
     let unsure = null // the first order whose probe gave 'unknown' or a status we do not know
     for (const order of scan) {
-      const gatewayStatus = order.status === 'paid'
+      let gatewayStatus = order.status === 'paid'
         ? 'paid' // the row already knows — no gateway probe needed
         : await fetchGatewayOrderStatus(keyId, keySecret, order.razorpay_order_id, signal)
       if (gatewayStatus === 'paid') {
@@ -332,6 +385,13 @@ export default async function handler(req, res) {
       if (gatewayStatus === 'created' || gatewayStatus === 'attempted') {
         payable.push({ order, gatewayStatus })
         continue
+      }
+      if (gatewayStatus === 'missing') {
+        // #1214 — a dead row is ended, then the scan goes on as if it was
+        // never live. A young order, or a row that did not end, is 'unknown'.
+        const ended = isOldEnoughToEnd(order) ? await endDeadOrder(serviceKey, order, signal) : false
+        if (ended) continue
+        gatewayStatus = 'unknown'
       }
       if (!unsure) unsure = { order, gatewayStatus }
     }

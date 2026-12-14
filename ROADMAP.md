@@ -212,9 +212,10 @@ Duplicate deliveries must remain safe. Partial refunds must preserve access.
 Apply `20261019b_atomic_entitlement_grant.sql` before deploying the webhook.
 Hosted SQL and deployment remain outside this approval.
 
-The payment review found a separate existing buyer-claim gap under launch gate #776.
-A full refund before payment confirmation can still be followed by a browser claim.
-This consolidation repairs the webhook race. It does not certify the full payment rail.
+The payment review found a separate buyer-claim gap under launch gate #776.
+That gap is #868. A full refund before payment confirmation now ends the order, and no path grants afterwards.
+Migration `20261127a_paid_access_boundary.sql` (v0.91.0) made this change. The audit of 13 Dec 2026 recorded the proof on #868.
+This consolidation repaired the webhook race. It did not certify the full payment rail. The #776 audit of 13 Dec 2026 does that.
 
 ### Issue #800: protect private profiles
 

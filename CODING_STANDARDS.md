@@ -1206,6 +1206,18 @@ Row policies cannot protect authors or ballots inside JSON arrays. Check stored 
    `tests/invite-lookup-schema-parity.test.ts` is the model.
  6bw. **Foreign keys take implicit row locks, so cooperating RPCs need one order (learned 2026-12-10, #1142).** Lock shared profiles before trips and access rows in stable ID order. Inserts can lock profiles through foreign keys. Use two PostgreSQL sessions to prove both transaction orders, including rows already in the target state.
 
+6bx. **A scan that skips a bad row must also free what the row blocks (learned 2026-12-13, #1214).** Checkout asks the gateway about each live order. An order from before a key change answered "not found", and the first plan was to skip it.
+   The row stayed `pending`. The index `purchase_orders_one_pending_per_buyer_pub` then refused the row of the next order.
+   The buyer would have traded the 503 for a loop of 409 answers. End the row first, then go on.
+   Before you skip a row in a scan, read each constraint and index that names its state. Then ask what the next write hits.
+   `tests/payments-rail-db.test.ts` pins the index behaviour.
+
+6by. **An evidence table is built from the issue text that is live, not from memory (learned 2026-12-13, #776).** The table on #776 answered a check in its last row that the issue does not ask.
+   The strategy note above the checklist asks for two more checks, and the table did not name them.
+   The table reached the tracker with the boxes ticked. Read the body of the issue again before you post.
+   Copy each checkbox sentence into its own row. Audit issues carry a note above the checklist, and it adds checks.
+   Give each added check its own row. A row that answers a different question makes its tick false.
+
 6bv. **A dark-mode accent fill must use the accent's bright stops, not a mix with `--pw-paper`.** `color-mix` with the near-black paper pulls marigold toward brown. Use `--pw-marigold-ink` and `--pw-marigold-500` with a medium opacity, then check the fill in both themes.
 
 - **A store hook that renders at build time needs a server snapshot (learned 2026-11-26, #1042).** `useSyncExternalStore(subscribe, get)` throws "Missing getServerSnapshot" in the prerender. Pass the same getter as the third argument. `tests/use-sync-server-snapshot.test.ts` parses every call under `src`, so a hook split over several lines is still counted.
@@ -1219,7 +1231,13 @@ Row policies cannot protect authors or ballots inside JSON arrays. Check stored 
 
 6bv. **Do not pin a pending fragment path in a test.** A release deletes the files in `changelog.d/pending/`, so the test fails on the release branch. Read `CHANGELOG.md`, or accept the note in either place. Example: `tests/admin-campaign-attribution.test.ts`.
 
-6bw. **Keep the group total when you round each share.** Pass the sum of the items to the ticket, bill and summary. Four shares of ₹5,008 lose one rupee from a ₹20,033 bill. Test a total that the group cannot divide evenly.
+6ca. **State that follows a prop change is derived, not copied in an effect (learned 2026-12-13, #1233).** `react-hooks/set-state-in-effect` is in the lint ratchet. Keep the key at which the person acted, then compare it with the current key. `secretIsOpen` in `src/components/SecretInput.tsx` is the pattern.
+
+6cb. **A new padding, gap or margin value must sit on the spacing ladder (learned 2026-12-13, #1233).** `tests/design-system.test.ts` fails a new off-ladder `px` value in those properties. The steps are 2, 4, 6, 8, 10, 12, 14, 16, 18 and 20. Then come 22, 24, 28, 32, 40, 48, 56, 64 and 80. Use the `--space-*` token of that step. A width or a height can be 44px.
+
+6cc. **The secret scan of Codacy reads a JSX tag as a hard-coded credential (learned 2026-12-13, #1233).** This happens when the tag name ends in `Password` and the first attribute is `name="password"`. The scan reads the word, the next word and `=` as one assignment. Name a field for a secret `SecretInput`. Read the annotations of the scan on each PR. `docs/AGENTS-VERIFICATION.md` §3.1 says how.
+
+6cd. **Keep the group total when you round each share.** Pass the sum of the items to the ticket, bill and summary. Four shares of ₹5,008 lose one rupee from a ₹20,033 bill. Test a total that the group cannot divide evenly.
 
 ## 2. Conventions (`AGENTS.md` §4)
 
@@ -1572,3 +1590,6 @@ The editor primitives are the default; a script is the exception.
 **Offline trip packs need a cold-start test.** Test the built app in a fresh browser tab without a connection, including an expired session. Keep the read-only reader in the app shell. A local session can select an account’s copies, but it cannot grant server access.
 
 **Custom database settings are not authority.** A SQL role can set a custom setting. Bind any trigger bypass to a trusted role or a separate authority check.
+
+- Share one request budget across all paid Places calls in a Map scan, including the town lookup and short-drive fallback. Keep the daily refusal separate from the monthly limit.
+- Test a Map tab switch with a real unmount. Restore the remaining calls with the matching results. At the daily reset, discard the stopped budget as well as the message.

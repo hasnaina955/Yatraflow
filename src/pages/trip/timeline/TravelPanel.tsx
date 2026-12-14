@@ -24,6 +24,7 @@ import { openExternal } from '../../../lib/native'
 import { googleMapsDirectionsUrl } from '../../../lib/externalMaps'
 import { useTimeFormat, formatHM } from '../../../lib/timefmt'
 import { Modal, toast } from '../../../components/ui'
+import { TimeEcho } from '../../../components/TimeEcho'
 import { useSuggestionCache } from '../../../hooks/useSuggestionCache'
 import { searchNearbyPoisMulti, searchCitiesAlong, corridorAnchors, reasonForHit, filterPlannedNearby, asymmetricDetourMinutes, googleEnabled, googleCitiesAlong, anchorHash, routeHash } from '../../../lib/geocode'
 import { intendedVisitMinutes, visitDatesForPlan } from '../../../lib/hoursContext'
@@ -507,7 +508,7 @@ export function TravelPanel({ trip, day, editable, journey, onSetDayStart, onAdd
           <label className="tps-dep">
             <span className="tps-label">Departure</span>
             <input type="time" className="input input--compact" value={journey.startTime} onChange={e => onSetDayStart(day.index, e.target.value)} />
-            <span className="time-preview">= {formatHM(journey.startTime, timeFormat)}</span>
+            <TimeEcho hm={journey.startTime} />
           </label>
         ) : (
           <span className="tps-label">Departure {formatHM(journey.startTime, timeFormat)}</span>

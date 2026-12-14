@@ -102,6 +102,13 @@ describe('a day-local snapshot', () => {
     expect(model.byDay.get(0)!.evidence).toBeNull()
   })
 
+  it('clears prior day picks when quota pauses a new day scan', () => {
+    const model = build(snapshot({ discoveryDayIndex: 1, status: 'quota', source: 'scan', pois: [] }))
+    expect(model.byDay.get(0)!.driveRows).toEqual([])
+    expect(model.byDay.get(1)!.driveRows).toEqual([])
+    expect(corridorRows(model, 1)).toEqual([])
+  })
+
   it('republishes when the age or the day changes', () => {
     const base = corridorSnapshotKey(day1())
     expect(corridorSnapshotKey(snapshot({ discoveryDayIndex: 1, fetchedAt: 1_700_000_999_000, coverage: COVERAGE }))).not.toBe(base)

@@ -21,6 +21,7 @@ import { journeyFixture } from './helpers/journeyProjectionFixture'
 import type { Trip, ItineraryStop } from '../src/data/types'
 import type { DnaVector } from '../src/lib/tripDna'
 import { useSuggestionCache } from '../src/hooks/useSuggestionCache'
+import { MapScanContinuation } from '../src/lib/providers/mapScanBudget'
 import { TravelPanel } from '../src/pages/trip/timeline/TravelPanel'
 import {
   journeyRowMeta,
@@ -168,6 +169,7 @@ const suggestionCache: ReturnType<typeof useSuggestionCache> = {
   setFractionCache: () => {},
   setHaltCache: () => {},
   clearMap: () => {},
+  mapScanContinuation: new MapScanContinuation(),
 }
 
 function renderPanel(overrides: Partial<React.ComponentProps<typeof TravelPanel>> = {}): string {

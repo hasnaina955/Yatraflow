@@ -16,7 +16,7 @@
 // CreateTrip reads it again (for the form). Clearing on the first read would
 // break the second, so the 30-minute TTL is what retires it.
 
-import { hasCoords, type PlaceHit } from './providers/hits'
+import { canonicalPlaceName, hasCoords, placeDisplayKind, type PlaceHit } from './providers/hits'
 export * from './calcPrefillCore'
 
 // ---- The stated destination is a name, not a pin ----
@@ -32,17 +32,24 @@ function placeKey(v: string): string {
 /** The search hit that answers a calculator's destination name, or null. Only a
  *  place answers, never a point of interest, and only a hit whose own name is the
  *  stated destination. A longer name such as Goa Velha is a different place.
- *  Among the exact matches a state wins, because a state names itself: its admin1
- *  is its own name. Open-Meteo reports that region, so a village named Goa in
- *  another state does not hide the state. On the Google path admin1 is the last
- *  address segment, usually "India", so no hit names itself there and the first
- *  exact match answers. */
+ *  Prefer an explicit state, then a place that names itself as its region.
+ *  A Wikipedia state page keeps its article kind for ranking. */
 export function calcDestHit(dest: string, hits: readonly PlaceHit[]): PlaceHit | null {
   const want = placeKey(dest)
   if (!want) return null
-  const exact = hits.filter(h => h.kind === 'place' && placeKey(h.name) === want)
+  const stateName = placeKey(canonicalPlaceName({ name: dest, placeType: 'state' }))
+  const exact = hits.filter(h => placeDisplayKind(h) === 'place' &&
+    (placeKey(h.name) === want || (h.placeType === 'state' && placeKey(canonicalPlaceName(h)) === stateName)))
   if (exact.length === 0) return null
-  return exact.find(h => !!h.admin1 && placeKey(h.admin1) === placeKey(h.name)) ?? exact[0]
+  return exact.find(h => h.placeType === 'state')
+    ?? exact.find(h => !!h.admin1 && placeKey(h.admin1) === placeKey(h.name)) ?? exact[0]
+}
+
+export function calcDestinationOptions(dest: string) {
+  return {
+    indiaOnly: true,
+    acceptSuggestions: (hits: readonly PlaceHit[]) => calcDestHit(dest, hits) !== null,
+  }
 }
 
 /** A destination with a real position, ready to become a route stop. */
@@ -56,7 +63,8 @@ export interface CalcDestStop {
  *  null is the staged case: the name waits in the stop box for the traveller. */
 export function calcDestStop(pinned: PlaceHit | null): CalcDestStop | null {
   if (!pinned || !hasCoords(pinned)) return null
-  const region = pinned.admin1 && placeKey(pinned.admin1) !== placeKey(pinned.name) ? `, ${pinned.admin1}` : ''
+  const name = canonicalPlaceName(pinned)
+  const region = pinned.admin1 && name === pinned.name && placeKey(pinned.admin1) !== placeKey(name) ? `, ${pinned.admin1}` : ''
   return { name: `${pinned.name}${region}`, lat: pinned.latitude, lng: pinned.longitude }
 }
 

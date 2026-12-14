@@ -98,7 +98,8 @@ describe('W10 phone full screen', () => {
     expect(mapTab.indexOf('{deckFooter}', see)).toBeGreaterThan(mapTab.indexOf('<MapLensPanel', see))
     expect(mapTab).toContain('routeAdvice={routeAdvice}')
     expect(mapTab).toContain('const deckFooter = <footer')
-    expect(mapTab).toContain('title="Refresh suggestions"')
+    expect(mapTab).toContain('title={quotaOut ? quotaNote : "Refresh suggestions"}')
+    expect(mapTab).toContain('disabled={loadingPois || quotaOut}')
   })
 
   it('frames the stay ring above the phone sheet at every snap', () => {

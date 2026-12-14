@@ -30,6 +30,7 @@ export async function routePath(points, assumptions) {
 export async function roadLegBetween(from, to, assumptions) {
   return (await routePath([from, to], assumptions))[0]
 }
+export function peekMeasuredLegs(points) { return points.slice(1).map(() => undefined) }
 export function clearRouteCacheForTests() {}
 export function routeCacheSizeForTests() { return 0 }
 export function routeGeometryToAnchors(geometry) {

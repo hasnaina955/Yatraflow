@@ -119,6 +119,8 @@ The feature map is in [`features/`](features/README.md). Start there, pick the f
 ## Known defects (found by this skill)
 
 - Every landing load logs React duplicate-key warnings. The stack trace points at `PlanBench`.
+- The browser profile of the harness sits inside the Vite root, at `.verify-evidence/run/browser-profile`. Edge writes extension files there, and Vite then sends a page reload for each file. A run on 2026-12-13 logged 243 reloads. A reload during a drive resets the state of the page. When a drive reads a state that you did not set, read `.verify-evidence/run/dev.log` for `page reload`. To stop the writes, end the process whose pid is in `.verify-evidence/run/browser.pid`. The dev server stays up.
+- `doctor` can fail its Supabase ref check on a cold server, while Vite still scans its dependencies. Run `doctor` a second time.
 
 ## Gaps
 

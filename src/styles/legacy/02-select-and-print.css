@@ -413,7 +413,9 @@
   margin-top: 12px; padding-top: 12px;
   border-top: 1px solid var(--line);
 }
-.tps-dep { display: inline-flex; align-items: center; gap: 6px; }
+/* #1236 — the echo wraps to its own line on a narrow screen. It never
+   squeezes the time input. */
+.tps-dep { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .tps-arrow { font-size: 18px; color: var(--text-3); }
 .tps-eta { display: flex; flex-direction: column; gap: 1px; }
 .tps-eta b { font-size: 16px; color: var(--teal-deep); font-family: var(--font-display); }
@@ -730,7 +732,11 @@
   display: flex; align-items: stretch; gap: 22px;
   overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: thin;
   padding: 3px;
+  scroll-snap-type: x proximity; scroll-padding-inline: 2px;
 }
+.tl-ribbon-days[data-overflow='true'] { gap: 12px; padding: 2px 2px 6px; }
+.tl-ribbon-days[data-overflow='true'] > .tl-ribbon-line,
+.tl-ribbon-days[data-overflow='true'] > .tl-ribbon-line-end { display: none; }
 /* The route line is the ribbon's spine: it runs behind the cards from the
    first day to the last, ending in the trip's destination dot. */
 .tl-ribbon-line {
@@ -744,7 +750,8 @@
   border-radius: var(--radius-pill); background: var(--pw-marigold-500);
 }
 .tl-ribbon-card {
-  position: relative; flex: 1 0 10.5rem; min-width: 0;
+  position: relative; flex: 1 0 112px; min-width: 112px;
+  scroll-snap-align: start;
   display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
   padding: 10px 12px; text-align: start; cursor: pointer;
   background: var(--pw-soft);
@@ -765,6 +772,7 @@
 /* The last card stops short of the edge so the route's destination dot —
    the line's own terminus — stays visible beside it, as the mockup draws it. */
 .tl-ribbon-card:last-of-type { margin-inline-end: 28px; }
+.tl-ribbon-days[data-overflow='true'] > .tl-ribbon-card:last-of-type { margin-inline-end: 0; }
 .tl-ribbon-card-top {
   display: flex; align-items: center; justify-content: space-between;
   gap: 8px; width: 100%;
@@ -790,7 +798,7 @@
 .tl-ribbon-card-meta {
   max-width: 100%;
   font-size: 12px; color: var(--text-2);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .tl-ribbon-card-bar {
   display: block; width: 100%; height: 4px; margin-top: auto;

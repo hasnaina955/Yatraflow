@@ -1,3 +1,4 @@
+import type { MapScanBudget } from './providers/mapScanBudget'
 // ============ Place search facade ============
 // The web app can use Google through its quota-guarded server endpoint.
 // Provider errors fall back to the non-Google stack. The route and the trip
@@ -14,11 +15,12 @@ export { hasCoords } from './providers/hits'
 import { plannerDrives } from './transportPolicy'
 import type { TransportMode } from '../data/types'
 
-import { hasCoords, rankAndCap, filterPlannedNearby, kmFromStartForHit, circleCoverage, type HaltPurpose, type NearbyOpts, type PlaceHit } from './providers/hits'
+import { canonicalPlaceName, foldPlaceName, hasCoords, rankAndCap, filterPlannedNearby, kmFromStartForHit, circleCoverage, type HaltPurpose, type NearbyOpts, type PlaceHit } from './providers/hits'
 import type { PlaceFamily } from './providers/families'
 import { haversineKm } from './geo'
 import {
   searchPlacesFree,
+  verifiedStateSuggestion,
   searchNearbyPoisMultiFree,
   searchCitiesAlong,
   resolveHitCoords as resolveFreeHitCoords,
@@ -43,21 +45,51 @@ import { visitDatesForPlan } from './hoursContext'
 import { resolveVehicleRange } from './vehicleProfile'
 import { addMinutesToClock } from './engine'
 
-/**
- * Search cities AND points of interest at once. Google autocomplete first
- * (India-best coverage, real place ids) with the free stack merged underneath
- * so small towns never disappear; without a Google key this is exactly the
- * old free search.
- */
-export async function searchPlaces(q: string, opts?: { indiaOnly?: boolean }): Promise<PlaceHit[]> {
+class MapSharedQuotaFallbackError extends Error {
+  constructor(readonly fallbackError: unknown) {
+    super('Free Maps search failed after the shared Places quota was reached')
+    this.name = 'MapSharedQuotaFallbackError'
+  }
+}
+
+// Page-local diagnostics only. No query, address or provider response is stored.
+const fallbackCounts = { disabled: 0, quota: 0, failed: 0, empty: 0, ineligible: 0 }
+export function autocompleteFallbackCounts() {
+  return { ...fallbackCounts }
+}
+
+interface SuggestionOptions {
+  indiaOnly?: boolean
+  /** Automatic picks can use only a result that matches the destination. */
+  acceptSuggestions?: (hits: readonly PlaceHit[]) => boolean
+}
+
+export async function searchPlaces(q: string, opts?: SuggestionOptions): Promise<PlaceHit[]> {
   const needle = q.trim()
   if (needle.length < 2) return []
-  if (!googleEnabled()) return searchPlacesFree(q, opts)
-  const [google, free] = await Promise.all([
-    googleAutocomplete(needle, opts?.indiaOnly ?? true).catch(() => [] as PlaceHit[]),
-    searchPlacesFree(q, opts).catch(() => [] as PlaceHit[]),
-  ])
-  return dedupePlaceHits([...google, ...free])
+  const indiaOnly = opts?.indiaOnly ?? true
+  if (!googleEnabled()) {
+    fallbackCounts.disabled++
+  } else {
+    const suggestions = await googleAutocomplete(needle, indiaOnly).catch(error => {
+      if (error instanceof QuotaExhaustedError) fallbackCounts.quota++
+      else fallbackCounts.failed++
+      return null
+    })
+    if (suggestions) {
+      if (!suggestions.length) fallbackCounts.empty++
+      else if (opts?.acceptSuggestions && !opts.acceptSuggestions(suggestions)) fallbackCounts.ineligible++
+      else {
+        const state = verifiedStateSuggestion(needle)
+        if (state && !suggestions.some(h =>
+          h.placeType === 'state' && foldPlaceName(canonicalPlaceName(h)) === foldPlaceName(state.name))) {
+          suggestions.push(state)
+        }
+        return suggestions
+      }
+    }
+  }
+  return searchPlacesFree(needle, { indiaOnly, autocomplete: true })
 }
 
 /** Cross-provider dedupe: same name AND same ~100 m location is one place.
@@ -144,7 +176,12 @@ export async function searchPlacesText(q: string, opts?: SearchTextOpts): Promis
 export async function resolveHitCoords(hit: PlaceHit): Promise<PlaceHit> {
   if (hasCoords(hit)) return hit
   if (hit.source === 'google' && hit.placeId) {
-    try { if (googleEnabled()) return await googleResolveHitCoords(hit) } catch { /* Try a non-Google result. */ }
+    try {
+      const resolved = googleEnabled() ? await googleResolveHitCoords(hit) : hit
+      if (hasCoords(resolved)) return resolved
+    } catch { /* Try a non-Google result. */ }
+    const state = hit.placeType === 'state' ? verifiedStateSuggestion(canonicalPlaceName(hit)) : undefined
+    if (state && foldPlaceName(canonicalPlaceName(hit)) === foldPlaceName(state.name)) return state
     if (!googleMapsProxyEnabled()) return hit
     const free = await searchPlacesFree(hit.name).catch(() => [])
     return free.find(other => hasCoords(other) && other.name.trim().toLowerCase() === hit.name.trim().toLowerCase() &&
@@ -173,7 +210,7 @@ export async function requireHitCoords(hit: PlaceHit): Promise<PlaceHit | null> 
  * provider scan consumes. Family SELECTION stays the caller's decision, so an
  * absent or empty list leaves every request exactly as it was.
  */
-export type FamilyScanOpts = NearbyOpts & { families?: readonly PlaceFamily[] }
+export type FamilyScanOpts = NearbyOpts & { families?: readonly PlaceFamily[]; mapBudget?: MapScanBudget }
 
 /** Single-anchor convenience wrapper (empty-day chips). */
 export async function searchNearbyPois(lat: number, lng: number, radiusM = 10000, count = 10, opts: FamilyScanOpts = {}): Promise<PlaceHit[]> {
@@ -203,21 +240,30 @@ async function googlePointScan(
   purposes?: HaltPurpose[],
   onCoverage?: NearbyOpts['onCoverage'],
   routeCoords?: NearbyOpts['routeCoords'],
+  budget?: MapScanBudget,
+  pointQueryLimit = 2,
 ): Promise<PlaceHit[]> {
   const out: PlaceHit[] = []
   const seen = new Set<string | number>()
   let failedAnchors = 0
   let lastError: unknown = null
   const scanned: typeof anchors = []
-  for (const a of anchors.slice(0, maxAnchors)) {
+  const samples = budget && anchors.length > maxAnchors
+    ? Array.from({ length: maxAnchors }, (_, index) => anchors[Math.round(index * (anchors.length - 1) / (maxAnchors - 1))])
+    : anchors.slice(0, maxAnchors)
+  // Give the first pass both ends before it spends calls in the middle.
+  const points = budget && samples.length === 3 ? [samples[0], samples[2], samples[1]] : samples
+  for (const [index, a] of points.entries()) {
     try {
       if (signal?.aborted) throw new DOMException('The request was aborted.', 'AbortError')
+      let searched = false
       const hits = await googleNearbyAtPoint({
         lat: a.lat, lng: a.lng, radiusM, count, signal,
+        ...(budget ? { budget, queryLimit: pointQueryLimit, queryOffset: index * pointQueryLimit, onSearched: () => { searched = true } } : {}),
         ...(purposes && purposes.length > 0 ? { purposes } : {}),
         ...(families && families.length > 0 ? { families } : {}),
       })
-      scanned.push(a)
+      if (!budget || searched) scanned.push(a)
       for (const h of hits) {
         if (!h.id || seen.has(h.id)) continue
         seen.add(h.id)
@@ -249,13 +295,29 @@ export async function searchNearbyPoisMulti(
   count = 16,
   opts: FamilyScanOpts = {},
 ): Promise<PlaceHit[]> {
-  const capped = anchors.filter(a => Number.isFinite(a.lat) && Number.isFinite(a.lng)).slice(0, 12)
+  const valid = anchors.filter(a => Number.isFinite(a.lat) && Number.isFinite(a.lng))
+  const distinct = opts.mapBudget ? [...new Map(valid.map(a => [`${a.lat.toFixed(4)}|${a.lng.toFixed(4)}`, a])).values()] : valid
+  const capped = distinct.length > 12 && opts.mapBudget
+    ? Array.from({ length: 12 }, (_, index) => distinct[Math.round(index * (distinct.length - 1) / 11)])
+    : distinct.slice(0, 12)
   if (capped.length === 0) return []
   const route = opts.routeCoords ?? []
+  const freeFallback = async (cause: unknown) => {
+    try {
+      return await searchNearbyPoisMultiFree(capped, radiusM, count, opts, opts.purposes, opts.families)
+    } catch (fallbackError) {
+      if (opts.signal?.aborted || (fallbackError instanceof DOMException && fallbackError.name === 'AbortError')) throw fallbackError
+      if (opts.mapBudget && opts.rejectOnFailure && cause instanceof QuotaExhaustedError && cause.dailyResetAt == null) {
+        throw new MapSharedQuotaFallbackError(fallbackError)
+      }
+      throw fallbackError
+    }
+  }
   if (googleEnabled() && route.length >= 2) {
     try {
       const hits = await googleNearbyAlongRoute({
         routeCoords: route, count,
+        ...(opts.mapBudget ? { budget: opts.mapBudget, queryLimit: isRoundTripRoute(route) ? 4 : 5 } : {}),
         includeFuel: opts.includeFuel, purposes: opts.purposes, signal: opts.signal,
         // Ticket 09: the provider already turns families into text queries and
         // classifies their hits. Forward them; an empty list changes nothing.
@@ -268,17 +330,21 @@ export async function searchNearbyPoisMulti(
       // Search-Along-Route results — the road never leaves the start area.
       // Supplement with point searches at the first anchors.
       if (isRoundTripRoute(route)) {
-        const pointHits = await googlePointScan(capped, radiusM, count, 4, opts.signal, opts.families, opts.purposes, opts.onCoverage, opts.routeCoords)
+        const pointHits = await googlePointScan(capped, radiusM, count, opts.mapBudget ? 2 : 4, opts.signal, opts.families, opts.purposes, opts.onCoverage, opts.routeCoords, opts.mapBudget, 1)
         return rankAndCap(pointHits, capped, radiusM, count, opts)
       }
       return rankAndCap(hits, capped, radiusM, count, opts)
     } catch (err) {
       if (opts.signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) throw err
+      // A tagged account-day refusal must reach the Map UI. An untagged
+      // refusal from the shared provider budget stops paid work, then uses
+      // the free providers below.
+      if (err instanceof QuotaExhaustedError && err.dailyResetAt != null) throw err
       if (!googleMapsProxyEnabled()) {
         if (opts.rejectOnFailure || err instanceof QuotaExhaustedError) throw err
         return []
       }
-      return searchNearbyPoisMultiFree(capped, radiusM, count, opts, opts.purposes, opts.families)
+      return freeFallback(err)
     }
   } else if (googleEnabled()) {
     // No route geometry (road measurement failed/pending): a multi-anchor
@@ -289,9 +355,10 @@ export async function searchNearbyPoisMulti(
     // day chips) keep the one-anchor search.
     try {
       const hits = capped.length >= 2
-        ? await googlePointScan(capped, radiusM, count, 6, opts.signal, opts.families, opts.purposes, opts.onCoverage, opts.routeCoords)
+        ? await googlePointScan(capped, radiusM, count, opts.mapBudget ? 3 : 6, opts.signal, opts.families, opts.purposes, opts.onCoverage, opts.routeCoords, opts.mapBudget)
         : await googleNearbyAtPoint({
             lat: capped[0].lat, lng: capped[0].lng, radiusM, count,
+            ...(opts.mapBudget ? { budget: opts.mapBudget, queryLimit: 6 } : {}),
             includeFuel: opts.includeFuel, signal: opts.signal,
             ...(opts.purposes && opts.purposes.length > 0 ? { purposes: opts.purposes } : {}),
             ...(opts.families && opts.families.length > 0 ? { families: opts.families } : {}),
@@ -300,11 +367,12 @@ export async function searchNearbyPoisMulti(
       return rankAndCap(hits, capped, radiusM, count, opts)
     } catch (err) {
       if (opts.signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) throw err
+      if (err instanceof QuotaExhaustedError && err.dailyResetAt != null) throw err
       if (!googleMapsProxyEnabled()) {
         if (opts.rejectOnFailure || err instanceof QuotaExhaustedError) throw err
         return []
       }
-      return searchNearbyPoisMultiFree(capped, radiusM, count, opts, opts.purposes, opts.families)
+      return freeFallback(err)
     }
   }
   return searchNearbyPoisMultiFree(capped, radiusM, count, opts, opts.purposes, opts.families)
@@ -383,23 +451,35 @@ export async function planJourneyHalts(
         }),
       ]
     : anchors
-  const citySearch: Promise<PlaceHit[]> = !googleMode
+  const needsGoogleCities = googleMode && (!opts.mapBudget || segments.some(s => s.purpose === 'overnight'))
+  const citySearch: Promise<PlaceHit[]> = !needsGoogleCities
     ? searchCitiesAlong(anchors, radiusM, 8).catch(() => [] as PlaceHit[])
     : Promise.all([
         searchCitiesAlong(cityAnchors, radiusM, 8).catch(() => [] as PlaceHit[]),
-        googleCitiesAlong(cityAnchors, radiusM, 8, opts.signal).catch((err: unknown) => {
-          if (opts.signal?.aborted || (!googleMapsProxyEnabled() && err instanceof QuotaExhaustedError)) throw err
+        googleCitiesAlong(cityAnchors, radiusM, 8, opts.signal, opts.mapBudget).catch((err: unknown) => {
+          if (opts.signal?.aborted || (err instanceof QuotaExhaustedError && (err.dailyResetAt != null || !googleMapsProxyEnabled()))) throw err
           return [] as PlaceHit[]
         }),
       ]).then(([towns, localities]) => [...towns, ...localities])
-  const [hits, cities] = await Promise.all([
-    searchNearbyPoisMulti(anchors, radiusM, 16, { ...opts, purposes }).catch((err: unknown) => {
+  const poiSearch = searchNearbyPoisMulti(anchors, radiusM, 16, { ...opts, purposes }).then(
+    hits => ({ hits, fallbackError: undefined as MapSharedQuotaFallbackError | undefined }),
+    (error: unknown) => {
+      opts.signal?.throwIfAborted()
+      if (error instanceof DOMException && error.name === 'AbortError') throw error
+      if (error instanceof QuotaExhaustedError && error.dailyResetAt != null) throw error
+      if (error instanceof MapSharedQuotaFallbackError) return { hits: [] as PlaceHit[], fallbackError: error }
       // #704: the Map tab asks to hear a failed search. Other callers keep the empty list.
-      if (opts.rejectOnFailure) throw err
-      return [] as PlaceHit[]
-    }),
+      if (opts.rejectOnFailure) throw error
+      return { hits: [] as PlaceHit[], fallbackError: undefined }
+    },
+  )
+  const [poiResult, cities] = await Promise.all([
+    poiSearch,
     citySearch,
   ])
+  opts.signal?.throwIfAborted()
+  const sharedQuotaFallback = poiResult.fallbackError
+  const hits = poiResult.hits
   // A city that sits nowhere near any halt must not fill one: rural circles
   // often return zero localities while the start-city circle returns many,
   // and without this guard those start-city suburbs won the far halts by
@@ -439,7 +519,22 @@ export async function planJourneyHalts(
     dnaVector: opts.dnaVector,
     visitDates: visitDatesForPlan(segments, opts.tripStartDate),
   }
-  const assigned = assignSegmentHits(unplanned, segments, anchors, assignOpts)
+  const assigned = sharedQuotaFallback
+    ? (() => {
+        const rows = assignSegmentHits([], segments, anchors, assignOpts)
+        const overnightRows = assignSegmentHits(
+          unplanned.filter(hit => hit.isPopulatedPlace),
+          segments.filter(row => row.purpose === 'overnight'),
+          anchors,
+          assignOpts,
+        )
+        let overnightIndex = 0
+        return rows.map(row => row.segment.purpose === 'overnight' ? overnightRows[overnightIndex++] ?? row : row)
+      })()
+    : assignSegmentHits(unplanned, segments, anchors, assignOpts)
+  if (sharedQuotaFallback && !assigned.some(row => row.segment.purpose === 'overnight' && row.hit?.isPopulatedPlace)) {
+    throw sharedQuotaFallback.fallbackError
+  }
   // Unassigned corridor hits surface as See & do — otherwise the sightseeing
   // column is empty by construction (the planner never makes 'sight' segments).
   const full = [...assigned, ...leftoverAsSight(unplanned, assigned, anchors, assignOpts)]

@@ -724,17 +724,39 @@ export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorre
     }
   }, [reviewAll, dayIndexSig, cancelJump])
 
-  // Keep the active day in the horizontal strip without scrolling the page.
+  const ribbonDaysRef = useRef<HTMLDivElement | null>(null)
+  const [ribbonOverflows, setRibbonOverflows] = useState(() => ribbonDays.length > 6)
   useEffect(() => {
-    const active = ribbonRef.current?.querySelector<HTMLElement>('.tl-ribbon-card[aria-current="true"]')
-    const strip = active?.parentElement
-    if (!active || !strip || strip.scrollWidth <= strip.clientWidth) return
-    const bounds = strip.getBoundingClientRect()
-    const rect = active.getBoundingClientRect()
-    if (rect.left < bounds.left || rect.right > bounds.right) {
-      strip.scrollBy({ left: rect.left - bounds.left - (bounds.width - rect.width) / 2, behavior: scrollBehavior() })
+    const el = ribbonDaysRef.current
+    if (!el) return
+    const minNeeded = ribbonDays.length * 112 + Math.max(0, ribbonDays.length - 1) * 22 + 28
+    const check = () => { setRibbonOverflows(el.clientWidth > 0 && el.clientWidth < minNeeded) }
+    check()
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', check)
+      return () => { window.removeEventListener('resize', check) }
     }
-  }, [currentDay, openDayIndex, reviewAll])
+    const ro = new ResizeObserver(check)
+    ro.observe(el)
+    return () => { ro.disconnect() }
+  }, [ribbonDays.length, reviewAll])
+
+  const activeRibbonDay = reviewAll ? currentDay : openDayIndex
+  useEffect(() => {
+    if (!ribbonOverflows || activeRibbonDay == null || activeRibbonDay < 0) return
+    const el = ribbonDaysRef.current
+    const active = el?.querySelector<HTMLElement>("[aria-current='true']")
+    if (!el || !active) return
+    const cardLeft = active.offsetLeft
+    const cardRight = cardLeft + active.offsetWidth
+    const viewLeft = el.scrollLeft
+    const viewRight = viewLeft + el.clientWidth
+    if (cardLeft < viewLeft || cardRight > viewRight) {
+      const targetLeft = Math.max(0, cardLeft - Math.max(0, (el.clientWidth - active.offsetWidth) / 2))
+      if (typeof el.scrollTo === 'function') el.scrollTo({ left: targetLeft, behavior: scrollBehavior() })
+      else el.scrollLeft = targetLeft
+    }
+  }, [ribbonOverflows, activeRibbonDay])
 
   // Add to the selected day. visibleDays also includes preloaded neighbours.
   const addTargetDay = reviewAll
@@ -1128,7 +1150,7 @@ export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorre
               </details>
             )}
           </div>
-          <div className="tl-ribbon-days" role="navigation" aria-label="Jump to day">
+          <div ref={ribbonDaysRef} className="tl-ribbon-days" role="navigation" aria-label="Jump to day" data-overflow={ribbonOverflows ? 'true' : undefined}>
             <span className="tl-ribbon-line" aria-hidden="true" />
             <span className="tl-ribbon-line-end" aria-hidden="true" />
             {ribbonDays.map(it => {

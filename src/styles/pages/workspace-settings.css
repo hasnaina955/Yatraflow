@@ -1,0 +1,171 @@
+/* Trip settings. Keep one shared draft and show one detail panel at a time.
+   The order in the menu should never determine how long a field takes to appear. */
+.tsx-form .tset-grid {
+  --stagger-step: 0ms;
+  grid-template-columns: minmax(250px, 23%) minmax(0, 1fr) minmax(260px, 26%);
+  gap: var(--space-6);
+}
+.tset-grid .tset-main > section[hidden] { display: none; }
+.tset-grid .tset-main > section.yf-surface.tsx-card,
+.tset-grid .tset-nav,
+.tset-grid .tset-aside > * { animation-duration: var(--motion-fast); }
+.tset-grid :is(.tset-nav-item, .tset-cover-slot, .tset-cover-add, .tset-stat, .tset-day, .tset-diff) {
+  animation-name: none;
+}
+.tset-grid .tset-nav,
+.tset-grid .tset-main,
+.tset-grid .tset-aside {
+  min-width: 0;
+  scroll-margin-block-start: var(--space-5);
+}
+.tset-grid .tset-main:focus { outline: none; }
+.tset-grid .tsx-head { align-items: center; }
+.tset-grid .tset-read > .chip { align-self: start; }
+.tset-grid .tset-nav {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 8px;
+  box-shadow: none;
+}
+.tset-grid .tset-menu-title {
+  margin: 0;
+  padding: 10px 12px 12px;
+  font: 700 19px/1.3 var(--font-display);
+  letter-spacing: -.035em;
+  color: var(--pw-ink);
+}
+.tset-grid .tset-nav-item {
+  position: relative;
+  padding: 13px 9px;
+  white-space: normal;
+  border-radius: var(--radius-sm);
+  gap: 10px;
+}
+.tset-grid .tset-nav-item + .tset-nav-item::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  inset-inline: 55px 10px;
+  height: 1px;
+  background: var(--pw-line-soft);
+}
+.tset-grid .tset-nav-item[aria-current]::before,
+.tset-grid .tset-nav-item[aria-current] + .tset-nav-item::before { display: none; }
+.tset-menu-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  background: var(--pw-lagoon-100);
+  border-radius: var(--radius-sm);
+}
+.tset-grid .tset-menu-icon svg { color: var(--pw-sea-700); }
+.tset-grid .is-danger .tset-menu-icon { background: var(--pw-risk-100); }
+.tset-grid .is-danger .tset-menu-icon svg { color: var(--pw-risk); }
+.tset-grid .tset-nav-item .tset-menu-arrow { color: var(--pw-ink-3); }
+.tset-menu-copy { display: grid; flex: 1; min-width: 0; gap: 3px; }
+.tset-menu-copy b { font: 750 15px/1.35 var(--font-body); letter-spacing: -.015em; }
+.tset-menu-copy > span { font: 500 13px/1.45 var(--font-body); color: var(--pw-ink-2); overflow-wrap: anywhere; }
+.tset-grid .tset-nav-item i { display: inline-flex; flex: none; }
+.tset-back { display: none; }
+.tset-grid .tset-coverstrip {
+  height: auto;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: auto;
+  grid-auto-rows: auto;
+}
+.tset-grid .tset-cover-slot { height: 76px; }
+.tset-grid .tset-coverstrip > [role="status"] { grid-column: 1 / -1; }
+.tset-grid .tset-cover-slot--now {
+  grid-column: 1 / -1;
+  height: clamp(126px, 28vw, 194px);
+  border: 0;
+  box-shadow: none;
+}
+.tset-grid .tset-cover-add {
+  grid-column: 1 / -1;
+  min-height: 46px;
+  flex-direction: row;
+  gap: 8px;
+  background: var(--pw-lagoon-100);
+  color: var(--pw-sea-700);
+  border: none;
+  font-size: 14px;
+}
+.tset-grid .tset-danger-pair { grid-template-columns: minmax(0, 1fr); }
+
+/* Destinations share a single list. Keep edit and reorder controls in reach. */
+.tset-grid .tsx-card .tsx-route {
+  padding: 0;
+  background: var(--pw-card);
+  border: 1px solid var(--pw-line);
+  border-radius: var(--radius-sm);
+}
+.tset-grid .tsx-route .tsx-node {
+  min-height: 48px;
+  padding: 4px 6px 4px 12px;
+  gap: 4px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  flex-wrap: nowrap;
+  overflow-wrap: anywhere;
+}
+.tset-grid .tsx-route .tsx-node-line { flex: 1 1 0; gap: 8px; }
+.tset-grid .tsx-route .tsx-node-name input { width: 100%; min-width: 0; }
+.tset-grid .tsx-route .tsx-road { height: 1px; width: auto; margin: 0 10px; background: var(--pw-line-soft); }
+.tset-grid .tsx-route .tsx-road::after,
+.tset-grid .tsx-route .tsx-road::before { display: none; }
+.tset-grid .tsx-route .tsx-node button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--pw-ink-2);
+}
+.tset-grid .tsx-route .tsx-node button svg { width: 16px; height: 16px; }
+.tset-grid .tsx-route .tsx-node button:is(:focus-visible, :hover):enabled { background: var(--pw-soft); color: var(--pw-sea-700); }
+@container route-edit (max-width: 302px) {
+  .tset-grid .tsx-route .tsx-node:has(.tsx-node-tools) { flex-wrap: wrap; }
+  .tset-grid .tsx-route .tsx-node-line { flex: 1 1 100%; padding-top: 8px; }
+  .tset-grid .tsx-route .tsx-node-tools { margin-inline-start: auto; }
+}
+@media (max-width: 1180px) {
+  .tsx-form .tset-grid { grid-template-columns: 254px minmax(0, 1fr); }
+  .tset-grid .tset-aside { grid-column: 2; }
+}
+@media (max-width: 860px) {
+  .tsx-form .tset-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .tset-grid .tset-nav { position: static; overflow: visible; padding: 8px; }
+  .tset-grid .tset-aside { grid-column: auto; }
+  .tset-grid[data-section="menu"] .tset-main,
+  .tset-grid:not([data-section="menu"]) .tset-nav { display: none; }
+  .tset-grid .tset-main { gap: 8px; }
+  .tset-grid .tset-main > section.yf-surface.tsx-card { padding: 16px; gap: 16px; }
+  .tset-grid .tset-stepper button { width: 44px; height: 44px; }
+  .tset-grid .tset-back {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 8px;
+    min-height: 44px;
+    padding-inline: 6px;
+    color: var(--pw-sea-700);
+    font: 700 14px/1.4 var(--font-body);
+    text-decoration: none;
+  }
+}
+
+.tsx-form > .ts-savebar-note {
+  display: block;
+  margin: 0 0 12px;
+  padding-inline: 8px;
+  color: var(--pw-ink-2);
+}

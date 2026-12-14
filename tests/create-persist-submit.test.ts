@@ -112,7 +112,10 @@ vi.mock('../src/lib/supabase', async () => {
   }
 })
 
-import { createTripPersisted, retryCreateTrip, tripById, getSnapshot } from '../src/store/store'
+import { createTripPersisted, rebuildCreateTrip, retryCreateTrip, tripById, getSnapshot } from '../src/store/store'
+import { createPlanKey } from '../src/lib/createSubmit'
+import { buildOutlineSeedStops, savedStarterBill } from '../src/lib/tripStarter'
+import { TEMPLATE_COORDS } from '../src/lib/tripTemplates'
 import type { NewTripInput } from '../src/store/store'
 import { DRIVES_PART_MISSING_REASON } from '../src/lib/tripRow'
 
@@ -225,6 +228,66 @@ describe('#374 — a failed create leaves nothing behind', () => {
 })
 
 describe('#374 — the retry re-uses the trip instead of minting a twin', () => {
+  const destinations = ['Palolem, Goa', 'Gokarna, Karnataka']
+  const goa = input({
+    name: 'Goa Long Weekend', startLocation: 'Panaji, Goa', startLocationCoords: TEMPLATE_COORDS['Panaji, Goa'],
+    destinations, destinationCoords: destinations.map(name => TEMPLATE_COORDS[name]),
+    endDate: '2026-10-03', transportMode: 'train', localTrain: true, travellers: 4, stayStyle: 'comfort',
+  })
+  const seed = buildOutlineSeedStops({
+    dests: destinations.map(name => ({ name, ...TEMPLATE_COORDS[name] })), returnCount: 0, dayCount: 3,
+  })
+
+  it('rebuilds the current route, days and fare on the same id after a refusal', async () => {
+    state.tripErrors.push({ message: 'offline' })
+    const { trip } = await createTripPersisted(OWNER, goa, seed)
+    const edited = { ...goa, name: 'After retry', localTrain: false, dayStartTime: '07:15' }
+    const retry = rebuildCreateTrip(trip, OWNER, edited, seed)
+    expect(retry.createdAt).toBe(trip.createdAt)
+    expect(createPlanKey(retry)).not.toBe(createPlanKey(trip))
+    expect(await retryCreateTrip(retry, OWNER)).toBe(true)
+    expect(tripsWrites().map(w => w.payload.id)).toEqual([trip.id, trip.id])
+    expect(tripsWrites()[1].payload).toMatchObject({ name: 'After retry', local_train: false })
+    expect(retry.days.every(d => d.startTime === '07:15')).toBe(true)
+    expect(retry.days.flatMap(d => d.stops.map(s => s.title))).toEqual([goa.startLocation, ...destinations])
+    expect(savedStarterBill(retry, 0)).toMatchObject({ roadKm: 147, transportCost: 235, total: 20235 })
+    expect(getSnapshot().trips.filter(t => t.id === trip.id)).toEqual([retry])
+  })
+
+  it('uses the latest stops and relinks commitments after another failure', async () => {
+    state.tripErrors.push({ message: 'offline' }, { message: 'still offline' })
+    const { trip } = await createTripPersisted(OWNER, goa, seed)
+    const current = rebuildCreateTrip(trip, OWNER, goa, seed)
+    expect(createPlanKey(current)).toBe(createPlanKey(trip))
+    expect(await retryCreateTrip(current, OWNER)).toBe(false)
+    expect(tripById(trip.id)).toBeUndefined()
+    const retry = rebuildCreateTrip(trip, OWNER, input({
+      endDate: '2026-10-02', destinationCoords: [TEMPLATE_COORDS['Munnar, Kerala']],
+      fixedCommitments: [{ title: 'Check in', dayIndex: 1, time: '14:00', type: 'hotel-checkin', destName: 'Munnar' }],
+    }))
+    expect(await retryCreateTrip(retry, OWNER)).toBe(true)
+    expect(retry.days).toHaveLength(2)
+    expect(retry.days.flatMap(d => d.stops.map(s => s.title))).toEqual(['Munnar'])
+    expect(retry.fixedCommitments[0].stopId).toBe(retry.days[1].stops[0].id)
+    expect(tripsWrites().map(w => w.payload.id)).toEqual([trip.id, trip.id, trip.id])
+    expect(() => rebuildCreateTrip(trip, 'other-owner', goa)).toThrow()
+  })
+
+  it('keeps an already accepted row and detects unsaved edits after a lost receipt', async () => {
+    state.tripErrors.push({ message: 'lost response' }, { code: '23505', message: 'duplicate' })
+    const { trip } = await createTripPersisted(OWNER, goa, seed)
+    state.savedTrip = { ...tripsWrites()[0].payload, created_at: trip.createdAt, updated_at: trip.updatedAt }
+    state.savedOwner = { trip_id: trip.id, user_id: OWNER, role: 'owner', joined_at: trip.createdAt }
+    const retry = rebuildCreateTrip(trip, OWNER, { ...goa, name: 'New draft', localTrain: false }, seed)
+    const requested = createPlanKey(retry)
+    expect(await retryCreateTrip(retry, OWNER)).toBe(true)
+    expect(createPlanKey(retry)).not.toBe(requested)
+    expect(createPlanKey(retry)).toBe(createPlanKey(trip))
+    expect(tripById(trip.id)).toMatchObject({ name: goa.name, localTrain: true })
+    expect(savedStarterBill(retry, 0)).toMatchObject({ roadKm: 147, transportCost: 66, total: 20066, perHead: 5017 })
+    expect(state.writes.filter(w => w.table === 'trips').map(w => w.method)).toEqual(['insert', 'insert'])
+  })
+
   it('a retry after a failed save lands ONE trip, with the original id', async () => {
     state.tripErrors.push({ message: 'network unreachable' })
     const { trip, persisted } = await createTripPersisted(OWNER, input())
@@ -288,7 +351,7 @@ describe('#374 — the retry re-uses the trip instead of minting a twin', () => 
 })
 
 describe('#373 — the page cannot submit twice, and cannot route on a failed save', () => {
-  const page = readFileSync(new URL('../src/pages/CreateTrip.tsx', import.meta.url), 'utf8')
+  const page = readFileSync(new URL('../src/pages/CreateTrip.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 
   it('creates through the awaited path, never the fire-and-forget one', () => {
     expect(page).toMatch(/createTripPersisted/)
@@ -323,15 +386,20 @@ describe('#373 — the page cannot submit twice, and cannot route on a failed sa
 
   it('a failed save stays on the form, keeps the inputs, and offers a retry', () => {
     expect(page).toMatch(/if \(!persisted\) \{[\s\S]{0,120}setSaveError\(SAVE_FAILED\)[\s\S]{0,40}return/)
-    // The retry re-uses the built trip — the same id, so no twin.
+    // The retry keeps the identity and rebuilds the latest form values.
     expect(page).toMatch(/pendingTrip\.current = trip/)
-    expect(page).toMatch(/const retry = pendingTrip\.current/)
+    expect(page).toContain('const retry = rebuildCreateTrip(pendingTrip.current, me.id, input, seed)')
     expect(page).toMatch(/await retryCreateTrip\(retry, me\.id\)/)
+    expect(page).toMatch(/if \(createPlanKey\(retry\) !== requested\) \{[\s\S]*?setSavedVersion\(retry.id\)[\s\S]*?return\s*\}\s*finishCreate\(retry\)/)
+    expect(page).toContain('form.isConnected && currentUser()?.id === me.id && generation === getIdentityGeneration()')
+    expect(page).toContain('inert={submitting}')
     // Nothing is cleared or routed before the save is confirmed.
     const finish = page.slice(page.indexOf('function finishCreate'), page.indexOf('function addCommitment'))
     expect(finish).toMatch(/haptic\(HAPTIC\.success\)/)
     expect(finish).toMatch(/clearDraft\(\{ scope: initialCalcMeta\.scope \}\)/)
     expect(finish).toMatch(/navigateWithTransition\(/)
+    expect(finish).toContain('const bill = savedStarterBill(trip, returnCount)')
+    expect(finish).toContain('travellers: trip.travellers')
     const beforeFinish = page.slice(page.indexOf('async function submit'), page.indexOf('function finishCreate'))
     expect(beforeFinish).not.toMatch(/clearDraft\(/)
     expect(beforeFinish).not.toMatch(/haptic\(HAPTIC\.success\)/)

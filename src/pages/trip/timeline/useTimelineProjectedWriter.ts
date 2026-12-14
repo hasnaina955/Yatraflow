@@ -2,6 +2,7 @@
 // Thin React adapter. The real add/retry loop lives in timelineWriterRunner and
 // the ownership state in the pure controller, so node tests call the same code.
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+import { createSmartDayProjection, runTimelineSmartDay, type SmartDayPreview } from './smartDayWriter'
 import type { JourneyRow } from '../../../lib/journeyProjection'
 import type { TimelineProjectedWriterConfig } from './timelineProjectedWriter'
 import { createTimelineWriterController, type TimelineWriterController } from './timelineWriterController'
@@ -9,6 +10,8 @@ import { runTimelineProjectedAdd, runTimelineProjectedRetry } from './timelineWr
 
 export interface TimelineProjectedWriter {
   add?: (row: JourneyRow, dayIndex: number) => void
+  projectSmartDayRows?: (rows: readonly JourneyRow[], dayIndex: number) => SmartDayPreview | null
+  addSmartDay?: (rows: readonly JourneyRow[], dayIndex: number, preview: SmartDayPreview, signal: AbortSignal) => Promise<boolean>
   busy: boolean
   error: string | null
   terminal: string | null
@@ -54,6 +57,18 @@ export function useTimelineProjectedWriter(
     void runTimelineProjectedAdd({ controller, config: current, row, dayIndex })
   }, [previewOpen, controller])
 
+  const trip = config?.trip
+  const road = config?.road
+  const poiVisitMinutes = config?.poiVisitMinutes
+  const projectSmartDayRows = useMemo(() => trip && road
+    ? createSmartDayProjection({ trip, road, poiVisitMinutes })
+    : undefined, [trip, road, poiVisitMinutes])
+  const addSmartDay = useCallback(async (rows: readonly JourneyRow[], dayIndex: number, preview: SmartDayPreview, signal: AbortSignal) => {
+    const current = configRef.current
+    if (!current || previewOpen) return false
+    return runTimelineSmartDay({ controller, config: current, rows, dayIndex, preview, signal })
+  }, [previewOpen, controller])
+
   const retry = useCallback(() => {
     const ticket = controller.currentTicket()
     if (!ticket || previewOpen || controller.getSnapshot().busy) return
@@ -63,7 +78,7 @@ export function useTimelineProjectedWriter(
   }, [previewOpen, controller])
 
   return {
-    ...(config ? { add } : {}),
+    ...(config ? { add, addSmartDay, projectSmartDayRows } : {}),
     busy: snapshot.busy,
     error: snapshot.error,
     terminal: snapshot.terminal,

@@ -5,7 +5,7 @@
 // Google call fails, or the Phase-B quota guard trips (providers/quota.ts) —
 // with the free stack in charge the app behaves exactly as it always has.
 import { haversineKm } from '../geo'
-import { hasCoords, distToNearest, normWords, rankAndCap, spurKm, circleCoverage, type NearbyOpts, type PlaceHit, type HaltPurpose } from './hits'
+import { hasCoords, distToNearest, normWords, rankAndCap, spurKm, circleCoverage, canonicalPlaceName, foldPlaceName, placeTypeFromFeatureCode, placeTypeFromMappls, placeTypeFromWikipedia, type NearbyOpts, type PlaceHit, type HaltPurpose } from './hits'
 import { familyFromOsmTags, type PlaceFamily } from './families'
 import { queriesForPurpose, queriesForFamily } from '../purposeQueries'
 import { cap } from '../labels'
@@ -43,6 +43,7 @@ async function searchOpenMeteo(q: string, indiaOnly: boolean, count: number): Pr
     country: r.country as string | undefined,
     country_code: r.country_code as string | undefined,
     kind: 'place' as const,
+    placeType: placeTypeFromFeatureCode(r.feature_code),
     source: 'open-meteo' as const,
   }))
 }
@@ -78,6 +79,7 @@ async function searchWikipediaPois(q: string, count: number): Promise<PlaceHit[]
       longitude: p.coordinates![0].lon,
       country: undefined,
       kind: 'poi' as const,
+      placeType: placeTypeFromWikipedia({ name: p.title, description: p.description }),
       description: p.description,
       thumb: p.thumbnail?.source,
       source: 'wikipedia' as const,
@@ -100,14 +102,17 @@ async function searchMappls(q: string, count: number): Promise<PlaceHit[]> {
     .slice(0, count)
     .map(l => {
       const isPoi = (l.type ?? '').toUpperCase() === 'POI'
-      // last comma segment of the address is usually the state — decent admin label
+      // The state can precede a trailing country.
       const segs = (l.placeAddress ?? '').split(',').map(s => s.trim()).filter(Boolean)
+      if (foldPlaceName(segs[segs.length - 1]) === 'india') segs.pop()
+      const admin1 = segs[segs.length - 1]
       return {
         id: `mappls_${l.eLoc}`,
         name: l.placeName,
         latitude: 0, longitude: 0,   // resolved on pick via resolveHitCoords
-        admin1: segs[segs.length - 1],
+        admin1,
         kind: (isPoi ? 'poi' : 'place') as PlaceHit['kind'],
+        placeType: isPoi ? undefined : placeTypeFromMappls({ type: l.type, name: l.placeName, region: admin1 }),
         description: l.placeAddress || undefined,
         eLoc: l.eLoc,
         source: 'mappls' as const,
@@ -140,6 +145,43 @@ export async function resolveHitCoords(hit: PlaceHit): Promise<PlaceHit> {
   return hit
 }
 
+// Name search omits this state even for its full name. Verified 13 Dec 2026
+// at https://geocoding-api.open-meteo.com/v1/get?id=1258899 (IN, ADM1).
+export function verifiedStateSuggestion(query: string): PlaceHit | undefined {
+  const prefix = foldPlaceName(query)
+  if (prefix.length < 5 || !'rajasthan'.startsWith(prefix)) return undefined
+  return {
+    id: 1258899, name: 'Rajasthan', admin1: 'Rajasthan', country: 'India', country_code: 'IN',
+    latitude: 26.58333, longitude: 73.83333, kind: 'place', placeType: 'state', source: 'open-meteo',
+  }
+}
+
+function sameSuggestion(a: PlaceHit, b: PlaceHit): boolean {
+  if (foldPlaceName(canonicalPlaceName(a)) !== foldPlaceName(canonicalPlaceName(b))) return false
+  if (a.country_code && b.country_code && a.country_code !== b.country_code) return false
+  if (a.placeType === 'state' || b.placeType === 'state') return a.placeType === b.placeType
+  if (a.kind !== b.kind || foldPlaceName(a.admin1) !== foldPlaceName(b.admin1)) return false
+  if (a.source === 'mappls' && (!a.placeType || a.placeType === 'city') && b.source === 'open-meteo' && b.placeType === 'city') {
+    return !!a.admin1
+  }
+  if (a.placeType !== b.placeType) return false
+  if (hasCoords(a) && hasCoords(b)) {
+    return haversineKm(a.latitude, a.longitude, b.latitude, b.longitude) < 0.1
+  }
+  return a.source === b.source && a.id === b.id
+}
+
+// An article about the city itself can have a different centre from its map pin.
+// A shared title alone says nothing about a fort, station or other attraction.
+function repeatsCity(article: PlaceHit, places: readonly PlaceHit[]): boolean {
+  const match = /^(?:capital of|city in|town in)\s+([^,]+),\s*india\.?$/i.exec(article.description?.trim() ?? '')
+  if (!match) return false
+  return places.some(place => place.placeType === 'city' && hasCoords(place) &&
+    (!place.country_code || place.country_code === 'IN') &&
+    foldPlaceName(place.name) === foldPlaceName(article.name) &&
+    foldPlaceName(place.admin1) === foldPlaceName(match[1]))
+}
+
 /**
  * Search cities AND points of interest at once (free stack).
  * Mappls suggestions first (best India coverage, when a key is configured),
@@ -156,6 +198,7 @@ export async function resolveHitCoords(hit: PlaceHit): Promise<PlaceHit> {
  */
 export interface FreeSearchOpts {
   indiaOnly?: boolean
+  autocomplete?: boolean
   /** The trip's route geometry ([lng, lat][], OSRM format) — corridor for hit ranking. */
   routeCoords?: [number, number][] | null
   /** Corridor anchors to rank against when no route geometry is available. */
@@ -171,27 +214,16 @@ export async function searchPlacesFree(q: string, opts?: FreeSearchOpts): Promis
     searchOpenMeteo(needle, indiaOnly, 5).catch(() => [] as PlaceHit[]),
     searchWikipediaPois(needle, 5).catch(() => [] as PlaceHit[]),
   ])
-  // A place is identified by its name and its region. Open-Meteo places are kept by
-  // name and region, so a village named Goa in Karnataka never hides the state of Goa.
-  // A Mappls hit is dropped only when an Open-Meteo place has the same name and region.
-  // Otherwise it keeps its place in the merge. Mappls reports the last address segment
-  // as admin1. Its own code comment calls that the state, and no live response has
-  // checked it. A Wikipedia hit is a point of interest with no region. It yields to any
-  // same-named place, from Open-Meteo or Mappls, so the typeahead never lists "Goa" twice.
-  const identity = (h: PlaceHit): string =>
-    JSON.stringify([h.name.trim().toLowerCase(), (h.admin1 ?? '').trim().toLowerCase()])
-  const openMeteoIdentities = new Set(places.map(identity))
-  const placeNames = new Set(
-    [...mappls, ...places].filter(h => h.kind === 'place').map(h => h.name.trim().toLowerCase()),
-  )
-  const seen = new Set<string>()
+  const state = opts?.autocomplete ? verifiedStateSuggestion(needle) : undefined
+  if (state) places.unshift(state)
+  // Only a matching type can replace an explicit Mappls result. An ambiguous
+  // CITY also yields to a confirmed city in the same region.
+  const settlements = [...mappls, ...places]
+  const coordinateHits = [...places, ...pois.filter(article => !repeatsCity(article, settlements))]
   const out: PlaceHit[] = []
-  for (const hit of [...mappls, ...places, ...pois]) {
-    if (hit.source === 'mappls' && openMeteoIdentities.has(identity(hit))) continue
-    if (hit.source === 'wikipedia' && placeNames.has(hit.name.trim().toLowerCase())) continue
-    const key = identity(hit)
-    if (seen.has(key)) continue
-    seen.add(key)
+  for (const hit of [...mappls, ...coordinateHits]) {
+    if (hit.source === 'mappls' && coordinateHits.some(other => sameSuggestion(hit, other))) continue
+    if (out.some(other => sameSuggestion(hit, other))) continue
     out.push(hit)
   }
   // Route-aware ranking: without corridor geometry this is provider order
@@ -348,8 +380,12 @@ function scanSignal(signal: AbortSignal | undefined, timeoutMs: number): AbortSi
   return signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs)
 }
 
-async function fetchOverpass(query: string, signal?: AbortSignal, rejectOnFailure = false): Promise<OverpassElement[]> {
-  for (const endpoint of OVERPASS_ENDPOINTS) {
+export async function fetchOverpass(
+  query: string, signal?: AbortSignal, rejectOnFailure = false, endpointMode: 'public' | 'mirrors' = 'mirrors',
+): Promise<OverpassElement[]> {
+  // The web Content Security Policy permits only the public endpoint. A
+  // single request must use that host even when the mirror comes first.
+  for (const endpoint of endpointMode === 'public' ? [PUBLIC_OVERPASS] : OVERPASS_ENDPOINTS) {
     try {
       const res = await fetch(endpoint, {
         method: 'POST',
@@ -358,7 +394,8 @@ async function fetchOverpass(query: string, signal?: AbortSignal, rejectOnFailur
         signal: scanSignal(signal, 20000),
       })
       if (!res.ok) continue
-      const data = (await res.json()) as { elements?: OverpassElement[] }
+      const data = (await res.json()) as { elements?: OverpassElement[]; remark?: string }
+      if (endpointMode === 'public' && data.remark && !data.elements?.length) throw new Error('Overpass query incomplete')
       if (!Array.isArray(data.elements)) throw new Error('Invalid Overpass response')
       return data.elements
     } catch {
@@ -390,6 +427,14 @@ async function searchNearbyOverpass(
     anchors.map(a => `nwr(around:${radius},${a.lat},${a.lng})[${sel}];`)
   ).join('')
   const elements = await fetchOverpass(`[out:json][timeout:20];(${stmts});out center tags ${Math.max(60, count * 6)};`, signal, rejectOnFailure)
+  return nearbyOsmHits(elements, anchors)
+}
+
+export function nearbyOsmHits(
+  elements: OverpassElement[],
+  anchors: { lat: number; lng: number }[],
+  readHours?: (tag: string) => PlaceHit['hours'],
+): PlaceHit[] {
   const byName = new Map<string, PlaceHit>() // of same-named POIs keep only the nearest
   for (const el of elements) {
     const tags = el.tags ?? {}
@@ -413,6 +458,7 @@ async function searchNearbyOverpass(
       // coordinates above stay exactly as the classifier produced them.
       ...(familyFact ?? {}),
     }
+    if (readHours && tags.opening_hours) hit.hours = readHours(tags.opening_hours)
     const prev = byName.get(hit.name.toLowerCase())
     if (!prev || distToNearest(hit, anchors) < distToNearest(prev, anchors)) {
       byName.set(hit.name.toLowerCase(), hit)
@@ -428,7 +474,7 @@ async function searchNearbyOverpass(
 const WIKI_JUNK =
   /village|\btown\b|\bcity\b|municipality|settlement|hamlet|suburb|census|railway|station|district|tehsil|taluk|taluka|mandal|highway|\broad\b|bridge|canal|airport|constituency|community development block|\bblock\b|\bpanchayat\b/
 
-async function searchNearbyWikipedia(anchors: { lat: number; lng: number }[], radiusM: number, count: number, signal?: AbortSignal): Promise<PlaceHit[]> {
+export async function searchNearbyWikipedia(anchors: { lat: number; lng: number }[], radiusM: number, count: number, signal?: AbortSignal): Promise<PlaceHit[]> {
   const per = Math.max(3, Math.ceil((count * 2) / anchors.length))
   const lists = await Promise.all(anchors.map(a => searchNearbyPoisWikipedia(a.lat, a.lng, radiusM, per, signal)))
   return lists
@@ -562,16 +608,14 @@ async function searchNearbyPoisWikipedia(lat: number, lng: number, radiusM = 100
 }
 
 // ============ Opening hours from OpenStreetMap ============
-// In free mode (no Google key) hours come from OSM's free Overpass API
-// (ODbL — attribution in-app not required for this use, but we credit it in
-// the UI hint anyway). In Google mode the facade's nearby search already
-// returns hours on the hits (zero extra SKU events); this Overpass lookup
-// stays as the free-mode path for manually typed stops.
+// A manual stop can ask Overpass for hours. Smart planning instead
+// reads them from the original batch. Text Search Pro omits hours.
 // Mirrors tried in order; the public overpass-api.de is often saturated.
 
+const PUBLIC_OVERPASS = 'https://overpass-api.de/api/interpreter'
 const OVERPASS_ENDPOINTS = [
   'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
-  'https://overpass-api.de/api/interpreter',
+  PUBLIC_OVERPASS,
 ]
 
 interface OpeningHours {

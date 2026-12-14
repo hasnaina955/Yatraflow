@@ -73,6 +73,10 @@ It does not prove hosted two-connection concurrency.
 
 UI work on signed-in pages must be proven on the signed-in dev server, with `verify-yatraflow` (`signin`, `drive --signin`). `dev/` fixtures are a supplementary check, not acceptance proof.
 
+**The Profile fixture reads the real Profile page without a session.** Its native mock must export each function of the real module. When it did not, the fixture stopped at a module error and no Profile check could run. `tests/profile-fixture-native-mock.test.ts` pins that.
+
+**The device clock in a headless browser follows the regional format of the machine.** The `locale` option of Playwright does not change it. On 2026-12-13 the dev machine read `en-IN` and a 12-hour clock for each Playwright `locale`. A browser started with `--lang=de-DE` read a 24-hour clock. Use that flag to check a time echo in both directions.
+
 **Run browser sampling after the test suite finishes.** Parallel test workers can cause test timeouts and missed animation frames. You must keep these checks separate on a busy machine.
 
 The global reduced-motion rule sets transition durations to `.01ms`.
@@ -97,6 +101,7 @@ never reports an empty green. The full gate still runs everything;
 `test:changed` only makes the focused run honest.
 After you merge a branch into an integration branch, run the full vitest suite. A focused run misses tests that scan all of `src/`.
 `test:changed` also misses tests that read one source file as text. Some of them slice a fixed window of `src/store/store.ts`, such as `STORE.slice(at, at + 2600)`. A few added lines can push the checked code out of the window. When you edit `store.ts`, run every test that reads it. List them with `git grep -l -E "store/store|STORE_SRC|store\.ts" -- tests` and pass the list to vitest. #1207 failed CI on two such tests.
+`--extra` takes one test path for each flag. A path with a backslash is refused, and a `grep -rl` on Windows prints backslashes. Build the list with `git grep`, then put the flag in front of each path: `git grep -l -E "<pattern>" -- 'tests/*.test.ts' 'tests/*.test.tsx'`.
 
 On a busy machine, set process-only `VITEST_MAX_WORKERS=1` before `npm run verify`.
 Vitest 4.1.12 resolves this value as `maxWorkers`.

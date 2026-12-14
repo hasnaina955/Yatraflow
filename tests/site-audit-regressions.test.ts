@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { seedData } from '../src/data/seed'
 import type { Trip } from '../src/data/types'
-import { buildJourney, computeHealth, flightFareInrPerPerson, groundAssumptions, legBetween, legKey, originOf, predecessorOf, resolveAirports } from '../src/lib/engine'
+import { buildJourney, computeHealth, computeTotals, flightFareInrPerPerson, groundAssumptions, legBetween, legKey, originOf, predecessorOf, resolveAirports } from '../src/lib/engine'
 import { parseTripImport } from '../src/lib/tripImport'
 import { buildTripExport } from '../src/lib/itinerarySpec'
 import { encodeTripSnapshot, decodeTripSnapshot } from '../src/lib/snapshot'
@@ -140,11 +140,33 @@ describe('settings preview consistency', () => {
     const corrections = { [legKey(points[0], points[1])]: { distanceKm: 20, durationMinutes: 30 } }
     expect(settingsPreview(t, {}, t.days, corrections).health).toEqual(computeHealth(t, corrections))
     expect(settingsPreview(t, {}, t.days, corrections).estimated).toBe(false)
+    expect(settingsPreview(t, {}, t.days, corrections).totals).toEqual(computeTotals(t, corrections))
     const patch = { destinationCoords: [delhi], driverCount: 2 as const, fuelEconomyKmL: 30, fuelPricePerL: 100 }
     const result = settingsPreview(t, patch, t.days, corrections)
     expect(result.estimated).toBe(true)
     expect(result.health).toEqual(computeHealth({ ...t, ...patch }))
+    expect(result.totals).toEqual(computeTotals({ ...t, ...patch }))
   })
+  it('updates the stay estimate with the draft tier and room count without changing the saved trip', () => {
+    const t = flightTrip()
+    t.travellers = 2
+    t.stayStyle = 'budget'
+    const days = structuredClone(t.days)
+    days[0].stops.push({
+      id: 'hotel', title: 'Overnight stay', locationName: 'Mumbai', category: 'hotel',
+      lat: mumbai.lat, lng: mumbai.lng, visitMinutes: 0, entryFeeInrPerPerson: 0,
+      transportCostInrTotal: 0, priority: 'must-do', status: 'confirmed', orderInDay: 0,
+    })
+    const initial = settingsPreview(t, {}, days).totals
+    const draft = settingsPreview(t, { stayStyle: 'luxury', travellers: 3 }, days).totals
+    expect(initial.lodgingInr).toBe(1200)
+    expect(draft.lodgingInr).toBe(16000)
+    expect(draft.totalCostInr).toBeGreaterThan(initial.totalCostInr)
+    expect(t.stayStyle).toBe('budget')
+    expect(t.days[0].stops).toHaveLength(0)
+    expect(settingsPreview(t, {}, days).totals).toEqual(initial)
+  })
+
   it('uses the reconciled day grid and all validated draft fields', () => {
     const t = flightTrip()
     const patch = { driverCount: 3 as const, hasVulnerable: true, driveAfterDinnerMin: 90, travellers: 6, budgetPerPersonInr: 1000 }

@@ -1,6 +1,6 @@
 // ============ My trips page — pure logic ============
 import { describe, expect, it } from 'vitest'
-import { cardNextStep, countdownText, heroHeadline, heroNote, heroPostcards, heroStats, otherTripsEmptyKind, pickUpNext, planning, rangeText, regionFor, statusOf, whenBucket, type HeroTrip } from '../src/lib/tripsPage'
+import { cardNextStep, countdownText, heroHeadline, heroNote, heroPostcards, heroStats, otherTripsEmptyKind, pickUpNext, planning, rangeText, regionFor, statusOf, tripBrowserLayout, tripSearch, whenBucket, type HeroTrip } from '../src/lib/tripsPage'
 import { routeLine } from '../src/lib/tripsCard'
 import { coverFor, coverPlanFor } from '../src/lib/regionArt'
 import type { ItineraryDay, StopStatus } from '../src/data/types'
@@ -23,6 +23,18 @@ const emptyDays = (n: number) => Array.from({ length: n }, () => day())
 function trip(startDate: string, endDate: string, days: ItineraryDay[] = emptyDays(3), updatedAt = 0) {
   return { startDate, endDate, days, updatedAt, destinations: [] as string[] }
 }
+
+describe('tripSearch', () => {
+  const plan = { name: 'Weekend with friends', startLocation: 'Mumbai', destinations: ['Goa'], days: [day(['Fort Aguada', 'confirmed'])] }
+  it('matches words across the name, route and stops in any order', () => {
+    expect(tripSearch('  AGUADA   Goa friend mum  ')(plan)).toBe(true)
+    expect(tripSearch('Goa Jaipur')(plan)).toBe(false)
+  })
+  it('accepts a blank query and trips with no stops', () => {
+    expect(tripSearch('   ')(plan)).toBe(true)
+    expect(tripSearch('weekend')({ ...plan, days: [] })).toBe(true)
+  })
+})
 
 describe('whenBucket (behaviour kept from TripsList)', () => {
   it('calls a trip past only after its end day', () => {
@@ -530,5 +542,24 @@ describe('heroNote', () => {
   })
   it('says nothing until the trips read has settled', () => {
     expect(heroNote({ trips: [goa], today: TODAY, ready: false })).toBeNull()
+  })
+})
+
+describe('My Trips catalog on a phone', () => {
+  const one = { phone: true, total: 1, hasFilters: false, otherCount: 0, exiting: false }
+
+  it('gives a lone memory or pinned trip the space above the fold', () => {
+    expect(tripBrowserLayout(one)).toEqual({ tools: false, section: false })
+  })
+
+  it('keeps a lone undated trip and a departing card in the grid', () => {
+    expect(tripBrowserLayout({ ...one, otherCount: 1 })).toEqual({ tools: false, section: true })
+    expect(tripBrowserLayout({ ...one, exiting: true }).section).toBe(true)
+  })
+
+  it('keeps tools for larger collections, active searches and desktop', () => {
+    for (const change of [{ total: 2 }, { hasFilters: true }, { phone: false }]) {
+      expect(tripBrowserLayout({ ...one, ...change })).toEqual({ tools: true, section: true })
+    }
   })
 })

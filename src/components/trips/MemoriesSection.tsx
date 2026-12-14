@@ -4,7 +4,7 @@
 // shows the km planned and the trips with friends. Both are plans, not
 // tracked journeys, so the tile says "planned".
 import type { CSSProperties } from 'react'
-import { RotateCcw } from 'lucide-react'
+import { ArrowUpRight, RotateCcw } from 'lucide-react'
 import { appLink } from '../../lib/appLink'
 import { daysText, kmText, stopCountText } from '../../lib/tripsCard'
 import { activityStopCount } from '../../lib/tripNextStep'
@@ -48,8 +48,8 @@ export function MemoriesSection({ titleId, memories, today, travel, copyingId, o
               <p className="mt-pc-when">{rangeText(trip, today)}</p>
               <p className="mt-pc-facts">{daysText(trip.days.length)} · {stopCountText(activityStopCount(trip))} · {kmText(distanceKm, !distanceMeasured)}</p>
               <div className="mt-pc-actions">
-                <a className="mt-pc-link" {...appLink(`/mytrips/${trip.id}`)}>Open</a>
-                <button type="button" className="mt-pc-link" disabled={copyingId !== null} onClick={() => { onPlanAgain(trip) }}>
+                <a className="mt-pc-link" aria-label={`Open ${trip.name}`} {...appLink(`/mytrips/${trip.id}`)}>Open <ArrowUpRight size={16} aria-hidden /></a>
+                <button type="button" className="mt-pc-link" aria-label={`Plan it again: ${trip.name}`} disabled={copyingId !== null} onClick={() => { onPlanAgain(trip) }}>
                   <RotateCcw size={14} aria-hidden />{copyingId === trip.id ? 'Copying' : 'Plan it again'}
                 </button>
               </div>

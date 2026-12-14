@@ -8,7 +8,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { Check, ChevronRight, Flag, Trash2 } from 'lucide-react'
 import { appLink } from '../../lib/appLink'
 import { nextStepRoute, plannedDayFlags } from '../../lib/tripNextStep'
-import { routeLine } from '../../lib/tripsCard'
+import { daysText, lastStop } from '../../lib/tripsCard'
 import { cardNextStep, cardStatusLine, dateStamp, planning, statusOf } from '../../lib/tripsPage'
 import { staggerStep } from '../../lib/motion'
 import type { Trip, CachedUser } from '../../data/types'
@@ -61,7 +61,10 @@ export function TripCard({ trip, today, budget, readyToGo, toFix, users, meId, e
             {/* On the list rows the cover pill is hidden, so the status line shows here. */}
             <p className="mt-card-state">{statusLine}</p>
           </div>
-          <p className="mt-meta">{routeLine(trip)} · {budget}</p>
+          <p className="mt-meta">
+            <span>{trip.startLocation} → {lastStop(trip)}</span>
+            <span>{daysText(trip.days.length)} · {budget}</span>
+          </p>
           {flags.length > 0 && (
             <div
               className="mt-prog"

@@ -505,7 +505,7 @@ describe('the create page pins the calculator destination before it adds a stop'
   })
 
   it('resolves the name through the destination search and the facade pin', () => {
-    expect(create).toMatch(/searchPlaces\(dest, \{ indiaOnly: true \}\)/)
+    expect(create).toContain('searchPlaces(dest, calcDestinationOptions(dest))')
     expect(create).toContain('requireHitCoords(hit)')
     expect(create).toMatch(/calcDestStop\(hasCoords\(hit\)/)
   })

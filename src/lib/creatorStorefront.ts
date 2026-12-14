@@ -12,6 +12,7 @@
 // see", which is `livePubs`' question, never "what exists".
 import type { PublicUser, PublishedItinerary } from '../data/types'
 import { figureOrUnavailable, rowsView, type ReadState, type RowsView } from './readState'
+import { creatorPick } from './creatorFacts'
 import { livePubs } from './livePubs'
 
 /** The five storefront figures, one decision point for the whole stats row. */
@@ -91,6 +92,15 @@ export function leadRoute(pubs: PublishedItinerary[], min = 3): PublishedItinera
     (a, b) => b.copies - a.copies || b.views - a.views || b.publishedAt - a.publishedAt,
   )[0]
   return best && best.copies >= min ? best : undefined
+}
+
+/** Both covers follow the same public selection, even when the Hub retains retired plans. */
+export function creatorShowcase(published: PublishedItinerary[], creatorId: string, selected?: string | null) {
+  const pubs = livePubs(published.filter(pub => pub.creatorId === creatorId))
+    .sort((a, b) => b.publishedAt - a.publishedAt)
+  const pick = creatorPick(pubs, creatorId, selected)
+  const featured = pick ?? leadRoute(pubs)
+  return { pubs, pick, featured, cover: featured ?? pubs[0] }
 }
 
 export interface StorefrontInput {

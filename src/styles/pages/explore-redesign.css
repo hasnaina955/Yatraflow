@@ -226,7 +226,7 @@
 }
 @media (max-width: 720px) {
   .ex-page .ex-forksteps .ex-steps { grid-auto-flow: row; }
-  .ex-page .ex-places { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ex-page .ex-places { grid-template-columns: repeat(auto-fit, minmax(min(164px, 100%), 1fr)); }
 }
 .ex-page .ex-section-title { font-size: 30px; }
 .ex-page .ex-result-count { font-size: 13.5px; }
@@ -245,7 +245,7 @@
 .ex-page .ex-hero-search:focus-within { box-shadow: var(--elev-1), var(--ring); }
 .ex-page .ex-hero-search-go { flex: none; min-height: 46px; padding: 0 22px; border-radius: var(--radius-pill); }
 .ex-page .ex-quick { display: flex; flex-wrap: wrap; gap: 8px; max-width: 660px; }
-.ex-page .ex-quick-chip { min-height: 34px; padding: 0 14px; font-size: 13px; }
+.ex-page .ex-quick-chip { min-height: 44px; padding: 0 14px; font-size: 13px; }
 .ex-page .ex-quick-chip:hover { transform: translateY(-1px); background: var(--pw-lagoon-50); }
 
 /* ---- Filter bar: a raised card, a segmented length group, tealed chips ---- */
@@ -269,12 +269,16 @@
 .ex-seg[data-layout='long']::before { left: calc(4px + (100% - 8px) * .75); }
 .ex-seg button {
   position: relative; z-index: 1;
-  height: 34px; padding: 0 10px; border: 0; border-radius: var(--radius-sm); background: transparent;
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  min-height: 44px; padding: 0 8px; border: 0; border-radius: var(--radius-sm); background: transparent;
   color: var(--text-2); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer;
   transition: color var(--motion-fast) var(--ease-out);
 }
 .ex-seg button:hover { color: var(--text); }
-.ex-seg button[aria-pressed='true'] { color: var(--text); font-weight: 700; }
+.ex-seg button[aria-pressed='true'] { color: var(--ink-teal); }
+.ex-seg button[aria-pressed=false] > svg { visibility: hidden; }
+.ex-page .ex-filterbar button:focus-visible { outline: 2px solid var(--ink-teal); outline-offset: 2px; }
+.ex-page .ex-seg button:focus-visible { outline-offset: -2px; }
 .ex-seg button:focus-visible { outline: none; box-shadow: var(--ring); }
 @media (min-width: 641px) {
   .ex-page .ex-select { flex: 0 1 auto; min-width: 160px; }
@@ -282,7 +286,7 @@
 }
 /* The select trigger's 40px, 13.5px look is the `.ex-select` variant in the
    select's own file (select.css). */
-.ex-page .ex-chip { min-height: 36px; border-color: var(--line); background: var(--card); font-size: 13.5px; }
+.ex-page .ex-chip { min-height: 44px; border-color: var(--line); background: var(--card); font-size: 13.5px; }
 .ex-page .ex-chip:hover { background: var(--pw-lagoon-50); }
 .ex-page .ex-chip[aria-pressed='true'] {
   background: var(--color-primary); border-color: var(--color-primary); color: var(--color-primary-foreground);
@@ -291,24 +295,24 @@
   padding: 1px 8px; border-radius: var(--radius-pill); background: var(--pw-sunken); color: var(--text-2);
   font-size: 11.5px;
 }
-.ex-page .ex-chip[aria-pressed='true'] .ex-chip-count { background: rgb(255 255 255 / .2); color: inherit; opacity: 1; }
+.ex-page .ex-chip[aria-pressed='true'] .ex-chip-count { background: color-mix(in srgb, currentColor 12%, transparent); color: inherit; opacity: 1; }
 .ex-page .ex-chip-saved svg { color: var(--danger); }
 .ex-page .ex-chip-saved[aria-pressed='true'] svg { color: inherit; }
-.ex-page .ex-chip-divider { height: 24px; background: var(--line); }
+.ex-page .ex-chip-divider { display: none; }
+.ex-page .ex-filterbar .ex-clear { min-height: 44px; }
+@media (min-width: 641px) {
+  .ex-page .ex-chip-row .ex-chip { padding-inline: 10px; gap: 5px; }
+  .ex-page .ex-chip-row .ex-chip-count { padding-inline: 6px; }
+}
 @media (max-width: 640px) {
-  /* The open fold holds the length group. Its buttons do not wrap, so without
-     `min-width: 0` they prop the fold open wider than the bar and the page
-     scrolls sideways. The group scrolls inside itself instead. */
   .ex-page .ex-selects.is-open { min-width: 0; }
-  /* The measured glider follows the active option in the scroll box. */
-  .ex-page .ex-selects.is-open .ex-seg { flex: 1 1 100%; min-width: 0; }
-  .ex-seg button { min-height: 44px; padding: 4px 6px; white-space: nowrap; line-height: 1.2; }
+  .ex-page .ex-selects.is-open .ex-seg {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex: 1 1 100%; min-width: 0;
+  }
+  .ex-seg button { padding: 4px; line-height: 1.3; }
   .ex-page .ex-hero-search { min-height: 54px; }
   .ex-page .ex-hero-search-go { padding: 0 16px; }
-}
-@media (max-width: 720px), (pointer: coarse) {
-  .ex-page .ex-chip { min-height: 44px; }
-  .ex-seg button { min-height: 44px; }
 }
 
 /* ---- Featured card: cover left, the route, facts and actions on the right ---- */
@@ -353,6 +357,8 @@
 }
 .ex-page .ex-feature-title { font-size: clamp(22px, 1.2rem + .6vw, 28px); font-weight: 800; line-height: 1.15; }
 .ex-page .ex-feature-tagline { font-size: 14.5px; color: var(--text-2); }
+.ex-page :is(.ex-feature-title, .ex-feature-tagline, .ex-card-title, .ex-card-desc) { overflow-wrap: anywhere; }
+.ex-page .ex-byline > span:not(.avatar) { white-space: normal; overflow-wrap: anywhere; }
 .ex-page .ex-feature .ex-credibility { font-size: 12.5px; }
 .ex-page .ex-feature-foot { padding-top: 0; }
 .ex-page .ex-feature .ex-fork { min-height: 38px; padding: 0 16px; margin-left: 0; }
@@ -361,6 +367,7 @@
 /* A phone or a touch screen gets 44px targets. These selectors name `.ex-feature`
    and so outrank the shared 44px Fork rule in the legacy module. */
 @media (max-width: 720px), (pointer: coarse) {
+  .ex-page .ex-save { width: 44px; height: 44px; }
   .ex-page .ex-feature .ex-fork { min-height: 44px; }
   .ex-page .ex-feature-save { width: 44px; min-height: 44px; height: 44px; }
 }
@@ -368,14 +375,15 @@
 /* The route: dot, line, dot, line, then a larger last dot, with the names under. */
 .ex-feature .ex-route { gap: 0; margin: 4px 0 2px; }
 .ex-feature .ex-trail {
-  display: flex; justify-content: space-between; margin: 0;
+  display: flex; justify-content: space-between; align-items: flex-start; row-gap: 10px; margin: 0;
   color: var(--text-2); font-size: 12.5px; font-weight: 700; line-height: 1.3; text-wrap: initial;
 }
+/* Size stops by name so each label can move to the next line with its dot. */
 .ex-feature .ex-trail li {
-  position: relative; display: block; flex: 1 1 0; min-width: 0; padding: 20px 6px 0 0;
-  white-space: normal; overflow-wrap: normal;
+  position: relative; display: block; flex: 1 1 auto; min-width: 0; max-width: 100%; padding: 20px 10px 0 0;
+  white-space: normal; overflow-wrap: anywhere;
 }
-.ex-feature .ex-trail li:last-child { flex: none; max-width: 38%; padding-right: 0; text-align: right; }
+.ex-feature .ex-trail li:last-child { flex: none; padding-right: 0; text-align: right; }
 .ex-feature .ex-trail li::before {
   content: ''; position: absolute; top: 0; left: 0; width: 10px; height: 10px; margin: 0;
   border-radius: 50%; border: 2.5px solid var(--pw-marigold-500); background: var(--card);
@@ -398,23 +406,16 @@
 }
 .ex-feature .ex-trail li:only-child::before { left: 0; right: auto; }
 .ex-feature .ex-trail li:only-child { text-align: left; }
-/* Five stops share a phone's width. A smaller size keeps a ten-letter stop name
-   whole in most cases. The break rule stays as the guard against overflow. */
-@media (max-width: 480px) {
-  .ex-feature .ex-trail { font-size: 11.5px; }
-}
 
-/* ---- Facts: four across with dashed rules, on the card and the feature ---- */
+/* ---- Facts on cards and the feature ---- */
 .ex-card[data-id] .ex-facts,
 .ex-page .ex-feature .ex-facts {
   display: flex; flex-wrap: nowrap; justify-content: space-between; gap: 8px 12px;
   margin: 10px 0 0; padding: 10px 0;
   border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line);
 }
-/* One row at every width. A wrapping row left "Forks" alone on a second line
-   at three columns. The budget figure is the only wide fact, so it alone may
-   shrink and break after the slash. The other three keep their size. The
-   order is the one `cardColumns()` returns: days, budget, places, forks. */
+/* On wider cards the three short facts keep their size. The planning budget
+   uses the remaining width between days and places. */
 .ex-card[data-id] .ex-facts > div,
 .ex-page .ex-feature .ex-facts > div { flex: none; }
 .ex-card[data-id] .ex-facts > div:nth-child(2),
@@ -425,6 +426,18 @@
 .ex-page .ex-feature .ex-facts > div:nth-child(2) dt { white-space: normal; }
 .ex-page .ex-feature .ex-facts dd {
   color: var(--text); font-family: var(--font-display); font-size: 15px; font-weight: 700; line-height: 1.25;
+}
+/* Measure the card itself. A tablet grid can be narrower than a phone card.
+   Keep the stretched title link positioned against the full article. */
+.ex-page .ex-card[data-id], .ex-page .ex-feature-body { container: ex-trip / inline-size; }
+.ex-page .ex-card[data-id] .ex-facts { margin-top: auto; }
+.ex-page .ex-card .ex-card-desc { margin-bottom: 4px; }
+.ex-page .ex-facts dd { overflow-wrap: anywhere; }
+@container ex-trip (max-width: 306px) {
+  .ex-page .ex-card[data-id] .ex-facts, .ex-page .ex-feature .ex-facts {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
+    gap: 10px 12px;
+  }
 }
 
 /* ---- Grid and card: the mockup's gap, lift and creator mark ---- */
@@ -551,11 +564,7 @@ article.ex-card[data-id]:hover { transform: translateY(-3px); }
 }
 .ex-page .ex-trend-cards { margin-top: 0; }
 
-/* Places stay in one column in the side column. The rail is 330px; two
-   columns leave about 70px for the name, which broke real names such as
-   "Chandratal" inside the word. The mockup's two columns hold shorter names. */
 .ex-page .ex-places .ex-place { gap: 8px; }
-.ex-page .ex-places .ex-place-name { overflow-wrap: normal; }
 
 /* The card foot stays on one row at three columns: the creator on the left and
    the compact Fork pill on the right. The name is never cut. A very long name
@@ -566,3 +575,116 @@ article.ex-card[data-id] .ex-card-foot { flex-wrap: nowrap; gap: 8px; }
 .ex-card .ex-card-foot .ex-byline > .avatar, .ex-card .ex-card-foot .ex-byline > svg { flex: none; }
 .ex-card .ex-card-foot .ex-fork { flex: none; padding-inline: 12px; }
 .ex-page .ex-hero h1 > em { display: block; width: fit-content; margin-bottom: .18em; }
+
+/* A small fan of destination prints beside the headline in the single column layout. */
+@media (max-width: 959px) {
+  .ex-page .ex-hero { position: relative; }
+  .ex-page .ex-hero h1 { max-width: 66%; }
+  .ex-page .ex-hero-visual {
+    display: block;
+    position: absolute;
+    top: 14px;
+    right: 2%;
+    width: min(31%, 154px);
+    aspect-ratio: 1.22;
+    pointer-events: none;
+  }
+  .ex-page .ex-postcards { display: block; }
+  .ex-page .ex-postcard {
+    width: 72%;
+    padding: 4px;
+    border: 1px solid var(--line-soft);
+    border-radius: 10px;
+    box-shadow: var(--elev-2);
+    transform-origin: 50% 90%;
+  }
+  .ex-page .ex-postcard-art { border-radius: 6px; }
+  .ex-page .ex-postcard figcaption, .ex-page .ex-forks-note, .ex-page .ex-route-line { display: none; }
+  .ex-page .ex-pc-1 { --ex-rot: -14deg; left: 6%; top: 14%; }
+  .ex-page .ex-pc-2 { --ex-rot: 12deg; left: 25%; top: 4%; }
+  .ex-page .ex-pc-3 { --ex-rot: -4deg; left: 15%; top: 26%; z-index: 5; }
+  .ex-page .ex-hero:hover .ex-postcard { transform: rotate(var(--ex-rot)); }
+}
+@media (max-width: 720px) {
+  .ex-page .ex-hero { padding-top: 14px; }
+  .ex-page .ex-hero .ex-kicker { margin-bottom: 6px; }
+  .ex-page .ex-hero h1 {
+    font-size: clamp(25px, 7.1vw, 40px);
+    line-height: 1.08;
+    letter-spacing: -.04em;
+  }
+  .ex-page .ex-hero h1 > em { font-size: 1.16em; }
+  .ex-page .ex-hero-lede { font-size: 14px; margin-top: 12px; }
+  .ex-page .ex-hero-actions { margin-top: 12px; gap: 10px; }
+  .ex-page .ex-hero-search { padding: 4px; gap: 4px; }
+  .ex-page .ex-quick { gap: 6px; }
+  .ex-page .ex-quick .ex-chip { padding: 0 10px; font-size: 13px; }
+  .ex-page .ex-hero .ex-stats { margin-top: 12px; gap: 4px 14px; }
+  .ex-page .ex-hero .ex-stat dt { color: var(--text-2); }
+  .ex-page .ex-layout { margin-top: 20px; }
+  .ex-page .ex-main { gap: 12px; }
+  .ex-page .ex-section-title { font: 700 22px/1.25 var(--font-display); letter-spacing: -.03em; }
+  .ex-page .ex-result-count { font-size: 13px; color: var(--text-2); }
+  .ex-page .ex-feature-title { font-size: 20px; line-height: 1.25; }
+}
+@media (max-width: 360px) {
+  .ex-page .ex-quick .ex-chip { padding: 0 8px; font-size: 12px; }
+  .ex-page .ex-hero .ex-stats { gap: 4px 9px; }
+  .ex-page .ex-hero .ex-stat dt { font-size: 12px; }
+  .ex-page .ex-hero .ex-stat dd { font-size: 13px; }
+}
+@media (max-width: 640px) {
+  .ex-page .ex-filterbar {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 0;
+    box-shadow: none;
+    background: none;
+    border: 0;
+  }
+  .ex-page .ex-filter-row, .ex-page .ex-chip-row { display: contents; }
+  .ex-page .ex-filters-toggle { --btn-padding: 0 14px; min-height: 44px; }
+  .ex-page .ex-selects.is-open { order: 1; }
+  /* Keep the selected style visible after a keyboard or phone selection. */
+  .ex-page .ex-chips {
+    order: 2; display: grid; flex: 1 1 100%; min-width: 0;
+    grid-template-columns: repeat(auto-fit, minmax(min(132px, 100%), 1fr));
+  }
+  .ex-page .ex-chips .ex-chip {
+    display: grid; grid-template-columns: 15px minmax(0, 1fr) 20px;
+    gap: 2px; padding: 4px 6px; white-space: normal;
+    font-size: 13px; line-height: 1.3; overflow-wrap: anywhere;
+  }
+  .ex-page .ex-chips .ex-chip-count { min-width: 20px; padding-inline: 3px; }
+  .ex-page .ex-filterbar .ex-clear { padding-inline: 5px; font-size: 13px; }
+}
+@media (max-width: 390px) {
+  .ex-page .ex-filters-toggle { --btn-padding: 0 8px; gap: 4px; font-size: 13px; }
+  .ex-page .ex-chip-saved { padding-inline: 8px; gap: 4px; font-size: 13px; }
+  .ex-page .ex-filterbar .ex-clear { gap: 3px; }
+}
+@media (max-width: 350px) {
+  .ex-page .ex-filters-toggle > svg, .ex-page .ex-clear > svg { display: none; }
+}
+@media (max-width: 959px) and (prefers-reduced-motion: no-preference) {
+  .ex-page .ex-postcard { animation: ex-fan var(--motion-slower) var(--ease-paper) backwards; }
+  .ex-page .ex-pc-2 { animation-delay: var(--stagger-step); }
+  .ex-page .ex-pc-3 { animation-delay: calc(2 * var(--stagger-step)); }
+  @keyframes ex-fan { from { opacity: 0; transform: translateY(10px) rotate(0deg) scale(.92); } }
+  .ex-page .ex-hero:focus-within .ex-pc-1 { transform: rotate(-22deg) translateY(-4px); }
+  .ex-page .ex-hero:focus-within .ex-pc-2 { transform: rotate(20deg) translateY(-6px); }
+  .ex-page .ex-hero:focus-within .ex-pc-3 { transform: rotate(0deg) translateY(4px); }
+  @supports (animation-timeline: view()) {
+    .ex-page .ex-feature-cover { view-timeline-name: --ex-scenery; }
+    .ex-page .ex-feature-cover .ex-cover-img {
+      animation: ex-scenery-pan linear both;
+      animation-timeline: --ex-scenery;
+    }
+    @keyframes ex-scenery-pan {
+      from { translate: 0 -5%; scale: 1.12; }
+      to { translate: 0 5%; scale: 1.12; }
+    }
+  }
+}

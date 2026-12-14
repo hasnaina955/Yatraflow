@@ -68,7 +68,7 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf
 import { readFileSync } from 'node:fs'
 // The predicate and the seed factory live on the form; the store import chain
 // rides the same mock the session-lifecycle harness uses.
-import { settingsDryRun, settingsAreDirty, formFromTrip, settingsSnapshot, hasOtherEditor, remoteEditorLabel } from '../src/pages/trip/TripSettingsForm'
+import { settingsDryRun, settingsAreDirty, formFromTrip, settingsSnapshot, hasOtherEditor, remoteEditorLabel, rebaseSettingsDraft, settingsChanges } from '../src/pages/trip/TripSettingsForm'
 import { rowToTrip, tripUpdateRow, type TripRow, type OptionalColumnsProbe } from '../src/lib/tripRow'
 import { zipDests, splitDests, renameDest } from '../src/lib/destPairs'
 import { parseCapacityL, parseVehicleEconomy } from '../src/lib/vehicleProfile'
@@ -93,6 +93,13 @@ function trip4(fill: 'none' | 'tail-stops' = 'none'): Trip {
 }
 
 beforeEach(() => { state.tables = {}; state.sessionUser = null })
+
+it('keeps a named trip from losing its name when a different section is saved', () => {
+  const trip = trip4()
+  const form = { ...formFromTrip(trip), name: '   ', travellers: 5 }
+  expect(settingsDryRun(form, [], null, trip)).toEqual({ ok: false, reason: 'Enter a trip name.' })
+  expect(settingsDryRun({ ...form, name: 'South coast' }, [], null, trip).ok).toBe(true)
+})
 
 // ================= #411 — one pair array, split only at the boundary =================
 
@@ -230,7 +237,9 @@ describe('#408/#412/#414 — the form and its neighbours are wired as pinned', (
 
   it('the preview and Save share the ONE dry run — derived, never stored', () => {
     // Computed once per render...
-    expect(form).toMatch(/const dry = settingsDryRun\(f, dests, startPin, trip\)/)
+    expect(form).toContain('const dry = useMemo<SettingsDryRun>(() => conflict')
+    expect(form).toContain('settingsChanges(f, dests, startPin, trip)')
+    expect(form).toContain('settingsPreview(trip, dry.patch, rec.days, legCorrections)')
     // ...the Save button runs it (a refusal is a no-op — the reason is already
     // rendered inline), not a second copy of the checks...
     expect(form).toMatch(/if \(!dry\.ok\) return/)
@@ -259,18 +268,20 @@ describe('#408/#412/#414 — the form and its neighbours are wired as pinned', (
 
   it('settings warns on a remote edit with the shared banner', () => {
     expect(form).toMatch(/import \{ RemoteEditBanner \}/)
-    expect(form).toMatch(/\{remoteAt !== null && \(/)
+    expect(form).toContain('{conflict && (')
     expect(form).toMatch(/noun="trip settings"/)
     // keep-mine rebases the watch; take-theirs reseeds the whole draft.
     expect(form).toMatch(/onTakeTheirs=\{\(\) => reseedFrom\(trip\)\}/)
     // The shared banner keeps its stop-editor default — one component, two nouns.
     expect(banner).toMatch(/noun = 'stop'/)
     expect(banner).toMatch(/edited this \{noun\} while you had it open/)
-    // The banner needs a changed settings field AND another editor (#414 follow-up).
-    expect(form).toMatch(/if \(snap === openedSnapRef\.current\) \{/)
+    expect(form).toContain('settingsSnapshot(opened) !== settingsSnapshot(trip)')
+    expect(form).toContain('onKeepMine={keepDraft}')
+    expect(form).toContain('if (incoming && !incoming.conflict) keepDraft()')
+    expect(form).toContain('!latest || settingsSnapshot(latest) !== settingsSnapshot(trip)')
     expect(form).not.toMatch(/!hasOtherEditor\(membersOf\(trip\), meId\)/)
     expect(form).toMatch(/byName=\{remoteEditorLabel\(members, meId\)\}/)
-    expect(form).toMatch(/openedSnapRef\.current = settingsSnapshot\(t\)/)
+    expect(form).toContain('setOpened(t)')
   })
 
   it('halt plans are stamped, freshness-checked, and zombies pruned', () => {
@@ -382,8 +393,8 @@ describe('#413 — the dirty compare is over the saved field set, by value', () 
     expect(form).toMatch(/<StickyFormBar show=\{showBottomSave\}>/)
     expect(form).not.toMatch(/<StickyFormBar show=\{editable\}>/)
     // Disabled exactly when a click would not write.
-    expect(form).toMatch(/const canSave = dry\.ok && settingsAreDirty\(dry\.patch, trip\)/)
-    expect(form).toMatch(/disabled=\{!canSave \|\| savingSettings\}/)
+    expect(form).toContain('const canSave = dry.ok && dirtyFields.length > 0')
+    expect(form).toMatch(/disabled=\{!editable \|\| !canSave \|\| sending\}/)
     // The permissioned line for viewers.
     expect(form).toMatch(/Only editors can change trip settings/)
     expect(form).toMatch(/\{!editable && \(/)
@@ -402,6 +413,82 @@ describe('flight day protection', () => {
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.blocked).toEqual([3])
     expect(reconcileDays(t.days, f.startDate, f.endDate, new Set(t.flights.map(f => f.dayIndex))).error).toBeTruthy()
+  })
+})
+
+describe('Concurrent settings edits', () => {
+  const opened = { ...trip4(), travellers: 4, startLocation: 'Kochi', startLocationCoords: { lat: 9.9, lng: 76.3 } }
+  const route = zipDests(opened.destinations, opened.destinationCoords)
+  const pin = { label: opened.startLocation, coords: opened.startLocationCoords }
+  const original = formFromTrip(opened)
+
+  it('a rename sends only the name after the shared count rises from four to five', () => {
+    const current = { ...opened, travellers: 5 }
+    const merged = rebaseSettingsDraft(opened, current, { ...original, name: 'South coast' }, route, pin)
+    expect(merged.conflict).toBe(false)
+    expect(merged.form.travellers).toBe(5)
+    const run = settingsChanges(merged.form, merged.dests, merged.startPin, current)
+    if (!run.ok) throw new Error(run.reason)
+    expect(run.patch).toStrictEqual({ name: 'South coast' })
+    expect({ ...current, ...run.patch }).toMatchObject({ travellers: 5, name: 'South coast' })
+  })
+
+  it('keeps an invalid draft through a disjoint update and still validates it', () => {
+    const current = { ...opened, budgetPerPersonInr: 4000 }
+    const merged = rebaseSettingsDraft(opened, current, { ...original, name: '' }, route, pin)
+    expect(merged.conflict).toBe(false)
+    expect(merged.form).toMatchObject({ name: '', budget: 4000 })
+    expect(settingsChanges(merged.form, merged.dests, merged.startPin, current).ok).toBe(false)
+  })
+
+  it('requires a choice for different names and keeps unrelated changes on Keep mine', () => {
+    const current = { ...opened, name: 'Shared', travellers: 5 }
+    const merged = rebaseSettingsDraft(opened, current, { ...original, name: 'Mine' }, route, pin)
+    expect(merged.conflict).toBe(true)
+    expect(merged.form).toMatchObject({ name: 'Mine', travellers: 5 })
+    const same = rebaseSettingsDraft(opened, current, { ...original, name: 'Shared' }, route, pin)
+    expect(same.conflict).toBe(false)
+    expect(settingsChanges(same.form, same.dests, same.startPin, current))
+      .toStrictEqual({ ok: true, startCoordsDropped: false, patch: {} })
+    expect(settingsChanges(merged.form, merged.dests, merged.startPin, current))
+      .toStrictEqual({ ok: true, startCoordsDropped: false, patch: { name: 'Mine' } })
+  })
+
+  it('keeps a pin with its place and sends an explicit clear after a local rename', () => {
+    const current = { ...opened, startLocationCoords: { lat: 10, lng: 76 } }
+    const merged = rebaseSettingsDraft(opened, current, { ...original, startLocation: 'Munnar' }, route, null)
+    expect(merged.conflict).toBe(true)
+    const run = settingsChanges(merged.form, merged.dests, merged.startPin, current)
+    if (!run.ok) throw new Error(run.reason)
+    expect(run.patch).toStrictEqual({ startLocation: 'Munnar', startLocationCoords: undefined })
+    const reordered = { ...opened, destinations: ['Another place', ...opened.destinations] }
+    expect(rebaseSettingsDraft(opened, reordered, original, route, pin, true).conflict).toBe(true)
+  })
+
+  it('checks merged dates against the current protected days', () => {
+    const current = { ...opened, travellers: 5, days: trip4('tail-stops').days }
+    const merged = rebaseSettingsDraft(opened, current, { ...original, endDate: '2026-10-02' }, route, pin)
+    expect(settingsChanges(merged.form, merged.dests, merged.startPin, current)).toMatchObject({ ok: false, blocked: [2, 3] })
+  })
+
+  it('requires a choice if a mode change would clear an edited vehicle input', () => {
+    const car = { ...opened, transportMode: 'car' as const }
+    const latest = { ...car, transportMode: 'train' as const }
+    const local = { ...formFromTrip(car), capacity: '64' }
+    const merged = rebaseSettingsDraft(car, latest, local, route, pin)
+    expect(merged.conflict).toBe(true)
+    expect(merged.form).toMatchObject({ transportMode: 'car', capacity: '64' })
+    const untouched = rebaseSettingsDraft(car, latest, { ...formFromTrip(car), name: 'Mine' }, route, pin)
+    expect(untouched.conflict).toBe(false)
+    expect(untouched.form).toMatchObject({ transportMode: 'train', name: 'Mine' })
+  })
+
+  it('detects a change to the saved allowance even if both rows show the toggle as on', () => {
+    const before = { ...opened, driveAfterDinnerMin: 60 }
+    const latest = { ...before, driveAfterDinnerMin: 90 }
+    const draft = { ...formFromTrip(before), driveAfterDinner: false }
+    expect(settingsSnapshot(before)).not.toBe(settingsSnapshot(latest))
+    expect(rebaseSettingsDraft(before, latest, draft, route, pin).conflict).toBe(true)
   })
 })
 

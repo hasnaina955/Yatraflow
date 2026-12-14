@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  estimateTripStarter, buildOutlineSeedStops, ROAD_FACTOR,
+  estimateTripStarter, excludedStarterLegs, starterRoomCount, buildOutlineSeedStops, ROAD_FACTOR,
 } from '../src/lib/tripStarter'
 import { haversineKm } from '../src/lib/geo'
 import type { LatLngPoint } from '../src/data/types'
@@ -32,6 +32,27 @@ describe('estimateTripStarter — dates', () => {
 })
 
 describe('estimateTripStarter — road km', () => {
+  it('names excluded legs and never joins the stops across a missing point', () => {
+    const orderedPoints = [KOCHI, null, THEKKADY, VARKALA]
+    expect(excludedStarterLegs(orderedPoints, ['Kochi', 'Munnar', 'Thekkady', 'Varkala']))
+      .toEqual(['Kochi → Munnar', 'Munnar → Thekkady'])
+    expect(estimateTripStarter({ ...base, orderedPoints }).roadKm)
+      .toBe(estimateTripStarter({ ...base, orderedPoints: [THEKKADY, VARKALA] }).roadKm)
+    expect(estimateTripStarter({ ...base, orderedPoints: [KOCHI, null, MUNNAR] }).roadKm).toBeNull()
+  })
+
+  it('includes the origin on the original QA route and preserves the exact partial split', () => {
+    const stops = [{ lat: 15.0093, lng: 74.0225 }, { lat: 14.55, lng: 74.3 }]
+    const train = {
+      ...base, endDate: '2026-09-14', mode: 'train' as const, travellers: 4,
+      orderedPoints: [{ lat: 15.4909, lng: 73.8278 }, ...stops],
+    }
+    expect(estimateTripStarter(train)).toMatchObject({ roadKm: 146, transportCost: 234 })
+    expect(estimateTripStarter({ ...train, localTrain: true })).toMatchObject({ roadKm: 146, transportCost: 66 })
+    expect(estimateTripStarter({ ...train, localTrain: true, orderedPoints: [null, ...stops] }))
+      .toMatchObject({ roadKm: 74, transportCost: 33, total: 20033, perHead: 5008 })
+  })
+
   it('chains geocoded points and applies the road factor', () => {
     const h = haversineKm(KOCHI.lat, KOCHI.lng, MUNNAR.lat, MUNNAR.lng)
     const b = estimateTripStarter(base)
@@ -89,6 +110,9 @@ describe('estimateTripStarter — transport by mode', () => {
     expect(express.transportCost).toBe(Math.round(express.roadKm! * 1.6))
     expect(local.transportCost).toBe(Math.round(local.roadKm! * 0.45))
     expect(local.transportFormula).toContain('local train')
+    expect(local.total).toBe(local.transportCost! + local.stayCost + local.mealCost)
+    expect(local.perHead).toBe(Math.round(local.total! / base.travellers))
+    expect(estimateTripStarter({ ...base, mode: 'train', orderedPoints: [] }).total).toBeNull()
     expect(local.transportCost!).toBeLessThan(express.transportCost!)
   })
   it('ignores the local flag for every mode except train', () => {
@@ -99,6 +123,12 @@ describe('estimateTripStarter — transport by mode', () => {
 })
 
 describe('estimateTripStarter — stay, food, per head', () => {
+  it.each([[1, 1], [2, 1], [3, 2], [5, 3]])('shows and bills the same rooms for %i travellers', (travellers, rooms) => {
+    const bill = estimateTripStarter({ ...base, travellers })
+    expect(starterRoomCount(travellers)).toBe(rooms)
+    expect(bill.stayCost).toBe(bill.nights * rooms * 3200)
+  })
+
   it('bills stay via rooms and the budget tier, meals per head per day', () => {
     const b = estimateTripStarter({ ...base, travellers: 4, stayStyle: 'comfort' })
     expect(b.stayCost).toBe(6 * 2 * 3200) // comfort ₹3200, 4 crew → 2 rooms

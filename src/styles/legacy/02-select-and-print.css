@@ -2,9 +2,6 @@
    a text label, never the only carrier of the meaning */
 .opt-dot { width: 8px; height: 8px; border-radius: 999px; flex: none; }
 .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
-/* Commitments: deliberate 5-track layout on wide screens, but it collapses
-   instead of squeezing selects into ~60px columns on phones. */
-.commitment-row { grid-template-columns: 2fr 1fr .8fr .8fr auto; align-items: end; gap: 10px; }
 /* An error is new information and it also shifts everything below it, so it
    arrives rather than pops — briefly, and from the field it belongs to. The
    global reduced-motion switch collapses the duration to .01ms. */
@@ -413,7 +410,9 @@
   margin-top: 12px; padding-top: 12px;
   border-top: 1px solid var(--line);
 }
-.tps-dep { display: inline-flex; align-items: center; gap: 6px; }
+/* #1236 — the echo wraps to its own line on a narrow screen. It never
+   squeezes the time input. */
+.tps-dep { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .tps-arrow { font-size: 18px; color: var(--text-3); }
 .tps-eta { display: flex; flex-direction: column; gap: 1px; }
 .tps-eta b { font-size: 16px; color: var(--teal-deep); font-family: var(--font-display); }
@@ -430,52 +429,18 @@
   margin: 10px 0 0; font-size: 12.5px; color: var(--text-2);
 }
 .travel-panel-night b { color: var(--text); font-weight: 700; }
-.travel-panel-add {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
-  margin-top: 12px; padding-top: 12px;
-  border-top: 1px solid var(--line);
+/* A manual break is a secondary action on the route. */
+.halt-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.halt-planner-toggle, .hp-another {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 44px;
+  padding: 0 4px; border: 0; background: none; color: var(--ink-teal);
+  font: 700 13px/1.3 var(--font-body); cursor: pointer; border-radius: var(--radius-sm);
 }
-/* A closed planner with nothing in it is not a section: no divider, no padding,
-   no gap. The halt rows and the stale warning bring it back on their own, so
-   this only ever hides an empty band. */
-.halt-planner:not(.is-open):not(.has-plan) { margin-top: 0; padding-top: 0; border-top: 0; }
-/* The halt form is a disclosure. Closed it costs one row; open it grows in
-   place on the same 0fr→1fr grid the day body uses, so the stop rows below
-   travel with it instead of jumping. The fields fade in on the same beat. */
-.halt-planner-toggle {
-  display: inline-flex; align-items: center; gap: 2px;
-  flex: none;
-  padding: 5px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
-  background: none; color: var(--teal-deep);
-  font: 700 12.5px/1.2 var(--font-body);
-  cursor: pointer;
-}
-.halt-planner-toggle:hover { border-color: var(--teal-deep); }
-.halt-planner-toggle:focus-visible { outline: 2px solid var(--teal-deep); outline-offset: 2px; }
-.halt-planner-form {
-  display: grid; grid-template-rows: 0fr;
-  transition: grid-template-rows var(--motion-med) var(--ease-paper);
-}
-/* A planner whose form has never been opened must contribute no height at all.
-   The 0fr row alone kept the fields' content box alive, which left a band under
-   a panel nobody had touched. */
-.halt-planner:not(.is-open) .halt-planner-fields { display: none; }
-.halt-planner-form.open { grid-template-rows: 1fr; }
-.halt-planner-fields {
-  overflow: hidden; min-height: 0;
-  display: flex; flex-direction: column; gap: 8px;
-  opacity: 0;
-  transition: opacity var(--motion-med) var(--ease-paper);
-}
-.halt-planner-form.open .halt-planner-fields { opacity: 1; }
-@media (pointer: coarse) {
-  .halt-planner-toggle { min-height: 44px; padding-block: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .halt-planner-form, .halt-planner-fields { transition: none; }
-}
+.halt-planner-toggle:focus-visible, .hp-another:focus-visible { outline: 2px solid var(--teal-deep); }
+.halt-planner { container-type: inline-size; outline: none; }
+.hp-route { font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
+.modal:has(.halt-planner) { --dialog-max-width: 430px; }
+.halt-planner-toggle:hover, .hp-another:hover { background: var(--teal-soft); }
 
 /* ---------- Flight card (flight-mode trips only) ---------- */
 .flight-card {
@@ -761,8 +726,9 @@
 .tl-ribbon-warn .warn-item { padding: 8px 10px; }
 .tl-ribbon-days {
   flex: 1; min-width: 0; position: relative;
-  display: flex; align-items: center; gap: 22px;
-  overflow-x: auto; scrollbar-width: thin;
+  display: flex; align-items: stretch; gap: 22px;
+  overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: thin;
+  padding: 3px;
   scroll-snap-type: x proximity; scroll-padding-inline: 2px;
 }
 .tl-ribbon-days[data-overflow='true'] { gap: 12px; padding: 2px 2px 6px; }
@@ -827,11 +793,12 @@
   max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .tl-ribbon-card-meta {
+  max-width: 100%;
   font-size: 12px; color: var(--text-2);
   max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .tl-ribbon-card-bar {
-  display: block; width: 100%; height: 4px; margin-top: 4px;
+  display: block; width: 100%; height: 4px; margin-top: auto;
   background: var(--pw-sunken); border-radius: var(--radius-pill);
   overflow: hidden;
   transition: background-color var(--motion-med) var(--ease-paper);
@@ -868,36 +835,28 @@
     scroll-snap-type: x proximity;
     scroll-padding-inline: 2px;
   }
-  /* Four days must all fit without scrolling, so the cards SHARE the row
-     instead of each reserving 150px. The 70px floor is what keeps a longer
-     trip scrollable: five cards cannot shrink below it. */
-  .tl-ribbon-card {
-    flex: 1 1 0; min-width: 70px; max-width: none; scroll-snap-align: start;
-    padding: 8px 10px; gap: 2px;
+  /* The day header owns the route and the numbers on small screens.
+     Never truncate the day number, even with enlarged browser text. */
+  .tl-ribbon .tl-ribbon-days { gap: 6px; scrollbar-width: none; }
+  .tl-ribbon-days::-webkit-scrollbar { display: none; }
+  .tl-ribbon-days .tl-ribbon-card {
+    flex: 1 0 0; min-width: max-content; min-height: 44px; scroll-snap-align: start;
+    padding: 8px; gap: 6px; justify-content: center;
   }
   .tl-ribbon-card:last-of-type { margin-inline-end: 0; }
-}
-/* A phone card carries what the mockup's chip carries — the day, the place and
-   the state dot — plus our progress bar. The stop count line is what it drops:
-   at four cards across a 390px screen it was the first line to truncate
-   ("3 st…"), and the count is on the day card a tap away.
-
-   The totals lose their eyebrow for the same reason: "Trip total" plus figure
-   plus sub is 388px of text in 332px, so the label forced the sub onto a third
-   line. Without it the three numbers share one row, which is what the mockup
-   draws. The word is a label, not a datum — the section is already named. */
-@media (max-width: 430px) {
-  .tl-ribbon-card-meta { display: none; }
+  .tl-ribbon-card-top { gap: 6px; }
+  .tl-ribbon-card-day { font-size: 13px; }
+  .tl-ribbon-card-bar { margin-top: 0; height: 3px; }
+  .tl-ribbon-card-date, .tl-ribbon-card-meta, .tl-ribbon-card-place { display: none; }
   .tl-ribbon-total > .tl-ribbon-eyebrow { display: none; }
-  /* The eyebrow reads "Day 1 · Mon 2" in a 37px box, so the card showed
-     "Day …" and dropped the number — the one digit the chip exists to say.
-     Four cards across a 390px screen cannot carry the date too, and the
-     mockup's chip carries the day alone. The date is not lost: the day card's
-     own date tile carries it in full. */
-  .tl-ribbon-card-date { display: none; }
 }
-@media (pointer: coarse), (max-width: 720px) {
-  .tl-ribbon-card { min-height: 40px; }
+@media (max-width: 360px) {
+  .tl-ribbon-days .tl-ribbon-card { padding-inline: 4px; }
+  .tl-ribbon-card-top { gap: 4px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tl-ribbon-card { transition-property: border-color, background-color, box-shadow, transform; }
+  .tl-ribbon-card:active { transform: scale(.96); }
 }
 @media (prefers-reduced-motion: reduce) {
   .tl-ribbon, .tl-ribbon-total, .tl-ribbon-card, .tl-ribbon-card-day, .tl-ribbon-card-bar { transition: none; }
@@ -3269,18 +3228,34 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
 @media (pointer: coarse) {
   .brief-tool { min-height: 44px; }
 }
-/* The brief narrows the rail, so the six inline stop actions move into a
-   compact two-column cluster on a fine pointer. Touch keeps the 44px row. */
-@media (min-width: 1100px) and (pointer: fine) {
-  .day-layout .stop-actions {
-    display: grid;
-    grid-template-columns: repeat(2, 28px);
-    gap: 2px;
-    align-content: start;
-    justify-items: center;
+/* Keep the compact sizing on the arrows. The menu needs its full row width. */
+@media (min-width: 721px) {
+  .tl-day-section .stop-actions { flex-direction: column; gap: var(--space-2); }
+  .tl-day-section .move-btns { gap: 2px; }
+  .tl-day-section .move-btns > .move-btn {
+    display: grid; place-items: center; width: 32px; height: 32px;
+    color: var(--pw-ink-2); background: var(--pw-soft); border-radius: var(--radius-sm);
   }
-  .day-layout .stop-actions .move-btns { display: contents; }
-  .day-layout .stop-actions button { width: 28px; height: 28px; }
+  .tl-day-section .move-btns > .move-btn:is(:hover, :focus-visible):enabled,
+  .tl-day-section .stop-more[open] > summary {
+    color: var(--ink-teal); background: var(--teal-soft);
+  }
+  .tl-day-section .stop-card:has(.stop-actions) .stop-tile { cursor: grab; }
+  .tl-day-section .stop-card:focus-within { border-color: var(--ink-teal); }
+  .stop-more[data-above] > .stop-more-menu { top: auto; bottom: calc(100% + var(--space-2)); }
+  .stop-more-menu > button:focus-visible { outline-offset: -3px; background: var(--pw-soft); }
+  .stop-more-menu > button:not(.danger) > svg { color: var(--ink-teal); }
+}
+@media (min-width: 721px) and (pointer: coarse) {
+  .tl-day-section .move-btns > .move-btn, .stop-more-menu > button { min-height: 44px; min-width: 44px; }
+}
+@media (min-width: 721px) and (prefers-reduced-motion: no-preference) {
+  .stop-more[open] > .stop-more-menu {
+    transform-origin: top right;
+    animation: popIn var(--motion-fast) var(--ease-paper);
+  }
+  .stop-more[open][data-above] > .stop-more-menu { transform-origin: bottom right; }
+  .stop-more-menu > button { transition: background-color var(--motion-fast) var(--ease-paper); }
 }
 
 /* The stop number moves onto the rail: a ringed dot that covers the line. */
@@ -3450,7 +3425,7 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
 @media (max-width: 720px) {
   .tl-toolbar {
     overflow-x: visible;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: var(--space-2);
     padding: 0;
     background: none;
@@ -3458,8 +3433,9 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
     border-radius: 0;
   }
   .tl-toolbar-sep { display: none; }
-  .tl-toolbar .view-pillbar { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; }
-  .tl-toolbar .view-pillbar .tab-btn { flex: none; justify-content: center; padding: 0 10px; }
+  /* Move the edit switch down before it can cover either view choice. */
+  .tl-toolbar .view-pillbar { flex: 1 1 max-content; min-width: 0; flex-wrap: nowrap; }
+  .tl-toolbar .view-pillbar .tab-btn { flex: 1 0 auto; justify-content: center; padding: 0 10px; }
   .tl-edit-switch { height: 44px; padding: 0 12px 0 8px; gap: 8px; background: var(--pw-soft); }
   .tl-edit-hint { display: none; }
   .tl-edit-label { font-size: 13px; }

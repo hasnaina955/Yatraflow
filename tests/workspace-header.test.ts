@@ -6,6 +6,7 @@ import {
   WORKSPACE_TABS,
   foldWorkspaceHeader,
   resolveMapFocus,
+  resolveMapReturn,
   resolveTimelineFocus,
   workspacePanelId,
   workspaceTabId,
@@ -135,6 +136,20 @@ describe('workspace focus targets', () => {
       .toEqual({ dayIndex: 1, stopId: 'stop-b', block: null })
   })
 
+  it('returns to the current stop after a move, even without a map pin', () => {
+    const source = { tripId: trip.id, dayId: 'day-0', stopId: 'stop-without-place' }
+    expect(resolveMapReturn(trip, source)).toEqual({ dayIndex: 2, stop: trip.days[2].stops[0] })
+    expect(resolveMapReturn(trip, { ...source, tripId: 'other' })).toBeNull()
+  })
+
+  it('uses the original day ID after deletion and never substitutes an unrelated day', () => {
+    const source = { tripId: trip.id, dayId: 'day-1', stopId: 'gone' }
+    const changed = { ...trip, days: [{ ...trip.days[1], index: 0, stops: [] }] }
+    expect(resolveMapReturn(changed, source)).toEqual({ dayIndex: 0, stop: null })
+    expect(resolveMapReturn({ ...trip, days: [] }, source)).toBeNull()
+    expect(resolveMapReturn(trip, null)).toBeNull()
+  })
+
   it('maps the trip-wide target without inventing a day', () => {
     expect(resolveTimelineFocus(trip, { block: 'trip-wide' }))
       .toEqual({ dayIndex: null, stopId: null, block: 'trip-wide' })
@@ -169,8 +184,21 @@ describe('the workspace markup consumes the rules', () => {
   })
 
   it('shows one invite action behind the editable gate', () => {
-    const invites = ws.match(/\{editable && \(\s*<button[\s\S]{0,180}>Invite & share<\/button>/g) ?? []
+    const invites = ws.match(/\{editable && \(\s*<button[\s\S]{0,180}aria-label="Invite & share"/g) ?? []
     expect(invites).toHaveLength(1)
+  })
+
+  it('keeps one phone rail through Board and passes the stop to Timeline', () => {
+    expect(ws).toContain("foldWorkspaceHeader(tab) && (!phoneWidth || tab === 'map')")
+    expect(ws).toContain('setBoardReturn({ tripId, stopId })')
+    const board = codeOf('../src/components/BoardView.tsx')
+    expect(board).toContain('onClick={() => onOpenTimeline(s.id)}')
+    const trip = tripFixture()
+    const timeline = resolveTimelineFocus(trip, { stopId: 'stop-b' })
+    const map = resolveMapFocus(trip, { kind: 'stop', stopId: timeline.stopId! })
+    expect(timeline.dayIndex).toBe(1)
+    expect(map).toEqual({ dayIndex: 1, target: { kind: 'stop', stopId: 'stop-b' } })
+    expect(resolveTimelineFocus(trip, { stopId: 'removed' }).dayIndex).toBeNull()
   })
 
   it('gives every tab its stable controls id', () => {
@@ -187,7 +215,7 @@ describe('the workspace markup consumes the rules', () => {
   })
 
   it('makes folded content inert after focus moves to the active tab', () => {
-    expect(ws).toContain('<div className="yf-extra" ref={headerExtraRef}>')
+    expect(ws).toContain('<div className="yf-extra" ref={headerExtraRef} id="yf-trip-details" data-open={detailsOpen}>')
     expect(ws).toMatch(/const \[headerExtraInert, setHeaderExtraInert\] = useState\(false\)/)
     expect(ws).toMatch(/extra\.contains\(active\)[\s\S]{0,220}workspaceTabId\(tab\)\)\?\.focus\(\)[\s\S]{0,100}setHeaderExtraInert\(true\)/)
     expect(ws).toMatch(/if \(headerExtraRef\.current\) headerExtraRef\.current\.inert = headerExtraInert/)

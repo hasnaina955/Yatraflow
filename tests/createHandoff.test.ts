@@ -61,6 +61,15 @@ describe('create handoff - the one hop to the moment-after screen', () => {
     expect(readHandoff('t1', { store: null })).toBeNull()
   })
 
+  it('preserves the group total when the four rounded shares differ by a rupee', () => {
+    const store = fakeStore()
+    const bill = { ...h.bill!, transportCost: 33, stayCost: 12800, mealCost: 7200, total: 20033, perHead: 5008 }
+    expect(stashHandoff({ ...h, bill }, { store })).toBe(true)
+    const got = readHandoff(h.tripId, { store })!
+    expect(billTotal(got.bill, got.travellers)).toBe(20033)
+    expect(got.bill?.perHead).toBe(5008)
+  })
+
   it('a missing bill is null, and billTotal refuses to invent a number', () => {
     expect(billTotal(null, 4)).toBeNull()
     expect(billTotal({ days: 1, nights: 0, roadKm: null, transportCost: null, transportFormula: '', stayCost: 0, stayFormula: '', mealCost: 0, mealFormula: '', perHead: null, rangeKm: null }, 4)).toBeNull()

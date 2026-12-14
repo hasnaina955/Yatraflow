@@ -93,7 +93,7 @@ describe('Share tab: danger zone, record and marigold', () => {
 
   it('marigold is on Publish only: one saffron button in the whole tab', () => {
     expect(tab.match(/btn-saffron/g)).toHaveLength(1)
-    expect(tab).toMatch(/btn btn-saffron" disabled=\{!isOwner \|\| busy\}/)
+    expect(tab).toMatch(/btn btn-saffron" disabled=\{!isOwner \|\| busy \|\| unpublishing\}/)
   })
 
   it('the snapshot link is one of the four equal take-it rows', () => {

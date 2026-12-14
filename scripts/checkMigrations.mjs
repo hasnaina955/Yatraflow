@@ -148,6 +148,9 @@ export function deriveProbes(sql) {
  *  errors at call time) or covered by another live suite. A silent failure to
  *  apply is the one thing this check refuses to wave through. */
 export const NO_PROBE_SURFACE = {
+  '20261214_google_maps_atomic_quota.sql': {
+    reason: 'Adds `reserve_google_maps_quota` and `release_google_maps_quota` RPCs for atomic daily and shared quota checks. Both tables are already probed by earlier migrations and withheld via RLS, and the proxy falls back on 404 PGRST202 until applied. Covered by tests/google-maps-quota-db.test.ts on PGlite.',
+  },
   '20261213_reset_maps_daily_quota.sql': {
     reason: 'One-time row cleanup on `public.google_maps_user_daily_usage` for 2026-12-13 UTC (#1238). The table is already probed by 20261207_google_maps_free_tier.sql and withholds rows from anon callers via RLS, so a GET-only probe cannot read row counts. Covered by tests/google-maps-budget-migration.test.ts on PGlite.',
   },

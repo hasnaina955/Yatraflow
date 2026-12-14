@@ -8,7 +8,8 @@
 // down in the file a deployer actually reads — because the failure mode is
 // silent in both directions: an unset variable darkens everything, and a single
 // typo darkens one phase while the other six light up.
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { warnDeployFlags } from '../vite.config'
 import { readFileSync, readdirSync } from 'node:fs'
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
@@ -116,12 +117,36 @@ describe('#427 — the switch lives where a deployer looks', () => {
     const at = config.indexOf('function warnDeployFlags')
     expect(at, 'warnDeployFlags is gone — the silent half of #427 is back').toBeGreaterThan(-1)
     const fn = config.slice(at, config.indexOf('\nexport default', at))
-    // Only production is worth shouting about: a preview branch dark-running a
-    // phase is what the flag is FOR, and CI builds without VERCEL_ENV at all.
     expect(fn).toMatch(/process\.env\.VERCEL_ENV !== 'production'/)
     expect(fn).toMatch(/console\.warn/)
     expect(fn, 'a build must never fail for a flag a preview may legitimately leave off').not.toMatch(/throw/)
     // …and it is actually wired to the build.
     expect(config).toMatch(/warnDeployFlags\(env\)/)
+  })
+})
+
+describe('Six-step planner deployment', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.restoreAllMocks()
+  })
+
+  it.each([
+    ['preview', 'test', 'templates,budget,readiness,drafts,crew,moment,iq', true],
+    ['preview', 'test', '', true],
+    ['preview', 'test', 'templates, guided ', false],
+    ['preview', 'feature', 'templates', false],
+    ['production', 'main', 'templates', true],
+    ['production', 'main', 'templates,guided', false],
+    ['', 'test', '', false],
+  ] as const)('checks %s %s with phases "%s"', (environment, branch, phases, warn) => {
+    vi.stubEnv('VERCEL_ENV', environment)
+    vi.stubEnv('VERCEL_GIT_COMMIT_REF', branch)
+    const log = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const env = { VITE_CREATE_FUNNEL: phases }
+    warnDeployFlags(env)
+    if (warn) expect(log).toHaveBeenCalledWith(expect.stringContaining('six-step planner'))
+    else expect(log).not.toHaveBeenCalled()
+    expect(env.VITE_CREATE_FUNNEL).toBe(phases)
   })
 })

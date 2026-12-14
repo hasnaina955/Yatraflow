@@ -2,14 +2,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-// Source-reading gate for the day card's open/close gesture: the body, the
-// cover strip, the header's hairline and the chevron are ONE motion on one
-// clock (--motion-slower, --ease-resize), a day that mounts open never
-// animates, and a reopen during a close reverses instead of snapping.
-//
-// Measured before the fix (first day, 1440px): expand jumped 195px to 1090px
-// inside 130ms with no height animation while the chevron took 600ms;
-// collapse unmounted the cover strip on the first frame (height -1 at 69ms).
+// Short disclosures animate on the shared fold clock. Timeline applies a
+// scoped override so a full itinerary settles in one commit.
 
 const read = (rel: string) => readFileSync(join(process.cwd(), rel), 'utf8').replace(/\r\n/g, '\n')
 const TSX = read('src/pages/trip/timeline/DaySection.tsx')
@@ -77,13 +71,16 @@ describe('day card fold: one hook, one clock', () => {
     expect(hook).toMatch(/if \(!open \|\| !mounted \|\| expanded\) return/)
   })
 
-  it('shares ONE fold between the cover strip and the body', () => {
-    expect(TSX.match(/useFold\(open\)/g)?.length, 'the section and the idle own-fold wrapper').toBe(2)
-    expect(TSX).toContain('const fold = useFold(open)')
+  it('settles the day and cover together without a measured fold or height animation', () => {
+    const scoped = read('src/styles/pages/workspace-timeline.css')
+    expect(TSX.match(/useFold\(open\)/g)?.length, 'only the shared disclosure').toBe(1)
+    expect(TSX).toContain('const fold = { mounted: open, expanded: open }')
+    expect(TSX).toContain('!node && clipRef.current?.contains(document.activeElement)')
+    expect(scoped).toMatch(/\.tl-day-section > \.day-body-clip,[^{}]+\.tl-day-section > \.day-cover \+ \.day-header,[^{}]+\{ transition: none; \}/)
     expect(TSX).toContain('fold={fold}')
     expect(TSX).toContain('{fold.mounted && (')
     expect(TSX).toContain('folded={!fold.expanded}')
-    // The cover is no longer unmounted by the click itself.
+    // Both siblings use the same source of truth.
     expect(TSX).not.toMatch(/\{!collapsed && <DayCover/)
   })
 })

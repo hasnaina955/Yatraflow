@@ -96,6 +96,7 @@
 }
 .stop-sheet-titles { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .stop-sheet-titles h2 {
+  overflow-wrap: anywhere;
   margin: 0;
   font-family: var(--font-body);
   font-size: 18px;
@@ -136,16 +137,17 @@
   border-radius: var(--radius-pill);
 }
 .stop-sheet-segment button {
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  padding: 4px;
   flex: 1;
   min-height: 44px;
   border: 0;
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--pw-ink-2);
-  font: 600 13px/1 var(--font-body);
+  font: 600 13px/1.2 var(--font-body);
   transition: background var(--motion-fast) var(--ease-paper), color var(--motion-fast) var(--ease-paper);
 }
-.stop-sheet-segment button.is-selected { background: var(--pw-ok-100); color: var(--pw-ok); }
 
 .stop-sheet-actions {
   display: flex;
@@ -171,7 +173,7 @@
 }
 .stop-sheet-action:last-child { border-bottom: 0; }
 .stop-sheet-action:hover:not(:disabled) { background: var(--pw-soft); }
-.stop-sheet-action > svg { flex: none; color: var(--pw-ink-2); }
+.stop-sheet-action > svg { flex: none; color: var(--ink-teal); }
 .stop-sheet-action-text { flex: 1; min-width: 0; }
 .stop-sheet-hint {
   font-size: 13px;
@@ -232,4 +234,21 @@
     animation: none;
     transition: none;
   }
+}
+
+/* Let the sheet scroll as a whole. The group needs space for its last row. */
+.stop-sheet > * { flex-shrink: 0; }
+.stop-sheet-segment svg { flex: none; }
+.stop-sheet-segment button.is-selected { background: var(--color-primary); color: var(--color-primary-foreground); }
+.stop-sheet-step:not(:disabled) { color: var(--ink-teal); background: var(--teal-soft); border-color: transparent; }
+@media (max-width: 360px), (max-height: 620px) {
+  .stop-sheet { gap: 10px; padding: 4px 14px calc(12px + var(--safe-bottom)); }
+  .stop-sheet-action { gap: 8px; padding: 0 10px; min-height: 48px; font-size: 14px; }
+  .stop-sheet-segment button { font-size: 12px; }
+  .stop-sheet-hint { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stop-sheet button:active:not(:disabled) { transform: scale(.98); }
+  .stop-sheet-step:active:not(:disabled) svg { transform: translateY(-3px); }
+  .stop-sheet-step:last-child:active:not(:disabled) svg { transform: translateY(3px); }
 }

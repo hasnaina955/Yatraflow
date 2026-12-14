@@ -6,7 +6,7 @@ import { searchPlaces } from '../lib/geocode'
 import type { PlaceHit } from '../lib/geocode'
 import { createLatestRequest } from '../lib/latestRequest'
 import type { LatestRequest } from '../lib/latestRequest'
-import { hasCoords } from '../lib/providers/hits'
+import { hasCoords, placeDisplayKind, placeTypeLabel } from '../lib/providers/hits'
 import { useResolvePick } from './ResolvePickDialog'
 
 export type { PlaceHit } from '../lib/geocode'
@@ -40,6 +40,7 @@ interface Props {
  *  WHICH label a pin belongs to (Settings' start pin, #410) speaks the same
  *  formula this component types — a private copy would drift from the box. */
 export function pickLabel(hit: PlaceHit): string {
+  if (hit.placeType === 'state' && hit.name === hit.admin1) return hit.name
   return hit.name + (hit.kind === 'place' && hit.admin1 ? `, ${hit.admin1}` : '')
 }
 
@@ -83,6 +84,8 @@ export function LocationInput({ value, onChange, onPick, placeholder, error, err
     // A query under 2 characters cancels too. A late answer then cannot refill the list.
     latest.cancel()
     if (q.trim().length < 2) { setHits([]); setLoading(false); setSearched(false); return }
+    setHits([])
+    setSearched(false)
     setLoading(true)
     debounceRef.current = setTimeout(async () => {
       // Take the id when the search fires. Only the newest id may apply its answer.
@@ -194,13 +197,15 @@ export function LocationInput({ value, onChange, onPick, placeholder, error, err
                 <span className="loc-ico" aria-hidden="true">
                   {hit.thumb
                     ? <img className="loc-thumb" src={hit.thumb} alt="" loading="lazy" />
-                    : <span className="loc-pin">{hit.kind === 'poi' ? '🏞️' : '📍'}</span>}
+                    : <span className="loc-pin">{placeDisplayKind(hit) === 'poi' ? '🏞️' : '📍'}</span>}
                 </span>
                 <span className="loc-texts">
                   <span className="loc-name">{hit.name}</span>
                   <span className="loc-region">{labelFor(hit)}</span>
                 </span>
-                <span className={`loc-kind ${hit.kind}`}>{hit.kind === 'poi' ? 'POI' : 'City'}</span>
+                {/* #1234 — the badge names the type the provider gave. A place
+                    with no known type reads "Place". */}
+                <span className={`loc-kind ${placeDisplayKind(hit)}`}>{placeTypeLabel(hit)}</span>
               </button>
             </li>
           ))}

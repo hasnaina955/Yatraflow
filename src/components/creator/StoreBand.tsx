@@ -10,9 +10,9 @@ export function StoreBand() {
         <div>
           <p className="cr-store-band-kicker">For creators</p>
           <h2 className="cr-band__title">Plan trips like this?</h2>
-          <p className="cr-store-band-body">Publish your routes. Keep them free, or set a price.</p>
+          <p className="cr-store-band-body">Share a free route on Explore from the Share tab of any trip.</p>
         </div>
-        <a className="btn btn-lg cr-store-band-btn" {...appLink('/creator-hub')}>Become a creator</a>
+        <a className="btn btn-lg cr-store-band-btn" {...appLink('/for-creators')}>How publishing works</a>
       </div>
     </section>
   )

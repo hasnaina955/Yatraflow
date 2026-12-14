@@ -32,7 +32,7 @@ export function CreateFlowTicket(p: CreateFlowTicketProps) {
     { step: 'where', icon: <Route size={16} />, label: 'Route', value: p.route },
     { step: 'when', icon: <Calendar size={16} />, label: 'Dates', value: p.dates },
     { step: 'when', icon: <Clock size={16} />, label: 'Departure time', value: p.departure || '08:30 by default' },
-    { step: 'how', icon: modeIcon(p.mode, 16), label: p.travel, value: p.fuel || p.travel },
+    { step: 'how', icon: modeIcon(p.mode, 16), label: p.fuel ? p.travel : 'Transport', value: p.fuel || p.travel },
     { step: 'who', icon: <Users size={16} />, label: 'Party', value: p.party },
     { step: 'budget', icon: <Wallet size={16} />, label: 'Budget', value: p.budget },
   ]

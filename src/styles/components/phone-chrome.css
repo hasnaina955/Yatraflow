@@ -36,10 +36,15 @@
     backdrop-filter: blur(var(--yf-blur-nav)) saturate(1.5);
   }
 
-  /* Profile puts both navigation rows in the page flow. Its section links
-     do not need to clear a pinned header after a jump. */
-  html:has(.topnav[data-phone-chrome='true']):has(.prof-page) {
-    scroll-padding-top: calc(var(--nav-top) + var(--space-6));
+  /* Only the sections picker stays pinned on Profile. Anchor jumps, keyboard
+     focus and the active section all use this same clearance. */
+  html:has(.prof-page) {
+    --prof-picker-top: calc(var(--nav-top) + var(--nav-h) + 6px);
+    scroll-padding-top: calc(var(--prof-picker-top) + 72px);
+  }
+  html:has(.topnav[data-phone-chrome='true']):has(.prof-page),
+  html:has(.prof-page):not(:has(.topnav)) {
+    --prof-picker-top: calc(var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) + 6px);
   }
 
   .app-shell:has(.prof-page) > .topnav[data-phone-chrome='true'] {

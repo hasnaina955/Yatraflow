@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs'
 const types = readFileSync(new URL('../src/data/types.ts', import.meta.url), 'utf8')
 const store = readFileSync(new URL('../src/store/store.ts', import.meta.url), 'utf8')
 const day = readFileSync(new URL('../src/pages/trip/timeline/DaySection.tsx', import.meta.url), 'utf8')
+const plan = readFileSync(new URL('../src/hooks/useDayCover.ts', import.meta.url), 'utf8')
 const tab = readFileSync(new URL('../src/pages/trip/TimelineTab.tsx', import.meta.url), 'utf8')
 
 describe('a day carries its own cover photo', () => {
@@ -27,14 +28,14 @@ describe('a day carries its own cover photo', () => {
     // artboard gives every day one. The cover now falls back to the shared
     // regionArt scene, so the only empty state is "every image failed".
     expect(day).toMatch(/if \(!coverAttemptsFor\(plan\)\.length\) return null/)
-    expect(day).toMatch(/coverPlanFor\(\{/)
+    expect(plan).toMatch(/coverPlanFor\(\{/)
     expect(day).toMatch(/<CoverMedia/)
   })
 
   it('lets the day index pick the scene so consecutive days differ', () => {
     // A hash of the day's text collided: "Panaji market" and "Colva beach"
     // hashed to the same Goa scene, drawing one picture on two days.
-    expect(day).toMatch(/sceneIndex: day\.index/)
+    expect(plan).toMatch(/sceneIndex: day\.index/)
   })
 
   it('gives the open day the 132px band and the folded day only a thumbnail', () => {

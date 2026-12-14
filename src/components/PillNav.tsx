@@ -70,6 +70,7 @@ export function PillNav({ activeKey, className, role = 'presentation', 'aria-lab
      */
     const inkOrigin = { x: 0, y: 0 }
     const syncInkOrigin = () => {
+      if (!inkRow) return
       const first = wrap.querySelector<HTMLElement>('[data-pill-key]')
       if (!first) return
       const box = wrap.getBoundingClientRect()
@@ -80,6 +81,7 @@ export function PillNav({ activeKey, className, role = 'presentation', 'aria-lab
 
     const active = wrap.querySelector<HTMLElement>(`[data-pill-key="${CSS.escape(activeKey)}"]`)
     const reveal = (el: HTMLElement, animate: boolean) => {
+      if (wrap.scrollWidth <= wrap.clientWidth) return
       const box = wrap.getBoundingClientRect()
       const item = el.getBoundingClientRect()
       const itemLeft = item.left - box.left + wrap.scrollLeft - wrap.clientLeft
@@ -100,7 +102,6 @@ export function PillNav({ activeKey, className, role = 'presentation', 'aria-lab
     const place = (animate: boolean) => {
       const el = wrap.querySelector<HTMLElement>(`[data-pill-key="${CSS.escape(activeKey)}"]`)
       if (!el) { glider.style.opacity = '0'; return }
-      glider.style.opacity = '1'
       // getBoundingClientRect rather than offsetLeft/offsetWidth: those round to
       // whole pixels while flex and text layout are fractional, which leaves a
       // sub-pixel sliver at the pill's edge on fractional-DPR and zoomed
@@ -130,6 +131,7 @@ export function PillNav({ activeKey, className, role = 'presentation', 'aria-lab
       })
 
       const prev = prevRef.current
+      glider.style.opacity = '1'
       // A re-measure that found the same box has nothing to correct, and acting
       // on it would be worse than ignoring it: ResizeObserver fires once on
       // observe(), so an unguarded re-place here would animate a correction that
@@ -152,10 +154,6 @@ export function PillNav({ activeKey, className, role = 'presentation', 'aria-lab
       glider.style.top = `${y}px`
       glider.style.width = `${w}px`
       glider.style.height = `${h}px`
-      if (!canAnimate) {
-        void glider.offsetWidth       // commit the placement before handing the curve back
-        glider.style.transition = ''
-      }
 
       // The ink WINDOW is the fill's box — the same four numbers, written in the
       // same pass — and the copy row inside it is offset by `origin - fill`, so
@@ -172,8 +170,12 @@ export function PillNav({ activeKey, className, role = 'presentation', 'aria-lab
         inkWin.style.height = `${h}px`
         inkRow.style.left = `${inkOrigin.x - x}px`
         inkRow.style.top = `${inkOrigin.y - y}px`
-        if (!canAnimate) {
-          void inkWin.offsetWidth
+      }
+      if (!canAnimate) {
+        // Commit the fill and its ink in one layout before restoring motion.
+        void glider.offsetWidth
+        glider.style.transition = ''
+        if (inkWin && inkRow) {
           inkWin.style.transition = ''
           inkRow.style.transition = ''
         }
@@ -185,18 +187,25 @@ export function PillNav({ activeKey, className, role = 'presentation', 'aria-lab
     // The rail can overflow at phone width, and it hides its scrollbar. So the
     // rail's own scroll position is published for CSS to paint the edge fade on
     // a side that still holds hidden tabs.
-    const syncOverflow = () => {
-      const state = railOverflow(wrap.scrollLeft, wrap.scrollWidth, wrap.clientWidth)
+    const readOverflow = () => railOverflow(wrap.scrollLeft, wrap.scrollWidth, wrap.clientWidth)
+    const paintOverflow = (state: ReturnType<typeof railOverflow>) => {
       if (wrap.dataset.overflow !== state) wrap.dataset.overflow = state
+    }
+    const syncOverflow = () => { paintOverflow(readOverflow()) }
+    const measureWidth = () => `${wrap.clientWidth}:${wrap.scrollWidth}:${active?.offsetLeft}:${active?.offsetWidth}`
+    const layout = (animate: boolean) => {
+      const overflow = readOverflow()
+      syncInkOrigin()
+      place(animate)
+      paintOverflow(overflow)
     }
 
     // Only a change of activeKey glides; the first paint and every later
     // re-measure snap.
     const keyChanged = lastKeyRef.current !== activeKey
     if (active && (firstRunRef.current || keyChanged)) reveal(active, !firstRunRef.current)
-    syncInkOrigin()
-    place(!firstRunRef.current && keyChanged)
-    syncOverflow()
+    let width = measureWidth()
+    layout(!firstRunRef.current && keyChanged)
     firstRunRef.current = false
     lastKeyRef.current = activeKey
 
@@ -211,20 +220,21 @@ export function PillNav({ activeKey, className, role = 'presentation', 'aria-lab
     // wherever the row happened to be would read as a second, unasked-for
     // movement.
     let live = true
-    const remeasure = () => { syncInkOrigin(); place(false); syncOverflow() }
+    const remeasure = () => { layout(false) }
     const revealAfterResize = () => {
       if (active) reveal(active, false)
       remeasure()
     }
     const revealFocused = (event: FocusEvent) => {
       const el = event.target
-      if (el instanceof HTMLElement && el.parentElement === wrap && el.hasAttribute('data-pill-key')) reveal(el, true)
+      // A pointer can land on a partially visible button. Moving it between
+      // pointerdown and click loses the click when reduced motion is on.
+      // Keyboard focus needs the reveal. Pointer selection reveals on change.
+      if (el instanceof HTMLElement && el.parentElement === wrap && el.hasAttribute('data-pill-key') && el.matches(':focus-visible')) reveal(el, true)
     }
     let settleFrame = requestAnimationFrame(() => {
       settleFrame = requestAnimationFrame(() => { if (live) remeasure() })
     })
-    const measureWidth = () => `${wrap.clientWidth}:${wrap.scrollWidth}:${active?.offsetLeft}:${active?.offsetWidth}`
-    let width = measureWidth()
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
       const nextWidth = measureWidth()
       if (width !== nextWidth) {

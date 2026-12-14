@@ -1,3 +1,5 @@
+import { Download } from 'lucide-react'
+import { useInstallAction } from '../components/useInstallAction'
 import { appLink } from '../lib/appLink'
 function Speaker({ muted }: { muted: boolean }) {
   return (
@@ -50,9 +52,11 @@ interface HeroProps {
   support: string
 }
 export function Hero({ signedIn, startPath, sound, toggleSound, headline, support }: HeroProps) {
+  const { mode, install, guide } = useInstallAction()
   const parts = headline.match(/^(.+?) (together) (.+?) (chaotic group chat\.)$/)
   return (
     <>
+      {guide}
       <svg
         xmlns="http://www.w3.org/2000/svg"
         width="0"
@@ -135,6 +139,11 @@ export function Hero({ signedIn, startPath, sound, toggleSound, headline, suppor
                     Try a sample trip
                   </a>
                 </div>
+                {mode && (
+                  <button type="button" className="install-link" onClick={install} aria-haspopup={mode === 'ios' ? 'dialog' : undefined}>
+                    <Download size={16} aria-hidden /> Install YatraFlow
+                  </button>
+                )}
               </div>
               <div className="detail" id="details" inert={true}>
                 <div>

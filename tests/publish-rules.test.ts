@@ -160,7 +160,9 @@ describe('#354 — a rejected visibility flip cannot leave a live card over a de
     // The split state this fixes: the CACHE said public while `get_public_trip`
     // (which requires `visibility = 'public'`) served nothing — an Explore card
     // pointing at a page that does not exist, with nothing said.
-    expect(fn).toContain("await persistTripMetadata(p.tripId, { visibility: 'public' }")
+    // QA F4: awaited through `settledWrite`, so a thrown transport error is a
+    // refused flip rather than an unhandled rejection.
+    expect(fn).toContain("await settledWrite(() => persistTripMetadata(p.tripId, { visibility: 'public' }")
     // The old shape must be gone from this function.
     expect(fn).not.toMatch(/fire\('trips', supabase\.from\('trips'\)\.update\(\{ visibility/)
   })
@@ -180,7 +182,8 @@ describe('#354 — a rejected visibility flip cannot leave a live card over a de
     // The message now travels in the returned outcome, which the form shows
     // inline. The function no longer toasts, so a refused flip cannot be silent
     // and cannot also toast (#704).
-    expect(fn).toMatch(/return \{ ok: false, error: 'The publication saved, but its public page could not be opened/)
+    expect(fn).toMatch(/return \{ ok: false, error: PUBLISH_PAGE_NOT_OPENED \}/)
+    expect(STORE).toContain("export const PUBLISH_PAGE_NOT_OPENED = 'The plan saved, but its public page could not open.")
   })
 })
 
@@ -393,24 +396,14 @@ describe('#389 — the publish form reports a rule against its own field', () =>
   })
 
   it('keeps field messages POLITE, and the write banner the only assertive beat in the form', () => {
-    // The split that makes a multi-field failure interrupt ONCE: every field
-    // message is `role="status"`, and the single `role="alert"` is the
-    // write-failure banner, which is genuinely whole-form — a dropped connection
-    // is not a field's fault and must not point at the price box.
-    //
-    // The count is 2 here and 1 in the picker, because the price and CTA inherit
-    // their politeness from `Field` (ui.tsx renders `error` as a `role="status"`
-    // sibling) while the cover and the day group carry it by hand. Asserting
-    // "three" in this file would be counting a message that is not here.
-    //
-    // The three publish-status notes (#704) no longer write a role: they are the
-    // shared compact block (R22), and the block announces a failed read as an
-    // alert and a pending or kept one as a status. `state-block.test.ts` pins
-    // that table, so the two counts here are the form's own messages only: the
-    // write-failure banner is the single assertive beat the form still has.
-    expect(SHARE.match(/role="status"/g) ?? []).toHaveLength(4)
-    expect(SHARE.match(/role="alert"/g) ?? []).toHaveLength(1)
-    expect(SHARE).toContain('role="alert">{saveErr}</p>')
+    // Link sharing and member access have separate announcements.
+    // Only the cover, seller availability and free days belong to this form.
+    const form = SHARE.slice(SHARE.indexOf('function PublicationForm('), SHARE.indexOf('const SHARE_TABS ='))
+    expect(form.match(/role="status"/g) ?? []).toHaveLength(3)
+    expect(form.match(/role="status" aria-live="polite"/g) ?? []).toHaveLength(3)
+    expect(form.match(/role="alert"/g) ?? []).toHaveLength(1)
+    expect(form).toContain('role="alert">{saveErr}</p>')
+    expect(form).not.toContain('aria-live="assertive"')
     expect(SHARE).toContain('kind="failed" size="compact" title="Couldn’t check if this trip is on Explore."')
     // The picker's own message is polite too — it is a field message, and it
     // shares one node with the form's cover message.
@@ -432,7 +425,8 @@ describe('#389 — the publish form reports a rule against its own field', () =>
     // #388's work, which #389 must not undo: a publish is a network write, and
     // a double-click must not become two upserts.
     expect(SHARE).toContain('await publishItinerary(')
-    expect(SHARE).toContain('disabled={!isOwner || busy}')
+    expect(SHARE).toContain('disabled={!isOwner || busy || unpublishing}')
+    expect(SHARE).toContain('disabled={unpublishing || frozenKey !== null}')
   })
 })
 

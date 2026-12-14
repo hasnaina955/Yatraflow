@@ -27,10 +27,21 @@ try {
     if (!await clear.isVisible()) throw new Error('Clear control missing')
     await clear.click()
     if (await search.inputValue() !== '') throw new Error('Clear failed')
+    // Explore puts the focus ring on the whole search pill.
+    const frame = pageName === 'explore' ? page.locator('.ex-hero-search') : search
+    const readFocus = () => frame.evaluate(el => ({ shadow: getComputedStyle(el).boxShadow, outline: getComputedStyle(el).outlineStyle }))
+    await search.blur()
+    const rest = await readFocus()
     await search.focus()
-    const focus = await search.evaluate(el => ({ shadow: getComputedStyle(el).boxShadow, outline: getComputedStyle(el).outlineStyle }))
-    if (focus.shadow === 'none' && focus.outline === 'none') throw new Error('Search focus invisible')
-    const trigger = page.getByRole('combobox', { name: pageName === 'trips' ? 'When' : 'Duration' })
+    const focus = await readFocus()
+    if ((focus.shadow === 'none' || focus.shadow === rest.shadow) && (focus.outline === 'none' || focus.outline === rest.outline)) throw new Error('Search focus invisible')
+    if (pageName === 'explore') {
+      const short = page.getByRole('button', { name: '3 days or less' })
+      await short.click()
+      if (await short.getAttribute('aria-pressed') !== 'true') throw new Error('Duration selection failed')
+    }
+    const trigger = page.getByRole('combobox', { name: pageName === 'trips' ? 'When' : 'Max planning budget per person' })
+    await trigger.scrollIntoViewIfNeeded()
     await trigger.focus()
     await page.keyboard.press('ArrowDown')
     const menu = page.getByRole('listbox')
@@ -50,6 +61,15 @@ try {
       return { search: read('.ex-search-input'), select: read('.ex-select .cselect-trigger'), disabled: read('[aria-label="Disabled"]'), invalid: read('[aria-label="Invalid"]'), overflow: document.documentElement.scrollWidth > innerWidth }
     }, properties)
     if (measured.overflow) throw new Error('Page overflow')
+    if (pageName === 'trips') {
+      const compact = page.getByRole('combobox', { name: 'Compact select' })
+      const fits = await compact.evaluate(el => {
+        const button = el.getBoundingClientRect()
+        const host = el.parentElement.getBoundingClientRect()
+        return button.left >= host.left && button.right <= host.right
+      })
+      if (!fits || await compact.textContent() !== await trigger.textContent()) throw new Error('Compact select lost its value or exceeded its container')
+    }
     if (width === 390 || width === 1440) await page.screenshot({ path: `${out}/${pageName}-${theme}-${width}.png` })
     cases.push({ pageName, theme, width, focus, hit, measured })
     await context.close()
@@ -59,11 +79,11 @@ try {
   await page.goto('http://localhost:5178/dev/css2-fixture.html?page=trips')
   const search = page.locator('.ex-search-input')
   await search.focus()
-  await page.addStyleTag({ content: '.ex-search-input:focus-visible { box-shadow: none !important; outline: none !important } .ex-filterbar { overflow: hidden !important }' })
+  await page.addStyleTag({ content: '.ex-search-input:focus-visible { box-shadow: none !important; outline: none !important } .ex-filterbar { overflow: hidden !important } .cselect-pop { clip-path: inset(100%) !important }' })
   const badFocus = await search.evaluate(el => getComputedStyle(el).boxShadow === 'none' && getComputedStyle(el).outlineStyle === 'none')
   await page.getByRole('combobox', { name: 'When' }).click()
   const badHit = await page.getByRole('option').last().evaluate(el => { const r = el.getBoundingClientRect(); const p = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return p === el || el.contains(p) })
-  if (!badFocus || badHit) throw new Error('Bad fixture did not fail')
+  if (!badFocus || badHit) throw new Error('Bad fixture did not fail. Hidden ring detected ' + badFocus + ', menu hit ' + badHit)
   await writeFile(`${out}/results.json`, JSON.stringify({ utc: new Date().toISOString(), source: execFileSync('node', ['scripts/css-source-graph.mjs', '--json'], { encoding: 'utf8' }), cases, oracle: { badFocus, badHit } }, null, 2))
   console.log(`${cases.length} cases passed; hidden focus and clipped popup rejected`)
 } finally { await browser.close() }

@@ -1,6 +1,6 @@
-// The privacy policy text, word for word, from the approved copy dated 7 December 2026.
+// The revised consent wording awaits legal review (#1237).
 // Each block is a heading, a paragraph, a list or the one table.
-// PrivacyPage.tsx lays them out. Keep the words as approved.
+// PrivacyPage.tsx lays them out.
 
 export type PolicyBlock =
   | { kind: 'h2' | 'h3'; text: string }
@@ -17,9 +17,9 @@ export const PRIVACY_DESCRIPTION = 'How YatraFlow handles your personal data, wh
 export const PRIVACY_HEADING = 'Privacy Policy'
 /** The policy's "Last updated" date, ISO form. This is also the version that a
  *  signup records as accepted (#1145), so the page and the record cannot drift. */
-export const PRIVACY_POLICY_VERSION = '2026-12-09'
+export const PRIVACY_POLICY_VERSION = '2026-12-14'
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const
-/** "9 December 2026" from the ISO version above. */
+/** Format the ISO version for the policy page. */
 function policyDateLabel(iso: string): string {
   const [year, month, day] = iso.split('-').map(Number)
   return `${day} ${MONTH_NAMES[month - 1]} ${year}`
@@ -41,7 +41,10 @@ export const PRIVACY_POLICY: readonly PolicyBlock[] = [
     'You can ask us to show, correct, complete or delete your data at any time.',
   ] },
   { kind: 'h2', text: 'Why we process your data' },
-  { kind: 'p', lines: ['We process your personal data with your consent, which you give when you create an account and use YatraFlow. We also process data that you choose to give us to use a feature, and data that Indian law requires us to keep or share.'] },
+  { kind: 'p', lines: [
+    'When you create an account, you consent to our use of your personal data to set up and manage it. This includes signing you in, saving your trips and helping you plan with others.',
+    'We also use information you choose to share for specific features, as explained below. We keep or share data when Indian law says we must. See “Your rights” for how to withdraw consent.',
+  ] },
   { kind: 'h2', text: 'What we collect and why' },
   { kind: 'h3', text: 'Your account' },
   { kind: 'ul', items: [
@@ -51,7 +54,11 @@ export const PRIVACY_POLICY: readonly PolicyBlock[] = [
     '**Creator profile.** If you become a creator, we collect your bio and social links. We show them publicly on your creator page.',
   ] },
   { kind: 'h3', text: 'Your age' },
-  { kind: 'p', lines: ['YatraFlow is for people aged 18 and over. When you sign up, we ask you to confirm your age. We check your date of birth in your browser. We never store your date of birth.'] },
+  { kind: 'p', lines: [
+    'When you create or use a YatraFlow account, you confirm that you are 18 or older.',
+    'For email sign-up, we also ask for your date of birth. Your browser or app checks it on your device. We do not retain your date of birth.',
+    'For Google sign-in on the web, we rely on your age declaration. We do not use Google sign-in to verify your age.',
+  ] },
   { kind: 'h3', text: 'Your trips' },
   { kind: 'p', lines: ['We keep trip data so that you and your group can plan trips together.'] },
   { kind: 'ul', items: [
@@ -133,7 +140,10 @@ export const PRIVACY_POLICY: readonly PolicyBlock[] = [
   { kind: 'p', lines: ['To use any of these rights, email privacy@yatraflow.in from the email address of your account. We reply within 30 days. Please contact us first: the DPDP Act asks you to use our grievance process before you go to the Data Protection Board of India. If you are not satisfied with our reply, you can then complain to the Board.'] },
   { kind: 'p', lines: ['To read this policy in Hindi or another language of the Eighth Schedule to the Constitution of India, email us and we will send you a translation.'] },
   { kind: 'h2', text: 'Children' },
-  { kind: 'p', lines: ['YatraFlow is only for people aged 18 and over. It has no features for children. We do not knowingly collect data from anyone under 18. If you think a child has made an account, email us and we will delete it.'] },
+  { kind: 'p', lines: [
+    'People under 18 cannot have a YatraFlow account. We do not knowingly collect data from anyone under 18. If you think a child has an account, email privacy@yatraflow.in.',
+    'If we learn that someone under 18 has an account, we may restrict or close it. We will take steps to delete their personal data, subject to applicable law.',
+  ] },
   { kind: 'h2', text: 'Security' },
   { kind: 'p', lines: ['We use encrypted connections (HTTPS) for the website, the app and our servers. Database rules limit each account to its own data and the trips it is a member of. Supabase stores your password in hashed form. Payment details go straight to Razorpay and never reach YatraFlow. No system is perfectly secure. If a personal data breach affects your data, we will tell you and the Data Protection Board of India, as the law requires.'] },
   { kind: 'h2', text: 'Changes to this policy' },

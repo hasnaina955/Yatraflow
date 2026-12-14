@@ -85,3 +85,38 @@ async function readOrderState(serviceKey, razorpayOrderId, signal) {
   // "nothing to do" rather than an error.
   return 'missing'
 }
+
+/**
+ * End a pending order that the gateway has never seen (#1214), and report
+ * what the row says now.
+ *
+ * A dead row must stop being `pending`. It enters every checkout scan, and
+ * the one-pending-order index refuses the row of the next order. Like the
+ * mark, this write is filtered on `pending`, so a row that changed meanwhile
+ * is not touched. When the write matches nothing, the row is read back.
+ *
+ * @returns {Promise<{ retired: boolean, state: 'retired'|'already-failed'|'already-paid'|'still-pending'|'missing' }>}
+ *   `retired` is true only when THIS call moved the row. `already-failed`
+ *   means another call ended the row first.
+ */
+export async function failOrderUnknownToGateway(serviceKey, razorpayOrderId, signal) {
+  const url = `${projectBase()}/rest/v1/purchase_orders` +
+    `?razorpay_order_id=eq.${encodeURIComponent(razorpayOrderId)}&status=eq.pending`
+  const response = await fetch(url, {
+    method: 'PATCH',
+    headers: supabaseServiceHeaders(serviceKey, {
+      'content-type': 'application/json',
+      prefer: 'return=representation',
+    }),
+    body: JSON.stringify({ status: 'failed' }),
+    signal,
+  })
+  if (!response.ok) throw new Error(`order end failed: ${response.status}`)
+
+  const rows = await response.json().catch(() => null)
+  if (Array.isArray(rows) && rows.length > 0) return { retired: true, state: 'retired' }
+  const state = await readOrderState(serviceKey, razorpayOrderId, signal)
+  // `readOrderState` names `failed` as `refunded`, because that is its meaning
+  // on the grant paths. Here the row was only ended.
+  return { retired: false, state: state === 'refunded' ? 'already-failed' : state }
+}

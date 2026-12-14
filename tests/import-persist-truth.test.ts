@@ -329,7 +329,8 @@ describe('#551 — the replay never confirms a write that touched no row', () =>
     await replayQueuedWrites() // MAX_WRITE_ATTEMPTS reached
 
     expect((await pendingWrites()).find(w => w.tripId === trip.id)).toMatchObject({ attempts: 3, state: 'failed' })
-    expect(toast).toHaveBeenCalledWith('Changes could not sync. Retry or download your copy from Saved edits.', 'err')
+    expect(toast).toHaveBeenCalledWith('Changes could not sync. Retry or download your copy from Saved edits.', 'err',
+      { replaceKey: expect.stringContaining(trip.id) })
   })
 })
 

@@ -8,7 +8,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { ImpactPreviewPanel } from '../src/components/ImpactPreview'
 import { computeImpact } from '../src/lib/impact'
-import { simulateDay, originOf, legKey } from '../src/lib/engine'
+import { MODE_COST_PER_KM, simulateDay, originOf, legKey } from '../src/lib/engine'
 import type { LegEstimate } from '../src/lib/engine'
 import type { Trip, ItineraryStop } from '../src/data/types'
 
@@ -52,6 +52,19 @@ describe('the preview measures with the road data the timeline renders', () => {
   it('jumps when the road says the leg is longer than the chord', () => {
     expect(road.timeDeltaMin).toBeGreaterThan(base.timeDeltaMin)
     expect(road.distanceDeltaKm).toBeGreaterThan(base.distanceDeltaKm)
+    expect(road.costDeltaInr).toBeCloseTo(42 * MODE_COST_PER_KM.car)
+  })
+
+  it('replaces the old drive home when an ordinary edit changes the turnaround', () => {
+    const home = originOf(before, 0)
+    const round = computeImpact({ ...before, roundTrip: true }, { ...after, roundTrip: true }, 'add', 0, {
+      ...corrections,
+      [legKey(before.days[0].stops[0], home)]: { distanceKm: 21, durationMinutes: 44 },
+      [legKey(after.days[0].stops[1], home)]: { distanceKm: 57, durationMinutes: 105 },
+    })
+    expect(round.timeDeltaMin).toBeCloseTo(road.timeDeltaMin + 105 - 44)
+    expect(round.distanceDeltaKm).toBeCloseTo(42 + 57 - 21)
+    expect(round.costDeltaInr).toBeCloseTo((42 + 57 - 21) * MODE_COST_PER_KM.car)
   })
 
   it('equals simulateDay’s own numbers — the same ones the timeline shows', () => {
@@ -127,7 +140,21 @@ describe('the sheet agrees with the pill', () => {
   })
 })
 
-describe('opening hours survive a missing dwell', () => {
+describe('opening hours in the sheet and the engine', () => {
+  it.each([
+    ['23:45', 75, false],
+    ['00:30', 30, false],
+    ['00:30', 31, true],
+    ['10:00', 30, true],
+  ] as const)('checks the full %s visit (%i min) against an overnight opening', (startTime, visitMinutes, conflict) => {
+    const before = tripOf([day(0, [], { startTime })])
+    const place = stop({ ...originOf(before, 0), openTime: '11:30', closeTime: '01:00', visitMinutes })
+    const after = tripOf([day(0, [place], { startTime })])
+    const impact = computeImpact(before, after, 'add', 0)
+    expect(impact.openingHoursIssues.length > 0).toBe(conflict)
+    expect(impact.newWarnings.some(w => w.code === 'hours')).toBe(conflict)
+  })
+
   it('a row with no visitMinutes still reports its conflict', () => {
     const bare = tripOf([day(0, [stop({
       id: 'a', title: 'Fort gate', openTime: '08:00', closeTime: '08:30',

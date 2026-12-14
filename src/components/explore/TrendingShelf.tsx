@@ -9,6 +9,7 @@
 // The save heart, the cover art and the Fork button come with that card.
 import { useId } from 'react'
 import type { PublishedItinerary, CachedUser } from '../../data/types'
+import { presenceAttrs, usePresenceList } from '../../lib/usePresenceList'
 import { ExploreCard } from './ExploreCard'
 
 export function TrendingShelf({ pubs, users, isSaved, needsLogin, onFork, onToggleSave }: {
@@ -21,22 +22,26 @@ export function TrendingShelf({ pubs, users, isSaved, needsLogin, onFork, onTogg
   onToggleSave: (id: string) => void
 }) {
   const titleId = useId()
+  const { entries, attachList } = usePresenceList(pubs, pub => pub.id, {
+    fallbackFocus: () => document.getElementById('explore-results'),
+  })
   const forkHandler = (id: string) => () => {
     onFork(id)
   }
   const saveHandler = (id: string) => () => {
     onToggleSave(id)
   }
-  if (pubs.length === 0) return null
+  if (entries.length === 0) return null
   return (
     <section className="ex-trend" aria-labelledby={titleId}>
       <div className="ex-trend-head">
         <h2 className="ex-trend-title" id={titleId}>Trending now</h2>
         <p className="ex-trend-sub">The plans the community is copying and reading.</p>
       </div>
-      <div className="ex-grid ex-trend-cards">
-        {pubs.map((pub, index) => (
-          <ExploreCard key={pub.id} pub={pub} creator={users.find(user => user.id === pub.creatorId)}
+      <div className="ex-grid ex-trend-cards" ref={attachList}>
+        {entries.map(({ item: pub, key, exiting }, index) => (
+          <ExploreCard key={key} pub={pub} creator={users.find(user => user.id === pub.creatorId)}
+            presence={presenceAttrs({ exiting })}
             saved={isSaved(pub.id)} needsLogin={needsLogin} enterIndex={index} eager
             onFork={forkHandler(pub.id)}
             onToggleSave={saveHandler(pub.id)}

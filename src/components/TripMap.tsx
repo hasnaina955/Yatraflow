@@ -603,7 +603,7 @@ export interface PreviewRoadView {
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
-export function TripMap({ trip, onOpenStop, nearbyPois = [], onAddNearby, focusDay, onDayFilterChange, tripReadinessRows = [], showToolbar = true, enableMapViewModes = false, dedicated = false, activeHitId = null, onActivateHit, onOpenInTimeline, onOpenInBoard, onDeleteStop, mainRouteGeometry = null, returnRouteGeometry = null, allowSelfMeasurement = true, clockMilestones = null, onOpenHaltDay, onShowReturnChange, slotPins = [], onOpenSlot, hitCosts, searchHitIds, legCorrections, mapTarget = null, onMapTargetConsumed, workspaceChrome = false, overlayInsets, instantTarget = false, journeyCursor = null, selectedDay = null, ghostRoad = null, previewRoad = null, stayRings = [], frameStayRing = false, gapRings = [], onGapRing, pickBands, pickTags, routeMarks = [], pickLetters, warningMarks = [], stopWarning = null, corridorDay = null, onBlankMapClick, mapInert = false, onBeforeMapInert }: {
+export function TripMap({ trip, onOpenStop, nearbyPois = [], onAddNearby, focusDay, onDayFilterChange, tripReadinessRows = [], showToolbar = true, enableMapViewModes = false, dedicated = false, activeHitId = null, onActivateHit, onOpenInTimeline, onOpenInBoard, onDeleteStop, mainRouteGeometry = null, returnRouteGeometry = null, allowSelfMeasurement = true, clockMilestones = null, onOpenHaltDay, onShowReturnChange, slotPins = [], onOpenSlot, hitCosts, searchHitIds, legCorrections, mapTarget = null, returnStopId = null, onMapTargetConsumed, workspaceChrome = false, overlayInsets, instantTarget = false, journeyCursor = null, selectedDay = null, ghostRoad = null, previewRoad = null, stayRings = [], frameStayRing = false, gapRings = [], onGapRing, pickBands, pickTags, routeMarks = [], pickLetters, warningMarks = [], stopWarning = null, corridorDay = null, onBlankMapClick, mapInert = false, onBeforeMapInert }: {
   trip: Trip
   onOpenStop?: (stopId: string) => void
   /** potential POIs to show as gold "idea" markers */
@@ -716,6 +716,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = [], onAddNearby, focusD
   onShowReturnChange?: (show: boolean) => void
   /** One-shot Overview request: select a stop, centre a point, or fit bounds. */
   mapTarget?: MapTarget | null
+  returnStopId?: string | null
   /** Clears the one-shot request after the camera and selection settle. */
   onMapTargetConsumed?: () => void
   workspaceChrome?: boolean
@@ -1036,6 +1037,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = [], onAddNearby, focusD
   // A target camera stays authoritative for its day until the user moves the
   // map or chooses another day. Late road geometry must not steal the camera.
   const targetCameraActive = useRef(false)
+  const targetStopId = useRef<string | null>(null)
   const targetCameraDay = useRef<number | 'all' | null>(null)
   // The route frame is automatic until the user moves the map. A new day frames again.
   const frameReleased = useRef(false)
@@ -1333,10 +1335,12 @@ export function TripMap({ trip, onOpenStop, nearbyPois = [], onAddNearby, focusD
   useEffect(() => { spreadMarksRef.current = spreadMarks })
   // Lay out the marks for the camera as it is now. The boxes are where stops and pills end up.
   const layoutOnMap = useCallback((map: MapRef, bounds?: MarkBounds) => {
+    const compact = map.getContainer().clientWidth <= 760
     const marks: LayoutMark[] = spreadMarksRef.current.map(m => {
       const { x, y } = map.project([m.lng, m.lat])
       return {
         id: m.id, layer: m.layer, follows: m.follows, w: m.w, h: m.h, drawW: m.drawW, drawH: m.drawH,
+        hideWhenCrowded: compact && m.id.startsWith('clock:') && m.id !== `clock:${returnStopId}`,
         x: x + m.ox + (m.layer === 'clock' ? m.x : 0), y: y + m.oy + (m.layer === 'clock' ? m.y : 0),
         ...(m.alternates ? { alternates: m.alternates } : {}),
         ...(m.maxTravel != null ? { maxTravel: m.maxTravel } : {}),
@@ -1353,7 +1357,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = [], onAddNearby, focusD
       return [{ layer: m.layer, x: m.x + spot.dx + (anchor?.dx ?? 0), y: m.y + spot.dy + (anchor?.dy ?? 0), w: m.w, h: m.h }]
     })
     return { spots, boxes }
-  }, [])
+  }, [returnStopId])
   // The ring dependency is CONTENT, not array identity — see lib/map/stayRings.
   const stayRingsKey = stayRingsDependencyKey(stayRings)
   const stayRingsRef = useRef(stayRings)
@@ -1618,6 +1622,14 @@ export function TripMap({ trip, onOpenStop, nearbyPois = [], onAddNearby, focusD
     if (lastInsets.current === key) return
     lastInsets.current = key
     if (!workspaceChrome || !mapLoaded) return
+    // A snap changes the open space. Adjust only the padding, and only while
+    // the Timeline stop still owns the camera. The request handler must
+    // never interrupt the glide to the pin.
+    if (returnStopId && targetStopId.current === returnStopId && targetCameraActive.current
+      && targetCameraDay.current === dayFilter && !mapTarget && !stayOwnsCamera) {
+      mapRef.current?.jumpTo({ padding: cameraPadding() })
+      return
+    }
     // The first frame arms the jump window; a timeout callback may set state,
     // a synchronous call in the effect body may not.
     const frames = [260, 760, 1260, 1760, 2260, 2760].map(delay => window.setTimeout(() => {
@@ -1625,7 +1637,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = [], onAddNearby, focusD
       setFrameTick(n => n + 1)
     }, delay))
     return () => frames.forEach(window.clearTimeout)
-  }, [top, bottom, left, right, workspaceChrome, mapLoaded])
+  }, [top, bottom, left, right, workspaceChrome, mapLoaded, returnStopId, dayFilter, mapTarget, stayOwnsCamera, cameraPadding])
 
   // A new container size frames the route again, unless the user moved the map.
   // The chrome covers above the map also re-frame it: the phone day strip grows
@@ -1706,7 +1718,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = [], onAddNearby, focusD
       // The map target is an imperative camera request. Selection follows only
       // after the requested day filter and rendered points agree on the stop.
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setSelectedStop({ id: stop.id, title: stop.title, dayIndex: stop.dayIndex })
+      setSelectedStop(stop.id === returnStopId ? null : { id: stop.id, title: stop.title, dayIndex: stop.dayIndex })
       m.easeTo({
         center: [stop.lng, stop.lat],
         padding: cameraPadding(),
@@ -1733,10 +1745,11 @@ export function TripMap({ trip, onOpenStop, nearbyPois = [], onAddNearby, focusD
         duration: prefersReducedMotion() ? 0 : motionTiming('--motion-slow').duration,
       })
     }
+    targetStopId.current = normalized.kind === 'stop' ? normalized.stopId : null
     targetCameraActive.current = true
     targetCameraDay.current = dayFilter
     onMapTargetConsumed?.()
-  }, [mapTarget, mapLoaded, allPoints, trip.days, dayFilter, onMapTargetConsumed, cameraPadding, instantTarget])
+  }, [mapTarget, mapLoaded, allPoints, trip.days, dayFilter, onMapTargetConsumed, cameraPadding, instantTarget, returnStopId])
 
   // Panel → map highlight: when a suggestion card is hovered/selected in the
   // side panels, glide the camera to its pin so the user sees where it is.
@@ -2550,6 +2563,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = [], onAddNearby, focusD
                         className={`yf-map-pin ${workspaceChrome ? `mv2-map-stop${p.category === 'hotel' || onLastNight ? ' is-stay' : ''}${isBase && frameStayRing ? ' is-stay-hero' : ''}${p.status === 'maybe' ? ' is-tentative' : ''}` : 'yf-map-tear'}${p.status === 'maybe' ? ' yf-map-maybe' : ''}`}
                         style={{ '--pin-color': colorForDay(p.dayIndex), ...(workspaceChrome ? { '--mv2-marker-ink': '#FFFFFF' } : {}) } as React.CSSProperties}
                         onClick={event => { stopJumpOpener.current = event.currentTarget; onOpenStop?.(p.id); if (onOpenInTimeline || onOpenInBoard || onDeleteStop) setSelectedStop({ id: p.id, title: p.title, dayIndex: p.dayIndex }) }}
+                        aria-current={p.id === returnStopId ? 'location' : undefined}
                         data-active-day={workspaceChrome && activeTagDay != null && p.dayIndex === activeTagDay ? 'true' : undefined}
                         aria-label={`Stop ${num}: ${p.title}${workspaceChrome && trip.fixedCommitments?.some(lock => lock.stopId === p.id && lock.dayIndex === p.dayIndex) ? ', fixed time' : ''}`}
                         title={p.title}

@@ -206,6 +206,8 @@ try {
       reducedMotion: testCase.reducedMotion,
       hasTouch: testCase.width < 720,
     })
+    // The fixture supplies the ledger locally. Keep realtime off the network.
+    await context.routeWebSocket(/^wss?:\/\/(?!localhost[:/]|127\.0\.0\.1[:/])/, () => {})
     const page = await context.newPage()
     const consoleErrors = []
     const pageErrors = []
@@ -338,7 +340,7 @@ try {
     }
     if (testCase.read === 'failed') {
       if (testCase.empty) {
-        if (!metrics.read.settledSub?.includes('Couldn’t read the expense lines — this is not a zero')) failures.push({ case: name, reason: 'the settled card does not name the failed read', read: metrics.read })
+        if (!metrics.read.settledSub?.includes('Couldn’t read the expense lines. This is not a zero')) failures.push({ case: name, reason: 'the settled card does not name the failed read', read: metrics.read })
         if (metrics.read.unreadTracks !== 2) failures.push({ case: name, reason: `expected 2 unread tracks, saw ${metrics.read.unreadTracks}` })
         if (metrics.read.miniTrackRoleImgs !== 0) failures.push({ case: name, reason: 'a failed track still announces a percentage', read: metrics.read })
         if (metrics.read.zeroAria) failures.push({ case: name, reason: 'a failed card announces 0%', read: metrics.read })
@@ -429,7 +431,7 @@ try {
     if (metrics.styles.hitFocusVisible && metrics.styles.hitFocus?.shadow === 'none') {
       failures.push({ case: name, reason: 'the focused day has no ring', focus: metrics.styles.hitFocus })
     }
-    if (testCase.theme === 'dark' && !metrics.styles.panel?.['background-color']?.includes('22, 35, 58')) {
+    if (testCase.theme === 'dark' && metrics.styles.panel?.['background-color'] !== 'rgb(30, 38, 43)') {
       failures.push({ case: name, reason: 'the dark card is not on the night surface', panel: metrics.styles.panel })
     }
     if (testCase.theme === 'light' && !metrics.styles.panel?.['background-color']?.includes('254, 253, 251')) {

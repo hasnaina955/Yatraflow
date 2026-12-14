@@ -1,5 +1,8 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { CALC_PREVIEW_FIXTURES } from '../src/lib/calcPreviewFixture'
+import { haversineKm } from '../src/lib/geo'
 import { TRIP_TEMPLATES, TEMPLATE_COORDS, templateFromPerHead, templateFromRange, templateBudget, applyTemplate } from '../src/lib/tripTemplates'
 import { estimateTripStarter } from '../src/lib/tripStarter'
 import { STAY_RATE_PER_NIGHT } from '../src/lib/rates'
@@ -48,6 +51,35 @@ describe('trip templates - the warm start', () => {
       expect(Number(c.lat.toFixed(4)), name).toBe(c.lat)
       expect(Number(c.lng.toFixed(4)), name).toBe(c.lng)
     }
+  })
+
+  it('keeps each template point near its named town, including every origin', () => {
+    const { rajasthan, ladakh, goa } = CALC_PREVIEW_FIXTURES
+    const references: Record<string, { lat: number; lng: number }> = {
+      ...rajasthan.stops, ...goa.stops, Manali: ladakh.stops.Manali,
+      // Kerala corridor, demo stop and Spiti circuit fixtures.
+      Kochi: { lat: 9.9312, lng: 76.2673 }, Munnar: { lat: 10.087, lng: 77.0585 },
+      Alleppey: { lat: 9.4981, lng: 76.3388 }, Kaza: { lat: 32.2244, lng: 78.0723 },
+      // Kullu village https://mapcarta.com/14880800 and town https://www.geonames.org/1271064
+      Kasol: { lat: 32.01043, lng: 77.3166 }, Gokarna: { lat: 14.55, lng: 74.31667 },
+    }
+    for (const { prefill } of TRIP_TEMPLATES) {
+      for (const name of [prefill.startLocation, ...prefill.destinations]) {
+        const ref = references[name.split(',')[0]]
+        expect(ref, name).toBeDefined()
+        const pin = TEMPLATE_COORDS[name]
+        expect(haversineKm(pin.lat, pin.lng, ref.lat, ref.lng), name).toBeLessThan(1)
+      }
+    }
+  })
+
+  it('fills the pin only for a template-supplied origin and clears it on a manual edit', () => {
+    const page = readFileSync(new URL('../src/pages/CreateTrip.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
+    expect(page).toContain('if (fields.startLocation) setStartCoords(TEMPLATE_COORDS[fields.startLocation] ?? null)')
+    expect(page).toContain('setStartCoords(null); patchFields({ startLocation: v })')
+    expect(page).toContain('setStartCoords(draft.startCoords ?? null)')
+    expect(page).toContain('startLocationCoords: startCoords ?? undefined')
+    expect(page).toContain('() => [startCoords, ...dests.map(')
   })
 
   it('HONESTY GUARD: the card\'s "from" figure equals what the engine computes for the same inputs', () => {

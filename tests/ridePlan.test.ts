@@ -5,7 +5,7 @@
 // dedupe). The network-backed search itself stays best-effort live data.
 import { describe, it, expect } from 'vitest'
 import {
-  assignSegmentHits, fitScoreForPurpose, nearestCityName, kmFromStartForHit,
+  haltDraftError, suggestedHaltKm, assignSegmentHits, fitScoreForPurpose, nearestCityName, kmFromStartForHit,
   scoreHitForSegment, preferTownGrade, segmentsFromPlan, planDriveDays,
   STRETCH_INTERVAL_KM, MEAL_INTERVAL_KM, ENDNO_KM, MIN_BREAK_GAP_KM, STRETCH_CLOCK_MIN,
   type RideSegment,
@@ -412,5 +412,21 @@ describe('planDriveDays', () => {
     expect(planDriveDays({ totalKm: 0, driveMinutes: 60 })).toBeNull()
     expect(planDriveDays({ totalKm: 100, driveMinutes: 0 })).toBeNull()
     expect(planDriveDays({ totalKm: NaN, driveMinutes: 60 })).toBeNull()
+  })
+})
+
+describe('Timeline halt drafts', () => {
+  it('starts within the route and suggests a later point for another break', () => {
+    expect(suggestedHaltKm(50, [])).toBe(25)
+    expect(suggestedHaltKm(50, [{ km: 25 }])).toBe(38)
+    expect(suggestedHaltKm(482, [{ km: 150 }, { km: 70 }])).toBe(250)
+  })
+
+  it('rejects empty, fractional or out-of-range values without changing them', () => {
+    for (const km of [0, -1, 3.5, 51, NaN]) expect(haltDraftError(km, 20, 50)).toMatch(/50 km/)
+    for (const min of [0, 4, 8.5, 481, NaN]) expect(haltDraftError(20, min, 50)).toMatch(/480 minutes/)
+    expect(haltDraftError(1, 20, 0)).toBeTruthy()
+    expect(haltDraftError(1, 5, 50)).toBeNull()
+    expect(haltDraftError(50, 480, 50)).toBeNull()
   })
 })

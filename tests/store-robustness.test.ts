@@ -223,32 +223,32 @@ describe('unpublishItinerary owner gate + rollback (v0.36)', () => {
     })
     return { store, p, fromSpy }
   }
-  const flush = () => new Promise(resolve => setTimeout(resolve, 0))
 
   it('a non-owner cannot unpublish', async () => {
     const { store, p, fromSpy } = await publishAs('owner-real')
     try {
       ;(getSnapshot() as any).sessionUserId = 'not-the-owner'
-      store.unpublishItinerary(p.tripId)
-      expect(getSnapshot().published.some(x => x.id === p.id)).toBe(true)
+      expect(await store.unpublishItinerary(p.tripId)).toEqual({
+        ok: false, reason: 'not-owner', error: 'Only the trip owner can unpublish this itinerary.',
+      })
+      expect(getSnapshot().published.find(x => x.id === p.id)?.unpublishedAt).toBeUndefined()
     } finally {
       fromSpy.mockRestore()
     }
   })
 
-  it('a failed delete restores the cached publication', async () => {
+  it('a refused unpublish reports failure and never marks the cached publication (QA F5)', async () => {
+    // This suite runs with no Supabase project compiled in, so the store refuses
+    // before any write. The point here is the cache: a refusal never shows the
+    // plan as removed. The refused WRITE is driven in publish-staged-visibility.test.ts.
     const { store, p, fromSpy } = await publishAs('owner-real')
     try {
       ;(getSnapshot() as any).sessionUserId = 'owner-real'
-      const boom = { message: 'RLS blocked the delete' }
-      vi.spyOn(supabase, 'from').mockImplementation(
-        () => ({ delete: () => ({ eq: () => Promise.resolve({ error: boom }) }) }) as unknown as ReturnType<typeof supabase.from>,
-      )
-      store.unpublishItinerary(p.tripId)
-      await flush()
-      expect(getSnapshot().published.some(x => x.id === p.id)).toBe(true)
+      const outcome = await store.unpublishItinerary(p.tripId)
+      expect(outcome.ok).toBe(false)
+      expect(getSnapshot().published.find(x => x.id === p.id)?.unpublishedAt).toBeUndefined()
     } finally {
-      vi.restoreAllMocks()
+      fromSpy.mockRestore()
     }
   })
 })

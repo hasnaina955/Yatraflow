@@ -47,6 +47,12 @@ const NS = 'yf.gquota'
  * session; persisted only as a best-effort bonus.
  */
 const memory = new Map<string, number>()
+const pendingReserved = new Map<string, number>()
+
+export interface LocalQuotaReservation {
+  commit(): void
+  release(): void
+}
 
 /** "2026-08" — UTC month bucket; changing it rolls all counters over. */
 export function quotaMonthKey(d = new Date()): string {
@@ -57,8 +63,7 @@ function storageKey(sku: QuotaSku): string {
   return `${NS}.${quotaMonthKey()}.${sku}`
 }
 
-function readCount(sku: QuotaSku): number {
-  const k = storageKey(sku)
+function readCount(sku: QuotaSku, k = storageKey(sku)): number {
   try {
     const raw = localStorage.getItem(k)
     if (raw != null) return Number(raw) || 0
@@ -66,8 +71,7 @@ function readCount(sku: QuotaSku): number {
   return memory.get(k) ?? 0
 }
 
-function writeCount(sku: QuotaSku, n: number): void {
-  const k = storageKey(sku)
+function writeCount(sku: QuotaSku, n: number, k = storageKey(sku)): void {
   memory.set(k, n)
   try {
     localStorage.setItem(k, String(n))
@@ -76,7 +80,37 @@ function writeCount(sku: QuotaSku, n: number): void {
 
 /** true when one more event of `sku` still fits under the soft cap */
 export function quotaAllows(sku: QuotaSku): boolean {
-  return readCount(sku) < SOFT_CAPS[sku]
+  return readCount(sku) + (pendingReserved.get(storageKey(sku)) ?? 0) < SOFT_CAPS[sku]
+}
+
+/**
+ * Atomically reserve one local quota slot before dispatching a request.
+ * Prevents concurrent calls near the cap from passing prechecks together.
+ */
+export function reserveLocalQuota(sku: QuotaSku): LocalQuotaReservation | null {
+  const k = storageKey(sku)
+  const inFlight = pendingReserved.get(k) ?? 0
+  if (readCount(sku) + inFlight >= SOFT_CAPS[sku]) return null
+  pendingReserved.set(k, inFlight + 1)
+  let settled = false
+  const releasePending = () => {
+    const current = pendingReserved.get(k) ?? 0
+    if (current <= 1) pendingReserved.delete(k)
+    else pendingReserved.set(k, current - 1)
+  }
+  return {
+    commit() {
+      if (settled) return
+      settled = true
+      releasePending()
+      writeCount(sku, readCount(sku, k) + 1, k)
+    },
+    release() {
+      if (settled) return
+      settled = true
+      releasePending()
+    },
+  }
 }
 
 /** count one fired event (call only after a request actually went out) */
@@ -119,6 +153,7 @@ export function anyQuotaExhausted(...skus: QuotaSku[]): boolean {
 /** test hook — wipe every stored counter */
 export function quotaResetForTests(): void {
   memory.clear()
+  pendingReserved.clear()
   try {
     const stale: string[] = []
     for (let i = 0; i < localStorage.length; i++) {

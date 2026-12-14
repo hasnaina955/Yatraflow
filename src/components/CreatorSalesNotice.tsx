@@ -8,7 +8,7 @@ export function CreatorSalesNotice() {
   return (
     <section className="hub-note cr-sales-notice" aria-labelledby="creator-sales-notice">
       <h2 id="creator-sales-notice" className="cr-sales-notice__title">Selling your plans is coming soon</h2>
-      <p>Soon you can sell your trip plans on YatraFlow. We are finishing our tax and legal setup first. Today you can make a creator profile and publish free plans. We will post an update here when selling opens.</p>
+      <p>You can publish free routes today. We will announce paid plans here when the tax and legal work is complete.</p>
     </section>
   )
 }

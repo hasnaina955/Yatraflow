@@ -3,6 +3,8 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
+import sharp from 'sharp'
+import { openSettingsSection } from './settings-section.mjs'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 const OUT = join(ROOT, '.verify-evidence', 'overview-fixture')
@@ -30,6 +32,40 @@ const CASES = [
   { name: 'desktop-manual-photo', width: 1440, height: 1000, theme: 'light', reducedMotion: 'no-preference', mode: 'car', cover: 'source' },
 ]
 
+// A level Terrarium tile and an empty vector layer keep the workspace
+// interactive without contacting the tile or discovery providers.
+const levelTile = await sharp({
+  create: { width: 256, height: 256, channels: 3, background: { r: 128, g: 0, b: 0 } },
+}).png().toBuffer()
+
+async function prepareWorkspace(context) {
+  await context.route('https://s3.amazonaws.com/elevation-tiles-prod/**', route =>
+    route.fulfill({ contentType: 'image/png', body: levelTile }))
+  await context.route('https://tiles.openfreemap.org/sprites/**', route =>
+    route.fulfill(route.request().url().endsWith('.json') ? { json: {} } : { contentType: 'image/png', body: levelTile }))
+  await context.route('https://tiles.openfreemap.org/planet', route =>
+    route.fulfill({ json: { tilejson: '3.0.0', tiles: ['https://tiles.openfreemap.org/fixture/{z}/{x}/{y}.pbf'] } }))
+  await context.route('https://tiles.openfreemap.org/fixture/**', route =>
+    route.fulfill({ contentType: 'application/x-protobuf', body: Buffer.alloc(0) }))
+  await context.route('https://*.wikipedia.org/w/api.php*', route =>
+    route.fulfill({ json: { query: { pages: {} } } }))
+  await context.route('**/overpass/api/interpreter', route => route.fulfill({ json: { elements: [] } }))
+  await context.route('https://overpass-api.de/api/interpreter', route => route.fulfill({ json: { elements: [] } }))
+  // Reuse the installed worker and an empty style for local map geometry.
+  const worker = join(ROOT, 'node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs')
+  await context.route('https://unpkg.com/maplibre-gl@*/dist/maplibre-gl-worker.mjs', route =>
+    route.fulfill({ path: worker, contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' } }))
+  await context.route('https://tiles.openfreemap.org/styles/*', route =>
+    route.fulfill({ json: { version: 8, sources: {}, layers: [] } }))
+  await context.routeWebSocket(/^wss?:\/\/(?!localhost[:/]|127\.0\.0\.1[:/])/, () => {})
+}
+
+async function showMembers(page) {
+  const details = page.locator('.yf-route-toggle[aria-expanded="false"]')
+  if (await details.isVisible()) await details.click()
+  await page.locator('.yf-member').first().waitFor()
+}
+
 async function launchChrome() {
   const attempts = [
     { channel: 'chrome' },
@@ -39,7 +75,7 @@ async function launchChrome() {
   let lastError
   for (const options of attempts) {
     try {
-      return await chromium.launch({ headless: true, ...options })
+      return await chromium.launch({ headless: true, args: ['--enable-unsafe-swiftshader'], ...options })
     } catch (error) {
       lastError = error
     }
@@ -329,8 +365,10 @@ try {
   for (const testCase of CASES) {
     const context = await browser.newContext({
       viewport: { width: testCase.width, height: testCase.height },
+      hasTouch: true,
       reducedMotion: testCase.reducedMotion,
     })
+    await prepareWorkspace(context)
     const page = await context.newPage()
     const consoleErrors = []
     const pageErrors = []
@@ -340,6 +378,7 @@ try {
     page.on('pageerror', error => pageErrors.push(String(error).split('\n')[0]))
     await page.goto(`${URL}?theme=${testCase.theme}&mode=${testCase.mode === 'car' ? 'rental' : testCase.mode ?? 'rental'}&weather=ok&elev=ok&cover=${testCase.cover ?? 'art'}`, { waitUntil: 'domcontentloaded' })
     await page.waitForSelector('.ovw2', { timeout: 15_000 })
+    await showMembers(page)
     await page.evaluate(() => document.fonts.ready)
     await page.waitForTimeout(800)
     await page.evaluate(() => {
@@ -347,6 +386,8 @@ try {
         try { animation.finish() } catch {}
       })
     })
+    // Allow the elevation chart to take its final ResizeObserver measurement.
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
     const metrics = await inspect(page)
     const geometry = metrics.geometry
     if (metrics.hasSchematic || !metrics.hasRouteControls) {
@@ -452,7 +493,7 @@ try {
           fill: image.width >= media.width - 1 && image.height >= media.height - 1,
         }
       })
-      const isGoa = /goa-[12]/.test(scene.url)
+      const isGoa = /dest-goa-v2-/.test(scene.url)
       if (!scene.ok || !scene.type?.startsWith('image/') || scene.naturalWidth < 300 || scene.naturalHeight < 100
         || scene.fit !== 'cover' || !scene.fill || scene.opacity !== '1' || scene.visibility !== 'visible' || !isGoa) {
         geometryFailures.push({ case: testCase.name, reason: 'the Panaji + beach trip did not render a decoded full Goa scene', scene })
@@ -550,7 +591,9 @@ try {
           const title = document.querySelector('.yf-trip-title').getBoundingClientRect()
           const card = document.querySelector('.yf-trip-head').getBoundingClientRect()
           const tabs = document.querySelector('.yf-tabbar').getBoundingClientRect()
-          return { top: title.top - card.top, gap: tabs.top - title.bottom, bottom: card.bottom - tabs.bottom }
+          const dock = document.querySelector('.yf-tabdock')
+          const railHost = dock ? dock.getBoundingClientRect() : card
+          return { top: title.top - card.top, gap: tabs.top - title.bottom, bottom: railHost.bottom - tabs.bottom }
         })
         if (fit.top < 0 || fit.gap < 0 || fit.bottom < 0) geometryFailures.push({ case: testCase.name, tab, reason: 'compact title or tabs overlap', fit })
         await page.screenshot({ path: join(OUT, `${testCase.name}-${tab.toLowerCase()}.png`) })
@@ -565,6 +608,7 @@ try {
     for (const theme of ['light', 'dark']) {
       for (const fallback of [false, true]) {
         const context = await browser.newContext({ viewport: { width, height: 1000 } })
+        await prepareWorkspace(context)
         const page = await context.newPage()
         await page.goto(`${URL}?theme=${theme}&mode=rental&long=1`, { waitUntil: 'domcontentloaded' })
         await page.waitForSelector('.yf-member')
@@ -577,6 +621,7 @@ try {
             await page.getByRole('tab', { name: 'Overview', exact: true }).click()
             await page.waitForTimeout(800)
           }
+          await showMembers(page)
           await page.locator('.yf-member').first().focus()
           const frames = await page.evaluate(async tabName => {
             const button = [...document.querySelectorAll('[role=tab]')].find(node => node.textContent.trim() === tabName)
@@ -592,7 +637,7 @@ try {
                 range.selectNodeContents(title)
                 const ink = range.getBoundingClientRect()
                 const tabs = document.querySelector('.yf-tabbar').getBoundingClientRect()
-                frames.push({ t: now - start, top: ink.top - card.top, bottom: card.bottom - ink.bottom, left: ink.left - card.left, right: card.right - ink.right, gap: tabs.top - box.bottom, height: card.height })
+                frames.push({ t: now - start, top: ink.top - card.top, bottom: card.bottom - box.bottom, left: ink.left - card.left, right: card.right - ink.right, gap: tabs.top - box.bottom, height: card.height })
                 if (now - start < 700) requestAnimationFrame(sample)
                 else resolve()
               }
@@ -600,9 +645,14 @@ try {
             })
             return frames
           }, tab)
-          const state = await page.evaluate(() => ({ inert: document.querySelector('.yf-extra').inert, focus: document.activeElement?.textContent?.trim() }))
+          const fullMap = width === 390 && tab === 'Map'
+          if (fullMap) await page.locator('.mv2-phone-day-back').waitFor()
+          const state = await page.evaluate(() => ({
+            inert: document.querySelector('.yf-extra').inert,
+            focus: document.activeElement?.matches('.mv2-phone-day-back') ? 'Back to trip' : document.activeElement?.textContent?.trim(),
+          }))
           const clipped = frames.filter(frame => frame.top < -1 || frame.bottom < -1 || frame.left < -1 || frame.right < -1 || frame.gap < -1)
-          if (clipped.length || !state.inert || state.focus !== tab) geometryFailures.push({ case: `long-${width}-${theme}-${fallback}`, tab, reason: 'title, focus or inert failure', clipped: clipped.slice(0, 3), state })
+          if (clipped.length || !state.inert || state.focus !== (fullMap ? 'Back to trip' : tab)) geometryFailures.push({ case: `long-${width}-${theme}-${fallback}`, tab, reason: 'title, focus or inert failure', clipped: clipped.slice(0, 3), state })
           records.push({ name: `long-${width}-${theme}-${fallback}-${tab}`, support, frames, state })
           await page.screenshot({ path: join(OUT, `long-${width}-${theme}-${fallback ? 'fallback-' : ''}${tab.toLowerCase()}.png`) })
         }
@@ -632,6 +682,84 @@ try {
         try { animation.finish() } catch {}
       })
     })
+    // Only the selected section has layout. Measure each one while it is open.
+    // Make a real edit so the change summary and section count exist on phones.
+    const toggle = page.locator('.yf-route-toggle')
+    if (await toggle.isVisible()) {
+      await toggle.click()
+      await page.locator('.yf-extra[data-open="true"]').waitFor()
+    }
+    await openSettingsSection(page, 'identity')
+    const originalName = await page.locator('#tset-name').inputValue()
+    await page.locator('#tset-name').fill('Goa draft')
+    await page.locator('.tset-savecard').waitFor()
+    await openSettingsSection(page, 'people')
+    const people = await page.evaluate(() => {
+      const box = element => element.getBoundingClientRect().toJSON()
+      const style = element => getComputedStyle(element)
+      const avatars = [...document.querySelectorAll('.tset-av')]
+      const avatarBoxes = avatars.map(avatar => box(avatar))
+      const avatarFills = avatars.map(avatar => style(avatar).backgroundColor)
+      const avatarPairs = avatars.map(avatar => ({
+        initials: (avatar.textContent || '').trim(),
+        color: style(avatar).color,
+        background: style(avatar).backgroundColor,
+      }))
+      return {
+        avatars: {
+          boxes: avatarBoxes,
+          fills: avatarFills,
+          pairs: avatarPairs,
+          overlaps: avatarBoxes.slice(1).map((avatar, index) => (
+            +(avatarBoxes[index].right - avatar.x).toFixed(2)
+          )),
+        },
+      }
+    })
+    await openSettingsSection(page, 'travel')
+    const travel = await page.evaluate(() => {
+      const style = element => getComputedStyle(element)
+      const pace = document.querySelector('.tset-pace-rows')
+      const driverPair = document.querySelector('.tset-driver-pace-pair')
+      const paceButtons = [...pace.querySelectorAll('.seg-btn')]
+      const paceBox = pace.getBoundingClientRect()
+      const activePace = pace.querySelector('.seg-btn.on')
+      const activePaceBox = activePace?.getBoundingClientRect()
+      const initialPace = {
+        scrollLeft: pace.scrollLeft,
+        activeText: (activePace?.textContent || '').trim(),
+        activeVisible: !!activePaceBox
+          && activePaceBox.left >= paceBox.left - 1
+          && activePaceBox.right <= paceBox.right + 1,
+      }
+      const allVisible = paceButtons.every(button => {
+        const rect = button.getBoundingClientRect()
+        return rect.width > 0 && rect.height > 0 && rect.left >= paceBox.left - 1 &&
+          rect.right <= paceBox.right + 1 && rect.top >= paceBox.top - 1 && rect.bottom <= paceBox.bottom + 1
+      })
+      const lastPace = paceButtons.at(-1)?.getBoundingClientRect()
+      return {
+        driverPair: {
+          containerWidth: document.querySelector('#tset-travel').clientWidth,
+          columns: style(driverPair).gridTemplateColumns.split(' ').filter(Boolean),
+          gap: style(driverPair).gap,
+        },
+        pace: {
+          layout: style(pace).display,
+          allVisible,
+          count: paceButtons.length,
+          clientWidth: pace.clientWidth,
+          scrollWidth: pace.scrollWidth,
+          scrollLeft: pace.scrollLeft,
+          initial: initialPace,
+          lastVisible: !!lastPace
+            && lastPace.left >= paceBox.left - 1
+            && lastPace.right <= paceBox.right + 1,
+        },
+      }
+    })
+    await openSettingsSection(page, 'dates')
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
     const settings = await page.evaluate(async () => {
       const box = element => {
         const rect = element.getBoundingClientRect()
@@ -648,7 +776,7 @@ try {
       const container = document.querySelector('.container.yf-workspace')
       const grid = document.querySelector('.tset-grid')
       const nav = grid.querySelector('.tset-nav')
-      const navItem = nav.querySelector('.tset-nav-item')
+      const navItem = nav.querySelector('.tset-nav-item.is-edited')
       const main = grid.querySelector('.tset-main')
       const aside = grid.querySelector('.tset-aside')
       const head = document.querySelector('.yf-trip-head')
@@ -669,9 +797,6 @@ try {
       const titleTabGap = +(tabs.getBoundingClientRect().top - title.getBoundingClientRect().bottom).toFixed(2)
       const membersTabGap = +(tabs.getBoundingClientRect().top - members.getBoundingClientRect().bottom).toFixed(2)
       const containerStyle = style(container)
-      const pace = document.querySelector('.tset-pace-seg')
-      const driverPair = document.querySelector('.tset-driver-pace-pair')
-      const avatars = [...document.querySelectorAll('.tset-av')]
       const days = [...document.querySelectorAll('.tset-day')]
       const newDay = days.find(day => day.classList.contains('is-new'))
       const gridGap = style(document.querySelector('.tset-glance-grid')).gap
@@ -682,41 +807,14 @@ try {
         background: style(day).backgroundColor,
         stopsSize: style(day.querySelector('.tset-day-stops')).fontSize,
       }))
-      const avatarBoxes = avatars.map(avatar => box(avatar))
-      const avatarFills = avatars.map(avatar => style(avatar).backgroundColor)
-      const avatarPairs = avatars.map(avatar => ({
-        initials: (avatar.textContent || '').trim(),
-        color: style(avatar).color,
-        background: style(avatar).backgroundColor,
-      }))
-      const navBadge = document.createElement('i')
-      navBadge.textContent = '1'
-      navItem.append(navBadge)
-      const navCount = style(navBadge).fontSize
-      navBadge.remove()
+      const navCount = style(navItem.querySelector('i')).fontSize
 
-      const paceButtons = [...pace.querySelectorAll('.seg-btn')]
-      const paceBox = pace.getBoundingClientRect()
-      const activePace = pace.querySelector('.seg-btn.on')
-      const activePaceBox = activePace?.getBoundingClientRect()
-      const initialPace = {
-        scrollLeft: pace.scrollLeft,
-        activeText: (activePace?.textContent || '').trim(),
-        activeVisible: !!activePaceBox
-          && activePaceBox.left >= paceBox.left - 1
-          && activePaceBox.right <= paceBox.right + 1,
-      }
       const activeTab = tabs.querySelector('[aria-selected="true"]')
       const activeTabBox = activeTab?.getBoundingClientRect()
       const tabsBoxForVisibility = tabs.getBoundingClientRect()
       const activeTabVisible = !!activeTabBox
         && activeTabBox.left >= tabsBoxForVisibility.left - 1
         && activeTabBox.right <= tabsBoxForVisibility.right + 1
-
-      // The pace rail must reach its last option without changing the page
-      // width. Scroll it to its own end before reading the final button.
-      pace.scrollLeft = pace.scrollWidth
-      const lastPace = paceButtons.at(-1)?.getBoundingClientRect()
 
       // Scroll the route into view once, then hit-test every control. A
       // two-frame wait lets the browser apply the instant scroll before the
@@ -804,6 +902,7 @@ try {
         title: {
           box: titleBox,
           text: (title.textContent || '').trim(),
+          fullName: title.title,
           clientWidth: title.clientWidth,
           scrollWidth: title.scrollWidth,
           clientHeight: title.clientHeight,
@@ -844,14 +943,6 @@ try {
           glanceGap: style(document.querySelector('.tset-glance')).gap,
           glanceGridGap: gridGap,
         },
-        avatars: {
-          boxes: avatarBoxes,
-          fills: avatarFills,
-          pairs: avatarPairs,
-          overlaps: avatarBoxes.slice(1).map((avatar, index) => (
-            +(avatarBoxes[index].right - avatar.x).toFixed(2)
-          )),
-        },
         days: {
           boxes: dayNumbers,
           regularBoxes: dayNumbers.filter((_, index) => !days[index].classList.contains('is-new')),
@@ -860,22 +951,6 @@ try {
             borderStyle: style(newDay).borderTopStyle,
             background: style(newDay).backgroundColor,
           } : null,
-        },
-        driverPair: {
-          columns: style(driverPair).gridTemplateColumns.split(' ').filter(Boolean),
-          gap: style(driverPair).gap,
-        },
-        pace: {
-          wrap: style(pace).flexWrap,
-          overflowX: style(pace).overflowX,
-          count: paceButtons.length,
-          clientWidth: pace.clientWidth,
-          scrollWidth: pace.scrollWidth,
-          scrollLeft: pace.scrollLeft,
-          initial: initialPace,
-          lastVisible: !!lastPace
-            && lastPace.left >= paceBox.left - 1
-            && lastPace.right <= paceBox.right + 1,
         },
         tabbar: {
           scrollLeft: tabs.scrollLeft,
@@ -888,26 +963,28 @@ try {
       }
     })
 
+    Object.assign(settings, people, travel)
     const fail = reason => geometryFailures.push({ case: `settings-${width}`, reason, settings })
     if (settings.document[0] > settings.document[1]) fail('the page scrolls sideways')
     if (!settings.title.text.includes('Beaches, Forts and Family Adventures')) fail('the full title text is missing')
     if (settings.title.scrollWidth > settings.title.clientWidth + 1) fail('the title truncates horizontally')
-    if (settings.title.scrollHeight > settings.title.clientHeight + 1) fail('the title truncates vertically')
+    if (settings.title.text !== originalName || settings.title.fullName !== originalName) fail('the full name is not available')
+    if (Math.abs(settings.title.clientHeight - 2 * parseFloat(settings.title.lineHeight)) > 1) fail('a line of the two-line heading is clipped')
     if (settings.title.ink.width > settings.title.clientWidth + 1) fail('the title ink leaves its box')
     if (settings.titleTabGap < 8) fail(`the title is ${settings.titleTabGap}px from the tab rail`)
     if (settings.membersTabGap < 4) fail(`the member row is ${settings.membersTabGap}px from the tab rail`)
-    const allowedLines = 4
+    const allowedLines = 2
     if (+settings.title.lineClamp !== allowedLines) fail(`the title line limit is ${settings.title.lineClamp}, expected ${allowedLines}`)
-    const expectedTitleSize = width <= 720 ? '28px' : width <= 1023 ? '32px' : '40px'
+    const expectedTitleSize = width <= 720 ? Math.min(28, Math.max(22, width * 0.064)) + 'px' : '40px'
     if (settings.title.fontSize !== expectedTitleSize) fail(`the title font is ${settings.title.fontSize}, expected ${expectedTitleSize}`)
     if (width === 1440) {
       if (Math.abs(settings.container.contentWidth - 1180) > 1) fail(`content width is ${settings.container.contentWidth}`)
       if (Math.abs(settings.grid.width - 1180) > 1) fail(`settings grid is ${settings.grid.width}`)
-      if (Math.abs(settings.columns.nav.width - 216) > 1) fail(`nav column is ${settings.columns.nav.width}`)
-      if (Math.abs(settings.columns.main.width - 616) > 1) fail(`middle column is ${settings.columns.main.width}`)
-      if (Math.abs(settings.columns.aside.width - 316) > 1) fail(`aside column is ${settings.columns.aside.width}`)
+      if (Math.abs(settings.columns.nav.width - 1180 * 0.23) > 1) fail(`nav column is ${settings.columns.nav.width}`)
+      if (Math.abs(settings.columns.main.width - (1180 * 0.51 - 28)) > 1) fail(`middle column is ${settings.columns.main.width}`)
+      if (Math.abs(settings.columns.aside.width - 1180 * 0.26) > 1) fail(`aside column is ${settings.columns.aside.width}`)
     }
-    const expectedDriverColumns = width <= 860 ? 1 : 2
+    const expectedDriverColumns = settings.driverPair.containerWidth <= 860 ? 1 : 2
     if (settings.driverPair.columns.length !== expectedDriverColumns) {
       fail(`driver and pace have ${settings.driverPair.columns.length} columns, expected ${expectedDriverColumns}`)
     }
@@ -919,11 +996,11 @@ try {
       if (settings.routeControls.some(control => !control.hit)) fail('a route-editor hit test missed its control')
       if (settings.routeOverlaps.length) fail('route-editor hit areas overlap')
     }
-    if (settings.type.section !== '19px') fail(`section title is ${settings.type.section}`)
+    if (settings.type.section !== '18px') fail(`section title is ${settings.type.section}`)
     if (settings.type.subSize !== '12.5px' || settings.type.subWeight !== '400') fail('section subcopy is not 12.5/400')
     if (settings.type.label !== '13px') fail(`field label is ${settings.type.label}`)
-    if (settings.type.saveTitle !== '17px') fail(`save title is ${settings.type.saveTitle}`)
-    if (settings.type.peopleTitle !== '17px') fail(`People title is ${settings.type.peopleTitle}`)
+    if (settings.type.saveTitle !== '18px') fail(`save title is ${settings.type.saveTitle}`)
+    if (settings.type.peopleTitle !== '18px') fail(`People title is ${settings.type.peopleTitle}`)
     if (settings.type.navCount !== '11px') fail(`nav count is ${settings.type.navCount}`)
     if (settings.type.currentCover !== '11px') fail(`Current cover pill is ${settings.type.currentCover}`)
     if (settings.aside.gap !== '14px') fail(`aside gap is ${settings.aside.gap}`)
@@ -947,10 +1024,10 @@ try {
     if (settings.days.boxes.some(day => day.stopsSize !== '11px')) fail('a day-stop line is not 11px')
     if (!settings.days.newDay || settings.days.newDay.borderStyle !== 'dashed') fail('the new day lost its dashed border')
     if (settings.driverPair.gap !== '14px') fail(`driver/pace gap is ${settings.driverPair.gap}`)
-    if (settings.pace.wrap !== 'nowrap') fail('the pace segment wraps')
-    if (settings.pace.overflowX !== 'auto') fail('the pace segment does not scroll')
+    if (settings.pace.layout !== 'grid') fail('travel styles lost the row grid')
+    if (!settings.pace.allVisible) fail('a travel style leaves its grid')
     if (settings.pace.count !== 10) fail(`the pace segment holds ${settings.pace.count} styles`)
-    if (settings.pace.scrollWidth <= settings.pace.clientWidth) fail('the pace segment does not need its own scroll')
+    if (settings.pace.scrollWidth > settings.pace.clientWidth + 1) fail('the pace grid scrolls sideways')
     if (!settings.pace.lastVisible) fail('the last pace style is not reachable')
     if (!settings.pace.initial.activeVisible) fail('the initial pace style is not visible')
     if (!settings.tabbar.activeVisible) fail('the active workspace tab is not visible')
@@ -1005,7 +1082,7 @@ try {
     records.push({ name: `settings-${width}`, settings })
     await page.evaluate(() => {
       scrollTo(0, 0)
-      const pace = document.querySelector('.tset-pace-seg')
+      const pace = document.querySelector('.tset-pace-rows')
       if (pace) pace.scrollLeft = 0
     })
     await page.screenshot({ path: join(OUT, `settings-${width}.png`), fullPage: true })
@@ -1024,6 +1101,7 @@ try {
       })
       const page = await context.newPage()
       await page.goto(`${URL}?theme=${theme}&mode=rental&members=${memberCount}&tab=settings`, { waitUntil: 'domcontentloaded' })
+      await openSettingsSection(page, 'people')
       await page.waitForSelector('.tset-av', { timeout: 15_000 })
       await page.evaluate(() => document.fonts.ready)
       await page.waitForTimeout(300)
@@ -1065,6 +1143,7 @@ try {
     })
     const page = await context.newPage()
     await page.goto(`${URL}?theme=light&mode=rental&budget=16000&roundTrip=1&tab=settings`, { waitUntil: 'domcontentloaded' })
+    await openSettingsSection(page, 'group')
     await page.waitForSelector('#tset-budget-exact', { timeout: 15_000 })
     await page.evaluate(() => document.fonts.ready)
     await page.waitForTimeout(500)
@@ -1097,6 +1176,7 @@ try {
     await page.screenshot({ path: join(OUT, 'settings-budget-zero.png') })
 
     await page.goto(`${URL}?theme=light&mode=rental&budget=0&roundTrip=1&tab=settings`, { waitUntil: 'domcontentloaded' })
+    await openSettingsSection(page, 'group')
     await page.waitForSelector('#tset-budget-exact', { timeout: 15_000 })
     await page.evaluate(() => document.fonts.ready)
     await page.waitForTimeout(500)
@@ -1120,11 +1200,12 @@ try {
     })
     const page = await context.newPage()
     await page.goto(`${URL}?theme=light&mode=rental&pace=creator&roundTrip=1&tab=settings`, { waitUntil: 'domcontentloaded' })
-    await page.waitForSelector('.tset-pace-seg', { timeout: 15_000 })
+    await openSettingsSection(page, 'travel')
+    await page.waitForSelector('.tset-pace-rows', { timeout: 15_000 })
     await page.evaluate(() => document.fonts.ready)
     await page.waitForTimeout(500)
     const readPace = () => page.evaluate(() => {
-      const rail = document.querySelector('.tset-pace-seg')
+      const rail = document.querySelector('.tset-pace-rows')
       const active = rail.querySelector('.seg-btn.on')
       const railBox = rail.getBoundingClientRect()
       const activeBox = active?.getBoundingClientRect()
@@ -1139,23 +1220,23 @@ try {
       }
     })
     const initial = await readPace()
-    if (initial.activeText !== 'Creator' || initial.scrollLeft <= 0 || !initial.activeVisible) {
+    if (initial.activeText !== 'Creator' || initial.scrollLeft !== 0 || !initial.activeVisible) {
       geometryFailures.push({ case: 'settings-pace-last-active', reason: 'the stored last style was hidden on load', initial })
     }
-    await page.evaluate(() => document.querySelector('.tset-pace-seg')?.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    await page.evaluate(() => document.querySelector('.tset-pace-rows')?.scrollIntoView({ block: 'center', behavior: 'instant' }))
     await page.waitForTimeout(200)
     await page.screenshot({ path: join(OUT, 'settings-pace-last-active.png') })
     await page.evaluate(() => {
-      document.querySelector('.tset-pace-seg [data-pill-key="relaxed"]')?.click()
+      document.querySelector('.tset-pace-rows [data-pill-key="relaxed"]')?.click()
     })
     await page.waitForFunction(() => (
-      (document.querySelector('.tset-pace-seg .seg-btn.on')?.textContent || '').trim() === 'Relaxed'
+      (document.querySelector('.tset-pace-rows .seg-btn.on')?.textContent || '').trim() === 'Relaxed'
     ))
     const changed = await readPace()
-    if (changed.activeText !== 'Relaxed' || !changed.activeVisible || changed.scrollLeft >= initial.scrollLeft) {
-      geometryFailures.push({ case: 'settings-pace-active-change', reason: 'the active style did not scroll back into view', initial, changed })
+    if (changed.activeText !== 'Relaxed' || !changed.activeVisible || changed.scrollLeft !== 0 || changed.scrollWidth > changed.clientWidth + 1) {
+      geometryFailures.push({ case: 'settings-pace-active-change', reason: 'the changed style left the grid', initial, changed })
     }
-    await page.evaluate(() => document.querySelector('.tset-pace-seg')?.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    await page.evaluate(() => document.querySelector('.tset-pace-rows')?.scrollIntoView({ block: 'center', behavior: 'instant' }))
     await page.waitForTimeout(200)
     await page.screenshot({ path: join(OUT, 'settings-pace-active-change.png') })
     records.push({ name: 'settings-pace-last-active', initial, changed })
@@ -1171,6 +1252,7 @@ try {
     })
     const page = await context.newPage()
     await page.goto(`${URL}?theme=light&mode=rental&roundTrip=0&end=long&tab=settings`, { waitUntil: 'domcontentloaded' })
+    await openSettingsSection(page, 'dates')
     await page.waitForSelector('#tset-dates', { timeout: 15_000 })
     await page.evaluate(() => document.fonts.ready)
     const ends = await page.evaluate(() => {
@@ -1295,15 +1377,15 @@ try {
   await failCase({
     name: 'cover-preferred-scene-fails',
     cover: 'savedbeach',
-    abort: { pattern: '**/goa-1-*' },
-    expect: { state: 'image', match: /goa-2/ },
+    abort: { pattern: '**/dest-goa-v2-*' },
+    expect: { state: 'image', match: /\/goa-1-/ },
   })
 
   // Every Goan scene is refused, so the neutral scene answers. Still artwork.
   await failCase({
     name: 'cover-all-goa-fails',
     cover: 'savedbeach',
-    abort: { pattern: '**/goa-*' },
+    abort: { pattern: /\/(?:dest-)?goa-/ },
     expect: { state: 'image', match: /generic-1/ },
   })
 
@@ -1357,18 +1439,18 @@ try {
     name: 'cover-region-beats-unrelated-origin',
     cover: 'savedbeach',
     query: '&place=Gulmarg&start=Mumbai',
-    expect: { state: 'image', match: /himalaya-/ },
+    expect: { state: 'image', match: /dest-gulmarg-v2-/ },
   })
 
-  // The same trip with the preferred Kashmir file refused: the region's SECOND
-  // bundled scene paints before any neutral scene. Both are bundled, so a
+  // The same trip with the Gulmarg file refused. The regional
+  // scene paints before any neutral scene. Both are bundled, so a
   // refusal costs a step inside Kashmir rather than leaving it.
   await failCase({
     name: 'cover-region-sibling-before-neutral',
     cover: 'savedbeach',
     query: '&place=Gulmarg&start=Mumbai',
-    abort: { pattern: '**/himalaya-1-*' },
-    expect: { state: 'image', match: /himalaya-2/ },
+    abort: { pattern: '**/dest-gulmarg-v2-*' },
+    expect: { state: 'image', match: /himalaya-1-/ },
   })
 
   // The My trips hero draws the same plan, so a saved emoji must reach the

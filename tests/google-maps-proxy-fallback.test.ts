@@ -24,12 +24,12 @@ import { routeFailureIsSplittable, RoutesHttpError, RoutesRefusalError } from '.
 import { getAssumptions } from '../src/lib/engine'
 import { pointAtKm } from '../src/lib/geo'
 import { quotaResetForTests } from '../src/lib/providers/quota'
-import { requestGoogleMaps } from '../src/lib/providers/googleMapsTransport'
+import { requestGoogleMaps, resetGoogleMapsTransportForTests, UpstreamRateLimitError } from '../src/lib/providers/googleMapsTransport'
 import { MapScanBudget } from '../src/lib/providers/mapScanBudget'
-import { googleCitiesAlong, QuotaExhaustedError } from '../src/lib/providers/google'
+import { googleCitiesAlong, googleSmartPlaces, QuotaExhaustedError } from '../src/lib/providers/google'
 import { searchNearbyPoisMultiFree } from '../src/lib/providers/free'
 
-afterEach(() => { sessionState.accountId = ''; vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.clearAllMocks(); quotaResetForTests(); clearRouteCacheForTests() })
+afterEach(() => { sessionState.accountId = ''; vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.clearAllMocks(); quotaResetForTests(); resetGoogleMapsTransportForTests(); clearRouteCacheForTests() })
 
 describe('proxy failure fallback', () => {
   it.each([429, 401, 403, 503])('uses free search and OSRM after HTTP %i', async status => {
@@ -242,4 +242,119 @@ it('pauses only the refused account until the supplied UTC reset', async () => {
   vi.setSystemTime(resetAt)
   expect((await requestGoogleMaps('text', {})).status).toBe(200)
   expect(fetch).toHaveBeenCalledTimes(3)
+})
+
+describe('client transport deduplication and upstream 429 retry backoff', () => {
+  it('deduplicates concurrent identical requests per owner and preserves independent subscriber cancellation', async () => {
+    vi.stubEnv('VITE_GOOGLE_MAPS_PROXY', 'on')
+    vi.stubGlobal('location', { protocol: 'https:' })
+    sessionState.accountId = 'acct-a'
+    let resolveFetch!: (res: Response) => void
+    let fetchSignal: AbortSignal | undefined
+    const fetch = vi.fn((_url: RequestInfo | URL, init?: RequestInit) => {
+      fetchSignal = init?.signal as AbortSignal
+      return new Promise<Response>(resolve => { resolveFetch = resolve })
+    })
+    vi.stubGlobal('fetch', fetch)
+
+    const ac1 = new AbortController()
+    const p1 = requestGoogleMaps('text', { textQuery: 'Goa beaches' }, ac1.signal)
+    const p2 = requestGoogleMaps('text', { textQuery: 'Goa beaches' })
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce())
+
+    ac1.abort()
+    await expect(p1).rejects.toHaveProperty('name', 'AbortError')
+    expect(fetchSignal?.aborted).toBe(false)
+
+    resolveFetch(Response.json({ places: [{ id: 'g1' }] }))
+    const res2 = await p2
+    expect(res2.status).toBe(200)
+    await expect(res2.json()).resolves.toEqual({ places: [{ id: 'g1' }] })
+    expect(fetch).toHaveBeenCalledOnce()
+  })
+
+  it('aborts the shared fetch when the sole subscriber cancels', async () => {
+    sessionState.accountId = 'acct-b'
+    let fetchSignal: AbortSignal | undefined
+    const fetch = vi.fn((_url: RequestInfo | URL, init?: RequestInit) => {
+      fetchSignal = init?.signal as AbortSignal
+      return new Promise<Response>(() => {})
+    })
+    vi.stubGlobal('fetch', fetch)
+    const ac = new AbortController()
+    const p = requestGoogleMaps('text', { textQuery: 'Hampi' }, ac.signal)
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce())
+    ac.abort()
+    await expect(p).rejects.toHaveProperty('name', 'AbortError')
+    expect(fetchSignal?.aborted).toBe(true)
+  })
+
+  it('fails on upstream 429 without auto-retrying and enforces bounded cooldown before the next explicit request', async () => {
+    vi.useFakeTimers()
+    vi.stubEnv('VITE_GOOGLE_MAPS_PROXY', 'on')
+    vi.stubGlobal('location', { protocol: 'https:' })
+    sessionState.accountId = 'acct-c'
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(Response.json({ code: 'MAPS_UPSTREAM_RATE_LIMIT', retryAfterMs: 400 }, { status: 429, headers: { 'Retry-After': '1' } }))
+      .mockResolvedValueOnce(Response.json({ places: [{ id: 'ok-1', displayName: { text: 'Fort' }, primaryType: 'tourist_attraction', types: ['tourist_attraction'], location: { latitude: 15.5, longitude: 73.8 } }] }))
+    vi.stubGlobal('fetch', fetch)
+
+    const sightArgs = { query: 'sight' as const, point: { lat: 15.5, lng: 73.8 }, routeCoords: [[73.8, 15.5], [73.9, 15.6]] as [number, number][], radiusM: 5000 }
+    await expect(googleSmartPlaces(sightArgs)).rejects.toBeInstanceOf(UpstreamRateLimitError)
+    expect(fetch).toHaveBeenCalledTimes(1)
+
+    const nextExplicit = googleSmartPlaces(sightArgs)
+    await vi.advanceTimersByTimeAsync(399)
+    expect(fetch).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1)
+    const hits = await nextExplicit
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(hits).toHaveLength(1)
+  })
+
+  it('bounds excessive upstream 429 delays and caps parallel Smart Day categories at 2 calls', async () => {
+    vi.useFakeTimers()
+    vi.stubEnv('VITE_GOOGLE_MAPS_PROXY', 'on')
+    vi.stubGlobal('location', { protocol: 'https:' })
+    sessionState.accountId = 'acct-d'
+    const fetch = vi.fn(async () =>
+      Response.json({ code: 'MAPS_UPSTREAM_RATE_LIMIT', retryAfterMs: 60_000 }, { status: 429, headers: { 'Retry-After': '60' } }))
+    vi.stubGlobal('fetch', fetch)
+
+    const results = await Promise.allSettled([
+      googleSmartPlaces({ query: 'sight', point: { lat: 15.5, lng: 73.8 }, routeCoords: [[73.8, 15.5], [73.9, 15.6]], radiusM: 5000 }),
+      googleSmartPlaces({ query: 'meal', point: { lat: 15.5, lng: 73.8 }, radiusM: 5000 }),
+    ])
+    expect(results.every(r => r.status === 'rejected' && r.reason instanceof UpstreamRateLimitError)).toBe(true)
+    expect(fetch).toHaveBeenCalledTimes(2)
+
+    const nextExplicit = requestGoogleMaps('text', { textQuery: 'Panaji' })
+    await vi.advanceTimersByTimeAsync(4999)
+    expect(fetch).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(1)
+    const res = await nextExplicit
+    expect(res.status).toBe(429)
+    expect(fetch).toHaveBeenCalledTimes(3)
+  })
+
+  it('aborts during upstream 429 cooldown before the next request dispatches', async () => {
+    vi.useFakeTimers()
+    sessionState.accountId = 'acct-e'
+    const fetch = vi.fn(async () =>
+      Response.json({ code: 'MAPS_UPSTREAM_RATE_LIMIT', retryAfterMs: 2000 }, { status: 429 }))
+    vi.stubGlobal('fetch', fetch)
+
+    const first = await requestGoogleMaps('text', { textQuery: 'Kochi' })
+    expect(first.status).toBe(429)
+    expect(fetch).toHaveBeenCalledTimes(1)
+
+    const ac = new AbortController()
+    const pending = requestGoogleMaps('text', { textQuery: 'Munnar' }, ac.signal)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(fetch).toHaveBeenCalledTimes(1)
+    ac.abort()
+    await expect(pending).rejects.toHaveProperty('name', 'AbortError')
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
 })

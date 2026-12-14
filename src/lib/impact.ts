@@ -3,7 +3,7 @@
 import type { Trip } from '../data/types'
 import {
   getAssumptions, simulateDay, computeTotals, originOf,
-  hmToMinutes, legBetween, legKey, collectWarnings, commitmentStopIndex,
+  hmToMinutes, legBetween, legKey, collectWarnings, commitmentStopIndex, visitHours,
   type LegEstimate, type ScheduleWarning,
 } from './engine'
 
@@ -35,18 +35,18 @@ export interface ImpactResult {
   assumptions: string
 }
 
-function tripTravel(trip: Trip, legCorrections?: LegCorrections) {
-  let mins = 0, km = 0
-  trip.days.forEach(day => {
-    const sim = simulateDay(day, trip, originOf(trip, day.index), day.index, legCorrections)
-    // Total time on the road = driving + stop time (visit minutes + buffers).
-    // Driving alone hid a halt's own duration: adding a 20-minute break
-    // previously showed a ~0 time delta because only the extra leg driving
-    // changed. That is exactly the number the impact dialog must move.
-    mins += sim.totalTravelMinutes + sim.dwellMinutes
-    km += sim.totalDistanceKm
-  })
-  return { mins, km }
+function tripTravel(trip: Trip, legCorrections?: LegCorrections): ImpactResult['beforeTotals'] {
+  // The trip engine accounts for the drive home even when it has no stop
+  // of its own. Use the same measured legs for time, distance and group cost.
+  const totals = computeTotals(trip, legCorrections)
+  // The preview also includes visits and buffers, which sit outside drive time.
+  const dwell = trip.days.reduce((sum, day) =>
+    sum + simulateDay(day, trip, originOf(trip, day.index), day.index, legCorrections).dwellMinutes, 0)
+  return {
+    timeMin: totals.totalTravelMinutes + dwell,
+    distanceKm: totals.totalDistanceKm,
+    costInr: totals.totalCostInr,
+  }
 }
 
 function keyOf(w: ScheduleWarning): string {
@@ -108,12 +108,9 @@ function openingHoursIssuesFor(trip: Trip, legCorrections?: LegCorrections): str
     sim.activeStops.forEach((s, i) => {
       if (!s.openTime || !s.closeTime) return
       const arr = sim.arrivalTimes[i]
-      // A hydrated or hand-edited row can carry no `visitMinutes` at all;
-      // `undefined` made every comparison NaN and the conflict vanished
-      // silently. Coerce like the engine does — a missing dwell is 0 minutes.
-      const visit = Number.isFinite(s.visitMinutes) ? s.visitMinutes : 0
-      if (hmToMinutes(arr) < hmToMinutes(s.openTime)) out.push(`${s.title}: arrive ${arr}, opens ${s.openTime}`)
-      else if (hmToMinutes(arr) + visit > hmToMinutes(s.closeTime)) out.push(`${s.title}: closes at ${s.closeTime} before you can finish`)
+      const hours = visitHours(hmToMinutes(arr), s.visitMinutes, s.openTime, s.closeTime)
+      if (hours.early > 0) out.push(`${s.title}: arrive ${arr}, opens ${s.openTime}`)
+      else if (hours.late > 0) out.push(`${s.title}: closes at ${s.closeTime} before you can finish`)
     })
   })
   return out
@@ -136,10 +133,8 @@ function assumptionsText(trip: Trip): string {
  *  threaded through here so the preview's “adds ~X min” IS the number the
  *  timeline will show after Keep, not a chord estimate ~20% short (#342). */
 export function computeImpact(trip: Trip, proposed: Trip, kind: ImpactResult['kind'], dayIndex: number, legCorrections?: LegCorrections): ImpactResult {
-  const curT = tripTravel(trip, legCorrections)
-  const propT = tripTravel(proposed, legCorrections)
-  const curCost = computeTotals(trip).totalCostInr
-  const propCost = computeTotals(proposed).totalCostInr
+  const beforeTotals = tripTravel(trip, legCorrections)
+  const afterTotals = tripTravel(proposed, legCorrections)
 
   const curW = collectWarnings(trip, legCorrections ?? undefined)
   const propW = collectWarnings(proposed, legCorrections ?? undefined)
@@ -207,11 +202,11 @@ export function computeImpact(trip: Trip, proposed: Trip, kind: ImpactResult['ki
   return {
     kind,
     dayIndex,
-    beforeTotals: { timeMin: curT.mins, distanceKm: curT.km, costInr: curCost },
-    afterTotals: { timeMin: propT.mins, distanceKm: propT.km, costInr: propCost },
-    timeDeltaMin: propT.mins - curT.mins,
-    distanceDeltaKm: propT.km - curT.km,
-    costDeltaInr: propCost - curCost,
+    beforeTotals,
+    afterTotals,
+    timeDeltaMin: afterTotals.timeMin - beforeTotals.timeMin,
+    distanceDeltaKm: afterTotals.distanceKm - beforeTotals.distanceKm,
+    costDeltaInr: afterTotals.costInr - beforeTotals.costInr,
     arrivalChanges,
     newWarnings,
     clearedWarnings,

@@ -61,7 +61,7 @@ function modeLabelMode(m: string): string {
  * route corridor. Replaces the old split where long rides got a completely
  * different "LongRidePanel" with its own ride-style options.
  */
-export function TravelPanel({ trip, day, editable, journey, onSetDayStart, onAddPlannedHalts, suggestionCache, legCorrections, journeyDay, journeyStatus, onAddProjectedRow, projectedAddBusy, previewOpen, projectedAddError, onRetryProjectedRow, projectedRetryAvailable, projectedTerminal, projectedUnresolved, projectedRetryBlockedReason, projectedAvailability }: {
+export function TravelPanel({ trip, day, editable, journey, onSetDayStart, onAddPlannedHalts, suggestionCache, legCorrections, journeyDay, journeyStatus, onAddProjectedRow, projectedAddBusy, previewOpen, projectedAddError, onRetryProjectedRow, projectedRetryAvailable, projectedTerminal, projectedUnresolved, projectedRetryBlockedReason, projectedAvailability, smartPlanning }: {
   trip: Trip
   day: Trip['days'][number]
   editable: boolean
@@ -76,6 +76,7 @@ export function TravelPanel({ trip, day, editable, journey, onSetDayStart, onAdd
   /** S4 repair: the real #841 writer hop. Absent = Add stays unavailable. */
   onAddProjectedRow?: (row: JourneyRow, dayIndex: number) => void
   projectedAddBusy?: boolean
+  smartPlanning?: boolean
   previewOpen?: boolean
   projectedAddError?: string | null
   onRetryProjectedRow?: () => void
@@ -570,7 +571,7 @@ export function TravelPanel({ trip, day, editable, journey, onSetDayStart, onAdd
               setPlannerOpen(true)
             }}>
             <Coffee size={16} aria-hidden />
-            {plan.length > 0 ? `Review breaks (${plan.length})` : 'Plan a break'}
+            {plan.length > 0 ? `Review breaks (${plan.length})` : smartPlanning ? 'Add a break' : 'Plan a break'}
           </button>
           {haltStale && (
             <div className="hint-text ts-warn-note">
@@ -665,7 +666,7 @@ export function TravelPanel({ trip, day, editable, journey, onSetDayStart, onAdd
             : ''}
         </div>}
         <div role="status" aria-live="polite">
-        {journeyStatusNow.kind === 'unscanned' && (
+        {!smartPlanning && journeyStatusNow.kind === 'unscanned' && (
           <div className="hint-text">Suggestions appear after the Map scans this route.</div>
         )}
         {journeyStatusNow.kind === 'scanning' && (

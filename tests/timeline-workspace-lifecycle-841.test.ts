@@ -115,6 +115,7 @@ import {
   runTimelineProjectedAdd,
   runTimelineProjectedRetry,
 } from '../src/pages/trip/timeline/timelineWriterRunner'
+import { createSmartDayProjection, runTimelineSmartDay } from '../src/pages/trip/timeline/smartDayWriter'
 import type { WriterRoadBinding } from '../src/pages/trip/map/writerRoadBinding'
 import { KEEP_UNCERTAIN_HOLD } from '../src/lib/previewChain'
 import {
@@ -799,6 +800,8 @@ describe('real uncertain save survives a Timeline remount with a null/changed ho
       createTimelineWriterController,
       runTimelineProjectedAdd,
       runTimelineProjectedRetry,
+      createSmartDayProjection,
+      runTimelineSmartDay,
       PREVIEW_RETRY_BLOCK: 'Resolve the unconfirmed save in Saved edits before retrying.',
       BUSY_RETRY_BLOCK: 'Wait for the current save action to finish before retrying.',
       useMemo(fn: () => unknown, values: unknown[]) {

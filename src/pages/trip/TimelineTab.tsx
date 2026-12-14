@@ -9,6 +9,7 @@
 // MoveStopModal and ClampedText — the whole timeline hot path.
 import { useDayCoverHint } from '../../hooks/useDayCover'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { SmartDayPlanner, type SmartDayContext } from './timeline/SmartDayPlanner'
 import { stopsWithBreaks } from './timeline/breakStops'
 import { afterDayLayout } from '../../lib/dayLanding'
 import { dayStripItems } from '../../lib/dayStrip'
@@ -155,7 +156,7 @@ function DayNavigation({ previous, next, dayIndex, firstStop, onDay, onStop }: {
 
 // ================= Timeline =================
 
-export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorrections, roadStatus, suggestionCache, journeyDays, onOpenBoard, boardReturnStopId, onOpenMap, focusDay, focusStopId, focusBlock, onFocusConsumed, projectedWriter, identityGeneration, ownerTripId, projectedController, projectedAvailability }: {
+export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorrections, roadStatus, suggestionCache, journeyDays, onOpenBoard, boardReturnStopId, onOpenMap, focusDay, focusStopId, focusBlock, onFocusConsumed, projectedWriter, identityGeneration, ownerTripId, projectedController, projectedAvailability, smartContext }: {
   trip: Trip
   editable: boolean
   /** `onKept` runs only when the user keeps the staged change — the hook the
@@ -201,6 +202,7 @@ export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorre
   /** Typed covered-Add reason from the measured road grade. Optional so a
    *  direct render without the hop keeps its own disabled reason. */
   projectedAvailability?: TimelineAddAvailability
+  smartContext?: SmartDayContext
 }) {
   const [editorState, setEditorState] = useState<StopEditorTarget>(null)
   const [moveModalStop, setMoveModalStop] = useState<ItineraryStop | null>(null)
@@ -228,6 +230,7 @@ export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorre
     resolvePick: resolvePick.resolvePick,
     road: projectedWriter.road,
     currentTrip: projectedWriter.currentTrip,
+    canStageSmartDay: projectedWriter.canStageSmartDay,
     onAcknowledged: projectedWriter.onAcknowledged,
     ...(projectedWriter.onUncertain ? { onUncertain: projectedWriter.onUncertain } : {}),
     ...(projectedWriter.poiVisitMinutes ? { poiVisitMinutes: projectedWriter.poiVisitMinutes } : {}),
@@ -981,6 +984,15 @@ export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorre
   // Stable props for the memoized DaySection: the day numbers come from the
   // trip's days, and the map bridge reads the latest callback through a ref so
   // a workspace re-render never re-renders every day card.
+  const [planningDay, setPlanningDay] = useState<{ id: string; index: number; owner?: number } | null>(null)
+  const startPlanning = useCallback((day: Trip['days'][number]) => {
+    setPlanningDay({ id: day.id, index: day.index, owner: identityGeneration })
+  }, [identityGeneration])
+  const closePlanner = useCallback(() => setPlanningDay(null), [])
+  const plannerDay = planningDay && planningDay.owner === identityGeneration
+    ? days.find(d => d.id === planningDay.id && d.index === planningDay.index)
+    : null
+
   const tripDayNumbers = useMemo(() => trip.days.map(d => d.index + 1), [trip.days])
   const openMapRef = useRef(onOpenMap)
   useEffect(() => { openMapRef.current = onOpenMap }, [onOpenMap])
@@ -990,6 +1002,11 @@ export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorre
 
   return (
     <div className={reviewAll ? 'tl-root-review' : undefined}>
+      {plannerDay && planEditable && smartContext && !previewOpen && (
+        <SmartDayPlanner key={plannerDay.id} trip={trip} day={plannerDay} context={smartContext}
+          legCorrections={legCorrections} writer={projectedAdd} availability={projectedAvailability}
+          onClose={closePlanner} />
+      )}
       {/* The tab's blocks sit one level down from TripWorkspace's page root, so
           `.page-enter > *` never reached them: the toolbar, the ribbon and every
           day card appeared between two frames while the Overview beside them
@@ -1159,6 +1176,7 @@ export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorre
             onMoveStopIn={handleMoveStopInto}
             onRenameDay={handleRenameDay}
             onSetCover={handleSetCover}
+            onPlanDay={smartContext ? startPlanning : undefined}
             onCopyDay={handleCopyDay}
             onAddQuickStop={handleAddQuickStop}
             onSetDayStart={handleSetDayStart}

@@ -115,9 +115,15 @@ The trip creation equivalent is a traveler choosing a rental car. Carry the illu
 
 Commit `ddd2931b` replaced a list of suggested breaks with a distance and duration editor. It can place a generic stop even when no shop or restaurant is available. With road geometry it follows the road. With estimates it uses the line through the stops. A nearby search can replace the generic stop with a real place. The plan stays in the local cache until a change makes it stale. The trip changes only when the traveller accepts the impact preview.
 
-Map already has **Fill the day** for editable days with candidates. `batchSelection` in `dayPlan.ts` selects the top candidate for each empty slot and marks duplicates. `useMapWriters.ts` stages the picks. Timeline reads the shared route snapshot via `journeyDays.ts` and `travelJourneyRows.ts`. It waits for Map to scan. The separate spare-time prompt in `TravelPanel.tsx` still gets its candidates from the manual break search.
+### Smart day planning · 14 December 2026
 
-**Recommendation for review.** Put smart suggestions first. Let Timeline request a scan and share Map's batch preview. Test provider results, closed places, detours, duplicate picks, short gaps and unavailable results on real routes. Move the spare-time prompt to that shared source before retiring the manual search. Keep a simple break option under Add stop for travellers who need a precise pause or lack coverage. Keep the shared ride planner and existing itinerary stops.
+In Timeline, turn editing on and select **Plan my day**. The place search runs for the selected day when the sheet opens. It uses the route or a known location and leaves the Map search intact. If the road measurement fails, nearby names can still appear without times. A preview needs a measured route. **Add a break** still handles a precise pause or a road with no nearby venues.
+
+- `smartDayPlan.ts` compares up to 27 combinations. It suggests up to three stops, or two for a relaxed trip. It considers preferences, variety, meal times, review counts and detours. It can leave time free. It can miss a better combination outside the search limit.
+- `smartDayFit.ts` checks the proposed stop order with the itinerary engine. It counts visit time, buffers, changed drives and the return home. It protects reported opening hours, fixed bookings, the driving limit, the next rest period and the group budget. Unknown hours need a check. Unpriced meals and fees can increase the total.
+- Select **Other ideas** to compare a different set. Remove one stop and check the arrival times again. A lunch stop can become too early. **How this fits** shows the time calculation and the group estimate.
+- **Preview changes** uses the existing batch writer. **Keep change** accepts the proposal. Check that **Remove change** returns to the same day without a new search. Check split shifts and overnight closing times against the saved stop.
+- Map still uses its own **Fill the day** selection. The spare-time prompt in the break editor still uses the manual search. Check live provider coverage and saved trips before retiring that search.
 
 ### Timeline, Board and Map on phones · 14 December 2026
 

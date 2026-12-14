@@ -6,7 +6,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ChevronDown, UserPlus } from 'lucide-react'
 import type { Trip } from '../data/types'
-import { useDb, tripById, currentUser, roleOf, canEdit, canComment, trackTripPreview, tripPreviewPending, observeTripPreview, userById, readSharedTrip, useIdentityGeneration, admitTripPreview } from '../store/store'
+import { useDb, tripById, currentUser, roleOf, canEdit, canComment, trackTripPreview, tripPreviewPending, observeTripPreview, userById, readSharedTrip, getIdentityGeneration, useIdentityGeneration, admitTripPreview } from '../store/store'
 import { SaveTripPack } from '../components/SaveTripPack'
 import { SegmentedTabs } from '../components/page/SegmentedTabs'
 import { StateBlock } from '../components/page/StateBlock'
@@ -755,6 +755,7 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
         currentRoad: currentRoadBinding,
       },
       currentTrip: () => tripById(committed.id),
+      canStageSmartDay: () => !pendingRef.current && getIdentityGeneration() === identityGeneration && editable,
       onAcknowledged: (completion: WriterCompletion) => {
         const applied = applyVerifiedPlacement(completion, {
           onDna: item => recordDnaEvent({
@@ -774,7 +775,6 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
         const stops = acknowledgedStopsFrom(completion)
         if (applied === 0 || stops.length === 0) return
         const count = `${stops.length} ${stops.length === 1 ? 'place' : 'places'}`
-        toast(`${count} added to the plan`)
         undoToast(`Added ${count}`, () => {
           void guardedUndo(
             { currentTrip: () => tripById(committed.id), admit: admitTripPreview },
@@ -786,7 +786,7 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
         })
       },
     }
-  }, [trip, timelineRoute, roadBinding, currentRoadBinding, setDnaTick])
+  }, [trip, timelineRoute, roadBinding, currentRoadBinding, setDnaTick, identityGeneration, editable])
 
   // Phase 3 (the living plan): a halt label on the map asks the timeline to open
   // that day. One-shot signal — TimelineTab consumes it on mount, then the
@@ -1216,7 +1216,8 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
       {tab === 'overview' && <OverviewTab trip={effective} editable={editable} onOpenDecisions={() => setTab('group')} onOpenTimeline={openTimeline} onOpenMap={openMap} onInvite={() => setTab('share')} health={health} totals={totals} road={road} legCorrections={legCorrections} corridorSegments={suggestionCache.cache.map?.segments} mapInputs={mapInputs} mapCache={suggestionCache.cache.map} />}
       {/* key: the timeline holds per-trip view state (open-day accordion) —
           remount it when the workspace switches trips (e.g. browser back/forward). */}
-      {tab === 'timeline' && <TimelineTab key={effective.id} trip={effective} editable={editable} applyChange={applyChange} previewOpen={!!pending} legCorrections={legCorrections} roadStatus={road.status} suggestionCache={suggestionCache} journeyDays={journeyDays} onOpenBoard={() => setTab('board')} boardReturnStopId={boardReturn?.stopId} onOpenMap={openMap} focusDay={timelineFocusDay} focusStopId={timelineFocusStop} focusBlock={timelineFocusBlock} onFocusConsumed={clearTimelineFocus} projectedWriter={projectedWriterHop} identityGeneration={identityGeneration} ownerTripId={tripId} projectedController={timelineWriterController} projectedAvailability={projectedAvailability} />}
+      {tab === 'timeline' && <TimelineTab key={effective.id} trip={effective} editable={editable} applyChange={applyChange} previewOpen={!!pending} legCorrections={legCorrections} roadStatus={road.status} suggestionCache={suggestionCache} journeyDays={journeyDays} onOpenBoard={() => setTab('board')} boardReturnStopId={boardReturn?.stopId} onOpenMap={openMap} focusDay={timelineFocusDay} focusStopId={timelineFocusStop} focusBlock={timelineFocusBlock} onFocusConsumed={clearTimelineFocus} projectedWriter={projectedWriterHop} identityGeneration={identityGeneration} ownerTripId={tripId} projectedController={timelineWriterController} projectedAvailability={projectedAvailability}
+        smartContext={{ decisions, dnaVector, dnaTick, slotManual, netAddedRoad: journeyNetAddedRoad, presence: journeyPresence, identityGeneration }} />}
       {tab === 'board' && (
         <React.Suspense fallback={<StateBlock kind="loading" size="compact" title="Loading board" />}>
           <BoardView trip={effective} editable={editable} applyChange={applyChange} health={health} totals={totals} legCorrections={legCorrections} previewOpen={!!pending} road={road}

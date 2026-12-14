@@ -1561,7 +1561,7 @@ The editor primitives are the default; a script is the exception.
 **Map counts and clocks.** Label totals of alternative picks as alternatives. Filled slots read the shared schedule, not search windows.
 
 **Planned detour spend.** Alternatives do not spend the day budget. Sum known costs by planned stop ID. Subtract this spend before a pick can fit. Show distinct unknown and empty states.
-**Proposal previews.** A preview must derive from the proposed trip. After you insert a break, recalculate both legs for the arrival time. The visit and buffer alone can miss extra travel time. An Apply action that adds empty days must not show the current journey as a preview.
+**Proposal previews.** A preview must derive from the proposed trip. Use the same measured legs, return drive and group cost in the suggestion and the impact preview. Check the schedule again after the traveller removes a stop. After you insert a break, recalculate both legs for the arrival time. The visit and buffer alone can miss extra travel time. An Apply action that adds empty days must not show the current journey as a preview.
 
 - Map UI labels start with a capital and use short label and value pairs. Use middle dots between facts. Keep full sentences in tooltips, accessible names, and suggestion help only.
 - Every visible label in `src/` starts with a capital or a number, not only on the Map. `tests/ui-label-capitals.test.ts` scans all of `src/`. Fix the string. Allowlist only a piece that follows other words, a unit after a number, or text that never shows. Give each entry a reason.

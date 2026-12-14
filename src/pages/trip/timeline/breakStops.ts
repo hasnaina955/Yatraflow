@@ -6,7 +6,7 @@ type BreakStop = { km: number; stop: Omit<ItineraryStop, 'id' | 'orderInDay'> }
 
 /** The planner and impact preview must visit the same stops in the same
  * order. A real detour or even splitting one estimated leg can change travel
- * time. Only the write path should allocate pending stop IDs. */
+ * time. Only the write path allocates pending stop IDs. */
 export function stopsWithBreaks(
   trip: Trip, day: Trip['days'][number], halts: BreakStop[],
   corrections?: Record<string, LegEstimate>,

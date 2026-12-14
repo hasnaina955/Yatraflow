@@ -691,3 +691,153 @@ body:has(.tl-drag-position[data-incoming=true]) .tl-drag-position[data-incoming=
 @media (prefers-reduced-motion: no-preference) {
   .tl-day-section .day-collapse-icon { transition-duration: var(--motion-fast); }
 }
+
+/* Smart day planning. The button belongs to the day tools. Only the
+   requested day gets a provider search and an editable review sheet. */
+@media (max-width: 480px) {
+  .tl-day-tools:has(.smart-day-open) .tl-day-copy { width: 44px; min-height: 44px; padding: 0; order: 1; }
+  .tl-day-tools:has(.smart-day-open) .tl-day-copy span { display: none; }
+  .tl-day-tools:has(.smart-day-open) .is-day-dup { min-height: 44px; }
+}
+@media (max-width: 359px) {
+  .tl-day-tools .smart-day-open { padding-inline: 8px; gap: 4px; }
+  .tl-day-tools:has(.smart-day-open) .tl-day-add { width: 44px; padding: 0; }
+  .tl-day-tools:has(.smart-day-open) .tl-day-add span { display: none; }
+}
+.smart-day-open, .smart-day-more {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding-inline: 14px;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: var(--pw-lagoon-100);
+  color: var(--pw-sea-700);
+  cursor: pointer;
+  font: 700 14px/1.35 var(--font-body);
+}
+.smart-day-open:disabled, .smart-day-more:disabled { opacity: .6; cursor: default; }
+.smart-day-open:focus-visible, .smart-day-more:focus-visible, .smart-day-math summary:focus-visible,
+.smart-day-pick:has(input:focus-visible) { outline: 2px solid var(--pw-sea-700); outline-offset: 2px; }
+.modal:has(.smart-day) { --dialog-max-width: 504px; }
+.smart-day {
+  container-type: inline-size;
+  color: var(--pw-ink);
+  font: 500 14px/1.45 var(--font-body);
+  outline: none;
+  overflow-wrap: anywhere;
+}
+.smart-day-head, .smart-day-head > span, .smart-day-more, .smart-day-math summary {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-weight: 700;
+}
+.smart-day-head { justify-content: space-between; min-height: 44px; margin-bottom: 4px; }
+.smart-day-head > span { color: var(--pw-sea-700); }
+.smart-day-more { padding: 0 8px; font-size: 13px; background: none; }
+.smart-day-picks { display: grid; gap: 8px; }
+.smart-day-pick {
+  position: relative;
+  display: grid;
+  grid-template-columns: 21px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  padding: 14px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--pw-line-soft);
+  cursor: pointer;
+}
+.smart-day-pick:has(input:checked) {
+  background: color-mix(in srgb, var(--pw-lagoon-100) 26%, var(--pw-card));
+  border-color: color-mix(in srgb, var(--pw-sea-700) 26%, var(--pw-card));
+}
+.smart-day-check {
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--pw-ink-3);
+  background: var(--pw-card);
+}
+.smart-day-pick input:checked + .smart-day-check {
+  background: var(--pw-sea-700);
+  border-color: var(--pw-sea-700);
+  color: var(--pw-card);
+}
+.smart-day-place { display: grid; gap: 3px; color: var(--pw-ink-2); font-size: 13px; }
+.smart-day-place b { font-size: 15px; letter-spacing: -.025em; color: var(--pw-ink); font-weight: 800; }
+.smart-day-why { color: var(--pw-sea-700); }
+.smart-day-clock { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--pw-sea-700); }
+.smart-day-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 14px;
+  padding: 12px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--pw-soft);
+}
+.smart-day-summary span {
+  display: grid;
+  gap: 4px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pw-ink-2);
+}
+.smart-day-summary b { color: var(--pw-ink); font: 700 15px/1.35 var(--font-display); letter-spacing: -.025em; }
+.smart-day-math summary {
+  min-height: 44px;
+  color: var(--pw-ink-2);
+  font-size: 13px;
+  cursor: pointer;
+  list-style: none;
+}
+.smart-day-math summary::-webkit-details-marker { display: none; }
+.smart-day-math summary svg:last-child { margin-inline-start: auto; }
+.smart-day-math[open] summary svg:last-child { transform: rotate(180deg); }
+.smart-day p { margin: 4px 0 12px; font-size: 13px; text-wrap: pretty; }
+.smart-day-math dl { display: grid; gap: 4px; margin: 0 0 12px; font-size: 13px; }
+.smart-day-math dl div { display: flex; justify-content: space-between; gap: 8px; }
+.smart-day-math dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.smart-day-math p { color: var(--pw-ink-2); }
+.smart-day-footer {
+  display: grid;
+  text-align: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--pw-ink-2);
+  padding-top: 8px;
+}
+.smart-day-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-height: 184px;
+  justify-content: center;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--pw-ink-2);
+}
+.smart-day-notice > svg { color: var(--pw-sea-700); }
+.smart-day-notice strong { color: var(--pw-ink); font-size: 17px; }
+.smart-day-notice .btn { margin-top: 8px; min-height: 44px; }
+@media (prefers-reduced-motion: no-preference) {
+  .smart-day-spinner { animation: smart-search var(--motion-slower) linear infinite; }
+  .smart-day-open, .smart-day-more { transition: transform var(--motion-fast) var(--ease-paper); }
+  .smart-day-open:active:enabled, .smart-day-more:active:enabled { transform: scale(.97); }
+  .smart-day-pick, .smart-day-check { transition: background-color var(--motion-fast) var(--ease-paper), border-color var(--motion-fast) var(--ease-paper); }
+  .smart-day-math summary svg:last-child { transition: transform var(--motion-fast) var(--ease-paper); }
+}
+@keyframes smart-search { to { transform: rotate(360deg); } }
+@container (max-width: 326px) {
+  .smart-day-summary b { font-size: 13px; }
+  .smart-day-pick { grid-template-columns: 21px minmax(0, 1fr); gap: 4px 8px; }
+  .smart-day-clock { grid-column: 2; font-size: 13px; }
+  .smart-day-more, .smart-day-head > span { font-size: 12px; gap: 4px; }
+}

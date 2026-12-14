@@ -108,6 +108,7 @@ The repository is at v0.101.0. See the [release record](CHANGELOG.md) for the fu
 - **Find the right stop on a phone.** Open a day in Overview and tap a stop to see it in Timeline. Move stops on the Board and review your share of expenses in Budget.
 - **Use fewer Google searches.** Plan my day reuses recent Map results. Each search can make one Google request for sights and one for meals. The app stops automatic retries when it reaches a rate limit.
 - **Install YatraFlow.** Use the home page or phone menu when your browser offers installation. On iPhone and iPad, the app shows the steps for Safari.
+- **Sign in without an extra checkbox.** Google and email sign-up explain how YatraFlow uses your data. Email login shows a shorter reminder. Both notices link to the Terms and Privacy Policy. Email sign-up still checks your age on your device.
 
 ## The v0.100.0 release
 

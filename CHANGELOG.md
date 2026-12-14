@@ -50,7 +50,7 @@ All notable changes to YatraFlow. Format loosely follows [Keep a Changelog](http
 
 - **Trip choices have their own illustrations.** Compare transport costs and nightly room rates as you plan. Each travel style has a short description. You can change your style and keep the same room rate.
 
-- **The auth form states the 18+ rule in its consent line, not in a checkbox.** The standalone checkbox is gone from both tabs, so Continue with Google needs no tick. The consent line names the Terms, the Privacy Policy and the declaration of 18 or older. It stands under each way in. The email sign-up keeps its date of birth check. The privacy policy text matches the new flow. New signups record the policy version of 13 December 2026. Earlier consent stays on file. (#1237)
+- **Sign-up now explains what you agree to and how YatraFlow uses your data.** Email sign-up and Continue with Google show the full notice. Email login shows a short reminder. Each notice states the age limit of 18 and links to the Terms and Privacy Policy. Neither tab asks you to tick a box. Email sign-up checks your date of birth on your device. Google sign-in relies on your age declaration. The Privacy Policy version is 14 December 2026. Earlier consent stays on file. (#1237)
 
 - **Find a trip and keep your place.** Search for words from a trip name, destination or stop. The results include past trips. Open a trip and go back to the same card, search and filters.
 

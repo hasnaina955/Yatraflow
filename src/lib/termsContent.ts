@@ -1,5 +1,4 @@
-// The terms of sale and use, as approved for the Razorpay launch.
-// The words follow the reviewed copy. Change them here, not in the page.
+// The revised eligibility wording awaits legal review (#1237).
 import type { PolicyBlock } from './privacyContent'
 import {
   BUSINESS_HOURS,
@@ -7,7 +6,6 @@ import {
   LEGAL_NAME,
   OPERATING_ADDRESS,
   PHONE,
-  POLICY_EFFECTIVE_DATE,
   PRIVACY_EMAIL,
   SUPPORT_EMAIL,
 } from './policyContact'
@@ -15,7 +13,7 @@ import {
 export const TERMS_TITLE = 'Terms and Conditions · YatraFlow'
 export const TERMS_DESCRIPTION = 'The terms that apply when you use YatraFlow. They cover accounts, acceptable use, paid itinerary unlocks, payments, liability and contact details.'
 export const TERMS_HEADING = 'Terms and Conditions'
-export const TERMS_UPDATED = `Effective date: ${POLICY_EFFECTIVE_DATE}`
+export const TERMS_UPDATED = 'Effective date: 14 December 2026'
 
 export const TERMS_POLICY: readonly PolicyBlock[] = [
   { kind: 'h2', text: '1. About YatraFlow' },
@@ -28,7 +26,8 @@ export const TERMS_POLICY: readonly PolicyBlock[] = [
 
   { kind: 'h2', text: '2. Eligibility' },
   { kind: 'p', lines: [
-    'You must be at least 18 years old. You must be able to enter a binding contract under the Indian Contract Act, 1872. By using YatraFlow, you confirm that you meet both conditions.',
+    'To create or use a YatraFlow account, you must be at least 18 years old. You must also be legally able to enter into a binding contract under the Indian Contract Act, 1872.',
+    'By creating an account, you confirm that you meet both conditions. You must give accurate information about your eligibility. We may restrict, suspend or close your account if we reasonably determine that you do not meet these conditions.',
   ] },
 
   { kind: 'h2', text: '3. Accounts and security' },

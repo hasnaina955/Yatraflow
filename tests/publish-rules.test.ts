@@ -160,7 +160,9 @@ describe('#354 — a rejected visibility flip cannot leave a live card over a de
     // The split state this fixes: the CACHE said public while `get_public_trip`
     // (which requires `visibility = 'public'`) served nothing — an Explore card
     // pointing at a page that does not exist, with nothing said.
-    expect(fn).toContain("await persistTripMetadata(p.tripId, { visibility: 'public' }")
+    // QA F4: awaited through `settledWrite`, so a thrown transport error is a
+    // refused flip rather than an unhandled rejection.
+    expect(fn).toContain("await settledWrite(() => persistTripMetadata(p.tripId, { visibility: 'public' }")
     // The old shape must be gone from this function.
     expect(fn).not.toMatch(/fire\('trips', supabase\.from\('trips'\)\.update\(\{ visibility/)
   })
@@ -180,7 +182,8 @@ describe('#354 — a rejected visibility flip cannot leave a live card over a de
     // The message now travels in the returned outcome, which the form shows
     // inline. The function no longer toasts, so a refused flip cannot be silent
     // and cannot also toast (#704).
-    expect(fn).toMatch(/return \{ ok: false, error: 'The publication saved, but its public page could not be opened/)
+    expect(fn).toMatch(/return \{ ok: false, error: PUBLISH_PAGE_NOT_OPENED \}/)
+    expect(STORE).toContain("export const PUBLISH_PAGE_NOT_OPENED = 'The plan saved, but its public page could not open.")
   })
 })
 
@@ -422,7 +425,8 @@ describe('#389 — the publish form reports a rule against its own field', () =>
     // #388's work, which #389 must not undo: a publish is a network write, and
     // a double-click must not become two upserts.
     expect(SHARE).toContain('await publishItinerary(')
-    expect(SHARE).toContain('disabled={!isOwner || busy}')
+    expect(SHARE).toContain('disabled={!isOwner || busy || unpublishing}')
+    expect(SHARE).toContain('disabled={unpublishing || frozenKey !== null}')
   })
 })
 

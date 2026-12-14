@@ -22,6 +22,18 @@ describe('F1 stops stay on their coordinate', () => {
     expect(spots.get('b')).toEqual({ dx: 0, dy: 0, hidden: false })
   })
 
+  it('hides an ambiguous phone time until zoom separates the stops', () => {
+    const a = stop('a', 200, 200)
+    const time = { ...pill('time', 'a', 200, 200), hideWhenCrowded: true }
+    const close = layoutMarks([a, stop('b', 225, 200), time, pill('selected', 'b', 225, 200)])
+    expect(close.get('a')).toEqual({ dx: 0, dy: 0, hidden: false })
+    expect(close.get('b')).toEqual({ dx: 0, dy: 0, hidden: false })
+    expect(close.get('time')?.hidden).toBe(true)
+    expect(close.get('selected')?.hidden).toBe(false)
+    const apart = layoutMarks([a, stop('b', 275, 200), time])
+    expect(apart.get('time')?.hidden).toBe(false)
+  })
+
   it('moves no stop of a dense 34-stop trip at low zoom', () => {
     const marks = denseStops(34, 120)
     const spots = layoutMarks(marks, { bounds: { left: 0, top: 0, right: 1400, bottom: 900 } })
@@ -108,6 +120,14 @@ describe('F1 frame, control column and lens row', () => {
   it('shrinks the search bar before it can cover a lens, then drops the lens names', () => {
     expect(rail).toContain('--mv2-lens-span')
     expect(rail).toMatch(/@media \(min-width: 1181px\) and \(max-width: 1259px\)[\s\S]*?\.mv2-lenses > button > span \{ position: absolute;/)
+  })
+
+  it('keeps the map search name and uses a short hint on phones', () => {
+    const tab = read('../src/pages/trip/MapTab.tsx')
+    const bar = read('../src/pages/trip/MapOmnibar.tsx')
+    expect(tab).toMatch(/<MapOmnibar[^>]*compact=\{phoneSheet\}/)
+    expect(bar).toContain("placeholder={compact ? 'Search' : placeholder}")
+    expect(bar).toContain('aria-label="Search the map for a place to add"')
   })
 
   it('reserves the map under the narrow bars and beside the control column', () => {

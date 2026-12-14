@@ -82,7 +82,7 @@ describe('#388 — a second click cannot become a second publish', () => {
   })
 
   it('disables the button while the write is in flight', () => {
-    expect(shareTab).toMatch(/disabled=\{!isOwner \|\| busy\}/)
+    expect(shareTab).toMatch(/disabled=\{!isOwner \|\| busy \|\| unpublishing\}/)
   })
 
   it('says what the button is doing while it is busy', () => {

@@ -4,12 +4,23 @@
 import { normWords, hasCoords, spurKm, projectOntoPolyline, placeTypeFromGoogleTypes, type PlaceHit, type PlacePhotoRef, type HaltPurpose } from './hits'
 import { placeHoursFromPeriods, localISODate, type PlaceHours } from './hours'
 import { familyFromType, familyFromName, type PlaceFamily } from './families'
-import { quotaAllows, quotaCount, type QuotaSku } from './quota'
+import { reserveLocalQuota, type QuotaSku } from './quota'
 import { queriesForPurpose, familyQueryEntries } from '../purposeQueries'
 import { encodePolyline } from './polyline'
 import { DEFERRED_MAP_RESPONSE, type MapScanBudget } from './mapScanBudget'
 
-import { fixtureGoogleKey, googleMapsProxyEnabled, nextMapsDailyReset, requestGoogleMaps } from './googleMapsTransport'
+import {
+  fixtureGoogleKey,
+  googleMapsProxyEnabled,
+  nextMapsDailyReset,
+  parseRetryAfterMs,
+  recordUpstreamCooldown,
+  requestGoogleMaps,
+  UpstreamRateLimitError,
+  waitForUpstreamCooldown,
+} from './googleMapsTransport'
+
+export { UpstreamRateLimitError }
 
 const PLACES = 'https://places.googleapis.com/v1'
 const REGION_CODE = 'IN'
@@ -31,9 +42,15 @@ export class QuotaExhaustedError extends Error {
   }
 }
 
-async function placesQuotaError(sku: QuotaSku, res: Response, proxy: boolean) {
-  const details = proxy ? await res.json().catch(() => null) : null
-  const resetAt = details?.code !== 'MAPS_USER_DAILY_LIMIT' ? null
+async function placesResponse429Error(sku: QuotaSku, res: Response, proxy: boolean) {
+  const details = typeof res.clone === 'function'
+    ? await res.clone().json().catch(() => null)
+    : await res.json().catch(() => null)
+  if (details?.code === 'MAPS_UPSTREAM_RATE_LIMIT') {
+    const retryAfterMs = parseRetryAfterMs(details.retryAfterMs, res.headers?.get?.('retry-after'))
+    return new UpstreamRateLimitError(sku, retryAfterMs)
+  }
+  const resetAt = !proxy || details?.code !== 'MAPS_USER_DAILY_LIMIT' ? null
     : typeof details.resetAt === 'number' ? details.resetAt : nextMapsDailyReset()
   return new QuotaExhaustedError(sku, resetAt)
 }
@@ -46,33 +63,68 @@ function requestSignal(signal: AbortSignal | undefined): AbortSignal {
   return Any.any ? Any.any([signal, timeout]) : timeout
 }
 
-async function placesPost(path: string, sku: QuotaSku, body: unknown, fieldMask: string, signal?: AbortSignal, budget?: MapScanBudget): Promise<Record<string, unknown>> {
+// Keep the billing SKU, proxy operation and direct endpoint together.
+// Direct Google requests are only enabled by the test transport.
+const placeSearch = {
+  autocomplete: {
+    sku: 'autocomplete', op: 'autocomplete',
+    send: (init: RequestInit) => fetch('https://places.googleapis.com/v1/places:autocomplete', init),
+  },
+  nearbySearch: {
+    sku: 'nearbySearch', op: 'nearby',
+    send: (init: RequestInit) => fetch('https://places.googleapis.com/v1/places:searchNearby', init),
+  },
+  textSearchPro: {
+    sku: 'textSearchPro', op: 'text',
+    send: (init: RequestInit) => fetch('https://places.googleapis.com/v1/places:searchText', init),
+  },
+} as const
+
+type PlaceSearch = (typeof placeSearch)[keyof typeof placeSearch]
+
+async function placesPost(search: PlaceSearch, body: unknown, fieldMask: string, signal?: AbortSignal, budget?: MapScanBudget): Promise<Record<string, unknown>> {
+  const { sku, op, send } = search
   if (budget) {
     const scanSignal = budget.signal ?? signal
-    return budget.request(JSON.stringify([path, sku, body, fieldMask]),
-      () => placesPost(path, sku, body, fieldMask, scanSignal), scanSignal)
+    return budget.request(JSON.stringify([sku, body, fieldMask]),
+      () => placesPost(search, body, fieldMask, scanSignal), scanSignal)
   }
-  if (!quotaAllows(sku)) throw new QuotaExhaustedError(sku)
+  signal?.throwIfAborted()
   const proxy = googleMapsProxyEnabled()
   if (!proxy && !apiKey()) throw new Error('places: no Maps transport configured')
-  const op = sku === 'autocomplete' ? 'autocomplete' : sku === 'nearbySearch' ? 'nearby' : 'text'
-  const res = proxy
-    ? await requestGoogleMaps(op, body, signal)
-    : await fetch(`${PLACES}${path}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Goog-Api-Key': apiKey(),
-        'X-Goog-FieldMask': fieldMask,
-      },
-      body: JSON.stringify(body),
-      signal: requestSignal(signal),
-    })
-  if (res.status === 429) throw await placesQuotaError(sku, res, proxy)
-  if (!res.ok) throw new Error(`places ${path} → HTTP ${res.status}`)
-  if (signal?.aborted) throw new DOMException('The request was aborted.', 'AbortError')
-  quotaCount(sku) // count the event only once a non-aborted request completed
-  return res.json()
+  const reservation = proxy ? null : reserveLocalQuota(sku)
+  if (!proxy && !reservation) throw new QuotaExhaustedError(sku)
+  try {
+    const cooldown = !proxy && waitForUpstreamCooldown(signal)
+    if (cooldown) await cooldown
+    const res = proxy
+      ? await requestGoogleMaps(op, body, signal)
+      : await send({
+        method: 'POST',
+        redirect: 'error',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Goog-Api-Key': apiKey(),
+          'X-Goog-FieldMask': fieldMask,
+        },
+        body: JSON.stringify(body),
+        signal: requestSignal(signal),
+      })
+    if (!proxy && res.status === 429 && res.headers?.has?.('retry-after')) {
+      const retryAfterMs = parseRetryAfterMs(undefined, res.headers.get('retry-after'))
+      recordUpstreamCooldown(retryAfterMs)
+      throw new UpstreamRateLimitError(sku, retryAfterMs)
+    }
+    if (res.status === 429) throw await placesResponse429Error(sku, res, proxy)
+    if (!res.ok) throw new Error(`places ${op} → HTTP ${res.status}`)
+    if (signal?.aborted) throw new DOMException('The request was aborted.', 'AbortError')
+    const data = (await res.json()) as Record<string, unknown>
+    if (signal?.aborted) throw new DOMException('The request was aborted.', 'AbortError')
+    reservation?.commit() // count the event only once a non-aborted request completed
+    return data
+  } finally {
+    reservation?.release()
+  }
 }
 
 // ============ Google encoded polyline ============
@@ -108,7 +160,7 @@ interface PlacePrediction {
 export async function googleAutocomplete(q: string, indiaOnly = true, signal?: AbortSignal): Promise<PlaceHit[]> {
   const input = q.trim()
   if (input.length < 2) return []
-  const data = await placesPost('/places:autocomplete', 'autocomplete', {
+  const data = await placesPost(placeSearch.autocomplete, {
     input,
     languageCode: 'en',
     ...(indiaOnly ? { includedRegionCodes: [REGION_CODE] } : {}),
@@ -142,32 +194,48 @@ export async function googleAutocomplete(q: string, indiaOnly = true, signal?: A
 // one per pick ≈ 1,500/month at the report's 100-user scale ≈ 2%).
 
 export async function googleResolveHitCoords(hit: PlaceHit, signal?: AbortSignal): Promise<PlaceHit> {
-  if (hasCoords(hit) || !hit.placeId) return hit
-  if (!quotaAllows('placeDetails')) throw new QuotaExhaustedError('placeDetails')
+  const { placeId } = hit
+  if (hasCoords(hit) || !placeId || !/^[A-Za-z0-9_-]{1,255}$/.test(placeId)) return hit
+  signal?.throwIfAborted()
   const proxy = googleMapsProxyEnabled()
   if (!proxy && !apiKey()) return hit
-  const res = proxy
-    ? await requestGoogleMaps('detail', { placeId: hit.placeId }, signal)
-    : await fetch(
-    `${PLACES}/places/${encodeURIComponent(hit.placeId)}?languageCode=en`,
-    {
-      headers: {
-        'X-Goog-Api-Key': apiKey(),
-        // Place Details masks are root-level paths (no `places.` prefix)
-        'X-Goog-FieldMask': 'id,location,formattedAddress',
-      },
-      signal: requestSignal(signal),
-    },
-  )
-  if (res.status === 429) throw await placesQuotaError('placeDetails', res, proxy)
-  if (!res.ok) throw new Error(`places details → HTTP ${res.status}`)
-  if (signal?.aborted) throw new DOMException('The request was aborted.', 'AbortError')
-  quotaCount('placeDetails')
-  const p = (await res.json()) as { location?: { latitude?: number; longitude?: number } }
-  const lat = p.location?.latitude
-  const lng = p.location?.longitude
-  if (lat == null || lng == null) return hit
-  return { ...hit, latitude: lat, longitude: lng }
+  const reservation = proxy ? null : reserveLocalQuota('placeDetails')
+  if (!proxy && !reservation) throw new QuotaExhaustedError('placeDetails')
+  try {
+    const cooldown = !proxy && waitForUpstreamCooldown(signal)
+    if (cooldown) await cooldown
+    const detail = new URL('https://places.googleapis.com/v1/places/')
+    detail.pathname += placeId
+    detail.searchParams.set('languageCode', 'en')
+    const res = proxy
+      ? await requestGoogleMaps('detail', { placeId }, signal)
+      : await fetch(detail.href, {
+        redirect: 'error',
+        headers: {
+          'X-Goog-Api-Key': apiKey(),
+          // Place Details masks are root-level paths (no 'places.' prefix).
+          'X-Goog-FieldMask': 'id,location,formattedAddress',
+        },
+        signal: requestSignal(signal),
+      })
+    if (!proxy && res.status === 429 && res.headers?.has?.('retry-after')) {
+      const retryAfterMs = parseRetryAfterMs(undefined, res.headers.get('retry-after'))
+      recordUpstreamCooldown(retryAfterMs)
+      throw new UpstreamRateLimitError('placeDetails', retryAfterMs)
+    }
+    if (res.status === 429) throw await placesResponse429Error('placeDetails', res, proxy)
+    if (!res.ok) throw new Error(`places details → HTTP ${res.status}`)
+    if (signal?.aborted) throw new DOMException('The request was aborted.', 'AbortError')
+    const p = (await res.json()) as { location?: { latitude?: number; longitude?: number } }
+    if (signal?.aborted) throw new DOMException('The request was aborted.', 'AbortError')
+    reservation?.commit()
+    const lat = p.location?.latitude
+    const lng = p.location?.longitude
+    if (lat == null || lng == null) return hit
+    return { ...hit, latitude: lat, longitude: lng }
+  } finally {
+    reservation?.release()
+  }
 }
 
 // ============ 2+3. Search-Along-Route POIs ============
@@ -480,7 +548,7 @@ export async function googleNearbyAlongRoute(args: AlongRouteArgs): Promise<Plac
   const queries = args.queryLimit == null ? uniqueQueries
     : [...primary, ...uniqueQueries.filter(q => !primary.includes(q))].slice(0, args.queryLimit)
   const responses = await Promise.all(queries.map(qv =>
-    placesPost('/places:searchText', 'textSearchPro', {
+    placesPost(placeSearch.textSearchPro, {
       textQuery: qv.textQuery,
       ...(qv.includedType ? { includedType: qv.includedType } : {}),
       searchAlongRouteParameters: { polyline: { encodedPolyline: encoded } },
@@ -541,7 +609,7 @@ export async function googleNearbyAtPoint(args: AtPointArgs): Promise<PlaceHit[]
   const queries = args.queryLimit == null ? uniqueQueries
     : [...primary.slice(offset), ...primary.slice(0, offset), ...uniqueQueries.filter(q => !primary.includes(q))].slice(0, args.queryLimit)
   const responses = await Promise.all(queries.map(qv =>
-    placesPost('/places:searchText', 'textSearchPro', {
+    placesPost(placeSearch.textSearchPro, {
       textQuery: qv.textQuery,
       ...(qv.includedType ? { includedType: qv.includedType } : {}),
       locationBias: {
@@ -598,7 +666,7 @@ export async function googleSmartPlaces(args: {
       ? { locationBias: { circle: { center: { latitude: point.lat, longitude: point.lng }, radius: Math.min(50_000, radiusM) } } }
       : null
   if (!bias) return []
-  const response = await placesPost('/places:searchText', 'textSearchPro', {
+  const response = await placesPost(placeSearch.textSearchPro, {
     textQuery: query.textQuery, ...bias, maxResultCount: 10, languageCode: 'en', regionCode: REGION_CODE,
   }, NEARBY_FIELD_MASK, args.signal) as { places?: GooglePlace[] }
   // A strict tourist_attraction type excludes genuine sights. Check the
@@ -657,7 +725,7 @@ export async function googleSearchText(q: string, args?: SearchTextArgs): Promis
   // POINT_FIELD_MASK: no routingSummaries — they exist only for
   // Search-Along-Route, and requesting inapplicable mask paths risks a 400.
   // (The along-route variant below uses NEARBY_FIELD_MASK, which carries them.)
-  const responses = [await (placesPost('/places:searchText', 'textSearchPro', {
+  const responses = [await (placesPost(placeSearch.textSearchPro, {
     textQuery: needle,
     ...(encoded ? { searchAlongRouteParameters: { polyline: { encodedPolyline: encoded } } } : {}),
     maxResultCount: 8,
@@ -699,7 +767,7 @@ export async function googleCitiesAlong(
   // populated places. Essentials fields only (id/name/location/type), so the
   // event bills as Nearby Search Pro.
   const responses = await Promise.all(capped.map(a =>
-    placesPost('/places:searchNearby', 'nearbySearch', {
+    placesPost(placeSearch.nearbySearch, {
       // `locality` ONLY. searchNearby accepts a narrow type list, and one
       // unsupported member 400s the WHOLE request — `administrative_area_level_3`
       // (valid in Text Search) and `town` both fail here, and because the caller

@@ -1,3 +1,25 @@
+/** Let a new interaction take over from a pending day or stop jump. */
+export function watchDayInteraction(cancel: () => void): () => void {
+  const events = ['pointerdown', 'touchstart', 'wheel', 'keydown'] as const
+  const onFocus = (event: FocusEvent) => {
+    // A closing clip can return focus to its disclosure during this jump.
+    if (event.target instanceof Element && event.target.closest('.day-section') && !event.target.matches('.day-collapse')) cancel()
+  }
+  const options = { passive: true, capture: true }
+  for (const type of events) window.addEventListener(type, cancel, options)
+  window.addEventListener('focusin', onFocus, options)
+  return () => {
+    for (const type of events) window.removeEventListener(type, cancel, options)
+    window.removeEventListener('focusin', onFocus, options)
+  }
+}
+
+/** A destination stays selected after scrollend. Only reader navigation
+ * releases it. Enter and clicks on day controls leave selection alone. */
+export function isReadingKey(key: string): boolean {
+  return ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' ', 'Tab'].includes(key)
+}
+
 /**
  * A day above the target can still be folding when navigation starts. Wait
  * for the position and height to settle. Near the end of the trip the page
@@ -10,9 +32,7 @@ export function afterDayLayout(card: HTMLElement, land: () => void): () => void 
   let lastHeight = NaN
   const cancel = () => {
     cancelAnimationFrame(frame)
-    window.removeEventListener('touchstart', cancel)
-    window.removeEventListener('wheel', cancel)
-    window.removeEventListener('keydown', cancel)
+    stopWatching()
   }
   const measure = () => {
     if (!card.isConnected) return cancel()
@@ -30,9 +50,7 @@ export function afterDayLayout(card: HTMLElement, land: () => void): () => void 
       frame = requestAnimationFrame(measure)
     }
   }
-  window.addEventListener('touchstart', cancel, { passive: true })
-  window.addEventListener('wheel', cancel, { passive: true })
-  window.addEventListener('keydown', cancel)
+  const stopWatching = watchDayInteraction(cancel)
   frame = requestAnimationFrame(measure)
   return cancel
 }

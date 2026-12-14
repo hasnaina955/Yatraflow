@@ -1,6 +1,6 @@
 # YatraFlow UI continuation
 
-*Local checkpoint on 14 December 2026. Draft PR #1241 includes the global polish pass through `305aa556`. The phone fixes below are local on `codex/desktop-stop-actions`. Check GitHub before you resume.*
+*Local checkpoint on 14 December 2026. The pre-production fixes are on `fix/preprod-qa` from `origin/test` at `8e940cd1`. This includes PRs #1241, #1250 and #1251. Review the final checks on the pull request before promotion.*
 
 ## Start the next session here
 
@@ -77,6 +77,14 @@ The trip creation equivalent is a traveler choosing a rental car. Carry the illu
 - Use `src/landingV4/TravelLanding.tsx`, `Hero.tsx`, `Calculator.tsx`, `Tear.tsx` and the CSS in that folder as the creative reference. The strongest detail to borrow is how an interaction changes a meaningful object. Keep planning screens fast and quiet between actions.
 
 ## Progress ledger
+
+### Checks before release · 14 December 2026
+
+- **Revision.** Local work on `fix/preprod-qa` starts at `8e940cd1` on `origin/test`. The release check covers the whole batch.
+- **Experience.** A jump to Day 30 lost the selected day as the page settled. Keep the target until the reader takes over. Load nearby stops first. Keep the days the reader has seen. Use Load all day details to search the whole trip.
+- **Evidence.** The Chrome fixture kept Day 30 selected at 390 px with normal speed and with a fourfold CPU slowdown. Board and Map returned focus to a visible control. At 320 px and 150% text size, the Create step count fits. Nearby pins keep their coordinates. Hide extra time labels when space runs out.
+- **Verification.** All 12 requested browser scripts passed. The Overview fixture passed 55 checks in light and dark themes. The focused tests passed 896 cases. The UI check found no violations. The motion check skipped three samples. Separate fixtures checked the list switch and the exit motion. These checks used synthetic data.
+- **Next.** On a test backend, open one trip with two accounts. Change the group size in one window. Rename the trip in the other. Check that both edits survive a reload. Check anonymous access after a failed publish and an unpublish. Verify the quota functions before release.
 
 “Implemented” means code exists at the listed checkpoint. It does not imply a merge, deployment, live write or physical device pass. The public landing work is separate from the draft. Use `git show --stat <hash>` to inspect one decision at a time.
 

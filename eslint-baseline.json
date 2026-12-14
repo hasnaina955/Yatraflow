@@ -1,7 +1,7 @@
 {
   "generatedBy": "npm run lint:ratchet -- --update",
   "errors": 125,
-  "warnings": 25,
+  "warnings": 24,
   "files": {
     "src/App.tsx": {
       "react-hooks/set-state-in-effect": 1
@@ -103,7 +103,7 @@
     },
     "src/pages/trip/TimelineTab.tsx": {
       "@typescript-eslint/no-unused-vars": 5,
-      "react-hooks/exhaustive-deps": 2,
+      "react-hooks/exhaustive-deps": 1,
       "react-hooks/refs": 5,
       "react-hooks/set-state-in-effect": 3
     },

@@ -15,12 +15,12 @@ import {
 } from 'lucide-react'
 import type { FixedCommitment, LatLngPoint, TransportMode, TravelStyle, Trip } from '../data/types'
 import { STAY_STYLES, TRAVEL_STYLES, TRANSPORT_MODES } from '../data/types'
-import { useDb, currentUser, createTripPersisted, retryCreateTrip, useTrips, tripsForUser } from '../store/store'
+import { useDb, currentUser, getIdentityGeneration, createTripPersisted, rebuildCreateTrip, retryCreateTrip, useTrips, tripsForUser, type NewTripInput } from '../store/store'
 import { FUEL_PRICE_INR_PER_L, defaultFuelEconomyKmL, isFuelEconomyMode, parseFuelEconomyKmL, parseFuelPricePerL, isImplausibleFuelEconomy, resolveTransportPricing, MODE_SPEED, minutesToHM } from '../lib/engine'
 import { planDriveDays, isSelfDrivenMode } from '../lib/ridePlan'
 import { CREW_CHIPS, CREW_MAX, CREW_MIN, clampCrew } from '../lib/crew'
 import { InlineIcon, modeIcon } from '../components/icons'
-import { estimateTripStarter, starterRoomCount, buildOutlineSeedStops, vehicleProfileFor } from '../lib/tripStarter'
+import { estimateTripStarter, excludedStarterLegs, savedStarterBill, starterRoomCount, buildOutlineSeedStops, vehicleProfileFor } from '../lib/tripStarter'
 import { transportPolicy } from '../lib/transportPolicy'
 import { sanitizeTankL, sanitizeRentPerDayInr } from '../lib/tripRow'
 import { TEMPLATE_COORDS, TRIP_TEMPLATES, applyTemplate, templateFromRange, fmtBand, templateFromQuery, queryWithoutTemplate } from '../lib/tripTemplates'
@@ -28,7 +28,7 @@ import { regionFor, regionBand, nationalBand } from '../lib/budgetBenchmarks'
 import { createFunnelOn } from '../lib/featureFlags'
 import { createReadiness, readinessFromDraft, readinessLine } from '../lib/createReadiness'
 import { saveDraft, loadDraft, clearDraft, draftIsWorthKeeping, draftAgeLabel, maskPhone, type StoredDraft } from '../lib/createDraft'
-import { unpickedStopErrors } from '../lib/createSubmit'
+import { createPlanKey, unpickedStopErrors } from '../lib/createSubmit'
 import { validateCreate, stepOfError, stepNumber, firstErrorStep, type CreateStep, CREATE_ACTION_LABEL, CREATE_ACTION_BUSY_LABEL } from '../lib/createSteps'
 import { stepFromQuery, stepHref } from '../lib/createStepUrl'
 import { createSubmitIntent, guidedConstraintErrors } from '../lib/createGuidedGuards'
@@ -209,9 +209,9 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
   const [submitting, setSubmitting] = useState(false)
   /** A save that failed (#374) — surfaced on the form, never as a toast alone. */
   const [saveError, setSaveError] = useState<string | null>(null)
-  /** The trip a FAILED save already built: a retry re-uses it (same id) rather
-   *  than minting a twin, which is what makes the retry idempotent. */
+  /** Keep the original trip ID across edits and network failures. */
   const pendingTrip = useRef<Trip | null>(null)
+  const [savedVersion, setSavedVersion] = useState<string | null>(null)
   /** Re-entrancy guard for the creating half only. State cannot cover the gap:
    *  two submits in one tick both read `submitting === false`, and the pair
    *  mints two trips (§6a). */
@@ -384,6 +384,7 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
     () => [startCoords, ...dests.map(d => (d.lat != null && d.lng != null ? { lat: d.lat, lng: d.lng } : null))],
     [startCoords, dests],
   )
+  const excludedLegs = excludedStarterLegs(orderedPoints, [f.startLocation.trim() || 'Start', ...dests.map(d => d.name)])
   const tankNum = Number(f.tankL)
   const rentNum = f.rentPerDay.trim() === '' ? undefined : (sanitizeRentPerDayInr(Number(f.rentPerDay)) ?? undefined)
   // #378: the bill prices self-drive fuel only when BOTH numbers parse — say
@@ -554,10 +555,10 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
       // `label` rides along so a resumed phone-only entry keeps its identity
       // through every later autosave. saveDraft writes the mask into `label` and
       // null into `phone`, so the stored copy never holds a number.
-      saveDraft({ form: f as unknown as Record<string, unknown>, dests, returnCount, crew: crew.map(c => ({ name: c.name, phone: c.phone, label: c.label })), step }, { scope: initialCalcMeta.scope })
+      saveDraft({ form: f as unknown as Record<string, unknown>, startCoords: startCoords ?? undefined, dests, returnCount, crew: crew.map(c => ({ name: c.name, phone: c.phone, label: c.label })), step }, { scope: initialCalcMeta.scope })
     }, 800)
     return () => clearTimeout(t)
-  }, [f, dests, returnCount, crew, step, draftDecided, initialCalcMeta.scope])
+  }, [f, startCoords, dests, returnCount, crew, step, draftDecided, initialCalcMeta.scope])
 
   /** P5: who can be invited - the party minus the planner, capped at four so the
    *  create flow never turns into an address book (more live on the Share tab). */
@@ -601,6 +602,7 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
     // A saved draft brings its own party size, so the calculator's line no longer applies.
     setCalcPartyLimit(null)
     setF(prev => ({ ...prev, ...(draft.form as Partial<typeof prev>) }))
+    setStartCoords(draft.startCoords ?? null)
     setDests(draft.dests)
     setReturnCount(draft.returnCount)
     // Crew numbers come back masked (only the last three digits were stored, see
@@ -685,7 +687,8 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
     patchFields(fields)
     setDests(tDests)
     setReturnCount(0)
-    setStartCoords(null) // template coords live on the dests; start geocodes on submit path
+    // A template fills a blank origin. A traveller's own origin keeps its pin.
+    if (fields.startLocation) setStartCoords(TEMPLATE_COORDS[fields.startLocation] ?? null)
     setTemplatesOpen(false)
     setTplId(t.id)
     // The template's day count lands as a date window (mirrors applyDayOutShape
@@ -857,10 +860,7 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
     else go()
   }
 
-  /** One message for every way the save can fail: the form cannot tell a
-   *  dropped connection from a refusal, so it says what it does know — the trip
-   *  is not on the server, and nothing typed here is lost. */
-  const SAVE_FAILED = 'Couldn’t save this trip to the server. Your inputs are still here. Try again.'
+  const SAVE_FAILED = 'Couldn’t confirm the save. Your inputs are still here. Try again.'
 
   /** The failure notice, rendered beside BOTH submit surfaces: the ticket rail's
    *  CTA and the form's own summary. Its Retry is just a submit — the guarded
@@ -868,9 +868,13 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
   const saveFailure = saveError ? (
     <div className="ct-save-err">
       <span className="chip chip-danger" role="alert">{saveError}</span>
-      <button type="submit" form="yf-create-form" className="btn btn-sm btn-ghost" disabled={submitting}>
+      {savedVersion ? (
+        <button type="button" className="btn btn-sm btn-ghost" onClick={() => { onNavigate(`/mytrips/${savedVersion}`) }}>
+          Open saved trip
+        </button>
+      ) : <button type="submit" form="yf-create-form" className="btn btn-sm btn-ghost" disabled={submitting}>
         {submitting ? 'Creating…' : 'Try again'}
-      </button>
+      </button>}
     </div>
   ) : null
 
@@ -989,57 +993,71 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
     creatingRef.current = true
     setSubmitting(true)
     setSaveError(null)
+    setSavedVersion(null)
 
-    const seed = buildOutlineSeedStops({ dests, returnCount, dayCount })
+    const form = e.currentTarget
+    const generation = getIdentityGeneration()
+    const active = () => form.isConnected && currentUser()?.id === me.id && generation === getIdentityGeneration()
     try {
-      // A retry re-uses the trip the failed attempt already built: same id, so a
-      // first save that reached the server is not followed by a twin (#374).
-      const retry = pendingTrip.current
-      if (retry) {
-        if (!await retryCreateTrip(retry, me.id)) { setSaveError(SAVE_FAILED); return }
+      const seed = buildOutlineSeedStops({ dests, returnCount, dayCount })
+      const input: NewTripInput = {
+        name: f.name.trim(),
+        startLocation: f.startLocation.trim(),
+        startLocationCoords: startCoords ?? undefined,
+        destinations: dests.map(d => d.name),
+        destinationCoords: dests.map(d => (d.lat != null && d.lng != null ? { lat: d.lat, lng: d.lng } : null)),
+        startDate: f.startDate, endDate: f.endDate,
+        travellers: f.travellers,
+        // #142 party inputs ride along only when the user set them
+        driverCount: f.driverCount,
+        hasVulnerable: f.hasVulnerable,
+        driveAfterDinnerMin: f.driveAfterDinnerMin,
+        drivesPart: f.drivesPart,
+        transportMode: f.transportMode,
+        fuelEconomyKmL: fuelMode ? parseFuelEconomyKmL(f.fuelEconomy) : undefined,
+        fuelPricePerL: fuelMode ? parseFuelPricePerL(f.fuelPrice) : undefined,
+        // #377: the flag rides along for EVERY mode — non-fuel round trips used
+        // to drop it here and Settings then described a different trip. The
+        // engine keeps its own narrow isRoundTrip (fuel modes only) until its
+        // consumers are audited deliberately.
+        roundTrip: f.roundTrip,
+        // #377 — the vehicle inputs the form was told, persisted at last (they
+        // used to be bill-only and dropped on the floor here). Junk never
+        // reaches the row: the same sanitizers the writer uses decide.
+        vehicleProfile: vehicleProfileFor({ mode: f.transportMode, tankL: tankNum, economyKmL: parseFuelEconomyKmL(f.fuelEconomy) }),
+        tankL: Number.isFinite(tankNum) && tankNum > 0 ? (sanitizeTankL(tankNum) ?? undefined) : undefined,
+        rentPerDayInr: rentNum,
+        localTrain: f.transportMode === 'train' ? f.localTrain : undefined,
+        budgetPerPersonInr: f.budgetPerPersonInr,
+        travelStyle: f.travelStyle,
+        stayStyle: f.stayStyle,
+        fixedCommitments: commitments.filter(x => x.title.trim()),
+        // The compass is the form's default marker, not a cover. Store it only when
+        // the traveller picked another emoji, so a plain trip keeps the artwork.
+        coverEmoji: isChosenCoverEmoji(f.coverEmoji) ? f.coverEmoji : '',
+        coverImageUrl: f.coverImageUrl.trim() || undefined,
+        // One departure answer for the whole trip; empty keeps the engine default.
+        dayStartTime: validHM(f.dayStartTime),
+        plannedDays: f.datesLater && calcDays ? calcDays : undefined,
+      }
+      if (pendingTrip.current) {
+        const retry = rebuildCreateTrip(pendingTrip.current, me.id, input, seed)
+        const requested = createPlanKey(retry)
+        const saved = await retryCreateTrip(retry, me.id)
+        if (!active()) return
+        if (!saved) { setSaveError(SAVE_FAILED); return }
+        // A lost response may have left an earlier version on the server.
+        // Keep this draft and let the traveller open the verified saved row.
+        if (createPlanKey(retry) !== requested) {
+          setSavedVersion(retry.id)
+          setSaveError('An earlier version was saved. Your latest edits are still here. Open the saved trip to update it.')
+          return
+        }
         finishCreate(retry)
         return
       }
-      const { trip, persisted } = await createTripPersisted(me.id, {
-      name: f.name.trim(),
-      startLocation: f.startLocation.trim(),
-      startLocationCoords: startCoords ?? undefined,
-      destinations: dests.map(d => d.name),
-      destinationCoords: dests.map(d => (d.lat != null && d.lng != null ? { lat: d.lat, lng: d.lng } : null)),
-      startDate: f.startDate, endDate: f.endDate,
-      travellers: f.travellers,
-      // #142 party inputs ride along only when the user set them
-      driverCount: f.driverCount,
-      hasVulnerable: f.hasVulnerable,
-driveAfterDinnerMin: f.driveAfterDinnerMin,
-    drivesPart: f.drivesPart,
-    transportMode: f.transportMode,
-      fuelEconomyKmL: fuelMode ? parseFuelEconomyKmL(f.fuelEconomy) : undefined,
-      fuelPricePerL: fuelMode ? parseFuelPricePerL(f.fuelPrice) : undefined,
-      // #377: the flag rides along for EVERY mode — non-fuel round trips used
-      // to drop it here and Settings then described a different trip. The
-      // engine keeps its own narrow isRoundTrip (fuel modes only) until its
-      // consumers are audited deliberately.
-      roundTrip: f.roundTrip,
-      // #377 — the vehicle inputs the form was told, persisted at last (they
-      // used to be bill-only and dropped on the floor here). Junk never
-      // reaches the row: the same sanitizers the writer uses decide.
-      vehicleProfile: vehicleProfileFor({ mode: f.transportMode, tankL: tankNum, economyKmL: parseFuelEconomyKmL(f.fuelEconomy) }),
-      tankL: Number.isFinite(tankNum) && tankNum > 0 ? (sanitizeTankL(tankNum) ?? undefined) : undefined,
-      rentPerDayInr: rentNum,
-      localTrain: f.transportMode === 'train' ? f.localTrain : undefined,
-      budgetPerPersonInr: f.budgetPerPersonInr,
-      travelStyle: f.travelStyle,
-      stayStyle: f.stayStyle,
-      fixedCommitments: commitments.filter(x => x.title.trim()),
-      // The compass is the form's default marker, not a cover. Store it only when
-      // the traveller picked another emoji, so a plain trip keeps the artwork.
-      coverEmoji: isChosenCoverEmoji(f.coverEmoji) ? f.coverEmoji : '',
-      coverImageUrl: f.coverImageUrl.trim() || undefined,
-      // One departure answer for the whole trip; empty keeps the engine default.
-      dayStartTime: validHM(f.dayStartTime),
-      plannedDays: f.datesLater && calcDays ? calcDays : undefined,
-      }, seed)
+      const { trip, persisted } = await createTripPersisted(me.id, input, seed)
+      if (!active()) return
       // Not saved: the store has already rolled the trip back out of the cache,
       // so there is nothing to route into. The form keeps every input and
       // offers the retry instead.
@@ -1070,8 +1088,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
     clearDraft({ scope: initialCalcMeta.scope })
     replaceRoute('/new')
     if (createFunnelOn('moment')) {
-      // P6 - hand the moment-after screen what it needs to speak truthfully:
-      // the figures the ticket just printed, and the crew the planner collected.
+      const bill = savedStarterBill(trip, returnCount)
       stashHandoff({
         tripId: trip.id,
         tripName: trip.name,
@@ -1079,7 +1096,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
         roadKm: bill.roadKm,
         rangeKm: bill.rangeKm,
         days: bill.days,
-        travellers: f.travellers,
+        travellers: trip.travellers,
         crew: crew.map(c => ({ name: c.name, phone: c.phone, label: c.label })),
         bill,
       })
@@ -1177,7 +1194,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
     failed={!!saveError} review={step === 'review'} onChange={changeFromReview} />
 
   const startField = <LocationInput id={guided ? 'gcf-start-location' : undefined}
-    value={f.startLocation} onChange={v => patchFields({ startLocation: v })}
+    value={f.startLocation} onChange={v => { setStartCoords(null); patchFields({ startLocation: v }) }}
     onPick={p => setStartCoords({ lat: p.latitude, lng: p.longitude })}
     error={guided ? errs.startLocation : undefined} errorId={guided && errs.startLocation ? 'gcf-start-error' : undefined}
     placeholder="Search a city, e.g. Kochi" />
@@ -1200,7 +1217,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
   ) : null
 
   return (
-    <div className={`container form-page trip-starter page-enter${guided ? ' gcf' : ''}`} data-create-step={guided ? step : undefined}>
+    <div className={`container form-page trip-starter page-enter${guided ? ' gcf' : ''}`} data-create-step={guided ? step : undefined} inert={submitting}>
       {!guided && draftBanner}
       <PageHeader
         kicker="Start something"
@@ -1606,7 +1623,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                       {bill.transportCost != null && <b>≈₹{bill.transportCost.toLocaleString('en-IN')}</b>}
                       <span>{bill.roadKm == null
                         ? `₹${trainPricing.inrPerKm}/km · Add two mapped places for an estimate.`
-                        : `${bill.roadKm.toLocaleString('en-IN')} km × ₹${trainPricing.inrPerKm}/km${orderedPoints.includes(null) ? ' · Mapped stops only' : ''}`}</span>
+                        : `${bill.roadKm.toLocaleString('en-IN')} km × ₹${trainPricing.inrPerKm}/km`}</span>
                     </div>
                     <label className="ts-switch ct-local-fares">
                       <span>Local or suburban fares</span>
@@ -1623,6 +1640,7 @@ driveAfterDinnerMin: f.driveAfterDinnerMin,
                   </div>
                 )}
               </div>
+              {excludedLegs.length > 0 && <p className="ct-hint">No estimate for {excludedLegs.join(' · ')}. Choose a suggestion for each place.</p>}
               {/* Mixed is the one mode that asks (2026-10-19). The question sits
                   directly under the mode row it qualifies. */}
               {f.transportMode === 'mixed' && (

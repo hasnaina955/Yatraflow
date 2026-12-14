@@ -39,7 +39,3 @@ export function nativeWatch(
   onFix(null)
   return { stop: () => {} }
 }
-
-// The profile test has no authentication window.
-export async function openAuthBrowser(): Promise<boolean> { return false }
-export async function closeAuthBrowser(): Promise<void> { /* No window to close. */ }

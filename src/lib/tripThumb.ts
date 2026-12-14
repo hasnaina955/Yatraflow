@@ -17,9 +17,10 @@
 // cache holds multi-megabyte original URLs and has no TTL for hits, so without
 // this an existing user would keep serving them indefinitely.
 const CACHE_KEY = 'yatraflow_trip_thumbs_v2'
-// A "no photo" verdict stays cached for a week, then we retry (a place may
-// later get a lead image, or the API may recover).
-const NEG_TTL_MS = 7 * 24 * 60 * 60 * 1000
+// A second opening of the picker can reuse a recent miss. A failed request
+// leaves no entry, so Retry can reach the provider straight away.
+const NEG_TTL_MS = 60_000
+const pendingThumbs = new Map<string, Promise<string | null>>()
 
 type CacheEntry = { u?: string; ts?: number }
 type CacheMap = Record<string, CacheEntry>
@@ -222,46 +223,51 @@ export function setCachedThumb(query: string, url: string | null): void {
 }
 
 // ---------- network fetch (runtime only) ----------
-/** Try the REST summary endpoint for a single query. Returns the lead image
- *  URL or null. Never throws. */
+/** A missing page can still have a match in the page images API. */
 async function tryRestSummary(query: string): Promise<string | null> {
   const url = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(query)}`
   const res = await fetch(url, { headers: { Accept: 'application/json' } })
-  if (!res.ok) return null
+  if (res.status === 404) return null
+  if (!res.ok) throw new Error('Wikipedia summary unavailable')
   const data = await res.json()
   return extractRestThumbUrl(data)
 }
 
-/** Try the legacy pageimages API for a single query. Returns the lead image
- *  URL or null. Never throws. */
+/** Ask the page images API for the lead image. */
 async function tryPageImages(query: string): Promise<string | null> {
   const url =
     `https://en.wikipedia.org/w/api.php?action=query&prop=pageimages` +
     `&piprop=thumbnail&pithumbsize=${COVER_WIDTH}&titles=${encodeURIComponent(query)}` +
     `&format=json&origin=*`
   const res = await fetch(url)
-  if (!res.ok) return null
+  if (!res.ok) throw new Error('Wikipedia images unavailable')
   const data = await res.json()
+  if (data?.error) throw new Error('Wikipedia image query failed')
   return extractThumbUrl(data, query)
 }
 
-/** Fetch a popular image for a place name from Wikipedia, using the cache.
- *  Tries the REST summary first (much higher hit rate for lead images), then
- *  the pageimages API. Returns null when nothing resolves — callers fall back
- *  to the trip emoji. Never throws. */
-export async function fetchTripThumbUrl(query: string): Promise<string | null> {
+/** Join a pending search for the same place. Only a completed search with
+ * no image counts as a miss. The picker can retry a failed request. */
+export async function lookupTripThumb(query: string): Promise<string | null> {
   const q = query.trim()
   if (!q) return null
   const cached = getCachedThumb(q)
   if (cached && !cached.stale) return cached.url
+  const pending = pendingThumbs.get(q)
+  if (pending) return pending
+  const search = tryRestSummary(q)
+    .then(url => url ?? tryPageImages(q))
+    .then(url => { setCachedThumb(q, url); return url })
+    .finally(() => pendingThumbs.delete(q))
+  pendingThumbs.set(q, search)
+  return search
+}
+
+/** Automatic cover callers fall back to the next place on a failure. */
+export async function fetchTripThumbUrl(query: string): Promise<string | null> {
   try {
-    const rest = await tryRestSummary(q)
-    if (rest) { setCachedThumb(q, rest); return rest }
-    const legacy = await tryPageImages(q)
-    setCachedThumb(q, legacy)
-    return legacy
+    return await lookupTripThumb(query)
   } catch {
-    setCachedThumb(q, null)
     return null
   }
 }

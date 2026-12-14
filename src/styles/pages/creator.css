@@ -906,6 +906,7 @@ p.cr-store-planning {
   .hub-page .hub-read-stamp { flex-wrap: nowrap; }
   .hub-page .hub-read-stamp .small { min-width: 0; }
   .cr-hub-context .cr-india-rank { font-size: 12px; }
+  .cr-india-rank a, .cr-hub-context .text-link { display: inline-flex; align-items: center; min-height: 44px; }
   .cr-hub-links .btn { flex: 1 1 auto; --btn-padding: 0 var(--space-4); --btn-font-size: 13px; }
   .cr-hub-links .btn-primary { flex-basis: 100%; }
   .cr-hub-context .text-link { margin-left: 0; }

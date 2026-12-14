@@ -69,6 +69,7 @@ try {
     await edit.press('Enter')
     const dialog = page.getByRole('dialog')
     await dialog.waitFor()
+    assert.ok(await dialog.evaluate(el => el.contains(document.activeElement)), 'Editor owns focus when it opens')
     await page.keyboard.press('Escape')
     await dialog.waitFor({ state: 'hidden' })
     await checkFocus(edit)

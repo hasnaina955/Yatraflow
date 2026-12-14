@@ -1313,3 +1313,13 @@ div[role="tabpanel"]:has(> .ovw2) { animation: none; }
   .ovw-matrix .mx .mx-row:not(.is-head),
   .ovw-matrix .mx-compact > .mx-crow { animation: none; }
 }
+
+/* A large display can have a touch screen too. Keep the touch area around
+   the small artwork and short labels. */
+@media (pointer: coarse) {
+  .yf-workspace .yf-tabbar .tab-btn,
+  .ovw2 :is(.ovw-btn, .ovw-link, .ovw-stop-btn, .mx-daybtn, .mx-btn) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

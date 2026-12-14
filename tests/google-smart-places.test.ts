@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildRequest } from '../api/google-maps.js'
-import { googleSmartPlaces, NEARBY_FIELD_MASK, QuotaExhaustedError } from '../src/lib/providers/google'
+import { googleAutocomplete, googleCitiesAlong, googleResolveHitCoords, googleSearchText, googleSmartPlaces, NEARBY_FIELD_MASK, QuotaExhaustedError } from '../src/lib/providers/google'
 import { decodePolyline, encodePolyline } from '../src/lib/providers/polyline'
-import { quotaResetForTests, quotaUsed, SOFT_CAPS } from '../src/lib/providers/quota'
+import { quotaCount, quotaResetForTests, quotaUsed, SOFT_CAPS } from '../src/lib/providers/quota'
 
 vi.mock('../src/lib/supabase', () => ({
   isSupabaseConfigured: true,
@@ -44,6 +44,44 @@ describe('Smart day Google search budget', () => {
     vi.unstubAllEnvs()
     vi.unstubAllGlobals()
     quotaResetForTests()
+  })
+
+  it('posts only to the fixed endpoint for each search, even when the query looks like a URL', async () => {
+    vi.stubEnv('VITE_GOOGLE_MAPS_PROXY', 'off')
+    vi.stubEnv('VITE_GOOGLE_MAPS_API_KEY', 'fixture')
+    request.mockImplementation(async () => Response.json({}))
+    const query = 'https://example.invalid/other'
+    await googleAutocomplete(query)
+    await googleSearchText(query)
+    await googleCitiesAlong([point])
+    expect(request.mock.calls.map(([target]) => target)).toEqual([
+      'https://places.googleapis.com/v1/places:autocomplete',
+      'https://places.googleapis.com/v1/places:searchText',
+      'https://places.googleapis.com/v1/places:searchNearby',
+    ])
+    expect(request.mock.calls.every(([, init]) => init?.redirect === 'error')).toBe(true)
+    expect(JSON.parse(String(request.mock.calls[0][1]?.body)).input).toBe(query)
+    expect(JSON.parse(String(request.mock.calls[1][1]?.body)).textQuery).toBe(query)
+    expect([quotaUsed('autocomplete'), quotaUsed('textSearchPro'), quotaUsed('nearbySearch')]).toEqual([1, 1, 1])
+  })
+
+  it('rejects invalid place IDs before quota or transport and confines valid IDs to the detail path', async () => {
+    vi.stubEnv('VITE_GOOGLE_MAPS_PROXY', 'off')
+    vi.stubEnv('VITE_GOOGLE_MAPS_API_KEY', 'fixture')
+    const hit = { kind: 'place', id: 'sample', name: 'Sample', latitude: NaN, longitude: NaN } as const
+    for (const placeId of ['.', '..', 'a/b', 'a?query', 'x'.repeat(256)]) {
+      const invalid = { ...hit, placeId }
+      expect(await googleResolveHitCoords(invalid)).toBe(invalid)
+    }
+    expect(request).not.toHaveBeenCalled()
+    expect(quotaUsed('placeDetails')).toBe(0)
+    request.mockResolvedValueOnce(Response.json({ location: { latitude: 10, longitude: 76 } }))
+    const result = await googleResolveHitCoords({ ...hit, placeId: 'Goa_123-ABC' })
+    expect(result).toMatchObject({ latitude: 10, longitude: 76 })
+    expect(request).toHaveBeenCalledOnce()
+    expect(request).toHaveBeenCalledWith('https://places.googleapis.com/v1/places/Goa_123-ABC?languageCode=en',
+      expect.objectContaining({ redirect: 'error' }))
+    expect(quotaUsed('placeDetails')).toBe(1)
   })
 
   it('uses one road search for sights across families with valid coordinates and local detours', async () => {
@@ -120,5 +158,25 @@ describe('Smart day Google search budget', () => {
     expect(await googleSmartPlaces({ ...sight, routeCoords: [[76, 10], [0, 0]] })).toEqual([])
     await expect(googleSmartPlaces({ ...meal, signal: AbortSignal.abort() })).rejects.toHaveProperty('name', 'AbortError')
     expect(request).not.toHaveBeenCalled()
+  })
+
+  it('enforces the local quota cap under concurrent parallel requests at 27,999', async () => {
+    for (let i = 0; i < SOFT_CAPS.textSearchPro - 1; i++) quotaCount('textSearchPro')
+    expect(quotaUsed('textSearchPro')).toBe(27_999)
+    let release!: (res: Response) => void
+    request.mockImplementationOnce(() => new Promise<Response>(resolve => { release = resolve }))
+    const first = googleSmartPlaces(sight)
+    const second = googleSmartPlaces(meal)
+    const duplicate = googleSmartPlaces(sight)
+    const settled = Promise.allSettled([first, second, duplicate])
+    await vi.waitFor(() => expect(request).toHaveBeenCalledOnce())
+    release(Response.json({ places: [venue('fort', 'tourist_attraction')] }))
+    const [r1, r2, same] = await settled
+    expect(same).toEqual(r1)
+    expect(r1.status).toBe('fulfilled')
+    expect(r2.status).toBe('rejected')
+    if (r2.status === 'rejected') expect(r2.reason).toBeInstanceOf(QuotaExhaustedError)
+    expect(request).toHaveBeenCalledOnce()
+    expect(quotaUsed('textSearchPro')).toBe(SOFT_CAPS.textSearchPro)
   })
 })

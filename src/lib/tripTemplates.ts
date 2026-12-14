@@ -50,22 +50,20 @@ export interface TripTemplate {
   prefill: TemplatePrefill
 }
 
-/** Coords for the template's stops - keyed by the exact destination string so
- *  the create form can geocode-verify later; coordinates here are the same
- *  cities the app's geocoder resolves (rounded to 3dp, city-center scale). */
+/** City-scale pins for the exact labels on the template cards. */
 export const TEMPLATE_COORDS: Record<string, { lat: number; lng: number }> = {
   'Kochi, Kerala': { lat: 9.9312, lng: 76.2673 },
   'Munnar, Kerala': { lat: 10.0889, lng: 77.0595 },
   'Alleppey, Kerala': { lat: 9.4981, lng: 76.3388 },
   'Jaipur, Rajasthan': { lat: 26.9124, lng: 75.7873 },
-  'Jodhpur, Rajasthan': { lat: 28.7041, lng: 77.1025 },
+  'Jodhpur, Rajasthan': { lat: 26.2389, lng: 73.0243 },
   'Udaipur, Rajasthan': { lat: 24.5854, lng: 73.7125 },
   'Manali, Himachal Pradesh': { lat: 32.2396, lng: 77.1887 },
   'Kaza, Himachal Pradesh': { lat: 32.2278, lng: 78.0717 },
-  'Kasol, Himachal Pradesh': { lat: 32.0000, lng: 77.4500 },
+  'Kasol, Himachal Pradesh': { lat: 32.0104, lng: 77.3166 },
   'Panaji, Goa': { lat: 15.4909, lng: 73.8278 },
   'Palolem, Goa': { lat: 15.0093, lng: 74.0225 },
-  'Gokarna, Karnataka': { lat: 14.5500, lng: 74.3000 },
+  'Gokarna, Karnataka': { lat: 14.5500, lng: 74.3167 },
 }
 
 /** The four launch templates. Curation rule: real, drivable Indian routes

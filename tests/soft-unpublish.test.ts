@@ -45,7 +45,9 @@ vi.mock('../src/lib/supabase', () => {
     qb.insert = (p?: unknown) => chain('insert', p)
     qb.upsert = (p?: unknown) => chain('upsert', p)
     qb.delete = () => chain('delete')
-    qb.select = (cols?: unknown) => { method = 'select'; payload = cols; return qb }
+    // A `.select('id')` after a write asks for the written rows back; the
+    // write stays the recorded call.
+    qb.select = (cols?: unknown) => { if (!method) { method = 'select'; payload = cols } return qb }
     qb.eq = (col: unknown, val: unknown) => { eq = [col, val]; return qb }
     qb.in = () => qb
     qb.order = () => qb
@@ -62,7 +64,9 @@ vi.mock('../src/lib/supabase', () => {
         ? { code: '42703', message: 'column published_itineraries.unpublished_at does not exist' }
         : null
       if (method) calls.push({ table, method, payload, eq })
-      return Promise.resolve({ data: null, error }).then(res, rej)
+      // An accepted UPDATE returns its one row: that row is the acknowledgement.
+      const data = method === 'update' && eq ? [{ id: eq[1] }] : null
+      return Promise.resolve({ data, error }).then(res, rej)
     }
     return qb
   }
@@ -154,7 +158,6 @@ async function freshStore() {
   return store
 }
 
-const flush = () => new Promise(resolve => setTimeout(resolve, 0))
 const row = (store: Awaited<ReturnType<typeof freshStore>>) => store.getSnapshot().published.find(p => p.id === PUB)
 const deletes = () => calls.filter(c => c.method === 'delete')
 const writes = (table: string) => calls.filter(c => c.table === table && c.method !== 'select')
@@ -173,8 +176,7 @@ describe('#350 — unpublishing is soft: the row stays, the call is an UPDATE', 
   it('keeps the publication in the cache, stamped, and never deletes it', async () => {
     const store = await freshStore()
 
-    store.unpublishItinerary(TRIP)
-    await flush()
+    expect(await store.unpublishItinerary(TRIP)).toEqual({ ok: true })
 
     const after = row(store)
     // The row surviving IS the fix: entitlements/purchase_orders/pub_events all
@@ -197,8 +199,7 @@ describe('#350 — unpublishing is soft: the row stays, the call is an UPDATE', 
     const store = await freshStore()
     expect(store.getSnapshot().trips[0].visibility).toBe('public')
 
-    store.unpublishItinerary(TRIP)
-    await flush()
+    expect(await store.unpublishItinerary(TRIP)).toEqual({ ok: true })
 
     // The old path flipped this to 'private', and `get_public_trip` requires
     // `visibility = 'public'` to serve an entitled buyer — so the flip revoked
@@ -211,10 +212,11 @@ describe('#350 — unpublishing is soft: the row stays, the call is an UPDATE', 
     const store = await freshStore()
     ;(store.getSnapshot() as unknown as { sessionUserId: string | null }).sessionUserId = 'not-the-owner'
 
-    store.unpublishItinerary(TRIP)
-    await flush()
-
-    expect(toastLines()).toContain('Only the trip owner can unpublish this itinerary.')
+    // QA F5: the store reports the refusal; the surface that called it shows it.
+    expect(await store.unpublishItinerary(TRIP)).toEqual({
+      ok: false, reason: 'not-owner', error: 'Only the trip owner can unpublish this itinerary.',
+    })
+    expect(toast).not.toHaveBeenCalled()
     expect(row(store)!.unpublishedAt).toBeUndefined()
     expect(writes('published_itineraries')).toHaveLength(0)
   })
@@ -223,8 +225,7 @@ describe('#350 — unpublishing is soft: the row stays, the call is an UPDATE', 
 describe('#350 — re-publishing clears the marker, in the cache and on the wire', () => {
   it('a re-published plan is live again, not hidden forever', async () => {
     const store = await freshStore()
-    store.unpublishItinerary(TRIP)
-    await flush()
+    expect(await store.unpublishItinerary(TRIP)).toEqual({ ok: true })
     expect(typeof row(store)!.unpublishedAt).toBe('number')
     calls.length = 0
 
@@ -260,8 +261,8 @@ describe('#350 — pre-migration degradation: refuse, never fall back to deletin
     const store = await freshStore()
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
-    store.unpublishItinerary(TRIP)
-    await flush()
+    const outcome = await store.unpublishItinerary(TRIP)
+    expect(outcome.ok).toBe(false)
 
     // Still live: no marker, no write of any kind (the probe's own SELECT is
     // the only call this path made).
@@ -270,7 +271,7 @@ describe('#350 — pre-migration degradation: refuse, never fall back to deletin
     expect(writes('published_itineraries'), 'refuse means change nothing').toHaveLength(0)
     expect(deletes()).toHaveLength(0)
 
-    const said = [...toastLines(), ...warn.mock.calls.map(c => String(c[0]))].join(' | ')
+    const said = [outcome.ok ? '' : outcome.error, ...toastLines(), ...warn.mock.calls.map(c => String(c[0]))].join(' | ')
     expect(said).toContain('20260925_publication_soft_unpublish.sql')
   })
 })

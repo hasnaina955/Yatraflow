@@ -42,7 +42,10 @@ export function publishedItineraryRow(
     free_day_indexes: p.freeDayIndexes, premium_price_inr: p.premiumPriceInr || null,
     subscriber_cta: p.subscriberCta ?? null,
     ...(hasRefreshedCol ? { refreshed_at: p.refreshedAt } : {}),
-    ...(hasUnpublishedCol ? { unpublished_at: null } : {}),
+    // A publish of a trip that is not public yet writes the row HIDDEN first
+    // (QA F4), so the marker the caller set goes out. Every other publish
+    // clears it.
+    ...(hasUnpublishedCol ? { unpublished_at: p.unpublishedAt ?? null } : {}),
     ...columnPatch,
   } satisfies Database['public']['Tables']['published_itineraries']['Insert']
 }

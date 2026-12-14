@@ -1550,10 +1550,14 @@ html.native-shell .app-shell:not(:has(> .topnav)) > main {
   }
   .gcf .ct-progress .ct-progress-count {
     display: flex; align-items: center; justify-content: space-between; min-height: 30px;
+    flex-wrap: wrap; gap: 4px 10px;
     font: 600 13px/1.4 var(--font-body); font-variant-numeric: tabular-nums;
   }
+  .gcf:not([data-create-step="where"]) .ct-progress .ct-progress-count {
+    justify-content: flex-end; padding-inline-start: 80px;
+  }
   .gcf .ct-progress-count b { color: var(--ink-teal); font: 700 15px/1.3 var(--font-display); }
-  .gcf:not([data-create-step="where"]) .ct-progress-count b { margin-left: auto; margin-right: auto; padding-left: 80px; }
+  .gcf:not([data-create-step="where"]) .ct-progress-count b { margin-inline: auto; }
   .gcf .ct-progress .ct-progress-segs { margin-top: 9px; gap: 5px; }
   .gcf .ct-progress .ct-progress-segs > i { height: 4px; background: var(--line); }
   .gcf .ct-progress .ct-progress-segs > i:is(.done, .now) { background: var(--color-primary); }

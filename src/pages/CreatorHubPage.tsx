@@ -211,6 +211,20 @@ export function CreatorHubPage({ onNavigate, followsApi, postsApi = creatorPosts
   const [instagram, setInstagram] = useState(me?.profile.socialLinks?.instagram ?? '')
   const [socialErrors, setSocialErrors] = useState<{ youtube?: string; instagram?: string }>({})
   const [unpubTarget, setUnpubTarget] = useState<PublishedItinerary | null>(null)
+  // QA F5: the publications whose unpublish write is in flight. Each row stays
+  // live, and says so, until the server confirms.
+  const [unpublishing, setUnpublishing] = useState<ReadonlySet<string>>(() => new Set())
+  const confirmUnpublish = async (target: PublishedItinerary) => {
+    if (unpublishing.has(target.id)) return
+    setUnpublishing(prev => new Set(prev).add(target.id))
+    try {
+      const outcome = await unpublishItinerary(target.tripId)
+      if (outcome.ok) toast('Unpublished. Removed from Explore')
+      else toast(outcome.error, 'err')
+    } finally {
+      setUnpublishing(prev => { const next = new Set(prev); next.delete(target.id); return next })
+    }
+  }
   const [selectedHubTab, setHubTab] = useState('overview')
   const hubTab = HUB_TABS.some(tab => tab.key === selectedHubTab) ? selectedHubTab : 'overview'
   const [earningsView, setEarningsView] = useState<'actual' | 'projection'>('actual')
@@ -399,7 +413,7 @@ export function CreatorHubPage({ onNavigate, followsApi, postsApi = creatorPosts
 
           {hubTab === 'overview' ? (
             <section role="tabpanel" id="hub-panel-overview" aria-labelledby="hub-tab-overview">
-              <HubOverview followerCount={followerCount} onRetryFollowers={() => setFollowerAttempt(value => value + 1)} myPubs={myPubs} onUnpublish={setUnpubTarget} onNavigate={onNavigate}
+              <HubOverview followerCount={followerCount} onRetryFollowers={() => { setFollowerAttempt(value => value + 1) }} myPubs={myPubs} onUnpublish={setUnpubTarget} unpublishing={unpublishing} onNavigate={onNavigate}
               daily={daily} dailyAt={dailyAt} salesRows={sales?.rows ?? []} funnelError={funnelError}
               onRetry={() => { setFunnelRetry(n => n + 1) }} days={funnelDays} onDays={setFunnelDays}
               funnelReading={funnelReading}
@@ -557,14 +571,15 @@ export function CreatorHubPage({ onNavigate, followsApi, postsApi = creatorPosts
       <ConfirmDialog
         open={!!unpubTarget}
         title={`Unpublish “${unpubTarget?.title ?? ''}”?`}
-        body="It leaves Explore immediately. The trip itself is not touched, and anyone who already unlocked it keeps access. You can publish it again from its Share tab. Its views, forks and sales stay on this page."
+        body="It leaves Explore when the server confirms. The trip itself is not touched, and anyone who already unlocked it keeps access. You can publish it again from its Share tab. Its views, forks and sales stay on this page."
         confirmLabel="Unpublish"
         danger
         onConfirm={() => {
           if (!unpubTarget) return
-          unpublishItinerary(unpubTarget.tripId)
+          const target = unpubTarget
           setUnpubTarget(null)
-          toast('Unpublished. Removed from Explore')
+          // QA F5: success is said only after the server acknowledges it.
+          void confirmUnpublish(target)
         }}
         onClose={() => { setUnpubTarget(null) }}
       />
@@ -736,7 +751,7 @@ function PubFunnelCollapse({ open, children, fallbackFocus }: {
   )
 }
 
-function PublicationRow({ p, status, funnel, days, windowLabel, trafficRead, unlockRead, tripsKnown, onNavigate, onUnpublish, onCaptionFallback, onCaptionCopied }: {
+function PublicationRow({ p, status, funnel, days, windowLabel, trafficRead, unlockRead, tripsKnown, onNavigate, onUnpublish, unpublishing = false, onCaptionFallback, onCaptionCopied }: {
   p: PublishedItinerary
   status: ReturnType<typeof pubRowStatus>
   funnel: PubFunnel | undefined
@@ -747,6 +762,8 @@ function PublicationRow({ p, status, funnel, days, windowLabel, trafficRead, unl
   tripsKnown: boolean
   onNavigate: (r: string) => void
   onUnpublish: (p: PublishedItinerary) => void
+  /** QA F5: this row's unpublish write is in flight; the plan is still live. */
+  unpublishing?: boolean
   onCaptionFallback: (caption: { title: string; text: string }) => void
   onCaptionCopied: () => void
 }) {
@@ -801,7 +818,8 @@ function PublicationRow({ p, status, funnel, days, windowLabel, trafficRead, unl
         {status.key !== 'unpublished' && (
           <>
             <CopyCaptionButton pub={p} onFallback={onCaptionFallback} onCopied={onCaptionCopied} />
-            <button className="btn btn-ghost btn-sm cr-hub-unpublish" aria-label={`Unpublish ${p.title}`} onClick={() => { onUnpublish(p) }}>Unpublish</button>
+            <button className="btn btn-ghost btn-sm cr-hub-unpublish" aria-label={unpublishing ? `Unpublishing ${p.title}. Still live on Explore until the server confirms.` : `Unpublish ${p.title}`}
+              disabled={unpublishing} aria-busy={unpublishing} onClick={() => { onUnpublish(p) }}>{unpublishing ? 'Unpublishing…' : 'Unpublish'}</button>
           </>
         )}
       </span>
@@ -838,13 +856,15 @@ function PubsUnread({ view, retrying, onRetry, need }: {
 /** Overview: the KPI strip, the recorded-traffic trend, and the publication
  *  manager rows — the trend and the rows built from one derivation over one
  *  clock, so the picture and the table describe the same window. */
-export function HubOverview({ followerCount = { kind: 'reading' }, onRetryFollowers, myPubs, onUnpublish, onNavigate, daily, dailyAt, salesRows, funnelError, onRetry, days, onDays, unlockRead, salesError, salesAt, salesReading, funnelReading, onRetrySales, publishedView, publishedRetrying, onRetryPublished, tripsView, tripsRetrying, onRetryTrips, asideExtra }: {
+export function HubOverview({ followerCount = { kind: 'reading' }, onRetryFollowers, myPubs, onUnpublish, unpublishing, onNavigate, daily, dailyAt, salesRows, funnelError, onRetry, days, onDays, unlockRead, salesError, salesAt, salesReading, funnelReading, onRetrySales, publishedView, publishedRetrying, onRetryPublished, tripsView, tripsRetrying, onRetryTrips, asideExtra }: {
   /** Extra blocks under the readiness card (G8 post visits). */
   asideExtra?: React.ReactNode
   followerCount?: CreatorValue<number>
   onRetryFollowers?: () => void
   myPubs: PublishedItinerary[]
   onUnpublish: (p: PublishedItinerary) => void
+  /** QA F5: ids of the publications whose unpublish write is in flight. */
+  unpublishing?: ReadonlySet<string>
   onNavigate: (r: string) => void
   /** null while the funnel read is in flight; [] when it succeeded empty. */
   daily: FunnelDailyRow[] | null
@@ -1160,6 +1180,7 @@ export function HubOverview({ followerCount = { kind: 'reading' }, onRetryFollow
                     tripsKnown={tripsKnown}
                     onNavigate={onNavigate}
                     onUnpublish={onUnpublish}
+                    unpublishing={unpublishing?.has(p.id) ?? false}
                     onCaptionFallback={setCaptionFallback}
                     onCaptionCopied={() => { setCaptionFallback(null) }}
                   />

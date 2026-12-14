@@ -14,10 +14,11 @@ vi.mock('../src/lib/supabase', () => ({
   },
 }))
 
-import { googleRoute, QuotaExhaustedError } from '../src/lib/providers/routes'
+import { googleRoute, QuotaExhaustedError, routeFailureIsSplittable, UpstreamRateLimitError } from '../src/lib/providers/routes'
 import {
   SOFT_CAPS, quotaCount, quotaResetForTests, quotaUsed, reserveSharedQuota,
 } from '../src/lib/providers/quota'
+import { resetGoogleMapsTransportForTests } from '../src/lib/providers/googleMapsTransport'
 
 /** Stands in for the PostgREST builder: awaitable, with abortSignal(). */
 function answer(result: { data: unknown; error: unknown }) {
@@ -48,8 +49,10 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
+  resetGoogleMapsTransportForTests()
 })
 
 describe('reserveSharedQuota', () => {
@@ -155,5 +158,44 @@ describe('googleRoute and the shared cap', () => {
     await expect(googleRoute(A, B, 'car')).rejects.toBeInstanceOf(QuotaExhaustedError)
     expect(h.rpc).not.toHaveBeenCalled()
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('blocks concurrent local route requests once the soft cap reservation fills', async () => {
+    for (let i = 0; i < SOFT_CAPS.routes - 1; i++) quotaCount('routes')
+    let releaseRpc!: (v: { data: boolean; error: null }) => void
+    h.rpc.mockReturnValue({
+      abortSignal() { return this },
+      then(ok: (v: unknown) => unknown, fail?: (e: unknown) => unknown) {
+        return new Promise<{ data: boolean; error: null }>(resolve => { releaseRpc = resolve }).then(ok, fail)
+      },
+    })
+    const first = googleRoute(A, B, 'car')
+    const second = googleRoute(A, B, 'car')
+    await vi.waitFor(() => expect(h.rpc).toHaveBeenCalledOnce())
+    releaseRpc({ data: true, error: null })
+    const [r1, r2] = await Promise.allSettled([first, second])
+    expect(r1.status).toBe('fulfilled')
+    expect(r2.status).toBe('rejected')
+    if (r2.status === 'rejected') expect(r2.reason).toBeInstanceOf(QuotaExhaustedError)
+    expect(quotaUsed('routes')).toBe(SOFT_CAPS.routes)
+  })
+
+  it('distinguishes upstream 429 Retry-After as non-splittable UpstreamRateLimitError and honors cooldown before next request', async () => {
+    vi.useFakeTimers()
+    h.rpc.mockReturnValue(answer({ data: true, error: null }))
+    const rateLimitFetch = vi.fn()
+      .mockResolvedValueOnce(new Response('{}', { status: 429, headers: { 'Retry-After': '1' } }))
+      .mockResolvedValueOnce(GOOGLE_OK)
+    vi.stubGlobal('fetch', rateLimitFetch)
+    await expect(googleRoute(A, B, 'car')).rejects.toBeInstanceOf(UpstreamRateLimitError)
+    expect(rateLimitFetch).toHaveBeenCalledTimes(1)
+    expect(routeFailureIsSplittable(new UpstreamRateLimitError('routes', 1000))).toBe(false)
+
+    const nextRoute = googleRoute(A, B, 'car')
+    await vi.advanceTimersByTimeAsync(999)
+    expect(rateLimitFetch).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1)
+    await expect(nextRoute).resolves.toMatchObject({ km: 1, min: 2 })
+    expect(rateLimitFetch).toHaveBeenCalledTimes(2)
   })
 })

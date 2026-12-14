@@ -1,6 +1,7 @@
 // Exercise the real Settings editor on the synthetic Goa trip. Never press Save.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
+import { openSettingsSection } from './settings-section.mjs'
 
 const url = process.env.OVERVIEW_FIXTURE_URL ?? 'http://127.0.0.1:5178/dev/overview-fixture.html'
 const browser = await chromium.launch({ executablePath: process.env.VERIFY_BROWSER })
@@ -48,8 +49,16 @@ try {
       reducedMotion: theme === 'dark' ? 'reduce' : 'no-preference',
     })
     page.setDefaultTimeout(60000)
-    await page.route('https://**/*', route => new URL(route.request().url()).origin === new URL(url).origin
-      ? route.continue() : route.abort())
+    const photos = []
+    await page.route('**/*', route => {
+      const requestUrl = new URL(route.request().url())
+      if (requestUrl.hostname === 'en.wikipedia.org') {
+        photos.push(requestUrl.href)
+        return route.fulfill({ json: {} })
+      }
+      return requestUrl.origin === new URL(url).origin && route.request().method() === 'GET'
+        ? route.continue() : route.abort()
+    })
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
     await page.goto(url + '?tab=settings&mode=rental&theme=' + theme)
@@ -64,20 +73,26 @@ try {
     const total = page.locator('.bench-mode-block .tset-effect b')
     const summary = page.locator('.tset-glance-grid .tset-stat-v').last()
     const discard = page.locator(width <= 1180 ? '.ts-savebar .tset-discard' : '.tset-aside .tset-discard')
-    await modes.waitFor()
+    const open = key => openSettingsSection(page, key)
+    await open('travel')
     await page.evaluate(() => document.fonts.ready)
     const contrasts = []
-    for (const [group, size] of [[stays, 3], [modes, 9], [drivers, 2], [pace, 10]]) {
+    for (const [group, size] of [[modes, 9], [drivers, 2], [pace, 10]]) {
       await checkGroup(group, size)
       contrasts.push(await checkContrast(group))
     }
     const initial = await total.innerText()
-    assert.equal(initial, await summary.innerText())
-    assert.match(await stayCost.innerText(), /₹12,800/)
+    if (width <= 860) assert.equal(await summary.count(), 0)
+    else assert.equal(initial, await summary.innerText())
     assert.equal(await limit.innerText(), '8h 30m')
+    await open('group')
+    await checkGroup(stays, 3)
+    contrasts.push(await checkContrast(stays))
+    assert.match(await stayCost.innerText(), /₹12,800/)
     await choose(stays.locator('[data-pill-key=budget]'), 'Enter')
     await checkGroup(stays, 3)
     assert.match(await stayCost.innerText(), /₹4,800/)
+    await open('travel')
     assert.equal(await total.innerText(), await summary.innerText())
     const rupees = value => Number(value.replace(/[^0-9]/g, ''))
     assert.equal(rupees(initial) - rupees(await total.innerText()), 8000)
@@ -122,11 +137,30 @@ try {
       await discard.press('Enter')
     }
     assert.equal(await total.innerText(), initial)
-    assert.equal(await summary.innerText(), initial)
+    if (width <= 860) assert.equal(await summary.count(), 0)
+    else assert.equal(await summary.innerText(), initial)
     assert.equal(await limit.innerText(), '8h 30m')
+    await open('group')
     assert.match(await stayCost.innerText(), /₹12,800/)
+    await open('travel')
     assert.match(await modes.locator('[aria-pressed=true]').innerText(), /Car rental/)
-    assert.ok(await discard.isDisabled())
+    assert.equal(await discard.count(), 0)
+    await open('identity')
+    const showPhotos = page.getByRole('button', { name: 'Show route photos' })
+    await showPhotos.waitFor()
+    assert.deepEqual(photos, [], 'Opening Settings and editing fields must not fetch photos')
+    await showPhotos.click()
+    const empty = page.getByText('No route photos found.', { exact: true })
+    await empty.waitFor()
+    assert.ok(photos.length > 0 && photos.length <= 10)
+    assert.equal(new Set(photos).size, photos.length)
+    const firstLoad = photos.length
+    await open('group')
+    await open('identity')
+    await showPhotos.click()
+    await empty.waitFor()
+    assert.equal(photos.length, firstLoad, 'A recent miss can be reused')
+    await open('travel')
     if (width === 320) {
       // An unanswered question blocks saving, but the way back still works.
       await choose(modes.getByRole('button', { name: /Mixed/ }))
@@ -135,13 +169,14 @@ try {
       assert.equal(await mixed.count(), 0)
       const viewerUrl = new URL('trip-settings-fixture.html?role=viewer&theme=dark', url)
       await page.goto(viewerUrl.href)
-      await modes.waitFor()
+      await open('group')
       for (const group of [stays, modes, drivers, pace]) {
+        if (group === modes) await open('travel')
         assert.equal(await group.locator('button:enabled').count(), 0)
         assert.equal(await group.locator('.tset-check:visible').count(), 1)
       }
       assert.match(await page.locator('.ts-savebar-note').first().innerText(), /Only editors/)
-      assert.ok(await page.locator('.ts-savebar .btn-primary').isDisabled())
+      assert.equal(await page.locator('.tset-save-btn').count(), 0)
     }
     assert.deepEqual(errors, [])
     console.log(width, theme, 'passed, minimum selected text contrast', Math.min(...contrasts).toFixed(2))

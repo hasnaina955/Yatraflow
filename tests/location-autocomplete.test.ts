@@ -70,7 +70,12 @@ describe('LocationInput autocomplete', () => {
 
   it.each(['disabled', 'local cap'])('skips Google on %s', async reason => {
     const { searchPlaces, calls, autocompleteFallbackCounts } = await setup(reason !== 'disabled')
-    if (reason === 'local cap') vi.spyOn(await import('../src/lib/providers/quota'), 'quotaAllows').mockReturnValue(false)
+    if (reason === 'local cap') {
+      const { quotaAllows, quotaMonthKey, SOFT_CAPS } = await import('../src/lib/providers/quota')
+      const key = ['yf.gquota', quotaMonthKey(), 'autocomplete'].join('.')
+      vi.stubGlobal('localStorage', { getItem: (k: string) => k === key ? String(SOFT_CAPS.autocomplete) : null })
+      expect(quotaAllows('autocomplete')).toBe(false)
+    }
     await searchPlaces('Goa')
     expect(calls).toEqual(['mappls', 'meteo', 'wiki'])
     expect(autocompleteFallbackCounts()[reason === 'disabled' ? 'disabled' : 'quota']).toBe(1)

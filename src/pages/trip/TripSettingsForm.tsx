@@ -6,7 +6,7 @@ import {
 } from 'lucide-react'
 import type { Trip, TransportMode } from '../../data/types'
 import { TRANSPORT_MODES, TRAVEL_STYLES, STAY_STYLES } from '../../data/types'
-import { currentUser, updateTrip, reconcileDays, tripWriteVerdict, resolveQueuedTripWrite, getIdentityGeneration, membersOf, roleOf, trashTrip, restoreTrashedTrip, useSessionUserId, useUsers } from '../../store/store'
+import { currentUser, tripById, updateTrip, reconcileDays, tripWriteVerdict, resolveQueuedTripWrite, getIdentityGeneration, membersOf, roleOf, trashTrip, restoreTrashedTrip, useSessionUserId, useUsers } from '../../store/store'
 import { FUEL_PRICE_INR_PER_L, defaultFuelEconomyKmL, MODE_SPEED, computeTotals, formatInr, isFuelEconomyMode, minutesToHM, parseFuelEconomyKmL, isImplausibleFuelEconomy, parseFuelPricePerL } from '../../lib/engine'
 import { pendingWrites, subscribePendingWrites } from '../../lib/writeQueue'
 import { settingsPreview } from '../../lib/settingsPreview'
@@ -30,7 +30,7 @@ import type { StartPin } from '../../lib/startPin'
 import { coordsForText, pinMatchesText } from '../../lib/startPin'
 import { CoverMedia } from '../../components/CoverMedia'
 import { COVER_TYPES, coverFileError, uploadCover } from '../../lib/coverUpload'
-import { fetchFirstAvailableThumb, pickTripQueryCandidates, sizedCoverUrl } from '../../lib/tripThumb'
+import { lookupTripThumb, pickTripQueryCandidates, sizedCoverUrl } from '../../lib/tripThumb'
 import { coverPlanFor } from '../../lib/regionArt'
 import { regionFor } from '../../lib/tripsPage'
 import { RemoteEditBanner } from '../../components/RemoteEditBanner'
@@ -115,7 +115,54 @@ export function formFromTrip(trip: Trip): SettingsFormState {
  *  remote-edit banner compares this, not the clock, so the server echo of our
  *  own save and writes to other parts of the trip cannot raise it. */
 export function settingsSnapshot(t: Trip): string {
-  return JSON.stringify([formFromTrip(t), t.destinations, t.destinationCoords ?? null, t.startLocationCoords ?? null])
+  return JSON.stringify([formFromTrip(t), t.destinations, t.destinationCoords ?? null, t.startLocationCoords ?? null, t.driveAfterDinnerMin])
+}
+
+function startPinOf(t: Trip): StartPin | null {
+  return t.startLocationCoords ? { coords: t.startLocationCoords, label: t.startLocation } : null
+}
+
+/** Merge the controls before validation. An incomplete date or number must
+ * survive a change to another field. Keep each place with its pin and keep
+ * the vehicle inputs together when a change of mode resets their defaults. */
+export function rebaseSettingsDraft(
+  opened: Trip, latest: Trip, draft: SettingsFormState, dests: DestPair[], startPin: StartPin | null,
+  renaming = false,
+) {
+  const base = formFromTrip(opened)
+  const current = formFromTrip(latest)
+  const form = { ...draft }
+  let conflict = false
+  function merge<T>(before: T, local: T, shared: T, editing = false): T {
+    if (!editing && sameSavedValue(local, before)) return shared
+    if (!sameSavedValue(shared, before) && (editing || !sameSavedValue(shared, local))) conflict = true
+    return local
+  }
+  const vehicle = ['transportMode', 'vehicleType', 'fuelType', 'capacity', 'vehicleEconomy', 'fuelEconomy', 'fuelPrice', 'roundTrip'] as const
+  const modeChanged = base.transportMode !== draft.transportMode || base.transportMode !== current.transportMode
+  const vehicleFields = new Set<keyof SettingsFormState>(modeChanged ? vehicle : [])
+  if (modeChanged) {
+    const values = (f: SettingsFormState) => vehicle.map(key => f[key])
+    const shared = values(current)
+    if (merge(values(base), values(draft), shared) === shared) {
+      for (const key of vehicle) Object.assign(form, { [key]: current[key] })
+    }
+  }
+  for (const key of Object.keys(base) as (keyof SettingsFormState)[]) {
+    if (key === 'startLocation' || vehicleFields.has(key)) continue
+    Object.assign(form, { [key]: merge(base[key], draft[key], current[key]) })
+  }
+  if (draft.driveAfterDinner !== base.driveAfterDinner && current.driveAfterDinner === base.driveAfterDinner &&
+      latest.driveAfterDinnerMin !== opened.driveAfterDinnerMin) conflict = true
+  const start = merge(
+    { name: base.startLocation, pin: startPinOf(opened) },
+    { name: draft.startLocation, pin: startPin },
+    { name: current.startLocation, pin: startPinOf(latest) },
+  )
+  form.startLocation = start.name
+  const route = merge(zipDests(opened.destinations, opened.destinationCoords), dests,
+    zipDests(latest.destinations, latest.destinationCoords), renaming)
+  return { form, startPin: start.pin, dests: route, conflict }
 }
 
 /** #414 follow-up: true when another owner or editor can change trip settings.
@@ -291,6 +338,14 @@ export function settingsAreDirty(patch: Partial<Trip>, trip: Trip): boolean {
 export function settingsDirtyFields(patch: Partial<Trip>, trip: Trip): (keyof Trip)[] {
   const base = settingsBaselinePatch(trip)
   return (Object.keys(patch) as (keyof Trip)[]).filter(k => !sameSavedValue(patch[k], base[k]))
+}
+
+/** Only send values the editor changed. Keep explicit clears in the patch. */
+export function settingsChanges(f: SettingsFormState, dests: DestPair[], pin: StartPin | null, trip: Trip): SettingsDryRun {
+  const run = settingsDryRun(f, dests, pin, trip)
+  if (!run.ok) return run
+  const fields = settingsDirtyFields(run.patch, trip)
+  return { ...run, patch: Object.fromEntries(fields.map(key => [key, run.patch[key]])) }
 }
 
 /** The six sections, in page order. The nav rail and the scroll-spy both read
@@ -575,6 +630,40 @@ function useSettingsSync(tripId: string, userId: string | null) {
  *  strip never grows past them, because the tiles are a choice, not a gallery. */
 const COVER_THUMB_SLOTS = 3
 
+function RoutePhotos({ places, onPick }: { places: string[]; onPick: (url: string) => void }) {
+  const [state, setState] = useState<'idle' | 'loading' | 'ready' | 'failed'>('idle')
+  const [photos, setPhotos] = useState<{ label: string; url: string }[]>([])
+  async function load() {
+    setState('loading')
+    const results = await Promise.allSettled(places.map(lookupTripThumb))
+    const found = new Map<string, string>()
+    for (const [index, result] of results.entries()) {
+      if (result.status === 'fulfilled' && result.value && !found.has(result.value)) {
+        found.set(result.value, places[index])
+      }
+    }
+    setPhotos([...found].slice(0, COVER_THUMB_SLOTS).map(([url, label]) => ({ url, label })))
+    setState(results.some(result => result.status === 'rejected') ? 'failed' : 'ready')
+  }
+  return (
+    <>
+      {photos.map(({ url, label }) => (
+        <button key={url} type="button" className="tset-cover-slot"
+          aria-label={`Use the ${label} photo`} title={label} onClick={() => onPick(url)}>
+          <img src={url} alt="" loading="lazy" />
+        </button>
+      ))}
+      {state !== 'ready' && (
+        <button type="button" className="tset-cover-add" disabled={state === 'loading'} onClick={load}>
+          {state === 'loading' ? 'Loading route photos…' : state === 'failed' ? 'Retry route photos' : 'Show route photos'}
+        </button>
+      )}
+      {state === 'ready' && !photos.length && <span className="hint-text" role="status">No route photos found.</span>}
+      {state === 'failed' && <span className="err-text" role="status">Some photos could not load.</span>}
+    </>
+  )
+}
+
 // Use the planner's speeds and room rates on both sides of a selection.
 const MODE_NOTE: Record<TransportMode, string> = {
   car: `~${MODE_SPEED.car} km/h on hills`,
@@ -619,30 +708,7 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
   const [f, setFState] = useState(() => formFromTrip(trip))
   /** Any edit to the draft clears a refusal, because the refusal described the draft before the edit (#704). */
   const setF = (next: Parameters<typeof setFState>[0]) => { setWriteErr(null); setFState(next) }
-  /** #414: when the trip row moves under the open draft (a crew member saved
-   *  while this form was open), the banner offers keep-mine / take-theirs.
-   *  `openedAtRef` is the updatedAt the draft was born against; our OWN save
-   *  rebases it through `ownSaveRef` so it never fires on ourselves. */
-  const openedAtRef = useRef(trip.updatedAt)
-  const openedSnapRef = useRef(settingsSnapshot(trip))
-  const ownSaveRef = useRef(false)
-  const [remoteAt, setRemoteAt] = useState<number | null>(null)
-  useEffect(() => {
-    const snap = settingsSnapshot(trip)
-    if (ownSaveRef.current) { ownSaveRef.current = false; openedAtRef.current = trip.updatedAt; openedSnapRef.current = snap; return }
-    if (trip.updatedAt <= openedAtRef.current) return
-    // A newer row that changes none of this form's fields (the echo of our own
-    // save, a stop edit, a background write) is not a conflict: rebase quietly.
-    // A changed field always warns, even on a solo trip: your other tab or
-    // device can change it, and a Save from this draft would overwrite it.
-    if (snap === openedSnapRef.current) {
-      openedAtRef.current = trip.updatedAt; openedSnapRef.current = snap
-      return
-    }
-    setRemoteAt(trip.updatedAt)
-    // Deps stay on the clock alone: field changes are compared inside.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trip.updatedAt])
+  const [opened, setOpened] = useState(trip)
   // The day grid follows the date range — show what the picker will do to it.
   const dayDelta = (() => {
     const s = new Date(`${f.startDate}T00:00:00`), e = new Date(`${f.endDate}T00:00:00`)
@@ -678,31 +744,7 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
    *  stale "that image is 12 MB" never outlives the photo that replaced it. */
   const [coverMsg, setCoverMsg] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
-  /** The route's own places, as photos. One lookup per stop, headline first,
-   *  resolved through the same Wikipedia cache the picker's auto button uses.
-   *  A stop with no photo simply contributes no tile. */
-  const [coverThumbs, setCoverThumbs] = useState<{ key: string; label: string; url: string }[]>([])
-  useEffect(() => {
-    let alive = true
-    // A long route must not turn one page open into a dozen lookups. The strip
-    // shows four tiles, so the first candidates are the ones worth asking for.
-    const wanted = pickTripQueryCandidates(trip).slice(0, COVER_THUMB_SLOTS + 2)
-    void Promise.all(wanted.map(async query => {
-      const url = await fetchFirstAvailableThumb([query])
-      return url ? { key: query, label: query, url } : null
-    })).then(found => {
-      if (!alive) return
-      const seen = new Set<string>()
-      setCoverThumbs(found.filter((t): t is { key: string; label: string; url: string } => {
-        if (!t || seen.has(t.url)) return false
-        seen.add(t.url)
-        return true
-      }).slice(0, COVER_THUMB_SLOTS))
-    })
-    return () => { alive = false }
-    // The strip follows the places the trip names, not the draft: a stop typed
-    // into the route editor has no photo until it is saved.
-  }, [trip])
+  const coverPlaces = pickTripQueryCandidates(trip).slice(0, COVER_THUMB_SLOTS + 2)
   /** The one writer for this control. It is the same call the picker makes —
    *  sized on the way in, and undefined clears back to the artwork — so the
    *  strip adds no second write path. */
@@ -762,19 +804,34 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
     setDests(zipDests(t.destinations, t.destinationCoords))
     setStartPin(t.startLocationCoords ? { coords: t.startLocationCoords, label: t.startLocation } : null)
     setStartNotice(''); setDestInput(''); setRenamingDest(null); setRenameDraft('')
-    openedAtRef.current = t.updatedAt
-    openedSnapRef.current = settingsSnapshot(t)
-    setRemoteAt(null)
+    setOpened(t)
   }
+
+  // Update untouched controls before the next paint, even for changes with
+  // the same timestamp. A conflict keeps the original base until a choice.
+  const incoming = opened !== trip && settingsSnapshot(opened) !== settingsSnapshot(trip)
+    ? rebaseSettingsDraft(opened, trip, f, dests, startPin, renamingDest !== null) : null
+  function keepDraft() {
+    if (!incoming) return
+    setFState(incoming.form)
+    setDestsState(incoming.dests)
+    setStartPinState(incoming.startPin)
+    setOpened(trip)
+  }
+  if (incoming && !incoming.conflict) keepDraft()
 
   // #408: the Preview and the Save button read the SAME dry run — computed
   // once per render, never stored, so the receipt and the write can never
   // disagree about what this form would do.
-  const dry = settingsDryRun(f, dests, startPin, trip)
+  const conflict = !!incoming?.conflict
+  const dry = useMemo<SettingsDryRun>(() => conflict
+    ? { ok: false, reason: 'Choose Keep mine or Take theirs before you save.' }
+    : settingsChanges(f, dests, startPin, trip), [conflict, f, dests, startPin, trip])
   // #413: the bar is enabled exactly when a click would WRITE — a clean
   // draft is disabled ("No changes"), and a refusal pending is disabled too.
   const missingName = !!trip.name.trim() && !f.name.trim()
-  const canSave = dry.ok && settingsAreDirty(dry.patch, trip)
+  const dirtyFields = dry.ok ? Object.keys(dry.patch) as (keyof Trip)[] : []
+  const canSave = dry.ok && dirtyFields.length > 0
 
   const hasDraft = editable && (canSave || !dry.ok || !!destInput.trim() || renamingDest !== null)
   useLayoutEffect(() => { onDraftChange?.(hasDraft) }, [hasDraft, onDraftChange])
@@ -812,22 +869,20 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
   // engine's read over the trip AS DRAFTED (the validated patch and
   // reconciled days drive the preview).
   const preview = useMemo(() => {
-    const valid = settingsDryRun(f, dests, startPin, trip)
-    if (!valid.ok) return null
+    if (!dry.ok) return null
     const protectedIdx = new Set([...trip.fixedCommitments, ...(trip.flights ?? [])].map(c => c.dayIndex))
     const rec = reconcileDays(trip.days, f.startDate, f.endDate, protectedIdx)
     if (rec.error) return null
     return {
-      ...settingsPreview(trip, valid.patch, rec.days, legCorrections),
+      ...settingsPreview(trip, dry.patch, rec.days, legCorrections),
       daysWithStops: rec.days.filter(d => d.stops.some(s => s.status !== 'rejected')).length,
     }
-  }, [trip, f, dests, startPin, legCorrections])
+  }, [trip, f, dry, legCorrections])
   const engineRead = preview?.health
   const topWarning = engineRead?.warnings[0]
 
   // The menu edit marks and the preview panel's count come from ONE
   // list of changed fields, so the two can never disagree.
-  const dirtyFields = dry.ok ? settingsDirtyFields(dry.patch, trip) : []
   const editedSections = new Set(dirtyFields.map(k => SECTION_OF_FIELD[k]).filter(Boolean) as string[])
   const dirtyCount = dirtyFields.length
   // A new Mixed trip has no valid patch until the driving question is answered.
@@ -844,10 +899,15 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
   function saveSettings() {
     if (!dry.ok) return
     if (!editable || sending || !canSave || review) return
+    const latest = tripById(trip.id)
+    if (!latest || settingsSnapshot(latest) !== settingsSnapshot(trip)) {
+      setWriteErr('The shared trip changed. Check the latest settings before you save.')
+      return
+    }
     if (dry.startCoordsDropped) setStartNotice(START_DROPPED)
     setWriteErr(null)
     if (updateTrip(trip.id, dry.patch)) {
-      ownSaveRef.current = true
+      setOpened({ ...trip, ...dry.patch })
       const verdict = tripWriteVerdict(trip.id)
       if (verdict) {
         const generation = getIdentityGeneration()
@@ -1100,15 +1160,12 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
 
   return (
     <div className="ts-form tsx-form">
-      {/* #414: a crew member saved while this form sat open. The banner
-          offers the same two verbs the stop editor uses — keep my draft, or
-          take theirs and rebuild from the row as it stands. Non-blocking,
-          role=status: it must not steal focus mid-edit. */}
-      {remoteAt !== null && (
+      {/* #414: only overlapping edits need a choice. */}
+      {conflict && (
         <RemoteEditBanner
           noun="trip settings"
           byName={remoteEditorLabel(members, meId)}
-          onKeepMine={() => { openedAtRef.current = trip.updatedAt; openedSnapRef.current = settingsSnapshot(trip); setRemoteAt(null) }}
+          onKeepMine={keepDraft}
           onTakeTheirs={() => reseedFrom(trip)}
         />
       )}
@@ -1183,13 +1240,9 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
                   <CoverMedia plan={coverPlan} ratio="16:10" sizes="(min-width: 1180px) 380px, 92vw" className="tset-cover-img" emojiClassName="tset-cover-emoji" alt="" />
                   <span className="tset-cover-now">Current</span>
                 </div>
-                {coverThumbs.map(c => (
-                  <button key={c.key} type="button" className="tset-cover-slot"
-                    aria-label={`Use the ${c.label} photo`} title={c.label}
-                    disabled={!editable} onClick={() => setCoverUrl(c.url)}>
-                    <img src={c.url} alt="" loading="lazy" />
-                  </button>
-                ))}
+                {editable && activeSection === 'identity' && coverPlaces.length > 0 && (
+                  <RoutePhotos key={JSON.stringify(coverPlaces)} places={coverPlaces} onPick={setCoverUrl} />
+                )}
                 {editable && (
                   <button type="button" className="tset-cover-add" disabled={coverBusy}
                     onClick={() => fileRef.current?.click()}>

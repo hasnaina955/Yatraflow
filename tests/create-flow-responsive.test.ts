@@ -7,7 +7,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { readCssSource } from '../scripts/css-source-graph.mjs'
 
-const css = readCssSource('src/styles.css')
+const css = readCssSource('src/styles.css').replace(/\r\n/g, '\n')
 
 /** The CSS from `marker` up to `until`, so a slice never runs into the next block. */
 function between(marker: string, until: string): string {
@@ -24,6 +24,13 @@ function mediaBlock(atRule: string): string {
 }
 
 describe('progress has two presentations, never both', () => {
+  it('allows the full counter to wrap below a large title without covering Back', () => {
+    const phone = between('.gcf .ct-progress .ct-progress-count {', '.gcf .ct-progress .ct-progress-segs {')
+    expect(phone).toContain('flex-wrap: wrap')
+    expect(phone).toContain('padding-inline-start: 80px')
+    expect(phone).toContain('justify-content: flex-end')
+  })
+
   it('hides the labelled list by default', () => {
     // Phone is the default: the counter and segments show, the list does not.
     expect(css).toMatch(/\.ct-progress-list \{ display: none; \}/)

@@ -44,8 +44,8 @@ async function checkTicket(page, guided) {
   await ticket.waitFor()
   const body = await ticket.innerText()
   assert.match(body, /Train · Local fare/)
-  assert.match(body, /₹20,033/)
-  assert.match(body, /₹5,008/)
+  assert.match(body, /₹20,066/)
+  assert.match(body, /₹5,017/)
   if (modal) {
     await page.keyboard.press('Escape')
     await ticket.waitFor({ state: 'hidden' })
@@ -62,9 +62,9 @@ async function checkBill(page) {
   await bill.waitFor()
   assert.equal(await toggle.getAttribute('aria-expanded'), 'true')
   await page.waitForFunction(() => document.activeElement?.classList.contains('bill-printer'))
-  await page.waitForFunction(() => document.querySelector('.bill-printer .bill-total [aria-label="₹20,033"]') ||
-    document.querySelector('.bill-printer .bill-total')?.innerText.includes('₹20,033'))
-  assert.equal(await bill.locator('.bill-formula').first().innerText(), '74 km × ₹0.45/km (local train)')
+  await page.waitForFunction(() => document.querySelector('.bill-printer .bill-total [aria-label="₹20,066"]') ||
+    document.querySelector('.bill-printer .bill-total')?.innerText.includes('₹20,066'))
+  assert.equal(await bill.locator('.bill-formula').first().innerText(), '147 km × ₹0.45/km (local train)')
   if (mobile) {
     await page.waitForFunction(() => document.querySelector('.bill-printer').getBoundingClientRect().bottom <=
       document.querySelector('.trip-dock').getBoundingClientRect().top + 1)
@@ -88,8 +88,8 @@ async function checkReview(page) {
   const print = page.getByRole('button', { name: 'Print the rough bill' })
   await print.press('Enter')
   const bill = page.getByRole('region', { name: 'Rough trip bill' })
-  assert.match(await bill.innerText(), /74 km × ₹0\.45\/km \(local train\)/)
-  assert.match(await bill.locator('.bill-total').innerText(), /₹20,033/)
+  assert.match(await bill.innerText(), /147 km × ₹0\.45\/km \(local train\)/)
+  assert.match(await bill.locator('.bill-total').innerText(), /₹20,066/)
   await page.getByRole('button', { name: 'Hide the rough bill' }).press('Space')
   assert.equal(await bill.count(), 0)
   await answer.locator('button').press('Enter')
@@ -142,6 +142,29 @@ async function checkPlannerLayout(page, fixture, guided, width) {
   assert.equal(await page.getByRole('button', { name: 'Remove Boarding' }).count(), 0)
 }
 
+async function checkEnlargedProgress(page) {
+  const counter = page.locator('.ct-progress-count')
+  assert.match(await counter.innerText(), /Transport[\s\S]*2 of 6/i)
+  const fits = await counter.evaluate(el => {
+    const title = el.querySelector('b')
+    const back = document.querySelector('.ct-back')
+    const scaled = [el, title, back].map(node => [node, parseFloat(getComputedStyle(node).fontSize) * 1.5])
+    for (const [node, size] of scaled) node.style.fontSize = size + 'px'
+    const textBox = node => {
+      const range = document.createRange()
+      range.selectNodeContents(node)
+      return range.getBoundingClientRect()
+    }
+    const boxes = [back.getBoundingClientRect(), textBox(title), textBox(el.lastChild)]
+    const bounded = boxes.every(box => box.width > 0 && box.left >= 0 && box.right <= innerWidth)
+    const apart = boxes.every((a, i) => boxes.slice(i + 1).every(b =>
+      a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top))
+    for (const [node] of scaled) node.style.removeProperty('font-size')
+    return bounded && apart
+  })
+  assert.ok(fits, 'Back, title and complete step count must fit at 150% text size')
+}
+
 async function run(page, url, guided, theme, width) {
   const fixture = url + '?surface=create&step=how&theme=' + theme
   // Each navigation starts a fresh fixture, including builds that save drafts.
@@ -154,12 +177,14 @@ async function run(page, url, guided, theme, width) {
   assert.equal(await page.locator('.trip-starter.gcf').count(), guided ? 1 : 0)
   const fare = page.locator('#ct-train-estimate')
   const toggle = page.getByRole('switch', { name: 'Local or suburban fares' })
-  await fare.filter({ hasText: '≈₹118' }).waitFor()
-  assert.match(await fare.innerText(), /Standard fare[\s\S]+74 km × ₹1\.6\/km/)
+  // Panaji → Palolem → Gokarna. 1.25 × (57.481 + 60.074) rounds to 147 km.
+  await fare.filter({ hasText: '≈₹235' }).waitFor()
+  assert.match(await fare.innerText(), /Standard fare[\s\S]+147 km × ₹1\.6\/km/)
+  if (guided && width === 320) await checkEnlargedProgress(page)
   await checkChoices(page)
   await toggle.press('Space')
   assert.ok(await toggle.isChecked())
-  assert.match(await fare.innerText(), /Local fare[\s\S]+≈₹33[\s\S]+74 km × ₹0\.45\/km/)
+  assert.match(await fare.innerText(), /Local fare[\s\S]+≈₹66[\s\S]+147 km × ₹0\.45\/km/)
   await checkTicket(page, guided)
   if (!guided) await checkBill(page)
   if (guided && width === 320) await checkReview(page)

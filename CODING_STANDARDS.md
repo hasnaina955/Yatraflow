@@ -1524,6 +1524,8 @@ process.
 - **A price applies to every alias of the trip.** Use the same trip-level price check for public and invite links. Check crew consent before a join. An entitlement gives read access.
   Check an entitlement against the priced publication. Apply the same check before an invite grants trip membership.
 
+- **Capture the browser install offer at startup.** A lazy page can load after the browser sends the event. Share a single event across the landing page, menu and profile. Use it once, when the user asks to install.
+
 ## 3. Scripted edits
 
 - **Day-start names must match the resolved origin.** Stored route points can precede a flight. Match location names against the journey coordinates.

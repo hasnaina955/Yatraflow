@@ -891,9 +891,16 @@
       "variables": []
     },
     {
+      "id": "app-install",
+      "file": "src/styles/components/app-install.css",
+      "owned": ["install-link", "install-intro", "install-steps"],
+      "configClasses": [],
+      "variables": []
+    },
+    {
       "id": "topnav-collapse",
       "file": "src/styles/components/topnav-collapse.css",
-      "owned": ["topnav-extra", "topnav-signup", "topnav-compact"],
+      "owned": ["topnav-extra", "topnav-signup", "topnav-compact", "guest-login", "guest-install", "guest-signup"],
       "configClasses": [],
       "variables": []
     }

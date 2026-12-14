@@ -2,9 +2,10 @@
 // Hash-based routing so the built app works from any static host or file://.
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react'
 import { InlineIcon } from './components/icons'
+import { useInstallAction } from './components/useInstallAction'
 import { createPortal } from 'react-dom'
 import {
-  Bell, Calculator, CircleHelp, Compass, Import, Inbox, Luggage, Link2, Mail, Menu, Moon, Plus,
+  Bell, Calculator, CircleHelp, Compass, Download, Import, Inbox, Luggage, Link2, Mail, Menu, Moon, Plus,
   Settings, Sparkles, Sun, Tent, X,
 } from 'lucide-react'
 import { Analytics } from '@vercel/analytics/react'
@@ -329,6 +330,10 @@ export default function App() {
   // Desktop web gets neither.
   const phoneWeb = usePhoneWidth() && !isNative
   const showPhoneChrome = phoneWeb && signedInShell
+  const guestWeb = showSignedOutNav && !me && !sessionUserId && !isNative
+  const guestPhone = guestWeb && phoneWeb
+  const appInstall = useInstallAction()
+  const guestMenuRef = useRef<HTMLDivElement>(null)
   const [phoneScrolled, setPhoneScrolled] = useState(false)
   const mobileNavBtnRef = useRef<HTMLButtonElement>(null)
   const phoneAvatarBtnRef = useRef<HTMLButtonElement>(null)
@@ -529,17 +534,42 @@ export default function App() {
     prevMenuOpen.current = menuOpen
   }, [notifOpen, menuOpen, notifRef, menuRef, showPhoneChrome])
 
+  // This menu is a disclosure. Tabbing into the page, tapping away or
+  // switching to the full navigation must close it.
+  useEffect(() => {
+    if (!mobileNav || !guestWeb) return
+    const outside = (event: Event) => {
+      if (!(event.target instanceof Node)) return
+      if (mobileNavBtnRef.current?.contains(event.target) || guestMenuRef.current?.contains(event.target)) return
+      setMobileNav(false)
+    }
+    const desktop = window.matchMedia('(min-width: 861px)')
+    const close = () => setMobileNav(false)
+    if (mobileNavBtnRef.current?.matches(':focus-visible')) {
+      guestMenuRef.current?.querySelector('a')?.focus({ preventScroll: true })
+    }
+    desktop.addEventListener?.('change', close)
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('focusin', outside)
+    return () => {
+      desktop.removeEventListener?.('change', close)
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('focusin', outside)
+    }
+  }, [mobileNav, guestWeb])
+
   // Escape closes any open popover (UI audit F-10) - outside-click alone
   // leaves keyboard users stranded.
   useEffect(() => {
     if (!mobileNav && !notifOpen && !menuOpen) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
+      if (mobileNav && guestWeb) mobileNavBtnRef.current?.focus({ preventScroll: true })
       setMobileNav(false); setNotifOpen(false); setMenuOpen(false)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [mobileNav, notifOpen, menuOpen])
+  }, [mobileNav, notifOpen, menuOpen, guestWeb])
 
   function navigate(to: string) {
     navigateRoute(to)
@@ -979,6 +1009,12 @@ export default function App() {
     }
   }, [notifs, sessionUserId])
 
+  const loginLink = (
+    <a className={guestWeb ? 'guest-login' : 'btn btn-outline btn-sm'} {...appLink(calcPreviewArrival ? previewLoginPath : '/auth')} onClickCapture={handlePreviewAuthClick}>
+      Log in
+    </a>
+  )
+
   return (
     <div className="app-shell">
       {/* Skip link (F-08): href="#main" would fight the hash router, so we
@@ -992,6 +1028,7 @@ export default function App() {
       <nav
         className="topnav"
         aria-label="Site header"
+        data-guest={guestWeb || undefined}
         data-phone-chrome={showPhoneChrome ? 'true' : undefined}
         data-scrolled={showPhoneChrome && phoneScrolled ? 'true' : undefined}
       >
@@ -1032,10 +1069,7 @@ export default function App() {
             )}
           </PillNav>
         <div className="nav-right">
-          {/* CTI control tray: icon controls live in one soft pill. Auth
-              buttons stay outside it (they're wide, and logged-out mobile
-              needs the width). Hamburger is ≤720px only (CSS-gated) and
-              web-only — its tray below never mounts in the shell. */}
+          {guestPhone && parts[0] !== 'auth' && loginLink}
           <div className="nav-pill-group">
             {/* Web-only, like its tray below (`mobileNav && !isNative`): the
                 signed-out shell keeps the topnav, and an ungated button there
@@ -1043,6 +1077,7 @@ export default function App() {
             {!isNative && (
               <button
                 className="mobile-nav-btn"
+                ref={mobileNavBtnRef}
                 onClick={() => setMobileNav(o => !o)}
                 aria-label="Menu"
                 aria-expanded={mobileNav}
@@ -1052,9 +1087,9 @@ export default function App() {
               </button>
             )}
 
-            <button className="theme-toggle" onClick={toggleTheme} aria-label="Toggle dark mode" title="Toggle dark mode">
+            {!guestPhone && <button className="theme-toggle" onClick={toggleTheme} aria-label="Toggle dark mode" title="Toggle dark mode">
               {dark ? <Sun size={18} aria-hidden /> : <Moon size={18} aria-hidden />}
-            </button>
+            </button>}
             {notificationBell}
           {me && (
             <div style={{ position: 'relative' }} ref={menuRef}>
@@ -1082,9 +1117,9 @@ export default function App() {
               a submit. Repeating them in the chrome gave the accent two owners
               on one screen — and two controls a screen apart that both said
               "Log in". */}
-          {!me && !sessionUserId && parts[0] !== 'auth' && (showSignedOutNav ? (
+          {!guestPhone && !me && !sessionUserId && parts[0] !== 'auth' && (showSignedOutNav ? (
             <>
-              <a className="btn btn-outline btn-sm" {...appLink(calcPreviewArrival ? previewLoginPath : '/auth')} onClickCapture={handlePreviewAuthClick}>Log in</a>
+              {loginLink}
               <a className="btn btn-primary btn-sm" {...appLink(calcPreviewArrival ? previewSignupPath : '/auth?mode=signup')} onClickCapture={handlePreviewAuthClick}>
                 <span className="topnav-signup">Start planning free</span>
                 <span className="topnav-compact">Plan free</span>
@@ -1130,12 +1165,7 @@ export default function App() {
       {notifPopover}
 
       {mobileNav && !isNative && !showPhoneChrome && (
-        <div className="mobile-menu" id="mobile-menu" onClick={() => setMobileNav(false)}>
-          {/* The hamburger tray is where Log in lives at the narrowest widths:
-              the reflow rung (≤350px) hides the chrome pair from .nav-right so
-              the primary CTA fits 320px, and this tray keeps Log in reachable
-              (review finding 1). */}
-          {!me && !sessionUserId && <a className="nav-link" {...appLink(calcPreviewArrival ? previewLoginPath : '/auth')} onClickCapture={handlePreviewAuthClick}>Log in</a>}
+        <div className="mobile-menu" id="mobile-menu" data-guest={guestWeb || undefined} ref={guestMenuRef} onClick={() => setMobileNav(false)}>
           {/* Row 27a: with the bottom tab bar on screen, the tray drops the
               links the bar already holds (My trips, Explore, Profile, and Add
               for Plan a trip). The tray keeps only what the bar does not. */}
@@ -1152,8 +1182,33 @@ export default function App() {
           </>}
           {me?.profile.isCreator && <a className={`nav-link ${route === '/creator-hub' ? 'active' : ''}`} {...appLink('/creator-hub')}><InlineIcon icon={Sparkles} size={15} gap={6} />Creator hub</a>}
           {me && !tabBar && <a className={`nav-link ${route === '/profile' ? 'active' : ''}`} {...appLink('/profile')}><InlineIcon icon={Settings} size={15} gap={6} />Profile & settings</a>}
+          {guestWeb && <>
+            {guestPhone && (
+              <button type="button" className="nav-link" onClick={event => { event.stopPropagation(); toggleTheme(event) }}>
+                <InlineIcon icon={dark ? Sun : Moon} size={15} gap={6} />{dark ? 'Light mode' : 'Dark mode'}
+              </button>
+            )}
+            {appInstall.mode && (
+              <button type="button" className="guest-install" aria-haspopup={appInstall.mode === 'ios' ? 'dialog' : undefined}
+                onClick={() => {
+                  mobileNavBtnRef.current?.focus({ preventScroll: true })
+                  appInstall.install()
+                }}>
+                <img width="30" height="30" alt="" src="/icons/icon-192.png" />
+                Install YatraFlow
+                <Download size={17} aria-hidden />
+              </button>
+            )}
+            {guestPhone && parts[0] !== 'auth' && (
+              <a className="btn btn-primary guest-signup" {...appLink(calcPreviewArrival ? previewSignupPath : '/auth?mode=signup')} onClickCapture={handlePreviewAuthClick}>
+                Start planning free
+              </a>
+            )}
+          </>}
         </div>
       )}
+
+      {appInstall.guide}
 
       {/* The pack reader shows its own saved date and connection notice. */}
       {!showOfflinePack && <OfflineBanner />}

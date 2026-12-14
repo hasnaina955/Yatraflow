@@ -31,7 +31,7 @@ import {
 import { AI_COMPANION_ENABLED } from '../lib/featureFlags'
 import { profileDetails, remainingProfileEdits, type ProfileDraft } from '../lib/profileDetails'
 import { cap } from '../lib/labels'
-import { isIosSafari, isStandalone, onInstallAvailability, promptInstall } from '../lib/pwaInstall'
+import { useInstallAction } from '../components/useInstallAction'
 import { scrollBehavior } from '../lib/motion'
 import { watchSectionHash } from '../lib/sectionNavigation'
 import { appLink, shouldHandleAppLink } from '../lib/appLink'
@@ -1039,36 +1039,21 @@ function JevCard() {
 // it says what installing DOES, not what we wish it did: offline reading of a
 // saved plan is phase 2 and is deliberately not claimed here.
 function InstallCard({ onRenderable }: { onRenderable: (renderable: boolean) => void }) {
-  const [available, setAvailable] = useState(false)
-  const [installed, setInstalled] = useState(false)
-
-  useEffect(() => onInstallAvailability(setAvailable), [])
-
-  // Every condition is read before any early return, so the hooks above always
-  // run in the same order and the page can tell whether the section has content.
-  const ios = isIosSafari()
-  const renderable = !isNative && !installed && !isStandalone() && (available || ios)
+  const { mode, install, guide } = useInstallAction()
+  const renderable = mode !== null
   useEffect(() => { onRenderable(renderable) }, [onRenderable, renderable])
   if (!renderable) return null
 
   return (
     <Surface className="prof-panel">
       <h2 className="prof-panel-title">Install YatraFlow</h2>
-      <p className="hint-text prof-hint-tight">
-        {ios
-          ? 'On iPhone and iPad: tap Share, then “Add to Home Screen”. It opens in its own window, like an app.'
-          : 'Adds YatraFlow to your home screen. Its own window, its own icon, and a faster start.'}
-      </p>
-      {available && (
-        <div className="chip-row">
-          <button
-            className="btn btn-primary btn-sm"
-            onClick={() => { void promptInstall().then(ok => { if (ok) setInstalled(true) }) }}
-          >
-            Install app
-          </button>
-        </div>
-      )}
+      <p className="hint-text prof-hint-tight">Open your trips from the YatraFlow icon on your device.</p>
+      <div className="chip-row">
+        <button type="button" className="btn btn-primary btn-sm" onClick={install} aria-haspopup={mode === 'ios' ? 'dialog' : undefined}>
+          {mode === 'ios' ? 'Show install steps' : 'Install app'}
+        </button>
+      </div>
+      {guide}
     </Surface>
   )
 }

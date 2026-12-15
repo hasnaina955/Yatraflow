@@ -137,9 +137,6 @@ main:has(.auth-wrap) .route-panel { flex: 1; display: flex; flex-direction: colu
 
 /* Google OAuth above the email form. */
 .auth-oauth { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
-/* #1237 — the consent line stands under each way in. Under Google it sits
-   centred, in the ten-pixel rhythm of the block. */
-.auth-oauth .auth-consent { margin: 0; text-align: center; }
 .btn.auth-google-btn { width: 100%; gap: 10px; --btn-min-height: 46px; --btn-padding: 0 16px; --btn-font-size: 13.5px; --btn-weight: 700; }
 .auth-google-mark { flex: none; }
 .auth-divider {
@@ -164,6 +161,8 @@ main:has(.auth-wrap) .route-panel { flex: 1; display: flex; flex-direction: colu
 .auth-submit-notice { margin-bottom: 8px; animation: errIn var(--motion-med) var(--ease-out); }
 
 .hint-text.auth-reset-help { margin: 0; text-align: center; font-size: 12.5px; }
+/* #1237 — one consent line, under the submit button, covers each way in. */
+.hint-text.auth-consent { margin: 0; text-align: center; }
 .hint-text.auth-sample-note { text-align: center; margin-top: 14px; font-size: 12.5px; }
 
 /* The invite cue. It renders only for an invite route. */

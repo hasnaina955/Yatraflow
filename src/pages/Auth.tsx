@@ -58,13 +58,17 @@ function GoogleMark() {
   )
 }
 
-/** Google can create an account from either tab. Only email login is always
- *  for a returning user (#1237). */
-function ConsentLine({ id, canCreateAccount }: { id: string; canCreateAccount: boolean }) {
+/** The page shows one consent line, under the submit button. Each way in
+ *  names it with aria-describedby. Google can create an account from either
+ *  tab, so the full declaration shows wherever Google shows. Only email login
+ *  on its own (the native log in tab) is always for a returning user (#1237). */
+const CONSENT_ID = 'auth-consent'
+
+function ConsentLine({ canCreateAccount }: { canCreateAccount: boolean }) {
   const terms = <a className="text-link" {...appLink('/terms')}>Terms</a>
   const privacy = <a className="text-link" {...appLink('/privacy')}>Privacy Policy</a>
   return (
-    <p id={id} className="hint-text auth-consent">
+    <p id={CONSENT_ID} className="hint-text auth-consent">
       {canCreateAccount ? (
         <>
           By continuing, you confirm that you’re 18 or older and agree to our {terms}.{' '}
@@ -180,8 +184,8 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
     setError(null)
     setNotice(null)
     setOutgoingMessage(null)
-    // #1237 — no tick comes before Google. The consent line under the button
-    // carries the declaration of 18 or older.
+    // #1237 — no tick comes before Google. The one consent line under the
+    // submit button carries the declaration of 18 or older.
     setGoogleSaving(true)
     const failSafe = setTimeout(() => setGoogleSaving(false), 10000)
     const r = await loginWithGoogle(nextRoute())
@@ -348,14 +352,13 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
             <button
               type="button"
               className="btn btn-outline auth-google-btn"
-              aria-describedby="auth-google-consent"
+              aria-describedby={CONSENT_ID}
               disabled={saving || googleSaving}
               onClick={startGoogleAuth}
             >
               {googleSaving ? <RefreshCw className="auth-spin" size={15} aria-hidden="true" /> : <GoogleMark />}
               <span>{googleSaving ? 'Opening Google…' : 'Continue with Google'}</span>
             </button>
-            <ConsentLine id="auth-google-consent" canCreateAccount />
             <div className="auth-divider" aria-hidden="true"><span>Or use email</span></div>
           </div>
           )}
@@ -394,14 +397,14 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
                 {(error || outgoingMessage?.error) && <div className="err-text auth-submit-error" role="alert" tabIndex={-1} ref={errRef}><InlineIcon icon={TriangleAlert} size={13} gap={4} />{error || outgoingMessage?.error}</div>}
               </div>
             </div>
-            <button type="submit" className="btn btn-primary auth-submit" aria-describedby="auth-email-consent" disabled={saving || googleSaving}>
+            <button type="submit" className="btn btn-primary auth-submit" aria-describedby={CONSENT_ID} disabled={saving || googleSaving}>
               {saving && <RefreshCw className="auth-spin" size={15} aria-hidden="true" />}
               <span className="auth-crossfade">
                 <span aria-hidden={mode !== 'login'} className="auth-login-copy">{saving ? 'Signing in…' : 'Log in'}</span>
                 <span aria-hidden={mode !== 'signup'} className="auth-signup-copy">{saving ? 'Creating account…' : 'Create account'}</span>
               </span>
             </button>
-            <ConsentLine id="auth-email-consent" canCreateAccount={mode === 'signup'} />
+            <ConsentLine canCreateAccount={!isNative || mode === 'signup'} />
             <div className="auth-reset-clip" inert={mode !== 'login'} aria-hidden={mode !== 'login'}>
               <p className="hint-text auth-reset-help">
                 Forgot your password? Resets aren’t self-serve yet.{' '}

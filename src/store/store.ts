@@ -997,6 +997,10 @@ export async function logout(options: { localOnly?: boolean } = {}): Promise<voi
   ++hydrateGen
   // The identity epoch also ends the Trash and audit reads this account started.
   ++identityEpoch
+  // Retire the departing credentials now. The sign-out response can arrive later,
+  // and a guest request in that gap must never send the old account's bearer.
+  sessionOwner = null
+  sessionCredentials = null
   lastAuthUserId = null
   activeHydrate = null
   settledCatalogue = null
@@ -1362,6 +1366,8 @@ type InstallOutcome =
   | { status: 'retired'; reason: string }
 
 function retiredReason(ticket: InstallTicket): string | null {
+  const owner = currentOwner()
+  if (owner && owner.userId !== ticket.scope.userId) return 'request owner changed'
   if (ticket.scope.userId !== cache.sessionUserId) return 'identity changed'
   if (ticket.scope.identityEpoch !== identityEpoch) return 'identity generation changed'
   if (ticket.scope.authorityEpoch !== authorityEpoch) return 'authority revision changed'
@@ -1376,9 +1382,15 @@ function currentTicket(): InstallTicket {
 
 function listScope(ticket: InstallTicket): ReadScope {
   const owner = currentOwner()
+  const mismatched = owner !== null && owner.userId !== ticket.scope.userId
   return {
-    bearer: credentialsFor(owner)?.bearer,
-    live: () => !retiredReason(ticket) && (owner ? sameSession(owner, currentOwner()) : !currentOwner()),
+    bearer: mismatched ? undefined : credentialsFor(owner)?.bearer,
+    live: () => {
+      const current = currentOwner()
+      if (current && current.userId !== ticket.scope.userId) return false
+      if (retiredReason(ticket)) return false
+      return owner ? sameSession(owner, current) : !current
+    },
   }
 }
 
@@ -1846,12 +1858,14 @@ export function init(demand: CatalogueDemand = 'all'): void {
         clearAdminCache()
         disconnectRealtime()
         detachDnaAccount()
+        const ticket = currentTicket()
+        const scope = listScope(ticket)
         try {
           // #800: the anonymous path reads ONLY the public projection. It has no
           // session, so there is no private row to read and no self merge to do —
           // and the private table is not readable by `anon` at all any more.
-          const [publicUsers, pubRes] = await readCatalogue(demand, listScope(currentTicket()))
-          if (gen !== hydrateGen || lastAuthUserId !== null) return
+          const [publicUsers, pubRes] = await readCatalogue(demand, scope)
+          if (!scope.live() || gen !== hydrateGen || lastAuthUserId !== null) return
           settledCatalogue = demand
           const failed: string[] = []
           if (publicUsers.failed) failed.push('profiles')
@@ -1859,18 +1873,20 @@ export function init(demand: CatalogueDemand = 'all'): void {
           // The anonymous catalogue goes through the same gate as every other
           // one: no session means no self row and no private authority, so the
           // gate's own rules produce exactly the public cards.
-          installCatalog({ scope: { userId: null, identityEpoch, authorityEpoch, admin: false }, generation: gen }, {
+          const installed = installCatalog(ticket, {
             public: { users: publicUsers.users, failed: publicUsers.failed, complete: true, requested: true },
             self: { status: 'not-requested' },
             admin: { status: 'not-requested' },
           })
+          // A subscriber can start another session during the catalogue commit.
+          if (installed.status !== 'installed' || !scope.live()) return
           patch({ trips: [], trashedTrips: [], trashLoaded: false, trashFailed: false, suggestions: [], decisions: [], crewPreferences: [], crewPreferenceReads: {}, activity: [],
             notifications: [], published: dedupePublished(mapOrSkip(pubRes.data ?? [], rowToPublished)),
             adminAudit: [], adminAuditFailed: false, sessionUserId: null, ready: true, cachedAt: null,
             sliceReads: sliceReadReport(failed, PUBLIC_READ_SLICES) })
           commit()
         } catch (error) {
-          if (gen !== hydrateGen || lastAuthUserId !== null) return
+          if (!scope.live() || gen !== hydrateGen || lastAuthUserId !== null) return
           settledCatalogue = demand
           console.error('[yatraflow] anonymous hydration failed', error)
           patch({ users: [], catalogAuthority: null, trips: [], trashedTrips: [], suggestions: [], decisions: [], crewPreferences: [], crewPreferenceReads: {}, activity: [],

@@ -17,14 +17,22 @@ async function pages(query: () => PromiseLike<Result>, scope: ReadScope): Promis
     const result = await first
     return scope.live() ? result : { data: null, error: new Error('Catalogue read retired') }
   }
-  return readPages(offset => offset ? query() : first, scope)
+  let firstUsed = false
+  return readPages(() => {
+    if (!firstUsed) { firstUsed = true; return first }
+    return query()
+  }, scope)
 }
 
 export async function readPublications(demand: CatalogueDemand = 'all', scope = unrestricted): Promise<Result> {
   const id = demand.startsWith('guide:') ? demand.slice(6) : null
   const columns = demand === 'browse' ? summary : detail
   const read = async (projection: string): Promise<Result> => {
-    if (id !== null) return await supabase.from('published_itineraries').select(projection).eq('id', id) as unknown as Result
+    if (!scope.live()) return { data: null, error: new Error('Catalogue read retired') }
+    if (id !== null) {
+      const result = await supabase.from('published_itineraries').select(projection).eq('id', id) as unknown as Result
+      return scope.live() ? result : { data: null, error: new Error('Catalogue read retired') }
+    }
     return pages(() => supabase.from('published_itineraries').select(projection, { count: 'exact' }), scope)
   }
   const result = await read(columns)
@@ -36,8 +44,11 @@ export async function readPublications(demand: CatalogueDemand = 'all', scope = 
 }
 
 export function readProfileCards(ids?: string[], scope = unrestricted): Promise<Result> {
-  if (ids) return ids.length === 0
-    ? Promise.resolve({ data: [], error: null })
-    : Promise.resolve(supabase.rpc('get_public_profile_cards', { p_ids: ids }))
+  if (!scope.live()) return Promise.resolve({ data: null, error: new Error('Catalogue read retired') })
+  if (ids) {
+    if (ids.length === 0) return Promise.resolve({ data: [], error: null })
+    return Promise.resolve(supabase.rpc('get_public_profile_cards', { p_ids: ids })).then(result =>
+      scope.live() ? result : { data: null, error: new Error('Catalogue read retired') })
+  }
   return pages(() => supabase.rpc('get_public_profile_cards', {}, { count: 'exact' }), scope)
 }

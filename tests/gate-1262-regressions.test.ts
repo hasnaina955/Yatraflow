@@ -1,0 +1,269 @@
+// Regression tests for the four blockers and two should-fix items of PR #1262.
+// Each test runs the real store against synthetic accounts and query results.
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+
+const makeToken = (sub: string, sessionId: string): string => {
+  const payload = Buffer.from(JSON.stringify({ sub, session_id: sessionId })).toString('base64url')
+  return `eyJhbGciOiJIUzI1NiJ9.${payload}.sig`
+}
+
+const signedSession = (id: string, sessionId: string, admin = false) => ({
+  user: { id, app_metadata: admin ? { role: 'masteradmin' } : {} },
+  access_token: makeToken(id, sessionId),
+})
+
+type Filter = [string, unknown]
+type PageHook = (first: number, order: string[], filters: Filter[], bearer: string | null) => unknown
+
+const { state, toast, clearSnapshot } = vi.hoisted(() => ({
+  state: {
+    sessionUser: 'u-1' as string | null,
+    sessionId: '11111111-1111-4111-8111-111111111111',
+    sessionAdmin: false,
+    authHandler: null as null | ((event: string, session: unknown) => void),
+    subscribeHandler: null as null | ((status: string) => void),
+    signOutGate: null as null | Promise<void>,
+    signOuts: [] as string[],
+    tableReads: [] as string[],
+    requests: [] as Array<{ table: string; bearer: string | null }>,
+    pinnedHeaders: [] as Array<[string, string]>,
+    pages: {} as Record<string, PageHook>,
+    rows: {} as Record<string, unknown[]>,
+    errors: {} as Record<string, unknown>,
+    cardsFor: null as null | ((table: string, bearer: string | null) => unknown[] | undefined),
+    disabled: false as boolean | null,
+    snapshot: null as null | Record<string, unknown>,
+  },
+  toast: vi.fn(),
+  clearSnapshot: vi.fn(async () => undefined),
+}))
+
+vi.mock('../src/components/ui', () => ({ toast }))
+
+vi.mock('../src/lib/offlineCache', () => ({
+  loadSnapshot: async () => state.snapshot,
+  saveSnapshot: async () => undefined,
+  clearSnapshot,
+}))
+
+vi.mock('../src/lib/supabase', () => {
+  const tokenFor = (userId: string) => makeToken(userId, state.sessionId)
+  const applyFilters = (table: string, filters: Filter[], bearer: string | null, args: Record<string, unknown> | undefined) => {
+    const override = state.cardsFor?.(table, bearer)
+    if (override !== undefined) return override
+    let rows = [...(state.rows[table] ?? [])]
+    if (table === 'get_public_profile_cards' && Array.isArray(args?.p_ids)) {
+      const ids = args.p_ids as string[]
+      rows = rows.filter(row => ids.includes(String((row as Record<string, unknown>).id)))
+    }
+    for (const [key, value] of filters) {
+      if (key.startsWith('in:')) {
+        const column = key.slice(3)
+        rows = rows.filter(row => Array.isArray(value) && value.includes(String((row as Record<string, unknown>)[column])))
+      } else {
+        rows = rows.filter(row => (row as Record<string, unknown>)[key] === value)
+      }
+    }
+    return rows
+  }
+  const builder = (table: string, args?: Record<string, unknown>) => {
+    const filters: Filter[] = []
+    const orders: string[] = []
+    let bearer: string | null = null
+    let single = false
+    const b: Record<string, unknown> = {
+      select: () => b,
+      eq: (key: string, value: unknown) => { filters.push([key, value]); return b },
+      in: (key: string, values: unknown) => { filters.push([`in:${key}`, values]); return b },
+      order: (key: string) => { orders.push(key); return b },
+      limit: () => b,
+      maybeSingle: () => { single = true; return b },
+      single: () => { single = true; return b },
+      setHeader: (name: string, value: string) => {
+        if (String(name).toLowerCase() === 'authorization') {
+          bearer = String(value).replace(/^Bearer\s+/, '')
+          state.pinnedHeaders.push([String(name), String(value)])
+        }
+        return b
+      },
+      insert: () => b,
+      update: () => b,
+      upsert: () => b,
+      delete: () => b,
+      range: (first: number, last: number) => {
+        state.tableReads.push(table)
+        state.requests.push({ table, bearer })
+        const hook = state.pages[table]
+        if (hook) return Promise.resolve(hook(first, orders, filters, bearer))
+        const error = state.errors[table] ?? null
+        const rows = error ? [] : applyFilters(table, filters, bearer, args)
+        return Promise.resolve({
+          data: error ? null : rows.slice(first, last + 1),
+          count: error ? null : rows.length,
+          error,
+        })
+      },
+      then: (res: (value: unknown) => unknown, rej?: (reason: unknown) => unknown) => {
+        state.tableReads.push(table)
+        state.requests.push({ table, bearer })
+        const error = state.errors[table] ?? null
+        const rows = error ? [] : applyFilters(table, filters, bearer, args)
+        const value = table === 'is_disabled' ? state.disabled : (single ? rows[0] ?? null : rows)
+        return Promise.resolve({ data: error ? null : value, count: error ? null : rows.length, error }).then(res, rej)
+      },
+    }
+    return b
+  }
+  const channel = () => {
+    const c: Record<string, unknown> = {
+      on: () => c,
+      subscribe: (cb: (status: string) => void) => { state.subscribeHandler = cb; return c },
+    }
+    return c
+  }
+  return {
+    isSupabaseConfigured: true,
+    supabase: {
+      from: (table: string) => builder(table),
+      rpc: (fn: string, args?: Record<string, unknown>) => builder(fn, args),
+      channel,
+      removeChannel: () => Promise.resolve(),
+      auth: {
+        getSession: () => Promise.resolve({
+          data: {
+            session: state.sessionUser
+              ? {
+                  user: { id: state.sessionUser, app_metadata: state.sessionAdmin ? { role: 'masteradmin' } : {} },
+                  access_token: tokenFor(state.sessionUser),
+                }
+              : null,
+          },
+          error: null,
+        }),
+        signOut: () => {
+          state.signOuts.push(String(state.sessionUser))
+          const gate = state.signOutGate
+          if (gate) { state.signOutGate = null; return gate.then(() => ({ error: null })) }
+          return Promise.resolve({ error: null })
+        },
+        onAuthStateChange: (cb: (event: string, session: unknown) => void) => {
+          state.authHandler = cb
+          return { data: { subscription: {} } }
+        },
+      },
+    },
+  }
+})
+
+const OWNER_PRIVATE = {
+  id: 'u-1', email: 'a@example.invalid', name: 'Asha', avatar_url: 'https://cdn/a.png', home_city: 'Kochi',
+  languages: ['en'], travel_styles: ['balanced'], is_creator: true, creator_bio: 'Kerala',
+  social_links: { youtube: 'https://y/@a' }, is_disabled: false, created_at: 111,
+}
+const OWNER_CARD = {
+  id: 'u-1', name: 'Asha', avatar_url: 'https://cdn/a.png', is_creator: true, creator_bio: 'Kerala',
+  social_links: { youtube: 'https://y/@a' }, creator_available: true,
+}
+const CREW_CARD = {
+  id: 'crew-A', name: 'Crew A', avatar_url: null, is_creator: false, creator_bio: null,
+  social_links: null, creator_available: true,
+}
+const WITHDRAWN_PUB = {
+  id: 'withdrawn-A', trip_id: 'trip-a', creator_id: 'u-1', title: 'Withdrawn', slug: 'withdrawn',
+  tagline: 'Old guide', cover_image_url: null, route_summary: null, duration_days: 1,
+  estimated_budget_per_person_inr: 0, travel_style: 'balanced', best_season: null,
+  free_day_indexes: [], premium_price_inr: 0, published_at: 1, refreshed_at: 1,
+  unpublished_at: 2, views: 0, copies: 0, planned_km: 0, best_months: null,
+  reviewed_at: null, reviewed_scope: null, state_codes: [],
+}
+const TRIP_ROW = {
+  id: 'trip-1', owner_id: 'u-1', name: 'Trip trip-1', start_location: 'Kochi',
+  start_location_coords: null, destinations: ['Kochi'], destination_coords: null,
+  start_date: '2026-10-01', end_date: '2026-10-03', travellers: 2, transport_mode: 'car',
+  budget_per_person_inr: 5000, travel_style: 'balanced', fixed_commitments: [],
+  days: [], expenses: [], cover_emoji: 'x', visibility: 'private',
+  created_at: 1, updated_at: 1, write_version: 1, flights: [], tank_l: null,
+  rent_per_day_inr: null, local_train: null, ref: null, fuel_economy_km_per_l: null,
+  fuel_price_per_l: null, round_trip: null, cover_image_url: null, stay_style: null,
+  driver_count: null, has_vulnerable: null, drive_after_dinner_min: null,
+  vehicle_profile: null, deleted_at: null,
+}
+const MEMBER_ROW = { trip_id: 'trip-1', user_id: 'u-1', role: 'owner', joined_at: 1 }
+
+const flush = () => new Promise(resolve => setTimeout(resolve, 0))
+
+async function freshStore() {
+  vi.resetModules()
+  return await import('../src/store/store')
+}
+
+function signIn(store: Awaited<ReturnType<typeof freshStore>>, userId: string, admin = false): void {
+  state.sessionUser = userId
+  state.sessionAdmin = admin
+  store._setAdminForTest(admin)
+}
+
+beforeEach(() => {
+  state.sessionUser = 'u-1'
+  state.sessionId = '11111111-1111-4111-8111-111111111111'
+  state.sessionAdmin = false
+  state.authHandler = null
+  state.subscribeHandler = null
+  state.signOutGate = null
+  state.signOuts = []
+  state.tableReads = []
+  state.requests = []
+  state.pinnedHeaders = []
+  state.pages = {}
+  state.rows = {}
+  state.errors = {}
+  state.cardsFor = null
+  state.disabled = false
+  state.snapshot = null
+  toast.mockClear()
+  clearSnapshot.mockClear()
+})
+
+describe('PR #1262 gate regressions', () => {
+  it('a guest retry and browse during pending logout send no old credentials and install no old rows', async () => {
+    const store = await freshStore()
+    signIn(store, 'u-1')
+    const tokenA = makeToken('u-1', state.sessionId)
+    state.rows.profiles = [OWNER_PRIVATE]
+    state.cardsFor = (table, bearer) => {
+      if (bearer !== tokenA) return []
+      if (table === 'get_public_profile_cards') return [OWNER_CARD, CREW_CARD]
+      if (table === 'published_itineraries') return [WITHDRAWN_PUB]
+      return undefined
+    }
+    store.init('all')
+    await flush()
+    await flush()
+    expect(store.getSnapshot().sessionUserId).toBe('u-1')
+
+    let release!: () => void
+    state.signOutGate = new Promise<void>(resolve => { release = resolve })
+    state.requests = []
+    state.pinnedHeaders = []
+    const exiting = store.logout()
+    await flush()
+    expect(store.getSnapshot().sessionUserId).toBeNull()
+
+    await store.rereadPublicSlices()
+    await flush()
+    store.init('browse')
+    await flush()
+    await flush()
+
+    const bearerRequests = state.requests.filter(request => request.bearer !== null)
+    expect(bearerRequests).toEqual([])
+    expect(state.pinnedHeaders).toEqual([])
+    const snapshot = store.getSnapshot()
+    expect(snapshot.users.some(user => user.id === 'crew-A')).toBe(false)
+    expect(snapshot.users.some(user => user.id === 'u-1')).toBe(false)
+    expect(snapshot.published.some(pub => pub.id === 'withdrawn-A')).toBe(false)
+
+    release()
+    await exiting
+  })
+})

@@ -8,9 +8,9 @@ something is safe to push. **`AGENTS.md` §2 rule 8 still holds: never push to
 `main`, `test` or any other branch without the user's explicit confirmation** —
 the gate being green is not that confirmation.
 
-**Before every push:** `npm run verify` (see below). The local gate and CI run
-the same command; the migration check in §3.2 is the one thing `verify`
-cannot see, and it is only owed when a release carries migrations.
+**Before every push:** `npm run verify` (see below). CI runs the same steps in
+parallel jobs. The migration check in §3.2 is the one thing `verify` cannot see.
+It is only owed when a release carries migrations.
 
 Sections:
 - **The gate** — what `npm run verify` runs, and the shell traps that make it lie.
@@ -89,7 +89,7 @@ Browser checks must accept this floor instead of requiring an exact zero.
 The check once read only unstaged edits, so a commit made it inspect zero lines and always pass. If the checked count is zero, read the base named in the verdict before you trust the pass.
 
 Use `npm run verify` — it runs the full gate:
-`tsc -b --clean` → `tsc -b` → `npm run typecheck:tests` → `npm run lint:ratchet` → `npm run lint:ste` → `npm run changelog:check` → `npm run check:css` → `npm test` → `vite build` → `node scripts/prerender-static-pages.mjs` (the four static copy pages, #1042).
+`tsc -b --clean` → `tsc -b` → `npm run typecheck:tests` → `npm run lint:ratchet` → `npm run lint:ste` → `npm run changelog:check` → `npm run check:css` → `npm test` → `vite build` → `node scripts/prerender-static-pages.mjs` (the 14 static pages, #1042).
 
 **Between full gate runs, a focused run selects with git, not memory.**
 `npm run test:changed` unions the test files changed vs the batch base with the
@@ -443,11 +443,40 @@ settlement balances (#548), the clock helpers (#136) and the day optimizer
 (#341). Add a property when a fix states a rule; keep the single case in a unit
 test.
 
-Neither workflow has a `paths` filter, so **docs-only changes still run the full
-gate**. What runs depends on *where* you push, and the two destinations are not
-the same job:
+**CI runs the gate as four parallel jobs.** The jobs are `types`, `lint`,
+`tests` and `build`. Each job starts with full history and Node 24. Each job
+runs `npm ci`.
+`types` runs `tsc -b --clean`, `tsc -b` and `npm run typecheck:tests`.
+`lint` runs the ratchet, STE, changelog and CSS checks as four steps.
+`tests` runs `npm test`.
+`build` runs `vite build` and the static prerender.
+`npm run verify` stays the one-command local gate and runs the same steps.
 
-| Destination | `ci.yml` (tsc + vitest + build) | `yatraflow-apk.yml` (Android APK) |
+**`CI complete` is the planned check name for branch protection.** Branch
+protection is not active yet. Add `CI complete` on `main` after this PR merges.
+Add it on `test` only after the sync publisher changes. The sync bot pushes a
+fresh merge to `test` with no prior check. A direct push cannot satisfy a
+needed check without a bypass.
+The job runs with `if: always()` and reads every needed result.
+It fails a cancelled run in a first step.
+It fails when a needed job fails, is cancelled, or is missing.
+It accepts a skipped `motion` job only when `changes` reports `ui=false`.
+A skipped job from a failed dependency fails the check.
+
+**The `motion` job runs only when UI files change.** The `changes` job compares
+the PR base or push range with plain git. Manual runs and missing bases force
+Motion with `ui=true`. All paths under `src/**` trigger Motion.
+UI paths also cover `public/**`, `tsconfig*.json`, `docs/MOTION-TOKENS.md`,
+motion scripts, `tests/motion*`, package files, Vite config, `ci.yml` and
+`index.html`.
+The filter does not cover `tests/browser-motion-sampler.test.ts`.
+
+**The workflow has no `paths` filter.** Docs-only changes still run the four
+gate jobs. The `motion` job skips when no UI file changes.
+What runs depends on *where* you push, and the two destinations are not the same
+job:
+
+| Destination | `ci.yml` (parallel gate + `CI complete`) | `yatraflow-apk.yml` (Android APK) |
 | --- | --- | --- |
 | push to `test` | yes | **no** |
 | push to `main` | yes | **yes** (creates the release from `CHANGELOG.md` when none exists, then attaches the APK) |
@@ -465,9 +494,8 @@ leaves the release assembly and the promotion merge on `main`, not on `test`.
 The workflow merges `main` into `test` on every `v*` tag, once a day, and by
 hand. It stops on a conflict instead of resolving one. A push made with
 `GITHUB_TOKEN` starts no workflow run, so its last step dispatches `ci.yml` on
-`test`; the merged tree therefore carries a Verify check. Verify with
-`gh pr checks <n>` rather than reasoning from the YAML; the check list names the
-workflow that actually fired.
+`test`. The merged tree then carries a `CI complete` check. Use `gh pr checks
+<n>` to read the check list. It names the workflow that actually fired.
 
 **The APK bundle comes from this workflow, so only its `env:` block reaches the
 installed app.** Four `VITE_*` keys come from repository secrets. The two
@@ -479,7 +507,7 @@ pins the forwarding.
 
 **A run that dies at ~15 minutes with zero executed steps is the runner queue,
 not the code (seen twice, 2026-10-05/06).** Two runs hit it. Run `37364628598`
-was the auto-close job on #573's merge. Run `37370502800` was the `Verify` job
+was the auto-close job on #573's merge. Run `37370502800` was the gate job
 on PR #642. Both ended `cancelled`/`fail` at about 15 minutes, with zero steps
 executed. The annotation says the job was never acquired by a hosted runner.
 The first cost a hand-closed issue under the workflow's own fall-back rule.
@@ -490,7 +518,7 @@ diagnosis. Only a rerun that fails with real steps executed is a code problem.
 
 **A PR that conflicts with its base runs NO gate at all — and its check list
 still looks nearly complete (learned 2026-09-20).** #268 and #269 both sat with
-Codacy and Vercel green and **no `Verify` job of any kind**: GitHub cannot build
+Codacy and Vercel green and **no `Verify` check of any kind**: GitHub cannot build
 the merge commit for a conflicted PR, so a `pull_request`-triggered workflow is
 never started — while Codacy and Vercel report regardless, being GitHub Apps
 rather than Actions, which is precisely what hides the absence. Proven by the
@@ -503,10 +531,10 @@ never tested. (Related: `gh pr checks` renders Codacy's `action_required`
 conclusion as `fail`, so read the check-run's own `conclusion` and its
 annotations, per the Codacy note below.)
 
-**A PR into `test` now runs the same job as one into `main`** — `ci.yml`'s
+**A PR into `test` now runs the same gate as one into `main`** — `ci.yml`'s
 `pull_request` trigger lists `[main, test]` as of 2026-09-20. The gap it closes
 was found 2026-09-14, when PR #105 (a 23-file feature PR into `test`) showed only
-Codacy/Vercel checks and no "Verify" job. `test` is where feature work
+Codacy/Vercel checks and no `Verify` check. `test` is where feature work
 integrates, so it was the one destination where a green check list proved
 nothing: the gate waited for the merge and fired as a `push to test`, after the
 point where a red tree can still be refused. This section described the fix for

@@ -21,7 +21,7 @@ on:
   workflow_dispatch:
 
 # contents: write pushes the merge to `test`. actions: write dispatches the
-# Verify run, because a push made with GITHUB_TOKEN starts no workflow.
+# CI workflow, because a push made with GITHUB_TOKEN starts no workflow.
 permissions:
   contents: write
   actions: write

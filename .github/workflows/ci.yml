@@ -1,50 +1,116 @@
 name: CI
 
-# Issue #21 — this repo previously had no automated gate: the full verification
-# (`tsc -b --clean` -> lint ratchet -> tests -> production build, see
-# AGENTS.md "Verification before every push") only ever ran locally/manually,
-# which is how a deploy-breaking CSS error (#14) reached main unnoticed. This
-# workflow enforces the SAME gate on every PR into a shared branch and on every
-# push to one.
+# Issue #21: this repo had no automated gate. A deploy-breaking CSS error (#14)
+# reached main unnoticed. This workflow runs the gate on pull requests and pushes.
 #
-# The lint ratchet (AGENTS.md §2 rule 14) joined the gate after it caught a
-# rules-of-hooks crash that 148 unlinted errors had been hiding. It compares
-# each file against eslint-baseline.json and fails only when a count rises, so
-# it cannot block work on the existing debt.
+# Four parallel jobs run the gate: types, lint, tests and build.
+# `npm run verify` stays the one-command local gate and runs the same steps.
+# The lint job runs its four checks as separate steps for clear failure logs.
+# `types` runs `tsc -b --clean` first because `--clean` deletes the cache only.
+# `lint:ratchet` (AGENTS.md §2 rule 14) fails only when a count rises.
+# `lint:ste` (AGENTS.md §2 rule 13) checks prose on changed lines.
 #
-# `verify` runs `tsc -b --clean && tsc -b` FIRST: `--clean` deletes the
-# incremental cache and exits WITHOUT compiling, so without the second call the
-# only typecheck happened inside `npm run build` — last, after the whole test
-# suite (docs/AGENTS-VERIFICATION.md §3). `lint:ste` (AGENTS.md §2 rule 13) is
-# in the gate too; it was agent-memory-only until this, and `isCode` in
-# scripts/lint-ste.mjs now keeps it off real source lines.
+# The `motion` job samples page blocks in a real browser.
+# It runs only when UI files change, as decided by the `changes` job.
 #
-# `test` belongs in the PR trigger for the same reason `main` does: it is where
-# feature work integrates, so while only `main` was listed it was the one
-# destination where a green check list proved nothing. A PR into `test` showed
-# Codacy and Vercel and no "Verify" job at all, because the gate was waiting for
-# the merge to fire it as a `push to test` — after the point where a red tree can
-# still be refused. The PR run checks out the merge ref, so it duplicates the
-# push run rather than replacing it; the duplication is deliberate, and it is
-# what puts the verdict before the merge instead of after it.
+# `CI complete` is the one required check name for branch protection.
+# It fails when any needed job fails, is cancelled, or is missing.
+# It accepts a skipped `motion` job only when no UI files changed.
+#
+# `test` is in the PR trigger because feature work integrates there.
+# Before 2026-09-14 a PR into test showed no gate at all.
+# The PR run checks out the merge ref, so it repeats the push run.
+# That repetition puts the verdict before the merge.
 on:
   pull_request:
     branches: [main, test]
   push:
     branches: [main, test, 'redesign/**']
   # sync-test.yml dispatches this workflow after it merges main into test.
-  # A push made with GITHUB_TOKEN starts no workflow run, so the merged tree
-  # would otherwise carry no Verify check at all.
+  # A push made with GITHUB_TOKEN starts no workflow run.
+  # Without this trigger the merged tree would have no CI check.
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# PR runs share one group, so a new push cancels the old PR run.
+# Non-PR runs use a unique group, so pushes never queue or cancel each other.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  verify:
-    name: Verify (tsc + lint ratchet + lint:ste + changelog + tests + build)
+  changes:
+    name: Changes
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
+    outputs:
+      ui: ${{ steps.filter.outputs.ui }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect UI changes
+        id: filter
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          UI_PATHS=(
+            'src/**'
+            'public/**'
+            'tsconfig*.json'
+            'docs/MOTION-TOKENS.md'
+            'scripts/check-motion*'
+            'scripts/browser-motion-check.mjs'
+            'scripts/motion-page-sampler.mjs'
+            'tests/motion*'
+            'package.json'
+            'package-lock.json'
+            'vite.config.*'
+            '.github/workflows/ci.yml'
+            'index.html'
+          )
+          GIT_PATHS=()
+          for path in "${UI_PATHS[@]}"; do
+            GIT_PATHS+=(":(glob)${path}")
+          done
+          ui=false
+          if [ "$EVENT_NAME" = 'workflow_dispatch' ]; then
+            ui=true
+          elif [ "$EVENT_NAME" = 'pull_request' ]; then
+            if [ -z "$BASE_REF" ] || ! git rev-parse --verify "origin/$BASE_REF^{commit}" >/dev/null 2>&1; then
+              ui=true
+            else
+              changed="$(git diff --name-only "origin/$BASE_REF...HEAD" -- "${GIT_PATHS[@]}")"
+              if [ -n "$changed" ]; then
+                ui=true
+              fi
+            fi
+          elif [ "$EVENT_NAME" = 'push' ]; then
+            if [ -z "$BEFORE" ] || [[ "$BEFORE" =~ ^0+$ ]] || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+              ui=true
+            else
+              changed="$(git diff --name-only "$BEFORE..$HEAD_SHA" -- "${GIT_PATHS[@]}")"
+              if [ -n "$changed" ]; then
+                ui=true
+              fi
+            fi
+          else
+            ui=true
+          fi
+          echo "ui=$ui" >> "$GITHUB_OUTPUT"
+
+  types:
+    name: Types
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -53,18 +119,87 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          # Vercel builds use Node 24. Pin both CI jobs to that version.
+          # Vercel builds use Node 24. Pin every CI job to that version.
           node-version: 24
           cache: npm
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Run verification gate
-        run: npm run verify
+      - name: Typecheck app and tests
+        run: npx tsc -b --clean && npx tsc -b && npm run typecheck:tests
 
-  # The verify job reads CSS as TEXT: it can prove a page root carries an
-  # entrance, and it cannot prove anything moves. This job serves the built app
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint ratchet
+        run: npm run lint:ratchet
+
+      - name: Simplified Technical English
+        run: npm run lint:ste
+
+      - name: Changelog
+        run: npm run changelog:check
+
+      - name: CSS ownership
+        run: npm run check:css
+
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build and prerender
+        run: npx vite build && node scripts/prerender-static-pages.mjs
+
+  # The verify jobs read CSS as TEXT: they can prove a page root carries an
+  # entrance, and they cannot prove anything moves. This job serves the built app
   # and samples each page block once per animation frame, so a block that pops
   # into place between two frames fails the PR. It is a separate job because it
   # needs a browser; `npm run verify` stays runnable without one.
@@ -72,6 +207,8 @@ jobs:
   # static gate (tests/design-system.test.ts) covers every page root anyway.
   motion:
     name: Motion check (blocks animate in, in a real browser)
+    needs: changes
+    if: needs.changes.outputs.ui == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -87,3 +224,60 @@ jobs:
 
       - name: Build and sample every page block in Chrome
         run: npm run check:motion
+
+  complete:
+    name: CI complete
+    needs: [changes, types, lint, tests, build, motion]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail a cancelled run
+        if: cancelled()
+        shell: bash
+        run: |
+          echo "::error::Workflow run was cancelled."
+          exit 1
+
+      - name: Check every needed job result
+        shell: bash
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          UI: ${{ needs.changes.outputs.ui }}
+          TYPES: ${{ needs.types.result }}
+          LINT: ${{ needs.lint.result }}
+          TESTS: ${{ needs.tests.result }}
+          BUILD: ${{ needs.build.result }}
+          MOTION: ${{ needs.motion.result }}
+        run: |
+          set -euo pipefail
+          fail=0
+          if [ "$CHANGES" != 'success' ]; then
+            echo "::error::changes result is '$CHANGES', expected success."
+            fail=1
+          fi
+          if [ "$TYPES" != 'success' ]; then
+            echo "::error::types result is '$TYPES', expected success."
+            fail=1
+          fi
+          if [ "$LINT" != 'success' ]; then
+            echo "::error::lint result is '$LINT', expected success."
+            fail=1
+          fi
+          if [ "$TESTS" != 'success' ]; then
+            echo "::error::tests result is '$TESTS', expected success."
+            fail=1
+          fi
+          if [ "$BUILD" != 'success' ]; then
+            echo "::error::build result is '$BUILD', expected success."
+            fail=1
+          fi
+          if [ "$MOTION" != 'success' ]; then
+            if [ "$MOTION" = 'skipped' ] && [ "$UI" = 'false' ] && [ "$CHANGES" = 'success' ]; then
+              echo "Motion skipped: no UI files changed."
+            else
+              echo "::error::motion result is '$MOTION' with ui '$UI', expected success."
+              fail=1
+            fi
+          fi
+          exit "$fail"

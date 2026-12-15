@@ -454,13 +454,13 @@ A rule with no row is a judgment call, and that is where repeats come from. Rule
 | §2.20 Map V2 44px target floor | `tests/map-deck-targets.test.ts` fails on a px size below 44 on a Map floor selector. `npm run check:ui` rule U4 is the same predicate, run by hand. Manual: not in `verify` or CI. |
 | §2.21 derive a focused test list from git | `npm run test:changed`; `tests/test-changed-selector.test.ts`. A source change that selects no test fails the run. |
 | §2.22 run every Claude model on the Claude Code harness | Judgment (the user mandated it). No artifact in this repo can see which harness ran a session. |
-| §3 gate, CI, migrations | `npm run verify` locally. `ci.yml` runs `verify` on push and PR; `tests/ci-workflow.test.ts` pins the triggers. `npm run check:migrations` and a live PostgREST probe check the schema. Both are manual: not in `verify` or CI (`docs/AGENTS-VERIFICATION.md` §3.2). |
+| §3 gate, CI, migrations | `npm run verify` locally. `ci.yml` runs the parallel gate jobs on push and PR and reports `CI complete`; `tests/ci-workflow.test.ts` pins the triggers. `npm run check:migrations` and a live PostgREST probe check the schema. Both are manual: not in `verify` or CI (`docs/AGENTS-VERIFICATION.md` §3.2). |
 | §4 code conventions and pitfalls | `CODING_STANDARDS.md`; the pin tests named in each rule, which `verify` runs; `supabase/tests/rls_contract.test.sql` (manual: not in `verify` or CI); CSS gates in `tests/design-system.test.ts`. |
 | A panel painted with the glass token must carry its blur (§4, `CODING_STANDARDS.md` 6an) | `tests/design-system.test.ts`. *One rule owns the popover glass*: only `.popover` may paint `var(--popover-bg)`, and it must declare `backdrop-filter`. *Every glass paint carries its blur*: any rule that paints a translucent glass token must declare `backdrop-filter`, or sit in that test's reason-carrying exception list. A stale exception fails too. |
 | §6 the roadmap's version and date track the release | `tests/roadmap-status.test.ts`, against `package.json` and the newest `CHANGELOG.md` heading. |
 | §6 docs must not promise a surface the code does not have | `tests/doc-drift.test.ts`, through its `LIVE` list. |
 
-Local runs and the CI `verify` job run the same command: `npm run verify`. The CI `motion` job also runs `npm run check:motion`.
+Local runs use `npm run verify`. CI runs the same steps as parallel jobs and reports `CI complete`. The CI `motion` job runs `npm run check:motion`.
 
 ## 3. Verification, CI and the migration check
 

@@ -40,6 +40,17 @@ export const UPDATE_KIND_LABEL: Record<UpdateKind, string> = {
 /** Recent release cards, newest first. See updatesArchive for earlier releases. */
 export const UPDATES_ENTRIES: readonly UpdateEntry[] = [
   {
+    version: '0.102.0',
+    date: '2026-12-15',
+    title: 'Share trips and join polls with less friction',
+    bullets: [
+      { kind: 'better', text: 'Open a snapshot link to review the route before you import it. An import saves a separate copy in My trips.' },
+      { kind: 'better', text: 'In Share, owners can review a member’s access before they save it, and add a poll question to a WhatsApp or email invite.' },
+      { kind: 'fixed', text: 'Invite links now open pending votes after you join, and the vote button stays in view on small screens.' },
+      { kind: 'fixed', text: 'Copy buttons now report a clipboard failure. The first page also loads faster, with fewer files.' },
+    ],
+  },
+  {
     version: '0.101.0',
     date: '2026-12-14',
     title: 'Find time for a stop before your next train',

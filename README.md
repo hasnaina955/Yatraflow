@@ -99,6 +99,16 @@ _Recent release highlights, newest first. See [CHANGELOG.md](CHANGELOG.md) for t
 
 Pending notes live in [change fragments](changelog.d/README.md). The release owner assembles them into the public record.
 
+## The v0.102.0 release
+
+The repository is at v0.102.0. See the [release record](CHANGELOG.md) for the full list of changes.
+
+- **Review a shared trip before you import it.** Open a snapshot link, expand a day to see its stops, then import a separate copy into My trips.
+- **Control access and invites from Share.** Owners review a member’s access before they save it. An invite can include a poll question.
+- **Join and vote without friction.** Invite links open pending votes after you join. The vote button stays in view on small screens.
+- **Load the first page faster.** The app loads guide, admin, trip and map styles only when you open those pages.
+- **Keep trip data safe.** Reconnects read fewer trip records. Guest catalogue reads wait for sign-out, and interrupted trip reads keep open polls.
+
 ## The v0.101.0 release
 
 The repository is at v0.101.0. See the [release record](CHANGELOG.md) for the full list of changes.

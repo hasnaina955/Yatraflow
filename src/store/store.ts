@@ -6913,6 +6913,8 @@ async function readJoinedGroup(tripId: ID, scope: ReadScope) {
     read('activity', cache.activity, rowToActivity),
   ])
   return () => {
+    // An older reconnect cannot certify or replace this trip's new read.
+    reconnectChanges?.add(`joined:${tripId}`)
     const reads = { ...cache.joinedGroupReads }
     reads[tripId] = {
       suggestions: suggestions ? 'ok' : 'failed',
@@ -9792,6 +9794,7 @@ async function resyncTripsAfterReconnect(scope: IdentityScope): Promise<void> {
     const joinedGroupReads = { ...cache.joinedGroupReads }
     if (table === 'suggestions' || table === 'decisions' || table === 'activity') {
       for (const id of ids) {
+        if (changed.has(`joined:${id}`)) continue
         if (joinedGroupReads[id]) joinedGroupReads[id] = { ...joinedGroupReads[id], [table]: 'failed' }
       }
     }
@@ -9806,7 +9809,6 @@ async function resyncTripsAfterReconnect(scope: IdentityScope): Promise<void> {
       failRead(table)
       return null
     }
-    covered.add(table)
     return data
   }
   function restoreCovered() {
@@ -9823,7 +9825,7 @@ async function resyncTripsAfterReconnect(scope: IdentityScope): Promise<void> {
       }
       if (table === 'suggestions' || table === 'decisions' || table === 'activity') {
         for (const id of ids) {
-          if (joinedGroupReads[id]?.[table] !== 'failed') continue
+          if (changed.has(`joined:${id}`) || joinedGroupReads[id]?.[table] !== 'failed') continue
           joinedGroupReads[id] = { ...joinedGroupReads[id], [table]: 'ok' }
           changedFlags = true
         }
@@ -9833,15 +9835,16 @@ async function resyncTripsAfterReconnect(scope: IdentityScope): Promise<void> {
     patch({ sliceReads, joinedGroupReads })
     commit()
   }
-  const requested = new Set(ids)
   const collab = (table: 'suggestions' | 'decisions' | 'activity', rows: Rows | null) => step(table, async () => {
     if (!rows) return
     const visible = new Set(cache.trips.map(trip => trip.id))
+    const requested = new Set(ids.filter(id => visible.has(id) && !changed.has(`joined:${id}`)))
     sweepPhantoms(table, requested, new Set(rows.map(r => String(r.id))), changed)
     for (const row of rows) {
-      if (changed.has(`${table}:${row.id}`) || !visible.has(String(row.trip_id))) continue
+      if (changed.has(`${table}:${row.id}`) || !requested.has(String(row.trip_id))) continue
       feedSynthetic(table, 'INSERT', row)
     }
+    if (requested.size === ids.length) covered.add(table)
   })
   const [trips, suggestions, decisions] = await Promise.all([
     read('trips'), read('suggestions'), read('decisions'),
@@ -9870,6 +9873,7 @@ async function resyncTripsAfterReconnect(scope: IdentityScope): Promise<void> {
       if (changed.has(`trips:${row.trip_id}`) && !tripById(String(row.trip_id))) continue
       if (!changed.has(`notifications:${row.id}`)) feedSynthetic('notifications', 'INSERT', row)
     }
+    covered.add('notifications')
   })
   await step('trip_members', async () => {
     if (!members) return

@@ -745,4 +745,31 @@ describe('PR #1262 gate regressions', () => {
     expect(store.getSnapshot().sliceReads.notifications).toBe('ok')
     expect(store.getSnapshot().notifications.map(n => n.id)).toEqual(['trip-1'])
   })
+
+  it('keeps a newer failed join verdict when an older reconnect finishes', async () => {
+    const store = await freshStore()
+    state.rows.profiles = [OWNER_PRIVATE]
+    state.rows.trips = [TRIP_ROW]
+    state.rows.trip_members = [MEMBER_ROW]
+    store.init('all')
+    await flush()
+    await flush()
+    state.subscribeHandler!('SUBSCRIBED')
+    const started = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    state.pages.set('published_itineraries', async () => {
+      started.resolve()
+      await release.promise
+      return { data: [], count: 0, error: null }
+    })
+    state.subscribeHandler!('SUBSCRIBED')
+    await started.promise
+    state.errors.decisions = new Error('offline')
+    expect(await store.reloadJoinedTrip('trip-1')).toBe('joined')
+    const verdict = () => store.getSnapshot().joinedGroupReads?.['trip-1']?.decisions
+    expect(verdict()).toBe('failed')
+    release.resolve()
+    for (let i = 0; i < 8; i += 1) await flush()
+    expect(verdict()).toBe('failed')
+  })
 })

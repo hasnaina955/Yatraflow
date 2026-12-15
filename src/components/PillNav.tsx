@@ -6,13 +6,6 @@
 // reflows or the webfont swaps in, and skips its transition on first paint so
 // pages don't animate on load.
 //
-// The glide is a FLIP — the same technique the drag settle uses: the target
-// box's width/height are WRITTEN to the element and never transitioned, while
-// the visible motion is a transform from the previous box (translate to the old
-// origin, scaled by oldWidth/newWidth, settling at scaleX(1)). Transitioning
-// left/width/top/height instead relaid out the nav on every tab change, which
-// is what docs/MOTION-TOKENS.md's "thumb `transform` slide" row described all
-// along — the code now matches the catalog.
 import { useLayoutEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { pillScrollToReveal, railOverflow } from '../lib/railOverflow'
@@ -41,7 +34,8 @@ export function PillNav({ activeKey, className, role = 'presentation', 'aria-lab
   const gliderRef = useRef<HTMLSpanElement>(null)
   const inkWinRef = useRef<HTMLSpanElement>(null)
   const inkRowRef = useRef<HTMLSpanElement>(null)
-  /** The last placed box, in the wrap's padding-box space: the FLIP's frame 1.
+  const scrollTarget = useRef<number | null>(null)
+  /** The last placed box in the rail.
       A ref, not state — it is read and written during layout, and none of it
       should cost a render. */
   const prevRef = useRef<{ x: number; y: number; w: number; h: number } | null>(null)
@@ -95,7 +89,14 @@ export function PillNav({ activeKey, className, role = 'presentation', 'aria-lab
         Number.parseFloat(getComputedStyle(wrap).getPropertyValue('--pill-edge-fade')) || 0,
       )
       if (Math.abs(next - wrap.scrollLeft) > 0.5) {
-        wrap.scrollTo({ left: next, behavior: animate ? scrollBehavior() : 'instant' })
+        const behavior = animate ? scrollBehavior() : 'instant'
+        scrollTarget.current = behavior === 'smooth' ? next : null
+        wrap.scrollTo({ left: next, behavior })
+      } else if (scrollTarget.current !== null) {
+        // A reversal can select a tab already in view while the previous
+        // scroll still heads away from it. Stop that scroll at this frame.
+        scrollTarget.current = null
+        wrap.scrollTo({ left: next, behavior: 'instant' })
       }
     }
 
@@ -136,7 +137,8 @@ export function PillNav({ activeKey, className, role = 'presentation', 'aria-lab
       // on it would be worse than ignoring it: ResizeObserver fires once on
       // observe(), so an unguarded re-place here would animate a correction that
       // nobody asked for.
-      if (!animate && prev && prev.x === x && prev.y === y && prev.w === w && prev.h === h) return
+      if (!animate && prev && Math.abs(prev.x - x) < 0.25 && Math.abs(prev.y - y) < 0.25 &&
+        Math.abs(prev.w - w) < 0.25 && Math.abs(prev.h - h) < 0.25) return
 
       // The glide animates the glider's own BOX - left/top/width/height together -
       // and NOT a transform. Resizing a rounded pill with `scaleX` stretches its
@@ -191,7 +193,12 @@ export function PillNav({ activeKey, className, role = 'presentation', 'aria-lab
     const paintOverflow = (state: ReturnType<typeof railOverflow>) => {
       if (wrap.dataset.overflow !== state) wrap.dataset.overflow = state
     }
-    const syncOverflow = () => { paintOverflow(readOverflow()) }
+    const syncOverflow = () => {
+      if (scrollTarget.current !== null && Math.abs(wrap.scrollLeft - scrollTarget.current) <= 1) {
+        scrollTarget.current = null
+      }
+      paintOverflow(readOverflow())
+    }
     const measureWidth = () => `${wrap.clientWidth}:${wrap.scrollWidth}:${active?.offsetLeft}:${active?.offsetWidth}`
     const layout = (animate: boolean) => {
       const overflow = readOverflow()

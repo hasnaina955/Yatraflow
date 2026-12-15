@@ -1989,10 +1989,11 @@
   font-size: 14px;
 }
 .yf-v4 input[type='range'] {
-  min-height: 38px;
+  min-height: 44px;
   padding: 0;
   accent-color: var(--pw-lagoon-600);
 }
+.yf-v4 .budget input.yf-range { background: transparent; border: none; }
 .yf-v4 .road .row {
   font-size: 14px;
 }

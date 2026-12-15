@@ -9,11 +9,12 @@
 // Every figure is still the engine's or the settlement lib's. This file adds
 // presentation and two read-only views (the ledger filter, the chart split).
 // The five direct writers keep the shared staged-change refusal.
+import { Select } from '../../components/Select'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
-  BedDouble, Car, Check, ChevronDown, ChevronUp, Fuel, LifeBuoy, Mountain, Pencil,
-  RotateCcw, Ticket, TrainFront, Trash2, Utensils,
+  BedDouble, Car, Check, ChevronDown, ChevronUp, Fuel, LifeBuoy, MapPin, Mountain, Pencil,
+  RotateCcw, Route, Ticket, TrainFront, Trash2, User, Utensils, Wallet,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { Trip, Expense, ExpenseCategory, ID, CachedUser } from '../../data/types'
@@ -150,13 +151,10 @@ function PayerSelect({ members, value, onChange, id, 'aria-describedby': describ
   'aria-invalid'?: boolean
 }) {
   return (
-    <select className="select" id={id} aria-describedby={describedBy} aria-invalid={invalid} value={value} onChange={e => onChange(e.target.value)}>
-      <option value="">Shared kitty</option>
-      {members.map(m => {
-        const u = userById(m.userId)
-        return <option key={m.userId} value={m.userId}>{u?.profile.name ?? 'Traveller'}</option>
-      })}
-    </select>
+    <Select id={id} aria-describedby={describedBy} aria-invalid={invalid} value={value} onChange={onChange}
+      placeholder="Unavailable member"
+      options={[{ value: '', label: 'Shared kitty', icon: <Wallet size={16} /> },
+        ...members.map(m => ({ value: m.userId, label: userById(m.userId)?.profile.name ?? 'Traveller', icon: <User size={16} /> }))]} />
   )
 }
 
@@ -189,9 +187,11 @@ function ExpenseFormFields({ trip, members, form, setForm }: {
     <>
       <div className="form-row">
         <Field label="Category">
-          <select className="select" value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value as ExpenseCategory }))}>
-            {EXPENSE_CATEGORIES.map(c => <option key={c} value={c}>{titleCase(c)}</option>)}
-          </select>
+          <Select value={form.category} onChange={v => { setForm(f => ({ ...f, category: v as ExpenseCategory })) }}
+            options={EXPENSE_CATEGORIES.map(c => {
+              const Icon = CAT_META[c].icon
+              return { value: c, label: titleCase(c), icon: <Icon size={16} /> }
+            })} />
         </Field>
         <Field label="Paid by">
           <PayerSelect members={members} value={form.paidBy} onChange={v => setForm(f => ({ ...f, paidBy: v }))} />
@@ -199,10 +199,11 @@ function ExpenseFormFields({ trip, members, form, setForm }: {
       </div>
       <div className="form-row">
         <Field label="Attach to stop (optional)">
-          <select className="select" value={form.attachStop} onChange={e => setForm(f => ({ ...f, attachStop: e.target.value }))}>
-            <option value="">Whole trip</option>
-            {trip.days.flatMap(d => d.stops.map(s => <option key={s.id} value={s.id}>{`Day ${d.index + 1}: ${s.title}`}</option>))}
-          </select>
+          <Select value={form.attachStop} onChange={v => setForm(f => ({ ...f, attachStop: v }))}
+            placeholder="Unavailable stop" options={[{ value: '', label: 'Whole trip', icon: <Route size={16} /> },
+              ...trip.days.flatMap(d => d.stops.map(s => ({
+                value: s.id, label: `Day ${d.index + 1}: ${s.title}`, icon: <MapPin size={16} />,
+              })))]} />
         </Field>
         <div className="field">
           <span className="flab">Expense options</span>
@@ -843,7 +844,7 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
                   {overDay.label} runs {Math.round(((overDay.totalInr - dayTarget) / Math.max(1, dayTarget)) * 100)}% over the {chartTargetLabel}. Trim an optional line or shorten the drive.
                 </p>
               )}
-              <details className="bud-table-view">
+              <details className="bud-table-view yf-disclosure">
                 <summary>Table view of cost per day</summary>
                 <div className="bud-table-scroll" tabIndex={0} role="region" aria-labelledby="bud-day-table-caption">
                   <table className="compare-table bud-data-table">
@@ -937,7 +938,7 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
                   </span>
                 </p>
               )}
-              <details className="bud-method">
+              <details className="bud-method yf-disclosure">
                 <summary>How these estimates are made</summary>
                 <p className="bud-card-note">
                   Figures are in INR. {A.kmPerLiter
@@ -1102,7 +1103,7 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
                 </div>
               )}
               {settledExpenses.length > 0 && (
-                <details className="settled-history">
+                <details className="settled-history yf-disclosure">
                   <summary>Settled ({settledExpenses.length}) · {formatSettlementInr(settledTotal)}</summary>
                   <div className="settled-list">
                     {settledExpenses.map(e => (

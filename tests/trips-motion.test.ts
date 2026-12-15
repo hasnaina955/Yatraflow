@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs'
 const read = (rel: string) => readFileSync(new URL('../' + rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 const stripComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '')
 
+const SORT = stripComments(read('src/styles/components/select.css'))
 const FULL = stripComments(read('src/styles/legacy/09-trips-list.css'))
 const REDUCED_AT = FULL.indexOf('@media (prefers-reduced-motion: reduce)')
 const MAIN = FULL.slice(0, REDUCED_AT)
@@ -164,9 +165,9 @@ describe('the Coming up toolbar', () => {
   it('moves the chips and the sort control on the fast clock', () => {
     const chip = bodyOf(MAIN, '.mt-chips .ex-chip')
     expect(chip).toMatch(/transition:\s*background-color var\(--motion-fast\) var\(--ease-paper\), color var\(--motion-fast\) var\(--ease-paper\)/)
-    const sort = bodyOf(MAIN, '.mt-sort select')
+    const sort = bodyOf(SORT, '.mt-sort .cselect-trigger')
     expect(sort).toMatch(/transition:\s*background-color var\(--motion-fast\) var\(--ease-paper\), color var\(--motion-fast\) var\(--ease-paper\)/)
-    expect(bodyOf(MAIN, '.mt-sort select:hover')).toMatch(/background:/)
+    expect(bodyOf(SORT, '.mt-sort .cselect-trigger:hover')).toMatch(/background:/)
   })
 })
 
@@ -304,7 +305,8 @@ describe('reduced motion', () => {
   })
 
   it('stops the hover, focus and toolbar transitions and the lift', () => {
-    expect(REDUCED).toMatch(/\.mt-chips \.ex-chip,\s*\.mt-sort select\s*\{\s*transition:\s*none/)
+    expect(REDUCED).toMatch(/\.mt-chips \.ex-chip\s*\{\s*transition:\s*none/)
+    expect(SORT).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.mt-sort \.cselect-trigger\s*\{\s*transition:\s*none/)
     expect(REDUCED).toMatch(/\.mt-motif,\s*\.mt-cover \.mt-cover-img,\s*\.mt-seg button\s*\{\s*transition:\s*none/)
     expect(REDUCED).toMatch(/\.mt-card:hover,\s*\.mt-card:has\(\.mt-card-link:focus-visible\)\s*\{\s*transform:\s*none/)
     expect(REDUCED).toMatch(/\.mt-card:has\(\.mt-card-link:focus-visible\) \.mt-cover-img\s*\{\s*transform:\s*none/)

@@ -210,7 +210,7 @@ export function AdminCreatorHandoffPanel() {
           {importWarnings(file.parsed).length > 0 && <ul>{importWarnings(file.parsed).map((warning, i) => <li key={i}>{warning}</li>)}</ul>}
         </Surface>)}
         {dropped && <p className="err-text" role="alert">Some stops have no usable location. Correct the files and add them again before you create the invitation.</p>}
-        {warnings && !dropped && <label className="claim-review"><input type="checkbox" checked={reviewed} onChange={e => setReviewed(e.target.checked)} /> I reviewed the import changes.</label>}
+        {warnings && !dropped && <label className="claim-review yf-check"><input type="checkbox" checked={reviewed} onChange={e => setReviewed(e.target.checked)} /> I reviewed the import changes.</label>}
         {error && <p className="err-text" role="alert">{error}</p>}
         <div><button className="btn btn-primary" type="submit" disabled={busy || parsing || Boolean(generatedUrl) || !name.trim() || !files.length || dropped || (warnings && !reviewed)}>
           {busy ? 'Creating invitation…' : 'Generate claim link'}

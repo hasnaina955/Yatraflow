@@ -1021,7 +1021,7 @@ export function HubOverview({ followerCount = { kind: 'reading' }, onRetryFollow
           {followerCount.kind === 'failed' && onRetryFollowers && <button type="button" className="btn btn-ghost btn-sm" onClick={onRetryFollowers}>Retry follower count</button>}
         </div>
       </div>
-      <details className="cr-hub-totals">
+      <details className="cr-hub-totals yf-disclosure">
       <summary>Publication totals</summary>
       <div className="hub-strip">
         <div className="hub-cell"><span className="stat-label">Views (all time)</span>{unknownPubs ? <UnreadFigure view={publishedView} /> : <span className="stat-value hub-cell-value">{totalViews.toLocaleString('en-IN')}</span>}</div>

@@ -4,7 +4,7 @@
 // Overview / Timeline / Map / Group input / Budget / Share. The former
 // Suggestions and Decisions tabs merged into `group` (old slugs redirect).
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, ChevronDown, UserPlus } from 'lucide-react'
+import { ArrowLeft, ChevronDown, Columns3, LayoutDashboard, Map as MapIcon, Route, Settings, Share2, Users, UserPlus, Wallet } from 'lucide-react'
 import type { Trip } from '../data/types'
 import { useDb, tripById, currentUser, roleOf, canEdit, canComment, trackTripPreview, tripPreviewPending, observeTripPreview, userById, readSharedTrip, getIdentityGeneration, useIdentityGeneration, admitTripPreview } from '../store/store'
 import { SaveTripPack } from '../components/SaveTripPack'
@@ -466,6 +466,18 @@ export function abandonPendingPreview({ pendingRef, baseRef, setPending }: Previ
 type TabKey = WorkspaceTabKey
 
 const TABS = WORKSPACE_TABS
+function tabIcon(key: TabKey) {
+  switch (key) {
+    case 'overview': return LayoutDashboard
+    case 'board': return Columns3
+    case 'map': return MapIcon
+    case 'timeline': return Route
+    case 'group': return Users
+    case 'budget': return Wallet
+    case 'share': return Share2
+    case 'settings': return Settings
+  }
+}
 
 /** Legacy tab slugs that now redirect to the merged Group input tab. */
 const LEGACY_TAB_SLUGS = ['suggestions', 'decisions']
@@ -900,7 +912,7 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
   useLayoutEffect(() => {
     if (!refocusRail.current) return
     refocusRail.current = false
-    document.getElementById(workspaceTabId(tab))?.focus()
+    document.getElementById(workspaceTabId(tab))?.focus({ preventScroll: true })
     // Only a move of the rail needs this; `tab` is read, not a trigger.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tabsDocked])
@@ -916,7 +928,7 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
     const extra = headerExtraRef.current
     const active = document.activeElement
     if (extra && active instanceof Node && extra.contains(active)) {
-      document.getElementById(workspaceTabId(tab))?.focus()
+      document.getElementById(workspaceTabId(tab))?.focus({ preventScroll: true })
     }
     setHeaderExtraInert(true)
   }, [hideExtra, tab])
@@ -1102,6 +1114,7 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
       items={TABS.map(([key, label]) => ({
         key,
         label,
+        icon: React.createElement(tabIcon(key), { size: 16, 'aria-hidden': true }),
         id: workspaceTabId(key),
         controls: workspacePanelId(key),
         count: key === 'group' ? db.suggestions.filter(s => s.tripId === trip.id && s.status === 'open').length

@@ -849,15 +849,15 @@
 .pill-ink {
   position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 2;
   overflow: hidden; border-radius: 999px; pointer-events: none;
-  transition: left var(--motion-med) var(--ease-glide), top var(--motion-med) var(--ease-glide),
-    width var(--motion-med) var(--ease-glide), height var(--motion-med) var(--ease-glide);
+  transition: left var(--motion-med) var(--ease-resize), top var(--motion-med) var(--ease-resize),
+    width var(--motion-med) var(--ease-resize), height var(--motion-med) var(--ease-resize);
 }
 .pill-ink-row {
   position: absolute; left: 0; top: 0; display: flex; flex-wrap: nowrap; width: max-content;
   /* Same flex geometry as the real row: the gap comes from one shared property,
      so the two rows cannot drift apart when a surface changes it. */
   gap: var(--pill-gap, 2px);
-  transition: left var(--motion-med) var(--ease-glide), top var(--motion-med) var(--ease-glide);
+  transition: left var(--motion-med) var(--ease-resize), top var(--motion-med) var(--ease-resize);
 }
 /* The window paints the fill OPAQUELY, on top of the real label, so the light
    copy is the only ink inside it. A transparent window would composite white

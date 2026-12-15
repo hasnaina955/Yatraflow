@@ -337,7 +337,7 @@ export function CreatorReferralLinks({ creatorId, api = creatorReferralLinksApi 
       <div className="cr-referral-report">{body}</div>
       <p className="hint-text cr-referral-attribution-note">A signup goes to the first tracked link in that browser.</p>
 
-      <details className="cr-referral-create" open={visible !== null && visible.length === 0}>
+      <details className="cr-referral-create yf-disclosure" open={visible !== null && visible.length === 0}>
         <summary>Create a referral link</summary>
         <p className="hint-text">Rename a link at any time. Create a new one for a different platform, placement or destination.</p>
         <form onSubmit={onCreate} className="cr-own-posts-add">

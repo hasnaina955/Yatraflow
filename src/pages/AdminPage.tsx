@@ -369,7 +369,7 @@ function UsersTab() {
         {(() => {
           const pubs = deleteTarget ? db.published.filter(p => p.creatorId === deleteTarget.id).length : 0
           return pubs > 0 ? (
-            <label className="adm-force-delete-choice">
+            <label className="adm-force-delete-choice yf-check">
               <input className="adm-force-delete-checkbox" type="checkbox" checked={deleteForce} onChange={e => setDeleteForce(e.target.checked)}
               />
               <span className="small">

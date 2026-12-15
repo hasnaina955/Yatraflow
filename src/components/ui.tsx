@@ -202,7 +202,7 @@ export function Field(props: {
   })
   return (
     <div className="field">
-      <label className="label" htmlFor={associated}>{props.label}</label>
+      <label className="label" htmlFor={associated} id={associated ? `${associated}-label` : undefined}>{props.label}</label>
       {props.lead ? <span className="field-lead">{props.lead}{wired}</span> : wired}
       {props.hint && !props.error && <span className="hint-text" id={hintId} aria-hidden={props.hideHintFromAssistiveTech}>{props.hint}</span>}
       {/* Field-tied error copy is POLITE, not assertive: a form submit that fails

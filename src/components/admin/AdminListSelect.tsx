@@ -1,3 +1,4 @@
+import { Select } from '../Select'
 export function AdminListSelect<Key extends string>({ label, name, value, options, onChange }: {
   label: string
   name?: string
@@ -6,14 +7,14 @@ export function AdminListSelect<Key extends string>({ label, name, value, option
   onChange: (value: Key) => void
 }) {
   return (
-    <label className="adm-list-select">
+    <div className="adm-list-select">
       <span>{label}</span>
-      <select className="select" aria-label={name} value={value} onChange={event => {
-        const choice = options.find(([key]) => key === event.target.value)
-        if (choice) onChange(choice[0])
-      }}>
-        {options.map(([key, text]) => <option key={key} value={key}>{text}</option>)}
-      </select>
-    </label>
+      <Select aria-label={name ?? label} value={value}
+        options={options.map(([key, text]) => ({ value: key, label: text }))}
+        onChange={v => {
+          const choice = options.find(([key]) => key === v)
+          if (choice) onChange(choice[0])
+        }} />
+    </div>
   )
 }

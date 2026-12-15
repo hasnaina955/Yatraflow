@@ -2646,18 +2646,13 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
   transition: color var(--motion-med) var(--ease-paper), opacity var(--motion-med) var(--ease-paper), transform var(--motion-med) var(--ease-paper);
 }
 .tl-toolbar .view-pillbar .tab-btn.active > svg { color: var(--pw-sea-700); opacity: 1; transform: scale(1.08); }
-/* One weight, one clock for the label and the press; the global press (scale .97 on
-   --t-fast) is replaced here by a lighter one on the instant step. */
+/* The icon can grow. Keep the measured tab at its full size through the press. */
 .tl-toolbar .view-pillbar .tab-btn {
   font-weight: 700;
-  transition:
-    color var(--motion-med) var(--ease-paper),
-    transform var(--motion-instant) var(--ease-paper);
+  transition: color var(--motion-med) var(--ease-paper), filter var(--motion-instant) var(--ease-paper);
 }
-.tl-toolbar .view-pillbar .tab-btn:active { transform: scale(.98); }
 @media (prefers-reduced-motion: reduce) {
   .tl-toolbar .view-pillbar .tab-btn, .tl-toolbar .view-pillbar .tab-btn > svg { transition: none; }
-  .tl-toolbar .view-pillbar .tab-btn:active { transform: none; }
   .tl-toolbar .view-pillbar .tab-btn.active > svg { transform: none; }
 }
 /* 8px of toolbar gap plus a 6px margin either side is the artboard's 14px

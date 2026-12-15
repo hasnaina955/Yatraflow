@@ -1,6 +1,7 @@
 // ============ Landing page ============
-import { StateBlock } from '../components/page/StateBlock'
-import { lazy, Suspense, useRef, type ReactNode } from 'react'
+import { HeroCopy } from '../landingV4/HeroCopy'
+import { useTheme } from '../lib/theme'
+import { lazy, Suspense, useRef, useState, type ReactNode } from 'react'
 import { InlineIcon } from '../components/icons'
 import { ArrowDown, ArrowRight, Clock, MapPin, Plane, Route, TriangleAlert, Users, Zap } from 'lucide-react'
 import { RouteSquiggle, useInView, usePageVisible } from '../components/ui'
@@ -20,13 +21,48 @@ const TravelLanding = !isNative && !import.meta.env.SSR
   : null
 
 export function LandingPage(props: { onNavigate: (r: string) => void }) {
+  // Only the first web mount replaces a visible hero. Keep the standard
+  // entrance on later visits and in the installed app.
+  const [hasPreview] = useState(() => typeof document !== 'undefined' && !!document.querySelector('.home-static'))
+  if (!TravelLanding) {
+    return <div className={isNative ? 'page-enter' : 'page-enter home-static'}><ClassicLanding {...props} /></div>
+  }
   return (
-    <div className="page-enter">
-      {TravelLanding ? (
-        <Suspense fallback={<StateBlock kind="loading" title="Loading trip planner…" titleLevel="h2" />}>
+    <div className={hasPreview ? 'page-enter home-resume' : 'page-enter'}>
+      <div className="home-stage">
+        <Suspense fallback={<LandingPreview />}>
           <TravelLanding {...props} />
         </Suspense>
-      ) : <ClassicLanding {...props} />}
+      </div>
+    </div>
+  )
+}
+
+/** The static page and the lazy fallback share the first screen. Only the
+ *  interactive deck needs the extra scroll distance after this screen. */
+function LandingPreview() {
+  const signedIn = Boolean(currentUser(useDb()))
+  const dark = useTheme()
+  return (
+    <div className="home-preview">
+      <div className={dark ? 'yf-v4 embedded night' : 'yf-v4 embedded'}>
+        <div id="pinboard">
+          <div className="shell stage">
+            <HeroCopy
+              signedIn={signedIn}
+              startPath={signedIn ? CREATE_PATH : signupThenCreatePath()}
+              headline={HERO_HEADLINE}
+              support={HERO_SUPPORT}
+            />
+            <div className="home-postcard" aria-hidden="true">
+              <span className="print">
+                <span className="snapshot image1" />
+                <span className="label">Munnar</span>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   )
 }
@@ -57,7 +93,15 @@ function ClassicLanding({ onNavigate }: { onNavigate: (r: string) => void }) {
       {/* One continuous atmospheric canvas behind the whole page - hero, bench and
           sections share a single fixed-attachment ramp, so there are no section
           seams; the canvas is pulled up behind the floating nav pill too. */}
+      {import.meta.env.SSR && <LandingPreview />}
       <div className="landing-canvas">
+      {import.meta.env.SSR ? (
+        <div className="container hero-links">
+          <a className="text-link" {...appLink('/explore')}>Explore itineraries</a>
+          <a className="text-link" {...appLink('/how-it-works')}>See how it works</a>
+          <a className="text-link" href="/trip-cost-calculators/">Price a trip first</a>
+        </div>
+      ) : (
       <section className="hero">
         <span className="hero-blob hero-blob-a" aria-hidden="true" />
         <span className="hero-blob hero-blob-b" aria-hidden="true" />
@@ -90,6 +134,7 @@ function ClassicLanding({ onNavigate }: { onNavigate: (r: string) => void }) {
           </div>
         </div>
       </section>
+      )}
 
       {/* ---------- Handoff strip: the two "already halfway in" entries ----------
           Directly below the hero, where a visitor who skipped the main CTA still
@@ -199,7 +244,7 @@ function ClassicLanding({ onNavigate }: { onNavigate: (r: string) => void }) {
 
       {/* ---------- Demo CTA ---------- */}
       <section className="container" style={{ paddingBottom: 'var(--landing-section-pad)' }}>
-        <div className="cta-band reveal">
+        <div className="cta-band reveal" id={import.meta.env.SSR ? 'sample' : undefined}>
           <h2>See the whole product on a real trip</h2>
           <p>
             {/* The band's own verb (review finding 8): the chrome CTA keeps

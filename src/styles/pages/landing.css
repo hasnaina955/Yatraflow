@@ -78,3 +78,9 @@
   margin: var(--space-6) 0 0;
 }
 
+/* On an in-app visit the home stylesheet can arrive after the route changes.
+   Keep the footer below the screen while the illustrated hero loads. */
+.home-preview {
+  min-height: calc(100svh - var(--nav-h) - var(--nav-top));
+  visibility: hidden;
+}

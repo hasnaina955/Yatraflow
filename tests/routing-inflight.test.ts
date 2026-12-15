@@ -202,6 +202,93 @@ describe('a cold load makes one Google attempt', () => {
   })
 })
 
+describe('OSRM without Google', () => {
+  const points = Array.from({ length: 20 }, (_, i) => ({ lat: 10 + i * 0.01, lng: 77 + i * 0.01 }))
+  beforeEach(() => {
+    vi.stubEnv('VITE_GOOGLE_MAPS_API_KEY', '')
+    vi.stubEnv('VITE_GOOGLE_MAPS_PROXY', 'off')
+  })
+
+  it('shares one rate-limited chain between the workspace and day view and skips both retries', async () => {
+    stubFetch({ osrm: () => new Response('', { status: 429, headers: { 'Retry-After': '60' } }) })
+    const sleep = vi.fn(async () => {})
+    const results = await Promise.all([
+      measureRoadChain(points, asm, { sleep }),
+      measureDayRide(points, asm, { sleep }),
+    ])
+    expect(results).toEqual([{ ok: false }, { ok: false }])
+    expect(calls.osrm).toHaveLength(1)
+    expect(calls.google).toHaveLength(0)
+    expect(sleep).not.toHaveBeenCalled()
+  })
+
+  it.each([401, 403, 429, 500, 503])('stops at the chain for HTTP %i and keeps the cached leg', async status => {
+    stubFetch({ osrm: osrmChain })
+    const cached = await roadLegBetween(A, B, asm)
+    stubFetch({ osrm: () => new Response('', { status }) })
+    const legs = await routePath(points, asm)
+    expect(legs.transportFailed).toBe(true)
+    expect(legs).toHaveLength(19)
+    expect(legs[0]).toBe(cached)
+    expect(legs.slice(1).every(l => l.source === 'estimate')).toBe(true)
+    expect(calls.osrm).toHaveLength(1)
+  })
+
+  it('keeps a network outage to the three initial chunks for 60 points', async () => {
+    stubFetch({}) // Reject each OSRM fetch.
+    const long = Array.from({ length: 60 }, (_, i) => ({ lat: 10 + i * 0.01, lng: 77 }))
+    const sleep = vi.fn(async () => {})
+    expect(await measureRoadChain(long, asm, { sleep })).toEqual({ ok: false })
+    expect(calls.osrm).toHaveLength(3)
+    expect(sleep).not.toHaveBeenCalled()
+  })
+
+  it.each(['60', 'Mon, 01 Jun 2026 00:01:00 GMT'])('honours Retry-After %s across routes and legs, then recovers', async header => {
+    const now = Date.parse('2026-06-01T00:00:00Z')
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now)
+    try {
+      stubFetch({ osrm: url => calls.osrm.length === 1
+        ? new Response('', { status: 429, headers: { 'Retry-After': header } })
+        : osrmChain(url) })
+      expect((await routePath(points, asm)).transportFailed).toBe(true)
+      clock.mockReturnValue(now + 59_999)
+      expect((await routePath(points.slice(1), asm)).transportFailed).toBe(true)
+      expect((await roadLegBetween(A, B, asm)).source).toBe('estimate')
+      expect(calls.osrm).toHaveLength(1)
+      clock.mockReturnValue(now + 60_000)
+      expect((await routePath(points, asm)).every(l => l.source === 'osrm')).toBe(true)
+      expect(calls.osrm).toHaveLength(2)
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
+  it('limits recovery after a malformed leg count and stops the split on transport failure', async () => {
+    stubFetch({ osrm: () => calls.osrm.length === 1
+      ? osrmChain('https://router.project-osrm.org/route/v1/driving/77,10;77.01,10.01')
+      : new Response('', { status: 503 }) })
+    const legs = await routePath(points, asm)
+    expect(legs.transportFailed).toBe(true)
+    expect(legs.every(l => l.source === 'estimate')).toBe(true)
+    expect(calls.osrm).toHaveLength(4) // One chain and three concurrent legs.
+  })
+
+  it('stops queued legs after cancellation during a route split', async () => {
+    const controller = new AbortController()
+    stubFetch({ osrm: async url => {
+      if (calls.osrm.length === 1) return Response.json({ code: 'NoRoute' }, { status: 400 })
+      await Promise.resolve()
+      controller.abort()
+      return osrmChain(url)
+    } })
+    const sleep = vi.fn(async () => {})
+    const result = await measureDayRide(points, asm, { sleep, signal: controller.signal })
+    expect(result.ok).toBe(false)
+    expect(calls.osrm).toHaveLength(4)
+    expect(sleep).not.toHaveBeenCalled()
+  })
+})
+
 describe('in-flight sharing', () => {
   it('two concurrent identical routePath calls share one Google request per chunk', async () => {
     stubFetch({ google: ok })

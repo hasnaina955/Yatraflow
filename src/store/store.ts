@@ -1453,6 +1453,31 @@ const ledgers = new Map<ID, FieldLedger>()
 const profileMutationCursors = new Map<ID, number>()
 const profileReadRevisions = new Map<ID, number>()
 
+/** A live event and a reconnect both update only the cards they carry.
+ *  Install the entire delta once so subscribers never see a partial batch.
+ *  Preserve private fields, pending edits and the last full read's verdict. */
+function applyProfileCardDelta(ticket: InstallTicket, change: PublicUser[] | { deletedId: ID }): void {
+  const ids = Array.isArray(change) ? change.map(card => card.id) : [change.deletedId]
+  if (!ids.length) return
+  const merged = Array.isArray(change)
+    ? mergeUsers(cache.users, change)
+    : cache.users.filter(u => u.id !== change.deletedId)
+  for (const id of ids) profileReadRevisions.set(id, (profileReadRevisions.get(id) ?? 0) + 1)
+  installCatalog(ticket, {
+    public: { users: merged.map(toPublicUser), failed: false, complete: false, requested: false },
+    self: { status: 'not-requested' },
+    admin: { status: 'not-requested' },
+  }, {
+    ownerUserId: ticket.scope.userId,
+    identityEpoch: ticket.scope.identityEpoch,
+    authorityEpoch: ticket.scope.authorityEpoch,
+    selfAuthorized: cache.catalogAuthority?.selfAuthorized ?? false,
+    users: merged,
+  })
+  // A public change may also signal a private one. One read covers the batch.
+  if (ids.some(id => privateRefreshRelevant(ticket, id))) void coalescedPrivateRefresh(ticket)
+}
+
 /** Install an optimistic edit to a private row, through the one gate.
  *
  *  The edit's intents are recorded in the row's ledger BEFORE the install, so the
@@ -9308,8 +9333,8 @@ async function resyncTripsAfterReconnect(scope: IdentityScope): Promise<void> {
   // The private rows this authority covers are re-read too. The reconnect's
   // profile step reads only the public projection, so a private change that
   // landed during the gap would otherwise stay stale for as long as the socket
-  // stayed down. Coalesced, so a reconnect that replays one event per row issues
-  // a single private read.
+  // stayed down. Refresh even with no trips. A later batch that includes
+  // the caller or an admin's private rows can request one more refresh.
   await step('private profiles', async () => { await coalescedPrivateRefresh(currentTicket()) })
   const ids = cache.trips.map(t => t.id)
   if (!ids.length) return
@@ -9366,15 +9391,19 @@ async function resyncTripsAfterReconnect(scope: IdentityScope): Promise<void> {
     // table. A throw here is a failed read, which is the honest outcome — the
     // alternative (falling back to the private table) is exactly the boundary
     // this change closes.
+    const ticket = currentTicket()
+    const revisions = new Map(profileReadRevisions)
     const { data, error } = await supabase.rpc('get_public_profile_cards', {})
-    if (!live()) return
+    if (!live() || retiredReason(ticket)) return
     if (error) throw error
-    // Upsert-only, no phantom sweep: there is no scoping that makes a missing
-    // card evidence of deletion, and the cost of a stale name for a deleted
-    // account is nil.
-    for (const row of (Array.isArray(data) ? data : []) as Record<string, unknown>[]) {
-      feedSynthetic('profile_cards', 'INSERT', row)
+    // A live update or deletion during the read wins for that id. An omitted
+    // card gives no evidence of deletion, so keep all other cached entries.
+    const incoming: PublicUser[] = []
+    for (const row of Array.isArray(data) ? data : []) {
+      if (!row?.id || revisions.get(row.id) !== profileReadRevisions.get(row.id)) continue
+      incoming.push(rowToPublicUser(row))
     }
+    applyProfileCardDelta(ticket, incoming)
   })
   await step('published_itineraries', async () => {
     const { data, error } = await supabase.from('published_itineraries').select('*')
@@ -9658,37 +9687,8 @@ function applyRealtimeEvent(table: string, payload: RealtimePostgresChangesPaylo
       cache.notifications = reduceSlice(cache.notifications, event, row ? rowToNotification(row) : undefined, oldRow?.id)
       break
     case 'profile_cards': {
-      // The live channel publishes the PUBLIC projection, so the payload carries
-      // the safe columns and never a private one. The mapper is the public one,
-      // and the install keeps a private entry for the same id — a live name
-      // change must not erase the signed-in user's own account fields.
-      //
-      // The event is a DELTA, so it is installed as one: the gate takes the fresh
-      // card, keeps the entries the delta did not mention, and re-applies the
-      // authority revision to whatever survives.
-      //
-      // The card carries only public fields, so a PRIVATE change that produced it
-      // — an admin's disabled flag, a preference — is still stale afterwards.
-      // Where the caller is authorised for that row's private half, the event also
-      // asks for it, coalesced so a burst shares one read.
-      const ticket = currentTicket()
-      if (id !== undefined) profileReadRevisions.set(id, (profileReadRevisions.get(id) ?? 0) + 1)
-      const merged = event === 'DELETE'
-        ? cache.users.filter(u => u.id !== id)
-        : mergeUsers(cache.users, [rowToPublicUser(row)])
-      installCatalog(ticket, {
-        public: { users: merged.map(toPublicUser), failed: false, complete: false, requested: false },
-        self: { status: 'not-requested' },
-        admin: { status: 'not-requested' },
-      }, {
-        ownerUserId: ticket.scope.userId,
-        identityEpoch: ticket.scope.identityEpoch,
-        authorityEpoch: ticket.scope.authorityEpoch,
-        selfAuthorized: cache.catalogAuthority?.selfAuthorized ?? false,
-        users: merged,
-      })
-      if (privateRefreshRelevant(ticket, id)) void coalescedPrivateRefresh(ticket)
-      break
+      applyProfileCardDelta(currentTicket(), event === 'DELETE' ? { deletedId: id } : [rowToPublicUser(row)])
+      return // installCatalog already notified subscribers.
     }
     case 'published_itineraries':
       cache.published = reduceSlice(cache.published, event, row ? rowToPublished(row) : undefined, oldRow?.id)

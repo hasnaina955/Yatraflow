@@ -265,6 +265,102 @@ beforeEach(() => {
   toast.mockClear()
 })
 
+describe('public cards on reconnect', () => {
+  // Pause after the initial private refresh and trip replay so each test can
+  // isolate the public response and any events that arrive during the read.
+  async function holdCards(cards: unknown[], admin = false) {
+    const store = await freshStore()
+    signIn(store, 'u-1', admin)
+    state.profileRows = { 'u-1': OWNER_PRIVATE }
+    state.allProfileRows = [OWNER_PRIVATE, OTHER_PRIVATE]
+    state.tripRows = [TRIP_ROW]
+    state.memberRows = [MEMBER_ROW]
+    store.init()
+    await flush()
+    let release!: () => void
+    state.cards = cards
+    state.deferred.get_public_profile_cards = () => new Promise<void>(resolve => { release = resolve })
+    state.subscribeHandler!('SUBSCRIBED')
+    state.subscribeHandler!('SUBSCRIBED')
+    await flush()
+    expect(release).toBeTypeOf('function')
+    state.tableReads = []
+    return { store, release }
+  }
+
+  it('installs 1,000 cards once and keeps omitted cards and private fields', async () => {
+    const cards = Array.from({ length: 1000 }, (_, i) => ({
+      ...OTHER_CARD, id: `creator-${i}`, is_creator: true, email: 'private@example.invalid',
+    }))
+    const { store, release } = await holdCards([null, {}, ...cards])
+    const changed = vi.fn()
+    const unsubscribe = store.subscribe(changed)
+    release()
+    await flush()
+    unsubscribe()
+    expect(changed).toHaveBeenCalledTimes(1)
+    expect(state.tableReads).not.toContain('profiles')
+    expect(store.getSnapshot().users).toHaveLength(1002)
+    expect(store.getSnapshot().users.at(-1)).toMatchObject({ id: 'creator-999', kind: 'public' })
+    expect(store.getSnapshot().users.at(-1)).not.toHaveProperty('email')
+    expect(store.currentUser()?.email).toBe(OWNER_PRIVATE.email)
+    expect(store.userById('u-2')?.profile.name).toBe(OTHER_CARD.name)
+  })
+
+  it('lets live changes and deletions win while applying the remaining cards', async () => {
+    const { store, release } = await holdCards([OTHER_CARD, { ...OTHER_CARD, id: 'gone' }, { ...OTHER_CARD, id: 'added' }])
+    store._applyRealtimeEventForTest('profile_cards', {
+      eventType: 'UPDATE', new: { ...OTHER_CARD, name: 'New name' }, old: {},
+    } as never)
+    store._applyRealtimeEventForTest('profile_cards', {
+      eventType: 'DELETE', new: {}, old: { id: 'gone' },
+    } as never)
+    release()
+    await flush()
+    expect(store.userById('u-2')?.profile.name).toBe('New name')
+    expect(store.getSnapshot().users.map(user => user.id)).toEqual(['u-1', 'u-2', 'added'])
+  })
+
+  it.each([false, true])('refreshes authorized private rows once for admin=%s', async admin => {
+    const { store, release } = await holdCards([OWNER_CARD, OTHER_CARD], admin)
+    const fresh = { ...OWNER_PRIVATE, home_city: 'Delhi' }
+    state.profileRows = { 'u-1': fresh }
+    state.allProfileRows = [fresh, OTHER_PRIVATE]
+    release()
+    await flush()
+    expect(state.tableReads.filter(t => t === 'profiles')).toHaveLength(1)
+    expect(store.currentUser()?.profile.homeCity).toBe('Delhi')
+    expect(privateIds(store).sort()).toEqual(admin ? ['u-1', 'u-2'] : ['u-1'])
+  })
+
+  it('discards a held batch when a newer hydrate supersedes the read', async () => {
+    const { store, release } = await holdCards([{ ...OTHER_CARD, id: 'stale' }])
+    state.cards = [OWNER_CARD]
+    await store.resumeSync()
+    release()
+    await flush()
+    expect(store.getSnapshot().users.map(user => user.id)).toEqual(['u-1'])
+  })
+
+  it.each(['logout', 'admin loss'])('discards a held batch after %s', async change => {
+    const { store, release } = await holdCards([{ ...OTHER_CARD, id: 'stale' }], true)
+    expect(privateIds(store).sort()).toEqual(['u-1', 'u-2'])
+    state.cards = [OWNER_CARD]
+    state.sessionAdmin = false
+    if (change === 'logout') {
+      state.sessionUser = null
+      state.authHandler!('SIGNED_OUT', null)
+    } else {
+      state.authHandler!('SIGNED_IN', signedSession('u-1', state.sessionId))
+    }
+    await flush()
+    release()
+    await flush()
+    expect(store.getSnapshot().users.some(user => user.id === 'stale')).toBe(false)
+    expect(privateIds(store)).toEqual(change === 'logout' ? [] : ['u-1'])
+  })
+})
+
 describe('the catalogue installs under the authority that is current', () => {
   it('a same-ID admin loss plus a failed bulk read removes the other-account private row', async () => {
     const store = await freshStore()

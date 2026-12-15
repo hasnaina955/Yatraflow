@@ -103,18 +103,7 @@ export function mountDeck(root, sound) {
   }
   function arrival() {
     if (still || scrollY) return
-    all('.copy>.smallhead,h1>span,.copy>p,.actions,.install-link').forEach((el, i) => {
-      fx(
-        el,
-        [
-          { opacity: 0, translate: '0 30px', filter: 'blur(6px)' },
-          { opacity: 1, translate: '0 0', filter: 'blur(0px)' },
-        ],
-        travel,
-        staggerStep(i + 1) * stagger,
-      )
-    })
-    fx(one('h1 em svg'), [{ scale: '0 1' }, { scale: '1 1' }], travel, travel)
+    // The static page already shows the heading. Only the new controls enter.
     fx(
       one('.switcher'),
       [

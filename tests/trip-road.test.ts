@@ -175,14 +175,14 @@ describe('measureRoadChain — the one chain, one retry (#188 acceptance)', () =
     expect(f).toHaveBeenCalledTimes(1)
   })
 
-  it('treats an all-estimate chain as UNRESOLVED (a rate-limited OSRM must not pass as a road)', async () => {
-    // every OSRM call 503s → routePath degrades to haversine chords internally
+  it('reports an unresolved chain after one OSRM outage response and skips the retry', async () => {
     const f = vi.fn(async () => new Response('down', { status: 503 }))
     vi.stubGlobal('fetch', f)
     const sleep = vi.fn(async () => {})
     const out = await measureRoadChain([P(10, 77), P(10.1, 77.1)], ASSUMPTIONS, { sleep, retryDelayMs: 0 })
     expect(out.ok).toBe(false)
-    expect(sleep).toHaveBeenCalledTimes(1) // retried once, still chords
+    expect(f).toHaveBeenCalledTimes(1)
+    expect(sleep).not.toHaveBeenCalled()
   })
 
   it('retries ONCE after a transient failure; the retry resolves the road', async () => {

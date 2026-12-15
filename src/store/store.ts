@@ -1037,6 +1037,7 @@ export async function logout(options: { localOnly?: boolean } = {}): Promise<voi
   queuedLocalTrips.clear()
   editableTripGrants.clear()
   tripAccessEpochs.clear()
+  tableRevisions.clear()
   clearAdminCache()
   const departing = cache.sessionUserId
   // The rows go with the authority they were read under: an empty catalogue
@@ -1847,6 +1848,7 @@ export function init(demand: CatalogueDemand = 'all'): void {
       queuedLocalTrips.clear()
       editableTripGrants.clear()
       tripAccessEpochs.clear()
+      tableRevisions.clear()
       // Pending contribution envelopes are scoped to the identity that
       // created them; the next identity starts with no uncertain actions.
       pendingCollabActions.clear()
@@ -2480,13 +2482,12 @@ async function hydrateFromSupabase(userId: string, gen: number, seedIfEmpty = tr
       if (!partial.includes(name)) partial.push(name)
       if (!askedSlices.includes(name)) askedSlices.push(name)
     }
-    if (changed('trips') || changed('trip_members')) {
-      tripsReadFailed = true
-      confirmedRemovals.clear()
-      confirmedReadOnly.clear()
-    }
+    if (changed('trips') || changed('trip_members')) tripsReadFailed = true
     for (const id of accessChecks) {
-      if ((accessAtStart.get(id) ?? 0) !== (tripAccessEpochs.get(id) ?? 0)) {
+      // Only a newer access change for this trip can retire its direct check.
+      const key = `membership:${id}`
+      if (revisions.get(key) !== tableRevisions.get(key)
+        || (accessAtStart.get(id) ?? 0) !== (tripAccessEpochs.get(id) ?? 0)) {
         tripsReadFailed = true
         confirmedRemovals.delete(id)
         confirmedReadOnly.delete(id)
@@ -2542,7 +2543,12 @@ async function hydrateFromSupabase(userId: string, gen: number, seedIfEmpty = tr
     })
     const displayedTrips = currentTrips === undefined ? undefined : overlayQueuedTrips(currentTrips, pending, userId)
     const removedIds = confirmedRemovals
-    const keptTrips = (displayedTrips ?? cache.trips).filter(t => !removedIds.has(t.id))
+    const keptTrips = (displayedTrips ?? cache.trips).filter(t => !removedIds.has(t.id)).map(trip => {
+      // A partial refresh keeps cached plans. It cannot restore a confirmed lost edit right.
+      const role = confirmedReadOnly.has(trip.id) && mine.get(trip.id)
+      if (!role || !tripsReadFailed) return trip
+      return { ...trip, members: trip.members?.map(m => m.userId === userId ? { ...m, role } : m) }
+    })
     for (const tripId of removedIds) {
       // The reason comes from the authoritative reads, not from one label for
       // every case. A trip the account may no longer read at all was removed
@@ -2579,7 +2585,7 @@ async function hydrateFromSupabase(userId: string, gen: number, seedIfEmpty = tr
     const notificationsNext = keepSlice(cache.notifications, scopeUnread || notificationsReadFailed, notifications, n => n.tripId)
 
     patch({
-      ...(displayedTrips !== undefined || removedIds.size > 0 ? { trips: keptTrips } : {}),
+      ...(displayedTrips !== undefined || removedIds.size || confirmedReadOnly.size ? { trips: keptTrips } : {}),
       joinedGroupReads: {},
       // #704: a failed slice keeps same-account rows; another account cannot keep them.
       // A confirmed removal is purged from retained rows even when a list failed.
@@ -10012,6 +10018,14 @@ function applyRealtimeEvent(table: string, payload: RealtimePostgresChangesPaylo
     id = key
   }
 
+  // A recipient query or late group event can return rows after revocation.
+  // A subsequent grant must load the trip before those rows can return.
+  if (event !== 'DELETE' && row?.trip_id
+    && (table === 'notifications' || table === 'decisions' || table === 'suggestions' || table === 'activity')) {
+    const removal = tripInvalidationReasons.get(row.trip_id)
+    if (removal?.userId === cache.sessionUserId && removal.reason === 'access-removed' && !tripById(row.trip_id)) return
+  }
+
   switch (table) {
     case 'trips': {
       // Removal outranks local echo suppression and saved overlays.
@@ -10079,6 +10093,10 @@ function applyRealtimeEvent(table: string, payload: RealtimePostgresChangesPaylo
       if (!tripId) return
       const userId: string = row?.user_id ?? oldRow?.user_id
       if (!userId) return
+      if (userId === cache.sessionUserId) {
+        const key = `membership:${tripId}`
+        tableRevisions.set(key, (tableRevisions.get(key) ?? 0) + 1)
+      }
       const trip = tripById(tripId)
       // B-3 — do NOT bump the access epoch for this client's OWN join.
       //

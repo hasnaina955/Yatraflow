@@ -682,4 +682,67 @@ describe('PR #1262 gate regressions', () => {
     }))
     expect(await readProfileCards()).toEqual({ data: cards, error: null })
   })
+
+  it.each(['removed', 'viewer'])('keeps confirmed access changes for X when Y fails – %s', async outcome => {
+    const store = await freshStore()
+    const x = { ...TRIP_ROW, owner_id: 'other', id: 'x' }
+    const y = { ...TRIP_ROW, owner_id: 'other', id: 'y' }
+    const member = (trip_id: string, role: string) => ({ ...MEMBER_ROW, trip_id, role })
+    state.rows.profiles = [OWNER_PRIVATE]
+    state.rows.trips = [x, y]
+    state.rows.trip_members = [member('x', 'editor'), member('y', 'editor')]
+    store.init('all')
+    await flush()
+    await flush()
+    expect(store.canSendTripWriteForTest('x')).toBe(true)
+    const remaining = outcome === 'removed' ? [] : [member('x', 'viewer')]
+    state.rows.trips = outcome === 'removed' ? [y] : [x, y]
+    const checks: string[] = []
+    state.pages.set('trip_members', (_offset, _order, filters) => {
+      const id = filters.find(([key]) => key === 'trip_id')?.[1]
+      if (id) checks.push(String(id))
+      if (id === 'y') {
+        if (outcome === 'removed') store._applyRealtimeEventForTest('trips', {
+          eventType: 'UPDATE', new: { ...y, updated_at: 5 }, old: y,
+        } as never)
+        return { data: null, count: null, error: new Error('offline') }
+      }
+      const data = id === 'x' ? remaining : [...remaining, member('y', 'viewer')]
+      return { data, count: data.length, error: null }
+    })
+    await store.rereadTrips()
+    expect(checks).toEqual(['x', 'y'])
+    expect(store.canSendTripWriteForTest('x')).toBe(false)
+    expect(store.canSendTripWriteForTest('y')).toBe(true)
+    expect(store.getSnapshot().sliceReads.members).toBe('failed')
+    if (outcome === 'viewer') expect(store.tripById('x')?.members?.[0]?.role).toBe('viewer')
+    else {
+      expect(store.tripById('x')).toBeUndefined()
+      expect(clearSnapshot).toHaveBeenCalledWith('u-1')
+    }
+  })
+
+  it('keeps revoked notifications out of later recipient reads', async () => {
+    const store = await freshStore()
+    state.rows.profiles = [OWNER_PRIVATE]
+    state.rows.trips = [TRIP_ROW, { ...TRIP_ROW, id: 'x' }]
+    state.rows.trip_members = [MEMBER_ROW, { ...MEMBER_ROW, trip_id: 'x' }]
+    state.rows.notifications = ['x', 'trip-1'].map(id => ({
+      id, user_id: 'u-1', trip_id: id, text: id, read: false, at: 1,
+    }))
+    store.init('all')
+    await flush()
+    await flush()
+    state.subscribeHandler!('SUBSCRIBED')
+    state.rows.trips = [TRIP_ROW]
+    state.rows.trip_members = [MEMBER_ROW]
+    state.errors.notifications = new Error('offline')
+    await store.rereadTrips()
+    expect(store.getSnapshot().notifications.map(n => n.id)).toEqual(['trip-1'])
+    state.errors = {}
+    state.subscribeHandler!('SUBSCRIBED')
+    for (let i = 0; i < 8; i += 1) await flush()
+    expect(store.getSnapshot().sliceReads.notifications).toBe('ok')
+    expect(store.getSnapshot().notifications.map(n => n.id)).toEqual(['trip-1'])
+  })
 })

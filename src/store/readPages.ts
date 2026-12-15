@@ -12,39 +12,70 @@ export interface ReadScope {
   bearer?: string
 }
 
+const MAX_PAGES = 100
+const PAGE_SIZE = 1000
+
+interface PassResult {
+  rows: Row[]
+  keys: string[]
+  total: number
+  pages: number
+  paged: boolean
+}
+
 // The server can cap a page below the requested size. Only the exact total proves completion.
+// A second pass rejects a list that shifted between pages with equal totals.
 export async function readPages(
   query: (offset: number) => PromiseLike<Reply>,
   scope: ReadScope,
   keys: readonly ['id'] | readonly ['trip_id', 'user_id'] = ['id'],
 ): Promise<ListResult> {
-  const rows: Row[] = []
-  const seen = new Set<string>()
-  let total: number | undefined
   const failed = (message: string) => ({ data: null, error: new Error(message) })
-  do {
-    if (!scope.live()) return failed('Read retired')
-    let request = query(rows.length) as Page
-    if (scope.bearer && request.setHeader) request = request.setHeader('Authorization', `Bearer ${scope.bearer}`)
-    const paged = typeof request.range === 'function'
-    if (paged) {
-      for (const key of keys) request = request.order(key)
-    }
-    const page = await (paged ? request.range(rows.length, rows.length + 999) : request)
-    if (!scope.live()) return failed('Read retired')
-    if (page.error) return { data: null, error: page.error }
-    if (!Array.isArray(page.data) || page.count == null || !Number.isSafeInteger(page.count)
-      || (total !== undefined && page.count !== total)) return failed('Missing or changed row count')
-    total = page.count
-    for (const row of page.data) {
-      if (row === null) return failed('Invalid row')
-      const fields = keys.length === 2 ? [row.trip_id, row.user_id] : [row.id]
-      const id = JSON.stringify(fields)
-      if (fields.some(field => typeof field !== 'string' || !field) || seen.has(id)) return failed('Invalid or repeated row')
-      seen.add(id)
-      rows.push(row)
-    }
-    if (rows.length > total || ((!paged || !page.data.length) && rows.length < total)) return failed('Incomplete list')
-  } while (rows.length < total)
-  return { data: rows, error: null }
+  const readPass = async (): Promise<PassResult | ListResult> => {
+    const rows: Row[] = []
+    const pageKeys: string[] = []
+    const seen = new Set<string>()
+    let total: number | undefined
+    let pages = 0
+    let paged = true
+    do {
+      if (!scope.live()) return failed('Read retired')
+      if (pages >= MAX_PAGES) return failed('List too large')
+      let request = query(rows.length) as Page
+      if (scope.bearer && request.setHeader) request = request.setHeader('Authorization', `Bearer ${scope.bearer}`)
+      paged = typeof request.range === 'function'
+      if (paged) {
+        for (const key of keys) request = request.order(key)
+      }
+      const page = await (paged ? request.range(rows.length, rows.length + PAGE_SIZE - 1) : request)
+      if (!scope.live()) return failed('Read retired')
+      if (page.error) return { data: null, error: page.error }
+      if (!Array.isArray(page.data) || page.count == null || !Number.isSafeInteger(page.count)
+        || (total !== undefined && page.count !== total)) return failed('Missing or changed row count')
+      total = page.count
+      if (total > MAX_PAGES * PAGE_SIZE) return failed('List too large')
+      pages += 1
+      for (const row of page.data) {
+        if (row === null) return failed('Invalid row')
+        const fields = keys.length === 2 ? [row.trip_id, row.user_id] : [row.id]
+        const id = JSON.stringify(fields)
+        if (fields.some(field => typeof field !== 'string' || !field) || seen.has(id)) return failed('Invalid or repeated row')
+        seen.add(id)
+        pageKeys.push(id)
+        rows.push(row)
+      }
+      if (rows.length > total || ((!paged || !page.data.length) && rows.length < total)) return failed('Incomplete list')
+    } while (rows.length < total)
+    return { rows, keys: pageKeys, total: total ?? 0, pages, paged }
+  }
+  const first = await readPass()
+  if (!('rows' in first)) return first
+  if (!first.paged || first.pages <= 1) return { data: first.rows, error: null }
+  const second = await readPass()
+  if (!('rows' in second)) return second
+  if (second.total !== first.total || second.keys.length !== first.keys.length
+    || second.keys.some((key, index) => key !== first.keys[index])) {
+    return failed('Unstable list')
+  }
+  return { data: second.rows, error: null }
 }

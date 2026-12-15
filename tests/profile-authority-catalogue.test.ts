@@ -401,7 +401,10 @@ describe('membership and audit replay after a socket gap', () => {
     }
     state.subscribeHandler!('SUBSCRIBED')
     await flush()
-    expect(requests).toEqual([[0, ['trip_id', 'user_id']], [1, ['trip_id', 'user_id']]])
+    expect(requests).toEqual([
+      [0, ['trip_id', 'user_id']], [1, ['trip_id', 'user_id']],
+      [0, ['trip_id', 'user_id']], [1, ['trip_id', 'user_id']],
+    ])
     expect(store.tripById('trip-1')?.members?.map(m => m.userId)).toEqual(['u-0', 'u-1'])
     expect(store.getSnapshot().sliceReads.trips).toBe('ok')
   })

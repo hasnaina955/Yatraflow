@@ -71,10 +71,12 @@ vi.mock('../src/lib/supabase', () => {
     const orders: string[] = []
     let bearer: string | null = null
     let single = false
+    let write = false
     const b: Record<string, unknown> = {
       select: () => b,
       eq: (key: string, value: unknown) => { filters.push([key, value]); return b },
       in: (key: string, values: unknown) => { filters.push([`in:${key}`, values]); return b },
+      is: () => b,
       order: (key: string) => { orders.push(key); return b },
       limit: () => b,
       maybeSingle: () => { single = true; return b },
@@ -86,10 +88,10 @@ vi.mock('../src/lib/supabase', () => {
         }
         return b
       },
-      insert: () => b,
-      update: () => b,
-      upsert: () => b,
-      delete: () => b,
+      insert: () => { write = true; return b },
+      update: () => { write = true; return b },
+      upsert: () => { write = true; return b },
+      delete: () => { write = true; return b },
       range: (first: number, last: number) => {
         state.tableReads.push(table)
         state.requests.push({ table, bearer })
@@ -106,6 +108,7 @@ vi.mock('../src/lib/supabase', () => {
       then: (res: (value: unknown) => unknown, rej?: (reason: unknown) => unknown) => {
         state.tableReads.push(table)
         state.requests.push({ table, bearer })
+        if (write) return Promise.resolve({ data: [], count: 0, error: null }).then(res, rej)
         const error = state.errors[table] ?? null
         const rows = error ? [] : applyFilters(table, filters, bearer, args)
         const value = table === 'is_disabled' ? state.disabled : (single ? rows[0] ?? null : rows)
@@ -182,13 +185,17 @@ const TRIP_ROW = {
   start_date: '2026-10-01', end_date: '2026-10-03', travellers: 2, transport_mode: 'car',
   budget_per_person_inr: 5000, travel_style: 'balanced', fixed_commitments: [],
   days: [], expenses: [], cover_emoji: 'x', visibility: 'private',
-  created_at: 1, updated_at: 1, write_version: 1, flights: [], tank_l: null,
+  invite_code: null, created_at: 1, updated_at: 1, write_version: 1, flights: [], tank_l: null,
   rent_per_day_inr: null, local_train: null, ref: null, fuel_economy_km_per_l: null,
   fuel_price_per_l: null, round_trip: null, cover_image_url: null, stay_style: null,
   driver_count: null, has_vulnerable: null, drive_after_dinner_min: null,
   vehicle_profile: null, deleted_at: null,
 }
 const MEMBER_ROW = { trip_id: 'trip-1', user_id: 'u-1', role: 'owner', joined_at: 1 }
+const decisionRow = (id: string, status: 'open' | 'resolved' = 'resolved') => ({
+  id, trip_id: 'trip-1', question: `Question ${id}`, status, options: [],
+  raised_by: 'u-1', votes_by_user_id: {}, comments: [], created_at: 1,
+})
 
 const flush = () => new Promise(resolve => setTimeout(resolve, 0))
 
@@ -265,5 +272,45 @@ describe('PR #1262 gate regressions', () => {
 
     release()
     await exiting
+  })
+
+  it('rejects a paged list that shifted between pages with equal totals', async () => {
+    const store = await freshStore()
+    signIn(store, 'u-1')
+    const a = decisionRow('a', 'resolved')
+    const b = decisionRow('b', 'open')
+    const c = decisionRow('c', 'resolved')
+    state.rows.profiles = [OWNER_PRIVATE]
+    state.rows.get_public_profile_cards = [OWNER_CARD]
+    state.rows.trips = [TRIP_ROW]
+    state.rows.trip_members = [MEMBER_ROW]
+    state.rows.decisions = [a, b]
+    store.init('all')
+    await flush()
+    await flush()
+    expect(store.getSnapshot().decisions.map(decision => decision.id)).toEqual(['a', 'b'])
+
+    let reads = 0
+    let server = [a, b]
+    state.pages.decisions = (first: number) => {
+      if (reads === 0) {
+        reads += 1
+        return { data: [a], count: 2, error: null }
+      }
+      if (reads === 1) {
+        reads += 1
+        server = [b, c]
+        return { data: [c], count: 2, error: null }
+      }
+      reads += 1
+      return { data: server.slice(first, first + 1), count: 2, error: null }
+    }
+
+    const result = await store.reloadJoinedTrip('trip-1')
+    expect(result).toBe('joined')
+    const decisions = store.getSnapshot().decisions
+    expect(decisions.map(decision => decision.id)).toEqual(['a', 'b'])
+    expect(decisions.find(decision => decision.id === 'b')?.status).toBe('open')
+    expect(store.getSnapshot().joinedGroupReads?.['trip-1']?.decisions).toBe('failed')
   })
 })

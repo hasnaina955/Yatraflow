@@ -6,33 +6,65 @@
 /* #1012 — Share tab, three columns from 1100px. The same width is SHARE_WIDE_QUERY
    in ShareTab.tsx. The wider container is the Share tab's only (data-share-wide). */
 .container.yf-workspace[data-share-wide='true'] { max-width: var(--share-wide-max, 1240px); }
-.shr-page-head { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 18px; }
-.shr-eyebrow { font-size: 11px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: var(--teal-deep); }
-.shr-page-title { margin: 0; font-family: var(--font-body); font-size: 26px; font-weight: 800; letter-spacing: -.01em; line-height: 1.2; }
-.shr-page-lede { margin: 0; font-size: 14px; line-height: 1.45; color: var(--text-2); }
+/* The workspace tab names the page. Each panel starts with its own action. */
+.shr-heading { display: flex; align-items: center; gap: 10px; }
+.shr-heading > svg { flex: none; width: 40px; height: 40px; padding: 10px; color: var(--ink-teal); background: var(--teal-soft); border-radius: 14px; }
+[data-share-column="publish"] .shr-heading > svg { color: var(--ink-amber); background: var(--saffron-soft); }
+.shr-heading .shr-card-title { font: 700 20px/1.25 var(--font-display); letter-spacing: -.035em; }
+.shr-members .shr-member-row { flex-wrap: wrap; gap: 10px; }
+.shr-members .shr-member-details { min-width: 72px; overflow-wrap: anywhere; }
+.shr-members .role-select { min-height: 44px; max-width: 100%; }
+.shr-access-details summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; cursor: pointer; min-height: 44px; font-weight: 700; list-style: none; }
+.shr-access-details summary::-webkit-details-marker { display: none; }
+.shr-access-details svg, .shr-more-toggle svg { transition: transform var(--motion-fast) var(--ease-paper); }
+.shr-access-details[open] svg { transform: rotate(180deg); }
+.shr-removal-row { overflow-wrap: anywhere; gap: 10px; }
+.shr-removal-row .btn { min-height: 44px; }
+.shr-creator-guide, .shr-link-tools a { display: inline-flex; align-items: center; min-height: 44px; font-size: 13px; font-weight: 600; }
+.shr-link-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; }
+.shr-link-tools:empty { display: none; }
 .shr-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, .85fr); gap: 14px; align-items: start; }
-.shr-column { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.shr-column { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
+.share-tabbed .shr-panel { margin: 0; min-width: 0; }
 .shr-field-label, .shr-join-label { font-size: 11px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: var(--text-2); }
-.shr-invite-field { display: flex; flex-direction: column; gap: 8px; }
-.shr-share-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
-.shr-join-tile { container-type: inline-size; display: flex; flex-direction: column; gap: 6px; margin-top: 16px; padding: 14px 16px; border-radius: 16px; background: var(--bg-soft); }
+.shr-invite-field { display: flex; flex-direction: column; gap: 12px; container-type: inline-size; }
+.shr-invite-field .shr-invite-link { gap: 8px; padding: 5px 5px 5px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--bg); }
+.shr-invite-link > svg { flex: none; color: var(--ink-teal); }
+.shr-invite-field .shr-invite-link code { direction: ltr; text-align: left; font: 600 13px/1.5 var(--font-body); }
+.shr-panel code { user-select: all; }
+.shr-share-buttons { display: grid; grid-template-columns: 1.2fr .9fr 1fr; gap: 6px; }
+.shr-share-buttons .btn { gap: 6px; flex-direction: column; --btn-padding: 10px 2px; --btn-radius: 14px; --btn-font-size: 12px; }
+.shr-share-buttons svg { color: var(--ink-teal); }
+.shr-join-tile { position: relative; isolation: isolate; overflow: hidden; display: grid; gap: 4px; padding: 10px 14px 14px; border-radius: 16px; background: var(--teal-soft); color: var(--ink-teal); }
+.shr-ticket-art { position: absolute; z-index: -1; inset: 0 0 0 25%; mask-image: linear-gradient(to right, transparent 15%, black); }
 .shr-join-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.shr-join-code { font-family: var(--font-display); font-size: clamp(14px, 7.6cqi, 22px); font-weight: 800; letter-spacing: .06em; overflow-wrap: anywhere; color: var(--ink-teal); }
-.shr-invite-link { gap: 10px; }
-.shr-invite-link > svg { flex: none; color: var(--text-2); }
-.shr-invite-link code { direction: ltr; text-align: left; }
+.shr-join-label { color: inherit; }
+.shr-join-code { width: fit-content; max-width: 100%; font: 800 clamp(15px, 7.3cqi, 24px)/1.25 var(--font-display); letter-spacing: .045em; overflow-wrap: anywhere; }
+.shr-join-caption { margin-top: 6px; padding-top: 10px; border-top: 1px dashed color-mix(in srgb, currentColor 32%, transparent); font-weight: 600; }
+.shr-ticket-art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(150deg, transparent 10%, var(--teal-soft) 86%); }
+@container (min-width: 400px) {
+  .shr-share-buttons .btn { flex-direction: row; --btn-font-size: 14px; }
+}
+.shr-panel .ts-subhead { display: grid; gap: 4px; font-size: 14px; }
+.shr-panel .ts-form { gap: 14px; }
+.shr-panel .shr-more-toggle, .shr-panel .shr-cover-change { min-height: 44px; }
+.shr-panel .shr-more-toggle { gap: 6px; }
+.shr-panel .shr-more-toggle[aria-expanded=true] svg { transform: rotate(180deg); }
+.shr-panel .shr-cover-chip { max-width: calc(100% - 24px); }
+.shr-panel .shr-hidden-card { background: var(--bg); line-height: 1.55; }
 .shr-cover { position: relative; height: 150px; border-radius: 16px; overflow: hidden; background: var(--bg-soft); }
 .shr-cover > img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .shr-cover-chip { position: absolute; left: 12px; bottom: 12px; font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--bg-soft); color: var(--text-2); }
 .shr-cover-change { position: absolute; right: 12px; top: 12px; }
-.shr-day-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.shr-day-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 8px; }
 .shr-hidden-card { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 14px; background: var(--bg-soft); }
-.shr-take-list { display: grid; grid-auto-rows: 1fr; gap: 8px; }
-.shr-take-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color var(--motion-fast) var(--ease-paper), border-color var(--motion-fast) var(--ease-paper); }
+.shr-take-list { display: grid; margin: 4px 0 12px; }
+.shr-take-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 72px; padding: 14px 0; border: none; border-bottom: 1px solid var(--line); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color var(--motion-fast) var(--ease-paper), border-color var(--motion-fast) var(--ease-paper); }
 .shr-take-row:hover { background: var(--bg-soft); border-color: var(--teal); }
 .shr-take-row:disabled { cursor: progress; }
-.shr-take-icon { display: flex; align-items: center; justify-content: center; flex: none; width: 38px; height: 38px; border-radius: 12px; background: var(--bg-soft); color: var(--text-2); }
-.shr-take-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.shr-take-icon { display: flex; align-items: center; justify-content: center; flex: none; width: 38px; height: 38px; border-radius: 12px; background: var(--teal-soft); color: var(--ink-teal); }
+.shr-take-text b { font-size: 14px; }
+.shr-take-text { display: flex; gap: 2px; flex: 1; flex-direction: column; min-width: 0; }
 .shr-day-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 56px; padding: 6px 4px; border: 1.5px solid var(--line); border-radius: 14px; background: transparent; color: var(--text-2); font: inherit; cursor: pointer; transition: background-color var(--motion-fast) var(--ease-paper), border-color var(--motion-fast) var(--ease-paper), color var(--motion-fast) var(--ease-paper); }
 .shr-day-tile:disabled { cursor: default; }
 .shr-day-tile.is-free { border-color: var(--teal); background: var(--teal-soft); color: var(--teal-deep); }
@@ -48,7 +80,7 @@
 /* Joins as (#1012). The role control reuses .shr-seg; its glider moves to the viewer key. */
 .shr-seg[data-layout='viewer']::before { left: calc(50% + 1px); }
 .shr-role-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
-.shr-role { display: grid; gap: 8px; padding: 12px 0; margin-top: 4px; border-block: 1px solid var(--line); }
+.shr-role { display: grid; gap: 8px; padding: 4px 0 12px; border-bottom: 1px solid var(--line); }
 .shr-role p { margin: 0; line-height: 1.5; color: var(--text-2); }
 .shr-role strong { color: var(--text); }
 .shr-role-control .shr-seg button { min-height: 44px; gap: 4px; padding: 0 12px; }
@@ -58,9 +90,8 @@
 .shr-invite-field [inert], .shr-join-tile[inert] { opacity: .55; user-select: none; }
 .shr-role-value { font-size: 14px; font-weight: 700; animation: shr-fade-in var(--motion-fast) var(--ease-paper) backwards; }
 .shr-role-fade { animation: shr-fade-in var(--motion-fast) var(--ease-paper) backwards; }
-.shr-reset-link { align-self: flex-start; color: var(--danger); border-color: var(--danger); transition: background-color var(--motion-instant) var(--ease-paper), scale var(--motion-instant) var(--ease-paper); }
-.shr-reset-link:hover { background: var(--danger-soft); }
-.shr-reset-link:active { scale: .97; }
+.shr-link-tools .shr-reset-link { color: var(--text-2); gap: 6px; padding: 0 6px; }
+.shr-link-tools .shr-reset-link:hover { color: var(--ink-coral); background: var(--danger-soft); }
 .shr-more-toggle { align-self: flex-start; }
 .shr-member-row.is-entering { animation: shr-member-in var(--motion-med) var(--ease-paper) backwards; }
 .shr-qr { display: flex; flex-direction: column; align-items: center; gap: 12px; }
@@ -74,19 +105,21 @@
   .shr-seg::before, .shr-seg button, .shr-day-tile { transition: none; }
   .shr-member-row.is-entering { animation: none; }
   .shr-role-value, .shr-role-fade { animation: none; }
-  .shr-reset-link { transition: none; }
-  .shr-reset-link:active { scale: none; }
+  .shr-access-details svg, .shr-more-toggle svg { transition: none; }
 }
-/* #1012 — below the wide breakpoint the three jobs use the shared pill glider
-   (.tabbar + PillNav), as the workspace rail does. The capsule hugs its labels
-   and starts at the left edge. `fit-content` keeps that shape; `max-width`
-   lets it scroll sideways at 390px if the labels do not fit. The 18px bottom
-   margin keeps the old row's rhythm. `overflow-y: hidden` stops `overflow-x:
-   auto` from computing a vertical scrollbar and adding one pixel of height. */
-.share-job-tabs { width: fit-content; max-width: 100%; margin-bottom: 18px; overflow-y: hidden; }
-/* The phone block shortens every .tabbar to 10px; this row keeps the old row's
-   18px at every width, so the compound wins on phone too. */
-.share-tabbed .share-job-tabs { margin-bottom: 18px; }
+/* Keep the tasks together on small screens. The workspace rail scrolls independently. */
+.share-tabbed .share-job-tabs { width: 100%; max-width: 640px; margin: 0 auto 14px; overflow-y: hidden; }
+.share-job-tabs .tab-btn { flex: 1 0 auto; min-height: 44px; justify-content: center; padding: 8px; gap: 6px; font-weight: 700; }
+.share-panels { max-width: 640px; margin-inline: auto; }
+.share-panel:not([hidden]) { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 479px) {
+  .share-job-tabs .tab-btn { font-size: 13px; padding: 6px 4px; gap: 4px; }
+  .share-panel .shr-panel { padding: 16px; }
+}
+@media (max-width: 359px) {
+  .share-job-tabs .tab-btn svg { display: none; }
+  .share-panel .shr-panel { padding: 12px; }
+}
 /* Short job names below 480px, so all three tabs fit without sideways scroll.
    The full name is visually hidden there, not removed: a screen reader still
    announces the same name at every width. The short copy is aria-hidden and

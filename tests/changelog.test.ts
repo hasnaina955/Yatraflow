@@ -280,7 +280,9 @@ describe('adoption wiring', () => {
     const verify = JSON.parse(text('package.json')).scripts.verify as string
     expect(verify).toContain('npm run changelog:check')
     expect(verify.indexOf('lint:ste')).toBeLessThan(verify.indexOf('changelog:check'))
-    expect(text('.github/workflows/ci.yml')).toMatch(/- name: Changelog\r?\n\s+run: npm run changelog:check/)
+    const ci = text('.github/workflows/ci.yml')
+    const lint = /\n  lint:\n([\s\S]*?)(?=\n  [a-z-]+:\n)/.exec(ci)?.[1] ?? ''
+    expect(lint).toMatch(/- name: Changelog\n\s+run: npm run changelog:check/)
   })
   it('pins fragments and receipts to LF', () => {
     expect(text('.gitattributes')).toMatch(/^changelog\.d\/\*\* text eol=lf$/m)

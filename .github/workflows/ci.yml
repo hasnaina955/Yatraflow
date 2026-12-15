@@ -232,6 +232,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Fail a cancelled run
+        if: cancelled()
+        shell: bash
+        run: |
+          echo "::error::Workflow run was cancelled."
+          exit 1
+
       - name: Check every needed job result
         shell: bash
         env:

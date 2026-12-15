@@ -13,7 +13,7 @@
 // running the gate, now fails the build instead of silently weakening every
 // future merge.
 import { describe, it, expect } from 'vitest'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -24,6 +24,7 @@ const packageJson = JSON.parse(
 ) as { scripts?: Record<string, string> }
 
 const GATE_JOBS = ['types', 'lint', 'tests', 'build']
+const GATED_JOBS = [...GATE_JOBS, 'motion']
 
 /** The body of one trigger under `on:`. Triggers are indented two spaces and
  *  their own keys four, so the block ends at the next line indented two spaces
@@ -192,8 +193,18 @@ function uiPaths(): string[] {
   return [...body.matchAll(/['"]([^'"]+)['"]/g)].map((match) => match[1])
 }
 
-function shellScript(job: string): string {
+function stepBlock(job: string, stepName: string): string {
   const lines = jobBlock(job).split(/\r?\n/)
+  const start = lines.findIndex((line) => line.trim() === `- name: ${stepName}`)
+  if (start === -1) return ''
+  const rest = lines.slice(start + 1)
+  const end = rest.findIndex((line) => /^(?: {0,6}- | {0,4}\S)/.test(line) && !/^\s*#/.test(line))
+  return (end === -1 ? rest : rest.slice(0, end)).join('\n')
+}
+
+function shellScript(job: string, stepName?: string): string {
+  const source = stepName ? stepBlock(job, stepName) : jobBlock(job)
+  const lines = source.split(/\r?\n/)
   const start = lines.findIndex((line) => /^\s+run:\s*\|/.test(line))
   if (start === -1) return ''
   const indent = /^\s*/.exec(lines[start])?.[0].length ?? 0
@@ -319,11 +330,21 @@ describe('ci.yml — the motion job runs only when UI files change', () => {
   })
 
   it('compares PR bases, push ranges and falls back to ui=true', () => {
-    const script = shellScript('changes')
+    const script = shellScript('changes', 'Detect UI changes')
     expect(script).toContain('origin/$BASE_REF...HEAD')
     expect(script).toContain('$BEFORE..$HEAD_SHA')
     expect(script).toContain('workflow_dispatch')
     expect(script).toContain('^0+$')
+  })
+})
+
+describe('ci.yml — gate steps cannot be skipped or softened', () => {
+  it.each(GATED_JOBS)('%s has no disabled or nonblocking steps', (job) => {
+    const block = jobBlock(job)
+    expect(block).not.toBe('')
+    expect(block).not.toMatch(/continue-on-error\s*:/)
+    expect(block).not.toMatch(/^\s*if:\s*(?:false|\$\{\{\s*false\s*\}\})\s*$/m)
+    expect(block).not.toMatch(/\|\|\s*true\b/)
   })
 })
 
@@ -343,8 +364,37 @@ describe('ci.yml — CI complete aggregates every needed job', () => {
     expect(list).toHaveLength(6)
   })
 
+  it('binds each needed result to the right job', () => {
+    const complete = jobBlock('complete')
+    const env = Object.fromEntries(
+      [...complete.matchAll(/^\s{10}([A-Z]+):\s*(.+?)\s*$/gm)].map((match) => [match[1], match[2]]),
+    )
+    expect(env).toEqual({
+      CHANGES: '${{ needs.changes.result }}',
+      UI: '${{ needs.changes.outputs.ui }}',
+      TYPES: '${{ needs.types.result }}',
+      LINT: '${{ needs.lint.result }}',
+      TESTS: '${{ needs.tests.result }}',
+      BUILD: '${{ needs.build.result }}',
+      MOTION: '${{ needs.motion.result }}',
+    })
+  })
+
+  it('fails a cancelled run before checking results', () => {
+    const complete = jobBlock('complete')
+    expect(complete).toMatch(/^\s+if:\s*always\(\)\s*$/m)
+    const cancelled = stepBlock('complete', 'Fail a cancelled run')
+    expect(cancelled).not.toBe('')
+    expect(cancelled).toMatch(/^\s+if:\s*cancelled\(\)\s*$/m)
+    expect(cancelled).toContain('echo "::error::Workflow run was cancelled."')
+    expect(cancelled).toContain('exit 1')
+    expect(complete.indexOf('- name: Fail a cancelled run')).toBeLessThan(
+      complete.indexOf('- name: Check every needed job result'),
+    )
+  })
+
   it('accepts a skipped motion job only when ui is false', () => {
-    const script = shellScript('complete')
+    const script = shellScript('complete', 'Check every needed job result')
     expect(script).toContain(`if [ "$CHANGES" != 'success' ]; then`)
     expect(script).toContain(`if [ "$TYPES" != 'success' ]; then`)
     expect(script).toContain(`if [ "$LINT" != 'success' ]; then`)
@@ -359,6 +409,48 @@ describe('ci.yml — CI complete aggregates every needed job', () => {
       /if \[ "\$MOTION" = 'skipped' \] && \[ "\$UI" = 'false' \] && \[ "\$CHANGES" = 'success' \]; then[\s\S]*?else[\s\S]*?fail=1/,
     )
     expect(script).toContain('exit "$fail"')
+  })
+
+  it('runs the real shell on representative result combinations', (ctx) => {
+    const bash = spawnSync('bash', ['--version'], { encoding: 'utf8' })
+    if (bash.error || bash.status !== 0) {
+      ctx.skip('bash is not available on this machine')
+    }
+    const script = shellScript('complete', 'Check every needed job result')
+    expect(script).toContain('exit "$fail"')
+    const run = (overrides: Record<string, string>) =>
+      spawnSync('bash', ['-c', script], {
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          CHANGES: 'success',
+          UI: 'true',
+          TYPES: 'success',
+          LINT: 'success',
+          TESTS: 'success',
+          BUILD: 'success',
+          MOTION: 'success',
+          ...overrides,
+        },
+      })
+    const cases: Array<[string, Record<string, string>, number]> = [
+      ['all success', {}, 0],
+      ['changes failure', { CHANGES: 'failure', UI: 'false' }, 1],
+      ['changes failure with skipped motion', { CHANGES: 'failure', UI: 'false', MOTION: 'skipped' }, 1],
+      ['types failure', { TYPES: 'failure' }, 1],
+      ['lint failure', { LINT: 'failure' }, 1],
+      ['tests failure', { TESTS: 'failure' }, 1],
+      ['build failure', { BUILD: 'failure' }, 1],
+      ['motion failure', { MOTION: 'failure' }, 1],
+      ['cancelled job', { TESTS: 'cancelled' }, 1],
+      ['missing result', { TYPES: '' }, 1],
+      ['motion skipped with ui=false', { MOTION: 'skipped', UI: 'false' }, 0],
+      ['motion skipped with ui=true', { MOTION: 'skipped', UI: 'true' }, 1],
+    ]
+    for (const [label, overrides, expected] of cases) {
+      const result = run(overrides)
+      expect(result.status, `${label}: ${result.stderr || result.stdout}`).toBe(expected)
+    }
   })
 })
 

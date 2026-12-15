@@ -99,6 +99,13 @@ _Recent release highlights, newest first. See [CHANGELOG.md](CHANGELOG.md) for t
 
 Pending notes live in [change fragments](changelog.d/README.md). The release owner assembles them into the public record.
 
+## The v0.102.1 release
+
+The repository is at v0.102.1. See the [release record](CHANGELOG.md) for the full list of changes.
+
+- **Switch tabs without an error screen.** A trip map with route arrows now cleans up safely when you leave it.
+- **See the 18+ consent line once.** The sign-up and log-in page shows one line for Google and email.
+
 ## The v0.102.0 release
 
 The repository is at v0.102.0. See the [release record](CHANGELOG.md) for the full list of changes.

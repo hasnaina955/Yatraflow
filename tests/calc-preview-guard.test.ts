@@ -456,8 +456,10 @@ describe('D5 & Gate condition 9: per-destination create drafts', () => {
 
   it('routes preview header auth chrome through the hand-off and gates printed bills on billPriced', () => {
     const appSrc = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
-    expect(appSrc).toContain("appLink(calcPreviewArrival ? previewLoginPath : '/auth')")
-    expect(appSrc).toContain("appLink(calcPreviewArrival ? previewSignupPath : '/auth?mode=signup')")
+    expect(appSrc).toContain('appLink(calcPreviewArrival ? previewLoginPath : loginPath)')
+    expect(appSrc).toContain('appLink(calcPreviewArrival ? previewSignupPath : signupPath)')
+    expect(appSrc).toContain("const loginPath = inviteTarget ? inviteLoginNext(inviteTarget, parts[0] === 'invite') : '/auth'")
+    expect(appSrc).toContain("const signupPath = inviteTarget ? inviteSignupNext(inviteTarget, parts[0] === 'invite') : '/auth?mode=signup'")
     expect(appSrc).toContain('onClickCapture={handlePreviewAuthClick}')
     expect(appSrc).toContain('stashCalcPrefillFromSearch(currentQuery().toString())')
 

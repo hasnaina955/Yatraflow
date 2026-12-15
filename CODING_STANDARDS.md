@@ -6,6 +6,7 @@ Trip kit views must check the wire lock before simulation. Locked cards must sho
 
 Member removal must not erase access history. Keep the last role and removal state outside the membership row.
 Send membership changes through the checked server command. Ordinary plan updates must omit invite credentials. (#931)
+Warn the owner before a lower member role replaces the invite link and code. A higher member role keeps both.
 
 Trip plan updates must omit owner-only settings. Keep explicit settings writes separate.
 A missing authenticated user ID does not prove service authority. Check the database role at the write boundary. (#932)
@@ -1241,6 +1242,8 @@ Row policies cannot protect authors or ballots inside JSON arrays. Check stored 
 
 6cd. **Keep the group total when you round each share.** Pass the sum of the items to the ticket, bill and summary. Four shares of ₹5,008 lose one rupee from a ₹20,033 bill. Test a total that the group cannot divide evenly.
 
+6ce. **Check each layer behind a rounded cover.** A solid fill behind the image can show through the curved edge. Check the header, media and image in dark mode after the cover zoom ends.
+
 ## 2. Conventions (`AGENTS.md` §4)
 
 - **Compare a draft with the version that opened the form.** Keep untouched fields from the latest saved version. Treat a place and its pin as one edit. Ask for a choice if both versions change the same field.
@@ -1605,3 +1608,5 @@ The editor primitives are the default; a script is the exception.
 
 - Share one request budget across all paid Places calls in a Map scan, including the town lookup and short-drive fallback. Keep the daily refusal separate from the monthly limit.
 - Test a Map tab switch with a real unmount. Restore the remaining calls with the matching results. At the daily reset, discard the stopped budget as well as the message.
+
+- Read decisions, stop ideas and activity for a newly joined trip. The last account read can predate membership. Check a new invite again after a vote has added a stop with missing opening times.

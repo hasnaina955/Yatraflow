@@ -291,6 +291,18 @@ describe('PW-05: one cover height across the content tabs, a slim bar on Map', (
     expect(css).toMatch(/@media \(max-width: 380px\) \{\s*\.yf-page \.yf-trip-head \{\s*height: 324px;/)
   })
 
+  it('keeps the solid fill for the folded bar and emoji, clear of rounded artwork', () => {
+    expect(ruleBody('.yf-page .yf-trip-head')).toContain('background: var(--pw-sea-700);')
+    expect(ruleBody(".yf-page[data-compact='false'] .yf-trip-head:has(.yf-cover-img)"))
+      .toContain('background: transparent;')
+    const media = ruleBody('.yf-page .yf-trip-head > .yf-cover-media')
+    expect(media).toContain('overflow: hidden;')
+    expect(media).toContain('border-radius: inherit;')
+    for (const layer of [media, ruleBody('.yf-page .yf-cover-media > .yf-cover-img')]) {
+      expect(layer).not.toMatch(/background(?:-color)?:/)
+    }
+  })
+
   it('holds the Settings cover at the common width so the pill cannot slide', () => {
     const body = ruleBody('.container.yf-workspace.yf-workspace:has(.tset-grid) .yf-page')
     expect(body).toMatch(/max-width:\s*1140px;/)

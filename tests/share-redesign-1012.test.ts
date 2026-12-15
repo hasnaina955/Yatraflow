@@ -81,6 +81,14 @@ describe('Share tab: members, invite and copy', () => {
     expect(tab).toMatch(/Members and roles · \{\(trip\.members \?\? \[\]\)\.length\}/)
   })
 
+  it('keeps the role and invite question pickers in the app', () => {
+    expect(tab).not.toMatch(/<select\b|role-select/)
+    expect(tab).toContain('<Select disabled={inviteBusy}')
+    expect(tab).toContain('aria-haspopup="dialog"')
+    expect(tab).toContain('isOwner && m.role !== \'owner\'')
+    expect(tab).toContain('Save and replace link')
+  })
+
   it('the join code is its own tile, separate from the link field', () => {
     expect(tab).toContain('className="shr-join-tile"')
     expect(tab).toContain('aria-labelledby="share-invite-label"')

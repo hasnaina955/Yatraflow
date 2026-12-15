@@ -39,6 +39,8 @@
   color: var(--text); font-size: 14px; cursor: pointer;
   transition: background var(--motion-fast) var(--ease-out);
 }
+.shr-invite-field .cselect-pop { background: var(--card); }
+.shr-invite-field .cselect-option { min-height: 44px; overflow-wrap: anywhere; }
 .cselect-option.active { background: var(--bg-soft); }
 .cselect-option[aria-selected='true'] { font-weight: 600; }
 .cselect-check { margin-left: auto; color: var(--teal-deep); flex: none; }

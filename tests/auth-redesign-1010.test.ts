@@ -54,7 +54,7 @@ describe('the invite cue shows only for an invite route, on the log in form', ()
   })
 
   it('renders the cue copy once', () => {
-    expect(auth.match(/Joining with an invite\? Log in and you land straight in the trip\./g)).toHaveLength(1)
+    expect(auth.match(/Log in to return to your invite and confirm the trip\./g)).toHaveLength(1)
   })
 })
 

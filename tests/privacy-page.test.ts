@@ -50,6 +50,17 @@ describe('the policy text', () => {
     expect(page).toContain('The DPDP Act (s. 8(7)(a)) allows us to keep data')
   })
 
+  it('says that no scheduled backups exist, because the hosted project is on the free plan (#781)', () => {
+    expect(page).toContain('**Backups:** we do not keep scheduled backups of your data.')
+    expect(page).toContain('If our database fails, we may not be able to recover recent data.')
+    expect(page).not.toMatch(/backups? (expires?|are kept|is kept) /i)
+  })
+
+  it('gives an address and a reply time for security reports (#781)', () => {
+    expect(page).toContain('To report a security problem, email privacy@yatraflow.in with the subject "Security report".')
+    expect(page).toContain('We reply within 3 working days.')
+  })
+
   it('names the in-app delete button and the public delete page, not a missing button (J6)', () => {
     expect(page).not.toContain('there is no delete button in the app yet')
     expect(page).toContain('select Delete account in the Account section of your profile, or email privacy@yatraflow.in')

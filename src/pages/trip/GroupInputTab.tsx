@@ -209,8 +209,9 @@ export function GroupInputTab({ trip, editable, canComment, me, previewOpen, slo
   // #704: a failed or pending read never hides loaded cards. The empty copy shows
   // only for an empty list that read successfully. The list fails when either
   // slice fails, and it reads while either slice is still pending.
-  const suggestionsRead = sliceState(db.sliceReads, 'suggestions')
-  const decisionsRead = sliceState(db.sliceReads, 'decisions')
+  const groupReads = db.joinedGroupReads?.[trip.id] ?? db.sliceReads
+  const suggestionsRead = sliceState(groupReads, 'suggestions')
+  const decisionsRead = sliceState(groupReads, 'decisions')
   const listFailed = suggestionsRead === 'failed' || decisionsRead === 'failed'
   const listReading = !listFailed && (suggestionsRead === 'reading' || decisionsRead === 'reading')
   const listReady = suggestionsRead === 'ready' && decisionsRead === 'ready'
@@ -221,7 +222,7 @@ export function GroupInputTab({ trip, editable, canComment, me, previewOpen, slo
     const timer = window.setTimeout(() => setIntro(false), motionTiming('--motion-slower').duration * 3)
     return () => window.clearTimeout(timer)
   }, [listSettled])
-  const activityRead = sliceState(db.sliceReads, 'activity')
+  const activityRead = sliceState(groupReads, 'activity')
   // Retry re-issues the read through the same re-hydrate that app resume runs.
   const retryGroupInput = () => { void resumeSync() }
 
@@ -884,6 +885,18 @@ function DecisionCard({ d, me, editable, canComment, needsMe, memberCount, now, 
   const saved = d.options.find(o => o.id === myOptionId)
   const draft = canComment && !locked && (vote.busy || pick !== myOptionId) ? d.options.find(o => o.id === pick) : undefined
   const voteButton = useRef<HTMLButtonElement>(null)
+  // Show the unsent choice and its action above the fixed navigation. Keep
+  // focus on the radio so keyboard users can still move between options.
+  useEffect(() => {
+    if (!draft) return
+    const button = voteButton.current
+    if (!button) return
+    const bar = document.querySelector('.bottom-nav')?.getBoundingClientRect()
+    const notices = document.querySelector('.toast-zone')?.getBoundingClientRect()
+    const edge = Math.min(window.innerHeight, bar?.height ? bar.top : Infinity, notices?.height ? notices.top : Infinity)
+    const overlap = button.getBoundingClientRect().bottom + 16 - edge
+    if (overlap > 0) window.scrollBy({ top: overlap, behavior: scrollBehavior() })
+  }, [draft])
   const [commenting, setCommenting] = useState(false)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [addingOption, setAddingOption] = useState(false)
@@ -1122,7 +1135,7 @@ function DecisionCard({ d, me, editable, canComment, needsMe, memberCount, now, 
             <span className="gin-foot-spacer" aria-hidden />
             <button ref={detailsToggleRef} type="button" className="gin-disclosure" aria-expanded={detailsOpen}
               aria-controls={detailsOpen ? `gi-details-${d.id}` : undefined}
-              onClick={() => setDetailsOpen(v => !v)}>{detailsOpen ? 'Hide details' : 'Details'}</button>
+              onClick={() => setDetailsOpen(v => !v)}>{detailsOpen ? 'Hide details' : editable && !locked ? 'Details & resolve' : 'Details'}</button>
             {canComment ? (
               <button ref={commentToggleRef} type="button" className="gin-text-btn" aria-expanded={commenting}
                 aria-controls={commenting ? `gi-comment-${d.id}` : undefined}

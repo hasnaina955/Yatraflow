@@ -1,10 +1,10 @@
 type Row = Record<string, unknown>
 export interface ListResult { data: Row[] | null; error: unknown }
-type Reply = ListResult & { count?: number | null }
+type Reply = { data: (Row | null)[] | null; error: unknown; count?: number | null }
 type Page = PromiseLike<Reply> & {
   order(column: string): Page
   range(first: number, last: number): PromiseLike<Reply>
-  setHeader(name: string, value: string): Page
+  setHeader?(name: string, value: string): Page
 }
 
 export interface ReadScope {
@@ -16,7 +16,7 @@ export interface ReadScope {
 export async function readPages(
   query: (offset: number) => PromiseLike<Reply>,
   scope: ReadScope,
-  keys: readonly string[] = ['id'],
+  keys: readonly ['id'] | readonly ['trip_id', 'user_id'] = ['id'],
 ): Promise<ListResult> {
   const rows: Row[] = []
   const seen = new Set<string>()
@@ -37,7 +37,8 @@ export async function readPages(
       || (total !== undefined && page.count !== total)) return failed('Missing or changed row count')
     total = page.count
     for (const row of page.data) {
-      const fields = keys.map(key => row?.[key])
+      if (row === null) return failed('Invalid row')
+      const fields = keys.length === 2 ? [row.trip_id, row.user_id] : [row.id]
       const id = JSON.stringify(fields)
       if (fields.some(field => typeof field !== 'string' || !field) || seen.has(id)) return failed('Invalid or repeated row')
       seen.add(id)

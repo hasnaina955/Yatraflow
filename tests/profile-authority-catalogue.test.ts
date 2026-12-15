@@ -85,7 +85,7 @@ vi.mock('../src/lib/supabase', () => {
   const builder = (table: string) => {
     const filters: Array<[string, unknown]> = []
     const order: string[] = []
-    const page = state.pages[table]
+    const page = new Map(Object.entries(state.pages)).get(table)
     const b: Record<string, unknown> = {
       ...(page && {
         order: (key: string) => { order.push(key); return b },
@@ -185,7 +185,7 @@ vi.mock('../src/lib/supabase', () => {
       },
       rpc: (fn: string, args: unknown) => {
         state.rpcCalls.push({ fn, args })
-        const page = state.pages[fn]
+        const page = new Map(Object.entries(state.pages)).get(fn)
         const order: string[] = []
         const b: Record<string, unknown> = {
           ...(page && {

@@ -5,7 +5,7 @@ import { InlineIcon } from './components/icons'
 import { useInstallAction } from './components/useInstallAction'
 import { createPortal } from 'react-dom'
 import {
-  Bell, Calculator, CircleHelp, Compass, Download, Import, Inbox, Luggage, Link2, Mail, Menu, Moon, Plus,
+  Bell, Calculator, CircleHelp, Compass, Download, Import, Inbox, Link2, Mail, Menu, Moon, Plus,
   Settings, Sparkles, Sun, Tent, X,
 } from 'lucide-react'
 import { Analytics } from '@vercel/analytics/react'
@@ -30,6 +30,7 @@ import { offlinePackOwner, subscribeBrowserStorage } from './lib/offlinePackOwne
 import { OfflineBanner } from './components/OfflineBanner'
 import { UpdateNotice } from './components/UpdateNotice'
 import { PillNav } from './components/PillNav'
+import { SharedTripPreview } from './components/SharedTripPreview'
 import { decodeTripSnapshot } from './lib/snapshot'
 import { analyticsBeforeSend } from './lib/analyticsPrivacy'
 import { scrollBehavior } from './lib/motion'
@@ -806,7 +807,7 @@ export default function App() {
     if (isNative && bareRoute) page = <NativeHomeStartupPage />
     else page = lazyRouteFallback
   } else if (parts[0] === 'share' && parts[1]) {
-    page = <SharedTripPage payload={parts[1]} onNavigate={navigate} />
+    page = <SharedTripPage key={parts[1]} payload={parts[1]} onNavigate={navigate} />
   } else if (parts[0] === 'join' && parts[1]) {
     page = <InviteGate codeOrTripId={parts[1]} onNavigate={navigate} />
   } else if (parts[0] === 'invite' && parts[1]) {
@@ -1313,9 +1314,7 @@ function SharedTripPage({ payload, onNavigate }: { payload: string; onNavigate: 
   const me = currentUser(db)
   const profileState = profileLookupState(db.sessionUserId, !!me, db.sliceReads)
   const profileLookupPending = needsProfileLookup(db.sessionUserId, !!me, profileState)
-  const [state, setState] = useState<
-    { s: 'loading' } | { s: 'error' } | { s: 'ready'; name: string; days: number; destinations: string }
-  >({ s: 'loading' })
+  const [state, setState] = useState<'loading' | 'error' | 'ready'>('loading')
   const [trip, setTrip] = useState<Trip | null>(null)
   // #551 — the copy a failed import built, held for a same-object retry: its
   // id is the idempotency key, so a first save that reached the server after
@@ -1329,9 +1328,9 @@ function SharedTripPage({ payload, onNavigate }: { payload: string; onNavigate: 
       .then(t => {
         if (cancelled) return
         setTrip(t)
-        setState({ s: 'ready', name: t.name, days: t.days.length, destinations: t.destinations.join(' → ') })
+        setState('ready')
       })
-      .catch(() => { if (!cancelled) setState({ s: 'error' }) })
+      .catch(() => { if (!cancelled) setState('error') })
     return () => { cancelled = true }
   }, [payload])
 
@@ -1363,7 +1362,7 @@ function SharedTripPage({ payload, onNavigate }: { payload: string; onNavigate: 
   /* The decode's own state. A snapshot travels inside the link, so a truncated
      link and a browser without DecompressionStream both land in `failed`. That
      is a different answer from "no trip", so the two never share a branch. */
-  const snapshot = sharedSnapshotState({ loading: state.s === 'loading', failed: state.s === 'error', trip })
+  const snapshot = sharedSnapshotState({ loading: state === 'loading', failed: state === 'error', trip })
 
   if (snapshot === 'failed') {
     return (
@@ -1381,7 +1380,7 @@ function SharedTripPage({ payload, onNavigate }: { payload: string; onNavigate: 
     )
   }
 
-  if (snapshot === 'loading') {
+  if (snapshot === 'loading' || !trip) {
     return (
       <div className="container yf-page page-enter">
         <StateBlock kind="loading" title="Opening the shared plan" />
@@ -1391,36 +1390,14 @@ function SharedTripPage({ payload, onNavigate }: { payload: string; onNavigate: 
 
   return (
     <div className="container yf-page page-enter">
-      <StateBlock
-        kind="empty"
-        art={<Luggage size={38} aria-hidden />}
-        title={`Shared itinerary${state.s === 'ready' ? `: “${state.name}”` : ''}`}
-        body={(
-          <>
-            {state.s === 'ready' && <p className="muted">{state.days}-day trip · {state.destinations}</p>}
-            <p className="muted small">
-              This whole plan is embedded in the link itself - nothing was stored on a server. The browser
-              sends the page address only. The part after the <code>#</code> stays in your browser.
-            </p>
-            <p className="muted small">
-              Anyone who holds the link can read the plan, and the sender cannot take the link back. The link is the
-              only key. Importing it, forwarding it, or reporting a problem with the address in it all put the plan
-              where you chose.
-            </p>
-            <p className="muted small">
-              An older link put the plan in the page address instead. That one was sent on its first request, and a
-              browser can repeat it in same-origin referrers while you stay here. Nothing in the app undoes that.
-            </p>
-            <p className="muted small">
-              Import it to get your own editable copy{me || db.sessionUserId ? '' : ' (you will be asked to log in first)'}.
-            </p>
-          </>
-        )}
+      <SharedTripPreview
+        trip={trip}
+        signedOut={!me && !db.sessionUserId}
         actions={profileLookupPending ? (
           <ProfileLookupNotice state={profileState} />
         ) : (
-          <div className="inv-actions">
-            <button className="btn btn-primary" onClick={importIt} disabled={importing} aria-busy={importing}><InlineIcon icon={Import} size={16} gap={6} vAlign="-3px" />{importing ? 'Importing…' : pendingImport ? 'Retry import' : me ? 'Import into my trips' : 'Log in & import'}</button>
+          <div className="snapshot-actions">
+            <button className="btn btn-primary" onClick={importIt} disabled={importing} aria-busy={importing}><InlineIcon icon={Import} size={16} gap={6} vAlign="-3px" />{importing ? 'Importing…' : pendingImport ? 'Retry import' : me ? 'Import into my trips' : 'Log in to import'}</button>
             <button className="btn btn-outline" onClick={() => onNavigate('/')}>Not now</button>
           </div>
         )}

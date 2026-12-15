@@ -164,6 +164,7 @@ Fixture proof covers owner, public and hub views in both themes at 1280px and 39
 - [x] **Create Trip totals.** Keep the sum of the items on the ticket, bill and summary. Round the amount per traveller separately.
 - [x] **Group decisions.** Keep each option readable. Show the current vote and the new choice. Let the voter cancel or retry.
 - [x] **Share permissions.** Mark the confirmed role and explain what happens to the link and code. Hide an unconfirmed link after a change.
+- [x] **Share and snapshot preview.** Group the invite link and join code. Keep public guides separate from exports. Show the route and stops before import.
 - [x] **Explore filters.** Mark active choices. Keep the selected style and duration visible on a phone. Let travellers turn off Saved without losing their search.
 - [x] **Expense options.** Show the group cost for a per-person expense. Keep the amount visible with Options closed. Fit the editor on a phone.
 - [x] **Trip Settings choices.** Mark selected travel and stay options. Show the daily driving limit and trip estimate as the traveller edits. Let them discard changes on a phone.

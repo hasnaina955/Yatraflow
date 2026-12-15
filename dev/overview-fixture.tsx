@@ -412,6 +412,12 @@ db.sliceReads = READ === 'reading'
     ? { decisions: 'ok', activity: 'ok', trips: 'failed' }
     : { decisions: 'ok', activity: 'ok', trips: 'ok' }
 
+// Share reads publication status independently of the trip. A missing read
+// leaves the editor waiting, even with a complete synthetic trip.
+if (TAB === 'share' && READ !== 'reading') {
+  db.sliceReads['suggested itineraries'] = READ === 'failed' ? 'failed' : 'ok'
+}
+
 // Keep Explore on the same local catalog through filter and URL changes.
 if (SURFACE === 'explore') {
   const longCatalog = params.get('catalog') === 'long'
@@ -437,7 +443,8 @@ document.documentElement.dataset.theme = THEME
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <>
-      {settingsSave && <><OfflineBanner /><ToastZone /></>}
+      {settingsSave && <OfflineBanner />}
+      {(settingsSave || TAB === 'share') && <ToastZone />}
       {SURFACE === 'create' ? (
         <CreateTripPage onNavigate={() => undefined} />
       ) : SURFACE === 'explore' ? (

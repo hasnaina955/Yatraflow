@@ -27,7 +27,7 @@ const { state, toast, clearSnapshot } = vi.hoisted(() => ({
     tableReads: [] as string[],
     requests: [] as Array<{ table: string; bearer: string | null }>,
     pinnedHeaders: [] as Array<[string, string]>,
-    pages: {} as Record<string, PageHook>,
+    pages: new Map<string, PageHook>(),
     rows: {} as Record<string, unknown[]>,
     errors: {} as Record<string, unknown>,
     cardsFor: null as null | ((table: string, bearer: string | null) => unknown[] | undefined),
@@ -95,7 +95,7 @@ vi.mock('../src/lib/supabase', () => {
       range: (first: number, last: number) => {
         state.tableReads.push(table)
         state.requests.push({ table, bearer })
-        const hook = state.pages[table]
+        const hook = state.pages.get(table)
         if (hook) return Promise.resolve(hook(first, orders, filters, bearer))
         const error = state.errors[table] ?? null
         const rows = error ? [] : applyFilters(table, filters, bearer, args)
@@ -221,7 +221,7 @@ beforeEach(() => {
   state.tableReads = []
   state.requests = []
   state.pinnedHeaders = []
-  state.pages = {}
+  state.pages = new Map<string, PageHook>()
   state.rows = {}
   state.errors = {}
   state.cardsFor = null
@@ -292,7 +292,7 @@ describe('PR #1262 gate regressions', () => {
 
     let reads = 0
     let server = [a, b]
-    state.pages.decisions = (first: number) => {
+    state.pages.set('decisions', (first: number) => {
       if (reads === 0) {
         reads += 1
         return { data: [a], count: 2, error: null }
@@ -304,7 +304,7 @@ describe('PR #1262 gate regressions', () => {
       }
       reads += 1
       return { data: server.slice(first, first + 1), count: 2, error: null }
-    }
+    })
 
     const result = await store.reloadJoinedTrip('trip-1')
     expect(result).toBe('joined')
@@ -337,12 +337,12 @@ describe('PR #1262 gate regressions', () => {
     expect(store.getSnapshot().notifications.map(note => note.id).sort()).toEqual(['nx', 'ny'])
     state.subscribeHandler!('SUBSCRIBED')
 
-    state.pages.trip_members = (_first: number, _order: string[], filters: Filter[]) => {
+    state.pages.set('trip_members', (_first: number, _order: string[], filters: Filter[]) => {
       const tripEq = filters.find(([key]) => key === 'trip_id')?.[1]
       if (tripEq === 'x') return { data: [], count: 0, error: null }
       if (tripEq === 'y') return { data: [], count: 1, error: null }
       return { data: [], count: 0, error: null }
-    }
+    })
     state.subscribeHandler!('SUBSCRIBED')
     for (let i = 0; i < 8; i += 1) await flush()
 
@@ -372,7 +372,7 @@ describe('PR #1262 gate regressions', () => {
 
     state.rows.trip_members = [{ trip_id: 'y', user_id: 'u-1', role: 'viewer', joined_at: 2 }]
     state.rows.trips = [tripY]
-    state.pages.trip_members = (first: number, _order: string[], filters: Filter[]) => {
+    state.pages.set('trip_members', (first: number, _order: string[], filters: Filter[]) => {
       const tripEq = filters.find(([key]) => key === 'trip_id')?.[1]
       if (tripEq === 'x') return { data: [], count: 0, error: null }
       if (tripEq === 'y') return { data: [], count: 1, error: null }
@@ -386,7 +386,7 @@ describe('PR #1262 gate regressions', () => {
         }
       }
       return { data: rows.slice(first, first + 1000), count: rows.length, error: null }
-    }
+    })
     await store.rereadTrips()
     expect(store.tripById('x')).toBeUndefined()
     expect(store.tripById('y')).toBeDefined()
@@ -426,7 +426,7 @@ describe('PR #1262 gate regressions', () => {
     state.rows.trip_members = [{ trip_id: 'y', user_id: 'u-1', role: 'editor', joined_at: 1 }]
     state.rows.trips = [tripY]
     state.rows.decisions = [decisionRow('dy', 'open', 'y')]
-    state.pages.notifications = () => ({ data: [], count: 1, error: null })
+    state.pages.set('notifications', () => ({ data: [], count: 1, error: null }))
     await store.rereadTrips()
 
     expect(store.getSnapshot().trips.map(trip => trip.id)).toEqual(['y'])
@@ -455,22 +455,22 @@ describe('PR #1262 gate regressions', () => {
     const oldGate = new Promise<void>(resolve => { releaseOld = resolve })
     let cardCalls = 0
     let pubCalls = 0
-    state.pages.get_public_profile_cards = async () => {
+    state.pages.set('get_public_profile_cards', async () => {
       cardCalls += 1
       if (cardCalls === 1) {
         await oldGate
         return { data: [oldCard], count: 1, error: null }
       }
       return { data: [newCard], count: 1, error: null }
-    }
-    state.pages.published_itineraries = async () => {
+    })
+    state.pages.set('published_itineraries', async () => {
       pubCalls += 1
       if (pubCalls === 1) {
         await oldGate
         return { data: null, count: null, error: new Error('offline') }
       }
       return { data: [newPub], count: 1, error: null }
-    }
+    })
 
     const older = store.rereadPublicSlices()
     await flush()

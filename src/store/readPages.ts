@@ -66,15 +66,17 @@ export async function readPages(
       }
       if (rows.length > total || ((!paged || !page.data.length) && rows.length < total)) return failed('Incomplete list')
     } while (rows.length < total)
-    return { rows, keys: pageKeys, total: total ?? 0, pages, paged }
+    return { rows, keys: pageKeys, total, pages, paged }
   }
   const first = await readPass()
   if (!('rows' in first)) return first
   if (!first.paged || first.pages <= 1) return { data: first.rows, error: null }
   const second = await readPass()
   if (!('rows' in second)) return second
-  if (second.total !== first.total || second.keys.length !== first.keys.length
-    || second.keys.some((key, index) => key !== first.keys[index])) {
+  const secondKeys = second.keys.values()
+  const sameKeys = first.keys.length === second.keys.length
+    && first.keys.every(key => secondKeys.next().value === key)
+  if (second.total !== first.total || !sameKeys) {
     return failed('Unstable list')
   }
   return { data: second.rows, error: null }

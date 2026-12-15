@@ -26,7 +26,6 @@
 .travel-leg-line { flex: none; white-space: nowrap; color: var(--pw-ink-2); font-weight: 600; font-variant-numeric: tabular-nums; }
 .travel-leg-extra { min-width: 0; color: var(--pw-ink-3); }
 .travel-leg-extra::before { content: '· '; }
-.stop-meta + .stop-meta { margin-top: 2px; }
 @media (max-width: 640px) {
   .tl-rail-num { width: 24px; height: 24px; }
 }

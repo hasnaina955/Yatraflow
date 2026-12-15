@@ -24,7 +24,8 @@ export function installGroupShareFixture(trip: Trip, userId: string, params: URL
     getSession: async () => ({ data: { session: { user: { id: userId }, access_token: 'fixture' } }, error: null }),
   })
   Object.assign(supabase, {
-    rpc(name: string, args: { p_trip_id: string; p_action?: string; p_role?: string; p_command?: { type?: string } }) {
+    rpc(name: string, args: { p_trip_id: string; p_action?: string; p_role?: string; p_user_id?: string; p_expected_revision?: number; p_command?: { type?: string } }) {
+      if (name === 'is_approved_seller') return { data: false, error: null }
       if (args.p_trip_id !== trip.id) throw new Error('Unknown fixture trip')
       if (name === 'submit_collab_command' && args.p_command?.type === 'decision.ballot') return ballot()
       return { async setHeader() {
@@ -37,7 +38,18 @@ export function installGroupShareFixture(trip: Trip, userId: string, params: URL
           return { data: structuredClone(access), error: null }
         }
         if (name !== 'change_trip_access') return unavailable
-        if (args.p_action === 'invite_role' || args.p_action === 'invite_reset') {
+        if (args.p_action === 'role') {
+          const member = access.members?.find(m => m.userId === args.p_user_id)
+          const next = args.p_role
+          if (!member || member.role === 'owner' || member.revision !== args.p_expected_revision ||
+            (next !== 'editor' && next !== 'commenter' && next !== 'viewer')) return unavailable
+          await pause()
+          const levels = ['viewer', 'commenter', 'editor']
+          if (levels.indexOf(next) < levels.indexOf(member.role)) access.inviteCode = 'SAMPLE-ROLE-' + access.version
+          member.role = next
+          member.revision++
+          access.version++
+        } else if (args.p_action === 'invite_role' || args.p_action === 'invite_reset') {
           await pause()
           if (args.p_action === 'invite_reset' || args.p_role === 'editor') {
             access.inviteCode = 'SAMPLE-NEW-' + access.version

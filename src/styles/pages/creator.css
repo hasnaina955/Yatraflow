@@ -1915,10 +1915,6 @@ p.cr-store-planning {
   font: var(--pw-caption);
   color: var(--pw-ink-3);
 }
-.cr-own-featured-select {
-  width: 100%;
-  min-height: 44px;
-}
 .cr-own-planning-notes {
   display: flex;
   flex-direction: column;

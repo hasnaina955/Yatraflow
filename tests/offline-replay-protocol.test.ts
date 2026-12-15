@@ -150,7 +150,7 @@ vi.mock('../src/lib/supabase', async () => {
           if (optional) await state.optionalGate
           else if (table === 'trips') await state.readGate
           else if (table === 'trip_members') await state.memberGate
-          return { data: one ? copy[0] ?? null : copy, error: null }
+          return { data: one ? copy[0] ?? null : copy, error: null, count: copy.length }
         })()
       }
       return promise.then(resolve, reject)

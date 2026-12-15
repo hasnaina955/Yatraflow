@@ -5,6 +5,7 @@
 // every destructive button calls an audited SECURITY DEFINER RPC via the
 // store. Destructive actions confirm first; trip delete confirms by typing
 // the trip name (no undo — cascades take the collab layer).
+import '../styles/pages/admin.css'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ClipboardCopy, Eye, EyeOff, ShieldAlert, Trash2, UserX, Users } from 'lucide-react'
 import { PillNav } from '../components/PillNav'
@@ -369,7 +370,7 @@ function UsersTab() {
         {(() => {
           const pubs = deleteTarget ? db.published.filter(p => p.creatorId === deleteTarget.id).length : 0
           return pubs > 0 ? (
-            <label className="adm-force-delete-choice">
+            <label className="adm-force-delete-choice yf-check">
               <input className="adm-force-delete-checkbox" type="checkbox" checked={deleteForce} onChange={e => setDeleteForce(e.target.checked)}
               />
               <span className="small">

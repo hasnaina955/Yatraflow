@@ -6,6 +6,7 @@ import { placeHoursFromPeriods, localISODate, type PlaceHours } from './hours'
 import { familyFromType, familyFromName, type PlaceFamily } from './families'
 import { reserveLocalQuota, type QuotaSku } from './quota'
 import { queriesForPurpose, familyQueryEntries } from '../purposeQueries'
+import { requestSignal } from './requestSignal'
 import { encodePolyline } from './polyline'
 import { DEFERRED_MAP_RESPONSE, type MapScanBudget } from './mapScanBudget'
 
@@ -53,14 +54,6 @@ async function placesResponse429Error(sku: QuotaSku, res: Response, proxy: boole
   const resetAt = !proxy || details?.code !== 'MAPS_USER_DAILY_LIMIT' ? null
     : typeof details.resetAt === 'number' ? details.resetAt : nextMapsDailyReset()
   return new QuotaExhaustedError(sku, resetAt)
-}
-
-function requestSignal(signal: AbortSignal | undefined): AbortSignal {
-  if (signal?.aborted) return AbortSignal.abort()
-  const timeout = AbortSignal.timeout(8000)
-  if (!signal) return timeout
-  const Any = AbortSignal as unknown as { any?: (sigs: AbortSignal[]) => AbortSignal }
-  return Any.any ? Any.any([signal, timeout]) : timeout
 }
 
 // Keep the billing SKU, proxy operation and direct endpoint together.

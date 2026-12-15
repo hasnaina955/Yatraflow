@@ -154,9 +154,10 @@ describe('toolbar switch: one weight, a tinted icon, a light press, a paper glid
     expect(rule(`${tab}.active > svg`)?.body).toMatch(/transform:\s*scale\(1\.08\)/)
   })
 
-  it('presses lightly on the instant step', () => {
-    expect(norm(rule(tab + ' ')?.body ?? rule(tab)?.body ?? '')).toMatch(/transform var\(--motion-instant\) var\(--ease-paper\)/)
-    expect(rule(`${tab}:active`)?.body).toMatch(/transform:\s*scale\(\.98\)/)
+  it('dims the tab on press without changing the box measured by the glider', () => {
+    expect(norm(rule(tab + ' ')?.body ?? rule(tab)?.body ?? '')).toMatch(/filter var\(--motion-instant\) var\(--ease-paper\)/)
+    expect(rule(`${tab}:active`)).toBeUndefined()
+    expect(norm(PILL)).toContain('.pill-nav > [data-pill-key]:active { transform: none; filter: brightness(.94); }')
   })
 
   it('slides the glider on the paper ease with no overshoot', () => {

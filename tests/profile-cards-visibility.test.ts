@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 // shared-trip cards for a signed-in caller. The definer reader repeats the rule
 // because RLS cannot reach it.
 const migration = readFileSync('supabase/migrations/20261209c_profile_cards_visibility.sql', 'utf8').replace(/\r\n/g, '\n')
+const candidates = readFileSync('supabase/migrations/20261215_profile_card_candidates.sql', 'utf8').replace(/\r\n/g, '\n')
 const schema = readFileSync('supabase/schema.sql', 'utf8').replace(/\r\n/g, '\n')
 
 const creator = '10000000-0000-4000-8000-000000000001'
@@ -36,9 +37,10 @@ describe('profile card visibility (#781)', () => {
     expect(migration).toMatch(/create or replace function public\.shares_trip_with\(p_user uuid\)[\s\S]*?security definer[\s\S]*?set search_path = public/)
     expect(migration).toMatch(/revoke all on function public\.shares_trip_with\(uuid\) from public, anon;/)
     expect(migration).toMatch(/grant execute on function public\.shares_trip_with\(uuid\) to authenticated;/)
-    // The definer reader repeats the rule.
-    expect(migration).toMatch(/where c\.is_creator\s+and \(p_ids is null or c\.id = any\(p_ids\)\)/)
-    expect(migration).toMatch(/where \(c\.id = auth\.uid\(\) or c\.is_creator or public\.shares_trip_with\(c\.id\)\)/)
+    // The latest reader can only return the public projection.
+    expect(candidates).toContain('returns setof public.profile_cards')
+    expect(candidates).toContain('security definer\nset search_path = public')
+    expect(candidates).toContain('revoke all on function public.get_public_profile_cards(uuid[]) from public;')
     // The restrictive disabled denial is kept, not redefined.
     expect(migration).not.toMatch(/drop policy if exists "deny disabled" on public\.profile_cards/)
   })
@@ -48,6 +50,7 @@ describe('profile card visibility (#781)', () => {
     expect(schema).toMatch(/create policy "profile_cards anon read" on public\.profile_cards\s+for select to anon using \(is_creator\);/)
     expect(schema).toMatch(/create policy "profile_cards authenticated read" on public\.profile_cards/)
     expect(schema).toMatch(/create or replace function public\.shares_trip_with\(p_user uuid\)/)
+    expect(schema).toContain(candidates.split('begin;')[1].split('commit;')[0].trim())
   })
 
   it('filters the definer reader and the table by the same rule', async () => {
@@ -93,7 +96,8 @@ describe('profile card visibility (#781)', () => {
       // Twice: the migration must be re-runnable.
       await db.exec(migration)
       await db.exec(migration)
-      await db.exec('grant execute on function public.get_public_profile_cards(uuid[]) to anon, authenticated')
+      await db.exec(candidates)
+      await db.exec(candidates)
 
       await db.exec(`
         insert into public.profiles (id) values
@@ -134,7 +138,10 @@ describe('profile card visibility (#781)', () => {
         }
       }
       const tableIds = (uid: string | null) => read(uid ? 'authenticated' : 'anon', uid, 'select id from public.profile_cards')
-      const rpcIds = (uid: string | null) => read(uid ? 'authenticated' : 'anon', uid, 'select id from public.get_public_profile_cards()')
+      const rpcIds = (uid: string | null, ids?: string[]) => {
+        const filter = ids ? `array[${ids.map(id => `'${id}'`).join(',')}]::uuid[]` : ''
+        return read(uid ? 'authenticated' : 'anon', uid, `select id from public.get_public_profile_cards(${filter})`)
+      }
 
       // anon: the creator card is the only public card.
       expect(sorted(await tableIds(null))).toEqual([creator])
@@ -150,6 +157,41 @@ describe('profile card visibility (#781)', () => {
       // stranger: own card and the creator card, nothing else.
       expect(sorted(await tableIds(stranger))).toEqual(sorted([creator, stranger]))
 
+      // Each history source must qualify independently. The owner has no
+      // membership on ownerTrip and must not see its history by ownership.
+      const [proposer, voter, raiser, ballot, author, crew, hidden] = Array.from(
+        { length: 7 }, (_, i) => `abcdef10-0000-4000-8000-00000000000${i}`,
+      )
+      await db.exec(`
+        insert into public.profile_cards (id, name) values
+          ('${proposer}', 'Proposer'), ('${voter}', 'Voter'), ('${raiser}', 'Raiser'),
+          ('${ballot}', 'Ballot'), ('${author}', 'Author'), ('${crew}', 'Crew'), ('${hidden}', 'Hidden');
+        insert into public.trip_members values ('${ownerTrip}', '${crew}');
+        insert into public.activity values ('${ownerTrip}', '${hidden}');
+        insert into public.trip_join_requests values ('${trip}', '${stranger}', 'rejected');
+        insert into public.trip_member_access values ('${trip}', '${stranger}', 'active');
+        insert into public.suggestions values
+          ('${trip}', '${proposer}', '[{"userId":"${voter}"},{"userId":"bad"}]', 'null'),
+          ('${trip}', '${member}', '{}', '[{"authorId":"${hidden.toUpperCase()}"}]');
+        insert into public.decisions values
+          ('${trip}', '${raiser}', '{"${ballot}":1,"bad":2}', '[{"authorId":"${author}"}]'),
+          ('${trip}', '${member}', '["${hidden}"]', 'false');
+      `)
+      for (const uid of [null, owner, member, stranger, crew, hidden]) {
+        const allowed = sorted(await tableIds(uid))
+        expect(sorted(await rpcIds(uid))).toEqual(allowed)
+        expect(await rpcIds(uid, [])).toEqual([])
+        const requested = [creator, owner, crew, requester, removed, hidden, voter, voter, stranger]
+        expect(sorted(await rpcIds(uid, requested))).toEqual(allowed.filter(id => requested.includes(id)))
+      }
+      const visible = sorted(await rpcIds(owner))
+      expect(visible).toEqual(sorted([
+        creator, owner, member, pastAuthor, commenter, requester, removed, proposer, voter, raiser, ballot, author, crew,
+      ]))
+      await db.exec(`update public.profiles set is_disabled = true where id = '${member}'`)
+      expect(await rpcIds(member)).toEqual([])
+      expect(await rpcIds(member, [creator, member])).toEqual([])
+
       // The helper is not anonymous API.
       await db.query("select set_config('test.uid', '', false)")
       await db.exec('set role anon')
@@ -158,6 +200,20 @@ describe('profile card visibility (#781)', () => {
       } finally {
         await db.exec('reset role')
       }
+
+      // Guard the performance property without a machine-specific timer.
+      // A catalogue read must never run the per-card relationship helper.
+      await db.exec(`
+        insert into public.profile_cards (id, name)
+          select md5(i::text)::uuid, 'Unrelated' from generate_series(1, 5000) i;
+        create or replace function public.shares_trip_with(p_user uuid)
+        returns boolean language plpgsql stable security definer set search_path = public as $$
+        begin
+          raise exception 'unexpected per-card check';
+        end;
+        $$;
+      `)
+      expect(sorted(await rpcIds(owner))).toEqual(visible)
     } finally {
       await db.close()
     }

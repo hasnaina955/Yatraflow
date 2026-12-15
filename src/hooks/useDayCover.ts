@@ -6,9 +6,12 @@ import { sizedCoverUrl } from '../lib/tripThumb'
 
 /** The Board and Timeline both need the region, even for a closed day. */
 export function useDayCoverHint(trip: Trip) {
+  // The store clones destinations on every save. Keep the same hint across
+  // unrelated edits. JSON preserves order and delimiters in place names.
+  const places = JSON.stringify(trip.destinations)
   return useMemo(
-    () => ({ id: trip.id, coverEmoji: trip.coverEmoji, destinations: trip.destinations, startLocation: trip.startLocation }),
-    [trip.id, trip.coverEmoji, trip.destinations, trip.startLocation],
+    () => ({ id: trip.id, coverEmoji: trip.coverEmoji, destinations: JSON.parse(places) as string[], startLocation: trip.startLocation }),
+    [trip.id, trip.coverEmoji, places, trip.startLocation],
   )
 }
 

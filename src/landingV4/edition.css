@@ -20,7 +20,7 @@
 .yf-v4 .budget .faces {
   margin-bottom: 0;
 }
-.yf-v4 .fields > label > span,
+.yf-v4 .calc-choice > span,
 .yf-v4 .budget summary {
   display: flex;
   align-items: center;
@@ -49,13 +49,7 @@
 .yf-v4 .budget .sectiontext a {
   margin-top: 0;
 }
-.yf-v4 .budget .fields select {
-  min-height: 48px;
-  padding-inline: 13px;
-  border-color: var(--line);
-  border-radius: 12px;
-  cursor: pointer;
-}
+.yf-v4 .calc-choice { min-width: 0; font-size: 14px; font-weight: 700; }
 .yf-v4 .road {
   padding-top: 1px;
 }
@@ -509,9 +503,6 @@
   .yf-v4 .budget .fields {
     gap: 9px;
   }
-  .yf-v4 .budget .fields select {
-    padding: 8px;
-  }
   .yf-v4 .receipt .share a,
   .yf-v4 .share button {
     gap: 4px;
@@ -799,6 +790,64 @@
     padding-inline: 3px;
   }
 }
+/* The static page has no app header. Leave its space above the shared hero. */
+.home-static {
+  padding-top: calc(var(--nav-h) + var(--nav-top) + 2px);
+}
+.home-static .cta-band,
+.home-static .feature-bento .feature-photo {
+  background: var(--pw-sea-900);
+}
+.home-preview .yf-v4 {
+  visibility: visible;
+}
+.home-preview #pinboard {
+  position: relative;
+  top: 0;
+}
+.home-postcard {
+  position: absolute;
+  container-type: inline-size;
+  width: min(26.4%, 45svh);
+  aspect-ratio: 1 / 1.145;
+  top: 47.5%;
+  left: 75.6%;
+  transform: translate(-50%, -50%) rotate(-4deg);
+}
+@media (max-width: 780px) {
+  .home-postcard {
+    width: min(53.4%, 23svh);
+    top: auto;
+    left: 50%;
+    bottom: 10%;
+    transform: translateX(-50%) rotate(-4deg);
+  }
+}
+@media (max-width: 780px) and (max-height: 720px) {
+  .home-postcard {
+    display: none;
+  }
+}
+/* Wait for the first deck measurement before showing the cards and stamp.
+   Without --badge the stamp spans the full stage for one frame. */
+.yf-v4 #journey .copy:not([data-init]) ~ * {
+  visibility: hidden;
+}
+/* Keep the title visible. The stage enters once, even when the module
+   takes longer than the entrance and the preview stays on screen. */
+.home-static > .home-preview,
+.route-panel:has(> .home-resume) {
+  animation: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .home-resume > .home-stage {
+    animation-name: homeSettle;
+  }
+}
+@keyframes homeSettle {
+  from { opacity: 0.9; }
+}
+.home-preview,
 .yf-story {
   --offset: calc(var(--nav-h, 62px) + var(--nav-top, 12px) + 2px);
   position: relative;

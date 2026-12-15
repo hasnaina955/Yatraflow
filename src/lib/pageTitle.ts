@@ -13,15 +13,18 @@
 // store subscriptions, so it does not read the trips table just to title a tab;
 // the page that already has the record refines the title itself.
 
-import { FAQ_DESCRIPTION, FAQ_TITLE } from './faqContent'
-import { UPDATES_DESCRIPTION, UPDATES_TITLE } from './updatesContent'
-import { BRAND_LINE_MAIN, BRAND_LINE_SUPPORT, HOW_IT_WORKS_DESCRIPTION, HOW_IT_WORKS_TITLE } from './howItWorksContent'
-import { PRIVACY_DESCRIPTION, PRIVACY_TITLE } from './privacyContent'
-import { TERMS_DESCRIPTION, TERMS_TITLE } from './termsContent'
-import { REFUND_DESCRIPTION, REFUND_TITLE } from './refundContent'
-import { CONTACT_DESCRIPTION, CONTACT_TITLE } from './contactContent'
-import { SHIPPING_DESCRIPTION, SHIPPING_TITLE } from './shippingContent'
-import { DELETE_ACCOUNT_DESCRIPTION, DELETE_ACCOUNT_TITLE } from './deleteAccountContent'
+import { HERO_HEADLINE, HERO_SUPPORT } from './positioning'
+import {
+  FAQ_TITLE, FAQ_DESCRIPTION,
+  UPDATES_TITLE, UPDATES_DESCRIPTION,
+  HOW_IT_WORKS_TITLE, HOW_IT_WORKS_DESCRIPTION,
+  PRIVACY_TITLE, PRIVACY_DESCRIPTION,
+  TERMS_TITLE, TERMS_DESCRIPTION,
+  REFUND_TITLE, REFUND_DESCRIPTION,
+  CONTACT_TITLE, CONTACT_DESCRIPTION,
+  SHIPPING_TITLE, SHIPPING_DESCRIPTION,
+  DELETE_ACCOUNT_TITLE, DELETE_ACCOUNT_DESCRIPTION,
+} from './pageMetadata'
 import { isPrivateTripId, isPublicGuideAddress } from './guideAddress'
 import { normalizeCreatorHandle } from './creatorHandle'
 
@@ -58,7 +61,7 @@ const STATIC: Record<string, string> = {
 
 /** The site description that index.html ships. The prerendered home page
  *  carries the same string. */
-export const SITE_DESCRIPTION = `${BRAND_LINE_MAIN} ${BRAND_LINE_SUPPORT}`
+export const SITE_DESCRIPTION = `${HERO_HEADLINE} ${HERO_SUPPORT}`
 
 /** The story page's meta description (#1042, owner-approved copy). */
 export const ABOUT_DESCRIPTION =

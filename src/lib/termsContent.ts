@@ -10,8 +10,7 @@ import {
   SUPPORT_EMAIL,
 } from './policyContact'
 
-export const TERMS_TITLE = 'Terms and Conditions · YatraFlow'
-export const TERMS_DESCRIPTION = 'The terms that apply when you use YatraFlow. They cover accounts, acceptable use, paid itinerary unlocks, payments, liability and contact details.'
+export { TERMS_TITLE, TERMS_DESCRIPTION } from './pageMetadata'
 export const TERMS_HEADING = 'Terms and Conditions'
 export const TERMS_UPDATED = 'Effective date: 14 December 2026'
 

@@ -830,7 +830,7 @@ function HaltPlanRow({ item, onRemove, onTogglePin }: {
           <span className="muted small">Why: {reasonForHit(h)}</span>
         )}
         {h && (
-          <label className="hp-pin muted small">
+          <label className="hp-pin muted small yf-check">
             <input type="checkbox" checked={item.pin} onChange={onTogglePin} aria-label={`Detour to ${h.name} instead of halting on the route`} />
             <span>Detour to {h.name}{h.nearestCity ? ` (near ${h.nearestCity})` : ''} instead of the route point</span>
           </label>

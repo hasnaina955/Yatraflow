@@ -164,7 +164,8 @@ const { fake } = vi.hoisted(() => {
       // the queued-write membership check.
       if (table === 'trip_members') {
         const match = fake.membersRow && fake.membersRow.trip_id === eqs.trip_id
-        return Promise.resolve({ data: single ? (match ? structuredClone(fake.membersRow) : null) : (match ? [structuredClone(fake.membersRow)] : []), error: null } as Response)
+        return Promise.resolve({ data: single ? (match ? structuredClone(fake.membersRow) : null) : (match ? [structuredClone(fake.membersRow)] : []),
+          count: match ? 1 : 0, error: null } as Response)
       }
       return Promise.resolve({ data: snapshot, error: null } as Response)
     },

@@ -3,8 +3,12 @@
 // routing to the tab components in pages/trip/* (M3.4 split). Tabs:
 // Overview / Timeline / Map / Group input / Budget / Share. The former
 // Suggestions and Decisions tabs merged into `group` (old slugs redirect).
+import '../styles/pages/budget.css'
+import '../styles/pages/workspace-timeline.css'
+import '../styles/pages/overview-route-card.css'
+import '../styles/pages/group-input.css'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, ChevronDown, UserPlus } from 'lucide-react'
+import { ArrowLeft, ChevronDown, Columns3, LayoutDashboard, Map as MapIcon, Route, Settings, Share2, Users, UserPlus, Wallet } from 'lucide-react'
 import type { Trip } from '../data/types'
 import { useDb, tripById, currentUser, roleOf, canEdit, canComment, trackTripPreview, tripPreviewPending, observeTripPreview, userById, readSharedTrip, getIdentityGeneration, useIdentityGeneration, admitTripPreview } from '../store/store'
 import { SaveTripPack } from '../components/SaveTripPack'
@@ -466,6 +470,18 @@ export function abandonPendingPreview({ pendingRef, baseRef, setPending }: Previ
 type TabKey = WorkspaceTabKey
 
 const TABS = WORKSPACE_TABS
+function tabIcon(key: TabKey) {
+  switch (key) {
+    case 'overview': return LayoutDashboard
+    case 'board': return Columns3
+    case 'map': return MapIcon
+    case 'timeline': return Route
+    case 'group': return Users
+    case 'budget': return Wallet
+    case 'share': return Share2
+    case 'settings': return Settings
+  }
+}
 
 /** Legacy tab slugs that now redirect to the merged Group input tab. */
 const LEGACY_TAB_SLUGS = ['suggestions', 'decisions']
@@ -683,6 +699,12 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
     return trip ? buildDnaVectorAcrossTrips(loadDnaLog(), crewSeedEvents(trip.id, crewSeeds)) : null
   }, [trip, crewSeeds, dnaTick])
   const effectiveTrip = pending?.proposed ?? trip
+  // The header and each tab must use the same preview and measured road.
+  // Keep this above the loading and signed-out returns as the trip hydrates.
+  const summary = useMemo(() => effectiveTrip ? {
+    health: computeHealth(effectiveTrip, legCorrections),
+    totals: computeTotals(effectiveTrip, legCorrections),
+  } : null, [effectiveTrip, legCorrections])
   const journeyPresence = useMemo(
     () => (effectiveTrip ? placeIdentity(effectiveTrip, addedIds, dismissedIds, stagedSnapshot) : null),
     [effectiveTrip, addedIds, dismissedIds, stagedSnapshot],
@@ -900,7 +922,7 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
   useLayoutEffect(() => {
     if (!refocusRail.current) return
     refocusRail.current = false
-    document.getElementById(workspaceTabId(tab))?.focus()
+    document.getElementById(workspaceTabId(tab))?.focus({ preventScroll: true })
     // Only a move of the rail needs this; `tab` is read, not a trigger.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tabsDocked])
@@ -916,7 +938,7 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
     const extra = headerExtraRef.current
     const active = document.activeElement
     if (extra && active instanceof Node && extra.contains(active)) {
-      document.getElementById(workspaceTabId(tab))?.focus()
+      document.getElementById(workspaceTabId(tab))?.focus({ preventScroll: true })
     }
     setHeaderExtraInert(true)
   }, [hideExtra, tab])
@@ -1032,13 +1054,12 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
   if (!trip && readState === 'unavailable') {
     return <div className="container page-enter"><StateBlock kind="empty" titleLevel="h1" art={<Mascot pose="lost" size={140} />} title="Trip not found" body="This trip may be deleted or private, or the link may be wrong." actions={<button className="btn btn-outline btn-sm" onClick={() => onNavigate('/trips')}>Back to my trips</button>} /></div>
   }
-  if (!trip) {
+  if (!trip || !summary) {
     return <div className="container page-enter"><StateBlock kind="loading" titleLevel="h1" title="Loading trip" /></div>
   }
 
   const effective = effectiveTrip ?? trip
-  const health = computeHealth(effective, legCorrections)
-  const totals = computeTotals(effective, legCorrections)
+  const { health, totals } = summary
 
   /** Move the previewed day's last stop to the day after it. #334: staged
    *  THROUGH applyChange so the sheet's numbers describe what Save will write
@@ -1102,6 +1123,7 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
       items={TABS.map(([key, label]) => ({
         key,
         label,
+        icon: React.createElement(tabIcon(key), { size: 16, 'aria-hidden': true }),
         id: workspaceTabId(key),
         controls: workspacePanelId(key),
         count: key === 'group' ? db.suggestions.filter(s => s.tripId === trip.id && s.status === 'open').length
@@ -1225,7 +1247,7 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
       {tab === 'overview' && <OverviewTab trip={effective} editable={editable} onOpenDecisions={() => setTab('group')} onOpenTimeline={openTimeline} onOpenMap={openMap} onInvite={() => setTab('share')} health={health} totals={totals} road={road} legCorrections={legCorrections} corridorSegments={suggestionCache.cache.map?.segments} mapInputs={mapInputs} mapCache={suggestionCache.cache.map} />}
       {/* key: the timeline holds per-trip view state (open-day accordion) —
           remount it when the workspace switches trips (e.g. browser back/forward). */}
-      {tab === 'timeline' && <TimelineTab key={effective.id} trip={effective} editable={editable} applyChange={applyChange} previewOpen={!!pending} legCorrections={legCorrections} roadStatus={road.status} suggestionCache={suggestionCache} journeyDays={journeyDays} onOpenBoard={() => setTab('board')} boardReturnStopId={boardReturn?.stopId} onOpenMap={openMap} focusDay={timelineFocusDay} focusStopId={timelineFocusStop} focusBlock={timelineFocusBlock} onFocusConsumed={clearTimelineFocus} projectedWriter={projectedWriterHop} identityGeneration={identityGeneration} ownerTripId={tripId} projectedController={timelineWriterController} projectedAvailability={projectedAvailability}
+      {tab === 'timeline' && <TimelineTab key={effective.id} trip={effective} warnings={health.warnings} totals={totals} editable={editable} applyChange={applyChange} previewOpen={!!pending} legCorrections={legCorrections} roadStatus={road.status} suggestionCache={suggestionCache} journeyDays={journeyDays} onOpenBoard={() => { setTab('board') }} boardReturnStopId={boardReturn?.stopId} onOpenMap={openMap} focusDay={timelineFocusDay} focusStopId={timelineFocusStop} focusBlock={timelineFocusBlock} onFocusConsumed={clearTimelineFocus} projectedWriter={projectedWriterHop} identityGeneration={identityGeneration} ownerTripId={tripId} projectedController={timelineWriterController} projectedAvailability={projectedAvailability}
         smartContext={{ mapSnapshot: smartMapSnapshot, decisions, dnaVector, dnaTick, slotManual, netAddedRoad: journeyNetAddedRoad, presence: journeyPresence, identityGeneration }} />}
       {tab === 'board' && (
         <React.Suspense fallback={<StateBlock kind="loading" size="compact" title="Loading board" />}>

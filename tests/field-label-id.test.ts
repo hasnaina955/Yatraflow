@@ -9,7 +9,7 @@ describe('Field label association', () => {
       label: 'What',
       children: createElement('input', { id: 'ct-composer-input', className: 'input' }),
     }))
-    expect(html).toContain('<label class="label" for="ct-composer-input">What</label>')
+    expect(html).toContain('<label class="label" for="ct-composer-input" id="ct-composer-input-label">What</label>')
     expect(html).toContain('id="ct-composer-input"')
   })
 

@@ -60,7 +60,7 @@ vi.mock('../src/lib/supabase', () => {
       events.push(['read-list', table])
       const gate = hold(table)
       const answer = table === 'trips' ? [state.tripRow] : state.members
-      const done = () => ({ data: answer, error: null })
+      const done = () => ({ data: answer, error: null, count: answer.length })
       return (gate ? gate.promise.then(done) : Promise.resolve(done())).then(res)
     }
     b.insert = (payload: unknown) => {

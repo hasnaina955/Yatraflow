@@ -1,8 +1,9 @@
+import { Select } from '../components/Select'
 import { Headline } from './Headline'
 import { motionTiming } from '../lib/motion'
 import { appLink, shouldHandleAppLink } from '../lib/appLink'
 import { stashBenchPrefill } from '../lib/planBench'
-import { useRef, useEffect } from 'react'
+import { useRef, useEffect, type CSSProperties } from 'react'
 import { Car, Icon, Traveller } from './Car'
 import { Tear } from './Tear'
 import { money, type Inputs, type Engine, type Play } from './model'
@@ -103,28 +104,22 @@ export function Calculator({ inputs, set, preset, calculate, startPath, play }: 
           </div>
         </div>
         <div className="fields">
-          <label>
+          <div className="calc-choice">
             <span>
               <Icon name="night" />
               Nights
             </span>
-            <select value={nights} onChange={(e) => update({ nights: +e.target.value })}>
-              {Array.from({ length: 7 }, (_, i) => (
-                <option key={i}>{i + 1}</option>
-              ))}
-            </select>
-          </label>
-          <label>
+            <Select aria-label="Nights" value={String(nights)} onChange={value => { update({ nights: Number(value) }) }}
+              options={Array.from({ length: 7 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))} />
+          </div>
+          <div className="calc-choice">
             <span>
               <Icon name="bed" />
               Room type
             </span>
-            <select value={stay} onChange={(e) => update({ stay: e.target.value as Inputs['stay'] })}>
-              <option value="budget">Budget</option>
-              <option value="comfort">Comfort</option>
-              <option value="luxury">Luxury</option>
-            </select>
-          </label>
+            <Select aria-label="Room type" value={stay} onChange={value => { update({ stay: value as Inputs['stay'] }) }}
+              options={[{ value: 'budget', label: 'Budget' }, { value: 'comfort', label: 'Comfort' }, { value: 'luxury', label: 'Luxury' }]} />
+          </div>
           <div className="road">
             <div className="row">
               <b>Total drive</b>
@@ -147,7 +142,8 @@ export function Calculator({ inputs, set, preset, calculate, startPath, play }: 
           <label>
             Mileage · {kmPerL} km/L
             <input
-              type="range"
+              type="range" className="yf-range"
+              style={{ '--fill': `${(kmPerL - 2) / 78 * 100}%` } as CSSProperties}
               min="2"
               max="80"
               value={kmPerL}
@@ -157,7 +153,8 @@ export function Calculator({ inputs, set, preset, calculate, startPath, play }: 
           <label>
             Petrol · ₹{inrPerL}/L
             <input
-              type="range"
+              type="range" className="yf-range"
+              style={{ '--fill': `${(inrPerL - 50) / 200 * 100}%` } as CSSProperties}
               min="50"
               max="250"
               value={inrPerL}

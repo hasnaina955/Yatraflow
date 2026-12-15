@@ -21,7 +21,7 @@
 // base and an in-app router, so a crawlable copy of a page is not what they serve.
 // The temp folder is removed in every case.
 
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createElement } from 'react'
@@ -186,6 +186,33 @@ export function assertPrerenderedHome(html) {
   })
 }
 
+/** Only the home page needs the illustrated hero styles and its lazy module.
+ *  Resolve the emitted filenames after Vite hashes both assets. */
+export function withHomeAssets(template, files) {
+  const asset = extension => {
+    const matches = files.filter(file => /^TravelLanding-[a-zA-Z0-9_-]+\.(css|js)$/.test(file) && file.endsWith(extension))
+    if (matches.length !== 1) throw new Error(`Expected one TravelLanding ${extension} asset, found ${matches.length}`)
+    return `/assets/${matches[0]}`
+  }
+  // Start the first postcard and headline font before the browser parses
+  // either stylesheet. Use the same files as the live CSS to share each load.
+  const firstPaint = [
+    [/^dest-munnar-v2-640-[\w-]+\.webp$/, 'as="image" fetchpriority="high"'],
+    [/^sora-latin-wght-normal-[\w-]+\.woff2$/, 'as="font" type="font/woff2" crossorigin'],
+  ].map(([pattern, attrs]) => {
+    const match = files.find(file => pattern.test(file))
+    if (!match) throw new Error(`Missing home asset: ${pattern}`)
+    return `<link rel="preload" ${attrs} href="/assets/${match}">`
+  })
+  const links = [
+    `<link rel="stylesheet" crossorigin href="${asset('.css')}">`,
+    `<link rel="modulepreload" crossorigin href="${asset('.js')}">`,
+  ]
+  return template
+    .replace('<script type="module"', firstPaint.join('\n    ') + '\n    <script type="module"')
+    .replace('</head>', links.join('\n    ') + '\n  </head>')
+}
+
 async function renderAll(template) {
   const entry = pathToFileURL(path.join(TMP, 'static-pages.mjs')).href
   const { STATIC_PAGES, HOME_PAGE } = await import(entry)
@@ -209,7 +236,8 @@ async function renderAll(template) {
   // the shell in place.
   let home
   try {
-    home = applyHead(pageTemplate, homeHead(HOME_PAGE), renderToStaticMarkup(createElement(HOME_PAGE.component)))
+    const homeTemplate = withHomeAssets(pageTemplate, readdirSync(path.join(DIST, 'assets')))
+    home = applyHead(homeTemplate, homeHead(HOME_PAGE), renderToStaticMarkup(createElement(HOME_PAGE.component)))
   } catch (error) {
     throw new Error(`prerender of / failed: ${error instanceof Error ? error.message : String(error)}`)
   }

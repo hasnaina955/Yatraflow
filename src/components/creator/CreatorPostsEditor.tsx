@@ -1,3 +1,5 @@
+import { Select } from '../Select'
+import { CalendarDays, Route } from 'lucide-react'
 import { useState } from 'react'
 import type { PrivateUser, PublishedItinerary } from '../../data/types'
 import {
@@ -122,17 +124,18 @@ export function CreatorPostsEditor({ me, pubs, pubsRead, posts, api, onChanged, 
         placeholder="https://www.instagram.com/reel/…" onChange={event => { setUrl(event.target.value); setFeedback(null) }} /></Field>
       <div className="form-row">
         <Field label="Route">
-          <select className="input" value={pubId} disabled={!writable || pubsRead !== 'ready'}
-            onChange={event => { setPubId(event.target.value); setDay(''); setFeedback(null) }}>
-            <option value="">Choose a live route</option>
-            {live.map(pub => <option key={pub.id} value={pub.id}>{pub.title}</option>)}
-          </select>
+          <Select value={pubId} disabled={!writable || pubsRead !== 'ready'} placeholder="Unavailable route"
+            onChange={value => { setPubId(value); setDay(''); setFeedback(null) }}
+            options={[{ value: '', label: 'Choose a live route' },
+              ...live.map(pub => ({ value: pub.id, label: pub.title, icon: <Route size={16} /> }))]} />
         </Field>
         <Field label="Day">
-          <select className="input" value={day} disabled={!writable || !chosen} onChange={event => { setDay(event.target.value); setFeedback(null) }}>
-            <option value="">Whole route</option>
-            {Array.from({ length: chosen?.durationDays ?? 0 }, (_, index) => <option key={index} value={index}>Day {index + 1}</option>)}
-          </select>
+          <Select value={day} disabled={!writable || !chosen} placeholder="Unavailable day"
+            onChange={value => { setDay(value); setFeedback(null) }}
+            options={[{ value: '', label: 'Whole route', icon: <Route size={16} /> },
+              ...Array.from({ length: chosen?.durationDays ?? 0 }, (_, i) => ({
+                value: String(i), label: `Day ${i + 1}`, icon: <CalendarDays size={16} />,
+              }))]} />
         </Field>
       </div>
       <Field label="Caption (optional)" hint={`Up to ${POST_CAPTION_MAX} characters.`}>

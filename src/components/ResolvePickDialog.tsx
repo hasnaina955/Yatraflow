@@ -27,15 +27,25 @@ type Pending = {
  *  still see one dialog at a time. Hook rules: call this at the TOP of the
  *  consumer — above any early return (AGENTS §6e). */
 export function useResolvePick(): {
-  resolvePick: (hit: PlaceHit) => Promise<PlaceHit | null>
+  resolvePick: (hit: PlaceHit, signal?: AbortSignal) => Promise<PlaceHit | null>
   dialog: React.ReactNode
 } {
   const [pending, setPending] = useState<Pending | null>(null)
   const chainRef = useRef<Promise<unknown>>(Promise.resolve())
 
-  const resolvePick = useCallback((hit: PlaceHit): Promise<PlaceHit | null> => {
+  const resolvePick = useCallback((hit: PlaceHit, signal?: AbortSignal): Promise<PlaceHit | null> => {
     const openPrompt = () => resolveOrPrompt(hit, requireHitCoords, (ctx) =>
-      new Promise<PlaceHit | null>(done => setPending({ hit: ctx.hit, retry: ctx.retry, done })))
+      new Promise<PlaceHit | null>(resolve => {
+        const cancel = () => {
+          setPending(null)
+          resolve(null)
+        }
+        signal?.addEventListener('abort', cancel, { once: true })
+        setPending({ hit: ctx.hit, retry: ctx.retry, done: value => {
+          signal?.removeEventListener('abort', cancel)
+          resolve(value)
+        } })
+      }), signal)
     const task = chainRef.current.then(openPrompt, openPrompt)
     chainRef.current = task.then(() => {}, () => {})
     return task

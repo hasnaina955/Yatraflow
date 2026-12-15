@@ -1,3 +1,5 @@
+/* The offline reader and the timeline share these rows. */
+.stop-meta + .stop-meta { margin-top: 2px; }
 .offline-pack-page {
   display: grid;
   gap: var(--space-6);

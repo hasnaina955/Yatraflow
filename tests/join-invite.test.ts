@@ -39,6 +39,12 @@ vi.mock('../src/lib/supabase', () => {
       return Promise.resolve({ data, error: (builder as { _err?: unknown })._err ?? null })
     }
     builder.limit = () => builder
+    builder.order = () => builder
+    builder.range = async (first: number) => {
+      const rows = (table === 'trip_members' ? state.memberRows : state[table]) as unknown[] ?? []
+      const count = table === 'decisions' ? state.decisionCount ?? rows.length : rows.length
+      return { data: rows.slice(first), count, error: state.failRead === table ? { message: 'offline' } : null }
+    }
     // .update()/.insert() record the write and resolve clean unless the test
     // plants an error. Note: the real client resolves { data, error }; the
     // store's fire() and awaits read .error.
@@ -57,8 +63,8 @@ vi.mock('../src/lib/supabase', () => {
       Promise.resolve({
         // #804 — joinViaInvite now reads the full row AND its members after the
         // join, so this mock must answer both. Before, only `trips` mattered.
-        data: table === 'trips' ? state.tripRow : table === 'trip_members' ? (state.memberRows ?? []) : null,
-        error: (builder as { _err?: unknown })._err ?? null,
+        data: table === 'trips' ? state.tripRow : table === 'trip_members' ? (state.memberRows ?? []) : state[table] ?? [],
+        error: state.failRead === table ? { message: 'offline' } : (builder as { _err?: unknown })._err ?? null,
       }).then(res)
     return builder
   }
@@ -75,6 +81,7 @@ vi.mock('../src/lib/supabase', () => {
       rpc: (name: string, args: Record<string, unknown>) => {
         writes.push({ table: `rpc:${name}`, kind: 'rpc', payload: args })
         // join_trip answers with the trip id, or null, and can plant an error.
+        if (name === 'get_public_profile_cards') return Promise.resolve({ data: [], error: null })
         if (name === 'join_trip') {
           // #804 (B2a) — an account switch can land INSIDE this await. The hook
           // lets a test flip the signed-in user before the RPC resolves, which is
@@ -429,3 +436,74 @@ async function seedTripWithOwner(): Promise<void> {
   await fetchTripByInviteCode(CODE)
   writes.length = 0
 }
+
+describe('first visit after an invite', () => {
+  const poll = { id: 'poll', question: 'Colva or Palolem?', status: 'open', options: [], raised_by: 'owner' }
+
+  async function prepare(id: string) {
+    await seedTripWithOwner()
+    state.joinResult = id
+    state.tripRow = { ...row({ id }), days: [{ id: 'sun', index: 0, stops: [{
+      id: 's', title: 'Palolem', locationName: 'Palolem', category: 'beach', status: 'confirmed',
+      lat: 15, lng: 74, visitMinutes: 60, priority: 'nice-to-have', orderInDay: 0,
+      entryFeeInrPerPerson: 0, transportCostInrTotal: 0, description: null, openTime: null, closeTime: null,
+    }] }] }
+    state.memberRows = [{ trip_id: id, user_id: row().owner_id, role: 'owner', joined_at: 1 }]
+    state.decisions = [{ ...poll, trip_id: id, id: 'poll-' + id }]
+    state.activity = [{ trip_id: id, id: 'event-' + id, actor_id: ME, verb: 'joined', at: 2 }]
+    state.suggestions = []
+    state.failRead = undefined
+    state.decisionCount = undefined
+  }
+
+  it('keeps an open poll when the second decision never arrives', async () => {
+    const id = '53000000-0000-4000-8000-000000000004'
+    await prepare(id)
+    const first = { ...poll, trip_id: id, id: 'first', status: 'resolved' }
+    state.decisions = [first, { ...poll, trip_id: id, id: 'unanswered' }]
+    expect(await joinViaInvite(id, ME, CODE)).toBe('joined')
+    const before = store.getSnapshot().decisions.filter(d => d.tripId === id)
+    expect(before.map(d => d.id)).toContain('unanswered')
+    state.decisions = [first]
+    state.decisionCount = 2
+    expect(await store.reloadJoinedTrip(id)).toBe('joined')
+    expect(store.getSnapshot().decisions.filter(d => d.tripId === id)).toEqual(before)
+    expect(store.getSnapshot().joinedGroupReads?.[id]?.decisions).toBe('failed')
+  })
+
+  it('admits the winning stop and reads the poll before returning joined', async () => {
+    const id = '53000000-0000-4000-8000-000000000001'
+    await prepare(id)
+    expect(await joinViaInvite(id, ME, CODE)).toBe('joined')
+    expect(tripById(id)?.days[0].stops[0]).toMatchObject({ title: 'Palolem' })
+    expect(tripById(id)?.days[0].stops[0]).not.toHaveProperty('openTime')
+    const db = store.getSnapshot()
+    expect(db.decisions.find(d => d.tripId === id)?.question).toBe(poll.question)
+    expect(db.activity.some(a => a.tripId === id)).toBe(true)
+    expect(db.joinedGroupReads?.[id]).toEqual({ suggestions: 'ok', decisions: 'ok', activity: 'ok' })
+  })
+
+  it('isolates a failed read and recovers without another membership write', async () => {
+    const id = '53000000-0000-4000-8000-000000000002'
+    await prepare(id)
+    const before = { ...store.getSnapshot().sliceReads }
+    state.failRead = 'decisions'
+    expect(await joinViaInvite(id, ME, CODE)).toBe('joined')
+    expect(store.getSnapshot().sliceReads).toEqual(before)
+    expect(store.getSnapshot().joinedGroupReads?.[id]).toEqual({ suggestions: 'ok', decisions: 'failed', activity: 'ok' })
+    state.failRead = undefined
+    expect(await store.reloadJoinedTrip(id)).toBe('joined')
+    expect(store.getSnapshot().decisions.filter(d => d.tripId === id)).toHaveLength(1)
+    expect(store.getSnapshot().joinedGroupReads?.[id]?.decisions).toBe('ok')
+    expect(writes.filter(w => w.table === 'rpc:join_trip')).toHaveLength(1)
+  })
+
+  it('refuses a response for another trip without publishing those rows', async () => {
+    const id = '53000000-0000-4000-8000-000000000003'
+    await prepare(id)
+    state.decisions = [{ ...poll, trip_id: 'different' }]
+    expect(await joinViaInvite(id, ME, CODE)).toBe('joined')
+    expect(store.getSnapshot().joinedGroupReads?.[id]?.decisions).toBe('failed')
+    expect(store.getSnapshot().decisions.some(d => d.tripId === 'different')).toBe(false)
+  })
+})

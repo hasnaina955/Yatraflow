@@ -29,6 +29,7 @@ export const FEATURED_GUIDES = Object.freeze([
   { id: 'pub_c3a2c6d33a86', path: '/trip/ooty-kodaikanal-itinerary-5-days', title: 'Ooty and Kodaikanal: Nilgiris to Palani Hills', summary: '5 days · Coimbatore, Ooty and Kodaikanal', calculator: null },
   { id: 'pub_a48e3708b484', path: '/trip/andaman-itinerary-6-days', title: 'Andaman Islands: Port Blair, Havelock and Neil', summary: '6 days · Port Blair, Swaraj Dweep and Shaheed Dweep', calculator: null },
   { id: 'pub_90e51ae086f2', path: '/trip/rann-of-kutch-itinerary-5-days', title: 'Rann of Kutch: Bhuj, Dhordo and Dholavira', summary: '5 days · Bhuj, the white desert and Dholavira', calculator: null },
+  { id: 'pub_ajmer2026', path: '/trip/ajmer-sharif-itinerary-2-days', title: 'Ajmer Sharif ziyarat in 2 days', summary: '2 days · Dargah Sharif, Taragarh and Sarwar Sharif', calculator: null },
 ])
 
 /** Creator pages that a crawler can reach from the calculators, the Explore and

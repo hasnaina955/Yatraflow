@@ -6,6 +6,7 @@ Trip kit views must check the wire lock before simulation. Locked cards must sho
 
 Member removal must not erase access history. Keep the last role and removal state outside the membership row.
 Send membership changes through the checked server command. Ordinary plan updates must omit invite credentials. (#931)
+Warn the owner before a lower member role replaces the invite link and code. A higher member role keeps both.
 
 Trip plan updates must omit owner-only settings. Keep explicit settings writes separate.
 A missing authenticated user ID does not prove service authority. Check the database role at the write boundary. (#932)
@@ -60,6 +61,13 @@ Budget guidance must compare the target with the current plan estimate.
 It must not promise room or transport choices from a spending target alone.
 
 Record fresh row events independently of whole-catalogue read verdicts. Test delayed reconciliation while the event's private refresh remains pending or fails.
+Bind every page to the original session. Check the exact count and unique row keys before you remove missing rows.
+Test logout at the transport. The shared client can add a session header after the store clears its credentials.
+Repeat a multi-page read and compare the keys before you trust a list.
+Two scans can miss the same row. Check omitted group records by ID before removal.
+Give each catalogue retry a sequence number so a late result cannot overwrite a newer one.
+Confirm lost membership with a separate read for the current account before you cancel local edits.
+Apply each confirmed removal independently. Purge revoked trip rows from retained data.
 A field allowlist must not evaluate unlisted property getters.
 Private claim paths and auth return paths must not carry tokens into analytics or feedback. Keep claim documents out of the service worker cache.
 Public profile fields must join the catalog overlay and the field intent allowlist.
@@ -1225,6 +1233,8 @@ Row policies cannot protect authors or ballots inside JSON arrays. Check stored 
 - **A store hook that renders at build time needs a server snapshot (learned 2026-11-26, #1042).** `useSyncExternalStore(subscribe, get)` throws "Missing getServerSnapshot" in the prerender. Pass the same getter as the third argument. `tests/use-sync-server-snapshot.test.ts` parses every call under `src`, so a hook split over several lines is still counted.
 - **Every route gets the same shell, so the shell cannot hold a per-route canonical or robots tag (learned 2026-11-26, #1042).** A canonical in `index.html` names the home page for every app route. Set per-route values in the app after boot, and send the home page's canonical as a header, as `vercel.json` does.
 - **`dist/index.html` is the prerendered home page, and the bare shell is `dist/app.html` (learned 2026-11-27).** Vercel serves `/` from the file system before any rewrite, so the home page must take `index.html`. The SPA catch-all, the service worker and `api/_join.js` read `app.html`. Code that needs the bare shell must read `app.html`, or every route gets the landing text and the home canonical.
+- **Keep the home heading in place while the app starts.** Use `HeroCopy` in the static page, the loading view and the live page. Leave room for the app header. Check layout shifts on a cold load of the production build. The dev server skips the static page.
+- **Keep lazy page styles in the CSS checks.** Mark the import in `src/styles.css` with `/* lazy */`. Import the file from its page too. Update `tests/route-styles.test.ts` and check a production build. Development fixtures load the full list.
 - **A ready-made guide's keyword address is permanent (learned 2026-12-11).** `GUIDE_KEYWORD_ADDRESSES` in `src/lib/guideAddress.js` holds the `/trip/<address>` of each YatraFlow guide, and the title does not change it. Do not edit an address after it is live. To replace one, add the old address to `RETIRED_GUIDE_ADDRESSES` and add a permanent redirect in `vercel.json`.
 - **Run `npm run lint:ste` after `git add -N` on each new file (learned 2026-11-26, #1042).** The default run reads tracked changes only. Two STE faults in a new file passed unchecked and reached a commit.
 - **`vite preview` does not read `vercel.json`, so it serves no rewrite or header from that file (learned 2026-11-26, #1042).** Test a rewrite against the file's own order and matcher. Check the deployed headers on a preview deployment.
@@ -1240,6 +1250,8 @@ Row policies cannot protect authors or ballots inside JSON arrays. Check stored 
 6cc. **The secret scan of Codacy reads a JSX tag as a hard-coded credential (learned 2026-12-13, #1233).** This happens when the tag name ends in `Password` and the first attribute is `name="password"`. The scan reads the word, the next word and `=` as one assignment. Name a field for a secret `SecretInput`. Read the annotations of the scan on each PR. `docs/AGENTS-VERIFICATION.md` §3.1 says how.
 
 6cd. **Keep the group total when you round each share.** Pass the sum of the items to the ticket, bill and summary. Four shares of ₹5,008 lose one rupee from a ₹20,033 bill. Test a total that the group cannot divide evenly.
+
+6ce. **Check each layer behind a rounded cover.** A solid fill behind the image can show through the curved edge. Check the header, media and image in dark mode after the cover zoom ends.
 
 ## 2. Conventions (`AGENTS.md` §4)
 
@@ -1489,6 +1501,8 @@ process.
     wins in the reader. Test the startup expression, not only the reader.
   - Analytics reads the page URL inside the page. The network's fragment rule
     never reaches it. Strip the token in `beforeSend`, and keep the page view.
+  - Use the same local artwork for every snapshot preview. A cover URL from
+    the sender can report a visit. Keep the payload out of the login URL.
   - A support draft leaves the device. `feedbackHref` must redact, and must
     keep the route label and the app version a reporter needs.
   `redactSnapshotUrl` is the one redaction. `tests/snapshot-transport-privacy.test.ts`
@@ -1515,6 +1529,7 @@ process.
 
 - **Check long jumps with unloaded days.** A travel panel that opens above the target moves it during a scroll. In Whole trip, prepare the destination and its neighbor before scrolling. Check the final header position, active day and Add stop target together.
 
+- **Test a fast change of direction in a pill bar.** A smooth scroll can continue after the user selects a visible tab. Cancel the old scroll even if the new tab needs no movement. Hold the tab before release and compare the final highlight with the tab border. A press transform can change the measured width.
 - **The active pill must clear the edge fade.** The browser applies snap to programmatic scroll. Use the active pill's snap position when the fade covers the pill. Test the pill against the opaque area of the rail.
 
 - **A stack of overlapping avatars must not paint one colour (learned 2026-10-29).** Three initials circles in the same pale mint merge where they overlap. The stack then reads as one block, not as three people. Give each member a tone from the approved token trio. Two properties must hold together. The tone must be stable for an identity, so a rerender or a reorder does not reshuffle the colours. Neighbours must also differ, which a plain hash cannot promise. The stack resolves collisions in `assignAvatarTones`. Only a colliding member moves. A real photo still wins over a tone. Keep the visible circle and its hit target separate. The target may be 44px tall. A negative margin on a wide target either cancels the overlap or steals the neighbour's hits. `tests/avatar-tone.test.ts` pins the distinctness, the stability and the stylesheet pairing.
@@ -1602,3 +1617,5 @@ The editor primitives are the default; a script is the exception.
 
 - Share one request budget across all paid Places calls in a Map scan, including the town lookup and short-drive fallback. Keep the daily refusal separate from the monthly limit.
 - Test a Map tab switch with a real unmount. Restore the remaining calls with the matching results. At the daily reset, discard the stopped budget as well as the message.
+
+- Read decisions, stop ideas and activity for a newly joined trip. The last account read can predate membership. Check a new invite again after a vote has added a stop with missing opening times.

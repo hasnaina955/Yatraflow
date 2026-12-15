@@ -26,9 +26,10 @@ const component = src.slice(src.indexOf('export function GroupInputTab'))
 describe('#704 — Group input reads its verdicts before it renders', () => {
   it('reads the suggestions, decisions and activity slices through sliceState', () => {
     expect(src).toMatch(/import \{[^}]*\bsliceState\b[^}]*\} from '\.\.\/\.\.\/lib\/readState'/)
-    expect(src).toMatch(/sliceState\(db\.sliceReads, 'suggestions'\)/)
-    expect(src).toMatch(/sliceState\(db\.sliceReads, 'decisions'\)/)
-    expect(src).toMatch(/sliceState\(db\.sliceReads, 'activity'\)/)
+    expect(src).toContain('const groupReads = db.joinedGroupReads?.[trip.id] ?? db.sliceReads')
+    expect(src).toMatch(/sliceState\(groupReads, 'suggestions'\)/)
+    expect(src).toMatch(/sliceState\(groupReads, 'decisions'\)/)
+    expect(src).toMatch(/sliceState\(groupReads, 'activity'\)/)
   })
 
   it('the list fails when either slice fails, and reads while either is pending', () => {

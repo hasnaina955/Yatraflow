@@ -264,7 +264,8 @@ function answering(result: { data: unknown; error: unknown }) {
   for (const m of ['select', 'eq', 'in', 'is', 'setHeader']) builder[m] = () => builder
   builder.maybeSingle = () => { single = true; return builder }
   builder.then = (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) =>
-    Promise.resolve({ ...result, data: single && Array.isArray(result.data) ? result.data[0] ?? null : result.data }).then(res, rej)
+    Promise.resolve({ ...result, count: Array.isArray(result.data) ? result.data.length : null,
+      data: single && Array.isArray(result.data) ? result.data[0] ?? null : result.data }).then(res, rej)
   return builder
 }
 

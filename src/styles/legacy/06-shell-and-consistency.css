@@ -370,3 +370,36 @@ html:has(.bottom-nav[data-web='true']:not([data-hide='map'])) {
 /* The drift prompt and the rest of the in-card chips stop drawing boxes. */
 .poi-plan-row .poi-desc .chip-sm { border-color: transparent; background: transparent; text-decoration: underline; text-underline-offset: 3px; }
 
+/* Expandable sections keep the native disclosure and keyboard behaviour. */
+.yf-disclosure > summary {
+  display: flex; align-items: center; gap: 12px; min-height: 44px; list-style: none; cursor: pointer;
+}
+.yf-disclosure > summary::-webkit-details-marker { display: none; }
+.yf-disclosure > summary::after {
+  content: ''; flex: none; width: 8px; height: 8px; margin: 0 4px 4px auto;
+  border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.yf-disclosure[open] > summary::after {
+  transform: translateY(3px) rotate(225deg);
+}
+.yf-disclosure > summary:focus-visible {
+  outline: 2px solid var(--ink-teal); outline-offset: 2px; border-radius: var(--radius-sm);
+}
+.yf-check { min-height: 44px; cursor: pointer; }
+@media (forced-colors: none) {
+  .yf-check input[type=checkbox] {
+    appearance: none; display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px;
+    border: 1.5px solid var(--text-2); border-radius: 6px; background: var(--card); cursor: pointer;
+  }
+  .yf-check input:checked { background: var(--pw-sea-700); border-color: var(--pw-sea-700); }
+  .yf-check input::after {
+    content: ''; width: 6px; height: 11px; border: solid var(--pw-on-sea); border-width: 0 2px 2px 0;
+    transform: translateY(-1px) rotate(45deg) scale(0);
+  }
+  .yf-check input:checked::after { transform: translateY(-1px) rotate(45deg) scale(1); }
+  .yf-check input:focus-visible { outline: none; box-shadow: var(--ring); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .yf-disclosure > summary::after,
+  .yf-check input::after { transition: transform var(--motion-fast) var(--ease-paper); }
+}

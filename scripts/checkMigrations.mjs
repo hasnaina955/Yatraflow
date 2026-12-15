@@ -148,6 +148,9 @@ export function deriveProbes(sql) {
  *  errors at call time) or covered by another live suite. A silent failure to
  *  apply is the one thing this check refuses to wave through. */
 export const NO_PROBE_SURFACE = {
+  '20261215_profile_card_candidates.sql': {
+    reason: 'The catalogue reader changes its query and adds a partial index. A table GET cannot check either change. Check the function and index in PostgreSQL. The profile-cards-visibility tests compare access rules on PGlite.',
+  },
   '20261214_google_maps_atomic_quota.sql': {
     reason: 'Adds `reserve_google_maps_quota` and `release_google_maps_quota` RPCs for atomic daily and shared quota checks. Both tables are already probed by earlier migrations and withheld via RLS, and the proxy falls back on 404 PGRST202 until applied. Covered by tests/google-maps-quota-db.test.ts on PGlite.',
   },

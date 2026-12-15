@@ -12,8 +12,7 @@ import {
   SUPPORT_EMAIL,
 } from './policyContact'
 
-export const SHIPPING_TITLE = 'Shipping and Delivery Policy · YatraFlow'
-export const SHIPPING_DESCRIPTION = 'How YatraFlow delivers paid itinerary unlocks. Delivery is digital and instant, with no physical shipping and no delivery fee.'
+export { SHIPPING_TITLE, SHIPPING_DESCRIPTION } from './pageMetadata'
 export const SHIPPING_HEADING = 'Shipping and Delivery Policy'
 export const SHIPPING_UPDATED = `Effective date: ${POLICY_EFFECTIVE_DATE}`
 

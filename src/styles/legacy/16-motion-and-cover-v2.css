@@ -269,6 +269,12 @@
   display: none;
 }
 
+/* Teal shows through the curved edge of an image. Keep the solid fill
+   for the folded bar and the emoji only. */
+.yf-page[data-compact='false'] .yf-trip-head:has(.yf-cover-img) {
+  background: transparent;
+}
+
 .yf-page .yf-trip-head > .yf-cover-media {
   position: absolute;
   inset: 0;
@@ -278,7 +284,6 @@
   z-index: 0;
   overflow: hidden;
   border-radius: inherit;
-  background: var(--pw-sea-700);
 }
 
 /* The cover settle belongs to the ARTWORK, not to the band.
@@ -648,7 +653,8 @@
   /* The artboard's tabs are 38px with `padding: 0 16px` inside a 6px inset, so
      the whole rail measures 50px. 44px tabs made the capsule 58px. */
   min-height: 38px;
-  padding: 0 16px;
+  padding: 0 12px;
+  gap: 6px;
   color: var(--pw-ink);
   font-size: 14px;
   font-weight: 600;

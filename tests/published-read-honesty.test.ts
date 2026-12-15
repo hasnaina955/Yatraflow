@@ -59,7 +59,7 @@ vi.mock('../src/lib/supabase', () => {
         : { data: updated && table === 'trips' ? [{ id: filters.id, write_version: Number(filters.write_version) + 1 }]
           // An accepted publication UPDATE returns its one row: the acknowledgement (QA F4/F5).
           : updated && table === 'published_itineraries' ? [{ id: filters.id }]
-          : state.tables[table] ?? [], error: null }).then(res)
+          : state.tables[table] ?? [], error: null, count: state.tables[table]?.length ?? 0 }).then(res)
     return builder
   }
   const chain: Record<string, unknown> = { on: () => chain, subscribe: () => ({}) }

@@ -227,7 +227,7 @@ import { nearbyHitKey } from '../../../lib/providers/hits'
 import { InlineIcon, MetaIcon, MODE_ICONS } from '../../../components/icons'
 import { fetchDailyWeather, forecastAvailable, isoAddDays, weatherAnchor, wmoInfo } from '../../../lib/weather'
 import type { DayWeather } from '../../../lib/weather'
-import { useWeatherRefreshTick } from '../../../hooks/useWeatherRefresh'
+import { useWeatherRefresh } from '../../../hooks/useWeatherRefresh'
 import { TravelPanel } from './TravelPanel'
 import type { TimelineAddAvailability } from './timelineAddAvailability'
 import type { JourneyDay, JourneyStatus } from '../journey/journeyDays'
@@ -247,19 +247,20 @@ function DayWeatherChip({ day, startDate }: { day: Trip['days'][number]; startDa
   const lng = anchor?.lng
   // Re-pull on the refresh cadence and whenever the tab regains focus, so the
   // chip never shows a forecast that is hours stale.
-  const tick = useWeatherRefreshTick()
+  const takeRefresh = useWeatherRefresh()
   useEffect(() => {
+    const force = takeRefresh()
     // Gate on THIS day's date, not the trip's start: a 15-day window that opens
     // on day 1 still leaves day 12 beyond the forecast, and Open-Meteo answers
     // that with a 400 rather than a forecast (#340). No chip is the honest
     // answer — the same rule as "no anchor, no chip".
     if (lat == null || lng == null || !forecastAvailable(date)) { setW(null); return }
     let cancelled = false
-    fetchDailyWeather(lat, lng, date, 1, { force: tick > 0 })
+    fetchDailyWeather(lat, lng, date, 1, { force })
       .then(res => { if (!cancelled) setW(res[date] ?? null) })
       .catch(() => {})
     return () => { cancelled = true }
-  }, [lat, lng, date, tick])
+  }, [lat, lng, date, takeRefresh])
   if (!w) return null
   const info = wmoInfo(w.code)
   return (
@@ -418,10 +419,12 @@ function useFold(open: boolean): FoldState {
     else setExpanded(false)
   }
   useEffect(() => {
-    if (open) return
+    // Only an actual close needs a timer. An initial hidden clip can
+    // otherwise lose its first open to a queued unmount.
+    if (open || !mounted) return
     const t = window.setTimeout(() => { setMounted(false) }, motionTiming('--motion-slower').duration + COLLAPSE_UNMOUNT_SLACK_MS)
     return () => window.clearTimeout(t)
-  }, [open])
+  }, [open, mounted])
   useLayoutEffect(() => {
     if (!open || !mounted || expanded) return
     // Commits the closed value before the class flips, so the transition has a

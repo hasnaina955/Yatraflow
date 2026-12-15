@@ -95,7 +95,7 @@ async function checkBudget(page, theme, width) {
   const name = capture.getByLabel('Expense name')
   const amount = capture.getByLabel('Amount in rupees')
   const summary = capture.getByRole('status')
-  const options = capture.locator('[aria-expanded]')
+  const options = capture.locator('button[aria-expanded]:not([role=combobox])')
   await toggle.click()
   assert.ok(await name.evaluate(el => el === document.activeElement))
   await name.fill('Sunset ferry')

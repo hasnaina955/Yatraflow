@@ -1360,7 +1360,9 @@
 .mv2-lens-drive .mv2-lens-deck-kicker { display: none; }
 .mv2-lens-budget-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-.mv2-route-arcs[open] { animation: popover-in var(--motion-med) var(--ease-paper); }
+@media (prefers-reduced-motion: no-preference) {
+  .mv2-route-arcs[open] > .mv2-deck-arc { animation: popover-in var(--motion-med) var(--ease-paper); }
+}
 
 .mv2-travel-day-actions { display: flex; flex-wrap: wrap; gap: var(--space-4); }
 .mv2-travel-day-actions > p { flex-basis: 100%; margin: 0; }

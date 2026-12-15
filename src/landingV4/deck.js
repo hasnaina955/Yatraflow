@@ -18,6 +18,7 @@ export function mountDeck(root, sound) {
     active = Number(sessionStorage.getItem('yf-sample-day') ?? 1) % 4
     if (!Number.isInteger(active) || active < 0) active = 1
   } catch {}
+  const firstPhoto = active
   const selected = [-1, -1, -1, -1]
   const days = [...root.querySelectorAll('.photo')]
   const choices = [...root.querySelectorAll('.choice')]
@@ -84,6 +85,8 @@ export function mountDeck(root, sound) {
   const smooth = (x) => ((x = unit(x)), x * x * (3 - 2 * x)),
     ramp = (a, b, t) => smooth((t - a) / (b - a))
   const copy = one('.copy'),
+    board = one('.stage'),
+    switcher = one('.switcher'),
     plane = $('jet'),
     ink = $('air'),
     draw = $('drawline'),
@@ -103,18 +106,7 @@ export function mountDeck(root, sound) {
   }
   function arrival() {
     if (still || scrollY) return
-    all('.copy>.smallhead,h1>span,.copy>p,.actions,.install-link').forEach((el, i) => {
-      fx(
-        el,
-        [
-          { opacity: 0, translate: '0 30px', filter: 'blur(6px)' },
-          { opacity: 1, translate: '0 0', filter: 'blur(0px)' },
-        ],
-        travel,
-        staggerStep(i + 1) * stagger,
-      )
-    })
-    fx(one('h1 em svg'), [{ scale: '0 1' }, { scale: '1 1' }], travel, travel)
+    // The static page already shows the heading. Only the new controls enter.
     fx(
       one('.switcher'),
       [
@@ -287,6 +279,7 @@ export function mountDeck(root, sound) {
     b.onpointercancel = () => {
       pointer = null
       captured = false
+      request()
     }
     b.onclick = (e) => {
       if (captured && e.detail) {
@@ -313,7 +306,7 @@ export function mountDeck(root, sound) {
   window.addEventListener(
     'pointermove',
     (e) => {
-      if (e.pointerType === 'touch' || still) return
+      if (e.pointerType === 'touch' || still || target === 1) return
       tx = unit(e.clientX / innerWidth) * 2 - 1
       ty = unit(e.clientY / innerHeight) * 2 - 1
       request()
@@ -324,6 +317,7 @@ export function mountDeck(root, sound) {
     'pointerleave',
     () => {
       tx = ty = 0
+      request()
     },
     { signal },
   )
@@ -455,8 +449,8 @@ export function mountDeck(root, sound) {
   }
   function measure() {
     if (signal.aborted) return
-    const board = one('.stage'),
-      w = board.offsetWidth,
+    // Read the stage geometry together before writing any positions.
+    const w = board.offsetWidth,
       h = board.offsetHeight,
       small = innerWidth <= 780
     const inset = parseFloat(getComputedStyle($('pinboard')).top) || 0
@@ -464,16 +458,12 @@ export function mountDeck(root, sound) {
     const s = small ? min(w * 0.534, (h - edge - 120) / 1.34, 300) : min(w * 0.264, h * 0.45)
     const cx = small ? w * 0.5 : w * 0.756,
       cy = small ? edge + (h - edge - 80) * 0.51 : h * 0.475
-    const switcher = one('.switcher')
-    switcher.style.left = cx + 'px'
-    switcher.style.top = (small ? h - 66 : cy + s * 0.765) + 'px'
-    board.style.setProperty('--photo', s + 'px')
-    board.style.setProperty('--badge', s * 0.47 + 'px')
-    let top = small ? h * 0.027 : min(58, h * 0.054)
-    summary.style.top = top + 'px'
+    const base = $('journey').getBoundingClientRect().top + scrollY - inset
+    const scroll = max(1, $('sample').offsetTop)
+    const top = small ? h * 0.027 : min(58, h * 0.054)
     const titleEdge = top + summary.offsetHeight
     const panelH = details.offsetHeight
-    let space = h - titleEdge - panelH - (small ? 56 : 84)
+    const space = h - titleEdge - panelH - (small ? 56 : 84)
     const paired = small && space >= 210
     const n = small
       ? paired
@@ -492,14 +482,21 @@ export function mountDeck(root, sound) {
         ? mid + (i < 2 ? -0.5 : 0.5) * (n * 1.145 + gap)
         : mid + (i === 1 || i === 2 ? -1 : 1) * min(n * 0.077, 14),
     )
+    switcher.style.left = cx + 'px'
+    switcher.style.top = (small ? h - 66 : cy + s * 0.765) + 'px'
+    board.style.setProperty('--photo', s + 'px')
+    board.style.setProperty('--badge', s * 0.47 + 'px')
+    summary.style.top = top + 'px'
     details.style.top = titleEdge + space + 'px'
     const routes = mapRoute(w, h, cx, cy, s, small, endX, endY, n)
+    if (view && phase >= 0 && flightPath(view.routes, phase) !== flightPath(routes, phase)) phase = -1
+    lastFlight = -1
     view = {
       w,
       h,
       small,
       inset,
-      base: $('journey').getBoundingClientRect().top + scrollY - inset,
+      base,
       cx,
       cy,
       size: s,
@@ -507,21 +504,26 @@ export function mountDeck(root, sound) {
       endX,
       endY,
       routes,
-      scroll: $('sample').offsetTop,
+      scroll,
       paired,
     }
-    phase = -1
     onScroll()
     current = target
     request()
   }
   let cached = [],
+    lastFlight = -1,
     length = 0
+  function flightPath(routes, stage) {
+    return stage === 0 ? routes[0] : routes[1]
+  }
   function path(stage) {
     if (stage === phase) return
     phase = stage
-    ink.setAttribute('d', view.routes[stage])
-    draw.setAttribute('d', view.routes[stage])
+    lastFlight = -1
+    const route = flightPath(view.routes, stage)
+    ink.setAttribute('d', route)
+    draw.setAttribute('d', route)
     length = ink.getTotalLength()
     cached = []
     for (let i = 0; i <= 180; i++) cached.push(ink.getPointAtLength((length * i) / 180))
@@ -529,8 +531,10 @@ export function mountDeck(root, sound) {
   }
   function flight(p, enter) {
     const { size: s, small } = view
-    const progress =
-      phase === 0 ? unit(0.04 + 0.94 * enter + 0.02 * Math.sin(elapsed / 1600)) : ramp(0.43, 0.99, p)
+    const progress = phase === 0 ? 0.04 + 0.94 * enter : ramp(0.43, 0.99, p)
+    plane.style.opacity = phase === 0 ? enter * (1 - ramp(0.03, 0.28, current)) : unit(6 * progress)
+    if (progress === lastFlight) return
+    lastFlight = progress
     draw.style.strokeDashoffset = length * (1 - progress)
     const u = unit(progress) * 180,
       j = min(179, Math.floor(u)),
@@ -557,25 +561,24 @@ export function mountDeck(root, sound) {
         (small ? 0.6 : min(1.1, s / 305)) * (1 + near * 0.58) +
         ')',
     )
-    plane.style.opacity = phase === 0 ? enter * (1 - ramp(0.03, 0.28, current)) : unit(6 * progress)
   }
   const slot = [0, -0.38, 0.015, 0.38],
-    tilt = [-4, -17, 4, 14],
+    tilt = new Map([-4, -17, 4, 14].entries()),
+    landingTilt = new Map([-4, 2.5, -3, 4].entries()),
     level = [4, 2, 1, 3]
   function poses(i, p, t) {
     const { size: s, cx, cy, n, endX, endY } = view
     const j = (i - t + 4) % 4
     const f = ramp(0.08 + i * 0.035, 0.81 + i * 0.045, p)
     const factor = j === 0 ? 1 : j === 2 ? 0.85 : 0.91
-    const floating = still ? 0 : Math.sin(elapsed / 1220 + j * 0.92) * 4
     const startX = cx + s * slot[j] + px * (j === 0 ? 9 : -8),
-      startY = cy + (j === 0 ? 0 : j === 2 ? -0.13 : 0.006) * s + floating + py * (j === 0 ? 7 : -6)
+      startY = cy + (j === 0 ? 0 : j === 2 ? -0.13 : 0.006) * s + py * (j === 0 ? 7 : -6)
     const swing = still ? 0 : Math.sin(f * Math.PI)
     const land = i === t
     return [
       mix(startX, endX[i], f) + (i - 1.5) * s * 0.08 * swing,
       mix(startY, endY[i], f) + s * (0.14 + Math.abs(i - 1) * 0.11) * swing - (land ? 4 : 0) * f,
-      mix(tilt[j] + (still ? 0 : Math.sin(elapsed / 1900 + j) * 1.1), land ? 0 : [-4, 2.5, -3, 4][i], f) +
+      mix(tilt.get(j), land ? 0 : landingTilt.get(i), f) +
         (i - 1.4) * 12 * swing,
       mix(factor, (n / s) * (land ? 1.035 : 0.96), f),
       level[j],
@@ -613,8 +616,9 @@ export function mountDeck(root, sound) {
         y += pointer.dy * 0.55
         angle += (pointer.dx / s) * 12
       }
+      // The static page already shows the front print. Fan out the others behind it.
       const card = days[i],
-        rise = still ? 1 : ramp(0.07 * i, 0.78 + i * 0.07, intro)
+        rise = still || i === firstPhoto ? 1 : ramp(0.07 * i, 0.78 + i * 0.07, intro)
       if (rise < 1) {
         x += (1 - rise) * s * (i - 1.5) * 0.64
         y += (1 - rise) * s * 0.94
@@ -665,7 +669,6 @@ export function mountDeck(root, sound) {
       (1 - ramp(0.04, 0.27, current)) *
       (flying ? 1 - 0.9 * Math.sin(fling * Math.PI) : 1) *
       (pointer?.dx ? 0 : 1)
-    if (fling >= 1) flying = null
   }
   // Use a single scroll timeline. Chat bubbles keep their identities as their
   // backs turn into dated decisions and then fan out to the four trip days.
@@ -695,11 +698,10 @@ export function mountDeck(root, sound) {
       const incoming = still ? 1 : ramp(0.32 + i * 0.12, 0.63 + i * 0.12, intro)
       const aa = ramp(0.02 + i * 0.028, 0.3 + i * 0.025, progress),
         bb = ramp(0.48 + i * 0.018, 0.68 + i * 0.015, progress)
-      const float = still ? 0 : Math.sin(elapsed / 830 + i * 1.5) * 4
       let x = cx + pair[0] * s - px * 8
       if (small) x = max(77, min(w - 77, x))
       else x = min(w - 53, x)
-      let y = cy + pair[1] * s + float + py * 6
+      let y = cy + pair[1] * s + py * 6
       x = mix(mix(x, grouped, aa), endX[i], bb)
       y = mix(mix(y, small ? min(h * 0.546, h - 222) + i * 59 : h * 0.413 + i * 74, aa), endY[i], bb)
       const visible = small && i !== 0 && i !== 3 ? a : 1
@@ -728,6 +730,7 @@ export function mountDeck(root, sound) {
   function paint() {
     const progress = still ? (current >= 0.35 ? 1 : 0) : current
     const p = ramp(0.49, 1, progress)
+    board.classList.toggle('floating', !still && intro === 1 && progress < 0.04)
     updateChat(progress)
     const out = ramp(0.02, 0.25, progress),
       into = ramp(0.38, 0.69, p),
@@ -737,16 +740,16 @@ export function mountDeck(root, sound) {
       heroElems[0].dataset.init = 'true'
       deckReady = showDeck
       if (!deckReady) days.forEach((b) => b.classList.remove('flipped'))
-      one('.stage').classList.toggle('ready', showDeck)
+      board.classList.toggle('ready', showDeck)
       details.inert = !showDeck
       down.inert = !showDeck
     }
     heroElems.forEach((el) => {
       el.style.opacity = 1 - out
-      el.inert = out > 0.86
+      if (el.inert !== (out > 0.86)) el.inert = out > 0.86
     })
     copy.style.translate = '0 ' + -out * view.h * 0.34 + 'px'
-    one('.switcher').style.transform = 'translateY(' + out * 55 + 'px)'
+    switcher.style.transform = 'translateY(' + out * 55 + 'px)'
     summary.style.opacity = into
     summary.style.translate = '0 ' + (1 - into) * -75 + 'px'
     details.style.opacity = panel
@@ -766,23 +769,31 @@ export function mountDeck(root, sound) {
     const smoothScroll = 1 - Math.exp(-dt / 62)
     current = still ? target : mix(current, target, smoothScroll)
     if (Math.abs(current - target) < 0.0005) current = target
-    px = still ? 0 : mix(px, tx, 1 - Math.exp(-dt / 125))
-    py = still ? 0 : mix(py, ty, 1 - Math.exp(-dt / 125))
+    const parallax = 1 - Math.exp(-dt / 125)
+    px = mix(px, tx, parallax)
+    py = mix(py, ty, parallax)
+    if (Math.abs(px - tx) < 0.001) px = tx
+    if (Math.abs(py - ty) < 0.001) py = ty
     intro = still ? 1 : min(1, intro + dt / (2 * travel))
+    // Restore the chat opacity on the last frame of a swipe, before going idle.
+    if (flying && elapsed - flying.t0 >= flying.duration) flying = null
     paint()
-    if (!still && (current !== target || current < 0.98 || flying || intro < 1)) request()
+    if (!still && (current !== target || px !== tx || py !== ty || flying || intro < 1)) request()
+    else previous = 0
   }
   function request() {
-    if (!frame && !signal.aborted) frame = requestAnimationFrame(tick)
+    if (!frame && !signal.aborted && !document.hidden) frame = requestAnimationFrame(tick)
   }
   const rail = one('.rail')
   function onScroll() {
     if (!view) return
+    const oldTarget = target
     target = unit((scrollY - view.base) / view.scroll)
     if (target > 0.34) pointer = null
+    if (target === 1) tx = ty = 0
     rail.style.transform =
       'scaleX(' + unit(scrollY / max(1, document.documentElement.scrollHeight - innerHeight)) + ')'
-    request()
+    if (target !== oldTarget) request()
   }
   function setMotion(flag) {
     still = flag
@@ -797,6 +808,8 @@ export function mountDeck(root, sound) {
     root.dataset.motion = still ? 'off' : 'on'
     if (still) {
       intro = 1
+      pointer = null
+      px = py = tx = ty = 0
       root.getAnimations({ subtree: true }).forEach((a) => {
         if (
           a.playState !== 'finished' &&
@@ -810,13 +823,24 @@ export function mountDeck(root, sound) {
   }
   $('motion').onclick = () => setMotion(!still)
   reduce.addEventListener('change', () => setMotion(reduce.matches), { signal })
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      cancelAnimationFrame(frame)
+      frame = previous = 0
+      pointer = null
+      board.classList.remove('floating')
+    } else {
+      onScroll()
+      request()
+    }
+  }, { signal })
   setMotion(still)
   window.addEventListener('scroll', onScroll, { passive: true, signal })
   window.addEventListener('resize', measure, { signal })
   const resize = new ResizeObserver(measure)
   resize.observe(details)
   resize.observe(copy)
-  resize.observe(one('.stage'))
+  resize.observe(board)
   if (scrollY > 0) intro = 1
   measure()
   document.fonts.ready.then(() => {

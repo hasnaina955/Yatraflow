@@ -102,7 +102,7 @@ vi.mock('../src/lib/supabase', () => {
         // A `.maybeSingle()` / `.single()` read asks for ONE row, and the code it
         // feeds maps that row directly.
         const single = builder.singleUsed === true ? (rows[0] ?? null) : rows
-        return { data: error ? null : single, error }
+        return { data: error ? null : single, error, count: rows.length }
       }).then(res, reject),
     }
     return builder

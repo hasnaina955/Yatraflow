@@ -39,7 +39,7 @@ vi.mock('../src/lib/supabase', () => {
       order: () => builder,
       maybeSingle: () => builder,
       then: (res: (v: { data: unknown; error: unknown }) => unknown) =>
-        Promise.resolve({ data: rows, error: null }).then(res),
+        Promise.resolve({ data: rows, error: null, count: rows.length }).then(res),
     }
     return builder
   }
@@ -73,9 +73,9 @@ function tables(pubs: unknown[], ownTripId: string | null) {
   return {
     profiles: [],
     published_itineraries: pubs,
-    trip_members: ownTripId ? [{ trip_id: ownTripId, user_id: 'me', role: 'owner', joined_at: 1 }] : [],
+    trip_members: ownTripId ? [{ trip_id: ownTripId, user_id: 'userA', role: 'owner', joined_at: 1 }] : [],
     trips: ownTripId ? [{
-      id: ownTripId, owner_id: 'me', name: 'My trip', start_location: 'Kochi',
+      id: ownTripId, owner_id: 'userA', name: 'My trip', start_location: 'Kochi',
       start_location_coords: null, destinations: ['Kochi'], destination_coords: null,
       start_date: '2026-10-01', end_date: '2026-10-03', travellers: 2, transport_mode: 'car',
       budget_per_person_inr: 5000, travel_style: 'balanced', fixed_commitments: [],

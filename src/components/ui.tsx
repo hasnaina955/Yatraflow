@@ -202,7 +202,7 @@ export function Field(props: {
   })
   return (
     <div className="field">
-      <label className="label" htmlFor={associated}>{props.label}</label>
+      <label className="label" htmlFor={associated} id={associated ? `${associated}-label` : undefined}>{props.label}</label>
       {props.lead ? <span className="field-lead">{props.lead}{wired}</span> : wired}
       {props.hint && !props.error && <span className="hint-text" id={hintId} aria-hidden={props.hideHintFromAssistiveTech}>{props.hint}</span>}
       {/* Field-tied error copy is POLITE, not assertive: a form submit that fails
@@ -659,8 +659,12 @@ export function CopyButton({ text, label = 'Copy link', variant = 'primary', onC
   return (
     <button
       className={`btn btn-sm ${done || variant === 'outline' ? 'btn-outline' : 'btn-primary'}`}
-      onClick={() => {
-        void nativeCopyText(text)
+      onClick={async () => {
+        if (!await nativeCopyText(text)) {
+          setDone(false)
+          toast('Could not copy. Select the text and copy it manually.', 'err')
+          return
+        }
         setDone(true)
         toast('Copied to clipboard')
         setTimeout(() => setDone(false), 1800)

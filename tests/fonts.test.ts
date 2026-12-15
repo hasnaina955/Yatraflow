@@ -11,8 +11,7 @@ const html = read('index.html')
 const main = read('src/main.tsx')
 const css = readCssSource('src/styles.css')
 
-const SORA_WEIGHTS = ['600', '700', '800']
-const JAKARTA_WEIGHTS = ['400', '500', '600', '700', '800']
+const brandFonts = read('src/brand-fonts.css')
 
 describe('brand fonts ship from the bundle, not a CDN', () => {
   it('index.html carries no font CDN reference — no preconnect, no stylesheet', () => {
@@ -20,13 +19,23 @@ describe('brand fonts ship from the bundle, not a CDN', () => {
     expect(html).not.toContain('fonts.gstatic.com')
   })
 
-  it('main.tsx vendors every weight the removed Google Fonts link loaded', () => {
-    for (const weight of SORA_WEIGHTS) {
-      expect(main).toContain(`@fontsource/sora/${weight}.css`)
+  it.each([
+    ['sora', 'Sora', 500],
+    ['plus-jakarta-sans', 'Plus Jakarta Sans', 400],
+  ] as const)('ships all scripts and weights of %s under its brand name', (slug, family, first) => {
+    expect(main).toContain("import './brand-fonts.css'")
+    const pkg = '@fontsource-variable/' + slug
+    const vendor = read('node_modules/' + pkg + '/index.css').trim()
+    // Keep Fontsource's coverage, including Latin Extended for rupees.
+    expect(brandFonts).toContain(vendor.replaceAll(" Variable'", "'").replaceAll('url(./files/', 'url(' + pkg + '/files/'))
+    expect(vendor).toContain(`font-family: '${family} Variable'`)
+    const blocks = [...vendor.matchAll(/font-weight: (\d+) (\d+);/g)]
+    expect(blocks.length).toBeGreaterThan(1)
+    for (const [, min, max] of blocks) {
+      expect(Number(min)).toBeLessThanOrEqual(first)
+      expect(Number(max)).toBeGreaterThanOrEqual(800)
     }
-    for (const weight of JAKARTA_WEIGHTS) {
-      expect(main).toContain(`@fontsource/plus-jakarta-sans/${weight}.css`)
-    }
+    expect(vendor).toContain('U+20AD-20C0')
   })
 
   it('styles.css keeps the family names the vendored @font-face rules declare', () => {

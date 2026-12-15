@@ -5,7 +5,7 @@ import { InlineIcon } from './components/icons'
 import { useInstallAction } from './components/useInstallAction'
 import { createPortal } from 'react-dom'
 import {
-  Bell, Calculator, CircleHelp, Compass, Download, Import, Inbox, Luggage, Link2, Mail, Menu, Moon, Plus,
+  Bell, Calculator, CircleHelp, Compass, Download, Import, Inbox, Link2, Mail, Menu, Moon, Plus,
   Settings, Sparkles, Sun, Tent, X,
 } from 'lucide-react'
 import { Analytics } from '@vercel/analytics/react'
@@ -14,7 +14,7 @@ import {
   shouldBrowserNotify,
 } from './lib/browserNotifications'
 import type { Notification, Trip } from './data/types'
-import { useDb, currentUser, privateUser, useUsers, useNotifications, usePublished, useSessionUserId, useIdentityGeneration, captureJoinRequestScope, useSliceReads, logout, markAllNotificationsRead, tripById, joinViaInvite, reloadJoinedTrip, importTripPersisted, retryImportTrip, init, resumeSync, useStoreReady, readSharedTrip, fetchTripByInviteCode, viewerIsMemberOf, collectUnclaimedCovers, completeNativeOAuthCallback } from './store/store'
+import { useDb, currentUser, privateUser, useUsers, useNotifications, useVisibleTripIds, usePublished, useSessionUserId, useIdentityGeneration, captureJoinRequestScope, canComment, roleOf, useSliceReads, logout, markAllNotificationsRead, tripById, joinViaInvite, reloadJoinedTrip, importTripPersisted, retryImportTrip, init, resumeSync, useCatalogueReady, useStoreReady, readSharedTrip, fetchTripByInviteCode, viewerIsMemberOf, collectUnclaimedCovers, completeNativeOAuthCallback } from './store/store'
 import type { InvitePreviewIdentity } from './lib/inviteLookup'
 import { requestTripJoin } from './lib/joinRequests'
 import { authNext } from './lib/authNext'
@@ -30,6 +30,7 @@ import { offlinePackOwner, subscribeBrowserStorage } from './lib/offlinePackOwne
 import { OfflineBanner } from './components/OfflineBanner'
 import { UpdateNotice } from './components/UpdateNotice'
 import { PillNav } from './components/PillNav'
+import { SharedTripPreview } from './components/SharedTripPreview'
 import { decodeTripSnapshot } from './lib/snapshot'
 import { analyticsBeforeSend } from './lib/analyticsPrivacy'
 import { scrollBehavior } from './lib/motion'
@@ -71,7 +72,7 @@ import {
   sharedSnapshotState, inviteGateState, gateMachine, dispatchGateEvent, setGateOwner, ownedBy, disposeGateMount,
   subscribeGateState, gateMachineVersion,
   type JoinResult,
-  inviteSignupNext, invitePreview,
+  inviteDestination, inviteLoginNext, inviteSignupNext, invitePreview,
   joinMachine, joinAllowsNavigation, nextAttemptId,
   createAttemptOwner, retireAttemptOwner, attemptOwnerLive,
   type JoinEvent, type JoinPlan, type JoinAction, type AttemptOwner,
@@ -130,9 +131,12 @@ export function notificationPanelModel(
   sliceReads: Record<string, 'ok' | 'failed'>,
   notifications: Notification[],
   sessionUserId: string | null,
+  visibleTripIds?: ReadonlySet<string>,
 ): { rows: Notification[]; view: RowsView } {
   const rows = sessionUserId
-    ? notifications.filter(notification => notification.userId === sessionUserId).sort((a, b) => b.at - a.at)
+    ? notifications.filter(notification => notification.userId === sessionUserId
+      && (!notification.tripId || !visibleTripIds || visibleTripIds.has(notification.tripId)))
+      .sort((a, b) => b.at - a.at)
     : []
   // hydrate reads notifications by trip, so an account with no trips issues no
   // notifications read and the slice stays unreported. A trips verdict beside
@@ -276,6 +280,7 @@ export default function App() {
   const sessionUserId = useSessionUserId()
   const notifications = useNotifications()
   const sliceReads = useSliceReads()
+  const visibleTripIds = useVisibleTripIds()
   // Same semantics as currentUser(): the profile whose id matches sessionUserId.
   // Narrowed to the PRIVATE row, because the account menu below shows the signed-in
   // user's own email — which exists only there (#800).
@@ -292,8 +297,8 @@ export default function App() {
     if (!isNative && utmReady && me && sessionUserId) void claimFirstTouch(sessionUserId)
   }, [utmReady, me, sessionUserId])
   const notificationPanel = useMemo(
-    () => notificationPanelModel(sliceReads, notifications, sessionUserId),
-    [sliceReads, notifications, sessionUserId],
+    () => notificationPanelModel(sliceReads, notifications, sessionUserId, visibleTripIds),
+    [sliceReads, notifications, sessionUserId, visibleTripIds],
   )
   // The route lives in the address bar now (web): the initial state settles
   // any legacy hash address first — a bookmark from the hash era, a card
@@ -311,6 +316,12 @@ export default function App() {
   const [notifShowAll, setNotifShowAll] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [mobileNav, setMobileNav] = useState(false)
+  const [segment, target] = routeParts(route)
+  const guideId = segment === 'trip' ? extractGuideId(target) : segment === 'pub' ? target : null
+  const demand = guideId ? `guide:${guideId}` as const
+    : STATIC_COPY_SEGMENTS.has(segment) || segment === 'auth' || segment === 'dmca' || (!segment && !isNative)
+      ? 'session' : ['explore', 'creators', 'creator'].includes(segment) ? 'browse' : 'all'
+  const catalogueReady = useCatalogueReady(demand)
   const ready = useStoreReady()
   // Two paths show the signed-out nav, and both are needed. With no stored session,
   // the reader is signed out for certain, so the items show at once. With a stored
@@ -391,7 +402,10 @@ export default function App() {
   // Boot the store once: subscribes to Supabase auth changes and hydrates the
   // session's data into the cache. Without this, `me` stays null forever and
   // every route falls through to the landing page. Idempotent inside the store.
-  useEffect(() => { init() }, [])
+  useEffect(() => {
+    // On a copy page only an explicit inbox request needs the account lists.
+    init(demand === 'session' && notifOpen ? 'all' : demand)
+  }, [demand, notifOpen])
 
   // Apply the persisted theme to the document on first paint (the HTML ships
   // without data-theme). Changes go through setTheme(); this only seeds the
@@ -691,6 +705,9 @@ export default function App() {
   const calcPreviewArrival = ready && sessionUserId === null && parts[0] === CREATE_SEGMENT && canPreviewCalcSearch(currentQuery().toString())
   const signedOutCreate = needsSignupForCreate(ready, sessionUserId, parts[0]) && !calcPreviewArrival
   const previewPrefill = prefillFromSearch(currentQuery().toString())
+  const inviteTarget = parts[0] === 'join' || parts[0] === 'invite' ? parts[1] : undefined
+  const loginPath = inviteTarget ? inviteLoginNext(inviteTarget, parts[0] === 'invite') : '/auth'
+  const signupPath = inviteTarget ? inviteSignupNext(inviteTarget, parts[0] === 'invite') : '/auth?mode=signup'
   const previewLoginPath = previewPrefill?.calc ? calcAuthPath(previewPrefill, 'login') : '/auth'
   const previewSignupPath = previewPrefill?.calc ? calcAuthPath(previewPrefill, 'signup') : signupThenCreatePath()
   function handlePreviewAuthClick(event: MouseEvent<HTMLAnchorElement>) {
@@ -735,9 +752,9 @@ export default function App() {
   // by design — would otherwise keep pointing at Wikimedia forever. Idempotent:
   // with nothing to collect it reads the cache and returns.
   useEffect(() => {
-    if (!ready || !sessionUserId) return
+    if (!ready || !sessionUserId || !catalogueReady || demand !== 'all') return
     void collectUnclaimedCovers().catch(() => {})
-  }, [ready, sessionUserId])
+  }, [ready, sessionUserId, catalogueReady, demand])
   // Same filter+sort as notificationsFor(), but derived from the subscribed
   // notifications slice so the bell stays live without a full-cache subscription.
   const notifs = notificationPanel.rows
@@ -805,8 +822,10 @@ export default function App() {
   } else if (!ready && parts[0] !== 'auth' && parts[0] !== 'share' && !STATIC_COPY_SEGMENTS.has(parts[0] ?? '') && (!bareRoute || isNative)) {
     if (isNative && bareRoute) page = <NativeHomeStartupPage />
     else page = lazyRouteFallback
+  } else if (!catalogueReady && parts[0] !== 'share') {
+    page = lazyRouteFallback
   } else if (parts[0] === 'share' && parts[1]) {
-    page = <SharedTripPage payload={parts[1]} onNavigate={navigate} />
+    page = <SharedTripPage key={parts[1]} payload={parts[1]} onNavigate={navigate} />
   } else if (parts[0] === 'join' && parts[1]) {
     page = <InviteGate codeOrTripId={parts[1]} onNavigate={navigate} />
   } else if (parts[0] === 'invite' && parts[1]) {
@@ -1010,7 +1029,7 @@ export default function App() {
   }, [notifs, sessionUserId])
 
   const loginLink = (
-    <a className={guestWeb ? 'guest-login' : 'btn btn-outline btn-sm'} {...appLink(calcPreviewArrival ? previewLoginPath : '/auth')} onClickCapture={handlePreviewAuthClick}>
+    <a className={guestWeb ? 'guest-login' : 'btn btn-outline btn-sm'} {...appLink(calcPreviewArrival ? previewLoginPath : loginPath)} onClickCapture={handlePreviewAuthClick}>
       Log in
     </a>
   )
@@ -1120,7 +1139,7 @@ export default function App() {
           {!me && !sessionUserId && parts[0] !== 'auth' && (showSignedOutNav ? (
             !guestPhone && <>
               {loginLink}
-              <a className="btn btn-primary btn-sm" {...appLink(calcPreviewArrival ? previewSignupPath : '/auth?mode=signup')} onClickCapture={handlePreviewAuthClick}>
+              <a className="btn btn-primary btn-sm" {...appLink(calcPreviewArrival ? previewSignupPath : signupPath)} onClickCapture={handlePreviewAuthClick}>
                 <span className="topnav-signup">Start planning free</span>
                 <span className="topnav-compact">Plan free</span>
               </a>
@@ -1200,7 +1219,7 @@ export default function App() {
               </button>
             )}
             {guestPhone && parts[0] !== 'auth' && (
-              <a className="btn btn-primary guest-signup" {...appLink(calcPreviewArrival ? previewSignupPath : '/auth?mode=signup')} onClickCapture={handlePreviewAuthClick}>
+              <a className="btn btn-primary guest-signup" {...appLink(calcPreviewArrival ? previewSignupPath : signupPath)} onClickCapture={handlePreviewAuthClick}>
                 Start planning free
               </a>
             )}
@@ -1313,9 +1332,7 @@ function SharedTripPage({ payload, onNavigate }: { payload: string; onNavigate: 
   const me = currentUser(db)
   const profileState = profileLookupState(db.sessionUserId, !!me, db.sliceReads)
   const profileLookupPending = needsProfileLookup(db.sessionUserId, !!me, profileState)
-  const [state, setState] = useState<
-    { s: 'loading' } | { s: 'error' } | { s: 'ready'; name: string; days: number; destinations: string }
-  >({ s: 'loading' })
+  const [state, setState] = useState<'loading' | 'error' | 'ready'>('loading')
   const [trip, setTrip] = useState<Trip | null>(null)
   // #551 — the copy a failed import built, held for a same-object retry: its
   // id is the idempotency key, so a first save that reached the server after
@@ -1329,9 +1346,9 @@ function SharedTripPage({ payload, onNavigate }: { payload: string; onNavigate: 
       .then(t => {
         if (cancelled) return
         setTrip(t)
-        setState({ s: 'ready', name: t.name, days: t.days.length, destinations: t.destinations.join(' → ') })
+        setState('ready')
       })
-      .catch(() => { if (!cancelled) setState({ s: 'error' }) })
+      .catch(() => { if (!cancelled) setState('error') })
     return () => { cancelled = true }
   }, [payload])
 
@@ -1363,7 +1380,7 @@ function SharedTripPage({ payload, onNavigate }: { payload: string; onNavigate: 
   /* The decode's own state. A snapshot travels inside the link, so a truncated
      link and a browser without DecompressionStream both land in `failed`. That
      is a different answer from "no trip", so the two never share a branch. */
-  const snapshot = sharedSnapshotState({ loading: state.s === 'loading', failed: state.s === 'error', trip })
+  const snapshot = sharedSnapshotState({ loading: state === 'loading', failed: state === 'error', trip })
 
   if (snapshot === 'failed') {
     return (
@@ -1381,7 +1398,7 @@ function SharedTripPage({ payload, onNavigate }: { payload: string; onNavigate: 
     )
   }
 
-  if (snapshot === 'loading') {
+  if (snapshot === 'loading' || !trip) {
     return (
       <div className="container yf-page page-enter">
         <StateBlock kind="loading" title="Opening the shared plan" />
@@ -1391,36 +1408,14 @@ function SharedTripPage({ payload, onNavigate }: { payload: string; onNavigate: 
 
   return (
     <div className="container yf-page page-enter">
-      <StateBlock
-        kind="empty"
-        art={<Luggage size={38} aria-hidden />}
-        title={`Shared itinerary${state.s === 'ready' ? `: “${state.name}”` : ''}`}
-        body={(
-          <>
-            {state.s === 'ready' && <p className="muted">{state.days}-day trip · {state.destinations}</p>}
-            <p className="muted small">
-              This whole plan is embedded in the link itself - nothing was stored on a server. The browser
-              sends the page address only. The part after the <code>#</code> stays in your browser.
-            </p>
-            <p className="muted small">
-              Anyone who holds the link can read the plan, and the sender cannot take the link back. The link is the
-              only key. Importing it, forwarding it, or reporting a problem with the address in it all put the plan
-              where you chose.
-            </p>
-            <p className="muted small">
-              An older link put the plan in the page address instead. That one was sent on its first request, and a
-              browser can repeat it in same-origin referrers while you stay here. Nothing in the app undoes that.
-            </p>
-            <p className="muted small">
-              Import it to get your own editable copy{me || db.sessionUserId ? '' : ' (you will be asked to log in first)'}.
-            </p>
-          </>
-        )}
+      <SharedTripPreview
+        trip={trip}
+        signedOut={!me && !db.sessionUserId}
         actions={profileLookupPending ? (
           <ProfileLookupNotice state={profileState} />
         ) : (
-          <div className="inv-actions">
-            <button className="btn btn-primary" onClick={importIt} disabled={importing} aria-busy={importing}><InlineIcon icon={Import} size={16} gap={6} vAlign="-3px" />{importing ? 'Importing…' : pendingImport ? 'Retry import' : me ? 'Import into my trips' : 'Log in & import'}</button>
+          <div className="snapshot-actions">
+            <button className="btn btn-primary" onClick={importIt} disabled={importing} aria-busy={importing}><InlineIcon icon={Import} size={16} gap={6} vAlign="-3px" />{importing ? 'Importing…' : pendingImport ? 'Retry import' : me ? 'Import into my trips' : 'Log in to import'}</button>
             <button className="btn btn-outline" onClick={() => onNavigate('/')}>Not now</button>
           </div>
         )}
@@ -1791,6 +1786,14 @@ function InviteGate({ codeOrTripId, onNavigate }: { codeOrTripId: string; onNavi
     return () => { alive = false }
   }, [me, shownTrip, isTripIdLink, identityGen, beginAttempt, linkTarget])
 
+  // The preview has no members. Only the admitted trip can grant a ballot.
+  const openInviteTrip = useCallback((tripId: string, userId: string) => {
+    const admitted = db.trips.find(t => t.id === tripId)
+    const reads = db.joinedGroupReads?.[tripId] ?? db.sliceReads
+    return inviteDestination(tripId, userId, !!admitted && canComment(roleOf(admitted, userId)),
+      db.decisions, Date.now(), reads.decisions === 'failed')
+  }, [db.trips, db.decisions, db.joinedGroupReads, db.sliceReads])
+
   // The trip opens only from the machine's 'joined' phase, and only while the
   // try that opened THIS target is still live. A target change retires that try
   // in the store, so an old join can never authorize a newly resolved trip.
@@ -1799,9 +1802,11 @@ function InviteGate({ codeOrTripId, onNavigate }: { codeOrTripId: string; onNavi
     if (!ownedBy(owner, linkTarget)) return
     if (!joinAllowsNavigation(machine)) return
     if (joinUserId !== me.id || joinGen !== identityGen) return
-    toast(`You’re on “${shownTrip.name}” - happy planning!`)
-    navigateRef.current(`/mytrips/${shownTrip.id}`)
-  }, [joinPhase, joinGen, joinUserId, me, shownTrip, identityGen, linkTarget, owner, machine])
+    const destination = openInviteTrip(shownTrip.id, me.id)
+    // A toast above the bottom navigation would cover the first ballot.
+    if (!destination.endsWith('/group')) toast(`You’re on “${shownTrip.name}” - happy planning!`)
+    navigateRef.current(destination)
+  }, [joinPhase, joinGen, joinUserId, me, shownTrip, identityGen, linkTarget, owner, machine, openInviteTrip])
   /* The gate's own state. A read that failed and a link that is dead are
      different answers, and the code below never shows one as the other. */
   const gate = inviteGateState({ loading: currentStatus === 'loading' || !shownTrip, failed: currentStatus === 'broken', trip: shownTrip })
@@ -2027,7 +2032,7 @@ function InviteGate({ codeOrTripId, onNavigate }: { codeOrTripId: string; onNavi
         <PageHeader
           headline={{ lead: member.headline }}
           actions={(
-            <button className="btn btn-primary" onClick={() => onNavigate(`/mytrips/${shownTrip.id}`)}>{member.action}</button>
+            <button className="btn btn-primary" onClick={() => onNavigate(openInviteTrip(shownTrip.id, me.id))}>{member.action}</button>
           )}
         />
       </div>

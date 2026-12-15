@@ -93,9 +93,9 @@ vi.mock('../src/lib/supabase', () => {
     const builder: Record<string, unknown> = {}
     const filters: Filter[] = []
     let mode: 'one' | 'many' = 'many'
-    const answer = (): { data: unknown; error: null } => {
+    const answer = (): { data: unknown; error: null; count: number } => {
       const rows = rowsFor(table, filters)
-      return { data: mode === 'one' ? (rows[0] ?? null) : rows, error: null }
+      return { data: mode === 'one' ? (rows[0] ?? null) : rows, error: null, count: rows.length }
     }
     const deliver = () => {
       const name = readName(table, mode, filters)

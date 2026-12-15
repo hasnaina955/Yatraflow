@@ -22,6 +22,7 @@ const { state } = vi.hoisted(() => ({
     rejects: {} as Record<string, unknown>,
     adminUser: null as string | null,
     queriedTables: [] as string[],
+    cardArguments: [] as unknown[],
     channelNames: [] as string[],
     /** Gate per user id; a builder captures the gate of whoever is active when
      *  the query is issued, letting a specific account's hydrate be released late. */
@@ -83,7 +84,7 @@ vi.mock('../src/lib/supabase', () => {
         // `rowToPrivateUser` read `id` off an array and produce `undefined`, so
         // the account was never found and every private verdict read as ok.
         const single = builder.singleUsed === true ? (rows[0] ?? null) : rows
-        return { data: error ? null : single, error }
+        return { data: error ? null : single, error, count: rows.length }
       }).then(res, reject),
     }
     return builder
@@ -120,7 +121,8 @@ vi.mock('../src/lib/supabase', () => {
           })
           : Promise.resolve({ error: null }),
       },
-      rpc: (name: string) => {
+      rpc: (name: string, args: unknown) => {
+        if (name === 'get_public_profile_cards') state.cardArguments.push(args)
         const key = `${state.activeUser ?? ''}:${name}`
         const gate = state.rpcGates[key] ?? Promise.resolve()
         const response = state.rpcResponses[key] ?? { data: [], error: null }
@@ -254,6 +256,7 @@ beforeEach(() => {
   state.rejects = {}
   state.adminUser = null
   state.queriedTables = []
+  state.cardArguments = []
   state.channelNames = []
   state.gates = {}
   state.queryGates = {}
@@ -1385,5 +1388,69 @@ describe('deferred account-owned reads', () => {
     expect(profileReadsAfterDuplicate).toBe(profileReadsBeforeDuplicate)
     expect(store.getSnapshot().sessionUserId).toBe('userA')
     expect(store.getSnapshot().trips.map(trip => trip.id)).toEqual(['freshTrip'])
+  })
+})
+
+describe('route and session reads', () => {
+  it.each([null, 'userA'])('skips catalogue reads on static pages, then loads them on demand for %s', async uid => {
+    const store = await freshStore()
+    state.activeUser = state.sessionUser = uid
+    state.tables = { ...rowsFor('tripA', 'userA'), profiles: [profileRow('userA')] }
+    store.init('session')
+    state.resolveSession!()
+    await flush()
+    expect(store.getSnapshot().ready).toBe(true)
+    expect(store.getSnapshot().sliceReads['suggested itineraries']).toBeUndefined()
+    expect(state.cardArguments).toEqual([])
+    expect(state.queriedTables).not.toContain('published_itineraries')
+    if (uid) expect(store.currentUser()?.id).toBe(uid)
+    store.init('browse')
+    store.init('browse')
+    await flush()
+    expect(state.cardArguments).toEqual([{}])
+    expect(state.queriedTables.filter(t => t === 'published_itineraries')).toHaveLength(1)
+    expect(store.hasFullCatalogue()).toBe(true)
+  })
+
+  it('requests the creator of a guest guide and discards a late guide response after navigation', async () => {
+    const store = await freshStore()
+    state.tables.published_itineraries = [{ id: 'guideA', creator_id: 'creatorA', title: 'First' }]
+    store.init('guide:guideA')
+    state.resolveSession!()
+    await flush()
+    expect(state.cardArguments).toEqual([{ p_ids: ['creatorA'] }])
+    expect(store.getSnapshot().published.map(p => p.id)).toEqual(['guideA'])
+    expect(store.hasFullCatalogue()).toBe(false)
+    const release = gatedQuery('', 'published_itineraries')
+    store.init('guide:guideB')
+    state.tables.published_itineraries = [{ id: 'guideC', creator_id: 'creatorC', title: 'Next' }]
+    store.init('browse')
+    await flush()
+    release()
+    await flush()
+    expect(store.hasFullCatalogue()).toBe(true)
+    expect(store.getSnapshot().published.map(p => p.id)).toEqual(['guideC'])
+  })
+
+  it('loads trips before the public list settles and coalesces duplicate session announcements', async () => {
+    const store = await freshStore()
+    state.activeUser = state.sessionUser = 'userA'
+    state.tables = { ...rowsFor('tripA', 'userA'), profiles: [profileRow('userA')] }
+    const release = gatedRpc('userA', 'get_public_profile_cards')
+    store.init()
+    state.resolveSession!()
+    await flush()
+    expect(state.queriedTables).toContain('trips')
+    release()
+    await flush()
+    expect(store.getSnapshot().trips[0].members?.map(m => m.userId)).toEqual(['userA'])
+    const reads = state.queriedTables.length
+    state.authHandler!('INITIAL_SESSION', { user: { id: 'userA' } })
+    state.authHandler!('SIGNED_IN', { user: { id: 'userA' } })
+    await flush()
+    expect(state.queriedTables).toHaveLength(reads)
+    state.authHandler!('TOKEN_REFRESHED', { user: { id: 'userA' } })
+    await flush()
+    expect(state.queriedTables.filter(t => t === 'trips')).toHaveLength(2)
   })
 })

@@ -234,7 +234,7 @@ vi.mock('../src/lib/supabase', () => {
         if (table === 'trips' && state.failTrips && method === undefined) {
           return Promise.resolve({ data: null, error: err('trips read failed') }).then(res)
         }
-        return Promise.resolve({ data: [...rows], error: null }).then(res)
+        return Promise.resolve({ data: [...rows], error: null, count: rows.length }).then(res)
       },
     }
     return builder

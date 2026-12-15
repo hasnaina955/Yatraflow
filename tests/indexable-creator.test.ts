@@ -135,6 +135,27 @@ describe('readable creator page', () => {
     expect(result.body).not.toContain('No itineraries published yet')
     expect(result.body).not.toContain('New to YatraFlow')
     expect(result.headers['cache-control']).toBe('no-store')
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it.each(['42703', 'PGRST204'])('retries GET once without optional columns on %s', async code => {
+    fetchMock.mockResolvedValueOnce(response([profile]))
+    fetchMock.mockResolvedValueOnce(Response.json({ code }, { status: 400 }))
+    fetchMock.mockResolvedValueOnce(response([publication]))
+    const result = await run()
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(new URL(String(fetchMock.mock.calls[2][0])).searchParams.get('select')).toBe('id,title,tagline')
+    expect(result.body).toContain('Kerala by road')
+    expect(result.headers['cache-control']).toContain('s-maxage=300')
+  })
+
+  it('does not retry an unrelated bad request or cache a failed GET', async () => {
+    fetchMock.mockResolvedValueOnce(response([profile]))
+    fetchMock.mockResolvedValueOnce(Response.json({ code: 'PGRST100' }, { status: 400 }))
+    const result = await run()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(result.body).toContain('Published itineraries could not be loaded')
+    expect(result.headers['cache-control']).toBe('no-store')
   })
 
   it('pages beyond 1000 publications without losing the last itinerary', async () => {
@@ -150,7 +171,9 @@ describe('readable creator page', () => {
 
   it('discards a partial catalogue if a later page fails', async () => {
     respond(Array.from({ length: 1000 }, (_, index) => ({ id: `p${index}`, title: 'A trip' })))
+    fetchMock.mockResolvedValueOnce(Response.json({ code: '42703' }, { status: 400 }))
     const result = await run()
+    expect(fetchMock).toHaveBeenCalledTimes(3)
     expect(result.body).toContain('could not be loaded')
     expect(result.body).not.toContain('1000 published itineraries')
     expect(result.headers['cache-control']).toBe('no-store')
@@ -188,13 +211,40 @@ describe('readable creator page', () => {
     expect(result.headers['cache-control']).toBe('no-store')
   })
 
-  it('answers HEAD with matching cache headers and no body', async () => {
-    respond()
+  it.each([
+    ['available', [profile], 200],
+    ['unknown', [], 404],
+    ['disabled', [{ ...profile, creator_available: false, creator_handle: 'asha' }], 404],
+  ] as const)('checks only the profile for an %s HEAD request', async (_label, cards, status) => {
+    fetchMock.mockResolvedValueOnce(response(cards))
     const result = await run({}, 'HEAD')
-    expect(result.statusCode).toBe(200)
+    expect(result.statusCode).toBe(status)
     expect(result.body).toBe('')
     expect(result.ended).toBe(true)
-    expect(result.headers['cache-control']).toContain('s-maxage=300')
+    expect(result.headers['cache-control']).toBe('no-store')
+    expect(result.headers.location).toBeUndefined()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['GET', 'HEAD'])('preserves the canonical redirect for %s before reading publications', async method => {
+    fetchMock.mockResolvedValueOnce(response([{ ...profile, creator_handle: 'asha' }]))
+    const result = await run({ ref: 'wa' }, method)
+    expect(result.statusCode).toBe(302)
+    expect(result.headers.location).toBe('https://app.example.test/creators/asha?ref=wa')
+    expect(result.headers['cache-control']).toBe('public, max-age=300')
+    expect(result.body).toBe('')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('checks the canonical handle once for HEAD and reports outages', async () => {
+    fetchMock.mockResolvedValueOnce(response([{ ...profile, id: ID, creator_handle: 'asha' }]))
+    const query = { via: 'creators', handle: 'asha' }
+    expect((await run(query, 'HEAD')).statusCode).toBe(200)
+    expect(String(fetchMock.mock.calls[0][0])).toContain('/rpc/get_public_profile_by_handle')
+    const failure = await run(query, 'HEAD')
+    expect(failure.statusCode).toBe(503)
+    expect(failure.headers['cache-control']).toBe('no-store')
+    expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 })
 

@@ -428,6 +428,13 @@ describe('states and roles', () => {
     expect(snapshotStatusOf(makeSnapshot({ status: 'ready', source: 'cache' }), TRIP_ID)).toEqual({ kind: 'ready', source: 'cache' })
   })
 
+  it('reuses the status on a cloned trip while distinguishing live and cached results', () => {
+    const live = makeSnapshot({ status: 'ready', source: 'scan' })
+    expect(snapshotStatusOf(null, TRIP_ID)).toBe(snapshotStatusOf(null, TRIP_ID))
+    expect(snapshotStatusOf({ ...live }, TRIP_ID)).toBe(snapshotStatusOf(live, TRIP_ID))
+    expect(snapshotStatusOf({ ...live, source: 'cache' }, TRIP_ID)).not.toBe(snapshotStatusOf(live, TRIP_ID))
+  })
+
   it('keeps an unscanned model empty and a ready-empty model ready', () => {
     const trip = makeTrip()
     const unscanned = build({ trip, snapshot: null })

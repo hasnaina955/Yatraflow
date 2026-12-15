@@ -2,6 +2,7 @@
 // Real slippy-map rendering via mapcn (MapLibre GL): OpenFreeMap basemaps that follow
 // light/dark theme, numbered stop markers in timeline order, and a polyline
 // connecting each day's stops. Distances/durations still come from the engine.
+import '../styles/components/map-v2-rail.css'
 import { useId, useLayoutEffect, useMemo, useState, useEffect, useRef, useCallback, Fragment, type ComponentProps, type FocusEvent } from 'react'
 import { useInView, usePageVisible } from './ui'
 import { PillNav } from './PillNav'
@@ -39,8 +40,8 @@ import { visibleMapPadding, type MapInsets } from '../lib/mapVisiblePadding'
 import { stayFrameAction, stayRingsDependencyKey } from '../lib/map/stayRings'
 import { WORKSPACE_MAP_STYLES } from '../lib/workspaceMapStyles'
 import { applyWorkspaceViewMode } from '../lib/mapStyles'
-import { dayRoadSlices, ROUTE_PAINT } from '../lib/mapStyles/routeTreatment'
-import { DayRouteLayers } from './map/DayRouteLayers'
+import { createDayRoadSlicer, ROUTE_PAINT } from '../lib/mapStyles/routeTreatment'
+import { DayRouteLayers, routeArrows } from './map/DayRouteLayers'
 import { PlaceSubtypeMark, WarningDiamond } from './map/MapWorkspaceMarks'
 import { ghostInk, ghostLegPaint, layoutMarks, pickLetter, placeSubtype, type GhostLeg, type GhostRoad, type LayoutMark, type MarkBounds, type MarkSpot } from '../lib/mapStyles/placeMarks'
 import { BASE_TAG_GAP, CORRIDOR_PAINT, STAY_RING_CANVAS_FRACTION, NUMBER_TAG_GAP, baseTagBox, baseTagText, clampBoundsWithin, corridorEdgeGeoJson, corridorEdgeOffset, drawsCorridor, smoothCorridorLine, thinCorridorLine, pickBandClass, ringCaptionMode, ringCaptionPoint, showsHotelTag, showsStopTag, stayFrameBounds, stayRingsFillGeoJson, stayRingsGeoJson, stopTagBox } from '../lib/mapStyles/lensMarks'
@@ -256,89 +257,6 @@ function LiveLocationLayer({
     </>
   )
 }
-
-/**
- * Per-instance id for a map layer's source/layer/image names (#332 R2).
- * `getRandomValues` rather than `Math.random()` — it is the repo-wide rule for
- * minting identity (and it resolves outside a secure context); the counter keeps
- * two instances created in the same tick apart even where `crypto` is missing.
- */
-let arrowInstanceSeq = 0
-function arrowInstanceId(): string {
-  const bytes = new Uint8Array(4)
-  globalThis.crypto?.getRandomValues?.(bytes)
-  const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
-  arrowInstanceSeq += 1
-  return `${hex}-${arrowInstanceSeq}`
-}
-
-/**
- * Direction chevrons along the route — a symbol layer fed by the same line
- * geometry, rendered with a tiny dependency-free triangle icon (addImage from
- * raw pixel data, so no font/glyph dependency on the basemap).
- */
-function RouteArrows({ coordinates, dark }: { coordinates: [number, number][]; dark: boolean }) {
-  const { map, isLoaded } = useMap()
-  const instId = useRef(arrowInstanceId()).current
-  useEffect(() => {
-    if (!isLoaded || !map || coordinates.length < 2) return
-    // Per-instance source/layer ids — a single shared id made concurrent
-    // instances (main line + return drive) overwrite each other's geometry.
-    const SRC = `yf-arrows-src-${instId}`
-    const LAYER = `yf-arrows-${instId}`
-    // The IMAGE is per-instance too (#332 R2). One shared `yf-arrow` leaked: the
-    // cleanup below removed layer+source and nothing else, so every map open
-    // added a 9×9 image the session never released. Removing it on unmount is
-    // only safe per-instance — a shared image taken away by whichever instance
-    // unmounted first would strip the icon from the sibling still on screen,
-    // which re-adds it only behind `if (!map.hasImage(...))`.
-    const IMAGE = `yf-arrow-${instId}`
-    if (!map.hasImage(IMAGE)) {
-      // 9×9 solid triangle pointing up, drawn into raw RGBA pixels
-      const size = 9
-      const data = new Uint8Array(size * size * 4)
-      for (let y = 0; y < size; y++) {
-        for (let x = 0; x < size; x++) {
-          // a filled isoceles triangle: wide base at bottom, apex top-centre
-          const within = Math.abs(x - (size - 1) / 2) <= (y / (size - 1)) * ((size - 1) / 2) + 0.5
-          const i = (y * size + x) * 4
-          if (within) { data[i] = 255; data[i + 1] = 255; data[i + 2] = 255; data[i + 3] = 230 }
-        }
-      }
-      map.addImage(IMAGE, { width: size, height: size, data })
-    }
-    if (!map.getSource(SRC)) {
-      map.addSource(SRC, { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [] } } })
-      map.addLayer({
-        id: LAYER, type: 'symbol', source: SRC,
-        layout: {
-          'symbol-placement': 'line',
-          'symbol-spacing': 130,
-          'icon-image': IMAGE,
-          'icon-rotate': 0,
-          'icon-allow-overlap': true,
-          'icon-ignore-placement': true,
-        },
-        paint: { 'icon-opacity': dark ? 0.75 : 0.6 },
-      })
-    }
-    const src = map.getSource(SRC) as unknown as GeoJSONSourceLike
-    src.setData({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates } })
-    map.setPaintProperty(LAYER, 'icon-opacity', dark ? 0.75 : 0.6)
-    return () => {
-      try {
-        if (map.getLayer(LAYER)) map.removeLayer(LAYER)
-        if (map.getSource(SRC)) map.removeSource(SRC)
-        if (map.hasImage(IMAGE)) map.removeImage(IMAGE)
-      } catch { /* style swapped mid-flight */ }
-    }
-  }, [map, isLoaded, coordinates, dark])
-  return null
-}
-
-// minimal structural typing so we don't need to import maplibre-gl directly here
-declare module './mapcn/map' {}
-type GeoJSONSourceLike = { setData(d: unknown): void }
 
 // ============ Road milestone labels on the map (requested redesign) ============
 
@@ -560,7 +478,7 @@ function GhostLegRoute({ id, leg, role }: { id: string; leg: GhostLeg; role: 'ne
  * unmeasured leg draws dotted, so an estimate cannot read as a road.
  */
 function PreviewRoadRoute({ road, dark }: { road: PreviewRoadView; dark: boolean }) {
-  const coordinates = road.path.filter(validMapCoordinate).map(point => [point.lng, point.lat] as [number, number])
+  const coordinates = useMemo(() => road.path.filter(validMapCoordinate).map(point => [point.lng, point.lat] as [number, number]), [road.path])
   if (coordinates.length < 2) return null
   const measured = (road.legInMeasured ?? true) && (road.legOutMeasured ?? true)
   const paint = ghostLegPaint({ measured }, 'new')
@@ -601,9 +519,12 @@ export interface PreviewRoadView {
   legOutMeasured: boolean | null
 }
 
+// Stable defaults keep camera updates from restarting pin lookups or cluster uploads.
+const NO_MAP_ITEMS: never[] = []
+
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
-export function TripMap({ trip, onOpenStop, nearbyPois = [], onAddNearby, focusDay, onDayFilterChange, tripReadinessRows = [], showToolbar = true, enableMapViewModes = false, dedicated = false, activeHitId = null, onActivateHit, onOpenInTimeline, onOpenInBoard, onDeleteStop, mainRouteGeometry = null, returnRouteGeometry = null, allowSelfMeasurement = true, clockMilestones = null, onOpenHaltDay, onShowReturnChange, slotPins = [], onOpenSlot, hitCosts, searchHitIds, legCorrections, mapTarget = null, returnStopId = null, onMapTargetConsumed, workspaceChrome = false, overlayInsets, instantTarget = false, journeyCursor = null, selectedDay = null, ghostRoad = null, previewRoad = null, stayRings = [], frameStayRing = false, gapRings = [], onGapRing, pickBands, pickTags, routeMarks = [], pickLetters, warningMarks = [], stopWarning = null, corridorDay = null, onBlankMapClick, mapInert = false, onBeforeMapInert }: {
+export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNearby, focusDay, onDayFilterChange, tripReadinessRows = [], showToolbar = true, enableMapViewModes = false, dedicated = false, activeHitId = null, onActivateHit, onOpenInTimeline, onOpenInBoard, onDeleteStop, mainRouteGeometry = null, returnRouteGeometry = null, allowSelfMeasurement = true, clockMilestones = null, onOpenHaltDay, onShowReturnChange, slotPins = NO_MAP_ITEMS, onOpenSlot, hitCosts, searchHitIds, legCorrections, mapTarget = null, returnStopId = null, onMapTargetConsumed, workspaceChrome = false, overlayInsets, instantTarget = false, journeyCursor = null, selectedDay = null, ghostRoad = null, previewRoad = null, stayRings = NO_MAP_ITEMS, frameStayRing = false, gapRings = [], onGapRing, pickBands, pickTags, routeMarks = [], pickLetters, warningMarks = [], stopWarning = null, corridorDay = null, onBlankMapClick, mapInert = false, onBeforeMapInert }: {
   trip: Trip
   onOpenStop?: (stopId: string) => void
   /** potential POIs to show as gold "idea" markers */
@@ -885,7 +806,8 @@ export function TripMap({ trip, onOpenStop, nearbyPois = [], onAddNearby, focusD
   // ordered ideas-first meant a slot pin only got a turn after every unresolved
   // idea, which on a fresh load is never.
   useEffect(() => {
-    let cancelled = false
+    const controller = new AbortController()
+    const { signal } = controller
     const seen = new Set<string>()
     const take = (list: PlaceHit[], cap: number) => list
       .filter(h => !hasCoords(h) && coordFixes[h.id as string] == null)
@@ -900,16 +822,17 @@ export function TripMap({ trip, onOpenStop, nearbyPois = [], onAddNearby, focusD
     if (pending.length === 0) return
     ;(async () => {
       for (const h of pending) {
+        if (signal.aborted) return
         try {
-          const r = await resolveHitCoords(h)
-          if (!cancelled && hasCoords(r)) {
+          const r = await resolveHitCoords(h, signal)
+          if (!signal.aborted && hasCoords(r)) {
             setCoordFixes(prev => ({ ...prev, [h.id as string]: { lat: r.latitude, lng: r.longitude } }))
           }
         } catch { /* best-effort — the panel still lists it */ }
-        if (!cancelled && !h.placeId) await new Promise(res => setTimeout(res, 1100))
+        if (!signal.aborted && !h.placeId) await new Promise(res => setTimeout(res, 1100))
       }
     })()
-    return () => { cancelled = true }
+    return () => controller.abort()
   }, [nearbyPois, slotPins])
   const mappedPois = useMemo(
     () => nearbyPois.map(h => {
@@ -1206,6 +1129,27 @@ export function TripMap({ trip, onOpenStop, nearbyPois = [], onAddNearby, focusD
   const [camMoving, setCamMoving] = useState(false)
   // The drawn road per day. The road labels read it, so it is declared before the layout below.
   const [geom, setGeom] = useState<Record<string, [number, number][]>>({})
+  // Geometry depends on the road, day endpoints and travel mode. A turn of
+  // the camera changes none of these. Flights allow long arc segments.
+  const allRouteGrade = routeDrawGrade(geom.all)
+  const sliceRoad = useMemo(
+    () => createDayRoadSlicer(geom.all, isAirMode(trip.transportMode) ? Infinity : undefined),
+    [geom.all, trip.transportMode],
+  )
+  const focused = useMemo(
+    () => dayFilter === 'all' && selectedDay != null && allRouteGrade === 'measured'
+      ? sliceRoad(dayRoutePoints, selectedDay) : [],
+    [dayFilter, selectedDay, allRouteGrade, sliceRoad, dayRoutePoints],
+  )
+  const measuredDay = dayFilter === 'all' ? undefined : geom[String(dayFilter)]
+  const corridor = useMemo(() => {
+    if (!measuredDay || measuredDay.length < 2 || dayFilter !== corridorDay) return null
+    const wash = smoothCorridorLine(thinCorridorLine(measuredDay), 3)
+    return { wash, edges: corridorEdgeGeoJson(wash) }
+  }, [measuredDay, dayFilter, corridorDay])
+  const stayFill = useMemo(() => stayRingsFillGeoJson(stayRings.filter(ring => ring.active !== false)) as unknown as MapGeoJSONData, [stayRings])
+  const stayOutlines = useMemo(() => stayRingsGeoJson(stayRings).features, [stayRings])
+  const arrows = routeArrows[theme === 'dark' ? 'dark' : 'light']
   // W14: a reach ring wider than the view has its caption point off the map. The
   // camera pass parks the caption at the nearest edge of the clear map area. It is
   // computed here, never read from a ref during render.
@@ -1932,7 +1876,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = [], onAddNearby, focusD
         // chain resolve without any fetch at all.
         const ride = dayRoutePoints[String(dayFilter)]
         if (!ride || ride.length < 2) { setGeom({}); return }
-        const rideKey = ride.map(p => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join('>')
+        const rideKey = trip.transportMode + ':' + ride.map(p => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join('>')
         const cached = dayGeomCache.current[String(dayFilter)]
         if (cached && cached.key === rideKey && cached.coords.length > 1) {
           setGeom({ [String(dayFilter)]: cached.coords })
@@ -2245,22 +2189,14 @@ export function TripMap({ trip, onOpenStop, nearbyPois = [], onAddNearby, focusD
               // #370: grade what is DRAWN. The chord fallback wears the rough
               // paint and loses its chevrons, so "no road resolved" cannot read
               // as a road while the numbers beside it are haversine estimates.
-              const rough = routeDrawGrade(geom.all) === 'rough'
-              // A selected day stands out only on a measured road. A chord
-              // fallback keeps the single rough line, so nothing is invented.
-              // A flight trip's line is a great-circle arc, whose long segments are
-              // honest; a road line never holds one (#1006), so it keeps the limit.
-              const focused = selectedDay != null && !rough
-                ? dayRoadSlices(geom.all, dayRoutePoints, selectedDay, isAirMode(trip.transportMode) ? Infinity : undefined)
-                : []
+              const rough = allRouteGrade === 'rough'
               return (
                 <>
                   {focused.length > 0 ? <>
                     {corridorDay != null && focused.filter(slice => slice.selected && slice.dayIndex === corridorDay).map(slice => (
-                      <MapRoute key={`yf-all-corridor-${slice.dayIndex}`} id={`yf-all-corridor-${slice.dayIndex}`} coordinates={slice.coordinates} color={colorForDay(slice.dayIndex)} width={CORRIDOR_PAINT.width} tolerance={CORRIDOR_PAINT.tolerance} opacity={CORRIDOR_PAINT.opacity} interactive={false} />
+                      <MapRoute key="yf-all-corridor" id="yf-all-corridor" coordinates={slice.coordinates} color={colorForDay(slice.dayIndex)} width={CORRIDOR_PAINT.width} tolerance={CORRIDOR_PAINT.tolerance} opacity={CORRIDOR_PAINT.opacity} interactive={false} />
                     ))}
                     <DayRouteLayers slices={focused} dark={dark} colorFor={colorForDay} />
-                    {focused.filter(slice => slice.selected).map(slice => <RouteArrows key={slice.dayIndex} coordinates={slice.coordinates} dark={dark} />)}
                   </> : <>
                     <MapRoute
                       id="yf-main-casing"
@@ -2270,8 +2206,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = [], onAddNearby, focusD
                       opacity={dark ? 0.6 : 0.75}
                       interactive={false}
                     />
-                    <MapRoute coordinates={coords} color={rough ? warnInk : dark ? '#2A6FDB' : '#0B2545'} width={rough ? 3.5 : ROUTE_PAINT.selectedWidth} opacity={rough ? 0.9 : 0.95} dashArray={rough ? ROUGH_DASH : undefined} />
-                    {!rough && <RouteArrows coordinates={coords} dark={dark} />}
+                    <MapRoute coordinates={coords} decorate={rough ? undefined : arrows} color={rough ? warnInk : dark ? '#2A6FDB' : '#0B2545'} width={rough ? 3.5 : ROUTE_PAINT.selectedWidth} opacity={rough ? 0.9 : 0.95} dashArray={rough ? ROUGH_DASH : undefined} />
                   </>}
                 </>
               )
@@ -2305,10 +2240,9 @@ export function TripMap({ trip, onOpenStop, nearbyPois = [], onAddNearby, focusD
                       opacity={theme === 'dark' ? 0.6 : 0.75}
                       interactive={false}
                     />
-                    {!rough && drawsCorridor(corridorDay, d.index) && (() => {
+                    {!rough && corridor && drawsCorridor(corridorDay, d.index) && (() => {
                       // The wash narrows at low zoom. Dashed edges appear from zoom 9.
-                      const wash = smoothCorridorLine(thinCorridorLine(coords), 3)
-                      const edges = corridorEdgeGeoJson(wash)
+                      const { wash, edges } = corridor
                       return <>
                         <MapRoute id={`yf-day-corridor-${d.index}`} coordinates={wash} color={colorForDay(d.index)} width={CORRIDOR_PAINT.width} tolerance={CORRIDOR_PAINT.tolerance} opacity={CORRIDOR_PAINT.opacity} interactive={false} />
                         {([-1, 1] as const).map(side => (
@@ -2330,12 +2264,12 @@ export function TripMap({ trip, onOpenStop, nearbyPois = [], onAddNearby, focusD
                     })()}
                     <MapRoute
                       coordinates={coords}
+                      decorate={rough ? undefined : arrows}
                       color={rough ? warnInk : colorForDay(d.index)}
                       width={rough ? 3.5 : ROUTE_PAINT.selectedWidth}
                       opacity={rough ? 0.9 : 0.95}
                       dashArray={rough ? ROUGH_DASH : undefined}
                     />
-                    {!rough && <RouteArrows coordinates={coords} dark={theme === 'dark'} />}
                   </Fragment>
                 )
               })
@@ -2358,13 +2292,13 @@ export function TripMap({ trip, onOpenStop, nearbyPois = [], onAddNearby, focusD
                   />
                   <MapRoute
                     id="yf-return-line"
+                    decorate={rough ? undefined : arrows}
                     coordinates={rCoords}
                     color={rough ? warnInk : dark ? '#94A3B8' : '#64748B'}
                     width={3.5}
                     opacity={0.95}
                     dashArray={rough ? ROUGH_DASH : [1.8, 1.6]}
                   />
-                  {!rough && <RouteArrows coordinates={rCoords} dark={dark} />}
                 </>
               )
             })()}
@@ -2377,12 +2311,12 @@ export function TripMap({ trip, onOpenStop, nearbyPois = [], onAddNearby, focusD
                 top point. */}
             {stayRings.length > 0 && <MapGeoJSON
               id="yf-stay-rings-fill"
-              data={stayRingsFillGeoJson(stayRings.filter(ring => ring.active !== false)) as unknown as MapGeoJSONData}
+              data={stayFill}
               fillPaint={{ 'fill-color': STAY_RING_INK, 'fill-opacity': 0.16 }}
               linePaint={false}
               interactive={false}
             />}
-            {stayRings.length > 0 && stayRingsGeoJson(stayRings).features.map(ring => ring.geometry.coordinates.length > 1 && (
+            {stayRings.length > 0 && stayOutlines.map(ring => ring.geometry.coordinates.length > 1 && (
               <MapRoute key={`yf-stay-ring-${ring.properties.id}`} id={`yf-stay-ring-${ring.properties.id}`} coordinates={ring.geometry.coordinates} color={STAY_RING_INK} width={2} opacity={0.95} dashArray={[2, 1.5]} interactive={false} />
             ))}
             {stayRings.map(ring => {

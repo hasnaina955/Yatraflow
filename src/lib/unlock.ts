@@ -33,6 +33,7 @@ declare global {
 }
 
 const CHECKOUT_SRC = 'https://checkout.razorpay.com/v1/checkout.js'
+const CHECKOUT_SCRIPT_TIMEOUT_MS = 10_000
 
 let scriptPromise: Promise<boolean> | null = null
 
@@ -42,16 +43,28 @@ export function loadRazorpay(): Promise<boolean> {
   if (typeof window === 'undefined') return Promise.resolve(false)
   if (window.Razorpay) return Promise.resolve(true)
   if (!scriptPromise) {
-    scriptPromise = new Promise(resolve => {
+    scriptPromise = new Promise<boolean>(resolve => {
       const script = document.createElement('script')
-      script.src = CHECKOUT_SRC
-      script.async = true
-      script.onload = () => resolve(!!window.Razorpay)
-      script.onerror = () => {
-        scriptPromise = null // allow a retry on the next click
-        resolve(false)
+      const timer = setTimeout(() => finish(false), CHECKOUT_SCRIPT_TIMEOUT_MS)
+      function finish(loaded: boolean) {
+        clearTimeout(timer)
+        script.onload = null
+        script.onerror = null
+        if (!loaded) script.remove()
+        resolve(loaded)
       }
-      document.head.appendChild(script)
+      script.onload = () => finish(typeof window.Razorpay === 'function')
+      script.onerror = () => finish(false)
+      try {
+        script.src = CHECKOUT_SRC
+        script.async = true
+        document.head.appendChild(script)
+      } catch {
+        finish(false)
+      }
+    }).then(loaded => {
+      if (!loaded) scriptPromise = null // allow a retry on the next click
+      return loaded
     })
   }
   return scriptPromise
@@ -354,6 +367,9 @@ export async function purchaseUnlock(input: {
     return 'logged-out'
   }
 
+  // A signed-in buyer clicked Unlock. Load the script while the server
+  // checks the order. A refused order must never open the payment window.
+  const scriptReady = loadRazorpay()
   // 1. Server creates the order (price verified from the row, not from us).
   let session: { orderId: string; keyId: string; amountPaise: number }
   try {
@@ -379,7 +395,7 @@ export async function purchaseUnlock(input: {
   }
 
   // 2. The gateway modal. Without checkout.js there is nothing to open.
-  const loaded = await loadRazorpay()
+  const loaded = await scriptReady
   if (!loaded || !window.Razorpay) {
     toast('The payment window could not load. Check your connection or an ad blocker.', 'err')
     return 'failed'

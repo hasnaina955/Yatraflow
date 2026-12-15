@@ -14,7 +14,7 @@ import {
   shouldBrowserNotify,
 } from './lib/browserNotifications'
 import type { Notification, Trip } from './data/types'
-import { useDb, currentUser, privateUser, useUsers, useNotifications, usePublished, useSessionUserId, useIdentityGeneration, captureJoinRequestScope, useSliceReads, logout, markAllNotificationsRead, tripById, joinViaInvite, reloadJoinedTrip, importTripPersisted, retryImportTrip, init, resumeSync, useStoreReady, readSharedTrip, fetchTripByInviteCode, viewerIsMemberOf, collectUnclaimedCovers, completeNativeOAuthCallback } from './store/store'
+import { useDb, currentUser, privateUser, useUsers, useNotifications, usePublished, useSessionUserId, useIdentityGeneration, captureJoinRequestScope, canComment, roleOf, useSliceReads, logout, markAllNotificationsRead, tripById, joinViaInvite, reloadJoinedTrip, importTripPersisted, retryImportTrip, init, resumeSync, useStoreReady, readSharedTrip, fetchTripByInviteCode, viewerIsMemberOf, collectUnclaimedCovers, completeNativeOAuthCallback } from './store/store'
 import type { InvitePreviewIdentity } from './lib/inviteLookup'
 import { requestTripJoin } from './lib/joinRequests'
 import { authNext } from './lib/authNext'
@@ -72,7 +72,7 @@ import {
   sharedSnapshotState, inviteGateState, gateMachine, dispatchGateEvent, setGateOwner, ownedBy, disposeGateMount,
   subscribeGateState, gateMachineVersion,
   type JoinResult,
-  inviteSignupNext, invitePreview,
+  inviteDestination, inviteLoginNext, inviteSignupNext, invitePreview,
   joinMachine, joinAllowsNavigation, nextAttemptId,
   createAttemptOwner, retireAttemptOwner, attemptOwnerLive,
   type JoinEvent, type JoinPlan, type JoinAction, type AttemptOwner,
@@ -692,6 +692,9 @@ export default function App() {
   const calcPreviewArrival = ready && sessionUserId === null && parts[0] === CREATE_SEGMENT && canPreviewCalcSearch(currentQuery().toString())
   const signedOutCreate = needsSignupForCreate(ready, sessionUserId, parts[0]) && !calcPreviewArrival
   const previewPrefill = prefillFromSearch(currentQuery().toString())
+  const inviteTarget = parts[0] === 'join' || parts[0] === 'invite' ? parts[1] : undefined
+  const loginPath = inviteTarget ? inviteLoginNext(inviteTarget, parts[0] === 'invite') : '/auth'
+  const signupPath = inviteTarget ? inviteSignupNext(inviteTarget, parts[0] === 'invite') : '/auth?mode=signup'
   const previewLoginPath = previewPrefill?.calc ? calcAuthPath(previewPrefill, 'login') : '/auth'
   const previewSignupPath = previewPrefill?.calc ? calcAuthPath(previewPrefill, 'signup') : signupThenCreatePath()
   function handlePreviewAuthClick(event: MouseEvent<HTMLAnchorElement>) {
@@ -1011,7 +1014,7 @@ export default function App() {
   }, [notifs, sessionUserId])
 
   const loginLink = (
-    <a className={guestWeb ? 'guest-login' : 'btn btn-outline btn-sm'} {...appLink(calcPreviewArrival ? previewLoginPath : '/auth')} onClickCapture={handlePreviewAuthClick}>
+    <a className={guestWeb ? 'guest-login' : 'btn btn-outline btn-sm'} {...appLink(calcPreviewArrival ? previewLoginPath : loginPath)} onClickCapture={handlePreviewAuthClick}>
       Log in
     </a>
   )
@@ -1121,7 +1124,7 @@ export default function App() {
           {!me && !sessionUserId && parts[0] !== 'auth' && (showSignedOutNav ? (
             !guestPhone && <>
               {loginLink}
-              <a className="btn btn-primary btn-sm" {...appLink(calcPreviewArrival ? previewSignupPath : '/auth?mode=signup')} onClickCapture={handlePreviewAuthClick}>
+              <a className="btn btn-primary btn-sm" {...appLink(calcPreviewArrival ? previewSignupPath : signupPath)} onClickCapture={handlePreviewAuthClick}>
                 <span className="topnav-signup">Start planning free</span>
                 <span className="topnav-compact">Plan free</span>
               </a>
@@ -1201,7 +1204,7 @@ export default function App() {
               </button>
             )}
             {guestPhone && parts[0] !== 'auth' && (
-              <a className="btn btn-primary guest-signup" {...appLink(calcPreviewArrival ? previewSignupPath : '/auth?mode=signup')} onClickCapture={handlePreviewAuthClick}>
+              <a className="btn btn-primary guest-signup" {...appLink(calcPreviewArrival ? previewSignupPath : signupPath)} onClickCapture={handlePreviewAuthClick}>
                 Start planning free
               </a>
             )}
@@ -1768,6 +1771,14 @@ function InviteGate({ codeOrTripId, onNavigate }: { codeOrTripId: string; onNavi
     return () => { alive = false }
   }, [me, shownTrip, isTripIdLink, identityGen, beginAttempt, linkTarget])
 
+  // The preview has no members. Only the admitted trip can grant a ballot.
+  const openInviteTrip = useCallback((tripId: string, userId: string) => {
+    const admitted = db.trips.find(t => t.id === tripId)
+    const reads = db.joinedGroupReads?.[tripId] ?? db.sliceReads
+    return inviteDestination(tripId, userId, !!admitted && canComment(roleOf(admitted, userId)),
+      db.decisions, Date.now(), reads.decisions === 'failed')
+  }, [db.trips, db.decisions, db.joinedGroupReads, db.sliceReads])
+
   // The trip opens only from the machine's 'joined' phase, and only while the
   // try that opened THIS target is still live. A target change retires that try
   // in the store, so an old join can never authorize a newly resolved trip.
@@ -1776,9 +1787,11 @@ function InviteGate({ codeOrTripId, onNavigate }: { codeOrTripId: string; onNavi
     if (!ownedBy(owner, linkTarget)) return
     if (!joinAllowsNavigation(machine)) return
     if (joinUserId !== me.id || joinGen !== identityGen) return
-    toast(`You’re on “${shownTrip.name}” - happy planning!`)
-    navigateRef.current(`/mytrips/${shownTrip.id}`)
-  }, [joinPhase, joinGen, joinUserId, me, shownTrip, identityGen, linkTarget, owner, machine])
+    const destination = openInviteTrip(shownTrip.id, me.id)
+    // A toast above the bottom navigation would cover the first ballot.
+    if (!destination.endsWith('/group')) toast(`You’re on “${shownTrip.name}” - happy planning!`)
+    navigateRef.current(destination)
+  }, [joinPhase, joinGen, joinUserId, me, shownTrip, identityGen, linkTarget, owner, machine, openInviteTrip])
   /* The gate's own state. A read that failed and a link that is dead are
      different answers, and the code below never shows one as the other. */
   const gate = inviteGateState({ loading: currentStatus === 'loading' || !shownTrip, failed: currentStatus === 'broken', trip: shownTrip })
@@ -2004,7 +2017,7 @@ function InviteGate({ codeOrTripId, onNavigate }: { codeOrTripId: string; onNavi
         <PageHeader
           headline={{ lead: member.headline }}
           actions={(
-            <button className="btn btn-primary" onClick={() => onNavigate(`/mytrips/${shownTrip.id}`)}>{member.action}</button>
+            <button className="btn btn-primary" onClick={() => onNavigate(openInviteTrip(shownTrip.id, me.id))}>{member.action}</button>
           )}
         />
       </div>

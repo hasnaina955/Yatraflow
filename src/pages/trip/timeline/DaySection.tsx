@@ -418,10 +418,12 @@ function useFold(open: boolean): FoldState {
     else setExpanded(false)
   }
   useEffect(() => {
-    if (open) return
+    // Only an actual close needs a timer. An initial hidden clip can
+    // otherwise lose its first open to a queued unmount.
+    if (open || !mounted) return
     const t = window.setTimeout(() => { setMounted(false) }, motionTiming('--motion-slower').duration + COLLAPSE_UNMOUNT_SLACK_MS)
     return () => window.clearTimeout(t)
-  }, [open])
+  }, [open, mounted])
   useLayoutEffect(() => {
     if (!open || !mounted || expanded) return
     // Commits the closed value before the class flips, so the transition has a

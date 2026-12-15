@@ -4,7 +4,7 @@
 // decides whether that answer is a trip, a dead link, or a failed read. The
 // store and the join gate both use it, so the rules live in one place.
 import { EXPENSE_CATEGORIES, PLACE_EXPOSURES, STOP_CATEGORIES, STOP_STATUSES, TRANSPORT_MODES, TRAVEL_STYLES } from '../data/types'
-import { validWriteVersion, type TripRow } from './tripRow'
+import { normalizeStopText, validWriteVersion, type TripRow } from './tripRow'
 import type { InviteRole } from './inviteLandingCopy'
 import { PLACE_SOURCES } from './itinerarySpec'
 import { normalizeVehicleProfile } from './vehicleProfile'
@@ -67,7 +67,8 @@ function optionalFields(
 const isText = (value: unknown) => typeof value === 'string'
 const isBoolean = (value: unknown) => typeof value === 'boolean'
 
-function isStop(stop: unknown): boolean {
+function isStop(raw: unknown): boolean {
+  const stop = normalizeStopText(raw)
   return isRecord(stop) && isNonEmptyText(stop.id) && isText(stop.title) && isText(stop.locationName)
     && STOP_CATEGORIES.some(category => category === stop.category)
     && STOP_STATUSES.some(status => status === stop.status)

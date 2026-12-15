@@ -6,9 +6,25 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import {
-  inviteGateState, sharedSnapshotState,
+  inviteDestination, inviteGateState, sharedSnapshotState,
   inviteAuthRoute, inviteLoginNext, inviteSignupNext, invitePreview,
 } from '../src/lib/inviteGateStates'
+
+describe('where an invite opens', () => {
+  const poll = { id: 'p', tripId: 'goa', question: 'Beach?', status: 'open' as const, raisedBy: 'a',
+    options: [], comments: [], createdAt: 1, votesByUserId: {} }
+  it('opens a pending ballot or a retry for an eligible member', () => {
+    expect(inviteDestination('goa', 'me', true, [poll], 4)).toBe('/mytrips/goa/group')
+    expect(inviteDestination('goa', 'me', true, [], 4, true)).toBe('/mytrips/goa/group')
+  })
+  it('keeps the overview for readers and trips with no vote due', () => {
+    expect(inviteDestination('goa', 'me', false, [poll], 4)).toBe('/mytrips/goa')
+    expect(inviteDestination('goa', 'me', true, [
+      { ...poll, tripId: 'elsewhere' }, { ...poll, status: 'resolved' },
+      { ...poll, closesAt: 4 }, { ...poll, votesByUserId: { me: 'colva' } },
+    ], 4)).toBe('/mytrips/goa')
+  })
+})
 
 describe('inviteGateState', () => {
   it('is loading while the read is in flight', () => {

@@ -437,4 +437,109 @@ describe('PR #1262 gate regressions', () => {
     expect(store.getSnapshot().sliceReads.notifications).toBe('failed')
     expect(clearSnapshot).toHaveBeenCalledWith('u-1')
   })
+
+  it('keeps the newer result when two retries finish in reverse order', async () => {
+    const store = await freshStore()
+    signIn(store, 'u-1')
+    state.rows.profiles = [OWNER_PRIVATE]
+    state.rows.get_public_profile_cards = []
+    store.init('all')
+    await flush()
+    await flush()
+
+    const oldCard = { ...OWNER_CARD, id: 'old-card', name: 'Old card' }
+    const newCard = { ...OWNER_CARD, id: 'new-card', name: 'New card' }
+    const oldPub = { ...WITHDRAWN_PUB, id: 'old-pub', title: 'Old pub', unpublished_at: undefined }
+    const newPub = { ...WITHDRAWN_PUB, id: 'new-pub', title: 'New pub', unpublished_at: undefined }
+    let releaseOld!: () => void
+    const oldGate = new Promise<void>(resolve => { releaseOld = resolve })
+    let cardCalls = 0
+    let pubCalls = 0
+    state.pages.get_public_profile_cards = async () => {
+      cardCalls += 1
+      if (cardCalls === 1) {
+        await oldGate
+        return { data: [oldCard], count: 1, error: null }
+      }
+      return { data: [newCard], count: 1, error: null }
+    }
+    state.pages.published_itineraries = async () => {
+      pubCalls += 1
+      if (pubCalls === 1) {
+        await oldGate
+        return { data: null, count: null, error: new Error('offline') }
+      }
+      return { data: [newPub], count: 1, error: null }
+    }
+
+    const older = store.rereadPublicSlices()
+    await flush()
+    const newer = store.rereadPublicSlices()
+    await newer
+    const publicIds = () => store.getSnapshot().users.filter(user => user.kind === 'public').map(user => user.id)
+    expect(publicIds()).toEqual(['new-card'])
+    expect(store.getSnapshot().published.map(pub => pub.id)).toEqual(['new-pub'])
+    expect(store.getSnapshot().sliceReads.profiles).toBe('ok')
+    expect(store.getSnapshot().sliceReads['suggested itineraries']).toBe('ok')
+
+    releaseOld()
+    await older
+    expect(publicIds()).toEqual(['new-card'])
+    expect(store.getSnapshot().published.map(pub => pub.id)).toEqual(['new-pub'])
+    expect(store.getSnapshot().sliceReads.profiles).toBe('ok')
+    expect(store.getSnapshot().sliceReads['suggested itineraries']).toBe('ok')
+  })
+
+  it('clears covered failure flags after a clean reconnect and keeps unrequested flags', async () => {
+    const store = await freshStore()
+    signIn(store, 'u-1')
+    state.rows.profiles = [OWNER_PRIVATE]
+    state.rows.get_public_profile_cards = [OWNER_CARD]
+    state.rows.trips = [TRIP_ROW]
+    state.rows.trip_members = [MEMBER_ROW]
+    store.init('all')
+    await flush()
+    await flush()
+    expect(store.getSnapshot().trips.map(trip => trip.id)).toEqual(['trip-1'])
+    state.subscribeHandler!('SUBSCRIBED')
+    const snapshot = store.getSnapshot() as {
+      joinedGroupReads?: Record<string, Record<string, string>>
+      sliceReads: Record<string, string>
+    }
+    snapshot.joinedGroupReads = { 'trip-1': { suggestions: 'ok', decisions: 'failed', activity: 'ok' } }
+    snapshot.sliceReads['admin profiles'] = 'failed'
+
+    state.errors = {
+      suggestions: { message: 'offline' },
+      decisions: { message: 'offline' },
+      activity: { message: 'offline' },
+      notifications: { message: 'offline' },
+      trip_members: { message: 'offline' },
+    }
+    state.subscribeHandler!('SUBSCRIBED')
+    for (let i = 0; i < 8; i += 1) await flush()
+    expect(store.getSnapshot().sliceReads.suggestions).toBe('failed')
+    expect(store.getSnapshot().sliceReads.decisions).toBe('failed')
+    expect(store.getSnapshot().sliceReads.activity).toBe('failed')
+    expect(store.getSnapshot().sliceReads.notifications).toBe('failed')
+    expect(store.getSnapshot().sliceReads.members).toBe('failed')
+    expect(store.getSnapshot().sliceReads.trips).toBe('failed')
+    expect(store.getSnapshot().joinedGroupReads?.['trip-1']).toEqual({
+      suggestions: 'failed', decisions: 'failed', activity: 'failed',
+    })
+
+    state.errors = {}
+    state.subscribeHandler!('SUBSCRIBED')
+    for (let i = 0; i < 8; i += 1) await flush()
+    expect(store.getSnapshot().sliceReads.suggestions).toBe('ok')
+    expect(store.getSnapshot().sliceReads.decisions).toBe('ok')
+    expect(store.getSnapshot().sliceReads.activity).toBe('ok')
+    expect(store.getSnapshot().sliceReads.notifications).toBe('ok')
+    expect(store.getSnapshot().joinedGroupReads?.['trip-1']).toEqual({
+      suggestions: 'ok', decisions: 'ok', activity: 'ok',
+    })
+    expect(store.getSnapshot().sliceReads['admin profiles']).toBe('failed')
+    expect(store.getSnapshot().sliceReads.members).toBe('failed')
+    expect(store.getSnapshot().sliceReads.trips).toBe('failed')
+  })
 })

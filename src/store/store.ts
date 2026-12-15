@@ -472,6 +472,8 @@ export function sliceReadReport(partial: readonly string[], asked: readonly stri
  *
  * Never throws: the verdict is the report, and a caller renders from it.
  */
+let publicRetrySeq = 0
+
 export async function rereadPublicSlices(): Promise<void> {
   // A throw is as much a failure as an error response, and must report as one
   // rather than leaving the page's previous verdict standing.
@@ -481,7 +483,9 @@ export async function rereadPublicSlices(): Promise<void> {
   // never collected. Only the two public slices move; `trips` is preserved.
   //
   const ticket = currentTicket()
-  const scope = listScope(ticket)
+  const baseScope = listScope(ticket)
+  const seq = ++publicRetrySeq
+  const scope: ReadScope = { ...baseScope, live: () => seq === publicRetrySeq && baseScope.live() }
   const failed: string[] = []
   try {
     const [publicUsers, pubRes] = await Promise.all([
@@ -9727,6 +9731,7 @@ async function resyncTripsAfterReconnect(scope: IdentityScope): Promise<void> {
   // Issue up to three independent reads at a time. Apply each group in a
   // stable order. A failed query must never act as an empty result.
   type Rows = Record<string, unknown>[]
+  const covered = new Set<TripTable>()
   function failRead(table: TripTable) {
     if (!live()) return
     const sliceReads = { ...cache.sliceReads }
@@ -9751,7 +9756,32 @@ async function resyncTripsAfterReconnect(scope: IdentityScope): Promise<void> {
       failRead(table)
       return null
     }
+    covered.add(table)
     return data
+  }
+  function restoreCovered() {
+    if (!live()) return
+    const sliceReads = { ...cache.sliceReads }
+    const joinedGroupReads = { ...cache.joinedGroupReads }
+    let changedFlags = false
+    for (const table of covered) {
+      // A refresh of cached trip ids cannot certify full membership discovery.
+      if (table === 'trips' || table === 'trip_members') continue
+      if (sliceReads[table] === 'failed') {
+        sliceReads[table] = 'ok'
+        changedFlags = true
+      }
+      if (table === 'suggestions' || table === 'decisions' || table === 'activity') {
+        for (const id of ids) {
+          if (joinedGroupReads[id]?.[table] !== 'failed') continue
+          joinedGroupReads[id] = { ...joinedGroupReads[id], [table]: 'ok' }
+          changedFlags = true
+        }
+      }
+    }
+    if (!changedFlags) return
+    patch({ sliceReads, joinedGroupReads })
+    commit()
   }
   const requested = new Set(ids)
   const collab = (table: 'suggestions' | 'decisions' | 'activity', rows: Rows | null) => step(table, async () => {
@@ -9898,6 +9928,7 @@ async function resyncTripsAfterReconnect(scope: IdentityScope): Promise<void> {
       commit()
     }),
   ])
+  restoreCovered()
   if (reconnectChanges === changed) reconnectChanges = null
 }
 

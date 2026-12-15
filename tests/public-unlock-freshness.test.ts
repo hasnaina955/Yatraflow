@@ -33,6 +33,7 @@ const { state, toast } = vi.hoisted(() => ({
     /** what the next get_public_trip answers with (null = unknown/failed read) */
     rpcRows: null as unknown,
     rpcError: null as unknown,
+    reads: [] as AbortSignal[],
     entitlements: [] as unknown[],
     inserts: [] as Array<{ table: string; payload: any }>,
   },
@@ -88,16 +89,19 @@ vi.mock('../src/lib/supabase', async () => {
       },
       channel: () => ({ on() { return this }, subscribe() { return this } }),
       removeChannel: () => {},
-      rpc: async (fn: string) => {
-        if (fn !== 'get_public_trip') return { data: null, error: null }
-        return { data: state.rpcRows, error: state.rpcError }
+      rpc: (fn: string) => {
+        if (fn !== 'get_public_trip') return Promise.resolve({ data: null, error: null })
+        const result = Promise.resolve({ data: state.rpcRows, error: state.rpcError })
+        return Object.assign(result, {
+          abortSignal(signal: AbortSignal) { state.reads.push(signal); return result },
+        })
       },
     }),
   }
 })
 
 import {
-  fetchPublicTrip, tripById, duplicateTrip,
+  openPublicGuide, fetchPublicTrip, tripById, duplicateTrip, _bumpIdentityEpochForTest,
   _clearRecentLocalWrites, _clearServerTripTimestamps, _seedServedCopyForTest,
 } from '../src/store/store'
 import { forkPublication, wireWithheld } from '../src/lib/forkPub'
@@ -167,11 +171,50 @@ const pubRow = {
 beforeEach(() => {
   state.rpcRows = null
   state.rpcError = null
+  state.reads = []
   state.entitlements = []
   state.inserts.length = 0
   toast.mockClear()
   _clearRecentLocalWrites()
   _clearServerTripTimestamps()
+})
+
+describe('initial public guide reads', () => {
+  it('shares only the pending read and still asks the server after an unlock', async () => {
+    const trip = base()
+    state.rpcRows = [row(wireStub(trip, FREE))]
+    const first = openPublicGuide(pubRow.id)
+    first.release()
+    const remount = openPublicGuide(pubRow.id)
+    expect(remount.result).toBe(first.result)
+    expect(state.reads).toHaveLength(1)
+    state.rpcRows = [row(trip)]
+    const unlocked = await fetchPublicTrip(pubRow.id)
+    expect(noticeCount((await remount.result)!.days)).toBeGreaterThan(0)
+    expect(noticeCount(unlocked!.days)).toBe(0)
+    remount.release()
+    const later = openPublicGuide(pubRow.id)
+    expect(state.reads).toHaveLength(2)
+    expect(noticeCount((await later.result)!.days)).toBe(0)
+    later.release()
+  })
+
+  it('cancels only after the last reader leaves and isolates sessions', async () => {
+    state.rpcRows = [row(base())]
+    const old = openPublicGuide(pubRow.id)
+    const shared = openPublicGuide(pubRow.id)
+    old.release()
+    _bumpIdentityEpochForTest()
+    const next = openPublicGuide(pubRow.id)
+    expect(state.reads).toHaveLength(2)
+    shared.release()
+    await Promise.resolve()
+    expect(state.reads[0].aborted).toBe(true)
+    expect(state.reads[1].aborted).toBe(false)
+    expect(await old.result).toBeNull()
+    expect((await next.result)?.id).toBe(pubRow.tripId)
+    next.release()
+  })
 })
 
 describe('#349 — fetchPublicTrip converges the cache to the RPC, never first-wins', () => {

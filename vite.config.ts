@@ -113,12 +113,22 @@ function resolveBase(target: string | undefined): string {
   return t === 'file' || t === 'native' ? './' : '/'
 }
 
-export default defineConfig(({ command, mode }) => {
+export default defineConfig(({ command, mode, isSsrBuild }) => {
   const env = loadEnv(mode, process.cwd(), '')
   assertDeployEnv(env)
   warnDeployFlags(env)
   return {
     plugins: [react(), {
+      // Keep the complete cascade for CSS checks and standalone dev fixtures.
+      // Each lazy page imports its own rules, so Vite waits for the CSS before paint.
+      name: 'yatraflow-route-styles',
+      apply: 'build',
+      enforce: 'pre',
+      transform(css, id) {
+        if (!id.endsWith('/src/styles.css')) return
+        return css.replace(/^@import '\.\/styles\/[^']+\.css'; \/\* lazy \*\/\r?$/gm, '')
+      },
+    }, {
       name: 'yatraflow-strip-legacy-maps-key',
       configResolved(config) { delete config.env.VITE_GOOGLE_MAPS_API_KEY },
     }],
@@ -148,6 +158,19 @@ export default defineConfig(({ command, mode }) => {
         ? {} : { 'import.meta.env.VITE_GOOGLE_MAPS_API_KEY': JSON.stringify('') }),
     },
     build: {
+      // Group only modules already needed at startup. A lazy route that also
+      // uses a shell icon or helper must not add a separate startup request.
+      rolldownOptions: isSsrBuild ? undefined : {
+        output: {
+          codeSplitting: {
+            groups: [
+              { name: 'supabase', tags: ['$initial'], test: /node_modules[\\/]@supabase[\\/]/ },
+              { name: 'react', tags: ['$initial'], test: /node_modules[\\/](?:react|react-dom|scheduler)[\\/]/ },
+              { name: 'shared', tags: ['$initial'], minShareCount: 2 },
+            ],
+          },
+        },
+      },
       // Ship sourcemaps so Lighthouse's "unused JavaScript" attribution and
       // production stack traces map back to source instead of minified bundles.
       sourcemap: true,

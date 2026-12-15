@@ -2,7 +2,7 @@
 // Searches cities AND points of interest (via src/lib/geocode.ts — free, no key).
 // Keyboard navigable: ↑/↓ to move, Enter to pick, Esc to dismiss.
 import { useEffect, useId, useRef, useState } from 'react'
-import { searchPlaces } from '../lib/geocode'
+import { DEBOUNCE_MS, searchPlaces } from '../lib/geocode'
 import type { PlaceHit } from '../lib/geocode'
 import { createLatestRequest } from '../lib/latestRequest'
 import type { LatestRequest } from '../lib/latestRequest'
@@ -62,6 +62,7 @@ export function LocationInput({ value, onChange, onPick, placeholder, error, err
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   // One guard per mount. Only the newest search may apply its answer or clear the spinner.
   const [latest] = useState<LatestRequest>(createLatestRequest)
+  const inFlight = useRef<AbortController | null>(null)
   const listId = useId()
 
   useEffect(() => {
@@ -72,10 +73,11 @@ export function LocationInput({ value, onChange, onPick, placeholder, error, err
     return () => document.removeEventListener('mousedown', onDocClick)
   }, [])
 
-  // On unmount, drop a pending debounce and ignore any answer still in flight.
+  // Invalidate the response and stop provider work on unmount.
   useEffect(() => () => {
     if (debounceRef.current) clearTimeout(debounceRef.current)
     latest.cancel()
+    inFlight.current?.abort()
   }, [latest])
 
   function runSearch(q: string) {
@@ -83,6 +85,8 @@ export function LocationInput({ value, onChange, onPick, placeholder, error, err
     // A new keystroke makes every older answer stale, even one already in flight.
     // A query under 2 characters cancels too. A late answer then cannot refill the list.
     latest.cancel()
+    inFlight.current?.abort()
+    setResolving(false)
     if (q.trim().length < 2) { setHits([]); setLoading(false); setSearched(false); return }
     setHits([])
     setSearched(false)
@@ -90,18 +94,23 @@ export function LocationInput({ value, onChange, onPick, placeholder, error, err
     debounceRef.current = setTimeout(async () => {
       // Take the id when the search fires. Only the newest id may apply its answer.
       const id = latest.begin()
+      const controller = new AbortController()
+      inFlight.current = controller
       try {
-        const results = await searchPlaces(q, { indiaOnly })
+        const results = await searchPlaces(q, { indiaOnly, signal: controller.signal })
         if (!latest.isCurrent(id)) return
         setHits(results)
         setSearched(true)
         setOpen(true)
         setHighlight(0)
+      } catch {
+        if (latest.isCurrent(id) && !controller.signal.aborted) setPickErr('Could not search for places. Try again.')
       } finally {
+        if (inFlight.current === controller) inFlight.current = null
         // Clear the spinner only for the request that still owns it.
         if (latest.isCurrent(id)) setLoading(false)
       }
-    }, 280)
+    }, DEBOUNCE_MS)
   }
 
   function labelFor(hit: PlaceHit): string {
@@ -116,6 +125,8 @@ export function LocationInput({ value, onChange, onPick, placeholder, error, err
     // user starts later still cancels it through runSearch's latest.cancel().
     if (debounceRef.current) clearTimeout(debounceRef.current)
     const pickId = latest.begin()
+    inFlight.current?.abort()
+    setResolving(false)
     setLoading(false)
     // Any pick the map cannot pin — a provider placeholder, a mixed (0, lng)
     // zero, or a place with no id to resolve through — goes through the shared
@@ -124,13 +135,17 @@ export function LocationInput({ value, onChange, onPick, placeholder, error, err
     // measures its whole journey through the ocean (found live 2026-09-14).
     if (!hasCoords(hit)) {
       setResolving(true)
+      const controller = new AbortController()
+      inFlight.current = controller
       try {
-        const resolved = await resolvePick(hit)
-        if (!resolved) { setPickErr('That place was not pinned on the map. Pick another suggestion.'); return }
-        // A newer pick owns the field now — this answer must not write (#842 F16).
+        const resolved = await resolvePick(hit, controller.signal)
         if (!latest.isCurrent(pickId)) return
+        if (!resolved) { setPickErr('That place was not pinned on the map. Pick another suggestion.'); return }
         hit = resolved
-      } finally { setResolving(false) }
+      } finally {
+        if (inFlight.current === controller) inFlight.current = null
+        if (latest.isCurrent(pickId)) setResolving(false)
+      }
     }
     onChange(pickLabel(hit))
     onPick?.(hit)

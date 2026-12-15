@@ -2,7 +2,7 @@
 // `useSyncExternalStore(subscribe, getSnapshot)` with no third argument throws
 // during a server render ("Missing getServerSnapshot"). The build-time prerender
 // renders the static copy pages with react-dom/server, so one hook without the
-// argument would fail the whole build. This scan parses every source file, so a
+// argument would fail the whole build. This scan reads every source file, so a
 // call split over several lines is still counted, and a new hook is checked too.
 import { readdirSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
@@ -19,6 +19,9 @@ interface HookCall {
 
 /** Every `useSyncExternalStore(...)` call in one file, with its argument count. */
 function hookCalls(file: string, text: string): HookCall[] {
+  // Only parse files that can name the hook. An identifier can contain
+  // Unicode escapes, which TypeScript decodes before we check its name.
+  if (!text.includes('useSyncExternalStore') && !text.includes('\\u')) return []
   const kind = file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
   const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind)
   const found: HookCall[] = []
@@ -76,5 +79,10 @@ describe('every useSyncExternalStore under src passes a server snapshot', () => 
       ')',
     ].join('\n'))
     expect(sample).toEqual([{ file: 'sample.tsx', line: 3, args: 3 }])
+  })
+
+  it('finds a missing server snapshot even with an escaped hook name', () => {
+    expect(hookCalls('sample.ts', 'useSyncExternalSt\\u006fre(subscribe, get)'))
+      .toEqual([{ file: 'sample.ts', line: 1, args: 2 }])
   })
 })

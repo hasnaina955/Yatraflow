@@ -25,9 +25,7 @@ export interface UpdateEntry {
   bullets: readonly UpdateBullet[]
 }
 
-export const UPDATES_TITLE = 'What’s new · YatraFlow'
-export const UPDATES_DESCRIPTION =
-  'Explore YatraFlow’s release history, from the first trip planner to the latest updates, in plain words.'
+export { UPDATES_TITLE, UPDATES_DESCRIPTION } from './pageMetadata'
 
 // List a release here, not in UPDATES_ENTRIES, when no traveller can see its change.
 export const UPDATES_SKIPPED_VERSIONS: readonly string[] = []

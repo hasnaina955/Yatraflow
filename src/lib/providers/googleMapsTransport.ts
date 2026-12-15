@@ -1,3 +1,4 @@
+import { requestSignal } from './requestSignal'
 import { isSupabaseConfigured, supabase } from '../supabase'
 import { Capacitor } from '@capacitor/core'
 import { reserveLocalQuota, type QuotaSku } from './quota'
@@ -111,11 +112,6 @@ function hydrateResponse(buffered: BufferedResponse): Response {
   })
 }
 
-function combineRequestSignal(signal: AbortSignal): AbortSignal {
-  const timeout = AbortSignal.timeout(14000)
-  return typeof AbortSignal.any === 'function' ? AbortSignal.any([signal, timeout]) : signal
-}
-
 async function read429Payload(response: Response): Promise<Record<string, unknown> | null> {
   if (typeof response.clone === 'function') {
     return response.clone().json().catch(() => null)
@@ -185,7 +181,7 @@ async function sendProxyRequest(
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({ op, request }),
-    signal: combineRequestSignal(sharedSignal),
+    signal: requestSignal(sharedSignal, 14000),
   })
 
   if (response.status === 429) {

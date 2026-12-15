@@ -5,8 +5,7 @@
 import type { PolicyBlock } from './privacyContent'
 import { PRIVACY_EMAIL } from './policyContact'
 
-export const DELETE_ACCOUNT_TITLE = 'Delete your account · YatraFlow'
-export const DELETE_ACCOUNT_DESCRIPTION = 'How to delete your YatraFlow account and personal data, in the app or by email, and what we keep after deletion.'
+export { DELETE_ACCOUNT_TITLE, DELETE_ACCOUNT_DESCRIPTION } from './pageMetadata'
 export const DELETE_ACCOUNT_HEADING = 'Delete your YatraFlow account'
 export const DELETE_ACCOUNT_LEDE = 'You can delete your account in the app at any time, or ask us by email.'
 

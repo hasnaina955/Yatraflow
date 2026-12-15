@@ -1,14 +1,10 @@
 import { Headline } from './Headline'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { money, defaults, stops, type Engine, type Play } from './model'
-import ladakh from '../assets/art/dest-pangong-tso-v2-1600.avif'
-import rajasthan from '../assets/art/dest-jaipur-v2-1600.avif'
-import goa from '../assets/art/dest-goa-v2-1600.avif'
-import kerala from '../assets/art/kerala-1-1600.avif'
-import meghalaya from '../assets/art/dest-cherrapunji-v2-1600.avif'
+import { panoramaSizes, scenery } from './scenery'
 
 type Props = { play: Play; calculate: Engine; choose: (title: string, km: number, nights: number) => void }
-const scenery = [ladakh, rajasthan, goa, kerala, meghalaya]
+const panoramas = [scenery.ladakh, scenery.rajasthan, scenery.goa, scenery.kerala, scenery.meghalaya]
 function MapScene({ optimized }: { optimized: boolean }) {
   const trail = optimized
     ? 'M52 142C80 250 146 45 227 151S286 78 377 105Q431 141 473 60'
@@ -212,12 +208,14 @@ export function RouteLab({ play, calculate, choose }: Props) {
 }
 export function Destinations({ play, calculate, choose }: Props) {
   const [index, setIndex] = useState(0)
+  const [target, setTarget] = useState(0)
   const carousel = useRef<HTMLDivElement>(null)
   const controls = useRef<HTMLDivElement>(null)
   const dest = stops[index],
     bill = calculate({ ...defaults, km: dest.km, nights: dest.nights })
   const go = (n: number) => {
     const el = carousel.current!
+    setTarget(n)
     el.scrollTo({
       left: el.clientWidth * n,
       behavior: el.closest('[data-motion=off]') ? 'instant' : 'smooth',
@@ -277,7 +275,10 @@ export function Destinations({ play, calculate, choose }: Props) {
         >
           {stops.map((d, i) => (
             <div className="panorama" key={d.name}>
-              <img src={scenery[i]} alt="" loading="lazy" />
+              {/* Keep every snap point, but load only nearby art and the chosen destination. */}
+              {(Math.abs(index - i) <= 1 || target === i) && (
+                <img {...panoramas[i]} sizes={panoramaSizes} alt="" loading="lazy" decoding="async" />
+              )}
               <div>
                 <b>0{i + 1} / 05</b>
                 <h3>{d.name}</h3>

@@ -12,8 +12,7 @@ import {
   SUPPORT_EMAIL,
 } from './policyContact'
 
-export const REFUND_TITLE = 'Refund and Cancellation Policy · YatraFlow'
-export const REFUND_DESCRIPTION = 'How YatraFlow handles refunds for paid itinerary unlocks. It covers the refund window, how to request a refund, processing times and the effect on access.'
+export { REFUND_TITLE, REFUND_DESCRIPTION } from './pageMetadata'
 export const REFUND_HEADING = 'Refund and Cancellation Policy'
 export const REFUND_UPDATED = `Effective date: ${POLICY_EFFECTIVE_DATE}`
 

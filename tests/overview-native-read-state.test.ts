@@ -84,8 +84,10 @@ describe('#704 — the Overview weather card says when the forecast read failed'
 
   it('Try again shows the loading line only while nothing has loaded, and re-pulls the forecast past the cache', () => {
     expect(weather).toMatch(/const retryWeather = \(\) => \{\s*if \(Object\.keys\(byDateRef\.current\)\.length === 0\) setState\('loading'\)\s*setRetries\(r => r \+ 1\)\s*\}/)
-    expect(weather).toMatch(/\{ force: tick > 0 \|\| retries > 0 \}/)
-    expect(weather).toMatch(/\}, \[dayAnchors, tick, retries\]\)/)
+    expect(weather).toContain('const takeRefresh = useWeatherRefresh(retries)')
+    expect(weather).toContain('const force = takeRefresh()')
+    expect(weather).toContain('fetchDailyWeather(d.lat, d.lng, d.date, 1, { force })')
+    expect(weather).toContain('}, [anchorSignature, takeRefresh])')
   })
 
   it('the no-data case shows its own empty state before any loading or failed copy', () => {

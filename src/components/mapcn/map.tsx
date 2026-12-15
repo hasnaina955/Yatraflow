@@ -1246,6 +1246,8 @@ function MapPopup({
 }
 
 type MapRouteProps = {
+  /** Add optional layers that share this source. Return a teardown for those layers. */
+  decorate?: (map: MapRef, sourceId: string, layerId: string) => () => void;
   /** Optional unique identifier for the route layer */
   id?: string;
   /** Array of [longitude, latitude] coordinate pairs defining the route */
@@ -1272,6 +1274,7 @@ type MapRouteProps = {
 
 function MapRoute({
   id: propId,
+  decorate,
   coordinates,
   color = "#4285F4",
   width = 3,
@@ -1288,16 +1291,11 @@ function MapRoute({
   const id = propId ?? autoId;
   const sourceId = `route-source-${id}`;
   const layerId = `route-layer-${id}`;
-  // Latest coordinates without making the creation effect re-run on every
-  // render (the array identity changes each render by design).
-  const coordsRef = useRef(coordinates);
-  coordsRef.current = coordinates;
+  const uploaded = useRef<typeof coordinates | null>(null);
+  const removeExtras = useRef<(() => void) | undefined>(undefined);
 
-  // Add source and layer on mount — seeded with the CURRENT coordinates.
-  // Re-creation previously started from an empty source and relied on the
-  // coordinates prop changing again afterwards; a layer (re)created while a
-  // style swap was in flight, or after its `id` prop changed, could stay
-  // blank forever because nothing re-fired the data update.
+  // Seed the source on each mount or style change. Paint updates and
+  // selection can reuse this source without another worker upload.
   useEffect(() => {
     if (!isLoaded || !map) return;
 
@@ -1307,7 +1305,7 @@ function MapRoute({
       data: {
         type: "Feature",
         properties: {},
-        geometry: { type: "LineString", coordinates: [] },
+        geometry: { type: "LineString", coordinates: coordinates.length >= 2 ? coordinates : [] },
       },
     });
 
@@ -1324,17 +1322,11 @@ function MapRoute({
       },
     });
 
-    const seed = coordsRef.current;
-    if (seed.length >= 2) {
-      (map.getSource(sourceId) as MapLibreGL.GeoJSONSource | undefined)?.setData({
-        type: "Feature",
-        properties: {},
-        geometry: { type: "LineString", coordinates: seed },
-      });
-    }
-
+    uploaded.current = coordinates;
     return () => {
       try {
+        removeExtras.current?.();
+        removeExtras.current = undefined;
         if (map.getLayer(layerId)) map.removeLayer(layerId);
         if (map.getSource(sourceId)) map.removeSource(sourceId);
       } catch {
@@ -1344,14 +1336,25 @@ function MapRoute({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoaded, map, sourceId, layerId, tolerance]);
 
-  // When coordinates change, update the source data. Always applied when the
-  // source exists — including clearing it (< 2 points draws nothing) — so a
-  // stale line can never survive a coordinate change.
+  useEffect(() => {
+    if (!isLoaded || !map || !decorate) return;
+    removeExtras.current = decorate(map, sourceId, layerId);
+    return () => {
+      removeExtras.current?.();
+      removeExtras.current = undefined;
+    };
+  }, [isLoaded, map, sourceId, layerId, tolerance, decorate]);
+
+  // A trip edit can replace the array while leaving the actual path intact.
+  // Check every vertex in that case. The same endpoints can hide a reroute.
   useEffect(() => {
     if (!isLoaded || !map) return;
-
+    const last = uploaded.current;
+    if (last === coordinates || (last?.length === coordinates.length &&
+      coordinates.every(([lng, lat], i) => last[i][0] === lng && last[i][1] === lat))) return;
     const source = map.getSource(sourceId) as MapLibreGL.GeoJSONSource | undefined;
     if (!source) return;
+    uploaded.current = coordinates;
     source.setData({
       type: "Feature",
       properties: {},

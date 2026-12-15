@@ -401,6 +401,7 @@ describe('#568 — the reconnect resync covers every subscribed table', () => {
     expect(store).toContain("feedSynthetic(table, 'INSERT', row)")
     expect(store).toMatch(/from\('notifications'\)\.select\('\*'\)\.eq\('user_id', me\)/)
     expect(store).toMatch(/from\('trip_members'\)\.select\('\*'\)\.in\('trip_id', ids\)/)
-    expect(store).toContain('sweepPhantoms(table, ids,')
+    expect(store).toContain('const requested = new Set(ids)')
+    expect(store).toContain('sweepPhantoms(table, requested, new Set(rows.map(r => String(r.id))), changed)')
   })
 })

@@ -4,9 +4,7 @@
 // copy gate forbids it in source literals; the one exception is the locked
 // brand line, which keeps its own dash word for word.
 
-export const HOW_IT_WORKS_TITLE = 'How YatraFlow works · price it, share it, vote, lock, settle'
-export const HOW_IT_WORKS_DESCRIPTION =
-  'Five steps from a rough budget to a settled trip: price the route, send one link, let the crew vote, lock the plan, settle up at the end. Works for road, train, flight and bus trips in India.'
+export { HOW_IT_WORKS_TITLE, HOW_IT_WORKS_DESCRIPTION } from './pageMetadata'
 
 export const HOW_IT_WORKS_INTRO =
   'One shared plan instead of a group chat, a notes file and three spreadsheets. Five steps, and you can stop at any of them.'
@@ -63,8 +61,7 @@ export const HOW_IT_WORKS_LIMITS: readonly string[] = [
 ]
 
 /** The locked brand lines, word for word. */
-export const BRAND_LINE_MAIN = 'Plan Indian trips together — not in a chaotic group chat.'
-export const BRAND_LINE_SUPPORT = 'Every stop, hour and rupee in one plan your group can actually follow.'
+export { HERO_HEADLINE as BRAND_LINE_MAIN, HERO_SUPPORT as BRAND_LINE_SUPPORT } from './positioning'
 
 export type HowItWorksCta = HowItWorksLink
 

@@ -5,6 +5,7 @@
 // every destructive button calls an audited SECURITY DEFINER RPC via the
 // store. Destructive actions confirm first; trip delete confirms by typing
 // the trip name (no undo — cascades take the collab layer).
+import '../styles/pages/admin.css'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ClipboardCopy, Eye, EyeOff, ShieldAlert, Trash2, UserX, Users } from 'lucide-react'
 import { PillNav } from '../components/PillNav'

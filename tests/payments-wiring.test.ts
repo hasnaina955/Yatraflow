@@ -71,7 +71,10 @@ describe('the public page wires the real unlock flow', () => {
     // old fetchSharedTrip path re-opens the anonymous full-row read.
     expect(page).toMatch(/import\s*\{[^}]*fetchPublicTrip[^}]*\}\s*from\s*'\.\.\/store\/store'/)
     expect(page).not.toMatch(/import\s*\{[^}]*fetchSharedTrip[^}]*\}\s*from\s*'\.\.\/store\/store'/)
-    expect(page).toContain('fetchPublicTrip(pub.id)')
+    expect(page).toContain('openPublicGuide(viewedPubId)')
+    expect(page).toContain('}, [viewedPubId, fetched, miss])')
+    expect(page).toContain('read.release()')
+    expect(page).toContain('key={`${generation}:${props.slug}`}')
   })
 
   it('renders free and unlocked days through ONE shared stop renderer', () => {

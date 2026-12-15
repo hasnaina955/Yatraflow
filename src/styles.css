@@ -1,6 +1,7 @@
 /* YatraFlow stylesheet entry.
    The cascade order is this import order.
-   Do not reorder these imports. */
+   Vite moves the marked imports to the matching lazy pages in the app build.
+   Keep the full list for fixtures and ownership checks. */
 @import './styles/tokens.css';
 @import './styles/legacy/01-foundations.css';
 @import './styles/components/pill-nav.css';
@@ -40,19 +41,19 @@
 @import './styles/components/pill-nav-16.css';
 @import './styles/legacy/17-overview-tiles-and-cover.css';
 @import './styles/components/pill-nav-17.css';
-@import './styles/pages/budget.css';
-@import './styles/pages/public-itinerary.css';
+@import './styles/pages/budget.css'; /* lazy */
+@import './styles/pages/public-itinerary.css'; /* lazy */
 @import './styles/pages/explore-redesign.css';
-@import './styles/pages/workspace-timeline.css';
+@import './styles/pages/workspace-timeline.css'; /* lazy */
 @import './styles/pages/workspace-settings.css';
 @import './styles/pages/offline-trip-packs.css';
-@import './styles/pages/overview-route-card.css';
+@import './styles/pages/overview-route-card.css'; /* lazy */
 @import './styles/components/creator-kit.css';
 @import './styles/pages/creator.css';
-@import './styles/pages/admin.css';
-@import './styles/pages/group-input.css';
+@import './styles/pages/admin.css'; /* lazy */
+@import './styles/pages/group-input.css'; /* lazy */
 @import './styles/pages/snapshot-preview.css';
-@import './styles/components/map-v2-rail.css';
+@import './styles/components/map-v2-rail.css'; /* lazy */
 @import './styles/pages/auth.css';
 @import './styles/pages/about.css';
 @import './styles/pages/content-pages.css';

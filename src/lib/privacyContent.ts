@@ -2,22 +2,19 @@
 // Each block is a heading, a paragraph, a list or the one table.
 // PrivacyPage.tsx lays them out.
 
+import { PRIVACY_POLICY_VERSION } from './privacyConsent'
+export { PRIVACY_POLICY_VERSION }
+
 export type PolicyBlock =
   | { kind: 'h2' | 'h3'; text: string }
   | { kind: 'p'; lines: readonly string[] }
   | { kind: 'ul'; items: readonly string[] }
   | { kind: 'table'; head: readonly string[]; rows: readonly (readonly string[])[] }
 
-/** The browser-tab title of /privacy. */
-export const PRIVACY_TITLE = 'Privacy Policy · YatraFlow'
-/** The meta description of /privacy. */
-export const PRIVACY_DESCRIPTION = 'How YatraFlow handles your personal data, who else receives it, and how to contact us about it.'
+export { PRIVACY_TITLE, PRIVACY_DESCRIPTION } from './pageMetadata'
 
 /** The page h1. PageHeader renders it. */
 export const PRIVACY_HEADING = 'Privacy Policy'
-/** The policy's "Last updated" date, ISO form. This is also the version that a
- *  signup records as accepted (#1145), so the page and the record cannot drift. */
-export const PRIVACY_POLICY_VERSION = '2026-12-14'
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const
 /** Format the ISO version for the policy page. */
 function policyDateLabel(iso: string): string {

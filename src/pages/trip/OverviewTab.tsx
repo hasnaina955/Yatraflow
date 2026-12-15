@@ -4,7 +4,7 @@ import { daySlots, tripDayAttribution, type DaySlot, type DaySlotsDeps } from '.
 import { mapRoadViewFromLegs, type TripRoadView } from '../../lib/tripRoad'
 import type { SegmentHit } from '../../lib/geocode'
 import type { DrivingPlanDay } from '../../lib/ridePlan'
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import {
   Check,
   CircleCheck,
@@ -20,9 +20,9 @@ import { overviewRouteRows } from '../../lib/overviewTruth'
 import { rankWarnings, warningKey, maxWarningSeverity, severityLead } from '../../lib/overviewWarnings'
 import { matrixFreshness } from '../../lib/matrixFreshness'
 import { useTimeFormat, formatHM } from '../../lib/timefmt'
-import { fetchDailyWeather, forecastAvailable, isoAddDays, weatherAnchor, wmoInfo } from '../../lib/weather'
+import { fetchDailyWeather, forecastAvailable, isoAddDays, todayISO, weatherAnchor, wmoInfo } from '../../lib/weather'
 import type { DayWeather } from '../../lib/weather'
-import { useWeatherRefreshTick } from '../../hooks/useWeatherRefresh'
+import { useWeatherRefresh } from '../../hooks/useWeatherRefresh'
 import { useToday } from '../../hooks/useToday'
 import { timeAgo } from './shared'
 import { Avatar } from '../../components/ui'
@@ -701,7 +701,7 @@ function WeatherCard({
   const [resolvedSignature, setResolvedSignature] = useState<string | null>(null)
   // Bumped by Try again. A bump re-pulls the forecast past the cache.
   const [retries, setRetries] = useState(0)
-  const tick = useWeatherRefreshTick()
+  const takeRefresh = useWeatherRefresh(retries)
 
   // Per-day anchor + per-day forecast-window gate — the SAME rule the Timeline
   // chip uses. This used to centre ONE centroid across the whole trip, so a
@@ -709,7 +709,10 @@ function WeatherCard({
   // the sea between cities). Each day now asks about its OWN first placed stop;
   // a day with no anchor, or one past the forecast window, has no cell until it
   // closes in. Nothing is invented.
+  const today = todayISO()
   const dayAnchors = useMemo(() => {
+    // Recheck the 15-day window after midnight, even for an unchanged trip.
+    void today
     if (!trip.startDate) return []
     const out: Array<{ date: string; lat: number; lng: number }> = []
     for (const day of trip.days) {
@@ -719,23 +722,26 @@ function WeatherCard({
       if (a) out.push({ date, lat: a.lat, lng: a.lng })
     }
     return out
-  }, [trip])
+  }, [trip, today])
   const anchorSignature = overviewWeatherSignature(dayAnchors)
+  const currentAnchors = useEffectEvent(() => dayAnchors)
   const visibleByDate = filterOverviewWeather(byDate, dayAnchors)
   const entries = Object.values(visibleByDate)
   const readPending = resolvedSignature !== anchorSignature
 
   useEffect(() => {
-    const requestSignature = overviewWeatherSignature(dayAnchors)
-    const previous = filterOverviewWeather(byDateRef.current, dayAnchors)
+    const force = takeRefresh()
+    const requestSignature = anchorSignature
+    const anchors = currentAnchors()
+    const previous = filterOverviewWeather(byDateRef.current, anchors)
     byDateRef.current = previous
-    if (dayAnchors.length === 0) return
+    if (!anchors.length) return
     let cancelled = false
     void Promise.resolve()
-      .then(() => Promise.allSettled(dayAnchors.map(d => fetchDailyWeather(d.lat, d.lng, d.date, 1, { force: tick > 0 || retries > 0 }))))
+      .then(() => cancelled ? [] : Promise.allSettled(anchors.map(d => fetchDailyWeather(d.lat, d.lng, d.date, 1, { force }))))
       .then(results => {
         if (cancelled) return
-        const merged = mergeOverviewWeather(dayAnchors, results, previous)
+        const merged = mergeOverviewWeather(anchors, results, previous)
         byDateRef.current = merged.byDate
         setByDate(merged.byDate)
         setResolvedSignature(requestSignature)
@@ -762,7 +768,7 @@ function WeatherCard({
         setResolvedSignature(requestSignature)
       })
     return () => { cancelled = true }
-  }, [dayAnchors, tick, retries])
+  }, [anchorSignature, takeRefresh])
 
   // #704: Try again shows the loading line only while nothing has loaded. With a
   // forecast on screen, it refreshes in place.

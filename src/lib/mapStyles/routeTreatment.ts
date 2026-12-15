@@ -60,14 +60,39 @@ export function sliceRoadBetween(road: readonly LngLat[] | null | undefined, fro
 
 export type DayRoadSlice = { dayIndex: number; coordinates: LngLat[]; selected: boolean }
 
-/** Slices for every day that has a ride, with the selected day flagged. Days that cannot be cut are left out. */
-export function dayRoadSlices(road: readonly LngLat[] | null | undefined, rides: Record<string, readonly Point[] | null | undefined>, selectedDay: number | null | undefined, maxSegmentKm: number = MAX_SEGMENT_KM): DayRoadSlice[] {
-  const out: DayRoadSlice[] = []
-  for (const [key, ride] of Object.entries(rides)) {
-    if (!ride || ride.length < 2) continue
-    const coordinates = sliceRoadBetween(road, ride[0], ride[ride.length - 1], maxSegmentKm)
-    if (coordinates) out.push({ dayIndex: Number(key), coordinates, selected: Number(key) === selectedDay })
+
+type DayRides = Record<string, readonly Point[] | null | undefined>
+type DayCut = { startLat: number; startLng: number; endLat: number; endLng: number; coordinates: LngLat[] | null }
+
+/**
+ * Keep one cut per day for this map's current, immutable measured road.
+ * A new road or travel mode discards the cache. Compare the exact endpoints
+ * of each ride so edits to one day leave the other source data intact.
+ */
+export function createDayRoadSlicer(road: readonly LngLat[] | null | undefined, maxSegmentKm = MAX_SEGMENT_KM) {
+  const cuts = new Map<string, DayCut>()
+  return (rides: DayRides, selectedDay: number | null | undefined): DayRoadSlice[] => {
+    const out: DayRoadSlice[] = []
+    for (const [key, ride] of Object.entries(rides)) {
+      if (!ride || ride.length < 2) continue
+      const start = ride[0], end = ride[ride.length - 1]
+      let cut = cuts.get(key)
+      if (!cut || cut.startLat !== start.lat || cut.startLng !== start.lng ||
+          cut.endLat !== end.lat || cut.endLng !== end.lng) {
+        cut = {
+          startLat: start.lat, startLng: start.lng, endLat: end.lat, endLng: end.lng,
+          coordinates: sliceRoadBetween(road, start, end, maxSegmentKm),
+        }
+        cuts.set(key, cut)
+      }
+      if (cut.coordinates) out.push({ dayIndex: Number(key), coordinates: cut.coordinates, selected: Number(key) === selectedDay })
+    }
+    // Selection only changes paint and order.
+    return out.sort((a, b) => Number(a.selected) - Number(b.selected) || a.dayIndex - b.dayIndex)
   }
-  // Context days first, so the selected day paints on top.
-  return out.sort((a, b) => Number(a.selected) - Number(b.selected) || a.dayIndex - b.dayIndex)
+}
+
+/** One-off cut for callers that do not retain a map. */
+export function dayRoadSlices(road: readonly LngLat[] | null | undefined, rides: DayRides, selectedDay: number | null | undefined, maxSegmentKm = MAX_SEGMENT_KM): DayRoadSlice[] {
+  return createDayRoadSlicer(road, maxSegmentKm)(rides, selectedDay)
 }

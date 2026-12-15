@@ -14,7 +14,7 @@ import { ABOUT_DESCRIPTION, CREATORS_DESCRIPTION, EXPLORE_DESCRIPTION, FOR_CREAT
 import { appLink } from '../src/lib/appLink'
 import {
   assertPrerenderedHome, assertPrerenderedPage, homeHead, homeJsonLd, pageHead, SHELL_FILE, SHELL_MARKER,
-  shouldSkipPrerender, stripShellMarker,
+  shouldSkipPrerender, stripShellMarker, withHomeAssets,
 } from '../scripts/prerender-static-pages.mjs'
 import pageCards from '../scripts/page-cards.json' with { type: 'json' }
 
@@ -325,6 +325,37 @@ describe('the prerendered home page', () => {
     expect(() => assertPrerenderedHome(html)).not.toThrow()
     expect(html).toContain('data-site-schema')
     expect(singleHeadTags(html)).toEqual({ title: 1, description: 1, canonical: 1, ogUrl: 1 })
+  })
+
+  it('keeps the illustrated heading, trip links and static content available before the app loads', () => {
+    const body = renderToStaticMarkup(createElement(HOME_PAGE.component))
+    expect(body).toContain('class="home-preview"')
+    expect(body).toContain('class="snapshot image1"')
+    expect(body.match(/<h1\b/g)).toHaveLength(1)
+    expect(body).toContain('id="headline"')
+    expect(body).toContain('Start a trip plan')
+    expect(body).toContain('href="/trip-cost-calculators/"')
+    expect(body).toContain('href="/explore"')
+    expect(body).toContain('href="/faq"')
+    expect(body).toContain('See the whole product on a real trip')
+    expect(body).not.toContain('hero-adventure')
+  })
+
+  it('loads the hashed hero stylesheet and module with the home document only', () => {
+    const files = ['TravelLanding-a_1-.css', 'TravelLanding-c2.js', 'TravelLanding-c2.js.map', 'Other-x.js',
+      'dest-munnar-v2-640-z8.webp', 'sora-latin-wght-normal-ab6.woff2', 'sora-latin-ext-wght-normal-cd7.woff2']
+    const home = withHomeAssets(SHELL, files)
+    expect(home).toContain('<link rel="stylesheet" crossorigin href="/assets/TravelLanding-a_1-.css">')
+    expect(home).toContain('<link rel="modulepreload" crossorigin href="/assets/TravelLanding-c2.js">')
+    expect(home).not.toContain('Other-x.js')
+    expect(home).not.toContain('.js.map')
+    expect(home).toContain('as="image" fetchpriority="high" href="/assets/dest-munnar-v2-640-z8.webp"')
+    expect(home).toContain('as="font" type="font/woff2" crossorigin href="/assets/sora-latin-wght-normal-ab6.woff2"')
+    expect(home).not.toContain('sora-latin-ext')
+    expect(home.indexOf('as="image"')).toBeLessThan(home.indexOf('<script type="module"'))
+    expect(SHELL).not.toContain('TravelLanding')
+    expect(() => withHomeAssets(SHELL, files.slice(1))).toThrow(/TravelLanding .css/)
+    expect(() => withHomeAssets(SHELL, [...files, 'TravelLanding-other.js'])).toThrow(/TravelLanding .js/)
   })
 
   it('fails a home page with no heading', () => {

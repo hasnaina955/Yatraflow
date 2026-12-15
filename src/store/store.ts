@@ -628,6 +628,9 @@ type PrivateReadOutcome = SliceRead<PrivateUser>
  *  confirmation or a token refresh keeps every older ticket's key valid. */
 let sessionOwner: Owner | null = null
 let sessionCredentials: Credentials | null = null
+// Global sign-out keeps the SDK session until the server answers. The SDK
+// supplies its own bearer on requests without an explicit header.
+let awaitingGuestSession = false
 
 
 function currentOwner(): Owner | null {
@@ -1019,6 +1022,8 @@ export async function logout(options: { localOnly?: boolean } = {}): Promise<voi
   ++identityEpoch
   // Retire the departing credentials now. The sign-out response can arrive later,
   // and a guest request in that gap must never send the old account's bearer.
+  awaitingGuestSession = true
+  ++observationSeq
   sessionOwner = null
   sessionCredentials = null
   lastAuthUserId = null
@@ -1406,6 +1411,7 @@ function listScope(ticket: InstallTicket): ReadScope {
   return {
     bearer: mismatched ? undefined : credentialsFor(owner)?.bearer,
     live: () => {
+      if (awaitingGuestSession && ticket.scope.userId === null) return false
       const current = currentOwner()
       if (current && current.userId !== ticket.scope.userId) return false
       if (retiredReason(ticket)) return false
@@ -1797,6 +1803,8 @@ async function loadSessionOnly(userId: string | null, gen: number): Promise<void
 export function init(demand: CatalogueDemand = 'all'): void {
   requestedCatalogue = demand
   if (initialized) {
+    // Keep the latest route. The auth callback resumes it with a settled session.
+    if (awaitingGuestSession) return
     if (coversRoute(activeHydrate ? pendingCatalogue : settledCatalogue, demand)) return
     // Before the SDK's first answer the latest route is enough. A later
     // navigation can supersede a guest guide or a session-only read.
@@ -1988,6 +1996,10 @@ export function init(demand: CatalogueDemand = 'all'): void {
   })
   supabase.auth.onAuthStateChange((event, session) => {
     ++authEvents
+    if (awaitingGuestSession) {
+      if (event !== 'SIGNED_OUT' && !(event === 'SIGNED_IN' && session)) return
+      awaitingGuestSession = false
+    }
     // The observation seam decides lifetime from the session key, not the event
     // name: a duplicate SIGNED_IN or a TOKEN_REFRESHED for the same session keeps
     // valid work, and a different session id retires it.
@@ -2016,6 +2028,7 @@ export function init(demand: CatalogueDemand = 'all'): void {
  *  appShell calls this on Capacitor's appStateChange → active. A full
  *  hydrate refetches everything, which also re-subscribes realtime. */
 export async function resumeSync(): Promise<void> {
+  if (awaitingGuestSession) return
   // Reserve this response's place in the observation order BEFORE getSession, so a
   // callback that arrives while it is in flight supersedes it rather than the
   // response reviving an older session's credentials.

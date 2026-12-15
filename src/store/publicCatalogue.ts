@@ -30,7 +30,9 @@ export async function readPublications(demand: CatalogueDemand = 'all', scope = 
   const read = async (projection: string): Promise<Result> => {
     if (!scope.live()) return { data: null, error: new Error('Catalogue read retired') }
     if (id !== null) {
-      const result = await supabase.from('published_itineraries').select(projection).eq('id', id) as unknown as Result
+      const request = supabase.from('published_itineraries').select(projection).eq('id', id)
+      if (scope.bearer && request.setHeader) request.setHeader('Authorization', `Bearer ${scope.bearer}`)
+      const result = await request as unknown as Result
       return scope.live() ? result : { data: null, error: new Error('Catalogue read retired') }
     }
     return pages(() => supabase.from('published_itineraries').select(projection, { count: 'exact' }), scope)
@@ -47,7 +49,9 @@ export function readProfileCards(ids?: string[], scope = unrestricted): Promise<
   if (!scope.live()) return Promise.resolve({ data: null, error: new Error('Catalogue read retired') })
   if (ids) {
     if (ids.length === 0) return Promise.resolve({ data: [], error: null })
-    return Promise.resolve(supabase.rpc('get_public_profile_cards', { p_ids: ids })).then(result =>
+    const request = supabase.rpc('get_public_profile_cards', { p_ids: ids })
+    if (scope.bearer && request.setHeader) request.setHeader('Authorization', `Bearer ${scope.bearer}`)
+    return Promise.resolve(request).then(result =>
       scope.live() ? result : { data: null, error: new Error('Catalogue read retired') })
   }
   return pages(() => supabase.rpc('get_public_profile_cards', {}, { count: 'exact' }), scope)

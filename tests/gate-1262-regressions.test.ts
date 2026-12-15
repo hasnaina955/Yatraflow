@@ -542,4 +542,72 @@ describe('PR #1262 gate regressions', () => {
     expect(store.getSnapshot().sliceReads.members).toBe('failed')
     expect(store.getSnapshot().sliceReads.trips).toBe('failed')
   })
+
+  it('blocks the SDK session header during a pending global sign-out', async () => {
+    const store = await freshStore()
+    state.rows.profiles = [OWNER_PRIVATE]
+    state.rows.trips = [TRIP_ROW]
+    state.rows.trip_members = [MEMBER_ROW]
+    store.init('all')
+    await flush()
+    await flush()
+    const { supabase } = await import('../src/lib/supabase')
+    const { createClient } = await import('@supabase/supabase-js')
+    const session = signedSession('u-1', state.sessionId)
+    const storageKey = 'review-session'
+    const disk = new Map([[storageKey, JSON.stringify({
+      ...session, refresh_token: 'fixture', expires_at: Math.floor(Date.now() / 1000) + 7200,
+    })]])
+    const started = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    const requests: string[] = []
+    const client = createClient('https://fixture.invalid', 'anon-example', {
+      auth: {
+        storageKey, persistSession: true, autoRefreshToken: false, detectSessionInUrl: false,
+        storage: {
+          getItem: key => disk.get(key) ?? null,
+          setItem: (key, value) => { disk.set(key, value) },
+          removeItem: key => { disk.delete(key) },
+        },
+      },
+      global: { fetch: async (url, options) => {
+        const path = new URL(String(url)).pathname
+        if (path === '/auth/v1/logout') {
+          started.resolve()
+          await release.promise
+          return new Response(null, { status: 204 })
+        }
+        const authenticated = new Headers(options?.headers).get('authorization') === 'Bearer ' + session.access_token
+        if (authenticated) requests.push(path)
+        const rows = authenticated ? [path.endsWith('get_public_profile_cards') ? CREW_CARD : WITHDRAWN_PUB] : []
+        return Response.json(rows, { headers: { 'content-range': authenticated ? '0-0/1' : '*/0' } })
+      } },
+    })
+    const saved = { auth: supabase.auth, from: supabase.from, rpc: supabase.rpc }
+    expect((await client.auth.getSession()).data.session?.user.id).toBe('u-1')
+    Object.assign(supabase, { auth: client.auth, from: client.from.bind(client), rpc: client.rpc.bind(client) })
+    const exiting = store.logout()
+    try {
+      await started.promise
+      await store.rereadPublicSlices()
+      store.init('browse')
+      await flush()
+      store.init('guide:withdrawn-A')
+      await flush()
+      expect(requests).toEqual([])
+      expect(store.getSnapshot().sessionUserId).toBeNull()
+      expect(store.getSnapshot().users).toEqual([])
+      expect(store.getSnapshot().published).toEqual([])
+    } finally {
+      release.resolve()
+      await exiting
+      Object.assign(supabase, saved)
+    }
+    state.sessionUser = null
+    state.rows.get_public_profile_cards = [OWNER_CARD]
+    state.authHandler!('SIGNED_OUT', null)
+    await flush()
+    await store.rereadPublicSlices()
+    expect(store.userById('u-1')).toBeDefined()
+  })
 })

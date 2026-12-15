@@ -138,7 +138,9 @@ describe('#364 — the pages check the failure before the empty copy', () => {
     // turn "still broken" into "now empty as well".
     const store = src('../src/store/store.ts')
     const retry = store.slice(store.indexOf('export async function rereadPublicSlices()'), store.indexOf('export async function rereadTrips()'))
-    expect(retry).toMatch(/if \(!publicUsers\.failed\) \{\s*installCatalog\(currentTicket\(\), \{/)
+    expect(retry.match(/currentTicket\(\)/g)).toHaveLength(1)
+    expect(retry).toMatch(/const ticket = currentTicket\(\)[\s\S]*await Promise\.all[\s\S]*if \(!scope\.live\(\)\) return/)
+    expect(retry).toMatch(/if \(!publicUsers\.failed\) \{\s*installCatalog\(ticket, \{/)
     expect(retry).toMatch(/public: \{ users: publicUsers\.users, failed: false, complete: true, requested: true \}/)
     expect(store).toMatch(/if \(!pubRes\.error\) patch\(\{ published:/)
   })

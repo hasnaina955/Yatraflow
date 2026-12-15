@@ -45,7 +45,8 @@ vi.mock('../src/lib/supabase', () => {
       limit: () => builder, order: () => builder, maybeSingle: () => { single = true; return builder },
       then: (res: (v: { data: unknown; error: unknown }) => unknown) =>
         Promise.resolve({ data: update ? [{ id: eqs.id, write_version: Number(eqs.write_version) + 1, updated_at: 2 }]
-          : single ? rows.find((row: any) => Object.entries(eqs).every(([key, value]) => row[key] === value)) ?? null : rows, error: null }).then(res),
+          : single ? rows.find((row: any) => Object.entries(eqs).every(([key, value]) => row[key] === value)) ?? null : rows,
+          error: null, count: rows.length }).then(res),
     }
     return builder
   }

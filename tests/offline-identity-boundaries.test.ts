@@ -60,7 +60,7 @@ vi.mock('../src/lib/supabase', () => {
       state.reads.push({ user, table })
       return gate.then(() => {
         if (rejection) throw rejection
-        return { data: single ? rows[0] ?? null : rows, error: null }
+        return { data: single ? rows[0] ?? null : rows, error: null, count: rows.length }
       }).then(resolve, reject)
     }
     return builder

@@ -61,6 +61,13 @@ Budget guidance must compare the target with the current plan estimate.
 It must not promise room or transport choices from a spending target alone.
 
 Record fresh row events independently of whole-catalogue read verdicts. Test delayed reconciliation while the event's private refresh remains pending or fails.
+Bind every page to the original session. Check the exact count and unique row keys before you remove missing rows.
+Test logout at the transport. The shared client can add a session header after the store clears its credentials.
+Repeat a multi-page read and compare the keys before you trust a list.
+Two scans can miss the same row. Check omitted group records by ID before removal.
+Give each catalogue retry a sequence number so a late result cannot overwrite a newer one.
+Confirm lost membership with a separate read for the current account before you cancel local edits.
+Apply each confirmed removal independently. Purge revoked trip rows from retained data.
 A field allowlist must not evaluate unlisted property getters.
 Private claim paths and auth return paths must not carry tokens into analytics or feedback. Keep claim documents out of the service worker cache.
 Public profile fields must join the catalog overlay and the field intent allowlist.

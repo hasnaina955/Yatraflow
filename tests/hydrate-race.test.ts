@@ -84,7 +84,7 @@ vi.mock('../src/lib/supabase', () => {
         // `rowToPrivateUser` read `id` off an array and produce `undefined`, so
         // the account was never found and every private verdict read as ok.
         const single = builder.singleUsed === true ? (rows[0] ?? null) : rows
-        return { data: error ? null : single, error }
+        return { data: error ? null : single, error, count: rows.length }
       }).then(res, reject),
     }
     return builder

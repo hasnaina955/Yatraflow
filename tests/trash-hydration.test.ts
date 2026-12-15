@@ -30,7 +30,7 @@ vi.mock('../src/lib/supabase', () => {
       order: () => builder,
       maybeSingle: () => builder,
       then: (res: (v: { data: unknown; error: unknown }) => unknown) =>
-        Promise.resolve({ data: rows, error: null }).then(res),
+        Promise.resolve({ data: rows, error: null, count: rows.length }).then(res),
     }
     return builder
   }

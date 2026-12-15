@@ -232,7 +232,7 @@ vi.mock('../src/lib/supabase', () => {
           // asked for a single row; every other read still sees the array.
           const rows = state.tables[table] ?? []
           const data = builder.singleUsed === true ? (rows[0] ?? null) : rows
-          return { data, error: null, count: 1 }
+          return { data, error: null, count: isWrite ? 1 : rows.length }
         }).then(res, reject)
       },
     })

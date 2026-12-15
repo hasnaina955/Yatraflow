@@ -200,7 +200,8 @@ vi.mock('../src/lib/supabase', () => {
     builder.single = () => builder
     builder.then = (res: (v: { data: unknown; error: unknown }) => unknown) =>
       Promise.resolve({ data: table === 'trips' ? state.resyncRows
-        : table === 'trip_members' ? state.resyncRows.map(r => ({ trip_id: r.id, user_id: 'owner-test', role: 'owner', joined_at: 1 })) : [], error: null }).then(res)
+        : table === 'trip_members' ? state.resyncRows.map(r => ({ trip_id: r.id, user_id: 'owner-test', role: 'owner', joined_at: 1 })) : [],
+        error: null, count: ['trips', 'trip_members'].includes(table) ? state.resyncRows.length : 0 }).then(res)
     return builder
   }
   const chainObj: Record<string, unknown> = {

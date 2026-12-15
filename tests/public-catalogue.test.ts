@@ -23,7 +23,8 @@ describe('public catalogue requests', () => {
   it('continues after a short page and omits detail fields for guest lists', async () => {
     const { builder, records } = server(1201, 500)
     expect((await readPublications('browse')).data).toEqual(records)
-    expect(builder.range.mock.calls.map(([start]) => start)).toEqual([0, 500, 1000])
+    // A multi-page read repeats the pages to confirm that the list stayed stable.
+    expect(builder.range.mock.calls.map(([start]) => start)).toEqual([0, 500, 1000, 0, 500, 1000])
     expect(builder.select.mock.calls[0][0]).not.toContain('travel_tips')
     expect(builder.order).toHaveBeenCalledWith('id')
     expect((await readProfileCards()).data).toEqual(records)

@@ -30,7 +30,7 @@ vi.mock('../src/lib/supabase', () => {
     b.maybeSingle = () => Promise.resolve({ data: table === 'trips' ? state.tripRow : null, error: null })
     b.limit = () => b
     b.then = (res: (v: { data: unknown; error: unknown }) => unknown) =>
-      Promise.resolve({ data: table === 'trips' ? state.tripRow : state.memberRows, error: null }).then(res)
+      Promise.resolve({ data: table === 'trips' ? state.tripRow : state.memberRows, error: null, count: state.memberRows.length }).then(res)
     return b
   }
   return {

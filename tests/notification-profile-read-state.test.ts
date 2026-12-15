@@ -50,6 +50,17 @@ describe('notification read state', () => {
     expect(notificationPanelModel({}, [], 'userA')).toEqual({ rows: [], view: 'reading' })
   })
 
+  it('hides notifications for a trip outside the current membership', () => {
+    const rows = [
+      { ...notification('kept', 'userA', 3), tripId: 'trip-y' },
+      { ...notification('removed', 'userA', 2), tripId: 'trip-x' },
+      notification('general', 'userA', 1),
+    ]
+    expect(notificationPanelModel({ notifications: 'ok' }, rows, 'userA', new Set(['trip-y']))).toEqual({
+      rows: [rows[0], rows[2]], view: 'rows',
+    })
+  })
+
   it('shows an account with no trips as empty, not as loading for good', () => {
     // hydrate issues no notifications read for an account with no trips, so the
     // slice is unreported while the trips verdict is in.
@@ -201,7 +212,7 @@ describe('notification read state', () => {
     // the marker the profile gate must come before.
     const signInActions = inviteGate.indexOf('inviteSignupNext(codeOrTripId, isTripIdLink)')
 
-    expect(appSource).toContain('notificationPanelModel(sliceReads, notifications, sessionUserId)')
+    expect(appSource).toContain('notificationPanelModel(sliceReads, notifications, sessionUserId, visibleTripIds)')
     expect(appSource).toContain('<NotificationPanelContent')
     expect(appSource).toContain('<NotificationReadNotice view={view} onRetry={onRetry} />')
     expect(appSource).toContain('profileLookupState(sessionUserId, !!me, sliceReads)')

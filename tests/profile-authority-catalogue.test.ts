@@ -34,6 +34,7 @@ const { state, toast } = vi.hoisted(() => ({
     /** Trip rows and membership rows, so a hydrate has a trip scope. */
     tripRows: [] as unknown[],
     memberRows: [] as unknown[],
+    pages: {} as Record<string, (first: number, order: string[], filters: Array<[string, unknown]>) => Promise<unknown>>,
     auditRows: [] as unknown[],
     deferred: {} as Record<string, (() => Promise<void>) | undefined>,
     /** A held SDK signOut: the call BEGINS for the caller, and its completion
@@ -77,13 +78,19 @@ vi.mock('../src/components/ui', () => ({ toast }))
 vi.mock('../src/lib/offlineCache', () => ({
   loadSnapshot: async () => state.snapshot,
   saveSnapshot: async () => undefined,
-  clearSnapshot: async () => undefined,
+  clearSnapshot: vi.fn(async () => undefined),
 }))
 
 vi.mock('../src/lib/supabase', () => {
   const builder = (table: string) => {
     const filters: Array<[string, unknown]> = []
+    const order: string[] = []
+    const page = new Map(Object.entries(state.pages)).get(table)
     const b: Record<string, unknown> = {
+      ...(page && {
+        order: (key: string) => { order.push(key); return b },
+        range: (first: number) => page(first, order, filters),
+      }),
       select: (column?: string) => { if (column) b.column = column; return b },
       eq: (key: string, value: unknown) => { filters.push([key, value]); return b },
       in: () => b,
@@ -118,13 +125,14 @@ vi.mock('../src/lib/supabase', () => {
         const single = b.singleUsed === true
         const rows = row ? [row]
           : table === 'trips' ? state.tripRows
-            : table === 'trip_members' ? state.memberRows
+            : table === 'trip_members' ? state.memberRows.filter(row =>
+              filters.every(([key, value]) => (row as Record<string, unknown>)[key] === value))
               : table === 'profiles' ? state.allProfileRows
                 : table === 'admin_audit' ? state.auditRows : []
         if (table === 'trip_members' && state.deferred.members) {
           const hold = state.deferred.members
           state.deferred.members = undefined
-          return hold().then(() => ({ data: rows, error: failed })).then(res)
+          return hold().then(() => ({ data: rows, count: rows.length, error: failed })).then(res)
         }
         // A held read lets a test change the authority or the account mid-flight.
         const gate = eqId !== undefined ? state.deferred.__holdSelf : state.deferred.__holdProfiles
@@ -135,6 +143,7 @@ vi.mock('../src/lib/supabase', () => {
         }
         return Promise.resolve({
           data: failed ? null : (single ? row : rows),
+          count: rows.length,
           error: failed,
         }).then(res)
       },
@@ -176,7 +185,13 @@ vi.mock('../src/lib/supabase', () => {
       },
       rpc: (fn: string, args: unknown) => {
         state.rpcCalls.push({ fn, args })
+        const page = new Map(Object.entries(state.pages)).get(fn)
+        const order: string[] = []
         const b: Record<string, unknown> = {
+          ...(page && {
+            order: (key: string) => { order.push(key); return b },
+            range: (first: number) => page(first, order, []),
+          }),
           setHeader: (name: string, value: string) => { state.pinnedHeaders.push([name, value]); return b },
           then: (res: (v: { data: unknown; error: unknown }) => unknown) => {
             const failed = (state.rpcError && fn === 'get_public_profile_cards')
@@ -252,6 +267,7 @@ beforeEach(() => {
   state.allProfileRows = []
   state.tripRows = []
   state.memberRows = []
+  state.pages = {}
   state.auditRows = []
   state.deferred = {}
   state.signOutGate = null
@@ -273,6 +289,88 @@ beforeEach(() => {
   toast.mockClear()
 })
 
+describe('catalogue retry ownership', () => {
+  it.each(['logout', 'same-account login', 'account switch', 'authority loss', 'new hydrate', 'late error'])(
+    'retires the whole retry on %s', async change => {
+      const store = await freshStore()
+      signIn(store, 'u-1', change === 'authority loss')
+      state.profileRows = { 'u-1': OWNER_PRIVATE, 'u-2': OTHER_PRIVATE }
+      state.cards = [OWNER_CARD]
+      store.init()
+      await flush()
+      let release!: () => void
+      const gate = new Promise<void>(resolve => { release = resolve })
+      const page = vi.fn(async (first: number) => {
+        if (first === 0) await gate
+        return { data: [first ? OTHER_CARD : { ...OWNER_CARD, id: 'old-crew' }], count: 2, error: null }
+      })
+      state.pages.get_public_profile_cards = page
+      state.pages.published_itineraries = async () => {
+        if (change === 'late error') { await gate; throw new Error('offline') }
+        return { data: [{ id: 'withdrawn', creator_id: 'u-1', unpublished_at: 1 }], count: 1, error: null }
+      }
+      const retry = store.rereadPublicSlices()
+      await flush()
+      expect(page).toHaveBeenCalledTimes(1)
+      state.pages = {}
+      state.cards = []
+      if (change === 'logout') {
+        state.sessionUser = null
+        state.authHandler!('SIGNED_OUT', null)
+      } else if (change === 'new hydrate') {
+        await store.resumeSync()
+      } else {
+        state.sessionAdmin = false
+        if (change !== 'authority loss') state.sessionId = '22222222-2222-4222-8222-222222222222'
+        if (change === 'account switch' || change === 'late error') state.sessionUser = 'u-2'
+        state.authHandler!('SIGNED_IN', signedSession(state.sessionUser!, state.sessionId))
+      }
+      await flush()
+      const before = store.getSnapshot()
+      const commits = vi.fn()
+      const unsubscribe = store.subscribe(commits)
+      release()
+      await retry
+      unsubscribe()
+      expect(page).toHaveBeenCalledTimes(1)
+      expect(commits).not.toHaveBeenCalled()
+      expect(store.getSnapshot()).toBe(before)
+      expect(store.userById('old-crew')).toBeUndefined()
+      expect(before.published.some(p => p.id === 'withdrawn')).toBe(false)
+    },
+  )
+
+  it('rejects a second page from another account with the same total', async () => {
+    const store = await freshStore()
+    store.init()
+    await flush()
+    let release!: () => void
+    const gate = new Promise<void>(resolve => { release = resolve })
+    const pages: number[] = []
+    state.pages.get_public_profile_cards = async first => {
+      pages.push(first)
+      if (first === 1) await gate
+      return { data: [first === 0 ? { ...OWNER_CARD, id: 'old-crew' } : OTHER_CARD], count: 2, error: null }
+    }
+    const retry = store.rereadPublicSlices()
+    await flush()
+    expect(pages).toEqual([0, 1])
+    state.pages = {}
+    state.sessionUser = 'u-2'
+    state.cards = [OTHER_CARD]
+    state.rpcError = true
+    state.authHandler!('SIGNED_IN', signedSession('u-2', state.sessionId))
+    await flush()
+    expect(store.getSnapshot().sliceReads.profiles).toBe('failed')
+    const before = store.getSnapshot()
+    release()
+    await retry
+    expect(store.getSnapshot()).toBe(before)
+    expect(store.userById('old-crew')).toBeUndefined()
+    expect(store.getSnapshot().sliceReads.profiles).toBe('failed')
+  })
+})
+
 describe('membership and audit replay after a socket gap', () => {
   async function connected(role: string, admin = false, count = 1) {
     const store = await freshStore()
@@ -287,6 +385,124 @@ describe('membership and audit replay after a socket gap', () => {
     state.tableReads = []
     return store
   }
+
+  const me = { ...MEMBER_ROW, role: 'editor' }
+  const other = { ...MEMBER_ROW, user_id: 'u-0' }
+
+  it('reads both membership keys through a one-row cap', async () => {
+    const store = await connected('editor')
+    state.memberRows = [other, me]
+    await store.rereadTrips()
+    expect(store.tripById('trip-1')?.members).toHaveLength(2)
+    const requests: [number, string[]][] = []
+    state.pages.trip_members = async (first, order) => {
+      requests.push([first, order])
+      return { data: [first ? me : other], count: 2, error: null }
+    }
+    state.subscribeHandler!('SUBSCRIBED')
+    await flush()
+    expect(requests).toEqual([
+      [0, ['trip_id', 'user_id']], [1, ['trip_id', 'user_id']],
+      [0, ['trip_id', 'user_id']], [1, ['trip_id', 'user_id']],
+    ])
+    expect(store.tripById('trip-1')?.members?.map(m => m.userId)).toEqual(['u-0', 'u-1'])
+    expect(store.getSnapshot().sliceReads.trips).toBe('ok')
+  })
+
+  it.each(['missing count', 'changed count', 'failed second page', 'repeated row'])(
+    'keeps cached access after a %s', async fault => {
+      const store = await connected('editor')
+      const { clearSnapshot } = await import('../src/lib/offlineCache')
+      vi.mocked(clearSnapshot).mockClear()
+      const before = store.tripById('trip-1')?.members
+      state.pages.trip_members = async first => {
+        if (fault === 'missing count') return { data: [other], count: null, error: null }
+        if (!first) return { data: [other], count: 2, error: null }
+        if (fault === 'failed second page') return { data: null, error: new Error('offline') }
+        return { data: [fault === 'repeated row' ? other : me], count: fault === 'changed count' ? 3 : 2, error: null }
+      }
+      state.subscribeHandler!('SUBSCRIBED')
+      await flush()
+      expect(store.tripById('trip-1')?.members).toEqual(before)
+      expect(store.getSnapshot().sliceReads.members).toBe('failed')
+      expect(store.getSnapshot().sliceReads.trips).toBe('failed')
+      expect(clearSnapshot).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each(['still a member', 'failed check', 'revoked', 'live grant'])('checks the caller before eviction — %s', async result => {
+    const store = await connected('editor')
+    const { clearSnapshot } = await import('../src/lib/offlineCache')
+    vi.mocked(clearSnapshot).mockClear()
+    const filters: unknown[] = []
+    state.pages.trip_members = async (_first, _order, where) => {
+      filters.push(where)
+      if (!where.length) return { data: [other], count: 1, error: null }
+      if (result === 'failed check') throw new Error('offline')
+      if (result === 'live grant') store._applyRealtimeEventForTest('trip_members', {
+        eventType: 'UPDATE', old: me, new: { ...me, joined_at: 42 },
+      } as never)
+      const data = result === 'still a member' ? [me] : []
+      return { data, count: data.length, error: null }
+    }
+    state.subscribeHandler!('SUBSCRIBED')
+    await flush()
+    expect(filters).toEqual([[], [['trip_id', 'trip-1'], ['user_id', 'u-1']]])
+    expect(clearSnapshot).toHaveBeenCalledTimes(result === 'revoked' ? 1 : 0)
+    if (result === 'revoked') expect(store.tripById('trip-1')).toBeUndefined()
+    else {
+      const member = store.tripById('trip-1')?.members?.find(m => m.userId === 'u-1')
+      expect(member?.role).toBe('editor')
+      if (result !== 'live grant') expect(store.getSnapshot().sliceReads.members).toBe('failed')
+    }
+  })
+
+  it('keeps a partial decision list while refreshing notifications', async () => {
+    const store = await connected('editor')
+    const poll = { id: 'poll', trip_id: 'trip-1', question: 'When?', status: 'open', options: [] }
+    store._applyRealtimeEventForTest('decisions', { eventType: 'INSERT', new: poll, old: {} } as never)
+    state.pages.decisions = async first => first ? { data: null, error: new Error('offline') }
+      : { data: [{ ...poll, id: 'other' }], count: 2, error: null }
+    state.pages.notifications = async () => ({
+      data: [{ id: 'notice', user_id: 'u-1', trip_id: 'trip-1', text: 'Hi', at: 2 }], count: 1, error: null,
+    })
+    state.subscribeHandler!('SUBSCRIBED')
+    await flush()
+    expect(store.getSnapshot().decisions.map(d => d.id)).toEqual(['poll'])
+    expect(store.getSnapshot().sliceReads.decisions).toBe('failed')
+    expect(store.getSnapshot().notifications.map(n => n.id)).toEqual(['notice'])
+  })
+
+  it('keeps a confirmed downgrade when the shared plan returns partial membership', async () => {
+    const store = await connected('editor')
+    const viewer = { ...me, role: 'viewer' }
+    state.pages.trip_members = async (first, _order, filters) => {
+      if (filters.length === 1) return { data: first ? [] : [other], count: 2, error: null }
+      const data = filters.length ? [viewer] : [other, viewer]
+      return { data, count: data.length, error: null }
+    }
+    state.subscribeHandler!('SUBSCRIBED')
+    await flush()
+    expect(store.tripById('trip-1')?.members).toEqual(expect.arrayContaining([
+      expect.objectContaining({ userId: 'u-1', role: 'viewer' }), expect.objectContaining({ userId: 'u-0' }),
+    ]))
+    expect(store.getSnapshot().sliceReads.members).toBe('failed')
+  })
+
+  it('keeps trips on an incomplete membership scope or a disputed removal', async () => {
+    const store = await connected('editor')
+    state.pages.trip_members = async first => ({ data: first ? [] : [me], count: 2, error: null })
+    await store.rereadTrips()
+    expect(store.getSnapshot().sliceReads.trips).toBe('failed')
+    expect(store.tripById('trip-1')).toBeDefined()
+    state.pages.trip_members = async (_first, _order, filters) => {
+      const data = filters.some(([key]) => key === 'trip_id') ? [me] : []
+      return { data, count: data.length, error: null }
+    }
+    await store.rereadTrips()
+    expect(store.getSnapshot().sliceReads.trips).toBe('failed')
+    expect(store.tripById('trip-1')).toBeDefined()
+  })
 
   it.each(['viewer', 'commenter'])('reads ten unchanged %s memberships in one query', async role => {
     const store = await connected(role, false, 10)
@@ -309,7 +525,8 @@ describe('membership and audit replay after a socket gap', () => {
       }])
       state.subscribeHandler!('SUBSCRIBED')
       await flush()
-      expect(state.tableReads.filter(table => table === 'trip_members')).toHaveLength(2)
+      // The list, the dedicated role check and the shared plan each read membership.
+      expect(state.tableReads.filter(table => table === 'trip_members')).toHaveLength(3)
       expect(state.tableReads.filter(table => table === 'trips')).toHaveLength(2)
       expect(store.tripById('trip-1')?.members?.[0]?.role).toBe('viewer')
     } finally { writes.mockRestore() }
@@ -327,7 +544,8 @@ describe('membership and audit replay after a socket gap', () => {
     release()
     await flush()
     expect(store.getSnapshot().trips).toHaveLength(0)
-    expect(state.tableReads.filter(table => table === 'trip_members')).toHaveLength(1)
+    // The live removal needs no probe. The missing second trip needs one.
+    expect(state.tableReads.filter(table => table === 'trip_members')).toHaveLength(2)
   })
 
   it('keeps the newest 200 distinct audit entries after five identical replays', async () => {

@@ -14,7 +14,7 @@ import {
   shouldBrowserNotify,
 } from './lib/browserNotifications'
 import type { Notification, Trip } from './data/types'
-import { useDb, currentUser, privateUser, useUsers, useNotifications, usePublished, useSessionUserId, useIdentityGeneration, captureJoinRequestScope, canComment, roleOf, useSliceReads, logout, markAllNotificationsRead, tripById, joinViaInvite, reloadJoinedTrip, importTripPersisted, retryImportTrip, init, resumeSync, useCatalogueReady, useStoreReady, readSharedTrip, fetchTripByInviteCode, viewerIsMemberOf, collectUnclaimedCovers, completeNativeOAuthCallback } from './store/store'
+import { useDb, currentUser, privateUser, useUsers, useNotifications, useVisibleTripIds, usePublished, useSessionUserId, useIdentityGeneration, captureJoinRequestScope, canComment, roleOf, useSliceReads, logout, markAllNotificationsRead, tripById, joinViaInvite, reloadJoinedTrip, importTripPersisted, retryImportTrip, init, resumeSync, useCatalogueReady, useStoreReady, readSharedTrip, fetchTripByInviteCode, viewerIsMemberOf, collectUnclaimedCovers, completeNativeOAuthCallback } from './store/store'
 import type { InvitePreviewIdentity } from './lib/inviteLookup'
 import { requestTripJoin } from './lib/joinRequests'
 import { authNext } from './lib/authNext'
@@ -131,9 +131,12 @@ export function notificationPanelModel(
   sliceReads: Record<string, 'ok' | 'failed'>,
   notifications: Notification[],
   sessionUserId: string | null,
+  visibleTripIds?: ReadonlySet<string>,
 ): { rows: Notification[]; view: RowsView } {
   const rows = sessionUserId
-    ? notifications.filter(notification => notification.userId === sessionUserId).sort((a, b) => b.at - a.at)
+    ? notifications.filter(notification => notification.userId === sessionUserId
+      && (!notification.tripId || !visibleTripIds || visibleTripIds.has(notification.tripId)))
+      .sort((a, b) => b.at - a.at)
     : []
   // hydrate reads notifications by trip, so an account with no trips issues no
   // notifications read and the slice stays unreported. A trips verdict beside
@@ -277,6 +280,7 @@ export default function App() {
   const sessionUserId = useSessionUserId()
   const notifications = useNotifications()
   const sliceReads = useSliceReads()
+  const visibleTripIds = useVisibleTripIds()
   // Same semantics as currentUser(): the profile whose id matches sessionUserId.
   // Narrowed to the PRIVATE row, because the account menu below shows the signed-in
   // user's own email — which exists only there (#800).
@@ -293,8 +297,8 @@ export default function App() {
     if (!isNative && utmReady && me && sessionUserId) void claimFirstTouch(sessionUserId)
   }, [utmReady, me, sessionUserId])
   const notificationPanel = useMemo(
-    () => notificationPanelModel(sliceReads, notifications, sessionUserId),
-    [sliceReads, notifications, sessionUserId],
+    () => notificationPanelModel(sliceReads, notifications, sessionUserId, visibleTripIds),
+    [sliceReads, notifications, sessionUserId, visibleTripIds],
   )
   // The route lives in the address bar now (web): the initial state settles
   // any legacy hash address first — a bookmark from the hash era, a card

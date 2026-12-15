@@ -52,6 +52,7 @@
 @import './styles/pages/creator.css';
 @import './styles/pages/admin.css'; /* lazy */
 @import './styles/pages/group-input.css'; /* lazy */
+@import './styles/pages/snapshot-preview.css';
 @import './styles/components/map-v2-rail.css'; /* lazy */
 @import './styles/pages/auth.css';
 @import './styles/pages/about.css';

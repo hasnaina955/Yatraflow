@@ -1,6 +1,6 @@
 {
   "generatedBy": "npm run lint:ratchet -- --update",
-  "errors": 124,
+  "errors": 123,
   "warnings": 22,
   "files": {
     "src/App.tsx": {
@@ -97,9 +97,6 @@
     "src/pages/trip/MapTab.tsx": {
       "@typescript-eslint/no-unused-vars": 11,
       "react-hooks/exhaustive-deps": 1
-    },
-    "src/pages/trip/ShareTab.tsx": {
-      "@typescript-eslint/no-unused-vars": 1
     },
     "src/pages/trip/TimelineTab.tsx": {
       "@typescript-eslint/no-unused-vars": 5,

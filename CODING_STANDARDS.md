@@ -1491,6 +1491,8 @@ process.
     wins in the reader. Test the startup expression, not only the reader.
   - Analytics reads the page URL inside the page. The network's fragment rule
     never reaches it. Strip the token in `beforeSend`, and keep the page view.
+  - Use the same local artwork for every snapshot preview. A cover URL from
+    the sender can report a visit. Keep the payload out of the login URL.
   - A support draft leaves the device. `feedbackHref` must redact, and must
     keep the route label and the app version a reporter needs.
   `redactSnapshotUrl` is the one redaction. `tests/snapshot-transport-privacy.test.ts`

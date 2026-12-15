@@ -25,6 +25,7 @@ export function installGroupShareFixture(trip: Trip, userId: string, params: URL
   })
   Object.assign(supabase, {
     rpc(name: string, args: { p_trip_id: string; p_action?: string; p_role?: string; p_command?: { type?: string } }) {
+      if (name === 'is_approved_seller') return { data: false, error: null }
       if (args.p_trip_id !== trip.id) throw new Error('Unknown fixture trip')
       if (name === 'submit_collab_command' && args.p_command?.type === 'decision.ballot') return ballot()
       return { async setHeader() {

@@ -89,7 +89,7 @@ Browser checks must accept this floor instead of requiring an exact zero.
 The check once read only unstaged edits, so a commit made it inspect zero lines and always pass. If the checked count is zero, read the base named in the verdict before you trust the pass.
 
 Use `npm run verify` — it runs the full gate:
-`tsc -b --clean` → `tsc -b` → `npm run typecheck:tests` → `npm run lint:ratchet` → `npm run lint:ste` → `npm run changelog:check` → `npm run check:css` → `npm test` → `vite build` → `node scripts/prerender-static-pages.mjs` (the four static copy pages, #1042).
+`tsc -b --clean` → `tsc -b` → `npm run typecheck:tests` → `npm run lint:ratchet` → `npm run lint:ste` → `npm run changelog:check` → `npm run check:css` → `npm test` → `vite build` → `node scripts/prerender-static-pages.mjs` (the 14 static pages, #1042).
 
 **Between full gate runs, a focused run selects with git, not memory.**
 `npm run test:changed` unions the test files changed vs the batch base with the
@@ -452,18 +452,24 @@ runs `npm ci`.
 `build` runs `vite build` and the static prerender.
 `npm run verify` stays the one-command local gate and runs the same steps.
 
-**`CI complete` is the one check name for branch protection.** Branch protection
-names only `CI complete`. The job runs with `if: always()` and reads every needed
-result. It fails when a needed job fails, is cancelled, or is missing.
+**`CI complete` is the planned check name for branch protection.** Branch
+protection is not active yet. Add `CI complete` on `main` after this PR merges.
+Add it on `test` only after the sync publisher changes. The sync bot pushes a
+fresh merge to `test` with no prior check. A direct push cannot satisfy a
+needed check without a bypass.
+The job runs with `if: always()` and reads every needed result.
+It fails a cancelled run in a first step.
+It fails when a needed job fails, is cancelled, or is missing.
 It accepts a skipped `motion` job only when `changes` reports `ui=false`.
 A skipped job from a failed dependency fails the check.
 
 **The `motion` job runs only when UI files change.** The `changes` job compares
-the PR base or push range with plain git. It sets `ui=true` for a manual run
-or a missing or all-zero push base.
-UI paths cover CSS, TSX and page, component and style TypeScript.
-UI paths also cover motion docs, scripts and tests, package files, Vite config,
-`ci.yml` and `index.html`.
+the PR base or push range with plain git. Manual runs and missing bases force
+Motion with `ui=true`. All paths under `src/**` trigger Motion.
+UI paths also cover `public/**`, `tsconfig*.json`, `docs/MOTION-TOKENS.md`,
+motion scripts, `tests/motion*`, package files, Vite config, `ci.yml` and
+`index.html`.
+The filter does not cover `tests/browser-motion-sampler.test.ts`.
 
 **The workflow has no `paths` filter.** Docs-only changes still run the four
 gate jobs. The `motion` job skips when no UI file changes.
@@ -512,11 +518,11 @@ diagnosis. Only a rerun that fails with real steps executed is a code problem.
 
 **A PR that conflicts with its base runs NO gate at all — and its check list
 still looks nearly complete (learned 2026-09-20).** #268 and #269 both sat with
-Codacy and Vercel green and **no `CI complete` check of any kind**: GitHub cannot build
+Codacy and Vercel green and **no `Verify` check of any kind**: GitHub cannot build
 the merge commit for a conflicted PR, so a `pull_request`-triggered workflow is
 never started — while Codacy and Vercel report regardless, being GitHub Apps
 rather than Actions, which is precisely what hides the absence. Proven by the
-fix and not only the theory: #268's `CI complete` run appeared within seconds of the
+fix and not only the theory: #268's `Verify` run appeared within seconds of the
 push that cleared its conflict. So the row below describes a PR that *can*
 merge; on a `CONFLICTING` PR `gh pr checks` is not weak evidence but **no**
 evidence, and rebasing is a prerequisite for the gate rather than merely a way
@@ -528,7 +534,7 @@ annotations, per the Codacy note below.)
 **A PR into `test` now runs the same gate as one into `main`** — `ci.yml`'s
 `pull_request` trigger lists `[main, test]` as of 2026-09-20. The gap it closes
 was found 2026-09-14, when PR #105 (a 23-file feature PR into `test`) showed only
-Codacy/Vercel checks and no `CI complete` check. `test` is where feature work
+Codacy/Vercel checks and no `Verify` check. `test` is where feature work
 integrates, so it was the one destination where a green check list proved
 nothing: the gate waited for the merge and fired as a `push to test`, after the
 point where a red tree can still be refused. This section described the fix for

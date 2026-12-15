@@ -69,7 +69,7 @@ export function Select({ value, onChange, options, disabled, compact, placeholde
   useLayoutEffect(() => {
     const menu = popupRef.current
     const trigger = wrapRef.current?.querySelector('button')
-    if (!shown || !menu || !trigger || !menu.showPopover) return
+    if (!shown || !menu || !trigger || typeof menu.showPopover !== 'function') return
     menu.showPopover()
     const viewport = window.visualViewport
     const place = () => {
@@ -113,8 +113,8 @@ export function Select({ value, onChange, options, disabled, compact, placeholde
   useLayoutEffect(() => {
     if (!shown) return
     const menu = popupRef.current
-    const item = menu?.children[active] as HTMLElement | undefined
-    if (!menu || !item) return
+    const item = menu?.children.item(active)
+    if (!menu || !(item instanceof HTMLElement)) return
     const top = item.offsetTop - 5
     const bottom = item.offsetTop + item.offsetHeight + 5
     if (top < menu.scrollTop) menu.scrollTop = top
@@ -210,7 +210,7 @@ export function Select({ value, onChange, options, disabled, compact, placeholde
                 aria-selected={o.value === value}
                 tabIndex={-1}
                 className={`cselect-option${i === active ? ' active' : ''}`}
-                onMouseDown={e => e.preventDefault()}
+                onMouseDown={e => { e.preventDefault() }}
                 onPointerMove={e => { if (e.pointerType === 'mouse') setActive(i) }}
                 onClick={() => commit(o.value)}
               >

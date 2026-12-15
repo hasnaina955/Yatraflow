@@ -12,7 +12,10 @@ async function checkHighlight(rail, key) {
     const bar = el.getBoundingClientRect()
     const errors = ['.pill-glider', '.pill-ink'].map(selector => {
       const box = el.querySelector(selector).getBoundingClientRect()
-      return Math.max(...['left', 'right', 'top', 'bottom'].map(edge => Math.abs(box[edge] - active[edge])))
+      return Math.max(
+        Math.abs(box.left - active.left), Math.abs(box.right - active.right),
+        Math.abs(box.top - active.top), Math.abs(box.bottom - active.bottom),
+      )
     })
     return { key: tab.dataset.pillKey, visible: active.left >= bar.left && active.right <= bar.right, errors }
   })

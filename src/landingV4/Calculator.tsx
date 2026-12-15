@@ -109,7 +109,7 @@ export function Calculator({ inputs, set, preset, calculate, startPath, play }: 
               <Icon name="night" />
               Nights
             </span>
-            <Select aria-label="Nights" value={String(nights)} onChange={value => update({ nights: Number(value) })}
+            <Select aria-label="Nights" value={String(nights)} onChange={value => { update({ nights: Number(value) }) }}
               options={Array.from({ length: 7 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))} />
           </div>
           <div className="calc-choice">
@@ -117,7 +117,7 @@ export function Calculator({ inputs, set, preset, calculate, startPath, play }: 
               <Icon name="bed" />
               Room type
             </span>
-            <Select aria-label="Room type" value={stay} onChange={value => update({ stay: value as Inputs['stay'] })}
+            <Select aria-label="Room type" value={stay} onChange={value => { update({ stay: value as Inputs['stay'] }) }}
               options={[{ value: 'budget', label: 'Budget' }, { value: 'comfort', label: 'Comfort' }, { value: 'luxury', label: 'Luxury' }]} />
           </div>
           <div className="road">

@@ -466,9 +466,17 @@ export function abandonPendingPreview({ pendingRef, baseRef, setPending }: Previ
 type TabKey = WorkspaceTabKey
 
 const TABS = WORKSPACE_TABS
-const TAB_ICONS = {
-  overview: LayoutDashboard, board: Columns3, map: MapIcon, timeline: Route,
-  group: Users, budget: Wallet, share: Share2, settings: Settings,
+function tabIcon(key: TabKey) {
+  switch (key) {
+    case 'overview': return LayoutDashboard
+    case 'board': return Columns3
+    case 'map': return MapIcon
+    case 'timeline': return Route
+    case 'group': return Users
+    case 'budget': return Wallet
+    case 'share': return Share2
+    case 'settings': return Settings
+  }
 }
 
 /** Legacy tab slugs that now redirect to the merged Group input tab. */
@@ -1106,7 +1114,7 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
       items={TABS.map(([key, label]) => ({
         key,
         label,
-        icon: React.createElement(TAB_ICONS[key], { size: 16, 'aria-hidden': true }),
+        icon: React.createElement(tabIcon(key), { size: 16, 'aria-hidden': true }),
         id: workspaceTabId(key),
         controls: workspacePanelId(key),
         count: key === 'group' ? db.suggestions.filter(s => s.tripId === trip.id && s.status === 'open').length

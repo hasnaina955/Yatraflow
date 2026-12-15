@@ -187,7 +187,7 @@ function ExpenseFormFields({ trip, members, form, setForm }: {
     <>
       <div className="form-row">
         <Field label="Category">
-          <Select value={form.category} onChange={v => setForm(f => ({ ...f, category: v as ExpenseCategory }))}
+          <Select value={form.category} onChange={v => { setForm(f => ({ ...f, category: v as ExpenseCategory })) }}
             options={EXPENSE_CATEGORIES.map(c => {
               const Icon = CAT_META[c].icon
               return { value: c, label: titleCase(c), icon: <Icon size={16} /> }

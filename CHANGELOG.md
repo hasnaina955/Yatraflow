@@ -16,6 +16,82 @@ All notable changes to YatraFlow. Format loosely follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.102.0] - 2026-12-15
+
+### Changed
+
+- **The home page loads photos for the current postcard and nearby trips as you browse.**
+
+- **The Timeline keeps unchanged day cards when you rename a stop.**
+
+- **The Timeline uses the same totals and warnings as the trip overview.**
+
+- **The first page loads fewer files.** The app loads guide, admin, trip and map styles when you open those pages. Each brand font file covers more than one weight.
+
+- **Trip tabs stay in view when you change direction quickly.** Icons identify each section. The highlight follows the selected tab even after a long press.
+
+- **Choose a trip day, expense category or sort order from the same type of menu.** The menu shows the current choice and opens above a field when space below is short. Arrow keys keep the active option in view. The calculator, creator tools and admin lists use the same control.
+
+- **Larger controls make phone taps easier.** Choose an option in a poll, expand route suggestions on the map or move a budget or fuel slider. The file button keeps the file picker on your device.
+
+- **Owners can review a member’s access before they save it.** The role picker explains each choice. It warns you when a change replaces the invite link and code.
+
+- **You can include a poll question in a WhatsApp or email invite.** The trip owner can select an open question for an editor link. The default message omits the question.
+
+- **Editors can find the choice to resolve a poll beside its details.** Viewers get instructions for their access level.
+
+- **Share keeps trip invitations, public guides and exports separate.** Find the join code beside the invite link. Review the public cover and preview days before you publish.
+
+- **Open a snapshot link to review the route before you import it.** Expand a day to see its stops. An import saves a separate copy in My trips.
+
+- **Trips to Ajmer and Sarwar now use the Rajasthan cover art.**
+
+- **The privacy policy now says that YatraFlow keeps no scheduled backups, and it gives an address for security reports.**
+
+### Fixed
+
+- **The app loads a guide only once, even when the view count changes.** The app checks access again after a purchase or a change of account.
+
+- **The home page stops redrawing the trip cards when they are idle.**
+
+- **A HEAD request for a creator page now checks the profile without loading each itinerary.**
+
+- **A repeated sign-in event now reuses a successful load for one second.** My trips groups crew members once and can start loading trips while the catalogue loads.
+
+- **The database checks trip history once per profile list.**
+
+- **Place search stops old requests when you change the text or pick a place.**
+
+- **The app reads fewer trip records after a connection drops.** It checks changes in access and pending edits. The audit log keeps the latest 200 entries without duplicates.
+
+- **After a reconnect, the app updates public profile cards in one batch.**
+
+- **The home page, help pages and sign-in screen skip the public catalogue.** Shared guide links load the selected guide and its creator. Explore can read more than one page of results.
+
+- **Checkout loads Razorpay while the server checks the price and the buyer’s access.** If the script stalls for ten seconds, the buyer can try again.
+
+- **The map reuses each day’s route when you turn the map or select another day.**
+
+- **A busy road service no longer triggers a request for each leg of the trip.**
+
+- **Changes to a trip title no longer start another weather request.**
+
+- **The home page keeps space for the trip planner while it loads.**
+
+- **Trip covers no longer show a bright teal line at the rounded corners.**
+
+- **Invite links open pending votes after you join.** Sign-in keeps the invite. The trip loads decisions, stop ideas and activity on the first visit. You can retry a failed read.
+
+- **An invite still opens after a vote adds a stop.** A missing description or opening time no longer blocks the trip.
+
+- **The poll shows the choices when you open the details right away.** An editor can select a winner on the first try.
+
+- **The vote button stays in view on small screens.** When you select an option, the page scrolls to show the button above the navigation bar.
+
+- **Guest catalogue reads wait for sign-out, and interrupted trip reads keep open polls.** The app checks missing group records before it removes them from a paged list. A confirmed removal clears that trip and its notifications, even if another check fails.
+
+- **Copy buttons report a clipboard failure.** A failed copy no longer shows a success message.
+
 ## [0.101.0] - 2026-12-14
 
 ### Added

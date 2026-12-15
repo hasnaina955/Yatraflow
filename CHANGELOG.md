@@ -16,6 +16,20 @@ All notable changes to YatraFlow. Format loosely follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.102.1] - 2026-12-16
+
+### Changed
+
+- **CI now reports one result for four parallel checks.** It checks types, lint rules, tests and the build. It skips the browser check when it finds no relevant changes.
+
+- **Copy buttons keep the same behaviour with a cleaner click handler.**
+
+### Fixed
+
+- **A trip map no longer shows the Something went wrong screen when you switch tabs.** A route with direction arrows cleaned up after the map was gone and threw "reading 'getImage'". The cleanup now skips a removed map, and a cleanup error no longer reaches the error screen.
+
+- **The sign-up and log-in page shows the 18+ consent line once.** One line under the submit button now covers each way in, Google and email. Where Google shows, the line carries the full sign-up declaration, because Google can create an account from either tab. (#1237)
+
 ## [0.102.0] - 2026-12-15
 
 ### Changed

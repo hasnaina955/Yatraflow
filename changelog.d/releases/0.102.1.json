@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "version": "0.102.1",
+  "date": "2026-12-16",
+  "source": "0555032c0bb1f1cdf12a51d0da07045977c3b3a0",
+  "fragments": [
+    {
+      "id": "1e2e864b-bf6a-4c84-aaf5-6b6f34837a86",
+      "sha256": "5eaf7beba5631b70e56437288b605d6dafc0f08b940d69c054ae9e0acf7a5153"
+    },
+    {
+      "id": "25e3404d-e26e-429b-9a23-04c0d2321449",
+      "sha256": "df41aabd2053320e911f37fea61ba962f61fb9bf71d77dc092ac7c1929c98585"
+    },
+    {
+      "id": "9fc91bcc-0465-4c87-b677-b2d6b8dbae0f",
+      "sha256": "7b27d57a9e38f8e463d369ea15f9b2ac2ec0e2d09d1b18bd1275e2db048229e5"
+    },
+    {
+      "id": "ef0ae9cc-0019-4bc5-9aa1-156039210d18",
+      "sha256": "72a86a4fda5a5c457b0fe043f8e013e1bd95bd70f5e4d32f0e92924f9fb3e490"
+    }
+  ],
+  "blockHash": "9bce0b5409a23a49915b41c41ee3ac24928a9dd30fd37547faff84243ab229fa",
+  "changelogHash": "0f1783d56587201a848f6ac2991094ce6c10e4f271195adb333048ad6420934c"
+}

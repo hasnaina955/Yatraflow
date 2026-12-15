@@ -40,6 +40,15 @@ export const UPDATE_KIND_LABEL: Record<UpdateKind, string> = {
 /** Recent release cards, newest first. See updatesArchive for earlier releases. */
 export const UPDATES_ENTRIES: readonly UpdateEntry[] = [
   {
+    version: '0.102.1',
+    date: '2026-12-16',
+    title: 'A steadier trip map',
+    bullets: [
+      { kind: 'fixed', text: 'Switching tabs away from a trip map no longer shows the Something went wrong screen.' },
+      { kind: 'fixed', text: 'The sign-up and log-in page now shows the 18+ consent line once.' },
+    ],
+  },
+  {
     version: '0.102.0',
     date: '2026-12-15',
     title: 'Share trips and join polls with less friction',

@@ -9838,7 +9838,10 @@ async function resyncTripsAfterReconnect(scope: IdentityScope): Promise<void> {
   const collab = (table: 'suggestions' | 'decisions' | 'activity', rows: Rows | null) => step(table, async () => {
     if (!rows) return
     const visible = new Set(cache.trips.map(trip => trip.id))
-    const requested = new Set(ids.filter(id => visible.has(id) && !changed.has(`joined:${id}`)))
+    const requested = new Set(ids)
+    for (const id of ids) {
+      if (!visible.has(id) || changed.has(`joined:${id}`)) requested.delete(id)
+    }
     sweepPhantoms(table, requested, new Set(rows.map(r => String(r.id))), changed)
     for (const row of rows) {
       if (changed.has(`${table}:${row.id}`) || !requested.has(String(row.trip_id))) continue

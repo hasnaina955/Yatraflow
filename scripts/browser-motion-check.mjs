@@ -56,7 +56,7 @@ const SWITCH_SAMPLE = ({ clickSel, windowMs }) => new Promise((resolve) => {
   const frames = []
   const start = performance.now()
   let clicked = false
-  const seg = document.querySelector('.mt-seg')
+  const glider = document.querySelector('.mt-seg .pill-glider')
   const step = () => {
     const elapsed = performance.now() - start
     if (!clicked && elapsed > 50) {
@@ -67,7 +67,7 @@ const SWITCH_SAMPLE = ({ clickSel, windowMs }) => new Promise((resolve) => {
       const cs = getComputedStyle(el)
       return `${(+cs.opacity).toFixed(3)}|${cs.transform}`
     })
-    frames.push({ clicked, cards, glider: seg ? getComputedStyle(seg, '::before').left : '' })
+    frames.push({ clicked, cards, glider: glider ? getComputedStyle(glider).left : '' })
     if (elapsed < windowMs) requestAnimationFrame(step)
     else resolve(frames)
   }
@@ -199,10 +199,10 @@ async function checkLayoutSwitch(browser, storageState) {
       return 1
     }
     // Start from the grid and let its entrance finish.
-    await page.click('.mt-seg button:nth-child(1)')
+    await page.click('.mt-seg [data-pill-key="grid"]')
     await page.waitForTimeout(1200)
 
-    for (const [label, clickSel] of [['grid -> list', '.mt-seg button:nth-child(2)'], ['list -> grid', '.mt-seg button:nth-child(1)']]) {
+    for (const [label, clickSel] of [['grid -> list', '.mt-seg [data-pill-key="list"]'], ['list -> grid', '.mt-seg [data-pill-key="grid"]']]) {
       const frames = await page.evaluate(SWITCH_SAMPLE, { clickSel, windowMs: 1000 })
       const after = frames.filter((f) => f.clicked)
       const cardCount = Math.max(...after.map((f) => f.cards.length))

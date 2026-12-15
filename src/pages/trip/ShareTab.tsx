@@ -1,10 +1,9 @@
 // ============ Trip workspace — Share tab ============
-// Mechanical extraction from src/pages/TripWorkspace.tsx (M3.4) — no behavior changes.
 // Includes SnapshotCard — ShareTab is its only consumer.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { scrollBehavior } from '../../lib/motion'
 import { InlineIcon } from '../../components/icons'
-import { CalendarDays, ChevronRight, Download, Link2, Lock } from 'lucide-react'
+import { CalendarDays, Check, ChevronDown, ChevronRight, Download, Globe2, Link2, Lock, Mail, MessageCircle, QrCode, RotateCcw, UserPlus } from 'lucide-react'
 import type { Trip, PublishedItinerary } from '../../data/types'
 import { useDb, currentUser, userById, setMemberRole, removeMember, restoreMember, readMemberAccess, publishItinerary, readSellerApproved, unpublishItinerary, ensureInviteCode, rereadPublicSlices, setInviteRole, resetInviteLink, type InviteLinkOutcome } from '../../store/store'
 import type { AccessMember, MemberAccessState } from '../../lib/memberAccess'
@@ -23,7 +22,7 @@ import { publishableStateCodes } from '../../lib/routeStates'
 import { coarsenPublicPlace } from '../../lib/publicPlace'
 import { netOfFeeInr, PLATFORM_FEE_SUMMARY } from '../../lib/earnings'
 import {
-  sellerAllowsPublish, type SellerState, publishValidation, PUBLISH_FIELD_ORDER, PUBLISH_FIELD_LABELS, PublishRejected, type PublishField,
+  sellerAllowsPublish, type SellerState, publishValidation, PUBLISH_FIELD_ORDER, PUBLISH_FIELD_LABELS, PublishRejected,
 } from '../../lib/publishRules'
 import { takePublishDraft } from '../../lib/publishDraft'
 import { publishFormKey, publishFormMount } from '../../lib/publishFormKey'
@@ -34,6 +33,7 @@ import { artCoverOrigin, artCoverUrl } from '../../lib/artCover'
 import { sliceState, rowsView, type ReadState, type RowsView } from '../../lib/readState'
 import type { PublicationDraft } from '../../lib/itinerarySpec'
 import { Avatar, Chip, ConfirmDialog, CopyButton, Field, FormErrorSummary, Modal, toast, undoToast, useMedia } from '../../components/ui'
+import { RegionArt } from '../../components/RegionArt'
 import { StateBlock } from '../../components/page/StateBlock'
 import { JoinRequests } from './JoinRequests'
 import { RoutePostcardExport } from './RoutePostcardExport'
@@ -49,7 +49,10 @@ import { useTabAdd } from '../../lib/universalAddStore'
 const SHARE_WIDE_QUERY = '(min-width: 1100px)'
 // The link role, as the Joins as control and the read-only line name it (#1012).
 const ROLE_LABEL = { editor: 'Editor', viewer: 'Viewer' } as const
-const ROLE_ITEMS = [{ key: 'editor', label: 'Editor' }, { key: 'viewer', label: 'Viewer' }] as const
+const ROLE_ITEMS = [
+  { key: 'editor', label: 'Editor', icon: <Check size={16} aria-hidden /> },
+  { key: 'viewer', label: 'Viewer', icon: <Check size={16} aria-hidden /> },
+] as const
 
 function mailtoUrl(subject: string, body: string): string {
   return `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
@@ -82,8 +85,11 @@ function SnapshotCard({ trip, me, onNavigate, legCorrections, publication, postc
       const payload = await encodeTripSnapshot(trip)
       const url = snapshotUrl(trip, payload)
       setLink(url)
-      void nativeCopyText(url)
-      toast('Snapshot link copied. Anyone with the link can read the trip, and you cannot revoke it')
+      if (await nativeCopyText(url)) {
+        toast('Snapshot link copied. Anyone with the link can read the trip, and you cannot revoke it.')
+      } else {
+        toast('Link ready. Select the link below to copy it manually.', 'err')
+      }
     } catch (e) {
       console.error('[yatraflow] snapshot encode failed', e)
       // The raw failure names CompressionStream or a URL-length error; neither
@@ -97,12 +103,11 @@ function SnapshotCard({ trip, me, onNavigate, legCorrections, publication, postc
 
   return (
     <Surface className="card shr-panel">
-      <span className="share-intent share-intent--info">3 · Keep a record</span>
-      <h3 className="shr-card-title">Take it with you</h3>
-      <p className="hint-text shr-snapshot-description">
-        Anyone with a snapshot link can read the whole trip, and you cannot take the link back. The trip sits inside
-        the link, so no server keeps a copy.
-      </p>
+      <div className="shr-heading">
+        <Download aria-hidden />
+        <h3 className="shr-card-title">Save a copy</h3>
+      </div>
+      <p className="hint-text shr-snapshot-description">Take your plan offline or send a copy.</p>
       <div className="shr-take-list">
         {postcard}
         <button type="button" className="shr-take-row" title="Stop events use India time and include directions for mapped stops. The file also includes flights and standalone commitments."
@@ -119,17 +124,17 @@ function SnapshotCard({ trip, me, onNavigate, legCorrections, publication, postc
         </button>
         <button type="button" className="shr-take-row" onClick={makeLink} disabled={busy} aria-busy={busy}>
           <span className="shr-take-icon"><InlineIcon icon={Link2} size={16} gap={0} /></span>
-          <span className="shr-take-text"><b className="small">{busy ? 'Building…' : 'Create snapshot link'}</b><span className="small muted">One link holds the whole plan</span></span>
+          <span className="shr-take-text"><b className="small">{busy ? 'Building…' : 'Create snapshot link'}</b><span className="small muted">Anyone with this link can read the plan. You cannot revoke it.</span></span>
           <InlineIcon icon={ChevronRight} size={16} gap={0} />
         </button>
       </div>
-      <ImportTripButton ownerId={me.id} onNavigate={onNavigate} className="btn btn-ghost btn-sm" />
       {link && (
-        <div className="share-link-box shr-snapshot-link">
+        <div className="share-link-box shr-snapshot-link" role="group" aria-label="Snapshot link">
           <code className="shr-snapshot-url" title={link}>{link}</code>
-          <CopyButton text={link} label="Copy" />
+          <CopyButton key={link} text={link} label="Copy" />
         </div>
       )}
+      <ImportTripButton ownerId={me.id} onNavigate={onNavigate} className="btn btn-ghost btn-sm" />
     </Surface>
   )
 }
@@ -151,7 +156,7 @@ const DEFAULT_WARNINGS = ['All costs are estimates based on typical prices. Veri
  *  now chooses which days are the free preview, whether the itinerary is
  *  premium at all (empty/₹0 price = entirely free), and the reader-facing
  *  copy — pre-filled from the live publication when updating. */
-function PublicationForm({ trip: rawTrip, pub, draft, live = true, isOwner, creatorId, isCreator, onDone, onWriting, saveErr, setSaveErr, publishRead, legCorrections, hiddenCard }: {
+function PublicationForm({ trip: rawTrip, pub, draft, live = true, unpublishing, isOwner, creatorId, isCreator, onDone, onWriting, saveErr, setSaveErr, publishRead, legCorrections, hiddenCard }: {
   legCorrections?: Record<string, LegEstimate>
   trip: Trip
   pub: PublishedItinerary | undefined
@@ -164,6 +169,7 @@ function PublicationForm({ trip: rawTrip, pub, draft, live = true, isOwner, crea
    *  should not retype their tagline — but its button offers publishing again
    *  rather than "update", because nothing is live to update. */
   live?: boolean
+  unpublishing: boolean
   isOwner: boolean
   creatorId: string
   isCreator: boolean
@@ -275,13 +281,13 @@ function PublicationForm({ trip: rawTrip, pub, draft, live = true, isOwner, crea
   const defaultArtId = pubArtId({ seed: `${trip.id}:cover`, slotPlaces: [], planPlaces })
   const defaultArtUrl = defaultArtId ? artCoverUrl(defaultArtId, artCoverOrigin()) : null
   const defaultArt = defaultArtId && defaultArtUrl ? { id: defaultArtId, url: defaultArtUrl } : null
-  const coverSrc = trip.coverImageUrl?.trim() || defaultArt?.url || null
+  const coverSrc = trip.coverImageUrl?.trim()
   const coverEditing = coverOpen || !!errs.cover
   // The details region stays open while its CTA holds an error, as the cover picker does.
   const moreEditing = moreOpen || !!errs.cta
   // The one-line preview under the day tiles, in words.
   const planLine = entirelyFree
-    ? 'Entirely free. Every day is viewable.'
+    ? 'Everyone can see all days for free.'
     : free.size >= trip.days.length
       ? 'Every day is free. Lock at least one day to charge.'
       : `${free.size} of ${trip.days.length} days free. The other ${trip.days.length - free.size} are premium${priceNum > 0 ? ` at ${formatInr(priceNum)}` : ''}.`
@@ -367,6 +373,7 @@ function PublicationForm({ trip: rawTrip, pub, draft, live = true, isOwner, crea
     if (busy) return
     // #704: the same rule as the disabled button, enforced again here.
     if (!publishReady) return
+    if (unpublishing) return
     // The publication's cover IS the link preview: api/i.js serves it as
     // og:image/twitter:image. A chosen photo wins; otherwise the generated
     // artwork for the plan is stored, so the link never falls to the brand card.
@@ -469,16 +476,14 @@ function PublicationForm({ trip: rawTrip, pub, draft, live = true, isOwner, crea
           CreateTrip F-15 split, not a new system). Mounted at the top of the
           form so it is not below the fold of a long publication editor. */}
       <FormErrorSummary errors={errs} labels={PUBLISH_FIELD_LABELS} />
-      <div className="ts-subhead">
-        <b>Cover</b>
-        <span className="small muted">Your artwork shows by default. Upload or paste a photo to replace it.</span>
-      </div>
       {/* #1012 — the compact cover: the trip's own image, its chip and a Change
           action. The picker below is the same control as before; it opens on
           Change and stays open while it holds a message (#389). */}
       <div className="shr-cover">
-        {coverSrc && <img src={coverSrc} alt="" />}
-        <span className="shr-cover-chip">Cover · shows on every shared link</span>
+        {coverSrc ? <img src={coverSrc} alt="" /> : (
+          <RegionArt id={defaultArtId} ratio="16:9" sizes="(min-width: 1100px) 400px, 600px" fallback={null} />
+        )}
+        <span className="shr-cover-chip">Public cover</span>
         <button type="button" className="btn btn-outline btn-sm shr-cover-change" aria-expanded={coverEditing}
           disabled={!isOwner} onClick={() => setCoverOpen(open => !open)}>
           {coverEditing ? 'Done' : 'Change'}
@@ -495,19 +500,15 @@ function PublicationForm({ trip: rawTrip, pub, draft, live = true, isOwner, crea
           <CoverImagePicker trip={trip} editable={isOwner} error={errs.cover ?? null} defaultArt={defaultArt} />
         </div>
       )}
-      {!trip.coverImageUrl && (
-        <p className="hint-text ts-note">
-          {defaultArt
-            ? 'This publication will use the generated artwork for your route. Upload or paste a photo to replace it.'
-            : 'The generated artwork for this route is not available here, so publish needs a photo.'}
-        </p>
+      {!coverSrc && !defaultArt && (
+        <p className="hint-text ts-note">Add a cover photo before you publish this trip.</p>
       )}
       {/* The picker's own message wins over the form's, so this is a fallback:
           it only shows when the picker has nothing of its own to say. */}
       {errs.cover && !coverEditing && <p className="err-text" id="pub-cover-err" role="status" aria-live="polite">{errs.cover}</p>}
       {/* Free or Premium. The control is two pressed buttons, so its glider moves
           between them. Premium opens the price field, and Free clears the price. */}
-      <div className="ts-subhead"><b>Access</b></div>
+      {isCreator && <div className="ts-subhead"><b>Access</b></div>}
       {isCreator && !canPrice && (
         <p className="hint-text ts-note" role="status" aria-live="polite">
           {sellerState === 'reading'
@@ -562,7 +563,7 @@ function PublicationForm({ trip: rawTrip, pub, draft, live = true, isOwner, crea
 
       <button type="button" className="btn btn-ghost btn-sm shr-more-toggle" aria-expanded={moreEditing}
         aria-controls="pub-more-details" onClick={() => setMoreOpen(open => !open)}>
-        More details
+        More details <ChevronDown size={16} aria-hidden />
       </button>
       {/* The copy the reader sees. Hidden, not unmounted, so every field ref stays
           attached while the region is closed. */}
@@ -593,7 +594,7 @@ function PublicationForm({ trip: rawTrip, pub, draft, live = true, isOwner, crea
           disables the button inside it, and the button keeps its own owner and
           write rules. */}
       <fieldset className="ts-submit-gate" disabled={!publishReady}>
-        <button className="btn btn-saffron" disabled={!isOwner || busy} onClick={() => void submit()}>
+        <button className="btn btn-saffron" disabled={!isOwner || busy || unpublishing} onClick={() => void submit()}>
           {busy ? 'Publishing…' : pub && live ? 'Update publication' : 'Publish to Explore'}
         </button>
       </fieldset>
@@ -607,16 +608,16 @@ function PublicationForm({ trip: rawTrip, pub, draft, live = true, isOwner, crea
 // Reworked from the original .two-col grid into an ARIA tablist so each share
 // concern (plan together / publish / keep a record) gets its own
 // focused surface instead of competing for space in a 340px sidebar. The
-// Danger zone is re-homed under "Plan together" (matches the approved variant).
+// Member access stays with invitations. Expand the list to remove a member.
 // Heading order is corrected (page h1 → panel h2 → card h3) via sr-only h2s.
 // Trip settings moved to its own workspace tab (#213).
 // #1012: from SHARE_WIDE_QUERY up, the three panels sit side by side with no
-// tablist. Below it, the numbered tabs stay as they were.
+// tablist. Below it, the tabs switch between tasks.
 
 const SHARE_TABS = [
-  { id: 'plan', label: '1 · Plan together', short: '1 · Plan' },
-  { id: 'publish', label: '2 · Share publicly', short: '2 · Publish' },
-  { id: 'record', label: '3 · Keep a record', short: '3 · Keep' },
+  { id: 'plan', label: 'Invite people', short: 'Invite', icon: UserPlus },
+  { id: 'publish', label: 'Publish', short: 'Publish', icon: Globe2 },
+  { id: 'record', label: 'Export trip', short: 'Export', icon: Download },
 ] as const
 type ShareTabId = (typeof SHARE_TABS)[number]['id']
 const SHARE_TAB_IDS = SHARE_TABS.map(t => t.id)
@@ -705,6 +706,10 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
   // nowhere. Reviewing and publishing stay in the creator's hands.
   const [draft, setDraft] = useState(() => takePublishDraft(trip.id))
   const [tab, setTab] = useState<ShareTabId>('plan')
+  const inviteArt = pubArtId({
+    seed: trip.id, slotPlaces: [],
+    planPlaces: pickPublishCoverPlaces(trip.startLocation, trip.destinations, trip.id),
+  })
   // #1064: the universal Add control's Invite people opens this card: the plan
   // panel, scrolled to the invite field, with focus on its first control (the
   // copy button, or Try again when the link could not be made). While the link
@@ -733,6 +738,7 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
   const [pendingRemove, setPendingRemove] = useState<NonNullable<Trip['members']>[number] | null>(null)
   const [memberBusy, setMemberBusy] = useState(false)
   const [accessRead, setAccessRead] = useState<{ key: string; state: MemberAccessState | null } | null>(null)
+  const [checkLink, setCheckLink] = useState(false)
   const [accessTry, setAccessTry] = useState(0)
   // The key holds the access version too. A newer version makes the read stale, so the page waits for a fresh one (#1012).
   const accessKeyAt = (version: number) => `${trip.id}:${me.id}:${accessTry}:${version}`
@@ -762,14 +768,28 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
     void readMemberAccess(trip.id).then(state => {
       if (!alive) return
       setAccessRead({ key: accessKey, state })
+      if (state?.inviteRole) setCheckLink(false)
     })
     return () => { alive = false }
   }, [trip.id, accessKey])
   const [pendingUnpublish, setPendingUnpublish] = useState(false)
+  // QA F5: true while the unpublish write is in flight. The plan is still live
+  // until the server confirms, so the panel says so and the button waits.
+  const [unpublishing, setUnpublishing] = useState(false)
   // Link role and reset (#1012). The page shows the role the server confirmed, never the one it asked for.
   const [roleAsk, setRoleAsk] = useState(false)
   const [resetAsk, setResetAsk] = useState(false)
-  const [inviteBusy, setInviteBusy] = useState(false)
+  const [inviteChange, setInviteChange] = useState<'editor' | 'viewer' | 'reset' | null>(null)
+  const inviteBusy = inviteChange !== null
+  const unverifiedLink = checkLink && !readRole
+  const roleHint = readRole === 'editor'
+    ? 'Editors can change the plan.'
+    : 'Viewers have read-only access.'
+  const changeHint = !isOwner
+    ? 'Only the owner can change this role.'
+    : readRole === 'editor'
+      ? 'A switch to Viewer keeps this link and code.'
+      : 'A switch to Editor replaces this link and code.'
 
   // Settles one link change: a done outcome installs its read; the other two say what is still true.
   function settleInvite(outcome: InviteLinkOutcome, copy: { done: string; unchanged: string; unknown: string }) {
@@ -781,26 +801,30 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
     } else if (outcome.status === 'unsent') {
       toast('We could not check the link. Nothing changed. Try again.', 'err')
     } else {
+      // The previous link may have been revoked. Do not offer it again until
+      // the access read confirms the current code and role.
+      setCheckLink(true)
+      setAccessTry(n => n + 1)
       toast(copy.unknown, 'err')
     }
   }
   async function applyInviteRole(role: 'editor' | 'viewer') {
     if (inviteBusy) return
-    setInviteBusy(true)
+    setInviteChange(role)
     try {
       const outcome = await setInviteRole(trip.id, role)
       settleInvite(outcome, role === 'editor'
         ? { done: 'New link ready. The old link no longer works.', unchanged: 'Could not change the link. The old link still works.', unknown: 'We could not confirm the change. Check the link before you share it.' }
         : { done: 'New members join as viewers', unchanged: 'Could not change the link. The old link still works.', unknown: 'We could not confirm the change. Check the link before you share it.' })
-    } finally { setInviteBusy(false) }
+    } finally { setInviteChange(null) }
   }
   async function resetLink() {
     if (inviteBusy) return
-    setInviteBusy(true)
+    setInviteChange('reset')
     try {
       const outcome = await resetInviteLink(trip.id)
       settleInvite(outcome, { done: 'New link ready. The old link no longer works.', unchanged: 'Could not reset the link. The old link still works.', unknown: 'We could not confirm the reset. Check the link before you share it.' })
-    } finally { setInviteBusy(false) }
+    } finally { setInviteChange(null) }
   }
   // Viewer to Editor asks first, because the old link and code stop working. Editor to Viewer applies at once.
   function chooseRole(next: string) {
@@ -841,13 +865,21 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
     finally { setMemberBusy(false); setAccessTry(n => n + 1) }
   }
 
-  function confirmUnpublish() {
+  async function confirmUnpublish() {
     // The store refuses a non-creator write anyway; without this guard the
     // refusal was swallowed and the success toast fired over it.
-    if (!isOwner) { setPendingUnpublish(false); return }
-    unpublishItinerary(trip.id)
     setPendingUnpublish(false)
-    toast('Unpublished. Removed from Explore')
+    if (!isOwner || unpublishing || frozenKey !== null) return
+    // QA F5: the removal is confirmed only after the server acknowledges it.
+    // A refused write changes nothing, so the button comes back for a retry.
+    setUnpublishing(true)
+    try {
+      const outcome = await unpublishItinerary(trip.id)
+      if (outcome.ok) toast('Unpublished. Removed from Explore')
+      else toast(outcome.error, 'err')
+    } finally {
+      setUnpublishing(false)
+    }
   }
 
   // #1012 R2: the member list. usePresenceList plays a removed member's exit. A
@@ -876,15 +908,17 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
       <>
         <h2 className="sr-only">Plan together</h2>
         <Surface className="card shr-panel">
-          <span className="share-intent share-intent--teal">1 · Plan together</span>
-          <h3 className="shr-card-title">Invite collaborators</h3>
-          <p className="hint-text shr-invite-description">{readRole ? <span key={readRole} className="shr-role-fade">{`New members join as ${readRole}s. `}</span> : null}Returning members never get more than their last role. Removed members need an owner restore.</p>
-          {/* #1012 — a labelled link, then the join code as its own tile. The link
-              and the code are two different things, so they are two blocks. */}
+          <div className="shr-heading">
+            <UserPlus aria-hidden />
+            <h3 className="shr-card-title">Invite your crew</h3>
+          </div>
+          <p className="hint-text shr-invite-description">{readRole
+            ? <span key={readRole} className="shr-role-fade">{`New members join as ${readRole}s.`}</span>
+            : 'Share the link or the code with your crew.'}</p>
           <div ref={inviteFieldRef} tabIndex={-1} className="shr-invite-field" role="group" aria-labelledby="share-invite-label">
-            <span className="shr-field-label" id="share-invite-label">Invite link</span>
-            {inviteLink ? (
-              <div className="share-link-box shr-invite-link"><InlineIcon icon={Link2} size={14} gap={0} /><code title={inviteLink}>{inviteLink}</code><CopyButton text={inviteLink} /></div>
+            <span className="sr-only" id="share-invite-label">Invite link</span>
+            {unverifiedLink ? null : inviteLink ? (
+              <div className="share-link-box shr-invite-link" inert={inviteBusy}><InlineIcon icon={Link2} size={14} gap={0} /><code title={inviteLink}>{inviteLink}</code><CopyButton key={inviteLink} text={inviteLink} /></div>
             ) : mintFailed ? (
               // The code is a write, so its three outcomes are three
               // statements. The failed one used to be a polite hint line, which a
@@ -899,11 +933,24 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
                 <StateBlock kind="loading" size="compact" title="Making your invite link…" />
               </div>
             )}
-            {inviteLink && (
-              <div className="shr-share-buttons">
-                <button type="button" className="btn btn-outline btn-sm" onClick={() => openExternal(whatsAppSendUrl(inviteText()))}>WhatsApp</button>
-                <button type="button" className="btn btn-outline btn-sm" onClick={() => openExternal(mailtoUrl('Join our YatraFlow trip', inviteText()))}>Email</button>
-                <button type="button" className="btn btn-outline btn-sm" onClick={() => { void openQr() }}>Show QR</button>
+            {!unverifiedLink && inviteLink && (
+              <div className="shr-share-buttons" inert={inviteBusy}>
+                <button type="button" className="btn btn-outline" onClick={() => openExternal(whatsAppSendUrl(inviteText()))}><MessageCircle size={18} aria-hidden />WhatsApp</button>
+                <button type="button" className="btn btn-outline" onClick={() => openExternal(mailtoUrl('Join our YatraFlow trip', inviteText()))}><Mail size={18} aria-hidden />Email</button>
+                <button type="button" className="btn btn-outline" onClick={() => { void openQr() }}><QrCode size={18} aria-hidden />Show QR</button>
+              </div>
+            )}
+            {!unverifiedLink && inviteCode && (
+              <div className="shr-join-tile" inert={inviteBusy}>
+                <div className="shr-ticket-art" aria-hidden="true">
+                  <RegionArt id={inviteArt} ratio="16:10" sizes="240px" fallback={null} />
+                </div>
+                <div className="shr-join-head">
+                  <span className="shr-join-label">Join code</span>
+                  <CopyButton key={inviteCode} text={inviteCode} label="Copy code" variant="outline" />
+                </div>
+                <code className="shr-join-code" aria-label={`Trip code ${inviteCode}`}>{inviteCode}</code>
+                <span className="small shr-join-caption">Enter this code on the home screen.</span>
               </div>
             )}
             {/* Joins as (#1012). The owner changes it; everyone else reads it. It shows only from a read that succeeded. */}
@@ -913,42 +960,43 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
               </div>
             ) : accessFailed ? (
               <div className="shr-state">
-                <StateBlock kind="failed" size="compact" title="We could not check who joins."
+                <StateBlock kind="failed" size="compact" title={unverifiedLink ? 'We could not confirm the link.' : 'We could not check who joins.'}
                   actions={<button type="button" className="btn btn-outline btn-sm" onClick={() => setAccessTry(n => n + 1)}>Try again</button>} />
               </div>
             ) : readRole ? (
-              <div className="shr-role-row">
-                <span className="shr-field-label">Joins as</span>
-                {isOwner ? (
-                  <div className="shr-role-control" data-busy={inviteBusy || undefined}>
-                    <SegmentedTabs semantics="toggle" className="shr-seg" label="Joins as" items={ROLE_ITEMS} value={readRole} onChange={chooseRole} />
-                  </div>
-                ) : (
-                  <span key={readRole} className="shr-role-value">{ROLE_LABEL[readRole]}</span>
-                )}
+              <div className="shr-role">
+                <div className="shr-role-row">
+                  <span className="shr-field-label">Joins as</span>
+                  {isOwner ? (
+                    <div className="shr-role-control" aria-busy={inviteBusy}>
+                      <SegmentedTabs semantics="toggle" className="shr-seg" label="Joins as" items={ROLE_ITEMS}
+                        value={readRole} onChange={chooseRole} toggleBusy={inviteBusy} />
+                    </div>
+                  ) : (
+                    <span key={readRole} className="shr-role-value">{ROLE_LABEL[readRole]}</span>
+                  )}
+                </div>
+                <p className="small" role="status" aria-atomic="true">
+                  {inviteChange
+                    ? inviteChange === 'reset' ? 'Replacing the link and code…' : `Updating access to ${ROLE_LABEL[inviteChange]}…`
+                    : <><strong>{roleHint}</strong> {changeHint}</>}
+                </p>
               </div>
             ) : null}
-            {/* The codes section answers the link, reset and role questions. */}
-            {readRole && <p className="hint-text"><a className="text-link" {...appLink('/faq?section=codes')}>Questions about links and roles? See the FAQ</a></p>}
-            {isOwner && readRole && (
-              <button type="button" className="btn btn-outline btn-sm shr-reset-link" disabled={inviteBusy} onClick={() => setResetAsk(true)}>Reset link</button>
-            )}
-          </div>
-          {inviteCode && (
-            <div className="shr-join-tile">
-              {/* The label and Copy share the top line. The code is 14 characters, so it
-                  needs the full tile width, and Copy beside it would not fit at 1100. */}
-              <div className="shr-join-head">
-                <span className="shr-join-label">Join code</span>
-                <CopyButton text={inviteCode} label="Copy code" />
-              </div>
-              <code className="shr-join-code" aria-label={`Trip code ${inviteCode}`}>{inviteCode}</code>
-              <span className="small muted shr-join-caption">Read it out loud. Friends type it on the home screen.</span>
+            <div className="shr-link-tools">
+              {readRole && <a className="text-link" {...appLink('/faq?section=codes')}>How invites work</a>}
+              {isOwner && readRole && (
+                <button type="button" className="btn btn-ghost btn-sm shr-reset-link" disabled={inviteBusy} onClick={() => setResetAsk(true)}>
+                  <RotateCcw size={15} aria-hidden />Reset link
+                </button>
+              )}
             </div>
-          )}
-          <hr className="divider" />
+          </div>
+        </Surface>
+        <Surface className="card shr-panel">
           {isOwner && <JoinRequests tripId={trip.id} />}
           <h3 className="shr-card-title">Members and roles · {(trip.members ?? []).length}</h3>
+          <p className="hint-text">An invite cannot increase a returning member’s access. Only the owner can restore a removed member.</p>
           <div className="shr-members" ref={attachMembers}>
             {memberEntries.length === 0 ? (
               <div className="shr-state">
@@ -986,22 +1034,22 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
           </div>
         </Surface>
 
-        {/* Danger zone: the app's own wording and its own rule (a removal needs
-            another member to remove). The trip's delete lives in Settings as
-            "Move to trash", so no delete action appears here (#1012). */}
+        {/* Keep destructive actions away from routine role edits. */}
         {isOwner && (trip.members ?? []).length > 1 && (
           <Surface className="card shr-panel">
-            <h3 className="shr-card-title">Danger zone</h3>
-            <p className="hint-text shr-removal-warning">Removal blocks private trip access and replaces the invite link. Public plans and paid unlocks keep their normal access.</p>
-            {(trip.members ?? []).filter(m => m.role !== 'owner').map(m => (
-              <div key={m.userId} className="row-between shr-removal-row">
-                <span className="small">{userById(m.userId)?.profile.name}</span>
-                <button className="btn btn-danger btn-sm" disabled={memberBusy} onClick={() => setPendingRemove(m)}>Remove</button>
-              </div>
-            ))}
+            <details className="shr-access-details">
+              <summary>Remove a member <ChevronDown size={18} aria-hidden /></summary>
+              <p className="hint-text shr-removal-warning">Removal blocks private trip access and replaces the invite link. Public plans and paid unlocks keep their normal access.</p>
+              {(trip.members ?? []).filter(m => m.role !== 'owner').map(m => (
+                <div key={m.userId} className="row-between shr-removal-row">
+                  <span className="small">{userById(m.userId)?.profile.name}</span>
+                  <button className="btn btn-danger btn-sm" disabled={memberBusy} onClick={() => setPendingRemove(m)}>Remove</button>
+                </div>
+              ))}
+            </details>
           </Surface>
         )}
-        {isOwner && (
+        {isOwner && (accessPending || accessFailed || removedMembers.length > 0 || memberBusy) && (
           <Surface className="card shr-panel">
             <h3 className="shr-card-title">Removed members</h3>
             <p className="hint-text">Only an owner can restore access. A new invite does not restore it.</p>
@@ -1024,12 +1072,13 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
       <>
         <h2 className="sr-only">Share publicly</h2>
         <Surface className="card shr-panel">
-          <span className="share-intent share-intent--info">2 · Share publicly</span>
-          <h3 className="shr-card-title">Publish as public itinerary</h3>
+          <div className="shr-heading">
+            <Globe2 aria-hidden />
+            <h3 className="shr-card-title">Publish to Explore</h3>
+          </div>
           <p className="hint-text shr-publication-description">
-            List this trip on Explore. Pick the free preview days. No real payments in this MVP.
+            Share a public guide with other travellers.
           </p>
-          <p className="hint-text"><a className="text-link" {...appLink('/for-creators')}>Publishing for an audience? See YatraFlow for creators</a></p>
           {/* Loading, failed and "not published" are three different statements
               (#704). The last one is said only after a read that succeeded.
               Each is its own compact block, so the roles are the shared ones: a
@@ -1072,7 +1121,7 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
               when the publication changes (#704). The hidden card sits inside the
               form, just above Publish. Until then it shows on its own. */}
           {mount.mounted ? (
-            <PublicationForm key={formKey} legCorrections={legCorrections} trip={trip} pub={pub} draft={draft} live={pubLive} isOwner={isOwner} creatorId={me.id} isCreator={currentUser(db)?.profile.isCreator === true}
+            <PublicationForm key={formKey} legCorrections={legCorrections} trip={trip} pub={pub} draft={draft} live={pubLive} unpublishing={unpublishing} isOwner={isOwner} creatorId={me.id} isCreator={currentUser(db)?.profile.isCreator === true}
               hiddenCard={hiddenCard}
               publishRead={publishRead}
               onDone={wasPublished => {
@@ -1084,8 +1133,13 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
               saveErr={saveErr} setSaveErr={setSaveErr} />
           ) : hiddenCard}
           {pub && isOwner && pubLive && (
-            <button className="btn btn-ghost btn-sm shr-unpublish-action" onClick={() => setPendingUnpublish(true)}>Unpublish</button>
+            <button className="btn btn-ghost btn-sm shr-unpublish-action" disabled={unpublishing || frozenKey !== null} aria-busy={unpublishing}
+              onClick={() => setPendingUnpublish(true)}>{unpublishing ? 'Unpublishing…' : 'Unpublish'}</button>
           )}
+          {pub && isOwner && pubLive && unpublishing && (
+            <p className="hint-text" role="status">Still live on Explore until the server confirms.</p>
+          )}
+          <a className="text-link shr-creator-guide" {...appLink('/for-creators')}>How publishing works</a>
           {pubLink && <div className="share-link-box shr-publication-link"><code title={pubLink}>{pubLink}</code><CopyButton text={pubLink} label="Copy" /></div>}
         </Surface>
       </>
@@ -1111,16 +1165,13 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
 
   return (
     <div className="share-tabbed" data-layout={wide ? 'columns' : 'tabs'}>
-      <header className="shr-page-head">
-        <span className="shr-eyebrow">Share</span>
-        <h2 className="shr-page-title">Share this trip</h2>
-        <p className="shr-page-lede">Three different jobs, in the order people need them.</p>
-      </header>
+      <h2 className="sr-only">Share this trip</h2>
 
       {!wide && (
         <SegmentedTabs semantics="tablist" className="tabbar share-job-tabs" label="Share and trip options"
           items={SHARE_TABS.map(t => ({
             key: t.id,
+            icon: <t.icon size={16} aria-hidden />,
             label: <>
               <span className="shr-tab-name">{t.label}</span>
               <span className="shr-tab-short" aria-hidden="true">{t.short}</span>
@@ -1171,7 +1222,7 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
       <ConfirmDialog
         open={roleAsk}
         title="Make a new editor link?"
-        body="The current link and code stop working. People on the trip keep their role."
+        body="New editors can change the trip plan. The current link and code stop working. People on the trip keep their role."
         confirmLabel="Make new link"
         onConfirm={() => { void applyInviteRole('editor') }}
         onClose={() => setRoleAsk(false)}
@@ -1188,9 +1239,9 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
       <ConfirmDialog
         open={pendingUnpublish}
         title="Unpublish this itinerary?"
-        body="It leaves Explore immediately and stops selling. The trip itself is not touched, and anyone who already unlocked it keeps the full plan. You can publish it again anytime from this tab."
+        body="It leaves Explore and stops selling when the server confirms. The trip itself is not touched, and anyone who already unlocked it keeps the full plan. You can publish it again anytime from this tab."
         confirmLabel="Unpublish"
-        onConfirm={confirmUnpublish}
+        onConfirm={() => { void confirmUnpublish() }}
         onClose={() => setPendingUnpublish(false)}
       />
     </div>

@@ -246,6 +246,29 @@ export function addMinutesToClock(startMin: number, mins: number): string {
   return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
 }
 
+/** A stored opening span repeats on the wall clock. The entire visit must
+ * fit. A single clock can show a conflict but cannot confirm the hours. */
+export function visitHours(arrivalMin: number, visitMinutes: number, openTime?: string, closeTime?: string) {
+  const clock = (hm?: string) => {
+    const value = typeof hm === 'string' ? validHM(hm.trim().padStart(5, '0')) : undefined
+    return value ? hmToMinutes(value) : undefined
+  }
+  const opens = clock(openTime)
+  let closes = clock(closeTime)
+  let start = arrivalMin % 1440
+  if (opens != null && closes != null && closes < opens) {
+    // A 00:30 visit can use the previous evening's 11:30–01:00 span.
+    if (start < closes) start += 1440
+    closes += 1440
+  }
+  const duration = Number.isFinite(visitMinutes) ? visitMinutes : 0
+  return {
+    early: opens == null ? 0 : Math.max(0, opens - start),
+    late: closes == null ? 0 : Math.max(0, start + duration - closes),
+    known: opens != null && closes != null,
+  }
+}
+
 /** Suggest a later start when a stop is reached at least 30 minutes early. */
 export function earlyArrivalAdvisory(arrival: string | undefined, openTime: string | undefined, startTime: string) {
   const arrived = validHM(arrival)
@@ -1268,9 +1291,10 @@ export function collectWarnings(trip: Trip, legCorrections?: Record<string, LegE
     sim.activeStops.forEach((s, i) => {
       if (!s.openTime || !s.closeTime) return
       const arr = sim.arrivalTimes[i]
-      if (hmToMinutes(arr) < hmToMinutes(s.openTime)) {
+      const hours = visitHours(hmToMinutes(arr), s.visitMinutes, s.openTime, s.closeTime)
+      if (hours.early > 0) {
         warnings.push({ code: 'hours', severity: 'medium', dayIndex: day.index, title: `${s.title}: arrives before opening`, detail: `You reach ~${arr}, opens at ${s.openTime}.`, fix: 'Reorder stops so this comes later in the day.' })
-      } else if (hmToMinutes(arr) + s.visitMinutes > hmToMinutes(s.closeTime)) {
+      } else if (hours.late > 0) {
         warnings.push({ code: 'hours', severity: 'medium', dayIndex: day.index, title: `${s.title}: closes too soon after arrival`, detail: `Arrival ~${arr}, but closes at ${s.closeTime} while you need ${minutesToHM(s.visitMinutes)}.`, fix: 'Visit this stop earlier or reduce time here.' })
       }
     })

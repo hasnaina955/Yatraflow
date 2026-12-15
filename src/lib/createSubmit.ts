@@ -8,6 +8,27 @@
 // These helpers decide what to say instead. They are pure so the rule is
 // testable without a DOM (`tests/` runs in node — AGENTS §1).
 
+import type { LatLngPoint, Trip } from '../data/types'
+
+/** A duplicate insert can recover a different version of this trip. Compare
+ *  the values the form controls, ignoring regenerated day and stop ids and
+ *  the database's default representations of an unset party preference. */
+export function createPlanKey(t: Trip): string {
+  const coords = (point?: LatLngPoint | null) => point ? [point.lat, point.lng] : null
+  return JSON.stringify([
+    t.id, t.name, t.startLocation, coords(t.startLocationCoords),
+    t.destinations, t.destinationCoords?.map(coords), t.startDate, t.endDate,
+    t.travellers, t.driverCount ?? 1, !!t.hasVulnerable, t.driveAfterDinnerMin, t.drivesPart,
+    t.transportMode, t.fuelEconomyKmL, t.fuelPricePerL, t.tankL, t.rentPerDayInr, !!t.localTrain,
+    t.roundTrip, t.budgetPerPersonInr, t.travelStyle, t.stayStyle, t.coverEmoji, t.coverImageUrl,
+    t.days.map(d => [d.index, d.startTime, d.stops.map(s => [s.title, s.lat, s.lng, s.autoRole])]),
+    t.fixedCommitments.map(c => [
+      c.title, c.type, c.dayIndex, c.time,
+      t.days.find(d => d.index === c.dayIndex)?.stops.findIndex(s => s.id === c.stopId),
+    ]),
+  ])
+}
+
 export interface UnpickedStopInputs {
   /** What currently sits in the outbound "add a stop" field. */
   dest: string

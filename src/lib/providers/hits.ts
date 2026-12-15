@@ -10,6 +10,7 @@ import type { DnaVector } from '../tripDna'
 import type { PlaceHours } from './hours'
 import type { PlaceFamily } from './families'
 import type { PlaceExposure } from '../../data/types'
+import { INDIA_STATES } from '../../data/indiaStates'
 
 /**
  * One road measurement, bound to the hit and the route context it was taken
@@ -51,6 +52,115 @@ export interface PlaceFacts {
   diet?: string
 }
 
+/** How fine a place a hit is, when a provider says. `kind` stays the coarse
+ *  split that the ranking and the pick flows read. The type also separates namesakes
+ *  in the place list (#1234). */
+export type PlaceType = 'country' | 'state' | 'district' | 'city' | 'locality' | 'village'
+
+/** The badge text of each place type. */
+export const PLACE_TYPE_LABEL: Readonly<Record<PlaceType, string>> = {
+  country: 'Country',
+  state: 'State',
+  district: 'District',
+  city: 'City',
+  locality: 'Locality',
+  village: 'Village',
+}
+
+// Wikipedia ranks state pages with its other articles. Show them as places.
+export function placeDisplayKind(hit: Pick<PlaceHit, 'kind' | 'placeType'>): PlaceHit['kind'] {
+  return hit.placeType === 'state' ? 'place' : hit.kind
+}
+
+/** The badge of a hit. A point of interest reads "POI". The page of a state on
+ *  Wikipedia is the state, so it reads "State". A place with no known type
+ *  reads "Place", never "City". */
+export function placeTypeLabel(hit: { kind: 'place' | 'poi'; placeType?: PlaceType }): string {
+  if (placeDisplayKind(hit) === 'poi') return 'POI'
+  return hit.placeType ? PLACE_TYPE_LABEL[hit.placeType] : 'Place'
+}
+
+/** A place type from a GeoNames feature code, as the `feature_code` field of
+ *  Open-Meteo sends it. A code outside this list gives undefined. */
+export function placeTypeFromFeatureCode(code: unknown): PlaceType | undefined {
+  const c = typeof code === 'string' ? code.trim().toUpperCase() : ''
+  if (c === 'ADM1') return 'state'
+  if (c === 'ADM2' || c === 'ADM3' || c === 'ADM4') return 'district'
+  // PCL is a political entity and TERR is a territory, so both are a country.
+  if (c.startsWith('PCL') || c === 'TERR') return 'country'
+  // PPLC and PPLA are seats of an administration, so they are real cities.
+  if (/^PPL(C|A[234]?)$/.test(c)) return 'city'
+  if (c === 'PPLX') return 'locality'
+  return undefined
+}
+
+/** A place type from the types of a Google Place Autocomplete prediction. The
+ *  order matters: a city can also carry a district type, and a state never
+ *  carries a locality type. */
+export function placeTypeFromGoogleTypes(types: readonly string[]): PlaceType | undefined {
+  const has = (t: string) => types.includes(t)
+  if (has('country')) return 'country'
+  if (has('administrative_area_level_1')) return 'state'
+  if (has('locality') || has('postal_town')) return 'city'
+  if (['administrative_area_level_2', 'administrative_area_level_3', 'administrative_area_level_4'].some(has)) return 'district'
+  if (types.some(t => t === 'sublocality' || t.startsWith('sublocality_level_') || t === 'neighborhood')) return 'locality'
+  return undefined
+}
+
+/** A place type from the `type` field of a Mappls autosuggest result. The
+ *  Mappls document names only POI, Country and City as result types, and it
+ *  names these codes as request filters: SLC, LC, CITY, VLG, SDIST, DIST,
+ *  STATE and SSLC. CITY gives undefined, and so does any code outside this
+ *  list. Mappls uses CITY for each result that is not a POI, a state
+ *  included, so CITY alone does not say that a result is a city. */
+export function placeTypeFromMapplsType(type: unknown): PlaceType | undefined {
+  const t = typeof type === 'string' ? type.trim().toUpperCase().replace(/[\s-]+/g, '_') : ''
+  if (t === 'COUNTRY') return 'country'
+  if (t === 'STATE' || t === 'REGION') return 'state'
+  if (t === 'DIST' || t === 'DISTRICT' || t === 'SDIST' || t === 'SUBDISTRICT' || t === 'SUB_DISTRICT') return 'district'
+  if (['LC', 'LOCALITY', 'SLC', 'SSLC', 'SUBLOCALITY', 'SUB_LOCALITY', 'SUBSUBLOCALITY', 'SUB_SUB_LOCALITY'].includes(t)) return 'locality'
+  if (t === 'TOWN') return 'city'
+  if (t === 'VLG' || t === 'VILLAGE') return 'village'
+  return undefined
+}
+
+/** A place name as a key for a match: lower case, with the accent marks
+ *  removed. Open-Meteo writes "Rājās" where Mappls writes "Rajas". */
+export function foldPlaceName(name: unknown): string {
+  return typeof name === 'string' ? name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase() : ''
+}
+
+// Only a state can use the short form of a title such as "Punjab, India".
+export function canonicalPlaceName(hit: Pick<PlaceHit, 'name' | 'placeType'>): string {
+  return hit.placeType === 'state' ? hit.name.replace(/,\s*India\s*$/i, '').trim() : hit.name
+}
+
+/** Union territories that share their name with a city. A hit with one of
+ *  these names reads as the city, because that is what a traveller types. */
+const CITY_STATE_NAMES: ReadonlySet<string> = new Set(['delhi', 'chandigarh', 'puducherry', 'pondicherry'])
+
+// A Mappls CITY can be a state. Check the state address as well as the name.
+export function placeTypeFromMappls(args: { type?: unknown; name?: unknown; region?: unknown }): PlaceType | undefined {
+  const type = placeTypeFromMapplsType(args.type)
+  if (type || foldPlaceName(args.type) !== 'city') return type
+  const name = foldPlaceName(args.name)
+  if (name && name === foldPlaceName(args.region) && !CITY_STATE_NAMES.has(name)
+    && INDIA_STATES.some(s => foldPlaceName(s.name) === name)) return 'state'
+  return undefined
+}
+
+/** A state type for a page of Wikipedia, which comes as a point of interest.
+ *  Wikidata describes an Indian state as "State in …" or as a union territory.
+ *  The name alone is not enough: the page "Punjab" is a region. */
+export function placeTypeFromWikipedia(args: { name?: unknown; description?: unknown }): PlaceType | undefined {
+  const description = typeof args.description === 'string' ? args.description.trim().toLowerCase() : ''
+  if (!/^(state|union territory)\b/.test(description)) return undefined
+  // A title can carry a disambiguation: "Punjab, India".
+  const name = foldPlaceName(typeof args.name === 'string' ? canonicalPlaceName({ name: args.name, placeType: 'state' }) : args.name)
+  if (!name || CITY_STATE_NAMES.has(name)) return undefined
+  return INDIA_STATES.some(s => foldPlaceName(s.name) === name) ? 'state' : undefined
+}
+
 export interface PlaceHit {
   id: number | string
   name: string
@@ -60,6 +170,8 @@ export interface PlaceHit {
   country?: string
   country_code?: string
   kind: 'place' | 'poi'
+  /** How fine a place this is, when the provider says it. Undefined on a `place` means the type is unknown. */
+  placeType?: PlaceType
   description?: string     // e.g. "Waterfall in Athirapilly, India"
   thumb?: string           // small image URL (Wikipedia only)
   /** Mappls place id — present when the hit came from Mappls (coords pending) */

@@ -1,7 +1,8 @@
 // ============ Explore public itineraries — discover, trust and fork (CTI §6.10) ============
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { exploreDeparture, restoreExploreLink, type ExploreReturn } from '../lib/exploreReturn'
 import { useArrival } from '../lib/useArrival'
-import { currentQuery, onRouteChange, replaceRoute } from '../lib/router'
+import { currentQuery, currentRoute, onRouteChange, replaceRoute } from '../lib/router'
 import { Compass } from 'lucide-react'
 import { usePublished, useUsers, useTrips, useSessionUserId, useDb, rereadPublicSlices } from '../store/store'
 import type { PublishedItinerary, CachedUser } from '../data/types'
@@ -60,7 +61,11 @@ function filtersFromRoute() {
   }
 }
 
-export function ExplorePage({ onNavigate }: { onNavigate: (r: string) => void }) {
+export function ExplorePage({ onNavigate, initial, onOpenGuide }: {
+  onNavigate: (r: string) => void
+  initial?: ExploreReturn | null
+  onOpenGuide?: (saved: Omit<ExploreReturn, 'session'>) => void
+}) {
   // The list waits for the hero and the filters while the page arrives (10-explore.css).
   const rootRef = useRef<HTMLDivElement>(null)
   useArrival(rootRef)
@@ -84,17 +89,6 @@ export function ExplorePage({ onNavigate }: { onNavigate: (r: string) => void })
   const [style, setStyle] = useState(f0.style)
   const [maxBudget, setMaxBudget] = useState<number | ''>(f0.maxBudget)
   const [duration, setDuration] = useState<'all' | 'short' | 'medium' | 'long'>(f0.duration)
-  // A navigation that drops the query — clicking "Explore" while filtered, or
-  // Back — lands on a clean URL, but this page is already mounted, so the
-  // filters would survive and the view would disagree with the address bar and
-  // with whatever that URL is shared to. Re-seed on a real route change;
-  // `syncUrl`'s replaceState notifies none, so typing is untouched.
-  useEffect(() => {
-    return onRouteChange(() => {
-      const f = filtersFromRoute()
-      setQ(f.q); setStyle(f.style); setMaxBudget(f.maxBudget); setDuration(f.duration); setSortKey(f.sortKey)
-    })
-  }, [])
   // ♡ Saved — device-local favourites (localStorage), not part of the schema
   // (#395). Deliberately NOT synced into the URL, unlike every other filter on
   // this page: the hash is shareable, so a `savedOnly` in it would hand the next
@@ -102,16 +96,45 @@ export function ExplorePage({ onNavigate }: { onNavigate: (r: string) => void })
   // catalog on their device — when what they were sent was a catalogue. The
   // other filters describe the ITINERARIES (which anyone can see); this one
   // describes the READER, and that is the line the URL must not cross.
-  const [savedOnly, setSavedOnly] = useState(false)
+  const [savedOnly, setSavedOnly] = useState(initial?.savedOnly ?? false)
   // "Free plans" quick pick: a plan is free when it has no storefront price. Like
   // Saved, it stays out of the URL: it is a view of the catalog, not an address.
-  const [freeOnly, setFreeOnly] = useState(false)
+  const [freeOnly, setFreeOnly] = useState(initial?.freeOnly ?? false)
   // P4 pagination: show the first page; "Load more" widens the window. Reset
   // to the first page whenever the result set's shape changes (filter/sort
   // edits), but NOT when `published` updates live (realtime insert) — a new
   // row appearing shouldn't yank the user back to the top.
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
-  useEffect(() => { setVisibleCount(PAGE_SIZE) }, [q, style, maxBudget, duration, savedOnly, freeOnly, sortKey])
+  const [visibleCount, setVisibleCount] = useState(initial?.visibleCount ?? PAGE_SIZE)
+  const filterKey = JSON.stringify([q, style, maxBudget, duration, savedOnly, freeOnly, sortKey])
+  const [previousFilters, setPreviousFilters] = useState(filterKey)
+  if (previousFilters !== filterKey) {
+    setPreviousFilters(filterKey)
+    setVisibleCount(PAGE_SIZE)
+  }
+
+  // A navigation that drops the query — clicking "Explore" while filtered, or
+  // Back — lands on a clean URL, but this page is already mounted, so the
+  // filters would survive and the view would disagree with the address bar and
+  // with whatever that URL is shared to. Re-seed on a real route change;
+  // `syncUrl`'s replaceState notifies none, so typing is untouched.
+  useEffect(() => {
+    return onRouteChange(() => {
+      if (currentRoute().split('?')[0] !== '/explore') return
+      setSavedOnly(false); setFreeOnly(false); setVisibleCount(PAGE_SIZE)
+      const f = filtersFromRoute()
+      setQ(f.q); setStyle(f.style); setMaxBudget(f.maxBudget); setDuration(f.duration); setSortKey(f.sortKey)
+    })
+  }, [])
+
+  const pendingReturn = useRef(initial)
+  useLayoutEffect(() => {
+    if (pubsRead !== 'ready' || !pendingReturn.current) return
+    const frame = requestAnimationFrame(() => {
+      if (rootRef.current && pendingReturn.current) restoreExploreLink(rootRef.current, pendingReturn.current)
+      pendingReturn.current = null
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [pubsRead])
 
   /** Write the current filters back into the hash query (F-22). replaceState —
       filter fiddling shouldn't spam history or retrigger App's scroll-reset. */
@@ -218,12 +241,18 @@ export function ExplorePage({ onNavigate }: { onNavigate: (r: string) => void })
     syncUrl({ q: '', style: 'all', max: '', dur: 'all' })
   }
 
+  // Keep the search and the other filters when leaving an empty Saved view.
+  function leaveSaved() {
+    setSavedOnly(false)
+    rootRef.current?.querySelector<HTMLButtonElement>('.ex-chip-saved')?.focus()
+  }
+
   /** The hero's quick picks. Each one toggles a filter the filter bar already has,
    *  through the same setters and the same URL write, so it can never disagree
    *  with the length group or the budget select. */
   const quickPicks: QuickPick[] = [
     {
-      key: 'weekend', label: 'Weekend · 3 days or less', pressed: duration === 'short',
+      key: 'weekend', label: 'Up to 3 days', pressed: duration === 'short',
       onToggle: () => {
         const next = duration === 'short' ? 'all' : 'short'
         setDuration(next); syncUrl({ dur: next })
@@ -249,7 +278,7 @@ export function ExplorePage({ onNavigate }: { onNavigate: (r: string) => void })
   function searchPlace(name: string) {
     setQ(name); setStyle('all'); setMaxBudget(''); setDuration('all'); setSavedOnly(false); setFreeOnly(false)
     syncUrl({ q: name, style: 'all', max: '', dur: 'all' })
-    document.getElementById('explore-results')?.scrollIntoView({ block: 'start' })
+    jumpToResults()
   }
 
   const stylesWithCounts = STYLES.filter(s => (styleCounts.get(s) ?? 0) > 0)
@@ -299,17 +328,41 @@ export function ExplorePage({ onNavigate }: { onNavigate: (r: string) => void })
       needsLogin={!me} onFork={forkTrip} onToggleSave={toggleHeart} />
   )
 
+  // A suggestion outside the search belongs after the matches, including
+  // the empty result. Never show a stale feature over a failed catalog read.
+  const featuredCard = (
+    <>
+      {pubsRead === 'ready' && featured && (
+        <FeaturedCard
+          key={featured.id}
+          pub={featured}
+          creator={userOf(users, featured.creatorId)}
+          kicker={<>Featured itinerary{featuredOutsideFilters && <> · outside your filters</>}</>}
+          healthScore={featuredHealth}
+          saved={isSaved(featured.id)}
+          needsLogin={!me}
+          onFork={() => forkTrip(featured.id)}
+          onToggleSave={() => toggleHeart(featured.id)}
+        />
+      )}
+    </>
+  )
+
   return (
-    <div className="container ex-page page-enter" ref={rootRef} data-arriving="">
+    <div className="container ex-page page-enter" ref={rootRef} data-arriving=""
+      onClickCapture={event => {
+        const departure = exploreDeparture(event)
+        if (departure) onOpenGuide?.({ ...departure, from: currentRoute(), savedOnly, freeOnly, visibleCount })
+      }}>
       <TripArtSprite />
-      <ExploreHero stats={heroStats} forks={forkCount} onSearch={jumpToResults}
+      <ExploreHero stats={pubsRead === 'ready' ? heroStats.filter(stat => stat.value > 0) : []} forks={pubsRead === 'ready' ? forkCount : 0} onSearch={jumpToResults}
         query={q} onQueryChange={value => { setQ(value); syncUrl({ q: value }) }} quickPicks={quickPicks} />
 
       <div className="ex-layout">
         <div className="ex-main" id="explore-results" tabIndex={-1}>
           <div className="ex-head">
             <h2 className="ex-section-title" id="explore-results-title">Itineraries</h2>
-            {pubsRead === 'ready' && pubs.length > 0 && <p className="ex-result-count">Showing {pubs.length} of {liveCount}</p>}
+            {pubsRead === 'ready' && liveCount > 0 && <p className="ex-result-count">Showing {pubs.length} of {liveCount}</p>}
           </div>
 
           {/* ---- Filter bar: travel-style chips, Saved, and the three selects ---- */}
@@ -344,28 +397,9 @@ export function ExplorePage({ onNavigate }: { onNavigate: (r: string) => void })
               : pubsRead === 'reading' ? 'Loading the catalog' : 'The catalog could not be loaded'}
           </p>
 
-          {/* ---- Featured itinerary: credibility explained (§6.10) ----
-              #395 — gated on the READ, not only on a featured plan existing. A
-              failed re-read KEEPS the rows it already had (a dropped connection
-              must not discard a catalog the reader was already looking at), so
-              `featured` can be truthy while the grid below is saying it could not
-              load the catalog — one card contradicting the sentence right under
-              it. The read's state owns the whole surface until Retry settles it. */}
-          {pubsRead === 'ready' && featured && (
-            <FeaturedCard
-              key={featured.id}
-              pub={featured}
-              creator={userOf(users, featured.creatorId)}
-              kicker={<>Featured itinerary{featuredOutsideFilters && <> · outside your filters</>}</>}
-              healthScore={featuredHealth}
-              saved={isSaved(featured.id)}
-              needsLogin={!me}
-              onFork={() => forkTrip(featured.id)}
-              onToggleSave={() => toggleHeart(featured.id)}
-            />
-          )}
+          {!featuredOutsideFilters && featuredCard}
 
-          {shelfPicks.length > 0 && <TrendingShelf pubs={shelfPicks} users={users} isSaved={isSaved} needsLogin={!me}
+          {pubsRead === 'ready' && <TrendingShelf pubs={shelfPicks} users={users} isSaved={isSaved} needsLogin={!me}
             onFork={forkTrip} onToggleSave={toggleHeart} />}
 
           {pubsRead !== 'ready' ? (
@@ -387,7 +421,8 @@ export function ExplorePage({ onNavigate }: { onNavigate: (r: string) => void })
           ) : pubs.length === 0 ? (
             // The empty copy waits until the last card has left the grid. The grid
             // sits in the same fragment shape as below, so it is not remounted.
-            cardsExiting ? <>{gridBlock}</> : <ExploreEmpty kind={emptyKind} onClear={clearFilters} onNavigate={onNavigate} />
+            cardsExiting ? <>{gridBlock}</> : <ExploreEmpty kind={emptyKind} onNavigate={onNavigate}
+              onClear={() => { clearFilters(); jumpToResults() }} onLeaveSaved={savedOnly ? leaveSaved : undefined} />
           ) : (
             <>
               {/* Only when something is left after the featured pick — otherwise
@@ -404,6 +439,7 @@ export function ExplorePage({ onNavigate }: { onNavigate: (r: string) => void })
               )}
             </>
           )}
+          {featuredOutsideFilters && featuredCard}
         </div>
 
         <div className="ex-aside">
@@ -418,22 +454,26 @@ export function ExplorePage({ onNavigate }: { onNavigate: (r: string) => void })
 }
 
 /** The grid's empty copy. Each kind names one cause (see savedEmptyKind). */
-function ExploreEmpty({ kind, onClear, onNavigate }: {
+function ExploreEmpty({ kind, onClear, onLeaveSaved, onNavigate }: {
   kind: SavedEmptyKind
+  onLeaveSaved?: () => void
   onClear: () => void
   onNavigate: (r: string) => void
 }) {
   const clearButton = <button className="btn btn-secondary" type="button" onClick={onClear}>Clear filters</button>
+  const leaveSaved = onLeaveSaved && (
+    <button className="btn btn-secondary" type="button" onClick={onLeaveSaved}>Turn off Saved</button>
+  )
   if (kind === 'no-saved') {
     return (
       <ExploreStateBlock kind="empty" art={<Mascot pose="love" size={140} />} title="You haven’t saved any itineraries yet"
-        body="Tap the heart on a plan to keep it here, ready to fork." actions={clearButton} />
+        body="Tap the heart on a plan to save it in this browser." actions={leaveSaved} />
     )
   }
   if (kind === 'no-match') {
     return (
       <ExploreStateBlock kind="empty" art={<Mascot pose="head-curious" size={120} />} title="Nothing matches those filters"
-        body="Try widening the budget or clearing a filter." actions={clearButton} />
+        body="Try widening the budget or clearing a filter." actions={<>{leaveSaved}{clearButton}</>} />
     )
   }
   if (kind === 'no-catalog-signed-in') {
@@ -471,7 +511,7 @@ function ExploreGrid({ entries, attachList, users, isSaved, needsLogin, onFork, 
     <div className="ex-grid" ref={attachList}>
       {entries.map(({ item: p, key, exiting }, index) => (
         <ExploreCard key={key} pub={p} creator={userOf(users, p.creatorId)} saved={isSaved(p.id)} eager={index < 3}
-          enterIndex={exiting ? 0 : index % PAGE_SIZE} presence={presenceAttrs({ exiting })}
+          enterIndex={index % PAGE_SIZE} presence={presenceAttrs({ exiting })}
           onFork={() => onFork(p.id)} onToggleSave={() => onToggleSave(p.id)} needsLogin={needsLogin} />
       ))}
     </div>

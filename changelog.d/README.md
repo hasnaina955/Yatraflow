@@ -8,6 +8,7 @@ npm run changelog:new -- --section Changed --message "Release notes use separate
 ```
 
 The command creates a UUID file with exclusive creation.
+Write the outcome sentence only in `--message`: plain text that ends with a period. The command adds the bullet and the bold marks.
 Edit that file to describe the final outcome. Details follow the bold outcome sentence.
 Use nonempty sections in this order: Added, Changed, Fixed, Removed.
 Use LF line endings and one bullet per line. Commit the fragment with the change.

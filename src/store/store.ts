@@ -3213,7 +3213,7 @@ export function linkCommitmentStop(stops: ItineraryStop[], destName: string): ID
 
 /** Build the trip a create form describes. Pure: adds nothing to the cache and
  *  writes nothing, so the two creators below cannot drift apart (#374). */
-function buildNewTrip(ownerId: ID, input: NewTripInput, seedStops?: ItineraryStop[][]): Trip {
+function buildNewTrip(ownerId: ID, input: NewTripInput, seedStops?: ItineraryStop[][], previous?: Trip): Trip {
   const rangeDays = dayCountForRange(input.startDate, input.endDate)
   const plannedDays = typeof input.plannedDays === 'number' && Number.isFinite(input.plannedDays)
     ? Math.min(90, Math.max(0, Math.round(input.plannedDays)))
@@ -3260,7 +3260,7 @@ function buildNewTrip(ownerId: ID, input: NewTripInput, seedStops?: ItinerarySto
   })
 
   const trip: Trip = {
-    id: uuid(),
+    id: previous?.id ?? uuid(),
     ...tripInput,
     startLocationCoords: input.startLocationCoords,
     destinationCoords: input.destinationCoords,
@@ -3272,7 +3272,7 @@ function buildNewTrip(ownerId: ID, input: NewTripInput, seedStops?: ItinerarySto
     }),
     days, expenses: [], coverEmoji: input.coverEmoji ?? '🧭',
     coverImageUrl: input.coverImageUrl ?? undefined,
-    visibility: 'private', createdAt: Date.now(), updatedAt: Date.now(),
+    visibility: 'private', createdAt: previous?.createdAt ?? Date.now(), updatedAt: Date.now(),
     creationKind: 'created',
     members: [{ userId: ownerId, role: 'owner' as const, joinedAt: Date.now() }],
   } as Trip
@@ -3294,8 +3294,8 @@ export function createTrip(ownerId: ID, input: NewTripInput, seedStops?: Itinera
  *  trip that vanished on the next reload, with only a toast saying so.
  *
  *  `persisted: false` means the trip was rolled back out of the cache and the
- *  caller has to stay on the form and offer a retry — so the BUILT trip comes
- *  back either way, and the retry re-uses it instead of minting a twin. */
+ *  caller has to stay on the form and offer a retry. Return the built trip
+ *  either way so the next try can keep its identity. */
 export async function createTripPersisted(ownerId: ID, input: NewTripInput, seedStops?: ItineraryStop[][]): Promise<{ trip: Trip; persisted: boolean }> {
   const trip = buildNewTrip(ownerId, input, seedStops)
   admitTripCopy(trip)
@@ -3309,9 +3309,17 @@ export async function createTripPersisted(ownerId: ID, input: NewTripInput, seed
   return { trip, persisted }
 }
 
-/** Retry a create whose write failed, with the SAME trip object — never a new
- *  id, so a first attempt that reached the server after the client gave up is
- *  not followed by a twin. Re-admits the trip for the retry and retracts it
+/** Rebuild the outline and commitment links after edits. A retry belongs to
+ *  the same owner and keeps the original id even when the route changes. */
+export function rebuildCreateTrip(previous: Trip, ownerId: ID, input: NewTripInput, seedStops?: ItineraryStop[][]): Trip {
+  if (!previous.members?.some(m => m.role === 'owner' && m.userId === ownerId)) {
+    throw new Error('The trip owner changed. Sign in again to retry.')
+  }
+  return buildNewTrip(ownerId, input, seedStops, previous)
+}
+
+/** Retry a create with the same trip id. A delayed first request cannot
+ *  create a twin. Re-admits the trip for the retry and retracts it
  *  again if this attempt fails too; the `retry` flag lets this one meet its own
  *  earlier rows without calling them a failure (see persistTrip). */
 export async function retryCreateTrip(trip: Trip, ownerId: ID): Promise<boolean> {
@@ -5781,7 +5789,8 @@ async function sendQueuedTripWrite(entry: QueuedWrite, scope: IdentityScope, acc
     await retainQueuedState(entry, scope, retryState)
     if (live()) toast(shouldRetry({ attempts })
       ? 'Changes are still on this device. Retry from Saved edits.'
-      : 'Changes could not sync. Retry or download your copy from Saved edits.', 'err')
+      : 'Changes could not sync. Retry or download your copy from Saved edits.', 'err',
+    { replaceKey: `trip-sync:${scope.epoch}:${entry.tripId}` })
     return false
   }
   try {
@@ -7048,6 +7057,17 @@ type DecisionBallotOwnership = {
 const suggestionBallotOwners = new Map<string, SuggestionBallotOwnership>()
 const decisionBallotOwners = new Map<string, DecisionBallotOwnership>()
 
+/** The Group card counts the last confirmed vote while the store stages a
+ *  replacement. A realtime update can change that baseline before the receipt. */
+export function confirmedDecisionFor(d: TripDecision, userId: ID): TripDecision {
+  const owner = decisionBallotOwners.get(`${d.id}:${userId}`)
+  if (!owner || owner.confirmed === d.votesByUserId[userId]) return d
+  const votesByUserId = { ...d.votesByUserId }
+  if (owner.confirmed) votesByUserId[userId] = owner.confirmed
+  else delete votesByUserId[userId]
+  return { ...d, votesByUserId }
+}
+
 function claimSuggestionBallot(
   suggestionId: ID,
   userId: ID,
@@ -7418,6 +7438,9 @@ async function runContributionCommand(args: {
     // action with fresh ids, and the optimistic ballot is server-backed now.
     settlePendingCollab(args.pendingKey)
     releaseBallotOwnership(args.ballotOwnership)
+    // A successful ballot receipt can omit the row. Publish its confirmation
+    // even if the voter left the tab and returned during the request.
+    if (args.command.type === 'decision.ballot' && !receipt.decision) commit()
     // Only THIS action's overlay retires (gate round 4, C1): a comment still
     // in flight or unresolved keeps its owner until ITS action settles.
     commentDrafts.delete(draftKey(args.rowKind, args.rowId, args.commandId))
@@ -8271,6 +8294,18 @@ export function resolveDecision(decisionId: ID, optionId: ID,
 // form maps it onto fields. A failed write rolls the cache back and returns
 // `{ ok: false, error }`. The caller shows that error, so nothing toasts here.
 export async function publishItinerary(pub: Omit<PublishedItinerary, 'id' | 'publishedAt' | 'views' | 'copies'>): Promise<{ ok: boolean; error?: string }> {
+  if (publishingTrips.has(pub.tripId) || unpublishInFlight.has(pub.tripId)) {
+    return { ok: false, error: PUBLICATION_BUSY }
+  }
+  publishingTrips.add(pub.tripId)
+  try {
+    return await writePublication(pub)
+  } finally {
+    publishingTrips.delete(pub.tripId)
+  }
+}
+
+async function writePublication(pub: Parameters<typeof publishItinerary>[0]): Promise<{ ok: boolean; error?: string }> {
   // #354 — THE WRITER ENFORCES THE RULES, not just the form that calls it.
   // Every publish rule used to live only in `PublicationForm`, so this function
   // enforced none of them and the database had no backstop either. Any direct
@@ -8330,6 +8365,36 @@ export async function publishItinerary(pub: Omit<PublishedItinerary, 'id' | 'pub
   }
   const existingIdx = cache.published.findIndex(x => x.tripId === p.tripId)
   const previous = existingIdx >= 0 ? cache.published[existingIdx] : undefined
+  // QA F4 — A PUBLISH IS TWO WRITES, so it is STAGED when the trip is not public
+  // yet. The row lists the plan on Explore, and the trip's visibility opens its
+  // public page. The client cannot make the two atomic, so the ORDER decides
+  // what a failure leaves behind. A live row first leaves a live listing over a
+  // closed page when the flip fails. A flip first widens a private trip when
+  // the row fails. Neither is acceptable, so a staged publish writes the row
+  // HIDDEN (unpublished_at set), opens the page, and only then lists the row.
+  // Read back uncertain writes before reporting the visibility to the owner.
+  //
+  // Captured here, before ANY write: the cover rollback (#361) and the
+  // visibility rollback (#354) restore the same "before" picture.
+  const tripBefore = cache.trips.find(t => t.id === p.tripId)
+  const tripCoverBefore = tripBefore?.coverImageUrl
+  const tripVisibilityBefore = tripBefore?.visibility ?? 'private'
+  const staged = tripVisibilityBefore !== 'public'
+  // A re-publish CLEARS the soft-unpublish marker (#350): without it the row
+  // would keep hiding from Explore and from the public page. Name the
+  // column only when the probe says it exists — a write mentioning a missing
+  // column fails the whole statement (PostgREST), which would break publishing
+  // for every creator on an un-migrated project.
+  const hasUnpublishedCol = await publishedHaveUnpublishedAt()
+  if (staged && !hasUnpublishedCol) {
+    // Without the column there is no hidden stage, and the only other orders
+    // leave an orphan listing or a widened trip. Refuse before any write.
+    console.warn('[yatraflow] published_itineraries.unpublished_at missing: a trip that is not public cannot be published safely until supabase/migrations/20260925_publication_soft_unpublish.sql runs.')
+    return { ok: false, error: PUBLISH_NEEDS_MIGRATION }
+  }
+  // The hidden stage keeps an older marker: the server keeps the first stamp
+  // on an update anyway (`guard_publication_unpublished_at`).
+  const hiddenStamp = staged ? (previous?.unpublishedAt ?? Date.now()) : undefined
   // #361 — OWN THE COVER BEFORE THE FIRST COMMIT, not after. The old order
   // committed the optimistic publication carrying the THIRD-PARTY
   // (Wikimedia) URL, then awaited `ownSuggestedCover`, then committed the owned
@@ -8345,15 +8410,9 @@ export async function publishItinerary(pub: Omit<PublishedItinerary, 'id' | 'pub
   const owned = await ownSuggestedCover(p.creatorId, p.coverImageUrl)
   const ownedUrl = owned.owned && owned.url ? owned.url : undefined
   if (ownedUrl) p.coverImageUrl = ownedUrl
-  // The trip's cover is what the publication copies, so a trip whose cover is
-  // still the suggestion is the reason this keeps happening: capture it BEFORE
-  // any write so a failure can put it back (#361's atomic rollback). Its
-  // VISIBILITY is captured for the same reason (#354's refused flip) — both
-  // rollbacks must restore the same "before" picture, or the trip is left in a
-  // state nobody chose.
-  const tripBefore = cache.trips.find(t => t.id === p.tripId)
-  const tripCoverBefore = tripBefore?.coverImageUrl
-  const tripVisibilityBefore = tripBefore?.visibility ?? 'private'
+  // The optimistic row of a staged publish is hidden too: the cache must not
+  // list a plan that the server has not listed (QA F4).
+  if (hiddenStamp !== undefined) p.unpublishedAt = hiddenStamp
   cache.published = existingIdx >= 0
     ? [...cache.published.slice(0, existingIdx), p, ...cache.published.slice(existingIdx + 1)]
     : [...cache.published, p]
@@ -8371,12 +8430,6 @@ export async function publishItinerary(pub: Omit<PublishedItinerary, 'id' | 'pub
   // the cache back so the UI never disagrees with the server. (Found live:
   // the gallery table was empty while the UI showed a published card.)
   const hasRefreshedCol = await publishedHaveRefreshedAt()
-  // A re-publish CLEARS the soft-unpublish marker (#350): without it the row
-  // would keep hiding from Explore and from the public page forever. Naming the
-  // column only when the probe says it exists — a write mentioning a missing
-  // column fails the whole statement (PostgREST), which would break publishing
-  // for every creator on an un-migrated project.
-  const hasUnpublishedCol = await publishedHaveUnpublishedAt()
   // planned_km, best_months, reviewed_scope and state_codes go out only when the
   // probe finds the column. A write that names a missing column fails whole, and
   // publishing must keep working before the new SQL runs.
@@ -8408,37 +8461,115 @@ export async function publishItinerary(pub: Omit<PublishedItinerary, 'id' | 'pub
       updateTrip(p.tripId, { coverImageUrl: tripCoverBefore })
     }
     return { ok: false, error: 'Could not save the publication. Nothing was published. Try again.' }
-  } else {
-    markLocalWrite('published_itineraries', p.id)
-    // A published itinerary is a public page: flip the trip to visibility
-    // 'public' so RLS lets anonymous visitors and logged-in non-members read
-    // the trip body the public page renders (see fetchSharedTrip).
-    //
-    // #354 — AWAITED, and rolled back on refusal. This used to be
-    // `fire(...)`, so a rejected flip left the CACHE saying public while
-    // `get_public_trip` (which requires `visibility = 'public'`) served nothing:
-    // a live Explore card pointing at a dead public page, with nothing said.
-    // Awaiting is the fix; the rollback is what stops a refused flip from
-    // becoming that split state, and the toast is what stops it being silent.
-    const visible = tripById(p.tripId)?.visibility === 'public'
-      || await persistTripMetadata(p.tripId, { visibility: 'public' }, { visibility: 'public' })
-    if (!visible) {
-      console.error('[yatraflow] publish visibility flip failed')
-      // Put the trip's own visibility back — the value captured BEFORE this
-      // publish, not a hardcoded 'private': it may have been 'link', and a guess
-      // would either narrow a shared trip or widen a private one. Captured at
-      // the top of the function, beside the cover, so the two rollbacks restore
-      // the same "before" picture.
-      cache.trips = cache.trips.map(t => t.id === p.tripId ? { ...t, visibility: tripVisibilityBefore } : t)
-      commit()
-      return { ok: false, error: 'The publication saved, but its public page could not be opened. Publish again to retry.' }
-    } else {
-      markLocalWrite('trips', p.tripId)
-      cache.trips = cache.trips.map(t => t.id === p.tripId ? { ...t, visibility: 'public' } : t)
-      commit()
-    }
   }
-  return { ok: true }
+  markLocalWrite('published_itineraries', p.id)
+  // The trip was already public, so the row went live in its one write.
+  if (hiddenStamp === undefined) return { ok: true }
+
+  // STAGE 2 — open the public page. A published itinerary is a public page:
+  // flip the trip to visibility 'public' so RLS lets anonymous visitors and
+  // logged-in non-members read the trip body the public page renders (see
+  // fetchSharedTrip). #354 — `get_public_trip` needs
+  // `visibility = 'public'`, so a flip that did not land is a dead page.
+  const visible = await settledWrite(() => persistTripMetadata(p.tripId, { visibility: 'public' }, { visibility: 'public' }))
+  if (!visible) {
+    console.error('[yatraflow] publish visibility flip failed')
+    // A lost reply can follow a successful write. Only proceed if the owner
+    // can read back the public page. The staged listing is still hidden.
+    const visibility = await readPageVisibility(p.tripId)
+    if (!visibility) return { ok: false, error: PUBLISH_UNCONFIRMED }
+    if (visibility !== 'public') return { ok: false, error: PUBLISH_PAGE_NOT_OPENED }
+  }
+  markLocalWrite('trips', p.tripId)
+  cache.trips = cache.trips.map(t => t.id === p.tripId ? { ...t, visibility: 'public' } : t)
+  commit()
+
+  // STAGE 3 — list the row. The page is open, so a live row now has a page.
+  if (await confirmedMarkerWrite(p.id, null)) {
+    markLocalWrite('published_itineraries', p.id)
+    cache.published = cache.published.map(x => (x.id === p.id ? { ...x, unpublishedAt: undefined } : x))
+    commit()
+    return { ok: true }
+  }
+  console.error('[yatraflow] publish listing failed after the page opened')
+  // The page is open with no listing, which widens a trip that was not public.
+  // First hide the row again, in case the failed write landed after all (a lost
+  // reply). Then close the page. Both are best effort, and the message says
+  // which state the trip is left in.
+  const hidden = await confirmedMarkerWrite(p.id, hiddenStamp)
+  const closed = await settledWrite(() => persistTripMetadata(p.tripId, { visibility: tripVisibilityBefore }, { visibility: tripVisibilityBefore }))
+  if (closed) {
+    markLocalWrite('trips', p.tripId)
+    cache.trips = cache.trips.map(t => t.id === p.tripId ? { ...t, visibility: tripVisibilityBefore } : t)
+    commit()
+  }
+  const visibility = closed ? tripVisibilityBefore : await readPageVisibility(p.tripId)
+  const marker = hidden ? hiddenStamp : await readPublicationMarker(p.id)
+  if (!visibility || marker == null) return { ok: false, error: PUBLISH_UNCONFIRMED }
+  return { ok: false, error: visibility === 'public' ? PUBLISH_PAGE_LEFT_OPEN : PUBLISH_NOT_LISTED }
+}
+
+// A read failure leaves the outcome unknown. Do not infer server state from
+// the optimistic cache or treat a missing row as permission to publish.
+async function readPageVisibility(tripId: ID) {
+  const scope = identityScope()
+  if (!scope) return
+  try {
+    const { data, error } = await supabase.from('trips').select('id, visibility').eq('id', tripId)
+    const row = data?.[0]
+    if (error || !isCurrentIdentity(scope) || data?.length !== 1 || row?.id !== tripId) return
+    const visibility = row.visibility
+    if (visibility !== 'private' && visibility !== 'link' && visibility !== 'public') return
+    cache.trips = cache.trips.map(t => t.id === tripId ? { ...t, visibility } : t)
+    commit()
+    return visibility as Trip['visibility']
+  } catch { return }
+}
+
+async function readPublicationMarker(id: ID): Promise<number | null | undefined> {
+  const scope = identityScope()
+  if (!scope) return
+  try {
+    const { data, error } = await supabase.from('published_itineraries').select('id, unpublished_at').eq('id', id)
+    const row = data?.[0]
+    if (error || !isCurrentIdentity(scope) || data?.length !== 1 || row?.id !== id) return
+    const stamp = row.unpublished_at
+    if (stamp !== null && (typeof stamp !== 'number' || !Number.isFinite(stamp))) return
+    cache.published = cache.published.map(p => p.id === id ? { ...p, unpublishedAt: stamp ?? undefined } : p)
+    commit()
+    return stamp
+  } catch { return }
+}
+
+/** QA F4 — the publish messages for each stage that can fail. A message says
+ *  what the trip and the plan are left as, so a retry starts from the truth. */
+export const PUBLISH_NEEDS_MIGRATION = 'Publishing this trip needs the soft-unpublish migration (20260925_publication_soft_unpublish.sql). Nothing was published.'
+export const PUBLISH_PAGE_NOT_OPENED = 'The plan saved, but its public page could not open. The plan stays hidden from Explore. Publish again to retry.'
+export const PUBLISH_UNCONFIRMED = 'We could not confirm publication. The trip may be public. Check Settings and Explore before you try again.'
+export const PUBLISH_NOT_LISTED = 'The public page opened, but the plan could not go on Explore. The trip keeps its visibility and the plan stays hidden. Publish again to retry.'
+export const PUBLISH_PAGE_LEFT_OPEN = 'The plan could not go on Explore, and the trip page could not close again. The trip is public now. Publish again to retry, or set the trip to private in Settings.'
+
+/** A write that never throws: a thrown transport error is a failed write. */
+async function settledWrite(write: () => Promise<boolean>): Promise<boolean> {
+  try { return await write() } catch (e) {
+    console.error('[yatraflow] write threw', e)
+    return false
+  }
+}
+
+/** Set or clear one publication's `unpublished_at` and confirm it. Under RLS a
+ *  refused UPDATE returns no error and no row, so only one returned row is an
+ *  acknowledgement. Never throws. */
+async function confirmedMarkerWrite(pubId: ID, unpublishedAt: number | null): Promise<boolean> {
+  try {
+    const { data, error } = await supabase.from('published_itineraries')
+      .update({ unpublished_at: unpublishedAt }).eq('id', pubId).select('id')
+    if (error) { console.error('[yatraflow] publication marker write failed', error); return false }
+    return Array.isArray(data) && data.length === 1
+  } catch (e) {
+    console.error('[yatraflow] publication marker write threw', e)
+    return false
+  }
 }
 
 /** In-flight cover collection, so two callers (the app shell's post-hydrate
@@ -8524,56 +8655,65 @@ export async function collectUnclaimedCovers(): Promise<number> {
  *  reach. The hard DELETE is reserved for a separate refund-aware permanent
  *  delete flow, which is not reachable from here.
  *
- *  The marker is written optimistically (the UI reflects it at once) and rolled
- *  back only if the update comes back failed. Owner-gated: only the trip owner
- *  (whose id matches creator_id server-side via RLS) may unpublish. The trip
- *  itself stays in My Trips — unpublish ≠ delete trip. */
-export function unpublishItinerary(tripId: ID): void {
-  const idx = cache.published.findIndex(p => p.tripId === tripId)
-  if (idx < 0) return
-  if (!cache.sessionUserId || cache.published[idx].creatorId !== cache.sessionUserId) {
-    toast('Only the trip owner can unpublish this itinerary.', 'err')
-    return
+ *  QA F5 — the marker reaches the cache only AFTER the server confirms it.
+ *  The old path stamped the cache first and its callers toasted "Unpublished"
+ *  at once, so a refused write showed a removal that never happened and then
+ *  put the listing back under an error. Now the caller awaits a typed outcome,
+ *  shows the plan as still live while the write is in flight, and confirms
+ *  removal only on `{ ok: true }`. Nothing toasts here: the caller shows the
+ *  one message, as `publishItinerary` does.
+ *
+ *  Owner-gated: only the trip owner (whose id matches creator_id server-side
+ *  via RLS) may unpublish. The trip itself stays in My Trips — unpublish ≠
+ *  delete trip. A second call for the same trip while one is in flight joins
+ *  it, so a double press sends one write. */
+export function unpublishItinerary(tripId: ID): Promise<UnpublishOutcome> {
+  if (publishingTrips.has(tripId)) {
+    return Promise.resolve({ ok: false, reason: 'unavailable', error: PUBLICATION_BUSY })
   }
-  const pub = cache.published[idx]
-  const previous = pub
-  void (async () => {
+  const running = unpublishInFlight.get(tripId)
+  if (running) return running
+  const pub = cache.published.find(p => p.tripId === tripId)
+  if (!pub) return Promise.resolve({ ok: false, reason: 'not-found', error: UNPUBLISH_NOT_FOUND })
+  if (!cache.sessionUserId || pub.creatorId !== cache.sessionUserId) {
+    return Promise.resolve({ ok: false, reason: 'not-owner', error: UNPUBLISH_NOT_OWNER })
+  }
+  if (pub.unpublishedAt) return Promise.resolve({ ok: true })
+  const run = (async (): Promise<UnpublishOutcome> => {
     // Fail CLOSED on an un-migrated database. Deleting is the bug this fixes,
     // so the old fallback is deliberately gone: without the column there is no
     // way to unpublish that keeps buyers whole, and the honest answer is to
-    // refuse and say why. (Checked BEFORE the optimistic stamp, so a refusal
-    // changes nothing at all — not even for one frame.)
+    // refuse and say why. Nothing has changed at this point, not even the cache.
     if (!(await publishedHaveUnpublishedAt())) {
       console.warn('[yatraflow] published_itineraries.unpublished_at missing: run supabase/migrations/20260925_publication_soft_unpublish.sql; unpublish is unavailable until then (the row must survive for its buyers).')
-      toast('Unpublish needs the soft-unpublish migration (20260925_publication_soft_unpublish.sql). It is not applied yet.', 'err')
-      return
+      return { ok: false, reason: 'unavailable', error: UNPUBLISH_NEEDS_MIGRATION }
     }
     const stamp = Date.now()
-    // Optimistic: the ROW STAYS, only the marker is added. Removing it from
-    // `cache.published` here is what the old hard-delete path did, and it is
-    // the same mistake one layer up — the creator's own ledger reads this list.
-    cache.published = cache.published.map(p => (p.id === pub.id ? { ...p, unpublishedAt: stamp } : p))
-    commit()
-    let failed: { message?: string } | null = null
+    let failed: string | null = null
     try {
-      const { error } = await supabase.from('published_itineraries')
-        .update({ unpublished_at: stamp }).eq('id', pub.id)
-      failed = error
+      // `.select('id')`: under RLS a refused UPDATE returns no error and no
+      // row, so only one returned row is an acknowledgement.
+      const { data, error } = await supabase.from('published_itineraries')
+        .update({ unpublished_at: stamp }).eq('id', pub.id).select('id')
+      if (error) failed = error.message ?? 'unknown error'
+      else if (!Array.isArray(data) || data.length !== 1) failed = 'the server did not confirm the change'
     } catch (e) {
-      // A thrown transport error (offline, a rejected fetch) is the same
-      // failure as an error response: the marker did not stick.
-      failed = { message: e instanceof Error ? e.message : String(e) }
+      // The server may have saved the change before the connection failed.
+      failed = e instanceof Error ? e.message : String(e)
     }
-    if (failed) {
+    if (failed !== null) {
+      const marker = await readPublicationMarker(pub.id)
+      if (marker === undefined) return { ok: false, reason: 'failed', error: 'Could not confirm removal. Check Explore before you try again.' }
+      if (marker !== null) return { ok: true }
       console.error('[yatraflow] unpublish persist failed', failed)
-      toast('Could not unpublish. The plan is still live on Explore. (' + (failed.message ?? 'unknown error') + ')')
-      // Roll the marker back off; the next refresh would drop it anyway, and
-      // until then the UI must not disagree with the server.
-      cache.published = cache.published.map(p => (p.id === pub.id ? previous : p))
-      commit()
-      return
+      return { ok: false, reason: 'failed', error: `${UNPUBLISH_FAILED} (${failed})` }
     }
     markLocalWrite('published_itineraries', pub.id)
+    // The ROW STAYS, only the marker is added. Removing it from
+    // `cache.published` is what the old hard-delete path did, and it is the
+    // same mistake one layer up — the creator's own ledger reads this list.
+    cache.published = cache.published.map(p => (p.id === pub.id ? { ...p, unpublishedAt: stamp } : p))
+    commit()
     // Deliberately NO `trips.visibility = 'private'` here (the old path did
     // that). The public page's RLS policy already restricts a direct trip read
     // to the owner, a member or an admin, and `get_public_trip` requires
@@ -8581,7 +8721,32 @@ export function unpublishItinerary(tripId: ID): void {
     // private would silently revoke every existing buyer's access, which is the
     // exact failure this change exists to fix. The trip stays public; only the
     // publication stops being offered.
+    return { ok: true }
   })()
+  return trackUnpublish(tripId, run)
+}
+
+/** QA F5 — what an unpublish did. `ok: true` only after the server confirmed
+ *  the marker. Other outcomes carry a message for the caller. */
+export type UnpublishOutcome =
+  | { ok: true }
+  | { ok: false; reason: 'not-found' | 'not-owner' | 'unavailable' | 'failed'; error: string }
+
+export const UNPUBLISH_NOT_FOUND = 'This plan is not published.'
+export const UNPUBLISH_NOT_OWNER = 'Only the trip owner can unpublish this itinerary.'
+export const UNPUBLISH_NEEDS_MIGRATION = 'Unpublish needs the soft-unpublish migration (20260925_publication_soft_unpublish.sql). It is not applied yet.'
+export const UNPUBLISH_FAILED = 'Could not unpublish. The plan is still live on Explore.'
+
+/** The unpublish in flight for each trip, so a double press joins one write. */
+const unpublishInFlight = new Map<ID, Promise<UnpublishOutcome>>()
+const publishingTrips = new Set<ID>()
+const PUBLICATION_BUSY = 'A publication change is in progress. Wait for it to finish.'
+
+/** Hold one trip's unpublish as in flight until it settles. */
+function trackUnpublish(tripId: ID, run: Promise<UnpublishOutcome>): Promise<UnpublishOutcome> {
+  const tracked = run.finally(() => { unpublishInFlight.delete(tripId) })
+  unpublishInFlight.set(tripId, tracked)
+  return tracked
 }
 
 /** Trips this user owns that are not currently published on Explore.

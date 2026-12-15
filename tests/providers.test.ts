@@ -120,7 +120,7 @@ describe('facade: searchPlaces', () => {
     expect(hits[0]).toMatchObject({ name: 'Munnar', source: 'open-meteo' })
   })
 
-  it('with a key it prefers Google suggestions and keeps free results underneath', async () => {
+  it('with a usable Google suggestion it skips every fallback', async () => {
     vi.stubEnv('VITE_GOOGLE_MAPS_API_KEY', 'test-key')
     const f = routeFetch([
       [/places:autocomplete/, AUTOCOMPLETE_MUNNAR],
@@ -130,7 +130,8 @@ describe('facade: searchPlaces', () => {
     vi.stubGlobal('fetch', f)
     const hits = await searchPlaces('munnar')
     expect(hits[0]).toMatchObject({ name: 'Munnar', placeId: 'PID1', source: 'google', kind: 'place' })
-    expect(hits.some(h => h.source === 'open-meteo')).toBe(true)
+    expect(f).toHaveBeenCalledTimes(1)
+    expect(hits).toHaveLength(1)
   })
 
   it('on Google failure it silently falls back to the free stack', async () => {
@@ -379,7 +380,7 @@ describe('free search: same-named places in different regions', () => {
   afterEach(() => { vi.unstubAllGlobals() })
 
   const VILLAGE_GOA = { id: 11, name: 'Goa', latitude: 15.27, longitude: 74.6, admin1: 'Karnataka', country: 'India', country_code: 'IN' }
-  const STATE_GOA = { id: 12, name: 'Goa', latitude: 15.3, longitude: 74.1, admin1: 'Goa', country: 'India', country_code: 'IN' }
+  const STATE_GOA = { id: 12, feature_code: 'ADM1', name: 'Goa', latitude: 15.3, longitude: 74.1, admin1: 'Goa', country: 'India', country_code: 'IN' }
   const GOA_ARTICLES = {
     query: {
       pages: {
@@ -433,9 +434,9 @@ describe('free search with Mappls enabled', () => {
   })
   afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals() })
 
-  const MAPPLS_GOA = { suggestedLocations: [{ eLoc: 'GOA_STATE', placeName: 'Goa', placeAddress: 'Goa' }] }
+  const MAPPLS_GOA = { suggestedLocations: [{ eLoc: 'GOA_STATE', type: 'STATE', placeName: 'Goa', placeAddress: 'Goa' }] }
   const OM_VILLAGE = { id: 21, name: 'Goa', latitude: 15.27, longitude: 74.6, admin1: 'Karnataka', country: 'India', country_code: 'IN' }
-  const OM_STATE = { id: 22, name: 'Goa', latitude: 15.3, longitude: 74.1, admin1: 'Goa', country: 'India', country_code: 'IN' }
+  const OM_STATE = { id: 22, feature_code: 'ADM1', name: 'Goa', latitude: 15.3, longitude: 74.1, admin1: 'Goa', country: 'India', country_code: 'IN' }
   const WIKI_GOA = {
     query: {
       pages: {
@@ -471,13 +472,13 @@ describe('free search with Mappls enabled', () => {
     expect(goa[0]).toMatchObject({ source: 'open-meteo', latitude: 15.3, longitude: 74.1 })
   })
 
-  it('a Wikipedia article named like a kept Mappls place adds no second row', async () => {
+  it('a Wikipedia state with coordinates replaces the matching Mappls placeholder', async () => {
     vi.stubGlobal('fetch', routeFetch([
       [/mappls/, MAPPLS_GOA],
       [/open-meteo/, { results: [] }],
       [/wikipedia/, WIKI_GOA],
     ]))
     const hits = await search.searchPlacesFree('goa')
-    expect(hits.filter(h => h.name === 'Goa').map(h => h.source)).toEqual(['mappls'])
+    expect(hits.filter(h => h.name === 'Goa').map(h => h.source)).toEqual(['wikipedia'])
   })
 })

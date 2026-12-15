@@ -288,6 +288,7 @@ export function openingVerdict(
   visitDate: string | DateYMD | Date | null | undefined,
   arrivalMin: number,
   visitMin: number,
+  onMatch?: (interval: OpeningInterval) => void,
 ): HoursVerdict {
   if (!hours || hours.basis === 'none') return { state: 'unknown', reason: 'no opening hours on record' }
   if (arrivalMin == null || !Number.isFinite(arrivalMin)) return { state: 'unknown', reason: 'arrival time unknown' }
@@ -347,7 +348,7 @@ export function openingVerdict(
   for (const iv of intervals) {
     for (const occ of occurrencesAroundVisit(iv)) {
       const fits = visitStartAbs >= occ.start && visitEndAbs <= occ.end
-      if (fits) { fitsAny = true; break }
+      if (fits) { onMatch?.(iv); fitsAny = true; break }
       const overlaps = visitStartAbs < occ.end && visitEndAbs > occ.start
       if (overlaps) {
         intersectsAny = true

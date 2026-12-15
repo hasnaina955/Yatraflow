@@ -6,7 +6,7 @@ import { SegmentedTabs } from '../components/page/SegmentedTabs'
 import { useDb, currentUser, login, loginWithGoogle, signup } from '../store/store'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { isAdultSignup } from '../lib/ageGate'
-import { looksLikeEmail } from '../lib/emailShape'
+import { isReservedEmailDomain, looksLikeEmail } from '../lib/emailShape'
 import { currentQuery, replaceRoute } from '../lib/router'
 import { ACCOUNT_DELETED_NOTICE } from '../lib/accountDeletion'
 import { authNext, isInviteNext } from '../lib/authNext'
@@ -18,6 +18,7 @@ import { passwordMeter } from '../lib/passwordMeter'
 import { MISSING_BACKEND_MESSAGE } from '../lib/authErrors'
 import { calcPrefillForAuth, calcPrefillBannerText, calcPrefillEmailRedirect, buildCalcPrefillPath } from '../lib/calcPrefill'
 import { Field } from '../components/ui'
+import { SecretInput } from '../components/SecretInput'
 import { DobPicker } from '../components/DobPicker'
 import { AuthCoverArt } from '../components/AuthCover'
 
@@ -57,6 +58,26 @@ function GoogleMark() {
   )
 }
 
+/** Google can create an account from either tab. Only email login is always
+ *  for a returning user (#1237). */
+function ConsentLine({ id, canCreateAccount }: { id: string; canCreateAccount: boolean }) {
+  const terms = <a className="text-link" {...appLink('/terms')}>Terms</a>
+  const privacy = <a className="text-link" {...appLink('/privacy')}>Privacy Policy</a>
+  return (
+    <p id={id} className="hint-text auth-consent">
+      {canCreateAccount ? (
+        <>
+          By continuing, you confirm that you’re 18 or older and agree to our {terms}.{' '}
+          You consent to the use of your personal data to create and manage your account
+          and provide YatraFlow’s services, as explained in our {privacy}.
+        </>
+      ) : (
+        <>By logging in, you confirm you’re 18 or older. See our {terms} and {privacy}.</>
+      )}
+    </p>
+  )
+}
+
 export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
   const db = useDb()
   const me = currentUser(db)
@@ -81,10 +102,13 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
    *  focused (review finding 5 — the password check used to post to the
    *  form-level alert instead). */
   const [nameErr, setNameErr] = useState<string | null>(null)
+  // #1235 — a reserved example address is named on the email field itself.
+  const [emailErr, setEmailErr] = useState<string | null>(null)
   const [passwordErr, setPasswordErr] = useState<string | null>(null)
   const [dob, setDob] = useState('')
   const [dobErr, setDobErr] = useState<string | null>(null)
   const nameRef = useRef<HTMLInputElement>(null)
+  const emailRef = useRef<HTMLInputElement>(null)
   const passwordRef = useRef<HTMLInputElement>(null)
   const dobRef = useRef<HTMLInputElement>(null)
   // Today as YYYY-MM-DD (local): the date input's max, so the picker cannot
@@ -96,9 +120,8 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
 
   const [saving, setSaving] = useState(false)
   const [googleSaving, setGoogleSaving] = useState(false)
-  const [adultConfirmed, setAdultConfirmed] = useState(false)
-  const [adultErr, setAdultErr] = useState<string | null>(null)
-  const adultRef = useRef<HTMLInputElement>(null)
+  /** Counts the submits. The password hides again at each one (#1233). */
+  const [submitCount, setSubmitCount] = useState(0)
   // A calculator visitor arrives here from /new with their estimate stashed
   // (src/lib/calcPrefill.ts). The sentence names only what the row carries,
   // and it is read once on mount. The row is NOT cleared: the create form
@@ -153,12 +176,8 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
     setError(null)
     setNotice(null)
     setOutgoingMessage(null)
-    setAdultErr(null)
-    if (!adultConfirmed) {
-      setAdultErr('Confirm that you are 18 or older to continue.')
-      adultRef.current?.focus()
-      return
-    }
+    // #1237 — no tick comes before Google. The consent line under the button
+    // carries the declaration of 18 or older.
     setGoogleSaving(true)
     const failSafe = setTimeout(() => setGoogleSaving(false), 10000)
     const r = await loginWithGoogle(nextRoute())
@@ -171,16 +190,27 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
+    setSubmitCount(count => count + 1)
     setError(null)
     setNotice(null)
     setOutgoingMessage(null)
     setNameErr(null)
+    setEmailErr(null)
     setPasswordErr(null)
     setDobErr(null)
     setSaving(true)
     // Safety net: if the session never materialises (e.g. hydration failure),
     // re-enable the form so the user isn't stuck on a disabled button.
     const failSafe = setTimeout(() => setSaving(false), 10000)
+    // #1235 — a reserved example address is refused before any request. A
+    // request that is never sent gives the browser no password to save.
+    if (email.trim() && isReservedEmailDomain(email)) {
+      clearTimeout(failSafe)
+      setEmailErr('Enter your own email address. "name@example.com" is a placeholder, not a real address.')
+      setSaving(false)
+      emailRef.current?.focus()
+      return
+    }
     // The form sets noValidate, so the browser shows no bubble of its own. A
     // filled email field with the wrong shape gets the form error line here.
     if (email.trim() && !looksLikeEmail(email)) {
@@ -259,7 +289,7 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
     if (mode === 'login' && key === 'signup') setSignupVisit(visit => visit + 1)
     setMode(key === 'signup' ? 'signup' : 'login')
     if (error || notice) setOutgoingMessage({ error, notice })
-    setError(null); setNotice(null); setNameErr(null); setPasswordErr(null); setDobErr(null); setAdultErr(null)
+    setError(null); setNotice(null); setNameErr(null); setEmailErr(null); setPasswordErr(null); setDobErr(null)
   }
 
   return (
@@ -310,26 +340,17 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
               App Link. A custom-scheme callback can be claimed by any app. */}
           {!isNative && (
           <div className="auth-oauth">
-            <label className="auth-adult-check" data-invalid={adultErr ? 'true' : undefined}>
-              <input
-                ref={adultRef}
-                type="checkbox"
-                checked={adultConfirmed}
-                disabled={saving || googleSaving}
-                onChange={e => { setAdultConfirmed(e.target.checked); if (adultErr) setAdultErr(null) }}
-              />
-              <span>I confirm I am 18 or older.</span>
-            </label>
-            {adultErr && <div className="err-text auth-adult-error">{adultErr}</div>}
             <button
               type="button"
               className="btn btn-outline auth-google-btn"
+              aria-describedby="auth-google-consent"
               disabled={saving || googleSaving}
               onClick={startGoogleAuth}
             >
               {googleSaving ? <RefreshCw className="auth-spin" size={15} aria-hidden="true" /> : <GoogleMark />}
               <span>{googleSaving ? 'Opening Google…' : 'Continue with Google'}</span>
             </button>
+            <ConsentLine id="auth-google-consent" canCreateAccount />
             <div className="auth-divider" aria-hidden="true"><span>Or use email</span></div>
           </div>
           )}
@@ -347,10 +368,17 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
                 </Field>
               </div>
             </div>
-            <Field label="Email" lead={<Mail size={15} aria-hidden="true" />}><input className="input" type="email" name="email" autoComplete="email" spellCheck={false} value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" /></Field>
+            {/* #1235 — the placeholder is a prompt. An example address here read
+                as a filled-in value, and a browser then saved it as a login. */}
+            <Field label="Email" lead={<Mail size={15} aria-hidden="true" />} error={emailErr ?? undefined}>
+              <input className="input input--placeholder-muted" type="email" name="email" autoComplete="email" spellCheck={false} value={email} ref={emailRef}
+                onChange={e => { setEmail(e.target.value); if (emailErr) setEmailErr(null) }} placeholder="Your email" />
+            </Field>
             <div className="auth-password">
               <Field label="Password" lead={<Lock size={15} aria-hidden="true" />} hint={meter.text} hideHintFromAssistiveTech={mode === 'login'} error={passwordErr ?? undefined}>
-                <input className="input" type="password" name="password" data-short={mode === 'signup' && meter.short ? 'true' : undefined} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} minLength={mode === 'signup' ? 8 : undefined} value={password} onChange={e => { setPassword(e.target.value); if (passwordErr) setPasswordErr(null) }} placeholder="••••••••" ref={passwordRef} />
+                {/* #1233 — the eye button shows and hides the password. A change of
+                    tab, and each submit, hide it again. */}
+                <SecretInput name="password" data-short={mode === 'signup' && meter.short ? 'true' : undefined} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} minLength={mode === 'signup' ? 8 : undefined} value={password} onChange={e => { setPassword(e.target.value); if (passwordErr) setPasswordErr(null) }} placeholder="••••••••" ref={passwordRef} hideKey={`${mode}|${signupVisit}|${submitCount}`} />
               </Field>
             </div>
             <div className="sr-only" role="status" aria-live="polite">{notice}</div>
@@ -361,17 +389,14 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
                 {(error || outgoingMessage?.error) && <div className="err-text auth-submit-error" role="alert" tabIndex={-1} ref={errRef}><InlineIcon icon={TriangleAlert} size={13} gap={4} />{error || outgoingMessage?.error}</div>}
               </div>
             </div>
-            <button type="submit" className="btn btn-primary auth-submit" disabled={saving || googleSaving}>
+            <button type="submit" className="btn btn-primary auth-submit" aria-describedby="auth-email-consent" disabled={saving || googleSaving}>
               {saving && <RefreshCw className="auth-spin" size={15} aria-hidden="true" />}
               <span className="auth-crossfade">
                 <span aria-hidden={mode !== 'login'} className="auth-login-copy">{saving ? 'Signing in…' : 'Log in'}</span>
                 <span aria-hidden={mode !== 'signup'} className="auth-signup-copy">{saving ? 'Creating account…' : 'Create account'}</span>
               </span>
             </button>
-            <p className="hint-text">
-                By continuing, you agree to our{' '}
-                <a className="text-link" {...appLink('/privacy')}>Privacy Policy</a>.
-            </p>
+            <ConsentLine id="auth-email-consent" canCreateAccount={mode === 'signup'} />
             <div className="auth-reset-clip" inert={mode !== 'login'} aria-hidden={mode !== 'login'}>
               <p className="hint-text auth-reset-help">
                 Forgot your password? Resets aren’t self-serve yet.{' '}

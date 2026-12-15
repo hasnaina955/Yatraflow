@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "version": "0.100.0",
+  "date": "2026-12-12",
+  "source": "c239702c802f592610acae2d1b8ff41119fb051f",
+  "fragments": [
+    {
+      "id": "60d018fe-6311-481b-81b4-dc3bb960f083",
+      "sha256": "19d41f91bca1d79d5a8bd810901165dca237288df119a012cf4b8fe4492ee7c6"
+    },
+    {
+      "id": "8594f9c8-e6ab-4340-8863-81779715079e",
+      "sha256": "0038a4c5e71fda0bafa8ed4636783165642e3e473da2fe9d9ca1c944600a0972"
+    }
+  ],
+  "blockHash": "b912f1408cc1e82edcc4b80925ceb33e10ec34e4624434a45dab9143ca9eba89",
+  "changelogHash": "d2bd70bb1b4d206909bce699cb15c4bfd82f1a2cae69853a60ac9daa9f9885b9"
+}

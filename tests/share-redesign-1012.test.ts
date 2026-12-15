@@ -38,9 +38,9 @@ describe('Share tab: three columns from one breakpoint', () => {
   })
 
   it('phones show short job names but keep the full accessible name', () => {
-    expect(tab).toContain("short: '1 · Plan'")
-    expect(tab).toContain("short: '2 · Publish'")
-    expect(tab).toContain("short: '3 · Keep'")
+    expect(tab).toContain("short: 'Invite'")
+    expect(tab).toContain("short: 'Publish'")
+    expect(tab).toContain("short: 'Export'")
     expect(tab).toContain('<span className="shr-tab-name">{t.label}</span>')
     expect(tab).toContain('<span className="shr-tab-short" aria-hidden="true">{t.short}</span>')
     expect(css).toMatch(/@media \(max-width: 479px\) \{\s*\.shr-tab-name \{/)
@@ -55,10 +55,12 @@ describe('Share tab: three columns from one breakpoint', () => {
     expect(workspace).not.toMatch(/yf-page[^\n]*data-share-wide/)
   })
 
-  it('the Share header names the tab and says what it is for', () => {
-    expect(tab).toContain('<span className="shr-eyebrow">Share</span>')
-    expect(tab).toContain('<h2 className="shr-page-title">Share this trip</h2>')
-    expect(tab).toContain('Three different jobs, in the order people need them.')
+  it('keeps one page label and names each action once', () => {
+    expect(tab).toContain('<h2 className="sr-only">Share this trip</h2>')
+    for (const title of ['Invite your crew', 'Publish to Explore', 'Save a copy']) {
+      expect(tab).toContain(`<h3 className="shr-card-title">${title}</h3>`)
+    }
+    expect(tab).not.toContain('className="share-intent')
   })
 })
 
@@ -69,7 +71,7 @@ describe('Share tab: members, invite and copy', () => {
 
   it('the join line follows the link role, and no role label is hard-coded', () => {
     // #1012: the role sentence is built from the role the server read, never a fixed word.
-    expect(tab).toMatch(/New members join as \$\{readRole\}s\. /)
+    expect(tab).toMatch(/New members join as \$\{readRole\}s\./)
     expect(tab).not.toMatch(/Joins as Editor|Joins as Viewer/)
     expect(tab).not.toMatch(/Returning members keep their assigned role/)
     expect(tab).toContain('Reset link')
@@ -86,18 +88,20 @@ describe('Share tab: members, invite and copy', () => {
 })
 
 describe('Share tab: danger zone, record and marigold', () => {
-  it('the danger zone keeps the app wording and never offers Delete trip', () => {
+  it('member removal stays separate from the roles and never offers Delete trip', () => {
+    expect(tab).toContain('<summary>Remove a member')
     expect(tab).toContain('Removal blocks private trip access and replaces the invite link.')
     expect(tab).not.toMatch(/Delete trip|removes it for everyone/)
   })
 
   it('marigold is on Publish only: one saffron button in the whole tab', () => {
     expect(tab.match(/btn-saffron/g)).toHaveLength(1)
-    expect(tab).toMatch(/btn btn-saffron" disabled=\{!isOwner \|\| busy\}/)
+    expect(tab).toMatch(/btn btn-saffron" disabled=\{!isOwner \|\| busy \|\| unpublishing\}/)
   })
 
-  it('the snapshot link is one of the four equal take-it rows', () => {
+  it('the snapshot action warns that anyone with the link can read the plan', () => {
     expect(tab).toMatch(/<button type="button" className="shr-take-row" onClick=\{makeLink\}/)
+    expect(tab).toContain('Anyone with this link can read the plan. You cannot revoke it.')
     expect(tab.match(/className="shr-take-row"/g)).toHaveLength(3)
     expect(tab).toContain('<PrintExport trip={trip} legCorrections={legCorrections} variant="row" />')
   })
@@ -176,9 +180,9 @@ describe('Share tab: round 2 (REVIEW-1)', () => {
     expect(tab).toContain('premium && priceNum > 0 ? `Premium · ${formatInr(priceNum)}` : \'Premium\'')
   })
 
-  it('the DAY tiles are small square buttons, six to a row', () => {
+  it('day tiles wrap at the touch target size', () => {
     expect(tab).toContain('className={`shr-day-tile${isFree ? \' is-free\' : \'\'}`}')
-    expect(css).toMatch(/\.shr-day-grid \{ display: grid; grid-template-columns: repeat\(6, minmax\(0, 1fr\)\)/)
+    expect(css).toContain('grid-template-columns: repeat(auto-fill, minmax(44px, 1fr))')
   })
 })
 

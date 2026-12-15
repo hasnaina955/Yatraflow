@@ -269,6 +269,12 @@
   display: none;
 }
 
+/* Teal shows through the curved edge of an image. Keep the solid fill
+   for the folded bar and the emoji only. */
+.yf-page[data-compact='false'] .yf-trip-head:has(.yf-cover-img) {
+  background: transparent;
+}
+
 .yf-page .yf-trip-head > .yf-cover-media {
   position: absolute;
   inset: 0;
@@ -278,7 +284,6 @@
   z-index: 0;
   overflow: hidden;
   border-radius: inherit;
-  background: var(--pw-sea-700);
 }
 
 /* The cover settle belongs to the ARTWORK, not to the band.
@@ -760,6 +765,8 @@
    desktop element. The selectors carry the container flag and doubled class
    names so they outrank every folded-header rule above without `!important`. */
 .yf-workspace[data-canvas='true'] .yf-page.yf-page[data-compact='true'] .yf-trip-head {
+  /* The folded bar shows solid teal in place of the photo. */
+  --pw-cover-ink: var(--pw-on-sea);
   /* Row 1 (44px) plus the pill band (pill, its bottom offset and a 6px gap). */
   height: calc(var(--space-4) + 44px + var(--space-3) + var(--yf-pill-h) + var(--space-7a));
   min-height: 0;

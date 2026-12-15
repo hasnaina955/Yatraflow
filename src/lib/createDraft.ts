@@ -12,6 +12,7 @@
 
 import { CREATE_STEPS, type CreateStep } from './createSteps'
 import { isMaskedLabel } from './crewInvite'
+import type { LatLngPoint } from '../data/types'
 
 export const DRAFT_KEY = 'yf.createDraft.v1'
 export const DRAFT_VERSION = 1
@@ -58,6 +59,7 @@ function isStoredCrewRow(c: unknown): c is { name?: unknown; phone?: unknown; la
 export interface DraftPayload {
   /** The page's `f` state, verbatim. Treated as opaque passthrough. */
   form: Record<string, unknown>
+  startCoords?: LatLngPoint
   dests: DraftDest[]
   returnCount: number
   /** P5: crew collected for the invite, so a resumed draft does not lose the
@@ -104,6 +106,7 @@ export function saveDraft(payload: DraftPayload, opts: Opts = {}): boolean {
       v: DRAFT_VERSION,
       savedAt: (opts.now ?? new Date()).toISOString(),
       form: payload.form,
+      startCoords: payload.startCoords,
       dests: payload.dests,
       returnCount: payload.returnCount,
       // A draft is a copy on the device, and it outlives the tab that wrote it.
@@ -178,7 +181,11 @@ export function loadDraft(opts: Opts = {}): StoredDraft | null {
             return { name: typeof c.name === 'string' ? c.name : '', phone: null, ...(label ? { label } : {}) }
           })
       : []
-    return { v: DRAFT_VERSION, savedAt: parsed.savedAt, form: parsed.form as Record<string, unknown>, dests, returnCount, crew, step: readStep(parsed.step) }
+    const pin = parsed.startCoords
+    const startCoords = pin && Number.isFinite(pin.lat) && Math.abs(pin.lat) <= 90 &&
+      Number.isFinite(pin.lng) && Math.abs(pin.lng) <= 180
+      ? { lat: pin.lat, lng: pin.lng } : undefined
+    return { v: DRAFT_VERSION, savedAt: parsed.savedAt, form: parsed.form as Record<string, unknown>, startCoords, dests, returnCount, crew, step: readStep(parsed.step) }
   } catch {
     return null
   }

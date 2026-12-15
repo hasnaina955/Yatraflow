@@ -61,11 +61,12 @@ export function Modal({ open, onClose, title, children, initialFocus, variant = 
     const timer = window.setTimeout(() => setPresent(false), duration)
     return () => window.clearTimeout(timer)
   }, [open, variant])
-  useEffect(() => {
+  const closeFromKeyboard = React.useEffectEvent(onClose)
+  React.useLayoutEffect(() => {
     if (!open) return
     const previouslyFocused = document.activeElement as HTMLElement | null
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { onClose(); return }
+      if (e.key === 'Escape') { closeFromKeyboard(); return }
       // trap Tab focus inside the dialog so keyboard users can't wander behind it
       if (e.key === 'Tab' && dialogRef.current) {
         const focusables = Array.from(
@@ -87,19 +88,17 @@ export function Modal({ open, onClose, title, children, initialFocus, variant = 
     // focus the first sensible control so keyboard users can start typing
     // immediately - callers can override via `initialFocus` (ConfirmDialog
     // aims at Cancel so a stray Enter can't confirm a destructive action)
-    const t = setTimeout(() => {
-      const el = (initialFocus ? dialogRef.current?.querySelector<HTMLElement>(initialFocus) : null)
-        ?? bodyRef.current?.querySelector<HTMLElement>('input:not([type=hidden]):not([disabled]), textarea, select')
-        ?? dialogRef.current?.querySelector<HTMLElement>('button')
-      el?.focus()
-    }, 30)
+    // Move focus before paint. An open Board row also handles Escape.
+    const el = (initialFocus ? dialogRef.current?.querySelector<HTMLElement>(initialFocus) : null)
+      ?? bodyRef.current?.querySelector<HTMLElement>('input:not([type=hidden]):not([disabled]), textarea:not([disabled]), select:not([disabled])')
+      ?? dialogRef.current?.querySelector<HTMLElement>('button:not([disabled])')
+    el?.focus({ preventScroll: true })
     return () => {
       window.removeEventListener('keydown', onKey)
       document.body.style.overflow = prevOverflow
-      clearTimeout(t)
-      if (previouslyFocused?.isConnected) previouslyFocused.focus()
+      if (previouslyFocused?.isConnected) previouslyFocused.focus({ preventScroll: true })
     }
-  }, [open, onClose, initialFocus])
+  }, [open, initialFocus])
   if (!open && (variant !== 'stop-editor' || !present)) return null
   return (
     <div className={`modal-overlay${!open ? ' modal-overlay-exiting' : ''}`} onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
@@ -218,7 +217,10 @@ export function Field(props: {
 }
 
 /** Simple toast system. */
-let pushToastFn: ((msg: string, kind?: 'ok' | 'err', action?: { label: string; run: () => void }) => void) | null = null
+type ToastAction = { label: string; run: () => void }
+// Only informational notices can replace one another. Undo stays actionable.
+type ToastOptions = ToastAction | { replaceKey: string }
+let pushToastFn: ((msg: string, kind?: 'ok' | 'err', options?: ToastOptions) => void) | null = null
 /** Monotonic per-session toast id. It only has to be unique within this list
  *  (a React key plus the timer map's key), so a counter is both cheaper and
  *  honest — the old `Date.now() + Math.random()` blend was the last weak
@@ -227,16 +229,16 @@ let toastSeq = 0
 /** Simple toast system. `action` renders one button beside the message and holds
  *  the toast open for the longer dwell — it is how a failure offers the thing
  *  that fixes it, instead of describing a step the user has no control for. */
-export function toast(msg: string, kind: 'ok' | 'err' = 'ok', action?: { label: string; run: () => void }) {
+export function toast(msg: string, kind: 'ok' | 'err' = 'ok', options?: ToastOptions) {
   // Haptic echo of the outcome: successes buzz short, errors buzz hard.
   haptic(kind === 'err' ? 'warn' : 'success')
-  pushToastFn?.(msg, kind, action)
+  pushToastFn?.(msg, kind, options)
 }
 /** Toast with an Undo button - for destructive actions that can be reversed. */
 export function undoToast(msg: string, undo: () => void) {
   pushToastFn?.(msg, 'ok', { label: 'Undo', run: undo })
 }
-type ToastItem = { id: number; msg: string; kind: string; action?: { label: string; run: () => void }; leaving?: boolean }
+type ToastItem = { id: number; msg: string; kind: string; action?: ToastAction; leaving?: boolean }
 /** How long a toast stays up. An undo toast gets a longer window, and either can
     be held open indefinitely by pointing at it or tabbing into it. */
 const TOAST_DWELL = 3400
@@ -251,7 +253,7 @@ export function ToastZone() {
   // are reaching for it. (WCAG 2.2.1 Timing Adjustable asks for the limit to be
   // adjustable or extendable; this covers holding it open, which is the common
   // case - the remaining gap is recorded in the audit log rather than claimed.)
-  const timers = useRef(new Map<number, { id: number; remaining: number; startedAt: number; handle: number }>())
+  const timers = useRef(new Map<number, { id: number; remaining: number; startedAt: number; handle: number; replaceKey?: string }>())
   // One exit timer per toast, separate from the dwell timer. A leaving toast is
   // taken out of the dwell map, so releasing a hold cannot re-arm its dwell.
   const exitTimers = useRef(new Map<number, () => void>())
@@ -284,11 +286,18 @@ export function ToastZone() {
   }
 
   useEffect(() => {
-    pushToastFn = (msg, kind = 'ok', action) => {
+    pushToastFn = (msg, kind = 'ok', options) => {
+      const action = options && 'run' in options ? options : undefined
+      const replaceKey = options && 'replaceKey' in options ? options.replaceKey : undefined
+      if (replaceKey) {
+        for (const rec of timers.current.values()) {
+          if (rec.replaceKey === replaceKey) startLeave(rec.id)
+        }
+      }
       const id = ++toastSeq
       setToasts(t => [...t, { id, msg, kind, action }])
       const ms = action ? TOAST_DWELL_UNDO : TOAST_DWELL
-      const rec = { id, remaining: ms, startedAt: Date.now(), handle: 0 }
+      const rec = { id, remaining: ms, startedAt: Date.now(), handle: 0, replaceKey }
       // A toast that arrives while the pointer already rests on the zone (a
       // second save, say) must not start a clock the user cannot see running.
       if (!held.current) rec.handle = window.setTimeout(() => leaveIfNotHeld(() => held.current, () => startLeave(id)), ms)
@@ -650,8 +659,12 @@ export function CopyButton({ text, label = 'Copy link', variant = 'primary', onC
   return (
     <button
       className={`btn btn-sm ${done || variant === 'outline' ? 'btn-outline' : 'btn-primary'}`}
-      onClick={() => {
-        void nativeCopyText(text)
+      onClick={async () => {
+        if (!await nativeCopyText(text)) {
+          setDone(false)
+          toast('Could not copy. Select the text and copy it manually.', 'err')
+          return
+        }
         setDone(true)
         toast('Copied to clipboard')
         setTimeout(() => setDone(false), 1800)

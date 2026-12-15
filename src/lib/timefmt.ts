@@ -106,3 +106,50 @@ export function formatHMRange(a: string | undefined, b: string | undefined, fmt:
   if (!aS || !bS) return formatHM(aS || bS, fmt)
   return `${formatHM(aS, fmt)}–${formatHM(bS, fmt)}`
 }
+
+/** The clock that a native time picker shows: 12h or 24h. */
+export type DeviceClock = 'h12' | 'h24'
+
+/** The clock of a locale, read from its date format. A native time input
+ *  follows the clock of the device locale. Null comes back when the runtime
+ *  gives no answer (#1236). */
+export function deviceHourCycle(locale?: string | string[]): DeviceClock | null {
+  try {
+    // The library types of this build carry `hour12` but not `hourCycle`, so
+    // the hour cycle is read through a wider type.
+    const resolved = new Intl.DateTimeFormat(locale, { hour: 'numeric' }).resolvedOptions() as Intl.ResolvedDateTimeFormatOptions & { hourCycle?: string }
+    if (resolved.hourCycle === 'h11' || resolved.hourCycle === 'h12') return 'h12'
+    if (resolved.hourCycle === 'h23' || resolved.hourCycle === 'h24') return 'h24'
+    if (typeof resolved.hour12 === 'boolean') return resolved.hour12 ? 'h12' : 'h24'
+  } catch { /* a runtime with no date formats gives null below */ }
+  return null
+}
+
+/** True when the native time picker shows another clock than the app, so an
+ *  echo of the time adds information. An unknown device clock gives true. The
+ *  echo then shows, as it did before (#1236). */
+export function clockDiffers(device: DeviceClock | null, pref: TimeFormat): boolean {
+  return device === null || (device === 'h12') !== (pref === '12h')
+}
+
+let cachedClock: DeviceClock | null | undefined
+
+/** The clock of the device, read once. */
+export function deviceClock(): DeviceClock | null {
+  if (cachedClock === undefined) cachedClock = deviceHourCycle()
+  return cachedClock
+}
+
+/** A test sets the device clock. `undefined` clears what was read. */
+export function setDeviceClockForTests(clock: DeviceClock | null | undefined): void {
+  cachedClock = clock
+}
+
+/** The time in the clock of the app, when the native time picker shows another
+ *  clock. Null comes back when the picker already shows the clock of the app,
+ *  so the caller renders no echo (#1236). */
+export function useTimeEcho(hm: string | undefined): string | null {
+  const fmt = useTimeFormat()
+  if (!hm || !clockDiffers(deviceClock(), fmt)) return null
+  return formatHM(hm, fmt)
+}

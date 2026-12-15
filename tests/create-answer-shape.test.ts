@@ -109,9 +109,11 @@ describe('the guided create answers keep the boxed shape', () => {
     expect(covers, 'the starter reduced-motion block must cancel the settle').toBe(true)
   })
 
-  it('keeps the check mark on the selected answer', () => {
-    expect(css).toMatch(/\.trip-starter :is\([^)]*\)::after \{[^}]*border-width: 0 2px 2px 0/)
-    expect(css).toMatch(/\)\.on::after \{ opacity: 1;/)
+  it('marks a choice with a teal outline and tint without a corner badge', () => {
+    expect(css).toMatch(/\.trip-starter :is\([^)]*\)\.on \{[^}]*box-shadow: inset 0 0 0 1px var\(--ink-teal\)/)
+    expect(css).toMatch(/button\[aria-pressed="true"\]:has\(> \.ct-choice-art\) \{[^}]*background: linear-gradient/)
+    expect(css).not.toMatch(/\.trip-starter :is\(\.ct-mode,[^)]*\)(?:\.on)?::after/)
+    expect(css).not.toMatch(/\.trip-starter \.ct-panel button:has\(> \.ct-choice-art\)::before/)
   })
 
   it('keeps a distinct tint per answer, so the boxes are not one flat colour', () => {

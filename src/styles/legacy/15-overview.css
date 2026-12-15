@@ -745,10 +745,8 @@
 
 .mx-row {
   display: grid;
-  /* Mockup grid: 42px part columns, a 34px Filled column and 6px gaps. The
-     11px header floor makes "Stretch" wider than its column, so the proof
-     checks that no two headings touch. */
-  grid-template-columns: minmax(0, 1fr) repeat(6, 42px) 34px;
+  /* Give the longest heading and its padding room at the 11px type floor. */
+  grid-template-columns: minmax(0, 1fr) repeat(6, 50px) 44px;
   align-items: center;
   gap: var(--space-3);
 }
@@ -1449,28 +1447,14 @@ div.mx-crow {
   .yf-page .yf-trip-title { font-size: 28px; }
 }
 
-/* P12 Papercut palette — the Linen surface palette, the same neutrals as
-   tokens.css. This block re-declares them on the overview scope, so it has to
-   move with the source or the page falls back to cool mist. */
+/* Inherit the shared surface and text colours in both themes. */
 .ovw.ovw {
-  --pw-paper: #F8F5F0;
-  --pw-sunken: #ECE7DE;
-  --pw-soft: #F2EDE4;
-  --pw-card: #FEFDFB;
-  --pw-line: #DFDBD1;
-  --pw-line-soft: #E8E4DB;
-  --pw-ink: #22201E;
-  --pw-ink-2: #57524C;
-  --pw-ink-3: #6B645C;
-  --pw-sea: #0B5F67;
-  --pw-on-sea: #FFFFFF;
-  --pw-lagoon: #DDF1EE;
-  --pw-amber: #8A4F0E;
-  --pw-amber-soft: #FBE7C6;
-  --pw-ok: #1F6B41;
-  --pw-ok-soft: #E2F0E8;
-  --pw-risk: #B23A2E;
-  --pw-risk-soft: #FBEDEA;
+  --pw-sea: var(--pw-sea-700);
+  --pw-lagoon: var(--pw-lagoon-100);
+  --pw-amber: var(--pw-marigold-ink);
+  --pw-amber-soft: var(--pw-marigold-100);
+  --pw-ok-soft: var(--pw-ok-100);
+  --pw-risk-soft: var(--pw-risk-100);
   --pw-sand: #FBF1DF;
   --bg: var(--pw-paper);
   --bg-soft: var(--pw-sunken);
@@ -1504,24 +1488,6 @@ div.mx-crow {
 }
 
 :root[data-theme='dark'] .ovw {
-  --pw-paper: #0C1420;
-  --pw-sunken: #101B2B;
-  --pw-soft: #182740;
-  --pw-card: #16233A;
-  --pw-line: #27395A;
-  --pw-line-soft: #1E3050;
-  --pw-ink: #E8EFF5;
-  --pw-ink-2: #ADBCCF;
-  --pw-ink-3: #8FA0B5;
-  --pw-sea: #3FB8AC;
-  --pw-on-sea: #0A1622;
-  --pw-lagoon: #13302C;
-  --pw-amber: #F2B45C;
-  --pw-amber-soft: #33240F;
-  --pw-ok: #7FCF9A;
-  --pw-ok-soft: #17291E;
-  --pw-risk: #F08A7A;
-  --pw-risk-soft: #3A1C18;
   --pw-sand: #2B2415;
   --shadow-card: var(--elev-1);
 }

@@ -43,7 +43,7 @@ describe('the gallery explains its own vocabulary', () => {
     expect(read('../src/components/explore/ExploreHero.tsx')).toMatch(/itineraries you can fork, adjust, and make yours/)
     const hero = explore.indexOf('<ExploreHero')
     expect(hero).toBeGreaterThan(-1)
-    expect(hero).toBeLessThan(explore.indexOf('<FeaturedCard'))
+    expect(hero).toBeLessThan(explore.indexOf('{!featuredOutsideFilters && featuredCard}'))
     expect(hero).toBeLessThan(explore.indexOf('<ExploreCard'))
     // The side column then spells the three steps out, once.
     expect(explore).toMatch(/<ForkSteps signedIn=\{Boolean\(me\)\} \/>/)
@@ -68,6 +68,17 @@ describe('the gallery explains its own vocabulary', () => {
     // catalog read must not print "just getting started"), so the assertion
     // pins the CONDITION rather than the exact opening of the expression.
     expect(explore).toMatch(/pubs\.length === 0 \?/)
+  })
+
+  it('puts a featured plan outside the filters after both matches and the empty state', () => {
+    const explore = read('../src/pages/Explore.tsx')
+    const first = explore.indexOf('{!featuredOutsideFilters && featuredCard}')
+    const last = explore.indexOf('{featuredOutsideFilters && featuredCard}')
+    expect(first).toBeGreaterThan(-1)
+    for (const result of ['<ExploreEmpty', '&& gridBlock}', 'Load more ·']) {
+      expect(explore.indexOf(result)).toBeGreaterThan(first)
+      expect(explore.indexOf(result)).toBeLessThan(last)
+    }
   })
 
   it('claims "outside your filters" only when the featured pick really is', () => {

@@ -342,8 +342,10 @@ Row policies cannot protect authors or ballots inside JSON arrays. Check stored 
    just a line in the release notes), a source-text test keeping the documented
    phase list identical to the `createFunnelOn()` call sites (a typo in the
    deployed value darkens exactly one phase while the rest light up), and a
-   **production-only warning** in `vite.config.ts` — warn, never abort, because
-   a preview branch dark-running a phase is what the flag is for.
+   build warning in `vite.config.ts`. Check `guided` on the shared `test` preview
+   too. Templates can appear while the six-step planner stays off. Confirm
+   the sidebar on the deployed desktop page. Local dev enables all phases by
+   default, so a local screenshot alone cannot confirm the deployment.
  6o. **The issue auto-close parser cannot read negation — "this does not close
    #N" closes #N (learned 2026-09-25, PR #443).** The workflow that mirrors the
    tracker for `test` matches GitHub's own grammar — a closing keyword
@@ -1206,6 +1208,18 @@ Row policies cannot protect authors or ballots inside JSON arrays. Check stored 
    `tests/invite-lookup-schema-parity.test.ts` is the model.
  6bw. **Foreign keys take implicit row locks, so cooperating RPCs need one order (learned 2026-12-10, #1142).** Lock shared profiles before trips and access rows in stable ID order. Inserts can lock profiles through foreign keys. Use two PostgreSQL sessions to prove both transaction orders, including rows already in the target state.
 
+6bx. **A scan that skips a bad row must also free what the row blocks (learned 2026-12-13, #1214).** Checkout asks the gateway about each live order. An order from before a key change answered "not found", and the first plan was to skip it.
+   The row stayed `pending`. The index `purchase_orders_one_pending_per_buyer_pub` then refused the row of the next order.
+   The buyer would have traded the 503 for a loop of 409 answers. End the row first, then go on.
+   Before you skip a row in a scan, read each constraint and index that names its state. Then ask what the next write hits.
+   `tests/payments-rail-db.test.ts` pins the index behaviour.
+
+6by. **An evidence table is built from the issue text that is live, not from memory (learned 2026-12-13, #776).** The table on #776 answered a check in its last row that the issue does not ask.
+   The strategy note above the checklist asks for two more checks, and the table did not name them.
+   The table reached the tracker with the boxes ticked. Read the body of the issue again before you post.
+   Copy each checkbox sentence into its own row. Audit issues carry a note above the checklist, and it adds checks.
+   Give each added check its own row. A row that answers a different question makes its tick false.
+
 6bv. **A dark-mode accent fill must use the accent's bright stops, not a mix with `--pw-paper`.** `color-mix` with the near-black paper pulls marigold toward brown. Use `--pw-marigold-ink` and `--pw-marigold-500` with a medium opacity, then check the fill in both themes.
 
 - **A store hook that renders at build time needs a server snapshot (learned 2026-11-26, #1042).** `useSyncExternalStore(subscribe, get)` throws "Missing getServerSnapshot" in the prerender. Pass the same getter as the third argument. `tests/use-sync-server-snapshot.test.ts` parses every call under `src`, so a hook split over several lines is still counted.
@@ -1219,7 +1233,20 @@ Row policies cannot protect authors or ballots inside JSON arrays. Check stored 
 
 6bv. **Do not pin a pending fragment path in a test.** A release deletes the files in `changelog.d/pending/`, so the test fails on the release branch. Read `CHANGELOG.md`, or accept the note in either place. Example: `tests/admin-campaign-attribution.test.ts`.
 
+6ca. **State that follows a prop change is derived, not copied in an effect (learned 2026-12-13, #1233).** `react-hooks/set-state-in-effect` is in the lint ratchet. Keep the key at which the person acted, then compare it with the current key. `secretIsOpen` in `src/components/SecretInput.tsx` is the pattern.
+
+6cb. **A new padding, gap or margin value must sit on the spacing ladder (learned 2026-12-13, #1233).** `tests/design-system.test.ts` fails a new off-ladder `px` value in those properties. The steps are 2, 4, 6, 8, 10, 12, 14, 16, 18 and 20. Then come 22, 24, 28, 32, 40, 48, 56, 64 and 80. Use the `--space-*` token of that step. A width or a height can be 44px.
+
+6cc. **The secret scan of Codacy reads a JSX tag as a hard-coded credential (learned 2026-12-13, #1233).** This happens when the tag name ends in `Password` and the first attribute is `name="password"`. The scan reads the word, the next word and `=` as one assignment. Name a field for a secret `SecretInput`. Read the annotations of the scan on each PR. `docs/AGENTS-VERIFICATION.md` §3.1 says how.
+
+6cd. **Keep the group total when you round each share.** Pass the sum of the items to the ticket, bill and summary. Four shares of ₹5,008 lose one rupee from a ₹20,033 bill. Test a total that the group cannot divide evenly.
+
+6ce. **Check each layer behind a rounded cover.** A solid fill behind the image can show through the curved edge. Check the header, media and image in dark mode after the cover zoom ends.
+
 ## 2. Conventions (`AGENTS.md` §4)
+
+- **Compare a draft with the version that opened the form.** Keep untouched fields from the latest saved version. Treat a place and its pin as one edit. Ask for a choice if both versions change the same field.
+- **Keep retries inside the original request budget.** Count in-flight calls before dispatch. Test cancellation before and after quota reservation. A throttle response must not double the number of paid requests.
 
 - **The trip cost calculator pages are generated: rebuild them with the model.** `calculators/engine.mjs`, `client.mjs`, `template.html`, `shared.css` and every `destinations/*.json` are sources. `public/<slug>/index.html`, `public/calculators/*` and `calculators/manifest.json` are output. Run `npm run calculators:build` after any edit to a source, then commit both sides. `tests/calculators.test.ts` compares the committed bytes with a fresh render, so a missed build fails the gate. A new destination is one JSON file plus its entry in `DESTINATION_ORDER`.
 - **A page's embedded runtime config is a second copy of the model's input.** Each calculator page carries a trimmed destination JSON (`#calc-cfg`) for the browser. A missing field makes the live page disagree with the pre-rendered HTML. One breakdown row rendered the word "undefined" this way. `tests/calculators.test.ts` computes the whole destination and the trimmed config. It needs equal results, breakdown markup and default URL. Add the field to `runtimeConfig`, not to the test's expectations.
@@ -1464,6 +1491,8 @@ process.
     wins in the reader. Test the startup expression, not only the reader.
   - Analytics reads the page URL inside the page. The network's fragment rule
     never reaches it. Strip the token in `beforeSend`, and keep the page view.
+  - Use the same local artwork for every snapshot preview. A cover URL from
+    the sender can report a visit. Keep the payload out of the login URL.
   - A support draft leaves the device. `feedbackHref` must redact, and must
     keep the route label and the app version a reporter needs.
   `redactSnapshotUrl` is the one redaction. `tests/snapshot-transport-privacy.test.ts`
@@ -1488,6 +1517,8 @@ process.
 
 - **A shared component's paint offset must be geometry the container owns, not a number the component invents (learned 2026-10-29).** `PillNav` measured its glider as `item.height - 8` and `item.top + 4`. Those numbers came from one control shape and applied to all fifteen callsites. A 44px active pill painted 36px tall. In the workspace rail (6px padding, 1px border, 58px outer) the fill sat 11px in where the source has 7. The result was a flat pill, not a concentric one. The rule: a nested capsule takes its spacing from the container's padding and border. The component measures the item's border box and adds nothing. Put the arithmetic in a pure module (`src/lib/pillGeometry.ts`). Test it at every real control shape (`tests/pill-geometry.test.ts`). A source-only pin cannot see this class of bug. A test that only matches the component's own text will pass while every rendered pill is wrong.
 
+- **Check long jumps with unloaded days.** A travel panel that opens above the target moves it during a scroll. In Whole trip, prepare the destination and its neighbor before scrolling. Check the final header position, active day and Add stop target together.
+
 - **The active pill must clear the edge fade.** The browser applies snap to programmatic scroll. Use the active pill's snap position when the fade covers the pill. Test the pill against the opaque area of the rail.
 
 - **A stack of overlapping avatars must not paint one colour (learned 2026-10-29).** Three initials circles in the same pale mint merge where they overlap. The stack then reads as one block, not as three people. Give each member a tone from the approved token trio. Two properties must hold together. The tone must be stable for an identity, so a rerender or a reorder does not reshuffle the colours. Neighbours must also differ, which a plain hash cannot promise. The stack resolves collisions in `assignAvatarTones`. Only a colliding member moves. A real photo still wins over a tone. Keep the visible circle and its hit target separate. The target may be 44px tall. A negative margin on a wide target either cancels the overlap or steals the neighbour's hits. `tests/avatar-tone.test.ts` pins the distinctness, the stability and the stylesheet pairing.
@@ -1499,6 +1530,8 @@ process.
 - **A linked publication does not prove trip ownership.** A paywall must verify the publisher with the trip's owner ID.
 - **A price applies to every alias of the trip.** Use the same trip-level price check for public and invite links. Check crew consent before a join. An entitlement gives read access.
   Check an entitlement against the priced publication. Apply the same check before an invite grants trip membership.
+
+- **Capture the browser install offer at startup.** A lazy page can load after the browser sends the event. Share a single event across the landing page, menu and profile. Use it once, when the user asks to install.
 
 ## 3. Scripted edits
 
@@ -1557,7 +1590,9 @@ The editor primitives are the default; a script is the exception.
 **Map counts and clocks.** Label totals of alternative picks as alternatives. Filled slots read the shared schedule, not search windows.
 
 **Planned detour spend.** Alternatives do not spend the day budget. Sum known costs by planned stop ID. Subtract this spend before a pick can fit. Show distinct unknown and empty states.
-**Proposal previews.** A preview must derive from the proposed trip. An Apply action that adds empty days must not show the current journey as a preview.
+**Provider request counts.** Count calls at the provider transport. One search can expand by category and again by route point. Check a cold search, a repeated search, an empty loop, a failed route and a quota error. Compare the selected stops and arrival times too. An empty first render does not mean the primary search has finished.
+
+**Proposal previews.** A preview must derive from the proposed trip. Use the same measured legs, return drive and group cost in the suggestion and the impact preview. Check the schedule again after the traveller removes a stop. After you insert a break, recalculate both legs for the arrival time. The visit and buffer alone can miss extra travel time. An Apply action that adds empty days must not show the current journey as a preview.
 
 - Map UI labels start with a capital and use short label and value pairs. Use middle dots between facts. Keep full sentences in tooltips, accessible names, and suggestion help only.
 - Every visible label in `src/` starts with a capital or a number, not only on the Map. `tests/ui-label-capitals.test.ts` scans all of `src/`. Fix the string. Allowlist only a piece that follows other words, a unit after a number, or text that never shows. Give each entry a reason.
@@ -1568,3 +1603,6 @@ The editor primitives are the default; a script is the exception.
 **Offline trip packs need a cold-start test.** Test the built app in a fresh browser tab without a connection, including an expired session. Keep the read-only reader in the app shell. A local session can select an account’s copies, but it cannot grant server access.
 
 **Custom database settings are not authority.** A SQL role can set a custom setting. Bind any trigger bypass to a trusted role or a separate authority check.
+
+- Share one request budget across all paid Places calls in a Map scan, including the town lookup and short-drive fallback. Keep the daily refusal separate from the monthly limit.
+- Test a Map tab switch with a real unmount. Restore the remaining calls with the matching results. At the daily reset, discard the stopped budget as well as the message.

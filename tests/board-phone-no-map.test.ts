@@ -47,7 +47,7 @@ function renderAt(width: number, editable = true) {
     }),
   })
   return renderToStaticMarkup(createElement(BoardView, {
-    trip, editable, applyChange: () => {}, onOpenOverview: () => {},
+    trip, editable, applyChange: () => {}, onOpenOverview: () => {}, onOpenTimeline: () => {},
     health: computeHealth(trip), totals: computeTotals(trip),
   }))
 }
@@ -80,6 +80,25 @@ describe('the show-map rule', () => {
 })
 
 describe('the Board render', () => {
+  it.each([320, 720, 721, 1440])('links each stop to Timeline at %ipx and reserves edits for editors', width => {
+    const editor = renderAt(width)
+    const viewer = renderAt(width, false)
+    for (const index of [0, 1]) {
+      const stop = `Stop ${index}`
+      for (const html of [editor, viewer]) {
+        expect(html).toContain(`aria-label="Show ${stop} in Timeline"`)
+      }
+      const group = editor.match(new RegExp(`aria-label="Actions for ${stop}" aria-controls="([^"]+)" aria-expanded="false"`))
+      expect(group).toBeTruthy()
+      expect(editor).toContain(`id="${group?.[1]}" class="stop-actions board-stop-actions" role="group" aria-label="Stop actions for ${stop}"`)
+      expect(editor).toContain(`aria-label="Delete ${stop}"`)
+    }
+    expect(editor).toContain('<span>Move day</span>')
+    expect(viewer).not.toContain('board-actions-toggle')
+    expect(viewer).not.toContain('board-stop-actions')
+    expect(viewer).not.toContain('aria-label="Delete ')
+  })
+
   it('does not render the map wrapper at 390px or 720px', () => {
     for (const width of [390, 720]) {
       const html = renderAt(width)

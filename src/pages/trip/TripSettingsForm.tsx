@@ -1,22 +1,19 @@
-// ============ Trip workspace — trip settings form (Share tab) ============
-// Bench-fidelity rebuild: the controls speak the Plan Bench's language (eyebrow
-// blocks, big-value heads, mode grid, crew buttons, slider dials with drag
-// bubbles) and a live "settings bill" receipt on the right mirrors every choice
-// before it is saved. The sticky save bar spans both columns.
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+// Trip settings share one draft across the section list, detail panels and save preview.
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import {
-  AlignLeft, CalendarDays, Car, CarFront, ChevronDown, ChevronUp, MapPin, Pencil, Plus, Share2, Trash2, TriangleAlert, Users, X,
+  AlignLeft, ArrowLeft, CalendarDays, Car, CarFront, Check, ChevronDown, ChevronRight, ChevronUp, CloudOff, MapPin, Pencil, Plus, Share2, Trash2, TriangleAlert, Users, X,
 } from 'lucide-react'
 import type { Trip, TransportMode } from '../../data/types'
 import { TRANSPORT_MODES, TRAVEL_STYLES, STAY_STYLES } from '../../data/types'
-import { currentUser, updateTrip, reconcileDays, tripWriteVerdict, membersOf, roleOf, trashTrip, restoreTrashedTrip, useSessionUserId, useUsers } from '../../store/store'
+import { currentUser, tripById, updateTrip, reconcileDays, tripWriteVerdict, resolveQueuedTripWrite, getIdentityGeneration, membersOf, roleOf, trashTrip, restoreTrashedTrip, useSessionUserId, useUsers } from '../../store/store'
 import { FUEL_PRICE_INR_PER_L, defaultFuelEconomyKmL, MODE_SPEED, computeTotals, formatInr, isFuelEconomyMode, minutesToHM, parseFuelEconomyKmL, isImplausibleFuelEconomy, parseFuelPricePerL } from '../../lib/engine'
+import { pendingWrites, subscribePendingWrites } from '../../lib/writeQueue'
 import { settingsPreview } from '../../lib/settingsPreview'
 import type { LegEstimate } from '../../lib/engine'
 import { healthBandClass, healthBandTone } from '../../lib/healthBand'
 import { cap } from '../../lib/labels'
-import { InlineIcon, modeIcon } from '../../components/icons'
+import { InlineIcon } from '../../components/icons'
 import { transportPolicy } from '../../lib/transportPolicy'
 import { CREW_MAX, CREW_MIN, clampCrew } from '../../lib/crew'
 import { defaultVehicleProfile, parseCapacityL, parseVehicleEconomy } from '../../lib/vehicleProfile'
@@ -24,13 +21,16 @@ import { zipDests, splitDests, renameDest, type DestPair } from '../../lib/destP
 import { Field, RangeDial, StickyFormBar, toast, undoToast, useMedia } from '../../components/ui'
 import { Select } from '../../components/Select'
 import { DateRangeCalendar } from '../../components/DateRangeCalendar'
-import { PillNav } from '../../components/PillNav'
+import { TripChoiceArt } from '../../components/TripChoiceArt'
+import { STAY_RATE_PER_NIGHT } from '../../lib/rates'
+import { wheelCapHoursForParty } from '../../lib/ridePlan'
+import { STYLE_COPY } from '../../lib/travelStyleCopy'
 import { LocationInput, pickLabel } from '../../components/LocationInput'
 import type { StartPin } from '../../lib/startPin'
 import { coordsForText, pinMatchesText } from '../../lib/startPin'
 import { CoverMedia } from '../../components/CoverMedia'
 import { COVER_TYPES, coverFileError, uploadCover } from '../../lib/coverUpload'
-import { fetchFirstAvailableThumb, pickTripQueryCandidates, sizedCoverUrl } from '../../lib/tripThumb'
+import { lookupTripThumb, pickTripQueryCandidates, sizedCoverUrl } from '../../lib/tripThumb'
 import { coverPlanFor } from '../../lib/regionArt'
 import { regionFor } from '../../lib/tripsPage'
 import { RemoteEditBanner } from '../../components/RemoteEditBanner'
@@ -49,9 +49,6 @@ const DEFAULT_DRIVE_AFTER_DINNER_MIN = 120
  *  the existing degraders measure it honestly without a position. */
 const START_UNPINNED = 'The start pin is off. The text now names a different city. Pick the city to pin it on the map again.'
 const START_DROPPED = 'The stored start pin named a different city, so it was not saved. Pick the city to pin it.'
-
-/** Icon per transport mode — the ONE map lives in components/icons (modeIcon);
- *  this file used to keep a private copy that drifted from the bench's. */
 
 /** The form's editable field set. `destinations` lives in the pair array
  *  beside it (#411) — this shape is the scalar fields only. */
@@ -118,7 +115,54 @@ export function formFromTrip(trip: Trip): SettingsFormState {
  *  remote-edit banner compares this, not the clock, so the server echo of our
  *  own save and writes to other parts of the trip cannot raise it. */
 export function settingsSnapshot(t: Trip): string {
-  return JSON.stringify([formFromTrip(t), t.destinations, t.destinationCoords ?? null, t.startLocationCoords ?? null])
+  return JSON.stringify([formFromTrip(t), t.destinations, t.destinationCoords ?? null, t.startLocationCoords ?? null, t.driveAfterDinnerMin])
+}
+
+function startPinOf(t: Trip): StartPin | null {
+  return t.startLocationCoords ? { coords: t.startLocationCoords, label: t.startLocation } : null
+}
+
+/** Merge the controls before validation. An incomplete date or number must
+ * survive a change to another field. Keep each place with its pin and keep
+ * the vehicle inputs together when a change of mode resets their defaults. */
+export function rebaseSettingsDraft(
+  opened: Trip, latest: Trip, draft: SettingsFormState, dests: DestPair[], startPin: StartPin | null,
+  renaming = false,
+) {
+  const base = formFromTrip(opened)
+  const current = formFromTrip(latest)
+  const form = { ...draft }
+  let conflict = false
+  function merge<T>(before: T, local: T, shared: T, editing = false): T {
+    if (!editing && sameSavedValue(local, before)) return shared
+    if (!sameSavedValue(shared, before) && (editing || !sameSavedValue(shared, local))) conflict = true
+    return local
+  }
+  const vehicle = ['transportMode', 'vehicleType', 'fuelType', 'capacity', 'vehicleEconomy', 'fuelEconomy', 'fuelPrice', 'roundTrip'] as const
+  const modeChanged = base.transportMode !== draft.transportMode || base.transportMode !== current.transportMode
+  const vehicleFields = new Set<keyof SettingsFormState>(modeChanged ? vehicle : [])
+  if (modeChanged) {
+    const values = (f: SettingsFormState) => vehicle.map(key => f[key])
+    const shared = values(current)
+    if (merge(values(base), values(draft), shared) === shared) {
+      for (const key of vehicle) Object.assign(form, { [key]: current[key] })
+    }
+  }
+  for (const key of Object.keys(base) as (keyof SettingsFormState)[]) {
+    if (key === 'startLocation' || vehicleFields.has(key)) continue
+    Object.assign(form, { [key]: merge(base[key], draft[key], current[key]) })
+  }
+  if (draft.driveAfterDinner !== base.driveAfterDinner && current.driveAfterDinner === base.driveAfterDinner &&
+      latest.driveAfterDinnerMin !== opened.driveAfterDinnerMin) conflict = true
+  const start = merge(
+    { name: base.startLocation, pin: startPinOf(opened) },
+    { name: draft.startLocation, pin: startPin },
+    { name: current.startLocation, pin: startPinOf(latest) },
+  )
+  form.startLocation = start.name
+  const route = merge(zipDests(opened.destinations, opened.destinationCoords), dests,
+    zipDests(latest.destinations, latest.destinationCoords), renaming)
+  return { form, startPin: start.pin, dests: route, conflict }
 }
 
 /** #414 follow-up: true when another owner or editor can change trip settings.
@@ -147,9 +191,7 @@ export type SettingsDryRun =
  * store — the reason is rendered inline (and under the blocking days, which
  * link to their timeline day) instead of living in a toast that fades.
  *
- * Every check here is a check updateTrip re-runs server-side of the form;
- * running it twice is the point — the UI's copy of the verdict is derived,
- * never stored, so the two cannot drift apart.
+ * Derive the verdict for the current draft before offering Save.
  */
 export function settingsDryRun(
   f: SettingsFormState,
@@ -157,6 +199,7 @@ export function settingsDryRun(
   startPin: StartPin | null,
   trip: Trip,
 ): SettingsDryRun {
+  if (trip.name.trim() && !f.name.trim()) return { ok: false, reason: 'Enter a trip name.' }
   const bothDatesBlank = f.startDate === '' && f.endDate === '' && trip.startDate === '' && trip.endDate === ''
   if (!bothDatesBlank) {
     const s = new Date(`${f.startDate}T00:00:00`), e = new Date(`${f.endDate}T00:00:00`)
@@ -295,6 +338,14 @@ export function settingsAreDirty(patch: Partial<Trip>, trip: Trip): boolean {
 export function settingsDirtyFields(patch: Partial<Trip>, trip: Trip): (keyof Trip)[] {
   const base = settingsBaselinePatch(trip)
   return (Object.keys(patch) as (keyof Trip)[]).filter(k => !sameSavedValue(patch[k], base[k]))
+}
+
+/** Only send values the editor changed. Keep explicit clears in the patch. */
+export function settingsChanges(f: SettingsFormState, dests: DestPair[], pin: StartPin | null, trip: Trip): SettingsDryRun {
+  const run = settingsDryRun(f, dests, pin, trip)
+  if (!run.ok) return run
+  const fields = settingsDirtyFields(run.patch, trip)
+  return { ...run, patch: Object.fromEntries(fields.map(key => [key, run.patch[key]])) }
 }
 
 /** The six sections, in page order. The nav rail and the scroll-spy both read
@@ -525,32 +576,113 @@ function BlockedDayLinks({ blocked, onOpenDay }: { blocked?: number[]; onOpenDay
   )
 }
 
-/** #704: the line a refused settings save shows. The edit stays in the cache and the durable queue, and the queue retries it. */
-const TRIP_SETTINGS_NOT_SAVED = 'Settings not saved. They stay here, and the app will retry.'
+const TRIP_SETTINGS_NOT_SAVED = 'Could not confirm the save.'
+
+// A local cache update makes the form look clean before the server answers.
+// Follow the same editor + trip slot as Saved edits, including after a tab
+// switch, a background sync, or a retry from the global banner.
+function useSettingsSync(tripId: string, userId: string | null) {
+  const [writeErr, setWriteErr] = useState<string | null>(null)
+  const [sync, setSync] = useState<'sending' | 'offline' | 'retry' | 'review' | 'unknown' | null>(null)
+  useEffect(() => {
+    if (!userId) return
+    let read = 0
+    let queued = false
+    async function refresh() {
+      const request = ++read
+      try {
+        const writes = await pendingWrites()
+        if (read !== request) return
+        const write = writes.find(w => w.ownerId === userId && w.tripId === tripId)
+        if (queued && !write) setWriteErr(null)
+        queued = !!write
+        if (!write) return setSync(null)
+        if (write.reason || write.state === 'conflict') return setSync('review')
+        // The tab can reopen before the original save has settled.
+        const inFlight = tripWriteVerdict(tripId)
+        if (inFlight) {
+          setSync('sending')
+          await inFlight
+          if (request === read) void refresh()
+          return
+        }
+        setSync(navigator.onLine ? 'retry' : 'offline')
+      } catch {
+        if (request === read) setSync('unknown')
+      }
+    }
+    const unsubscribe = subscribePendingWrites(refresh)
+    window.addEventListener('offline', refresh)
+    window.addEventListener('online', refresh)
+    void refresh()
+    return () => {
+      read++
+      unsubscribe()
+      window.removeEventListener('offline', refresh)
+      window.removeEventListener('online', refresh)
+    }
+  }, [tripId, userId])
+  return { sync, writeErr, setWriteErr }
+}
 
 /** How many route photos the cover strip shows beside the current cover and
  *  the upload tile. The artboard draws three beside a wide current slot; the
  *  strip never grows past them, because the tiles are a choice, not a gallery. */
 const COVER_THUMB_SLOTS = 3
 
-/** The one-line sublabel under each mode card. It is prose on purpose: the
- *  artboard says what a mode costs you in the day, where the bare km/h number
- *  this replaced said nothing a traveller could act on. The speed it quotes is
- *  `MODE_SPEED`'s own number, written out — the planner still reads the table,
- *  so the two cannot disagree about the mode, only about how it is said. */
-const MODE_NOTE: Record<TransportMode, string> = {
-  car: '~42 km/h on hills',
-  rental: '~42 km/h, plus the day rate',
-  motorcycle: '~44 km/h, more breaks',
-  'rented-motorcycle': '~44 km/h, plus the day rate',
-  train: 'Fares, not fuel',
-  bus: 'Fares, fixed times',
-  flight: 'Fares, airport transfers',
-  taxi: '~38 km/h, metered',
-  mixed: 'A blend of the modes',
+function RoutePhotos({ places, onPick }: { places: string[]; onPick: (url: string) => void }) {
+  const [state, setState] = useState<'idle' | 'loading' | 'ready' | 'failed'>('idle')
+  const [photos, setPhotos] = useState<{ label: string; url: string }[]>([])
+  async function load() {
+    setState('loading')
+    const results = await Promise.allSettled(places.map(lookupTripThumb))
+    const found = new Map<string, string>()
+    for (const [index, result] of results.entries()) {
+      if (result.status === 'fulfilled' && result.value && !found.has(result.value)) {
+        found.set(result.value, places[index])
+      }
+    }
+    setPhotos([...found].slice(0, COVER_THUMB_SLOTS).map(([url, label]) => ({ url, label })))
+    setState(results.some(result => result.status === 'rejected') ? 'failed' : 'ready')
+  }
+  return (
+    <>
+      {photos.map(({ url, label }) => (
+        <button key={url} type="button" className="tset-cover-slot"
+          aria-label={`Use the ${label} photo`} title={label} onClick={() => onPick(url)}>
+          <img src={url} alt="" loading="lazy" />
+        </button>
+      ))}
+      {state !== 'ready' && (
+        <button type="button" className="tset-cover-add" disabled={state === 'loading'} onClick={load}>
+          {state === 'loading' ? 'Loading route photos…' : state === 'failed' ? 'Retry route photos' : 'Show route photos'}
+        </button>
+      )}
+      {state === 'ready' && !photos.length && <span className="hint-text" role="status">No route photos found.</span>}
+      {state === 'failed' && <span className="err-text" role="status">Some photos could not load.</span>}
+    </>
+  )
 }
 
-export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, onOpenShare }: {
+// Use the planner's speeds and room rates on both sides of a selection.
+const MODE_NOTE: Record<TransportMode, string> = {
+  car: `~${MODE_SPEED.car} km/h on hills`,
+  rental: `~${MODE_SPEED.rental} km/h + day rate`,
+  motorcycle: `~${MODE_SPEED.motorcycle} km/h · more breaks`,
+  'rented-motorcycle': `~${MODE_SPEED['rented-motorcycle']} km/h + day rate`,
+  train: 'Rail fares',
+  bus: 'Fares and fixed times',
+  flight: 'Airport transfers',
+  taxi: `~${MODE_SPEED.taxi} km/h · metered`,
+  mixed: 'Combine modes',
+}
+
+function ChoiceCheck() {
+  return <Check className="tset-check" size={18} strokeWidth={3} aria-hidden />
+}
+
+export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, onOpenShare, onDraftChange }: {
+  onDraftChange?: (dirty: boolean) => void
   trip: Trip
   editable: boolean
   legCorrections?: Record<string, LegEstimate>
@@ -567,38 +699,16 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
    *  the avatar stack resolve against the same person. */
   const meId = useSessionUserId()
   const users = useUsers()
-  const showBottomSave = useMedia('(max-width: 1180px)')
-  /** #704: the last write the server did not keep. Shown beside the Save button; the draft stays. */
-  const [writeErr, setWriteErr] = useState<string | null>(null)
+  const narrowSave = useMedia('(max-width: 1180px)')
+  const phoneSettings = useMedia('(max-width: 860px)',
+    typeof window !== 'undefined' && (window.matchMedia?.('(max-width: 860px)').matches ?? false))
+  const { sync, writeErr, setWriteErr } = useSettingsSync(trip.id, editable ? meId : null)
   /** #704: true from the Save click until the server answers. Save stays disabled meanwhile. */
   const [savingSettings, setSavingSettings] = useState(false)
   const [f, setFState] = useState(() => formFromTrip(trip))
   /** Any edit to the draft clears a refusal, because the refusal described the draft before the edit (#704). */
   const setF = (next: Parameters<typeof setFState>[0]) => { setWriteErr(null); setFState(next) }
-  /** #414: when the trip row moves under the open draft (a crew member saved
-   *  while this form was open), the banner offers keep-mine / take-theirs.
-   *  `openedAtRef` is the updatedAt the draft was born against; our OWN save
-   *  rebases it through `ownSaveRef` so it never fires on ourselves. */
-  const openedAtRef = useRef(trip.updatedAt)
-  const openedSnapRef = useRef(settingsSnapshot(trip))
-  const ownSaveRef = useRef(false)
-  const [remoteAt, setRemoteAt] = useState<number | null>(null)
-  useEffect(() => {
-    const snap = settingsSnapshot(trip)
-    if (ownSaveRef.current) { ownSaveRef.current = false; openedAtRef.current = trip.updatedAt; openedSnapRef.current = snap; return }
-    if (trip.updatedAt <= openedAtRef.current) return
-    // A newer row that changes none of this form's fields (the echo of our own
-    // save, a stop edit, a background write) is not a conflict: rebase quietly.
-    // A changed field always warns, even on a solo trip: your other tab or
-    // device can change it, and a Save from this draft would overwrite it.
-    if (snap === openedSnapRef.current) {
-      openedAtRef.current = trip.updatedAt; openedSnapRef.current = snap
-      return
-    }
-    setRemoteAt(trip.updatedAt)
-    // Deps stay on the clock alone: field changes are compared inside.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trip.updatedAt])
+  const [opened, setOpened] = useState(trip)
   // The day grid follows the date range — show what the picker will do to it.
   const dayDelta = (() => {
     const s = new Date(`${f.startDate}T00:00:00`), e = new Date(`${f.endDate}T00:00:00`)
@@ -634,31 +744,7 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
    *  stale "that image is 12 MB" never outlives the photo that replaced it. */
   const [coverMsg, setCoverMsg] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
-  /** The route's own places, as photos. One lookup per stop, headline first,
-   *  resolved through the same Wikipedia cache the picker's auto button uses.
-   *  A stop with no photo simply contributes no tile. */
-  const [coverThumbs, setCoverThumbs] = useState<{ key: string; label: string; url: string }[]>([])
-  useEffect(() => {
-    let alive = true
-    // A long route must not turn one page open into a dozen lookups. The strip
-    // shows four tiles, so the first candidates are the ones worth asking for.
-    const wanted = pickTripQueryCandidates(trip).slice(0, COVER_THUMB_SLOTS + 2)
-    void Promise.all(wanted.map(async query => {
-      const url = await fetchFirstAvailableThumb([query])
-      return url ? { key: query, label: query, url } : null
-    })).then(found => {
-      if (!alive) return
-      const seen = new Set<string>()
-      setCoverThumbs(found.filter((t): t is { key: string; label: string; url: string } => {
-        if (!t || seen.has(t.url)) return false
-        seen.add(t.url)
-        return true
-      }).slice(0, COVER_THUMB_SLOTS))
-    })
-    return () => { alive = false }
-    // The strip follows the places the trip names, not the draft: a stop typed
-    // into the route editor has no photo until it is saved.
-  }, [trip])
+  const coverPlaces = pickTripQueryCandidates(trip).slice(0, COVER_THUMB_SLOTS + 2)
   /** The one writer for this control. It is the same call the picker makes —
    *  sized on the way in, and undefined clears back to the artwork — so the
    *  strip adds no second write path. */
@@ -718,18 +804,37 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
     setDests(zipDests(t.destinations, t.destinationCoords))
     setStartPin(t.startLocationCoords ? { coords: t.startLocationCoords, label: t.startLocation } : null)
     setStartNotice(''); setDestInput(''); setRenamingDest(null); setRenameDraft('')
-    openedAtRef.current = t.updatedAt
-    openedSnapRef.current = settingsSnapshot(t)
-    setRemoteAt(null)
+    setOpened(t)
   }
+
+  // Update untouched controls before the next paint, even for changes with
+  // the same timestamp. A conflict keeps the original base until a choice.
+  const incoming = opened !== trip && settingsSnapshot(opened) !== settingsSnapshot(trip)
+    ? rebaseSettingsDraft(opened, trip, f, dests, startPin, renamingDest !== null) : null
+  function keepDraft() {
+    if (!incoming) return
+    setFState(incoming.form)
+    setDestsState(incoming.dests)
+    setStartPinState(incoming.startPin)
+    setOpened(trip)
+  }
+  if (incoming && !incoming.conflict) keepDraft()
 
   // #408: the Preview and the Save button read the SAME dry run — computed
   // once per render, never stored, so the receipt and the write can never
   // disagree about what this form would do.
-  const dry = settingsDryRun(f, dests, startPin, trip)
+  const conflict = !!incoming?.conflict
+  const dry = useMemo<SettingsDryRun>(() => conflict
+    ? { ok: false, reason: 'Choose Keep mine or Take theirs before you save.' }
+    : settingsChanges(f, dests, startPin, trip), [conflict, f, dests, startPin, trip])
   // #413: the bar is enabled exactly when a click would WRITE — a clean
   // draft is disabled ("No changes"), and a refusal pending is disabled too.
-  const canSave = dry.ok && settingsAreDirty(dry.patch, trip)
+  const missingName = !!trip.name.trim() && !f.name.trim()
+  const dirtyFields = dry.ok ? Object.keys(dry.patch) as (keyof Trip)[] : []
+  const canSave = dry.ok && dirtyFields.length > 0
+
+  const hasDraft = editable && (canSave || !dry.ok || !!destInput.trim() || renamingDest !== null)
+  useLayoutEffect(() => { onDraftChange?.(hasDraft) }, [hasDraft, onDraftChange])
 
   // Derived values the bench-style blocks and the live receipt read from.
   // #213 Phase 5: clampCrew, not Math.min(12,…) — the old clamp misrepresented a
@@ -763,23 +868,119 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
   // V2 derived values: the stopped-day count for the day grid, and the
   // engine's read over the trip AS DRAFTED (the validated patch and
   // reconciled days drive the preview).
-  const daysWithStops = trip.days.filter(d => d.stops.some(s => s.status !== 'rejected')).length
   const preview = useMemo(() => {
-    const valid = settingsDryRun(f, dests, startPin, trip)
-    if (!valid.ok) return null
+    if (!dry.ok) return null
     const protectedIdx = new Set([...trip.fixedCommitments, ...(trip.flights ?? [])].map(c => c.dayIndex))
     const rec = reconcileDays(trip.days, f.startDate, f.endDate, protectedIdx)
     if (rec.error) return null
-    return settingsPreview(trip, valid.patch, rec.days, legCorrections)
-  }, [trip, f, dests, startPin, legCorrections])
+    return {
+      ...settingsPreview(trip, dry.patch, rec.days, legCorrections),
+      daysWithStops: rec.days.filter(d => d.stops.some(s => s.status !== 'rejected')).length,
+    }
+  }, [trip, f, dry, legCorrections])
   const engineRead = preview?.health
   const topWarning = engineRead?.warnings[0]
 
-  // The nav rail's edit marks and the preview panel's count come from ONE
+  // The menu edit marks and the preview panel's count come from ONE
   // list of changed fields, so the two can never disagree.
-  const dirtyFields = dry.ok ? settingsDirtyFields(dry.patch, trip) : []
   const editedSections = new Set(dirtyFields.map(k => SECTION_OF_FIELD[k]).filter(Boolean) as string[])
   const dirtyCount = dirtyFields.length
+  // A new Mixed trip has no valid patch until the driving question is answered.
+  // The traveller can still discard this draft, including any earlier edits.
+  const review = sync === 'review'
+  const sending = savingSettings || sync === 'sending'
+  const retry = !sending && !hasDraft && (sync === 'retry' || sync === 'offline')
+  const draftTitle = !dry.ok ? 'Check your settings'
+    : dirtyCount ? `${dirtyCount} unsaved change${dirtyCount === 1 ? '' : 's'}`
+    : sending ? 'Saving changes…' : review ? 'Review saved edits'
+    : sync === 'unknown' || (writeErr && !sync) ? 'Save unconfirmed'
+    : sync ? 'Waiting to sync' : 'No unsaved changes'
+
+  function saveSettings() {
+    if (!dry.ok) return
+    if (!editable || sending || !canSave || review) return
+    const latest = tripById(trip.id)
+    if (!latest || settingsSnapshot(latest) !== settingsSnapshot(trip)) {
+      setWriteErr('The shared trip changed. Check the latest settings before you save.')
+      return
+    }
+    if (dry.startCoordsDropped) setStartNotice(START_DROPPED)
+    setWriteErr(null)
+    if (updateTrip(trip.id, dry.patch)) {
+      setOpened({ ...trip, ...dry.patch })
+      const verdict = tripWriteVerdict(trip.id)
+      if (verdict) {
+        const generation = getIdentityGeneration()
+        setSavingSettings(true)
+        void verdict.then(saved => {
+          if (generation !== getIdentityGeneration()) return
+          setSavingSettings(false)
+          if (saved) toast('Trip settings updated', 'ok', { replaceKey: `trip-sync:${generation}:${trip.id}` })
+          else setWriteErr(TRIP_SETTINGS_NOT_SAVED)
+        })
+        return
+      }
+    }
+    setWriteErr(TRIP_SETTINGS_NOT_SAVED)
+  }
+
+  async function recoverSettings() {
+    if (!editable || savingSettings) return
+    if (review) {
+      const summary = document.querySelector<HTMLElement>('.offline-banner-summary [role="status"]')
+      summary?.focus({ preventScroll: true })
+      summary?.scrollIntoView({ block: 'center' })
+      return
+    }
+    if (!retry || !navigator.onLine) return
+    const generation = getIdentityGeneration()
+    setSavingSettings(true)
+    setWriteErr(null)
+    const saved = await resolveQueuedTripWrite(trip.id, 'retry').catch(() => false)
+    if (generation !== getIdentityGeneration()) return
+    setSavingSettings(false)
+    if (saved) toast('Trip changes synced', 'ok', { replaceKey: `trip-sync:${generation}:${trip.id}` })
+    else setWriteErr(TRIP_SETTINGS_NOT_SAVED)
+  }
+  const needsSave = hasDraft || !dry.ok || !!sync || !!writeErr || sending
+  const showBottomSave = narrowSave && needsSave && editable
+  const discardButton = (
+    <button type="button" className="tset-discard" disabled={!hasDraft || sending}
+      onClick={() => reseedFrom(trip)}>Discard</button>
+  )
+  const saveActions = (
+    <>
+      {sync === 'unknown' && <span className="err-text" role="alert">Could not check saved edits.</span>}
+      {writeErr && !sync && <span className="err-text" role="alert">{writeErr}</span>}
+      {sending && !showBottomSave && (
+        <div className="set-save-state">
+          <StateBlock kind="loading" size="compact" title="Saving your settings." />
+        </div>
+      )}
+      <div className="tset-save-actions" aria-live="polite">
+        {(review || retry) && !savingSettings ? (
+          <>
+            {review && hasDraft ? discardButton : (
+              <span className="tset-sync">
+                <CloudOff size={17} aria-hidden />
+                {review ? 'Sync paused' : sync === 'offline' ? 'Offline' : 'On this device'}
+              </span>
+            )}
+            <button type="button" className="btn btn-primary tset-save-btn" onClick={recoverSettings}
+              disabled={sync === 'offline'}>{review ? 'Review edits' : 'Retry sync'}</button>
+          </>
+        ) : (
+          <>
+            {editable && discardButton}
+            <button type="button" className="btn btn-primary tset-save-btn" disabled={!editable || !canSave || sending}
+              title={canSave ? undefined : dry.ok ? 'No changes' : dry.reason} onClick={saveSettings}>
+              {sending ? 'Saving…' : showBottomSave ? 'Save settings' : 'Save changes'}
+            </button>
+          </>
+        )}
+      </div>
+    </>
+  )
   /** How many saved fields each section carries, so the rail's badge can show
    *  the count the artboard shows rather than a bare mark. */
   const editedPerSection = new Map<string, number>()
@@ -802,7 +1003,8 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
     lateDays = new Set([...dayMarks.late].filter(k => !leavingDays.includes(k)).concat(enteringDays))
     setDayMarks({ live: new Set(gridKeys), late: lateDays })
   }
-  const tripTotals = computeTotals(trip, legCorrections)
+  const tripTotals = preview?.totals ?? computeTotals(trip, legCorrections)
+  const drivingHours = showsDriving ? wheelCapHoursForParty(f) : null
   /** What the plan already costs each head, read from the engine's own total
    *  and split by the party being drafted. The budget dial is read against
    *  this, so "over target" is a measurement, not a warning we invented. */
@@ -833,58 +1035,38 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
     startLocation: trip.startLocation,
   })
 
-  /** Mark the section at the reading line, including the phone rail offset. */
-  const [activeSection, setActiveSection] = useState<string>('identity')
-  const railClick = useRef(false)
-  useEffect(() => {
-    const sections = SECTIONS
-      .map(id => document.getElementById(`tset-${id}`))
-      .filter((el): el is HTMLElement => el !== null)
-    if (sections.length === 0) return
-    const mark = () => {
-      if (railClick.current) return
-      const padding = Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0
-      const margin = Number.parseFloat(getComputedStyle(sections[0]).scrollMarginTop) || 0
-      let active = sections[0]
-      for (const section of sections) if (section.getBoundingClientRect().top <= padding + margin + 1) active = section
-      if (Math.ceil(window.scrollY + window.innerHeight) >= document.documentElement.scrollHeight - 2) active = sections[sections.length - 1]
-      setActiveSection(active.id.replace('tset-', ''))
-    }
-    const io = new IntersectionObserver(mark, { rootMargin: '-96px 0px -60% 0px', threshold: 0 })
-    sections.forEach(el => io.observe(el))
-    const release = () => { railClick.current = false }
-    window.addEventListener('scroll', mark, { passive: true })
-    window.addEventListener('resize', mark)
-    for (const type of ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const) window.addEventListener(type, release, { passive: true })
-    const unwatchHash = watchSectionHash(sections.map(section => section.id), id => {
-      railClick.current = id !== null
-      if (id) setActiveSection(id.replace('tset-', ''))
-      else mark()
-    })
-    return () => {
-      unwatchHash()
-      io.disconnect()
-      window.removeEventListener('scroll', mark)
-      window.removeEventListener('resize', mark)
-      for (const type of ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const) window.removeEventListener(type, release)
-    }
-  }, [])
-  /** On a phone the nav is a sideways strip. When the section you are reading
-   *  changes, bring its item into view so the mark is never off screen. The
-   *  strip scrolls only when it overflows, so the desktop rail never moves. */
+  // Keep section links bookmarkable and let browser Back return to the
+  // list. A change of panel must never reseed the form or drop a draft.
+  const [section, setSection] = useState<string | null>(null)
+  const activeSection = section ?? (phoneSettings ? null : 'identity')
   const navRef = useRef<HTMLElement>(null)
-  useEffect(() => {
-    const nav = navRef.current
-    if (!nav || nav.scrollWidth <= nav.clientWidth) return
-    const item = nav.querySelector<HTMLElement>('[aria-current="true"]')
-    if (!item) return
-    const rail = nav.getBoundingClientRect(), row = item.getBoundingClientRect()
-    if (row.left < rail.left) nav.scrollLeft += row.left - rail.left
-    else if (row.right > rail.right) nav.scrollLeft += row.right - rail.right
-  }, [activeSection])
+  const panelRef = useRef<HTMLDivElement>(null)
+  const previousSection = useRef<string | null>(null)
+  useEffect(() => watchSectionHash(
+    SECTIONS.filter(key => key !== 'danger' || role === 'owner').map(key => `tset-${key}`),
+    id => setSection(id?.slice(5) ?? null),
+  ), [role])
+  useLayoutEffect(() => {
+    const previous = previousSection.current
+    previousSection.current = section
+    if (!section && !previous) return
+    const target = section ? panelRef.current : navRef.current
+    const focus = section ? target : navRef.current?.querySelector<HTMLElement>(`[href="#tset-${previous}"]`)
+    focus?.focus({ preventScroll: true })
+    target?.scrollIntoView({ behavior: 'instant', block: 'start' })
+  }, [section])
 
-  // The sticky preview panel. It sits last in the grid, after every section,
-  // so the artboard's three columns hold their shape on any section count.
+  const modeName = f.transportMode === 'rental' ? 'Car rental'
+    : f.transportMode === 'rented-motorcycle' ? 'Rented motorcycle' : cap(f.transportMode)
+  const sectionSummary = {
+    identity: f.name.trim() || 'Choose a trip name',
+    dates: `${fmtTripDay(f.startDate)} · ${dayCount} day${dayCount === 1 ? '' : 's'}`,
+    group: `${travellers} traveller${travellers === 1 ? '' : 's'} · ${formatInr(clampedBudget)} each`,
+    travel: `${modeName} · ${cap(f.travelStyle)}`,
+    people: peopleCopy,
+    danger: 'Move this trip to trash',
+  }
+
   const saveAside = (
     <aside className="tset-aside" aria-label="What changes when you save">
       {/* #408: the preview shows what WOULD happen — including a save that
@@ -902,12 +1084,16 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
           <BlockedDayLinks blocked={dry.blocked} onOpenDay={onOpenDay} />
         </div>
       )}
-      <div className="tset-savecard">
+      {needsSave && <div className="tset-savecard">
         <div className="tset-save-head">
           <span className="tset-dot" aria-hidden="true" />
-          <span className="disp tset-save-title">{dirtyCount === 0 ? 'No unsaved changes' : `${dirtyCount} unsaved change${dirtyCount === 1 ? '' : 's'}`}</span>
+          <span className="disp tset-save-title">{draftTitle}</span>
         </div>
-        <p className="tset-save-sub">Here is what happens to the plan when you save.</p>
+        {!showBottomSave && (retry || review) && saveActions}
+        <p className="tset-save-sub">{review ? 'Check the saved copy before you continue.'
+          : sync === 'offline' ? 'Reconnect to share your changes with the group.'
+          : retry ? 'Your changes are still on this device. Sync them to share with the group.'
+          : 'After saving'}</p>
         {/* The three diffs the artboard asks for, each read from the same
             dry run and preview the Save button uses, so a diff can never
             promise something the write refuses. An arrow appears only when a
@@ -937,65 +1123,30 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
         </div>
         {engineRead && (
           <div className={`tset-diff${topWarning ? '' : ' is-good'}`}>
-            <span className="tset-diff-lbl">{topWarning ? 'Engine' : 'Good news'}</span>
+            <span className="tset-diff-lbl">{topWarning ? 'Trip check' : 'Good news'}</span>
             <b>{topWarning ? topWarning.title : 'The plan reads clean'}</b>
-            <span>{topWarning ? topWarning.detail : 'No warnings against the engine’s assumptions.'}</span>
+            <span>{topWarning ? topWarning.detail : 'No timing or route warnings.'}</span>
           </div>
         )}
-        {/* #413: a viewer used to get a vanished bar under disabled inputs —
-            permissioned read as broken. The bar renders for everyone; a
-            viewer gets it disabled with the reason said out loud. */}
-        {!editable && (
-          <span className="ts-savebar-note hint-text" role="status">
-            <InlineIcon icon={TriangleAlert} size={12} gap={3} />Only editors can change trip settings. Ask an editor on this trip, or duplicate it to edit your own copy.
-          </span>
-        )}
-        {savingSettings && (
-          <div className="set-save-state">
-            <StateBlock kind="loading" size="compact" title="Saving your settings." />
-          </div>
-        )}
-        {writeErr && <span className="err-text" role="alert">{writeErr}</span>}
-        <div className="tset-save-actions">
-          <button className="btn btn-primary tset-save-btn" disabled={!canSave || savingSettings}
-            title={canSave ? undefined : dry.ok ? 'No changes' : dry.reason} onClick={() => {
-            if (!dry.ok) return
-            if (dry.startCoordsDropped) setStartNotice(START_DROPPED)
-            setWriteErr(null)
-            if (updateTrip(trip.id, dry.patch)) {
-              ownSaveRef.current = true
-              const verdict = tripWriteVerdict(trip.id)
-              if (verdict) {
-                setSavingSettings(true)
-                void verdict.then(saved => {
-                  setSavingSettings(false)
-                  if (saved) toast('Trip settings updated')
-                  else setWriteErr(TRIP_SETTINGS_NOT_SAVED)
-                })
-              }
-            }
-          }}>{savingSettings ? 'Saving…' : 'Save changes'}</button>
-          <button type="button" className="tset-discard" disabled={!dirtyCount || savingSettings}
-            onClick={() => reseedFrom(trip)}>Discard</button>
-        </div>
+        {!showBottomSave && !retry && !review && saveActions}
         <span className="tset-save-foot">Saving applies these settings to everyone on the trip.</span>
-      </div>
+      </div>}
 
       {/* the engine's read — recomputed from this form as you type. Band
           word, number and bar derive from one call (lib/healthBand), so
           they cannot drift apart. */}
       {engineRead && (
-        <div className="tset-glance" aria-label="The engine's read of these settings">
+        <div className="tset-glance" aria-label="Trip summary">
           <span className="tset-nav-lbl">The plan at a glance</span>
           {preview?.estimated && <p className="muted small">Route changes need fresh road measurements after saving.</p>}
           <div className="tset-glance-grid">
-            <div className="tset-stat"><span className="tset-stat-v">{tripTotals.totalDistanceKm > 0 ? `${Math.round(tripTotals.totalDistanceKm)} km` : '–'}</span><span className="tset-stat-k">Road measured</span></div>
-            <div className="tset-stat"><span className="tset-stat-v">{minutesToHM(tripTotals.totalTravelMinutes)}</span><span className="tset-stat-k">Driving</span></div>
-            <div className="tset-stat"><span className="tset-stat-v">{tripTotals.stopCount} stops</span><span className="tset-stat-k">On {daysWithStops} of {dayCount} days</span></div>
+            <div className="tset-stat"><span className="tset-stat-v">{tripTotals.totalDistanceKm > 0 ? `${Math.round(tripTotals.totalDistanceKm)} km` : '–'}</span><span className="tset-stat-k">{preview.estimated ? 'Est. distance' : 'Road measured'}</span></div>
+            <div className="tset-stat"><span className="tset-stat-v">{minutesToHM(tripTotals.totalTravelMinutes)}</span><span className="tset-stat-k">{showsDriving ? 'Driving' : 'Travel time'}</span></div>
+            <div className="tset-stat"><span className="tset-stat-v">{tripTotals.stopCount} stops</span><span className="tset-stat-k">On {preview.daysWithStops} of {dayCount} days</span></div>
             <div className="tset-stat"><span className="tset-stat-v">{formatInr(tripTotals.totalCostInr)}</span><span className="tset-stat-k">Plan total, estimate</span></div>
           </div>
           <div className="tset-read">
-            <span className="tset-diff-lbl">The engine&apos;s read</span>
+            <span className="tset-diff-lbl">Trip check</span>
             <span className={`chip chip-${healthBandTone(engineRead.band)}`}>{engineRead.band}</span>
             <div className="health-big set-read-gap">
               <div className={`health-num-big ${healthBandClass(engineRead.band)} set-read-score`}>{engineRead.score}</div>
@@ -1009,27 +1160,27 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
 
   return (
     <div className="ts-form tsx-form">
-      {/* #414: a crew member saved while this form sat open. The banner
-          offers the same two verbs the stop editor uses — keep my draft, or
-          take theirs and rebuild from the row as it stands. Non-blocking,
-          role=status: it must not steal focus mid-edit. */}
-      {remoteAt !== null && (
+      {/* #414: only overlapping edits need a choice. */}
+      {conflict && (
         <RemoteEditBanner
           noun="trip settings"
           byName={remoteEditorLabel(members, meId)}
-          onKeepMine={() => { openedAtRef.current = trip.updatedAt; openedSnapRef.current = settingsSnapshot(trip); setRemoteAt(null) }}
+          onKeepMine={keepDraft}
           onTakeTheirs={() => reseedFrom(trip)}
         />
       )}
-      <div className="tset-grid">
-        {/* The artboard's short nav: one long page, six sections, and the two
-            that carry unsaved edits say so. Every item is an in-page anchor,
-            so it works with no JavaScript and keeps the URL. */}
-        <nav className="tset-nav" aria-label="Settings sections" ref={navRef}>
-          <span className="tset-nav-lbl">Trip settings</span>
+      {!editable && (
+        <span className="ts-savebar-note hint-text" role="status">
+          Only editors can change trip settings. Ask an editor for access or duplicate this trip.
+        </span>
+      )}
+      <div className="tset-grid" data-section={activeSection ?? 'menu'}>
+        <nav className="tset-nav" id="tset-all" aria-label="Settings sections" ref={navRef}>
+          <h2 className="tset-menu-title">Trip settings</h2>
           {([['identity', 'Name & cover', AlignLeft], ['dates', 'Dates & days', CalendarDays], ['group', 'Group & budget', Users],
-            ['travel', 'How you travel', CarFront], ['people', 'People & sharing', Share2], ['danger', 'Archive or delete', Trash2]] as const)
+            ['travel', 'How you travel', CarFront], ['people', 'People & sharing', Share2], ['danger', 'Manage trip', Trash2]] as const)
             .map(([key, label, Icon]) => {
+              if (key === 'danger' && role !== 'owner') return null
               const edited = editedSections.has(key)
               const count = editedPerSection.get(key) ?? 0
               return (
@@ -1037,27 +1188,31 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
                   {key === 'danger' && <span className="tset-nav-divider" aria-hidden="true" />}
                   <a href={`#tset-${key}`}
                     className={`tset-nav-item${edited ? ' is-edited' : ''}${key === 'danger' ? ' is-danger' : ''}`}
-                    onClick={() => { railClick.current = true; setActiveSection(key) }}
                     aria-current={activeSection === key ? 'true' : undefined}>
-                    <Icon size={16} aria-hidden />
-                    {label}
+                    <span className="tset-menu-icon"><Icon size={19} aria-hidden /></span>
+                    <span className="tset-menu-copy">
+                      <b>{label}</b>
+                      <span>{sectionSummary[key]}</span>
+                    </span>
                     {edited && <i aria-hidden="true">{count}</i>}
                     {edited && <span className="sr-only">, {count} unsaved</span>}
+                    <ChevronRight className="tset-menu-arrow" aria-hidden size={16} />
                   </a>
                 </Fragment>
               )
             })}
         </nav>
 
-        <div className="tset-main">
+        <div className="tset-main" ref={panelRef} tabIndex={-1} role="region" aria-label="Settings details">
+          <a className="tset-back" href="#tset-all"><ArrowLeft size={17} aria-hidden />All settings</a>
 
           {/* ---------- Name & cover ---------- */}
-          <Surface as="section" className="tsx-card" id="tset-identity" aria-label="Trip name and cover">
+          <Surface as="section" className="tsx-card" id="tset-identity" hidden={activeSection !== 'identity'} aria-label="Trip name and cover">
             <header className="tsx-head">
               <span className="tsx-ico" aria-hidden="true"><AlignLeft size={18} /></span>
               <span className="tsx-head-copy">
                 <h3 className="tsx-q">Name &amp; cover</h3>
-                <p className="tsx-a">What the group and anyone you share with will see first.</p>
+                <p className="tsx-a">Choose how the trip appears to your group.</p>
               </span>
             </header>
             {/* The artboard's name field: the counter rides INSIDE the input,
@@ -1065,10 +1220,12 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
             <div className="field">
               <label className="flab" htmlFor="tset-name">Trip name</label>
               <div className={`inp${f.name !== trip.name ? ' changed' : ''}`}>
-                <input id="tset-name" disabled={!editable} maxLength={60} value={f.name}
+                <input id="tset-name" disabled={!editable} aria-invalid={missingName}
+                  aria-describedby={missingName ? 'tset-name-error' : undefined} maxLength={60} value={f.name}
                   onChange={e => setF(x => ({ ...x, name: e.target.value }))} />
                 <span className="inp-count">{f.name.length} / 60</span>
               </div>
+              {missingName && !dry.ok && <span className="err-text" id="tset-name-error" role="alert">{dry.reason}</span>}
             </div>
             {/* The cover strip: the current cover wide on the left, then the
                 route's own places as thumbnails, then the upload tile. A thumb
@@ -1083,17 +1240,13 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
                   <CoverMedia plan={coverPlan} ratio="16:10" sizes="(min-width: 1180px) 380px, 92vw" className="tset-cover-img" emojiClassName="tset-cover-emoji" alt="" />
                   <span className="tset-cover-now">Current</span>
                 </div>
-                {coverThumbs.map(c => (
-                  <button key={c.key} type="button" className="tset-cover-slot"
-                    aria-label={`Use the ${c.label} photo`} title={c.label}
-                    disabled={!editable} onClick={() => setCoverUrl(c.url)}>
-                    <img src={c.url} alt="" loading="lazy" />
-                  </button>
-                ))}
+                {editable && activeSection === 'identity' && coverPlaces.length > 0 && (
+                  <RoutePhotos key={JSON.stringify(coverPlaces)} places={coverPlaces} onPick={setCoverUrl} />
+                )}
                 {editable && (
                   <button type="button" className="tset-cover-add" disabled={coverBusy}
                     onClick={() => fileRef.current?.click()}>
-                    <Plus size={20} aria-hidden />{coverBusy ? 'Uploading…' : 'Your photo'}
+                    <Plus size={20} aria-hidden />{coverBusy ? 'Uploading…' : 'Upload photo'}
                   </button>
                 )}
                 <input ref={fileRef} type="file" accept={COVER_TYPES.join(',')} className="sr-only"
@@ -1108,12 +1261,12 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
                 <button type="button" className="tset-cover-clear" disabled={coverBusy}
                   onClick={() => setCoverUrl(undefined)}>Use artwork</button>
               )}
-              <p className="hint-text">Picked from the places on your route. Shared links and WhatsApp previews use it.</p>
+              <p className="hint-text">This cover appears in shared links and WhatsApp previews.</p>
             </div>
           </Surface>
 
           {/* ---------- Dates & days ---------- */}
-          <Surface as="section" className="tsx-card" id="tset-dates" aria-label="Where does it go, and for how many days">
+          <Surface as="section" className="tsx-card" id="tset-dates" hidden={activeSection !== 'dates'} aria-label="Where does it go, and for how many days">
             <header className="tsx-head">
               <span className="tsx-ico" aria-hidden="true"><CalendarDays size={18} /></span>
               <span className="tsx-head-copy">
@@ -1299,7 +1452,7 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
                 with the blocking days linked to their timeline day. It is
                 derived from the shared dry run, so the receipt above/beside
                 and this line can never disagree. */}
-            {!dry.ok && (
+            {!dry.ok && !missingName && (
               <div className="ts-save-refusal" role="alert">
                 <p className="err-text ts-warn-note"><InlineIcon icon={TriangleAlert} size={12} gap={3} />{dry.reason}</p>
                 <BlockedDayLinks blocked={dry.blocked} onOpenDay={onOpenDay} />
@@ -1308,39 +1461,28 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
           </Surface>
 
           {/* ---------- Group & budget ---------- */}
-          <Surface as="section" className="tsx-card" id="tset-group" aria-label="Who is going, and how do they split the money">
+          <Surface as="section" className="tsx-card" id="tset-group" hidden={activeSection !== 'group'} aria-label="Who is going, and how do they split the money">
             <header className="tsx-head">
               <span className="tsx-ico" aria-hidden="true"><Users size={18} /></span>
               <span className="tsx-head-copy">
                 <h3 className="tsx-q">Group &amp; budget</h3>
-                <p className="tsx-a">Rooms, per-head splits and the Budget tab all read these.</p>
+                <p className="tsx-a">Set a budget for each traveller.</p>
               </span>
             </header>
             <div className="tset-group-pair">
               <div className="field">
-                <span className="flab">Travellers</span>
-                {/* The artboard's stepper. `CREW_CHIPS` is still the set of
-                    counts the dials round to, so a tap lands on the same
-                    numbers the old chip row offered; the typed field below
-                    stays for a party past 10. */}
+                <label className="flab" htmlFor="ts-crew-custom">Travellers</label>
                 <div className="tset-stepper" role="group" aria-label="Number of travellers">
                   <button type="button" aria-label="One fewer" disabled={!editable || travellers <= CREW_MIN}
                     onClick={() => setF(x => ({ ...x, travellers: clampCrew(travellers - 1) }))}>−</button>
-                  <b className="disp" aria-live="polite">{travellers}</b>
+                  <input id="ts-crew-custom" className="disp" type="number" inputMode="numeric"
+                    min={CREW_MIN} max={CREW_MAX} disabled={!editable} value={travellers}
+                    onFocus={e => e.currentTarget.select()}
+                    onChange={e => setF(x => ({ ...x, travellers: clampCrew(Number(e.target.value)) }))} />
                   <button type="button" aria-label="One more" disabled={!editable || travellers >= CREW_MAX}
                     onClick={() => setF(x => ({ ...x, travellers: clampCrew(travellers + 1) }))}>+</button>
                 </div>
                 <span className="hint-text">{roomsLine}</span>
-                {/* A party bigger than the stepper's easy range needs a way in —
-                    Create Trip has the same field, so the two surfaces accept
-                    the same range. */}
-                <div className="bench-line set-bench-line-top">
-                  <label className="bench-hint" htmlFor="ts-crew-custom">More than 10? </label>
-                  <input id="ts-crew-custom" className="input mono set-bench-total-cap" type="number" inputMode="numeric"
-                    min={CREW_MIN} max={CREW_MAX} disabled={!editable} value={f.travellers}
-                    onChange={e => setF(x => ({ ...x, travellers: clampCrew(Number(e.target.value)) }))} />
-                  <span className="bench-hint">up to {CREW_MAX}</span>
-                </div>
               </div>
               <div className="field">
                 <div className="tset-budget-head">
@@ -1363,7 +1505,7 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
                     what the trip already costs — not against an empty axis. */}
                 <div className="tset-scale" aria-hidden="true">
                   <span>{budgetScale.minLabel}</span>
-                  <span className="tset-scale-plan">Current plan {formatInr(planPerPerson)} each</span>
+                  <span className="tset-scale-plan" data-over={planOverPerPerson > 0}>Current plan {formatInr(planPerPerson)} each</span>
                   <span>{budgetScale.maxLabel}</span>
                 </div>
                 <div className="tset-budget-exact">
@@ -1392,42 +1534,29 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
             )}
             <div className="field">
               <span className="flab">Spending style</span>
-              <PillNav className="seg" role="group" aria-label="Budget preference" activeKey={f.stayStyle}>
+              <div className="tset-stays" role="group" aria-label="Budget preference">
                 {STAY_STYLES.map(s => (
                   <button key={s} type="button" data-pill-key={s} disabled={!editable}
                     aria-pressed={f.stayStyle === s}
-                    className={`seg-btn${f.stayStyle === s ? ' on' : ''}`}
+                    className="tset-pick"
                     onClick={() => setF(x => ({ ...x, stayStyle: s }))}>
-                    {spendingStyleLabel(s)}
+                    <TripChoiceArt stay={s} />
+                    <b>{spendingStyleLabel(s)}</b>
+                    <span>{formatInr(STAY_RATE_PER_NIGHT[s])}</span>
+                    <ChoiceCheck />
                   </button>
                 ))}
-              </PillNav>
+              </div>
+              <span className="tset-effect" role="status">
+                {formatInr(STAY_RATE_PER_NIGHT[f.stayStyle])} per room per night
+                {preview && <> · {formatInr(tripTotals.lodgingInr)} estimated for stays</>}
+              </span>
               <span className="hint-text">{SPENDING_STYLE_HINT}</span>
             </div>
           </Surface>
 
       {/* ---------- Q3 · the machine ---------- */}
-      {/* Mixed asks whenever the trip IS Mixed, not only while unanswered
-          (2026-10-19). Gating on the open question made Yes a one-way door: the
-          buttons vanished on click, and a reloaded answered trip showed none.
-          Only the VALIDATION uses `mustAnswerDriving`. */}
-      {f.transportMode === 'mixed' && (
-        <Surface as="section" className="tsx-card" aria-label="Will you drive any part of this trip?">
-          <header className="tsx-head tsx-head--plain">
-            <h3 className="tsx-q">Will you drive any part of this trip?</h3>
-            <p className="tsx-a">This trip mixes ways of travelling. Your answer sets the driving options. Nothing changes until you pick one.</p>
-          </header>
-          <div className="transport-answer-pair" role="group" aria-label="Will you drive any part of this trip?" data-sel={f.drivesPart === true ? '0' : f.drivesPart === false ? '1' : 'none'}>
-            <button type="button" className={`crew-btn${f.drivesPart === true ? ' on' : ''}`}
-              aria-pressed={f.drivesPart === true} disabled={!editable}
-              onClick={() => setF(s => ({ ...s, drivesPart: true }))}>Yes, I drive</button>
-            <button type="button" className={`crew-btn${f.drivesPart === false ? ' on' : ''}`}
-              aria-pressed={f.drivesPart === false} disabled={!editable}
-              onClick={() => setF(s => ({ ...s, drivesPart: false }))}>No, passenger only</button>
-          </div>
-        </Surface>
-      )}
-      <Surface as="section" className="tsx-card tsx-card--machine" id="tset-travel" aria-label={showsDriving ? 'What moves you, and who is behind the wheel' : 'What moves you'}>
+      <Surface as="section" className="tsx-card tsx-card--machine" id="tset-travel" hidden={activeSection !== 'travel'} aria-label={showsDriving ? 'What moves you, and who is behind the wheel' : 'What moves you'}>
         <header className="tsx-head">
           <span className="tsx-ico" aria-hidden="true"><Car size={18} /></span>
           <span className="tsx-head-copy">
@@ -1435,14 +1564,11 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
             <p className="tsx-a">Sets drive times, rest breaks and fuel cost.</p>
           </span>
         </header>
-        {/* Transport mode — bench mode grid. The sublabel is prose, not the raw
-            speed number: "~40 km/h on hills" says what the mode costs a day,
-            where a bare "42" was a number nobody could act on. */}
+        {/* Each mode pairs its illustration with a speed or pricing cue. */}
         <div className="bench-block bench-mode-block">
-          <span className="bench-eyebrow">How you travel</span>
           <div className="bench-mode-grid" role="group" aria-label="Transport mode">
             {TRANSPORT_MODES.map(m => (
-              <button key={m} type="button" className={`bench-mode-btn${f.transportMode === m ? ' on' : ''}`}
+              <button key={m} type="button" className={`bench-mode-btn tset-pick${f.transportMode === m ? ' on' : ''}`}
                 aria-pressed={f.transportMode === m} disabled={!editable}
                 onClick={() => {
                   // #412: the vehicle fields are READ against the mode's own
@@ -1465,14 +1591,35 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
                     capacity: String(d.capacity), vehicleEconomy: String(d.economy),
                   }))
                 }}>
-                {modeIcon(m)}
+                <TripChoiceArt mode={m} />
+                <ChoiceCheck />
                 <b className="bench-mode-name">{m === 'rental' ? 'Car rental' : m === 'rented-motorcycle' ? 'Rented motorcycle' : cap(m)}</b>
-                <span className="bench-mode-speed">{MODE_NOTE[m] ?? `~${MODE_SPEED[m] ?? 40} km/h`}</span>
+                <span className="bench-mode-speed">{MODE_NOTE[m]}</span>
               </button>
             ))}
           </div>
-          <p className="bench-hint">Car and motorcycle switch cost math to fuel: distance ÷ economy × pump price.</p>
+          {preview && (
+            <p className="tset-effect" role="status">
+              Estimated trip total <b>{formatInr(tripTotals.totalCostInr)}</b>
+            </p>
+          )}
         </div>
+        {f.transportMode === 'mixed' && (
+          <Surface as="section" className="tsx-card tset-mixed" aria-label="Will you drive any part of this trip?">
+            <header className="tsx-head tsx-head--plain">
+              <h3 className="tsx-q">Will you drive any part of this trip?</h3>
+              <p className="tsx-a">Choose Yes to set drivers and breaks.</p>
+            </header>
+            <div className="transport-answer-pair" role="group" aria-label="Will you drive any part of this trip?" data-sel={f.drivesPart === true ? '0' : f.drivesPart === false ? '1' : 'none'}>
+              <button type="button" className={`crew-btn${f.drivesPart === true ? ' on' : ''}`}
+                aria-pressed={f.drivesPart === true} disabled={!editable}
+                onClick={() => setF(s => ({ ...s, drivesPart: true }))}><ChoiceCheck />Yes, I drive</button>
+              <button type="button" className={`crew-btn${f.drivesPart === false ? ' on' : ''}`}
+                aria-pressed={f.drivesPart === false} disabled={!editable}
+                onClick={() => setF(s => ({ ...s, drivesPart: false }))}><ChoiceCheck />No, passenger only</button>
+            </div>
+          </Surface>
+        )}
         {/* Who's driving — the artboard's two-option segment over the stored
             count (#142). "Take turns" is every count above one: a trip stored
             with 2 or 3 drivers keeps that number, and the planner reads it. */}
@@ -1481,18 +1628,18 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
             <div className="tset-driver-pace-pair">
               <div className="field">
                 <span className="flab">Who&apos;s driving</span>
-                <PillNav className="seg" role="group" aria-label="Drivers sharing the wheel"
-                  activeKey={(f.driverCount ?? 1) === 1 ? 'one' : 'turns'}>
-                  <button type="button" data-pill-key="one" disabled={!editable}
+                <div className="tset-drivers" role="group" aria-label="Drivers sharing the wheel">
+                  <button type="button" className="tset-pick" disabled={!editable}
                     aria-pressed={(f.driverCount ?? 1) === 1}
-                    className={`seg-btn${(f.driverCount ?? 1) === 1 ? ' on' : ''}`}
-                    onClick={() => setF(x => ({ ...x, driverCount: undefined }))}>One driver</button>
-                  <button type="button" data-pill-key="turns" disabled={!editable}
+                    onClick={() => setF(x => ({ ...x, driverCount: undefined }))}>
+                    <TripChoiceArt drivers={1} />One driver<ChoiceCheck />
+                  </button>
+                  <button type="button" className="tset-pick" disabled={!editable}
                     aria-pressed={(f.driverCount ?? 1) > 1}
-                    className={`seg-btn${(f.driverCount ?? 1) > 1 ? ' on' : ''}`}
-                    onClick={() => setF(x => ({ ...x, driverCount: f.driverCount ?? 2 }))}>Take turns</button>
-                </PillNav>
-                <span className="hint-text">Taking turns allows up to 9 h a day; one driver caps at 6 h.</span>
+                    onClick={() => setF(x => ({ ...x, driverCount: x.driverCount === 3 ? 3 : 2 }))}>
+                    <TripChoiceArt drivers={f.driverCount === 3 ? 3 : 2} />Take turns<ChoiceCheck />
+                  </button>
+                </div>
                 {/* A party that already rotates keeps its own number, so the
                     choice is still reachable after "Take turns" is picked. */}
                 {(f.driverCount ?? 1) > 1 && (
@@ -1500,13 +1647,18 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
                     {[2, 3].map(n => (
                       <button key={n} type="button" className={`bench-crew-btn${f.driverCount === n ? ' on' : ''}`}
                         aria-pressed={f.driverCount === n} disabled={!editable}
-                        onClick={() => setF(x => ({ ...x, driverCount: n }))}>{n} drivers</button>
+                        onClick={() => setF(x => ({ ...x, driverCount: n }))}><ChoiceCheck />{n} drivers</button>
                     ))}
                   </div>
                 )}
+                {drivingHours != null && (
+                  <span className="tset-effect" role="status">
+                    Daily driving limit <b>{minutesToHM(drivingHours * 60)}</b>
+                  </span>
+                )}
               </div>
               <div className="field">
-                <span className="flab">Pace</span>
+                <span className="flab">Travel style</span>
                 {/* The approved row grid keeps all ten choices in view. */}
                 <div className="tset-pace-rows" role="group" aria-label="Travel style">
                   {TRAVEL_STYLES.map(s => (
@@ -1514,11 +1666,13 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
                       aria-pressed={f.travelStyle === s}
                       className={`seg-btn tset-pace-row${f.travelStyle === s ? ' on' : ''}`}
                       onClick={() => setF(x => ({ ...x, travelStyle: s }))}>
-                      {cap(s)}
+                      <TripChoiceArt style={s} />
+                      <span>{cap(s)}</span>
+                      <ChoiceCheck />
                     </button>
                   ))}
                 </div>
-                <span className="hint-text">Relaxed leaves 2 h free and ends days by 8 pm; packed pushes further. It never touches pricing.</span>
+                <span className="hint-text" role="status">{STYLE_COPY[f.travelStyle]}</span>
               </div>
             </div>
             <div className="tset-tog-pair">
@@ -1612,7 +1766,7 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
               one verb that belongs to another tab. "Manage in Share" is the
               only way to add or remove a member, so the strip defers to it
               rather than growing a second member list that could disagree. */}
-          <Surface as="section" className="tsx-card tsx-card--people" id="tset-people" aria-label="People and sharing">
+          <Surface as="section" className="tsx-card tsx-card--people" id="tset-people" hidden={activeSection !== 'people'} aria-label="People and sharing">
             <span className="tset-stack" aria-hidden="true">
               {members.slice(0, 4).map((m, i) => (
                 <span key={m.userId} className={`tset-av tset-av--${i % 4}`}>
@@ -1629,28 +1783,20 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
             )}
           </Surface>
 
-          {/* ---------- Archive or delete ----------
-              Owner only, as the artboard says. Archive has no API yet, so the
-              card says so instead of offering a button that would do nothing;
-              trash is real and carries its undo. */}
+          {/* Only the owner can move this trip to trash. */}
           {role === 'owner' && (
-            <Surface as="section" className="tsx-card tsx-card--danger" id="tset-danger" aria-label="Archive or delete">
+            <Surface as="section" className="tsx-card tsx-card--danger" id="tset-danger" hidden={activeSection !== 'danger'} aria-label="Manage trip">
               <header className="tsx-head">
                 <span className="tsx-ico" aria-hidden="true"><Trash2 size={18} /></span>
                 <span className="tsx-head-copy">
-                  <h3 className="tsx-q">Archive or delete</h3>
+                  <h3 className="tsx-q">Manage trip</h3>
                   <p className="tsx-a">Only the owner sees this section.</p>
                 </span>
               </header>
               <div className="tset-danger-pair">
-                <div className="tset-danger-cell">
-                  <b>Archive</b>
-                  <span>Not built yet. The trip stays where it is.</span>
-                  <button type="button" className="tset-danger-btn" disabled title="Archive is not built yet">Archive</button>
-                </div>
                 <div className="tset-danger-cell tset-danger-cell--trash">
                   <b>Move to trash</b>
-                  <span>Restorable for 30 days, then gone.</span>
+                  <span>You can restore this trip for 30 days.</span>
                   <button type="button" className="tset-danger-btn tset-danger-btn--trash" onClick={async () => {
                     if (!await trashTrip(trip)) return
                     undoToast(`Moved “${trip.name}” to trash`, () => {
@@ -1663,54 +1809,11 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
           )}
         </div>
 
-        {saveAside}
+        {(!phoneSettings || needsSave) && saveAside}
       </div>
 
       {/* Narrow layouts keep the same verbs reachable past the panel. */}
-      <StickyFormBar show={showBottomSave}>
-        {/* #413: a viewer used to get a vanished bar under disabled inputs —
-            permissioned read as broken. The narrow bar renders for everyone; a
-            viewer gets it disabled with the reason said out loud. */}
-        {!editable && (
-          <span className="ts-savebar-note hint-text" role="status">
-            <InlineIcon icon={TriangleAlert} size={12} gap={3} />Only editors can change trip settings. Ask an editor on this trip, or duplicate it to edit your own copy.
-          </span>
-        )}
-        {/* #704: a save in flight is its own answer, so it gets its own block
-            with its own role. The failed line keeps its own markup: it is
-            pinned verbatim by tests/trip-settings-result.test.ts. */}
-        {savingSettings && (
-          <div className="set-save-state">
-            <StateBlock kind="loading" size="compact" title="Saving your settings." />
-          </div>
-        )}
-        {writeErr && <span className="err-text" role="alert">{writeErr}</span>}
-        <button className="btn btn-primary" disabled={!canSave || savingSettings}
-          title={canSave ? undefined : dry.ok ? 'No changes' : dry.reason} onClick={() => {
-          // #408: the Preview and this button run the SAME dry run. A refusal
-          // is already rendered inline (and in the receipt) — clicking Save on
-          // a refused form is a no-op, never a toast that fades.
-          if (!dry.ok) return
-          if (dry.startCoordsDropped) setStartNotice(START_DROPPED)
-          setWriteErr(null)
-          if (updateTrip(trip.id, dry.patch)) {
-            // Our own save moves updatedAt — rebase the remote-edit watch so
-            // the banner cannot fire on ourselves (#414).
-            ownSaveRef.current = true
-            // #704: "Trip settings updated" waits for the server. The cache
-            // already holds the edit, so the page reads the saved values meanwhile.
-            const verdict = tripWriteVerdict(trip.id)
-            if (verdict) {
-              setSavingSettings(true)
-              void verdict.then(saved => {
-                setSavingSettings(false)
-                if (saved) toast('Trip settings updated')
-                else setWriteErr(TRIP_SETTINGS_NOT_SAVED)
-              })
-            }
-          }
-        }}>{savingSettings ? 'Saving…' : 'Save settings'}</button>
-      </StickyFormBar>
+      <StickyFormBar show={showBottomSave}>{saveActions}</StickyFormBar>
     </div>
   )
 }

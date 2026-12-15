@@ -3,7 +3,7 @@
 // handed back to the timeline, which owns the impact preview and the undo path.
 import React, { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronDown, ChevronUp, ChevronsUpDown, MapPin, MoveHorizontal, Pencil, Trash2, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronUp, ChevronsUpDown, MapPin, MoveHorizontal, Pencil, Trash2, X } from 'lucide-react'
 import type { StopStatus } from '../data/types'
 import { statusLabel } from '../lib/labels'
 import { motionExitTiming, prefersReducedMotion } from '../lib/motion'
@@ -193,6 +193,7 @@ export function StopActionsSheet(props: StopActionsSheetProps) {
                     className={s === status ? 'is-selected' : undefined}
                     onClick={() => h.status(s)}
                   >
+                    {s === status && <Check size={15} aria-hidden />}
                     {statusLabel(s)}
                   </button>
                 ))}
@@ -207,7 +208,7 @@ export function StopActionsSheet(props: StopActionsSheetProps) {
                 <MoveHorizontal size={18} aria-hidden />
                 <span className="stop-sheet-action-text">Move to another day</span>
                 {otherDayNumbers.length > 0 && (
-                  <span className="stop-sheet-hint">Day {otherDayNumbers.join(', ')}</span>
+                  <span className="stop-sheet-hint">{otherDayNumbers.length > 3 ? `${otherDayNumbers.length} days` : `Day ${otherDayNumbers.join(', ')}`}</span>
                 )}
               </button>
               <div className="stop-sheet-action stop-sheet-reorder">

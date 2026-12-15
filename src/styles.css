@@ -44,12 +44,14 @@
 @import './styles/pages/public-itinerary.css';
 @import './styles/pages/explore-redesign.css';
 @import './styles/pages/workspace-timeline.css';
+@import './styles/pages/workspace-settings.css';
 @import './styles/pages/offline-trip-packs.css';
 @import './styles/pages/overview-route-card.css';
 @import './styles/components/creator-kit.css';
 @import './styles/pages/creator.css';
 @import './styles/pages/admin.css';
 @import './styles/pages/group-input.css';
+@import './styles/pages/snapshot-preview.css';
 @import './styles/components/map-v2-rail.css';
 @import './styles/pages/auth.css';
 @import './styles/pages/about.css';
@@ -57,6 +59,7 @@
 @import './styles/pages/for-creators.css';
 @import './styles/components/site-footer.css';
 @import './styles/components/topnav-collapse.css';
+@import './styles/components/app-install.css';
 @import './styles/components/universal-add.css';
 @import './styles/components/phone-chrome.css';
 

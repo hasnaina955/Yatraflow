@@ -13,3 +13,126 @@
     display: inline-flex;
   }
 }
+
+/* Allow room for enlarged text beside Log in, including the narrowest
+   width where the full navigation returns. Both labels use one link. */
+.topnav-compact {
+  display: none;
+}
+
+@media (max-width: 980px) {
+  .topnav-signup {
+    display: none;
+  }
+
+  .topnav-compact {
+    display: inline;
+  }
+}
+
+.topnav[data-guest] .nav-pill-group {
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+
+.topnav[data-guest] .theme-toggle,
+.topnav[data-guest] .mobile-nav-btn {
+  width: 44px;
+  height: 44px;
+}
+
+.topnav[data-guest] .mobile-nav-btn[aria-expanded="true"] {
+  background: var(--bg-soft);
+}
+
+.guest-login {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  padding-inline: 12px;
+  white-space: nowrap;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--text);
+  background: transparent;
+  border-radius: 999px;
+}
+
+.guest-login:hover {
+  background: var(--bg-soft);
+}
+
+/* On phones the public header has three targets. The page owns its primary
+   action. Sign-up and appearance are available from the disclosure. */
+@media (max-width: 720px) {
+  .topnav[data-guest] .brand {
+    min-height: 44px;
+    gap: 6px;
+    font-size: clamp(16px, 4.65vw, 19px);
+    letter-spacing: -0.035em;
+  }
+
+  .topnav[data-guest] .brand span {
+    display: inline;
+  }
+
+  .topnav[data-guest] .brand svg {
+    width: 28px;
+    height: 32px;
+  }
+
+  .guest-login {
+    padding-inline: 16px;
+    color: var(--teal-deep);
+    background: var(--teal-soft);
+  }
+}
+
+.mobile-menu[data-guest] {
+  left: auto;
+  right: 12px;
+  width: min(310px, calc(100% - 24px));
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+}
+
+.mobile-menu[data-guest] .nav-link {
+  min-height: 46px;
+  color: var(--text);
+  white-space: normal;
+}
+
+.mobile-menu[data-guest] .nav-link svg {
+  color: var(--teal-deep);
+  margin-inline-end: 6px;
+}
+
+.guest-install {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px 10px 9px;
+  margin-top: 4px;
+  min-height: 50px;
+  font-size: 14px;
+  font-weight: 700;
+  border: 0;
+  border-radius: 15px;
+  background: var(--teal-soft);
+  color: var(--teal-deep);
+}
+
+.guest-install img {
+  border-radius: 8px;
+}
+
+.guest-install svg {
+  margin-left: auto;
+}
+
+.guest-signup {
+  margin-top: 8px;
+}

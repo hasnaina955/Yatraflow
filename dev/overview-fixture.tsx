@@ -13,20 +13,33 @@ import type { RoadLeg } from '../src/lib/routing'
 import { buildRoadChain, setRoadMeasureForTests } from '../src/lib/tripRoad'
 import { setElevationTileLoaderForTests } from '../src/lib/elevationTiles'
 import { clearWeatherCacheForTests, setWeatherTransportForTests } from '../src/lib/weather'
+import { seedData } from '../src/data/seed'
+import { CreateTripPage } from '../src/pages/CreateTrip'
+import { ExplorePage } from '../src/pages/Explore'
+import { OfflineBanner } from '../src/components/OfflineBanner'
+import { ToastZone } from '../src/components/ui'
 import { TripWorkspace } from '../src/pages/TripWorkspace'
+import { TripsListPage } from '../src/pages/TripsList'
+import { sampleTripList } from './my-trips-fixture'
 import { TripsHero } from '../src/components/trips/TripsHero'
 import { heroPostcards } from '../src/lib/tripsPage'
+import { installSettingsWriteFixture } from './settings-write-fixture'
+import { installExploreFixture } from './explore-fixture'
+import { installGroupShareFixture } from './group-share-fixture'
 import { getSnapshot } from '../src/store/store'
 
+const params = new URLSearchParams(location.search)
+const settingsSave = params.get('settingsSave')
 const TRIP_ID = 'fixture-trip'
-const OWNER_ID = 'fixture-owner'
+// Each simulated server starts from the original trip. Give it a new editor
+// so a queued conflict from the previous sample stays in its own session.
+const OWNER_ID = settingsSave ? `fixture-owner-${crypto.randomUUID()}` : 'fixture-owner'
 const EDITOR_ID = 'fixture-editor'
 // A third member, so the stack proves the mockup's three-circle case: the
 // reported bug was three circles in one pale mint reading as a single block.
 const VIEWER_ID = 'fixture-viewer'
 const SECOND_VIEWER_ID = 'fixture-second-viewer'
 
-const params = new URLSearchParams(location.search)
 const THEME = params.get('theme') === 'dark' ? 'dark' : 'light'
 const MODE = params.get('mode') ?? 'rental'
 // Default to a trip with NO manual cover, so the fixture proves the real
@@ -38,7 +51,7 @@ const PLACE = params.get('place')
 const START = params.get('start') ?? 'Panaji, Goa'
 // 'workspace' is the trip screen; 'hero' is the My trips hero, whose postcards
 // draw the same plan through the same renderer.
-const SURFACE = params.get('surface') === 'hero' ? 'hero' : 'workspace'
+const SURFACE = params.get('surface') ?? 'workspace'
 const WEATHER = params.get('weather') ?? 'ok'
 const ELEVATION = params.get('elev') ?? 'ok'
 const ROAD = params.get('road') ?? 'ok'
@@ -50,6 +63,8 @@ const MEMBER_COUNT = params.get('members') === '4' ? 4 : 3
 const ROUND_TRIP = params.get('roundTrip') === '1'
 const BUDGET_PER_PERSON = Number(params.get('budgetPerPerson') ?? params.get('budget') ?? 16000)
 const PACE = params.get('pace') ?? 'relaxed'
+// Day 2 tests a long stop title, a different address and a fixed hotel arrival.
+const LONG_ROUTE = params.get('route') === 'long'
 const LONG_END = params.get('end') === 'long'
 // PW-13: `budget=tagged` gives the two fixture expenses a payer and one settled
 // record, so the balances card and the settled history have something to draw.
@@ -86,29 +101,23 @@ const stop = (
   orderInDay,
 })
 
+const SESSION_ID = params.get('role') === 'viewer' ? VIEWER_ID : OWNER_ID
+
+// Only the synthetic member who opens the workspace has a signed-in profile.
+function fixtureMember(id: string, name: string): CachedUser {
+  const profile = { name, isCreator: false, creatorAvailable: true }
+  if (id !== SESSION_ID) return { id, kind: 'public', profile }
+  return {
+    id, kind: 'private', email: `${id}@example.invalid`, createdAt: 1,
+    profile: { ...profile, languages: ['en'], travelStyles: ['balanced'] },
+  }
+}
+
 const users: CachedUser[] = [
-  {
-    id: OWNER_ID,
-    kind: 'private',
-    email: 'fixture-owner@example.invalid',
-    profile: { name: 'Owner One', languages: ['en'], travelStyles: ['balanced'], isCreator: false, creatorAvailable: true },
-    createdAt: 1,
-  },
-  {
-    id: EDITOR_ID,
-    kind: 'public',
-    profile: { name: 'Editor Two', isCreator: false, creatorAvailable: true },
-  },
-  {
-    id: VIEWER_ID,
-    kind: 'public',
-    profile: { name: 'Viewer Three', isCreator: false, creatorAvailable: true },
-  },
-  {
-    id: SECOND_VIEWER_ID,
-    kind: 'public',
-    profile: { name: 'Traveller Four', isCreator: false, creatorAvailable: true },
-  },
+  fixtureMember(OWNER_ID, 'Owner One'),
+  fixtureMember(EDITOR_ID, 'Editor Two'),
+  fixtureMember(VIEWER_ID, 'Viewer Three'),
+  fixtureMember(SECOND_VIEWER_ID, 'Traveller Four'),
 ]
 
 const COVERS: Record<string, Pick<Trip, 'coverEmoji' | 'coverImageUrl'>> = {
@@ -151,7 +160,7 @@ const trip: Trip = {
   ],
   startDate: '2026-11-02',
   endDate: '2026-11-06',
-  travellers: 2,
+  travellers: params.get('travellers') === '3' ? 3 : 2,
   transportMode: MODE as Trip['transportMode'],
   roundTrip: ROUND_TRIP,
   budgetPerPersonInr: Number.isFinite(BUDGET_PER_PERSON) && BUDGET_PER_PERSON >= 0
@@ -179,8 +188,10 @@ const trip: Trip = {
       title: 'Candolim coast',
       stops: [
         stop('candolim-beach', 'Candolim beach', 15.5185, 73.7628, 0, 'beach'),
-        stop('aguada', 'Fort Aguada', 15.4926, 73.7737, 1),
-        stop('night-1', 'Night in Candolim', 15.5185, 73.7628, 2, 'hotel', 'Candolim'),
+        stop('aguada', LONG_ROUTE ? 'Fort Aguada Lighthouse and the Seventeenth Century Portuguese Sea Fort' : 'Fort Aguada',
+          15.4926, 73.7737, 1, 'sightseeing', LONG_ROUTE ? 'Sinquerim, Candolim, North Goa' : undefined),
+        stop('night-1', LONG_ROUTE ? 'Night at the Candolim Beach Heritage Hotel and Spa' : 'Night in Candolim',
+          15.5185, 73.7628, 2, 'hotel', 'Candolim'),
       ],
     },
     {
@@ -237,7 +248,8 @@ const decision: TripDecision = {
     { id: 'palolem', label: 'Palolem' },
     { id: 'colva', label: 'Colva' },
   ],
-  votesByUserId: { [EDITOR_ID]: 'palolem' },
+  votesByUserId: { [EDITOR_ID]: 'palolem', ...(params.get('ballot') === 'voted' ? { [OWNER_ID]: 'palolem' } : {}) },
+  ...(params.get('ballot') === 'locked' ? { closesAt: Date.now() - 60_000 } : {}),
   comments: [],
   status: 'open',
   raisedBy: EDITOR_ID,
@@ -382,6 +394,8 @@ setRoadMeasureForTests(async points => {
 // Build the chain once so a bad fixture coordinate fails loudly here.
 buildRoadChain(trip)
 
+if (params.has('ballot') || params.has('invite')) installGroupShareFixture(trip, SESSION_ID, params)
+if (settingsSave) installSettingsWriteFixture(trip, SESSION_ID, settingsSave)
 const db = getSnapshot()
 db.users = users
 db.trips = [trip]
@@ -390,7 +404,7 @@ db.decisions = [decision]
 db.activity = [activity]
 db.notifications = []
 db.published = []
-db.sessionUserId = OWNER_ID
+db.sessionUserId = SESSION_ID
 db.ready = true
 db.sliceReads = READ === 'reading'
   ? { decisions: 'ok', activity: 'ok' }
@@ -398,12 +412,46 @@ db.sliceReads = READ === 'reading'
     ? { decisions: 'ok', activity: 'ok', trips: 'failed' }
     : { decisions: 'ok', activity: 'ok', trips: 'ok' }
 
+// Share reads publication status independently of the trip. A missing read
+// leaves the editor waiting, even with a complete synthetic trip.
+if (TAB === 'share' && READ !== 'reading') {
+  db.sliceReads['suggested itineraries'] = READ === 'failed' ? 'failed' : 'ok'
+}
+
+// Keep Explore on the same local catalog through filter and URL changes.
+if (SURFACE === 'explore') {
+  const longCatalog = params.get('catalog') === 'long'
+  db.published = longCatalog ? installExploreFixture() : seedData.published
+  db.trips = longCatalog ? [] : seedData.trips
+  if (longCatalog) {
+    db.users = [...users, fixtureMember('u_demo', 'Asha Rao'), fixtureMember('u_arjun', 'Arjun Das'), fixtureMember('u_devika', 'Devika Rai')]
+    if (params.has('guest')) db.sessionUserId = null
+  }
+  if (params.has('empty') || READ !== 'ready') db.published = []
+  db.sliceReads = { profiles: 'ok', trips: 'ok' }
+  if (READ !== 'reading') db.sliceReads['suggested itineraries'] = READ === 'failed' ? 'failed' : 'ok'
+}
+
+if (SURFACE === 'trips') {
+  db.trips = sampleTripList(trip, params.get('list') ?? 'many')
+  db.published = seedData.published
+  db.sliceReads = { ...db.sliceReads, 'suggested itineraries': 'ok', profiles: 'ok' }
+}
+
 document.documentElement.dataset.theme = THEME
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <>
-      {SURFACE === 'hero' ? (
+      {settingsSave && <OfflineBanner />}
+      {(settingsSave || TAB === 'share') && <ToastZone />}
+      {SURFACE === 'create' ? (
+        <CreateTripPage onNavigate={() => undefined} />
+      ) : SURFACE === 'explore' ? (
+        <ExplorePage onNavigate={() => undefined} />
+      ) : SURFACE === 'trips' ? (
+        <TripsListPage onNavigate={() => undefined} />
+      ) : SURFACE === 'hero' ? (
         <TripsHero
           headline={{ lead: 'Next stop,', accent: 'Panaji.' }}
           lede="Fixture hero: the same postcards the My trips page draws."

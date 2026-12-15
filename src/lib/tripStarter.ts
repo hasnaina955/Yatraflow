@@ -11,6 +11,7 @@ import { dayCountForRange } from './dayCount'
 import {
   coLocates, synthesizedFlight, resolveAirports, flightFareInrPerPerson, legBetween, groundAssumptions,
   MODE_COST_PER_KM,
+  isFuelEconomyMode,
   parseFuelEconomyKmL,
   resolveTransportPricing,
 } from './engine'
@@ -18,7 +19,7 @@ import { STAY_RATE_PER_NIGHT, MEALS_PER_HEAD_DAY } from './planBench'
 import { defaultVehicleProfile, normalizeVehicleProfile } from './vehicleProfile'
 import { sanitizeTankL } from './tripRow'
 import { uid } from '../data/seed'
-import type { ItineraryStop, LatLngPoint, TransportMode, StayStyle, VehicleProfile } from '../data/types'
+import type { ItineraryStop, LatLngPoint, TransportMode, StayStyle, Trip, VehicleProfile } from '../data/types'
 
 /** Straight-line chains underestimate real roads — the bench-style detour factor. */
 export const ROAD_FACTOR = 1.25
@@ -60,6 +61,8 @@ export interface StarterBill {
   stayFormula: string
   mealCost: number
   mealFormula: string
+  /** Sum before rounding each share. Older saved bills lack this field. */
+  total?: number | null
   perHead: number | null
   rangeKm: number | null
 }
@@ -67,15 +70,25 @@ export interface StarterBill {
 const finitePos = (v: number | undefined | null): v is number =>
   typeof v === 'number' && Number.isFinite(v) && v > 0
 
-/** Chain length over the finite points in `pts[from..to)` (haversine, km). 0 when under 2 points. */
+const mapped = (p: LatLngPoint | null): p is LatLngPoint =>
+  !!p && Number.isFinite(p.lat) && Number.isFinite(p.lng)
+
+/** Name each leg that the estimate cannot price. */
+export function excludedStarterLegs(points: (LatLngPoint | null)[], names: string[]): string[] {
+  const excluded: string[] = []
+  for (let i = 1; i < points.length; i++) {
+    if (!mapped(points[i - 1]) || !mapped(points[i])) excluded.push(`${names[i - 1]} → ${names[i]}`)
+  }
+  return excluded
+}
+
+/** Count only adjacent mapped stops. A missing pin must not create a shortcut. */
 function chainKm(pts: (LatLngPoint | null)[], from: number, to: number): number {
   let sum = 0
-  let prev: LatLngPoint | null = null
-  for (let i = from; i < to && i < pts.length; i++) {
+  for (let i = from + 1; i < to && i < pts.length; i++) {
+    const prev = pts[i - 1]
     const p = pts[i]
-    if (!p || !Number.isFinite(p.lat) || !Number.isFinite(p.lng)) continue
-    if (prev) sum += haversineKm(prev.lat, prev.lng, p.lat, p.lng)
-    prev = p
+    if (mapped(prev) && mapped(p)) sum += haversineKm(prev.lat, prev.lng, p.lat, p.lng)
   }
   return sum
 }
@@ -103,6 +116,15 @@ export function vehicleProfileFor(input: { mode: TransportMode; tankL?: number; 
   })
 }
 
+function crewSize(travellers: number): number {
+  return finitePos(travellers) ? Math.round(travellers) : 1
+}
+
+/** The create form and the stay estimate both assume two people per room. */
+export function starterRoomCount(travellers: number): number {
+  return Math.ceil(crewSize(travellers) / 2)
+}
+
 /** The whole rough bill in one pure pass — every line carries its formula. */
 export function estimateTripStarter(input: StarterTripInput): StarterBill {
   // The one day count (#376): local-midnight parse, 0 on bad dates — the same
@@ -112,8 +134,8 @@ export function estimateTripStarter(input: StarterTripInput): StarterBill {
   const days = rangeDays > 0 ? rangeDays : (finitePos(input.plannedDays) ? Math.min(90, Math.round(input.plannedDays)) : 0)
   const nights = Math.max(0, days - 1)
 
-  const crew = finitePos(input.travellers) ? Math.round(input.travellers) : 1
-  const rooms = Math.ceil(crew / 2)
+  const crew = crewSize(input.travellers)
+  const rooms = starterRoomCount(input.travellers)
   const stayRate = STAY_RATE_PER_NIGHT[input.stayStyle]
   const stayCost = nights * rooms * stayRate
   const stayFormula = `${nights} night${nights === 1 ? '' : 's'} × ${rooms} room${rooms === 1 ? '' : 's'} × ₹${stayRate}`
@@ -205,8 +227,21 @@ export function estimateTripStarter(input: StarterTripInput): StarterBill {
 
   return {
     days, nights, roadKm, transportCost, transportFormula,
-    stayCost, stayFormula, mealCost, mealFormula, perHead, rangeKm,
+    stayCost, stayFormula, mealCost, mealFormula, total, perHead, rangeKm,
   }
+}
+
+/** Reprice the saved row. Only the return split is a form-only value. */
+export function savedStarterBill(trip: Trip, returnCount: number): StarterBill {
+  return estimateTripStarter({
+    startDate: trip.startDate, endDate: trip.endDate, plannedDays: trip.days.length,
+    travellers: trip.travellers, mode: trip.transportMode,
+    orderedPoints: [trip.startLocationCoords ?? null, ...trip.destinations.map((_, i) => trip.destinationCoords?.[i] ?? null)],
+    returnCount, roundTrip: isFuelEconomyMode(trip.transportMode) && trip.roundTrip !== false,
+    kmPerL: trip.fuelEconomyKmL, inrPerL: trip.fuelPricePerL,
+    tankL: trip.tankL, rentPerDay: trip.rentPerDayInr, localTrain: trip.localTrain,
+    stayStyle: trip.stayStyle ?? 'comfort',
+  })
 }
 
 // ---------------- Rough outline seeding ----------------

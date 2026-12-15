@@ -766,6 +766,161 @@ describe('POST /api/checkout', () => {
       expect(JSON.parse(res.body).orderId).toBe('order_NEW1')
     })
   })
+
+  describe('#1214 — an order the gateway has never seen is dead', () => {
+    // Razorpay's documented answer for an id that this key pair did not
+    // create: status 400, this code and this description. A row from before a
+    // test/live key change gets it on every checkout. The same 400 also
+    // carries a bad key and an order older than 180 days. So the description
+    // is the test, and the status alone proves nothing.
+    const NOT_FOUND = {
+      error: { code: 'BAD_REQUEST_ERROR', description: 'The id provided does not exist' },
+    }
+    const TWO_DAYS_AGO = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString()
+    const deadRow = (createdAt: string = TWO_DAYS_AGO, amount = 500) => ({
+      razorpay_order_id: 'order_DEAD', amount_inr: amount, status: 'pending', created_at: createdAt,
+    })
+
+    type Wire = {
+      rows?: unknown[]
+      answer?: () => Response
+      end?: () => Response
+      readBack?: () => Response
+    }
+    /** `answer` is what the gateway says about the dead order. `end` is the
+     *  answer to the write that ends the row. `readBack` answers the read
+     *  that follows a write which matched nothing. */
+    function stubDeadOrder(wire: Wire = {}) {
+      const rows = wire.rows ?? [deadRow()]
+      const answer = wire.answer ?? (() => jsonResponse(NOT_FOUND, 400))
+      const end = wire.end ?? (() => jsonResponse([{ id: 'dead', status: 'failed' }]))
+      const readBack = wire.readBack ?? (() => jsonResponse([{ status: 'failed' }]))
+      fetchMock.mockImplementation(async (input: RequestInfo | URL, init: RequestInit = {}) => {
+        const url = String(input)
+        const method = (init.method ?? 'GET') as string
+        if (url.includes('/auth/v1/user')) return jsonResponse({ id: 'buyer-1' })
+        if (url.includes('/rest/v1/rpc/checkout_offer')) return jsonResponse(pubRow)
+        if (url.includes('/rest/v1/entitlements')) return jsonResponse([])
+        if (url.includes('/rest/v1/purchase_orders') && method === 'PATCH') return end()
+        if (url.includes('/rest/v1/purchase_orders') && url.includes('select=status')) return readBack()
+        if (url.includes('/rest/v1/purchase_orders') && method === 'GET') return jsonResponse(rows)
+        if (url.includes('/rpc/claim_paid_order')) return jsonResponse('ent-uuid')
+        if (url.includes('/rest/v1/rpc/create_pending_purchase_order')) return jsonResponse('minted')
+        if (url === 'https://api.razorpay.com/v1/orders/order_DEAD') return answer()
+        // Every other live order is still payable at the gateway.
+        if (url.includes('api.razorpay.com/v1/orders/')) return jsonResponse({ id: 'order_NEW1', status: 'created' })
+        if (url === 'https://api.razorpay.com/v1/orders') return jsonResponse({ id: 'order_FRESH', amount: 50000, currency: 'INR' })
+        throw new Error(`unexpected fetch ${method} ${url}`)
+      })
+    }
+
+    const sent = () => fetchMock.mock.calls.map(c => ({ url: String(c[0]), init: c[1] as RequestInit | undefined }))
+    const mints = () => sent().filter(c => c.url === 'https://api.razorpay.com/v1/orders')
+    const endWrites = () => sent().filter(c => c.url.includes('/rest/v1/purchase_orders') && c.init?.method === 'PATCH')
+    const claims = () => sent().filter(c => c.url.includes('/rpc/claim_paid_order'))
+    const rowInserts = () => sent().filter(c => c.url.includes('/rest/v1/rpc/create_pending_purchase_order'))
+
+    /** Checkout stopped under the double-charge guard: no new gateway order
+     *  and no new row. */
+    function stopped(res: Awaited<ReturnType<typeof run>>) {
+      expect(res.statusCode).toBe(503)
+      expect(JSON.parse(res.body).error).toMatch(/could not verify your earlier attempt/)
+      expect(mints()).toHaveLength(0)
+      expect(rowInserts()).toHaveLength(0)
+    }
+
+    it.each([400, 404])('the not-found answer with status %s ends the dead row, and checkout mints a fresh order', async status => {
+      stubDeadOrder({ answer: () => jsonResponse(NOT_FOUND, status) })
+      const res = await run({ pubId: 'kerala-trip_1' })
+      expect(res.statusCode).toBe(200)
+      expect(JSON.parse(res.body).orderId).toBe('order_FRESH')
+      // The age of each row rides along on the live read.
+      expect(sent().some(c => c.url.includes('select=razorpay_order_id,amount_inr,status,created_at'))).toBe(true)
+      // One write ends the row: `failed`, filtered on the id and on pending.
+      expect(endWrites()).toHaveLength(1)
+      expect(endWrites()[0]!.url).toContain('razorpay_order_id=eq.order_DEAD')
+      expect(endWrites()[0]!.url).toContain('status=eq.pending')
+      expect(JSON.parse(String(endWrites()[0]!.init?.body))).toEqual({ status: 'failed' })
+      // The row of the fresh order is written only after the dead row ended.
+      // The one-pending-order index refuses it before that.
+      const endedAt = sent().findIndex(c => c.init?.method === 'PATCH')
+      const insertedAt = sent().findIndex(c => c.url.includes('/rest/v1/rpc/create_pending_purchase_order'))
+      expect(endedAt).toBeGreaterThanOrEqual(0)
+      expect(endedAt).toBeLessThan(insertedAt)
+      // The dead order is never marked paid, never claimed, and never served.
+      expect(claims()).toHaveLength(0)
+      expect(sent().some(c => c.url.includes('/v1/orders/order_DEAD/payments'))).toBe(false)
+      expect(res.body).not.toContain('order_DEAD')
+      expect(mints()).toHaveLength(1)
+    })
+
+    it('a second request finds the row already ended, and mints too', async () => {
+      // Two requests race on one dead row. The second write matches nothing,
+      // the row reads `failed`, and that is the same dead end.
+      stubDeadOrder({ end: () => jsonResponse([]) })
+      const res = await run({ pubId: 'kerala-trip_1' })
+      expect(res.statusCode).toBe(200)
+      expect(JSON.parse(res.body).orderId).toBe('order_FRESH')
+      expect(sent().some(c => c.url.includes('select=status'))).toBe(true)
+    })
+
+    it.each([
+      ['a 400 for a bad key', () => jsonResponse({ error: { code: 'BAD_REQUEST_ERROR', description: 'The API key provided is invalid.' } }, 400)],
+      ['a 400 for an order older than 180 days', () => jsonResponse({ error: { code: 'BAD_REQUEST_ERROR', description: 'Order older than 180 days, please use reports.' } }, 400)],
+      ['a 400 with another error code', () => jsonResponse({ error: { code: 'SERVER_ERROR', description: 'The id provided does not exist' } }, 400)],
+      ['a 400 whose body is not JSON', () => new Response('<html>Bad Request</html>', { status: 400 })],
+      ['a 404 whose body is not the Razorpay error', () => new Response('Not Found', { status: 404 })],
+      ['a 429', () => jsonResponse({}, 429)],
+      ['a 500', () => jsonResponse({}, 500)],
+      ['a 200 with no status in the body', () => jsonResponse({ id: 'order_DEAD' })],
+    ])('%s stays unknown: checkout stops, writes nothing and mints nothing', async (_name, answer) => {
+      stubDeadOrder({ answer })
+      stopped(await run({ pubId: 'kerala-trip_1' }))
+      expect(endWrites()).toHaveLength(0)
+      expect(claims()).toHaveLength(0)
+    })
+
+    it('a dropped probe stays unknown: checkout stops, writes nothing and mints nothing', async () => {
+      stubDeadOrder({ answer: () => { throw new Error('ECONNRESET') } })
+      const res = await run({ pubId: 'kerala-trip_1' })
+      expect(res.statusCode).toBe(503)
+      expect(endWrites()).toHaveLength(0)
+      expect(mints()).toHaveLength(0)
+      expect(rowInserts()).toHaveLength(0)
+    })
+
+    it.each([
+      ['a row created a moment ago', deadRow(new Date().toISOString())],
+      ['a row with no age at all', { razorpay_order_id: 'order_DEAD', amount_inr: 500, status: 'pending' }],
+    ])('%s is never ended on this answer', async (_name, row) => {
+      stubDeadOrder({ rows: [row] })
+      stopped(await run({ pubId: 'kerala-trip_1' }))
+      expect(endWrites()).toHaveLength(0)
+    })
+
+    it.each([
+      ['the end write answers 500', { end: () => jsonResponse({}, 500) }],
+      ['the end write matches nothing and the row is still pending', { end: () => jsonResponse([]), readBack: () => jsonResponse([{ status: 'pending' }]) }],
+      ['the end write matches nothing and the row is now paid', { end: () => jsonResponse([]), readBack: () => jsonResponse([{ status: 'paid' }]) }],
+      ['the end write matches nothing and the read-back fails', { end: () => jsonResponse([]), readBack: () => new Response('nope', { status: 500 }) }],
+    ])('%s: checkout stops, mints nothing and claims nothing', async (_name, wire: Wire) => {
+      stubDeadOrder(wire)
+      stopped(await run({ pubId: 'kerala-trip_1' }))
+      expect(claims()).toHaveLength(0)
+    })
+
+    it('a dead old-price order does not block the payable order at the current price', async () => {
+      stubDeadOrder({ rows: [
+        { razorpay_order_id: 'order_NEW1', amount_inr: 500, status: 'pending', created_at: new Date().toISOString() },
+        deadRow(TWO_DAYS_AGO, 300),
+      ] })
+      const res = await run({ pubId: 'kerala-trip_1' })
+      expect(res.statusCode).toBe(200)
+      expect(JSON.parse(res.body).orderId).toBe('order_NEW1')
+      expect(endWrites()).toHaveLength(1)
+      expect(mints()).toHaveLength(0)
+    })
+  })
 })
 
 describe('POST /api/payments-verify', () => {
@@ -1226,6 +1381,63 @@ describe('the mark-paid write is verifiable (#355)', () => {
     await expect(mark(url => (url.includes('status=eq.pending')
       ? PATCH([])
       : new Response('nope', { status: 500 })))).rejects.toThrow('order state read failed')
+  })
+})
+
+describe('ending an order the gateway has never seen is verifiable too (#1214)', () => {
+  const calls: Array<{ url: string; init: RequestInit }> = []
+  async function end(responder: (url: string) => Response) {
+    calls.length = 0
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init: RequestInit = {}) => {
+      calls.push({ url: String(input), init })
+      return responder(String(input))
+    })
+    const { failOrderUnknownToGateway } = await import('../api/_order-mark.js')
+    return failOrderUnknownToGateway('service-key', 'order_ABC123', undefined)
+  }
+
+  const PATCH = (rows: unknown) => new Response(JSON.stringify(rows), { status: 200 })
+
+  it('writes `failed` on the pending row, and asks for the updated rows', async () => {
+    await end(() => PATCH([{ id: 'order-row', status: 'failed' }]))
+    const patch = calls.find(c => c.init.method === 'PATCH')!
+    expect(patch.url).toContain('razorpay_order_id=eq.order_ABC123')
+    expect(patch.url).toContain('status=eq.pending')
+    expect((patch.init.headers as Record<string, string>).prefer).toContain('return=representation')
+    expect(JSON.parse(String(patch.init.body))).toEqual({ status: 'failed' })
+    // The write is all: no read follows a row that moved.
+    expect(calls).toHaveLength(1)
+  })
+
+  it('reports `retired` only when the representation carries the row', async () => {
+    expect(await end(() => PATCH([{ id: 'order-row', status: 'failed' }]))).toEqual({ retired: true, state: 'retired' })
+  })
+
+  it('never reports `retired` from a body with no rows, even on a 200', async () => {
+    const result = await end(url => (url.includes('status=eq.pending') ? new Response('', { status: 200 }) : PATCH([{ status: 'paid' }])))
+    expect(result).toEqual({ retired: false, state: 'already-paid' })
+  })
+
+  it.each([
+    ['failed', 'already-failed'],
+    ['paid', 'already-paid'],
+    ['pending', 'still-pending'],
+    ['', 'missing'],
+  ])('reads the row back when the write matched nothing: %s is %s', async (status, expected) => {
+    const rows = status ? [{ status }] : []
+    const result = await end(url => (url.includes('status=eq.pending') ? PATCH([]) : PATCH(rows)))
+    expect(result, `row status ${status || '(absent)'}`).toEqual({ retired: false, state: expected })
+    expect(calls.some(c => c.url.includes('select=status'))).toBe(true)
+  })
+
+  it('throws rather than reporting a state it could not read', async () => {
+    await expect(end(url => (url.includes('status=eq.pending')
+      ? PATCH([])
+      : new Response('nope', { status: 500 })))).rejects.toThrow('order state read failed')
+  })
+
+  it('throws when the write itself fails', async () => {
+    await expect(end(() => new Response('nope', { status: 500 }))).rejects.toThrow('order end failed')
   })
 })
 

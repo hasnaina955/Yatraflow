@@ -1,7 +1,7 @@
 {
   "generatedBy": "npm run lint:ratchet -- --update",
-  "errors": 126,
-  "warnings": 25,
+  "errors": 124,
+  "warnings": 24,
   "files": {
     "src/App.tsx": {
       "react-hooks/set-state-in-effect": 1
@@ -65,7 +65,6 @@
       "react-hooks/exhaustive-deps": 2
     },
     "src/pages/Explore.tsx": {
-      "react-hooks/set-state-in-effect": 1,
       "react-hooks/exhaustive-deps": 1
     },
     "src/pages/Profile.tsx": {
@@ -99,12 +98,9 @@
       "@typescript-eslint/no-unused-vars": 11,
       "react-hooks/exhaustive-deps": 1
     },
-    "src/pages/trip/ShareTab.tsx": {
-      "@typescript-eslint/no-unused-vars": 1
-    },
     "src/pages/trip/TimelineTab.tsx": {
       "@typescript-eslint/no-unused-vars": 5,
-      "react-hooks/exhaustive-deps": 2,
+      "react-hooks/exhaustive-deps": 1,
       "react-hooks/refs": 5,
       "react-hooks/set-state-in-effect": 3
     },

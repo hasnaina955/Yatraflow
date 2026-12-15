@@ -47,9 +47,9 @@ describe('Settings day-grid hint honesty', () => {
     expect(tsx).toContain('hint={dayDeltaLabel}')
   })
 
-  it('leaves the save predicate and the dry run untouched', () => {
-    expect(tsx).toContain('const dry = settingsDryRun(f, dests, startPin, trip)')
-    expect(tsx).toContain('const canSave = dry.ok && settingsAreDirty(dry.patch, trip)')
+  it('reads the same refusal as the save predicate', () => {
+    expect(tsx).toContain('const dry = useMemo<SettingsDryRun>(() => conflict')
+    expect(tsx).toContain('const canSave = dry.ok && dirtyFields.length > 0')
     expect(tsx).toContain('const dayGridHint = settingsDayGridHint(dayDelta, dayDeltaLabel, !dry.ok)')
   })
 })

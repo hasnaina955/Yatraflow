@@ -7,5 +7,5 @@ export const PRIVACY_EMAIL = 'privacy@yatraflow.in'
 export const PHONE = '+91 8420930366'
 export const BUSINESS_HOURS = 'Monday to Friday, 10:00 AM to 6:00 PM IST (excluding public holidays)'
 export const GRIEVANCE_OFFICER = 'Hasnain Ali'
-/** The date the three pages take effect. Update it on the day they ship. */
+/** The refund and shipping policies share this date. The Terms have their own date. */
 export const POLICY_EFFECTIVE_DATE = '9 December 2026'

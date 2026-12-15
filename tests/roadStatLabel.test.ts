@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { distanceStatLabel, fullyMeasured, measuredRoadLegs, roadStateOf } from '../src/lib/roadStatLabel'
+import { compactDistanceLabel, distanceStatLabel, fullyMeasured, measuredRoadLegs, roadStateOf } from '../src/lib/roadStatLabel'
 import { legKey, type LegEstimate } from '../src/lib/engine'
 import type { RoadStatus } from '../src/lib/tripRoad'
 
@@ -170,5 +170,16 @@ describe('distanceStatLabel', () => {
     expect(beforeLabel).toContain('estimate')
     expect(afterLabel).not.toContain('~')
     expect(afterLabel.toLowerCase()).not.toContain('estimate')
+  })
+})
+
+describe('compact Timeline distance', () => {
+  it('distinguishes measured roads from partial and straight-line estimates', () => {
+    const day = { distanceKm: 82.3 }
+    expect(compactDistanceLabel(day, 'ok')).toBe('82 km by road')
+    expect(compactDistanceLabel(day, 'partial')).toBe('~82 km mixed')
+    for (const state of ['pending', 'failed', 'not-measured'] as const) {
+      expect(compactDistanceLabel(day, state)).toBe('~82 km direct')
+    }
   })
 })

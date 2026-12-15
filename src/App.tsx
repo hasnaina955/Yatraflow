@@ -2,9 +2,10 @@
 // Hash-based routing so the built app works from any static host or file://.
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react'
 import { InlineIcon } from './components/icons'
+import { useInstallAction } from './components/useInstallAction'
 import { createPortal } from 'react-dom'
 import {
-  Bell, Calculator, CircleHelp, Compass, Import, Inbox, Luggage, Link2, Mail, Menu, Moon, Plus,
+  Bell, Calculator, CircleHelp, Compass, Download, Import, Inbox, Link2, Mail, Menu, Moon, Plus,
   Settings, Sparkles, Sun, Tent, X,
 } from 'lucide-react'
 import { Analytics } from '@vercel/analytics/react'
@@ -17,6 +18,8 @@ import { useDb, currentUser, privateUser, useUsers, useNotifications, usePublish
 import type { InvitePreviewIdentity } from './lib/inviteLookup'
 import { requestTripJoin } from './lib/joinRequests'
 import { authNext } from './lib/authNext'
+import { keepsTripList, type TripListReturn } from './lib/tripListReturn'
+import { keepsExplore, type CreatorReturn, type ExploreReturn } from './lib/exploreReturn'
 import { Avatar, BrandMark, ToastZone, useClickOutside, toast, usePhoneWidth } from './components/ui'
 import { BottomNav } from './components/BottomNav'
 import { PhoneAccountPopover, PhoneDrawer, PhoneTopHeader } from './components/PhoneChrome'
@@ -27,6 +30,7 @@ import { offlinePackOwner, subscribeBrowserStorage } from './lib/offlinePackOwne
 import { OfflineBanner } from './components/OfflineBanner'
 import { UpdateNotice } from './components/UpdateNotice'
 import { PillNav } from './components/PillNav'
+import { SharedTripPreview } from './components/SharedTripPreview'
 import { decodeTripSnapshot } from './lib/snapshot'
 import { analyticsBeforeSend } from './lib/analyticsPrivacy'
 import { scrollBehavior } from './lib/motion'
@@ -327,6 +331,10 @@ export default function App() {
   // Desktop web gets neither.
   const phoneWeb = usePhoneWidth() && !isNative
   const showPhoneChrome = phoneWeb && signedInShell
+  const guestWeb = showSignedOutNav && !me && !sessionUserId && !isNative
+  const guestPhone = guestWeb && phoneWeb
+  const appInstall = useInstallAction()
+  const guestMenuRef = useRef<HTMLDivElement>(null)
   const [phoneScrolled, setPhoneScrolled] = useState(false)
   const mobileNavBtnRef = useRef<HTMLButtonElement>(null)
   const phoneAvatarBtnRef = useRef<HTMLButtonElement>(null)
@@ -365,7 +373,8 @@ export default function App() {
       if (event?.type === 'popstate' && nextRoute === route) return
       setRoute(nextRoute)
       setMobileNav(false)
-      if (!isReplacingRoute()) window.scrollTo({ top: 0, behavior: scrollBehavior() })
+      // A new page can interrupt a smooth scroll and inherit the old page's offset.
+      if (!isReplacingRoute()) window.scrollTo({ top: 0, behavior: nextRoute === route ? scrollBehavior() : 'instant' })
     })
   }, [route])
 
@@ -526,17 +535,42 @@ export default function App() {
     prevMenuOpen.current = menuOpen
   }, [notifOpen, menuOpen, notifRef, menuRef, showPhoneChrome])
 
+  // This menu is a disclosure. Tabbing into the page, tapping away or
+  // switching to the full navigation must close it.
+  useEffect(() => {
+    if (!mobileNav || !guestWeb) return
+    const outside = (event: Event) => {
+      if (!(event.target instanceof Node)) return
+      if (mobileNavBtnRef.current?.contains(event.target) || guestMenuRef.current?.contains(event.target)) return
+      setMobileNav(false)
+    }
+    const desktop = window.matchMedia('(min-width: 861px)')
+    const close = () => setMobileNav(false)
+    if (mobileNavBtnRef.current?.matches(':focus-visible')) {
+      guestMenuRef.current?.querySelector('a')?.focus({ preventScroll: true })
+    }
+    desktop.addEventListener?.('change', close)
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('focusin', outside)
+    return () => {
+      desktop.removeEventListener?.('change', close)
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('focusin', outside)
+    }
+  }, [mobileNav, guestWeb])
+
   // Escape closes any open popover (UI audit F-10) - outside-click alone
   // leaves keyboard users stranded.
   useEffect(() => {
     if (!mobileNav && !notifOpen && !menuOpen) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
+      if (mobileNav && guestWeb) mobileNavBtnRef.current?.focus({ preventScroll: true })
       setMobileNav(false); setNotifOpen(false); setMenuOpen(false)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [mobileNav, notifOpen, menuOpen])
+  }, [mobileNav, notifOpen, menuOpen, guestWeb])
 
   function navigate(to: string) {
     navigateRoute(to)
@@ -547,6 +581,29 @@ export default function App() {
   // segment still matches the switch. Pages read their own params from the
   // address via lib/router's currentQuery().
   const parts = routeParts(route)
+  // Keep one return address in memory, separate from browser history and
+  // persisted preferences. Never carry a private search between sessions.
+  const listSession = `${useIdentityGeneration()}:${sessionUserId}`
+  const [listReturn, setListReturn] = useState<TripListReturn | null>(null)
+  if (listReturn && !keepsTripList(listReturn, listSession, parts)) setListReturn(null)
+  function rememberTrip(saved: Omit<TripListReturn, 'session'>) {
+    setListReturn({ ...saved, session: listSession })
+  }
+  const [exploreReturn, setExploreReturn] = useState<ExploreReturn | null>(null)
+  // Explore replaces its filters without notifying the shell. The address
+  // bar holds the latest query, even if a native hash event is still pending.
+  if (exploreReturn && !keepsExplore(exploreReturn, listSession, currentRoute())) setExploreReturn(null)
+  function rememberGuide(saved: Omit<ExploreReturn, 'session'>) {
+    setExploreReturn({ ...saved, session: listSession })
+  }
+  const [creatorReturn, setCreatorReturn] = useState<CreatorReturn | null>(null)
+  if (creatorReturn && !keepsExplore(creatorReturn, listSession, currentRoute())) setCreatorReturn(null)
+  function rememberCreatorGuide(saved: Omit<CreatorReturn, 'session'>) {
+    setCreatorReturn({ ...saved, session: listSession })
+  }
+  function navigateFromGuide(to: string) {
+    navigate(to === '/explore' && exploreReturn ? exploreReturn.from : to)
+  }
   // A guided step and the one-time template input change the address while
   // keeping the live form mounted (createPanelKey). In-trip tab switches share
   // one trip panel key (tripPanelKey) so switching tabs keeps the workspace
@@ -750,7 +807,7 @@ export default function App() {
     if (isNative && bareRoute) page = <NativeHomeStartupPage />
     else page = lazyRouteFallback
   } else if (parts[0] === 'share' && parts[1]) {
-    page = <SharedTripPage payload={parts[1]} onNavigate={navigate} />
+    page = <SharedTripPage key={parts[1]} payload={parts[1]} onNavigate={navigate} />
   } else if (parts[0] === 'join' && parts[1]) {
     page = <InviteGate codeOrTripId={parts[1]} onNavigate={navigate} />
   } else if (parts[0] === 'invite' && parts[1]) {
@@ -790,14 +847,14 @@ export default function App() {
     page = <Suspense fallback={lazyRouteFallback}><AboutPage /></Suspense>
   } else if (!me) {
     // public pages stay accessible logged-out; everything else funnels to auth/landing
-    if (parts[0] === 'pub' && parts[1]) page = <Suspense fallback={lazyRouteFallback}><PublicItineraryPage key={parts[1]} slug={parts[1]} onNavigate={navigate} /></Suspense>
+    if (parts[0] === 'pub' && parts[1]) page = <Suspense fallback={lazyRouteFallback}><PublicItineraryPage key={parts[1]} slug={parts[1]} onNavigate={navigateFromGuide} creatorBack={creatorReturn?.from} /></Suspense>
     else if (parts[0] === 'trip' && parts[1] && isPublicGuideAddress(parts[1])) {
       const pubId = extractGuideId(parts[1])!
-      page = <Suspense fallback={lazyRouteFallback}><PublicItineraryPage key={pubId} slug={pubId} onNavigate={navigate} /></Suspense>
+      page = <Suspense fallback={lazyRouteFallback}><PublicItineraryPage key={pubId} slug={pubId} onNavigate={navigateFromGuide} creatorBack={creatorReturn?.from} /></Suspense>
     }
-    else if (parts[0] === 'creator' && parts[1]) page = <Suspense fallback={lazyRouteFallback}><CreatorPage creatorId={parts[1]} onNavigate={navigate} /></Suspense>
-    else if (parts[0] === 'explore') page = <Suspense fallback={lazyRouteFallback}><ExplorePage onNavigate={navigate} /></Suspense>
-    else if (parts[0] === 'creators' && parts[1]) page = <Suspense fallback={lazyRouteFallback}><CreatorPage creatorId={parts[1]} onNavigate={navigate} /></Suspense>
+    else if (parts[0] === 'creator' && parts[1]) page = <Suspense fallback={lazyRouteFallback}><CreatorPage key={listSession} initial={creatorReturn} onOpenGuide={rememberCreatorGuide} creatorId={parts[1]} onNavigate={navigate} /></Suspense>
+    else if (parts[0] === 'explore') page = <Suspense fallback={lazyRouteFallback}><ExplorePage key={listSession} onNavigate={navigate} initial={exploreReturn} onOpenGuide={rememberGuide} /></Suspense>
+    else if (parts[0] === 'creators' && parts[1]) page = <Suspense fallback={lazyRouteFallback}><CreatorPage key={listSession} initial={creatorReturn} onOpenGuide={rememberCreatorGuide} creatorId={parts[1]} onNavigate={navigate} /></Suspense>
     else if (parts[0] === 'creators') page = <Suspense fallback={lazyRouteFallback}><CreatorRankingsPage /></Suspense>
     // A creator's DM answer must open for a signed-out reader, so this page
     // sits beside explore rather than inside the signed-in switch.
@@ -836,7 +893,7 @@ export default function App() {
           : <LandingPage onNavigate={navigate} />
         break
       case 'trips':
-        page = <Suspense fallback={lazyRouteFallback}><TripsListPage onNavigate={navigate} /></Suspense>
+        page = <Suspense fallback={lazyRouteFallback}><TripsListPage key={listSession} onNavigate={navigate} initial={listReturn} onOpenTrip={rememberTrip} /></Suspense>
         break
       case CREATE_SEGMENT:
         page = <Suspense fallback={lazyRouteFallback}><CreateTripPage onNavigate={navigate} /></Suspense>
@@ -847,13 +904,13 @@ export default function App() {
       case 'mytrips':
         page = parts[1]
           ? <Suspense fallback={lazyRouteFallback}><TripWorkspace tripId={parts[1]} initialTab={parts[2]} route={route} onNavigate={navigate} /></Suspense>
-          : <Suspense fallback={lazyRouteFallback}><TripsListPage onNavigate={navigate} /></Suspense>
+          : <Suspense fallback={lazyRouteFallback}><TripsListPage key={listSession} onNavigate={navigate} initial={listReturn} onOpenTrip={rememberTrip} /></Suspense>
         break
       case 'trip': {
         const target = parts[1] ?? ''
         const pubId = extractGuideId(target)
         if (pubId) {
-          page = <Suspense fallback={lazyRouteFallback}><PublicItineraryPage key={pubId} slug={pubId} onNavigate={navigate} /></Suspense>
+          page = <Suspense fallback={lazyRouteFallback}><PublicItineraryPage key={pubId} slug={pubId} onNavigate={navigateFromGuide} creatorBack={creatorReturn?.from} /></Suspense>
         } else if (isPrivateTripId(target)) {
           page = <Suspense fallback={lazyRouteFallback}><TripWorkspace tripId={target} initialTab={parts[2]} route={route} onNavigate={navigate} /></Suspense>
         } else {
@@ -862,21 +919,21 @@ export default function App() {
         break
       }
       case 'explore':
-        page = <Suspense fallback={lazyRouteFallback}><ExplorePage onNavigate={navigate} /></Suspense>
+        page = <Suspense fallback={lazyRouteFallback}><ExplorePage key={listSession} onNavigate={navigate} initial={exploreReturn} onOpenGuide={rememberGuide} /></Suspense>
         break
       case 'creators':
         page = parts[1]
-          ? <Suspense fallback={lazyRouteFallback}><CreatorPage creatorId={parts[1]} onNavigate={navigate} /></Suspense>
+          ? <Suspense fallback={lazyRouteFallback}><CreatorPage key={listSession} initial={creatorReturn} onOpenGuide={rememberCreatorGuide} creatorId={parts[1]} onNavigate={navigate} /></Suspense>
           : <Suspense fallback={lazyRouteFallback}><CreatorRankingsPage /></Suspense>
         break
       case 'for-creators':
         page = <Suspense fallback={lazyRouteFallback}><ForCreatorsPage /></Suspense>
         break
       case 'pub':
-        page = <Suspense fallback={lazyRouteFallback}><PublicItineraryPage key={parts[1]} slug={parts[1] ?? ''} onNavigate={navigate} /></Suspense>
+        page = <Suspense fallback={lazyRouteFallback}><PublicItineraryPage key={parts[1]} slug={parts[1] ?? ''} onNavigate={navigateFromGuide} creatorBack={creatorReturn?.from} /></Suspense>
         break
       case 'creator':
-        page = <Suspense fallback={lazyRouteFallback}><CreatorPage creatorId={parts[1] ?? ''} onNavigate={navigate} /></Suspense>
+        page = <Suspense fallback={lazyRouteFallback}><CreatorPage key={listSession} initial={creatorReturn} onOpenGuide={rememberCreatorGuide} creatorId={parts[1] ?? ''} onNavigate={navigate} /></Suspense>
         break
       case 'profile':
         page = <Suspense fallback={lazyRouteFallback}><ProfilePage onNavigate={navigate} /></Suspense>
@@ -888,7 +945,7 @@ export default function App() {
         page = <Suspense fallback={lazyRouteFallback}><PurchasesPage onNavigate={navigate} /></Suspense>
         break
       case 'creator-hub':
-        page = <Suspense fallback={lazyRouteFallback}><CreatorHubPage onNavigate={navigate} /></Suspense>
+        page = <Suspense fallback={lazyRouteFallback}><CreatorHubPage key={listSession} onNavigate={navigate} /></Suspense>
         break
       case 'auth':
         // A logged-in user landing on /auth (e.g. right after the invite
@@ -953,6 +1010,12 @@ export default function App() {
     }
   }, [notifs, sessionUserId])
 
+  const loginLink = (
+    <a className={guestWeb ? 'guest-login' : 'btn btn-outline btn-sm'} {...appLink(calcPreviewArrival ? previewLoginPath : '/auth')} onClickCapture={handlePreviewAuthClick}>
+      Log in
+    </a>
+  )
+
   return (
     <div className="app-shell">
       {/* Skip link (F-08): href="#main" would fight the hash router, so we
@@ -966,6 +1029,7 @@ export default function App() {
       <nav
         className="topnav"
         aria-label="Site header"
+        data-guest={guestWeb || undefined}
         data-phone-chrome={showPhoneChrome ? 'true' : undefined}
         data-scrolled={showPhoneChrome && phoneScrolled ? 'true' : undefined}
       >
@@ -1006,10 +1070,7 @@ export default function App() {
             )}
           </PillNav>
         <div className="nav-right">
-          {/* CTI control tray: icon controls live in one soft pill. Auth
-              buttons stay outside it (they're wide, and logged-out mobile
-              needs the width). Hamburger is ≤720px only (CSS-gated) and
-              web-only — its tray below never mounts in the shell. */}
+          {guestPhone && parts[0] !== 'auth' && loginLink}
           <div className="nav-pill-group">
             {/* Web-only, like its tray below (`mobileNav && !isNative`): the
                 signed-out shell keeps the topnav, and an ungated button there
@@ -1017,6 +1078,7 @@ export default function App() {
             {!isNative && (
               <button
                 className="mobile-nav-btn"
+                ref={mobileNavBtnRef}
                 onClick={() => setMobileNav(o => !o)}
                 aria-label="Menu"
                 aria-expanded={mobileNav}
@@ -1026,9 +1088,9 @@ export default function App() {
               </button>
             )}
 
-            <button className="theme-toggle" onClick={toggleTheme} aria-label="Toggle dark mode" title="Toggle dark mode">
+            {!guestPhone && <button className="theme-toggle" onClick={toggleTheme} aria-label="Toggle dark mode" title="Toggle dark mode">
               {dark ? <Sun size={18} aria-hidden /> : <Moon size={18} aria-hidden />}
-            </button>
+            </button>}
             {notificationBell}
           {me && (
             <div style={{ position: 'relative' }} ref={menuRef}>
@@ -1057,9 +1119,12 @@ export default function App() {
               on one screen — and two controls a screen apart that both said
               "Log in". */}
           {!me && !sessionUserId && parts[0] !== 'auth' && (showSignedOutNav ? (
-            <>
-              <a className="btn btn-outline btn-sm" {...appLink(calcPreviewArrival ? previewLoginPath : '/auth')} onClickCapture={handlePreviewAuthClick}>Log in</a>
-              <a className="btn btn-primary btn-sm" {...appLink(calcPreviewArrival ? previewSignupPath : '/auth?mode=signup')} onClickCapture={handlePreviewAuthClick}>Start planning free</a>
+            !guestPhone && <>
+              {loginLink}
+              <a className="btn btn-primary btn-sm" {...appLink(calcPreviewArrival ? previewSignupPath : '/auth?mode=signup')} onClickCapture={handlePreviewAuthClick}>
+                <span className="topnav-signup">Start planning free</span>
+                <span className="topnav-compact">Plan free</span>
+              </a>
             </>
           ) : null)}
         </div>
@@ -1101,12 +1166,7 @@ export default function App() {
       {notifPopover}
 
       {mobileNav && !isNative && !showPhoneChrome && (
-        <div className="mobile-menu" id="mobile-menu" onClick={() => setMobileNav(false)}>
-          {/* The hamburger tray is where Log in lives at the narrowest widths:
-              the reflow rung (≤350px) hides the chrome pair from .nav-right so
-              the primary CTA fits 320px, and this tray keeps Log in reachable
-              (review finding 1). */}
-          {!me && !sessionUserId && <a className="nav-link" {...appLink(calcPreviewArrival ? previewLoginPath : '/auth')} onClickCapture={handlePreviewAuthClick}>Log in</a>}
+        <div className="mobile-menu" id="mobile-menu" data-guest={guestWeb || undefined} ref={guestMenuRef} onClick={() => setMobileNav(false)}>
           {/* Row 27a: with the bottom tab bar on screen, the tray drops the
               links the bar already holds (My trips, Explore, Profile, and Add
               for Plan a trip). The tray keeps only what the bar does not. */}
@@ -1123,8 +1183,33 @@ export default function App() {
           </>}
           {me?.profile.isCreator && <a className={`nav-link ${route === '/creator-hub' ? 'active' : ''}`} {...appLink('/creator-hub')}><InlineIcon icon={Sparkles} size={15} gap={6} />Creator hub</a>}
           {me && !tabBar && <a className={`nav-link ${route === '/profile' ? 'active' : ''}`} {...appLink('/profile')}><InlineIcon icon={Settings} size={15} gap={6} />Profile & settings</a>}
+          {guestWeb && <>
+            {guestPhone && (
+              <button type="button" className="nav-link" onClick={event => { event.stopPropagation(); toggleTheme(event) }}>
+                <InlineIcon icon={dark ? Sun : Moon} size={15} gap={6} />{dark ? 'Light mode' : 'Dark mode'}
+              </button>
+            )}
+            {appInstall.mode && (
+              <button type="button" className="guest-install" aria-haspopup={appInstall.mode === 'ios' ? 'dialog' : undefined}
+                onClick={() => {
+                  mobileNavBtnRef.current?.focus({ preventScroll: true })
+                  appInstall.install()
+                }}>
+                <img width="30" height="30" alt="" src="/icons/icon-192.png" />
+                Install YatraFlow
+                <Download size={17} aria-hidden />
+              </button>
+            )}
+            {guestPhone && parts[0] !== 'auth' && (
+              <a className="btn btn-primary guest-signup" {...appLink(calcPreviewArrival ? previewSignupPath : '/auth?mode=signup')} onClickCapture={handlePreviewAuthClick}>
+                Start planning free
+              </a>
+            )}
+          </>}
         </div>
       )}
+
+      {appInstall.guide}
 
       {/* The pack reader shows its own saved date and connection notice. */}
       {!showOfflinePack && <OfflineBanner />}
@@ -1229,9 +1314,7 @@ function SharedTripPage({ payload, onNavigate }: { payload: string; onNavigate: 
   const me = currentUser(db)
   const profileState = profileLookupState(db.sessionUserId, !!me, db.sliceReads)
   const profileLookupPending = needsProfileLookup(db.sessionUserId, !!me, profileState)
-  const [state, setState] = useState<
-    { s: 'loading' } | { s: 'error' } | { s: 'ready'; name: string; days: number; destinations: string }
-  >({ s: 'loading' })
+  const [state, setState] = useState<'loading' | 'error' | 'ready'>('loading')
   const [trip, setTrip] = useState<Trip | null>(null)
   // #551 — the copy a failed import built, held for a same-object retry: its
   // id is the idempotency key, so a first save that reached the server after
@@ -1245,9 +1328,9 @@ function SharedTripPage({ payload, onNavigate }: { payload: string; onNavigate: 
       .then(t => {
         if (cancelled) return
         setTrip(t)
-        setState({ s: 'ready', name: t.name, days: t.days.length, destinations: t.destinations.join(' → ') })
+        setState('ready')
       })
-      .catch(() => { if (!cancelled) setState({ s: 'error' }) })
+      .catch(() => { if (!cancelled) setState('error') })
     return () => { cancelled = true }
   }, [payload])
 
@@ -1279,7 +1362,7 @@ function SharedTripPage({ payload, onNavigate }: { payload: string; onNavigate: 
   /* The decode's own state. A snapshot travels inside the link, so a truncated
      link and a browser without DecompressionStream both land in `failed`. That
      is a different answer from "no trip", so the two never share a branch. */
-  const snapshot = sharedSnapshotState({ loading: state.s === 'loading', failed: state.s === 'error', trip })
+  const snapshot = sharedSnapshotState({ loading: state === 'loading', failed: state === 'error', trip })
 
   if (snapshot === 'failed') {
     return (
@@ -1297,7 +1380,7 @@ function SharedTripPage({ payload, onNavigate }: { payload: string; onNavigate: 
     )
   }
 
-  if (snapshot === 'loading') {
+  if (snapshot === 'loading' || !trip) {
     return (
       <div className="container yf-page page-enter">
         <StateBlock kind="loading" title="Opening the shared plan" />
@@ -1307,36 +1390,14 @@ function SharedTripPage({ payload, onNavigate }: { payload: string; onNavigate: 
 
   return (
     <div className="container yf-page page-enter">
-      <StateBlock
-        kind="empty"
-        art={<Luggage size={38} aria-hidden />}
-        title={`Shared itinerary${state.s === 'ready' ? `: “${state.name}”` : ''}`}
-        body={(
-          <>
-            {state.s === 'ready' && <p className="muted">{state.days}-day trip · {state.destinations}</p>}
-            <p className="muted small">
-              This whole plan is embedded in the link itself - nothing was stored on a server. The browser
-              sends the page address only. The part after the <code>#</code> stays in your browser.
-            </p>
-            <p className="muted small">
-              Anyone who holds the link can read the plan, and the sender cannot take the link back. The link is the
-              only key. Importing it, forwarding it, or reporting a problem with the address in it all put the plan
-              where you chose.
-            </p>
-            <p className="muted small">
-              An older link put the plan in the page address instead. That one was sent on its first request, and a
-              browser can repeat it in same-origin referrers while you stay here. Nothing in the app undoes that.
-            </p>
-            <p className="muted small">
-              Import it to get your own editable copy{me || db.sessionUserId ? '' : ' (you will be asked to log in first)'}.
-            </p>
-          </>
-        )}
+      <SharedTripPreview
+        trip={trip}
+        signedOut={!me && !db.sessionUserId}
         actions={profileLookupPending ? (
           <ProfileLookupNotice state={profileState} />
         ) : (
-          <div className="inv-actions">
-            <button className="btn btn-primary" onClick={importIt} disabled={importing} aria-busy={importing}><InlineIcon icon={Import} size={16} gap={6} vAlign="-3px" />{importing ? 'Importing…' : pendingImport ? 'Retry import' : me ? 'Import into my trips' : 'Log in & import'}</button>
+          <div className="snapshot-actions">
+            <button className="btn btn-primary" onClick={importIt} disabled={importing} aria-busy={importing}><InlineIcon icon={Import} size={16} gap={6} vAlign="-3px" />{importing ? 'Importing…' : pendingImport ? 'Retry import' : me ? 'Import into my trips' : 'Log in to import'}</button>
             <button className="btn btn-outline" onClick={() => onNavigate('/')}>Not now</button>
           </div>
         )}

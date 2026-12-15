@@ -38,7 +38,7 @@ describe('the /privacy route', () => {
 describe('the policy text', () => {
   it('carries the contact address, the date and the Google limited-use line', () => {
     expect(page).toContain('privacy@yatraflow.in')
-    expect(PRIVACY_UPDATED).toBe('Last updated: 9 December 2026')
+    expect(PRIVACY_UPDATED).toBe('Last updated: 14 December 2026')
     expect(page).toContain('Limited Use')
   })
 
@@ -48,6 +48,17 @@ describe('the policy text', () => {
     expect(page).toContain('We keep your order records in unlinked form')
     expect(page).toContain('they hold no `user_id`, email or name')
     expect(page).toContain('The DPDP Act (s. 8(7)(a)) allows us to keep data')
+  })
+
+  it('says that no scheduled backups exist, because the hosted project is on the free plan (#781)', () => {
+    expect(page).toContain('**Backups:** we do not keep scheduled backups of your data.')
+    expect(page).toContain('If our database fails, we may not be able to recover recent data.')
+    expect(page).not.toMatch(/backups? (expires?|are kept|is kept) /i)
+  })
+
+  it('gives an address and a reply time for security reports (#781)', () => {
+    expect(page).toContain('To report a security problem, email privacy@yatraflow.in with the subject "Security report".')
+    expect(page).toContain('We reply within 3 working days.')
   })
 
   it('names the in-app delete button and the public delete page, not a missing button (J6)', () => {
@@ -90,8 +101,8 @@ describe('the ways to the page', () => {
     expect(app).toContain("{...appLink('/privacy')}>Privacy Policy</a>")
   })
 
-  it('links from the sign-up form, under its consent line', () => {
-    expect(auth).toContain('By continuing, you agree to our')
+  it('links from the consent line of the auth form', () => {
+    expect(auth).toContain('You consent to the use of your personal data to create and manage your account')
     expect(auth).toContain("{...appLink('/privacy')}>Privacy Policy</a>")
   })
 

@@ -3,7 +3,7 @@
 // Wikipedia response extraction, and the localStorage cache contract —
 // including the negative-result TTL that keeps a "no photo" verdict from
 // becoming permanent while still preventing refetch storms on every visit.
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import {
   pickTripQuery,
   parseThumbCache,
@@ -11,6 +11,8 @@ import {
   extractThumbUrl,
   getCachedThumb,
   setCachedThumb,
+  lookupTripThumb,
+  fetchTripThumbUrl,
   sizedCoverUrl,
 } from '../src/lib/tripThumb'
 
@@ -186,7 +188,7 @@ describe('thumb cache contract', () => {
     }
   })
 
-  it('stores negatives with a timestamp; they go stale only after a week', () => {
+  it('stores a miss for one minute', () => {
     const { store, restore } = stubStorage()
     try {
       setCachedThumb('t1', null)
@@ -194,13 +196,46 @@ describe('thumb cache contract', () => {
 
       // age the negative entry past the TTL by rewriting its ts directly
       const map = JSON.parse(store.get('yatraflow_trip_thumbs_v2')!)
-      map.t1.ts = Date.now() - 8 * 24 * 60 * 60 * 1000
+      map.t1.ts = Date.now() - 61_000
       store.set('yatraflow_trip_thumbs_v2', JSON.stringify(map))
       expect(getCachedThumb('t1')).toEqual({ url: null, stale: true })
 
       // a different trip in the same map is untouched
       expect(getCachedThumb('t2')).toBeNull()
     } finally {
+      restore()
+    }
+  })
+
+  it('shares pending work across callers and skips a recent miss on reopen', async () => {
+    const { restore } = stubStorage()
+    const request = vi.fn(async () => Response.json({}))
+    vi.stubGlobal('fetch', request)
+    try {
+      await expect(Promise.all([lookupTripThumb('Kochi'), fetchTripThumbUrl(' Kochi ')]))
+        .resolves.toEqual([null, null])
+      expect(request).toHaveBeenCalledTimes(2)
+      await expect(lookupTripThumb('Kochi')).resolves.toBeNull()
+      expect(request).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.unstubAllGlobals()
+      restore()
+    }
+  })
+
+  it('keeps transport failures distinct from misses so the picker can retry', async () => {
+    const { restore } = stubStorage()
+    const request = vi.fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(Response.json({ thumbnail: { source: 'https://example.invalid/photo.jpg' } }))
+    vi.stubGlobal('fetch', request)
+    try {
+      await expect(lookupTripThumb('Munnar')).rejects.toThrow('offline')
+      expect(getCachedThumb('Munnar')).toBeNull()
+      await expect(lookupTripThumb('Munnar')).resolves.toBe('https://example.invalid/photo.jpg')
+      expect(request).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.unstubAllGlobals()
       restore()
     }
   })

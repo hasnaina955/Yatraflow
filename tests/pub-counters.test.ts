@@ -354,9 +354,12 @@ describe('#395 — the catalog read state owns the whole surface', () => {
   })
 
   it('still does not sync `savedOnly` into the URL', () => {
-    // Device-local favourites must not leak into a shared link. Deliberate, and
-    // the reason it must stay out of every URL writer.
-    expect(explore).not.toContain('saved:')
-    expect(explore).not.toMatch(/syncUrl\(\{[^}]*savedOnly/)
+    // Returning from a guide keeps favourites in memory. Check both the
+    // query builder and its callers for accidental sharing.
+    const writer = explore.match(/function syncUrl\([\s\S]*?\n  \}/)?.[0]
+    expect(writer).toContain('new URLSearchParams')
+    expect(writer).toContain('replaceRoute(')
+    expect(writer).not.toMatch(/\bsaved(?:Only)?\b/)
+    expect(explore).not.toMatch(/syncUrl\(\{[^}]*\bsaved(?:Only)?\b/)
   })
 })

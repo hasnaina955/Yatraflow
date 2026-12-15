@@ -15,7 +15,7 @@ import type { AcceptanceOutcome, CollabOutcome } from '../../store/collabCommand
 import { STOP_CATEGORIES } from '../../data/types'
 import {
   useDb, userById, currentUser, addSuggestion, voteSuggestion, addCommentToSuggestion,
-  acceptSuggestionIntoTimeline, declineSuggestion, addDecision, voteOnDecision, resolveDecision,
+  acceptSuggestionIntoTimeline, declineSuggestion, addDecision, voteOnDecision, confirmedDecisionFor, resolveDecision,
   addCommentToDecision, addDecisionOption,
   loadCrewPreferences, setMyCrewPreferences, useCrewPreferenceRows, useCrewPreferenceReads,
   activityFor, resumeSync,
@@ -202,7 +202,7 @@ export function GroupInputTab({ trip, editable, canComment, me, previewOpen, slo
   }, [])
 
   const suggestions = db.suggestions.filter(s => s.tripId === trip.id)
-  const decisions = db.decisions.filter(d => d.tripId === trip.id)
+  const decisions = db.decisions.filter(d => d.tripId === trip.id).map(d => confirmedDecisionFor(d, me.id))
   const tripActivity = activityFor(trip.id)
 
   // #704: a failed or pending read never hides loaded cards. The empty copy shows
@@ -878,6 +878,11 @@ function DecisionCard({ d, me, editable, canComment, needsMe, memberCount, now, 
   const rec = useMemo(() => recommendForDecision(trip, d, ctx), [trip, d, ctx])
   const { busy, claim, release } = useBusyClaim(d.id)
   const [pick, setPick] = useState<string | null>(null)
+  const [voteFailed, setVoteFailed] = useState(false)
+  const vote = useBusyClaim(`${d.id}:vote`)
+  const saved = d.options.find(o => o.id === myOptionId)
+  const draft = canComment && !locked && (vote.busy || pick !== myOptionId) ? d.options.find(o => o.id === pick) : undefined
+  const voteButton = useRef<HTMLButtonElement>(null)
   const [commenting, setCommenting] = useState(false)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [addingOption, setAddingOption] = useState(false)
@@ -890,6 +895,14 @@ function DecisionCard({ d, me, editable, canComment, needsMe, memberCount, now, 
   const detailsToggleRef = useRef<HTMLButtonElement>(null)
   // The vote bars grow once, while they are on screen and the tab is visible.
   const optionsRef = useRef<HTMLDivElement>(null)
+  const returnToVote = useRef(false)
+  useEffect(() => {
+    if (vote.busy || !returnToVote.current) return
+    returnToVote.current = false
+    if (document.activeElement === document.body) {
+      optionsRef.current?.querySelector<HTMLInputElement>('.gin-radio:checked')?.focus()
+    }
+  }, [vote.busy])
   const optionsInView = useInView(optionsRef)
   const pageVisible = usePageVisible()
   const timeFormat = useTimeFormat()
@@ -981,10 +994,25 @@ function DecisionCard({ d, me, editable, canComment, needsMe, memberCount, now, 
     }).finally(() => optionClaim.release())
   }
 
-  /** Send my ballot. A ballot change is a set, so a repeat of my own option does nothing. */
-  function castVote() {
-    if (!pick || pick === myOptionId) return
-    void voteOnDecision(d.id, pick).then(o => reportCollabOutcome(o))
+  function discardPick() {
+    setPick(null)
+    setVoteFailed(false)
+    const radios = optionsRef.current?.querySelectorAll<HTMLInputElement>('.gin-radio')
+    if (radios) (Array.from(radios).find(radio => radio.value === myOptionId) ?? radios[0])?.focus()
+  }
+
+  async function castVote() {
+    if (!draft || !vote.claim()) return
+    setVoteFailed(false)
+    try {
+      const outcome = await voteOnDecision(d.id, draft.id)
+      reportCollabOutcome(outcome)
+      if (outcome.status === 'applied' || outcome.status === 'alreadyApplied') {
+        setPick(null)
+        // The actions disappear on success. Keep focus here only if the voter stayed.
+        returnToVote.current = document.activeElement === voteButton.current
+      } else setVoteFailed(true)
+    } finally { vote.release() }
   }
 
   return (
@@ -1026,16 +1054,17 @@ function DecisionCard({ d, me, editable, canComment, needsMe, memberCount, now, 
                     <input type="radio" className="gin-radio" name={`vote-${d.id}`} value={o.id}
                       aria-labelledby={`gi-opt-${d.id}-${o.id}-label`}
                       aria-describedby={[detail ? `gi-opt-${d.id}-${o.id}-detail` : '', `gi-opt-${d.id}-${o.id}-pct`].filter(Boolean).join(' ')}
-                      checked={(pick ?? myOptionId) === o.id} disabled={locked || !canComment} onChange={() => setPick(o.id)} />
+                      checked={(draft?.id ?? myOptionId) === o.id} disabled={locked || !canComment || vote.busy}
+                      onChange={() => { setPick(o.id === myOptionId ? null : o.id); setVoteFailed(false) }} />
                     <span id={exiting ? undefined : `gi-opt-${d.id}-${o.id}-label`} className="gin-option-label">{o.label}</span>
-                    {rec?.optionId === o.id && <span className="gin-pop"><Chip tone="teal">Best fit · engine</Chip></span>}
                     <span className="gin-option-end">
                       <span id={exiting ? undefined : `gi-opt-${d.id}-${o.id}-pct`} className="gin-option-pct num">{pct}%</span>
                     </span>
                   </span>
                   <ShareBar percent={pct} lead={leading} />
-                  {(voters.length > 0 || detail) && (
+                  {(voters.length > 0 || detail || rec?.optionId === o.id) && (
                     <span className="gin-option-meta">
+                      {rec?.optionId === o.id && <span className="gin-pop"><Chip tone="teal">Best fit · engine</Chip></span>}
                       {voters.length > 0 && (
                         <span className="who-voted" role="img"
                           aria-label={`Voted for this: ${voters.map(v => userById(v)?.profile.name ?? 'Traveller').join(', ')}`}>
@@ -1061,11 +1090,26 @@ function DecisionCard({ d, me, editable, canComment, needsMe, memberCount, now, 
               {votingClosedLine(d)}{outcome.kind === 'tie' ? '. An editor picks the winner.' : ''}
             </p>
           )}
+          {!locked && canComment && (
+            <div className="gin-ballot" data-draft={draft ? 'true' : undefined}>
+              <output aria-atomic="true">
+                {saved && <span><Check size={16} aria-hidden /> Your vote · <strong>{saved.label}</strong></span>}
+                {draft ? (
+                  <span>{vote.busy ? 'Sending' : voteFailed ? 'Could not confirm' : 'Not sent'} · <strong>{draft.label}</strong></span>
+                ) : !saved && <span>Choose an option to vote.</span>}
+              </output>
+              {draft && (
+                <div className="gin-foot">
+                  <button ref={voteButton} type="button" className="btn btn-primary btn-sm"
+                    aria-disabled={vote.busy} aria-busy={vote.busy} onClick={castVote}>
+                    {vote.busy ? 'Sending…' : voteFailed ? 'Try again' : saved ? 'Change vote' : 'Send vote'}
+                  </button>
+                  <button type="button" className="gin-text-btn" disabled={vote.busy} onClick={discardPick}>Cancel</button>
+                </div>
+              )}
+            </div>
+          )}
           <div className="gin-foot">
-            {!locked && canComment && (
-              <button type="button" className="btn btn-primary btn-sm" disabled={!pick || pick === myOptionId}
-                onClick={castVote}><Check size={15} aria-hidden /> Vote</button>
-            )}
             {editable && canAddOption(d, now) && (
               <button ref={addTriggerRef} type="button" className="btn btn-outline btn-sm" aria-expanded={addingOption}
                 aria-label={`Add option to ${d.question}`}

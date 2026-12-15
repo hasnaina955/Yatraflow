@@ -28,6 +28,24 @@
   margin-bottom: 0;
 }
 
+.fcr-panorama {
+  display: block;
+  width: 100%;
+  height: clamp(138px, 40vw, 230px);
+  object-fit: cover;
+  border-radius: var(--radius-lg);
+  margin-top: var(--space-6);
+}
+
+.fcr-hero__copy .fcr-head { border-bottom: 0; padding-bottom: 0; }
+.fcr-hero-note .cr-sales-notice { margin-block: var(--space-4) 0; }
+
+@media (max-width: 699px) {
+  .fcr-page { padding-top: var(--space-8); }
+  .fcr-hero__actions > .btn { min-height: 48px; }
+  .fcr-hero__visual { display: none; }
+}
+
 .fcr-hero-note {
   display: grid;
   gap: var(--space-4);
@@ -529,6 +547,7 @@
 }
 
 @media (min-width: 1024px) {
+  .fcr-panorama { display: none; }
   .fcr-hero {
     grid-template-columns: minmax(0, 1.12fr) minmax(0, .88fr);
     gap: var(--space-13);

@@ -335,6 +335,7 @@
 .mv2-key-route { height: 5px; background: var(--color-primary); border-radius: var(--radius-pill); }
 .mv2-key-route.is-estimated { height: 0; border-top: 3px dashed var(--ink-amber); background: transparent; }
 .mv2-workspace .maplibregl-marker:has(.mv2-map-stop) { z-index: 2; }
+.mv2-workspace .maplibregl-marker:has(.mv2-map-stop[aria-current='location']) { z-index: 3; }
 .mv2-workspace .maplibregl-marker:has(.yf-map-pin-idea--active), .mv2-workspace .maplibregl-marker:has(.yf-map-pin-search--active) { z-index: 3; }
 @media (pointer: coarse) {
   .mv2-workspace .mv2-map-stop::before, .mv2-workspace .yf-map-pin-idea::before { inset: auto; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
@@ -1442,6 +1443,19 @@
 .mv2-workspace .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show) { width: 28px; padding: 0; }
 .mv2-workspace .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show) .maplibregl-ctrl-attrib-button { top: 2px; right: 2px; }
 .mv2-workspace .maplibregl-ctrl-attrib.maplibregl-compact-show { padding: var(--space-2) var(--space-11) var(--space-2) var(--space-5); border-radius: var(--radius-sm); }
+@media (max-width: 760px) {
+  .mv2-workspace .maplibregl-ctrl-attrib.maplibregl-compact {
+    min-height: 44px; display: flex; align-items: center;
+  }
+  .mv2-workspace .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show) { width: 44px; }
+  .mv2-workspace .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-button,
+  .mv2-workspace .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show) .maplibregl-ctrl-attrib-button {
+    top: 0; right: 0; width: 44px; height: 44px;
+    background-size: 26px; background-position: center; background-repeat: no-repeat;
+  }
+  .mv2-workspace .maplibregl-ctrl-attrib.maplibregl-compact-show { padding-inline-end: 48px; overflow-wrap: anywhere; }
+}
+
 
 /* ---- Live suggestion states on top of the deck ---- */
 .mv2-workspace .mv2-suggestion-notes:empty { display: none; }
@@ -1671,3 +1685,58 @@
 .mv2-workspace .poi-col--needs .day-slot-drift-t,
 .mv2-workspace .poi-col--needs .day-slot-vote-lead,
 .mv2-workspace .poi-col--needs .day-slot-pattern { font-size: 11.5px; color: var(--pw-ink-2); }
+
+/* Timeline owns the return path. Keep it outside the map and its floating panels. */
+.yf-workspace .yf-head-row:has(.yf-map-return) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+}
+.yf-map-return {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  max-width: 48%;
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 var(--space-6);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  color: var(--ink-teal);
+  font-size: 14px;
+  font-weight: 700;
+  transition: background var(--motion-fast) var(--ease-paper), scale var(--motion-fast) var(--ease-paper);
+}
+.yf-map-return span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.yf-map-return svg { flex: none; }
+.yf-map-return:hover { background: var(--bg-soft); }
+.yf-map-return:active { scale: .97; }
+.yf-map-return:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+.mv2-workspace .mv2-map-stop[aria-current='location'] {
+  box-shadow: 0 0 0 3px var(--card), 0 0 0 6px var(--pin-color), 0 0 0 10px color-mix(in srgb, var(--pin-color) 22%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .yf-map-return { transition: none; }
+  .yf-map-return:active { scale: 1; }
+}
+
+/* Leave a clear strip between search and the partial sheet for the stop and time. */
+@media (max-width: 760px) {
+  .mv2-workspace[data-snap='half']:has(.mv2-map-stop[aria-current='location']) {
+    --mv2-sheet-height: min(68%, 520px, max(148px, calc(100% - var(--mv2-stop-space, 312px))));
+  }
+  .mv2-workspace .mv2-basemap-status {
+    bottom: calc(var(--mv2-sheet-height) + var(--space-4));
+    right: auto;
+    left: var(--space-4);
+    padding: 0 var(--space-2) 0 var(--space-4);
+    gap: var(--space-3);
+  }
+  .mv2-workspace .mv2-basemap-status > span { flex: none; }
+}
+@media (max-width: 360px) {
+  .mv2-workspace:has(.mv2-basemap-status) { --mv2-stop-space: 372px; }
+  .mv2-workspace:has(.mv2-lenses > button:nth-child(3)) .mv2-omnibar { width: auto; }
+}

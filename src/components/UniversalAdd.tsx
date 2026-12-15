@@ -418,7 +418,7 @@ export function UniversalAdd({ variant, route, signedIn, appOverlay, onNavigate,
           {...pressHandlers}
         >
           <Plus size={extended ? 20 : 24} strokeWidth={2.4} aria-hidden />
-          <AddLabel className="ua-opt3-label" text={extended && primary ? primary.label : ''} />
+          <AddLabel className="ua-opt3-label" lines text={extended && primary ? primary.label : ''} />
         </button>
         <button
           ref={moreRef}

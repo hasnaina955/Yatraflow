@@ -234,8 +234,8 @@ describe('the Group input tab gates its controls on canComment', () => {
   it('renders the vote buttons, the ballot radios and the Vote button only for a commenter', () => {
     expect(tab).toMatch(/\{canComment && \(\s*<button className=\{`vote-btn \$\{myVote === 1/)
     expect(tab).toMatch(/\{canComment && \(\s*<button className=\{`vote-btn \$\{myVote === -1/)
-    expect(tab).toMatch(/disabled=\{locked \|\| !canComment\}/)
-    expect(tab).toMatch(/\{!locked && canComment && \(\s*<button type="button" className="btn btn-primary btn-sm"/)
+    expect(tab).toContain('disabled={locked || !canComment || vote.busy}')
+    expect(tab).toMatch(/\{!locked && canComment && \(\s*<div className="gin-ballot"[\s\S]*?\{draft && \([\s\S]*?onClick=\{castVote\}/)
   })
 
   it('renders the comment forms and the comment toggle only for a commenter', () => {

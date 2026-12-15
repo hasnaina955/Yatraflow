@@ -137,7 +137,7 @@ function SlotGlyph({ kind, label }: { kind: DaySlotKind; label: string }) {
   const G = label === 'Breakfast' ? Coffee : KIND_GLYPH[kind]
   return G ? <InlineIcon icon={G} size={12} /> : null
 }
-export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsHash, onCorridorState, journeyDays, presence, crewSeeds, dnaVector, dnaTick, setDnaTick, setAddedIds, dismissedIds, setDismissedIds, setStagedSnapshot, stagedIdsRef, slotManual, setSlotManual, road, roadBinding, currentRoad, onOpenTimeline, onOpenBoard, onOpenDay, onOpenGroupInput, previewOpen, dayFocus, onDayFocusChange, mapTarget, onMapTargetConsumed, legCorrections, onBackToTrip }: {
+export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsHash, onCorridorState, journeyDays, presence, crewSeeds, dnaVector, dnaTick, setDnaTick, setAddedIds, dismissedIds, setDismissedIds, setStagedSnapshot, stagedIdsRef, slotManual, setSlotManual, road, roadBinding, currentRoad, onOpenTimeline, onOpenBoard, onOpenDay, onOpenGroupInput, previewOpen, dayFocus, onDayFocusChange, mapTarget, onMapTargetConsumed, legCorrections, onBackToTrip, returnName, returnStopId, backRef }: {
   trip: Trip
   editable: boolean
   /** #841: the workspace's shared write type. The first four arguments keep
@@ -183,8 +183,11 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   /** Phase 3: tapping a halt label asks the workspace to open that day's plan
    *  in the Timeline. Undefined = halt labels stay decorative labels. */
   onOpenDay?: (dayIndex: number) => void
-  /** W10: the phone map's back control returns to the trip's default tab. */
+  /** The map returns to its source stop or the trip overview. */
   onBackToTrip?: () => void
+  returnName?: string | null
+  returnStopId?: string | null
+  backRef?: React.Ref<HTMLButtonElement> | undefined
   /** The part's live vote opens the crew's Group input to resolve it (P4). */
   onOpenGroupInput?: () => void
   /** true while the workspace holds a staged change — a direct cache write
@@ -212,6 +215,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   // bump to force a corridor re-search — the only refetch path besides a
   // detour-scope change or a first-ever load (empty cache)
   const [refreshTick, setRefreshTick] = useState(0)
+  const [moreTick, setMoreTick] = useState(0)
   // #143: overnight segment ids the user told to "stay at the pin" — the
   // drift proposal hides for the session (the pin holds; it re-asks next open)
   const [driftDismissed, setDriftDismissed] = useState<Set<number>>(new Set())
@@ -641,11 +645,12 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
 
   // #420 slice 11: the corridor cache (hash, publish, both scans) lives in
   // ./map/useCorridorCache. It returns values only, never callbacks.
-  const { fractionPois, corridorQuotaOut, loadingPois, poisFailed, scanFailed, scanQuotaOut, mapInputsHash, corridorSource, poisInputsHash, poisScopeKm, fetchedAt: scanFetchedAt, coverage: scanCoverage, discoveryDayIndex } = useCorridorCache({
+  const { canSearchMore, fractionPois, corridorQuotaOut, dailyResetAt, loadingPois, poisFailed, scanFailed, scanQuotaOut, mapInputsHash, corridorSource, poisInputsHash, poisScopeKm, fetchedAt: scanFetchedAt, coverage: scanCoverage, discoveryDayIndex } = useCorridorCache({
     trip, anchors, routeGeometry, scopeKm, dayRainPct, dayWeatherCode, crewSeeds,
-    dnaTick, onInputsHash, pois, setPois, nearbyOpts, planKm,
+    dnaTick, onInputsHash, setPois, nearbyOpts, planKm,
+    roadPending: mapFilter === 'all' || dayFocus === 'all' ? road?.status === 'pending' : false,
     wholeTripMin: wholeTrip.min, drivingPlan,
-    refreshTick, suggestionCache,
+    refreshTick, moreTick, suggestionCache,
     // One selected day scans on its own. Show-all keeps the trip-wide scan.
     discoveryDay: mapFilter === 'all' || dayFocus === 'all' ? undefined : {
       dayIndex: activeDayIndex, routeGeometry: null, stayBase: dayStayBase(trip, activeDayIndex),
@@ -1075,14 +1080,15 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   useEffect(() => { onCorridorStateRef.current = onCorridorState }, [onCorridorState])
   const publishedCorridorKeyRef = useRef<string | null>(null)
   const corridorSnapshot = useMemo<CorridorSnapshot | null>(() => {
-    if (corridorSource === 'none') return null
+    const publishQuotaClear = corridorSource === 'none' && anchors.length > 0 && (scanQuotaOut || dailyResetAt != null)
+    if (corridorSource === 'none' && !publishQuotaClear) return null
     return {
       tripId: trip.id,
       inputsHash: poisInputsHash ?? mapInputsHash,
       scopeKm: poisScopeKm ?? scopeKm,
-      status: corridorStatus,
-      source: corridorSource,
-      pois,
+      status: publishQuotaClear ? 'quota' : corridorStatus,
+      source: corridorSource === 'none' ? 'scan' : corridorSource,
+      pois: publishQuotaClear ? [] : pois,
       anchors,
       routePolyline: routePolyline ?? null,
       drivingPlan,
@@ -1096,7 +1102,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
       coverage: scanCoverage,
       discoveryDayIndex,
     }
-  }, [scanFetchedAt, scanCoverage, discoveryDayIndex, corridorSource, trip.id, mapInputsHash, scopeKm, poisInputsHash, poisScopeKm, corridorStatus, pois, anchors, routePolyline, drivingPlan, dayAttribution, dayAttributionKey, altPool, detourMinFor, detourKmFor, budgetHeldIds])
+  }, [scanFetchedAt, scanCoverage, discoveryDayIndex, corridorSource, scanQuotaOut, dailyResetAt, trip.id, mapInputsHash, scopeKm, poisInputsHash, poisScopeKm, corridorStatus, pois, anchors, routePolyline, drivingPlan, dayAttribution, dayAttributionKey, altPool, detourMinFor, detourKmFor, budgetHeldIds])
   useEffect(() => {
     const next = corridorSnapshot
     // P2: an initial `none` while a route exists is "not initialized yet", not
@@ -1122,7 +1128,11 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   // hit, every Google-mode corridor scan returns [] — say why instead of
   // rendering an empty state that reads like "nothing around".
   const corridorQuotaBlocked = corridorQuotaOut || searchQuotaOut || anyQuotaExhausted('textSearchPro', 'nearbySearch', 'placeDetails')
-  const quotaOut = googleEnabled() && corridorQuotaBlocked
+  const quotaOut = googleEnabled() && (corridorQuotaBlocked || dailyResetAt != null)
+  const dailyQuotaNote = dailyResetAt == null ? null : `Daily map search limit reached · Resets at ${new Intl.DateTimeFormat('en-IN', {
+    hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+  }).format(dailyResetAt)}`
+  const quotaNote = dailyQuotaNote ?? 'Google search · Limit reached'
   // #898: the scope counts read the rows already held. Loading, failed, paused and
   // retained stay apart, so a failed read never shows as "0 inside".
 
@@ -1906,7 +1916,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     }} />
   )
   const scopeBand = lens === 'drive'
-    ? <MapScopeBand minutes={scopeChoice} onMinutes={changeScope} counts={driveCounts} budgetKnown={driveBudget.kind !== 'unknown'} disabled={loadingPois || quotaOut} status={loadingPois ? 'Searching…' : poisFailed || scanFailed ? 'Search failed' : quotaOut ? 'Search paused' : null} />
+    ? <MapScopeBand minutes={scopeChoice} onMinutes={changeScope} counts={driveCounts} budgetKnown={driveBudget.kind !== 'unknown'} disabled={loadingPois || quotaOut} status={quotaOut ? quotaNote : loadingPois ? 'Searching…' : poisFailed || scanFailed ? 'Search failed' : null} />
     : null
   // W10: the peek names the active lens with its real count, and shows the
   // first pick from that lens. An unknown count stays null, never a guess.
@@ -1925,7 +1935,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   // W10: on a phone the search settings leave the map's top flow and become
   // one row in the planning sheet. Desktop keeps them where they were.
   // The one scan retry. The Refresh button and the Retry button of a failed deck both call it.
-  const retryScan = () => { suggestionCache.clearMap(); setRefreshTick(t => t + 1) }
+  const retryScan = () => { if (!quotaOut && !loadingPois) setRefreshTick(t => t + 1) }
   const routeAdvice = (clockVerdict.verdict !== 'ok' || travelDayNeed > trip.days.length) ? (<>
         {/* Day Planner proposals (P1-B/P1-C) — the split the route demands,
             the defer/hop verdict for the real start time. They sit above the
@@ -1981,6 +1991,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   // The live suggestion states sit on top of the deck, never behind a button:
   // the over-limit count, the rain note and the empty, failed or limit states.
   const deckStatus = <div className="mv2-suggestion-notes">
+        {quotaOut && <p className="muted small" role="status">{quotaNote}</p>}
         {budgetHeldCount > 0 && <p>Over detour limit: {budgetHeldCount}</p>}
         {/* #141 standalone: drizzle-grade rain never flips the verdict, so it
             says itself when no split banner is up. */}
@@ -2031,8 +2042,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
               })()}
             </div>
           ) : quotaOut ? (
-            // #176: under quota-out the empty strip must not blame the plan.
-            <p className="muted small">Google search · Monthly limit reached</p>
+            null
           ) : poisFailed ? (
             // #704: a failed search is not an empty one, so the route is not blamed.
             <p className="muted small">Route stops · Unavailable</p>
@@ -2051,7 +2061,8 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
       sources={deckHits(lens, lenses, { driveTab, stayWindow: activeStayWindowId }).map(hit => hit.source)}
       fetchedAt={scanFetchedAt} coverage={scanCoverage}
       fixed={lens === 'fix' ? (lenses.fix.phase === 'ready' && lenses.fix.problem != null ? FIX_SOURCE_LINE : '') : null} />
-    <button type="button" className="btn btn-ghost btn-sm" onClick={retryScan} disabled={loadingPois} title="Refresh suggestions"><RotateCcw size={14} aria-hidden />Refresh</button>
+    {canSearchMore && !quotaOut && !loadingPois && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setMoreTick(t => t + 1)}>More picks</button>}
+    <button type="button" className="btn btn-ghost btn-sm" onClick={retryScan} disabled={loadingPois || quotaOut} title={quotaOut ? quotaNote : "Refresh suggestions"}><RotateCcw size={14} aria-hidden />Refresh</button>
   </footer>
   // #1064: the universal Add control's Add place puts the cursor in the map's
   // own search. It hides on phones while a map sheet or the keyboard is open.
@@ -2086,7 +2097,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   // cover measurement sees it.
   return (
     <div className={`mv2-workspace${railPresence.mounted ? '' : ' is-day-folded'}${deckPresence.mounted ? '' : ' is-deck-folded'}`} data-snap={snap} data-role={editable ? 'editor' : 'viewer'}>
-      {(poisFailed || quotaOut) && !deckOpen && <p className="mv2-provider-status" role="status">{quotaOut ? 'Google search · Limit reached' : 'Route picks · Unavailable · Refresh to retry'}</p>}
+      {(poisFailed || quotaOut) && !deckOpen && <p className="mv2-provider-status" role="status">{quotaOut ? quotaNote : 'Route picks · Unavailable · Refresh to retry'}</p>}
       {filterActive && (
         <div className="poi-filterbar" role="status">
           {/* #162: the bar reads the label, the filter keys on the stable key. */}
@@ -2095,8 +2106,8 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
         </div>
       )}
       <div className={'map-ideas-grid' + (folded.needs ? ' is-needs-folded' : '') + (folded.see ? ' is-see-folded' : '')} ref={listRef}>
-        <MapPhoneDay trip={trip} journey={journey} activeDay={activeDayIndex} allDays={mapShowsAll} onShowAll={showAllMapDays} onDayChange={chooseDay} onBack={onBackToTrip} endTown={headerEndTown} ribbonOpen={ribbonShown} onToggleRibbon={toggleRibbon} />
-        {railPresence.mounted && <div className={`map-edit-keys${railPresence.leaving ? ' is-leaving' : ''}`} aria-hidden={railPresence.leaving || undefined} onKeyDown={e => edit.onReorderKey(e, selectedStop, selectedStop == null ? null : trip.days.find(d => d.stops.some(st => st.id === selectedStop))?.index ?? null)}><MapItinerary trip={trip} journey={journey} corrections={legCorrections} activeDay={activeDayIndex} budgetMin={mapBudget} selectedStop={selectedStop} allDays={mapShowsAll} onShowAll={showAllMapDays} onDayChange={chooseDay} onSelect={selectPoint} onOpenDay={onOpenDay} onFold={() => toggleItinerary(false)} railExtras={<LensRailExtras lens={lens} ringId={stayRing} onRing={setStayRing} />} windowRows={railWindows} daysCaption={daysCaption} fixStopId={fixStopId} fixSubLine={lens === 'fix' ? fixRowLine : null} fixProblem={lens === 'fix' ? fixProblem : null} budgetBar={budgetBar} clock={lensClock} previewChip={previewChip} stayView={stayView} hotelSub={stayTownSub} hideBudget={lens === 'stay' || budgetBar == null || driveBudget?.kind === 'empty'} endTown={headerEndTown} onOpenWindow={openGapDeck} clockRange={phoneSheet || journey == null ? null : { text: dayClockRange, expanded: ribbonShown, onToggle: toggleRibbon }} /></div>}
+        <MapPhoneDay trip={trip} journey={journey} activeDay={activeDayIndex} allDays={mapShowsAll} onShowAll={showAllMapDays} onDayChange={chooseDay} onBack={onBackToTrip} backRef={backRef} returnName={returnName} endTown={headerEndTown} ribbonOpen={ribbonShown} onToggleRibbon={toggleRibbon} />
+        {railPresence.mounted && <div className={`map-edit-keys${railPresence.leaving ? ' is-leaving' : ''}`} aria-hidden={railPresence.leaving || undefined} onKeyDown={e => edit.onReorderKey(e, selectedStop, selectedStop == null ? null : trip.days.find(d => d.stops.some(st => st.id === selectedStop))?.index ?? null)}><MapItinerary trip={trip} journey={journey} corrections={legCorrections} activeDay={activeDayIndex} budgetMin={mapBudget} selectedStop={selectedStop ?? returnStopId ?? null} allDays={mapShowsAll} onShowAll={showAllMapDays} onDayChange={chooseDay} onSelect={selectPoint} onOpenDay={onOpenDay} onFold={() => toggleItinerary(false)} railExtras={<LensRailExtras lens={lens} ringId={stayRing} onRing={setStayRing} />} windowRows={railWindows} daysCaption={daysCaption} fixStopId={fixStopId} fixSubLine={lens === 'fix' ? fixRowLine : null} fixProblem={lens === 'fix' ? fixProblem : null} budgetBar={budgetBar} clock={lensClock} previewChip={previewChip} stayView={stayView} hotelSub={stayTownSub} hideBudget={lens === 'stay' || budgetBar == null || driveBudget?.kind === 'empty'} endTown={headerEndTown} onOpenWindow={openGapDeck} clockRange={phoneSheet || journey == null ? null : { text: dayClockRange, expanded: ribbonShown, onToggle: toggleRibbon }} /></div>}
         {!itineraryOpen && <button className="mv2-reopen-day mv2-icon-btn" type="button" aria-label="Show day itinerary" onClick={() => toggleItinerary(true)}><PanelLeftOpen size={19} /></button>}
         {/* Edge tabs: one handle at the middle of each panel's outer edge opens and closes it,
             as in most map apps. The corner buttons stay for the phone sheet only. */}
@@ -2144,7 +2155,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
             </div>
             {quotaOut && (
               <div className="slots-railmeta">
-                <span className="chip chip-sm" title="Google search quota reached - suggestions pause until the counter rolls over">Suggestions paused</span>
+                <span className="chip chip-sm" title={quotaNote}>{quotaNote}</span>
               </div>
             )}
             {shapeView && shapeBlocks.length > 0 ? (
@@ -2166,7 +2177,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
             ) : activeDaySlots.length === 0 ? (
               <div className="poi-plan-list is-emptyday">
                 <p className="muted small">{quotaOut
-                  ? 'Google Places · Safety pause · Resumes next UTC month'
+                  ? quotaNote
                   : needs.length === 0
                     ? 'Driving plan · No days'
                     : `Day ${activeDayIndex + 1} · No stops`}</p>
@@ -2400,6 +2411,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
                 explicit choice — this surface writes nothing on its own. */}
             <MapOmnibar
               editable={editable}
+              compact={phoneSheet}
               {...(lens === 'stay' && lenses.stay.base?.name ? { placeholder: `Search near ${baseTagText(lenses.stay.base.name)}` } : {})}
               query={omniQ}
               onQueryChange={q => {
@@ -2474,6 +2486,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
               onOpenHaltDay={onOpenDay}
               clockMilestones={clockMilestones}
               onDeleteStop={editable ? removeStopFromMap : undefined}
+              returnStopId={returnStopId ?? null}
               mapTarget={localTarget ?? mapTarget ?? phoneStayTarget}
               onMapTargetConsumed={() => { if (localTarget) setLocalTarget(null); else if (mapTarget) onMapTargetConsumed?.() }}
               workspaceChrome
@@ -2521,14 +2534,14 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
                   </button>
                   {editable && <button type="button" className="btn btn-primary mv2-peek-add" disabled={addingAny || !!previewOpen} onClick={() => openAddModal(peekHit)}><Plus size={15} aria-hidden />Add</button>}
                 </div>
-              </> : <p className="mv2-peek-empty">{loadingPois ? 'Finding picks along the drive…' : poisFailed ? 'Picks · Unavailable · Refresh to retry' : quotaOut ? 'Search · Paused · Saved results available' : 'Picks · None · Search or open the day plan'}</p>}
+              </> : <p className="mv2-peek-empty">{quotaOut ? quotaNote : loadingPois ? 'Finding picks along the drive…' : poisFailed ? 'Picks · Unavailable · Refresh to retry' : 'Picks · None · Search or open the day plan'}</p>}
             </div>}
             <MapLensPanel
               lens={lens}
               routeAdvice={routeAdvice}
               scopeSlot={scopeBand}
               onFold={foldDeck}
-              onRetry={retryScan}
+              onRetry={quotaOut || loadingPois ? undefined : retryScan}
               lenses={lenses}
               dayLabel={lensDayLabel}
               dayNumber={activeDayIndex + 1}

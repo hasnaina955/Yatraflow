@@ -5,8 +5,35 @@ import {
   HORIZONTAL_EDGE_ZONE_PX, HORIZONTAL_EDGE_SCROLL_SPEED,
   encodeDropKey, parseDropKey, longPressActivated, movedPx,
   edgeScrollDelta, horizontalEdgeScrollDelta, nextHorizontalSnapScroll,
-  isInteractiveTarget, warpFor, glideOffsetPx, insertionIndexFor,
+  isInteractiveTarget, suppressDropClick, warpFor, dropIndexForSlot, glideOffsetPx, insertionIndexFor,
 } from '../src/lib/touchDnd'
+
+describe('click after a drop', () => {
+  function drop() {
+    const target = new EventTarget()
+    suppressDropClick(target as Window)
+    return {
+      press: () => target.dispatchEvent(new Event('pointerdown')),
+      click: (detail: number) => target.dispatchEvent(new CustomEvent('click', { cancelable: true, detail })),
+    }
+  }
+
+  it('blocks only the trailing click from the release', () => {
+    const drag = drop()
+    expect(drag.click(1)).toBe(false)
+    expect(drag.click(1)).toBe(true)
+  })
+
+  it('lets the next press through when moving the row removed the click target', () => {
+    const drag = drop()
+    drag.press()
+    expect(drag.click(1)).toBe(true)
+  })
+
+  it('lets keyboard activation through without a new pointer press', () => {
+    expect(drop().click(0)).toBe(true)
+  })
+})
 
 describe('drop keys', () => {
   it('encode → parse round-trips instance and index', () => {
@@ -250,3 +277,15 @@ describe('mouse activation constants', () => {
   it('a mouse drag starts after a small movement, well under the touch cancel', () => {
     expect(MOUSE_START_PX).toBeLessThan(MOVE_CANCEL_PX)
   })})
+
+describe('stop position during a drag', () => {
+  it('shows the original position before a hover and on either side of the same row', () => {
+    for (const slot of [null, 1, 2]) expect(dropIndexForSlot(1, slot)).toBe(1)
+  })
+
+  it('matches the first and last positions after the carried row leaves the list', () => {
+    const boxes = [0, 100, 200].map(top => ({ top, height: 80 }))
+    expect(dropIndexForSlot(1, insertionIndexFor(boxes, 10, 1))).toBe(0)
+    expect(dropIndexForSlot(1, insertionIndexFor(boxes, 290, 1))).toBe(2)
+  })
+})

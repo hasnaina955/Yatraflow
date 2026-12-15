@@ -18,6 +18,7 @@ export async function getAuthUser(supabaseUrl, anonKey, token, signal) {
   const res = await fetch(`${supabaseUrl}/auth/v1/user`, {
     headers: { apikey: anonKey, authorization: `Bearer ${token}` },
     signal,
+    redirect: 'error',
   })
   if (res.status === 401 || res.status === 403) return null
   if (!res.ok) throw new Error('Auth unavailable')

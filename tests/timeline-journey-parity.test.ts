@@ -21,6 +21,7 @@ import { journeyFixture } from './helpers/journeyProjectionFixture'
 import type { Trip, ItineraryStop } from '../src/data/types'
 import type { DnaVector } from '../src/lib/tripDna'
 import { useSuggestionCache } from '../src/hooks/useSuggestionCache'
+import { MapScanContinuation } from '../src/lib/providers/mapScanBudget'
 import { TravelPanel } from '../src/pages/trip/timeline/TravelPanel'
 import {
   journeyRowMeta,
@@ -168,6 +169,7 @@ const suggestionCache: ReturnType<typeof useSuggestionCache> = {
   setFractionCache: () => {},
   setHaltCache: () => {},
   clearMap: () => {},
+  mapScanContinuation: new MapScanContinuation(),
 }
 
 function renderPanel(overrides: Partial<React.ComponentProps<typeof TravelPanel>> = {}): string {
@@ -321,6 +323,16 @@ describe('truthful row facts and authority', () => {
 })
 
 describe('actual TravelPanel render', () => {
+  it('leaves the break dialog and its inputs unmounted until an editor requests them', () => {
+    const html = renderPanel()
+    expect(html).toMatch(/class="halt-planner-toggle" aria-expanded="false"/)
+    expect(html).toContain('aria-haspopup="dialog"')
+    expect(html).toContain('Plan a break')
+    expect(html).not.toContain('aria-label="Halt type"')
+    expect(html).not.toContain('Halt duration in minutes')
+    expect(renderPanel({ editable: false })).not.toContain('halt-planner')
+  })
+
   it('renders the shared row, its facts and one Add target', () => {
     const html = renderPanel()
     expect(html).toContain('Along the drive')

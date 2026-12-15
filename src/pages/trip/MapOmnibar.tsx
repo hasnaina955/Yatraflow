@@ -38,6 +38,7 @@ export function MapOmnibar({
   onClear,
   onPlace,
   editable = true,
+  compact = false,
   placeholder = 'Search, or find a stop along your route…',
 }: {
   query: string
@@ -58,6 +59,7 @@ export function MapOmnibar({
   onClear: () => void
   onPlace: (option: PlacementOption) => void
   editable?: boolean
+  compact?: boolean
   /** The Stay lens names its base here. Absent keeps the general line. */
   placeholder?: string
 }) {
@@ -100,7 +102,8 @@ export function MapOmnibar({
           value={query}
           disabled={quotaOut}
           onChange={e => onQueryChange(e.target.value)}
-          placeholder={placeholder}
+          placeholder={compact ? 'Search' : placeholder}
+          title={compact ? placeholder : undefined}
           aria-label="Search the map for a place to add"
           style={{ flex: 1 }}
         />

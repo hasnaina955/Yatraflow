@@ -20,19 +20,20 @@ export function RankPodium({ rows, users, leadRouteFor }: {
         const lead = leadRouteFor?.(row.id)
         return (
           <article key={row.id} className="cr-card cr-rk-podium__card" data-place={row.rank}>
-            {lead && <div className="cr-rk-podium__cover"><ExploreCover pub={lead} /></div>}
+            {lead && <div className="cr-rk-podium__cover"><ExploreCover pub={lead} sizes="(max-width: 699px) 95vw, 33vw" eager /></div>}
             <div className="cr-rk-podium__body">
               <span className="cr-rk-podium__place">{ordinal(row.rank)}</span>
               <div className="cr-rk-podium__identity">
                 <Avatar user={user} size="lg" />
                 <h3 className="cr-rk-podium__name">{row.name}</h3>
+                {row.creatorHandle && <span className="cr-rk-handle">@{row.creatorHandle}</span>}
               </div>
               <dl className="cr-rk-podium__facts">
-                <div><dt>Forks</dt><dd>{row.forks}</dd></div>
+                <div><dt>Forks</dt><dd>{row.forks.toLocaleString('en-IN')}</dd></div>
                 <div><dt>Live routes</dt><dd>{row.plans}</dd></div>
-                <div><dt>Views</dt><dd>{row.views}</dd></div>
+                <div><dt>Views</dt><dd>{row.views.toLocaleString('en-IN')}</dd></div>
               </dl>
-              <a className="btn btn-secondary btn-sm" {...appLink(creatorPath(row.id, row.creatorHandle))}>View page</a>
+              <a className="btn btn-secondary btn-sm" aria-label={`View page for ${row.name}`} {...appLink(creatorPath(row.id, row.creatorHandle))}>View page</a>
             </div>
           </article>
         )

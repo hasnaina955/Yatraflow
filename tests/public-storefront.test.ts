@@ -388,9 +388,11 @@ describe('page lock safety (source scan)', () => {
     expect(page).toContain('storefront.cards.length > 0')
   })
 
-  it('the hero photo hides itself when its source fails', () => {
-    const heroImg = page.match(/<img[^>]*pub-hero-photo[^>]*>/)?.[0] ?? ''
-    expect(heroImg).toContain('onError=')
+  it('the hero recovers a failed photo through the shared cover renderer', () => {
+    const renderer = readFileSync(new URL('../src/components/CoverMedia.tsx', import.meta.url), 'utf8')
+    expect(page).toMatch(/<CoverMedia plan=\{cover\}[^>]*pub-hero-photo/)
+    expect(renderer).toContain('onError={fail}')
+    expect(renderer).toContain('liveAttempt(attempts, memory.failed)')
   })
 })
 

@@ -230,7 +230,7 @@ export const MUTATION_RECOVERY: readonly DestructiveAction[] = [
     action: 'publication.unpublish',
     recovery: 'marker',
     storeCall: 'unpublishItinerary',
-    surfaces: ['Creator hub publication row'],
+    surfaces: ['Creator hub publication row', 'Share tab publish panel'],
     why: 'Not a delete: the row survives with an unpublished marker so buyers keep what they paid for, and republishing is the way back.',
   },
   {

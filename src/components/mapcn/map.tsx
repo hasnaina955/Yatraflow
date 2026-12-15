@@ -1294,6 +1294,20 @@ function MapRoute({
   const uploaded = useRef<typeof coordinates | null>(null);
   const removeExtras = useRef<(() => void) | undefined>(undefined);
 
+  // Run the decorate teardown once. Clear the ref first, so a throw cannot
+  // leave it for the next cleanup. The parent Map can call map.remove()
+  // before this route cleans up; MapLibre then has no style, and calls such
+  // as hasImage throw. A teardown error must not reach the error boundary.
+  const dropExtras = () => {
+    const teardown = removeExtras.current;
+    removeExtras.current = undefined;
+    try {
+      teardown?.();
+    } catch {
+      // map already removed
+    }
+  };
+
   // Seed the source on each mount or style change. Paint updates and
   // selection can reuse this source without another worker upload.
   useEffect(() => {
@@ -1324,9 +1338,8 @@ function MapRoute({
 
     uploaded.current = coordinates;
     return () => {
+      dropExtras();
       try {
-        removeExtras.current?.();
-        removeExtras.current = undefined;
         if (map.getLayer(layerId)) map.removeLayer(layerId);
         if (map.getSource(sourceId)) map.removeSource(sourceId);
       } catch {
@@ -1339,10 +1352,7 @@ function MapRoute({
   useEffect(() => {
     if (!isLoaded || !map || !decorate) return;
     removeExtras.current = decorate(map, sourceId, layerId);
-    return () => {
-      removeExtras.current?.();
-      removeExtras.current = undefined;
-    };
+    return dropExtras;
   }, [isLoaded, map, sourceId, layerId, tolerance, decorate]);
 
   // A trip edit can replace the array while leaving the actual path intact.

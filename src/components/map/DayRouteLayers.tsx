@@ -40,6 +40,9 @@ function arrows(dark: boolean, selectedDay = false): Decorate {
       paint: { 'icon-opacity': dark ? 0.75 : 0.6 },
     })
     return () => {
+      // map.remove() clears the style, and hasImage reads it. The removed map
+      // has no layers or images left to clean up.
+      if (!map.style) return
       if (map.getLayer(layer)) map.removeLayer(layer)
       if (map.hasImage(image)) map.removeImage(image)
       if (selectedDay && map.getLayer(casing)) map.removeLayer(casing)

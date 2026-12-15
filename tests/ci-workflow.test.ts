@@ -13,7 +13,10 @@
 // running the gate, now fails the build instead of silently weakening every
 // future merge.
 import { describe, it, expect } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
 
 const workflow = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8')
 const packageJson = JSON.parse(
@@ -245,14 +248,68 @@ describe('ci.yml — the parallel jobs match the verify script', () => {
 })
 
 describe('ci.yml — the motion job runs only when UI files change', () => {
-  it('lists the UI path patterns in one array', () => {
+  it('selects motion-relevant paths with real git pathspecs', () => {
     const paths = uiPaths()
     expect(paths.length).toBeGreaterThan(0)
-    expect(paths.some((path) => path.startsWith('src/styles'))).toBe(true)
-    expect(paths.some((path) => path.startsWith('src/pages'))).toBe(true)
-    expect(paths.some((path) => path.startsWith('src/components'))).toBe(true)
-    expect(paths).toContain('docs/MOTION-TOKENS.md')
-  })
+    const pathspecs = paths.map((path) => `:(glob)${path}`)
+    const repo = mkdtempSync(join(tmpdir(), 'ci-ui-paths-'))
+    try {
+      const git = (...args: string[]) =>
+        execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' })
+      git('init', '--quiet')
+      const selected = [
+        'src/lib/motion.ts',
+        'src/lib/useArrival.ts',
+        'src/lib/usePresenceList.ts',
+        'src/lib/router.ts',
+        'src/lib/mutationLifecycle.ts',
+        'src/styles.css',
+        'src/pages/Explore.tsx',
+        'src/components/Button.tsx',
+        'docs/MOTION-TOKENS.md',
+        'public/og-default.png',
+        'tsconfig.json',
+        'scripts/browser-motion-check.mjs',
+        'tests/motion-timing.test.ts',
+      ]
+      const ignored = ['docs/commercial/STRATEGY.md']
+      for (const file of [...selected, ...ignored]) {
+        const full = join(repo, file)
+        mkdirSync(dirname(full), { recursive: true })
+        writeFileSync(full, 'base\n')
+      }
+      git('add', '.')
+      git(
+        '-c', 'user.email=ci@example.com',
+        '-c', 'user.name=CI Test',
+        '-c', 'commit.gpgsign=false',
+        'commit', '--quiet', '-m', 'base',
+      )
+      const changed = () =>
+        git('diff', '--name-only', '--', ...pathspecs)
+          .split(/\r?\n/)
+          .filter(Boolean)
+      for (const file of selected) {
+        writeFileSync(join(repo, file), 'changed\n')
+      }
+      const selectedChanged = changed()
+      for (const file of selected) {
+        expect(selectedChanged, `${file} must trigger Motion`).toContain(file)
+      }
+      for (const file of selected) {
+        writeFileSync(join(repo, file), 'base\n')
+      }
+      for (const file of ignored) {
+        writeFileSync(join(repo, file), 'changed\n')
+      }
+      const ignoredChanged = changed()
+      for (const file of ignored) {
+        expect(ignoredChanged, `${file} must not trigger Motion`).not.toContain(file)
+      }
+    } finally {
+      rmSync(repo, { recursive: true, force: true })
+    }
+  }, 30_000)
 
   it('gates the motion job on the changes output', () => {
     const motion = jobBlock('motion')

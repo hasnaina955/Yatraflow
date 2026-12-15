@@ -63,11 +63,9 @@ jobs:
         run: |
           set -euo pipefail
           UI_PATHS=(
-            'src/**/*.css'
-            'src/**/*.tsx'
-            'src/components/**/*.ts'
-            'src/pages/**/*.ts'
-            'src/styles/**/*.ts'
+            'src/**'
+            'public/**'
+            'tsconfig*.json'
             'docs/MOTION-TOKENS.md'
             'scripts/check-motion*'
             'scripts/browser-motion-check.mjs'

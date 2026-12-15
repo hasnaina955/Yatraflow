@@ -313,4 +313,84 @@ describe('PR #1262 gate regressions', () => {
     expect(decisions.find(decision => decision.id === 'b')?.status).toBe('open')
     expect(store.getSnapshot().joinedGroupReads?.['trip-1']?.decisions).toBe('failed')
   })
+
+  it('applies one confirmed removal while another trip check fails', async () => {
+    const store = await freshStore()
+    signIn(store, 'u-1')
+    const tripX = { ...TRIP_ROW, id: 'x', name: 'Trip x' }
+    const tripY = { ...TRIP_ROW, id: 'y', name: 'Trip y' }
+    state.rows.profiles = [OWNER_PRIVATE]
+    state.rows.get_public_profile_cards = [OWNER_CARD]
+    state.rows.trips = [tripX, tripY]
+    state.rows.trip_members = [
+      { trip_id: 'x', user_id: 'u-1', role: 'editor', joined_at: 1 },
+      { trip_id: 'y', user_id: 'u-1', role: 'editor', joined_at: 1 },
+    ]
+    state.rows.notifications = [
+      { id: 'nx', user_id: 'u-1', trip_id: 'x', text: 'x', read: false, at: 1 },
+      { id: 'ny', user_id: 'u-1', trip_id: 'y', text: 'y', read: false, at: 2 },
+    ]
+    store.init('all')
+    await flush()
+    await flush()
+    expect(store.getSnapshot().trips.map(trip => trip.id).sort()).toEqual(['x', 'y'])
+    expect(store.getSnapshot().notifications.map(note => note.id).sort()).toEqual(['nx', 'ny'])
+    state.subscribeHandler!('SUBSCRIBED')
+
+    state.pages.trip_members = (_first: number, _order: string[], filters: Filter[]) => {
+      const tripEq = filters.find(([key]) => key === 'trip_id')?.[1]
+      if (tripEq === 'x') return { data: [], count: 0, error: null }
+      if (tripEq === 'y') return { data: [], count: 1, error: null }
+      return { data: [], count: 0, error: null }
+    }
+    state.subscribeHandler!('SUBSCRIBED')
+    for (let i = 0; i < 8; i += 1) await flush()
+
+    expect(store.tripById('x')).toBeUndefined()
+    expect(store.tripById('y')).toBeDefined()
+    expect(store.getSnapshot().notifications.map(note => note.id)).toEqual(['ny'])
+    expect(clearSnapshot).toHaveBeenCalledWith('u-1')
+    expect(store.getSnapshot().sliceReads.members).toBe('failed')
+  })
+
+  it('applies a confirmed hydration removal while another trip check fails', async () => {
+    const store = await freshStore()
+    signIn(store, 'u-1')
+    const tripX = { ...TRIP_ROW, id: 'x', name: 'Trip x' }
+    const tripY = { ...TRIP_ROW, id: 'y', name: 'Trip y' }
+    state.rows.profiles = [OWNER_PRIVATE]
+    state.rows.get_public_profile_cards = [OWNER_CARD]
+    state.rows.trips = [tripX, tripY]
+    state.rows.trip_members = [
+      { trip_id: 'x', user_id: 'u-1', role: 'editor', joined_at: 1 },
+      { trip_id: 'y', user_id: 'u-1', role: 'editor', joined_at: 1 },
+    ]
+    store.init('all')
+    await flush()
+    await flush()
+    expect(store.getSnapshot().trips.map(trip => trip.id).sort()).toEqual(['x', 'y'])
+
+    state.rows.trip_members = [{ trip_id: 'y', user_id: 'u-1', role: 'viewer', joined_at: 2 }]
+    state.rows.trips = [tripY]
+    state.pages.trip_members = (first: number, _order: string[], filters: Filter[]) => {
+      const tripEq = filters.find(([key]) => key === 'trip_id')?.[1]
+      if (tripEq === 'x') return { data: [], count: 0, error: null }
+      if (tripEq === 'y') return { data: [], count: 1, error: null }
+      let rows = state.rows.trip_members
+      for (const [key, value] of filters) {
+        if (key.startsWith('in:')) {
+          const column = key.slice(3)
+          rows = rows.filter(row => Array.isArray(value) && value.includes(String((row as Record<string, unknown>)[column])))
+        } else {
+          rows = rows.filter(row => (row as Record<string, unknown>)[key] === value)
+        }
+      }
+      return { data: rows.slice(first, first + 1000), count: rows.length, error: null }
+    }
+    await store.rereadTrips()
+    expect(store.tripById('x')).toBeUndefined()
+    expect(store.tripById('y')).toBeDefined()
+    expect(clearSnapshot).toHaveBeenCalledWith('u-1')
+    expect(store.getSnapshot().sliceReads.members).toBe('failed')
+  })
 })

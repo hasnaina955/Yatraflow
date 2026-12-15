@@ -2391,26 +2391,43 @@ async function hydrateFromSupabase(userId: string, gen: number, seedIfEmpty = tr
       const id = String(row.trip_id)
       return row.user_id !== userId || (!tombstonedTripIds.has(id) && (!returned.has(id) || !mine.has(id)))
     })
+    const confirmedRemovals = new Set<ID>()
+    const confirmedReadOnly = new Set<ID>()
+    let accessCheckFailed = false
     if (tripList.length !== trips.length || !members.every(coherentMemberRow) || (!admin && missing)) {
       tripsReadFailed = true
     }
     if (!tripsReadFailed) {
       for (const id of accessChecks) {
         const role = mine.get(id)
-        if (tombstonedTripIds.has(id) || (returned.has(id) && role && canEdit(role))) continue
-        if ((role && !returned.has(id)) || !await confirmMembership(scope, id, userId, role)) {
-          tripsReadFailed = true
-          break
-        }
+        if (tombstonedTripIds.has(id)) { confirmedRemovals.add(id); continue }
+        if (returned.has(id) && role && canEdit(role)) continue
+        if (role && !returned.has(id)) { accessCheckFailed = true; continue }
+        const confirmed = await confirmMembership(scope, id, userId, role)
+        if (!scope.live()) return false
+        if (!confirmed) { accessCheckFailed = true; continue }
+        if (role) confirmedReadOnly.add(id)
+        else confirmedRemovals.add(id)
       }
     }
+    if (accessCheckFailed) tripsReadFailed = true
     if (!scope.live()) return false
     const failSlice = (name: string) => {
       if (!partial.includes(name)) partial.push(name)
       if (!askedSlices.includes(name)) askedSlices.push(name)
     }
-    if (changed('trips') || changed('trip_members') || [...accessChecks].some(id =>
-      (accessAtStart.get(id) ?? 0) !== (tripAccessEpochs.get(id) ?? 0))) tripsReadFailed = true
+    if (changed('trips') || changed('trip_members')) {
+      tripsReadFailed = true
+      confirmedRemovals.clear()
+      confirmedReadOnly.clear()
+    }
+    for (const id of accessChecks) {
+      if ((accessAtStart.get(id) ?? 0) !== (tripAccessEpochs.get(id) ?? 0)) {
+        tripsReadFailed = true
+        confirmedRemovals.delete(id)
+        confirmedReadOnly.delete(id)
+      }
+    }
     if (tripsReadFailed) {
       tripCountUnknown = true
       failSlice('members')
@@ -2468,25 +2485,20 @@ async function hydrateFromSupabase(userId: string, gen: number, seedIfEmpty = tr
       return [trip]
     })
     const displayedTrips = currentTrips === undefined ? undefined : overlayQueuedTrips(currentTrips, pending, userId)
-    if (!tripsReadFailed) {
-      const visible = new Set((currentTrips ?? []).filter(t => t.members?.some(m => m.userId === userId && canEdit(m.role))).map(t => t.id))
+    const removedIds = confirmedRemovals
+    const keptTrips = (displayedTrips ?? cache.trips).filter(t => !removedIds.has(t.id))
+    for (const tripId of removedIds) {
       // The reason comes from the authoritative reads, not from one label for
       // every case. A trip the account may no longer read at all was removed
-      // or deleted. A trip the account may still read was demoted. A trip the
-      // read saw as tombstoned was deleted, and that is its own reason.
-      const readable = new Set((currentTrips ?? []).map(t => t.id))
-      for (const tripId of accessChecks) {
-        if (visible.has(tripId)) continue
-        // The account can no longer edit the trip. The server read above still
-        // lists it when the account can read it, so a demoted reader keeps the
-        // trip. The queued copy stays with the reason attached.
-        const reason = tombstonedTripIds.has(tripId)
-          ? 'trip-unavailable'
-          : readable.has(tripId) ? 'access-revoked' : 'access-removed'
-        invalidateTripWork(tripId, userId, reason)
-      }
+      // or deleted. A trip the account may still read was demoted.
+      const reason = tombstonedTripIds.has(tripId)
+        ? 'trip-unavailable'
+        : returned.has(tripId) ? 'access-revoked' : 'access-removed'
+      invalidateTripWork(tripId, userId, reason)
+      dropCrewTrip(tripId)
     }
-    const allowedTrips = new Set((displayedTrips ?? cache.trips).map(t => t.id))
+    for (const tripId of confirmedReadOnly) invalidateTripWork(tripId, userId, 'access-revoked')
+    const allowedTrips = new Set(keptTrips.map(t => t.id))
     if (!tripsReadFailed && !admin) {
       suggestions = suggestions.filter(s => allowedTrips.has(s.tripId))
       decisions = decisions.filter(d => allowedTrips.has(d.tripId))
@@ -2495,7 +2507,7 @@ async function hydrateFromSupabase(userId: string, gen: number, seedIfEmpty = tr
     }
 
     patch({
-      ...(displayedTrips !== undefined ? { trips: displayedTrips } : {}),
+      ...(displayedTrips !== undefined || removedIds.size > 0 ? { trips: keptTrips } : {}),
       joinedGroupReads: {},
       // #704: a failed slice keeps same-account rows; another account cannot keep them.
       ...(suggestionsRead !== undefined ? { suggestions: suggestionsRead } : {}),
@@ -9769,6 +9781,7 @@ async function resyncTripsAfterReconnect(scope: IdentityScope): Promise<void> {
     if (!live()) return
     const fetched = new Map(members.map(row => [`${row.trip_id}:${row.user_id}`, row]))
     const confirmedChanges = new Set<ID>()
+    let membershipCheckFailed = false
     // Verify every change that could cancel an edit before applying any membership changes.
     for (const id of ids) {
       const key = `${id}:${me}`
@@ -9785,9 +9798,14 @@ async function resyncTripsAfterReconnect(scope: IdentityScope): Promise<void> {
       }
       const confirmed = await confirmMembership(readScope, id, me, row?.role)
       if (!live()) return
-      if (!confirmed && !changed.has(`trip_members:${key}`)) return failRead('trip_members')
-      if (confirmed) confirmedChanges.add(id)
+      if (!confirmed) {
+        // A failed check keeps this trip. Other trips still apply their confirmed changes.
+        if (!changed.has(`trip_members:${key}`)) membershipCheckFailed = true
+        continue
+      }
+      confirmedChanges.add(id)
     }
+    if (membershipCheckFailed) failRead('trip_members')
     for (const tripId of ids) {
       for (const m of tripById(tripId)?.members ?? []) {
         const key = `${tripId}:${m.userId}`

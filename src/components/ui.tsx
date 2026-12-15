@@ -656,20 +656,21 @@ export function StatTile({ label, value, sub }: { label: string; value: React.Re
 
 export function CopyButton({ text, label = 'Copy link', variant = 'primary', onCopied }: { text: string; label?: string; variant?: 'primary' | 'outline'; onCopied?: () => void }) {
   const [done, setDone] = useState(false)
+  const copy = async () => {
+    if (!await nativeCopyText(text)) {
+      setDone(false)
+      toast('Could not copy. Select the text and copy it manually.', 'err')
+      return
+    }
+    setDone(true)
+    toast('Copied to clipboard')
+    setTimeout(() => setDone(false), 1800)
+    onCopied?.()
+  }
   return (
     <button
       className={`btn btn-sm ${done || variant === 'outline' ? 'btn-outline' : 'btn-primary'}`}
-      onClick={async () => {
-        if (!await nativeCopyText(text)) {
-          setDone(false)
-          toast('Could not copy. Select the text and copy it manually.', 'err')
-          return
-        }
-        setDone(true)
-        toast('Copied to clipboard')
-        setTimeout(() => setDone(false), 1800)
-        onCopied?.()
-      }}
+      onClick={() => { void copy() }}
     >{done ? <><InlineIcon icon={Check} size={13} gap={4} />Copied</> : label}</button>
   )
 }

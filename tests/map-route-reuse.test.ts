@@ -7,9 +7,12 @@ import type { MapRouteProps } from '../src/components/mapcn/map'
 const { map, hooks, setData } = vi.hoisted(() => {
   const setData = vi.fn()
   const map = {
+    style: {} as object | undefined,
     addSource: vi.fn(), removeSource: vi.fn(), getSource: () => ({ setData }),
     addLayer: vi.fn(), getLayer: () => true, moveLayer: vi.fn(), removeLayer: vi.fn(),
-    setPaintProperty: vi.fn(), addImage: vi.fn(), hasImage: () => true, removeImage: vi.fn(),
+    setPaintProperty: vi.fn(), addImage: vi.fn(), removeImage: vi.fn(),
+    // MapLibre's hasImage reads this.style.getImage, so it throws after map.remove().
+    hasImage(this: { style?: object }) { if (!this.style) throw new TypeError("Cannot read properties of undefined (reading 'getImage')"); return true },
   }
   const hooks = {
     ready: true, ref: 0, effect: 0,
@@ -93,5 +96,35 @@ describe('measured all-days route', () => {
     expect(map.addSource).toHaveBeenCalledTimes(2)
     expect(map.addSource.mock.calls[1][1].data.geometry.coordinates).toEqual(reroute.slice(0, 3))
     expect(setData).toHaveBeenCalledTimes(1)
+  })
+
+  it('unmounts a decorated route after the parent map was removed', () => {
+    const slices = createDayRoadSlicer(road)(rides, 1)
+    const rows = DayRouteLayers({ slices, dark: true, colorFor: () => '#333' })
+    const line = rows.props.children.find((el: { props: MapRouteProps }) => el.props.id === 'yf-all-day-1')
+    hooks.ready = true
+    hooks.ref = hooks.effect = 0
+    hooks.refs = []
+    hooks.effects = []
+    MapRoute(line.props)
+    // The parent Map's cleanup runs first and calls map.remove(), which clears the style.
+    const style = map.style
+    map.style = undefined
+    try {
+      expect(() => { for (const effect of hooks.effects) effect.clean?.() }).not.toThrow()
+    } finally {
+      map.style = style
+    }
+  })
+
+  it('swallows a throwing decorate teardown once and does not run it again', () => {
+    const teardown = vi.fn(() => { throw new Error('gone') })
+    hooks.ready = true
+    hooks.ref = hooks.effect = 0
+    hooks.refs = []
+    hooks.effects = []
+    MapRoute({ id: 'x', coordinates: road, decorate: () => teardown, interactive: false })
+    expect(() => { for (const effect of hooks.effects) effect.clean?.() }).not.toThrow()
+    expect(teardown).toHaveBeenCalledTimes(1)
   })
 })

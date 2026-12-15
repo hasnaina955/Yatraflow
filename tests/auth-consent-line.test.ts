@@ -57,7 +57,7 @@ describe('the consent line', () => {
 
   for (const native of [false, true]) {
     for (const mode of ['login', 'signup']) {
-      it(`shows the right notice for each button on ${native ? 'native' : 'web'} ${mode}`, () => {
+      it(`shows one consent line on ${native ? 'native' : 'web'} ${mode}`, () => {
         vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(native)
         const prefix = native ? '#' : ''
         vi.stubGlobal('location', new URL(`https://www.yatraflow.in${prefix}/auth?mode=${mode}`))
@@ -65,17 +65,20 @@ describe('the consent line', () => {
         expect(html).toContain(`data-mode="${mode}"`)
         expect(html).not.toContain('type="checkbox"')
         expect(html.includes('Continue with Google')).toBe(!native)
-        const notices = [...html.matchAll(/<p id="(auth-\w+-consent)" class="hint-text auth-consent">(.+?)<\/p>/g)]
-        expect(notices.map(([, id]) => id)).toEqual(native
-          ? ['auth-email-consent']
-          : ['auth-google-consent', 'auth-email-consent'])
-        for (const [, id, body] of notices) {
-          expect(html).toContain(`aria-describedby="${id}"`)
-          expect(body).toContain(`href="${prefix}/terms">Terms</a>`)
-          expect(body).toContain(`href="${prefix}/privacy">Privacy Policy</a>`)
-          const emailLogin = id === 'auth-email-consent' && mode === 'login'
-          expect(body.replace(/<[^>]*>/g, '')).toBe(emailLogin ? login : signup)
-        }
+        // The 18+ declaration shows once on the page, never twice.
+        expect(html.match(/18 or older/g)).toHaveLength(1)
+        const notices = [...html.matchAll(/<p id="(auth-consent)" class="hint-text auth-consent">(.+?)<\/p>/g)]
+        expect(notices).toHaveLength(1)
+        const [, id, body] = notices[0]
+        // Each way in (Google on the web, and the submit button) names the line.
+        const described = html.match(new RegExp(`aria-describedby="${id}"`, 'g')) ?? []
+        expect(described).toHaveLength(native ? 1 : 2)
+        expect(body).toContain(`href="${prefix}/terms">Terms</a>`)
+        expect(body).toContain(`href="${prefix}/privacy">Privacy Policy</a>`)
+        // Google can create an account from either tab, so where Google shows
+        // the line carries the full sign-up declaration.
+        const emailOnlyLogin = native && mode === 'login'
+        expect(body.replace(/<[^>]*>/g, '')).toBe(emailOnlyLogin ? login : signup)
       })
     }
   }
@@ -85,8 +88,9 @@ describe('the consent line', () => {
     expect(auth).toContain("{...appLink('/privacy')}>Privacy Policy</a>")
   })
 
-  it('is a hint line under Google, centred in the block', () => {
-    expect(authCss).toContain('.auth-oauth .auth-consent { margin: 0; text-align: center; }')
+  it('is one centred hint line, and the Google block has none', () => {
+    expect(authCss).toContain('.hint-text.auth-consent { margin: 0; text-align: center; }')
+    expect(authCss).not.toContain('.auth-oauth .auth-consent')
   })
 })
 

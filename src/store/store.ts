@@ -10018,6 +10018,10 @@ function applyRealtimeEvent(table: string, payload: RealtimePostgresChangesPaylo
     const tripId: string | undefined = row?.trip_id ?? oldRow?.trip_id
     const userId: string | undefined = row?.user_id ?? oldRow?.user_id
     if (!tripId || !userId) return
+    if (table === 'trip_members' && userId === cache.sessionUserId) {
+      const key = `membership:${tripId}`
+      tableRevisions.set(key, (tableRevisions.get(key) ?? 0) + 1)
+    }
     id = `${tripId}:${userId}`
   } else {
     const key: string | undefined = row?.id ?? oldRow?.id
@@ -10100,10 +10104,6 @@ function applyRealtimeEvent(table: string, payload: RealtimePostgresChangesPaylo
       if (!tripId) return
       const userId: string = row?.user_id ?? oldRow?.user_id
       if (!userId) return
-      if (userId === cache.sessionUserId) {
-        const key = `membership:${tripId}`
-        tableRevisions.set(key, (tableRevisions.get(key) ?? 0) + 1)
-      }
       const trip = tripById(tripId)
       // B-3 — do NOT bump the access epoch for this client's OWN join.
       //

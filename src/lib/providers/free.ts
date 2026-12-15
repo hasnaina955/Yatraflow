@@ -59,17 +59,16 @@ interface WikiPage {
 }
 
 async function searchWikipediaPois(q: string, count: number, signal: AbortSignal): Promise<PlaceHit[]> {
-  const params = new URLSearchParams({
-    action: 'query',
-    generator: 'search',
-    gsrsearch: q,
-    gsrlimit: String(count),
-    gsrnamespace: '0',
-    prop: 'coordinates|pageimages|description',
-    format: 'json',
-    origin: '*',
-  })
-  const res = await fetch(`https://en.wikipedia.org/w/api.php?${params}`, { signal })
+  const url = new URL('https://en.wikipedia.org/w/api.php')
+  url.searchParams.set('action', 'query')
+  url.searchParams.set('generator', 'search')
+  url.searchParams.set('gsrsearch', q)
+  url.searchParams.set('gsrlimit', String(count))
+  url.searchParams.set('gsrnamespace', '0')
+  url.searchParams.set('prop', 'coordinates|pageimages|description')
+  url.searchParams.set('format', 'json')
+  url.searchParams.set('origin', '*')
+  const res = await fetch(url.href, { signal })
   const data = await res.json()
   const pages: Record<string, WikiPage> = data.query?.pages ?? {}
   return Object.values(pages)

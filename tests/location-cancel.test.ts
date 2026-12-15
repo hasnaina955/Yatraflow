@@ -24,6 +24,21 @@ function stalled(_url: string, init: RequestInit) {
 }
 
 describe('place search cancellation', () => {
+  it('keeps the Wikipedia address and search options fixed when a place name contains URL punctuation', async () => {
+    const { searchPlaces } = await setup()
+    const fetcher = vi.fn(async (_url: string) => Response.json({}))
+    vi.stubGlobal('fetch', fetcher)
+    const query = 'Pune & Goa?gsrlimit=50#fort'
+    await searchPlaces(query)
+    const urls = fetcher.mock.calls.map(([address]) => new URL(address, 'https://app.test'))
+    const wiki = urls.find(url => url.searchParams.has('gsrsearch'))
+    expect(wiki?.origin).toBe('https://en.wikipedia.org')
+    expect(wiki?.pathname).toBe('/w/api.php')
+    expect(wiki?.searchParams.getAll('gsrsearch')).toEqual([query])
+    expect(wiki?.searchParams.getAll('gsrlimit')).toEqual(['5'])
+    expect(wiki?.hash).toBe('')
+  })
+
   it('aborts each free provider when the next keystroke replaces the query', async () => {
     const { searchPlaces } = await setup()
     const fetcher = vi.fn(stalled)

@@ -489,7 +489,7 @@ export function mountDeck(root, sound) {
     summary.style.top = top + 'px'
     details.style.top = titleEdge + space + 'px'
     const routes = mapRoute(w, h, cx, cy, s, small, endX, endY, n)
-    if (view && view.routes[phase] !== routes[phase]) phase = -1
+    if (view && phase >= 0 && flightPath(view.routes, phase) !== flightPath(routes, phase)) phase = -1
     lastFlight = -1
     view = {
       w,
@@ -514,12 +514,16 @@ export function mountDeck(root, sound) {
   let cached = [],
     lastFlight = -1,
     length = 0
+  function flightPath(routes, stage) {
+    return stage === 0 ? routes[0] : routes[1]
+  }
   function path(stage) {
     if (stage === phase) return
     phase = stage
     lastFlight = -1
-    ink.setAttribute('d', view.routes[stage])
-    draw.setAttribute('d', view.routes[stage])
+    const route = flightPath(view.routes, stage)
+    ink.setAttribute('d', route)
+    draw.setAttribute('d', route)
     length = ink.getTotalLength()
     cached = []
     for (let i = 0; i <= 180; i++) cached.push(ink.getPointAtLength((length * i) / 180))
@@ -559,7 +563,8 @@ export function mountDeck(root, sound) {
     )
   }
   const slot = [0, -0.38, 0.015, 0.38],
-    tilt = [-4, -17, 4, 14],
+    tilt = new Map([-4, -17, 4, 14].entries()),
+    landingTilt = new Map([-4, 2.5, -3, 4].entries()),
     level = [4, 2, 1, 3]
   function poses(i, p, t) {
     const { size: s, cx, cy, n, endX, endY } = view
@@ -573,7 +578,7 @@ export function mountDeck(root, sound) {
     return [
       mix(startX, endX[i], f) + (i - 1.5) * s * 0.08 * swing,
       mix(startY, endY[i], f) + s * (0.14 + Math.abs(i - 1) * 0.11) * swing - (land ? 4 : 0) * f,
-      mix(tilt[j], land ? 0 : [-4, 2.5, -3, 4][i], f) +
+      mix(tilt.get(j), land ? 0 : landingTilt.get(i), f) +
         (i - 1.4) * 12 * swing,
       mix(factor, (n / s) * (land ? 1.035 : 0.96), f),
       level[j],

@@ -162,7 +162,7 @@ export function Postcard({ play }: { play: Play }) {
             <span className="yf-number">Postcard 0{shown + 1} / 05</span>
             <strong>
               <Icon name="pin" />
-              {collection[shown][1]}
+              {collection.find((_, i) => i === shown)?.[1]}
             </strong>
           </div>
           <div className="yf-directions">

@@ -96,7 +96,8 @@ describe('Soonest first', () => {
     const page = src('../src/pages/TripsList.tsx')
     expect(page).toContain("'soonest'")
     expect(page).toContain('compareSoonest')
-    expect(page).toContain('<option value="soonest">Soonest first</option>')
+    expect(page).toContain("value: 'soonest', label: 'Soonest first'")
+    expect(page).toContain('<Select value={sortKey} aria-label="Sort by"')
   })
 })
 
@@ -278,7 +279,8 @@ describe('Coming up toolbar row', () => {
     expect(p).not.toContain('WhenKey')
     expect(p).not.toContain('aria-label="When"')
     expect(p).not.toContain('setWhen')
-    expect(p).not.toContain("components/Select'")
+    expect(p.match(/<Select\b/g)).toHaveLength(1)
+    expect(p).toContain('<Select value={sortKey} aria-label="Sort by"')
     expect(p).not.toContain('Upcoming & live')
   })
 

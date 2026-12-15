@@ -26,7 +26,7 @@ async function run(width, height, theme) {
   const shortcut = page.locator('.mt-greet-find')
   const matches = page.locator('.mt-listhead-title .mt-count')
   const style = page.locator('.mt-chips').getByRole('button', { name: 'Relaxed', exact: true })
-  const sort = page.locator('.mt-sort select')
+  const sort = page.getByRole('combobox', { name: 'Sort by' })
   const trips = page.locator('.mt-card-link')
   const activate = target => phone ? target.tap() : target.click()
   async function searchFocused() {
@@ -77,7 +77,8 @@ async function run(width, height, theme) {
   await find.fill('Goa')
   if (phone) await activate(page.locator('.mt-listhead .mt-tools-toggle'))
   await activate(style)
-  await sort.selectOption('name')
+  await activate(sort)
+  await activate(page.getByRole('option', { name: 'Name A–Z' }))
   await activate(page.locator('.mt-seg').getByRole('button', { name: 'List' }))
   await page.locator('.mt-grid.is-list').waitFor()
   await fits()
@@ -101,7 +102,7 @@ async function run(width, height, theme) {
       }
       await page.locator('.mt-grid.is-list .mt-card-link:focus').waitFor()
       assert.equal(await find.inputValue(), 'Goa')
-      assert.equal(await sort.inputValue(), 'name')
+      assert.equal(await sort.innerText(), 'Name A–Z')
       assert.equal(await page.locator('.mt-chips [aria-pressed=true]').innerText(), 'Relaxed')
       assert.equal(await page.locator('.mt-card-link:focus').getAttribute('href'), href)
       const after = await card.evaluate(el => el.getBoundingClientRect().top)

@@ -217,7 +217,7 @@ describe('the workspace markup consumes the rules', () => {
   it('makes folded content inert after focus moves to the active tab', () => {
     expect(ws).toContain('<div className="yf-extra" ref={headerExtraRef} id="yf-trip-details" data-open={detailsOpen}>')
     expect(ws).toMatch(/const \[headerExtraInert, setHeaderExtraInert\] = useState\(false\)/)
-    expect(ws).toMatch(/extra\.contains\(active\)[\s\S]{0,220}workspaceTabId\(tab\)\)\?\.focus\(\)[\s\S]{0,100}setHeaderExtraInert\(true\)/)
+    expect(ws).toMatch(/extra\.contains\(active\)[\s\S]{0,220}workspaceTabId\(tab\)\)\?\.focus\(\{ preventScroll: true \}\)[\s\S]{0,100}setHeaderExtraInert\(true\)/)
     expect(ws).toMatch(/if \(headerExtraRef\.current\) headerExtraRef\.current\.inert = headerExtraInert/)
   })
 

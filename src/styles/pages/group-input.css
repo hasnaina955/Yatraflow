@@ -52,6 +52,20 @@
 .gin-option { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line-soft); border-radius: var(--radius-sm); background: var(--card); cursor: pointer; transition: border-color var(--motion-fast) var(--ease-paper), background-color var(--motion-fast) var(--ease-paper); }
 .gin-option-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .gin-radio { flex: none; margin: 0; width: 20px; height: 20px; accent-color: var(--teal); }
+@media (forced-colors: none) {
+  .gin-radio {
+    appearance: none; display: grid; place-items: center; cursor: inherit;
+    border: 1.5px solid var(--text-2); border-radius: 50%; background: var(--card);
+  }
+  .gin-radio:checked { border-color: var(--ink-teal); }
+  .gin-radio::after {
+    content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--ink-teal); transform: scale(0);
+  }
+  .gin-radio:checked::after { transform: scale(1); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gin-radio::after { transition: transform var(--motion-fast) var(--ease-paper); }
+}
 .gin-option-label { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; }
 .gin-option-detail { flex: 1; min-width: 0; margin: 0; }
 .gin-track { display: block; height: 6px; overflow: hidden; border-radius: var(--radius-pill); background: var(--line); }

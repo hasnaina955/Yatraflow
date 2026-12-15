@@ -85,7 +85,7 @@ function inField(field: { hint?: string; error?: string }) {
 describe('inside a Field', () => {
   it('binds the label and the hint to the input', () => {
     const { html, tag } = inField({ hint: 'At least 8 characters' })
-    const id = /<label class="label" for="([^"]+)">Password<\/label>/.exec(html)?.[1]
+    const id = /<label class="label" for="([^"]+)" id="\1-label">Password<\/label>/.exec(html)?.[1]
     expect(id).toBeTruthy()
     expect(tag).toContain(`id="${id}"`)
     expect(tag).toContain('name="password"')

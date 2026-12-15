@@ -684,7 +684,7 @@ html[data-theme='dark'] .toggle-track.is-on .toggle-thumb {
   width: calc((100% - 8px) / 4);
   border-radius: 999px;
   background: var(--pw-lagoon-100);
-  transition: transform var(--motion-med) var(--ease-glide), opacity var(--motion-fast) var(--ease-paper);
+  transition: transform var(--motion-med) var(--ease-resize), opacity var(--motion-fast) var(--ease-paper);
   pointer-events: none;
 }
 
@@ -710,7 +710,7 @@ html[data-theme='dark'] .toggle-track.is-on .toggle-thumb {
 }
 
 .bar-opt3-tab:active {
-  transform: scale(0.93);
+  transform: scale(0.97);
 }
 
 .bar-opt3-tab.is-active {
@@ -723,7 +723,7 @@ html[data-theme='dark'] .toggle-track.is-on .toggle-thumb {
 }
 
 @keyframes phoneChromeIconSettle {
-  0% { transform: scale(0.86); }
+  0% { transform: scale(0.96); }
   100% { transform: scale(1); }
 }
 

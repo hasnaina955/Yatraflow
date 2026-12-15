@@ -29,6 +29,19 @@
 /* Inline controls keep their compact size beside a label. */
 .input--compact { width: auto; padding: 5px 8px; font-size: 13px; }
 
+/* Keep the platform file picker and its file count. */
+.input[type=file] { min-width: 0; padding: 4px; font-size: 14px; }
+.input::file-selector-button {
+  min-height: 44px; margin-inline-end: 10px; padding-inline: 14px; border: 0;
+  border-radius: var(--radius-sm); background: var(--teal-soft); color: var(--ink-teal);
+  font: inherit; font-weight: 700; cursor: pointer;
+}
+.input:enabled:hover::file-selector-button { background: var(--pw-sea-700); color: var(--pw-on-sea); }
+.input:disabled::file-selector-button { cursor: not-allowed; }
+@media (prefers-reduced-motion: no-preference) {
+  .input::file-selector-button { transition: background-color var(--motion-fast) var(--ease-paper), color var(--motion-fast) var(--ease-paper); }
+}
+
 /* A placeholder that must not read as a filled-in value sits in the muted ink
    (#1235). The browser default for a placeholder is lighter in some browsers
    and darker in others. */

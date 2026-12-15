@@ -366,14 +366,6 @@
 .mt-chips .ex-chip:hover { background: color-mix(in srgb, var(--teal-deep) 14%, var(--card)); }
 .mt-chips .ex-chip[aria-pressed='true'] { background: var(--pw-sea-700); color: var(--pw-on-sea); font-weight: 700; }
 .mt-sort { position: relative; display: inline-flex; flex: none; align-items: center; }
-.mt-sort select {
-  min-height: 36px; padding: 0 32px 0 14px; border: 0; border-radius: 999px; background: var(--teal-soft); color: var(--text);
-  font: inherit; font-size: 13.5px; font-weight: 600; -webkit-appearance: none; appearance: none; cursor: pointer;
-  transition: background-color var(--motion-fast) var(--ease-paper), color var(--motion-fast) var(--ease-paper);
-}
-.mt-sort select:hover { background: color-mix(in srgb, var(--teal-deep) 14%, var(--card)); }
-.mt-sort select:focus-visible { outline: none; box-shadow: var(--ring); }
-.mt-sort svg { position: absolute; right: 12px; color: var(--text-2); pointer-events: none; }
 .mt-listhead .mt-seg { padding: 4px; border: 0; background: var(--bg-soft); }
 .mt-listhead .mt-seg::before { top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 2); background: var(--card); box-shadow: var(--shadow-card); }
 .mt-listhead .mt-seg[data-layout='list']::before { left: 50%; }
@@ -488,7 +480,7 @@
   .mt-feat-actions .btn, .mt-next-go { min-height: 44px; }
   .mt-draft .btn { min-height: 44px; }
   .mt-pc-link { min-height: 44px; min-width: 44px; }
-  .mt-chips .ex-chip, .mt-sort select { min-height: 44px; }
+  .mt-chips .ex-chip { min-height: 44px; }
   .mt-listhead .mt-seg button { min-height: 44px; }
 }
 @media (max-width: 640px) {
@@ -597,7 +589,7 @@
   .mt-listhead-tools .mt-clear { min-height: 44px; }
   .mt-listhead-tools .mt-chips { flex-basis: 100%; margin: 0; }
   .mt-listhead-tools .mt-sort { flex: 1 0 auto; }
-  .mt-listhead-tools .mt-sort select { width: 100%; min-height: 44px; }
+  .mt-listhead-tools .mt-sort { max-width: 100%; }
   .mt-listhead-tools .mt-seg button { min-height: 44px; }
   .mt-catalog .mt-section-title { font-size: 21px; letter-spacing: -.025em; }
   .mt-catalog .mt-section-head { margin-block: 16px 10px; }
@@ -686,7 +678,7 @@
   .mt-flip span { animation: none; }
   .mt-day, .mt-day-bar { animation: none; }
   .mt-stamp { animation: none; }
-  .mt-chips .ex-chip, .mt-sort select { transition: none; }
+  .mt-chips .ex-chip { transition: none; }
   /* The postcards stand straight, do not rise in and do not lift. */
   .mt-pc, .mt-pc:hover, .mt-pc:focus-within { transform: none; transition: none; animation: none; }
   .mt-pc::before, .mt-clear { transition: none; animation: none; }

@@ -81,6 +81,7 @@ vi.mock('../src/lib/supabase', () => {
     qb.setHeader = () => qb
     qb.maybeSingle = qb.single = () => { single = true; return qb }
     qb.then = (onF: any, onR?: any) => Promise.resolve().then(result).then(r => ({ ...r,
+      count: Array.isArray(r.data) ? r.data.length : null,
       data: single && Array.isArray(r.data) ? r.data[0] ?? null : r.data })).then(onF, onR)
     return qb
   }

@@ -65,7 +65,7 @@ const ROW = {
 const MEMBERS = [{ trip_id: TRIP, user_id: ALICE, role: 'editor', joined_at: 1 }]
 
 const api = vi.hoisted(() => ({
-  requests: [] as Array<{ url: string; authorization: string }>,
+  requests: [] as Array<{ url: string; authorization: string; prefer: string | null }>,
   sessions: 0,
   /** 'steady' answers ALICE; 'switch' answers BOB after the first capture. */
   mode: 'steady' as 'steady' | 'switch',
@@ -76,10 +76,13 @@ vi.mock('../src/lib/supabase', async () => {
   const transport = async (url: RequestInfo | URL, init?: RequestInit) => {
     const headers = new Headers(init?.headers)
     const href = String(url)
-    api.requests.push({ url: href, authorization: headers.get('Authorization') ?? '' })
+    api.requests.push({ url: href, authorization: headers.get('Authorization') ?? '', prefer: headers.get('prefer') })
     const single = (headers.get('accept') ?? '').includes('vnd.pgrst.object')
     const json = (body: unknown) =>
-      new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
+      new Response(JSON.stringify(body), { status: 200, headers: {
+        'content-type': 'application/json',
+        ...(Array.isArray(body) && { 'content-range': body.length ? `0-${body.length - 1}/${body.length}` : '*/0' }),
+      } })
     if (href.includes('/rest/v1/rpc/join_trip')) return json(TRIP)
     if (href.includes('/rest/v1/trip_members')) {
       // The pre-query (select=user_id) answers "not a member", so the join RPC
@@ -135,6 +138,13 @@ describe('the product pins the join dispatch through the installed SDK', () => {
     const bare = api.requests.filter(r => r.authorization !== 'Bearer synthetic-A')
     expect(bare.map(r => r.url), 'every request is bound to the captured account').toEqual([])
     expect(api.requests.some(r => r.url.includes('/rpc/join_trip'))).toBe(true)
+    for (const table of ['trip_members', 'decisions', 'suggestions', 'activity']) {
+      const request = api.requests.find(r => r.url.includes(`/${table}?`) && r.url.includes('select=*'))
+      expect(request?.prefer).toContain('count=exact')
+      const params = new URL(request!.url).searchParams
+      expect(params.get('order')).toBe(table === 'trip_members' ? 'trip_id.asc,user_id.asc' : 'id.asc')
+      expect(params.get('offset')).toBe('0')
+    }
   })
 
   it('a session that turns to B cannot change the dispatched A request or commit B', async () => {

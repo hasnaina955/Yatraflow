@@ -60,7 +60,7 @@ vi.mock('../src/lib/supabase', () => {
         }
         return Promise.resolve({ data: row(), error: null }).then(res)
       }
-      return Promise.resolve({ data: state.memberRows, error: null }).then(res)
+      return Promise.resolve({ data: state.memberRows, error: null, count: state.memberRows.length }).then(res)
     }
     return b
   }

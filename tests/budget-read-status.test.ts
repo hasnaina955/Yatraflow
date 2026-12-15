@@ -43,18 +43,22 @@ vi.mock('../src/lib/supabase', () => {
     builder.insert = (p: unknown) => chain('insert', p)
     builder.delete = () => chain('delete')
     builder.select = () => builder
-    builder.eq = () => builder
+    let rows = state.tables[table] ?? []
+    builder.eq = (key: string, value: unknown) => {
+      rows = rows.filter(row => (row as Record<string, unknown>)[key] === value)
+      return builder
+    }
     builder.in = () => builder
     builder.order = () => builder
     builder.limit = () => builder
     builder.maybeSingle = () => builder
     builder.single = () => builder
     builder.then = (res: (v: { data: unknown; error: unknown }) => unknown) =>
-      new Promise<{ data: unknown; error: unknown }>(resolve => {
+      new Promise<{ data: unknown; error: unknown; count?: number }>(resolve => {
         if (method) calls.push({ table, method, payload })
         resolve(state.errors[table]
           ? { data: null, error: state.errors[table] }
-          : { data: state.tables[table] ?? [], error: null })
+          : { data: rows, error: null, count: rows.length })
       }).then(res)
     return builder
   }

@@ -17,6 +17,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { seedData } from '../src/data/seed'
+import { profileSession } from './helpers/profileSession'
 import type { TripRow } from '../src/lib/tripRow'
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
@@ -32,14 +33,18 @@ const { state } = vi.hoisted(() => ({
 
 vi.mock('../src/lib/supabase', () => {
   const makeBuilder = (table: string) => {
-    const rows = state.tables[table] ?? []
+    let rows = state.tables[table] ?? []
     const builder: Record<string, unknown> = {
-      select: () => builder, eq: () => builder, in: () => builder,
+      select: () => builder, in: () => builder,
+      eq: (key: string, value: unknown) => {
+        rows = rows.filter(row => (row as Record<string, unknown>)[key] === value)
+        return builder
+      },
       update: () => builder, insert: () => builder, delete: () => builder,
       is: () => builder, limit: () => builder, order: () => builder,
       maybeSingle: () => builder,
       then: (res: (v: { data: unknown; error: unknown }) => unknown) =>
-        Promise.resolve({ data: rows, error: null }).then(res),
+        Promise.resolve({ data: rows, error: null, count: rows.length }).then(res),
     }
     return builder
   }
@@ -54,7 +59,7 @@ vi.mock('../src/lib/supabase', () => {
       auth: {
         getSession: () => new Promise(resolve => {
           state.resolveSession = () =>
-            resolve({ data: { session: state.sessionUser ? { user: { id: state.sessionUser } } : null } })
+            resolve({ data: { session: state.sessionUser ? profileSession({ user: { id: state.sessionUser } }) : null } })
         }),
         onAuthStateChange: (cb: (event: string, session: unknown) => void) => {
           state.authHandler = cb
@@ -150,7 +155,7 @@ describe('#579 — the server-clock ledger evicts the least-recently-seeded', ()
     // Re-seed t1 alone (a later hydrate of the one trip the user can see):
     // it must move to the end of the iteration order.
     state.tables = { ...state.tables, trips: [tripRow('t1', 'userA')], trip_members: [{ trip_id: 't1', user_id: 'userA', role: 'owner', joined_at: 1 }] }
-    state.authHandler!('TOKEN_REFRESHED', { user: { id: 'userA' } })
+    state.authHandler!('TOKEN_REFRESHED', profileSession({ user: { id: 'userA' } }))
     await flush()
     expect(store._serverTripTimestampEntry('t1')).toBeGreaterThan(0)
 
@@ -158,7 +163,7 @@ describe('#579 — the server-clock ledger evicts the least-recently-seeded', ()
     // not t1 (re-seeded a moment ago). Pre-fix, t1 kept its original slot and
     // was dropped first.
     state.tables = { ...state.tables, trips: [tripRow('t501', 'userA')], trip_members: [{ trip_id: 't501', user_id: 'userA', role: 'owner', joined_at: 1 }] }
-    state.authHandler!('TOKEN_REFRESHED', { user: { id: 'userA' } })
+    state.authHandler!('TOKEN_REFRESHED', profileSession({ user: { id: 'userA' } }))
     await flush()
     expect(store._serverTripTimestampEntry('t501')).toBeGreaterThan(0)
     expect(store._serverTripTimestampEntry('t1'), 'the re-seeded trip was evicted first').toBeGreaterThan(0)

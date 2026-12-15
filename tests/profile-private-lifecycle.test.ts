@@ -71,7 +71,7 @@ vi.mock('../src/lib/supabase', () => {
         const single = b.singleUsed === true
         // An unfiltered select answers every row (the admin bulk read); a filtered
         // one answers just that row.
-        const rows = row ? [row] : (id === undefined ? state.allProfileRows : [])
+        const rows = row ? [row] : (table === 'profiles' && id === undefined ? state.allProfileRows : [])
         // A held read lets a test change the authority or the account mid-flight.
         // The self read is held on `__holdSelf`, the admin bulk on `__holdProfiles`.
         const gate = id !== undefined ? state.deferred.__holdSelf : state.deferred.__holdProfiles
@@ -82,6 +82,7 @@ vi.mock('../src/lib/supabase', () => {
         }
         return Promise.resolve({
           data: failed ? null : (single ? row : rows),
+          count: rows.length,
           error: failed,
         }).then(res)
       },

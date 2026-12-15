@@ -61,7 +61,9 @@ vi.mock('../src/lib/supabase', () => {
         : method === 'update' && table === 'published_itineraries'
           ? { data: [{ id: filters.id }], error: null }
           : { data: method === 'select' ? state.tables[table] ?? [] : null, error: null }
-      return Promise.resolve(custom ?? fallback).then(v => ({ data: null, error: null, ...v })).then(res, rej)
+      return Promise.resolve(custom ?? fallback).then(v => ({
+        data: null, error: null, count: Array.isArray(v.data) ? v.data.length : null, ...v,
+      })).then(res, rej)
     }
     return builder
   }

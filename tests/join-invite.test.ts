@@ -39,6 +39,12 @@ vi.mock('../src/lib/supabase', () => {
       return Promise.resolve({ data, error: (builder as { _err?: unknown })._err ?? null })
     }
     builder.limit = () => builder
+    builder.order = () => builder
+    builder.range = async (first: number) => {
+      const rows = (table === 'trip_members' ? state.memberRows : state[table]) as unknown[] ?? []
+      const count = table === 'decisions' ? state.decisionCount ?? rows.length : rows.length
+      return { data: rows.slice(first), count, error: state.failRead === table ? { message: 'offline' } : null }
+    }
     // .update()/.insert() record the write and resolve clean unless the test
     // plants an error. Note: the real client resolves { data, error }; the
     // store's fire() and awaits read .error.
@@ -447,7 +453,23 @@ describe('first visit after an invite', () => {
     state.activity = [{ trip_id: id, id: 'event-' + id, actor_id: ME, verb: 'joined', at: 2 }]
     state.suggestions = []
     state.failRead = undefined
+    state.decisionCount = undefined
   }
+
+  it('keeps an open poll when the second decision never arrives', async () => {
+    const id = '53000000-0000-4000-8000-000000000004'
+    await prepare(id)
+    const first = { ...poll, trip_id: id, id: 'first', status: 'resolved' }
+    state.decisions = [first, { ...poll, trip_id: id, id: 'unanswered' }]
+    expect(await joinViaInvite(id, ME, CODE)).toBe('joined')
+    const before = store.getSnapshot().decisions.filter(d => d.tripId === id)
+    expect(before.map(d => d.id)).toContain('unanswered')
+    state.decisions = [first]
+    state.decisionCount = 2
+    expect(await store.reloadJoinedTrip(id)).toBe('joined')
+    expect(store.getSnapshot().decisions.filter(d => d.tripId === id)).toEqual(before)
+    expect(store.getSnapshot().joinedGroupReads?.[id]?.decisions).toBe('failed')
+  })
 
   it('admits the winning stop and reads the poll before returning joined', async () => {
     const id = '53000000-0000-4000-8000-000000000001'

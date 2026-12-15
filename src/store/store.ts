@@ -87,6 +87,7 @@ import {
 } from './fieldIntents'
 import { CLAIM_TOKEN_KEY } from '../lib/claimToken'
 import { readProfileCards, readPublications, type CatalogueDemand } from './publicCatalogue'
+import { readPages, type ReadScope } from './readPages'
 import { missingCardIds } from '../lib/profileCardIds'
 
 export { reviewedSocialLinks } from '../lib/publicProfile'
@@ -463,12 +464,15 @@ export async function rereadPublicSlices(): Promise<void> {
   // and overwriting with it would mark trips ok/failed on evidence this read
   // never collected. Only the two public slices move; `trips` is preserved.
   //
+  const ticket = currentTicket()
+  const scope = listScope(ticket)
   const failed: string[] = []
   try {
     const [publicUsers, pubRes] = await Promise.all([
-      readPublicUsers(),
-      readPublications(),
+      readPublicUsers(undefined, scope),
+      readPublications('all', scope),
     ])
+    if (!scope.live()) return
     if (publicUsers.failed) { console.error('[yatraflow] re-read profile cards failed'); failed.push('profiles') }
     if (pubRes.error) { console.error('[yatraflow] re-read published failed', pubRes.error); failed.push('suggested itineraries') }
     // Replace-on-success only, per slice. A retry that fails must not also wipe
@@ -482,14 +486,17 @@ export async function rereadPublicSlices(): Promise<void> {
     // verdict for the private slices, so a public retry can neither certify nor
     // revoke a read it never issued.
     if (!publicUsers.failed) {
-      installCatalog(currentTicket(), {
+      installCatalog(ticket, {
         public: { users: publicUsers.users, failed: false, complete: true, requested: true },
         self: { status: 'not-requested' },
         admin: { status: 'not-requested' },
       })
     }
+    // A subscriber can start another session during the catalogue commit.
+    if (!scope.live()) return
     if (!pubRes.error) patch({ published: dedupePublished(mapOrSkip((pubRes.data ?? []), rowToPublished)) })
   } catch (e) {
+    if (!scope.live()) return
     // One throw fails the slices it was serving. Both reads run in one
     // Promise.all, so neither answered and both are reported — but a throw here
     // must not leave a stale verdict standing over the rows that are still on
@@ -497,6 +504,7 @@ export async function rereadPublicSlices(): Promise<void> {
     console.error('[yatraflow] public slice re-read failed', e)
     failed.push('profiles', 'suggested itineraries')
   }
+  if (!scope.live()) return
   const report = sliceReadReport(failed)
   patch({ sliceReads: { ...cache.sliceReads, profiles: report.profiles, 'suggested itineraries': report['suggested itineraries'] } })
   commit()
@@ -547,7 +555,7 @@ interface ProfileCardRow {
 }
 
 /** Shape of a trip_members row as stored in Postgres (snake_case). */
-interface MemberRow {
+type MemberRow = {
   trip_id: string; user_id: string; role: TripMember['role']; joined_at: number;
 }
 
@@ -685,10 +693,10 @@ async function readAdminProfiles(scope: AccessScope, ticket: ReadTicket): Promis
  * rule, applied to this slice). There is deliberately NO fallback to the private
  * table — a missing function must fail visibly, not quietly widen the boundary.
  */
-async function readPublicUsers(ids?: string[]): Promise<{ users: PublicUser[]; failed: boolean }> {
+async function readPublicUsers(ids?: string[], scope?: ReadScope): Promise<{ users: PublicUser[]; failed: boolean }> {
   try {
-    const { data, error } = await readProfileCards(ids)
-    if (error) return { users: [], failed: true }
+    const { data, error } = await readProfileCards(ids, scope)
+    if (error || (scope && !scope.live())) return { users: [], failed: true }
     const rows = Array.isArray(data) ? data : []
     return { users: rows.map(rowToPublicUser), failed: false }
   } catch {
@@ -696,12 +704,13 @@ async function readPublicUsers(ids?: string[]): Promise<{ users: PublicUser[]; f
   }
 }
 
-function readCatalogue(demand: CatalogueDemand) {
-  const publications = readPublications(demand)
+function readCatalogue(demand: CatalogueDemand, scope: ReadScope) {
+  const publications = readPublications(demand, scope)
   const users = demand.startsWith('guide:') ? publications.then(result => {
+    if (!scope.live()) return { users: [], failed: true }
     const creator = result.data?.[0]?.creator_id
-    return readPublicUsers(typeof creator === 'string' ? [creator] : [])
-  }) : readPublicUsers()
+    return readPublicUsers(typeof creator === 'string' ? [creator] : [], scope)
+  }) : readPublicUsers(undefined, scope)
   return Promise.all([users, publications])
 }
 
@@ -1365,6 +1374,14 @@ function currentTicket(): InstallTicket {
   return { scope: scopeForInstall(), generation: hydrateGen }
 }
 
+function listScope(ticket: InstallTicket): ReadScope {
+  const owner = currentOwner()
+  return {
+    bearer: credentialsFor(owner)?.bearer,
+    live: () => !retiredReason(ticket) && (owner ? sameSession(owner, currentOwner()) : !currentOwner()),
+  }
+}
+
 
 interface RefreshWorker {
   ownerKey: string
@@ -1833,7 +1850,7 @@ export function init(demand: CatalogueDemand = 'all'): void {
           // #800: the anonymous path reads ONLY the public projection. It has no
           // session, so there is no private row to read and no self merge to do —
           // and the private table is not readable by `anon` at all any more.
-          const [publicUsers, pubRes] = await readCatalogue(demand)
+          const [publicUsers, pubRes] = await readCatalogue(demand, listScope(currentTicket()))
           if (gen !== hydrateGen || lastAuthUserId !== null) return
           settledCatalogue = demand
           const failed: string[] = []
@@ -2002,8 +2019,36 @@ export async function resumeSync(): Promise<void> {
   if (hydrationSucceeded && gen === hydrateGen && cache.sessionUserId === userId) void replayQueuedWrites()
 }
 
+type TripTable = 'trips' | 'trip_members' | 'suggestions' | 'decisions' | 'activity' | 'notifications'
+
+function readTripList(
+  table: TripTable, scope: ReadScope, filter: { ids?: ID[]; tripId?: ID; userId?: ID } = {},
+) {
+  return readPages(() => {
+    const source = supabase.from(table)
+    let query = table === 'trip_members' && filter.userId && !filter.tripId
+      ? source.select('trip_id,user_id', { count: 'exact' })
+      : source.select('*', { count: 'exact' })
+    if (filter.ids) query = query.in(table === 'trips' ? 'id' : 'trip_id', filter.ids)
+    if (filter.tripId) query = query.eq('trip_id', filter.tripId)
+    if (filter.userId) query = query.eq('user_id', filter.userId)
+    return query
+  }, scope, table === 'trip_members' ? ['trip_id', 'user_id'] : ['id'])
+}
+
+// Check the caller directly. The cached membership cannot confirm its own removal.
+async function confirmMembership(scope: ReadScope, tripId: ID, userId: ID, role?: TripMember['role']): Promise<boolean> {
+  if (!scope.bearer) return false
+  const { data, error } = await readTripList('trip_members', scope, { tripId, userId }).catch(error => ({ data: null, error }))
+  if (!scope.live() || error || !data) return false
+  if (!role) return data.length === 0
+  return data.length === 1 && data[0].trip_id === tripId && data[0].user_id === userId && data[0].role === role
+}
+
 async function hydrateFromSupabase(userId: string, gen: number, seedIfEmpty = true): Promise<boolean> {
   const accessAtStart = new Map(tripAccessEpochs)
+  const revisions = new Map(tableRevisions)
+  const changed = (table: TripTable) => revisions.get(table) !== tableRevisions.get(table)
   // #800: observe the admin flag BEFORE anything is captured, so a change a test
   // seam or a late auth event made is reflected in the authority revision this
   // run is scoped to — and so in the stamp its install writes.
@@ -2053,24 +2098,25 @@ async function hydrateFromSupabase(userId: string, gen: number, seedIfEmpty = tr
     const credentials = credentialsFor(owner)
     const readTicket = owner && credentials ? { owner, credentials } : null
     const guide = pendingCatalogue?.startsWith('guide:') ? pendingCatalogue : null
+    const scope = listScope(ticket)
     // Trip reads depend on membership, not on the number of public guides.
     // Start them while any catalogue pages are still in flight.
     const memberScope = async () => {
-      const membership = await supabase.from('trip_members').select('trip_id').eq('user_id', userId)
-      const ids = membership.error ? [] : [...new Set((membership.data ?? []).map(m => m.trip_id))]
+      const membership = await readTripList('trip_members', scope, { userId })
+      const ids = (membership.data ?? []).map(m => String(m.trip_id))
       if (ticket.scope.admin || !ids.length || retiredReason(ticket)) return { membership, rows: null }
       const rows = await Promise.all([
-        supabase.from('trips').select('*').in('id', ids),
-        supabase.from('trip_members').select('*').in('trip_id', ids),
-        supabase.from('suggestions').select('*').in('trip_id', ids),
-        supabase.from('decisions').select('*').in('trip_id', ids),
-        supabase.from('activity').select('*').in('trip_id', ids),
-        supabase.from('notifications').select('*').in('trip_id', ids),
+        readTripList('trips', scope, { ids }),
+        readTripList('trip_members', scope, { ids }),
+        readTripList('suggestions', scope, { ids }),
+        readTripList('decisions', scope, { ids }),
+        readTripList('activity', scope, { ids }),
+        readTripList('notifications', scope, { ids }),
       ])
       return { membership, rows }
     }
     const [[publicUsers, pubRes], selfProfile, { membership: myMembershipsRes, rows: scopedRows }] = await Promise.all([
-      readCatalogue(guide ?? 'all'),
+      readCatalogue(guide ?? 'all', scope),
       readTicket ? readSelfProfile(readTicket) : Promise.resolve<PrivateReadOutcome>({ status: 'failed', reason: 'credentials unavailable' }),
       memberScope(),
     ])
@@ -2158,12 +2204,12 @@ async function hydrateFromSupabase(userId: string, gen: number, seedIfEmpty = tr
       // chainables, and production PostgREST needs limit() AFTER order() —
       // so audit reads go through a tiny helper that degrades gracefully.
       const [tripsRes, memRes, sugRes, decRes, actRes, notRes, auditRes, adminProfiles] = await Promise.all([
-        supabase.from('trips').select('*'),
-        supabase.from('trip_members').select('*'),
-        supabase.from('suggestions').select('*'),
-        supabase.from('decisions').select('*'),
-        supabase.from('activity').select('*'),
-        supabase.from('notifications').select('*').eq('user_id', userId),
+        readTripList('trips', scope),
+        readTripList('trip_members', scope),
+        readTripList('suggestions', scope),
+        readTripList('decisions', scope),
+        readTripList('activity', scope),
+        readTripList('notifications', scope, { userId }),
         fetchAdminAuditRows(),
         // #800: the admin console lists every account's email, so an admin reads
         // the PRIVATE table directly — the `admin read` policy permits every row
@@ -2221,7 +2267,7 @@ async function hydrateFromSupabase(userId: string, gen: number, seedIfEmpty = tr
       }
       installed = outcome.result
       if (tripsRes.error || memRes.error) { tripCountUnknown = true; tripsReadFailed = true }
-      trips = (tripsRes.data ?? []) as TripRow[]
+      trips = (tripsRes.data ?? []) as unknown as TripRow[]
       members.push(...((memRes.data ?? []) as MemberRow[]))
       suggestions = mapOrSkip((sugRes.data ?? []), rowToSuggestion)
       decisions = mapOrSkip((decRes.data ?? []), rowToDecision)
@@ -2247,7 +2293,7 @@ async function hydrateFromSupabase(userId: string, gen: number, seedIfEmpty = tr
       suggestionsReadFailed = !!sugRes.error
       notificationsReadFailed = !!notRes.error
       if (tripsRes.error || memRes.error) { tripCountUnknown = true; tripsReadFailed = true }
-      trips = (tripsRes.data ?? []) as TripRow[]
+      trips = (tripsRes.data ?? []) as unknown as TripRow[]
       members.push(...((memRes.data ?? []) as MemberRow[]))
       suggestions = mapOrSkip((sugRes.data ?? []), rowToSuggestion)
       decisions = mapOrSkip((decRes.data ?? []), rowToDecision)
@@ -2312,6 +2358,53 @@ async function hydrateFromSupabase(userId: string, gen: number, seedIfEmpty = tr
     const pubRows = mapOrSkip((pubRes.data ?? []), rowToPublished)
     if (pubRes.error) { console.error('[yatraflow] hydrate published failed', pubRes.error); partial.push('suggested itineraries') }
 
+    const pending = await pendingWrites()
+    if (!scope.live()) return false
+    const mine = new Map(members.filter(m => m.user_id === userId).map(m => [m.trip_id, m.role]))
+    const returned = new Set(tripList.map(t => t.id))
+    const accessChecks = new Set(pending.filter(w => w.ownerId === userId).map(w => w.tripId))
+    for (const trip of cache.trips) {
+      const previous = roleOf(trip, userId)
+      const next = mine.get(trip.id) ?? null
+      if (!returned.has(trip.id) || (previous && !next) || (canEdit(previous) && !canEdit(next))) {
+        accessChecks.add(trip.id)
+      }
+    }
+    // The membership and trip queries can disagree even when each page count is stable.
+    const missing = myMembershipsRes.data?.some(row => {
+      const id = String(row.trip_id)
+      return row.user_id !== userId || (!tombstonedTripIds.has(id) && (!returned.has(id) || !mine.has(id)))
+    })
+    if (tripList.length !== trips.length || !members.every(coherentMemberRow) || (!admin && missing)) {
+      tripsReadFailed = true
+    }
+    if (!tripsReadFailed) {
+      for (const id of accessChecks) {
+        const role = mine.get(id)
+        if (tombstonedTripIds.has(id) || (returned.has(id) && role && canEdit(role))) continue
+        if ((role && !returned.has(id)) || !await confirmMembership(scope, id, userId, role)) {
+          tripsReadFailed = true
+          break
+        }
+      }
+    }
+    if (!scope.live()) return false
+    const failSlice = (name: string) => {
+      if (!partial.includes(name)) partial.push(name)
+      if (!askedSlices.includes(name)) askedSlices.push(name)
+    }
+    if (changed('trips') || changed('trip_members') || [...accessChecks].some(id =>
+      (accessAtStart.get(id) ?? 0) !== (tripAccessEpochs.get(id) ?? 0))) tripsReadFailed = true
+    if (tripsReadFailed) {
+      tripCountUnknown = true
+      failSlice('members')
+    }
+    // A live event wins over an older list. An uncertain scope cannot replace any dependent list.
+    if (tripsReadFailed || changed('suggestions')) { suggestionsReadFailed = true; failSlice('suggestions') }
+    if (tripsReadFailed || changed('decisions')) { decisionsReadFailed = true; failSlice('decisions') }
+    if (tripsReadFailed || changed('activity')) { activityReadFailed = true; failSlice('activity') }
+    if (tripsReadFailed || changed('notifications')) { notificationsReadFailed = true; failSlice('notifications') }
+
     // #383: the trips slice is only trustworthy when the trip count is. A
     // memberships failure (stage 1) or a members failure without a trips
     // failure (stage 2) leaves `partial` naming everything EXCEPT 'trips', so
@@ -2319,8 +2412,6 @@ async function hydrateFromSupabase(userId: string, gen: number, seedIfEmpty = tr
     // empty list — the exact lie #383 owns. Name it, so the page's failed
     // branch (not its empty copy) renders and the demo seed stays blocked.
     if ((tripCountUnknown || tripsReadFailed) && !partial.includes('trips')) partial.push('trips')
-    // #704: the trip-scoped slices are unread too, so they report failed the way trips does.
-    if (scopeUnread) partial.push('suggestions', 'decisions', 'activity', 'notifications')
 
     // Stale run — a sign-out or account switch bumped hydrateGen while these
     // queries were in flight. Writing now would leak the previous account's rows
@@ -2332,10 +2423,8 @@ async function hydrateFromSupabase(userId: string, gen: number, seedIfEmpty = tr
     // the cache, so opening any of them said "Trip not found" until a lucky
     // reload. When this user already holds trips, keep the stale-but-good rows
     // and let the partial-load toast explain what happened instead.
-    const tripsRead = tripsReadFailed && cache.sessionUserId === userId && cache.trips.some(t => t.members?.some?.(m => m.userId === userId))
-      ? undefined
-      : tripList
     const sameSessionUser = cache.sessionUserId === userId
+    const tripsRead = tripsReadFailed ? (sameSessionUser ? undefined : []) : tripList
     // Failed reads keep rows only when the cache belongs to this account.
     // A new account must not inherit another account's rows through a failed query.
     const suggestionsRead = (scopeUnread || suggestionsReadFailed) && sameSessionUser
@@ -2349,9 +2438,7 @@ async function hydrateFromSupabase(userId: string, gen: number, seedIfEmpty = tr
     // hydration is the definition of "server-applied" (see
     // serverTripTimestamps above for why the guard must read this and not
     // Trip.updatedAt).
-    for (const t of tripList) recordServerTripTimestamp(t.id, t.updatedAt)
-    const pending = await pendingWrites()
-    if (gen !== hydrateGen) return false
+    for (const t of tripsRead ?? []) recordServerTripTimestamp(t.id, t.updatedAt)
     // A completed local write or access change can supersede these fetched rows.
     const currentTrips = tripsRead?.flatMap(trip => {
       const cached = tripById(trip.id)
@@ -2372,15 +2459,15 @@ async function hydrateFromSupabase(userId: string, gen: number, seedIfEmpty = tr
       // or deleted. A trip the account may still read was demoted. A trip the
       // read saw as tombstoned was deleted, and that is its own reason.
       const readable = new Set((currentTrips ?? []).map(t => t.id))
-      for (const write of pending) {
-        if (write.ownerId !== userId || visible.has(write.tripId)) continue
+      for (const tripId of accessChecks) {
+        if (visible.has(tripId)) continue
         // The account can no longer edit the trip. The server read above still
         // lists it when the account can read it, so a demoted reader keeps the
         // trip. The queued copy stays with the reason attached.
-        const reason = tombstonedTripIds.has(write.tripId)
+        const reason = tombstonedTripIds.has(tripId)
           ? 'trip-unavailable'
-          : readable.has(write.tripId) ? 'access-revoked' : 'access-removed'
-        invalidateTripWork(write.tripId, userId, reason)
+          : readable.has(tripId) ? 'access-revoked' : 'access-removed'
+        invalidateTripWork(tripId, userId, reason)
       }
     }
     const allowedTrips = new Set((displayedTrips ?? cache.trips).map(t => t.id))
@@ -5807,22 +5894,21 @@ async function tripWriteToken(scope: IdentityScope, live?: AttemptGuard): Promis
 async function readSharedTripWithMembership(
   tripId: string,
   token: string | null,
+  onIncompleteMembers?: () => TripMember[] | undefined,
 ): Promise<{ trip: Trip; members: TripMember[] } | null> {
   // No session token, so the shared plan cannot be read.
   if (!token) return null
+  const scope = { ...listScope(currentTicket()), bearer: token }
   const [tripRead, memberRead] = await Promise.all([
     supabase.from('trips').select('*').eq('id', tripId)
       .setHeader('Authorization', `Bearer ${token}`).maybeSingle(),
-    supabase.from('trip_members').select('*').eq('trip_id', tripId)
-      .setHeader('Authorization', `Bearer ${token}`),
+    readTripList('trip_members', scope, { tripId }).catch(error => ({ data: null, error })),
   ])
-  if (tripRead.error || !tripRead.data || (tripRead.data as TripRow).deleted_at) return null
-  // A failed membership read is not an empty membership. An empty list would
-  // hide every role on screen, so a failed member read fails the whole read.
-  if (memberRead.error || !Array.isArray(memberRead.data)) return null
-  const members = (memberRead.data as MemberRow[]).map(m => ({
-    userId: m.user_id, role: m.role as TripMember['role'], joinedAt: m.joined_at,
-  }))
+  if (!scope.live() || tripRead.error || !tripRead.data || (tripRead.data as TripRow).deleted_at) return null
+  const members = !memberRead.error && memberRead.data?.every(coherentMemberRow)
+    ? memberRead.data.map(m => ({ userId: m.user_id, role: m.role, joinedAt: m.joined_at }))
+    : onIncompleteMembers?.()
+  if (!members) return null
   return { trip: keepCurrentInvite(rowToTrip(tripRead.data as TripRow, members), tripById(tripId)), members }
 }
 
@@ -5872,7 +5958,13 @@ async function readSharedTripForCurrentIdentity(
   const accessEpoch = tripAccessEpochs.get(tripId) ?? 0
   const token = await tripWriteToken(scope)
   if (!token || !stillLive(scope, tripId, accessEpoch)) return null
-  const shared = await readSharedTripWithMembership(tripId, token)
+  const shared = await readSharedTripWithMembership(tripId, token, () => {
+    // Only a confirmed downgrade can keep the observed non-editable role with a fresh shared plan.
+    const trip = tripById(tripId)
+    if (!trip || !stillLive(scope, tripId, accessEpoch) || canEdit(roleOf(trip, scope.userId))) return
+    patch({ sliceReads: { ...cache.sliceReads, members: 'failed', trips: 'failed' } })
+    return trip.members
+  })
   if (!shared || !stillLive(scope, tripId, accessEpoch)) return null
   return shared
 }
@@ -5888,9 +5980,10 @@ async function readSharedTripForCurrentIdentity(
 async function refreshSharedPlanAfterDemotion(tripId: string): Promise<void> {
   const scope = identityScope()
   if (!scope || !isCurrentIdentity(scope)) return
+  const ticket = currentTicket()
   const accessEpoch = tripAccessEpochs.get(tripId) ?? 0
   const shared = await readSharedTripForCurrentIdentity(tripId)
-  if (!stillLive(scope, tripId, accessEpoch)) return
+  if (retiredReason(ticket) || !stillLive(scope, tripId, accessEpoch)) return
   if (!shared) {
     // The shared plan could not be read. The cache holds the LOCAL PROPOSAL
     // for this trip, and the account may no longer edit it, so the proposal
@@ -5907,7 +6000,7 @@ async function refreshSharedPlanAfterDemotion(tripId: string): Promise<void> {
     return
   }
   // A trip that was deleted or removed while the read ran must not come back.
-  if (shared.trip.deletedAt) return
+  if (shared.trip.deletedAt || canEdit(roleOf(shared.trip, scope.userId))) return
   cache.trips = cache.trips.map(t => t.id === tripId ? shared.trip : t)
   commit()
 }
@@ -6641,6 +6734,7 @@ async function loadFullTripIntoCache(tripId: ID, guard?: AttemptGuard, includeGr
   const scope = identityScope()
   if (!scope || !isCurrentIdentity(scope) || (guard ? !guard() : false)) return 'abandoned'
   const accessEpoch = tripAccessEpochs.get(tripId) ?? 0
+  const ticket = currentTicket()
   // C1 — capture the bearer before the reads and pin every request. The token
   // is checked against the captured identity and access generation, never a
   // global default header.
@@ -6648,14 +6742,14 @@ async function loadFullTripIntoCache(tripId: ID, guard?: AttemptGuard, includeGr
   if (!token || !isCurrentIdentity(scope) || (tripAccessEpochs.get(tripId) ?? 0) !== accessEpoch || (guard ? !guard() : false)) {
     return 'abandoned'
   }
+  const live = () => !retiredReason(ticket) && stillLive(scope, tripId, accessEpoch) && (!guard || guard())
+  const readScope = { live, bearer: token }
   const [tripRes, memRes, group] = await Promise.all([
     supabase.from('trips').select('*').eq('id', tripId).setHeader('Authorization', `Bearer ${token}`).maybeSingle(),
-    supabase.from('trip_members').select('*').eq('trip_id', tripId).setHeader('Authorization', `Bearer ${token}`),
-    includeGroup ? readJoinedGroup(tripId, token) : null,
+    readTripList('trip_members', readScope, { tripId }),
+    includeGroup ? readJoinedGroup(tripId, readScope) : null,
   ])
-  if (!isCurrentIdentity(scope) || (tripAccessEpochs.get(tripId) ?? 0) !== accessEpoch || (guard ? !guard() : false)) {
-    return 'abandoned'
-  }
+  if (!live()) return 'abandoned'
   if (tripRes.error || memRes.error) {
     if (tripRes.error) console.error('[yatraflow] full trip read after join failed', tripRes.error)
     if (memRes.error) console.error('[yatraflow] member read after join failed', memRes.error)
@@ -6672,7 +6766,7 @@ async function loadFullTripIntoCache(tripId: ID, guard?: AttemptGuard, includeGr
   })
   if (group && (outcome === 'loaded' || outcome === 'stale')) {
     const held = tripById(tripId)
-    if (!isCurrentIdentity(scope) || (tripAccessEpochs.get(tripId) ?? 0) !== accessEpoch || (guard && !guard())) return 'abandoned'
+    if (!live()) return 'abandoned'
     if (held && roleOf(held, scope.userId) && (outcome === 'loaded' || usableCachedTrip(held, tripId))) {
       group()
       if (isCurrentIdentity(scope)) void fetchMissingProfileCards(membersOf(held).map(m => m.userId))
@@ -6684,14 +6778,13 @@ async function loadFullTripIntoCache(tripId: ID, guard?: AttemptGuard, includeGr
 /** Initial hydration cannot see a trip before membership. Fetch only this
  * trip, alongside its full row, and publish only after that row is admitted.
  * A failed group read leaves the join intact and offers the usual retry. */
-async function readJoinedGroup(tripId: ID, token: string) {
+async function readJoinedGroup(tripId: ID, scope: ReadScope) {
   async function read<T extends { id: ID; tripId: ID }>(
     table: 'suggestions' | 'decisions' | 'activity', before: T[], convert: (row: unknown) => T,
   ) {
     try {
-      const { data, error } = await supabase.from(table).select('*').eq('trip_id', tripId)
-        .setHeader('Authorization', `Bearer ${token}`)
-      if (error || !Array.isArray(data) || data.some(row => row?.trip_id !== tripId || !nonEmptyString(row.id))) return null
+      const { data, error } = await readTripList(table, scope, { tripId })
+      if (!scope.live() || error || !data || data.some(row => row.trip_id !== tripId)) return null
       const fetched = data.map(convert)
       // A receipt or realtime event may have changed, added or removed a row
       // since dispatch. Keep those newer rows and any other trip's data.
@@ -9544,13 +9637,16 @@ function sweepPhantoms(
 
 // The next reconnect supersedes the previous one, even for the same session.
 let reconnectChanges: Set<string> | null = null
+const tableRevisions = new Map<string, number>()
 
 async function resyncTripsAfterReconnect(scope: IdentityScope): Promise<void> {
   if (!isCurrentIdentity(scope)) return
   const owner = currentTicket()
   const changed = new Set<string>()
   reconnectChanges = changed
-  const live = () => reconnectChanges === changed && isCurrentIdentity(scope) && !retiredReason(owner)
+  const session = listScope(owner)
+  const live = () => reconnectChanges === changed && isCurrentIdentity(scope) && session.live()
+  const readScope = { live, bearer: session.bearer }
   // Each slice reconciles independently: one flaky read must not strand the
   // slices after it — the next resync only happens at the NEXT reconnect.
   const step = async (label: string, fn: () => Promise<void>): Promise<void> => {
@@ -9578,14 +9674,31 @@ async function resyncTripsAfterReconnect(scope: IdentityScope): Promise<void> {
   // Issue up to three independent reads at a time. Apply each group in a
   // stable order. A failed query must never act as an empty result.
   type Rows = Record<string, unknown>[]
-  async function read(label: string, query: () => PromiseLike<{ data: Rows | null; error: unknown }>): Promise<Rows | null> {
-    let rows: Rows | null = null
-    await step(label, async () => {
-      const { data, error } = await query()
-      if (error) throw error
-      if (live() && Array.isArray(data)) rows = data
-    })
-    return rows
+  function failRead(table: TripTable) {
+    if (!live()) return
+    const sliceReads = { ...cache.sliceReads }
+    if (table === 'trip_members') {
+      sliceReads.members = 'failed'
+      sliceReads.trips = 'failed'
+    } else sliceReads[table] = 'failed'
+    const joinedGroupReads = { ...cache.joinedGroupReads }
+    if (table === 'suggestions' || table === 'decisions' || table === 'activity') {
+      for (const id of ids) {
+        if (joinedGroupReads[id]) joinedGroupReads[id] = { ...joinedGroupReads[id], [table]: 'failed' }
+      }
+    }
+    patch({ sliceReads, joinedGroupReads })
+    commit()
+  }
+  async function read(table: TripTable): Promise<Rows | null> {
+    const filter = table === 'notifications' ? { userId: scope.userId } : { ids }
+    const { data, error } = await readTripList(table, readScope, filter).catch(error => ({ data: null, error }))
+    if (!live()) return null
+    if (error || !data) {
+      failRead(table)
+      return null
+    }
+    return data
   }
   const requested = new Set(ids)
   const collab = (table: 'suggestions' | 'decisions' | 'activity', rows: Rows | null) => step(table, async () => {
@@ -9598,9 +9711,7 @@ async function resyncTripsAfterReconnect(scope: IdentityScope): Promise<void> {
     }
   })
   const [trips, suggestions, decisions] = await Promise.all([
-    read('trips', () => supabase.from('trips').select('*').in('id', ids)),
-    read('suggestions', () => supabase.from('suggestions').select('*').in('trip_id', ids)),
-    read('decisions', () => supabase.from('decisions').select('*').in('trip_id', ids)),
+    read('trips'), read('suggestions'), read('decisions'),
   ])
   await step('trips', async () => {
     for (const row of trips ?? []) {
@@ -9612,9 +9723,7 @@ async function resyncTripsAfterReconnect(scope: IdentityScope): Promise<void> {
   await collab('decisions', decisions)
   const me = scope.userId
   const [activity, notifications, members] = await Promise.all([
-    read('activity', () => supabase.from('activity').select('*').in('trip_id', ids)),
-    read('notifications', () => supabase.from('notifications').select('*').eq('user_id', me)),
-    read('trip_members', () => supabase.from('trip_members').select('*').in('trip_id', ids)),
+    read('activity'), read('notifications'), read('trip_members'),
   ])
   await collab('activity', activity)
   await step('notifications', async () => {
@@ -9631,15 +9740,7 @@ async function resyncTripsAfterReconnect(scope: IdentityScope): Promise<void> {
   })
   await step('trip_members', async () => {
     if (!members) return
-    const fetchedKeys = new Set(members.map(r => `${r.trip_id}:${r.user_id}`))
-    for (const tripId of ids) {
-      for (const m of tripById(tripId)?.members ?? []) {
-        const key = `${tripId}:${m.userId}`
-        if (!fetchedKeys.has(key) && !changed.has(`trip_members:${key}`)) {
-          feedSynthetic('trip_members', 'DELETE', {}, { trip_id: tripId, user_id: m.userId })
-        }
-      }
-    }
+    if (!members.every(coherentMemberRow)) return failRead('trip_members')
     // A viewer or commenter may still have an edit from before a demotion.
     // Read the durable queue once and check local work again at dispatch time.
     let queued: Set<ID> | undefined
@@ -9649,17 +9750,47 @@ async function resyncTripsAfterReconnect(scope: IdentityScope): Promise<void> {
         queued = new Set(writes.filter(w => w.ownerId === me).map(w => w.tripId))
       } catch { /* An unknown queue state needs the full invalidation path. */ }
     }
+    if (!live()) return
+    const fetched = new Map(members.map(row => [`${row.trip_id}:${row.user_id}`, row]))
+    const confirmedChanges = new Set<ID>()
+    // Verify every change that could cancel an edit before applying any membership changes.
+    for (const id of ids) {
+      const key = `${id}:${me}`
+      const trip = tripById(id)
+      if (!trip || changed.has(`trip_members:${key}`)) continue
+      const existing = trip.members?.find(m => m.userId === me)
+      const row = fetched.get(key)
+      if (!row && !existing) continue
+      if (row && canEdit(row.role)) continue
+      if (row && existing && existing.role === row.role && existing.joinedAt === Number(row.joined_at)
+        && queued && !queued.has(id) && !orderedResolutionPending(id, `${scope.epoch}:${me}:${id}`)
+        && !tripReceiptObservers.has(id) && !newestTripVerdicts.has(id)) {
+        continue
+      }
+      const confirmed = await confirmMembership(readScope, id, me, row?.role)
+      if (!live()) return
+      if (!confirmed && !changed.has(`trip_members:${key}`)) return failRead('trip_members')
+      if (confirmed) confirmedChanges.add(id)
+    }
+    for (const tripId of ids) {
+      for (const m of tripById(tripId)?.members ?? []) {
+        const key = `${tripId}:${m.userId}`
+        if (!live()) return
+        if (m.userId === me && !confirmedChanges.has(tripId)) continue
+        if (!fetched.has(key) && !changed.has(`trip_members:${key}`)) {
+          feedSynthetic('trip_members', 'DELETE', {}, { trip_id: tripId, user_id: m.userId })
+        }
+      }
+    }
     for (const row of members) {
       if (!live()) return
       const id = String(row.trip_id)
       const trip = tripById(id)
       if (!trip || changed.has(`trip_members:${id}:${row.user_id}`)) continue
       const existing = trip.members?.find(m => m.userId === row.user_id)
-      if (existing && existing.role === row.role && existing.joinedAt === Number(row.joined_at)) {
-        if (row.user_id !== me || canEdit(existing.role)) continue
-        if (queued && !queued.has(id) && !orderedResolutionPending(id, `${scope.epoch}:${me}:${id}`)
-          && !tripReceiptObservers.has(id) && !newestTripVerdicts.has(id)) continue
-      }
+      if (row.user_id === me && !canEdit(row.role) && !confirmedChanges.has(id)) continue
+      if (existing && existing.role === row.role && existing.joinedAt === Number(row.joined_at)
+        && (row.user_id !== me || canEdit(existing.role))) continue
       feedSynthetic('trip_members', 'INSERT', row)
     }
   })
@@ -9670,7 +9801,7 @@ async function resyncTripsAfterReconnect(scope: IdentityScope): Promise<void> {
     // this change closes.
     const ticket = currentTicket()
     const revisions = new Map(profileReadRevisions)
-    const { data, error } = await readProfileCards()
+    const { data, error } = await readProfileCards(undefined, readScope)
     if (!live() || retiredReason(ticket)) return
     if (error) throw error
     // A live update or deletion during the read wins for that id. An omitted
@@ -9684,7 +9815,7 @@ async function resyncTripsAfterReconnect(scope: IdentityScope): Promise<void> {
   })
   await Promise.all([
     step('published_itineraries', async () => {
-      const { data, error } = await readPublications()
+      const { data, error } = await readPublications('all', readScope)
       if (!live()) return
       if (error) throw error
       if (!data) return
@@ -9724,6 +9855,7 @@ export function disconnectRealtime(): void {
 }
 
 function applyRealtimeEvent(table: string, payload: RealtimePostgresChangesPayload<Record<string, unknown>>): void {
+  tableRevisions.set(table, (tableRevisions.get(table) ?? 0) + 1)
   const event = payload.eventType as 'INSERT' | 'UPDATE' | 'DELETE'
   const row = payload.new as Record<string, any> | undefined
   const oldRow = payload.old as Record<string, any> | undefined
@@ -10019,13 +10151,15 @@ async function fetchTripIntoCache(tripId: string, guard?: AttemptGuard): Promise
   const fetch = (async () => {
     // C1 — the echo path captures its own bearer and pins both reads, exactly as
     // the join loader does.
+    const ticket = currentTicket()
     const token = await tripWriteToken(scope, guard)
     if (!token || !isCurrentIdentity(scope) || (tripAccessEpochs.get(tripId) ?? 0) !== accessEpoch || (guard ? !guard() : false)) return
+    const live = () => !retiredReason(ticket) && stillLive(scope, tripId, accessEpoch) && (!guard || guard())
     const [tripRes, memRes] = await Promise.all([
       supabase.from('trips').select('*').eq('id', tripId).setHeader('Authorization', `Bearer ${token}`).maybeSingle(),
-      supabase.from('trip_members').select('*').eq('trip_id', tripId).setHeader('Authorization', `Bearer ${token}`),
+      readTripList('trip_members', { live, bearer: token }, { tripId }),
     ])
-    if (tripRes.error || memRes.error || !tripRes.data) return
+    if (!live() || tripRes.error || memRes.error || !tripRes.data) return
     // R2 — the echo path uses the SAME admission as the join loader, so a row
     // with an unusable revision cannot be cached here either (B5).
     admitFullRow({

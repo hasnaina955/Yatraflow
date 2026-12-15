@@ -8,7 +8,6 @@ import { readCssSource } from '../scripts/css-source-graph.mjs'
 
 const css = readCssSource('src/styles.css')
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
-const main = readFileSync(new URL('../src/main.tsx', import.meta.url), 'utf8')
 
 const srcRoot = new URL('../src/', import.meta.url)
 const sourceFiles = readdirSync(srcRoot, { recursive: true, encoding: 'utf8' })
@@ -20,15 +19,11 @@ const sourceFiles = readdirSync(srcRoot, { recursive: true, encoding: 'utf8' })
 
 const source = (rel: string) => readFileSync(new URL('../' + rel, import.meta.url), 'utf8')
 
+const brandFonts = source('src/brand-fonts.css')
 const loadedWeights = (s: string): Set<number> => {
   const out = new Set<number>()
-  // Family-agnostic on purpose: read every vendored weight import rather than
-  // naming the families, so swapping one (Inter -> Plus Jakarta Sans, Sep 2026)
-  // or adding a third cannot silently empty this set and turn the gate into a
-  // no-op that passes on nothing. The fonts moved off the Google CDN onto
-  // @fontsource imports in main.tsx (2026-10-06), so the gate follows them.
-  for (const m of s.matchAll(/@fontsource\/[a-z-]+\/(\d+)\.css/g)) {
-    out.add(Number(m[1]))
+  for (const m of s.matchAll(/font-weight:\s*(\d+) (\d+);/g)) {
+    for (let w = Number(m[1]); w <= Number(m[2]); w += 100) out.add(w)
   }
   return out
 }
@@ -60,7 +55,7 @@ function mediaBlocks(cssText: string, query: string): string[] {
 // 1 ---------------------------------------------------------------------------
 
 describe('font weights match the loaded faces', () => {
-  const loaded = loadedWeights(main)
+  const loaded = loadedWeights(brandFonts)
 
   it('loads the canonical weight set (Plus Jakarta Sans 400-800, Sora 600-800)', () => {
     for (const w of [400, 500, 600, 700, 800]) expect(loaded.has(w), `Plus Jakarta Sans/Sora must ship ${w}`).toBe(true)
@@ -1022,18 +1017,7 @@ describe('icon stroke weight is a token, not a library default', () => {
 })
 
 describe('the typefaces are the language, not a preference', () => {
-  // The weight gate above is deliberately FAMILY-AGNOSTIC: it reads every
-  // vendored @fontsource weight import so that swapping a family cannot
-  // silently empty the loaded-weight set and leave the gate passing on
-  // nothing. That symmetry has a cost - on its own it would let a revert to
-  // Inter pass the build. The families themselves are pinned here instead,
-  // named the way the vendored packages declare them.
-  const SLUG_TO_FAMILY: Record<string, string> = {
-    'plus-jakarta-sans': 'Plus Jakarta Sans',
-    sora: 'Sora',
-  }
-  const families = [...main.matchAll(/@fontsource\/([a-z-]+)\/\d+\.css/g)]
-    .map((m) => SLUG_TO_FAMILY[m[1]] ?? m[1])
+  const families = [...brandFonts.matchAll(/font-family: '([^']+)'/g)].map(m => m[1])
 
   it('declares Plus Jakarta Sans and Sora among the vendored font imports', () => {
     expect(families, `font imports declare: ${families.join(', ')}`).toContain('Plus Jakarta Sans')

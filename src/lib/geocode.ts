@@ -35,6 +35,7 @@ import {
   QuotaExhaustedError,
 } from './providers/google'
 import { googleCitiesAlong } from './providers/google'
+import { quotaAllows } from './providers/quota'
 import { googleMapsProxyEnabled } from './providers/googleMapsTransport'
 import {
   planRideSegments, assignSegmentHits, annotateSegmentHits, cadenceForCrew, leftoverAsSight,
@@ -59,6 +60,7 @@ export function autocompleteFallbackCounts() {
 }
 
 interface SuggestionOptions {
+  signal?: AbortSignal
   indiaOnly?: boolean
   /** Automatic picks can use only a result that matches the destination. */
   acceptSuggestions?: (hits: readonly PlaceHit[]) => boolean
@@ -67,15 +69,18 @@ interface SuggestionOptions {
 export async function searchPlaces(q: string, opts?: SuggestionOptions): Promise<PlaceHit[]> {
   const needle = q.trim()
   if (needle.length < 2) return []
+  opts?.signal?.throwIfAborted()
   const indiaOnly = opts?.indiaOnly ?? true
   if (!googleEnabled()) {
     fallbackCounts.disabled++
   } else {
-    const suggestions = await googleAutocomplete(needle, indiaOnly).catch(error => {
+    const suggestions = await googleAutocomplete(needle, indiaOnly, opts?.signal).catch(error => {
+      opts?.signal?.throwIfAborted()
       if (error instanceof QuotaExhaustedError) fallbackCounts.quota++
       else fallbackCounts.failed++
       return null
     })
+    opts?.signal?.throwIfAborted()
     if (suggestions) {
       if (!suggestions.length) fallbackCounts.empty++
       else if (opts?.acceptSuggestions && !opts.acceptSuggestions(suggestions)) fallbackCounts.ineligible++
@@ -89,7 +94,7 @@ export async function searchPlaces(q: string, opts?: SuggestionOptions): Promise
       }
     }
   }
-  return searchPlacesFree(needle, { indiaOnly, autocomplete: true })
+  return searchPlacesFree(needle, { indiaOnly, autocomplete: true, signal: opts?.signal })
 }
 
 /** Cross-provider dedupe: same name AND same ~100 m location is one place.
@@ -148,22 +153,30 @@ export interface SearchTextOpts {
 export async function searchPlacesText(q: string, opts?: SearchTextOpts): Promise<PlaceHit[]> {
   const needle = q.trim()
   if (needle.length < 2) return []
-  let google: PlaceHit[] = []
-  if (googleEnabled()) {
-    try {
-      google = await googleSearchText(needle, { routeCoords: opts?.routeCoords, signal: opts?.signal })
-    } catch (e) {
-      if (e instanceof QuotaExhaustedError && !googleMapsProxyEnabled()) throw e
-      if (opts?.signal?.aborted || (e instanceof DOMException && e.name === 'AbortError')) throw e
-      // transient Google failure → degrade to the free stack (geocode-box contract)
-    }
+  const signal = opts?.signal
+  signal?.throwIfAborted()
+  // Text search ranks both result sets. Start them together, then merge in
+  // provider order regardless of which arrives first. Autocomplete still
+  // waits for a Google miss before it asks the free providers.
+  const enabled = googleEnabled()
+  if (enabled && !googleMapsProxyEnabled() && !quotaAllows('textSearchPro')) {
+    throw new QuotaExhaustedError('textSearchPro')
   }
-  const free = await searchPlacesFree(q, opts).catch(() => [] as PlaceHit[])
+  const [google, free] = await Promise.all([
+    enabled ? googleSearchText(needle, { routeCoords: opts?.routeCoords, signal }).catch(error => {
+      if (error instanceof QuotaExhaustedError && !googleMapsProxyEnabled()) throw error
+      if (signal?.aborted || (error instanceof DOMException && error.name === 'AbortError')) throw error
+      return []
+    }) : [],
+    searchPlacesFree(q, opts).catch(() => []),
+  ])
+  signal?.throwIfAborted()
   // Larger pool than the geocode box's 8: the caller ranks every hit by its
   // road detour and only then slices, so a closer free-stack hit must survive
   // the merge to be ranked in (see MapTab onSearch).
   const merged = dedupePlaceHits([...google, ...free], 24)
-  const resolved = await Promise.all(merged.map(h => (hasCoords(h) ? h : resolveHitCoords(h).catch(() => h))))
+  const resolved = await Promise.all(merged.map(h => (hasCoords(h) ? h : resolveHitCoords(h, signal).catch(() => h))))
+  signal?.throwIfAborted()
   return resolved.filter(hasCoords)
 }
 
@@ -173,21 +186,24 @@ export async function searchPlacesText(q: string, opts?: SearchTextOpts): Promis
  * fallback. Returns the hit untouched on failure — callers treat a miss as
  * manual entry exactly like an unmatched text.
  */
-export async function resolveHitCoords(hit: PlaceHit): Promise<PlaceHit> {
+export async function resolveHitCoords(hit: PlaceHit, signal?: AbortSignal): Promise<PlaceHit> {
+  signal?.throwIfAborted()
   if (hasCoords(hit)) return hit
   if (hit.source === 'google' && hit.placeId) {
     try {
-      const resolved = googleEnabled() ? await googleResolveHitCoords(hit) : hit
+      const resolved = googleEnabled() ? await googleResolveHitCoords(hit, signal) : hit
+      signal?.throwIfAborted()
       if (hasCoords(resolved)) return resolved
-    } catch { /* Try a non-Google result. */ }
+    } catch { signal?.throwIfAborted() }
     const state = hit.placeType === 'state' ? verifiedStateSuggestion(canonicalPlaceName(hit)) : undefined
     if (state && foldPlaceName(canonicalPlaceName(hit)) === foldPlaceName(state.name)) return state
     if (!googleMapsProxyEnabled()) return hit
-    const free = await searchPlacesFree(hit.name).catch(() => [])
+    const free = await searchPlacesFree(hit.name, { signal }).catch(() => [])
+    signal?.throwIfAborted()
     return free.find(other => hasCoords(other) && other.name.trim().toLowerCase() === hit.name.trim().toLowerCase() &&
       (!hit.admin1 || other.admin1?.trim().toLowerCase() === hit.admin1.trim().toLowerCase())) ?? hit
   }
-  return resolveFreeHitCoords(hit)
+  return resolveFreeHitCoords(hit, signal)
 }
 
 /**
@@ -198,8 +214,8 @@ export async function resolveHitCoords(hit: PlaceHit): Promise<PlaceHit> {
  * halt targets) measures an ocean round-trip. Returns null when the hit
  * could not be resolved; the caller keeps the stop out of the trip.
  */
-export async function requireHitCoords(hit: PlaceHit): Promise<PlaceHit | null> {
-  const resolved = await resolveHitCoords(hit)
+export async function requireHitCoords(hit: PlaceHit, signal?: AbortSignal): Promise<PlaceHit | null> {
+  const resolved = await resolveHitCoords(hit, signal)
   if (hasCoords(resolved)) return resolved
   return null
 }

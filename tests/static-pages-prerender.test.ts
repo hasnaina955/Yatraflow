@@ -342,12 +342,17 @@ describe('the prerendered home page', () => {
   })
 
   it('loads the hashed hero stylesheet and module with the home document only', () => {
-    const files = ['TravelLanding-a_1-.css', 'TravelLanding-c2.js', 'TravelLanding-c2.js.map', 'Other-x.js']
+    const files = ['TravelLanding-a_1-.css', 'TravelLanding-c2.js', 'TravelLanding-c2.js.map', 'Other-x.js',
+      'dest-munnar-v2-640-z8.webp', 'sora-latin-wght-normal-ab6.woff2', 'sora-latin-ext-wght-normal-cd7.woff2']
     const home = withHomeAssets(SHELL, files)
     expect(home).toContain('<link rel="stylesheet" crossorigin href="/assets/TravelLanding-a_1-.css">')
     expect(home).toContain('<link rel="modulepreload" crossorigin href="/assets/TravelLanding-c2.js">')
     expect(home).not.toContain('Other-x.js')
     expect(home).not.toContain('.js.map')
+    expect(home).toContain('as="image" fetchpriority="high" href="/assets/dest-munnar-v2-640-z8.webp"')
+    expect(home).toContain('as="font" type="font/woff2" crossorigin href="/assets/sora-latin-wght-normal-ab6.woff2"')
+    expect(home).not.toContain('sora-latin-ext')
+    expect(home.indexOf('as="image"')).toBeLessThan(home.indexOf('<script type="module"'))
     expect(SHELL).not.toContain('TravelLanding')
     expect(() => withHomeAssets(SHELL, files.slice(1))).toThrow(/TravelLanding .css/)
     expect(() => withHomeAssets(SHELL, [...files, 'TravelLanding-other.js'])).toThrow(/TravelLanding .js/)

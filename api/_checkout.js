@@ -75,7 +75,8 @@ async function fetchEntitlements(supabaseUrl, serviceKey, userId, pubId, signal)
   })
   if (!response.ok) throw new Error(`entitlements read failed: ${response.status}`)
   const rows = await response.json()
-  return Array.isArray(rows) && rows.length > 0
+  if (!Array.isArray(rows)) throw new Error('entitlements read returned no list')
+  return rows.length > 0
 }
 
 /** Every LIVE order this buyer opened for this publication, newest first —
@@ -112,7 +113,8 @@ async function fetchLiveOrders(supabaseUrl, serviceKey, userId, pubId, signal) {
   })
   if (!response.ok) throw new Error(`live order read failed: ${response.status}`)
   const rows = await response.json()
-  return Array.isArray(rows) ? rows : []
+  if (!Array.isArray(rows)) throw new Error('live order read returned no list')
+  return rows
 }
 
 async function createRazorpayOrder(keyId, keySecret, amountPaise, receipt, signal) {
@@ -300,14 +302,21 @@ export default async function handler(req, res) {
 
   const signal = AbortSignal.timeout(8000)
   let userId
-  let offer
   try {
     userId = await authUserId(supabaseUrl, anonKey, token, signal)
     if (!userId) return json(res, 401, { error: 'session expired — log in again' })
-    offer = await fetchCheckoutOffer(supabaseUrl, serviceKey, userId, pubId, signal)
   } catch {
     return json(res, 503, { error: 'could not reach the trip store' })
   }
+  // Both reads use the verified buyer. Check the offer first even if
+  // one read fails. Read live orders only after both checks pass so a
+  // concurrent payment has the same chance to enter the recovery scan.
+  const [offerRead, entitlementRead] = await Promise.allSettled([
+    fetchCheckoutOffer(supabaseUrl, serviceKey, userId, pubId, signal),
+    fetchEntitlements(supabaseUrl, serviceKey, userId, pubId, signal),
+  ])
+  if (offerRead.status === 'rejected') return json(res, 503, { error: 'could not reach the trip store' })
+  const offer = offerRead.value
   // Spec 3.6, steps 2 and 3: the buyer exists and is not disabled, and the
   // publication exists. Both are decided on the facts, not re-read here.
   if (offer.buyer_found !== true || offer.buyer_disabled === true) {
@@ -317,7 +326,8 @@ export default async function handler(req, res) {
 
   let recovering = false
   try {
-    if (await fetchEntitlements(supabaseUrl, serviceKey, userId, pubId, signal)) {
+    if (entitlementRead.status === 'rejected') throw entitlementRead.reason
+    if (entitlementRead.value) {
       return json(res, 409, { error: 'already unlocked' })
     }
     // Every LIVE order for this buyer+publication decides the branch, whatever

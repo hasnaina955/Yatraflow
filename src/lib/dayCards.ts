@@ -130,8 +130,9 @@ export function dayCardKey(
   prevPoint: { lat: number; lng: number } | null,
   nextAnchor: LegAnchor | null,
 ): string {
+  // The linked commitment button reads the stop title from sim.activeStops.
   const stops = activeStops(day)
-    .map(s => `${s.id},${s.lat},${s.lng},${s.orderInDay},${s.status},${s.auto ? 1 : 0},${num(s.visitMinutes)},${s.category},${num(s.transportCostInrTotal)}`)
+    .map(s => `${s.id},${JSON.stringify(s.title)},${s.lat},${s.lng},${s.orderInDay},${s.status},${s.auto ? 1 : 0},${num(s.visitMinutes)},${s.category},${num(s.transportCostInrTotal)}`)
     .join(';')
   const commitments = trip.fixedCommitments
     .filter(fc => fc.dayIndex === day.index)

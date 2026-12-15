@@ -114,6 +114,69 @@ describe('POST /api/checkout', () => {
     expect(JSON.parse(String((insertCall![1] as RequestInit).body)).p_user_id).toBe('buyer-1')
   })
 
+  it('checks the offer and access together after auth, before the live order scan', async () => {
+    const offer = Promise.withResolvers<Response>()
+    const access = Promise.withResolvers<Response>()
+    const seen: string[] = []
+    fetchMock.mockImplementation(async input => {
+      const path = new URL(String(input)).pathname
+      seen.push(path)
+      if (path === '/auth/v1/user') return jsonResponse({ id: 'buyer-1' })
+      if (path.endsWith('/checkout_offer')) return offer.promise
+      if (path.endsWith('/entitlements')) return access.promise
+      throw new Error('unexpected order read')
+    })
+    const attempt = run({ pubId: 'kerala-trip_1' })
+    await vi.waitFor(() => expect(seen).toHaveLength(3))
+    expect(seen).toEqual(['/auth/v1/user', '/rest/v1/rpc/checkout_offer', '/rest/v1/entitlements'])
+    expect(new Set(fetchMock.mock.calls.map(([, init]) => init?.signal)).size).toBe(1)
+    access.resolve(jsonResponse([{ id: 'e1' }]))
+    offer.resolve(jsonResponse({ ...pubRow, buyer_disabled: true }))
+    expect((await attempt).statusCode).toBe(403)
+    expect(seen).toHaveLength(3)
+  })
+
+  it.each(['entitlements', 'purchase_orders'])('refuses a malformed %s response before the gateway', async table => {
+    fetchMock.mockImplementation(async input => {
+      const path = new URL(String(input)).pathname
+      if (path === '/auth/v1/user') return jsonResponse({ id: 'buyer-1' })
+      if (path.endsWith('/checkout_offer')) return jsonResponse(pubRow)
+      if (path.endsWith('/' + table)) return jsonResponse({ unexpected: true })
+      if (path.endsWith('/entitlements')) return jsonResponse([])
+      throw new Error('unexpected fetch')
+    })
+    expect((await run({ pubId: 'kerala-trip_1' })).statusCode).toBe(503)
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('razorpay.com'))).toBe(false)
+  })
+
+  it('hands only the winning tab a payable order when concurrent inserts race', async () => {
+    let minted: string | undefined
+    let issued = 0
+    const both = Promise.withResolvers<void>()
+    fetchMock.mockImplementation(async (input, init) => {
+      const path = new URL(String(input)).pathname
+      if (path === '/auth/v1/user') return jsonResponse({ id: 'buyer-1' })
+      if (path.endsWith('/checkout_offer')) return jsonResponse(pubRow)
+      if (path.endsWith('/entitlements') || path.endsWith('/purchase_orders')) return jsonResponse([])
+      if (path === '/v1/orders') {
+        const id = 'order_' + ++issued
+        if (issued === 2) both.resolve()
+        await both.promise
+        return jsonResponse({ id })
+      }
+      if (path.endsWith('/create_pending_purchase_order')) {
+        if (minted) return jsonResponse({ code: '23505' }, 409)
+        minted = JSON.parse(String(init?.body)).p_razorpay_order_id
+        return jsonResponse('minted')
+      }
+      throw new Error('unexpected fetch')
+    })
+    const attempts = await Promise.all([run({ pubId: 'kerala-trip_1' }), run({ pubId: 'kerala-trip_1' })])
+    expect(attempts.map(r => r.statusCode).sort()).toEqual([200, 409])
+    expect(minted).toBeTruthy()
+    expect(attempts.flatMap(r => JSON.parse(r.body).orderId ?? [])).toEqual([minted])
+  })
+
   it.each([
     ['GET', 405],
   ])('%s is refused', async (method, status) => {

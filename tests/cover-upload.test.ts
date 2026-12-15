@@ -433,8 +433,8 @@ describe('the re-run that collects rows published before the copy shipped', () =
     expect(body()).not.toMatch(/toast\(/)
   })
 
-  it('runs itself once the session has hydrated, so nobody has to ask for it', () => {
-    expect(readSrc('src/App.tsx')).toMatch(/if \(!ready \|\| !sessionUserId\) return[\s\S]{0,80}collectUnclaimedCovers\(\)/)
+  it('collects covers after the signed-in session and the full catalogue have loaded', () => {
+    expect(readSrc('src/App.tsx')).toMatch(/if \(!ready \|\| !sessionUserId \|\| !catalogueReady \|\| demand !== 'all'\) return[\s\S]{0,80}collectUnclaimedCovers\(\)/)
   })
 })
 

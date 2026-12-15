@@ -173,6 +173,14 @@ async function readPublications(url, key, id, columns = CATALOGUE_COLUMNS) {
         signal: AbortSignal.timeout(4000),
       },
     )
+    // Only a missing column warrants another query. Do not repeat a partial
+    // scan, a network failure or a refusal from the database.
+    if (page === 0 && columns === CATALOGUE_COLUMNS && response.status === 400) {
+      const error = await response.json().catch(() => null)
+      if (error?.code === '42703' || error?.code === 'PGRST204') {
+        return readPublications(url, key, id, BASE_COLUMNS)
+      }
+    }
     if (!response.ok) return null
     const rows = await response.json()
     if (!Array.isArray(rows)) return null
@@ -279,12 +287,13 @@ export default async function handler(req, res) {
     return res.end()
   }
 
+  // HEAD has the same availability and redirect checks as GET. Keep no-store
+  // because we did not read the catalogue that makes a full page cacheable.
+  if (req.method === 'HEAD') return res.status(200).end()
+
   try {
     if (resolvedId) {
       publications = await readPublications(url, key, resolvedId)
-      // The route facts are optional columns. When they are missing, the card
-      // reads the same rows without them instead of failing the catalogue.
-      if (publications === null) publications = await readPublications(url, key, resolvedId, BASE_COLUMNS)
     }
   } catch {
     // Keep the public bio. Explain the failed catalogue read separately.
@@ -295,5 +304,5 @@ export default async function handler(req, res) {
   const named = typeof profile?.name === 'string' && profile.name.trim() !== ''
   if (named && publications !== null) res.setHeader('cache-control', CARD_CACHE_CONTROL)
   res.status(200)
-  return req.method === 'HEAD' ? res.end() : res.send(renderCreator(profile, resolvedId ?? '', publications, ref, post))
+  return res.send(renderCreator(profile, resolvedId ?? '', publications, ref, post))
 }

@@ -194,11 +194,23 @@ export function withHomeAssets(template, files) {
     if (matches.length !== 1) throw new Error(`Expected one TravelLanding ${extension} asset, found ${matches.length}`)
     return `/assets/${matches[0]}`
   }
+  // Start the first postcard and headline font before the browser parses
+  // either stylesheet. Use the same files as the live CSS to share each load.
+  const firstPaint = [
+    [/^dest-munnar-v2-640-[\w-]+\.webp$/, 'as="image" fetchpriority="high"'],
+    [/^sora-latin-wght-normal-[\w-]+\.woff2$/, 'as="font" type="font/woff2" crossorigin'],
+  ].map(([pattern, attrs]) => {
+    const match = files.find(file => pattern.test(file))
+    if (!match) throw new Error(`Missing home asset: ${pattern}`)
+    return `<link rel="preload" ${attrs} href="/assets/${match}">`
+  })
   const links = [
     `<link rel="stylesheet" crossorigin href="${asset('.css')}">`,
     `<link rel="modulepreload" crossorigin href="${asset('.js')}">`,
   ]
-  return template.replace('</head>', links.join('\n    ') + '\n  </head>')
+  return template
+    .replace('<script type="module"', firstPaint.join('\n    ') + '\n    <script type="module"')
+    .replace('</head>', links.join('\n    ') + '\n  </head>')
 }
 
 async function renderAll(template) {

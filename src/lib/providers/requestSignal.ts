@@ -1,17 +1,23 @@
-// One place that decides which abort signal a provider fetch gets: the caller's
-// signal combined with the per-request timeout. Kept out of routing.ts so the
-// Google Routes provider can use it without an import cycle.
+// Provider requests must stop on caller cancellation or timeout.
 
 /** Per-request timeout for every routing fetch. */
 export const ROUTE_REQUEST_TIMEOUT_MS = 8000
 
-/** Combine a caller's signal with the per-request timeout where supported. */
-export function requestSignal(signal: AbortSignal | undefined): AbortSignal {
-  // an already-aborted caller must hand the fetch an ABORTED signal — a fresh
-  // timeout here would send post-abort fallback fetches out un-aborted
-  if (signal?.aborted) return AbortSignal.abort()
-  const timeout = AbortSignal.timeout(ROUTE_REQUEST_TIMEOUT_MS)
+export function requestSignal(signal: AbortSignal | undefined, timeoutMs = ROUTE_REQUEST_TIMEOUT_MS): AbortSignal {
+  if (signal?.aborted) return signal
+  const timeout = AbortSignal.timeout(timeoutMs)
   if (!signal) return timeout
-  const Any = AbortSignal as unknown as { any?: (sigs: AbortSignal[]) => AbortSignal }
-  return Any.any ? Any.any([signal, timeout]) : timeout
+  if (typeof AbortSignal.any === 'function') return AbortSignal.any([signal, timeout])
+
+  // Safari before 17.4 has no AbortSignal.any. Either signal removes both
+  // listeners, including on a timeout after a successful request.
+  const controller = new AbortController()
+  const abort = () => {
+    signal.removeEventListener('abort', abort)
+    timeout.removeEventListener('abort', abort)
+    controller.abort(signal.aborted ? signal.reason : timeout.reason)
+  }
+  signal.addEventListener('abort', abort)
+  timeout.addEventListener('abort', abort)
+  return controller.signal
 }

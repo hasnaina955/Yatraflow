@@ -50,6 +50,18 @@ export type JourneyStatus =
   | { kind: 'failed' }
   | { kind: 'quota' }
 
+// Every day receives this status. Its identity changes only when the scan
+// state or the source changes, even when an edit rebuilds all the inputs.
+const scanStates = {
+  unscanned: { kind: 'unscanned' },
+  scanning: { kind: 'scanning' },
+  failed: { kind: 'failed' },
+  quota: { kind: 'quota' },
+  scan: { kind: 'ready', source: 'scan' },
+  cache: { kind: 'ready', source: 'cache' },
+  retained: { kind: 'ready', source: 'retained' },
+} as const satisfies Record<string, JourneyStatus>
+
 /**
  * The exact status mapping. Rows never decide this; the scan state does. A
  * quota before the first successful scan has no retained rows, so the panel says
@@ -57,11 +69,8 @@ export type JourneyStatus =
  * empty or failed.
  */
 export function snapshotStatusOf(snapshot: CorridorSnapshot | null, tripId: string): JourneyStatus {
-  if (!snapshot || snapshot.tripId !== tripId) return { kind: 'unscanned' }
-  if (snapshot.status === 'scanning') return { kind: 'scanning' }
-  if (snapshot.status === 'failed') return { kind: 'failed' }
-  if (snapshot.status === 'quota') return { kind: 'quota' }
-  return { kind: 'ready', source: snapshot.source }
+  if (!snapshot || snapshot.tripId !== tripId) return scanStates.unscanned
+  return scanStates[snapshot.status === 'ready' ? snapshot.source : snapshot.status]
 }
 
 /**

@@ -2,26 +2,39 @@ import { appLink } from '../lib/appLink'
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from './Car'
 import type { Play } from './model'
-import coast from '../assets/art/dest-kovalam-v2-1600.avif'
-import lake from '../assets/art/dest-pangong-tso-v2-1600.avif'
-import falls from '../assets/art/dest-cherrapunji-v2-1600.avif'
-import palace from '../assets/art/dest-jaipur-v2-1600.avif'
-import palms from '../assets/art/kerala-1-1600.avif'
+import { postcardSizes, scenery } from './scenery'
+
 const collection = [
-  [coast, 'Kovalam, Kerala', '68% 47%'],
-  [lake, 'Pangong Tso, Ladakh', '50% 52%'],
-  [palace, 'Jaipur, Rajasthan', '49% 40%'],
-  [falls, 'Sohra, Meghalaya', '55% 52%'],
-  [palms, 'Alleppey, Kerala', '50% 52%'],
-]
+  [scenery.kovalam, 'Kovalam, Kerala', '68% 47%'],
+  [scenery.ladakh, 'Pangong Tso, Ladakh', '50% 52%'],
+  [scenery.rajasthan, 'Jaipur, Rajasthan', '49% 40%'],
+  [scenery.meghalaya, 'Sohra, Meghalaya', '55% 52%'],
+  [scenery.kerala, 'Alleppey, Kerala', '50% 52%'],
+] as const
+
 export function Postcard({ play }: { play: Play }) {
   const [index, setIndex] = useState(0)
+  const [{ shown, previous }, setDisplay] = useState({ shown: 0, previous: -1 })
+  const pending = useRef<HTMLImageElement>(null)
   const view = useRef<HTMLDivElement>(null)
   const touch = useRef<{ x: number; y: number } | null>(null)
   const next = (delta: number) => {
     play('flip')
     setIndex((i) => (i + delta + collection.length) % collection.length)
   }
+  // Keep the outgoing image visible until the selected one is ready. Ignore a
+  // late decode after another swipe. Retain the last image for the crossfade.
+  useEffect(() => {
+    const image = pending.current
+    if (!image || index === shown) return
+    let cancelled = false
+    image.decode().then(
+      () => { if (!cancelled) setDisplay({ shown: index, previous: shown }) },
+      () => { if (!cancelled) setIndex(shown) },
+    )
+    return () => { cancelled = true }
+  }, [index, shown])
+
   useEffect(() => {
     const scene = view.current!,
       track = scene.querySelector<SVGPathElement>('.yf-flight-path')!,
@@ -97,14 +110,17 @@ export function Postcard({ play }: { play: Play }) {
         }}
       >
         <div className="postcard-art" aria-hidden="true">
-          {collection.map(([src, name, pos], i) => (
+          {collection.map(([art, name, pos], i) => (i === shown || i === previous || i === index) && (
             <img
               key={name}
-              className={i === index ? 'on' : ''}
+              ref={i === index ? pending : null}
+              className={i === shown ? 'on' : ''}
               alt=""
               draggable="false"
-              loading="lazy"
-              src={src}
+              loading={i === index && i !== shown ? 'eager' : 'lazy'}
+              decoding="async"
+              sizes={postcardSizes}
+              {...art}
               style={{ objectPosition: pos }}
             />
           ))}
@@ -143,10 +159,10 @@ export function Postcard({ play }: { play: Play }) {
         </div>
         <div className="yf-gallery shell">
           <div aria-live="polite">
-            <span className="yf-number">Postcard 0{index + 1} / 05</span>
+            <span className="yf-number">Postcard 0{shown + 1} / 05</span>
             <strong>
               <Icon name="pin" />
-              {collection[index][1]}
+              {collection[shown][1]}
             </strong>
           </div>
           <div className="yf-directions">

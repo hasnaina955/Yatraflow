@@ -118,9 +118,8 @@ describe('the store wiring keeps the two silent-failure rules', () => {
   const store = readFileSync(new URL('../src/store/store.ts', import.meta.url), 'utf8')
 
   it('persists only a CLEAN hydrate — never half an account', () => {
-    // The save sits inside `if (partial.length === 0)`; the partial-failure
-    // model is the store's own signal that something did not load.
-    expect(store).toMatch(/if \(partial\.length === 0\) \{\s*\n\s*void saveSnapshot\(/)
+    // A single guide must not replace the full offline catalogue.
+    expect(store).toMatch(/if \(!guide && partial\.length === 0\) \{\s*\n\s*void saveSnapshot\(/)
   })
 
   it('forgets the snapshot when its owner signs out', () => {

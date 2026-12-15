@@ -4,6 +4,7 @@
 // counts and day cards) and Ride along (one day at a time, with its clock).
 // The views are presentation. Every gate below — who may read a day, which
 // price shows, which notice shows — is computed once and handed down.
+import '../styles/pages/public-itinerary.css'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   Car, Clock, Flag, GitFork, Heart, Link2, Lock, MapPin,
@@ -14,7 +15,7 @@ import { SocialIcon } from '../components/creator/SocialIcon'
 import { nativeCopyText, openExternal } from '../lib/native'
 import type { Trip, PublishedItinerary } from '../data/types'
 import type { Entitlement } from '../lib/payments'
-import { useDb, currentUser, userById, registerPubView, fetchPublicTrip, fetchPublicSellerApproved } from '../store/store'
+import { useDb, currentUser, userById, registerPubView, openPublicGuide, fetchPublicTrip, fetchPublicSellerApproved, useIdentityGeneration, getIdentityGeneration, hasFullCatalogue } from '../store/store'
 import { isConfirmedNotForSale, isNotForSale } from '../lib/sellerApproval'
 import { forkPublication } from '../lib/forkPub'
 import { emptyLockedDay, fullPlanRead, hasWireLockedDay, isWireLocked, lockedDayCounts, lockedDayTitle, numberedSummary, planStopCount, readableDayStart, wireLockedSummary } from '../lib/lockedDay'
@@ -127,7 +128,16 @@ function PurchaseLoadState({ onRetry, retrying, centered }: {
   )
 }
 
-export function PublicItineraryPage({ slug, onNavigate, creatorBack }: { slug: string; creatorBack?: string; onNavigate: (r: string) => void }) {
+type PublicItineraryProps = { slug: string; creatorBack?: string; onNavigate: (r: string) => void }
+
+export function PublicItineraryPage(props: PublicItineraryProps) {
+  // Drop the old viewer's days, grants and purchase reveal before rendering
+  // the next session, even if the same account signs back in.
+  const generation = useIdentityGeneration()
+  return <ViewerGuide key={`${generation}:${props.slug}`} {...props} generation={generation} className="page-enter" />
+}
+
+function ViewerGuide({ slug, onNavigate, creatorBack, generation, className }: PublicItineraryProps & { generation: number; className: string }) {
   const db = useDb()
   const timeFormat = useTimeFormat()
   const me = currentUser(db)
@@ -363,20 +373,18 @@ export function PublicItineraryPage({ slug, onNavigate, creatorBack }: { slug: s
   const myReadFailed = myFunnelError || mySalesError
   const myReadPending = !myFunnelError && myDaily === null
   useEffect(() => {
-    if (!pub || fetched || miss) return
+    if (!viewedPubId || fetched || miss) return
     let alive = true
-    // Reads through get_public_trip: the SERVER decides what this viewer sees
-    // (real days for the creator/an entitled buyer, stubbed locked days for
-    // everyone else) — the paywall is at the wire, not in React. An unlock
-    // re-runs this fetch: the same RPC now serves real days because the
-    // entitlement row exists.
-    void fetchPublicTrip(pub.id).then(t => {
+    // View counts change the publication object during this read. Only the
+    // guide id and the viewer determine the initial server response.
+    const read = openPublicGuide(viewedPubId)
+    void read.result.then(t => {
       if (!alive) return
       if (t) setFetched(t)
       else setMiss(true)
-    })
-    return () => { alive = false }
-  }, [pub, fetched, miss])
+    }).catch(() => { if (alive) setMiss(true) })
+    return () => { alive = false; read.release() }
+  }, [viewedPubId, fetched, miss])
 
   // #1103: the seller answer is its own read. Until it says true the purchase action stays hidden.
   const sellerPubId = pub?.id
@@ -614,13 +622,13 @@ export function PublicItineraryPage({ slug, onNavigate, creatorBack }: { slug: s
     // never shown "no longer published" for the plan they paid for.
     if (!entitlementsRead) {
       return (
-        <div className="container page-enter">
+        <div className={`container ${className}`}>
           <div className="container loading-block"><Mascot pose="loading" size={112} />Loading itinerary…</div>
         </div>
       )
     }
     return (
-      <div className="container page-enter">
+      <div className={`container ${className}`}>
         <EmptyState icon={<TriangleAlert size={38} aria-hidden />} title="This itinerary is no longer published"
           body="The creator took it off Explore, so it is no longer on sale. If you unlocked it, sign in with the account that bought it and the full plan is still yours. Otherwise browse what’s published now."
           action={<button className="btn btn-primary" onClick={() => onNavigate(creatorBack ?? '/explore')}>{creatorBack ? 'Back to creator' : 'Back to Explore'}</button>} />
@@ -630,7 +638,7 @@ export function PublicItineraryPage({ slug, onNavigate, creatorBack }: { slug: s
 
   if (!pub || !trip) {
     return (
-      <div className="container page-enter">
+      <div className={`container ${className}`}>
         {pub && !miss
           ? <div className="container loading-block"><Mascot pose="loading" size={112} />Loading itinerary…</div>
           : /* The fetch returns null for a missing row AND for a failed select, so
@@ -721,6 +729,7 @@ export function PublicItineraryPage({ slug, onNavigate, creatorBack }: { slug: s
       // 409 path can have just self-healed the grant), but only a purchase
       // earns the ceremony.
       if (outcome !== 'unlocked' && outcome !== 'already') return
+      if (generation !== getIdentityGeneration()) return
       // This page holds the copy the server served BEFORE the purchase, and
       // that copy has locked days: each one is a day number and two counts,
       // with no stop (#774). Rendering it with the lock lifted would show
@@ -776,7 +785,7 @@ export function PublicItineraryPage({ slug, onNavigate, creatorBack }: { slug: s
   })()
   const placeTotal = storefront ? storefront.kinds.reduce((n, k) => n + k.count, 0) : 0
   const creatorLinkProps = creator ? appLink(creatorPath(creator)) : undefined
-  const plans = db.published.filter(x => x.creatorId === pub.creatorId && !x.unpublishedAt).length
+  const plans = hasFullCatalogue() ? db.published.filter(x => x.creatorId === pub.creatorId && !x.unpublishedAt).length : 0
   const updated = updatedAgo(pub.refreshedAt ?? pub.publishedAt, now)
 
   function changeView(next: 'inside' | 'ride') {
@@ -988,7 +997,7 @@ export function PublicItineraryPage({ slug, onNavigate, creatorBack }: { slug: s
   )
 
   return (
-    <div className="page-enter pi-page">
+    <div className={`${className} pi-page`}>
       <div className="container pi-wrap">
         <div className="pi-navigation" role="region" aria-label="Itinerary navigation">
           {kitTabs}
@@ -1377,7 +1386,7 @@ export function PublicItineraryPage({ slug, onNavigate, creatorBack }: { slug: s
                 {creator && (
                   <a className="pi-card pi-aside-creator" {...creatorLinkProps}>
                     <Avatar user={creator} size="lg" />
-                    <span><b>{creator.profile.name} · {plans} {plans === 1 ? 'route' : 'routes'}</b>{creator.profile.creatorBio && <span className="pi-muted">{creator.profile.creatorBio}</span>}</span>
+                    <span><b>{creator.profile.name}{plans > 0 ? ` · ${plans} ${plans === 1 ? 'route' : 'routes'}` : ''}</b>{creator.profile.creatorBio && <span className="pi-muted">{creator.profile.creatorBio}</span>}</span>
                     <ChevronRight size={16} aria-hidden />
                   </a>
                 )}

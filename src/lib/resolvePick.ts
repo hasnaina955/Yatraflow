@@ -71,10 +71,20 @@ export async function resolveOrPrompt(
   hit: PlaceHit,
   /** the require-form resolver — NOT named `require`, which static scanners
    *  read as a dynamic module load (Codacy flagged exactly that on #430). */
-  resolveHit: (h: PlaceHit) => Promise<PlaceHit | null>,
+  resolveHit: (h: PlaceHit, signal?: AbortSignal) => Promise<PlaceHit | null>,
   prompt: PromptFn,
+  signal?: AbortSignal,
 ): Promise<PlaceHit | null> {
-  const direct = await resolveHit(hit)
+  const retry = async () => {
+    if (signal?.aborted) return null
+    try { return await resolveHit(hit, signal) }
+    catch (error) {
+      if (signal?.aborted) return null
+      throw error
+    }
+  }
+  const direct = await retry()
+  if (signal?.aborted) return null
   if (direct && hasCoords(direct)) return direct
-  return prompt({ hit, retry: () => resolveHit(hit) })
+  return prompt({ hit, retry })
 }

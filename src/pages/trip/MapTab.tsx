@@ -1,5 +1,6 @@
 // ============ Trip workspace — Map tab ============
 // Mechanical extraction from src/pages/TripWorkspace.tsx (M3.4) — no behavior changes.
+import '../../styles/components/map-v2-rail.css'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { InlineIcon, CatIcon } from '../../components/icons'
 import { BedDouble, ChevronDown, ChevronLeft, ChevronRight, Coffee, Fuel, Lightbulb, Pause, Plus, RefreshCw, RotateCcw, Sparkles, Utensils, Route, PanelLeftOpen, PanelRightOpen, Clock } from 'lucide-react'
@@ -110,7 +111,7 @@ import { scrollBehavior } from '../../lib/motion'
 import type { SegmentHit } from '../../lib/geocode'
 import { projectOntoPolyline } from '../../lib/providers/hits'
 import { fetchDailyWeather, forecastAvailable, isoAddDays, todayISO } from '../../lib/weather'
-import { useWeatherRefreshTick } from '../../hooks/useWeatherRefresh'
+import { useWeatherRefresh } from '../../hooks/useWeatherRefresh'
 import { useTabAdd } from '../../lib/universalAddStore'
 import { isCommitEnter } from '../../lib/imeEnter'
 // MapLibre is heavy (~1MB) — load it only when the Map tab is actually opened.
@@ -416,7 +417,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   // reset effect.
   const [fetchedWeather, setFetchedWeather] = useState<{ key: string; rainPct: (number | null)[] | null; codes: (number | null)[] | null } | null>(null)
   // Keep the rain join fresh: re-pull on the cadence and when the tab returns.
-  const weatherTick = useWeatherRefreshTick()
+  const takeRefresh = useWeatherRefresh()
   // #420 slice 6: which stops the forecast may be centred on, and whether it may
   // be fetched at all, are rules with their own tests now (map/weatherGeometry).
   const weatherStops = trip.days.flatMap(d => d.stops)
@@ -426,21 +427,21 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   const shownWeather = !weatherBlocked && fetchedWeather?.key === weatherKey ? fetchedWeather : null
   const dayRainPct = shownWeather?.rainPct ?? null
   const dayWeatherCode = shownWeather?.codes ?? null
+  const weatherLat = weatherAnchor?.lat
+  const weatherLng = weatherAnchor?.lng
   useEffect(() => {
-    const stops = trip.days.flatMap(d => d.stops)
-    const anchor = weatherAnchorFrom(stops)
-    if (!anchor || weatherFetchRefusal({ stops, startDate: trip.startDate, forecastAvailable })) return
-    const key = `${anchor.lat},${anchor.lng}|${trip.startDate}|${trip.days.length}`
+    const force = takeRefresh()
+    if (weatherBlocked || weatherLat == null || weatherLng == null) return
     let cancelled = false
-    fetchDailyWeather(anchor.lat, anchor.lng, trip.startDate, trip.days.length || 1, { force: weatherTick > 0 })
+    fetchDailyWeather(weatherLat, weatherLng, trip.startDate, trip.days.length || 1, { force })
       .then(w => {
         if (cancelled) return
         const join = dayWeatherJoin({ dayCount: trip.days.length, startDate: trip.startDate, byDate: w, isoAddDays })
-        setFetchedWeather({ key, rainPct: join.rainPct, codes: join.codes })
+        setFetchedWeather({ key: weatherKey, rainPct: join.rainPct, codes: join.codes })
       })
-      .catch(() => { if (!cancelled) setFetchedWeather({ key, rainPct: null, codes: null }) })
+      .catch(() => { if (!cancelled) setFetchedWeather({ key: weatherKey, rainPct: null, codes: null }) })
     return () => { cancelled = true }
-  }, [trip, weatherTick])
+  }, [weatherBlocked, weatherLat, weatherLng, trip.startDate, trip.days.length, weatherKey, takeRefresh])
   // OSRM's road total (when resolved AND worth trusting) is the most accurate
   // journey budget for the fatigue math; otherwise the journey-summed estimate.
   const planKm = journeyKmFrom(routeTotalKm, wholeTrip.km)

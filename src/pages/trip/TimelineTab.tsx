@@ -54,11 +54,10 @@ import type { Trip, ItineraryStop } from '../../data/types'
 import { updateTrip, setStopStatus, addActivity, useDb, currentUser, userById } from '../../store/store'
 import { stopStatusActivity } from '../../lib/stopStatusLog'
 import {
-  computeTotals, minutesToHM, formatInr, hmToMinutes,
-  collectWarnings, buildJourney, dayRoadPolyline, groupWarnings,
+  minutesToHM, formatInr, hmToMinutes, buildJourney, dayRoadPolyline, groupWarnings,
 } from '../../lib/engine'
 import { fixedRowsFor, worstFixedTone } from '../../lib/fixedTimes'
-import type { LegEstimate, ScheduleWarning } from '../../lib/engine'
+import type { LegEstimate, ScheduleWarning, TripTotals } from '../../lib/engine'
 import type { RoadStatus } from '../../lib/tripRoad'
 
 import { loadOpenDay, loadReviewAll, saveOpenDay, saveReviewAll } from '../../lib/uiPrefs'
@@ -157,8 +156,10 @@ function DayNavigation({ previous, next, dayIndex, firstStop, onDay, onStop }: {
 
 // ================= Timeline =================
 
-export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorrections, roadStatus, suggestionCache, journeyDays, onOpenBoard, boardReturnStopId, onOpenMap, focusDay, focusStopId, focusBlock, onFocusConsumed, projectedWriter, identityGeneration, ownerTripId, projectedController, projectedAvailability, smartContext }: {
+export function TimelineTab({ trip, warnings, totals, editable, applyChange, previewOpen, legCorrections, roadStatus, suggestionCache, journeyDays, onOpenBoard, boardReturnStopId, onOpenMap, focusDay, focusStopId, focusBlock, onFocusConsumed, projectedWriter, identityGeneration, ownerTripId, projectedController, projectedAvailability, smartContext }: {
   trip: Trip
+  warnings: ScheduleWarning[]
+  totals: TripTotals
   editable: boolean
   /** `onKept` runs only when the user keeps the staged change — the hook the
    *  Undo toasts hang off (the day plan's Fill uses the same one). */
@@ -506,16 +507,14 @@ export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorre
   // accommodation one (#402).
   const warningsCache = useRef<Map<number, ScheduleWarning[]> | null>(null)
   const { dayWarnings, tripWideWarnings } = useMemo(() => {
-    const { byDay, tripWide } = groupWarnings(collectWarnings(trip, legCorrections))
+    const { byDay, tripWide } = groupWarnings(warnings)
     // #347: `groupWarnings` mints a fresh array for every warned day on every
     // trip change — content-equal, ref-different, which re-rendered those days.
     // NO_WARNINGS above only ever saved the days with nothing to warn about.
     const stable = reuseWarningGroups(warningsCache.current, byDay)
     warningsCache.current = stable
     return { dayWarnings: stable, tripWideWarnings: tripWide }
-  }, [trip, legCorrections])
-  // M4: the trip ribbon's totals (doc §6.3) — same engine numbers as Overview.
-  const totals = useMemo(() => computeTotals(trip, legCorrections), [trip, legCorrections])
+  }, [warnings])
   // computeTotals().byDay mints a fresh object per day on any change, and that
   // object is a day card's cost chip — its identity has to survive (#347).
   const totalsCache = useRef<Map<number, DayTotals> | null>(null)
@@ -1050,7 +1049,9 @@ export function TimelineTab({ trip, editable, applyChange, previewOpen, legCorre
     ? days.find(d => d.id === planningDay.id && d.index === planningDay.index)
     : null
 
-  const tripDayNumbers = useMemo(() => trip.days.map(d => d.index + 1), [trip.days])
+  // Preserve the original order and any gaps in the stored indexes.
+  const dayNumberKey = trip.days.map(d => d.index + 1).join(',')
+  const tripDayNumbers = useMemo(() => dayNumberKey ? dayNumberKey.split(',').map(Number) : [], [dayNumberKey])
   const openMapRef = useRef(onOpenMap)
   useEffect(() => { openMapRef.current = onOpenMap }, [onOpenMap])
   const handleShowOnMap = useCallback((stopId: string) => {

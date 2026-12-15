@@ -50,9 +50,8 @@ import { checkNewOptionLabel, normalizeOptionLabel } from '../lib/decisionOption
 import { normalizeInterests, myCrewPreference, upsertCrewPreference, removeCrewPreference, replaceTripPreferences } from '../lib/crewPreferences'
 import { crewPreferenceRowToEntry, submitCrewPreferences } from './crewPreferenceWire'
 import { MISSING_BACKEND_MESSAGE, describeAuthFailure } from '../lib/authErrors'
-import { PRIVACY_POLICY_VERSION } from '../lib/privacyContent'
 import { ACCOUNT_DELETE_OFFLINE, readAccountDeleteAnswer, type AccountDeleteResult } from '../lib/accountDeletion'
-import { needsPrivacyConsent } from '../lib/privacyConsent'
+import { needsPrivacyConsent, PRIVACY_POLICY_VERSION } from '../lib/privacyConsent'
 import { isNative, openAuthBrowser, closeAuthBrowser } from '../lib/native'
 import {
   NATIVE_OAUTH_REDIRECT_URL, browserOAuthStorage, consumeOAuthNext, parseOAuthCallbackUrl,
@@ -87,6 +86,7 @@ import {
   beginLedger, settleLedger, applyLedger, ledgerHasPending, type FieldLedger,
 } from './fieldIntents'
 import { CLAIM_TOKEN_KEY } from '../lib/claimToken'
+import { readProfileCards, readPublications, type CatalogueDemand } from './publicCatalogue'
 import { missingCardIds } from '../lib/profileCardIds'
 
 export { reviewedSocialLinks } from '../lib/publicProfile'
@@ -168,6 +168,22 @@ let cache: DB = {
 
 const listeners = new Set<() => void>()
 let initialized = false
+let requestedCatalogue: CatalogueDemand = 'all'
+let pendingCatalogue: CatalogueDemand | null = null
+let settledCatalogue: CatalogueDemand | null = null
+
+function coversRoute(scope: CatalogueDemand | null, demand: CatalogueDemand): boolean {
+  return demand === 'session' || scope === 'all' || scope === demand
+}
+
+export function hasFullCatalogue(): boolean {
+  return settledCatalogue === 'all' || settledCatalogue === 'browse'
+}
+
+export function useCatalogueReady(demand: CatalogueDemand): boolean {
+  const ready = () => coversRoute(settledCatalogue, demand)
+  return useSyncExternalStore(subscribe, ready, ready)
+}
 
 export function subscribe(fn: () => void): () => void {
   listeners.add(fn)
@@ -320,6 +336,13 @@ function auditRowsToEntries(data: unknown): AdminAuditEntry[] {
     adminAuditRowToEntry(r as unknown as AuditRowShape))
 }
 
+/** A replay can overlap a live insert. Keep one copy of the latest 200 events. */
+function mergeAdminAudit(entries: AdminAuditEntry[]): void {
+  const byId = new Map(cache.adminAudit.map(entry => [entry.id, entry]))
+  for (const entry of entries) byId.set(entry.id, entry)
+  cache.adminAudit = [...byId.values()].sort((a, b) => b.at - a.at).slice(0, 200)
+}
+
 export function adminAuditRowToEntry(r: {
   id: string; actor_id: string; action: string;
   target_type: string | null; target_id: string | null;
@@ -439,7 +462,7 @@ export async function rereadPublicSlices(): Promise<void> {
   try {
     const [publicUsers, pubRes] = await Promise.all([
       readPublicUsers(),
-      supabase.from('published_itineraries').select('*'),
+      readPublications(),
     ])
     if (publicUsers.failed) { console.error('[yatraflow] re-read profile cards failed'); failed.push('profiles') }
     if (pubRes.error) { console.error('[yatraflow] re-read published failed', pubRes.error); failed.push('suggested itineraries') }
@@ -657,15 +680,24 @@ async function readAdminProfiles(scope: AccessScope, ticket: ReadTicket): Promis
  * rule, applied to this slice). There is deliberately NO fallback to the private
  * table — a missing function must fail visibly, not quietly widen the boundary.
  */
-async function readPublicUsers(): Promise<{ users: PublicUser[]; failed: boolean }> {
+async function readPublicUsers(ids?: string[]): Promise<{ users: PublicUser[]; failed: boolean }> {
   try {
-    const { data, error } = await supabase.rpc('get_public_profile_cards', {})
+    const { data, error } = await readProfileCards(ids)
     if (error) return { users: [], failed: true }
     const rows = Array.isArray(data) ? data : []
     return { users: rows.map(rowToPublicUser), failed: false }
   } catch {
     return { users: [], failed: true }
   }
+}
+
+function readCatalogue(demand: CatalogueDemand) {
+  const publications = readPublications(demand)
+  const users = demand.startsWith('guide:') ? publications.then(result => {
+    const creator = result.data?.[0]?.creator_id
+    return readPublicUsers(typeof creator === 'string' ? [creator] : [])
+  }) : readPublicUsers()
+  return Promise.all([users, publications])
 }
 
 /** Fetch the public cards of members the cache does not have yet.
@@ -953,6 +985,8 @@ export async function logout(options: { localOnly?: boolean } = {}): Promise<voi
   ++identityEpoch
   lastAuthUserId = null
   activeHydrate = null
+  settledCatalogue = null
+  pendingCatalogue = null
   disconnectRealtime()
   detachDnaAccount()
   recentLocalWrites.clear()
@@ -1684,8 +1718,39 @@ function observeSession(session: ObservedSession | null | undefined, reserved?: 
   return next
 }
 
-export function init(): void {
-  if (initialized) return
+// Static routes need a session and the private account menu only. Do not
+// replace the offline snapshot or mark any skipped list as successfully read.
+async function loadSessionOnly(userId: string | null, gen: number): Promise<void> {
+  if (userId) {
+    const ticket = currentTicket()
+    const owner = currentOwner()
+    const credentials = credentialsFor(owner)
+    const self = owner && credentials ? await readSelfProfile({ owner, credentials })
+      : { status: 'failed' as const, reason: 'credentials unavailable' }
+    const installed = installCatalog(ticket, {
+      public: { users: [], failed: false, complete: false, requested: false },
+      self, admin: { status: 'not-requested' },
+    })
+    if (installed.status === 'retired') return
+    await enforceDisabledCheck()
+  }
+  if (gen !== hydrateGen || userId !== lastAuthUserId) return
+  settledCatalogue = 'session'
+  patch({ ready: true })
+  commit()
+}
+
+export function init(demand: CatalogueDemand = 'all'): void {
+  requestedCatalogue = demand
+  if (initialized) {
+    if (coversRoute(activeHydrate ? pendingCatalogue : settledCatalogue, demand)) return
+    // Before the SDK's first answer the latest route is enough. A later
+    // navigation can supersede a guest guide or a session-only read.
+    if (!activeHydrate && !cache.ready) return
+    activeHydrate = null
+    void hydrateObservedSession?.(lastAuthUserId, currentOwner())
+    return
+  }
   initialized = true
   // P4: debounced trip writes must not eat the last edit when the page goes
   // away — flush every pending write the moment the tab hides or starts to
@@ -1703,12 +1768,14 @@ export function init(): void {
   // held. (Node tests have no addEventListener - init() must not throw there.)
   if (typeof addEventListener !== 'undefined') addEventListener('online', () => { void replayQueuedWrites() })
 
+  let recent: { gen: number; authority: number; at: number } | null = null
   const hydrate = async (userId: string | null, owner: Owner | null = null) => {
     const changed = lastAuthUserId !== userId
     if (changed) {
       const departing = lastAuthUserId ?? cache.sessionUserId
       ++hydrateGen
       lastAuthUserId = userId
+      settledCatalogue = null
       activeHydrate = null
       _cancelTripWrites()
       disconnectRealtime()
@@ -1727,7 +1794,7 @@ export function init(): void {
       // Publish the new identity before any storage or network await. The
       // catalogue's authority stamp goes with the rows it described: the next
       // account starts with no private authority of its own.
-      patch({ trips: [], trashedTrips: [], trashLoaded: false, trashFailed: false,
+      patch({ trips: [], published: [], trashedTrips: [], trashLoaded: false, trashFailed: false,
         users: [], suggestions: [], decisions: [], crewPreferences: [], crewPreferenceReads: {}, activity: [], notifications: [],
         adminAudit: [], adminAuditFailed: false, sessionUserId: userId,
         ready: false, cachedAt: null, sliceReads: {}, catalogAuthority: null })
@@ -1748,7 +1815,11 @@ export function init(): void {
       return
     }
     const gen = ++hydrateGen
+    const demand = (settledCatalogue === 'all' && requestedCatalogue !== 'session') || (userId && requestedCatalogue === 'browse')
+      ? 'all' : requestedCatalogue
+    pendingCatalogue = demand
     const promise = (async () => {
+      if (demand === 'session') return loadSessionOnly(userId, gen)
       if (!userId) {
         clearAdminCache()
         disconnectRealtime()
@@ -1757,11 +1828,9 @@ export function init(): void {
           // #800: the anonymous path reads ONLY the public projection. It has no
           // session, so there is no private row to read and no self merge to do —
           // and the private table is not readable by `anon` at all any more.
-          const [publicUsers, pubRes] = await Promise.all([
-            readPublicUsers(),
-            supabase.from('published_itineraries').select('*'),
-          ])
+          const [publicUsers, pubRes] = await readCatalogue(demand)
           if (gen !== hydrateGen || lastAuthUserId !== null) return
+          settledCatalogue = demand
           const failed: string[] = []
           if (publicUsers.failed) failed.push('profiles')
           if (pubRes.error) failed.push('suggested itineraries')
@@ -1780,6 +1849,7 @@ export function init(): void {
           commit()
         } catch (error) {
           if (gen !== hydrateGen || lastAuthUserId !== null) return
+          settledCatalogue = demand
           console.error('[yatraflow] anonymous hydration failed', error)
           patch({ users: [], catalogAuthority: null, trips: [], trashedTrips: [], suggestions: [], decisions: [], crewPreferences: [], crewPreferenceReads: {}, activity: [],
             notifications: [], published: [], sessionUserId: null, ready: true, cachedAt: null,
@@ -1788,7 +1858,7 @@ export function init(): void {
         }
         return
       }
-      if (!cache.ready) {
+      if (!cache.ready || settledCatalogue === 'session') {
         const [snapshot, writes] = await Promise.all([loadSnapshot(userId), pendingWrites()])
         if (gen !== hydrateGen || lastAuthUserId !== userId) return
         if (snapshot) {
@@ -1811,6 +1881,7 @@ export function init(): void {
             admin: { status: 'not-requested' },
           })
           if (installed.status === 'retired') return
+          settledCatalogue = 'all'
           patch({ trips: overlayQueuedTrips(snapshot.trips as Trip[], writes, userId),
             trashedTrips: snapshot.trashedTrips as Trip[],
             published: snapshot.published as PublishedItinerary[], suggestions: snapshot.suggestions as StopSuggestion[],
@@ -1824,14 +1895,24 @@ export function init(): void {
       if (gen !== hydrateGen || cache.sessionUserId !== userId) return
       if (hydrationSucceeded && gen === hydrateGen && cache.sessionUserId === userId) await enforceDisabledCheck()
       if (gen !== hydrateGen || cache.sessionUserId !== userId) return
-      if (!cache.ready) { patch({ ready: true }); commit() }
+      settledCatalogue = demand
+      if (hydrationSucceeded && cache.catalogAuthority?.selfAuthorized && !Object.values(cache.sliceReads).includes('failed')) {
+        recent = { gen, authority: authorityEpoch, at: performance.now() }
+      }
+      patch({ ready: true })
+      commit()
       if (hydrationSucceeded && gen === hydrateGen && cache.sessionUserId === userId) connectRealtime(userId)
       if (hydrationSucceeded && gen === hydrateGen && cache.sessionUserId === userId) void attachDnaAccount(supabase, userId)
       if (hydrationSucceeded && gen === hydrateGen && cache.sessionUserId === userId) void replayQueuedWrites()
     })()
     // Register the whole operation, including its first storage await.
     activeHydrate = { userId, owner, authorityEpoch, promise }
-    try { await promise } finally { if (activeHydrate?.promise === promise) activeHydrate = null }
+    try { await promise } finally {
+      if (activeHydrate?.promise === promise) {
+        activeHydrate = null
+        pendingCatalogue = null
+      }
+    }
   }
 
   let authEvents = 0
@@ -1852,6 +1933,7 @@ export function init(): void {
     // The observation seam decides lifetime from the session key, not the event
     // name: a duplicate SIGNED_IN or a TOKEN_REFRESHED for the same session keeps
     // valid work, and a different session id retires it.
+    const sameBearer = !!session?.access_token && sessionCredentials?.bearer === session.access_token
     const owner = observeSession(session)
     adminFromSession(session ?? null)
     observeAdminAuthority()
@@ -1859,6 +1941,12 @@ export function init(): void {
     // identity change at all, so `hydrate`'s account-change branch never runs.
     // Project the catalogue NOW, before any read: the private rows the old
     // authority unlocked must not wait for a round-trip to disappear.
+    // The SDK can announce the exact same session again just after boot.
+    // Real token refreshes must reseed timestamps. A later refocus, changed
+    // authority, new session or partial load always gets another read.
+    if ((event === 'INITIAL_SESSION' || event === 'SIGNED_IN') && sameBearer && owner
+      && recent && recent.gen === hydrateGen && recent.authority === authorityEpoch
+      && performance.now() - recent.at < 1000 && coversRoute(settledCatalogue, requestedCatalogue)) return
     void hydrate(session?.user?.id ?? null, owner)
   })
 }
@@ -1880,7 +1968,8 @@ export async function resumeSync(): Promise<void> {
   adminFromSession(data.session ?? null)
   observeAdminAuthority()
   const userId = data.session?.user?.id ?? null
-  if (!userId || !owner || cache.sessionUserId !== userId) {
+  if (!userId || !owner || cache.sessionUserId !== userId || settledCatalogue === 'session'
+    || requestedCatalogue === 'session') {
     await hydrateObservedSession?.(userId, owner)
     return
   }
@@ -1891,7 +1980,13 @@ export async function resumeSync(): Promise<void> {
   // fresh generation, exactly what a resume wants.
   const gen = ++hydrateGen
   activeHydrate = null
+  pendingCatalogue = null
   const hydrationSucceeded = await hydrateFromSupabase(userId, gen, false)
+  if (gen === hydrateGen && cache.sessionUserId === userId && !settledCatalogue) {
+    settledCatalogue = 'all'
+    patch({ ready: true })
+    commit()
+  }
   // A resume is a reconnect by another name: the socket was frozen or the app
   // was backgrounded, and a disablement that landed in that gap is invisible to
   // every read above. Ask the server directly, fenced to the account that asked.
@@ -1952,11 +2047,27 @@ async function hydrateFromSupabase(userId: string, gen: number, seedIfEmpty = tr
     const owner = currentOwner()
     const credentials = credentialsFor(owner)
     const readTicket = owner && credentials ? { owner, credentials } : null
-    const [publicUsers, selfProfile, pubRes, myMembershipsRes] = await Promise.all([
-      readPublicUsers(),
+    const guide = pendingCatalogue?.startsWith('guide:') ? pendingCatalogue : null
+    // Trip reads depend on membership, not on the number of public guides.
+    // Start them while any catalogue pages are still in flight.
+    const memberScope = async () => {
+      const membership = await supabase.from('trip_members').select('trip_id').eq('user_id', userId)
+      const ids = membership.error ? [] : [...new Set((membership.data ?? []).map(m => m.trip_id))]
+      if (ticket.scope.admin || !ids.length || retiredReason(ticket)) return { membership, rows: null }
+      const rows = await Promise.all([
+        supabase.from('trips').select('*').in('id', ids),
+        supabase.from('trip_members').select('*').in('trip_id', ids),
+        supabase.from('suggestions').select('*').in('trip_id', ids),
+        supabase.from('decisions').select('*').in('trip_id', ids),
+        supabase.from('activity').select('*').in('trip_id', ids),
+        supabase.from('notifications').select('*').in('trip_id', ids),
+      ])
+      return { membership, rows }
+    }
+    const [[publicUsers, pubRes], selfProfile, { membership: myMembershipsRes, rows: scopedRows }] = await Promise.all([
+      readCatalogue(guide ?? 'all'),
       readTicket ? readSelfProfile(readTicket) : Promise.resolve<PrivateReadOutcome>({ status: 'failed', reason: 'credentials unavailable' }),
-      supabase.from('published_itineraries').select('*'),
-      supabase.from('trip_members').select('*').eq('user_id', userId),
+      memberScope(),
     ])
     if (gen !== hydrateGen) return false
     // The admin flag rode in on the session object (adminFromSession in
@@ -2003,17 +2114,14 @@ async function hydrateFromSupabase(userId: string, gen: number, seedIfEmpty = tr
     } else if (selfProfile.status === 'ok') {
       selfRead = selfProfile
     }
-    const myRows = (myMembershipsRes.data ?? []) as MemberRow[]
-    const memberTripIds = myRows.map(m => m.trip_id)
-    const myTripIds = [...new Set(memberTripIds)]
     if (myMembershipsRes.error) { console.error('[yatraflow] hydrate memberships failed', myMembershipsRes.error); partial.push('memberships'); tripCountUnknown = true; tripsReadFailed = true }
     // #704: a failed memberships read leaves the trip scope unknown, so stage 2 read
     // nothing for a member. The admin reads are not scoped by membership, so they stand.
     const scopeUnread = !!myMembershipsRes.error && !admin
-    // #704: the scope is known now, so name the slices this run answers for before
-    // stage 2 issues any read. A throw from here on finds them in `askedSlices` (see the catch).
+    // #704: now that the membership reads have settled, report the slices
+    // this run actually requested. The catch uses these names on failure.
     scopeKnown = true
-    if (admin || myTripIds.length > 0) askedSlices.push(...TRIP_SCOPED_READS)
+    if (admin || scopedRows) askedSlices.push(...TRIP_SCOPED_READS)
     if (scopeUnread) askedSlices.push('suggestions', 'decisions', 'activity', 'notifications')
     if (admin) askedSlices.push('audit', 'admin profiles')
     // #800 R8: this run read the signed-in account's own private row, so it
@@ -2115,15 +2223,8 @@ async function hydrateFromSupabase(userId: string, gen: number, seedIfEmpty = tr
       activity = mapOrSkip((actRes.data ?? []), rowToActivity)
       notifications = mapOrSkip((notRes.data ?? []), rowToNotification)
       adminAudit = auditRowsToEntries(auditRes.data)
-    } else if (myTripIds.length > 0) {
-      const [tripsRes, memRes, sugRes, decRes, actRes, notRes] = await Promise.all([
-        supabase.from('trips').select('*').in('id', myTripIds),
-        supabase.from('trip_members').select('*').in('trip_id', myTripIds),
-        supabase.from('suggestions').select('*').in('trip_id', myTripIds),
-        supabase.from('decisions').select('*').in('trip_id', myTripIds),
-        supabase.from('activity').select('*').in('trip_id', myTripIds),
-        supabase.from('notifications').select('*').in('trip_id', myTripIds),
-      ])
+    } else if (scopedRows) {
+      const [tripsRes, memRes, sugRes, decRes, actRes, notRes] = scopedRows
       // Supabase surfaces query failures as { error } rather than rejecting, so a
       // denied/missing table silently hydrated as an empty list - data that exists
       // server-side "vanishes" after refresh with no trace in the logs.
@@ -2193,8 +2294,14 @@ async function hydrateFromSupabase(userId: string, gen: number, seedIfEmpty = tr
       trips.filter(r => (r as TripRow).deleted_at).map(r => (r as TripRow).id),
     )
     trips = trips.filter(r => !(r as TripRow).deleted_at)
+    const byTrip = new Map<string, TripMember[]>()
+    for (const member of members) {
+      const group = byTrip.get(member.trip_id) ?? []
+      group.push({ userId: member.user_id, role: member.role, joinedAt: member.joined_at })
+      byTrip.set(member.trip_id, group)
+    }
     const tripList = mapOrSkip(trips, row =>
-      keepCurrentInvite(rowToTrip(row as TripRow, members.filter(m => m.trip_id === (row as TripRow).id).map(m => ({ userId: m.user_id, role: m.role, joinedAt: m.joined_at }))), tripById((row as TripRow).id))
+      keepCurrentInvite(rowToTrip(row as TripRow, byTrip.get((row as TripRow).id) ?? []), tripById((row as TripRow).id))
     )
 
     const pubRows = mapOrSkip((pubRes.data ?? []), rowToPublished)
@@ -2312,7 +2419,7 @@ async function hydrateFromSupabase(userId: string, gen: number, seedIfEmpty = tr
     // hydrate. A partial read is the store's own "half an account" signal, and
     // writing it would present half an account as the truth on the next cold
     // start, which is exactly what the cache must never do.
-    if (partial.length === 0) {
+    if (!guide && partial.length === 0) {
       void saveSnapshot(userId, {
         trips: cache.trips,
         trashedTrips: cache.trashedTrips,
@@ -2820,11 +2927,12 @@ export async function fetchPublicSellerApproved(pubId: string): Promise<boolean 
  * than inserting only when absent; returns null for an unknown publication or
  * a deleted/unpublished trip.
  */
-export async function fetchPublicTrip(pubId: string): Promise<Trip | null> {
+export async function fetchPublicTrip(pubId: string, signal?: AbortSignal): Promise<Trip | null> {
   const epoch = identityEpoch
   const userId = cache.sessionUserId
-  const rpc = await supabase.rpc('get_public_trip', { p_pub_id: pubId })
-  if (epoch !== identityEpoch || cache.sessionUserId !== userId) return null
+  const query = supabase.rpc('get_public_trip', { p_pub_id: pubId })
+  const rpc = await (signal ? query.abortSignal(signal) : query)
+  if (signal?.aborted || epoch !== identityEpoch || cache.sessionUserId !== userId) return null
   if (rpc.error) {
     console.error('[yatraflow] public trip fetch failed', rpc.error)
     return null
@@ -2880,6 +2988,44 @@ export async function fetchPublicTrip(pubId: string): Promise<Trip | null> {
     : [...cache.trips, trip]
   commit()
   return trip
+}
+
+// Only the initial page read may be shared. A fork or an unlock always asks
+// the server again. Never retain a resolved copy across visits or sessions.
+const openingGuides = new Map<string, {
+  result: Promise<Trip | null>
+  controller: AbortController
+  readers: number
+}>()
+
+export function openPublicGuide(pubId: ID): { result: Promise<Trip | null>; release: () => void } {
+  const key = JSON.stringify([identityEpoch, cache.sessionUserId, pubId])
+  let entry = openingGuides.get(key)
+  if (!entry) {
+    const controller = new AbortController()
+    const result = fetchPublicTrip(pubId, controller.signal).finally(() => {
+      if (openingGuides.get(key)?.controller === controller) openingGuides.delete(key)
+    })
+    entry = { result, controller, readers: 0 }
+    openingGuides.set(key, entry)
+  }
+  const read = entry
+  read.readers++
+  let released = false
+  return {
+    result: read.result,
+    release() {
+      if (released) return
+      released = true
+      read.readers--
+      // React can remount an effect in the same turn. Let it reuse the read.
+      queueMicrotask(() => {
+        if (read.readers || openingGuides.get(key) !== read) return
+        openingGuides.delete(key)
+        read.controller.abort()
+      })
+    },
+  }
 }
 
 /**
@@ -9076,6 +9222,15 @@ export function _recentLocalWriteEntry(table: string, id: string): number | unde
  *  Issue #44. */
 function dispatchRealtimeEvent(table: string, payload: RealtimePostgresChangesPayload<Record<string, unknown>>): void {
   try {
+    // A row that arrived live while a reconnect read was pending wins over
+    // the older response, including when the live event removed the row.
+    if (reconnectChanges) {
+      const row = (payload.eventType === 'DELETE' ? payload.old : payload.new) as Record<string, unknown>
+      if (table === 'trip_members') {
+        reconnectChanges.add(`trip_members:${row.trip_id}:${row.user_id}`)
+        if (row.user_id === cache.sessionUserId) reconnectChanges.add(`trips:${row.trip_id}`)
+      } else reconnectChanges.add(`${table}:${row.id}`)
+    }
     applyRealtimeEvent(table, payload)
   } catch (e) {
     console.error(`[yatraflow] realtime ${table} event dropped`, e)
@@ -9304,19 +9459,26 @@ function feedSynthetic(table: string, eventType: 'INSERT' | 'UPDATE' | 'DELETE',
  *  never evidence of anything. */
 function sweepPhantoms(
   table: 'suggestions' | 'decisions' | 'activity',
-  tripIds: string[],
+  tripIds: ReadonlySet<string>,
   fetchedIds: Set<string>,
+  changed: ReadonlySet<string>,
 ): void {
   const slice = table === 'suggestions' ? cache.suggestions : table === 'decisions' ? cache.decisions : cache.activity
   for (const cached of slice) {
-    if (!tripIds.includes(cached.tripId) || fetchedIds.has(cached.id)) continue
+    if (!tripIds.has(cached.tripId) || fetchedIds.has(cached.id) || changed.has(`${table}:${cached.id}`)) continue
     feedSynthetic(table, 'DELETE', {}, { id: cached.id })
   }
 }
 
+// The next reconnect supersedes the previous one, even for the same session.
+let reconnectChanges: Set<string> | null = null
+
 async function resyncTripsAfterReconnect(scope: IdentityScope): Promise<void> {
-  const live = () => isCurrentIdentity(scope)
-  if (!live()) return
+  if (!isCurrentIdentity(scope)) return
+  const owner = currentTicket()
+  const changed = new Set<string>()
+  reconnectChanges = changed
+  const live = () => reconnectChanges === changed && isCurrentIdentity(scope) && !retiredReason(owner)
   // Each slice reconciles independently: one flaky read must not strand the
   // slices after it — the next resync only happens at the NEXT reconnect.
   const step = async (label: string, fn: () => Promise<void>): Promise<void> => {
@@ -9337,54 +9499,97 @@ async function resyncTripsAfterReconnect(scope: IdentityScope): Promise<void> {
   // the caller or an admin's private rows can request one more refresh.
   await step('private profiles', async () => { await coalescedPrivateRefresh(currentTicket()) })
   const ids = cache.trips.map(t => t.id)
-  if (!ids.length) return
-  await step('trips', async () => {
-    const { data, error } = await supabase.from('trips').select('*').in('id', ids)
-    if (!live()) return
-    if (error) throw error
-    for (const row of (data ?? []) as Record<string, unknown>[]) feedSynthetic('trips', 'UPDATE', row)
-  })
-  // The collaborative slices, scoped per trip like hydration scopes them.
-  await step('collab', async () => {
-    for (const table of ['suggestions', 'decisions', 'activity'] as const) {
-      const { data, error } = await supabase.from(table).select('*').in('trip_id', ids)
-      if (!live()) return
+  if (!ids.length || !live()) {
+    if (reconnectChanges === changed) reconnectChanges = null
+    return
+  }
+  // Issue up to three independent reads at a time. Apply each group in a
+  // stable order. A failed query must never act as an empty result.
+  type Rows = Record<string, unknown>[]
+  async function read(label: string, query: () => PromiseLike<{ data: Rows | null; error: unknown }>): Promise<Rows | null> {
+    let rows: Rows | null = null
+    await step(label, async () => {
+      const { data, error } = await query()
       if (error) throw error
-      const rows = (data ?? []) as Record<string, unknown>[]
-      sweepPhantoms(table, ids, new Set(rows.map(r => String(r.id))))
-      for (const row of rows) feedSynthetic(table, 'INSERT', row)
+      if (live() && Array.isArray(data)) rows = data
+    })
+    return rows
+  }
+  const requested = new Set(ids)
+  const collab = (table: 'suggestions' | 'decisions' | 'activity', rows: Rows | null) => step(table, async () => {
+    if (!rows) return
+    const visible = new Set(cache.trips.map(trip => trip.id))
+    sweepPhantoms(table, requested, new Set(rows.map(r => String(r.id))), changed)
+    for (const row of rows) {
+      if (changed.has(`${table}:${row.id}`) || !visible.has(String(row.trip_id))) continue
+      feedSynthetic(table, 'INSERT', row)
     }
   })
-  // Per-USER scope, never per-trip — the RLS policy shapes the query.
+  const [trips, suggestions, decisions] = await Promise.all([
+    read('trips', () => supabase.from('trips').select('*').in('id', ids)),
+    read('suggestions', () => supabase.from('suggestions').select('*').in('trip_id', ids)),
+    read('decisions', () => supabase.from('decisions').select('*').in('trip_id', ids)),
+  ])
+  await step('trips', async () => {
+    for (const row of trips ?? []) {
+      if (changed.has(`trips:${row.id}`) || !tripById(String(row.id))) continue
+      feedSynthetic('trips', 'UPDATE', row)
+    }
+  })
+  await collab('suggestions', suggestions)
+  await collab('decisions', decisions)
+  const me = scope.userId
+  const [activity, notifications, members] = await Promise.all([
+    read('activity', () => supabase.from('activity').select('*').in('trip_id', ids)),
+    read('notifications', () => supabase.from('notifications').select('*').eq('user_id', me)),
+    read('trip_members', () => supabase.from('trip_members').select('*').in('trip_id', ids)),
+  ])
+  await collab('activity', activity)
   await step('notifications', async () => {
-    const me = cache.sessionUserId
-    if (!me) return
-    const { data, error } = await supabase.from('notifications').select('*').eq('user_id', me)
-    if (!live()) return
-    if (error) throw error
-    const rows = (data ?? []) as Record<string, unknown>[]
-    const fetchedIds = new Set(rows.map(r => String(r.id)))
+    if (!notifications) return
+    const fetchedIds = new Set(notifications.map(r => String(r.id)))
     for (const cached of cache.notifications) {
-      if (cached.userId !== me || fetchedIds.has(cached.id)) continue
+      if (cached.userId !== me || fetchedIds.has(cached.id) || changed.has(`notifications:${cached.id}`)) continue
       feedSynthetic('notifications', 'DELETE', {}, { id: cached.id })
     }
-    for (const row of rows) feedSynthetic('notifications', 'INSERT', row)
+    for (const row of notifications) {
+      if (changed.has(`trips:${row.trip_id}`) && !tripById(String(row.trip_id))) continue
+      if (!changed.has(`notifications:${row.id}`)) feedSynthetic('notifications', 'INSERT', row)
+    }
   })
-  // Known-trip membership changes (unknown trips take the INSERT path into
-  // fetchTripIntoCache inside the case). A missing OWN row evicts through
-  // the same branch a live DELETE uses.
   await step('trip_members', async () => {
-    const { data, error } = await supabase.from('trip_members').select('*').in('trip_id', ids)
-    if (!live()) return
-    if (error) throw error
-    const rows = (data ?? []) as Record<string, unknown>[]
-    const fetchedKeys = new Set(rows.map(r => `${String(r.trip_id)}:${String(r.user_id)}`))
+    if (!members) return
+    const fetchedKeys = new Set(members.map(r => `${r.trip_id}:${r.user_id}`))
     for (const tripId of ids) {
       for (const m of tripById(tripId)?.members ?? []) {
-        if (!fetchedKeys.has(`${tripId}:${m.userId}`)) feedSynthetic('trip_members', 'DELETE', {}, { trip_id: tripId, user_id: m.userId })
+        const key = `${tripId}:${m.userId}`
+        if (!fetchedKeys.has(key) && !changed.has(`trip_members:${key}`)) {
+          feedSynthetic('trip_members', 'DELETE', {}, { trip_id: tripId, user_id: m.userId })
+        }
       }
     }
-    for (const row of rows) feedSynthetic('trip_members', 'INSERT', row)
+    // A viewer or commenter may still have an edit from before a demotion.
+    // Read the durable queue once and check local work again at dispatch time.
+    let queued: Set<ID> | undefined
+    if (members.some(m => m.user_id === me && (m.role === 'viewer' || m.role === 'commenter'))) {
+      try {
+        const writes = await pendingWrites()
+        queued = new Set(writes.filter(w => w.ownerId === me).map(w => w.tripId))
+      } catch { /* An unknown queue state needs the full invalidation path. */ }
+    }
+    for (const row of members) {
+      if (!live()) return
+      const id = String(row.trip_id)
+      const trip = tripById(id)
+      if (!trip || changed.has(`trip_members:${id}:${row.user_id}`)) continue
+      const existing = trip.members?.find(m => m.userId === row.user_id)
+      if (existing && existing.role === row.role && existing.joinedAt === Number(row.joined_at)) {
+        if (row.user_id !== me || canEdit(existing.role)) continue
+        if (queued && !queued.has(id) && !orderedResolutionPending(id, `${scope.epoch}:${me}:${id}`)
+          && !tripReceiptObservers.has(id) && !newestTripVerdicts.has(id)) continue
+      }
+      feedSynthetic('trip_members', 'INSERT', row)
+    }
   })
   await step('profile_cards', async () => {
     // #800: the reconnect resync reads the PUBLIC projection, never the private
@@ -9393,44 +9598,50 @@ async function resyncTripsAfterReconnect(scope: IdentityScope): Promise<void> {
     // this change closes.
     const ticket = currentTicket()
     const revisions = new Map(profileReadRevisions)
-    const { data, error } = await supabase.rpc('get_public_profile_cards', {})
+    const { data, error } = await readProfileCards()
     if (!live() || retiredReason(ticket)) return
     if (error) throw error
     // A live update or deletion during the read wins for that id. An omitted
     // card gives no evidence of deletion, so keep all other cached entries.
     const incoming: PublicUser[] = []
     for (const row of Array.isArray(data) ? data : []) {
-      if (!row?.id || revisions.get(row.id) !== profileReadRevisions.get(row.id)) continue
+      if (typeof row?.id !== 'string' || !row.id || revisions.get(row.id) !== profileReadRevisions.get(row.id)) continue
       incoming.push(rowToPublicUser(row))
     }
     applyProfileCardDelta(ticket, incoming)
   })
-  await step('published_itineraries', async () => {
-    const { data, error } = await supabase.from('published_itineraries').select('*')
-    if (!live()) return
-    if (error) throw error
-    const rows = (data ?? []) as Record<string, unknown>[]
-    const fetchedIds = new Set(rows.map(r => String(r.id)))
-    // A publication unpublished mid-gap must LEAVE the cache — the stale-pub
-    // face is half this issue.
-    for (const cached of cache.published) {
-      if (fetchedIds.has(cached.id)) continue
-      feedSynthetic('published_itineraries', 'DELETE', {}, { id: cached.id })
-    }
-    for (const row of rows) feedSynthetic('published_itineraries', 'INSERT', row)
-  })
-  await step('admin_audit', async () => {
-    const { data } = await fetchAdminAuditRows()
-    if (!live()) return
-    // Append-only log, INSERT-only case, always PREPENDED — feed oldest-first
-    // so the newest ends up first, exactly as the live events would have.
-    const rows = ((data ?? []) as Record<string, unknown>[]).slice().reverse()
-    for (const row of rows) feedSynthetic('admin_audit', 'INSERT', row)
-  })
+  await Promise.all([
+    step('published_itineraries', async () => {
+      const { data, error } = await readPublications()
+      if (!live()) return
+      if (error) throw error
+      if (!data) return
+      const fetchedIds = new Set(data.map(r => String(r.id)))
+      for (const cached of cache.published) {
+        if (fetchedIds.has(cached.id) || changed.has(`published_itineraries:${cached.id}`)) continue
+        feedSynthetic('published_itineraries', 'DELETE', {}, { id: cached.id })
+      }
+      for (const row of data) {
+        if (!changed.has(`published_itineraries:${row.id}`)) feedSynthetic('published_itineraries', 'INSERT', row)
+      }
+    }),
+    step('admin_audit', async () => {
+      if (!isAdminCached()) return
+      const { data, error } = await fetchAdminAuditRows()
+      if (!live() || !isAdminCached()) return
+      if (error) throw error
+      const entries = auditRowsToEntries(data)
+      if (!entries.length) return
+      mergeAdminAudit(entries)
+      commit()
+    }),
+  ])
+  if (reconnectChanges === changed) reconnectChanges = null
 }
 
 /** Tear down the channel. Call on sign-out. */
 export function disconnectRealtime(): void {
+  reconnectChanges = null
   closeCrewChannel()
   const channel = realtimeChannel
   realtimeChannel = null
@@ -9694,12 +9905,9 @@ function applyRealtimeEvent(table: string, payload: RealtimePostgresChangesPaylo
       cache.published = reduceSlice(cache.published, event, row ? rowToPublished(row) : undefined, oldRow?.id)
       break
     case 'admin_audit': {
-      // #367: a new audit row lands live. INSERT-only by contract (append-only
-      // log, no UPDATE/DELETE policy), and always prepended — the tab renders
-      // newest-first. Only meaningful for admins: the read policy withholds
-      // the rows from everyone else, so a non-admin never gets here with data.
+      // The append-only log can deliver a row that the last read already saw.
       if (event === 'INSERT' && row && isAdminCached()) {
-        cache.adminAudit = [adminAuditRowToEntry(row as unknown as AuditRowShape), ...cache.adminAudit]
+        mergeAdminAudit([adminAuditRowToEntry(row as unknown as AuditRowShape)])
       }
       break
     }

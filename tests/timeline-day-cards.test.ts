@@ -6,6 +6,9 @@
 // the memo compares hold a stable identity.
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
+import { seedData } from '../src/data/seed'
+import { collectWarnings, computeHealth, groupWarnings, legKey } from '../src/lib/engine'
+import { timelineAddAvailability } from '../src/pages/trip/timeline/timelineAddAvailability'
 
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8')
 const tab = read('src/pages/trip/TimelineTab.tsx')
@@ -104,12 +107,48 @@ describe('the weather chip asks about its own day (#340)', () => {
 
   it('depends on the resolved coordinates instead of suppressing exhaustive-deps', () => {
     const chip = day.slice(day.indexOf('function DayWeatherChip'), day.indexOf('function ClampedText'))
-    expect(chip).toContain('}, [lat, lng, date, tick])')
+    expect(chip).toContain('}, [lat, lng, date, takeRefresh])')
     // and it gates on its OWN day's date, not the trip's start (#340)
     expect(chip).toContain('!forecastAvailable(date)')
     // and it re-pulls on the refresh cadence / tab focus, forcing past the cache
-    expect(chip).toContain('useWeatherRefreshTick()')
-    expect(chip).toContain('{ force: tick > 0 }')
+    expect(chip).toContain('const takeRefresh = useWeatherRefresh()')
+    expect(chip).toContain('const force = takeRefresh()')
+    expect(chip).toContain('fetchDailyWeather(lat, lng, date, 1, { force })')
     expect(chip).not.toContain('eslint-disable')
+  })
+})
+
+
+describe('shared workspace inputs', () => {
+  it('uses one summary for the effective trip and refreshes when measured legs change', () => {
+    const workspace = read('src/pages/TripWorkspace.tsx')
+    expect(workspace).toContain('const effectiveTrip = pending?.proposed ?? trip')
+    expect(workspace).toContain('health: computeHealth(effectiveTrip, legCorrections)')
+    expect(workspace).toContain('totals: computeTotals(effectiveTrip, legCorrections)')
+    expect(workspace).toContain('} : null, [effectiveTrip, legCorrections])')
+    expect(workspace).toMatch(/<TimelineTab[^>]*warnings=\{health.warnings\} totals=\{totals\}/)
+    expect(tab).toContain('groupWarnings(warnings)')
+    expect(tab).not.toMatch(/(?:collectWarnings|computeTotals)\(trip,/)
+  })
+
+  it.each(['car', 'flight'] as const)('shares all %s warnings for the plan and a changed preview', mode => {
+    const trip = structuredClone(seedData.trips[0])
+    trip.transportMode = mode
+    const [a, b] = trip.days[0].stops
+    const legs = { [legKey(a, b)]: { distanceKm: 200, durationMinutes: 720 } }
+    const preview = structuredClone(trip)
+    preview.fixedCommitments.push({ id: 'train', type: 'train-departure', title: 'Departure', dayIndex: 0, time: '09:00', stopId: b.id })
+    for (const plan of [trip, preview]) {
+      expect(groupWarnings(computeHealth(plan, legs).warnings)).toEqual(groupWarnings(collectWarnings(plan, legs)))
+    }
+  })
+
+  it('keeps the Add verdict for the same grade and changes it when a route goes stale', () => {
+    const available = timelineAddAvailability({ measured: true, routeKey: 'r1' })
+    expect(timelineAddAvailability({ measured: true, routeKey: 'r2' })).toBe(available)
+    const stale = { measured: false, routeKey: null, reason: 'stale-chain' } as const
+    expect(timelineAddAvailability(stale)).toBe(timelineAddAvailability({ ...stale }))
+    expect(timelineAddAvailability(stale)).not.toBe(available)
+    expect(timelineAddAvailability(stale)).not.toBe(timelineAddAvailability(null))
   })
 })

@@ -10,12 +10,25 @@ export type TimelineAddAvailability =
   | { kind: 'available' }
   | { kind: 'road-unmeasured'; reason: RoadUnmeasuredReason }
 
+// Each card receives the verdict. A new measurement with the same verdict
+// can keep the object. The writer still receives its own road binding.
+const available = { kind: 'available' } as const
+const unavailable = (reason: RoadUnmeasuredReason) => ({ kind: 'road-unmeasured', reason } as const)
+const reasons = {
+  'air-journey': unavailable('air-journey'),
+  pending: unavailable('pending'),
+  failed: unavailable('failed'),
+  'no-measurement': unavailable('no-measurement'),
+  'estimate-only': unavailable('estimate-only'),
+  'stale-chain': unavailable('stale-chain'),
+  'no-line': unavailable('no-line'),
+} satisfies Record<RoadUnmeasuredReason, TimelineAddAvailability>
+
 /** Map one already-computed grade to a typed availability. This is a
  *  presentation mapping, not a second grader. The measured flag comes only
  *  from measuredRoadFacts. A missing grade reads as no measurement. */
 export function timelineAddAvailability(grade: MapRoadGrade | null): TimelineAddAvailability {
-  if (grade?.measured) return { kind: 'available' }
-  return { kind: 'road-unmeasured', reason: grade?.reason ?? 'no-measurement' }
+  return grade?.measured ? available : reasons[grade?.reason ?? 'no-measurement']
 }
 
 /** Truthful copy per canonical reason. Each line names the road state and the

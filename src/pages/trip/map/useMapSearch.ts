@@ -80,8 +80,17 @@ export function useMapSearch({
   const searchSeq = useRef(0)
   const searchAbort = useRef<AbortController | null>(null)
   useEffect(() => () => {
+    searchSeq.current++
     searchAbort.current?.abort()
   }, [])
+
+  function cancelSearch() {
+    if (!searchAbort.current) return
+    searchSeq.current++
+    searchAbort.current.abort()
+    searchAbort.current = null
+    setSearching(false)
+  }
 
   /** #418: ONE route-aware search, shared by the rail's corridor box and the map
    *  omnibar — same query, same ranking, same quota and abort discipline — so the
@@ -137,7 +146,10 @@ export function useMapSearch({
     } finally {
       // Only the newest search owns the spinner; a superseded one leaves the
       // newer request's "searching" state untouched.
-      if (mySeq === searchSeq.current) setSearching(false)
+      if (mySeq === searchSeq.current) {
+        searchAbort.current = null
+        setSearching(false)
+      }
     }
   }
 
@@ -162,14 +174,14 @@ export function useMapSearch({
 
   return {
     searchQ,
-    setSearchQ,
+    setSearchQ: q => { cancelSearch(); setSearchQ(q) },
     searchResults,
     setSearchResults,
     searching,
     showAllResults,
     setShowAllResults,
     omniQ,
-    setOmniQ,
+    setOmniQ: q => { cancelSearch(); setOmniQ(q) },
     omniResults,
     setOmniResults,
     omniPicked,

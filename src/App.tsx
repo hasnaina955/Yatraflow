@@ -14,7 +14,7 @@ import {
   shouldBrowserNotify,
 } from './lib/browserNotifications'
 import type { Notification, Trip } from './data/types'
-import { useDb, currentUser, privateUser, useUsers, useNotifications, usePublished, useSessionUserId, useIdentityGeneration, captureJoinRequestScope, useSliceReads, logout, markAllNotificationsRead, tripById, joinViaInvite, reloadJoinedTrip, importTripPersisted, retryImportTrip, init, resumeSync, useStoreReady, readSharedTrip, fetchTripByInviteCode, viewerIsMemberOf, collectUnclaimedCovers, completeNativeOAuthCallback } from './store/store'
+import { useDb, currentUser, privateUser, useUsers, useNotifications, usePublished, useSessionUserId, useIdentityGeneration, captureJoinRequestScope, useSliceReads, logout, markAllNotificationsRead, tripById, joinViaInvite, reloadJoinedTrip, importTripPersisted, retryImportTrip, init, resumeSync, useCatalogueReady, useStoreReady, readSharedTrip, fetchTripByInviteCode, viewerIsMemberOf, collectUnclaimedCovers, completeNativeOAuthCallback } from './store/store'
 import type { InvitePreviewIdentity } from './lib/inviteLookup'
 import { requestTripJoin } from './lib/joinRequests'
 import { authNext } from './lib/authNext'
@@ -311,6 +311,12 @@ export default function App() {
   const [notifShowAll, setNotifShowAll] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [mobileNav, setMobileNav] = useState(false)
+  const [segment, target] = routeParts(route)
+  const guideId = segment === 'trip' ? extractGuideId(target) : segment === 'pub' ? target : null
+  const demand = guideId ? `guide:${guideId}` as const
+    : STATIC_COPY_SEGMENTS.has(segment) || segment === 'auth' || segment === 'dmca' || (!segment && !isNative)
+      ? 'session' : ['explore', 'creators', 'creator'].includes(segment) ? 'browse' : 'all'
+  const catalogueReady = useCatalogueReady(demand)
   const ready = useStoreReady()
   // Two paths show the signed-out nav, and both are needed. With no stored session,
   // the reader is signed out for certain, so the items show at once. With a stored
@@ -391,7 +397,10 @@ export default function App() {
   // Boot the store once: subscribes to Supabase auth changes and hydrates the
   // session's data into the cache. Without this, `me` stays null forever and
   // every route falls through to the landing page. Idempotent inside the store.
-  useEffect(() => { init() }, [])
+  useEffect(() => {
+    // On a copy page only an explicit inbox request needs the account lists.
+    init(demand === 'session' && notifOpen ? 'all' : demand)
+  }, [demand, notifOpen])
 
   // Apply the persisted theme to the document on first paint (the HTML ships
   // without data-theme). Changes go through setTheme(); this only seeds the
@@ -735,9 +744,9 @@ export default function App() {
   // by design — would otherwise keep pointing at Wikimedia forever. Idempotent:
   // with nothing to collect it reads the cache and returns.
   useEffect(() => {
-    if (!ready || !sessionUserId) return
+    if (!ready || !sessionUserId || !catalogueReady || demand !== 'all') return
     void collectUnclaimedCovers().catch(() => {})
-  }, [ready, sessionUserId])
+  }, [ready, sessionUserId, catalogueReady, demand])
   // Same filter+sort as notificationsFor(), but derived from the subscribed
   // notifications slice so the bell stays live without a full-cache subscription.
   const notifs = notificationPanel.rows
@@ -805,6 +814,8 @@ export default function App() {
   } else if (!ready && parts[0] !== 'auth' && parts[0] !== 'share' && !STATIC_COPY_SEGMENTS.has(parts[0] ?? '') && (!bareRoute || isNative)) {
     if (isNative && bareRoute) page = <NativeHomeStartupPage />
     else page = lazyRouteFallback
+  } else if (!catalogueReady && parts[0] !== 'share') {
+    page = lazyRouteFallback
   } else if (parts[0] === 'share' && parts[1]) {
     page = <SharedTripPage payload={parts[1]} onNavigate={navigate} />
   } else if (parts[0] === 'join' && parts[1]) {

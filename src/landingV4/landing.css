@@ -570,6 +570,26 @@
   perspective: 1000px;
   color: var(--pw-ink);
 }
+/* The deck sets transform during a drag or scroll. A separate translate
+   keeps the prints and chat moving at rest without a script on every frame. */
+.yf-v4 .floating .photo,
+.yf-v4 .floating .bubble {
+  animation: yf-drift calc(14 * var(--motion-slower)) ease-in-out infinite;
+}
+.yf-v4 .floating .bubble {
+  animation-duration: calc(9 * var(--motion-slower));
+}
+.yf-v4 .floating :is(.photo, .bubble):nth-child(even) {
+  animation-direction: reverse;
+}
+.yf-v4 .floating :is(.photo, .bubble):nth-child(n+3) {
+  animation-delay: var(--motion-slower);
+}
+@keyframes yf-drift {
+  0%, 50%, 100% { translate: 0 0; }
+  25% { translate: 0 -4px; }
+  75% { translate: 0 4px; }
+}
 .yf-v4 .photo:active {
   cursor: grabbing;
 }

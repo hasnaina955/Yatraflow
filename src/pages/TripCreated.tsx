@@ -19,7 +19,7 @@ import { anchorsForCrew, deriveDrivingPlan, planJourneyHalts } from '../lib/geoc
 import { transportPolicy } from '../lib/transportPolicy'
 import { MODE_SPEED, isRoadMeasuredMode } from '../lib/engine'
 import { fetchDailyWeather, forecastAvailable, isoAddDays } from '../lib/weather'
-import { useWeatherRefreshTick } from '../hooks/useWeatherRefresh'
+import { useWeatherRefresh } from '../hooks/useWeatherRefresh'
 import { readHandoff, clearHandoff, billTotal, type HandoffCrew } from '../lib/createHandoff'
 import { shareBillImage } from '../lib/billCapture'
 import { crewInviteMessage, PLANNER_ROLE_LINE, CREW_CHANNELS, inviteChannelUrl, channelNeedsPhone, telegramShareUrl, addCrewEntry, parseCrewEntry, type CrewChannel, type CrewEntry } from '../lib/crewInvite'
@@ -276,26 +276,28 @@ export function TripCreatedPage({ tripId, onNavigate }: { tripId: string; onNavi
   }, [trip?.id, handoff, haltsAttempt])
   // weather: only inside the honest forecast window; re-pulled on the refresh
   // cadence and whenever the tab regains focus so it never goes stale.
-  const weatherTick = useWeatherRefreshTick()
   /* A failed forecast is not a dry week. The error state stays null until the
      read resolves, so a read that starts again is a read that has not failed.
      The retry counter re-runs this read alone. */
   const [weatherError, setWeatherError] = useState<string | null>(null)
   const [weatherAttempt, setWeatherAttempt] = useState(0)
+  const takeRefresh = useWeatherRefresh(weatherAttempt)
+  const weatherLat = trip?.startLocationCoords?.lat
+  const weatherLng = trip?.startLocationCoords?.lng
+  const weatherStart = trip?.startDate
+  const weatherDays = trip?.days.length ?? 0
   useEffect(() => {
-    if (!trip) return
-    if (!forecastAvailable(trip.startDate)) return
-    const anchor = trip.startLocationCoords
-    if (!anchor) return
+    const force = takeRefresh()
+    if (!weatherStart || !forecastAvailable(weatherStart) || weatherLat == null || weatherLng == null) return
     let alive = true
-    fetchDailyWeather(anchor.lat, anchor.lng, trip.startDate, trip.days.length || 1, { force: weatherTick > 0 })
+    fetchDailyWeather(weatherLat, weatherLng, weatherStart, weatherDays || 1, { force })
       .then(w => {
         if (!alive) return
         const wet: number[] = []
-        trip.days.forEach((_, i) => {
-          const day = w[isoAddDays(trip.startDate, i)]
+        for (let i = 0; i < weatherDays; i++) {
+          const day = w[isoAddDays(weatherStart, i)]
           if (day && day.rainChancePct >= 60) wet.push(i)
-        })
+        }
         setRainyDays(wet)
         setWeatherError(null)
       })
@@ -307,7 +309,7 @@ export function TripCreatedPage({ tripId, onNavigate }: { tripId: string; onNavi
         setWeatherError('failed')
       })
     return () => { alive = false }
-  }, [trip?.id, weatherTick, weatherAttempt])
+  }, [weatherLat, weatherLng, weatherStart, weatherDays, takeRefresh])
 
   const items: AnticipationItem[] = useMemo(() => {
     if (!trip) return []

@@ -11,8 +11,7 @@ import {
   SUPPORT_EMAIL,
 } from './policyContact'
 
-export const CONTACT_TITLE = 'Contact · YatraFlow'
-export const CONTACT_DESCRIPTION = 'Contact YatraFlow for support, billing, refunds, privacy or legal notices. Find the business address, phone, email, hours and grievance officer.'
+export { CONTACT_TITLE, CONTACT_DESCRIPTION } from './pageMetadata'
 export const CONTACT_HEADING = 'Contact Us'
 export const CONTACT_LEDE = 'Support, billing, refunds, privacy and legal notices.'
 

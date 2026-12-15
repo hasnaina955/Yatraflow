@@ -37,6 +37,19 @@ describe('buildDayCards — reuse while a day\'s inputs are unchanged', () => {
     }
   })
 
+  it('refreshes the renamed stop in the shared schedule and keeps other cards', () => {
+    const t = baseTrip()
+    const first = build(t)
+    const edited = structuredClone(t)
+    const stop = edited.days[0].stops[0]
+    stop.title = 'New stop name'
+    const second = build(edited, undefined, first)
+    expect(second.byDay.get(0)?.sim.activeStops.find(s => s.id === stop.id)?.title).toBe(stop.title)
+    for (const day of edited.days.slice(1)) {
+      expect(second.byDay.get(day.index)).toBe(first.byDay.get(day.index))
+    }
+  })
+
   it('keeps a day stable when an unrelated trip field changes', () => {
     const t = baseTrip()
     const first = build(t)

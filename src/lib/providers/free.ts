@@ -9,6 +9,7 @@ import { hasCoords, distToNearest, normWords, rankAndCap, spurKm, circleCoverage
 import { familyFromOsmTags, type PlaceFamily } from './families'
 import { queriesForPurpose, queriesForFamily } from '../purposeQueries'
 import { cap } from '../labels'
+import { requestSignal } from './requestSignal'
 
 // Mappls autosuggest (when VITE_MAPPLS_KEY is set) → India's best place/POI
 // coverage. Results carry an eLoc but no coordinates; they are resolved on
@@ -28,10 +29,11 @@ const MAPPLS_SEARCH = '/mappls/search/places'
 const DEBOUNCE_MS = 280
 export { DEBOUNCE_MS }
 
-async function searchOpenMeteo(q: string, indiaOnly: boolean, count: number): Promise<PlaceHit[]> {
+async function searchOpenMeteo(q: string, indiaOnly: boolean, count: number, signal: AbortSignal): Promise<PlaceHit[]> {
   const cc = indiaOnly ? '&countryCode=IN' : ''
   const res = await fetch(
     `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=${count}&language=en&format=json${cc}`,
+    { signal },
   )
   const data = await res.json()
   return (data.results ?? []).map((r: Record<string, unknown>) => ({
@@ -56,7 +58,7 @@ interface WikiPage {
   thumbnail?: { source: string }
 }
 
-async function searchWikipediaPois(q: string, count: number): Promise<PlaceHit[]> {
+async function searchWikipediaPois(q: string, count: number, signal: AbortSignal): Promise<PlaceHit[]> {
   const params = new URLSearchParams({
     action: 'query',
     generator: 'search',
@@ -67,7 +69,7 @@ async function searchWikipediaPois(q: string, count: number): Promise<PlaceHit[]
     format: 'json',
     origin: '*',
   })
-  const res = await fetch(`https://en.wikipedia.org/w/api.php?${params}`)
+  const res = await fetch(`https://en.wikipedia.org/w/api.php?${params}`, { signal })
   const data = await res.json()
   const pages: Record<string, WikiPage> = data.query?.pages ?? {}
   return Object.values(pages)
@@ -90,10 +92,10 @@ async function searchWikipediaPois(q: string, count: number): Promise<PlaceHit[]
  * Mappls autosuggest — India-first place/POI search. Results have an eLoc but
  * no coordinates (a premium parameter); LocationInput resolves them on pick.
  */
-async function searchMappls(q: string, count: number): Promise<PlaceHit[]> {
+async function searchMappls(q: string, count: number, signal: AbortSignal): Promise<PlaceHit[]> {
   const res = await fetch(
     `${MAPPLS_SEARCH}/autosuggest/json?query=${encodeURIComponent(q)}&access_token=${MAPPLS_KEY}`,
-    { signal: AbortSignal.timeout(6000) },
+    { signal },
   )
   if (!res.ok) return []
   const data = await res.json()
@@ -127,21 +129,23 @@ async function searchMappls(q: string, count: number): Promise<PlaceHit[]> {
  * callers treat a miss as "manual entry" exactly like an unmatched text.
  * (Google hits carry coordinates via the facade's resolver instead.)
  */
-export async function resolveHitCoords(hit: PlaceHit): Promise<PlaceHit> {
+export async function resolveHitCoords(hit: PlaceHit, signal?: AbortSignal): Promise<PlaceHit> {
+  signal?.throwIfAborted()
   if (hasCoords(hit)) return hit
   if (!hit.eLoc) return hit
   try {
     const q = [hit.name, hit.description].filter(Boolean).join(', ')
     const res = await fetch(
       `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=1&countrycodes=in`,
-      { signal: AbortSignal.timeout(6000) },
+      { signal: requestSignal(signal, 6000) },
     )
     const data = (await res.json()) as { lat: string; lon: string }[]
+    signal?.throwIfAborted()
     const top = data[0]
     if (top && top.lat && top.lon) {
       return { ...hit, latitude: Number(top.lat), longitude: Number(top.lon) }
     }
-  } catch { /* fall through — pick still works as manual entry */ }
+  } catch { signal?.throwIfAborted() }
   return hit
 }
 
@@ -197,6 +201,7 @@ function repeatsCity(article: PlaceHit, places: readonly PlaceHit[]): boolean {
  * on the trip's route.
  */
 export interface FreeSearchOpts {
+  signal?: AbortSignal
   indiaOnly?: boolean
   autocomplete?: boolean
   /** The trip's route geometry ([lng, lat][], OSRM format) — corridor for hit ranking. */
@@ -209,11 +214,14 @@ export async function searchPlacesFree(q: string, opts?: FreeSearchOpts): Promis
   const indiaOnly = opts?.indiaOnly ?? true
   const needle = q.trim()
   if (needle.length < 2) return []
+  opts?.signal?.throwIfAborted()
+  const signal = requestSignal(opts?.signal, 6000)
   const [mappls, places, pois] = await Promise.all([
-    mapplsEnabled() ? searchMappls(needle, 4).catch(() => [] as PlaceHit[]) : Promise.resolve([] as PlaceHit[]),
-    searchOpenMeteo(needle, indiaOnly, 5).catch(() => [] as PlaceHit[]),
-    searchWikipediaPois(needle, 5).catch(() => [] as PlaceHit[]),
+    mapplsEnabled() ? searchMappls(needle, 4, signal).catch(() => [] as PlaceHit[]) : Promise.resolve([] as PlaceHit[]),
+    searchOpenMeteo(needle, indiaOnly, 5, signal).catch(() => [] as PlaceHit[]),
+    searchWikipediaPois(needle, 5, signal).catch(() => [] as PlaceHit[]),
   ])
+  opts?.signal?.throwIfAborted()
   const state = opts?.autocomplete ? verifiedStateSuggestion(needle) : undefined
   if (state) places.unshift(state)
   // Only a matching type can replace an explicit Mappls result. An ambiguous
@@ -377,7 +385,7 @@ const OVERPASS_NEARBY_SELECTORS = [
 ]
 
 function scanSignal(signal: AbortSignal | undefined, timeoutMs: number): AbortSignal {
-  return signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs)
+  return requestSignal(signal, timeoutMs)
 }
 
 export async function fetchOverpass(

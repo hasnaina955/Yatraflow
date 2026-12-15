@@ -34,6 +34,7 @@ const { state, toast } = vi.hoisted(() => ({
     /** Trip rows and membership rows, so a hydrate has a trip scope. */
     tripRows: [] as unknown[],
     memberRows: [] as unknown[],
+    auditRows: [] as unknown[],
     deferred: {} as Record<string, (() => Promise<void>) | undefined>,
     /** A held SDK signOut: the call BEGINS for the caller, and its completion
      *  only resolves when the test releases it. */
@@ -112,13 +113,19 @@ vi.mock('../src/lib/supabase', () => {
         // for their table, which is what the real client does.
         const eqId = filters.find(([k]) => k === 'id')?.[1]
         const failed = state.tableErrors[table] ?? (eqId !== undefined ? (state.profileErrors[String(eqId)] ?? null) : null)
-        const row = eqId !== undefined ? (state.profileRows[String(eqId)] ?? null) : null
+        const row = table === 'trips' && eqId !== undefined ? state.tripRows[0]
+          : eqId !== undefined ? (state.profileRows[String(eqId)] ?? null) : null
         const single = b.singleUsed === true
         const rows = row ? [row]
           : table === 'trips' ? state.tripRows
             : table === 'trip_members' ? state.memberRows
               : table === 'profiles' ? state.allProfileRows
-                : []
+                : table === 'admin_audit' ? state.auditRows : []
+        if (table === 'trip_members' && state.deferred.members) {
+          const hold = state.deferred.members
+          state.deferred.members = undefined
+          return hold().then(() => ({ data: rows, error: failed })).then(res)
+        }
         // A held read lets a test change the authority or the account mid-flight.
         const gate = eqId !== undefined ? state.deferred.__holdSelf : state.deferred.__holdProfiles
         if (gate && table === 'profiles') {
@@ -245,6 +252,7 @@ beforeEach(() => {
   state.allProfileRows = []
   state.tripRows = []
   state.memberRows = []
+  state.auditRows = []
   state.deferred = {}
   state.signOutGate = null
   state.signOuts = []
@@ -263,6 +271,80 @@ beforeEach(() => {
   state.signOutGate = null
   state.snapshot = null
   toast.mockClear()
+})
+
+describe('membership and audit replay after a socket gap', () => {
+  async function connected(role: string, admin = false, count = 1) {
+    const store = await freshStore()
+    signIn(store, 'u-1', admin)
+    state.profileRows = { 'u-1': OWNER_PRIVATE }
+    state.allProfileRows = [OWNER_PRIVATE]
+    state.tripRows = Array.from({ length: count }, (_, i) => ({ ...TRIP_ROW, owner_id: 'u-2', id: `trip-${i + 1}` }))
+    state.memberRows = Array.from({ length: count }, (_, i) => ({ ...MEMBER_ROW, role, trip_id: `trip-${i + 1}` }))
+    store.init()
+    await flush()
+    state.subscribeHandler!('SUBSCRIBED')
+    state.tableReads = []
+    return store
+  }
+
+  it.each(['viewer', 'commenter'])('reads ten unchanged %s memberships in one query', async role => {
+    const store = await connected(role, false, 10)
+    state.subscribeHandler!('SUBSCRIBED')
+    await flush()
+    expect(state.tableReads.filter(table => table === 'trip_members')).toHaveLength(1)
+    expect(state.tableReads.filter(table => table === 'trips')).toHaveLength(1)
+    expect(state.tableReads).not.toContain('admin_audit')
+    expect(store.getSnapshot().trips).toHaveLength(10)
+  })
+
+  it.each(['downgrade', 'pending write'])('rechecks the shared plan on a %s', async reason => {
+    const store = await connected(reason === 'downgrade' ? 'editor' : 'viewer')
+    state.memberRows = [{ ...MEMBER_ROW, role: 'viewer' }]
+    const queue = await import('../src/lib/writeQueue')
+    const writes = vi.spyOn(queue, 'pendingWrites')
+    try {
+      if (reason === 'pending write') writes.mockResolvedValueOnce([{
+        tripId: 'trip-1', ownerId: 'u-1', capturedAt: 1, attempts: 0, trip: store.tripById('trip-1'),
+      }])
+      state.subscribeHandler!('SUBSCRIBED')
+      await flush()
+      expect(state.tableReads.filter(table => table === 'trip_members')).toHaveLength(2)
+      expect(state.tableReads.filter(table => table === 'trips')).toHaveLength(2)
+      expect(store.tripById('trip-1')?.members?.[0]?.role).toBe('viewer')
+    } finally { writes.mockRestore() }
+  })
+
+  it('removes a missing membership and rejects a late reply after a live removal', async () => {
+    const store = await connected('editor', false, 2)
+    state.memberRows = [{ ...MEMBER_ROW, role: 'editor' }]
+    let release!: () => void
+    state.deferred.members = () => new Promise<void>(resolve => { release = resolve })
+    state.subscribeHandler!('SUBSCRIBED')
+    await flush()
+    expect(state.tableReads).toContain('notifications')
+    store._applyRealtimeEventForTest('trip_members', { eventType: 'DELETE', old: MEMBER_ROW, new: {} } as never)
+    release()
+    await flush()
+    expect(store.getSnapshot().trips).toHaveLength(0)
+    expect(state.tableReads.filter(table => table === 'trip_members')).toHaveLength(1)
+  })
+
+  it('keeps the newest 200 distinct audit entries after five identical replays', async () => {
+    const store = await connected('editor', true)
+    const audit = (at: number) => ({ id: `event-${at}`, actor_id: 'u-1', action: 'user.disable', at })
+    state.auditRows = Array.from({ length: 200 }, (_, i) => audit(200 - i))
+    for (let i = 0; i < 5; i++) {
+      state.subscribeHandler!('SUBSCRIBED')
+      await flush()
+    }
+    expect(state.tableReads.filter(table => table === 'admin_audit')).toHaveLength(5)
+    expect(store.getSnapshot().adminAudit.map(entry => entry.id)).toEqual(state.auditRows.map((_, i) => `event-${200 - i}`))
+    for (const at of [201, 201, 1]) store._applyRealtimeEventForTest('admin_audit', {
+      eventType: 'INSERT', new: audit(at), old: {},
+    } as never)
+    expect(store.getSnapshot().adminAudit.map(entry => entry.id)).toEqual(state.auditRows.map((_, i) => `event-${201 - i}`))
+  })
 })
 
 describe('public cards on reconnect', () => {

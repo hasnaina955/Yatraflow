@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { scrollBehavior } from '../../lib/motion'
 import { InlineIcon } from '../../components/icons'
-import { CalendarDays, Check, ChevronDown, ChevronRight, Download, Globe2, Link2, Lock, Mail, MessageCircle, QrCode, RotateCcw, UserPlus } from 'lucide-react'
+import { CalendarDays, Check, ChevronDown, ChevronRight, Crown, Download, Eye, Globe2, Link2, Lock, Mail, MessageCircle, Pencil, QrCode, RotateCcw, UserPlus } from 'lucide-react'
+import { Select } from '../../components/Select'
+import { avatarToneFor } from '../../lib/avatarTone'
 import type { Trip, PublishedItinerary } from '../../data/types'
 import { useDb, currentUser, userById, setMemberRole, removeMember, restoreMember, readMemberAccess, publishItinerary, readSellerApproved, unpublishItinerary, ensureInviteCode, rereadPublicSlices, setInviteRole, resetInviteLink, type InviteLinkOutcome } from '../../store/store'
 import type { AccessMember, MemberAccessState } from '../../lib/memberAccess'
@@ -54,6 +56,61 @@ const ROLE_ITEMS = [
   { key: 'editor', label: 'Editor', icon: <Check size={16} aria-hidden /> },
   { key: 'viewer', label: 'Viewer', icon: <Check size={16} aria-hidden /> },
 ] as const
+
+// Highest access first. A lower role replaces the invite link in change_trip_access.
+const MEMBER_ROLES = ['editor', 'commenter', 'viewer'] as const
+type MemberRole = typeof MEMBER_ROLES[number]
+const ROLE_DETAILS = {
+  editor: { icon: Pencil, detail: 'Can edit the trip, vote and comment.' },
+  commenter: { icon: MessageCircle, detail: 'Can vote and comment without editing the trip.' },
+  viewer: { icon: Eye, detail: 'Can read the trip and see poll results.' },
+}
+
+function MemberRoleDialog({ userId, current, onSave, onClose }: {
+  userId: string
+  current: MemberRole
+  onSave: (role: MemberRole) => void
+  onClose: () => void
+}) {
+  const [choice, setChoice] = useState(current)
+  const member = userById(userId)
+  const replacesLink = MEMBER_ROLES.indexOf(choice) > MEMBER_ROLES.indexOf(current)
+  return (
+    <Modal open onClose={onClose} title="Change role" initialFocus="[aria-pressed=true]">
+      <div className="shr-role-editor">
+        <div className="shr-role-member">
+          <Avatar user={member} size="lg" tone={avatarToneFor(userId)} />
+          <div><b>{member?.profile.name ?? 'Traveller'}</b>
+            <div className="small muted">Current role · {cap(current)}</div>
+          </div>
+        </div>
+        <div className="shr-role-choices" role="group" aria-label="Trip role">
+          {MEMBER_ROLES.map(role => {
+            const { icon: Icon, detail } = ROLE_DETAILS[role]
+            return (
+              <button key={role} type="button" className="shr-role-choice" aria-pressed={role === choice} onClick={() => setChoice(role)}>
+                <Icon size={19} aria-hidden />
+                <span><b>{cap(role)}</b><span className="small">{detail}</span></span>
+                {role === choice && <Check size={18} aria-hidden />}
+              </button>
+            )
+          })}
+        </div>
+        <p className="small" role="status">{choice === current
+          ? 'An invite cannot give a returning member more access.'
+          : replacesLink
+            ? 'Reducing access replaces the invite link and code. Share the new link with anyone who still needs to join.'
+            : 'This change keeps the current invite link and code.'}</p>
+        <div className="shr-role-actions">
+          <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
+          <button type="button" className="btn btn-primary" disabled={choice === current} onClick={() => onSave(choice)}>
+            {replacesLink ? 'Save and replace link' : 'Save role'}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  )
+}
 
 function mailtoUrl(subject: string, body: string): string {
   return `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
@@ -790,7 +847,7 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
   const [roleAsk, setRoleAsk] = useState(false)
   const [resetAsk, setResetAsk] = useState(false)
   const [inviteChange, setInviteChange] = useState<'editor' | 'viewer' | 'reset' | null>(null)
-  const inviteBusy = inviteChange !== null
+  const inviteBusy = inviteChange !== null || memberBusy
   const unverifiedLink = checkLink && !readRole
   const roleHint = readRole === 'editor'
     ? 'Editors can change the plan.'
@@ -868,8 +925,9 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
     }
   }
 
-  async function changeRole(userId: string, role: string) {
-    if (memberBusy || (role !== 'editor' && role !== 'commenter' && role !== 'viewer')) return
+  async function changeRole(userId: string, role: MemberRole) {
+    if (!isOwner || inviteBusy) return
+    setRoleTarget(null)
     setMemberBusy(true)
     try { await setMemberRole(trip.id, userId, role) }
     finally { setMemberBusy(false); setAccessTry(n => n + 1) }
@@ -895,6 +953,9 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
   // #1012 R2: the member list. usePresenceList plays a removed member's exit. A
   // joined member's entrance needs a baseline: the ids present at the first paint.
   const members = trip.members ?? []
+  const [roleTarget, setRoleTarget] = useState<{ key: string; id: string } | null>(null)
+  const editing = isOwner && roleTarget?.key === accessKey
+    ? members.find(m => m.userId === roleTarget.id) : undefined
   const { entries: memberEntries, attachList: attachMembers } = usePresenceList(members, m => m.userId)
   const [joinBaseline, setJoinBaseline] = useState<Set<string> | null>(() =>
     members.length > 0 ? new Set(members.map(m => m.userId)) : null)
@@ -945,11 +1006,10 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
             )}
             {!unverifiedLink && inviteLink && polls.length > 0 && (
               <Field label="Question for WhatsApp or email">
-                <select className="select" disabled={inviteBusy} value={chosenPoll?.id ?? ''}
-                  onChange={e => setPollChoice({ key: accessKey, id: e.target.value })}>
-                  <option value="">Send the invite only</option>
-                  {polls.map(poll => <option key={poll.id} value={poll.id}>{poll.question}</option>)}
-                </select>
+                <Select disabled={inviteBusy} value={chosenPoll?.id ?? ''}
+                  onChange={id => setPollChoice({ key: accessKey, id })}
+                  options={[{ value: '', label: 'Send the invite only' },
+                    ...polls.map(poll => ({ value: poll.id, label: poll.question }))]} />
               </Field>
             )}
             {!unverifiedLink && inviteLink && (
@@ -1015,7 +1075,9 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
         <Surface className="card shr-panel">
           {isOwner && <JoinRequests tripId={trip.id} />}
           <h3 className="shr-card-title">Members and roles · {(trip.members ?? []).length}</h3>
-          <p className="hint-text">An invite cannot increase a returning member’s access. Only the owner can restore a removed member.</p>
+          <p className="hint-text">{isOwner
+            ? 'Select a role to change what a member can do.'
+            : 'Only the trip owner can change roles.'}</p>
           <div className="shr-members" ref={attachMembers}>
             {memberEntries.length === 0 ? (
               <div className="shr-state">
@@ -1030,7 +1092,7 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
               const entering = !exiting && joinBaseline !== null && !joinBaseline.has(m.userId)
               return (
                 <div key={key} {...presenceAttrs({ exiting })} className={`feed-item shr-member-row${entering ? ' is-entering' : ''}`}>
-                  <Avatar user={u} size="lg" />
+                  <Avatar user={u} size="lg" tone={avatarToneFor(m.userId)} />
                   <div className="shr-member-details">
                     {/* #800: a crew member's account email is PRIVATE. Being on the
                         same trip is not self or admin authority, so the address is
@@ -1040,17 +1102,22 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
                     <div className="small muted">Joined {timeAgo(m.joinedAt)}</div>
                   </div>
                   {isOwner && m.role !== 'owner' ? (
-                    <select className="role-select" value={m.role} disabled={memberBusy} onChange={e => { void changeRole(m.userId, e.target.value) }}
-                      aria-label={`Role for ${u?.profile.name ?? 'Traveller'}`}>
-                      {['editor', 'commenter', 'viewer'].map(r => <option key={r} value={r}>{cap(r)}</option>)}
-                    </select>
+                    <button type="button" className="shr-member-action" aria-haspopup="dialog"
+                      aria-label={`Role for ${u?.profile.name ?? 'Traveller'}, ${cap(m.role)}`}
+                      aria-disabled={inviteBusy}
+                      onClick={() => { if (!inviteBusy) setRoleTarget({ key: accessKey, id: m.userId }) }}>
+                      <span>{cap(m.role)}<ChevronDown size={15} aria-hidden /></span>
+                    </button>
                   ) : (
-                    <Chip tone={m.role === 'owner' ? 'teal' : 'info'}>{cap(m.role)}</Chip>
+                    <Chip tone={m.role === 'owner' ? 'teal' : 'info'}>
+                      {m.role === 'owner' && <Crown size={14} aria-hidden />}{cap(m.role)}
+                    </Chip>
                   )}
                 </div>
               )
             })}
           </div>
+          {memberBusy && <p role="status" className="hint-text">Saving trip access…</p>}
         </Surface>
 
         {/* Keep destructive actions away from routine role edits. */}
@@ -1068,7 +1135,7 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
             </details>
           </Surface>
         )}
-        {isOwner && (accessPending || accessFailed || removedMembers.length > 0 || memberBusy) && (
+        {isOwner && (accessPending || accessFailed || removedMembers.length > 0) && (
           <Surface className="card shr-panel">
             <h3 className="shr-card-title">Removed members</h3>
             <p className="hint-text">Only an owner can restore access. A new invite does not restore it.</p>
@@ -1082,7 +1149,6 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
                     <button className="btn btn-outline btn-sm" disabled={memberBusy} onClick={() => { void restoreRemoved(member) }}>Restore access</button>
                   </div>
                 ))}
-            {memberBusy && <p role="status" className="hint-text">Saving trip access…</p>}
           </Surface>
         )}
       </>
@@ -1217,6 +1283,10 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
         ))}
       </div>
 
+      {editing && editing.role !== 'owner' && (
+        <MemberRoleDialog key={editing.userId} userId={editing.userId} current={editing.role}
+          onClose={() => setRoleTarget(null)} onSave={role => { void changeRole(editing.userId, role) }} />
+      )}
       <Modal open={qrOpen} onClose={() => setQrOpen(false)} title="Invite QR code">
         <div className="shr-qr">
           {qrSrc ? (

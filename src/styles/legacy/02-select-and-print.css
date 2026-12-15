@@ -2105,25 +2105,6 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
 }
 .presence-peer:hover .presence-tip, .presence-peer:focus-visible .presence-tip { opacity: 1; transform: translateX(-50%) translateY(0); }
 @media (prefers-reduced-motion: reduce) { .presence-tip { transition: none; } }
-/* The compact glass variant of `.select` (member rows on Share): same
-   appearance:none + custom-chevron technique, pill-shaped and sized for
-   inline use. The chevron is a gradient pair rather than `.select`'s SVG
-   because it scales with the 5px pill row. */
-.role-select {
-  appearance: none; -webkit-appearance: none;
-  padding: 5px 26px 5px 10px; border-radius: 999px;
-  border: 1px solid var(--yf-glass-border); background-color: var(--yf-glass);
-  -webkit-backdrop-filter: blur(var(--yf-blur-chip)); backdrop-filter: blur(var(--yf-blur-chip));
-  /* soft teal chevron replacing the native OS arrow */
-  background-image:
-    linear-gradient(45deg, transparent 49%, var(--teal-deep) 50%),
-    linear-gradient(-135deg, transparent 49%, var(--teal-deep) 50%);
-  background-position: calc(100% - 15px) 55%, calc(100% - 11px) 55%;
-  background-size: 5px 5px; background-repeat: no-repeat;
-  font-size: 12.5px; font-weight: 600; color: var(--text-2); cursor: pointer;
-  box-shadow: var(--shadow-sm); transition: border-color var(--t-fast) var(--ease-out), box-shadow var(--t-fast) var(--ease-out);
-}
-.role-select:hover { border-color: var(--teal); }
 .share-link-box { display: flex; gap: 8px; align-items: center; background: var(--bg-soft); border-radius: var(--radius-sm); padding: 9px 12px; font-size: 13px; overflow: hidden; }
 .share-link-box code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; font-size: 12px; }
 /* Invite code chip: the short "GOA-K7QF" code, styled like a boarding-pass

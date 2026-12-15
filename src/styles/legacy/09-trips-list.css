@@ -588,8 +588,7 @@
   .mt-filter-summary span { overflow-wrap: anywhere; }
   .mt-listhead-tools .mt-clear { min-height: 44px; }
   .mt-listhead-tools .mt-chips { flex-basis: 100%; margin: 0; }
-  .mt-listhead-tools .mt-sort { flex: 1 0 auto; }
-  .mt-listhead-tools .mt-sort { max-width: 100%; }
+  .mt-listhead-tools .mt-sort { flex: 1 0 auto; max-width: 100%; }
   .mt-listhead-tools .mt-seg button { min-height: 44px; }
   .mt-catalog .mt-section-title { font-size: 21px; letter-spacing: -.025em; }
   .mt-catalog .mt-section-head { margin-block: 16px 10px; }

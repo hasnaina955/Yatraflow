@@ -2599,7 +2599,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
               } : {})}
             />
             {lens === 'drive' && <div className="poi-plan-list is-ledger">
-              {editable && arcs.length > 0 && <details className="mv2-route-arcs">
+              {editable && arcs.length > 0 && <details className="mv2-route-arcs yf-disclosure">
                 <summary>Route arcs</summary>
               {editable && !filterActive && arcs.slice(0, 2).length > 0 && (
                 <div className="poi-grp mv2-deck-arc-group">
@@ -2627,7 +2627,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
               {seeForRail.length === 0
                 ? (lenses.drive.phase === 'ready' && <p className="muted small" role="status">Picks · None · Search or open the day plan</p>)
                 : hiddenRows.length > 0 && (
-                    <details className="poi-more mv2-deck-more mv2-lens-more">
+                    <details className="poi-more mv2-deck-more mv2-lens-more yf-disclosure">
                       <summary>More like this · {hiddenRows.length}</summary>
                       <div className="poi-more-list">{hiddenRows.map(ledgerRow)}</div>
                     </details>

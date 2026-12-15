@@ -154,6 +154,19 @@ export function sanitizeFlights(v: unknown): FlightLeg[] {
   return out
 }
 
+/** The decision resolver writes JSON null for absent place details. Keep every
+ * other key intact so both invite checks still reject malformed stop data. */
+export function normalizeStopText<T>(value: T): T {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value
+  const stop = value as Record<string, unknown>
+  if (stop.description !== null && stop.openTime !== null && stop.closeTime !== null) return value
+  const copy = { ...stop }
+  for (const key of ['description', 'openTime', 'closeTime']) {
+    if (copy[key] === null) delete copy[key]
+  }
+  return copy as T
+}
+
 export function rowToTrip(row: TripRow, members: TripMember[]): Trip {
   // driverCount: NULL means "1 driver" (the legacy default). Anything outside
   // {2, 3} is junk — pre-migration trips stay at undefined, post-migration
@@ -195,7 +208,7 @@ export function rowToTrip(row: TripRow, members: TripMember[]): Trip {
   const fixedCommitments = arrayOrEmpty<FixedCommitment>(row.fixed_commitments)
   const days = arrayOrEmpty<ItineraryDay>(row.days)
     .filter(d => d != null && typeof d === 'object')
-    .map(d => ({ ...d, stops: arrayOrEmpty<ItineraryStop>(d.stops) }))
+    .map(d => ({ ...d, stops: arrayOrEmpty<ItineraryStop>(d.stops).map(normalizeStopText) }))
   // #382: a hydrate drops what the writers refuse. A row persisted by the old
   // code — or hand-edited in the dashboard — can carry a non-finite, negative
   // or zero amount, and it would flow into the totals, the settlement math and

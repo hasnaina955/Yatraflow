@@ -15,6 +15,7 @@ import { guidePath } from '../../lib/guideAddress'
 import { downloadTripIcs } from '../../lib/ics'
 import { nativeCopyText, openExternal } from '../../lib/native'
 import { whatsAppSendUrl } from '../../lib/whatsAppShare'
+import { isVoteOpen } from '../../lib/decisionClock'
 import { tripInviteMessage } from '../../lib/inviteShareText'
 import { computeTotals, formatInr, type LegEstimate } from '../../lib/engine'
 import { publishablePlannedKm } from '../../lib/creatorFacts'
@@ -748,10 +749,18 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
   const removedMembers = !accessPending ? accessRead?.state?.removed ?? [] : []
   // The role comes only from a read that succeeded for this version. The cached trip is never a source (#1012).
   const readRole = !accessPending ? accessRead?.state?.inviteRole ?? null : null
+  // Only the owner can opt a question into an outgoing message. A link
+  // change, a role change or a different trip retires that selection.
+  const [pollChoice, setPollChoice] = useState<{ key: string; id: string } | null>(null)
+  const [openedAt] = useState(() => Date.now())
+  const polls = isOwner && readRole === 'editor'
+    ? db.decisions.filter(d => d.tripId === trip.id && isVoteOpen(d, openedAt))
+    : []
+  const chosenPoll = pollChoice?.key === accessKey ? polls.find(d => d.id === pollChoice.id) : null
   // The invite and mail bodies. Every fact is read at press time, so a big
   // trip's simulation is never paid on render, and an empty trip prints no
   // zero facts. The role decides what the message may promise (#1012).
-  function inviteText(): string {
+  function inviteText(now: number): string {
     const totals = computeTotals(trip, legCorrections)
     return tripInviteMessage({
       title: trip.name?.trim() || null,
@@ -761,6 +770,7 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
       url: inviteLink,
       code: inviteCode ?? '',
       role: readRole,
+      question: chosenPoll && isVoteOpen(chosenPoll, now) ? chosenPoll.question : undefined,
     })
   }
   useEffect(() => {
@@ -933,10 +943,19 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
                 <StateBlock kind="loading" size="compact" title="Making your invite link…" />
               </div>
             )}
+            {!unverifiedLink && inviteLink && polls.length > 0 && (
+              <Field label="Question for WhatsApp or email">
+                <select className="select" disabled={inviteBusy} value={chosenPoll?.id ?? ''}
+                  onChange={e => setPollChoice({ key: accessKey, id: e.target.value })}>
+                  <option value="">Send the invite only</option>
+                  {polls.map(poll => <option key={poll.id} value={poll.id}>{poll.question}</option>)}
+                </select>
+              </Field>
+            )}
             {!unverifiedLink && inviteLink && (
               <div className="shr-share-buttons" inert={inviteBusy}>
-                <button type="button" className="btn btn-outline" onClick={() => openExternal(whatsAppSendUrl(inviteText()))}><MessageCircle size={18} aria-hidden />WhatsApp</button>
-                <button type="button" className="btn btn-outline" onClick={() => openExternal(mailtoUrl('Join our YatraFlow trip', inviteText()))}><Mail size={18} aria-hidden />Email</button>
+                <button type="button" className="btn btn-outline" onClick={() => openExternal(whatsAppSendUrl(inviteText(Date.now())))}><MessageCircle size={18} aria-hidden />WhatsApp</button>
+                <button type="button" className="btn btn-outline" onClick={() => openExternal(mailtoUrl('Join our YatraFlow trip', inviteText(Date.now())))}><Mail size={18} aria-hidden />Email</button>
                 <button type="button" className="btn btn-outline" onClick={() => { void openQr() }}><QrCode size={18} aria-hidden />Show QR</button>
               </div>
             )}

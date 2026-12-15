@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { authNext, isInviteNext } from '../src/lib/authNext'
+import { authNext, inviteEmailRedirect, isInviteNext } from '../src/lib/authNext'
 
 describe('the invite cue gate', () => {
   it.each(['/join/GOA-ABCD', '/invite/00000000-0000-0000-0000-000000000001'])('is on for %s', path => {
@@ -8,6 +8,16 @@ describe('the invite cue gate', () => {
   it.each([null, '/trips', '/pub/pub_growth', '/joint/x', '//join/x', 'https://example.com/join/x'])('is off for %s', path => {
     expect(isInviteNext(authNext(path))).toBe(false)
   })
+})
+
+it('keeps the local invite on confirmation without accepting another address or query', () => {
+  const origin = 'https://app.test'
+  expect(inviteEmailRedirect('/join/GOA-K7QF', origin)).toBe(origin + '/join/GOA-K7QF')
+  expect(inviteEmailRedirect('/invite/abc', origin)).toBe(origin + '/invite/abc')
+  for (const path of ['//other.test', '/join/a/b', '/join/../trips', '/join/x?next=y', '/trips']) {
+    expect(inviteEmailRedirect(path, origin)).toBeUndefined()
+  }
+  expect(inviteEmailRedirect('/join/GOA-K7QF', 'null')).toBeUndefined()
 })
 
 describe('safe auth return paths', () => {

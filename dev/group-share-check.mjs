@@ -53,6 +53,19 @@ async function checkGroup(page, theme, width) {
   const second = card.getByRole('radio', { name: 'Colva' })
   const submit = card.locator('.gin-ballot .btn-primary')
   const tally = () => card.locator('.gin-option-pct').allTextContents()
+  if (width === 390) {
+    // Open immediately. A timer for an initially closed section used to
+    // remove the buttons even though the disclosure said it was open.
+    await page.goto(group + 'voted')
+    await card.getByRole('button', { name: 'Details & resolve', exact: true }).click()
+    const resolve = card.getByRole('button', { name: 'Resolve: Palolem', exact: true })
+    await resolve.waitFor()
+    await resolve.evaluate(async el => {
+      const clip = el.closest('.day-body-clip')
+      await Promise.all(clip.getAnimations({ subtree: true }).map(animation => animation.finished))
+    })
+    assert.ok(await resolve.isVisible())
+  }
   await page.goto(group + 'voted')
   await first.waitFor()
   await page.evaluate(() => document.fonts.ready)
@@ -88,7 +101,7 @@ async function checkGroup(page, theme, width) {
     assert.match(await status.innerText(), /Could not confirm · Colva/)
     assert.ok(await second.isChecked())
     await submit.press('Space')
-    const details = card.getByRole('button', { name: 'Details', exact: true })
+    const details = card.getByRole('button', { name: 'Details & resolve', exact: true })
     await details.focus()
     await status.filter({ hasText: 'Your vote · Colva' }).waitFor()
     await focused(details)

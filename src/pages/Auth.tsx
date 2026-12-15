@@ -9,7 +9,7 @@ import { isAdultSignup } from '../lib/ageGate'
 import { isReservedEmailDomain, looksLikeEmail } from '../lib/emailShape'
 import { currentQuery, replaceRoute } from '../lib/router'
 import { ACCOUNT_DELETED_NOTICE } from '../lib/accountDeletion'
-import { authNext, isInviteNext } from '../lib/authNext'
+import { authNext, inviteEmailRedirect, isInviteNext } from '../lib/authNext'
 import { isNative } from '../lib/native'
 import { readWebOAuthError } from '../lib/oauthCallback'
 import { creatorClaimEmailRedirect } from '../lib/routes'
@@ -133,11 +133,15 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
   // The live password hint. Sign-up only: log in never counts characters.
   const meter = passwordMeter(password)
 
+  // Navigation changes the URL synchronously. A repeated effect must not
+  // read the new URL and send the member on from the invite to My trips.
+  const redirected = useRef(false)
   useEffect(() => {
-    if (!me) return
+    if (!me || redirected.current) return
+    redirected.current = true
     const next = nextRoute()
     onNavigate(pendingCalc?.calc ? buildCalcPrefillPath(pendingCalc) : next)
-  }, [me]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [me, onNavigate, pendingCalc])
 
   // A form-level failure has no single field to blame, and the submit is the
   // last control in the card — so without this the next Tab leaves the form and
@@ -265,7 +269,8 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
       const calcRedirectTo = !emailRedirectTo && nextRoute() === '/new'
         ? calcPrefillEmailRedirect(pendingCalc, window.location.origin)
         : undefined
-      const r = await signup(name, email, password, emailRedirectTo ?? calcRedirectTo)
+      const inviteRedirect = inviteEmailRedirect(nextRoute(), window.location.origin)
+      const r = await signup(name, email, password, emailRedirectTo ?? calcRedirectTo ?? inviteRedirect)
       if (!r.ok) { clearTimeout(failSafe); setError(r.error ?? 'Signup failed'); setSaving(false); return }
       // The account waits for its email link. That is a notice, not a failure.
       if (r.needsConfirmation) {
@@ -416,7 +421,7 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
               <div>
                 <div className="auth-invite-cue">
                   <Users size={16} aria-hidden="true" />
-                  <span>Joining with an invite? Log in and you land straight in the trip.</span>
+                  <span>Log in to return to your invite and confirm the trip.</span>
                 </div>
               </div>
             </div>

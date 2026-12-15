@@ -162,7 +162,8 @@ export function OverviewTab({ trip, onOpenDecisions, onOpenTimeline, onOpenMap, 
   mapCache?: { scopeKm: number; inputsHash: string; plan?: readonly DrivingPlanDay[] } | null
 }) {
   const db = useDb()
-  const sliceReads = useSliceReads()
+  const globalReads = useSliceReads()
+  const sliceReads = db.joinedGroupReads?.[trip.id] ?? globalReads
   const timeFormat = useTimeFormat()
   const tripDecisions = db.decisions.filter(d => d.tripId === trip.id)
   const unresolvedDecisions = tripDecisions.filter(d => d.status === 'open').length

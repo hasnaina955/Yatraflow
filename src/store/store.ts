@@ -215,6 +215,22 @@ export function useTrips(): Trip[] {
   return useSyncExternalStore(subscribe, () => cache.trips, () => cache.trips)
 }
 
+let visibleTripKey = ''
+let visibleTripSet: ReadonlySet<ID> = new Set()
+function visibleTripIdsSnapshot(): ReadonlySet<ID> {
+  const key = cache.trips.map(trip => trip.id).join('\n')
+  if (key !== visibleTripKey) {
+    visibleTripKey = key
+    visibleTripSet = new Set(cache.trips.map(trip => trip.id))
+  }
+  return visibleTripSet
+}
+
+/** Current trip ids, stable between edits that do not change membership. */
+export function useVisibleTripIds(): ReadonlySet<ID> {
+  return useSyncExternalStore(subscribe, visibleTripIdsSnapshot, visibleTripIdsSnapshot)
+}
+
 export function useTrashedTrips(): Trip[] {
   return useSyncExternalStore(subscribe, () => cache.trashedTrips, () => cache.trashedTrips)
 }
@@ -2458,14 +2474,6 @@ async function hydrateFromSupabase(userId: string, gen: number, seedIfEmpty = tr
     // and let the partial-load toast explain what happened instead.
     const sameSessionUser = cache.sessionUserId === userId
     const tripsRead = tripsReadFailed ? (sameSessionUser ? undefined : []) : tripList
-    // Failed reads keep rows only when the cache belongs to this account.
-    // A new account must not inherit another account's rows through a failed query.
-    const suggestionsRead = (scopeUnread || suggestionsReadFailed) && sameSessionUser
-      ? undefined
-      : (scopeUnread || suggestionsReadFailed) ? [] : suggestions
-    const notificationsRead = (scopeUnread || notificationsReadFailed) && sameSessionUser
-      ? undefined
-      : (scopeUnread || notificationsReadFailed) ? [] : notifications
 
     // B2: seed the server-clock ledger with every server-applied trip row —
     // hydration is the definition of "server-applied" (see
@@ -2505,15 +2513,32 @@ async function hydrateFromSupabase(userId: string, gen: number, seedIfEmpty = tr
       activity = activity.filter(a => allowedTrips.has(a.tripId))
       notifications = notifications.filter(n => !n.tripId || allowedTrips.has(n.tripId))
     }
+    const withoutRemoved = <T,>(rows: T[], tripOf: (row: T) => ID | undefined): T[] => {
+      if (!removedIds.size) return rows
+      const next = rows.filter(row => {
+        const tripId = tripOf(row)
+        return !tripId || !removedIds.has(tripId)
+      })
+      return next.length === rows.length ? rows : next
+    }
+    const keepSlice = <T,>(cached: T[], failed: boolean, incoming: T[], tripOf: (row: T) => ID | undefined): T[] => {
+      if (failed) return sameSessionUser ? withoutRemoved(cached, tripOf) : []
+      return withoutRemoved(incoming, tripOf)
+    }
+    const suggestionsNext = keepSlice(cache.suggestions, scopeUnread || suggestionsReadFailed, suggestions, s => s.tripId)
+    const decisionsNext = keepSlice(cache.decisions, scopeUnread || decisionsReadFailed, decisions, d => d.tripId)
+    const activityNext = keepSlice(cache.activity, scopeUnread || activityReadFailed, activity, a => a.tripId)
+    const notificationsNext = keepSlice(cache.notifications, scopeUnread || notificationsReadFailed, notifications, n => n.tripId)
 
     patch({
       ...(displayedTrips !== undefined || removedIds.size > 0 ? { trips: keptTrips } : {}),
       joinedGroupReads: {},
       // #704: a failed slice keeps same-account rows; another account cannot keep them.
-      ...(suggestionsRead !== undefined ? { suggestions: suggestionsRead } : {}),
-      ...((scopeUnread || decisionsReadFailed) && sameSessionUser ? {} : { decisions }),
-      ...((scopeUnread || activityReadFailed) && sameSessionUser ? {} : { activity }),
-      ...(notificationsRead !== undefined ? { notifications: notificationsRead } : {}),
+      // A confirmed removal is purged from retained rows even when a list failed.
+      suggestions: suggestionsNext,
+      decisions: decisionsNext,
+      activity: activityNext,
+      notifications: notificationsNext,
       adminAudit,
       adminAuditFailed: admin && partial.includes('audit'),
       // De-dupe published rows left by earlier buggy seeds (the publishItinerary

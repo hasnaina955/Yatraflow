@@ -192,8 +192,8 @@ const TRIP_ROW = {
   vehicle_profile: null, deleted_at: null,
 }
 const MEMBER_ROW = { trip_id: 'trip-1', user_id: 'u-1', role: 'owner', joined_at: 1 }
-const decisionRow = (id: string, status: 'open' | 'resolved' = 'resolved') => ({
-  id, trip_id: 'trip-1', question: `Question ${id}`, status, options: [],
+const decisionRow = (id: string, status: 'open' | 'resolved' = 'resolved', tripId = 'trip-1') => ({
+  id, trip_id: tripId, question: `Question ${id}`, status, options: [],
   raised_by: 'u-1', votes_by_user_id: {}, comments: [], created_at: 1,
 })
 
@@ -392,5 +392,49 @@ describe('PR #1262 gate regressions', () => {
     expect(store.tripById('y')).toBeDefined()
     expect(clearSnapshot).toHaveBeenCalledWith('u-1')
     expect(store.getSnapshot().sliceReads.members).toBe('failed')
+  })
+
+  it('purges a removed trip from retained rows when a dependent list fails', async () => {
+    const store = await freshStore()
+    signIn(store, 'u-1')
+    const tripX = { ...TRIP_ROW, id: 'x', name: 'Trip x' }
+    const tripY = { ...TRIP_ROW, id: 'y', name: 'Trip y' }
+    state.rows.profiles = [OWNER_PRIVATE]
+    state.rows.get_public_profile_cards = [OWNER_CARD]
+    state.rows.trips = [tripX, tripY]
+    state.rows.trip_members = [
+      { trip_id: 'x', user_id: 'u-1', role: 'editor', joined_at: 1 },
+      { trip_id: 'y', user_id: 'u-1', role: 'editor', joined_at: 1 },
+    ]
+    state.rows.decisions = [decisionRow('dx', 'open', 'x'), decisionRow('dy', 'open', 'y')]
+    state.rows.notifications = [
+      { id: 'nx', user_id: 'u-1', trip_id: 'x', text: 'x', read: false, at: 1 },
+      { id: 'ny', user_id: 'u-1', trip_id: 'y', text: 'y', read: false, at: 2 },
+    ]
+    state.rows.crew_preferences = [
+      { trip_id: 'x', user_id: 'u-1', interests: ['food'], updated_at: 1 },
+      { trip_id: 'y', user_id: 'u-1', interests: ['food'], updated_at: 2 },
+    ]
+    store.init('all')
+    await flush()
+    await flush()
+    await store.loadCrewPreferences('x')
+    await store.loadCrewPreferences('y')
+    expect(store.getSnapshot().notifications.map(note => note.id).sort()).toEqual(['nx', 'ny'])
+    expect(store.getSnapshot().crewPreferences.map(row => row.tripId).sort()).toEqual(['x', 'y'])
+
+    state.rows.trip_members = [{ trip_id: 'y', user_id: 'u-1', role: 'editor', joined_at: 1 }]
+    state.rows.trips = [tripY]
+    state.rows.decisions = [decisionRow('dy', 'open', 'y')]
+    state.pages.notifications = () => ({ data: [], count: 1, error: null })
+    await store.rereadTrips()
+
+    expect(store.getSnapshot().trips.map(trip => trip.id)).toEqual(['y'])
+    expect(store.getSnapshot().notifications.map(note => note.id)).toEqual(['ny'])
+    expect(store.getSnapshot().decisions.map(decision => decision.id)).toEqual(['dy'])
+    expect(store.getSnapshot().crewPreferences.map(row => row.tripId)).toEqual(['y'])
+    expect(store.getSnapshot().crewPreferenceReads.x).toBeUndefined()
+    expect(store.getSnapshot().sliceReads.notifications).toBe('failed')
+    expect(clearSnapshot).toHaveBeenCalledWith('u-1')
   })
 })

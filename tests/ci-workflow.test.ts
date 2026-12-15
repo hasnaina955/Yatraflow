@@ -20,6 +20,8 @@ const packageJson = JSON.parse(
   readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
 ) as { scripts?: Record<string, string> }
 
+const GATE_JOBS = ['types', 'lint', 'tests', 'build']
+
 /** The body of one trigger under `on:`. Triggers are indented two spaces and
  *  their own keys four, so the block ends at the next line indented two spaces
  *  or fewer — the next trigger, or a new top-level key. Without that stop the
@@ -84,12 +86,11 @@ describe('ci.yml — the gate reaches the branches work integrates through', () 
   })
 
   it('runs the real gate, and package.json still defines it', () => {
-    // The workflow delegates the gate to npm rather than re-listing the steps,
-    // so the contract is the script name, not its contents. Pinning the exact
-    // command string here would duplicate `package.json` and fail on any
-    // legitimate re-ordering of the same gate.
-    expect(workflow).toMatch(/npm run verify/)
+    // The local gate stays one command. CI runs its steps as parallel jobs.
     expect(packageJson.scripts?.verify).toBeTruthy()
+    for (const job of GATE_JOBS) {
+      expect(jobBlock(job)).not.toBe('')
+    }
   })
 
   it('the gate itself runs the lint ratchet', () => {
@@ -100,13 +101,12 @@ describe('ci.yml — the gate reaches the branches work integrates through', () 
     expect(packageJson.scripts?.verify).toMatch(/lint:ratchet/)
   })
 
-  it('gives the gate enough time to include lint', () => {
-    // eslint over src/ adds ~15-25s. A 15 minute ceiling was tuned before the
-    // ratchet joined; the check name and the timeout both carry it now.
-    const minutes = Number(/timeout-minutes:\s*(\d+)/.exec(workflow)?.[1])
-    expect(Number.isFinite(minutes)).toBe(true)
-    expect(minutes).toBeGreaterThanOrEqual(20)
-    expect(workflow).toMatch(/lint ratchet/)
+  it('gives each gate job its timeout budget', () => {
+    expect(timeoutMinutes('types')).toBe(10)
+    expect(timeoutMinutes('lint')).toBe(10)
+    expect(timeoutMinutes('tests')).toBe(20)
+    expect(timeoutMinutes('build')).toBe(10)
+    expect(workflow).toMatch(/Lint ratchet/)
   })
 })
 
@@ -121,16 +121,193 @@ function jobBlock(name: string): string {
   return (end === -1 ? rest : rest.slice(0, end)).join('\n')
 }
 
-describe('ci.yml — the verify job reads the full history the lint:ste base needs', () => {
-  it('checks out with fetch-depth 0 before it runs the gate', () => {
+function timeoutMinutes(job: string): number {
+  const match = /timeout-minutes:\s*(\d+)/.exec(jobBlock(job))
+  return match ? Number(match[1]) : Number.NaN
+}
+
+function normalizeCommand(command: string): string {
+  let value = command.trim().replace(/^npx\s+/, '')
+  if (value === 'npm test') {
+    value = (packageJson.scripts?.test ?? '').trim().replace(/^npx\s+/, '')
+  }
+  return value
+}
+
+function runCommandsInJob(job: string): string[] {
+  const lines = jobBlock(job).split(/\r?\n/)
+  const commands: string[] = []
+  for (let i = 0; i < lines.length; i += 1) {
+    const match = /^\s+run:\s*(.*)$/.exec(lines[i])
+    if (!match) continue
+    const value = match[1].trim()
+    if (value && !/^[|>][+-]?$/.test(value)) {
+      for (const part of value.split(' && ')) {
+        if (part.trim()) commands.push(part.trim())
+      }
+      continue
+    }
+    const indent = /^\s*/.exec(lines[i])?.[0].length ?? 0
+    let j = i + 1
+    while (j < lines.length) {
+      const line = lines[j]
+      if (line.trim() === '') {
+        j += 1
+        continue
+      }
+      if ((/^\s*/.exec(line)?.[0].length ?? 0) <= indent) break
+      for (const part of line.trim().split(' && ')) {
+        if (part.trim()) commands.push(part.trim())
+      }
+      j += 1
+    }
+    i = j - 1
+  }
+  return commands
+}
+
+function verifySteps(): string[] {
+  return (packageJson.scripts?.verify ?? '')
+    .split(' && ')
+    .map((step) => normalizeCommand(step))
+    .filter(Boolean)
+}
+
+function gateCommands(): string[] {
+  return GATE_JOBS.flatMap((job) => runCommandsInJob(job))
+    .map((command) => normalizeCommand(command))
+    .filter((command) => command !== 'npm ci')
+}
+
+function uiPaths(): string[] {
+  const changes = jobBlock('changes')
+  const start = changes.indexOf('UI_PATHS=(')
+  if (start === -1) return []
+  const end = changes.indexOf(')', start)
+  if (end === -1) return []
+  const body = changes.slice(start + 'UI_PATHS=('.length, end)
+  return [...body.matchAll(/['"]([^'"]+)['"]/g)].map((match) => match[1])
+}
+
+function shellScript(job: string): string {
+  const lines = jobBlock(job).split(/\r?\n/)
+  const start = lines.findIndex((line) => /^\s+run:\s*\|/.test(line))
+  if (start === -1) return ''
+  const indent = /^\s*/.exec(lines[start])?.[0].length ?? 0
+  const body: string[] = []
+  for (const line of lines.slice(start + 1)) {
+    if (line.trim() === '') {
+      body.push('')
+      continue
+    }
+    if ((/^\s*/.exec(line)?.[0].length ?? 0) <= indent) break
+    body.push(line)
+  }
+  return body.join('\n')
+}
+
+describe('ci.yml — the gate jobs read the full history the lint:ste base needs', () => {
+  it.each(GATE_JOBS)('%s checks out with fetch-depth 0 before it runs the gate', (job) => {
     // lint:ste diffs against the merge base with origin/test. A shallow checkout
     // has no such base, so the gate would stop or check nothing.
-    const verify = jobBlock('verify')
-    expect(verify).toMatch(/npm run verify/)
-    const from = verify.indexOf('- uses: actions/checkout')
+    const block = jobBlock(job)
+    expect(block).not.toBe('')
+    const from = block.indexOf('- uses: actions/checkout')
     expect(from).toBeGreaterThanOrEqual(0)
     // The checkout step ends where the next step starts, six spaces in.
-    const checkoutStep = verify.slice(from).split(/\n {6}- /)[0]
+    const checkoutStep = block.slice(from).split(/\n {6}- /)[0]
     expect(checkoutStep).toMatch(/fetch-depth:\s*0\b/)
+  })
+
+  it('the changes job checks out full history for git ranges', () => {
+    const changes = jobBlock('changes')
+    const from = changes.indexOf('- uses: actions/checkout')
+    expect(from).toBeGreaterThanOrEqual(0)
+    const checkoutStep = changes.slice(from).split(/\n {6}- /)[0]
+    expect(checkoutStep).toMatch(/fetch-depth:\s*0\b/)
+  })
+})
+
+describe('ci.yml — the parallel jobs match the verify script', () => {
+  it('runs every verify step in one of the gate jobs', () => {
+    const expected = new Set(verifySteps())
+    const actual = new Set(gateCommands())
+    const missing = [...expected].filter((step) => !actual.has(step))
+    expect(missing, `verify steps missing from ci.yml: ${missing.join(', ')}`).toEqual([])
+  })
+
+  it('runs no gate job step that verify lacks', () => {
+    const expected = new Set(verifySteps())
+    const actual = new Set(gateCommands())
+    const extra = [...actual].filter((step) => !expected.has(step))
+    expect(extra, `ci.yml steps missing from verify: ${extra.join(', ')}`).toEqual([])
+  })
+})
+
+describe('ci.yml — the motion job runs only when UI files change', () => {
+  it('lists the UI path patterns in one array', () => {
+    const paths = uiPaths()
+    expect(paths.length).toBeGreaterThan(0)
+    expect(paths.some((path) => path.startsWith('src/styles'))).toBe(true)
+    expect(paths.some((path) => path.startsWith('src/pages'))).toBe(true)
+    expect(paths.some((path) => path.startsWith('src/components'))).toBe(true)
+    expect(paths).toContain('docs/MOTION-TOKENS.md')
+  })
+
+  it('gates the motion job on the changes output', () => {
+    const motion = jobBlock('motion')
+    expect(motion).toMatch(/needs:\s*changes\b/)
+    expect(motion).toMatch(/if:\s*needs\.changes\.outputs\.ui == 'true'/)
+    expect(jobBlock('changes')).toContain('ui: ${{ steps.filter.outputs.ui }}')
+  })
+
+  it('compares PR bases, push ranges and falls back to ui=true', () => {
+    const script = shellScript('changes')
+    expect(script).toContain('origin/$BASE_REF...HEAD')
+    expect(script).toContain('$BEFORE..$HEAD_SHA')
+    expect(script).toContain('workflow_dispatch')
+    expect(script).toContain('^0+$')
+  })
+})
+
+describe('ci.yml — CI complete aggregates every needed job', () => {
+  it('exists with the exact required check name', () => {
+    const complete = jobBlock('complete')
+    expect(complete).not.toBe('')
+    expect(complete).toMatch(/^\s+name:\s*CI complete\s*$/m)
+  })
+
+  it('runs always and lists every needed job', () => {
+    const complete = jobBlock('complete')
+    expect(complete).toMatch(/^\s+if:\s*always\(\)\s*$/m)
+    const needs = /needs:\s*\[([^\]]*)\]/.exec(complete)?.[1] ?? ''
+    const list = needs.split(',').map((item) => item.trim())
+    expect(list).toEqual(expect.arrayContaining(['changes', 'types', 'lint', 'tests', 'build', 'motion']))
+    expect(list).toHaveLength(6)
+  })
+
+  it('accepts a skipped motion job only when ui is false', () => {
+    const script = shellScript('complete')
+    expect(script).toContain(`if [ "$CHANGES" != 'success' ]; then`)
+    expect(script).toContain(`if [ "$TYPES" != 'success' ]; then`)
+    expect(script).toContain(`if [ "$LINT" != 'success' ]; then`)
+    expect(script).toContain(`if [ "$TESTS" != 'success' ]; then`)
+    expect(script).toContain(`if [ "$BUILD" != 'success' ]; then`)
+    expect(script).toContain(`if [ "$MOTION" != 'success' ]; then`)
+    const skipped = script.split(/\r?\n/).filter((line) => line.includes("'skipped'"))
+    expect(skipped).toHaveLength(1)
+    expect(skipped[0]).toContain(`[ "$UI" = 'false' ]`)
+    expect(skipped[0]).toContain(`[ "$CHANGES" = 'success' ]`)
+    expect(script).toMatch(
+      /if \[ "\$MOTION" = 'skipped' \] && \[ "\$UI" = 'false' \] && \[ "\$CHANGES" = 'success' \]; then[\s\S]*?else[\s\S]*?fail=1/,
+    )
+    expect(script).toContain('exit "$fail"')
+  })
+})
+
+describe('ci.yml — concurrency cancels only superseded pull request runs', () => {
+  it('groups by PR number or ref and cancels only on pull_request', () => {
+    expect(workflow).toContain('group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}')
+    expect(workflow).toContain("cancel-in-progress: ${{ github.event_name == 'pull_request' }}")
   })
 })

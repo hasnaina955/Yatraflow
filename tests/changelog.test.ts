@@ -276,11 +276,11 @@ describe('check range', () => {
 
 describe('adoption wiring', () => {
   const text = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
-  it('runs the fragment check inside verify and names it in the CI job', () => {
+  it('runs the fragment check inside verify and names it in the CI lint job', () => {
     const verify = JSON.parse(text('package.json')).scripts.verify as string
     expect(verify).toContain('npm run changelog:check')
     expect(verify.indexOf('lint:ste')).toBeLessThan(verify.indexOf('changelog:check'))
-    expect(text('.github/workflows/ci.yml')).toMatch(/name: Verify \([^)]*changelog[^)]*\)/)
+    expect(text('.github/workflows/ci.yml')).toMatch(/- name: Changelog\r?\n\s+run: npm run changelog:check/)
   })
   it('pins fragments and receipts to LF', () => {
     expect(text('.gitattributes')).toMatch(/^changelog\.d\/\*\* text eol=lf$/m)

@@ -194,11 +194,15 @@ export function recipientInviteCopy(facts: InviteFacts): InviteRecipientCopy {
         ? 'You’ll see the whole plan: days, stops, drive times and the ₹ split. You can’t edit it, comment or vote.'
         : 'You’ll see the whole plan: days, stops, drive times and the ₹ split.',
     primary: 'Join the plan',
-    underPrimary: 'Free. We’ll ask you to sign in or create an account first. That’s how we tell your vote from someone else’s.',
+    underPrimary: facts.role === 'editor'
+      ? 'Free. Sign in or create an account so your vote counts once.'
+      : 'Free. Sign in or create an account to see the plan.',
     lookFirst: INVITE_LOOK_FIRST,
     nextSteps: [
       'You can open the trip plan.',
-      'Vote on whatever’s open. Your group sees the result.',
+      facts.role === 'editor'
+        ? 'Vote on open decisions and see the results.'
+        : 'See the stops and travel times for each day.',
       'Everyone sees who paid what, settled at the end, in as few transfers as possible.',
     ],
     paidGuideNote: price

@@ -29,9 +29,18 @@ function render(followUp: SuggestionFollowUp, over: Partial<Parameters<typeof Su
 describe('the retarget follow-up', () => {
   it('offers the trip’s current days, not a captured list', () => {
     const html = render({ kind: 'retarget', dayId: '', reason: 'missing-day' })
-    expect(html).toContain('Day 1 · Arrival')
-    expect(html).toContain('Day 2')
-    expect(html.match(/<option/g)).toHaveLength(3) // "Pick a day" + the two live days
+    expect(html).toContain('role="combobox"')
+    expect(html).toContain('Pick a day')
+    for (const [dayId, label] of [['day-a', 'Day 1 · Arrival'], ['day-b', 'Day 2']]) {
+      const selected = render({ kind: 'retarget', dayId, reason: 'missing-day' })
+      expect(selected).toContain(label)
+    }
+  })
+
+  it('blocks confirmation if another editor removes the selected day', () => {
+    const html = render({ kind: 'retarget', dayId: 'day-a', reason: 'missing-day' }, { days: [days[1]] })
+    expect(html).toContain('Pick a day')
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>Add to chosen day/)
   })
 
   it('says why it is asking when a legacy day number is ambiguous', () => {
@@ -53,7 +62,7 @@ describe('the retarget follow-up', () => {
   it('asks for a day instead of inventing one when the trip has none', () => {
     const html = render({ kind: 'retarget', dayId: '', reason: 'missing-day' }, { days: [] })
     expect(html).toContain('This trip has no days yet')
-    expect(html).not.toContain('<select')
+    expect(html).not.toContain('role="combobox"')
     // Nothing may be confirmed: there is no day to confirm onto.
     expect(html).toMatch(/<button[^>]*disabled[^>]*>Add to chosen day/)
   })
@@ -73,7 +82,7 @@ describe('the add-another-visit follow-up', () => {
     expect(html).toContain('already on Day 1')
     expect(html).toMatch(/<button[^>]*>Add another visit/)
     // It asks one question only: no day picker belongs to this panel.
-    expect(html).not.toContain('<select')
+    expect(html).not.toContain('role="combobox"')
   })
 
   it('stays disabled while the row is busy', () => {

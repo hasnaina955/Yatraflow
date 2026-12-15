@@ -98,7 +98,7 @@
       "nagaland": { "state": "Nagaland", "ids": ["nagaland-v1"], "aliases": [] },
       "odisha": { "state": "Odisha", "ids": ["odisha-v1"], "aliases": ["orissa"] },
       "punjab": { "state": "Punjab", "ids": ["punjab-v1"], "aliases": [] },
-      "rajasthan": { "state": "Rajasthan", "ids": ["rajasthan-v1"], "aliases": [] },
+      "rajasthan": { "state": "Rajasthan", "ids": ["rajasthan-v1"], "aliases": ["ajmer", "sarwar"] },
       "sikkim": { "state": "Sikkim", "ids": ["sikkim-v1"], "aliases": [] },
       "tamil-nadu": { "state": "Tamil Nadu", "ids": ["tamil-nadu-v1"], "aliases": [] },
       "telangana": { "state": "Telangana", "ids": ["telangana-v1"], "aliases": [] },

@@ -5,6 +5,17 @@
 // link that is dead is not a read that failed. `App.tsx` imports these, so the
 // rules below are the ones it follows.
 
+import type { TripDecision } from '../data/types'
+import { isVoteOpen } from './decisionClock'
+
+/** Use the member's confirmed permissions. The invite preview can have a different role. */
+export function inviteDestination(tripId: string, userId: string, mayVote: boolean,
+  decisions: readonly TripDecision[], now: number, readFailed = false): string {
+  const pending = mayVote && (readFailed || decisions.some(d =>
+    d.tripId === tripId && isVoteOpen(d, now) && !d.votesByUserId[userId]))
+  return `/mytrips/${tripId}${pending ? '/group' : ''}`
+}
+
 /** The state of the invite gate's link resolution.
  *  - `loading` while the read is in flight.
  *  - `failed` when the read itself failed: a dropped connection, or a decode
@@ -421,13 +432,13 @@ export function inviteAuthRoute(codeOrTripId: string, isTripIdLink: boolean): st
 }
 
 /** The `next` parameter for the log in button. */
-export function inviteLoginNext(codeOrTripId: string, isTripIdLink: boolean): string {
+export function inviteLoginNext(codeOrTripId: string, isTripIdLink: boolean): `/${string}` {
   return `/auth?next=${encodeURIComponent(inviteAuthRoute(codeOrTripId, isTripIdLink))}`
 }
 
 /** The `next` parameter for the create account button. It keeps the signup mode
  *  and the same parked route. */
-export function inviteSignupNext(codeOrTripId: string, isTripIdLink: boolean): string {
+export function inviteSignupNext(codeOrTripId: string, isTripIdLink: boolean): `/${string}` {
   return `/auth?mode=signup&next=${encodeURIComponent(inviteAuthRoute(codeOrTripId, isTripIdLink))}`
 }
 

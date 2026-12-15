@@ -18,7 +18,7 @@ import { seedData, uid } from '../data/seed'
 import type { LatLngPoint } from '../data/types'
 import { supabase, isSupabaseConfigured } from '../lib/supabase'
 import { toast } from '../components/ui'
-import { DRIVES_PART_MISSING_REASON, drivesPartWriteVerdict, isMissingColumnError, rowToTrip, tripToRow, tripUpdateRow, validWriteVersion, type OptionalColumnsProbe, type TripRow } from '../lib/tripRow'
+import { DRIVES_PART_MISSING_REASON, drivesPartWriteVerdict, isMissingColumnError, normalizeStopText, rowToTrip, tripToRow, tripUpdateRow, validWriteVersion, type OptionalColumnsProbe, type TripRow } from '../lib/tripRow'
 import { classifyInviteRows, invitePreviewIdentity, type InvitePreviewIdentity } from '../lib/inviteLookup'
 import { emptyLockedDay, isWireLocked, withoutLockMarker } from '../lib/lockedDay'
 import { PUBLIC_ORIGIN, type ShareSource } from '../lib/shareUrl'
@@ -123,6 +123,8 @@ interface DB {
    *  empty gallery. The names are the ones the hydrate already collects in its
    *  local `partial` array — this is that array, published. */
   sliceReads: Record<string, 'ok' | 'failed'>
+  /** A trip joined since the last full read has its own collaboration results. */
+  joinedGroupReads?: Record<ID, Record<'suggestions' | 'decisions' | 'activity', 'ok' | 'failed'>>
   /** Trash-bin read status (#387). The bin is fetched on demand from
    *  `get_trashed_trips`, never via hydrate, so it cannot ride `sliceReads`:
    *  a failed bin read and an empty bin rendered identically until these two
@@ -381,6 +383,9 @@ function commit() {
 }
 
 function patch(next: Partial<DB>) {
+  if (next.sessionUserId !== undefined && next.sessionUserId !== cache.sessionUserId) {
+    next.joinedGroupReads = {}
+  }
   cache = { ...cache, ...next }
 }
 
@@ -2388,6 +2393,7 @@ async function hydrateFromSupabase(userId: string, gen: number, seedIfEmpty = tr
 
     patch({
       ...(displayedTrips !== undefined ? { trips: displayedTrips } : {}),
+      joinedGroupReads: {},
       // #704: a failed slice keeps same-account rows; another account cannot keep them.
       ...(suggestionsRead !== undefined ? { suggestions: suggestionsRead } : {}),
       ...((scopeUnread || decisionsReadFailed) && sameSessionUser ? {} : { decisions }),
@@ -5563,7 +5569,7 @@ function coherentFullRow(row: unknown, cols?: OptionalColumnsProbe): row is Trip
 
 function coherentStop(value: unknown): value is ItineraryStop {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
-  const stop = value as Record<string, unknown>
+  const stop = normalizeStopText(value) as Record<string, unknown>
   if (!nonEmptyString(stop.id) || !nonEmptyString(stop.title) || !nonEmptyString(stop.locationName)) return false
   if (!(STOP_CATEGORIES as readonly unknown[]).includes(stop.category)
     || !(STOP_STATUSES as readonly unknown[]).includes(stop.status)
@@ -6558,7 +6564,7 @@ async function finishJoin(
   accessEpoch: number,
   guard?: AttemptGuard,
 ): Promise<JoinResult> {
-  const loaded = await loadFullTripIntoCache(tripId, guard)
+  const loaded = await loadFullTripIntoCache(tripId, guard, true)
   // B7 — the load awaited. Re-check the ORIGINAL scope, access generation and try
   // owner before any claim, so a switch during the load cannot become 'joined'.
   if (!isCurrentIdentity(scope) || (tripAccessEpochs.get(tripId) ?? 0) !== accessEpoch || (guard ? !guard() : false)) {
@@ -6631,7 +6637,7 @@ export type LoadOutcome = 'loaded' | 'failed' | 'stale' | 'incomplete' | 'missin
  *
  * A refusal returns a distinct outcome and leaves the cached row untouched.
  */
-async function loadFullTripIntoCache(tripId: ID, guard?: AttemptGuard): Promise<LoadOutcome> {
+async function loadFullTripIntoCache(tripId: ID, guard?: AttemptGuard, includeGroup = false): Promise<LoadOutcome> {
   const scope = identityScope()
   if (!scope || !isCurrentIdentity(scope) || (guard ? !guard() : false)) return 'abandoned'
   const accessEpoch = tripAccessEpochs.get(tripId) ?? 0
@@ -6642,9 +6648,10 @@ async function loadFullTripIntoCache(tripId: ID, guard?: AttemptGuard): Promise<
   if (!token || !isCurrentIdentity(scope) || (tripAccessEpochs.get(tripId) ?? 0) !== accessEpoch || (guard ? !guard() : false)) {
     return 'abandoned'
   }
-  const [tripRes, memRes] = await Promise.all([
+  const [tripRes, memRes, group] = await Promise.all([
     supabase.from('trips').select('*').eq('id', tripId).setHeader('Authorization', `Bearer ${token}`).maybeSingle(),
     supabase.from('trip_members').select('*').eq('trip_id', tripId).setHeader('Authorization', `Bearer ${token}`),
+    includeGroup ? readJoinedGroup(tripId, token) : null,
   ])
   if (!isCurrentIdentity(scope) || (tripAccessEpochs.get(tripId) ?? 0) !== accessEpoch || (guard ? !guard() : false)) {
     return 'abandoned'
@@ -6655,7 +6662,7 @@ async function loadFullTripIntoCache(tripId: ID, guard?: AttemptGuard): Promise<
     return 'failed'
   }
   if (!tripRes.data) return 'missing'
-  return admitFullRow({
+  const outcome = admitFullRow({
     requestedTripId: tripId,
     row: tripRes.data as TripRow,
     members: (memRes.data ?? []) as MemberRow[],
@@ -6663,6 +6670,63 @@ async function loadFullTripIntoCache(tripId: ID, guard?: AttemptGuard): Promise<
     accessEpoch,
     guard,
   })
+  if (group && (outcome === 'loaded' || outcome === 'stale')) {
+    const held = tripById(tripId)
+    if (!isCurrentIdentity(scope) || (tripAccessEpochs.get(tripId) ?? 0) !== accessEpoch || (guard && !guard())) return 'abandoned'
+    if (held && roleOf(held, scope.userId) && (outcome === 'loaded' || usableCachedTrip(held, tripId))) {
+      group()
+      if (isCurrentIdentity(scope)) void fetchMissingProfileCards(membersOf(held).map(m => m.userId))
+    }
+  }
+  return outcome
+}
+
+/** Initial hydration cannot see a trip before membership. Fetch only this
+ * trip, alongside its full row, and publish only after that row is admitted.
+ * A failed group read leaves the join intact and offers the usual retry. */
+async function readJoinedGroup(tripId: ID, token: string) {
+  async function read<T extends { id: ID; tripId: ID }>(
+    table: 'suggestions' | 'decisions' | 'activity', before: T[], convert: (row: unknown) => T,
+  ) {
+    try {
+      const { data, error } = await supabase.from(table).select('*').eq('trip_id', tripId)
+        .setHeader('Authorization', `Bearer ${token}`)
+      if (error || !Array.isArray(data) || data.some(row => row?.trip_id !== tripId || !nonEmptyString(row.id))) return null
+      const fetched = data.map(convert)
+      // A receipt or realtime event may have changed, added or removed a row
+      // since dispatch. Keep those newer rows and any other trip's data.
+      const original = new Map(before.filter(r => r.tripId === tripId).map(r => [r.id, r]))
+      return (current: T[]) => {
+        const live = new Map(current.map(r => [r.id, r]))
+        return [
+          ...current.filter(r => r !== original.get(r.id)),
+          ...fetched.filter(r => live.get(r.id) === original.get(r.id)),
+        ]
+      }
+    } catch {
+      return null
+    }
+  }
+  const [suggestions, decisions, activity] = await Promise.all([
+    read('suggestions', cache.suggestions, rowToSuggestion),
+    read('decisions', cache.decisions, rowToDecision),
+    read('activity', cache.activity, rowToActivity),
+  ])
+  return () => {
+    const reads = { ...cache.joinedGroupReads }
+    reads[tripId] = {
+      suggestions: suggestions ? 'ok' : 'failed',
+      decisions: decisions ? 'ok' : 'failed',
+      activity: activity ? 'ok' : 'failed',
+    }
+    patch({
+      joinedGroupReads: reads,
+      ...(suggestions && { suggestions: suggestions(cache.suggestions) }),
+      ...(decisions && { decisions: decisions(cache.decisions) }),
+      ...(activity && { activity: activity(cache.activity) }),
+    })
+    commit()
+  }
 }
 
 /**
@@ -7643,6 +7707,10 @@ async function runContributionCommand(args: {
     settlePendingCollab(args.pendingKey)
     releaseBallotOwnership(args.ballotOwnership)
     commentDrafts.delete(draftKey(args.rowKind, args.rowId, args.commandId))
+    // An editor may have closed the poll while this voter was offline.
+    if (receipt.status === 'invalid' && args.command.type === 'decision.ballot') {
+      void refetchContributionRow('decision', args.rowId, args.scope)
+    }
     return receipt
   }
   // unavailable: the command MAY have committed (a lost response). Retract
@@ -8214,6 +8282,10 @@ const crewReadSeq = new Map<ID, number>()
 /** Forget everything held for one trip: its rows, its verdict, and any read
  *  still in flight (a late read finds no matching token and writes nothing). */
 function dropCrewTrip(tripId: ID): void {
+  if (cache.joinedGroupReads?.[tripId]) {
+    cache.joinedGroupReads = { ...cache.joinedGroupReads }
+    delete cache.joinedGroupReads[tripId]
+  }
   cache.crewPreferences = cache.crewPreferences.filter(p => p.tripId !== tripId)
   const reads = { ...cache.crewPreferenceReads }
   delete reads[tripId]

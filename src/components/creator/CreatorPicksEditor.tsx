@@ -1,3 +1,5 @@
+import { Select } from '../Select'
+import { Route } from 'lucide-react'
 import { useState } from 'react'
 import type { PrivateUser, PublishedItinerary } from '../../data/types'
 import { updateProfile, PROFILE_NOT_SAVED } from '../../store/store'
@@ -28,11 +30,10 @@ export function CreatorPicksEditor({ me, pubs, read }: { me: PrivateUser; pubs: 
     <h3>Creator picks</h3>
     {read !== 'ready' && <p role="status">Routes: {read === 'failed' ? 'Unavailable' : 'Loading…'}</p>}
     <Field label="Featured route">
-      <select className="input cr-own-featured-select" value={pick} disabled={busy || read !== 'ready'} onChange={event => { setPick(event.target.value); setFeedback(null) }}>
-        <option value="">None</option>
-        {pick && !live.some(pub => pub.id === pick) && <option value={pick} disabled>Unavailable route</option>}
-        {live.map(pub => <option key={pub.id} value={pub.id}>{pub.title}</option>)}
-      </select>
+      <Select value={pick} disabled={busy || read !== 'ready'} placeholder="Unavailable route"
+        onChange={value => { setPick(value); setFeedback(null) }}
+        options={[{ value: '', label: 'None' },
+          ...live.map(pub => ({ value: pub.id, label: pub.title, icon: <Route size={16} /> }))]} />
     </Field>
     <div className="cr-own-planning-notes">
       <h4>Planning notes</h4>

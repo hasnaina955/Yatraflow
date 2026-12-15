@@ -47,6 +47,15 @@ describe('an editor invite asks for the decisions', () => {
   })
 })
 
+it('includes only an explicitly selected question on an editor link', () => {
+  const question = 'Which beach on Sunday?'
+  expect(tripInviteMessage({ ...base, question })).toContain(question)
+  expect(tripInviteMessage({ ...base, question })).toContain(base.url)
+  for (const role of [null, 'viewer'] as const) {
+    expect(tripInviteMessage({ ...base, question, role })).not.toContain(question)
+  }
+})
+
 describe('a viewer invite never promises a vote', () => {
   const message = tripInviteMessage({ ...base, role: 'viewer' })
 

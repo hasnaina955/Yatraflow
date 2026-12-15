@@ -3,12 +3,13 @@
 // Decisions sit in the first column. Stop ideas and their composers sit in the
 // second. The activity feed sits in the third. The data model and the store
 // actions are unchanged.
+import { Select } from '../../components/Select'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CatIcon, InlineIcon } from '../../components/icons'
 import { motionTiming, scrollBehavior } from '../../lib/motion'
 import { presenceAttrs, usePresenceList } from '../../lib/usePresenceList'
 import type { CSSProperties, FormEvent } from 'react'
-import { Car, Check, ChevronDown, ChevronUp, ClipboardList, Clock, Heart, Lightbulb, MapPin, MessageSquare, Plus, Scale, Sparkles, Ticket, X } from 'lucide-react'
+import { CalendarDays, Car, Check, ChevronDown, ChevronUp, ClipboardList, Clock, Heart, Lightbulb, MapPin, MessageSquare, Plus, Scale, Sparkles, Ticket, X } from 'lucide-react'
 import { PillNav } from '../../components/PillNav'
 import type { CrewInterest, StopCategory, StopSuggestion, Trip, TripDecision } from '../../data/types'
 import type { AcceptanceOutcome, CollabOutcome } from '../../store/collabCommand'
@@ -208,8 +209,9 @@ export function GroupInputTab({ trip, editable, canComment, me, previewOpen, slo
   // #704: a failed or pending read never hides loaded cards. The empty copy shows
   // only for an empty list that read successfully. The list fails when either
   // slice fails, and it reads while either slice is still pending.
-  const suggestionsRead = sliceState(db.sliceReads, 'suggestions')
-  const decisionsRead = sliceState(db.sliceReads, 'decisions')
+  const groupReads = db.joinedGroupReads?.[trip.id] ?? db.sliceReads
+  const suggestionsRead = sliceState(groupReads, 'suggestions')
+  const decisionsRead = sliceState(groupReads, 'decisions')
   const listFailed = suggestionsRead === 'failed' || decisionsRead === 'failed'
   const listReading = !listFailed && (suggestionsRead === 'reading' || decisionsRead === 'reading')
   const listReady = suggestionsRead === 'ready' && decisionsRead === 'ready'
@@ -220,7 +222,7 @@ export function GroupInputTab({ trip, editable, canComment, me, previewOpen, slo
     const timer = window.setTimeout(() => setIntro(false), motionTiming('--motion-slower').duration * 3)
     return () => window.clearTimeout(timer)
   }, [listSettled])
-  const activityRead = sliceState(db.sliceReads, 'activity')
+  const activityRead = sliceState(groupReads, 'activity')
   // Retry re-issues the read through the same re-hydrate that app resume runs.
   const retryGroupInput = () => { void resumeSync() }
 
@@ -883,6 +885,18 @@ function DecisionCard({ d, me, editable, canComment, needsMe, memberCount, now, 
   const saved = d.options.find(o => o.id === myOptionId)
   const draft = canComment && !locked && (vote.busy || pick !== myOptionId) ? d.options.find(o => o.id === pick) : undefined
   const voteButton = useRef<HTMLButtonElement>(null)
+  // Show the unsent choice and its action above the fixed navigation. Keep
+  // focus on the radio so keyboard users can still move between options.
+  useEffect(() => {
+    if (!draft) return
+    const button = voteButton.current
+    if (!button) return
+    const bar = document.querySelector('.bottom-nav')?.getBoundingClientRect()
+    const notices = document.querySelector('.toast-zone')?.getBoundingClientRect()
+    const edge = Math.min(window.innerHeight, bar?.height ? bar.top : Infinity, notices?.height ? notices.top : Infinity)
+    const overlap = button.getBoundingClientRect().bottom + 16 - edge
+    if (overlap > 0) window.scrollBy({ top: overlap, behavior: scrollBehavior() })
+  }, [draft])
   const [commenting, setCommenting] = useState(false)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [addingOption, setAddingOption] = useState(false)
@@ -1121,7 +1135,7 @@ function DecisionCard({ d, me, editable, canComment, needsMe, memberCount, now, 
             <span className="gin-foot-spacer" aria-hidden />
             <button ref={detailsToggleRef} type="button" className="gin-disclosure" aria-expanded={detailsOpen}
               aria-controls={detailsOpen ? `gi-details-${d.id}` : undefined}
-              onClick={() => setDetailsOpen(v => !v)}>{detailsOpen ? 'Hide details' : 'Details'}</button>
+              onClick={() => setDetailsOpen(v => !v)}>{detailsOpen ? 'Hide details' : editable && !locked ? 'Details & resolve' : 'Details'}</button>
             {canComment ? (
               <button ref={commentToggleRef} type="button" className="gin-text-btn" aria-expanded={commenting}
                 aria-controls={commenting ? `gi-comment-${d.id}` : undefined}
@@ -1215,14 +1229,10 @@ function DecisionCard({ d, me, editable, canComment, needsMe, memberCount, now, 
             <p className="small">This trip has no days. Add a day in the timeline, then choose a day here.</p>
           ) : (
             <>
-              <select className="select" aria-label="Day for the winning stop" value={placementDayId}
-                onChange={e => setPlacementDayId(e.target.value)}>
-                <option value="">Pick a day</option>
-                {availablePlacementDays.map(day => <option key={day.id} value={day.id}>
-                  Day {day.index + 1}{day.title ? ` · ${day.title}` : ''}
-                </option>)}
-              </select>
-              <button className="btn btn-primary btn-sm" disabled={busy || !placementDayId} aria-busy={busy}
+              <Select aria-label="Day for the winning stop" value={placementDayId}
+                onChange={setPlacementDayId} disabled={busy} placeholder="Pick a day"
+                options={dayChoices(availablePlacementDays)} />
+              <button className="btn btn-primary btn-sm" disabled={busy || !availablePlacementDays.some(day => day.id === placementDayId)} aria-busy={busy}
                 onClick={() => { void resolveChoice(pickerOptionId, { dayId: placementDayId }) }}>
                 {needsPlacement ? 'Place winning stop' : 'Place on chosen day'}
               </button>
@@ -1306,6 +1316,12 @@ export function followUpFromOutcome(outcome: AcceptanceOutcome): {
   }
 }
 
+function dayChoices(days: readonly { id: string; index: number; title?: string }[], empty = 'Pick a day') {
+  return [{ value: '', label: empty }, ...days.map(d => ({
+    value: d.id, label: dayOptionLabel(d), icon: <CalendarDays size={16} />,
+  }))]
+}
+
 export function SuggestionFollowUpPanel({ followUp, days, busy, previewOpen, onPickDay, onConfirm, onCancel }: {
   followUp: SuggestionFollowUp
   /** The trip's CURRENT days, read at render time — never a captured list. */
@@ -1317,7 +1333,7 @@ export function SuggestionFollowUpPanel({ followUp, days, busy, previewOpen, onP
   onCancel: () => void
 }) {
   const noDays = days.length === 0
-  const canConfirm = followUp.kind === 'duplicate' || (!!followUp.dayId && !noDays)
+  const canConfirm = followUp.kind === 'duplicate' || days.some(d => d.id === followUp.dayId)
   return (
     <div className="gin-item-actions gin-followup" role="group"
       aria-label={followUp.kind === 'retarget' ? 'Choose a day for this idea' : 'Add another visit'}>
@@ -1333,11 +1349,8 @@ export function SuggestionFollowUpPanel({ followUp, days, busy, previewOpen, onP
             // one, and Cancel keeps the idea exactly as it is.
             <p className="small">This trip has no days yet. Add a day in the timeline, then choose Add to timeline again.</p>
           ) : (
-            <select className="select" aria-label="Day for this idea" value={followUp.dayId}
-              onChange={e => onPickDay(e.target.value)}>
-              <option value="">Pick a day</option>
-              {days.map(d => <option key={d.id} value={d.id}>Day {d.index + 1}{d.title ? ` · ${d.title}` : ''}</option>)}
-            </select>
+            <Select aria-label="Day for this idea" value={followUp.dayId} onChange={onPickDay}
+              disabled={busy} placeholder="Pick a day" options={dayChoices(days)} />
           )}
         </>
       ) : (
@@ -1434,14 +1447,13 @@ function SuggestionComposerForm({ trip }: {
       <Field label="Idea"><input className="input" value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} placeholder="e.g. Pothamedu viewpoint" /></Field>
       <div className="form-row">
         <Field label="Day">
-          <select className="select" value={form.dayIndex} onChange={e => setForm(f => ({ ...f, dayIndex: Number(e.target.value) }))}>
-            {trip.days.map(d => <option key={d.id} value={d.index}>Day {d.index + 1}{d.title ? ` · ${d.title}` : ''}</option>)}
-          </select>
+          <Select value={String(form.dayIndex)} placeholder="Pick a day"
+            onChange={v => setForm(f => ({ ...f, dayIndex: Number(v) }))}
+            options={trip.days.map(d => ({ value: String(d.index), label: dayOptionLabel(d), icon: <CalendarDays size={16} /> }))} />
         </Field>
         <Field label="Category">
-          <select className="select" value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value as StopCategory }))}>
-            {STOP_CATEGORIES.map(c => <option key={c} value={c}>{cap(c)}</option>)}
-          </select>
+          <Select value={form.category} onChange={v => setForm(f => ({ ...f, category: v as StopCategory }))}
+            options={STOP_CATEGORIES.map(c => ({ value: c, label: cap(c), icon: <CatIcon category={c} /> }))} />
         </Field>
       </div>
       <Field label="Area" hint={place.kind === 'unresolved' && place.text ? 'Pick a search result to pin the idea to an exact place.' : undefined}>
@@ -1529,10 +1541,8 @@ function DecisionComposerForm({ trip }: { trip: Trip }) {
             onFocus={() => setMinCloses(localInputValue(Date.now()))} onChange={e => { setCloses(e.target.value); setClosesError(undefined) }} />
         </Field>
         <Field label="Day (optional)">
-          <select className="select" value={dayId} onChange={e => setDayId(e.target.value)}>
-            <option value="">No day</option>
-            {trip.days.map(day => <option key={day.id} value={day.id}>{dayOptionLabel(day)}</option>)}
-          </select>
+          <Select value={dayId} onChange={setDayId} placeholder="Pick a day"
+            options={dayChoices(trip.days, 'No day')} />
         </Field>
       </div>
       <Field label="Options" hint="At least two. Cost impact is optional.">

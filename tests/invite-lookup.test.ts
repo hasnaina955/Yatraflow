@@ -44,6 +44,18 @@ describe('classifyInviteRows', () => {
     }
   })
 
+  it('accepts nullable vote placement fields and keeps the other stop checks strict', () => {
+    const check = (change: object) => {
+      const stop = { ...ROW.days[0].stops[0], description: null, openTime: null, closeTime: null, ...change }
+      return classifyInviteRows([{ ...ROW, days: [{ ...ROW.days[0], stops: [stop] }] }], ROW.invite_code).kind
+    }
+    expect(check({})).toBe('found')
+    expect(check({ openTime: '09:00' })).toBe('found')
+    for (const change of [{ openTime: 9 }, { description: {} }, { notes: null }, { title: null }, { lat: null }]) {
+      expect(check(change)).toBe('failed')
+    }
+  })
+
   it('accepts a stop from every place source the importer accepts', () => {
     expect([...PLACE_SOURCES].sort()).toEqual(['google', 'mappls', 'open-meteo', 'osm', 'wikipedia'])
     for (const placeSource of PLACE_SOURCES) {

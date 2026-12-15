@@ -6,6 +6,7 @@ Trip kit views must check the wire lock before simulation. Locked cards must sho
 
 Member removal must not erase access history. Keep the last role and removal state outside the membership row.
 Send membership changes through the checked server command. Ordinary plan updates must omit invite credentials. (#931)
+Warn the owner before a lower member role replaces the invite link and code. A higher member role keeps both.
 
 Trip plan updates must omit owner-only settings. Keep explicit settings writes separate.
 A missing authenticated user ID does not prove service authority. Check the database role at the write boundary. (#932)
@@ -1243,6 +1244,8 @@ Row policies cannot protect authors or ballots inside JSON arrays. Check stored 
 
 6cd. **Keep the group total when you round each share.** Pass the sum of the items to the ticket, bill and summary. Four shares of ₹5,008 lose one rupee from a ₹20,033 bill. Test a total that the group cannot divide evenly.
 
+6ce. **Check each layer behind a rounded cover.** A solid fill behind the image can show through the curved edge. Check the header, media and image in dark mode after the cover zoom ends.
+
 ## 2. Conventions (`AGENTS.md` §4)
 
 - **Compare a draft with the version that opened the form.** Keep untouched fields from the latest saved version. Treat a place and its pin as one edit. Ask for a choice if both versions change the same field.
@@ -1519,6 +1522,7 @@ process.
 
 - **Check long jumps with unloaded days.** A travel panel that opens above the target moves it during a scroll. In Whole trip, prepare the destination and its neighbor before scrolling. Check the final header position, active day and Add stop target together.
 
+- **Test a fast change of direction in a pill bar.** A smooth scroll can continue after the user selects a visible tab. Cancel the old scroll even if the new tab needs no movement. Hold the tab before release and compare the final highlight with the tab border. A press transform can change the measured width.
 - **The active pill must clear the edge fade.** The browser applies snap to programmatic scroll. Use the active pill's snap position when the fade covers the pill. Test the pill against the opaque area of the rail.
 
 - **A stack of overlapping avatars must not paint one colour (learned 2026-10-29).** Three initials circles in the same pale mint merge where they overlap. The stack then reads as one block, not as three people. Give each member a tone from the approved token trio. Two properties must hold together. The tone must be stable for an identity, so a rerender or a reorder does not reshuffle the colours. Neighbours must also differ, which a plain hash cannot promise. The stack resolves collisions in `assignAvatarTones`. Only a colliding member moves. A real photo still wins over a tone. Keep the visible circle and its hit target separate. The target may be 44px tall. A negative margin on a wide target either cancels the overlap or steals the neighbour's hits. `tests/avatar-tone.test.ts` pins the distinctness, the stability and the stylesheet pairing.
@@ -1606,3 +1610,5 @@ The editor primitives are the default; a script is the exception.
 
 - Share one request budget across all paid Places calls in a Map scan, including the town lookup and short-drive fallback. Keep the daily refusal separate from the monthly limit.
 - Test a Map tab switch with a real unmount. Restore the remaining calls with the matching results. At the daily reset, discard the stopped budget as well as the message.
+
+- Read decisions, stop ideas and activity for a newly joined trip. The last account read can predate membership. Check a new invite again after a vote has added a stop with missing opening times.

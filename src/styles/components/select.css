@@ -19,13 +19,13 @@
 .select option { background: var(--card); color: var(--text); }
 .select[aria-invalid='true'] { border-color: var(--danger); }
 .select:focus-visible { outline: none; box-shadow: var(--ring); }
-.cselect { position: relative; }
+.cselect { position: relative; min-width: 0; max-width: 100%; }
 .cselect.compact { min-width: 0; max-width: 100%; }
 .cselect-trigger {
-  display: flex; align-items: center; gap: 8px;
+  display: flex; align-items: center; gap: 8px; min-height: 44px;
   text-align: left; background-color: var(--card-soft); color: var(--text);
 }
-.cselect-trigger.compact { width: auto; max-width: 100%; padding: 5px 26px 5px 10px; font-size: 13px; }
+.cselect-trigger.compact { min-height: 36px; width: auto; max-width: 100%; padding: 5px 26px 5px 10px; font-size: 13px; }
 .cselect-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cselect-ico { display: inline-flex; flex: none; color: var(--text-2); }
 .cselect-pop {
@@ -39,6 +39,8 @@
   color: var(--text); font-size: 14px; cursor: pointer;
   transition: background var(--motion-fast) var(--ease-out);
 }
+.shr-invite-field .cselect-pop { background: var(--card); }
+.shr-invite-field .cselect-option { min-height: 44px; overflow-wrap: anywhere; }
 .cselect-option.active { background: var(--bg-soft); }
 .cselect-option[aria-selected='true'] { font-weight: 600; }
 .cselect-check { margin-left: auto; color: var(--teal-deep); flex: none; }
@@ -53,6 +55,7 @@
   .ex-select .cselect-trigger { transition: none; }
 }
 @media (max-width: 720px) {
+  .cselect-trigger.compact { min-height: 44px; }
   .select { padding: 10px 32px 10px 13px; min-height: 44px; font-size: 16px; }
 }
 
@@ -64,3 +67,36 @@
 /* The Map scope follows the workspace target floor. */
 .mv2-lens-scope-band .cselect-trigger { min-height: 44px; }
 .commitment-row .cselect-trigger { min-height: 46px; border-radius: 12px; background-color: var(--card); }
+
+/* Keep long names inside the field. The menu can show the full label. */
+.cselect .select.cselect-trigger { background-image: none; padding-right: 12px; }
+.cselect-chevron { flex: none; margin-left: auto; color: var(--ink-teal); transition: transform var(--motion-fast) var(--ease-paper); }
+.cselect-trigger[aria-expanded=true] .cselect-chevron { transform: rotate(180deg); }
+.cselect-pop.popover { background: var(--card); overscroll-behavior: contain; }
+.cselect-pop:popover-open { position: fixed; inset: auto; margin: 0; }
+.cselect-pop .cselect-option { min-height: 44px; overflow-wrap: anywhere; line-height: 1.4; }
+.cselect-pop .cselect-option[aria-selected=true] { background: var(--teal-soft); color: var(--ink-teal); }
+.cselect-pop .cselect-option.active { box-shadow: inset 0 0 0 1px var(--teal); }
+@media (prefers-reduced-motion: reduce) {
+  .cselect-chevron, .cselect-option, .cselect-trigger { transition: none; }
+}
+
+.mt-sort .cselect { width: 202px; }
+.mt-sort .cselect-trigger {
+  min-height: 44px; padding-left: 14px; border: 0; border-radius: 999px; background: var(--teal-soft);
+  color: var(--text); font-size: 13.5px; font-weight: 600;
+  transition: background-color var(--motion-fast) var(--ease-paper), color var(--motion-fast) var(--ease-paper);
+}
+.mt-sort .cselect-trigger:hover { background: color-mix(in srgb, var(--teal-deep) 14%, var(--card)); }
+@media (max-width: 720px) {
+  .mt-sort .cselect { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mt-sort .cselect-trigger { transition: none; }
+}
+.gin-followup .cselect { flex-basis: 100%; }
+.yf-v4 .calc-choice .cselect-trigger {
+  margin-top: 5px; min-height: 48px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px;
+  color: var(--ink); background: var(--pw-card); font-size: 16px; font-weight: 600;
+}
+.yf-v4 .cselect .cselect-option { padding: 8px 10px; font-size: 14px; }

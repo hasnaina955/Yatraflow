@@ -20,7 +20,7 @@
 .yf-v4 .budget .faces {
   margin-bottom: 0;
 }
-.yf-v4 .fields > label > span,
+.yf-v4 .calc-choice > span,
 .yf-v4 .budget summary {
   display: flex;
   align-items: center;
@@ -49,13 +49,7 @@
 .yf-v4 .budget .sectiontext a {
   margin-top: 0;
 }
-.yf-v4 .budget .fields select {
-  min-height: 48px;
-  padding-inline: 13px;
-  border-color: var(--line);
-  border-radius: 12px;
-  cursor: pointer;
-}
+.yf-v4 .calc-choice { min-width: 0; font-size: 14px; font-weight: 700; }
 .yf-v4 .road {
   padding-top: 1px;
 }
@@ -508,9 +502,6 @@
   }
   .yf-v4 .budget .fields {
     gap: 9px;
-  }
-  .yf-v4 .budget .fields select {
-    padding: 8px;
   }
   .yf-v4 .receipt .share a,
   .yf-v4 .share button {

@@ -133,7 +133,7 @@ export default function TravelLanding({ onNavigate }: { onNavigate: (path: strin
           play={play}
         />
       </div>
-      <details className="yf-bench" onToggle={(e) => setShowBench(e.currentTarget.open)}>
+      <details className="yf-bench yf-disclosure" onToggle={(e) => setShowBench(e.currentTarget.open)}>
         <summary>Full calculator · Car, bike, bus or train</summary>
         {showBench && <PlanBench />}
       </details>

@@ -1,10 +1,11 @@
+import { Select } from '../components/Select'
 import { PACKS_PATH } from '../lib/tripPacks'
 import { isNative } from '../lib/native'
 // ============ My trips ============
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { restoreTripLink, tripListDeparture, type TripListReturn, type TripSort as SortKey } from '../lib/tripListReturn'
 import { useArrival } from '../lib/useArrival'
-import { ChevronDown, Compass, Download, Plus, Rocket, ShoppingBag, Trash2, X } from 'lucide-react'
+import { ArrowDownAZ, ArrowDownWideNarrow, ArrowUpNarrowWide, CalendarClock, CalendarDays, History, Compass, Download, Plus, Rocket, ShoppingBag, Trash2, X } from 'lucide-react'
 import { InlineIcon } from '../components/icons'
 import { useTrips, useTrashedTrips, useUsers, useSessionUserId, useSliceReads, useTrashLoaded, useTrashFailed, tripsForUser, trashTrip, restoreTrashedTrip, restoreTrashedTripById, permanentlyDeleteTrip, fetchTrashedTrips, rereadTrips, addDemoTrips, duplicateTripPersisted } from '../store/store'
 import { collectWarnings, formatInrShort, scoreWarnings, type TripTotals } from '../lib/engine'
@@ -498,18 +499,17 @@ export function TripsListPage({ onNavigate, initial, onOpenTrip }: {
                       </FilterChip>
                     ))}
                   </div>
-                  <label className="mt-sort">
-                    <span className="sr-only">Sort by</span>
-                    <select value={sortKey} onChange={e => setSortKey(e.target.value as SortKey)}>
-                      <option value="soonest">Soonest first</option>
-                      <option value="recent">Recently edited</option>
-                      <option value="name">Name A–Z</option>
-                      <option value="length-desc">Longest first</option>
-                      <option value="budget-asc">Budget: low → high</option>
-                      <option value="budget-desc">Budget: high → low</option>
-                    </select>
-                    <ChevronDown size={14} aria-hidden />
-                  </label>
+                  <div className="mt-sort">
+                    <Select value={sortKey} aria-label="Sort by" onChange={v => setSortKey(v as SortKey)}
+                      options={[
+                        { value: 'soonest', label: 'Soonest first', icon: <CalendarClock size={16} /> },
+                        { value: 'recent', label: 'Recently edited', icon: <History size={16} /> },
+                        { value: 'name', label: 'Name A–Z', icon: <ArrowDownAZ size={16} /> },
+                        { value: 'length-desc', label: 'Longest first', icon: <CalendarDays size={16} /> },
+                        { value: 'budget-asc', label: 'Budget: low → high', icon: <ArrowUpNarrowWide size={16} /> },
+                        { value: 'budget-desc', label: 'Budget: high → low', icon: <ArrowDownWideNarrow size={16} /> },
+                      ]} />
+                  </div>
                   {otherTrips.length > 0 && <ViewSwitch layout={layout} onChange={pickLayout} />}
                 </TripTools>
                 {hasFilters && (

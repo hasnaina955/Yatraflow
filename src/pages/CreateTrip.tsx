@@ -45,7 +45,7 @@ import { routeIq, routeIqLine, type RoutePoint } from '../lib/routeIq'
 import { seasonNoteFor, monthOfIso } from '../lib/seasonality'
 import { radarLines } from '../lib/createRadar'
 import { fetchTripThumbUrl, sizedCoverUrl } from '../lib/tripThumb'
-import { Field, Chip, toast, Odometer, useMedia, usePhoneWidth, FormErrorSummary, Modal } from '../components/ui'
+import { Field, Chip, toast, Odometer, RangeDial, useMedia, usePhoneWidth, FormErrorSummary, Modal } from '../components/ui'
 import { Select } from '../components/Select'
 import { DateRangeCalendar, fmtDay, isoDay } from '../components/DateRangeCalendar'
 import { isoAddDays } from '../lib/weather'
@@ -1983,10 +1983,10 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
             <div className="ct-bud-card">
               <div className="ct-rrow">
                 <div className="ct-bud">
-                  <input type="range" min={2500} max={60000} step={500}
+                  <RangeDial min={2500} max={60000} step={500}
                     value={Math.min(60000, Math.max(2500, f.budgetPerPersonInr))}
-                    aria-label="Budget per person in rupees"
-                    onChange={e => { setBudgetTouched(true); patchFields({ budgetPerPersonInr: Number(e.target.value) }) }} />
+                    ariaLabel="Budget per person in rupees" fmt={v => `₹${v.toLocaleString('en-IN')}`}
+                    onChange={budgetPerPersonInr => { setBudgetTouched(true); patchFields({ budgetPerPersonInr }) }} />
                   <span className="v">
                     &#8377;{f.budgetPerPersonInr.toLocaleString('en-IN')}
                     <small>Group &#8377;{(f.budgetPerPersonInr * f.travellers).toLocaleString('en-IN')}</small>

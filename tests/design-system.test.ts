@@ -1202,7 +1202,7 @@ describe("a popup's host claims the rung, never the popup", () => {
     // The rule changes nothing unless the page carries the class on the bar
     // that actually holds the selects.
     expect(source('src/components/page/FilterBar.tsx')).toContain('ex-filterbar filterbar-host')
-    // My trips has no popup menu in its toolbar now: its sort is a native select.
+    // The sort popup in My trips uses the shared listbox.
     expect(source('src/pages/TripsList.tsx')).not.toContain('ex-filterbar')
   })
 

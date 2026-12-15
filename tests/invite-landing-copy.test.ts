@@ -45,6 +45,14 @@ describe('recipient copy with every fact', () => {
     expect(copy.roleLine).toContain('you can vote on the open decisions')
   })
 
+  it('only tells editors to vote, including below the join button', () => {
+    for (const role of ['viewer', null] as const) {
+      const landing = recipientInviteCopy({ ...FULL, role })
+      expect([landing.underPrimary, ...landing.nextSteps].join(' ')).not.toMatch(/vot(e|ing)/i)
+    }
+    expect(copy.nextSteps.join(' ')).toMatch(/vote/i)
+  })
+
   it('keeps the quiet read-only path and the three next steps', () => {
     expect(copy.lookFirst).toBe(INVITE_LOOK_FIRST)
     expect(copy.nextSteps).toHaveLength(3)

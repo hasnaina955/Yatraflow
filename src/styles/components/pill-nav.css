@@ -39,7 +39,9 @@
    as one continuous motion instead of two backgrounds cross-fading.
    `--pill-gap` is the row's own gap, named so the clipped ink copy (`.pill-ink-row`)
    can lay out with the SAME spacing instead of restating the number. */
-.pill-nav { position: relative; display: flex; flex-wrap: nowrap; gap: 2px; --pill-gap: 2px; --pill-edge-fade: 20px; max-width: 100%; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+.pill-nav { position: relative; display: flex; flex-wrap: nowrap; gap: 2px; --pill-gap: 2px; --pill-edge-fade: 20px; max-width: 100%; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; overscroll-behavior-x: contain; }
+/* Keep the measured box stable throughout a press. */
+.pill-nav > [data-pill-key]:active { transform: none; filter: brightness(.94); }
 .pill-nav::-webkit-scrollbar { display: none; }
 .pill-nav > [data-pill-key] { flex: none; white-space: nowrap; scroll-snap-align: center; }
 @media (pointer: coarse) {
@@ -66,8 +68,8 @@
      MOTION-TOKENS.md's catalog row described this as a "thumb `transform` slide";
      that was wrong about the implementation, and is corrected there rather than
      making the pill pay for the doc. */
-  transition: left var(--motion-med) var(--ease-glide), top var(--motion-med) var(--ease-glide),
-    width var(--motion-med) var(--ease-glide), height var(--motion-med) var(--ease-glide),
+  transition: left var(--motion-med) var(--ease-resize), top var(--motion-med) var(--ease-resize),
+    width var(--motion-med) var(--ease-resize), height var(--motion-med) var(--ease-resize),
     opacity var(--motion-fast) var(--ease-glide), background var(--motion-fast) var(--ease-glide);
   pointer-events: none;
 }

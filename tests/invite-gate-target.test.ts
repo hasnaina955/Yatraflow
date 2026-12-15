@@ -72,6 +72,7 @@ function mountGate(join: (tripId: string) => Promise<gate.JoinResult>, overrides
   let dirty = true
   let tree: unknown
 
+  const group = { trips: [], decisions: [], sliceReads: {} }
   const defaults: Record<string, unknown> = {
     React: { createElement: (type: unknown, props: unknown, ...children: unknown[]) => ({ type, props: props ?? {}, children }) },
     StateBlock: 'StateBlock', Link2: 'Link2', Mail: 'Mail', ProfileLookupNotice: 'ProfileLookupNotice',
@@ -82,7 +83,7 @@ function mountGate(join: (tripId: string) => Promise<gate.JoinResult>, overrides
     recipientInviteCopy, inviteConfirmCopy, expiredInviteCopy, alreadyMemberCopy,
     inviteReadOnlyFacts, invitesStopCount, paidGuidePriceFor,
     inviteRoute, normalizeInviteCode,
-    useDb: () => ({ sessionUserId: (context.me as { id?: string } | null)?.id ?? null, sliceReads: {} }),
+    useDb: () => ({ sessionUserId: (context.me as { id?: string } | null)?.id ?? null, ...group }),
     currentUser: () => context.me,
     profileLookupState: () => null,
     needsProfileLookup: () => false,
@@ -190,6 +191,20 @@ function mountGate(join: (tripId: string) => Promise<gate.JoinResult>, overrides
 }
 
 describe('the harness itself: one joined answer opens the trip', () => {
+  it('opens the pending question after membership is confirmed', async () => {
+    const snapshot = { sessionUserId: 'A', trips: [trip(TRIP_A)], sliceReads: {},
+      decisions: [{ tripId: TRIP_A, status: 'open', votesByUserId: {} }] }
+    const h = mountGate(async () => 'joined', {
+      useDb: () => snapshot,
+      roleOf: () => 'commenter',
+      canComment: (role: string) => role === 'commenter',
+    })
+    await h.settle()
+    h.confirm()
+    await h.settle()
+    expect(h.events.filter(e => e[0] === 'navigate')).toEqual([['navigate', `/mytrips/${TRIP_A}/group`]])
+  })
+
   it('a single target whose join answers "joined" navigates once', async () => {
     const h = mountGate(async () => 'joined')
     await h.settle()

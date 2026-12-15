@@ -26,6 +26,8 @@ export interface InviteShareFacts {
   /** The short join code. */
   code: string
   role: InviteShareRole
+  /** An editor invite can include one question chosen by the organiser. */
+  question?: string
 }
 
 /** The facts a message may print, in reading order. Each one appears only
@@ -41,6 +43,11 @@ export function inviteFactsLine(facts: Pick<InviteShareFacts, 'days' | 'stops' |
 /** The editor's invite: the plan, its size, and the two decisions it settles.
  *  A link the server marked read-only never gets this text. */
 function editorMessage(facts: InviteShareFacts, factsLine: string[]): string {
+  const question = facts.question?.trim().replace(/\s+/g, ' ')
+  if (question) {
+    const title = facts.title ? `Join our ${facts.title} plan and vote.` : 'Join our trip and vote.'
+    return [question, '', title, facts.url, ...(facts.code ? ['', `Join code: ${facts.code}`] : [])].join('\n')
+  }
   const lines: string[] = [
     facts.title
       ? `Moving our ${facts.title} plan out of chat chaos so we actually agree on stops and budget.`

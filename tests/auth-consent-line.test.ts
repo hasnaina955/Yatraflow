@@ -69,9 +69,9 @@ describe('the consent line', () => {
         expect(html.match(/18 or older/g)).toHaveLength(1)
         const notices = [...html.matchAll(/<p id="(auth-consent)" class="hint-text auth-consent">(.+?)<\/p>/g)]
         expect(notices).toHaveLength(1)
-        const [, id, body] = notices[0]
+        const [, , body] = notices[0]
         // Each way in (Google on the web, and the submit button) names the line.
-        const described = html.match(new RegExp(`aria-describedby="${id}"`, 'g')) ?? []
+        const described = html.match(/aria-describedby="auth-consent"/g) ?? []
         expect(described).toHaveLength(native ? 1 : 2)
         expect(body).toContain(`href="${prefix}/terms">Terms</a>`)
         expect(body).toContain(`href="${prefix}/privacy">Privacy Policy</a>`)

@@ -306,8 +306,11 @@ describe('ci.yml — CI complete aggregates every needed job', () => {
 })
 
 describe('ci.yml — concurrency cancels only superseded pull request runs', () => {
-  it('groups by PR number or ref and cancels only on pull_request', () => {
-    expect(workflow).toContain('group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}')
-    expect(workflow).toContain("cancel-in-progress: ${{ github.event_name == 'pull_request' }}")
+  it('uses run_id for non-PR groups and cancels only on pull_request', () => {
+    const block = /concurrency:\r?\n(?:[ \t]+.*\r?\n)+/.exec(workflow)?.[0] ?? ''
+    expect(block).toContain('group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}')
+    expect(block).toContain('github.run_id')
+    expect(block).not.toContain('github.ref')
+    expect(block).toContain("cancel-in-progress: ${{ github.event_name == 'pull_request' }}")
   })
 })

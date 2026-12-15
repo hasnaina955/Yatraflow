@@ -34,8 +34,10 @@ on:
 permissions:
   contents: read
 
+# PR runs share one group, so a new push cancels the old PR run.
+# Non-PR runs use a unique group, so pushes never queue or cancel each other.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

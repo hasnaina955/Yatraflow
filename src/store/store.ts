@@ -2070,10 +2070,23 @@ export async function resumeSync(): Promise<void> {
 
 type TripTable = 'trips' | 'trip_members' | 'suggestions' | 'decisions' | 'activity' | 'notifications'
 
-function readTripList(
-  table: TripTable, scope: ReadScope, filter: { ids?: ID[]; tripId?: ID; userId?: ID } = {},
-) {
-  return readPages(() => {
+type TripListFilter = { ids?: ID[]; tripId?: ID; userId?: ID }
+
+function cachedGroupIds(table: TripTable, filter: TripListFilter): ID[] {
+  if (table === 'trips' || table === 'trip_members') return []
+  const ids = filter.ids && new Set(filter.ids)
+  const rows = table === 'suggestions' ? cache.suggestions : table === 'decisions' ? cache.decisions
+    : table === 'activity' ? cache.activity : cache.notifications
+  return rows.filter(row => (!filter.tripId || row.tripId === filter.tripId)
+    && (!ids || (row.tripId && ids.has(row.tripId)))
+    && (!filter.userId || ('userId' in row && row.userId === filter.userId))).map(row => row.id)
+}
+
+async function readTripList(table: TripTable, scope: ReadScope, filter: TripListFilter = {}) {
+  const revision = tableRevisions.get(table)
+  let multiPage = false
+  const request = (offset: number) => {
+    if (offset > 0) multiPage = true
     const source = supabase.from(table)
     let query = table === 'trip_members' && filter.userId && !filter.tripId
       ? source.select('trip_id,user_id', { count: 'exact' })
@@ -2082,7 +2095,25 @@ function readTripList(
     if (filter.tripId) query = query.eq('trip_id', filter.tripId)
     if (filter.userId) query = query.eq('user_id', filter.userId)
     return query
-  }, scope, table === 'trip_members' ? ['trip_id', 'user_id'] : ['id'])
+  }
+  const result = await readPages(request, scope, table === 'trip_members' ? ['trip_id', 'user_id'] : ['id'])
+  if (!multiPage || !result.data) return result
+  const unstable = { data: null, error: new Error('List changed during paging') }
+  if (!scope.live() || revision !== tableRevisions.get(table)) return unstable
+
+  // Two offset scans can skip the same row. Check cached omissions directly
+  // before a replacement or sweep, even when realtime events arrive late.
+  const held = cachedGroupIds(table, filter)
+  if (held.length) {
+    const received = new Set(result.data.map(row => row.id))
+    const missing = held.filter(id => !received.has(id))
+    for (let i = 0; i < missing.length; i += 50) {
+      const batch = missing.slice(i, i + 50)
+      const check = await readPages(() => request(0).in('id', batch), scope)
+      if (!scope.live() || revision !== tableRevisions.get(table) || check.error || check.data?.length !== 0) return unstable
+    }
+  }
+  return result
 }
 
 // Check the caller directly. The cached membership cannot confirm its own removal.

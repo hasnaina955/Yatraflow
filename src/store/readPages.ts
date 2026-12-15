@@ -12,7 +12,6 @@ export interface ReadScope {
   bearer?: string
 }
 
-const MAX_PAGES = 100
 const PAGE_SIZE = 1000
 
 interface PassResult {
@@ -40,7 +39,7 @@ export async function readPages(
     let paged = true
     do {
       if (!scope.live()) return failed('Read retired')
-      if (pages >= MAX_PAGES) return failed('List too large')
+      // Every non-final page must add unique keys toward the fixed total.
       let request = query(rows.length) as Page
       if (scope.bearer && request.setHeader) request = request.setHeader('Authorization', `Bearer ${scope.bearer}`)
       paged = typeof request.range === 'function'
@@ -53,7 +52,6 @@ export async function readPages(
       if (!Array.isArray(page.data) || page.count == null || !Number.isSafeInteger(page.count)
         || (total !== undefined && page.count !== total)) return failed('Missing or changed row count')
       total = page.count
-      if (total > MAX_PAGES * PAGE_SIZE) return failed('List too large')
       pages += 1
       for (const row of page.data) {
         if (row === null) return failed('Invalid row')

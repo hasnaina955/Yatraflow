@@ -610,4 +610,76 @@ describe('PR #1262 gate regressions', () => {
     await store.rereadPublicSlices()
     expect(store.userById('u-1')).toBeDefined()
   })
+
+  it.each(['join', 'reconnect'])('keeps a poll when both passes cross the same shift on %s', async mode => {
+    const store = await freshStore()
+    const poll = (id: string) => decisionRow(id, id === 'b' ? 'open' : 'resolved')
+    state.rows.profiles = [OWNER_PRIVATE]
+    state.rows.trips = [TRIP_ROW]
+    state.rows.trip_members = [MEMBER_ROW]
+    state.rows.decisions = [poll('a'), poll('b')]
+    store.init('all')
+    await flush()
+    await flush()
+    expect(store.getSnapshot().decisions.map(row => row.id)).toEqual(['a', 'b'])
+    state.subscribeHandler!('SUBSCRIBED')
+    let before = 'ab'
+    state.pages.set('decisions', first => {
+      const current = first === 0 ? 'ab' : 'bc'
+      for (const id of before) {
+        if (!current.includes(id)) store._applyRealtimeEventForTest('decisions', {
+          eventType: 'DELETE', old: poll(id), new: {},
+        } as never)
+      }
+      for (const id of current) {
+        if (!before.includes(id)) store._applyRealtimeEventForTest('decisions', {
+          eventType: 'INSERT', old: {}, new: poll(id),
+        } as never)
+      }
+      before = current
+      return { data: [poll(first === 0 ? 'a' : 'c')], count: 2, error: null }
+    })
+    if (mode === 'join') expect(await store.reloadJoinedTrip('trip-1')).toBe('joined')
+    else {
+      state.subscribeHandler!('SUBSCRIBED')
+      for (let i = 0; i < 8; i += 1) await flush()
+    }
+    const snapshot = store.getSnapshot()
+    const verdict = mode === 'join' ? snapshot.joinedGroupReads?.['trip-1']?.decisions : snapshot.sliceReads.decisions
+    expect([snapshot.decisions.find(row => row.id === 'b')?.status, verdict]).toEqual(['open', 'failed'])
+  })
+
+  it('checks omitted poll ids when events arrive after both passes', async () => {
+    const store = await freshStore()
+    const open = decisionRow('b', 'open')
+    state.rows.profiles = [OWNER_PRIVATE]
+    state.rows.trips = [TRIP_ROW]
+    state.rows.trip_members = [MEMBER_ROW]
+    state.rows.decisions = [decisionRow('a'), open]
+    store.init('all')
+    await flush()
+    await flush()
+    const checks: unknown[] = []
+    state.pages.set('decisions', (offset, _order, filters) => {
+      const ids = filters.find(([key]) => key === 'in:id')?.[1]
+      if (ids) {
+        checks.push(ids)
+        return { data: [open], count: 1, error: null }
+      }
+      return { data: [decisionRow(offset === 0 ? 'a' : 'c')], count: 2, error: null }
+    })
+    expect(await store.reloadJoinedTrip('trip-1')).toBe('joined')
+    expect(store.getSnapshot().decisions.find(row => row.id === 'b')?.status).toBe('open')
+    expect(store.getSnapshot().joinedGroupReads?.['trip-1']?.decisions).toBe('failed')
+    expect(checks).toEqual([['b']])
+  })
+
+  it('finishes a stable list when a server cap requires more than 100 pages', async () => {
+    const { readProfileCards } = await import('../src/store/publicCatalogue')
+    const cards = Array.from({ length: 101 }, (_, i) => ({ id: String(i).padStart(3, '0') }))
+    state.pages.set('get_public_profile_cards', offset => ({
+      data: cards.slice(offset, offset + 1), count: cards.length, error: null,
+    }))
+    expect(await readProfileCards()).toEqual({ data: cards, error: null })
+  })
 })

@@ -1,4 +1,4 @@
-// Regression tests for the four blockers and two should-fix items of PR #1262.
+// Regression tests for the four blockers and two follow-up fixes of PR #1262.
 // Each test runs the real store against synthetic accounts and query results.
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 

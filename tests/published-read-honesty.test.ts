@@ -609,9 +609,10 @@ describe('#704 — the hub states the trips read behind its Live and Behind coun
   it('a row with no trip behind it prints no status instead of Live', () => {
     // Unpublished needs no trip, so its chip stays: the rest wait for the
     // trips read rather than print Live over an unread list.
-    expect(hub).toContain("const statusLabel = tripsKnown || status.key === 'unpublished' ? status.label : undefined")
-    expect(hub).toContain('{statusLabel && <Chip tone={status.tone}>{statusLabel}</Chip>}')
-    expect(hub).toContain("<td>{statusLabel ?? '—'}</td>")
+    expect(hub).toContain("const statusLabel = !unreadStatus || status.key === 'unpublished' ? status.label : undefined")
+    expect(hub).toContain("unreadStatus={tripsKnown ? undefined : tripsView === 'reading' ? 'Loading…' : 'Unavailable'}")
+    expect(hub).toContain('{statusLabel ? <Chip tone={status.tone}>{statusLabel}</Chip> : unreadStatus}')
+    expect(hub).toContain('<td>{statusLabel ?? unreadStatus}</td>')
   })
 
   it('a failed trips read is an alert with Try again, a kept one a status', () => {

@@ -756,7 +756,7 @@ function PubFunnelCollapse({ open, children, fallbackFocus }: {
   )
 }
 
-function PublicationRow({ p, plain, status, funnel, days, windowLabel, trafficRead, unlockRead, tripsKnown, onNavigate, onUnpublish, unpublishing = false, onCaptionFallback, onCaptionCopied }: {
+function PublicationRow({ p, plain, status, funnel, days, windowLabel, trafficRead, unlockRead, unreadStatus, onNavigate, onUnpublish, unpublishing = false, onCaptionFallback, onCaptionCopied }: {
   p: PublishedItinerary
   plain: boolean
   status: ReturnType<typeof pubRowStatus>
@@ -765,7 +765,7 @@ function PublicationRow({ p, plain, status, funnel, days, windowLabel, trafficRe
   windowLabel: string
   trafficRead: UnlockRead
   unlockRead: UnlockRead
-  tripsKnown: boolean
+  unreadStatus?: string
   onNavigate: (r: string) => void
   onUnpublish: (p: PublishedItinerary) => void
   /** QA F5: this row's unpublish write is in flight; the plan is still live. */
@@ -795,11 +795,11 @@ function PublicationRow({ p, plain, status, funnel, days, windowLabel, trafficRe
       </>
     )}
   </>
-  const statusLabel = tripsKnown || status.key === 'unpublished' ? status.label : undefined
+  const statusLabel = !unreadStatus || status.key === 'unpublished' ? status.label : undefined
   if (plain) return <tr>
     <th scope="row"><a className="text-link" {...appLink(guidePath(p.id, p.title, p.slug))}>{p.title}</a></th>
     <td>{p.premiumPriceInr ? formatInr(p.premiumPriceInr) : 'Free'}</td>
-    <td>{statusLabel ?? '—'}</td>
+    <td>{statusLabel ?? unreadStatus}</td>
     <td>{trafficRead === 'ready' ? funnel?.views : <UnreadFigure view={trafficRead} />}</td>
     <td>{trafficRead === 'ready' ? funnel?.forks : <UnreadFigure view={trafficRead} />}</td>
     <td>{unlockRead === 'ready' ? funnel?.unlocks : <UnreadFigure view={unlockRead} />}</td>
@@ -819,7 +819,7 @@ function PublicationRow({ p, plain, status, funnel, days, windowLabel, trafficRe
         </span>
       </span>
       <span role="cell" className="cr-hub-price" data-label="Price">{p.premiumPriceInr ? formatInr(p.premiumPriceInr) : 'Free'}</span>
-      <span role="cell" className="cr-hub-status">{statusLabel && <Chip tone={status.tone}>{statusLabel}</Chip>}</span>
+      <span role="cell" className="cr-hub-status">{statusLabel ? <Chip tone={status.tone}>{statusLabel}</Chip> : unreadStatus}</span>
       <div role="cell" className="cr-hub-views" data-label={`Views (${days}d)`}>
         <span className="cr-hub-views-num">
           {trafficRead === 'ready' ? funnel?.views : <UnreadFigure view={trafficRead} />}
@@ -1017,7 +1017,7 @@ export function HubOverview({ followerCount = { kind: 'reading' }, onRetryFollow
       windowLabel={windowLabel}
       trafficRead={trafficRead}
       unlockRead={unlockRead}
-      tripsKnown={tripsKnown}
+      unreadStatus={tripsKnown ? undefined : tripsView === 'reading' ? 'Loading…' : 'Unavailable'}
       onNavigate={onNavigate}
       onUnpublish={onUnpublish}
       unpublishing={unpublishing?.has(p.id) ?? false}

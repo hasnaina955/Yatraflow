@@ -62,8 +62,9 @@ export function OwnerLayer({ creator, pubs, pubsRead, retryPubs, shareLink, now,
   ] as const
   const max = Math.max(1, ...metrics.map(metric => metric.value ?? 0))
   const sourceMax = Math.max(1, ...(reads.sources.data ?? []).map(row => row.views))
-  const ratio = (n: number, d: number, ready: boolean) => {
-    if (!ready) return '—'
+  const ratio = (n: number, d: number, ...inputs: OwnerRead<unknown>[]) => {
+    if (inputs.some(read => read.kind === 'failed')) return 'Unavailable'
+    if (inputs.some(read => read.kind === 'reading')) return 'Loading…'
     if (!d) return 'No comparison'
     return n + ' / ' + d + ' (' + formatPct(n / d * 100) + ')'
   }
@@ -118,9 +119,9 @@ export function OwnerLayer({ creator, pubs, pubsRead, retryPubs, shareLink, now,
           {metrics.map(metric => <CrMeterRow key={metric.label} label={metric.label} tone={metric.tone}
             value={metric.value ?? (metric.read.kind === 'reading' ? 'Loading…' : 'Unavailable')} pct={(metric.value ?? 0) / max * 100} />)}
           <div className="cr-own-ratios">
-            <span>Opens per visit · {ratio(figures.views, pageVisits, readable(reads.funnel) && readable(reads.visits))}</span>
-            <span>Copies per open · {ratio(figures.forks, figures.views, readable(reads.funnel))}</span>
-            <span>Unlocks per open · {ratio(figures.unlocks, figures.views, readable(reads.funnel) && readable(reads.sales))}</span>
+            <span>Opens per visit · {ratio(figures.views, pageVisits, reads.funnel, reads.visits)}</span>
+            <span>Copies per open · {ratio(figures.forks, figures.views, reads.funnel)}</span>
+            <span>Unlocks per open · {ratio(figures.unlocks, figures.views, reads.funnel, reads.sales)}</span>
             <span className="cr-tile__note">Event totals · No individual conversion data</span>
           </div>
         </section>

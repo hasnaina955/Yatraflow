@@ -1177,7 +1177,7 @@ Route heights from public terrain ship in PW-14.
 ### Redesign mockup gaps (2026-11-20 audit)
 
 The full gap list for each page lives in `E:\YatraFlow\Redesign\REDESIGN-CHECKLIST.md` under "Pending (not started)".
-None of these gaps has been started.
+Rows show local progress where work has started.
 Each row covers one mockup page. The bundles record gaps without a promise to build them.
 
 | # | Page (checklist row) | Verdict | Pending gaps | Top gaps |
@@ -1195,8 +1195,8 @@ Each row covers one mockup page. The bundles record gaps without a promise to bu
 | I-197 | 11 · Public itinerary, Look inside | REDESIGNED | 3 (T1 2, T2 1) | Read-day link; fixed day time axis; photo credits |
 | I-198 | 12 · Public itinerary, Ride along | REDESIGNED | 1 (T1 1) | Opening hours on each stop |
 | I-199 | 13 · Route card | PARTLY | 4 (T1 1, T2 3) | Landscape bands; door-to-door legs; stay neighbourhoods |
-| I-200 | 14 · Creator page | PARTLY | 10 (T1 5, T2 5) | Route atlas; story snapshot; identity chips |
-| I-201 | 15 · Creator page v2 | PARTLY (approved slice only) | 2 (T1 2) | Cover tab strip; itinerary stats; G-blocks not approved |
+| I-200 | 14 · Creator page | In progress locally | 6 | Atlas, share kit, Story image, identity chips, ratios and sources remain. |
+| I-201 | 15 · Creator page v2 | Approved work complete locally | 0 | Cover links and public totals complete. G5, G6, G7 and G9 lack approval. |
 | I-202 | 16 · Creator hub | PARTLY (approved slice only) | 5 (T1 4, T2 1) | Threads account row; chart annotations; G-blocks not approved |
 | I-203 | 17 · Creator rankings | PARTLY (ranks by forks) | 1 (T2 1) | Route-kind chips; G-blocks not approved |
 | I-204 | 18 · Plan a trip | PARTLY | 8 (T1 7, T2 1) | Last-trip start prefill; drag reorder for stops; activities bill line |

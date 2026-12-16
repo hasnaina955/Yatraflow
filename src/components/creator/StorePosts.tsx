@@ -59,7 +59,7 @@ export function StorePosts({ creatorName, posts, pubs, isOwner, retry }: {
   const items = rows ? visiblePosts(rows, pubs) : []
   if (items.length === 0) return null
   return (
-    <section className="container cr-store-posts" aria-labelledby="cr-store-posts-h">
+    <section className="container cr-store-posts" id="creator-posts" tabIndex={-1} aria-labelledby="cr-store-posts-h">
       <CrSectionHead title="From the posts" id="cr-store-posts-h" note={`Posts ${creatorName} linked to these routes.`} />
       <ul className="cr-store-posts-list">
         {items.map(({ post, pub }) => <StorePostCard key={post.id} post={post} pub={pub} />)}

@@ -10,7 +10,7 @@ import { useCreatorFollows } from '../hooks/useCreatorFollows'
 import { creatorFollowerCountLabel, type CreatorFollowApi } from '../lib/creatorFollows'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link2 } from 'lucide-react'
-import { useSessionUserId, usePublished, userById, useDb, rereadPublicSlices } from '../store/store'
+import { currentUser, useSessionUserId, usePublished, userById, useDb, rereadPublicSlices } from '../store/store'
 import { creatorPath, resolveCreatorByParam } from '../lib/creatorHandle'
 import { currentRoute, replaceRoute } from '../lib/router'
 import { pageTitle } from '../lib/pageTitle'
@@ -21,7 +21,7 @@ import { sliceState, emptyCopyFor, rowsView } from '../lib/readState'
 import { appLink } from '../lib/appLink'
 import { exploreDeparture, restoreExploreLink, type CreatorReturn } from '../lib/exploreReturn'
 import {
-  storefrontFigures, publishingSince, creatorShowcase,
+  coverLinks, storefrontFigures, publishingSince, creatorShowcase,
 } from '../lib/creatorStorefront'
 import { FeaturedCard } from '../components/explore/FeaturedCard'
 import { StoreHero } from '../components/creator/StoreHero'
@@ -34,7 +34,7 @@ import { StoreLibrary } from '../components/creator/StoreLibrary'
 import { StoreBand } from '../components/creator/StoreBand'
 import { StorePosts } from '../components/creator/StorePosts'
 import { useCreatorPosts } from '../hooks/useCreatorPosts'
-import { creatorPostRef, creatorPostsApi, type CreatorPostsApi } from '../lib/creatorPosts'
+import { visiblePosts, creatorPostRef, creatorPostsApi, type CreatorPostsApi } from '../lib/creatorPosts'
 import { StateBlock } from '../components/page/StateBlock'
 import { OwnerLayer } from '../components/creator/OwnerLayer'
 import {
@@ -108,11 +108,14 @@ function CreatorPageInner({ creatorId, initial, onOpenGuide, onNavigate, ownerRe
   const pending = useRef(initial)
   const [start, setStart] = useState(initial?.start ?? null)
   const [thisMonth, setThisMonth] = useState(initial?.thisMonth ?? false)
+  const [newestFirst, setNewestFirst] = useState(initial?.newestFirst ?? false)
   const me = useSessionUserId()
   const published = usePublished()
-  const { sliceReads } = useDb()
+  const db = useDb()
+  const { sliceReads } = db
   const creator = userById(creatorId)
-  const follows = useCreatorFollows(creatorId, me, followsApi)
+  const viewer = currentUser(db)
+  const follows = useCreatorFollows(creatorId, viewer?.id ?? null, followsApi)
   const { isSaved, toggleSaved } = useSavedPubs()
 
   // #364: a failed profiles read used to land here as "Creator not found" —
@@ -226,6 +229,9 @@ function CreatorPageInner({ creatorId, initial, onOpenGuide, onNavigate, ownerRe
   }
 
   // The public handle and the legacy /c/ path both serve a creator preview.
+  const postRows = posts.kind === 'ready' ? posts.value : posts.kind === 'reading' ? posts.previous : undefined
+  const notes = profileRead === 'ready' ? creator.profile.planningNotes : undefined
+  const links = coverLinks(pubs.length > 0, !!featured, !!postRows && visiblePosts(postRows, pubs).length > 0, !!notes?.length)
   const shareLink = currentCreatorShareUrl(creatorId, creator.profile.creatorHandle)
   const featuredKicker = pick ? `Featured by ${creator.profile.name}` : featured ? `Most forked of ${countNoun(pubs.length, 'route')}` : undefined
 
@@ -236,7 +242,7 @@ function CreatorPageInner({ creatorId, initial, onOpenGuide, onNavigate, ownerRe
       const shelf = event.target.closest('.cr-store-featured') ? 'featured'
         : event.target.closest('.cr-store-seasonal') ? 'seasonal'
         : event.target.closest('.cr-store-posts') ? 'posts' : 'library'
-      onOpenGuide?.({ ...departure, shelf, from: currentRoute(), start, thisMonth, preview })
+      onOpenGuide?.({ ...departure, shelf, from: currentRoute(), start, thisMonth, newestFirst, preview })
     }}>
       {isOwner && <div className="container cr-store-tools">
         <a className="text-link" {...appLink('/creator-hub')}>Creator hub</a>
@@ -252,7 +258,9 @@ function CreatorPageInner({ creatorId, initial, onOpenGuide, onNavigate, ownerRe
         followerCount={follows.count.kind === 'ready'
           ? `${creatorFollowerCountLabel(follows.count)} ${follows.count.value === 1 ? 'follower' : 'followers'}`
           : follows.count.kind === 'reading' ? 'Loading followers…' : undefined}
-        follow={!isOwner && creator.profile.isCreator ? <div className="cr-store-follow">
+        follow={!isOwner && creator.profile.isCreator ? me && !viewer
+          ? <span role="status">{profileRead === 'failed' ? 'Follow status unavailable' : 'Loading follow status…'}</span>
+          : <div className="cr-store-follow">
           <button type="button" className="btn btn-outline cr-store-follow-button"
             disabled={follows.busy || follows.following.kind === 'reading'}
             aria-pressed={follows.following.kind === 'ready' ? follows.following.value : undefined}
@@ -263,12 +271,13 @@ function CreatorPageInner({ creatorId, initial, onOpenGuide, onNavigate, ownerRe
           {follows.following.kind === 'failed' && <span role="status">Follow status: Unavailable</span>}
           {follows.error && <span role="status">{follows.error}</span>}
         </div> : undefined}
-        figures={{ liveRoutes: figures.liveRoutes, views: figures.views, forks: figures.forks }}
+        figures={figures}
+        loading={pubsRead === 'reading'}
         plannedKm={pubsRead === 'ready' ? km : undefined}
         rank={<CreatorIndiaRank creatorId={creatorId} />}
         routeCount={pubs.length}
         showBrowse={pubs.length > 0}
-        hasFeatured={!!featured}
+        links={links}
       />
 
       {follows.count.kind === 'failed' && <p className="container cr-store-follow-retry" role="status">
@@ -292,25 +301,10 @@ function CreatorPageInner({ creatorId, initial, onOpenGuide, onNavigate, ownerRe
       )}
 
       <StoreStatesGrid pubs={pubs} read={pubsRead} />
-      {featured && (
-        <StoreWeekend
-          key={featured.id}
-          pub={featured}
-          creatorName={creator.profile.name}
-          signedIn={Boolean(me)}
-          onCopy={plan => { void forkPublication(featured, me, onNavigate, undefined, 'creator', null, plan) }}
-        />
-      )}
-
-      {pubsRead === 'failed' ? <p className="cr-store-facts" role="status">Route facts: Unavailable</p>
-        : null}
-      {profileRead === 'failed' ? <p className="cr-store-planning" role="status">Planning notes: Unavailable</p>
-        : profileRead === 'ready' && !!creator.profile.planningNotes?.length && <section className="container cr-store-planning" aria-label="Planning notes">
-            <h2>How {creator.profile.name} plans</h2>
-            <ul>{creator.profile.planningNotes.map((note, index) => <li key={index}>{note}</li>)}</ul>
-          </section>}
+      {pubsRead === 'failed' ? <p className="cr-store-facts" role="status">Route facts: Unavailable</p> : null}
 
       <StoreLibrary
+        featuredId={featured?.id} newestFirst={newestFirst} setNewestFirst={setNewestFirst}
         start={start} setStart={setStart} thisMonth={thisMonth} setThisMonth={setThisMonth}
         owner={isOwner && !preview}
         name={creator.profile.name}
@@ -331,7 +325,29 @@ function CreatorPageInner({ creatorId, initial, onOpenGuide, onNavigate, ownerRe
       <StorePosts creatorName={creator.profile.name} posts={posts} pubs={pubs} isOwner={isOwner && !preview}
         retry={() => { setPostAttempt(n => n + 1) }} />
 
-      {(!me || (isOwner && preview)) && <StoreBand />}
+      {featured && (
+        <StoreWeekend
+          key={featured.id}
+          pub={featured}
+          creatorName={creator.profile.name}
+          signedIn={Boolean(me)}
+          onCopy={plan => { void forkPublication(featured, me, onNavigate, undefined, 'creator', null, plan) }}
+        />
+      )}
+
+      {profileRead === 'failed' ? <p className="cr-store-planning" role="status">Planning notes: Unavailable</p>
+        : !!notes?.length && <section className="container cr-store-planning" id="creator-about" tabIndex={-1} aria-label="Planning notes">
+            <h2>How {creator.profile.name} plans</h2>
+            <ul>{notes.map((note, index) => {
+              const [title, ...body] = note.split('\n')
+              return <li key={index}>
+                <h3>{body.length && title.trim() ? title : `Planning note ${index + 1}`}</h3>
+                <p>{body.length && title.trim() ? body.join('\n') : note}</p>
+              </li>
+            })}</ul>
+          </section>}
+
+      {(!isOwner || preview) && <StoreBand />}
       {isOwner && !preview && <OwnerLayer creator={{ id: creator.id, kind: 'public', profile: creator.profile }} pubs={pubs}
             pubsRead={pubsRead} retryPubs={retry} shareLink={shareLink} now={ownerNow}
             reads={ownerReads ?? { sales, funnel, sources, visits }}

@@ -14,6 +14,7 @@ export interface CreatorReturn extends GuideOrigin {
   shelf: 'featured' | 'library' | 'seasonal' | 'posts'
   start: string | null
   thisMonth: boolean
+  newestFirst?: boolean
   preview: boolean
 }
 

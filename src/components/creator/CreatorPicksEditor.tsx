@@ -37,6 +37,7 @@ export function CreatorPicksEditor({ me, pubs, read }: { me: PrivateUser; pubs: 
     </Field>
     <div className="cr-own-planning-notes">
       <h4>Planning notes</h4>
+      <p className="hint-text">Optional title on the first line, then the note on the next line.</p>
       {notes.map((note, index) => <div className="cr-own-planning-note" key={index}>
         <Field label={`Planning note ${index + 1}`}>
           <textarea className="textarea" value={note} disabled={busy} onChange={event => { setNotes(rows => rows.map((row, i) => i === index ? event.target.value : row)); setFeedback(null) }} />

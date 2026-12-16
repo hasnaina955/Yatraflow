@@ -13,6 +13,7 @@ import {
   isoDayOf, pickLabel, planLine, weekendStarts, type ForkPlan,
 } from '../../lib/weekendPlan'
 import { localMidnightMs } from '../../lib/dayCount'
+import { StateBlock } from '../page/StateBlock'
 import { fetchPublicTrip, tripById } from '../../store/store'
 
 export function StoreWeekend({ pub, creatorName, signedIn, onCopy }: {
@@ -38,12 +39,24 @@ export function StoreWeekend({ pub, creatorName, signedIn, onCopy }: {
   const [party, setParty] = useState(() => (kept ? clampParty(kept.travellers) : PARTY_DEFAULT))
 
   const [source, setSource] = useState(() => tripById(pub.tripId) ?? null)
+  const [attempt, setAttempt] = useState(0)
+  const [failedAttempt, setFailedAttempt] = useState<number | null>(null)
   useEffect(() => {
     if (source) return
-    let alive = true
-    void fetchPublicTrip(pub.id).then(trip => { if (alive) setSource(trip) }).catch(() => {})
-    return () => { alive = false }
-  }, [pub.id, source])
+    const ac = new AbortController()
+    void fetchPublicTrip(pub.id, ac.signal).then(trip => {
+      if (ac.signal.aborted) return
+      if (trip) setSource(trip)
+      else setFailedAttempt(attempt)
+    }).catch(() => { if (!ac.signal.aborted) setFailedAttempt(attempt) })
+    return () => { ac.abort() }
+  }, [pub.id, source, attempt])
+  if (!source) return <div className="container cr-store-ticket-read">
+    {failedAttempt === attempt
+      ? <StateBlock kind="failed" size="compact" title="Route dates unavailable"
+          actions={<button type="button" className="btn btn-outline" onClick={() => setAttempt(n => n + 1)}>Try again</button>} />
+      : <StateBlock kind="loading" size="compact" title="Loading route dates…" />}
+  </div>
   const span = copiedSpan(source)
   const end = span === null ? null : endForSpan(start, span)
   if (span === null || end === null) return null

@@ -91,3 +91,9 @@ export function rankOf(rows: CreatorRankRow[], id: string): RankPosition | undef
     forksToNext: row.rank === 1 || !ahead ? 0 : ahead.forks - row.forks,
   }
 }
+
+export function rankGap({ rank, forksToNext }: RankPosition): string {
+  if (rank <= 1) return ''
+  if (forksToNext === 0) return 'Tied on forks with #' + (rank - 1)
+  return forksToNext + (forksToNext === 1 ? ' fork' : ' forks') + ' behind #' + (rank - 1)
+}

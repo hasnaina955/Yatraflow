@@ -5,7 +5,7 @@
 // accepts a `PublicUser`. No class names, no markup.
 import { describe, expect, it } from 'vitest'
 import type { PublicUser, PublishedItinerary } from '../src/data/types'
-import { creatorShowcase, filterByStart, leadRoute, publishingSince, startPlaces, storefrontFigures, storefrontSections } from '../src/lib/creatorStorefront'
+import { coverLinks, libraryOrder, seasonShelf, creatorShowcase, filterByStart, leadRoute, publishingSince, startPlaces, storefrontFigures, storefrontSections } from '../src/lib/creatorStorefront'
 
 const NOW = Date.UTC(2026, 10, 15, 12)
 
@@ -76,11 +76,11 @@ describe('storefrontSections', () => {
     expect(storefrontSections({ user: user(), pubs: gone, read: 'reading' }).pubsView).toBe('reading')
   })
 
-  it('cover tabs need three or more live routes', () => {
-    const two = [pub({ id: 'a' }), pub({ id: 'b' })]
-    expect(storefrontSections({ user: user(), pubs: two, read: 'ready' }).coverTabs).toBe(false)
-    expect(storefrontSections({ user: user(), pubs: [...two, pub({ id: 'c' })], read: 'ready' }).coverTabs).toBe(true)
-    expect(storefrontSections({ user: user(), pubs: [...two, pub({ id: 'c', unpublishedAt: NOW })], read: 'ready' }).coverTabs).toBe(false)
+  it('shows the cover links only for three visible sections', () => {
+    expect(coverLinks(true, false, false, false)).toEqual([])
+    expect(coverLinks(true, false, true, false).map(link => link.label)).toEqual(['Overview', 'Routes', 'Posts'])
+    expect(coverLinks(false, false, false, true)).toEqual([])
+    expect(coverLinks(true, true, false, true).map(link => link.label)).toEqual(['Overview', 'Featured', 'Routes', 'About'])
   })
 
   it('case 6: the storefront input accepts a PublicUser, needing no private field', () => {
@@ -139,8 +139,8 @@ describe('startPlaces and filterByStart', () => {
 })
 
 describe('leadRoute', () => {
-  it('case 5: undefined below the threshold', () => {
-    expect(leadRoute([pub({ copies: 2 })])).toBeUndefined()
+  it('keeps low fork counts eligible for cover selection', () => {
+    expect(leadRoute([pub({ copies: 2 })])?.copies).toBe(2)
   })
 
   it('case 5: the most forked live route, never an unpublished one', () => {
@@ -152,14 +152,14 @@ describe('leadRoute', () => {
 
 describe('the Hub and the public cover', () => {
   const newest = pub({ id: 'new', publishedAt: NOW, copies: 0 })
-  const favourite = pub({ id: 'popular', copies: 9 })
+  const favourite = pub({ id: 'popular', copies: 9, coverImageUrl: '/cover.jpg' })
   const retired = pub({ id: 'old', copies: 200, unpublishedAt: NOW })
   const other = pub({ id: 'foreign', creatorId: 'c2', copies: 99 })
 
   it('honours a live pick and never borrows a retired or unrelated cover', () => {
     const rows = [favourite, other, retired, newest]
     const chosen = creatorShowcase(rows, 'c1', 'new')
-    expect(chosen.cover).toBe(newest)
+    expect(chosen.cover).toBe(favourite)
     expect(chosen.featured).toBe(newest)
     expect(chosen.pubs).toEqual([newest, favourite])
     for (const id of ['old', 'foreign', undefined]) {
@@ -168,11 +168,27 @@ describe('the Hub and the public cover', () => {
     expect(creatorShowcase([other, retired], 'c1').cover).toBeUndefined()
   })
 
-  it('uses the latest route for artwork alone when there is no feature', () => {
+  it('counts routes for the fallback feature and never substitutes artwork without a cover', () => {
     const rows = [pub({ copies: 1 }), newest]
-    const result = creatorShowcase(rows, 'c1')
-    expect(result.cover).toBe(newest)
-    expect(result.featured).toBeUndefined()
-    expect(rows[1]).toBe(newest)
+    expect(creatorShowcase(rows, 'c1').cover).toBeUndefined()
+    expect(creatorShowcase([favourite, newest], 'c1').featured).toBeUndefined()
+    const three = [...rows, pub({ id: 'third', copies: 0, coverImageUrl: '/image.jpg' })]
+    expect(creatorShowcase(three, 'c1').featured).toBe(rows[0])
+    expect(creatorShowcase(three, 'c1').cover).toBe(three[2])
+  })
+
+  it('pins a visible feature without changing the original order or adding a filtered route', () => {
+    const rows = [newest, favourite]
+    expect(libraryOrder(rows, 'popular')).toEqual([favourite, newest])
+    expect(libraryOrder(rows, 'foreign')).toEqual([newest, favourite])
+    expect(rows[0]).toBe(newest)
+  })
+
+  it('wraps a season into the next year and counts only live, undated exclusions', () => {
+    const jan = pub({ bestMonths: 1 })
+    const dec = pub({ bestMonths: 2048 })
+    expect(seasonShelf([jan, dec, pub({ bestMonths: 4 }), pub(), retired], 11)).toEqual({
+      routes: [jan, dec], unknown: 1, range: 'Dec – Feb',
+    })
   })
 })

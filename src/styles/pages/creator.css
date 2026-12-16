@@ -938,7 +938,7 @@ p.cr-store-planning {
   padding-block: var(--space-5);
   justify-content: space-between;
 }
-.cr-hub-context .cr-india-rank { margin: 0; }
+.cr-hub-aside .cr-india-rank { margin: 0; }
 .cr-hub-context .text-link { margin-left: auto; }
 .cr-hub-handle {
   display: grid;
@@ -973,7 +973,6 @@ p.cr-store-planning {
   .hub-page .hub-tabs .tab-btn { padding-inline: var(--space-4); flex: 1 0 auto; }
   .hub-page .hub-read-stamp { flex-wrap: nowrap; }
   .hub-page .hub-read-stamp .small { min-width: 0; }
-  .cr-hub-context .cr-india-rank { font-size: 12px; }
   .cr-india-rank a, .cr-hub-context .text-link { display: inline-flex; align-items: center; min-height: 44px; }
   .cr-hub-links .btn { flex: 1 1 auto; --btn-padding: 0 var(--space-4); --btn-font-size: 13px; }
   .cr-hub-links .btn-primary { flex-basis: 100%; }
@@ -1018,6 +1017,47 @@ p.cr-store-planning {
   .cr-hub-publications { grid-area: pubs; }
   .cr-hub-activity { grid-area: activity; }
 }
+.cr-hub-window {
+  display: block;
+  margin-top: var(--space-2);
+  font: var(--pw-meta);
+  color: var(--pw-ink-3);
+}
+.hub-page .hub-pills-quiet .chip,
+.hub-page .hub-read-stamp .btn,
+.cr-hub-table-toggle, .cr-hub-plain .btn { min-height: 44px; }
+.cr-rk-table__scroll.cr-hub-plain {
+  max-width: 100%;
+  padding-inline: 0;
+}
+.cr-hub-plain .cr-rk-table__plain th[scope="row"] {
+  min-width: 12rem;
+  text-transform: none;
+  letter-spacing: normal;
+  font: 700 14px/1.4 var(--font-body);
+}
+.cr-hub-plain .pub-row-actions { display: flex; gap: var(--space-2); white-space: nowrap; }
+.cr-hub-kpis .cr-tile__label { display: inline-flex; gap: var(--space-3); align-items: center; }
+.cr-hub-kpis .cr-tile__label svg { flex-shrink: 0; color: var(--pw-sea-700); }
+.cr-hub-spark { width: 100%; height: 32px; }
+.cr-hub-spark polyline {
+  fill: none;
+  stroke: var(--pw-sea-700);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cr-hub-spark polyline {
+    stroke-dasharray: 1;
+    animation: cr-draw-trend var(--motion-slower) var(--ease-paper);
+  }
+  .cr-hub-kpis .cr-tile {
+    animation: cr-reveal var(--motion-slow) var(--ease-paper) backwards;
+  }
+}
+@keyframes cr-draw-trend { from { stroke-dashoffset: 1; } }
+@keyframes cr-reveal { from { opacity: 0; transform: translateY(6px); } }
 .cr-hub-kpis {
   --cr-cols: 5;
   gap: var(--space-6);

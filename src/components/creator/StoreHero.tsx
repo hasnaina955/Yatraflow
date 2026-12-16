@@ -5,10 +5,10 @@
 // track-record tiles. Styling lives with the page CSS owner (`cr-store-*`).
 import type { StorefrontFigures, coverLinks } from '../../lib/creatorStorefront'
 import { countNoun } from '../../lib/creatorCopy'
-import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { ArrowDown, Eye, GitFork, Route, Milestone } from 'lucide-react'
 import type { CachedUser, PublishedItinerary } from '../../data/types'
-import { appLinkHref, shouldHandleAppLink } from '../../lib/appLink'
+import { appLinkHref, jumpToSection, shouldHandleAppLink } from '../../lib/appLink'
 import { creatorPath } from '../../lib/creatorHandle'
 import { openExternal } from '../../lib/native'
 import { ExploreCover } from '../explore/ExploreCover'
@@ -33,18 +33,6 @@ export function monthYear(timestamp: number): string {
 export function dayStamp(timestamp: number): string {
   const date = new Date(timestamp)
   return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`
-}
-
-/** In-page jump to a section. The href stays a real path for the
- *  address bar; the click scrolls instead of navigating, because the section
- *  is on this page whenever the link renders. */
-function jumpToSection(event: ReactMouseEvent<HTMLAnchorElement>): void {
-  if (!shouldHandleAppLink(event, event.currentTarget.target, event.currentTarget.hasAttribute('download'))) return
-  event.preventDefault()
-  const library = document.getElementById(event.currentTarget.hash.slice(1))
-  if (!library) return
-  library.scrollIntoView()
-  library.focus({ preventScroll: true })
 }
 
 export function StoreHero({ creator, cover, publishingSince, shareUrl, figures, plannedKm, rank, routeCount, showBrowse, links, loading, heading, follow, followerCount }: {

@@ -4,7 +4,7 @@
 // counted, forksToNext 0 for rank 1, and the style filter. No markup.
 import { describe, expect, it } from 'vitest'
 import type { CachedUser, PublishedItinerary, PublicUser } from '../src/data/types'
-import { creatorRankSummary, rankCreators, rankOf, rankTableRows } from '../src/lib/creatorRank'
+import { creatorRankSummary, rankCreators, rankGap, rankOf, rankTableRows } from '../src/lib/creatorRank'
 
 const NOW = Date.UTC(2026, 10, 15, 12)
 
@@ -177,5 +177,14 @@ describe('rankOf', () => {
 
   it('undefined for a creator with no live route', () => {
     expect(rankOf([], 'c1')).toBeUndefined()
+  })
+})
+
+describe('Rank gap labels', () => {
+  it('distinguishes first place, a tie and a deficit', () => {
+    expect(rankGap({ rank: 1, total: 3, forksToNext: 0 })).toBe('')
+    expect(rankGap({ rank: 2, total: 3, forksToNext: 0 })).toBe('Tied on forks with #1')
+    expect(rankGap({ rank: 3, total: 3, forksToNext: 1 })).toBe('1 fork behind #2')
+    expect(rankGap({ rank: 3, total: 3, forksToNext: 7 })).toBe('7 forks behind #2')
   })
 })

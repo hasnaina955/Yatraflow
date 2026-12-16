@@ -12,7 +12,7 @@ export function CreatorIndiaRank({ creatorId, showGap }: { creatorId: string; sh
   return <div className="cr-india-rank" role={summary.kind === 'failed' ? 'status' : undefined}>
     {summary.kind === 'ready'
       ? <>
-        <CrRankTile scope="India · All time" rank={summary.position.rank} total={summary.position.total} href="/creators" />
+        <CrRankTile scope="India · All time" rank={summary.position.rank} total={summary.position.total} />
         <div className="cr-rank-links">
           {showGap && summary.position.rank > 1 && <span>{rankGap(summary.position)}</span>}
           <a {...appLink('/creators')}>See creator rankings →</a>

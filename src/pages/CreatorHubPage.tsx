@@ -364,6 +364,7 @@ export function CreatorHubPage({ onNavigate, followsApi, postsApi = creatorPosts
               <strong>{me.profile.isCreator && 'Welcome, '}{me.profile.name}</strong>
               {me.profile.isCreator && <Chip tone="teal">Creator mode on</Chip>}
               {me.profile.creatorHandle && <span>@{me.profile.creatorHandle}</span>}
+              <a className="text-link" {...appLink('/for-creators')}>Creator guide</a>
             </div>
             {nextPayout && nextPayout.clearsInr > 0 && <p>Next payout run {longDate(nextPayout.dueAt)}</p>}
           </>}
@@ -375,9 +376,6 @@ export function CreatorHubPage({ onNavigate, followsApi, postsApi = creatorPosts
           </a>
           <CreatorShare url={publicUrl} />
         </div>}
-      </div>
-      <div className="cr-hub-context">
-        <a className="text-link" {...appLink('/for-creators')}>Creator guide</a>
       </div>
       {!me.profile.isCreator ? (
         <StateBlock kind="empty" titleLevel="h2" title="Creator mode is by invite"
@@ -1188,7 +1186,7 @@ export function HubOverview({ followerCount = { kind: 'reading' }, onRetryFollow
               <h2 className="hub-card-title" id="hub-pubs-h">Publications</h2>
               {pubsBody === 'list' && <button type="button" className="btn btn-outline btn-sm cr-hub-table-toggle"
                 aria-pressed={plain} onClick={() => setPlain(value => !value)}>
-                {plain ? 'Show publication details' : 'Show as a plain table'}
+                {plain ? 'Show details' : 'Show as a plain table'}
               </button>}
               {!unknownPubs && tripsKnown && (
                 <span className="cr-hub-pubs-summary">

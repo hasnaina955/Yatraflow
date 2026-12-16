@@ -1253,6 +1253,8 @@ Row policies cannot protect authors or ballots inside JSON arrays. Check stored 
 
 6ce. **Check each layer behind a rounded cover.** A solid fill behind the image can show through the curved edge. Check the header, media and image in dark mode after the cover zoom ends.
 
+6cf. **Wait for the account before a read that needs the private profile.** On a public page, the session ID can arrive before the profile. Use `currentUser(db)` to start the read. A cold visit to a creator page must not show Retry while the profile loads.
+
 ## 2. Conventions (`AGENTS.md` §4)
 
 - **Compare a draft with the version that opened the form.** Keep untouched fields from the latest saved version. Treat a place and its pin as one edit. Ask for a choice if both versions change the same field.

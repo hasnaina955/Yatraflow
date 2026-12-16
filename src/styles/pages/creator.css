@@ -785,8 +785,8 @@ p.cr-store-planning {
   align-items: center;
   gap: var(--space-2);
 }
-.cr-own-actions .btn {
-  min-height: 38px;
+.cr-own-actions .btn, .cr-visit-sources .btn, .cr-own-activity .btn {
+  min-height: 44px;
 }
 .cr-own-grid {
   display: grid;
@@ -855,7 +855,28 @@ p.cr-store-planning {
   font: var(--pw-caption);
   color: var(--pw-ink-3);
 }
+.cr-visit-sources {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.cr-visit-sources .cr-meter, .cr-own-sources > .cr-meter, .cr-own-activity > .cr-meter {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto auto;
+  overflow-wrap: anywhere;
+}
+.cr-hub-traffic .cr-visit-sources, .cr-own-sources > h3 {
+  border-top: 1px solid var(--pw-line-soft);
+  padding-top: var(--space-7);
+  margin-top: var(--space-7);
+}
+@media (max-width: 699px) {
+  .cr-visit-sources .cr-meter, .cr-own-sources > .cr-meter, .cr-own-activity > .cr-meter {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
 .cr-own-ratios {
+  display: grid;
+  gap: var(--space-3);
   margin: var(--space-4) 0 0;
   font: 600 13px/1.5 var(--font-body);
   color: var(--pw-ink-2);

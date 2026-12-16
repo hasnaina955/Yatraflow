@@ -12,7 +12,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link2 } from 'lucide-react'
 import { currentUser, useSessionUserId, usePublished, userById, useDb, rereadPublicSlices } from '../store/store'
 import { creatorPath, resolveCreatorByParam } from '../lib/creatorHandle'
-import { currentRoute, replaceRoute } from '../lib/router'
+import { useOwnerRows } from '../hooks/useOwnerRows'
+import { currentQuery, currentRoute, replaceRoute } from '../lib/router'
 import { pageTitle } from '../lib/pageTitle'
 import { forkPublication } from '../lib/forkPub'
 import { currentCreatorShareUrl } from '../lib/shareUrl'
@@ -38,41 +39,11 @@ import { visiblePosts, creatorPostRef, creatorPostsApi, type CreatorPostsApi } f
 import { StateBlock } from '../components/page/StateBlock'
 import { OwnerLayer } from '../components/creator/OwnerLayer'
 import {
-  fetchCreatorPageViews, fetchCreatorShareSources, bumpCreatorPageView, creatorPageSource, failedOwnerRead,
-  type OwnerRead, type OwnerReads,
+  fetchCreatorPageViews, fetchCreatorShareSources, bumpCreatorPageView, creatorPageSource,
+  type OwnerReads,
 } from '../lib/creatorOwnerReads'
 import { fetchCreatorFunnel, fetchCreatorSales } from '../lib/unlock'
 import { deriveActualSales } from '../lib/earnings'
-
-function useOwnerRows<T>(identity: string, enabled: boolean, attempt: number, load: (signal: AbortSignal) => Promise<T[]>): OwnerRead<T> {
-  const [settled, setSettled] = useState<{ identity: string; attempt: number; load: typeof load; read: OwnerRead<T> } | null>(null)
-  useEffect(() => {
-    if (!enabled) return
-    let alive = true
-    const ac = new AbortController()
-    let timer: ReturnType<typeof setTimeout>
-    const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => {
-        const error = new DOMException('The owner read timed out', 'TimeoutError')
-        ac.abort(error)
-        reject(error)
-      }, 10_000)
-    })
-    void Promise.race([load(ac.signal), timeout]).then(data => {
-      if (alive) setSettled({ identity, attempt, load, read: { kind: 'ready', data, at: Date.now() } })
-    }).catch(() => {
-      if (alive) setSettled(previous => {
-        const kept = previous?.identity === identity ? previous.read : null
-        const read = failedOwnerRead(kept)
-        return { identity, attempt, load, read }
-      })
-    }).finally(() => { clearTimeout(timer) })
-    return () => { alive = false; clearTimeout(timer); ac.abort() }
-  }, [identity, enabled, attempt, load])
-  if (settled?.identity !== identity) return { kind: 'reading', data: null, at: null }
-  if (settled.attempt !== attempt || settled.load !== load) return { kind: 'reading', data: settled.read.data, at: settled.read.at }
-  return settled.read
-}
 
 const UUID_PARAM_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -190,7 +161,7 @@ function CreatorPageInner({ creatorId, initial, onOpenGuide, onNavigate, ownerRe
   }, [creatorName])
   useEffect(() => {
     if (!creator || creatorUnavailable || profileRead !== 'ready' || isOwner || !creatorId) return
-    void onPageVisit(creatorId, creatorPageSource(window.location.search), me, creatorPostRef(window.location.search))
+    void onPageVisit(creatorId, creatorPageSource(currentQuery().toString()), me, creatorPostRef(currentQuery().toString()))
   }, [creator, creatorUnavailable, profileRead, isOwner, creatorId, me, onPageVisit])
 
   useEffect(() => {

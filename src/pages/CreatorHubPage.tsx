@@ -16,6 +16,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CreatorPicksEditor } from '../components/creator/CreatorPicksEditor'
 import { CreatorPostsEditor } from '../components/creator/CreatorPostsEditor'
+import { currentQuery } from '../lib/router'
+import { fetchCreatorPageViews, type CreatorPageView, type OwnerRead } from '../lib/creatorOwnerReads'
+import { useOwnerRows } from '../hooks/useOwnerRows'
+import { VisitSources } from '../components/creator/VisitSources'
 import { HubPostVisits } from '../components/creator/HubPostVisits'
 import { CreatorReferralLinks } from '../components/creator/CreatorReferralLinks'
 import { CreatorIndiaRank } from '../components/creator/CreatorIndiaRank'
@@ -225,7 +229,7 @@ export function CreatorHubPage({ onNavigate, followsApi, postsApi = creatorPosts
       setUnpublishing(prev => { const next = new Set(prev); next.delete(target.id); return next })
     }
   }
-  const [selectedHubTab, setHubTab] = useState('overview')
+  const [selectedHubTab, setHubTab] = useState(() => currentQuery().get('tab') === 'profile' ? 'profile' : 'overview')
   const hubTab = HUB_TABS.some(tab => tab.key === selectedHubTab) ? selectedHubTab : 'overview'
   const [earningsView, setEarningsView] = useState<'actual' | 'projection'>('actual')
   /** null until the reader picks one. The tiles and pills have always SHOWN gross
@@ -271,6 +275,8 @@ export function CreatorHubPage({ onNavigate, followsApi, postsApi = creatorPosts
   const [funnelSettled, setFunnelSettled] = useState(-1)
   const funnelReading = funnelRetry !== funnelSettled
   const [funnelDays, setFunnelDays] = useState<FunnelWindowDays>(30)
+  const loadVisits = useCallback((signal: AbortSignal) => fetchCreatorPageViews(funnelDays, { signal }), [funnelDays])
+  const pageVisits = useOwnerRows(`${postCreator}:${funnelDays}`, !!postCreator, funnelRetry, loadVisits)
   const posts = useCreatorPosts(postCreator, postsApi, postAttempt)
   const postVisits = useCreatorPostVisits(postCreator !== null, funnelDays, postsApi, postAttempt)
   const timeFmt = useTimeFormat()
@@ -422,6 +428,7 @@ export function CreatorHubPage({ onNavigate, followsApi, postsApi = creatorPosts
               onRetrySales={() => { setSalesRetry(n => n + 1) }}
               publishedView={publishedView} publishedRetrying={publishedRetrying} onRetryPublished={retryPublished}
               tripsView={tripsView} tripsRetrying={tripsRetrying} onRetryTrips={retryTrips}
+              pageVisits={pageVisits}
               asideExtra={<><CreatorSalesNotice /><HubPostVisits posts={posts} visits={postVisits} pubs={myPubs}
                 windowLabel={FUNNEL_WINDOWS.find(w => w.days === funnelDays)?.label ?? `${funnelDays} days`}
                 retry={() => setPostAttempt(n => n + 1)} /></>} />
@@ -856,7 +863,8 @@ function PubsUnread({ view, retrying, onRetry, need }: {
 /** Overview: the KPI strip, the recorded-traffic trend, and the publication
  *  manager rows — the trend and the rows built from one derivation over one
  *  clock, so the picture and the table describe the same window. */
-export function HubOverview({ followerCount = { kind: 'reading' }, onRetryFollowers, myPubs, onUnpublish, unpublishing, onNavigate, daily, dailyAt, salesRows, funnelError, onRetry, days, onDays, unlockRead, salesError, salesAt, salesReading, funnelReading, onRetrySales, publishedView, publishedRetrying, onRetryPublished, tripsView, tripsRetrying, onRetryTrips, asideExtra }: {
+export function HubOverview({ followerCount = { kind: 'reading' }, onRetryFollowers, myPubs, onUnpublish, unpublishing, onNavigate, daily, dailyAt, salesRows, funnelError, onRetry, days, onDays, unlockRead, salesError, salesAt, salesReading, funnelReading, onRetrySales, publishedView, publishedRetrying, onRetryPublished, tripsView, tripsRetrying, onRetryTrips, pageVisits, asideExtra }: {
+  pageVisits?: OwnerRead<CreatorPageView>
   /** Extra blocks under the readiness card (G8 post visits). */
   asideExtra?: React.ReactNode
   followerCount?: CreatorValue<number>
@@ -1130,6 +1138,7 @@ export function HubOverview({ followerCount = { kind: 'reading' }, onRetryFollow
                 note={trafficRead !== 'ready' ? 'Fork count is unavailable.' : windows.current.forks ? `${formatPct(windows.current.unlocks / windows.current.forks * 100)} unlock/fork ratio` : 'No forks to compare'} /> : <StateBlock kind={unlockRead === 'reading' ? 'loading' : 'failed'} size="compact" title="Unlock counts are unavailable." />}
               <p className="cr-tile__note">Separate activity counts. These ratios do not measure visitor conversion.</p>
             </div>
+            {pageVisits && <VisitSources read={pageVisits} days={days} now={now} retry={handleRetryFunnel} />}
           </section>
 
           <aside className="cr-hub-aside">

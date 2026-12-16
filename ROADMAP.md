@@ -1195,9 +1195,9 @@ Each row covers one mockup page. The bundles record gaps without a promise to bu
 | I-197 | 11 · Public itinerary, Look inside | REDESIGNED | 3 (T1 2, T2 1) | Read-day link; fixed day time axis; photo credits |
 | I-198 | 12 · Public itinerary, Ride along | REDESIGNED | 1 (T1 1) | Opening hours on each stop |
 | I-199 | 13 · Route card | PARTLY | 4 (T1 1, T2 3) | Landscape bands; door-to-door legs; stay neighbourhoods |
-| I-200 | 14 · Creator page | In progress locally | 6 | Atlas, share kit, Story image, identity chips, ratios and sources remain. |
+| I-200 | 14 · Creator page | Approved changes local | 4 (T2 4) | Atlas, share kit, Story image and identity chips need decisions. |
 | I-201 | 15 · Creator page v2 | Approved work complete locally | 0 | Cover links and public totals complete. G5, G6, G7 and G9 lack approval. |
-| I-202 | 16 · Creator hub | PARTLY (approved slice only) | 5 (T1 4, T2 1) | Threads account row; chart annotations; G-blocks not approved |
+| I-202 | 16 · Creator hub | PARTLY (approved slice only) | 4 | Visit sources complete locally. Threads, chart events, table and comparison remain. |
 | I-203 | 17 · Creator rankings | PARTLY (ranks by forks) | 1 (T2 1) | Route-kind chips; G-blocks not approved |
 | I-204 | 18 · Plan a trip | PARTLY | 8 (T1 7, T2 1) | Last-trip start prefill; drag reorder for stops; activities bill line |
 | I-205 | 19 · Plan bench, resolve, cover, dates, print | PARTLY | 9 (T1 8, T2 1) | Resolve dialog candidates; cover picker; print formats |

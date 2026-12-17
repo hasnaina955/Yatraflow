@@ -241,27 +241,25 @@ describe('the wiring that runs the prerender', () => {
     expect(pkg.scripts.verify).toMatch(/vite build && node scripts\/prerender-static-pages\.mjs$/)
   })
 
-  it('serves each copy page from its prerendered file, with and without the slash, before the SPA catch-all', () => {
+  it('serves each copy page from its prerendered file at its canonical address, before the SPA catch-all', () => {
     const vercel = JSON.parse(read('vercel.json')) as { rewrites: { source: string; destination: string }[] }
     const sources = vercel.rewrites.map(rule => rule.source)
     const catchAll = sources.findIndex(source => source.startsWith('/((?!'))
     expect(catchAll).toBe(vercel.rewrites.length - 1)
     for (const slug of ['faq', 'how-it-works', 'about', 'for-creators', 'updates', 'explore', 'creators', 'privacy', 'terms', 'refund', 'contact', 'shipping']) {
-      for (const source of [`/${slug}`, `/${slug}/`]) {
-        const index = vercel.rewrites.findIndex(rule => rule.source === source)
-        expect(index, source).toBeGreaterThanOrEqual(0)
-        expect(index, source).toBeLessThan(catchAll)
-        expect(vercel.rewrites[index].destination).toBe(`/${slug}/index.html`)
-      }
+      const index = vercel.rewrites.findIndex(rule => rule.source === `/${slug}`)
+      expect(index, `/${slug}`).toBeGreaterThanOrEqual(0)
+      expect(index, `/${slug}`).toBeLessThan(catchAll)
+      expect(vercel.rewrites[index].destination).toBe(`/${slug}/index.html`)
     }
   })
 
-  it('adds no trailing-slash redirect for the copy pages', () => {
-    const vercel = JSON.parse(read('vercel.json')) as { redirects?: { source: string }[] }
-    const redirected = (vercel.redirects ?? []).map(rule => rule.source)
+  it('redirects only the slash form of a copy page, so the canonical address never loops (#1281)', () => {
+    const vercel = JSON.parse(read('vercel.json')) as { redirects?: { source: string; destination: string }[] }
+    const redirects = vercel.redirects ?? []
     for (const slug of ['faq', 'how-it-works', 'about', 'for-creators', 'updates', 'explore', 'creators', 'privacy', 'terms', 'refund', 'contact', 'shipping']) {
-      expect(redirected).not.toContain(`/${slug}`)
-      expect(redirected).not.toContain(`/${slug}/`)
+      expect(redirects.map(rule => rule.source)).not.toContain(`/${slug}`)
+      expect(redirects.find(rule => rule.source === `/${slug}/`)?.destination).toBe(`/${slug}`)
     }
   })
 

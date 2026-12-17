@@ -69,9 +69,16 @@ describe('public canonical routes', () => {
       '/mytrips/550e8400-e29b-41d4-a716-446655440000/',
       '/mytrips/550e8400-e29b-41d4-a716-446655440000/map/',
       '/trip/goa-itinerary-4-days/extra/', '/creators/hasnain/extra/',
-      '/creators/', '/trip-cost-calculators/', '/goa-trip-cost-calculator/',
-      '/ladakh-trip-cost-calculator/', '/ladakh-bike-rent/', '/about/', '/api/share/',
+      '/trip-cost-calculators/', '/goa-trip-cost-calculator/',
+      '/ladakh-trip-cost-calculator/', '/ladakh-bike-rent/', '/api/share/',
     ]) expect(redirectFor(path), path).toBeNull()
+  })
+
+  it('sends the slash form of a static page to its canonical address (#1281)', () => {
+    for (const path of ['/creators', '/about']) {
+      expect(redirectFor(`${path}/`)?.target, `${path}/`).toBe(path)
+      expect(redirectFor(path), path).toBeNull()
+    }
   })
 
   it('keeps the established calculator and keyword redirects', () => {

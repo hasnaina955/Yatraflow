@@ -53,6 +53,7 @@ import { isNative } from './lib/native'
 import { supabaseSessionKey } from './lib/supabase'
 import { captureUtm, claimFirstTouch } from './lib/utmCapture'
 import { browserLocalStorage, storedSessionHint } from './lib/storedSession'
+import { holdLandingForSession, signedInWebHomeRedirect } from './lib/signedInHome'
 import { apkUpdateCheck, bootApkUpdates } from './lib/apkUpdateRuntime'
 import { feedbackHref } from './lib/feedback'
 import { setTheme, useTheme } from './lib/theme'
@@ -756,6 +757,16 @@ export default function App() {
     setRoute(currentRoute())
   }, [legacyTripRedirect])
 
+  // #673: a signed-in reader opening `/` on the website goes straight to their
+  // trips. Replacing the address keeps Back from bouncing through `/`.
+  const signedInHomeRedirect = signedInWebHomeRedirect({ native: isNative, bareRoute: !segment, signedIn: !!me })
+  useEffect(() => {
+    if (!signedInHomeRedirect) return
+    replaceRoute(signedInHomeRedirect)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setRoute(currentRoute())
+  }, [signedInHomeRedirect])
+
   // Splash hides on the same ready flip (or 2.5s worst case) so the launch
   // image never lingers behind the loading block.
   useEffect(() => {
@@ -818,6 +829,9 @@ export default function App() {
   const localPackOwner = useSyncExternalStore(subscribeBrowserStorage, () => offlinePackOwner(browserLocalStorage(), supabaseSessionKey), () => null)
   const packOwner = online ? sessionUserId : localPackOwner
   const bareRoute = parts[0] === undefined || parts[0] === ''
+  // #673: with a stored session, `/` waits for hydrate rather than flash the
+  // landing at a reader who is about to be sent to /trips.
+  const holdLanding = holdLandingForSession({ native: isNative, bareRoute, ready, storedSession })
   const showOfflinePack = packOwner && !isNative && (
     (parts[0] === 'trips' && parts[1] === 'offline')
     || (!online && (bareRoute || parts[0] === 'trips'))
@@ -835,7 +849,7 @@ export default function App() {
     page = <OfflineTripPacksPage key={packOwner} ownerId={packOwner} tripId={parts[2]} online={online} />
   } else if ((ready || !online) && !packOwner && parts[0] === 'trips' && parts[1] === 'offline') {
     page = <OfflineTripPacksPage online={online} />
-  } else if (!ready && parts[0] !== 'auth' && parts[0] !== 'share' && !STATIC_COPY_SEGMENTS.has(parts[0] ?? '') && (!bareRoute || isNative)) {
+  } else if (!ready && parts[0] !== 'auth' && parts[0] !== 'share' && !STATIC_COPY_SEGMENTS.has(parts[0] ?? '') && (!bareRoute || isNative || holdLanding)) {
     if (isNative && bareRoute) page = <NativeHomeStartupPage />
     else page = lazyRouteFallback
   } else if (!catalogueReady && parts[0] !== 'share') {
@@ -920,11 +934,14 @@ export default function App() {
       case '':
         // In the installed app the marketing landing is the wrong front
         // door - a signed-in user wants their trips, not a sales pitch.
-        // The shell gets a task-first home; the website keeps the landing
-        // (SEO, first-time visitors, the Plan Bench calculator).
+        // The shell gets a task-first home. On the website a signed-in
+        // reader is sent on to /trips (#673; the effect above), so this
+        // render shows the loading block for that one frame. Signed-out
+        // visitors and search engines keep the landing (SEO, first-time
+        // visitors, the Plan Bench calculator).
         page = isNative && me
           ? <NativeHomePage me={me} onNavigate={navigate} bell={notificationBell} />
-          : <LandingPage onNavigate={navigate} />
+          : signedInHomeRedirect ? lazyRouteFallback : <LandingPage onNavigate={navigate} />
         break
       case 'trips':
         page = <Suspense fallback={lazyRouteFallback}><TripsListPage key={listSession} onNavigate={navigate} initial={listReturn} onOpenTrip={rememberTrip} /></Suspense>

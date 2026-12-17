@@ -15,9 +15,11 @@ user confirmation before any push. Feature work reaches `test` **via pull
 request** (never a direct push); `main` merges stay explicitly user-gated
 (AGENTS rule 1).
 
-**Snapshot (2026-12-16, v0.102.1)**
+**Snapshot (2026-12-17, v0.102.2)**
 
-Current version: **0.102.1**. A trip map no longer shows an error screen when you switch tabs. The sign-up and log-in page shows the 18+ consent line once. CI runs its checks in parallel.
+Current version: **0.102.2**. The Map tab opens with your day plan, so a meal gap and the next fixed time show together. Landing page text stays readable in dark mode.
+
+**0.102.1**. A trip map no longer shows an error screen when you switch tabs. The sign-up and log-in page shows the 18+ consent line once. CI runs its checks in parallel.
 
 **0.102.0**. Share keeps invitations, public guides and exports separate. A snapshot link shows the route before an import. Owners review a member’s access before they save it. The first page loads fewer files. Reconnects read fewer trip records, and guest catalogue reads wait for sign-out. The privacy policy states that YatraFlow keeps no scheduled backups.
 

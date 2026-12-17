@@ -1,4 +1,4 @@
-// A URL-faithful Google Routes computeRoutes stub for routing tests (#791).
+// A Google Routes computeRoutes stub for routing tests (#791) that answers each request with its own waypoints.
 // The public OSRM demo fallback is gone, so tests that need a MEASURED road
 // drive the Google path: stub a key and answer each computeRoutes body with a
 // polyline through exactly the requested waypoints (plus one midpoint per
@@ -11,7 +11,7 @@ export interface LatLngPoint { lat: number; lng: number }
 interface Waypoint { location?: { latLng?: { latitude?: number; longitude?: number } } }
 export interface RoutesBody { origin?: Waypoint; destination?: Waypoint; intermediates?: Waypoint[] }
 
-/** The waypoints a computeRoutes body names, in order. */
+/** The waypoints a computeRoutes body names, first to last. */
 export function waypointsOf(body: RoutesBody): LatLngPoint[] {
   const ll = (w?: Waypoint): LatLngPoint[] => {
     const p = w?.location?.latLng

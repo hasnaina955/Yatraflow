@@ -46,6 +46,19 @@ number collides with a shipped release, the ledger wins.
 
 ---
 
+## Search Console canonical follow-up (#699)
+
+Status: local patch for review. Deployment and indexing checks remain open.
+
+- [x] Compare main and test with public responses on 2026-12-17.
+- [x] Fix public slash redirects, creator handoffs, sitemap fallback paths, and client guide canonicals locally.
+- [x] Match the Open Graph URL to each guide and declare user agent variants on both responses.
+- [ ] After an approved deployment, check the public redirects, canonicals, and sitemap again.
+- [x] Record both keyword examples and Google's selected legacy URLs from indexed URL Inspection.
+
+See [the canonical review](docs/SEO-CANONICAL-REVIEW-2026-12-17.md) for evidence and limits.
+Issue #699 stays open. Search Console confirms the two selected URLs; the cause remains unproved.
+
 ## Issue #932: owner-only trip columns
 
 Status: the user confirmed local changes. The repair is local; final verification is in progress.

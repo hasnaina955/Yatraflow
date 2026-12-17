@@ -25,8 +25,9 @@ import {
   SHIPPING_TITLE, SHIPPING_DESCRIPTION,
   DELETE_ACCOUNT_TITLE, DELETE_ACCOUNT_DESCRIPTION,
 } from './pageMetadata'
-import { isPrivateTripId, isPublicGuideAddress } from './guideAddress'
+import { extractGuideId, guidePath, isPrivateTripId, isPublicGuideAddress, isPublicGuideId } from './guideAddress'
 import { normalizeCreatorHandle } from './creatorHandle'
+import type { PublishedItinerary } from '../data/types'
 
 export const SITE = 'YatraFlow'
 
@@ -115,11 +116,21 @@ export function isPrivateRoute(parts: string[]): boolean {
 /** The path a route names as its own canonical address, or null when the route
  *  names none. The home page, the copy pages and the two listing pages (/explore
  *  and /creators) name themselves. A query such as /explore?q=goa names the bare
- *  page. Every other route names none, so no page inherits the home page's
+ *  page. A guide needs its active record to resolve an old address or stored
+ *  slug. Every other route names none, so no page inherits the home page's
  *  canonical (#1042). */
-export function canonicalPath(parts: string[]): string | null {
+export function canonicalPath(
+  parts: string[],
+  publication?: Pick<PublishedItinerary, 'id' | 'title' | 'slug' | 'unpublishedAt'> | null,
+): string | null {
   const head = parts[0] ?? ''
   if (!head) return '/'
+  if (head === 'trip' || head === 'pub') {
+    if (parts.length !== 2) return null
+    const id = head === 'trip' ? extractGuideId(parts[1]) : isPublicGuideId(parts[1]) ? parts[1] : null
+    if (!id || !publication || publication.id !== id || publication.unpublishedAt != null) return null
+    return guidePath(id, publication.title, publication.slug)
+  }
   if (head === 'creators') {
     if (parts.length === 1) return '/creators'
     if (parts.length === 2) {

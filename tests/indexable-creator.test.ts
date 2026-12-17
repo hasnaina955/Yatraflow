@@ -109,6 +109,46 @@ describe('readable creator page', () => {
     expect(body).toContain('<h1>Asha Menon</h1>')
   })
 
+  it.each(SHARE_SOURCES)('does not reload a handle page for the %s share tag', async ref => {
+    respond([publication], { ...profile, id: ID, creator_handle: 'asha', creator_available: true })
+    const result = await run({ via: 'creators', handle: 'asha', ref })
+    expect(result.statusCode).toBe(200)
+    expect(result.body).not.toContain('location.replace(')
+    expect(result.body).toContain('rel="canonical" href="https://app.example.test/creators/asha"')
+    expect(result.body).toContain('property="og:url" content="https://app.example.test/creators/asha"')
+    expect(result.body).toContain(`/creators/asha?ref=${ref}`)
+    expect(result.body).toContain('<h1>Asha Menon</h1>')
+  })
+
+  it('does not reload a handle page that carries a creator post tag', async () => {
+    const post = '22222222-2222-4222-8222-222222222222'
+    respond([publication], { ...profile, id: ID, creator_handle: 'asha', creator_available: true })
+    const result = await run({ via: 'creators', handle: 'asha', src: 'post', p: post })
+    expect(result.body).not.toContain('location.replace(')
+    expect(result.body).toContain(`/creators/asha?src=post&amp;p=${post}`)
+    expect(result.body).toContain('rel="canonical" href="https://app.example.test/creators/asha"')
+  })
+
+  it('does not reload an app creator route without a handle', async () => {
+    respond()
+    const result = await run({ via: 'creator', ref: 'wa' })
+    expect(result.body).not.toContain('location.replace(')
+    expect(result.body).toContain(`/creator/${ID}?ref=wa`)
+    expect(result.body).toContain(`rel="canonical" href="https://app.example.test/c/${ID}"`)
+  })
+
+  it.each(['GET', 'HEAD'])('marks both crawler rewrite routes as User-Agent variants for %s', async method => {
+    for (const via of ['creator', 'creators']) {
+      fetchMock.mockReset()
+      const card = via === 'creators' ? { ...profile, id: ID, creator_handle: 'asha' } : profile
+      respond([publication], card)
+      const result = await run(via === 'creators' ? { via, handle: 'asha' } : { via }, method)
+      expect(result.statusCode).toBe(200)
+      expect(result.headers.vary).toBe('User-Agent')
+      if (method === 'HEAD') expect(result.body).toBe('')
+    }
+  })
+
   it.each(['unknown', '</script><script>bad()</script>', ['copy'], ''])('drops an invalid share tag %s', async ref => {
     respond()
     const { body } = await run({ ref })

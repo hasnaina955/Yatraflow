@@ -132,40 +132,45 @@ async function fetchPublicationRows(url, key) {
   return rows
 }
 
-async function fetchCreatorHandles(url, key, creatorIds) {
-  const map = new Map()
-  if (!creatorIds.length) return map
-  try {
+async function fetchCreatorPaths(url, key, creatorIds) {
+  const paths = new Map()
+  // Bound each lookup to the row limit before treating a missing card as absent.
+  for (let offset = 0; offset < creatorIds.length; offset += PAGE) {
+    const ids = creatorIds.slice(offset, offset + PAGE)
+    const expected = new Set(ids)
+    const seen = new Set()
     const response = await fetch(
       `${url.replace(/\/+$/, '')}/rest/v1/rpc/get_public_profile_cards`,
       {
         method: 'POST',
         headers: { apikey: key, authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ p_ids: creatorIds }),
+        body: JSON.stringify({ p_ids: ids }),
         signal: AbortSignal.timeout(4000),
       },
     )
-    if (!response || !response.ok) return map
+    if (!response || !response.ok) throw new Error('creator cards read failed')
     const cards = await response.json()
-    if (!Array.isArray(cards)) return map
+    if (!Array.isArray(cards)) throw new Error('creator cards read failed: unexpected body')
     for (const card of cards) {
-      if (typeof card?.id !== 'string' || card?.creator_available === false) continue
+      if (!card || !expected.has(card.id) || seen.has(card.id) ||
+          typeof card.creator_available !== 'boolean' ||
+          (card.name !== null && typeof card.name !== 'string') ||
+          (card.creator_handle != null && typeof card.creator_handle !== 'string')) {
+        throw new Error('creator cards read failed: unexpected card')
+      }
+      seen.add(card.id)
+      // The public handler rejects unavailable cards and marks nameless cards noindex.
+      if (!card.creator_available || !card.name?.trim()) continue
       const handle = normalizeCreatorHandle(card.creator_handle)
-      if (handle) map.set(card.id, handle)
+      paths.set(card.id, handle ? `/creators/${handle}` : `/c/${card.id}`)
     }
-  } catch {
-    // Graceful fallback to /c/<id> when handle lookup is unavailable.
   }
-  return map
+  return paths
 }
 
-function renderSitemap(rows, creators, handles, origin) {
-  // The listed URLs are the surfaces that carry content a crawler can read:
-  // the home page, the copy and listing pages, the publication cards (`/i/<id>`)
-  // and the creator cards (`/c/<id>`), each with its own tags. The app's
-  // per-record paths (`/pub/<id>`, `/creator/<id>`, ...) serve the
-  // client-rendered shell, and robots.txt keeps them out of the index
-  // (#426 slice 3).
+function renderSitemap(rows, creators, creatorPaths, origin) {
+  // List public pages with readable content and their own canonical URLs.
+  // Keep private workspace and API paths out of this document.
   const entries = [`  <url>\n    <loc>${escapeXml(`${origin}/`)}</loc>\n  </url>`,
     // The static trip cost calculators (public/*-trip-cost-calculator/) and their
     // hub: real crawlable pages with their own titles, descriptions and
@@ -208,8 +213,8 @@ function renderSitemap(rows, creators, handles, origin) {
     )
   }
   for (const creatorId of creators) {
-    const handle = handles.get(creatorId)
-    const path = handle ? `/creators/${handle}` : `/c/${creatorId}`
+    const path = creatorPaths.get(creatorId)
+    if (!path) continue
     entries.push(`  <url>\n    <loc>${escapeXml(`${origin}${path}`)}</loc>\n  </url>`)
   }
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -221,6 +226,7 @@ ${entries.join('\n')}
 
 export default async function handler(req, res) {
   res.setHeader('content-type', 'application/xml; charset=utf-8')
+  res.setHeader('cache-control', 'no-store')
   res.setHeader('x-content-type-options', 'nosniff')
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.setHeader('allow', 'GET, HEAD')
@@ -245,18 +251,24 @@ export default async function handler(req, res) {
   // gone. A 503 is retried; a wrong sitemap is believed.
   if (rows === null) return res.status(503).end()
 
-  // Every creator with at least one publication gets a discoverable page;
-  // deduped from the same rows so the catalogue is read exactly once.
+  // Read creator cards for listed guides. The cards determine availability and canonical paths.
   const creators = [...new Set(rows
+    .filter(row => isPublicGuideId(row?.id))
     .map(row => row?.creator_id)
     .filter(id => typeof id === 'string' && CREATOR_ID_RE.test(id)),
   )].sort()
 
-  const handles = await fetchCreatorHandles(url, key, creators)
+  let creatorPaths
+  try {
+    creatorPaths = await fetchCreatorPaths(url, key, creators)
+  } catch {
+    // A failed lookup must not replace handle URLs with cached legacy aliases.
+    return res.status(503).end()
+  }
 
   // The catalogue only changes when someone publishes, so an hour at the edge
   // costs nothing and keeps crawls off the database.
   res.setHeader('cache-control', 'public, s-maxage=3600, stale-while-revalidate=86400')
   res.status(200)
-  return req.method === 'HEAD' ? res.end() : res.send(renderSitemap(rows, creators, handles, origin))
+  return req.method === 'HEAD' ? res.end() : res.send(renderSitemap(rows, creators, creatorPaths, origin))
 }

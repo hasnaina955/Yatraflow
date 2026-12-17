@@ -55,7 +55,7 @@ describe('static pages redirect the slash form to the canonical address (#1281)'
     }
   })
 
-  it.each(PAGES)('gives /%s/ exactly one permanent redirect to /%s', page => {
+  it.each(PAGES)('gives /%s/ exactly one permanent redirect to the address without the slash', page => {
     const found = redirectsFor(`/${page}/`)
     expect(found, `/${page}/`).toHaveLength(1)
     expect(found[0].target).toBe(`/${page}`)

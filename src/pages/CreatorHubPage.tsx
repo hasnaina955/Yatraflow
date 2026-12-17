@@ -350,17 +350,29 @@ export function CreatorHubPage({ onNavigate, followsApi, postsApi = creatorPosts
   const publicUrl = currentCreatorShareUrl(me.id, me.profile.creatorHandle)
   const nextPayout = CREATOR_SELLING_LOCKED || sales === null ? null : payoutStatus(payoutWalk(sales.rows, headerNow).balanceInr, headerNow)
 
+  // Keep refresh available even when a later read failed with a cached result.
+  const readStatus = (salesAt !== null || salesError) && (
+    <div className="row-between hub-read-stamp">
+      <span className="small muted">
+        {salesAt !== null ? `Sales read ${formatHM(readAtHM(salesAt), timeFmt)}` : 'Sales not read yet'}
+        {dailyAt !== null && ` · Traffic read ${formatHM(readAtHM(dailyAt), timeFmt)}`}
+      </span>
+      <button className="btn btn-outline btn-sm"
+        onClick={() => { setSalesRetry(n => n + 1); setFunnelRetry(n => n + 1) }}
+        disabled={salesReading || funnelReading}>
+        {salesReading || funnelReading ? 'Refreshing…' : 'Refresh'}
+      </button>
+    </div>
+  )
+
   return (
     <div className="container yf-page hub-page page-enter">
       <div className="cr-hub-mast">
-        {me.profile.isCreator && cover && <div className="cr-hub-art" aria-hidden="true">
-          <ExploreCover pub={cover} sizes="(min-width: 1160px) 560px, 51vw" eager />
-        </div>}
+        <Avatar user={me} size="lg" />
         <PageHeader
           headline={{ lead: 'Creator', accent: 'hub' }}
           meta={<>
             <div className="cr-hub-byline">
-              <Avatar user={me} size="sm" />
               <strong>{me.profile.isCreator && 'Welcome, '}{me.profile.name}</strong>
               {me.profile.isCreator && <Chip tone="teal">Creator mode on</Chip>}
               {me.profile.creatorHandle && <span>@{me.profile.creatorHandle}</span>}
@@ -369,12 +381,17 @@ export function CreatorHubPage({ onNavigate, followsApi, postsApi = creatorPosts
             {nextPayout && nextPayout.clearsInr > 0 && <p>Next payout run {longDate(nextPayout.dueAt)}</p>}
           </>}
         />
-        {me.profile.isCreator && <div className="cr-hub-links">
-          <a className="btn btn-primary btn-sm" {...appLink('/trips')}><Plus size={16} aria-hidden />Publish a route</a>
-          <a className="btn btn-outline btn-sm" {...appLink(creatorPath(me))}>
-            <ExternalLink size={15} aria-hidden />View page
-          </a>
-          <CreatorShare url={publicUrl} />
+        {me.profile.isCreator && <div className="cr-hub-tools">
+          <div className="cr-hub-links">
+            <a className="btn btn-outline btn-sm" {...appLink(creatorPath(me))}>
+              {cover ? <span className="cr-hub-art" aria-hidden="true"><ExploreCover pub={cover} sizes="28px" eager /></span>
+                : <ExternalLink size={15} aria-hidden />}
+              View page
+            </a>
+            <CreatorShare url={publicUrl} />
+            <a className="btn btn-primary btn-sm" {...appLink('/trips')}><Plus size={16} aria-hidden />Publish a route</a>
+          </div>
+          <SegmentedTabs semantics="tablist" className="tabbar hub-tabs" label="Creator hub sections" items={HUB_TABS} value={hubTab} onChange={setHubTab} />
         </div>}
       </div>
       {!me.profile.isCreator ? (
@@ -382,42 +399,11 @@ export function CreatorHubPage({ onNavigate, followsApi, postsApi = creatorPosts
           body="Creator mode is granted by invite. Everyone can plan trips and publish free guides on Explore." />
       ) : (
         <>
-          {/* One view switch for the page, sitting above everything it controls
-              so the tabs read as the page's axis rather than a decoration on a
-              card. */}
-          <SegmentedTabs semantics="tablist" className="tabbar hub-tabs" label="Creator hub sections" items={HUB_TABS} value={hubTab} onChange={setHubTab} />
-
-          {/* ONE status and ONE control for the page's reads, on BOTH tabs. This
-              row used to live inside the Earnings ledger, so Overview — whose
-              unlock column derives from the same ledger — could go stale with no
-              way to ask again, while the funnel beside it offered Retry. It
-              re-reads BOTH, because a control reachable only after a failure is
-              not reachable at all: the funnel's kept-log branch needs "loaded,
-              then a later read failed", and its own Retry cannot produce that —
-              the same trap the ledger's Refresh had to fix once already. */}
-          {/* The row must exist whenever the sales read has SETTLED, not only when
-              it succeeded. Gated on `salesAt !== null` alone, a first read that
-              failed left no read time and no Refresh anywhere on the page — the one
-              moment a creator needed both — and recovery came from an alert instead.
-              While the first read is still in flight there is nothing settled to
-              stamp, and the tiles say "Reading…". */}
-          {(hubTab === 'overview' || hubTab === 'earnings') && (salesAt !== null || salesError) && (
-            <div className="row-between hub-read-stamp">
-              <span className="small muted">
-                {salesAt !== null ? `Sales read ${formatHM(readAtHM(salesAt), timeFmt)}` : 'Sales not read yet'}
-                {dailyAt !== null && ` · Traffic read ${formatHM(readAtHM(dailyAt), timeFmt)}`}
-              </span>
-              <button className="btn btn-outline btn-sm"
-                onClick={() => { setSalesRetry(n => n + 1); setFunnelRetry(n => n + 1) }}
-                disabled={salesReading || funnelReading}>
-                {salesReading || funnelReading ? 'Refreshing…' : 'Refresh'}
-              </button>
-            </div>
-          )}
+          {hubTab === 'earnings' && readStatus}
 
           {hubTab === 'overview' ? (
             <section role="tabpanel" id="hub-panel-overview" aria-labelledby="hub-tab-overview">
-              <HubOverview followerCount={followerCount} onRetryFollowers={() => { setFollowerAttempt(value => value + 1) }} myPubs={myPubs} onUnpublish={setUnpubTarget} unpublishing={unpublishing} onNavigate={onNavigate}
+              <HubOverview readStatus={readStatus} followerCount={followerCount} onRetryFollowers={() => { setFollowerAttempt(value => value + 1) }} myPubs={myPubs} onUnpublish={setUnpubTarget} unpublishing={unpublishing} onNavigate={onNavigate}
               daily={daily} dailyAt={dailyAt} salesRows={sales?.rows ?? []} funnelError={funnelError}
               onRetry={() => { setFunnelRetry(n => n + 1) }} days={funnelDays} onDays={setFunnelDays}
               funnelReading={funnelReading}
@@ -874,9 +860,10 @@ function PubsUnread({ view, retrying, onRetry, need }: {
 /** Overview: the KPI strip, the recorded-traffic trend, and the publication
  *  manager rows — the trend and the rows built from one derivation over one
  *  clock, so the picture and the table describe the same window. */
-export function HubOverview({ followerCount = { kind: 'reading' }, onRetryFollowers, myPubs, onUnpublish, unpublishing, onNavigate, daily, dailyAt, salesRows, funnelError, onRetry, days, onDays, unlockRead, salesError, salesAt, salesReading, funnelReading, onRetrySales, publishedView, publishedRetrying, onRetryPublished, tripsView, tripsRetrying, onRetryTrips, pageVisits, asideExtra }: {
+export function HubOverview({ readStatus, followerCount = { kind: 'reading' }, onRetryFollowers, myPubs, onUnpublish, unpublishing, onNavigate, daily, dailyAt, salesRows, funnelError, onRetry, days, onDays, unlockRead, salesError, salesAt, salesReading, funnelReading, onRetrySales, publishedView, publishedRetrying, onRetryPublished, tripsView, tripsRetrying, onRetryTrips, pageVisits, asideExtra }: {
   pageVisits?: OwnerRead<CreatorPageView>
   /** Extra blocks under the readiness card (G8 post visits). */
+  readStatus?: React.ReactNode
   asideExtra?: React.ReactNode
   followerCount?: CreatorValue<number>
   onRetryFollowers?: () => void
@@ -1029,13 +1016,16 @@ export function HubOverview({ followerCount = { kind: 'reading' }, onRetryFollow
   return (
     <>
       <CrSectionHead title={<>Last {days} days <span className="cr-hub-window">Compared with the previous {days} days</span></>} actions={
-        <PillNav className="filter-pillbar hub-pills-quiet" role="group" aria-label="Funnel window" activeKey={String(days)}>
-          {FUNNEL_WINDOWS.map(w => (
-            <button key={w.days} type="button" data-pill-key={String(w.days)}
-              className={`clickable-chip chip${days === w.days ? ' on-teal' : ''}`}
-              onClick={() => { onDays(w.days) }} aria-pressed={days === w.days}>{w.label}</button>
-          ))}
-        </PillNav>
+        <div className="cr-hub-period">
+          {readStatus}
+          <PillNav className="filter-pillbar hub-pills-quiet" role="group" aria-label="Funnel window" activeKey={String(days)}>
+            {FUNNEL_WINDOWS.map(w => (
+              <button key={w.days} type="button" data-pill-key={String(w.days)}
+                className={`clickable-chip chip${days === w.days ? ' on-teal' : ''}`}
+                onClick={() => { onDays(w.days) }} aria-pressed={days === w.days}>{w.label}</button>
+            ))}
+          </PillNav>
+        </div>
       } />
       <div className="hub-strip cr-tilegrid cr-hub-kpis">
         {([

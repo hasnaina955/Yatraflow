@@ -1,13 +1,30 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec'
-import { WORKSPACE_MAP_STYLES } from '../src/lib/workspaceMapStyles'
+import { WORKSPACE_MAP_STYLES, FLAT_WORKSPACE_STYLES } from '../src/lib/workspaceMapStyles'
 import {
   applyWorkspaceViewMode, DEM_ATTRIBUTION, HILLSHADE_2D_EXAGGERATION, HILLSHADE_TERRAIN_EXAGGERATION,
   TERRAIN_3D_EXAGGERATION, WORKSPACE_DEM_SOURCE_ID, WORKSPACE_HILLSHADE_LAYER_ID, type WorkspaceViewMap,
 } from '../src/lib/mapStyles'
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
+
+describe('initial flat map', () => {
+  for (const [theme, style] of Object.entries(FLAT_WORKSPACE_STYLES)) {
+    it(`${theme} loads a valid vector map without elevation tiles`, () => {
+      expect(validateStyleMin(style).map(error => error.message)).toEqual([])
+      expect(style.sources[WORKSPACE_DEM_SOURCE_ID]).toBeUndefined()
+      expect(style.layers.some(layer => layer.id === WORKSPACE_HILLSHADE_LAYER_ID)).toBe(false)
+      expect(style.sources.openmaptiles.type).toBe('vector')
+    })
+  }
+
+  it('ships the installed renderer worker with the app', () => {
+    const map = read('../src/components/mapcn/map.tsx')
+    expect(map).toContain('maplibre-gl/dist/maplibre-gl-worker.mjs?url')
+    expect(map).not.toContain('unpkg.com')
+  })
+})
 
 describe('supplied Linen and Night styles', () => {
   for (const [theme, style] of Object.entries(WORKSPACE_MAP_STYLES)) {

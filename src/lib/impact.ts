@@ -3,7 +3,7 @@
 import type { Trip } from '../data/types'
 import {
   getAssumptions, simulateDay, computeTotals, originOf,
-  hmToMinutes, legBetween, legKey, collectWarnings, commitmentStopIndex, visitHours,
+  hmToMinutes, legBetween, legKey, collectWarnings, commitmentStopIndex, commitmentDeadline, visitHours,
   type LegEstimate, type ScheduleWarning,
 } from './engine'
 
@@ -96,7 +96,8 @@ function commitmentConflictsFor(trip: Trip, legCorrections?: LegCorrections): st
     if (!sim.activeStops.length) continue
     const atIdx = commitmentStopIndex(sim.activeStops, fc)
     if (atIdx == null || sim.arrivalTimes[atIdx] == null) continue
-    if (hmToMinutes(sim.arrivalTimes[atIdx]) > hmToMinutes(fc.time)) out.push(`${fc.title} (${fc.time})`)
+    const { time } = commitmentDeadline(fc)
+    if (hmToMinutes(sim.arrivalTimes[atIdx]) > hmToMinutes(time)) out.push(`${fc.title} (${time})`)
   }
   return out
 }

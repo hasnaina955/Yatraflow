@@ -198,10 +198,10 @@ describe('#418 — the omnibar files nothing on its own', () => {
     expect(hookSites.length, 'the hook must hold only the shared runner').toBe(1)
     expect(mapTab).toContain('async function runSlotSearch(')
     expect(mapTab).not.toContain('async function runRouteSearch(')
-    expect(mapTab).toMatch(/\} = useMapSearch\(\{ routeGeometry, anchors, routePolyline, scopeKm, routeKmOf \}\)/)
+    expect(mapTab).toMatch(/\} = useMapSearch\(\{ routeGeometry, anchors, routePolyline, scopeKm, routeKmOf, onQuota: pauseSearch \}\)/)
     expect(searchHook).toContain('async function runRouteSearch(')
     expect(searchHook).toMatch(/onSearch[\s\S]{0,200}?await runRouteSearch\(searchQ\)/)
-    expect(searchHook).toMatch(/onOmniSearch[\s\S]{0,200}?await runRouteSearch\(omniQ\)/)
+    expect(searchHook).toMatch(/async function onOmniSearch\(\)[\s\S]{0,260}?const pending = runRouteSearch\(omniQ\)/)
   })
 
   it('the omnibar itself never searches — it renders what it is handed', () => {
@@ -216,8 +216,10 @@ describe('#418 — the omnibar files nothing on its own', () => {
     // the memo with the wiring — the hook owns it now, the page mounts it.
     expect(placementHook).toMatch(/placeDayIndex:\s*omniPlaceDay/)
     expect(placementHook).toMatch(/const omniPlaceDay = useMemo/)
-    expect(placementHook).toMatch(/dayForKm\([\s\S]{0,120}?\)\s*\?\?\s*(trip\.)?days\[0\]/)
-    expect(mapTab).toMatch(/dayForKm,\s+activeDaySlots,\s+shortlist,/)
+    expect(placementHook).toContain('dayForKm(omniPlaceKm)) : activeDayIndex')
+    expect(mapTab).toContain('allDays: mapShowsAll')
+    expect(placementOptions({ ...base, hit: hit(), placeDayIndex: null })
+      .find(option => option.kind === 'day')?.label).toBe('Choose a day')
   })
 
   it('keeps the omnibar pick out of the rail\'s hover state', () => {

@@ -3,6 +3,7 @@
 import * as MapLibreGL from "maplibre-gl";
 import type { PopupOptions, MarkerOptions } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import type * as GeoJSON from "geojson";
 import {
   createContext,
@@ -24,9 +25,7 @@ import { cn } from "./cn";
 import { nativeLocate } from "../../lib/native";
 
 if (typeof window !== "undefined" && !MapLibreGL.getWorkerUrl()) {
-  MapLibreGL.setWorkerUrl(
-    `https://unpkg.com/maplibre-gl@${MapLibreGL.getVersion()}/dist/maplibre-gl-worker.mjs`,
-  );
+  MapLibreGL.setWorkerUrl(workerUrl);
 }
 
 // Cooperative gestures (MapLibre's own built-in): on a touch device one finger
@@ -267,6 +266,8 @@ type MapProps = {
   onViewportChange?: (viewport: MapViewport) => void;
   /** Observe errors from construction. Return true when the caller handles an error. */
   onMapError?: (event: object, styleName: string | undefined) => boolean;
+  /** A workspace can remount an unavailable renderer without losing the plan. */
+  onRetryMap?: (() => void) | undefined;
   /** Show a loading indicator on the map */
   loading?: boolean;
 } & Omit<MapLibreGL.MapOptions, "container" | "style">;
@@ -304,6 +305,7 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
     viewport,
     onViewportChange,
     onMapError,
+    onRetryMap,
     loading = false,
     ...props
   },
@@ -312,6 +314,13 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
   const containerRef = useRef<HTMLDivElement>(null);
   const [mapInstance, setMapInstance] = useState<MapLibreGL.Map | null>(null);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [startup, setStartup] = useState<"starting" | "slow" | "unavailable">("starting");
+  const canRetry = !!onRetryMap;
+  useEffect(() => {
+    if (isLoaded || !canRetry || startup !== "starting") return;
+    const timer = window.setTimeout(() => setStartup("slow"), 8000);
+    return () => window.clearTimeout(timer);
+  }, [canRetry, isLoaded, startup]);
   const [isStyleLoaded, setIsStyleLoaded] = useState(false);
   const [pendingStyle, setPendingStyle] = useState<MapStyleOption | null>(null);
   const currentStyleRef = useRef<MapStyleOption | null>(null);
@@ -354,28 +363,35 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
       resolvedTheme === "dark" ? mapStyles.dark : mapStyles.light;
     currentStyleRef.current = initialStyle;
 
-    const map = new MapLibreGL.Map({
-      container: containerRef.current,
-      style: initialStyle,
-      renderWorldCopies: false,
-      // MapLibre defaults to 60 and silently clamps a higher easeTo pitch —
-      // the 3D hero view (docs/FEATURE-REQUEST-MAP-VIEWS.md §2.3) needs ~70.
-      // A wider ceiling costs nothing when the camera stays flat.
-      maxPitch: 75,
-      attributionControl: {
-        compact: true,
-      },
-      // Every embed inherits the cooperative default above, and the same
-      // predicate gates the runtime switch: a fullscreen embed hands the
-      // gestures back through `map.cooperativeGestures` (TripMap's expand
-      // toggle) only where the pointer resolved this to true — there is no page
-      // scroll left to protect once the map owns the viewport, and a fine
-      // pointer never had them on. Callers can still override at construction:
-      // `...props` wins over the default below.
-      cooperativeGestures: prefersCooperativeGestures(),
-      ...props,
-      ...viewport,
-    });
+    let map: MapLibreGL.Map;
+    try {
+      map = new MapLibreGL.Map({
+        container: containerRef.current,
+        style: initialStyle,
+        renderWorldCopies: false,
+        // MapLibre defaults to 60 and silently clamps a higher easeTo pitch —
+        // the 3D hero view (docs/FEATURE-REQUEST-MAP-VIEWS.md §2.3) needs ~70.
+        // A wider ceiling costs nothing when the camera stays flat.
+        maxPitch: 75,
+        attributionControl: {
+          compact: true,
+        },
+        // Every embed inherits the cooperative default above, and the same
+        // predicate gates the runtime switch: a fullscreen embed hands the
+        // gestures back through `map.cooperativeGestures` (TripMap's expand
+        // toggle) only where the pointer resolved this to true — there is no page
+        // scroll left to protect once the map owns the viewport, and a fine
+        // pointer never had them on. Callers can still override at construction:
+        // `...props` wins over the default below.
+        cooperativeGestures: prefersCooperativeGestures(),
+        ...props,
+        ...viewport,
+      });
+    } catch (error) {
+      if (!canRetry) throw error;
+      const frame = requestAnimationFrame(() => setStartup("unavailable"));
+      return () => cancelAnimationFrame(frame);
+    }
 
     const observesErrors = onMapErrorRef.current !== undefined;
     const errorHandler = (event: object) => {
@@ -535,7 +551,12 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
         ref={containerRef}
         className={cn("relative h-full w-full", className)}
       >
-        {(!isLoaded || loading) && <DefaultLoader />}
+        {!isLoaded && onRetryMap && startup !== "starting" ? (
+          <div className="mv2-basemap-status mv2-renderer-status" role="status">
+            <span>{startup === "slow" ? "Map is taking longer than usual." : "Map unavailable. You can still use the itinerary."}</span>
+            <button type="button" className="btn btn-sm btn-outline" onClick={onRetryMap}>Retry map</button>
+          </div>
+        ) : (!isLoaded || loading) && <DefaultLoader />}
         {/* SSR-safe: children render only when map is loaded on client */}
         {mapInstance && children}
       </div>

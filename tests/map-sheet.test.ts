@@ -16,6 +16,7 @@ import { readCssSource } from '../scripts/css-source-graph.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const tab = readFileSync(join(root, 'src', 'pages', 'trip', 'MapTab.tsx'), 'utf8')
+const summary = readFileSync(join(root, 'src', 'pages', 'trip', 'map', 'MapPlanSummary.tsx'), 'utf8')
 // #420 slice 12: the sheet state and its measure effect live in the rail-view hook.
 const hook = readFileSync(join(root, 'src', 'pages', 'trip', 'map', 'useRailView.ts'), 'utf8')
 const css = readCssSource('src/styles.css')
@@ -76,19 +77,20 @@ describe('the sheet tab model (A415)', () => {
 
 describe('MapTab renders the sheet (A415)', () => {
   it('renders one planning-panel switcher across viewport widths', () => {
-    // W10: the one switcher is the lens pill, and it carries the panel group name.
-    expect(tab).toMatch(/className="mv2-lenses mv2-lens-pill" role="group" aria-label="Map planning panels"/)
+    expect(summary).toContain('className="mv2-plan-nav" role="group" aria-label="Map planning panels"')
+    expect(tab).toContain('!phoneSheet && <div className="mv2-lenses mv2-lens-pill">{planNav}')
+    expect(tab).toMatch(/planPeek \? <>\s*\{planNav\}/)
     expect(hook).toMatch(/setSheetApplies\(sheetAppliesAt\(/)
   })
 
-  it('is a pressed-state switcher, not inert tabs', () => {
-    // Each lens reports its own pressed state: it is pressed when its lens,
-    // the See rail and the open deck all hold. The pill carries the four
-    // mockup lenses. The day plan opens from the Gap deck and the rail rows.
-    expect(tab).toMatch(/aria-pressed=\{lens === 'drive' && sheetTab === 'see' && deckOpen && !selectedHit\}/)
-    expect(tab).not.toMatch(/phoneLensAriaLabel\('Day plan'/)
-    expect(tab).toContain('aria-controls="rail-see"')
-    expect(tab).toMatch(/aria-controls="rail-needs" onClick=\{openDayPlan\}/)
+  it('reports the active planning panel and the selected place category', () => {
+    expect(tab).toContain("active={lens === 'fix' ? 'issues' : placesOpen ? 'places' : 'day'}")
+    expect(summary.match(/aria-pressed=\{active === /g)).toHaveLength(3)
+    expect(summary).toContain('aria-controls={dayTarget}')
+    expect(tab).toContain("dayTarget={phoneSheet ? 'rail-needs' : 'map-day-plan'}")
+    expect(summary).toContain('aria-controls="rail-see"')
+    expect(tab).toContain("aria-pressed={lens === 'drive'}")
+    expect(tab).toContain('aria-controls="rail-needs" onClick={openDayPlan}')
   })
 
   it('hides the inactive rail through the model, passing the band flag', () => {
@@ -156,8 +158,8 @@ describe('the phone top row (Phone 390 board, one row on top)', () => {
     // is never hidden, and every lens button keeps its own name for assistive tech.
     expect(phone).not.toMatch(/\.mv2-lenses\s*\{[^}]*display:\s*none/)
     expect(phone).toMatch(/\.mv2-workspace \.mv2-lenses > button > span \{ display: none; \}/)
-    // The four mockup lenses: Drive, Stay, Gap and Fix. The day plan opens from the Gap deck.
-    expect(tab.match(/<button type="button" aria-label=\{phoneLensAriaLabel\(/g)).toHaveLength(4)
+    expect(tab.match(/<button type="button" aria-label=\{phoneLensAriaLabel\(/g)).toHaveLength(3)
+    expect(tab).toContain("onIssues={() => openPanel('fix')}")
   })
 
   it('lets Find yield only while the query is empty and the field is usable', () => {

@@ -192,7 +192,7 @@ export function DriveTabs({ result, activeTab, onTab, intro, stripOf, bandOf, na
   return <section className="mv2-lens mv2-lens-drive" aria-label="Along the drive">
     <LensDeckHeader
       kicker={driveDeckKicker(active.label)}
-      title={driveDeckTitle(active)}
+      title={groups.length > 1 ? 'Along the route' : driveDeckTitle(active)}
       sub={intro}
       onClose={onClose}
       aside={scopeSlot}
@@ -216,7 +216,7 @@ export function DriveTabs({ result, activeTab, onTab, intro, stripOf, bandOf, na
             tabIndex={selected ? 0 : -1}
             onClick={() => onTab(group.tab)}
             onKeyDown={event => onKeyDown(event, index)}>
-            <span className="mv2-lens-tab-name">{group.label}</span>{' '}
+            <span className="mv2-lens-tab-name">{group.label.replace(/ gap$/i, '')}</span>{' '}
             <span className="mv2-lens-tab-total">{group.total}</span>
           </button>
         })}

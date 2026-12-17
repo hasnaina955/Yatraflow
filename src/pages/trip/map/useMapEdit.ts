@@ -94,7 +94,7 @@ export function useMapEdit({ trip, editable, applyChange, legCorrections, routeK
   }, [legCorrections, routeKmOf])
 
   /** Saves one preview. The add button of the place detail and the Keep button share it. */
-  const keepPreview = useCallback(async (preview: ReadyAddPreview, after?: () => void) => {
+  const keepPreview = useCallback(async (preview: ReadyAddPreview) => {
     if (!editable) return
     const stop = stopRef.current
     const hit = hitRef.current
@@ -105,7 +105,6 @@ export function useMapEdit({ trip, editable, applyChange, legCorrections, routeK
       dispatch({ type: 'keep' })
       try {
         await keepWithWriter(hit, preview.dayIndex)
-        after?.()
       } catch {
         setAnnouncement('Add · Unavailable · Retry')
       } finally {
@@ -126,7 +125,6 @@ export function useMapEdit({ trip, editable, applyChange, legCorrections, routeK
           setUndoStartedAt(Date.now())
           setAnnouncement(`Added ${preview.insertion.order > 0 ? `as stop ${preview.insertion.order}` : ''}. Undo is available for ${UNDO_WINDOW_MS / 1000} seconds.`)
           if (hit) onAddKept?.(hit)
-          after?.()
         }
       },
       operationMeta(outcome => dispatch({ type: 'settle', outcome })),
@@ -139,11 +137,11 @@ export function useMapEdit({ trip, editable, applyChange, legCorrections, routeK
   }, [session, keepPreview])
 
   /**
-   * The place detail already showed the preview, so one press saves the add.
+   * The place detail already showed the preview, so one press stages the add.
    * A pick with no proven road position falls back to the unknown card, as
-   * `startAdd` does. `after` runs only when the add was taken.
+   * `startAdd` does.
    */
-  const addNow = useCallback((hit: PlaceHit, dayIndex: number, after?: () => void) => {
+  const addNow = useCallback((hit: PlaceHit, dayIndex: number) => {
     if (!editable) return
     const current = tripRef.current
     const day = current.days.find(d => d.index === dayIndex)
@@ -160,7 +158,7 @@ export function useMapEdit({ trip, editable, applyChange, legCorrections, routeK
     }
     setUnknown(null)
     dispatch({ type: 'preview', preview })
-    void keepPreview(preview, after)
+    void keepPreview(preview)
   }, [editable, legCorrections, routeKmOf, keepPreview])
 
   const reject = useCallback(() => {

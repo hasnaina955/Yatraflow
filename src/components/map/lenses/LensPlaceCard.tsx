@@ -131,10 +131,11 @@ export function LensPlaceCard(props: LensPlaceCardProps) {
     onShortlist, shortlisted = false, onSwap, onSelect, open = false, photos, fitLine = null,
   } = props
   const rating = hit ? ratingText(hit) : null
-  // A rating shows only when the hit has both a rating and its count.
   const showRating = rating != null && rating.count != null
   const subLine = hit ? placeSubLine(hit) : null
   const shownCells = knownCostCells(cells)
+  const detour = shownCells.find(cell => cell.key === 'detour')?.value
+  const subtitle = !selected && detour ? [detour, hit?.admin1].filter(Boolean).join(' · ') : subLine
   // The tile takes the category family colour, as the map marks do. The glyph
   // is the place subtype's own, so a market, a kalari show, a garden and a
   // viewpoint never share one camera icon.
@@ -151,7 +152,7 @@ export function LensPlaceCard(props: LensPlaceCardProps) {
     </span>
     <span className="mv2-lens-place-copy">
       <span className="mv2-lens-place-name">{name}</span>
-      {subLine != null && <span className="mv2-lens-place-sub">{subLine}</span>}
+      {subtitle != null && <span className="mv2-lens-place-sub">{subtitle}</span>}
     </span>
   </>
 
@@ -181,26 +182,26 @@ export function LensPlaceCard(props: LensPlaceCardProps) {
         type="button"
         className="mv2-lens-quick-add"
         disabled={addDisabled}
-        aria-label={addLabel}
+        aria-label={`${addLabel} · ${name}`}
         title={addTitle ?? addLabel}
         onClick={event => { event.stopPropagation(); onAdd() }}><Plus size={16} aria-hidden /></button>}
     </div>
     {tag != null && <span className="mv2-lens-tag">{tag}</span>}
-    {reasons.length > 0 && <div className="mv2-lens-reasons">
+    {selected && reasons.length > 0 && <div className="mv2-lens-reasons">
       {reasons.map(reason => <span className="mv2-lens-reason" key={reason}>{reason}</span>)}
     </div>}
-    {shownCells.length > 0 && <div className="mv2-lens-strip">
+    {selected && shownCells.length > 0 && <div className="mv2-lens-strip">
       {shownCells.map(cell => {
         const CellIcon = CELL_ICON[cell.key]
-        const label = cell.key === 'budget' ? 'Of budget' : cell.label
+        const label = cell.key === 'budget' ? 'Of detour time' : cell.label
         return <span className="mv2-lens-cell" data-cell={cell.key} data-icon={CellIcon ? 'true' : undefined} key={cell.key} role="group" aria-label={`${cell.label}: ${cell.value}`} title={label}>
         {CellIcon && <CellIcon className="mv2-lens-cell-icon" size={14} aria-hidden />}
         <span className="mv2-lens-cell-label">{label}</span>
-        <span className="mv2-lens-cell-value">{cell.value}</span>
+        <span className="mv2-lens-cell-value">{cell.key === 'budget' ? `${cell.value} of detour time` : cell.value}</span>
       </span>
       })}
     </div>}
-    {open && fitLine != null && fitLine.trim() !== '' && <p className="mv2-lens-open-fit"><Check size={14} aria-hidden /><span>{fitLine}</span></p>}
+    {open && fitLine != null && fitLine.trim() !== '' && <p className={shownCells.length === 3 ? "mv2-lens-open-fit sr-only" : "mv2-lens-open-fit"}><Check size={14} aria-hidden /><span>{fitLine}</span></p>}
     {selected && <div className="mv2-lens-place-actions">
       <button
         type="button"

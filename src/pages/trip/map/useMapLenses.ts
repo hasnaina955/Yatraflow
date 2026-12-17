@@ -14,14 +14,14 @@ import type { DaySchedule, LegEstimate } from '../../../lib/engine'
 import { collectWarnings, groupWarnings, hmToMinutes } from '../../../lib/engine'
 import { validHM } from '../../../lib/timefmt'
 import {
-  driveLensRows, fixLensRows, fixProblemCount, gapLensRows, stayLensRows,
+  driveLensRows, fixLensRows, gapLensRows, stayLensRows,
   type DriveLensRow, type FixChangeSet, type FixTarget, type GapLensRow, type LensPhase,
   type LensView,
 } from '../../../lib/mapLensContracts'
 import type { JourneyStatus } from '../journey/journeyDays'
 import { driveTabs, type DriveTabsResult } from './driveLens'
 import { gapPicks, gapCount, type GapPicks } from './gapLens'
-import { fixesForWarning, fixSummary, formatFixEvidence, warningRefs, type FixSummary } from './fixLens'
+import { fixesForWarning, fixSummary, formatFixEvidence, warningRefFor, type FixSummary } from './fixLens'
 import { resolveStayBase, scheduledBusyAfter, stayPicks, stayWindows, type StayEveningBook, type StayPicksResult, type StayWindow } from './stayLens'
 
 /** The four lens ids, in board order. */
@@ -68,12 +68,14 @@ export interface GapLensDeck {
 
 /** The copy for one Fix problem. Every line comes from the engine warning. */
 export interface FixProblem {
+  severe?: boolean
   title: string
   evidence: string[]
   foundBy: string
 }
 
 export interface FixLensDeck {
+  index: number
   phase: LensPhase
   view: LensView<FixChangeSet>
   target: FixTarget | null
@@ -91,6 +93,7 @@ export interface MapLenses {
 
 /** The values MapTab already holds. No hook reads a store. */
 export interface MapLensesInput {
+  issueIndex?: number | undefined
   trip: Trip
   /** The active day. Null means the lens has no day to work on. */
   dayIndex: number | null
@@ -176,24 +179,25 @@ export function fixProblemFor(
   dayIndex: number,
   legCorrections?: Record<string, LegEstimate>,
   clock: (hm: string) => string = hm => hm,
-): { target: FixTarget; problem: FixProblem } | null {
+  issueIndex = 0,
+): { target: FixTarget; problem: FixProblem; count: number; index: number } | null {
   const { byDay } = groupWarnings(collectWarnings(trip, legCorrections))
   const warnings = byDay.get(dayIndex) ?? []
   if (warnings.length === 0) return null
-  const targets = warningRefs(trip, dayIndex, legCorrections)
-  const pairs: Array<{ warning: (typeof warnings)[number]; target: FixTarget; severe: boolean }> = []
-  warnings.forEach((warning, index) => {
-    const target = targets[index]
-    if (target) pairs.push({ warning, target, severe: target.severe })
-  })
-  if (pairs.length === 0) return null
-  const chosen = pairs.find(pair => pair.severe) ?? pairs[0]
+  // Match the title and pin from the same record. No second schedule pass.
+  const ordered = [...warnings.filter(w => w.severity === 'high'), ...warnings.filter(w => w.severity !== 'high')]
+  const index = ordered[issueIndex] ? issueIndex : 0
+  const warning = ordered[index]
+  const target = warningRefFor(warning, trip.days.find(day => day.index === dayIndex))
   return {
-    target: chosen.target,
+    index,
+    count: ordered.length,
+    target,
     problem: {
-      title: chosen.warning.title,
-      evidence: chosen.warning.detail ? [formatFixEvidence(chosen.warning.detail, clock)] : [],
-      foundBy: `${chosen.warning.code} check`,
+      title: warning.title,
+      severe: target.severe,
+      evidence: warning.detail ? [formatFixEvidence(warning.detail, clock)] : [],
+      foundBy: `${warning.code} check`,
     },
   }
 }
@@ -281,9 +285,9 @@ export function mapLensesFor(input: MapLensesInput): MapLenses {
   })
   const gap: GapLensDeck = { phase: gapView.phase, view: gapView, gaps }
 
-  // Fix: the first warning of the day, and the fixes the engine verified.
+  // Verify changes for the selected warning only. Show urgent issues first.
   // Both run on the caller's measured legs, like the rail's own schedule.
-  const problem = dayIndex == null ? null : fixProblemFor(trip, dayIndex, legCorrections, hm => clock(hmToMinutes(hm)))
+  const problem = dayIndex == null ? null : fixProblemFor(trip, dayIndex, legCorrections, hm => clock(hmToMinutes(hm)), input.issueIndex)
   const dayStops = dayIndex == null ? [] : trip.days.find(day => day.index === dayIndex)?.stops ?? []
   const fixes = problem == null || dayIndex == null
     ? []
@@ -306,6 +310,7 @@ export function mapLensesFor(input: MapLensesInput): MapLenses {
     sets: fixes.map(entry => entry.set),
   })
   const fix: FixLensDeck = {
+    index: problem?.index ?? 0,
     phase: fixPhase,
     view: fixView,
     target: problem?.target ?? null,
@@ -317,7 +322,7 @@ export function mapLensesFor(input: MapLensesInput): MapLenses {
     drive: phaseCount(drive.phase, drive.view.rows.length),
     stay: stay.phase === 'ready' && stay.windows.length > 0 ? stay.rowCount : null,
     gap: gapCount(gapView),
-    fix: fixProblemCount(fixPhase, problem?.problem ?? null),
+    fix: fixPhase === 'ready' ? problem?.count ?? 0 : null,
   }
 
   return { drive, stay, gap, fix, counts }
@@ -328,9 +333,16 @@ export function mapLensesFor(input: MapLensesInput): MapLenses {
  * parent re-render that changed nothing the lenses read.
  */
 export function useMapLenses(input: MapLensesInput): MapLenses {
-  const { trip, dayIndex, status, rows, slots, budgetMin, schedule, clock, dayLabel, legCorrections, eveningBook } = input
+  const { trip, dayIndex, status, rows, slots, budgetMin, schedule, clock, dayLabel, legCorrections, eveningBook, issueIndex } = input
+  // A fresh booking object should not rerun the planner after a panel resize.
+  const startMin = eveningBook?.startMin
+  const visitMin = eveningBook?.visitMin ?? null
+  const backMin = eveningBook?.backMin ?? null
   return useMemo(
-    () => mapLensesFor({ trip, dayIndex, status, rows, slots, budgetMin, schedule, clock, dayLabel, legCorrections, eveningBook }),
-    [trip, dayIndex, status, rows, slots, budgetMin, schedule, clock, dayLabel, legCorrections, eveningBook],
+    () => mapLensesFor({
+      trip, dayIndex, status, rows, slots, budgetMin, schedule, clock, dayLabel, legCorrections, issueIndex,
+      eveningBook: startMin == null ? null : { startMin, visitMin, backMin },
+    }),
+    [trip, dayIndex, status, rows, slots, budgetMin, schedule, clock, dayLabel, legCorrections, issueIndex, startMin, visitMin, backMin],
   )
 }

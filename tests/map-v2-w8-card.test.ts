@@ -54,8 +54,10 @@ describe('W8-card place card', () => {
   })
 
   it('draws reason chips only when real reasons exist', () => {
-    expect(card({ reasons: ['breaks a 2 h ghat stretch'] })).toContain('mv2-lens-reasons')
-    expect(card()).not.toContain('mv2-lens-reasons')
+    const reasons = ['Breaks a 2 h ghat stretch']
+    expect(card({ selected: true, reasons })).toContain('mv2-lens-reasons')
+    expect(card({ selected: true })).not.toContain('mv2-lens-reasons')
+    expect(card({ reasons })).not.toContain('mv2-lens-reasons')
   })
 
   it('adds only the buttons whose handlers exist', () => {

@@ -125,8 +125,8 @@ describe('F1 frame, control column and lens row', () => {
   it('keeps the map search name and uses a short hint on phones', () => {
     const tab = read('../src/pages/trip/MapTab.tsx')
     const bar = read('../src/pages/trip/MapOmnibar.tsx')
-    expect(tab).toMatch(/<MapOmnibar[^>]*compact=\{phoneSheet\}/)
-    expect(bar).toContain("placeholder={compact ? 'Search' : placeholder}")
+    expect(tab).toMatch(/<MapOmnibar[^>]*compact=\{phoneSheet \|\| singlePanel\}/)
+    expect(bar).toContain("placeholder={quotaOut ? 'Paused' : compact ? 'Search' : placeholder}")
     expect(bar).toContain('aria-label="Search the map for a place to add"')
   })
 

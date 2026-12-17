@@ -477,6 +477,17 @@ and date), per the AGENTS §6 same-edit rule. Detail lives in
 
 ## Map V2 local UI work
 
+- [x] Start with Road milestones and Return home off. Skip work for hidden layers and keep the trip schedule.
+
+- [x] Show the day plan first. Group place suggestions and keep route checks separate. Show the same lunch estimate in Drive and Gaps.
+- [x] Use the stop that caused a warning. Fit the route to the visible map. Separate phone controls and size short panels to their content.
+
+- [x] Let the day plan and suggestions share space on narrow tablets. Keep search above the map on small phones.
+- [x] Keep up to six recent Map scans in the trip workspace. Reuse the remaining calls for More picks and keep the original expiry.
+- [x] Show one daily search notice. Offer the day plan during a pause and Retry after a failed search. Use one reset time for Map searches.
+- [x] Keep booked times and the selected day on the map. Check the combined schedule before filling a day. Limit Fix changes to editors and record preferences only after a confirmed add.
+- [x] Give map search and the shortlist their own space on phones. Let travellers choose among overlapping pins. Load elevation on demand and keep the itinerary available during a map retry.
+
 - [x] Map truth and control pass, steps 1 and 2. The ribbon opens on request. Drive owns scope. Fix owns route advice. The rail names planned spend, unknown costs, and empty plans. Picks use the remaining budget. Added days use Apply and Undo.
 
 - [x] Correct the real-trip lens checks. Stay excludes scheduled evening stops. Meal names and shared schedule times set meal slots. Fix counts the panel's problems. Departure stays before stops with bad saved positions. A valid Lonavala sample keeps its nonzero road distance. Browser proof uses sample data only; saved trip coordinates need a separate data correction.

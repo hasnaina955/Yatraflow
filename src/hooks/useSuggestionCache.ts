@@ -7,17 +7,17 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { SegmentHit, HaltPlanItem, DrivingPlanDay } from '../lib/ridePlan'
 import type { PlaceHit } from '../lib/providers/hits'
 import type { VehicleProfile } from '../data/types'
-import { MapScanContinuation } from '../lib/providers/mapScanBudget'
+import { MAP_RESULT_TTL_MS, MapScanContinuation, type MapResult } from '../lib/providers/mapScanBudget'
 
 export interface SuggestionCache {
-  map: { segments: SegmentHit[]; plan?: DrivingPlanDay[]; inputsHash: string; scopeKm: number; ts: number; fetchedAt?: number | null; coverage?: import('../lib/providers/hits').DiscoveryCoverage } | null
+  map: MapResult | null
   /** fraction fallback pool cached under the same map TTL */
   fraction: { hits: PlaceHit[]; inputsHash: string; scopeKm: number; ts: number } | null
   /** per-day manual halt planner: the user's {km, minutes, purpose} list + best real spots */
   halts: Record<number, { segments: SegmentHit[]; plan: HaltPlanItem[]; inputsHash: string; ts: number }>
 }
 
-const CACHE_TTL_MS = 1000 * 60 * 60 * 4 // 4 hours
+const CACHE_TTL_MS = MAP_RESULT_TTL_MS
 /**
  * Cache schema/provider version. Bumped with the 2026-09-07 Google-only
  * directive (Wikipedia/Mappls results must not survive the provider switch) —
@@ -212,12 +212,22 @@ function save(tripId: string, cache: SuggestionCache) {
   } catch { /* quota or private mode — silently drop */ }
 }
 
-export function useSuggestionCache(tripId: string, dayCount: number) {
+export function useSuggestionCache(id: string, dayCount: number, access?: string) {
+  // TripWorkspace can outlive a trip or account switch. Use a fresh cache
+  // before the next render so the old owner's rows never appear in Overview.
+  const tripId = access == null ? id : JSON.stringify([id, access])
+  const [{ loadedFor, mapScanContinuation }, setSession] = useState(() => ({
+    loadedFor: tripId, mapScanContinuation: new MapScanContinuation(),
+  }))
   const [cache, setCache] = useState<SuggestionCache>(() => load(tripId, dayCount))
+  if (loadedFor !== tripId) {
+    setSession({ loadedFor: tripId, mapScanContinuation: new MapScanContinuation() })
+    setCache(load(tripId, dayCount))
+  }
   // The Map page unmounts when a traveller opens another workspace tab. Keep
   // its completed request promises for this trip's cache lifetime so More can
   // spend only the unused calls after the page mounts again.
-  const [mapScanContinuation] = useState(() => new MapScanContinuation())
+  useEffect(() => () => mapScanContinuation.clear(), [mapScanContinuation])
 
   // #414: any shrink of the day grid (settings save, a direct reconcile
   // caller, a remote edit) prunes the tail keys here — one eviction point the
@@ -233,11 +243,11 @@ export function useSuggestionCache(tripId: string, dayCount: number) {
     })
   }, [tripId, dayCount])
 
-  const setMapCache = useCallback((segments: SegmentHit[], inputsHash: string, scopeKm: number, plan?: readonly DrivingPlanDay[], evidence?: { fetchedAt: number | null; coverage: import('../lib/providers/hits').DiscoveryCoverage | null }) => {
+  const setMapCache = useCallback((segments: SegmentHit[], inputsHash: string, scopeKm: number, plan?: readonly DrivingPlanDay[], evidence?: { storedAt?: number; fetchedAt: number | null; coverage: import('../lib/providers/hits').DiscoveryCoverage | null }) => {
     setCache(prev => {
       const next: SuggestionCache = {
         ...prev,
-        map: { segments, plan: plan ? [...plan] : undefined, inputsHash, scopeKm, ts: Date.now(), fetchedAt: evidence?.fetchedAt, coverage: evidence?.coverage ?? undefined },
+        map: { segments, plan: plan ? [...plan] : undefined, inputsHash, scopeKm, ts: evidence?.storedAt ?? Date.now(), fetchedAt: evidence?.fetchedAt, coverage: evidence?.coverage ?? undefined },
       }
       save(tripId, next)
       return next

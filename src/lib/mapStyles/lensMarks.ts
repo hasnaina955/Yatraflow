@@ -321,5 +321,5 @@ export function fixMarkFactsLabel(
 ): string | null {
   if (stopName == null || commitmentText == null || arrivalText == null) return null
   if (stopName.trim() === '' || commitmentText.trim() === '' || arrivalText.trim() === '') return null
-  return fixMarkLabel(stopName, commitmentText, arrivalText)
+  return `${stopName} · Arrive ${arrivalText} · Due ${commitmentText}`
 }

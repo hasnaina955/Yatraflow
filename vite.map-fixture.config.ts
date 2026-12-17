@@ -54,13 +54,6 @@ export default defineConfig({
       return null
     },
     load(id) { if (id === ROUTING_MOCK_ID) return ROUTING_MOCK },
-  }, {
-    name: 'local-maplibre-worker', enforce: 'pre',
-    transform(code, id) {
-      if (!id.replaceAll('\\', '/').endsWith('/src/components/mapcn/map.tsx')) return null
-      if (!code.includes('unpkg.com/maplibre-gl@')) return null
-      return { code: code.replace('`https://unpkg.com/maplibre-gl@${MapLibreGL.getVersion()}/dist/maplibre-gl-worker.mjs`', '`/node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs`'), map: null }
-    },
   }],
   define: { __APP_VERSION__: JSON.stringify(packageJson.version) },
   server: { port: 5211, strictPort: true, host: '127.0.0.1' },

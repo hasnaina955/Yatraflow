@@ -335,6 +335,15 @@ const CORRIDOR_TOWNS = [
 ] as PlaceHit[]
 
 describe('deriveClockMilestones - round trips (review fixes)', () => {
+  it('can project only the outbound labels without changing the return schedule', () => {
+    const input = { verdict: twoLegVerdict, polyline: straightPolyline(500), tripDaysCount: 5 }
+    const loop = deriveClockMilestones(input)
+    expect(loop.some(label => label.leg === 'return')).toBe(true)
+    expect(deriveClockMilestones({ ...input, includeReturn: false }))
+      .toEqual(loop.filter(label => label.leg === 'outbound'))
+    expect(deriveClockMilestones({ ...input, includeReturn: true })).toEqual(loop)
+  })
+
   it('the return halt joins its name on the ORIGIN scale, not turnaround-relative', () => {
     // The return halt sits 100 km past the turnaround = 400 km from the origin.
     // Comparing turnaround-km 100 straight against candidate cumKm would name

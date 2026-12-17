@@ -20,16 +20,12 @@ export function railRingChoices(): RailRingChoice[] {
   return stayRingOptions().map(ring => ({ ...ring }))
 }
 
-/** The stop a fix names. A target with no stop id falls back to the day's
- *  timed commitment. Both are known facts. Null stays null. */
+/** A warning for the day must never inherit a booking from the itinerary. */
 export function fixTargetStopId(
   target: { stopId: string | null } | null,
-  commitments: readonly { dayIndex: number; stopId?: string }[],
-  dayIndex: number,
+  stops: readonly { id: string }[],
 ): string | null {
-  if (target?.stopId != null) return target.stopId
-  const found = commitments.find(entry => entry.dayIndex === dayIndex && entry.stopId != null)
-  return found?.stopId ?? null
+  return stops.find(stop => stop.id === target?.stopId)?.id ?? null
 }
 
 /** Find the stop a fix names. Null when the id is unknown. */

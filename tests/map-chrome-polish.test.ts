@@ -29,8 +29,9 @@ describe('Days on the map', () => {
 })
 
 describe('One panel by default', () => {
-  it('opens only the day rail on a wide screen; the phone sheet keeps its deck', () => {
-    expect(tab).toContain("const [deckOpen, setDeckOpen] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 760px)').matches)")
+  it('shows the plan first and leaves the suggestion deck closed', () => {
+    expect(tab).toContain('const [deckOpen, setDeckOpen] = useState(false)')
+    expect(tab).toContain('const planPeek = phoneSheet && !deckOpen')
   })
 })
 
@@ -40,15 +41,16 @@ describe('Suggestion states', () => {
     expect(tab).not.toContain('mv2-suggestion-info')
     // The scope picker shares the deck title row, so the live status opens the deck.
     expect(tab).toContain('scopeSlot={scopeBand}')
-    expect(tab).toMatch(/onSnapSettled=[^\n]*\n\n\s*\{deckStatus\}/)
+    expect(tab).toMatch(/\{lens !== 'fix' && <>\{placeTabs\}\{deckStatus\}/)
   })
 })
 
 describe('Space round four', () => {
-  it('puts the route warning on the Fix button, not in a strip', () => {
+  it('keeps the route warning on the route check action', () => {
     expect(tab).not.toContain('mv2-route-banner')
-    expect(tab).toContain("data-alert={routeAlert ? 'true' : undefined} title={routeAlert ? routeAlertText : undefined}")
-    expect(css).toMatch(/\.mv2-lens-alert \{[^}]*background: var\(--pw-marigold-500\)/)
+    expect(tab).toContain('issues={lenses.counts.fix} alert={routeAlert ? routeAlertText : null}')
+    expect(read('../src/pages/trip/map/MapPlanSummary.tsx')).toContain('data-alert={problem || undefined}')
+    expect(css).toContain(".mv2-plan-nav button[data-alert='true']")
   })
   it('shows card facts as icon and value on one line, with a quick add on other cards', () => {
     const card = read('../src/components/map/lenses/LensPlaceCard.tsx')
@@ -127,7 +129,7 @@ describe('Motion', () => {
   it('slides each panel in and restarts the deck rise on a lens change', () => {
     expect(css).toContain('.mv2-workspace .mv2-itinerary { animation: mv2-rail-in var(--motion-slow) var(--ease-paper) backwards; }')
     expect(css).toMatch(/\.poi-col:not\(\[hidden\]\), \.mv2-workspace \.mv2-detail \{ animation: mv2-deck-in/)
-    expect(tab).toContain('id="rail-see" data-lens={lens}')
+    expect(tab).toContain(`id="rail-see" data-lens={planPeek ? 'plan' : lens}`)
     for (const lens of ['stay', 'gap', 'fix']) expect(css).toContain(`[data-lens='${lens}'] { --mv2-lens-rise: mv2-rise-${lens}; }`)
   })
   it('turns every new animation off for reduced motion', () => {
@@ -146,7 +148,7 @@ describe('Map interaction round two', () => {
     expect(tripMap).toContain('onBlankMapClickRef.current?.()')
     expect(tripMap).toContain("document.addEventListener('pointerdown', onPointerDown, true)")
     // The stop edit card closes on the same bare-map click, with no focus grab.
-    expect(tab).toContain('onBlankMapClick={() => { if (detailId != null) setDetailId(null); if (selectedStop != null) closeSelectedStop(false) }}')
+    expect(tab).toContain('onBlankMapClick={() => { if (detailId != null) closeDetails(false); if (selectedStop != null) closeSelectedStop(false) }}')
   })
   it('glides the camera on one eased curve, with no zero-time settle jump', () => {
     expect(tripMap).toContain('duration, easing: easeInOutCubic')

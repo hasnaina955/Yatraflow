@@ -293,8 +293,9 @@ describe('#408/#412/#414 — the form and its neighbours are wired as pinned', (
     expect(panel).toMatch(/setHaltCache\(day\.index, hits, sorted\.map\(.*\), haltInputsHash\)/)
     expect(panel).toMatch(/if \(!isHaltCacheFresh\(cached, haltInputsHash\)\) \{ setHaltStale\(true\); return \[\] \}/)
     expect(panel).toMatch(/planInputsHash\(\{/)
-    // The workspace hands the hook the day count — the single eviction point.
-    expect(ws).toMatch(/useSuggestionCache\(tripId, trip \? trip\.days\.length : Number\.POSITIVE_INFINITY\)/)
+    // The cache prunes missing days and separates results by account and role.
+    expect(ws).toContain('const mapAccessKey = `${identityGeneration}:${me?.id}:${role}`')
+    expect(ws).toMatch(/useSuggestionCache\(\s*tripId, trip \? trip\.days\.length : Number\.POSITIVE_INFINITY,\s*mapAccessKey,?\s*\)/)
     // Settings can jump to a timeline day (#425: the raise is validated
     // through the shared focus contract's setFocusedDay and lands on the
     // shared day-focus axis too).

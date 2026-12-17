@@ -214,6 +214,7 @@ export type FixChange =
   | { kind: 'swap'; stopId: string; withStopId: string }
   | { kind: 'remove'; stopId: string }
   | { kind: 'set-visit'; stopId: string; visitMin: number }
+  /** Legacy input only. The planner cannot rebook a ticket. */
   | { kind: 'move-commitment'; commitmentId: string; stopId: string; fromDayIndex: number; toDayIndex: number; time: string }
   | { kind: 'shift-start'; startMin: number }
 
@@ -278,6 +279,7 @@ export interface FixLensInput {
 export function fixIsOffered(set: FixChangeSet): boolean {
   const check = set.verification
   return check.kind === 'verified'
+    && !set.changes.some(change => change.kind === 'move-commitment')
     && check.clearsTarget
     && check.stopClear !== false
     && !check.introduced.some(warning => warning.severe)

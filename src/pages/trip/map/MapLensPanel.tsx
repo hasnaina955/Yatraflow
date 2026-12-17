@@ -18,6 +18,7 @@ type DriveRow = DriveLensRow
 
 export interface MapLensPanelProps {
   routeAdvice?: ReactNode
+  onNextIssue?: () => void
   lens: MapLensId
   lenses: MapLenses
   dayLabel: string
@@ -43,13 +44,14 @@ export interface MapLensPanelProps {
   onOpenStayPick: (pick: StayPick) => void
   onAddStayPick: (pick: StayPick, startMin: number | null) => void
   onSetStay: () => void
+  gapArrival?: (row: GapPick['candidate']) => string | null
   onOpenGapPick: (pick: GapPick) => void
   onAddGapPick: (pick: GapPick) => void
   /** Day actions for the Gap deck header. */
   gapAside?: ReactNode
   /** The Gap part opened from the day list. */
   gapActiveIndex?: number | null
-  onApplyFix: (set: FixChangeSet) => void
+  onApplyFix?: (set: FixChangeSet) => void
   onPreviewFix: (set: FixChangeSet) => void
   /** The Keep action of the deck cards. Absent hides the heart. */
   onShortlist?: (hit: PlaceHit) => void
@@ -155,6 +157,7 @@ export function MapLensPanel(props: MapLensPanelProps) {
       dayNumber={props.dayNumber}
       phase={lenses.gap.phase}
       gaps={lenses.gap.gaps}
+      arrivalOf={props.gapArrival}
       onOpenPick={props.onOpenGapPick}
       onAddPick={props.onAddGapPick}
       aside={props.gapAside}
@@ -169,10 +172,13 @@ export function MapLensPanel(props: MapLensPanelProps) {
   }
   return <FixDeck routeAdvice={props.routeAdvice}
     phase={lenses.fix.phase}
+    {...(props.onNextIssue && lenses.counts.fix && lenses.counts.fix > 1 ? {
+      pager: { count: lenses.counts.fix, index: lenses.fix.index, next: props.onNextIssue },
+    } : {})}
     dayNumber={props.dayNumber}
     problem={lenses.fix.problem}
     fixes={lenses.fix.fixes}
-    onApply={props.onApplyFix}
+    {...(props.onApplyFix ? { onApply: props.onApplyFix } : {})}
     onPreview={props.onPreviewFix}
     onClose={props.onFold}
   />

@@ -41,11 +41,9 @@ export type PlacementInput = {
   /** the day the map is planning (the rail's active day). Its empty parts are
    *  the filing options, so their hints name this day. */
   dayIndex: number
-  /** The day the stop editor will open on. The caller resolves it through the
-   *  same road-position lookup the editor uses. When the position is unknown,
-   *  pass the editor's own fallback: the trip's first day. The day option names
-   *  THIS day, so the label and the editor cannot disagree (#I-41). */
-  placeDayIndex: number
+  /** An unassigned place must wait for a deliberate day choice. */
+  placeDayIndex: number | null
+  focusedDay?: boolean
   /** the placement day's own title, when it has one */
   placeDayLabel?: string | null
   /** the hit's road position, when the route could place it (km) */
@@ -85,11 +83,15 @@ export function placementOptions(input: PlacementInput): PlacementOption[] {
   // #I-41: the day option names the day the stop editor will open on. The
   // caller resolves one day and passes it here and to the click, so the label
   // and the editor cannot drift apart.
-  const placeDayName = `Day ${placeDayIndex + 1}`
+  const placeDayName = placeDayIndex == null ? null : `Day ${placeDayIndex + 1}`
   const km = input.km
-  const dayHint = km == null
-    ? `No road position for this place, so ${placeDayName} is a guess. You can change it in the stop editor.`
-    : `~${Math.round(km)} km into the route, so it lands on the day that covers that stretch.`
+  const dayHint = placeDayName == null
+    ? 'Select the day for this stop.'
+    : input.focusedDay
+      ? 'Check the selected day before adding this place.'
+      : km == null
+        ? `No road position for this place, so ${placeDayName} is a guess. You can change it in the stop editor.`
+        : `~${Math.round(km)} km into the route, so it lands on the day that covers that stretch.`
 
   // A vote is raised FROM the tray, so the hit has to be in it: offering "ask the
   // crew" for a place that is not on the shortlist would either promise a poll
@@ -101,8 +103,8 @@ export function placementOptions(input: PlacementInput): PlacementOption[] {
   const options: PlacementOption[] = [
     {
       kind: 'day',
-      label: `Add to ${placeDayName}`,
-      hint: input.placeDayLabel ? `${placeDayName}: ${input.placeDayLabel}. ${dayHint}` : dayHint,
+      label: placeDayName ? `Add to ${placeDayName}` : 'Choose a day',
+      hint: placeDayName && input.placeDayLabel ? `${placeDayName}: ${input.placeDayLabel}. ${dayHint}` : dayHint,
       disabled: false,
     },
     ...filingOptions.map(f => ({

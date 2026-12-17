@@ -145,6 +145,7 @@ const goa = (): Trip => ({
   ],
 })
 const trip: Trip = denseScenario ? dense() : goaScenario ? goa() : boardTrip ? board() : small()
+if (params.get('roundTrip') === '1') trip.roundTrip = true
 if (params.get('marks') === 'states') trip.days[0].stops[0].status = 'maybe'
 // Sample: the hotel is the stay base. It fills no slot (its key names none), so
 // the stay and dinner windows stay open and the stay lens shows the sample picks
@@ -276,7 +277,7 @@ const crewSuggestions = syntheticSeeds.map((seed, index) => ({
 
 function Fixture() {
   const cache = useSuggestionCache(trip.id, trip.days.length)
-  const [day, setDay] = useState<number | 'all'>(denseScenario ? 'all' : boardTrip ? 2 : 0)
+  const [day, setDay] = useState<number | 'all'>(denseScenario || params.get('day') === 'all' ? 'all' : boardTrip ? 2 : 0)
   const [message, setMessage] = useState('Synthetic local data. Provider and write transports are controlled. Map tiles are external.')
   const [corridorSnapshot, setCorridorSnapshot] = useState<CorridorSnapshot | null>(null)
   const [addedIds, setAddedIds] = useState<Set<string>>(() => new Set())

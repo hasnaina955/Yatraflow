@@ -55,7 +55,7 @@ describe('the map renderer consumes the presentation adapter', () => {
   })
 
   it('the preview and acknowledged write path is unchanged', () => {
-    expect(mapTab).toMatch(/onAdd=\{\(\) => \{ if \(hit\) openAddModal\(hit\) \}\}/)
+    expect(mapTab).toContain('onAdd={() => { if (hit) openAddModal(hit, undefined, mapShowsAll ? row?.dayIndex : activeDayIndex) }}')
     expect(mapTab).toMatch(/onDismiss=\{dismissHit\}/)
     expect(mapTab).toMatch(/setDismissedIds\(prev => new Set\(prev\)\.add\(hit\.id as string\)\)/)
     expect(adapter).not.toMatch(/applyChange|addPoiToDay|openAddModal/)

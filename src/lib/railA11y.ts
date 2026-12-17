@@ -7,13 +7,13 @@
 
 /** A5 — search results arriving. The count lived in a static `aria-label`, which a
  *  screen reader reads only if you go looking for it; a live region says it. */
-export function searchAnnouncement(q: string, count: number, shown: number): string {
+export function searchAnnouncement(q: string, count: number, shown: number, complete = true): string {
   const query = q.trim()
   // #545: an empty query is the idle box, not a search that found nothing — a
   // live region announcing "No results" before anything was typed is a false
   // negative on first paint. Idle stays silent; a real zero-result search
   // still speaks. Both call sites call unguarded, so this is the one rule.
-  if (!query) return ''
+  if (!complete || !query) return ''
   if (count === 0) return `No results for ${query}.`
   const rest = shown < count ? `, showing the closest ${shown}` : ''
   return `${count} result${count === 1 ? '' : 's'} for ${query}${rest}.`
@@ -46,16 +46,9 @@ export function voteStatusId(slotKey: string): string {
   return `slot-vote-${slotKey.replace(/[^A-Za-z0-9_-]/g, '-')}`
 }
 
-/** A9 — the add modal preselects the day a hit's along-route km falls in. A hit
- *  with no road position cannot be placed, so the fallback to the first day is a
- *  GUESS: it was preselected in silence, with the reasoning living only in a code
- *  comment the user never sees. Say it in the modal instead, and stop saying it
- *  the moment the user picks a day themselves. */
-export function pickDayCaveat(dayIndex: number, derivedFromRoute: boolean): string | null {
-  if (derivedFromRoute) return null
-  return `This place has no position on the route, so Day ${dayIndex + 1} is a guess. Pick the day you want.`
+export function pickDayCaveat(dayIndex: number | null): string | null {
+  return dayIndex == null ? 'Choose a day before you add this place.' : null
 }
-
 
 /**
  * #416: the map and the rail can plan different scopes. The map's own chips

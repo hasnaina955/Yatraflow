@@ -65,12 +65,12 @@ describe('W4-B map and rail', () => {
     expect(fixStopTitle(days, 'missing')).toBeNull()
   })
 
-  it('falls back to the day commitment when the target has no stop id', () => {
-    const commitments = [{ dayIndex: 0, stopId: 'fixture-boat' }, { dayIndex: 1, stopId: 'other' }]
-    expect(fixTargetStopId({ stopId: 's2' }, commitments, 0)).toBe('s2')
-    expect(fixTargetStopId({ stopId: null }, commitments, 0)).toBe('fixture-boat')
-    expect(fixTargetStopId({ stopId: null }, commitments, 2)).toBeNull()
-    expect(fixTargetStopId(null, commitments, 0)).toBe('fixture-boat')
+  it('marks only a confirmed stop on the active day, even if a booking exists', () => {
+    const stops = [{ id: 'fixture-boat' }, { id: 'waterfall' }]
+    expect(fixTargetStopId({ stopId: 'waterfall' }, stops)).toBe('waterfall')
+    expect(fixTargetStopId({ stopId: null }, stops)).toBeNull()
+    expect(fixTargetStopId({ stopId: 'another-day' }, stops)).toBeNull()
+    expect(fixTargetStopId(null, stops)).toBeNull()
   })
 
   it('shows the planned budget only when its total and limit are known', () => {

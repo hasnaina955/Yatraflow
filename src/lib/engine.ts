@@ -8,6 +8,12 @@ import { airportByIata, airBlockMinutes, airDistanceKm, airArc, airFareEstimateI
 import { validHM } from './timefmt'
 import { allowedAmount } from './expenseAmount'
 
+export function commitmentDeadline(fc: FixedCommitment) {
+  const boarding = validHM(fc.boardingTime?.trim().padStart(5, '0'))
+  if (boarding) return { time: boarding, hasBoarding: true }
+  return { time: fc.time, hasBoarding: false }
+}
+
 export interface EngineAssumptions {
   mode: string
   avgSpeedKmph: number
@@ -1334,7 +1340,6 @@ export function collectWarnings(trip: Trip, legCorrections?: Record<string, LegE
     const day = trip.days.find(d => d.index === fc.dayIndex)
     if (!day) continue
     const sim = simulateDay(day, trip, originOf(trip, fc.dayIndex), fc.dayIndex, legCorrections)
-    const commitMin = hmToMinutes(fc.time)
     const atIdx = commitmentStopIndex(sim.activeStops, fc)
     if (atIdx == null || sim.arrivalTimes[atIdx] == null) {
       const title = `${fc.title}: no linked stop`
@@ -1348,11 +1353,8 @@ export function collectWarnings(trip: Trip, legCorrections?: Record<string, LegE
     // A boarding clock is the real deadline. A gate that closes at 15:00 for a
     // 15:30 sailing is shut at 15:05, though the sailing is still ahead, and it
     // is also shut at 15:30 — the sailing time alone never reads as a buffer.
-    const boardingMin = fc.boardingTime != null && /^\d{1,2}:\d{2}$/.test(fc.boardingTime)
-      ? hmToMinutes(fc.boardingTime)
-      : Number.NaN
-    const hasBoarding = Number.isFinite(boardingMin)
-    const deadlineMin = hasBoarding ? boardingMin : commitMin
+    const { time, hasBoarding } = commitmentDeadline(fc)
+    const deadlineMin = hmToMinutes(time)
     const deadlineWords = hasBoarding ? `boarding closes at ${fc.boardingTime}` : `the ${fc.time} commitment`
     if (arrivalMin > deadlineMin) {
       const title = `Conflicts with ${fc.title}`

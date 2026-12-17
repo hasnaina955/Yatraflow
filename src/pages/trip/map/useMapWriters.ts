@@ -23,6 +23,9 @@
  * `planForDay` producer, so the page renders and counts from one list.
  */
 import { useRef } from 'react'
+import type { LegCorrections } from '../../../lib/impact'
+import type { FixChangeSet } from '../../../lib/mapLensContracts'
+import { addWithFix, batchReview } from './mapScheduleReview'
 import { toast, undoToast } from '../../../components/ui'
 import {
   asymmetricDetourMinutes,
@@ -134,6 +137,7 @@ export type UseMapWritersDeps = {
   roadMeasured?: boolean
   /** #841: stable identity of the measured chain. Defaults to `roadChainSig`. */
   routeKey?: string
+  legCorrections?: LegCorrections
   /** Strict measured-road bytes and live accessor. */
   roadBinding?: WriterRoadBinding | null
   currentRoad?: () => WriterRoadBinding | null
@@ -189,6 +193,7 @@ export function useMapWriters({
   slotManual,
   roadMeasured,
   routeKey: routeKeyProp,
+  legCorrections,
   roadBinding,
   currentRoad,
   operationGate = mapWriterOperationGate,
@@ -198,9 +203,9 @@ export function useMapWriters({
   allowRepeatVisit,
   displayDayPlan,
 }: UseMapWritersDeps): {
-  addPoiToDay: (hit: PlaceHit, dayIndex: number) => Promise<void>
+  addPoiToDay: (hit: PlaceHit, dayIndex: number, fix?: FixChangeSet) => Promise<void>
   fillSlot: (slot: DaySlot, hit: PlaceHit) => Promise<void>
-  fillTheDay: () => Promise<void>
+  fillTheDay: () => Promise<string | undefined>
   raiseSlotVote: (slot: DaySlot) => Promise<void>
   /** Additive #841 read-only projection: the SAME effective plan the single
    *  fill, the batch and the vote select from, so MapTab can render, count and
@@ -329,6 +334,7 @@ export function useMapWriters({
     completion: WriterCompletion,
     handleCompletion: (completion: WriterCompletion) => void,
     stagedMessage: string,
+    reviewSchedule?: WriterActionDeps['reviewSchedule'],
   ): (() => Promise<void>) | undefined {
     const ticket: WriterRetryTicket | undefined = completion.retry
     if (!ticket) return undefined
@@ -341,7 +347,9 @@ export function useMapWriters({
       // picks and captured notes. A mismatch is refused by the gate; no new
       // operation or stop id is minted.
       try {
-        const result = await retryWriterStage(actionDeps(handleCompletion), ticket)
+        const deps = actionDeps(handleCompletion)
+        if (reviewSchedule) deps.reviewSchedule = reviewSchedule
+        const result = await retryWriterStage(deps, ticket)
         if (result.status === 'staged') markStaged(ticket.picks.map(pick => pick.hit))
         reportStageResult(result, stagedMessage)
       } catch (err) {
@@ -426,6 +434,10 @@ export function useMapWriters({
       }
       return
     }
+    if (result.scheduleConflict) {
+      toast(result.scheduleConflict, 'err')
+      return
+    }
     if (result.resume) {
       toast(writerResumePresentation(result.resume.disposition).text, 'err')
       return
@@ -459,7 +471,8 @@ export function useMapWriters({
    *  target are unchanged. There is no local splice and no append fallback: an
    *  unmeasured road keeps the place out with a reason, and the success copy
    *  lives only in the verified Undo surface. */
-  async function addPoiToDay(hit: PlaceHit, dayIndex: number) {
+  async function addPoiToDay(hit: PlaceHit, dayIndex: number, fix?: FixChangeSet) {
+    const review = fix ? addWithFix(fix, `preview:${String(hit.id)}`, legCorrections) : undefined
     const key = String(hit.id)
     if (addingIdsRef.current.has(key)) return
     addingIdsRef.current.add(key)
@@ -471,7 +484,7 @@ export function useMapWriters({
       const stagedMessage = `“${hit.name}” · Day ${dayIndex + 1} staged · Keep to save`
       const handleCompletion: (completion: WriterCompletion) => void = completion => {
         const retry = !completion.acknowledged || completion.placed.length === 0
-          ? registeredRetry(completion, handleCompletion, stagedMessage)
+          ? registeredRetry(completion, handleCompletion, stagedMessage, review)
           : undefined
         afterPlacement(completion, {
           undoMessage: placed => {
@@ -484,7 +497,9 @@ export function useMapWriters({
           ...(retry ? { retry } : {}),
         })
       }
-      const result = await stageWriterPicks(actionDeps(handleCompletion), {
+      const deps = actionDeps(handleCompletion)
+      if (review) deps.reviewSchedule = review
+      const result = await stageWriterPicks(deps, {
         context,
         intent: 'single',
         picks: [{
@@ -553,7 +568,8 @@ export function useMapWriters({
    *  ONE operation. The batch and the single fill read one list, so they cannot
    *  choose differently. Duplicate places stay visible as skipped reasons. */
   async function fillTheDay() {
-    if (fillingDay) return
+    if (fillingDay || addingAny) return
+    const review = batchReview(legCorrections)
     const context = stableContext()
     if (!context) { toast(REFUSAL_MESSAGE['missing-day'], 'err'); return }
     const plan = planForDay()
@@ -566,7 +582,7 @@ export function useMapWriters({
       const stagedMessage = `Day ${activeDayIndex + 1} · Staged · Keep to save`
       const handleCompletion: (completion: WriterCompletion) => void = completion => {
         const retry = !completion.acknowledged || completion.placed.length === 0
-          ? registeredRetry(completion, handleCompletion, stagedMessage)
+          ? registeredRetry(completion, handleCompletion, stagedMessage, review)
           : undefined
         afterPlacement(completion, {
           undoMessage: placed => {
@@ -577,7 +593,7 @@ export function useMapWriters({
           ...(retry ? { retry } : {}),
         })
       }
-      const result = await stageWriterPicks(actionDeps(handleCompletion), {
+      const result = await stageWriterPicks({ ...actionDeps(handleCompletion), reviewSchedule: review }, {
         context,
         intent: 'batch',
         picks: targets.map(item => ({
@@ -586,7 +602,8 @@ export function useMapWriters({
         })),
         ...(allowRepeatVisit ? { allowRepeatVisit: true } : {}),
       })
-      if (result.status === 'staged') markStaged(targets.map(item => item.candidate.hit))
+      if (result.status === 'refused' && result.scheduleConflict) return result.scheduleConflict
+      if (result.status === 'staged') markStaged(result.planned.map(item => item.hit))
       reportStageResult(result, stagedMessage)
     } finally {
       setFillingDay(false)

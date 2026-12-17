@@ -43,8 +43,10 @@ import { MapLensPanel } from './map/MapLensPanel'
 import { driveLettersByRoad, useMapLenses, type MapLensId } from './map/useMapLenses'
 import { driveCardStrip, driveDeckIntro, filledStopClock, scopeBandOf, budgetHeldAlternativeIds, distinctPlaceBands, type DayBudgetWalk, type DriveTab } from './map/driveLens'
 import { STAY_RINGS, ringPolygon, ringRadiusKm, resolveStayBase } from './map/stayLens'
-import { applyFixChangeSet, verifyFixSet } from './map/fixLens'
-import { fixIsOffered, type FixChangeSet } from '../../lib/mapLensContracts'
+import { applyFixChangeSet } from './map/fixLens'
+import { fixPreviewRoad } from './map/previewRoad'
+import { checkedFixDay } from './map/mapScheduleReview'
+import type { FixChangeSet } from '../../lib/mapLensContracts'
 import type { RingId } from '../../components/map/lenses/StayDeck'
 import { hiddenDrivePicks } from '../../components/map/lenses/DriveTabs'
 import { MapScopeBand, bandCounts, phoneLensAriaLabel, type ScopeBandCounts } from './map/MapScopeBand'
@@ -634,7 +636,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   const splitDeclined = splitDeclinedAt === travelDayNeed
   const setSplitDeclined = (declined: boolean) => setSplitDeclinedAt(declined ? travelDayNeed : null)
   const [ribbonOpen, setRibbonOpen] = useState(() => loadFlag('map_ribbon', false))
-  const [fixPreview, setFixPreview] = useState<FixChangeSet | null>(null)
+  const [fixPreview, setFixPreview] = useState<{ tripId: string; dayId: string; setId: string } | null>(null)
   function toggleRibbon() {
     const next = !ribbonOpen
     setRibbonOpen(next)
@@ -674,16 +676,16 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     [trip, dayRoadKm, effectiveDays],
   )
   const dayForKm = dayAttribution.dayForKm
+  const mapShowsAll = mapFilter === 'all' || dayFocus === 'all'
   /** The exact data the attribution closures close over. */
   const dayAttributionKey = useMemo(
     () => dayAttributionKeyFor(dayRoadKm, effectiveDays),
     [dayRoadKm, effectiveDays],
   )
-  // #420 slice 9: the add draft reads the same attribution. A known km with no
-  // derived plan day still discloses its pick-day guess.
+  // A place without an assigned day needs a choice in All days.
   const {
     poiDraft, setPoiDraft, pickDay, setPickDay,
-    pickDayGuessed, setPickDayGuessed, openAddModal,
+    openAddModal,
   } = useAddModal({ identity, dayForKm, days: trip.days })
 
   // When the activation came from the map (pin hover/click), bring the matching
@@ -728,7 +730,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   // memos below move with it since they render its rows on the map. Hook order
   // changes once, then stays fixed — every hook here runs each render.
   const {
-    searchResults, searching, omniQ, setOmniQ, omniResults,
+    searchResults, searching, omniQ, setOmniQ, omniStatus, omniResults,
     setOmniResults, omniPicked, setOmniPicked, searchQuotaOut,
     onOmniSearch,
   } = useMapSearch({ routeGeometry, anchors, routePolyline, scopeKm, routeKmOf })
@@ -1159,13 +1161,10 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   const slotPins = (journeyDays.slotPinsByDay.get(activeDayIndex) ?? []).map(pin => ({ ...pin, meta: formatClocksInText(pin.meta, timeFormat) }))
   const daySlotDeps = journeyDays.daySlotDeps
 
-  // #I-41: the day the stop editor opens on lives in ./map/useOmnibarPlacement
-  // now (moved there by #420 slice 7) — one lookup feeds the placement label
-  // and the click, so the label and the editor cannot name two different days.
-  // An unknown road position falls back to the trip's first day — the same
-  // fallback the editor applies.
+  // Search and its day picker use the same scope.
   const { omniPlacement, placeOmnibarHit } = useOmnibarPlacement({
     picked: omniPicked,
+    allDays: mapShowsAll,
     activeDayIndex,
     days: trip.days,
     dayForKm,
@@ -1206,12 +1205,13 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
    *  the stretch hint, which would quietly mislabel any future kind. */
   const slotPattern = (kind: DaySlotKind): string | null => dnaSlotHints[kind] ?? null
   const [fillingDay, setFillingDay] = useState(false)
+  const [fillNotice, setFillNotice] = useState<{ dayId: string | undefined; reason: string } | null>(null)
   // #841: the writers get the stable day, the shared presence identity, the
   // measured-road grade and the detour measures. `dayPlan` is the day's ONE
   // effective plan: the rows, the counts, the vote button and the batch all read
   // it, so a pair on screen is the pair the vote and the fill select from.
   const { addPoiToDay, fillSlot, fillTheDay, raiseSlotVote, dayPlan } = useMapWriters({
-    resolvePick, applyChange, trip, pois, routeKmOf, anchors, routePolyline,
+    resolvePick, applyChange, trip, legCorrections, pois, routeKmOf, anchors, routePolyline,
     roadBinding, currentRoad,
     activeDayIndex, activeDaySlots, markStaged, addingAny, addingIdsRef,
     setAddingIds, setAddingAny, fillingDay, setFillingDay, setDnaTick,
@@ -1267,10 +1267,10 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
         editable={editable}
         shortlisted={hit ? isShortlisted(hit) : false}
         onSelectChip={key => setChipFilter(prev => (prev === key ? null : key))}
-        onAdd={() => { if (hit) openAddModal(hit) }}
+        onAdd={() => { if (hit) openAddModal(hit, undefined, mapShowsAll ? row?.dayIndex : activeDayIndex) }}
         onDismiss={dismissHit}
         onToggleShortlist={() => { if (hit) toggleShortlist(hit) }}
-        onOpenAlt={h => openAddModal(h)}
+        onOpenAlt={h => editable ? openAddModal(h, undefined, mapShowsAll ? undefined : activeDayIndex) : inspectHit(h)}
         onWiden={widenScope}
         onInspect={() => { if (hit) inspectHit(hit, { slotKey: row?.slotKey ?? null, slotRef: row?.slotRef ?? null, stopId: row?.stopId ?? null }) }}
       />
@@ -1648,36 +1648,28 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     const stamped: PlaceHit = { ...hit, plannedStartMin: startMin } as PlaceHit
     edit.startAdd(stamped, dayIndex)
   }
-  function applyFixAgainst(baseTrip: Trip, set: FixChangeSet) {
-    // Check the real plan first. A fix that does not pass its check never writes.
-    const checked = verifyFixSet(baseTrip, set, legCorrections)
-    if (!fixIsOffered(checked)) {
-      toast('Fix · Check failed · No change')
-      return
-    }
-    const next = applyFixChangeSet(baseTrip, checked)
-    if (!next) {
-      toast('Fix · Unavailable · No change')
-      return
-    }
-    applyChange(draft => {
-      for (const changed of next.days) {
-        const target = draft.days.find(entry => entry.index === changed.index)
-        if (!target) continue
-        target.stops = changed.stops.map(stop => ({ ...stop }))
-        target.startTime = changed.startTime
-      }
-      draft.fixedCommitments = next.fixedCommitments.map(entry => ({ ...entry }))
-    }, 'edit', checked.dayIndex)
-    toast('Fix · Applied')
-  }
   function applyLensFix(set: FixChangeSet) {
+    if (!editable || previewOpen || addingAny || fillingDay || set.dayIndex !== activeDayIndex) return
+    const checked = checkedFixDay(trip, set, legCorrections)
+    if (!checked) {
+      toast('Fix unavailable. Check the day again.', 'err')
+      return
+    }
     setFixPreview(null)
-    applyFixAgainst(trip, set)
+    applyChange(draft => {
+      const day = draft.days.find(entry => entry.id === checked.id && entry.index === set.dayIndex)
+      if (!day) return
+      const next = checkedFixDay(draft, set, legCorrections)
+      if (!next) return
+      day.stops = next.stops
+      day.startTime = next.startTime
+    }, 'edit', set.dayIndex)
   }
   function previewLensFix(set: FixChangeSet) {
-    setFixPreview(set)
-    // Preview draws nothing new: it selects the day and shows the Fix lens.
+    const day = trip.days.find(entry => entry.index === set.dayIndex)
+    if (!day || previewOpen) return
+    setFixPreview({ tripId: trip.id, dayId: day.id, setId: set.id })
+    // The Fix lens draws the proposed road and times for this day only.
     chooseDay(set.dayIndex)
     setLens('fix')
     setSheetTab('see')
@@ -1764,16 +1756,20 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   }))
   const scrubContext = `${trip.id}:${activeDayIndex}:${journey?.points.map(point => `${point.stop.id}:${point.lat}:${point.lng}:${point.arrive}:${point.depart}`).join('|') ?? ''}`
   const localTarget = targetRequest?.contextKey === scrubContext ? targetRequest.target : null
+  const hasTray = editable && trayShortlist.length > 0
   useEffect(() => {
     const canvas = listRef.current
     if (!canvas) return
+    const tray = canvas.parentElement?.querySelector<HTMLElement>(':scope > .poi-tray')
     const update = () => {
       const viewportHeight = window.visualViewport?.height ?? window.innerHeight
-      const height = `${Math.max(320, Math.floor(viewportHeight - canvas.getBoundingClientRect().top - 16))}px`
+      const trayHeight = tray?.getBoundingClientRect().height ?? 0
+      const height = `${Math.max(320, Math.floor(viewportHeight - canvas.getBoundingClientRect().top - trayHeight - 16))}px`
       if (canvas.style.getPropertyValue('--mv2-canvas-height') !== height) canvas.style.setProperty('--mv2-canvas-height', height)
     }
     const observer = new ResizeObserver(update)
     if (canvas.parentElement) observer.observe(canvas.parentElement)
+    if (tray) observer.observe(tray)
     const header = canvas.closest('.yf-workspace')?.querySelector('header')
     if (header) observer.observe(header)
     window.addEventListener('resize', update)
@@ -1785,7 +1781,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
       window.removeEventListener('resize', update)
       window.visualViewport?.removeEventListener('resize', update)
     }
-  }, [])
+  }, [hasTray])
   const selectedHit = mapPois.find(hit => hit.id === detailId) ?? null
   // The stop card is on screen only while the deck is open and no place card
   // took its place. The Escape handler follows that same condition, so it never
@@ -1799,7 +1795,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   }, [stopCardOpen, closeSelectedStop])
   const selectedDriveRow = selectedHit ? driveRowForHit(driveRows, selectedHit) : undefined
   // The card's day wins over a km guess, so the detail shows the same day.
-  const detailDay = selectedHit ? selectedDriveRow?.dayIndex ?? dayForKm(selectedHit.cumKm) : null
+  const detailDay = selectedHit ? (mapShowsAll ? selectedDriveRow?.dayIndex ?? dayForKm(selectedHit.cumKm) : activeDayIndex) : null
   // A projected row is the card's fact source. The rail selection names its
   // slot occurrence; a map pin names only the place, so repeated slot
   // occurrences stay ambiguous instead of borrowing another row's facts.
@@ -1817,8 +1813,8 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     if (raw == null) return null
     return {
       view: detailPreviewView(raw, hm => formatHM(hm, timeFormat)),
-      offer: addFixOffer(raw, trip),
-      proposed: raw.kind === 'ready' ? raw.proposedTrip : null,
+      offer: addFixOffer(raw, trip, legCorrections),
+      arrival: raw.kind === 'ready' && validHM(raw.newStop.arrive) ? hmToMinutes(raw.newStop.arrive) : null,
       visitMin: raw.kind === 'ready'
         ? raw.proposedTrip.days.find(day => day.index === raw.dayIndex)?.stops.find(stop => stop.id === raw.stopId)?.visitMinutes ?? null
         : null,
@@ -1831,9 +1827,8 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     ? Math.max(0, Math.round(driveBudget.usedMin + Math.max(0, detailDetourMin)))
     : null
   const detailArriveMin = selectedHit
-    ? selectedRow?.arriveMin ?? pickArrivalMin(passClockMin(passAnchors, selectedHit.alongRouteKm ?? selectedHit.cumKm ?? routeKmOf(selectedHit.latitude, selectedHit.longitude)), detailDetourMin)
+    ? detailPreviewData?.arrival ?? selectedRow?.arriveMin ?? pickArrivalMin(passClockMin(passAnchors, selectedHit.alongRouteKm ?? selectedHit.cumKm ?? routeKmOf(selectedHit.latitude, selectedHit.longitude)), detailDetourMin)
     : null
-  const mapShowsAll = mapFilter === 'all' || dayFocus === 'all'
   // Only the all-days view draws other days thin.
   const thinDays = mapShowsAll ? { selectedDay: activeDayIndex } : {}
   // A thin line has no click handler. The short copy states only what is true.
@@ -1900,9 +1895,13 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   /** P5.3: the selected day's empty parts as hollow amber pins - their top
    *  candidate's real position, with P5.2's cost line in the tooltip. */
   // The clock choice and real add/fix previews control the map ribbon.
-  const activeFixPreview = fixPreview?.dayIndex === activeDayIndex ? fixPreview : null
+  const canStageFix = editable && !previewOpen && !addingAny && !fillingDay
+  const activeFixPreview = lens === 'fix' && !previewOpen && fixPreview?.tripId === trip.id && fixPreview.dayId === activeDayId
+    ? lenses.fix.fixes.find(fix => fix.set.id === fixPreview.setId)?.set ?? null
+    : null
   const fixPreviewTrip = activeFixPreview ? applyFixChangeSet(trip, activeFixPreview) : null
   const fixPreviewDay = fixPreviewTrip?.days.find(day => day.index === activeDayIndex)
+  const proposedRoad = fixPreviewDay ? fixPreviewRoad(trip, fixPreviewDay) : edit.previewRoad
   const ribbonJourney = fixPreviewTrip && fixPreviewDay ? buildJourney(fixPreviewTrip, fixPreviewDay, legCorrections) : journey
   const ribbonShown = ribbonOpen || openPreview != null || activeFixPreview != null
   const ribbonLockedIds = trip.fixedCommitments.filter(entry => entry.dayIndex === activeDayIndex && entry.stopId != null).map(entry => String(entry.stopId))
@@ -1991,7 +1990,14 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   </>) : null
   // The live suggestion states sit on top of the deck, never behind a button:
   // the over-limit count, the rain note and the empty, failed or limit states.
+  async function requestDayFill() {
+    if (!canStageFix) return
+    setFillNotice(null)
+    const reason = await fillTheDay()
+    if (reason) setFillNotice({ dayId: activeDayId, reason })
+  }
   const deckStatus = <div className="mv2-suggestion-notes">
+        {lens === 'gap' && fillNotice && fillNotice.dayId === activeDayId && <p role="alert">{formatClocksInText(fillNotice.reason, timeFormat)}</p>}
         {quotaOut && <p className="muted small" role="status">{quotaNote}</p>}
         {budgetHeldCount > 0 && <p>Over detour limit: {budgetHeldCount}</p>}
         {/* #141 standalone: drizzle-grade rain never flips the verdict, so it
@@ -2028,7 +2034,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
                     {near ? (
                       <span className="small">
                         ~{Math.round(targetKm)} km - <b>{near.h.name}</b>
-                        {editable && <button className="btn btn-ghost btn-sm" disabled={addingAny} style={{ marginLeft: 8 }} onClick={() => openAddModal(near.h)}>+ Add</button>}
+                        {editable && <button className="btn btn-ghost btn-sm" disabled={addingAny} style={{ marginLeft: 8 }} onClick={() => openAddModal(near.h, near.km, mapShowsAll ? undefined : activeDayIndex)}>+ Add</button>}
                       </span>
                     ) : (
                       // #128c: a non-empty pool with no fit here is a scope/
@@ -2415,6 +2421,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
               compact={phoneSheet}
               {...(lens === 'stay' && lenses.stay.base?.name ? { placeholder: `Search near ${baseTagText(lenses.stay.base.name)}` } : {})}
               query={omniQ}
+              status={omniStatus}
               onQueryChange={q => {
                 setOmniQ(q)
                 // Same discipline as the rail's box: stale rows from a previous
@@ -2436,7 +2443,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
                 // …and the map agrees about which pin is being decided.
                 setActiveHitId(id)
               }}
-              onClear={() => { setOmniQ(''); setOmniResults([]); setOmniPicked(null) }}
+              onClear={() => { setOmniQ(''); setOmniResults([]); setOmniPicked(null); setActiveHitId(null) }}
               onPlace={placeOmnibarHit}
             />
             <TripMap
@@ -2444,7 +2451,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
               dedicated
               onBlankMapClick={() => { if (detailId != null) setDetailId(null); if (selectedStop != null) closeSelectedStop(false) }}
               nearbyPois={mapPoisForMap}
-              onAddNearby={editable ? (hit) => openAddModal(hit) : undefined}
+              onAddNearby={editable ? (hit) => openAddModal(hit, undefined, mapShowsAll ? driveRowForHit(driveRows, hit)?.dayIndex : activeDayIndex) : undefined}
               activeHitId={activeHitId}
               onActivateHit={id => { setActiveHitId(id); const hit = mapPoisForMap.find(item => item.id === id); if (hit) inspectHit(hit) }}
               onOpenInTimeline={onOpenTimeline}
@@ -2508,7 +2515,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
               {...(routeMarks.length > 0 ? { routeMarks } : {})}
               {...(pickLetters && Object.keys(pickLetters).length > 0 ? { pickLetters } : {})}
               {...(fixStopWarning ? { stopWarning: fixStopWarning } : {})}
-              {...(edit.previewRoad ? { previewRoad: edit.previewRoad } : {})}
+              {...(proposedRoad ? { previewRoad: proposedRoad } : {})}
               corridorDay={lens === 'drive' ? activeDayIndex : null}
               mapInert={mapLayerInert}
               onBeforeMapInert={moveFocusFromInertMap}
@@ -2533,7 +2540,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
                     {peekLetter != null && <span className="mv2-lens-place-letter" aria-hidden="true">{peekLetter}</span>}
                     <strong>{peekHit.name}</strong>{peekSub != null && <small>{peekSub}</small>}
                   </button>
-                  {editable && <button type="button" className="btn btn-primary mv2-peek-add" disabled={addingAny || !!previewOpen} onClick={() => openAddModal(peekHit)}><Plus size={15} aria-hidden />Add</button>}
+                  {editable && <button type="button" className="btn btn-primary mv2-peek-add" disabled={addingAny || !!previewOpen} onClick={() => openAddModal(peekHit, undefined, mapShowsAll ? peekDrive?.dayIndex : activeDayIndex)}><Plus size={15} aria-hidden />Add</button>}
                 </div>
               </> : <p className="mv2-peek-empty">{quotaOut ? quotaNote : loadingPois ? 'Finding picks along the drive…' : poisFailed ? 'Picks · Unavailable · Refresh to retry' : 'Picks · None · Search or open the day plan'}</p>}
             </div>}
@@ -2577,8 +2584,8 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
                   <button
                     type="button"
                     className="btn btn-primary btn-sm mv2-gap-fill"
-                    disabled={fillingDay}
-                    onClick={() => { void fillTheDay() }}
+                    disabled={!canStageFix}
+                    onClick={() => { void requestDayFill() }}
                     title="Add the top pick for every open part of the day"
                   >{fillingDay ? 'Planning…' : 'Fill the day'}</button>
                 )}
@@ -2587,7 +2594,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
                   title="Every part of the day, with search, votes and the pinned rest"><span className="mv2-gap-plan-txt">Day plan{openParts > 0 && <b>{openParts}</b>}</span></button>
               </div>}
               onAddGapPick={pick => addLensHit(pick.candidate.hit, activeDayIndex)}
-              onApplyFix={applyLensFix}
+              {...(canStageFix && !activeFixPreview ? { onApplyFix: applyLensFix } : {})}
               onPreviewFix={previewLensFix}
               {...(editable ? { onShortlist: (hit: PlaceHit) => toggleShortlist(hit), shortlistedOf: (hit: PlaceHit) => isShortlisted(hit) } : {})}
               {...(editable ? {
@@ -2645,20 +2652,11 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
               arriveText={detailArriveMin == null ? null : lensClock(detailArriveMin)}
               {...(lens === 'stay' ? { kicker: `Around the stay · ${kindWordOf(selectedHit.category)}` } : {})}
               preview={detailPreviewData?.view ?? null}
-              fixOffer={detailPreviewData?.offer ? { label: `Add and fix ${detailPreviewData.offer.stopTitle ?? 'the day'}` } : null}
+              fixOffer={canStageFix && detailPreviewData?.offer ? { label: `Add and fix ${detailPreviewData.offer.stopTitle ?? 'the day'}` } : null}
               onAddAndFix={() => {
-                if (!editable || detailDay == null) return
-                const proposed = detailPreviewData?.proposed ?? null
-                const offer = detailPreviewData?.offer ?? null
-                edit.addNow(selectedHit, detailDay, () => {
-                  // The fix was checked on the proposed plan. That plan is the
-                  // one the add just wrote, so the same set is safe to apply.
-                  if (proposed != null && offer != null) applyFixAgainst(proposed, offer.set)
-                  chooseDay(detailDay)
-                  setLens('fix')
-                  setSheetTab('see')
-                  setDeckOpen(true)
-                })
+                const offer = detailPreviewData?.offer
+                if (!canStageFix || detailDay == null || !offer || isAlreadyAdded(selectedHit, identity)) return
+                void addPoiToDay(selectedHit, detailDay, offer.set)
               }}
               visitMin={selectedRow?.visitMin ?? detailPreviewData?.visitMin ?? (selectedProjected ? null : undefined)}
               budgetSharePct={selectedRow ? selectedRow.budgetSharePct : selectedProjected ? null : undefined}
@@ -2669,24 +2667,22 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
               {...(editable && selectedRow?.stopId != null && selectedHit != null ? {
                 onSwap: () => edit.swapPickIntoStop(selectedRow.stopId!, selectedHit),
               } : {})}
-              arriveMin={selectedRow ? selectedRow.arriveMin : selectedProjected ? null : undefined}
+              arriveMin={detailPreviewData?.arrival ?? (selectedRow ? selectedRow.arriveMin : selectedProjected ? null : undefined)}
               fetchedAt={selectedRow ? scanFetchedAt : undefined} coverage={selectedRow ? scanCoverage : undefined}
               added={isAlreadyAdded(selectedHit, identity)} editable={editable} busy={addingAny || !!previewOpen} shortlisted={isShortlisted(selectedHit)}
               onAdd={() => { if (editable && detailDay != null && !isAlreadyAdded(selectedHit, identity)) edit.addNow(selectedHit, detailDay); else openAddModal(selectedHit) }} onShortlist={() => toggleShortlist(selectedHit)} onClose={closeDetails}
               onDirections={() => openExternal(googleMapsStopDirectionsUrl({ lat: selectedHit.latitude, lng: selectedHit.longitude }) ?? googleMapsUrl(selectedHit))}
               onViewPlace={() => openExternal(googleMapsUrl(selectedHit))} />
-            <MapEditAddPanel edit={edit} onChooseDay={() => openAddModal(selectedHit)} />
+            <MapEditAddPanel edit={edit} onChooseDay={() => openAddModal(selectedHit, undefined, detailDay)} />
           </div>}
           {stopCardOpen && <div className="mv2-detail"><MapEditStopPanel edit={edit} trip={trip} stopId={selectedStop} editable={editable} onClose={() => closeSelectedStop()} /></div>}
           <MapEditLive edit={edit} />
           {phoneRibbon}
           {/* The time range sits in the day header. The chip shows only while the day panel is folded. */}
           {!phoneSheet && !itineraryOpen && <button type="button" className="mv2-clock-chip" aria-expanded={ribbonShown} aria-label={ribbonShown ? 'Hide journey clock' : 'Show journey clock'} onClick={toggleRibbon}><Clock size={15} aria-hidden />{dayClockRange}</button>}
-          {activeFixPreview && <div className="mv2-fix-preview-actions"><button type="button" className="btn btn-primary" onClick={() => applyLensFix(activeFixPreview)}>Keep fix</button><button type="button" className="btn btn-ghost" onClick={() => setFixPreview(null)}>Cancel fix preview</button></div>}
+          {activeFixPreview && <div className="mv2-fix-preview-actions">{canStageFix && <button type="button" className="btn btn-primary" onClick={() => applyLensFix(activeFixPreview)}>Review changes</button>}<button type="button" className="btn btn-ghost" onClick={() => setFixPreview(null)}>Cancel fix preview</button></div>}
       </div>
-      {/* Shortlist tray: the rail collects, the tray decides. Sticky so it stays
-          reachable while the rails scroll. #420 slice 1 moved the markup into
-          map/ShortlistTray.tsx; the actions below stay here until slice 2. */}
+      {/* This sibling reserves space below the map, including wrapped actions. */}
       {editable && <ShortlistTray
         count={trayShortlist.length}
         busy={addingAny}
@@ -2695,26 +2691,29 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
         onClear={clearShortlist}
       />}
       {/* pick-a-day modal for adding a suggested POI — explicit confirm */}
-      <Modal open={!!poiDraft} onClose={() => setPoiDraft(null)} title={`Add “${poiDraft?.hit.name ?? ''}”`}>
+      <Modal open={editable && !!poiDraft} onClose={() => setPoiDraft(null)} title={`Add “${poiDraft?.hit.name ?? ''}”`}>
         {poiDraft && (
           <div>
             {poiDraft.hit.description && <p className="small muted" style={{ marginTop: 0 }}>{poiDraft.hit.description}</p>}
             <Field label="Target day">
               <Select
-                value={String(pickDay)}
-                onChange={v => { setPickDay(Number(v)); setPickDayGuessed(false) }}
+                value={pickDay == null ? '' : String(pickDay)}
+                placeholder="Choose a day"
+                aria-label="Target day"
+                onChange={v => setPickDay(Number(v))}
                 options={dayOptions.map(d => ({ value: String(d.index), label: `Day ${d.index + 1}` }))}
               />
-                {/* #333 A9: said out loud, beside the control it qualifies. The Select
-                    component forwards no extra props, so this cannot ride on describedby. */}
-                {pickDayCaveat(pickDay, !pickDayGuessed) && (
-                  <p className="hint-text" role="status">{pickDayCaveat(pickDay, !pickDayGuessed)}</p>
-                )}
+              {pickDay == null && <p className="hint-text" role="status">{pickDayCaveat(pickDay)}</p>}
             </Field>
             <p className="hint-text">Duration, fees and times · Edit in Timeline</p>
             <div style={{ display: 'flex', gap: 9, justifyContent: 'flex-end', marginTop: 8 }}>
               <button className="btn btn-outline" onClick={() => setPoiDraft(null)}>Cancel</button>
-              <button className="btn btn-primary" onClick={() => { recordDnaEvent({ tripId: trip.id, action: 'accept', haltKind: poiDraft.hit.haltPurpose, category: poiDraft.hit.category, detourMin: asymmetricDetourMinutes(poiDraft.hit, anchors, routePolyline ?? null, MODE_SPEED[trip.transportMode] ?? 40) ?? undefined, visitMin: visitMinutesForCategory(poiDraft.hit.category) }); setDnaTick(t => t + 1); addPoiToDay(poiDraft.hit, pickDay); setPoiDraft(null) }}>
+              <button className="btn btn-primary" disabled={pickDay == null || !editable || addingAny || !!previewOpen}
+                onClick={() => {
+                  if (!editable || pickDay == null || addingAny || previewOpen) return
+                  void addPoiToDay(poiDraft.hit, pickDay)
+                  setPoiDraft(null)
+                }}>
                 Add to timeline
               </button>
             </div>

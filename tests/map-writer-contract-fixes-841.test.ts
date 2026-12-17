@@ -171,6 +171,7 @@ type Harness = ReturnType<typeof createWorkspace> & {
 
 function harness(input: {
   trip: Trip
+  reviewSchedule?: () => string | null
   routeKmOf?: (lat: number, lng: number) => number | null
   resolvePick?: (hit: PlaceHit) => Promise<PlaceHit | null>
   road?: { routeKey: string } | null
@@ -187,6 +188,7 @@ function harness(input: {
   const stage: Harness['stage'] = async request => stageWriterPicks({
     trip: input.trip,
     applyChange: workspace.applyChange,
+    ...(input.reviewSchedule ? { reviewSchedule: input.reviewSchedule } : {}),
     resolvePick: resolve,
     mintStopId: () => `stop-new-${++stopSequence}`,
     gate,
@@ -209,6 +211,36 @@ const keyOf = (
   hits: readonly PlaceHit[],
   intent: WriterOperationIntent = 'single',
 ): string => writerRequestKey({ intent, context: KEY_CONTEXT, slotKeys, hits })
+
+it('reviews resolved inserts before staging, releases a refusal and rechecks the next draft', async () => {
+  let calls = 0
+  const h = harness({
+    trip: dayATrip(), routeKmOf: ON_ROUTE.routeKmOf,
+    reviewSchedule: () => ++calls === 1 ? 'Boat departs first' : null,
+  })
+  const picks = [{ hit: PICK_50, slotKey: 'lunch' }]
+  const refused = await h.stage({ picks, intent: 'batch' })
+  expect(refused).toMatchObject({ status: 'refused', scheduleConflict: 'Boat departs first' })
+  expect(h.gate.isReserved(PICK_50, TRIP_ID)).toBe(false)
+  expect(h.pending()).toBeNull()
+  expect(h.completions).toHaveLength(0)
+  expect((await h.stage({ picks, intent: 'batch' })).status).toBe('staged')
+  expect(calls).toBe(3)
+  expect(h.stages).toHaveLength(1)
+})
+
+it('leaves the draft untouched if a conflict appears after the first check', async () => {
+  let calls = 0
+  const trip = dayATrip()
+  const h = harness({
+    trip, routeKmOf: ON_ROUTE.routeKmOf,
+    reviewSchedule: () => ++calls === 2 ? 'Booking changed' : null,
+  })
+  const result = await h.stage({ picks: [{ hit: PICK_50, slotKey: 'lunch' }], intent: 'batch' })
+  expect(result).toMatchObject({ status: 'refused', scheduleConflict: 'Booking changed' })
+  expect(h.pending()?.proposed).toEqual(trip)
+  expect(h.gate.isReserved(PICK_50, TRIP_ID)).toBe(false)
+})
 
 // ---- F1: canonical request identity ----
 

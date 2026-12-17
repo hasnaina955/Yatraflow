@@ -200,6 +200,7 @@ export type WriterStageResult =
     operationId?: string
     unresolved: WriterSkippedItem[]
     skipped: WriterSkippedItem[]
+    scheduleConflict?: string
     /** Present when the actual draft refused the inserts. */
     apply?: WriterApplyRefusalDetail
     /** Present when the caller tried to resume an uncertain operation and the
@@ -270,6 +271,8 @@ export interface WriterActionDeps {
   /** A reviewed batch can reject changes after resolution. Other
    *  callers still get the usual per-item placement and skip reporting. */
   acceptPlan?: (planned: readonly WriterPlannedItem[]) => boolean
+  /** Reviews the actual inserts on a private copy. A reason rejects the entire operation. */
+  reviewSchedule?: (base: Trip, proposal: Trip, planned: readonly WriterPlannedItem[]) => string | null
   /** Synchronous after gate admission, before any resolver await. */
   onOperationStart?: (operationId: string) => void
 }
@@ -1037,14 +1040,45 @@ export async function stageWriterPicks(deps: WriterActionDeps, request: {
     }
   }
 
+  // Check again inside the mutator. A pending preview can differ from deps.trip.
+  const review = deps.reviewSchedule
+  function reviewDraft(base: Trip) {
+    const proposal = structuredClone(base)
+    const result = applyPlannedStops(proposal, planned)
+    const conflict = result.status === 'applied' && review ? review(base, proposal, planned) : null
+    return { proposal, result, conflict }
+  }
+  function rejectSchedule(scheduleConflict: string): WriterStageResult {
+    releaseNewOperation()
+    return { status: 'refused', reason: 'no-placements', operationId, unresolved: skipped, skipped, scheduleConflict }
+  }
+  if (review) {
+    try {
+      const { conflict } = reviewDraft(deps.trip)
+      if (conflict) return rejectSchedule(conflict)
+    } catch {
+      return rejectSchedule('Schedule check unavailable. Try again.')
+    }
+  }
+
   // The actual mutator draft is the authority: a chained preview may have
   // changed a day or an anchor since the plan was built. Capture the result
   // instead of trusting a void return, because the workspace's mutator wrapper
   // swallows a throw and keeps the untouched base.
-  const applyState: { ran: boolean; result: WriterApplyResult | null } = { ran: false, result: null }
+  const applyState: { ran: boolean; result: WriterApplyResult | null; conflict?: string } = { ran: false, result: null }
   deps.applyChange(
     draft => {
-      applyState.result = applyPlannedStops(draft, planned)
+      if (review) {
+        const { proposal, result, conflict } = reviewDraft(draft)
+        if (conflict) {
+          applyState.conflict = conflict
+          return
+        }
+        if (result.status === 'applied') draft.days = proposal.days
+        applyState.result = result
+      } else {
+        applyState.result = applyPlannedStops(draft, planned)
+      }
       applyState.ran = true
     },
     'add',
@@ -1122,6 +1156,7 @@ export async function stageWriterPicks(deps: WriterActionDeps, request: {
     },
   )
 
+  if (applyState.conflict) return rejectSchedule(applyState.conflict)
   const applied = applyState.result
   if (!applyState.ran || !applied) {
     releaseNewOperation()

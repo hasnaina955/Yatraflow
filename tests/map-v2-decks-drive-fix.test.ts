@@ -174,6 +174,14 @@ describe('FixDeck', () => {
     expect(markup).toContain('Clears it · same day length')
   })
 
+  it('keeps the clock preview but hides the write action for a viewer', () => {
+    const props = fixProps()
+    delete props.onApply
+    const markup = renderToStaticMarkup(createElement(FixDeck, props))
+    expect(markup).not.toContain('mv2-lens-apply')
+    expect(markup).toContain('Preview on map')
+  })
+
   it('writes the header label in the singular and the plural', () => {
     expect(renderFix()).toContain('Fix · 1 problem on Day 3')
     expect(renderFix({ problem: null })).toContain('Fix · 0 problems on Day 3')

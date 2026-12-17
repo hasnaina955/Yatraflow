@@ -37,7 +37,8 @@ export type OmnibarPlacementDeps = {
   picked: OmnibarPick | null
   /** the day the map is planning (the rail's active day) */
   activeDayIndex: number
-  /** the trip's days, for the placement day's title and first-day fallback */
+  /** The selected day takes precedence over trip-wide search distance. */
+  allDays: boolean
   days: Trip['days']
   /** which day an along-route km belongs to (null when unknown) */
   dayForKm: (km: number | null | undefined) => number | null
@@ -62,6 +63,7 @@ export type OmnibarPlacementDeps = {
 export function useOmnibarPlacement({
   picked,
   activeDayIndex,
+  allDays,
   days,
   dayForKm,
   activeDaySlots,
@@ -78,12 +80,11 @@ export function useOmnibarPlacement({
 } {
   // #I-41: the day the stop editor will open on for the selected hit. One
   // lookup feeds the placement label and the click, so the label and the
-  // editor cannot name two different days. An unknown road position falls back
-  // to the trip's first day — the same fallback the editor applies.
+  // editor cannot name two different days.
   const omniPlaceKm = picked ? (picked.km ?? picked.h.cumKm ?? null) : null
   const omniPlaceDay = useMemo(
-    () => dayForKm(omniPlaceKm) ?? days[0]?.index ?? 0,
-    [omniPlaceKm, dayForKm, days],
+    () => allDays ? (omniPlaceKm == null ? null : dayForKm(omniPlaceKm)) : activeDayIndex,
+    [allDays, activeDayIndex, omniPlaceKm, dayForKm],
   )
 
   // #418: the omnibar's choices for the place it just found. The list itself is
@@ -94,6 +95,7 @@ export function useOmnibarPlacement({
       hit: picked?.h ?? null,
       dayIndex: activeDayIndex,
       placeDayIndex: omniPlaceDay,
+      focusedDay: !allDays,
       placeDayLabel: days.find(d => d.index === omniPlaceDay)?.title ?? null,
       km: omniPlaceKm,
       // The parts this place's own category could serve on the day the rail is
@@ -103,7 +105,7 @@ export function useOmnibarPlacement({
       shortlisted: picked ? shortlist.some(h => h.id === picked.h.id) : false,
       shortlistCount: trayShortlist.length,
     }),
-    [picked, activeDayIndex, omniPlaceDay, omniPlaceKm, days, activeDaySlots, shortlist, trayShortlist, identity],
+    [picked, activeDayIndex, allDays, omniPlaceDay, omniPlaceKm, days, activeDaySlots, shortlist, trayShortlist, identity],
   )
 
   /** #418: every placement routes into a path that already existed and nothing is

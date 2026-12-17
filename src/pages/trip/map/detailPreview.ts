@@ -290,15 +290,15 @@ export interface AddFixOffer {
  * The Fix engine runs on the proposed plan, so a fix is offered only when the
  * engine proves it clears the problem and adds no severe one.
  */
-export function addFixOffer(preview: AddPreview, trip: Trip): AddFixOffer | null {
+export function addFixOffer(preview: AddPreview, trip: Trip, legCorrections?: LegCorrections): AddFixOffer | null {
   if (preview.kind !== 'ready' || preview.warnings.added.length === 0) return null
   const ready: ReadyAddPreview = preview
-  const before = new Set(warningRefs(trip, ready.dayIndex).map(ref => `${ref.code}|${ref.stopId ?? ''}`))
-  const fresh = warningRefs(ready.proposedTrip, ready.dayIndex)
+  const before = new Set(warningRefs(trip, ready.dayIndex, legCorrections).map(ref => `${ref.code}|${ref.stopId ?? ''}`))
+  const fresh = warningRefs(ready.proposedTrip, ready.dayIndex, legCorrections)
     .filter(ref => !before.has(`${ref.code}|${ref.stopId ?? ''}`))
   const target = fresh.find(ref => ref.severe) ?? fresh[0]
   if (!target) return null
-  const set = fixesForWarning(ready.proposedTrip, ready.dayIndex, { code: target.code, stopId: target.stopId }, 1)[0]
+  const set = fixesForWarning(ready.proposedTrip, ready.dayIndex, { code: target.code, stopId: target.stopId }, 1, legCorrections)[0]
   if (!set) return null
   const day = ready.proposedTrip.days.find(entry => entry.index === ready.dayIndex)
   const stop = target.stopId == null ? null : day?.stops.find(entry => entry.id === target.stopId) ?? null

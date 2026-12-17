@@ -49,7 +49,7 @@ export interface MapLensPanelProps {
   gapAside?: ReactNode
   /** The Gap part opened from the day list. */
   gapActiveIndex?: number | null
-  onApplyFix: (set: FixChangeSet) => void
+  onApplyFix?: (set: FixChangeSet) => void
   onPreviewFix: (set: FixChangeSet) => void
   /** The Keep action of the deck cards. Absent hides the heart. */
   onShortlist?: (hit: PlaceHit) => void
@@ -172,7 +172,7 @@ export function MapLensPanel(props: MapLensPanelProps) {
     dayNumber={props.dayNumber}
     problem={lenses.fix.problem}
     fixes={lenses.fix.fixes}
-    onApply={props.onApplyFix}
+    {...(props.onApplyFix ? { onApply: props.onApplyFix } : {})}
     onPreview={props.onPreviewFix}
     onClose={props.onFold}
   />

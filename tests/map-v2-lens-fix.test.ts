@@ -7,6 +7,8 @@ import { describe, it, expect } from 'vitest'
 import {
   applyFixChangeSet, fixCandidates, fixesForWarning, fixSummary, verifyFixSet, warningRefs,
 } from '../src/pages/trip/map/fixLens'
+import { addWithFix, batchReview, checkedFixDay } from '../src/pages/trip/map/mapScheduleReview'
+import type { WriterPlannedItem } from '../src/pages/trip/map/mapWriterActions'
 import { isPlaceFree } from '../src/lib/mapLensContracts'
 import type { FixChangeSet, FixChange } from '../src/lib/mapLensContracts'
 import { collectWarnings } from '../src/lib/engine'
@@ -69,6 +71,42 @@ function mustApply(trip: Trip, set: FixChangeSet): Trip {
 }
 
 const ids = (trip: Trip) => trip.days[0].stops.map(entry => entry.id)
+
+describe('map schedule review', () => {
+  const planned = [{ dayId: 'd0', dayIndex: 0, plan: { stop: farm() } }] as WriterPlannedItem[]
+  const before = () => tripOf([day(0, [boat()], '09:00')])
+
+  it('blocks a new opening-hours problem but allows a safe batch and an unchanged warning', () => {
+    const base = before()
+    const safe = tripOf([day(0, [farm(), boat('13:00')], '09:00')])
+    const conflict = baseTrip()
+    expect(batchReview()(base, conflict, planned)).toContain('Periyar boat')
+    expect(batchReview()(base, safe, planned)).toBeNull()
+    expect(batchReview()(conflict, structuredClone(conflict), planned)).toBeNull()
+    expect(ids(base)).toEqual(['boat'])
+  })
+
+  it('checks the boarding cutoff even when the boat itself departs later', () => {
+    const base = before()
+    const late = baseTrip()
+    base.fixedCommitments = late.fixedCommitments = [{
+      id: 'fixed', dayIndex: 0, type: 'other', stopId: 'boat', title: 'Periyar boat', time: '11:15', boardingTime: '10:15',
+    }]
+    expect(batchReview()(base, late, planned)).toContain('10:15')
+  })
+
+  it('binds an add and swap to the actual new stop, and refuses a stale target', () => {
+    const base = before()
+    const proposal = baseTrip()
+    const set = setOf([{ kind: 'swap', stopId: 'boat', withStopId: 'preview:pick' }])
+    const review = addWithFix(set, 'preview:pick')
+    expect(review(base, proposal, planned)).toBeNull()
+    expect(ids(proposal)).toEqual(['boat', 'prev'])
+    expect(ids(base)).toEqual(['boat'])
+    expect(checkedFixDay(proposal, setOf([{ kind: 'move', stopId: 'boat', toIndex: 0 }]))).toBeNull()
+    expect(review(base, proposal, planned)).toBeTruthy()
+  })
+})
 
 describe('fixture truth', () => {
   it('raises exactly one real opening-hours warning', () => {

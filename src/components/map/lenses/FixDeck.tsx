@@ -44,7 +44,7 @@ export function FixDeck({ phase, dayNumber, problem, fixes, onApply, onPreview, 
   dayNumber: number
   problem: { title: string; evidence: string[]; foundBy: string } | null
   fixes: Array<{ set: FixChangeSet; summary: FixSummary }>
-  onApply: (set: FixChangeSet) => void
+  onApply?: (set: FixChangeSet) => void
   onPreview: (set: FixChangeSet) => void
   /** The fold handler. Absent uses the Map tab fold button. */
   onClose?: () => void
@@ -93,8 +93,8 @@ export function FixDeck({ phase, dayNumber, problem, fixes, onApply, onPreview, 
               <span>{fix.summary.result}</span>
             </p>
             <div className="mv2-lens-fix-actions">
-              <button type="button" className={`btn mv2-lens-apply ${index === 0 ? 'btn-primary' : 'btn-secondary'}`}
-                onClick={() => onApply(fix.set)}>Apply</button>
+              {onApply && <button type="button" className={`btn mv2-lens-apply ${index === 0 ? 'btn-primary' : 'btn-secondary'}`}
+                onClick={() => onApply(fix.set)}>Apply</button>}
               <button type="button" className="mv2-lens-preview"
                 onClick={() => onPreview(fix.set)}>
                 <Route size={14} aria-hidden />

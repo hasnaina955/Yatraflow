@@ -50,6 +50,7 @@ export function useMapSearch({
   showAllResults: boolean
   setShowAllResults: (v: boolean | ((v: boolean) => boolean)) => void
   omniQ: string
+  omniStatus: 'idle' | 'complete' | 'failed'
   setOmniQ: (q: string) => void
   omniResults: MapSearchHit[]
   setOmniResults: (rows: MapSearchHit[]) => void
@@ -72,6 +73,7 @@ export function useMapSearch({
   // the rail's rows move that one on hover, so keying the placement step off it
   // would let the omnibar inherit the context of whatever rail was last active.
   const [omniQ, setOmniQ] = useState('')
+  const [omniStatus, setOmniStatus] = useState<'idle' | 'complete' | 'failed'>('idle')
   const [omniResults, setOmniResults] = useState<MapSearchHit[]>([])
   const [omniPicked, setOmniPicked] = useState<MapSearchHit | null>(null)
   const [searchQuotaOut, setSearchQuotaOut] = useState(false)
@@ -165,7 +167,15 @@ export function useMapSearch({
   /** #418: the omnibar's own submit. Its rows live in their own state so the
    *  rail's list is not silently replaced by a search made on the map. */
   async function onOmniSearch() {
-    const ranked = await runRouteSearch(omniQ)
+    if (omniQ.trim().length < 2) return
+    setOmniStatus('idle')
+    setOmniResults([])
+    setOmniPicked(null)
+    const pending = runRouteSearch(omniQ)
+    const seq = searchSeq.current
+    const ranked = await pending
+    if (seq !== searchSeq.current) return
+    setOmniStatus(ranked ? 'complete' : 'failed')
     if (ranked) {
       setOmniResults(ranked)
       setOmniPicked(null)
@@ -181,7 +191,8 @@ export function useMapSearch({
     showAllResults,
     setShowAllResults,
     omniQ,
-    setOmniQ: q => { cancelSearch(); setOmniQ(q) },
+    omniStatus,
+    setOmniQ: q => { cancelSearch(); setOmniStatus('idle'); setOmniQ(q) },
     omniResults,
     setOmniResults,
     omniPicked,

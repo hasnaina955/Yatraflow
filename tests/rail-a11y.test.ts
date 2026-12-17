@@ -36,6 +36,7 @@ describe('searchAnnouncement (A5)', () => {
   it('is grammatical at one, and says so when there are none', () => {
     expect(searchAnnouncement('hampi', 1, 1)).toBe('1 result for hampi.')
     expect(searchAnnouncement('hampi', 0, 0)).toBe('No results for hampi.')
+    expect(searchAnnouncement('hampi', 0, 0, false)).toBe('')
   })
 
   it('stays silent while the box is idle — an empty query is not a failed search (#545)', () => {
@@ -76,16 +77,10 @@ describe('scopeValueText (A8) and voteStatusId (A6)', () => {
     expect(voteStatusId('a b')).not.toContain(' ')
     expect(voteStatusId('x"y')).not.toContain('"')
   })
-  it('A9: says the add modal\'s day is a guess, and only when it is one', () => {
-    // The fallback to Day 1 was preselected in silence; the reasoning lived in a
-    // code comment the user never sees.
-    expect(pickDayCaveat(0, false)).toBe(
-      'This place has no position on the route, so Day 1 is a guess. Pick the day you want.',
-    )
-    expect(pickDayCaveat(2, false)).toContain('Day 3')
-    expect(pickDayCaveat(0, false)).toContain('guess')
-    // Placed from the route: nothing to disclose.
-    expect(pickDayCaveat(3, true)).toBeNull()
+  it('A9: asks for a day only when there is no valid destination', () => {
+    expect(pickDayCaveat(null)).toContain('Choose a day')
+    expect(pickDayCaveat(0)).toBeNull()
+    expect(pickDayCaveat(3)).toBeNull()
   })
 })
 
@@ -139,11 +134,9 @@ describe('MapTab wires those sentences into the DOM', () => {
     expect(mapTabSrc).toMatch(/className="day-slot-vote" id=\{voteStatusId\(/)
   })
 
-  it('A9: the add modal discloses a guessed day, and drops the guess on choice', () => {
-    expect(mapTabSrc).toMatch(/pickDayCaveat\(/)
-    expect(mapTabSrc).toMatch(/setPickDayGuessed\(/)
-    // Choosing a day ends the guess: the caveat must not outlive the choice it
-    // was warning about.
-    expect(mapTabSrc).toMatch(/setPickDay\(Number\(v\)\); setPickDayGuessed\(false\)/)
+  it('A9: disables confirmation until a day is chosen', () => {
+    expect(mapTabSrc).toContain('pickDayCaveat(pickDay)')
+    expect(mapTabSrc).toContain('disabled={pickDay == null || !editable')
+    expect(mapTabSrc).toContain('if (!editable || pickDay == null')
   })
 })

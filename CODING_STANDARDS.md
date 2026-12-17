@@ -1619,3 +1619,5 @@ The editor primitives are the default; a script is the exception.
 - Test a Map tab switch with a real unmount. Restore the remaining calls with the matching results. At the daily reset, discard the stopped budget as well as the message.
 
 - Read decisions, stop ideas and activity for a newly joined trip. The last account read can predate membership. Check a new invite again after a vote has added a stop with missing opening times.
+
+- Check a proposed map edit against the actual draft and its road times. A day start cannot prove that a new booking exists. Only a verified stop counts as an accepted suggestion.

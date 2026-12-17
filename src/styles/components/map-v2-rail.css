@@ -368,15 +368,10 @@
   /* An empty query has nothing to submit. Find returns when text exists. */
   .mv2-omnibar .input:placeholder-shown:not(:disabled) ~ button[type='submit'] { display: none; }
   /* Typed text, Clear, busy and paused search need the full width. The pill drops into the card below the field. */
-  .mv2-workspace:has(.mv2-omnibar .input:not(:placeholder-shown), .mv2-omnibar .input:disabled, .mv2-omnibar button:not([type='submit'])) .mv2-omnibar { right: var(--space-4); }
-  .mv2-workspace:has(.mv2-omnibar .input:not(:placeholder-shown), .mv2-omnibar .input:disabled, .mv2-omnibar button:not([type='submit'])) .mv2-omnibar > form { margin-bottom: 64px; }
-  .mv2-workspace:has(.mv2-omnibar .input:not(:placeholder-shown), .mv2-omnibar .input:disabled, .mv2-omnibar button:not([type='submit'])) .mv2-lenses { top: 120px; left: var(--space-4); right: auto; z-index: 7; }
-  .mv2-workspace:has(.mv2-omnibar .input:not(:placeholder-shown), .mv2-omnibar .input:disabled, .mv2-omnibar button:not([type='submit'])) .mv2-map-tools-toggle { top: 124px; z-index: 7; }
 }
 @media (max-width: 360px) {
   /* With the suggestions deck folded the pill has three buttons. At this width it takes its own row. */
   .mv2-workspace:has(.mv2-lenses > button:nth-child(3)) .mv2-omnibar { right: var(--space-4); }
-  .mv2-workspace:has(.mv2-lenses > button:nth-child(3)) .mv2-omnibar > form { margin-bottom: 64px; }
   .mv2-workspace:has(.mv2-lenses > button:nth-child(3)) .mv2-lenses { top: 120px; left: var(--space-4); right: auto; z-index: 7; }
   .mv2-workspace:has(.mv2-lenses > button:nth-child(3)) .mv2-map-tools-toggle { top: 124px; z-index: 7; }
 }
@@ -1742,3 +1737,52 @@
   .mv2-workspace:has(.mv2-basemap-status) { --mv2-stop-space: 372px; }
   .mv2-workspace:has(.mv2-lenses > button:nth-child(3)) .mv2-omnibar { width: auto; }
 }
+
+/* Keep the shortlist in the workspace layout. The canvas measures its actual height. */
+.mv2-workspace > .poi-tray {
+  position: static;
+  flex: 0 0 auto;
+  margin: 0;
+  z-index: auto;
+  gap: var(--space-3);
+  padding: var(--space-3);
+}
+.mv2-workspace > .poi-tray .btn { min-height: 44px; }
+.mv2-workspace .mv2-omnibar[data-active='true'] {
+  z-index: 12;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  max-height: calc(100% - 96px);
+  box-sizing: border-box;
+}
+.mv2-workspace .mv2-omnibar [role='option'] { min-height: 44px; cursor: pointer; }
+@media (max-width: 760px) {
+  .mv2-workspace .map-ideas-map .mv2-omnibar[data-active='true'] {
+    left: var(--space-4);
+    right: var(--space-4);
+    width: auto;
+    max-height: calc(100% - 76px - var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
+  }
+  .mv2-workspace .mv2-omnibar[data-active='true'] > form { flex-wrap: nowrap; }
+  .mv2-workspace .mv2-omnibar[data-active='true'] .btn { --btn-padding: 0 var(--space-4); }
+  .mv2-workspace:has(.mv2-omnibar[data-active='true']) :is(.mv2-lenses, .mv2-map-tools-toggle) { visibility: hidden; }
+  .mv2-workspace > .poi-tray .poi-tray-actions { flex-wrap: nowrap; gap: var(--space-1); }
+  .mv2-workspace > .poi-tray .btn { --btn-padding: 0 var(--space-3); }
+}
+@media (max-width: 374px) {
+  .mv2-workspace .mv2-omnibar[data-active='true'] .mv2-search-icon { display: none; }
+  .mv2-workspace > .poi-tray { flex-wrap: wrap; gap: 0; }
+  .mv2-workspace > .poi-tray .poi-tray-actions { width: 100%; justify-content: space-between; }
+}
+
+.mv2-overlapping-stops { display: grid; gap: var(--space-3); }
+.mv2-overlapping-stops .btn { --btn-min-height: 44px; justify-content: flex-start; }
+.mv2-overlapping-stops .mv2-overlap-day { color: var(--text-2); flex: none; }
+.mv2-overlapping-stops .mv2-overlap-name { text-align: left; white-space: normal; }
+.mv2-workspace .mv2-renderer-status {
+  z-index: 8;
+  max-width: calc(100% - 2 * var(--space-5));
+  flex-wrap: wrap;
+  padding: var(--space-4);
+}
+.mv2-workspace .mv2-renderer-status > span { flex: 1 1 160px; white-space: normal; }

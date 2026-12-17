@@ -1,5 +1,6 @@
 // Handoff to the map layer: the proposed road of an add preview. TripMap draws it
 // as a ghost line. This file only shapes the data from the preview's own facts.
+import type { ItineraryDay, Trip } from '../../../data/types'
 import type { ReadyAddPreview } from './editing/addPreview'
 
 export interface PreviewRoadPoint { lat: number; lng: number }
@@ -31,4 +32,20 @@ export function previewRoadOf(preview: Pick<ReadyAddPreview, 'dayIndex' | 'stopI
     legInMeasured: preview.road.legIn ? preview.road.legIn.measured : null,
     legOutMeasured: preview.road.legOut ? preview.road.legOut.measured : null,
   }
+}
+
+/** Show the changed section plus its nearest unchanged neighbours. The
+ * coordinates are stop positions, so this line always denotes an estimate. */
+export function fixPreviewRoad(trip: Trip, next: ItineraryDay): PreviewRoad | null {
+  const day = trip.days.find(entry => entry.id === next.id)
+  if (!day) return null
+  const before = day.stops.filter(stop => stop.status !== 'rejected')
+  const after = next.stops.filter(stop => stop.status !== 'rejected')
+  const from = after.findIndex((stop, index) => stop.id !== before[index]?.id)
+  if (from === -1) return null
+  let end = after.length - 1
+  while (end > from && before[end]?.id === after[end].id) end--
+  const path = after.slice(Math.max(0, from - 1), end + 2).map(({ lat, lng }) => ({ lat, lng }))
+  if (path.length < 2 || path.some(p => !Number.isFinite(p.lat) || !Number.isFinite(p.lng))) return null
+  return { dayIndex: next.index, stopId: after[from].id, path, legInMeasured: false, legOutMeasured: false }
 }

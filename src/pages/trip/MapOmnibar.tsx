@@ -25,6 +25,7 @@ const PAGE = 5
 
 export function MapOmnibar({
   query,
+  status = 'idle',
   onQueryChange,
   onSubmit,
   busy,
@@ -42,6 +43,7 @@ export function MapOmnibar({
   placeholder = 'Search, or find a stop along your route…',
 }: {
   query: string
+  status?: 'idle' | 'complete' | 'failed'
   onQueryChange: (q: string) => void
   onSubmit: () => void
   busy: boolean
@@ -64,6 +66,8 @@ export function MapOmnibar({
   placeholder?: string
 }) {
   const [showAll, setShowAll] = useState(false)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const backRef = useRef<HTMLButtonElement>(null)
   const listRef = useRef<HTMLDivElement | null>(null)
   const rows = useMemo(
     () => (showAll ? results : results.slice(0, PAGE)),
@@ -86,19 +90,46 @@ export function MapOmnibar({
       : Math.max(rows.findIndex(r => r.h.id === selectedId), 0)
   const short = query.trim().length > 0 && query.trim().length < 2
 
+  const active = query.length > 0 || results.length > 0
+  const choosing = compact && selected != null
+  function clear() {
+    onClear()
+    setShowAll(false)
+    inputRef.current?.focus()
+  }
+  function backToResults() {
+    onSelect(null)
+    requestAnimationFrame(() => listRef.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus())
+  }
+  function select(id: string | number | null) {
+    onSelect(id)
+    if (compact && id != null) requestAnimationFrame(() => backRef.current?.focus())
+  }
+
   return (
-    <section className="card mv2-omnibar" aria-label="Search the map">
+    <section className="card mv2-omnibar" aria-label="Search the map" data-active={active}
+      onKeyDown={event => {
+        if (event.key !== 'Escape' || !active) return
+        event.stopPropagation()
+        if (event.defaultPrevented) return
+        event.preventDefault()
+        if (choosing) backToResults()
+        else clear()
+      }}>
       <form
         className="row-between"
         style={{ gap: 8 }}
         onSubmit={e => {
           e.preventDefault()
+          if (busy || quotaOut || query.trim().length < 2) return
+          setShowAll(false)
           onSubmit()
         }}
       >
         <Search className="mv2-search-icon" size={18} aria-hidden />
         <input
           className="input"
+          ref={inputRef}
           value={query}
           disabled={quotaOut}
           onChange={e => onQueryChange(e.target.value)}
@@ -110,14 +141,14 @@ export function MapOmnibar({
         <button
           className="btn btn-outline btn-sm"
           type="submit"
-          disabled={busy || quotaOut}
+          disabled={busy || quotaOut || query.trim().length < 2}
           title={quotaOut ? 'Search is paused by the provider’s own quota guard' : undefined}
           style={{ flex: '0 0 auto' }}
         >
           {busy ? 'Searching…' : quotaOut ? 'Search paused' : 'Find'}
         </button>
-        {(results.length > 0 || selectedId != null) && (
-          <button className="btn btn-outline btn-sm" type="button" onClick={onClear} style={{ flex: '0 0 auto' }}>
+        {active && (
+          <button className="btn btn-outline btn-sm" type="button" onClick={clear} style={{ flex: '0 0 auto' }}>
             Clear
           </button>
         )}
@@ -130,17 +161,18 @@ export function MapOmnibar({
       )}
       {short && (
         <p className="muted small" role="status" style={{ margin: '8px 0 0' }}>
-          Keep typing - search starts at 2 characters.
+          Enter at least 2 characters, then tap Find.
         </p>
       )}
 
       {/* One announcement for the whole result set, so a screen reader hears the
           search land without reading every row. */}
-      <span className="sr-only" role="status" aria-live="polite">
-        {searchAnnouncement(query, results.length, rows.length)}
+      {status === 'failed' && !quotaOut && <p className="muted small" role="status">Search failed. Tap Find to try again.</p>}
+      <span className={status === 'complete' && results.length === 0 ? 'muted small' : 'sr-only'} role="status" aria-live="polite">
+        {searchAnnouncement(query, results.length, rows.length, status === 'complete')}
       </span>
 
-      {results.length > 0 && (
+      {results.length > 0 && !choosing && (
         <div
           ref={listRef}
           className="map-search-results"
@@ -162,7 +194,7 @@ export function MapOmnibar({
                 className={`row-between${isSelected ? ' is-selected' : ''}`}
                 style={{ gap: 8 }}
                 onFocus={() => setHighlight(rowIndex)}
-                onClick={() => onSelect(isSelected ? null : (r.h.id as string | number))}
+                onClick={() => select(isSelected ? null : (r.h.id as string | number))}
                 onKeyDown={e => {
                   // #576: the shared grammar (lib/railKeys), the same wiring
                   // the rails use. Claim Space here, or the page scrolls
@@ -177,7 +209,7 @@ export function MapOmnibar({
                       el.focus()
                     }
                   } else if (action.type === 'pin') {
-                    onSelect(isSelected ? null : (r.h.id as string | number))
+                    select(isSelected ? null : (r.h.id as string | number))
                   } else {
                     // Escape drops the selection and the highlight. It leaves
                     // the query alone, so one key press does not lose the search.
@@ -211,6 +243,7 @@ export function MapOmnibar({
           choices, and one of them is a click. */}
       {selected && (
         <div style={{ marginTop: 10, borderTop: '1px solid var(--line)', paddingTop: 8 }}>
+          {choosing && <button ref={backRef} type="button" className="btn btn-ghost btn-sm" onClick={backToResults}>Back to results</button>}
           <p style={{ margin: '0 0 6px', fontWeight: 600 }}>{editable ? placementPrompt(selected.h.name) : `${selected.h.name} is selected. Only this trip's planners can add places.`}</p>
           {editable && (
           <div className="row-between" style={{ gap: 8, flexWrap: 'wrap' }}>

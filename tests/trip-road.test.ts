@@ -1,3 +1,20 @@
+// The account-wide Routes quota asks Supabase before each Google request. These
+// tests drive the Google path, so the shared counter always grants here. The
+// fail-closed cases are covered in tests/shared-routes-quota.test.ts.
+vi.mock('../src/lib/supabase', () => {
+  const granted = () => {
+    const b: {
+      abortSignal: () => unknown
+      then: (ok: (v: unknown) => unknown, fail?: (e: unknown) => unknown) => Promise<unknown>
+    } = {
+      abortSignal: () => b,
+      then: (ok, fail) => Promise.resolve({ data: true, error: null }).then(ok, fail),
+    }
+    return b
+  }
+  return { isSupabaseConfigured: true, supabase: { rpc: () => granted() } }
+})
+
 // ============ One road measurement per trip (#188) ============
 // The #184 acceptance: the whole-trip road chain is measured ONCE, with one
 // retry, and every consumer derives from that single result. Pure node tests —
@@ -10,6 +27,8 @@ import {
   type RoadChain,
 } from '../src/lib/tripRoad'
 import { clearRouteCacheForTests } from '../src/lib/routing'
+import { quotaResetForTests } from '../src/lib/providers/quota'
+import { googleAnswer, routesBodyOf, waypointsOf } from './helpers/googleRoutesEcho'
 import type { RoadLeg } from '../src/lib/routing'
 import { getAssumptions } from '../src/lib/engine'
 import { dayRoadSlices } from '../src/lib/mapStyles/routeTreatment'
@@ -44,28 +63,13 @@ function tripOf(opts: {
 /** The engine assumptions the measurement runs against (car, defaults). */
 const ASSUMPTIONS = getAssumptions({ transportMode: 'car' } as never as Parameters<typeof getAssumptions>[0])
 
-/** OSRM-shaped response (no Google key configured → the facade uses OSRM). */
-function osrmResponse(km = 10) {
-  return new Response(JSON.stringify({
-    code: 'Ok',
-    routes: [{ distance: km * 1000, duration: km * 60, geometry: { coordinates: [[77, 10], [77.1, 10.1]] } }],
-  }), { status: 200 })
-}
-
-/** OSRM chain response for n waypoints, in the real shape. The road shape sits on the route; each leg carries its counts. */
-function osrmChainResponse(waypointCount: number) {
-  const coordinates: [number, number][] = []
-  for (let i = 0; i < waypointCount; i++) coordinates.push([77 + i * 0.1, 10 + i * 0.1])
-  const legs: { distance: number; duration: number; annotation: { distance: number[]; duration: number[] } }[] = []
-  for (let i = 0; i < waypointCount - 1; i++) {
-    legs.push({ distance: 10_000, duration: 600, annotation: { distance: [10_000], duration: [600] } })
-  }
-  const route = { distance: 10_000 * legs.length, duration: 600 * legs.length, geometry: { type: 'LineString', coordinates }, legs }
-  return new Response(JSON.stringify({ code: 'Ok', routes: [route] }), { status: 200 })
+/** A computeRoutes answer that echoes the requested waypoints (#791: Google is the only road source). */
+async function googleEcho(_input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  return googleAnswer(waypointsOf(routesBodyOf(init)))
 }
 
 function leg(km: number, min: number): RoadLeg {
-  return { distanceKm: km, durationMinutes: min, source: 'osrm', geometry: [[77, 10], [77.1, 10.1]] }
+  return { distanceKm: km, durationMinutes: min, source: 'google', geometry: [[77, 10], [77.1, 10.1]] }
 }
 
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs() })
@@ -150,24 +154,28 @@ describe('buildRoadChain', () => {
 })
 
 describe('measureRoadChain — the one chain, one retry (#188 acceptance)', () => {
-  // No Google key → the facade measures via OSRM alone, so the fetch count IS
-  // the leg count (with a key, every leg tries Google Routes first).
-  // #polylines: the facade now measures the whole chain as ONE OSRM request,
-  // so "3 leg fetches" became "1 chain fetch" — the no-duplicate intent held.
-  beforeEach(() => { vi.stubEnv('VITE_GOOGLE_MAPS_API_KEY', ''); clearRouteCacheForTests() })
+  // #polylines: the facade measures the whole chain as ONE request, so "3 leg
+  // fetches" became "1 chain fetch" — the no-duplicate intent held. #791:
+  // Google Routes is the only road source, so the tests stub a key.
+  beforeEach(() => {
+    vi.stubEnv('VITE_GOOGLE_MAPS_API_KEY', 'test-key')
+    vi.stubEnv('VITE_GOOGLE_MAPS_PROXY', 'off')
+    clearRouteCacheForTests()
+    quotaResetForTests()
+  })
 
   it('measures a 4-point chain as exactly ONE chain fetch (no duplicate legs)', async () => {
-    const f = vi.fn(async () => osrmChainResponse(4))
+    const f = vi.fn(googleEcho)
     vi.stubGlobal('fetch', f)
     const out = await measureRoadChain([P(10, 77), P(10.1, 77.1), P(10.2, 77.2), P(10.3, 77.3)], ASSUMPTIONS)
     expect(out.ok).toBe(true)
-    // 4 points = 3 legs = ONE OSRM chain request — not 3 fetches, not 6
+    // 4 points = 3 legs = ONE chain request — not 3 fetches, not 6
     expect(f).toHaveBeenCalledTimes(1)
     expect(out.ok && out.legs.length === 3).toBe(true)
   })
 
   it('does NOT retry when the first measurement resolves real roads', async () => {
-    const f = vi.fn(async () => osrmChainResponse(2))
+    const f = vi.fn(googleEcho)
     vi.stubGlobal('fetch', f)
     const sleep = vi.fn(async () => {})
     await measureRoadChain([P(10, 77), P(10.1, 77.1)], ASSUMPTIONS, { sleep })
@@ -175,7 +183,7 @@ describe('measureRoadChain — the one chain, one retry (#188 acceptance)', () =
     expect(f).toHaveBeenCalledTimes(1)
   })
 
-  it('reports an unresolved chain after one OSRM outage response and skips the retry', async () => {
+  it('reports an unresolved chain after one routing outage response and skips the retry', async () => {
     const f = vi.fn(async () => new Response('down', { status: 503 }))
     vi.stubGlobal('fetch', f)
     const sleep = vi.fn(async () => {})
@@ -244,7 +252,7 @@ describe('measureRoadChain — the one chain, one retry (#188 acceptance)', () =
     const controller = new AbortController()
     const sleep = vi.fn(async () => {})
     const measure = vi.fn(async () => {
-      // the user switched trips while the first OSRM chain was in flight
+      // the user switched trips while the first chain was in flight
       controller.abort()
       return [{ distanceKm: 5, durationMinutes: 6, source: 'estimate' as const, geometry: [] }]
     })
@@ -536,7 +544,7 @@ describe('round trip destination tail (#1006)', () => {
       a.lng + ((b.lng - a.lng) * i) / n,
       a.lat + ((b.lat - a.lat) * i) / n,
     ])
-    return { distanceKm: dist, durationMinutes: dist * 1.5, source: 'osrm', geometry }
+    return { distanceKm: dist, durationMinutes: dist * 1.5, source: 'google', geometry }
   }
   const legsOf = (chain: { points: { lat: number; lng: number }[] }) =>
     chain.points.slice(1).map((p, i) => roadLeg(chain.points[i], p))

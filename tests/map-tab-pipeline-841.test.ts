@@ -89,7 +89,7 @@ function tripWith(days: ItineraryDay[], over: Partial<Trip> = {}): Trip {
 function hit(id: string, name: string, lat: number, lng: number, over: Partial<PlaceHit> = {}): PlaceHit {
   return { id, name, latitude: lat, longitude: lng, kind: 'poi', category: 'food', ...over }
 }
-const osrmLeg = (): RoadLeg => ({ distanceKm: 10, durationMinutes: 12, source: 'osrm', geometry: [[70, 10], [70.1, 10.1]] })
+const measuredLeg = (): RoadLeg => ({ distanceKm: 10, durationMinutes: 12, source: 'google', geometry: [[70, 10], [70.1, 10.1]] })
 const estimateLeg = (): RoadLeg => ({ distanceKm: 10, durationMinutes: 12, source: 'estimate', geometry: [] })
 
 // ---------------------------------------------------------------- road grade
@@ -97,7 +97,7 @@ const estimateLeg = (): RoadLeg => ({ distanceKm: 10, durationMinutes: 12, sourc
 describe('#841 MapTab grades the measured road from the workspace measurement', () => {
   const trip = tripWith([day(DAY_A, 0, [stop('a1', 'A1', 10, 70), stop('a2', 'A2', 10.6, 70.6)])])
   const chain = buildRoadChain(trip)
-  const legs = chain.points.slice(1).map(osrmLeg)
+  const legs = chain.points.slice(1).map(measuredLeg)
   const ok = (over: Partial<{ status: RoadStatus; chain: typeof chain | null; legs: RoadLeg[] | null }> = {}) => ({
     status: 'ok' as RoadStatus, chain, legs, ...over,
   })

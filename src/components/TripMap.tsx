@@ -2723,7 +2723,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
         </p>
       )}
       <p className="hint-text tm-note">
-        <InlineIcon icon={TriangleAlert} size={12} gap={3} />Roads · OSRM/OpenStreetMap · Offline routes · Estimated · Traffic · Unavailable
+        <InlineIcon icon={TriangleAlert} size={12} gap={3} />Roads · Google Routes · Offline routes · Estimated · Traffic · Unavailable
       </p>
     </div>
   )

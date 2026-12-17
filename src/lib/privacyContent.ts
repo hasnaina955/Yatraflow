@@ -94,7 +94,6 @@ export const PRIVACY_POLICY: readonly PolicyBlock[] = [
     ['Overpass via maps.mail.ru', 'Map points of interest and opening hours', 'The map area searched, or the place name and coordinates; your IP address and the request'],
     ['YouTube', 'Thumbnail images on creator pages', 'Your IP address and the request for the video thumbnail'],
     ['Instagram', 'Embedded posts on creator pages', 'Your IP address and the request for the embedded post'],
-    ['OSRM', 'Driving routes', 'Route points'],
     ['Open-Meteo', 'Weather and place lookup', 'Coordinates and dates, or the search text'],
     ['Mappls (MapmyIndia)', 'Places and opening hours in India', 'The place being looked up'],
     ['Wikipedia', 'Place descriptions', 'The place name'],

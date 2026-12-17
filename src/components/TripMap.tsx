@@ -682,7 +682,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   const [showReturn, setShowReturn] = useState(true)
   // The clock overlay's visibility — on by default when a surface supplies
   // it; the choice persists per browser via uiPrefs, like the map key.
-  const [clockOn, setClockOn] = useState(() => loadFlag('map_clock_on', true))
+  const [clockOn, setClockOn] = useState(() => loadFlag('map_clock_on', !workspaceChrome))
   function toggleClock() {
     haptic('toggle')
     setClockOn(on => {
@@ -916,7 +916,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
       insets = mergeInsets(insets, reserved)
       // W14: the scope band sits in one corner, so the generic rule ignores it. A
       // mark or a clock pill under it would be cut. Reserve the map above its top edge.
-      const band = root.querySelector('.mv2-lens-scope-band')
+      const band = root.querySelector('.mv2-lens-scope-band:not([data-placement="deck"])')
       if (band) {
         const bandRect = band.getBoundingClientRect()
         const canvasRect = container.getBoundingClientRect()
@@ -1291,7 +1291,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
     }
     // The lunch window is placed before the time ticks. It may slide further along the road, so a tick never takes its spot.
     for (const mark of [...routeMarks].sort((a, b) => Number(a.kind === 'tick') - Number(b.kind === 'tick'))) {
-      if (!validMapCoordinate({ lat: mark.lat, lng: mark.lng })) continue
+      if (!clockOn || !validMapCoordinate({ lat: mark.lat, lng: mark.lng })) continue
       const text = mark.label + (mark.sub ?? '')
       // A road tick never slides: a slid tick reads as a wrong place, and a crowd of them stacked
       // into a column. It hides when its own spot is taken, and it claims extra room, so the
@@ -1306,7 +1306,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
     }
   }
   // The Layers button shows a dot while a layer differs from its default. A hidden layer is never a secret.
-  const layersChanged = (!!clockMilestones && !clockOn) || (!!returnLeg && !showReturn) || shownIdeaCats < ideaCats.length
+  const layersChanged = (!!clockMilestones && clockOn === workspaceChrome) || (!!returnLeg && !showReturn) || shownIdeaCats < ideaCats.length
   const spreadKey = spreadMarks.map(m => `${m.id}@${m.lat.toFixed(5)},${m.lng.toFixed(5)}`).join('|')
   const spreadMarksRef = useRef(spreadMarks)
   // Effects run top to bottom, so this one feeds the spread and camera effects below it in the same commit.
@@ -1648,9 +1648,12 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
       framedKey: stayFramedKey.current, released: frameReleased.current,
     })
     if (action === 'skip') return
-    if (stayFramedKey.current !== stayRingsKey) frameReleased.current = false
+    if (stayFramedKey.current !== stayRingsKey) {
+      frameReleased.current = false
+      targetCameraActive.current = false
+    }
     stayFramedKey.current = stayRingsKey
-    const first = stayRings[0]
+    const first = stayRings.find(ring => ring.active) ?? stayRings[0]
     if (!first) return
     const framed = stayFrameBounds(first.ring, STAY_RING_CANVAS_FRACTION)
     if (!framed) return
@@ -1714,7 +1717,11 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
       })
     }
     targetStopId.current = normalized.kind === 'stop' ? normalized.stopId : null
-    targetCameraActive.current = true
+    // Phone Stay supplies bounds while its sheet owns the view. Release them
+    // when the sheet closes so the full day can be fitted again.
+    const temporaryRing = normalized.kind === 'bounds' && stayRingsRef.current.length > 0
+    targetCameraActive.current = !temporaryRing
+    if (temporaryRing) frameReleased.current = false
     targetCameraDay.current = dayFilter
     onMapTargetConsumed?.()
   }, [mapTarget, mapLoaded, allPoints, trip.days, dayFilter, onMapTargetConsumed, cameraPadding, instantTarget, returnStopId])
@@ -2389,7 +2396,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
                 <MarkerTooltip>{w.label}</MarkerTooltip>
               </MapMarker>
             ))}
-            {routeMarks.filter(mark => validMapCoordinate({ lat: mark.lat, lng: mark.lng })).map(mark => (
+            {clockOn && routeMarks.filter(mark => validMapCoordinate({ lat: mark.lat, lng: mark.lng })).map(mark => (
               <MapMarker key={`route-${mark.id}`} longitude={mark.lng} latitude={mark.lat}>
                 <MarkerContent>
                   {mark.kind === 'tick'

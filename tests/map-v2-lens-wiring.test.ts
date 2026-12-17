@@ -92,6 +92,7 @@ function lensFixture(): MapLenses {
       gaps: [],
     },
     fix: {
+      index: 0,
       phase: 'ready',
       view: { phase: 'ready', rows: [], degraded: null },
       target: null,
@@ -190,7 +191,7 @@ describe('mapLensesFor counts', () => {
 })
 
 describe('the Fix pill count reads the deck problem (real Goa trip, Day 1)', () => {
-  it('counts one problem when the deck lists one, even with no safe fix', () => {
+  it('counts all four issues and shows them one at a time, even with no safe fix', () => {
     const input = lensInput({ kind: 'ready', source: 'scan' })
     // A hotel 2000 km from the start is a day with far too much driving.
     const far = { ...input.trip.days[0].stops[0], lat: 28.6, lng: 77.2 }
@@ -199,9 +200,11 @@ describe('the Fix pill count reads the deck problem (real Goa trip, Day 1)', () 
     const out = mapLensesFor(input)
     expect(out.fix.problem).not.toBeNull()
     expect(out.fix.fixes).toHaveLength(0)
-    expect(out.counts.fix).toBe(1)
-    const panel = renderToStaticMarkup(createElement(MapLensPanel, { ...panelProps(), lens: 'fix', lenses: out }))
-    expect(panel).toContain('Fix · 1 problem on Day 1')
+    expect(out.counts.fix).toBe(4)
+    const panel = renderToStaticMarkup(createElement(MapLensPanel, { ...panelProps(), lens: 'fix', lenses: out, onNextIssue: () => {} }))
+    expect(panel).toContain('Day 1 · Issue 1 of 4')
+    expect(panel).toContain('Next issue')
+    expect(mapLensesFor({ ...input, issueIndex: 1 }).fix.index).toBe(1)
   })
 
   it('counts zero for a ready day with no problem and nothing for an unread day', () => {
@@ -241,18 +244,16 @@ describe('MapLensPanel', () => {
 describe('MapTab source guard', () => {
   const source = readFileSync(new URL('../src/pages/trip/MapTab.tsx', import.meta.url), 'utf8')
     .replace(/\r\n/g, '\n')
-  const pill = source.slice(
-    source.indexOf('<div className="mv2-lenses mv2-lens-pill"'),
-    source.indexOf('<div tabIndex={-1} className={\'poi-col poi-col--needs'),
-  )
+  const pill = source.slice(source.indexOf('const placeTabs ='), source.indexOf('// #1064'))
 
-  it('puts four lens buttons in board order with one rail target', () => {
+  it('keeps the three place categories together and route checks separate', () => {
+    expect(source).toContain("onIssues={() => openPanel('fix')}")
     expect(pill.length).toBeGreaterThan(0)
-    const order = ['Along the drive', 'Around the stay', 'Gaps in this day', 'Fix this day']
+    const order = ['Along the drive', 'Around the stay', 'Gaps in this day']
       .map(label => pill.indexOf(`phoneLensAriaLabel('${label}'`))
     expect(order.every(index => index >= 0)).toBe(true)
     expect([...order].sort((a, b) => a - b)).toEqual(order)
-    expect(pill.match(/aria-controls="rail-see"/g)).toHaveLength(4)
+    expect(pill.match(/aria-controls="rail-see"/g)).toHaveLength(3)
   })
 
   it('drops the old 90 km sentence and points a short route at the stay lens', () => {

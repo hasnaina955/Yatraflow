@@ -59,7 +59,7 @@ describe('known cost cells', () => {
 
 describe('fix facts', () => {
   it('builds the mark label from the commitment and the arrival', () => {
-    expect(fixMarkFactsLabel('Boat', '15:30', '15:05')).toBe('Boat 15:30 · jetty 15:05')
+    expect(fixMarkFactsLabel('Boat', '15:30', '15:05')).toBe('Boat · Arrive 15:05 · Due 15:30')
   })
 
   it('keeps the mark bare when one time is unknown', () => {

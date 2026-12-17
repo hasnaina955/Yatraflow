@@ -54,6 +54,16 @@
 /* The Map drive deck tabs (Meals, Sights, Breaks): the glider is the raised paper
    pill on the sunken track, so the switch glides instead of snapping. */
 .mv2-lens-tabs.pill-nav .pill-glider { background: var(--pw-card); box-shadow: inset 0 0 0 1px var(--pw-line); }
+/* The map uses a sliding underline for the phone day plan. */
+.mv2-workspace :is(.mv2-plan-nav, .mv2-place-tabs) .pill-glider {
+  background: color-mix(in srgb, var(--ink-teal) 10%, var(--card));
+}
+.mv2-workspace .mv2-place-tabs .pill-glider { border-radius: var(--radius-sm); }
+@media (max-width: 760px) {
+  .mv2-workspace .mv2-plan-nav .pill-glider {
+    background: transparent; border-radius: 0; box-shadow: inset 0 -2px var(--ink-teal);
+  }
+}
 .pill-nav > * { position: relative; z-index: 1; }
 .pill-glider {
   position: absolute; left: 0; top: 0; width: 0; z-index: 0;

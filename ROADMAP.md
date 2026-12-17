@@ -464,6 +464,9 @@ and date), per the AGENTS §6 same-edit rule. Detail lives in
 
 ## Map V2 local UI work
 
+- [x] Show the day plan first. Group place suggestions and keep route checks separate. Show the same lunch estimate in Drive and Gaps.
+- [x] Use the stop that caused a warning. Fit the route to the visible map. Separate phone controls and size short panels to their content.
+
 - [x] Let the day plan and suggestions share space on narrow tablets. Keep search above the map on small phones.
 - [x] Keep up to six recent Map scans in the trip workspace. Reuse the remaining calls for More picks and keep the original expiry.
 - [x] Show one daily search notice. Offer the day plan during a pause and Retry after a failed search. Use one reset time for Map searches.

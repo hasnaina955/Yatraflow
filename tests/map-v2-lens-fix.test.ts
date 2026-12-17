@@ -11,6 +11,7 @@ import { addWithFix, batchReview, checkedFixDay } from '../src/pages/trip/map/ma
 import type { WriterPlannedItem } from '../src/pages/trip/map/mapWriterActions'
 import { isPlaceFree } from '../src/lib/mapLensContracts'
 import type { FixChangeSet, FixChange } from '../src/lib/mapLensContracts'
+import { fixProblemFor } from '../src/pages/trip/map/useMapLenses'
 import { collectWarnings } from '../src/lib/engine'
 import type { ItineraryDay, ItineraryStop, Trip } from '../src/data/types'
 
@@ -111,6 +112,34 @@ describe('map schedule review', () => {
 describe('fixture truth', () => {
   it('raises exactly one real opening-hours warning', () => {
     expect(collectWarnings(baseTrip()).map(warning => warning.code)).toEqual(['hours'])
+  })
+
+  it('targets the turning stop for backtracking and leaves an unrelated boat alone', () => {
+    const trip = tripOf([day(0, [
+      stop({ id: 'start' }),
+      stop({ id: 'waterfall', title: 'Waterfall', lat: 9.61, orderInDay: 2 }),
+      stop({ id: 'boat', title: 'Boat', lat: 10.3, orderInDay: 3 }),
+    ])], { fixedCommitments: [{ id: 'ticket', dayIndex: 0, stopId: 'boat', title: 'Boarding', type: 'other', time: '17:00' }] })
+    const target = warningRefs(trip, 0).find(item => item.code === 'backtrack')
+    expect(target?.stopId).toBe('waterfall')
+    if (target) expect(fixesForWarning(trip, 0, target)).toEqual([])
+  })
+
+  it('does not assign an unlinked ticket to a stop with the same name', () => {
+    const trip = baseTrip()
+    trip.fixedCommitments = [{ id: 'missing', dayIndex: 0, type: 'other', title: 'Periyar boat', time: '11:00', stopId: 'deleted' }]
+    const target = warningRefs(trip, 0).find(item => item.code === 'commitment-unlinked')
+    expect(target?.stopId).toBeNull()
+  })
+
+  it('can read a second issue and restores the first if the list shrinks', () => {
+    const trip = baseTrip()
+    trip.fixedCommitments = [{ id: 'orphan', dayIndex: 0, type: 'other', title: 'Transfer', time: '15:00' }]
+    const second = fixProblemFor(trip, 0, undefined, undefined, 1)
+    expect(second?.count).toBe(2)
+    expect(second?.target.code).toBe('commitment-unlinked')
+    expect(second?.problem.title).toContain('Transfer')
+    expect(fixProblemFor(baseTrip(), 0, undefined, undefined, 1)?.target.stopId).toBe('boat')
   })
 
   it('names the boat without a severe flag', () => {

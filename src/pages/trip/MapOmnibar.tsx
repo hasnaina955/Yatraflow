@@ -12,7 +12,7 @@
  * search for its own candidate inside the plan panel. Placement stays explicit.
  */
 import { useMemo, useRef, useState } from 'react'
-import { MapPin, Search } from 'lucide-react'
+import { MapPin, Search, X } from 'lucide-react'
 import type { PlaceHit } from '../../lib/geocode'
 import { InlineIcon } from '../../components/icons'
 import { searchAnnouncement } from '../../lib/railA11y'
@@ -97,6 +97,11 @@ export function MapOmnibar({
     setShowAll(false)
     inputRef.current?.focus()
   }
+  function closeSearch() {
+    onClear()
+    setShowAll(false)
+    inputRef.current?.blur()
+  }
   function backToResults() {
     onSelect(null)
     requestAnimationFrame(() => listRef.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus())
@@ -109,11 +114,12 @@ export function MapOmnibar({
   return (
     <section className="card mv2-omnibar" aria-label="Search the map" data-active={active}
       onKeyDown={event => {
-        if (event.key !== 'Escape' || !active) return
+        if (event.key !== 'Escape' || (!active && !compact)) return
         event.stopPropagation()
         if (event.defaultPrevented) return
         event.preventDefault()
         if (choosing) backToResults()
+        else if (compact) closeSearch()
         else clear()
       }}>
       <form
@@ -147,7 +153,10 @@ export function MapOmnibar({
         >
           {busy ? 'Searching…' : 'Find'}
         </button>
-        {active && (
+        {compact ? (
+          <button type="button" className="mv2-close-search" aria-label="Close search"
+            onClick={event => { event.currentTarget.blur(); closeSearch() }}><X size={17} aria-hidden /></button>
+        ) : active && (
           <button className="btn btn-outline btn-sm" type="button" onClick={clear} style={{ flex: '0 0 auto' }}>
             Clear
           </button>

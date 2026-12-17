@@ -183,8 +183,8 @@ describe('FixDeck', () => {
   })
 
   it('writes the header label in the singular and the plural', () => {
-    expect(renderFix()).toContain('Fix · 1 problem on Day 3')
-    expect(renderFix({ problem: null })).toContain('Fix · 0 problems on Day 3')
+    expect(renderFix()).toContain('Day 3 · 1 issue')
+    expect(renderFix({ problem: null })).toContain('Day 3 · Route check')
   })
 
   it('shows evidence and keeps its source in the tooltip', () => {
@@ -201,13 +201,13 @@ describe('FixDeck', () => {
 
   it('says no safe fix was found when the fix list is empty', () => {
     const markup = renderFix({ fixes: [] })
-    expect(markup).toContain('Fix · No safe change')
+    expect(markup).toContain('No automatic change is available.')
     expect(markup).not.toContain('Preview on map')
   })
 
   it('says there are no problems when the problem is null', () => {
     const markup = renderFix({ problem: null, fixes: [{ set: fixSet('a'), summary }] })
-    expect(markup).toContain('Day · No problems')
+    expect(markup).toContain('No route issues found.')
     expect(markup).not.toContain('Preview on map')
   })
 

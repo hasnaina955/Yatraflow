@@ -1211,6 +1211,8 @@ const SHORT_REST_HIGH_MIN = 300
 const SHORT_REST_MEDIUM_MIN = 420
 
 export interface ScheduleWarning {
+  /** The affected stop on this day. Null means the warning has no linked stop. */
+  stopId?: ID | null
   code: string
   severity: Severity
   title: string
@@ -1299,9 +1301,9 @@ export function collectWarnings(trip: Trip, legCorrections?: Record<string, LegE
       const arr = sim.arrivalTimes[i]
       const hours = visitHours(hmToMinutes(arr), s.visitMinutes, s.openTime, s.closeTime)
       if (hours.early > 0) {
-        warnings.push({ code: 'hours', severity: 'medium', dayIndex: day.index, title: `${s.title}: arrives before opening`, detail: `You reach ~${arr}, opens at ${s.openTime}.`, fix: 'Reorder stops so this comes later in the day.' })
+        warnings.push({ code: 'hours', stopId: s.id, severity: 'medium', dayIndex: day.index, title: `${s.title}: arrives before opening`, detail: `You reach ~${arr}, opens at ${s.openTime}.`, fix: 'Reorder stops so this comes later in the day.' })
       } else if (hours.late > 0) {
-        warnings.push({ code: 'hours', severity: 'medium', dayIndex: day.index, title: `${s.title}: closes too soon after arrival`, detail: `Arrival ~${arr}, but closes at ${s.closeTime} while you need ${minutesToHM(s.visitMinutes)}.`, fix: 'Visit this stop earlier or reduce time here.' })
+        warnings.push({ code: 'hours', stopId: s.id, severity: 'medium', dayIndex: day.index, title: `${s.title}: closes too soon after arrival`, detail: `Arrival ~${arr}, but closes at ${s.closeTime} while you need ${minutesToHM(s.visitMinutes)}.`, fix: 'Visit this stop earlier or reduce time here.' })
       }
     })
 
@@ -1312,7 +1314,7 @@ export function collectWarnings(trip: Trip, legCorrections?: Record<string, LegE
       const back = legBetween(pts[i], pts[i - 1], A)
       const fwd = legBetween(pts[i], pts[i + 1], A)
       if (back.distanceKm < fwd.distanceKm * 0.55 && fwd.distanceKm > 18) {
-        warnings.push({ code: 'backtrack', severity: 'low', dayIndex: day.index, title: `Day ${day.index + 1}: Route backtracking`, detail: `The order of “${pts[i].title}” adds zig-zag distance.`, fix: 'Reorder stops along one direction.' })
+        warnings.push({ code: 'backtrack', stopId: pts[i].id, severity: 'low', dayIndex: day.index, title: `Day ${day.index + 1}: Route backtracking`, detail: `The order of “${pts[i].title}” adds zig-zag distance.`, fix: 'Reorder stops along one direction.' })
         break
       }
     }
@@ -1345,7 +1347,7 @@ export function collectWarnings(trip: Trip, legCorrections?: Record<string, LegE
       const title = `${fc.title}: no linked stop`
       const detail = `Day ${fc.dayIndex + 1} has no stop linked to the ${fc.time} commitment.`
       const fix = 'Open the day on the Timeline and pick the stop this deadline belongs to.'
-      warnings.push({ code: 'commitment-unlinked', severity: 'low', dayIndex: fc.dayIndex, title, detail, fix })
+      warnings.push({ code: 'commitment-unlinked', stopId: null, severity: 'low', dayIndex: fc.dayIndex, title, detail, fix })
       continue
     }
     const arrivalMin = hmToMinutes(sim.arrivalTimes[atIdx])
@@ -1360,12 +1362,12 @@ export function collectWarnings(trip: Trip, legCorrections?: Record<string, LegE
       const title = `Conflicts with ${fc.title}`
       const detail = `You reach ${atName} ~${sim.arrivalTimes[atIdx]}, after ${deadlineWords}.`
       const fix = 'Cut an earlier stop so you arrive with buffer.'
-      warnings.push({ code: 'commitment', severity: 'high', dayIndex: fc.dayIndex, title, detail, fix })
+      warnings.push({ code: 'commitment', stopId: sim.activeStops[atIdx].id, severity: 'high', dayIndex: fc.dayIndex, title, detail, fix })
     } else if (deadlineMin - arrivalMin < 45) {
       const title = `Thin buffer before ${fc.title}`
       const detail = `You reach ${atName} ~${sim.arrivalTimes[atIdx]}, under ~45 min before ${deadlineWords}.`
       const fix = 'Drop one optional stop to protect your connection.'
-      warnings.push({ code: 'buffer', severity: 'medium', dayIndex: fc.dayIndex, title, detail, fix })
+      warnings.push({ code: 'buffer', stopId: sim.activeStops[atIdx].id, severity: 'medium', dayIndex: fc.dayIndex, title, detail, fix })
     }
   }
 

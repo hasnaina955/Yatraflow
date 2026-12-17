@@ -27,7 +27,9 @@ export interface FixSummary {
 
 /** Render each stored "HH:MM" clock in one Fix text through the reader's clock. */
 export function formatFixEvidence(text: string, clock: (hm: string) => string): string {
-  const compact = text.replace(/^About (.+) of driving\/transit across ([\d.]+) km\.$/, 'Travel $1 · Distance $2 km')
+  const compact = text
+    .replace(/^The order of “(.+)” adds zig-zag distance\.$/, 'The route doubles back at $1.')
+    .replace(/^About (.+) of driving\/transit across ([\d.]+) km\.$/, 'Travel $1 · Distance $2 km')
   return compact.replace(/\b\d{1,2}:\d{2}\b/g, hm => clock(hm))
 }
 
@@ -231,15 +233,13 @@ export function applyFixChangeSet(trip: Trip, set: FixChangeSet): Trip | null {
   return { ...trip, days: trip.days.map((entry, i) => i === at ? day : entry) }
 }
 
-/**
- * The stop a warning names. ScheduleWarning carries no stop id, so the title's
- * own words decide: "Periyar boat: closes too soon", "Conflicts with Periyar
- * boat" and "Thin buffer before Periyar boat" all name the same stop (the one
- * shared subject rule the add preview uses). It returns null when no stop or
- * more than one stop matches.
- */
-function warningStopId(warning: { title: string; detail?: string | null }, day: ItineraryDay | undefined): string | null {
+/** Only a confirmed stop on this day can receive a marker or a proposed edit.
+ * Older warnings without an id must name a unique stop. */
+function warningStopId(warning: { stopId?: string | null; title: string; detail?: string | null }, day: ItineraryDay | undefined): string | null {
   if (!day) return null
+  if (warning.stopId !== undefined) {
+    return day.stops.some(stop => stop.id === warning.stopId) ? warning.stopId : null
+  }
   const subject = warningSubjectStop(warning, day)
   if (subject == null || subject === '') return null
   const hits = day.stops.filter(stop => stop.title === subject)
@@ -247,7 +247,7 @@ function warningStopId(warning: { title: string; detail?: string | null }, day: 
 }
 
 /** The contract ref of one warning. `severity` is the warning's severity field. */
-function toRef(warning: { code: string; severity: string; title: string; detail?: string }, day: ItineraryDay | undefined): FixWarningRef {
+export function warningRefFor(warning: { code: string; severity: string; title: string; detail?: string; stopId?: string | null }, day: ItineraryDay | undefined): FixWarningRef {
   return {
     code: warning.code,
     stopId: warningStopId(warning, day),
@@ -261,8 +261,8 @@ function warningRefsWithDay(trip: Trip, legCorrections?: Record<string, LegEstim
   const dayOf = (index: number) => trip.days.find(day => day.index === index)
   const { byDay, tripWide } = groupWarnings(collectWarnings(trip, legCorrections))
   const out: DayRef[] = []
-  const push = (dayIndex: number, warning: { code: string; severity: string; title: string; detail?: string }) => {
-    const ref = toRef(warning, dayOf(dayIndex))
+  const push = (dayIndex: number, warning: { code: string; severity: string; title: string; detail?: string; stopId?: string | null }) => {
+    const ref = warningRefFor(warning, dayOf(dayIndex))
     // The key names the day too: the same code on two days is two warnings.
     out.push({ dayIndex, key: `${dayIndex}|${ref.code}|${ref.stopId ?? ''}`, ref })
   }
@@ -352,7 +352,9 @@ export function verifyFixSet(
  */
 export function fixCandidates(trip: Trip, dayIndex: number, target: FixTarget): FixChangeSet[] {
   const day = trip.days.find(entry => entry.index === dayIndex)
-  if (!day) return []
+  // A backtrack identifies the bend, not a stop that should move earlier.
+  // Schedule-only moves can erase the warning by changing the first stop.
+  if (!day || target.code === 'backtrack') return []
   const out: FixChangeSet[] = []
   const key = target.stopId ?? 'day'
   const add = (suffix: string, changes: FixChange[]) => {

@@ -126,6 +126,71 @@
       "permanent": true
     },
     {
+      "source": "/about/",
+      "destination": "/about",
+      "permanent": true
+    },
+    {
+      "source": "/contact/",
+      "destination": "/contact",
+      "permanent": true
+    },
+    {
+      "source": "/creators/",
+      "destination": "/creators",
+      "permanent": true
+    },
+    {
+      "source": "/delete-account/",
+      "destination": "/delete-account",
+      "permanent": true
+    },
+    {
+      "source": "/explore/",
+      "destination": "/explore",
+      "permanent": true
+    },
+    {
+      "source": "/faq/",
+      "destination": "/faq",
+      "permanent": true
+    },
+    {
+      "source": "/for-creators/",
+      "destination": "/for-creators",
+      "permanent": true
+    },
+    {
+      "source": "/how-it-works/",
+      "destination": "/how-it-works",
+      "permanent": true
+    },
+    {
+      "source": "/privacy/",
+      "destination": "/privacy",
+      "permanent": true
+    },
+    {
+      "source": "/refund/",
+      "destination": "/refund",
+      "permanent": true
+    },
+    {
+      "source": "/shipping/",
+      "destination": "/shipping",
+      "permanent": true
+    },
+    {
+      "source": "/terms/",
+      "destination": "/terms",
+      "permanent": true
+    },
+    {
+      "source": "/updates/",
+      "destination": "/updates",
+      "permanent": true
+    },
+    {
       "source": "/trip/:tripId([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})",
       "destination": "/mytrips/:tripId",
       "permanent": true
@@ -335,15 +400,7 @@
       "destination": "/faq/index.html"
     },
     {
-      "source": "/faq/",
-      "destination": "/faq/index.html"
-    },
-    {
       "source": "/privacy",
-      "destination": "/privacy/index.html"
-    },
-    {
-      "source": "/privacy/",
       "destination": "/privacy/index.html"
     },
     {
@@ -351,15 +408,7 @@
       "destination": "/terms/index.html"
     },
     {
-      "source": "/terms/",
-      "destination": "/terms/index.html"
-    },
-    {
       "source": "/refund",
-      "destination": "/refund/index.html"
-    },
-    {
-      "source": "/refund/",
       "destination": "/refund/index.html"
     },
     {
@@ -367,15 +416,7 @@
       "destination": "/contact/index.html"
     },
     {
-      "source": "/contact/",
-      "destination": "/contact/index.html"
-    },
-    {
       "source": "/shipping",
-      "destination": "/shipping/index.html"
-    },
-    {
-      "source": "/shipping/",
       "destination": "/shipping/index.html"
     },
     {
@@ -383,15 +424,7 @@
       "destination": "/delete-account/index.html"
     },
     {
-      "source": "/delete-account/",
-      "destination": "/delete-account/index.html"
-    },
-    {
       "source": "/how-it-works",
-      "destination": "/how-it-works/index.html"
-    },
-    {
-      "source": "/how-it-works/",
       "destination": "/how-it-works/index.html"
     },
     {
@@ -399,15 +432,7 @@
       "destination": "/about/index.html"
     },
     {
-      "source": "/about/",
-      "destination": "/about/index.html"
-    },
-    {
       "source": "/for-creators",
-      "destination": "/for-creators/index.html"
-    },
-    {
-      "source": "/for-creators/",
       "destination": "/for-creators/index.html"
     },
     {
@@ -415,23 +440,11 @@
       "destination": "/updates/index.html"
     },
     {
-      "source": "/updates/",
-      "destination": "/updates/index.html"
-    },
-    {
       "source": "/explore",
       "destination": "/explore/index.html"
     },
     {
-      "source": "/explore/",
-      "destination": "/explore/index.html"
-    },
-    {
       "source": "/creators",
-      "destination": "/creators/index.html"
-    },
-    {
-      "source": "/creators/",
       "destination": "/creators/index.html"
     },
     {

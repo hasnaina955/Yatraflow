@@ -1893,7 +1893,7 @@ p.cr-store-planning {
   width: 100%;
 }
 .cr-rk-podium__body > .cr-meter__track { margin-block: var(--space-2); }
-.cr-rk-page .cr-meter__fill { transition: width var(--motion-slow) var(--ease-paper); }
+.cr-rk-page .cr-meter__fill { transition: transform var(--motion-slow) var(--ease-paper); }
 .cr-rk-podium__body .btn {
   width: 100%;
   min-height: 44px;

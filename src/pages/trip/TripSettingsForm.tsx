@@ -1,6 +1,6 @@
 // Trip settings share one draft across the section list, detail panels and save preview.
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { ChangeEvent } from 'react'
+import type { ChangeEvent, CSSProperties } from 'react'
 import {
   AlignLeft, ArrowLeft, CalendarDays, Car, CarFront, Check, ChevronDown, ChevronRight, ChevronUp, CloudOff, MapPin, Pencil, Plus, Share2, Trash2, TriangleAlert, Users, X,
 } from 'lucide-react'
@@ -1150,7 +1150,7 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
             <span className={`chip chip-${healthBandTone(engineRead.band)}`}>{engineRead.band}</span>
             <div className="health-big set-read-gap">
               <div className={`health-num-big ${healthBandClass(engineRead.band)} set-read-score`}>{engineRead.score}</div>
-              <div className="health-bar set-read-bar"><i className={healthBandClass(engineRead.band)} style={{ width: `${engineRead.score}%` }} /></div>
+              <div className="health-bar set-read-bar"><i className={healthBandClass(engineRead.band)} style={{ '--bar': engineRead.score } as CSSProperties} /></div>
             </div>
           </div>
         </div>

@@ -105,7 +105,9 @@ html { overflow-x: clip; }
 .health-num-big.saffron { color: var(--ink-amber); }
 .health-num-big.danger { color: var(--yf-coral); }
 .health-bar { height: 8px; border-radius: 999px; background: var(--yf-amber-100); overflow: hidden; }
-.health-bar > i { display: block; height: 100%; border-radius: 999px; transition: width var(--t-slow) var(--ease-out); }
+/* #680: `--bar` is the score, 0 to 100. The fill is as wide as the track and
+   slides on transform, and the track clips it, so the round end stays round. */
+.health-bar > i { display: block; height: 100%; width: 100%; border-radius: 999px; transform: translateX(calc(var(--bar, 0) * 1% - 100%)); transition: transform var(--t-slow) var(--ease-out); }
 .health-bar > i.ok { background: var(--ok); }
 /* The bar is a FILL, not text — it takes the band hue at full strength, the
    same move `.clickable-chip.on-teal` makes. */

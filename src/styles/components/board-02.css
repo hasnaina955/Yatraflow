@@ -182,12 +182,14 @@
 .board-col-load { display: flex; align-items: center; gap: 6px; font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .board-load-track { flex: 1; height: 5px; border-radius: 5px; background: var(--line); overflow: hidden; }
 :root[data-theme='dark'] .board-load-track { background: var(--bg); }
-.board-load-fill { display: block; height: 100%; width: var(--load-width); border-radius: inherit; background: var(--load-color); transform-origin: left; animation: board-load-in var(--motion-slower) var(--ease-paper) both; transition: width var(--motion-slower) var(--ease-paper), background-color var(--motion-slow) var(--ease-paper); }
+/* #680: the fill is as wide as the track and slides on transform. The track clips
+   the part outside it, so the fill keeps its round end at every load. */
+.board-load-fill { display: block; height: 100%; width: 100%; border-radius: inherit; background: var(--load-color); transform: translateX(calc(var(--load-width) - 100%)); animation: board-load-in var(--motion-slower) var(--ease-paper) backwards; transition: transform var(--motion-slower) var(--ease-paper), background-color var(--motion-slow) var(--ease-paper); }
 .load-light { --load-color: var(--board-day-color); --load-width: 35%; }
 .load-full { --load-color: var(--board-day-color); --load-width: 78%; }
 .load-long { --load-color: #B23A2E; --load-width: 96%; }
 .load-stay { --load-color: var(--board-day-color); --load-width: 25%; }
-@keyframes board-load-in { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes board-load-in { from { transform: translateX(-100%); } }
 
 /* The warning and the focus button are siblings. Reserve the end of the
    date row for the warning so neither its ink nor its hit area touches the art. */

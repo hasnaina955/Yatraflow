@@ -291,7 +291,9 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   // from event handlers only, never during render.
   const { chipFilter, setChipFilter, folded, setFolded, mapFilter, setMapFilter,
     setLocalDay, activeDayIndex, sheetTab, setSheetTab, sheetApplies,
-    showReturn, setShowReturn } = useRailView({ dayFocus, dayIndexes: trip.days.map(d => d.index) })
+    showReturn, setShowReturn, clockOn, changeClock } = useRailView({ dayFocus, dayIndexes: trip.days.map(d => d.index) })
+  const mapShowsAll = mapFilter === 'all' || dayFocus === 'all'
+  const showReturnRoad = mapShowsAll && showReturn
   // #841: the persisted id of the day the rail is planning, found by the day's
   // own index (indexes can skip after a deletion). Undefined = no stable day,
   // and the writers then refuse instead of guessing one.
@@ -342,8 +344,8 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   )
   const routeGeometry = airPlan?.geometry ?? roadView.geometry
   const returnRouteGeometry = useMemo(
-    () => mapReturnGeometryFromLegs(road?.chain ?? null, road?.legs ?? null),
-    [road],
+    () => showReturnRoad ? mapReturnGeometryFromLegs(road?.chain ?? null, road?.legs ?? null) : null,
+    [road, showReturnRoad],
   )
   const routeTotalKm = airPlan ? airPlan.km : roadView.totalKm
   const routeTotalMin = airPlan ? airPlan.min : roadView.totalMin
@@ -604,8 +606,9 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   // carry leg:'return'; the map shows them only while its Return home toggle
   // is on.
   const clockMilestones = useMemo(
-    () => deriveClockMilestones({
+    () => !clockOn || !mapShowsAll ? [] : deriveClockMilestones({
       verdict: clockVerdict,
+      includeReturn: showReturnRoad,
       polyline: routePolyline,
       tripStartDate: trip.startDate,
       // anchors the return pass's dates at the trip's tail and decides which
@@ -618,7 +621,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
       // asks for.
       haltCandidates: pois.map(s => s.hit).filter((h): h is PlaceHit => h != null),
     }),
-    [clockVerdict, routePolyline, trip.startDate, trip.days.length, pois],
+    [clockOn, mapShowsAll, showReturnRoad, clockVerdict, routePolyline, trip.startDate, trip.days.length, pois],
   )
   // One clock story (#123): the banner count comes from the clock walk that
   // knows the start time; planDriveDays stays the geometry-free estimator.
@@ -653,11 +656,11 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   const { canSearchMore, pauseSearch, fractionPois, corridorQuotaOut, dailyResetAt, loadingPois, poisFailed, scanFailed, scanQuotaOut, mapInputsHash, corridorSource, poisInputsHash, poisScopeKm, fetchedAt: scanFetchedAt, coverage: scanCoverage, discoveryDayIndex } = useCorridorCache({
     trip, anchors, routeGeometry, scopeKm, dayRainPct, dayWeatherCode, crewSeeds,
     dnaTick, onInputsHash, setPois, nearbyOpts, planKm,
-    roadPending: mapFilter === 'all' || dayFocus === 'all' ? road?.status === 'pending' : false,
+    roadPending: mapShowsAll ? road?.status === 'pending' : false,
     wholeTripMin: wholeTrip.min, drivingPlan,
     refreshTick, moreTick, suggestionCache,
     // One selected day scans on its own. Show-all keeps the trip-wide scan.
-    discoveryDay: mapFilter === 'all' || dayFocus === 'all' ? undefined : {
+    discoveryDay: mapShowsAll ? undefined : {
       dayIndex: activeDayIndex, routeGeometry: null, stayBase: dayStayBase(trip, activeDayIndex),
       purposes: dayPurposesFor([...drivingPlan.outbound, ...(drivingPlan.return ?? [])].find(d => d.dayIndex === activeDayIndex)),
       categoryBias: nearbyOpts.categoryBias, scopeMinutes,
@@ -678,7 +681,6 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     [trip, dayRoadKm, effectiveDays],
   )
   const dayForKm = dayAttribution.dayForKm
-  const mapShowsAll = mapFilter === 'all' || dayFocus === 'all'
   /** The exact data the attribution closures close over. */
   const dayAttributionKey = useMemo(
     () => dayAttributionKeyFor(dayRoadKm, effectiveDays),
@@ -1751,7 +1753,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   // engine's own schedule. A day with no drawn road, or a stop off the road, has
   // no marks: the map never invents a position.
   const routeMarks: RouteMark[] = (() => {
-    if (lens !== 'drive' || routePolyline == null || journey == null) return []
+    if (!clockOn || lens !== 'drive' || routePolyline == null || journey == null) return []
     const marks: RouteMark[] = []
     const pts = journey.points.filter(point => !point.synthesized || point.legIn != null)
     let km = 0
@@ -2602,6 +2604,8 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
                 })
               }}
               onOpenHaltDay={onOpenDay}
+              clockOn={clockOn}
+              onClockChange={changeClock}
               clockMilestones={clockMilestones}
               onDeleteStop={editable ? removeStopFromMap : undefined}
               returnStopId={returnStopId ?? null}
@@ -2615,6 +2619,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
               mainRouteGeometry={routeGeometry}
               returnRouteGeometry={returnRouteGeometry}
               allowSelfMeasurement={false}
+              showReturn={showReturn}
               onShowReturnChange={setShowReturn}
               {...(stayRings ? { stayRings } : {})}
               frameStayRing={lens === 'stay' && lenses.stay.base != null && !phoneSheet}

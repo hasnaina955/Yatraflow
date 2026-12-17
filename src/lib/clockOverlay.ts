@@ -84,6 +84,8 @@ export function deriveClockMilestones(input: {
    *  source of truth, never re-walked here (FIX-1: a walk twice with identical
    *  inputs returning different labels must be impossible, not unlikely) */
   verdict: TravelClockVerdict
+  /** Skip the return projection when only the outbound road is visible. */
+  includeReturn?: boolean
   /** outbound road geometry in {lat,lng}; null while OSRM hasn't resolved */
   polyline: { lat: number; lng: number }[] | null
   /** trip start (ISO date) — drives each label's calendar date; omit for
@@ -226,6 +228,8 @@ export function deriveClockMilestones(input: {
   // the same road back, its own day numbering, and its arrival is the homecoming
   // label. Every label it yields is tagged `return` and only renders while the
   // map's Return home toggle is on.
-  for (const d of verdict.returnDays ?? []) walkDay(d, 'return')
+  if (input.includeReturn !== false) {
+    for (const d of verdict.returnDays ?? []) walkDay(d, 'return')
+  }
   return milestones
 }

@@ -464,6 +464,8 @@ and date), per the AGENTS §6 same-edit rule. Detail lives in
 
 ## Map V2 local UI work
 
+- [x] Start with Road milestones and Return home off. Skip work for hidden layers and keep the trip schedule.
+
 - [x] Show the day plan first. Group place suggestions and keep route checks separate. Show the same lunch estimate in Drive and Gaps.
 - [x] Use the stop that caused a warning. Fit the route to the visible map. Separate phone controls and size short panels to their content.
 

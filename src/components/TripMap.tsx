@@ -266,10 +266,6 @@ function LiveLocationLayer({
 
 // ============ Road milestone labels on the map (requested redesign) ============
 
-/** The road labels the layer draws: the outbound half always, the return half with the toggle. */
-function visibleMilestones(overlay: ClockMilestone[], showReturn: boolean): ClockMilestone[] {
-  return overlay.filter(m => m.leg === 'outbound' || showReturn)
-}
 const milestoneMarkId = (index: number) => `ms:${index}`
 // A road label is one pill pair around its point. The time is on the left and the km is on the right.
 // The box is an estimate of the drawn size, so the layout can keep two labels apart.
@@ -318,13 +314,13 @@ const pillHidden = (pills: PillSpots, id: string): 'true' | undefined => pills.m
  * outbound half renders, so the going-home readings never clutter the map the
  * traveller hasn't asked to see.
  */
-function ClockMilestoneLayer({ overlay, showReturn, onOpenDay, pills }: { overlay: ClockMilestone[]; showReturn: boolean; onOpenDay?: (dayIndex: number) => void; pills: PillSpots }) {
+function ClockMilestoneLayer({ overlay, onOpenDay, pills }: { overlay: ClockMilestone[]; onOpenDay?: (dayIndex: number) => void; pills: PillSpots }) {
   const { isLoaded } = useMap()
   const timeFormat = useTimeFormat()
   if (!isLoaded || overlay.length === 0) return null
   return (
     <>
-      {visibleMilestones(overlay, showReturn).map((m, i) => {
+      {overlay.map((m, i) => {
         // Phase 3: an overnight halt is a decision ("where do we sleep"), so it
         // is the one label that earns a tap — it opens that day's plan. Every
         // other label stays decorative context. The tap target must carry an
@@ -530,7 +526,7 @@ const NO_MAP_ITEMS: never[] = []
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
-export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNearby, focusDay, onDayFilterChange, tripReadinessRows = [], showToolbar = true, enableMapViewModes = false, dedicated = false, activeHitId = null, onActivateHit, onOpenInTimeline, onOpenInBoard, onDeleteStop, mainRouteGeometry = null, returnRouteGeometry = null, allowSelfMeasurement = true, clockMilestones = null, onOpenHaltDay, onShowReturnChange, slotPins = NO_MAP_ITEMS, onOpenSlot, hitCosts, searchHitIds, legCorrections, mapTarget = null, returnStopId = null, onMapTargetConsumed, workspaceChrome = false, overlayInsets, instantTarget = false, journeyCursor = null, selectedDay = null, ghostRoad = null, previewRoad = null, stayRings = NO_MAP_ITEMS, frameStayRing = false, gapRings = [], onGapRing, pickBands, pickTags, routeMarks = [], pickLetters, warningMarks = [], stopWarning = null, corridorDay = null, onBlankMapClick, mapInert = false, onBeforeMapInert }: {
+export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNearby, focusDay, onDayFilterChange, tripReadinessRows = [], showToolbar = true, enableMapViewModes = false, dedicated = false, activeHitId = null, onActivateHit, onOpenInTimeline, onOpenInBoard, onDeleteStop, mainRouteGeometry = null, returnRouteGeometry = null, allowSelfMeasurement = true, clockMilestones = null, clockOn = false, onClockChange, onOpenHaltDay, showReturn = false, onShowReturnChange, slotPins = NO_MAP_ITEMS, onOpenSlot, hitCosts, searchHitIds, legCorrections, mapTarget = null, returnStopId = null, onMapTargetConsumed, workspaceChrome = false, overlayInsets, instantTarget = false, journeyCursor = null, selectedDay = null, ghostRoad = null, previewRoad = null, stayRings = NO_MAP_ITEMS, frameStayRing = false, gapRings = [], onGapRing, pickBands, pickTags, routeMarks = [], pickLetters, warningMarks = [], stopWarning = null, corridorDay = null, onBlankMapClick, mapInert = false, onBeforeMapInert }: {
   trip: Trip
   onOpenStop?: (stopId: string) => void
   /** potential POIs to show as gold "idea" markers */
@@ -616,6 +612,8 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
       tab supplies it; with it present the toolbar gains the Clock toggle and
       stop pins show their planned arrival. The Board never passes it. */
   clockMilestones?: ClockMilestone[] | null
+  clockOn?: boolean
+  onClockChange?: (on: boolean) => void
   /** Phase 3: tapping an overnight halt label opens that day's plan — the
    *  handler the workspace wires to the Timeline's day accordion. Undefined
    *  leaves every label decorative (Board view, tests). */
@@ -637,9 +635,9 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   legCorrections?: Record<string, LegEstimate>
   /** Delete the stop straight from the map (popup action) — wired by MapTab. */
   onDeleteStop?: (stopId: string, stop: { title: string; dayIndex: number }) => void
-  /** The Return-home toggle's direction state, reported up so the suggestion
-   *  rails read the same road the map shows (#polylines): on = the loop (out +
-   *  back, the plan's road), off = the outbound road alone. */
+  /** The Map tab starts with the outbound road. The Board has no layer
+   *  controls and explicitly requests the full trip. */
+  showReturn?: boolean
   onShowReturnChange?: (show: boolean) => void
   /** One-shot Overview request: select a stop, centre a point, or fit bounds. */
   mapTarget?: MapTarget | null
@@ -679,19 +677,11 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
     }
     setDayFilter(focusDay)
   }, [focusDay, trip.days])
-  const [showReturn, setShowReturn] = useState(true)
-  // The clock overlay's visibility — on by default when a surface supplies
-  // it; the choice persists per browser via uiPrefs, like the map key.
-  const [clockOn, setClockOn] = useState(() => loadFlag('map_clock_on', !workspaceChrome))
   function toggleClock() {
     haptic('toggle')
-    setClockOn(on => {
-      saveFlag('map_clock_on', !on)
-      return !on
-    })
+    onClockChange?.(!clockOn)
   }
   const timeFormat = useTimeFormat()
-  useEffect(() => { onShowReturnChange?.(showReturn) }, [showReturn, onShowReturnChange])
   // Live location ("show me on the map") — off by default so GPS stays cold
   // until the user asks for it; the toggle chip sits by the map key.
   const [liveOn, setLiveOn] = useState(false)
@@ -1065,7 +1055,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   // "HH:MM" and km-into-the-trip (journey legs accumulate in day order), so a
   // pin can say when the PLAN says you get there — the engine's clock zones
   // say when the ROUTE demands it; the two never claim to be one source.
-  const { dayRoutePoints, stopClock } = useMemo(() => {
+  const dayRoutePoints = useMemo(() => {
     const out: Record<string, { lat: number; lng: number }[] | null> = {}
     for (const d of trip.days) {
       const j = buildJourney(trip, d, legCorrections)
@@ -1075,12 +1065,17 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
         .filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng))
       out[String(d.index)] = pts.length >= 2 ? pts : null
     }
-    return { dayRoutePoints: out, stopClock: buildStopClock(trip, legCorrections) }
+    return out
   }, [trip, legCorrections])
+  // The pin clock walks every day again. Keep that work out of the default map.
+  const stopClock = useMemo(
+    () => clockOn ? buildStopClock(trip, legCorrections) : null,
+    [clockOn, trip, legCorrections],
+  )
   // W14: a single day reads its own kilometres, as the board's clock pills do.
   // The trip total stays in the tooltip. The day starts where the day before ended.
   const dayKmBase = useMemo(() => {
-    if (dayFilter === 'all') return 0
+    if (!stopClock || dayFilter === 'all') return 0
     let base = 0
     for (const d of [...trip.days].sort((x, y) => x.index - y.index)) {
       if (d.index >= dayFilter) break
@@ -1231,7 +1226,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
       }
       // The Stay board hides the clock pill while the base tag shows. Hiding it
       // here keeps the two pills from ever colliding on one mark.
-      if (!p.auto && !warned && !(showTag && isBase) && clockMilestones && clockOn && stopClock.has(p.id)) {
+      if (!p.auto && !warned && !(showTag && isBase) && clockMilestones && stopClock?.has(p.id)) {
         const c = stopClock.get(p.id)!
         const arriveText = `${c.arrive}${c.estimated ? ' (est.)' : ''}`
         const kmText = `Km ${Math.max(0, c.cumKm - dayKmBase)}`
@@ -1280,7 +1275,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   // slide a short way, or hide. They come after the stop pills, so a stop's own pill wins a spot.
   if (workspaceChrome) {
     if (clockMilestones && clockOn && dayFilter === 'all') {
-      visibleMilestones(clockMilestones, !returnLeg || showReturn).forEach((m, i) => {
+      clockMilestones.forEach((m, i) => {
         if (!validMapCoordinate({ lat: m.lat, lng: m.lng })) return
         const box = milestoneBox(m, formatHM(clockHM(m.etaMin), timeFormat))
         spreadMarks.push({ id: milestoneMarkId(i), layer: 'clock', x: box.x, y: 0, w: box.w, h: box.h, lat: m.lat, lng: m.lng, ox: 0, oy: 0 })
@@ -1306,7 +1301,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
     }
   }
   // The Layers button shows a dot while a layer differs from its default. A hidden layer is never a secret.
-  const layersChanged = (!!clockMilestones && clockOn === workspaceChrome) || (!!returnLeg && !showReturn) || shownIdeaCats < ideaCats.length
+  const layersChanged = (!!clockMilestones && clockOn) || (!!returnLeg && showReturn) || shownIdeaCats < ideaCats.length
   const spreadKey = spreadMarks.map(m => `${m.id}@${m.lat.toFixed(5)},${m.lng.toFixed(5)}`).join('|')
   const spreadMarksRef = useRef(spreadMarks)
   // Effects run top to bottom, so this one feeds the spread and camera effects below it in the same commit.
@@ -1838,9 +1833,10 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   // Round-trip return drive: last plotted point → trip start (home). Only for
   // self-drive round trips with a geocoded home, and only when home isn't
   // already the last plotted anchor. Toggleable via the map filter chips.
+  const visibleReturn = dayFilter === 'all' && showReturn ? returnLeg : null
   const returnStraight = useMemo(
-    () => (returnLeg ? [[returnLeg.from.lng, returnLeg.from.lat], [returnLeg.home.lng, returnLeg.home.lat]] as [number, number][] : null),
-    [returnLeg],
+    () => (visibleReturn ? [[visibleReturn.from.lng, visibleReturn.from.lat], [visibleReturn.home.lng, visibleReturn.home.lat]] as [number, number][] : null),
+    [visibleReturn],
   )
 
   useEffect(() => {
@@ -1884,12 +1880,12 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
             if (coords.length > 1) next.all = dedupeConsecutive(coords)
           }
         }
-        if (returnLeg) {
+        if (visibleReturn) {
           if (returnRouteGeometry && returnRouteGeometry.length > 1) {
             const coords = dedupeConsecutive(returnRouteGeometry)
             if (coords.length > 1) next.return = coords
           } else if (allowSelfMeasurement) {
-            const outcome = await measureDayRide([returnLeg.from, returnLeg.home], asm, { signal })
+            const outcome = await measureDayRide([visibleReturn.from, visibleReturn.home], asm, { signal })
             if (!cancelled && outcome.ok) {
               const coords = outcome.legs.flatMap(l => l.geometry)
               if (coords.length > 1) next.return = dedupeConsecutive(coords)
@@ -1929,7 +1925,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
       }
     })()
     return () => { cancelled = true; ac.abort() }
-  }, [chainKey, dayRoutesKey, dayFilter, returnLeg, mainRouteGeometry, returnRouteGeometry, allowSelfMeasurement]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [chainKey, dayRoutesKey, dayFilter, visibleReturn, mainRouteGeometry, returnRouteGeometry, allowSelfMeasurement]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Turn-by-turn directions for the selected day's ride in the traveller's own
   // Google Maps — the in-app map plots the route but doesn't navigate. Hidden
@@ -1989,11 +1985,11 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
                   </button>
                 )}
                 {returnLeg && (
-                  <button type="button" className="mv2-layer-row" aria-pressed={showReturn} onClick={() => setShowReturn(s => !s)}
-                    aria-label="Return leg" title={showReturn
-                      ? 'Return leg shown. The loop km (out + back) feed the plan; hide to read the outbound road alone.'
-                      : 'Return leg hidden - the corridor and km labels read the OUTBOUND road only.'}>
-                    <RotateCcw size={15} aria-hidden /><span className="mv2-layer-name">Return leg</span><span className="mv2-switch" aria-hidden="true" />
+                  <button type="button" className="mv2-layer-row" aria-pressed={showReturn} onClick={() => onShowReturnChange?.(!showReturn)}
+                    aria-label="Return home" title={showReturn
+                      ? 'Hide the drive home in All days'
+                      : 'Show the drive home in All days'}>
+                    <RotateCcw size={15} aria-hidden /><span className="mv2-layer-name">Return home</span><span className="mv2-switch" aria-hidden="true" />
                   </button>
                 )}
               </section>
@@ -2080,10 +2076,10 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
             <button
               className={`map-day-chip map-day-chip--util ${showReturn ? 'on' : ''}`}
               aria-pressed={showReturn}
-              onClick={() => setShowReturn(s => !s)}
+              onClick={() => onShowReturnChange?.(!showReturn)}
               title={showReturn
-                ? 'Return leg shown. The loop km (out + back) feed the plan; hide to read the outbound road alone.'
-                : 'Return leg hidden - the corridor and km labels read the OUTBOUND road only.'}
+                ? 'Hide the drive home in All days'
+                : 'Show the drive home in All days'}
             >
               <InlineIcon icon={RotateCcw} size={13} gap={4} />Return home
             </button>
@@ -2313,7 +2309,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
             )}
             {/* Round-trip return drive home — dashed slate line so "coming back"
                 reads differently from the outbound day colours. Toggleable. */}
-            {dayFilter === 'all' && returnLeg && showReturn && (() => {
+            {visibleReturn && (() => {
               const rCoords = geom.return?.length ? geom.return : returnStraight!
               const dark = theme === 'dark'
               const rough = routeDrawGrade(geom.return) === 'rough'
@@ -2414,7 +2410,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
                 geometry. */}
             {clockMilestones && clockOn && dayFilter === 'all' && (
               <>
-                <ClockMilestoneLayer overlay={clockMilestones} showReturn={!returnLeg || showReturn} onOpenDay={onOpenHaltDay} pills={{ spots: markSpots, moving: camMoving }} />
+                <ClockMilestoneLayer overlay={clockMilestones} onOpenDay={onOpenHaltDay} pills={{ spots: markSpots, moving: camMoving }} />
                 <SuggestionDistanceLayer places={nearbyPois} road={geom.all ?? null} pills={{ spots: markSpots, moving: camMoving }} />
               </>
             )}
@@ -2509,7 +2505,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
                     : trip.transportMode === 'flight'
                       ? <PlaneTakeoff size={13} aria-hidden />
                       : <CircleDot size={13} aria-hidden />
-                  const c = showClockChips ? stopClock.get(p.id) : undefined
+                  const c = showClockChips ? stopClock?.get(p.id) : undefined
                   return (
                     <MapMarker key={p.id} longitude={p.lng} latitude={p.lat}>
                       <MarkerContent>
@@ -2524,7 +2520,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
                 }
                 const onLastNight = workspaceChrome && lastNightStayIds.has(String(p.id))
                 if (!onLastNight) num += 1
-                const c = showClockChips ? stopClock.get(p.id) : undefined
+                const c = showClockChips ? stopClock?.get(p.id) : undefined
                 return (
                   <MapMarker key={p.id} longitude={p.lng} latitude={p.lat}>
                     <MarkerContent>
@@ -2581,8 +2577,8 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
             ))}
             {/* home anchor for round trips — the return drive ends here; gated on
                 the same Return home toggle as the line it belongs to */}
-            {dayFilter === 'all' && returnLeg && showReturn && (
-              <MapMarker longitude={returnLeg.home.lng} latitude={returnLeg.home.lat}>
+            {visibleReturn && (
+              <MapMarker longitude={visibleReturn.home.lng} latitude={visibleReturn.home.lat}>
                 <MarkerContent>
                   <span className="yf-map-pin yf-map-flag" title={trip.startLocation}><Home size={13} aria-hidden /></span>
                 </MarkerContent>
@@ -2711,7 +2707,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
           {legendOpen && (workspaceChrome ? <MapWorkspaceKey id={keyId} onClose={closeWorkspaceKey} /> : (
             <div className="map-legend-body">
               {dayFilter === 'all'
-                ? <>Main line · Whole route{returnLeg ? ' · dashed = drive back home' : ''} · </>
+                ? <>Main line · Whole route{visibleReturn ? ' · dashed = drive back home' : ''} · </>
                 : <>Colours · Day · </>}
               Pin · Stop type · Number · Timeline order · Dashed pin · Tentative · Flag · Endpoint · Gold bulb · Nearby picks{onAddNearby ? ' (+ to add)' : ''}{ideaCats.length > 0 ? ' · chips filter ideas by type' : ''} · Teal count · Nearby picks · Pin · Place details · Hollow amber pin · Unplanned part
             </div>

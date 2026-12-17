@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'react'
 import { sheetAppliesAt, type SheetTabKey } from '../../../lib/mapSheet'
 import { resolveRailDay } from '../../../lib/tripFocus'
+import { loadFlag, saveFlag } from '../../../lib/uiPrefs'
 
 export type RailViewArgs = {
   dayFocus: number | 'all' | undefined
@@ -39,16 +40,18 @@ export function useRailView({ dayFocus, dayIndexes }: RailViewArgs) {
     return () => window.removeEventListener('resize', sync)
   }, [])
 
-  // #polylines: the Return-home toggle is a DIRECTION filter, not a drawing
-  // switch. On (default): the corridor reads the loop — km labels wrap past the
-  // far end onto the ride home, exactly like the plan's loop math. Off: the
-  // outbound road only — a place 30 km before the far end reads ~30 km from
-  // home on the way back instead of a meaningless 95% of the loop.
-  const [showReturn, setShowReturn] = useState(true)
+  // The map and the rail read the same toggles. Only a deliberate clock
+  // preference survives a reload. The return overlay is session-only.
+  const [showReturn, setShowReturn] = useState(false)
+  const [clockOn, setClockOn] = useState(() => loadFlag('map_clock_on', false))
+  function changeClock(on: boolean) {
+    setClockOn(on)
+    saveFlag('map_clock_on', on)
+  }
 
   return {
     chipFilter, setChipFilter, folded, setFolded, mapFilter, setMapFilter,
     localDay, setLocalDay, activeDayIndex, sheetTab, setSheetTab, sheetApplies,
-    showReturn, setShowReturn,
+    showReturn, setShowReturn, clockOn, changeClock,
   }
 }

@@ -49,7 +49,7 @@ describe('W10 phone full screen', () => {
   it('keeps one slim pill row: back, day and map, route title, then the day steps', () => {
     const html = pill()
     expect(html).toContain('Back to trip')
-    expect(html).toContain('Day 1 · Map')
+    expect(html).toContain('Day 1 · Sun 14 Nov')
     expect(html).toContain('Munnar')
     expect(html).toContain('Thekkady')
     expect(html).toContain('Previous map day')
@@ -105,7 +105,8 @@ describe('W10 phone full screen', () => {
   it('frames the stay ring above the phone sheet at every snap', () => {
     const mapTab = read('src', 'pages', 'trip', 'MapTab.tsx')
     expect(mapTab).toContain('kind: \'bounds\'')
-    expect(mapTab).toContain('sheet.addEventListener(\'transitionend\', measure)')
+    expect(mapTab).toContain('new ResizeObserver(measure)')
+    expect(mapTab).toContain("grid.style.setProperty('--mv2-cover-height'")
     expect(mapTab).toContain('bottom: phoneSheet ? phoneSheetHeight : 0')
     expect(mapTab).toContain("frameStayRing={lens === 'stay' && lenses.stay.base != null && !phoneSheet}")
     expect(mapTab).toContain('mapTarget={localTarget ?? mapTarget ?? phoneStayTarget}')
@@ -118,8 +119,8 @@ describe('W10 phone full screen', () => {
     const css = read('src', 'styles', 'components', 'map-v2-rail.css')
     expect(css).toMatch(/\.mv2-workspace \.mv2-ribbon \{[^}]*bottom: calc\(var\(--mv2-sheet-height\)/)
     const mapTab = read('src', 'pages', 'trip', 'MapTab.tsx')
-    expect(mapTab).toContain('mv2-peek-eyebrow')
-    expect(mapTab).toContain('mv2-peek-count')
+    expect(mapTab).toContain('<MapPlanSummary')
+    expect(mapTab).toContain('firstMapDeadline')
     expect(mapTab).not.toContain('ribbonSheet')
   })
 

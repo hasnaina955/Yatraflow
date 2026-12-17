@@ -336,8 +336,10 @@ describe('MapTab wiring pin', () => {
   })
 
   it('keeps the existing add modal and preview path', () => {
-    expect(code).toMatch(/openAddModal\(hit\)/)
-    expect(code).toMatch(/openAddModal\(selectedHit\)/)
+    expect(code).toContain('openAddModal(hit, undefined, mapShowsAll ? row?.dayIndex : activeDayIndex)')
+    expect(code).toContain('openAddModal(selectedHit, undefined, detailDay)')
+    expect(code).toContain('editable ? openAddModal(h, undefined, mapShowsAll ? undefined : activeDayIndex) : inspectHit(h)')
+    expect(code).toContain('openAddModal(near.h, near.km, mapShowsAll ? undefined : activeDayIndex)')
     expect(code).toMatch(/previewOpen/)
   })
 

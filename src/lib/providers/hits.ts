@@ -292,7 +292,7 @@ export function alongRouteKmOf(
  * way back reads its distance from HOME (totalKm − km) instead of its distance
  * from the start going out — a place 30 km before the far end reads ~30 km
  * from home on the way back, not a meaningless 95% of the loop (#polylines).
- * When the return leg is shown (default), km passes through unchanged: the
+ * When the return leg is shown, km passes through unchanged: the
  * labels read the loop exactly like the plan's loop math.
  */
 export function directionalKm(km: number, totalKm: number, showReturn: boolean): number {

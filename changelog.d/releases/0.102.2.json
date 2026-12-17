@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "version": "0.102.2",
+  "date": "2026-12-17",
+  "source": "74195b3cd0f6e1870ab8b33f45fe9e79de119f1b",
+  "fragments": [
+    {
+      "id": "004ac306-d057-4e4e-ac4e-d65c1736cdb0",
+      "sha256": "a8dadc2752385ead4f47131139c842ba29789d493fc703636a14a8b75cf67172"
+    },
+    {
+      "id": "11c6e14c-9f52-425b-9083-3e2c61fd0674",
+      "sha256": "49ead69657cf0bb80cc26ef6c98f36fd41d2883290afac0b051f7f56ffc41765"
+    },
+    {
+      "id": "68e2f6bc-7317-42cf-a45d-1f541e47d03f",
+      "sha256": "0f51e81c15cd3012ae1fd13a78f6e8abe822d3be9a04dba55472cee10ec6811a"
+    },
+    {
+      "id": "9953f5b7-4304-45d7-8c18-696c4f07954f",
+      "sha256": "136ff2bdc98801ce28f7d8f3cc99f02bd9d694eeaad9fccfec1787d134680c53"
+    },
+    {
+      "id": "c0f803d8-c97b-4681-b399-9e542189e0e6",
+      "sha256": "6158d065d5a13e35139c993393acc3a61a93d8db463bf8fd6946b97811e9adfb"
+    },
+    {
+      "id": "ca2c7b19-9d65-4c9f-b87c-158dd51b3697",
+      "sha256": "4cbfec0d3cc96dcb1ffa6f54e0ac20349e920e14be31a364a28a4268eade7345"
+    }
+  ],
+  "blockHash": "6be30dbab2ead04ebccd56b246fcd673b4ef6c2908dad7584f966a392334f9c3",
+  "changelogHash": "1868a94f3c49bd1550d73c2e4796d592d352a30f6c5b8d4cdaf2562d13e3c3e1"
+}

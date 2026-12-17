@@ -33,7 +33,7 @@ vi.mock('../src/lib/tripDna', async importOriginal => ({
 }))
 
 import { useCorridorCache, type CorridorCacheArgs } from '../src/pages/trip/map/useCorridorCache'
-import { MapScanBudget, MapScanContinuation } from '../src/lib/providers/mapScanBudget'
+import { MAP_RESULT_TTL_MS, MAP_SESSION_LIMIT, MapScanBudget, MapScanContinuation } from '../src/lib/providers/mapScanBudget'
 import { QuotaExhaustedError } from '../src/lib/providers/google'
 
 function deferred<T>() {
@@ -152,7 +152,7 @@ describe('day scan ownership and evidence', () => {
   it('loads the recorded fetch time from cache and never substitutes its storage time', async () => {
     const args = input()
     const hash = render(args).result.mapInputsHash
-    args.suggestionCache.cache.map = { segments: [], inputsHash: hash, scopeKm: 10, ts: 9999, fetchedAt: 1234 }
+    args.suggestionCache.cache.map = { segments: [], inputsHash: hash, scopeKm: 10, ts: Date.now(), fetchedAt: 1234 }
     render(args).start()
     await settle()
     expect(runtime.scan).not.toHaveBeenCalled()
@@ -162,7 +162,7 @@ describe('day scan ownership and evidence', () => {
   it('keeps the age unknown for cache rows without a recorded fetch time', async () => {
     const args = input()
     const hash = render(args).result.mapInputsHash
-    args.suggestionCache.cache.map = { segments: [], inputsHash: hash, scopeKm: 10, ts: 9999 }
+    args.suggestionCache.cache.map = { segments: [], inputsHash: hash, scopeKm: 10, ts: Date.now() }
     render(args).start()
     await settle()
     expect(render(args).result.fetchedAt).toBeNull()
@@ -293,6 +293,130 @@ describe('adaptive Places scans', () => {
         ? [{ ...hit, id: `option-${id}`, latitude: 12.01 + id * 0.001, name: `Test pick ${id}` }] : [])
     })
   }
+
+  it('reuses a recent day and its unused request allowance after another day', async () => {
+    const sent: number[] = []
+    fakePass(4, n => sent.push(n))
+    const args = input()
+    const first = render(args).start()
+    await settle()
+    const fetchedAt = render(args).result.fetchedAt
+    first.forEach(cleanup => cleanup())
+    const second = render({ ...args, discoveryDay: input(1).discoveryDay }).start()
+    await settle()
+    second.forEach(cleanup => cleanup())
+    // A different day now owns the cache that Overview reads.
+    runtime.slots = []
+    render(args).start()
+    await settle()
+    expect(runtime.scan).toHaveBeenCalledTimes(2)
+    expect(sent).toEqual([0, 1, 2, 3, 0, 1, 2, 3])
+    expect(render(args).result).toMatchObject({ fetchedAt, corridorSource: 'cache', canSearchMore: true })
+    expect(args.suggestionCache.cache.map?.inputsHash).toBe(render(args).result.mapInputsHash)
+    render({ ...args, moreTick: 1 }).start(true)
+    await settle()
+    expect(sent.slice(8)).toEqual([4, 5, 6, 7])
+  })
+
+  it('does not extend freshness when a day is revisited, or reuse expired requests', async () => {
+    const sent: number[] = []
+    fakePass(4, n => sent.push(n))
+    const args = input()
+    const time = Date.now()
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(time)
+    try {
+      const visit = async (day: number, minute: number) => {
+        clock.mockReturnValue(time + minute * 60_000)
+        const cleanup = render({ ...args, discoveryDay: input(day).discoveryDay }).start()
+        await settle()
+        cleanup.forEach(fn => fn())
+      }
+      await visit(0, 0)
+      await visit(1, 2)
+      await visit(0, 230)
+      expect(sent).toHaveLength(8)
+      expect(render(args).result.fetchedAt).toBe(time)
+      await visit(1, 231)
+      await visit(0, MAP_RESULT_TTL_MS / 60_000)
+      expect(sent).toHaveLength(12)
+    } finally { clock.mockRestore() }
+  })
+
+  it('bounds completed results, releases evicted budgets and clears the entire workspace', () => {
+    const scans = new MapScanContinuation()
+    const owner = {}
+    const add = (key: string) => {
+      const budget = scans.get(key, owner, null, () => new MapScanBudget(() => false))
+      scans.complete(key, owner, key, { segments: [], inputsHash: key, ts: Date.now(), scopeKm: 10 })
+      return budget
+    }
+    const entries = Array.from({ length: MAP_SESSION_LIMIT }, (_, n) => add(String(n)))
+    scans.get('0', owner, '0', () => { throw new Error('lost warm day') })
+    const next = add('other')
+    expect(scans.cached('0', '0')).not.toBeNull()
+    expect(scans.cached('0', 'changed')).toBeNull()
+    expect(scans.cached('1', '1')).toBeNull()
+    expect(entries[1].signal.aborted).toBe(true)
+    scans.clear()
+    expect(next.signal.aborted).toBe(true)
+    expect(scans.cached('0', '0')).toBeNull()
+  })
+
+  it('refreshes one day without evicting another and rejects an old scope', async () => {
+    const sent: number[] = []
+    fakePass(4, n => sent.push(n))
+    const args = input()
+    const visit = async (day: number, refreshTick: number, scopeKm = 10) => {
+      const cleanup = render({ ...args, discoveryDay: input(day).discoveryDay, refreshTick, scopeKm }).start()
+      await settle()
+      cleanup.forEach(fn => fn())
+    }
+    await visit(0, 0)
+    await visit(1, 0)
+    await visit(1, 1)
+    await visit(0, 1)
+    expect(sent).toHaveLength(12)
+    await visit(0, 1, 20)
+    expect(sent).toHaveLength(16)
+  })
+
+  it('shows only matching picks while a search pause blocks calls on another day', async () => {
+    const sent: number[] = []
+    fakePass(4, n => sent.push(n))
+    const args = input()
+    const cleanup = render(args).start()
+    await settle()
+    const original = render(args).result
+    const reset = Date.now() + 60_000
+    original.pauseSearch(new QuotaExhaustedError('textSearchPro', reset))
+    cleanup.forEach(fn => fn())
+    const nextDay = { ...args, discoveryDay: input(1).discoveryDay }
+    const second = render(nextDay).start()
+    await settle()
+    expect(render(nextDay).result.discoveryRows).toHaveLength(0)
+    second.forEach(fn => fn())
+    const restored = render(args).start()
+    await settle()
+    const current = render(args).result
+    expect(current).toMatchObject({ canSearchMore: false, dailyResetAt: reset, fetchedAt: original.fetchedAt })
+    expect(current.discoveryRows).toEqual(original.discoveryRows)
+    expect(sent).toHaveLength(4)
+    restored.forEach(fn => fn())
+  })
+
+  it('does not infer a daily time or spend more calls for an undated provider limit', async () => {
+    const args = input()
+    runtime.scan.mockRejectedValueOnce(new QuotaExhaustedError('textSearchPro'))
+    const first = render(args).start()
+    await settle()
+    first.forEach(fn => fn())
+    runtime.slots = []
+    const next = { ...args, discoveryDay: input(1).discoveryDay }
+    render(next).start()
+    await settle()
+    expect(runtime.scan).toHaveBeenCalledTimes(1)
+    expect(render(next).result).toMatchObject({ dailyResetAt: null, corridorQuotaOut: true, discoveryStatus: 'quota' })
+  })
 
   it('stops after four requests when there are enough distinct picks', async () => {
     const sent: number[] = []

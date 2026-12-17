@@ -4,10 +4,8 @@
 // scan move together. They share one hash value. They share one loading
 // latch. Splitting them would hide the latch contract (#544).
 //
-// The hook takes data and returns data. It returns no callbacks. The render
-// must never call a function that a hook returns, so all four returns are
-// values the render reads directly. `pois` stays with the caller: the render reads
-// it before the inputs this hook needs exist.
+// MapTab reads the rows and metadata while rendering. Event handlers can
+// report a provider limit from the search box or from a day slot.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Trip } from '../../../data/types'
 import { MODE_SPEED } from '../../../lib/engine'
@@ -19,7 +17,7 @@ import {
 import { anchorHash, corridorAnchors, corridorPickCount, hasCoords, polylineKm, ROUTE_STRETCH_KM, type HaltPurpose, type DiscoveryCoverage } from '../../../lib/providers/hits'
 import { leftoverAsSight } from '../../../lib/ridePlan'
 import { QuotaExhaustedError, googleEnabled } from '../../../lib/providers/google'
-import { MAP_SCAN_FIRST_PASS, MapScanBudget } from '../../../lib/providers/mapScanBudget'
+import { currentMapResult, MAP_SCAN_FIRST_PASS, MapScanBudget } from '../../../lib/providers/mapScanBudget'
 import type { PlaceFamily } from '../../../lib/providers/families'
 import { planInputsHash, isMapCacheFresh, useSuggestionCache } from '../../../hooks/useSuggestionCache'
 import { loadHaltPinsForTrip } from '../../../lib/uiPrefs'
@@ -135,6 +133,7 @@ export function useCorridorCache({
   // #331: one hash is shared by the main plan and the light fraction fallback.
   // Missing fields stay optional for older callers/tests; the Map tab passes all
   // current engine inputs explicitly.
+  const providerMode = googleEnabled() ? 'google' : 'free'
   const mapInputsHash = useMemo(() => planInputsHash({
     anchorsHash: anchorHash(anchors),
     routeHash: routeHash(routeGeometry),
@@ -169,11 +168,11 @@ export function useCorridorCache({
     purposes: scanOpts.purposes,
     categoryBias: scanOpts.categoryBias,
     plannedStops: scanOpts.plannedStops,
-    providerMode: googleEnabled() ? 'google' : 'free',
+    providerMode,
     discoveryContext: JSON.stringify([trip.id, trip.startDate, dayKey]),
     // dnaTick re-reads the DNA log after each accept or decline.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [anchors, routeGeometry, trip, scopeKm, dayRainPct, dayWeatherCode, crewSeeds, dnaTick, drivingPlan, nearbyOpts, dayKey])
+  }), [anchors, routeGeometry, trip, scopeKm, dayRainPct, dayWeatherCode, crewSeeds, dnaTick, drivingPlan, nearbyOpts, dayKey, providerMode])
 
   // #404: the Overview's slot matrix gates on the SAME freshness this tab's cache
   // was written with — `isMapCacheFresh(cache.map, scopeKm, mapInputsHash)` — and
@@ -197,44 +196,51 @@ export function useCorridorCache({
   // honestly silent, but the strip must never read as "nothing around" —
   // one light corridor fetch feeds the ¼/½/¾ rows.
   const [fractionPois, setFractionPois] = useState<PlaceHit[] | null>(null)
+  const scans = suggestionCache.mapScanContinuation
   const [dailyResetAt, setDailyResetAt] = useState<number | null>(() => suggestionCache.mapScanContinuation.getDailyResetAt())
-  const [corridorQuotaOut, setCorridorQuotaOut] = useState(dailyResetAt != null)
+  const [corridorQuotaOut, setCorridorQuotaOut] = useState(() => scans.searchPaused())
   /** Main-scan quota only. The fraction fallback has its own note. */
-  const [scanQuotaOut, setScanQuotaOut] = useState(dailyResetAt != null)
+  const [scanQuotaOut, setScanQuotaOut] = useState(() => scans.searchPaused())
   // #704: a failed search is not an empty one. The Map tab shows a note for it.
   const [scanFailed, setScanFailed] = useState(false)
   const [fractionFailed, setFractionFailed] = useState(false)
   const [budgetReset, setBudgetReset] = useState(0)
-  const dailyResetRef = useRef(dailyResetAt)
+  // A provider limit applies to the next map request, regardless of whether
+  // the response came from the day scan, place search or a slot search.
+  function pauseSearch(error: QuotaExhaustedError) {
+    scans.pauseSearch(error.dailyResetAt)
+    setDailyResetAt(error.dailyResetAt)
+    setCorridorQuotaOut(true)
+    setScanQuotaOut(true)
+  }
   useEffect(() => {
     if (dailyResetAt == null) return
     const timer = setTimeout(() => {
-      suggestionCache.mapScanContinuation.setDailyResetAt(null)
-      suggestionCache.mapScanContinuation.clear()
-      dailyResetRef.current = null
+      scans.setDailyResetAt(null)
       setDailyResetAt(null)
       setCorridorQuotaOut(false)
       setScanQuotaOut(false)
       setBudgetReset(value => value + 1)
     }, Math.max(0, dailyResetAt - Date.now()))
     return () => { clearTimeout(timer) }
-  }, [dailyResetAt, suggestionCache.mapScanContinuation])
+  }, [dailyResetAt, scans])
   // Ranking (for example a late weather forecast) can rerun on the same
   // provider inputs. Reuse that scan's requests and budget, not a second batch.
   const budgetKey = JSON.stringify([
-    trip.id, anchorsKey, routeHash(routeGeometry), scopeKm,
+    trip.id, providerMode, anchorsKey, routeHash(routeGeometry), scopeKm,
     nearbyOpts.purposes, nearbyOpts.includeFuel, scanOpts.purposes, CORRIDOR_FAMILIES,
   ])
+  const storedMap = suggestionCache.cache.map
   const budgetRef = useRef<MapScanBudget | null>(null)
   const budgetOwnerRef = useRef<object>({})
   useEffect(() => {
     const owner = budgetOwnerRef.current
-    if (refreshTick !== lastRefreshRef.current) suggestionCache.mapScanContinuation.clear()
-    const cachedHash = suggestionCache.cache.map?.inputsHash ?? null
-    budgetRef.current = suggestionCache.mapScanContinuation.get(budgetKey, owner, cachedHash, () =>
+    if (refreshTick !== lastRefreshRef.current) scans.discard(budgetKey)
+    const cachedHash = scans.cached(budgetKey, mapInputsHash)?.inputsHash ?? currentMapResult(storedMap)?.inputsHash ?? null
+    budgetRef.current = scans.get(budgetKey, owner, cachedHash, () =>
       new MapScanBudget(error => error instanceof QuotaExhaustedError, undefined, MAP_SCAN_FIRST_PASS))
-    return () => { suggestionCache.mapScanContinuation.release(budgetKey, owner) }
-  }, [budgetKey, budgetReset, refreshTick, suggestionCache.cache.map?.inputsHash, suggestionCache.mapScanContinuation])
+    return () => { scans.release(budgetKey, owner) }
+  }, [budgetKey, budgetReset, refreshTick, mapInputsHash, storedMap, scans])
 
   useEffect(() => {
     if (anchors.length === 0) {
@@ -257,7 +263,8 @@ export function useCorridorCache({
       })
       return () => { cancelled = true }
     }
-    const cached = suggestionCache.cache.map
+    const remembered = scans.cached(budgetKey, mapInputsHash)
+    const cached = remembered ?? currentMapResult(storedMap)
     // #331: the shared hash covers route shape, weather/time cadence, pinned
     // halts, DNA preferences, speed, crew/fuel/budget and scope. Cache hits
     // therefore survive tab switches but never serve a stale engine plan.
@@ -280,7 +287,15 @@ export function useCorridorCache({
           poisMetaRef.current = null
           setPoisMeta(null)
         }
-        const quotaPaused = dailyResetRef.current != null
+        // Keep Overview and Timeline on the last selected result. A return
+        // to a day keeps its original expiry and avoids a new request.
+        if (remembered && storedMap?.inputsHash !== inputsHash) {
+          suggestionCache.setMapCache(cached.segments, inputsHash, scopeKm, cached.plan, {
+            storedAt: cached.ts, fetchedAt: cached.fetchedAt ?? null, coverage: cached.coverage ?? null,
+          })
+        }
+        if (dayContext && !remembered) scans.complete(budgetKey, budgetOwnerRef.current, inputsHash, cached)
+        const quotaPaused = scans.searchPaused()
         setCorridorQuotaOut(quotaPaused); setScanQuotaOut(quotaPaused); setScanFailed(false)
         const fraction = suggestionCache.cache.fraction
         setFractionPois(cached.segments.length === 0 && fraction && isMapCacheFresh(fraction, scopeKm, inputsHash) ? fraction.hits : null)
@@ -294,10 +309,17 @@ export function useCorridorCache({
       return () => { cancelled = true }
     }
     // Day discovery uses point search by design. Only the whole drive waits.
-    if ((!dayKey && roadPending) || (dailyResetRef.current != null && Date.now() < dailyResetRef.current)) {
+    if ((!dayKey && roadPending) || scans.searchPaused()) {
       let cancelled = false
-      if (rowsAreStale) queueMicrotask(() => {
+      queueMicrotask(() => {
         if (cancelled) return
+        const blocked = scans.searchPaused()
+        setCorridorQuotaOut(blocked)
+        setScanQuotaOut(blocked)
+        setScanFailed(false)
+        setFractionFailed(false)
+        setMoreAvailableFor(null)
+        if (!rowsAreStale) return
         setPois([])
         setFractionPois(null)
         poisMetaRef.current = null
@@ -386,8 +408,9 @@ export function useCorridorCache({
         const { plan, fraction, fallbackFailed } = result
         if (!cancelled && !controller.signal.aborted) {
           setMoreAvailableFor(mapBudget.canExpand() ? inputsHash : null)
-          setCorridorQuotaOut(false)
-          setScanQuotaOut(false)
+          const blocked = scans.searchPaused()
+          setCorridorQuotaOut(blocked)
+          setScanQuotaOut(blocked)
           setScanFailed(false)
           setPois(plan)
           setFractionPois(fraction)
@@ -405,7 +428,9 @@ export function useCorridorCache({
             }
             if (dayContext) setMapCache(plan, inputsHash, scopeKm)
             else setMapCache(plan, inputsHash, scopeKm, effectiveDrivingDays(drivingPlan, plan))
-            suggestionCache.mapScanContinuation.complete(budgetKey, budgetOwnerRef.current, inputsHash)
+            scans.complete(budgetKey, budgetOwnerRef.current, inputsHash, dayContext ? {
+              segments: plan, inputsHash, scopeKm, ts: fetchedAt ?? Date.now(), fetchedAt, coverage: coverage ?? undefined,
+            } : undefined)
           }
         }
       })
@@ -427,13 +452,7 @@ export function useCorridorCache({
           setCorridorSource('scan')
         }
         if (err instanceof QuotaExhaustedError) {
-          setCorridorQuotaOut(true)
-          setScanQuotaOut(true)
-          if (err.dailyResetAt != null) {
-            suggestionCache.mapScanContinuation.setDailyResetAt(err.dailyResetAt)
-            dailyResetRef.current = err.dailyResetAt
-            setDailyResetAt(err.dailyResetAt)
-          }
+          pauseSearch(err)
         }
         // #704: a failed scan is not an empty one, so the Map tab shows a note for it.
         else { setScanQuotaOut(false); setScanFailed(true) }
@@ -451,11 +470,12 @@ export function useCorridorCache({
     }
     // The cache identity and raw geometry stay out; nearbyOpts covers geometry.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [anchors, nearbyOpts, mapInputsHash, refreshTick, moreTick, roadPending, budgetKey, budgetReset])
+  }, [anchors, nearbyOpts, mapInputsHash, refreshTick, moreTick, roadPending, budgetKey, budgetReset, scans])
 
   return {
     mapInputsHash,
-    canSearchMore: moreAvailableFor === mapInputsHash,
+    pauseSearch,
+    canSearchMore: moreAvailableFor === mapInputsHash && !corridorQuotaOut,
     fractionPois,
     corridorQuotaOut,
     dailyResetAt,

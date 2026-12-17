@@ -4,7 +4,7 @@
 // connecting each day's stops. Distances/durations still come from the engine.
 import '../styles/components/map-v2-rail.css'
 import { useId, useLayoutEffect, useMemo, useState, useEffect, useRef, useCallback, Fragment, type ComponentProps, type FocusEvent } from 'react'
-import { useInView, usePageVisible } from './ui'
+import { Modal, useInView, usePageVisible } from './ui'
 import { PillNav } from './PillNav'
 import type { Trip } from '../data/types'
 import type { PlaceHit } from '../lib/geocode'
@@ -38,7 +38,7 @@ import { normalizeMapTarget, validMapCoordinate, type MapTarget } from '../lib/m
 import { hideFromKeyboard } from '../lib/keyboardHide'
 import { visibleMapPadding, type MapInsets } from '../lib/mapVisiblePadding'
 import { stayFrameAction, stayRingsDependencyKey } from '../lib/map/stayRings'
-import { WORKSPACE_MAP_STYLES } from '../lib/workspaceMapStyles'
+import { FLAT_WORKSPACE_STYLES, WORKSPACE_MAP_STYLES } from '../lib/workspaceMapStyles'
 import { applyWorkspaceViewMode } from '../lib/mapStyles'
 import { createDayRoadSlicer, ROUTE_PAINT } from '../lib/mapStyles/routeTreatment'
 import { DayRouteLayers, routeArrows } from './map/DayRouteLayers'
@@ -165,7 +165,7 @@ const PICK_ADD_SHIFT = 6
  * a log or a URL. Each state gets its own status line.
  */
 function LiveLocationLayer({
-  active, startDate, endDate, today, focusDay, recenterSignal,
+  active, startDate, endDate, today, focusDay, recenterSignal, onLiveFix,
 }: {
   active: boolean
   startDate: string
@@ -173,6 +173,7 @@ function LiveLocationLayer({
   today: string
   focusDay: number | 'all' | undefined
   recenterSignal: number
+  onLiveFix: (valid: boolean) => void
 }) {
   const { map, isLoaded } = useMap()
   const [fix, setFix] = useState<GeolocationPosition | null>(null)
@@ -237,6 +238,11 @@ function LiveLocationLayer({
     requestAnimationFrame(() => { selfMove.current = false })
   }, [isLoaded, map, fix, recenterSignal])
 
+  useEffect(() => {
+    onLiveFix(state === 'live')
+    return () => onLiveFix(false)
+  }, [state, onLiveFix])
+
   if (state === 'off') return null
   const showDot = drawsLiveDot(state) && fix != null
   return (
@@ -260,10 +266,6 @@ function LiveLocationLayer({
 
 // ============ Road milestone labels on the map (requested redesign) ============
 
-/** The road labels the layer draws: the outbound half always, the return half with the toggle. */
-function visibleMilestones(overlay: ClockMilestone[], showReturn: boolean): ClockMilestone[] {
-  return overlay.filter(m => m.leg === 'outbound' || showReturn)
-}
 const milestoneMarkId = (index: number) => `ms:${index}`
 // A road label is one pill pair around its point. The time is on the left and the km is on the right.
 // The box is an estimate of the drawn size, so the layout can keep two labels apart.
@@ -312,13 +314,13 @@ const pillHidden = (pills: PillSpots, id: string): 'true' | undefined => pills.m
  * outbound half renders, so the going-home readings never clutter the map the
  * traveller hasn't asked to see.
  */
-function ClockMilestoneLayer({ overlay, showReturn, onOpenDay, pills }: { overlay: ClockMilestone[]; showReturn: boolean; onOpenDay?: (dayIndex: number) => void; pills: PillSpots }) {
+function ClockMilestoneLayer({ overlay, onOpenDay, pills }: { overlay: ClockMilestone[]; onOpenDay?: (dayIndex: number) => void; pills: PillSpots }) {
   const { isLoaded } = useMap()
   const timeFormat = useTimeFormat()
   if (!isLoaded || overlay.length === 0) return null
   return (
     <>
-      {visibleMilestones(overlay, showReturn).map((m, i) => {
+      {overlay.map((m, i) => {
         // Phase 3: an overnight halt is a decision ("where do we sleep"), so it
         // is the one label that earns a tap — it opens that day's plan. Every
         // other label stays decorative context. The tap target must carry an
@@ -524,7 +526,7 @@ const NO_MAP_ITEMS: never[] = []
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
-export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNearby, focusDay, onDayFilterChange, tripReadinessRows = [], showToolbar = true, enableMapViewModes = false, dedicated = false, activeHitId = null, onActivateHit, onOpenInTimeline, onOpenInBoard, onDeleteStop, mainRouteGeometry = null, returnRouteGeometry = null, allowSelfMeasurement = true, clockMilestones = null, onOpenHaltDay, onShowReturnChange, slotPins = NO_MAP_ITEMS, onOpenSlot, hitCosts, searchHitIds, legCorrections, mapTarget = null, returnStopId = null, onMapTargetConsumed, workspaceChrome = false, overlayInsets, instantTarget = false, journeyCursor = null, selectedDay = null, ghostRoad = null, previewRoad = null, stayRings = NO_MAP_ITEMS, frameStayRing = false, gapRings = [], onGapRing, pickBands, pickTags, routeMarks = [], pickLetters, warningMarks = [], stopWarning = null, corridorDay = null, onBlankMapClick, mapInert = false, onBeforeMapInert }: {
+export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNearby, focusDay, onDayFilterChange, tripReadinessRows = [], showToolbar = true, enableMapViewModes = false, dedicated = false, activeHitId = null, onActivateHit, onOpenInTimeline, onOpenInBoard, onDeleteStop, mainRouteGeometry = null, returnRouteGeometry = null, allowSelfMeasurement = true, clockMilestones = null, clockOn = false, onClockChange, onOpenHaltDay, showReturn = false, onShowReturnChange, slotPins = NO_MAP_ITEMS, onOpenSlot, hitCosts, searchHitIds, legCorrections, mapTarget = null, returnStopId = null, onMapTargetConsumed, workspaceChrome = false, overlayInsets, instantTarget = false, journeyCursor = null, selectedDay = null, ghostRoad = null, previewRoad = null, stayRings = NO_MAP_ITEMS, frameStayRing = false, gapRings = [], onGapRing, pickBands, pickTags, routeMarks = [], pickLetters, warningMarks = [], stopWarning = null, corridorDay = null, onBlankMapClick, mapInert = false, onBeforeMapInert }: {
   trip: Trip
   onOpenStop?: (stopId: string) => void
   /** potential POIs to show as gold "idea" markers */
@@ -610,6 +612,8 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
       tab supplies it; with it present the toolbar gains the Clock toggle and
       stop pins show their planned arrival. The Board never passes it. */
   clockMilestones?: ClockMilestone[] | null
+  clockOn?: boolean
+  onClockChange?: (on: boolean) => void
   /** Phase 3: tapping an overnight halt label opens that day's plan — the
    *  handler the workspace wires to the Timeline's day accordion. Undefined
    *  leaves every label decorative (Board view, tests). */
@@ -631,9 +635,9 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   legCorrections?: Record<string, LegEstimate>
   /** Delete the stop straight from the map (popup action) — wired by MapTab. */
   onDeleteStop?: (stopId: string, stop: { title: string; dayIndex: number }) => void
-  /** The Return-home toggle's direction state, reported up so the suggestion
-   *  rails read the same road the map shows (#polylines): on = the loop (out +
-   *  back, the plan's road), off = the outbound road alone. */
+  /** The Map tab starts with the outbound road. The Board has no layer
+   *  controls and explicitly requests the full trip. */
+  showReturn?: boolean
   onShowReturnChange?: (show: boolean) => void
   /** One-shot Overview request: select a stop, centre a point, or fit bounds. */
   mapTarget?: MapTarget | null
@@ -673,23 +677,16 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
     }
     setDayFilter(focusDay)
   }, [focusDay, trip.days])
-  const [showReturn, setShowReturn] = useState(true)
-  // The clock overlay's visibility — on by default when a surface supplies
-  // it; the choice persists per browser via uiPrefs, like the map key.
-  const [clockOn, setClockOn] = useState(() => loadFlag('map_clock_on', true))
   function toggleClock() {
     haptic('toggle')
-    setClockOn(on => {
-      saveFlag('map_clock_on', !on)
-      return !on
-    })
+    onClockChange?.(!clockOn)
   }
   const timeFormat = useTimeFormat()
-  useEffect(() => { onShowReturnChange?.(showReturn) }, [showReturn, onShowReturnChange])
   // Live location ("show me on the map") — off by default so GPS stays cold
   // until the user asks for it; the toggle chip sits by the map key.
   const [liveOn, setLiveOn] = useState(false)
   const [liveRecenterNonce, setLiveRecenterNonce] = useState(0)
+  const [hasLiveFix, setHasLiveFix] = useState(false)
   const toggleLive = () => {
     haptic(liveOn ? 'toggle' : 'select')
     setLiveOn(v => !v)
@@ -909,7 +906,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
       insets = mergeInsets(insets, reserved)
       // W14: the scope band sits in one corner, so the generic rule ignores it. A
       // mark or a clock pill under it would be cut. Reserve the map above its top edge.
-      const band = root.querySelector('.mv2-lens-scope-band')
+      const band = root.querySelector('.mv2-lens-scope-band:not([data-placement="deck"])')
       if (band) {
         const bandRect = band.getBoundingClientRect()
         const canvasRect = container.getBoundingClientRect()
@@ -957,6 +954,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
     return workspaceChrome ? firstFitPadding(size, insets) : visibleMapPadding(size, insets)
   }, [measureFrame, workspaceChrome])
   const [mapLoaded, setMapLoaded] = useState(false)
+  const [mapAttempt, setMapAttempt] = useState(0)
   // A target camera stays authoritative for its day until the user moves the
   // map or chooses another day. Late road geometry must not steal the camera.
   const targetCameraActive = useRef(false)
@@ -1003,6 +1001,32 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
     [daysToPlot],
   )
 
+  const [overlap, setOverlap] = useState<{ tripId: string; ids: Set<string> } | null>(null)
+  const overlappingStops = overlap?.tripId === trip.id ? allPoints.filter(stop => overlap.ids.has(stop.id)) : []
+  function openStopPin(stop: { id: string; title: string; dayIndex: number }) {
+    onOpenStop?.(stop.id)
+    if (onOpenInTimeline || onOpenInBoard || onDeleteStop) setSelectedStop({ id: stop.id, title: stop.title, dayIndex: stop.dayIndex })
+  }
+  function chooseStopPin(event: React.MouseEvent<HTMLButtonElement>, stop: typeof allPoints[number]) {
+    stopJumpOpener.current = event.currentTarget
+    // Keyboard activation names one exact button. A tap can land on several
+    // stacked targets. Hit-test just that tap, with no work on camera moves.
+    if (workspaceChrome && event.detail > 0) {
+      const root = event.currentTarget.closest('.maplibregl-map')
+      const ids = new Set([stop.id])
+      for (const el of document.elementsFromPoint(event.clientX, event.clientY)) {
+        const pin = el.closest<HTMLElement>('.mv2-map-stop[data-stop-id]')
+        if (pin?.dataset.stopId && root?.contains(pin)) ids.add(pin.dataset.stopId)
+      }
+      if (ids.size > 1) {
+        setSelectedStop(null)
+        setOverlap({ tripId: trip.id, ids })
+        return
+      }
+    }
+    openStopPin(stop)
+  }
+
   // A food stop on last night's stay (the breakfast before the drive) draws as a
   // stay mark and takes no number, as the rail row does.
   const lastNightStayIds = useMemo(() => {
@@ -1031,7 +1055,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   // "HH:MM" and km-into-the-trip (journey legs accumulate in day order), so a
   // pin can say when the PLAN says you get there — the engine's clock zones
   // say when the ROUTE demands it; the two never claim to be one source.
-  const { dayRoutePoints, stopClock } = useMemo(() => {
+  const dayRoutePoints = useMemo(() => {
     const out: Record<string, { lat: number; lng: number }[] | null> = {}
     for (const d of trip.days) {
       const j = buildJourney(trip, d, legCorrections)
@@ -1041,12 +1065,17 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
         .filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng))
       out[String(d.index)] = pts.length >= 2 ? pts : null
     }
-    return { dayRoutePoints: out, stopClock: buildStopClock(trip, legCorrections) }
+    return out
   }, [trip, legCorrections])
+  // The pin clock walks every day again. Keep that work out of the default map.
+  const stopClock = useMemo(
+    () => clockOn ? buildStopClock(trip, legCorrections) : null,
+    [clockOn, trip, legCorrections],
+  )
   // W14: a single day reads its own kilometres, as the board's clock pills do.
   // The trip total stays in the tooltip. The day starts where the day before ended.
   const dayKmBase = useMemo(() => {
-    if (dayFilter === 'all') return 0
+    if (!stopClock || dayFilter === 'all') return 0
     let base = 0
     for (const d of [...trip.days].sort((x, y) => x.index - y.index)) {
       if (d.index >= dayFilter) break
@@ -1197,7 +1226,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
       }
       // The Stay board hides the clock pill while the base tag shows. Hiding it
       // here keeps the two pills from ever colliding on one mark.
-      if (!p.auto && !warned && !(showTag && isBase) && clockMilestones && clockOn && stopClock.has(p.id)) {
+      if (!p.auto && !warned && !(showTag && isBase) && clockMilestones && stopClock?.has(p.id)) {
         const c = stopClock.get(p.id)!
         const arriveText = `${c.arrive}${c.estimated ? ' (est.)' : ''}`
         const kmText = `Km ${Math.max(0, c.cumKm - dayKmBase)}`
@@ -1246,7 +1275,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   // slide a short way, or hide. They come after the stop pills, so a stop's own pill wins a spot.
   if (workspaceChrome) {
     if (clockMilestones && clockOn && dayFilter === 'all') {
-      visibleMilestones(clockMilestones, !returnLeg || showReturn).forEach((m, i) => {
+      clockMilestones.forEach((m, i) => {
         if (!validMapCoordinate({ lat: m.lat, lng: m.lng })) return
         const box = milestoneBox(m, formatHM(clockHM(m.etaMin), timeFormat))
         spreadMarks.push({ id: milestoneMarkId(i), layer: 'clock', x: box.x, y: 0, w: box.w, h: box.h, lat: m.lat, lng: m.lng, ox: 0, oy: 0 })
@@ -1257,7 +1286,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
     }
     // The lunch window is placed before the time ticks. It may slide further along the road, so a tick never takes its spot.
     for (const mark of [...routeMarks].sort((a, b) => Number(a.kind === 'tick') - Number(b.kind === 'tick'))) {
-      if (!validMapCoordinate({ lat: mark.lat, lng: mark.lng })) continue
+      if (!clockOn || !validMapCoordinate({ lat: mark.lat, lng: mark.lng })) continue
       const text = mark.label + (mark.sub ?? '')
       // A road tick never slides: a slid tick reads as a wrong place, and a crowd of them stacked
       // into a column. It hides when its own spot is taken, and it claims extra room, so the
@@ -1272,7 +1301,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
     }
   }
   // The Layers button shows a dot while a layer differs from its default. A hidden layer is never a secret.
-  const layersChanged = (!!clockMilestones && !clockOn) || (!!returnLeg && !showReturn) || shownIdeaCats < ideaCats.length
+  const layersChanged = (!!clockMilestones && clockOn) || (!!returnLeg && showReturn) || shownIdeaCats < ideaCats.length
   const spreadKey = spreadMarks.map(m => `${m.id}@${m.lat.toFixed(5)},${m.lng.toFixed(5)}`).join('|')
   const spreadMarksRef = useRef(spreadMarks)
   // Effects run top to bottom, so this one feeds the spread and camera effects below it in the same commit.
@@ -1393,8 +1422,8 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   // container, not a resolved style. The style-sensitive layers gate on
   // mapcn's isLoaded, so a stalled style cannot leave the camera dead.
   const pointsKey = useMemo(
-    () => allPoints.map(p => `${p.dayIndex}:${p.lat.toFixed(4)},${p.lng.toFixed(4)}`).join('|'),
-    [allPoints],
+    () => [mapAttempt, ...allPoints.map(p => `${p.dayIndex}:${p.lat.toFixed(4)},${p.lng.toFixed(4)}`)].join('|'),
+    [allPoints, mapAttempt],
   )
   useEffect(() => {
     if (!canDrawRoute) { setMapLoaded(false); return }
@@ -1500,7 +1529,8 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   const stayOwnsCamera = frameStayRing && stayRings.length > 0
   // fit the viewport to everything the view draws, whenever the map is ready
   // and that extent changes. A snap re-frame window makes those fits jump.
-  const [snapRefitUntil, setSnapRefitUntil] = useState(0)
+  const framedMap = useRef<MapRef | null>(null)
+  const framedRoute = useRef('')
   useEffect(() => {
     if (!mapLoaded || !mapRef.current) return
     if (mapTarget) return
@@ -1517,11 +1547,11 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
     // A new day or a new route frames again. A resize keeps a user's own camera.
     if (frameKey.current !== `${dayFilter}|${fitPointsKey}`) { frameKey.current = `${dayFilter}|${fitPointsKey}`; frameReleased.current = false }
     else if (frameReleased.current) return
-    const timers: number[] = []
+    let cancelled = false
     // Frame, then check stop boxes against the covered rect. A settle pass
     // keeps the first open area. Pills that slide or hide add no padding.
     const settle = (attempt: number, extra: FrameInsets) => {
-      if (frameReleased.current || targetCameraActive.current) return
+      if (cancelled || frameReleased.current || targetCameraActive.current) return
       const { size, insets } = measureFrame()
       const currentPadding = settlePadding(size, insets, extra)
       const { boxes } = layoutOnMap(m, safeRect(size, currentPadding))
@@ -1535,30 +1565,24 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
     }
     const run = () => {
       m.resize()
-      // A new day is a long move across the map. It takes the slower glide, with a soft start and end.
-      // A snap re-frame jumps instead: the sheet's layout noise cancels a glide
-      // mid-flight, so the re-frame window after an inset change uses jumps.
-      const instant = Date.now() < snapRefitUntil
+      // Only deliberate changes of route or day glide. The first fit and
+      // layout adjustments settle without a flight from the world view.
+      const instant = workspaceChrome && (framedMap.current !== m || framedRoute.current === frameKey.current)
+      framedMap.current = m
+      framedRoute.current = frameKey.current
       const duration = instant || prefersReducedMotion() ? 0 : motionTiming('--motion-slower').duration
       const base = cameraPadding()
       m.fitBounds(bounds, { padding: base, maxZoom: 12, duration, easing: easeInOutCubic })
       if (!workspaceChrome) return
       if (duration === 0) settle(0, { top: 0, bottom: 0, left: 0, right: 0 })
       else m.once('moveend', () => settle(0, { top: 0, bottom: 0, left: 0, right: 0 }))
-      // The journey bar and the panels can mount after the first fit. Check again.
-      timers.push(window.setTimeout(() => settle(0, { top: 0, bottom: 0, left: 0, right: 0 }), 1500))
     }
     const frame = requestAnimationFrame(run)
-    return () => { cancelAnimationFrame(frame); timers.forEach(window.clearTimeout) }
-  }, [fitPointsKey, mapLoaded, mapTarget, dayFilter, frameTick, stayOwnsCamera, snapRefitUntil]) // eslint-disable-line react-hooks/exhaustive-deps
+    return () => { cancelled = true; cancelAnimationFrame(frame) }
+  }, [fitPointsKey, mapLoaded, mapTarget, dayFilter, frameTick, stayOwnsCamera]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // A stored inset that changes after mount (the phone sheet snap animates)
-  // re-frames the route, unless the user moved the map. The first values
-  // arm the baseline; the fit effect above already ran with them.
-  // The re-frame runs on a short interval: the sheet, the day strip and the
-  // lens pill settle on their own transitions, in any order. Each frame
-  // jumps (a glide through the layout noise gets canceled) and lands where
-  // the covers then stand, so the last one carries the final rects.
+  // The resize observers handle late panel mounts. A sheet snap also changes
+  // the available area without resizing the canvas, so remeasure once.
   const lastInsets = useRef('')
   useEffect(() => {
     const key = `${top}|${bottom}|${left}|${right}`
@@ -1574,13 +1598,8 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
       mapRef.current?.jumpTo({ padding: cameraPadding() })
       return
     }
-    // The first frame arms the jump window; a timeout callback may set state,
-    // a synchronous call in the effect body may not.
-    const frames = [260, 760, 1260, 1760, 2260, 2760].map(delay => window.setTimeout(() => {
-      if (delay === 260) setSnapRefitUntil(Date.now() + 2500)
-      setFrameTick(n => n + 1)
-    }, delay))
-    return () => frames.forEach(window.clearTimeout)
+    const frame = window.setTimeout(() => setFrameTick(n => n + 1), 260)
+    return () => window.clearTimeout(frame)
   }, [top, bottom, left, right, workspaceChrome, mapLoaded, returnStopId, dayFilter, mapTarget, stayOwnsCamera, cameraPadding])
 
   // A new container size frames the route again, unless the user moved the map.
@@ -1624,9 +1643,12 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
       framedKey: stayFramedKey.current, released: frameReleased.current,
     })
     if (action === 'skip') return
-    if (stayFramedKey.current !== stayRingsKey) frameReleased.current = false
+    if (stayFramedKey.current !== stayRingsKey) {
+      frameReleased.current = false
+      targetCameraActive.current = false
+    }
     stayFramedKey.current = stayRingsKey
-    const first = stayRings[0]
+    const first = stayRings.find(ring => ring.active) ?? stayRings[0]
     if (!first) return
     const framed = stayFrameBounds(first.ring, STAY_RING_CANVAS_FRACTION)
     if (!framed) return
@@ -1690,7 +1712,11 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
       })
     }
     targetStopId.current = normalized.kind === 'stop' ? normalized.stopId : null
-    targetCameraActive.current = true
+    // Phone Stay supplies bounds while its sheet owns the view. Release them
+    // when the sheet closes so the full day can be fitted again.
+    const temporaryRing = normalized.kind === 'bounds' && stayRingsRef.current.length > 0
+    targetCameraActive.current = !temporaryRing
+    if (temporaryRing) frameReleased.current = false
     targetCameraDay.current = dayFilter
     onMapTargetConsumed?.()
   }, [mapTarget, mapLoaded, allPoints, trip.days, dayFilter, onMapTargetConsumed, cameraPadding, instantTarget, returnStopId])
@@ -1724,8 +1750,8 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   // opens it on a stalled style, where a style write throws.
 
   function fitToTrip() {
-    // With live on, recenter arms the camera follow again.
-    if (liveOn) { setLiveRecenterNonce(n => n + 1); return }
+    // A denied, off-trip or stale location must leave the route reachable.
+    if (liveOn && hasLiveFix) { setLiveRecenterNonce(n => n + 1); return }
     const m = mapRef.current
     const bounds = boundsOf(fitPoints)
     if (!m || !bounds) return
@@ -1807,9 +1833,10 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   // Round-trip return drive: last plotted point → trip start (home). Only for
   // self-drive round trips with a geocoded home, and only when home isn't
   // already the last plotted anchor. Toggleable via the map filter chips.
+  const visibleReturn = dayFilter === 'all' && showReturn ? returnLeg : null
   const returnStraight = useMemo(
-    () => (returnLeg ? [[returnLeg.from.lng, returnLeg.from.lat], [returnLeg.home.lng, returnLeg.home.lat]] as [number, number][] : null),
-    [returnLeg],
+    () => (visibleReturn ? [[visibleReturn.from.lng, visibleReturn.from.lat], [visibleReturn.home.lng, visibleReturn.home.lat]] as [number, number][] : null),
+    [visibleReturn],
   )
 
   useEffect(() => {
@@ -1853,12 +1880,12 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
             if (coords.length > 1) next.all = dedupeConsecutive(coords)
           }
         }
-        if (returnLeg) {
+        if (visibleReturn) {
           if (returnRouteGeometry && returnRouteGeometry.length > 1) {
             const coords = dedupeConsecutive(returnRouteGeometry)
             if (coords.length > 1) next.return = coords
           } else if (allowSelfMeasurement) {
-            const outcome = await measureDayRide([returnLeg.from, returnLeg.home], asm, { signal })
+            const outcome = await measureDayRide([visibleReturn.from, visibleReturn.home], asm, { signal })
             if (!cancelled && outcome.ok) {
               const coords = outcome.legs.flatMap(l => l.geometry)
               if (coords.length > 1) next.return = dedupeConsecutive(coords)
@@ -1898,7 +1925,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
       }
     })()
     return () => { cancelled = true; ac.abort() }
-  }, [chainKey, dayRoutesKey, dayFilter, returnLeg, mainRouteGeometry, returnRouteGeometry, allowSelfMeasurement]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [chainKey, dayRoutesKey, dayFilter, visibleReturn, mainRouteGeometry, returnRouteGeometry, allowSelfMeasurement]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Turn-by-turn directions for the selected day's ride in the traveller's own
   // Google Maps — the in-app map plots the route but doesn't navigate. Hidden
@@ -1958,11 +1985,11 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
                   </button>
                 )}
                 {returnLeg && (
-                  <button type="button" className="mv2-layer-row" aria-pressed={showReturn} onClick={() => setShowReturn(s => !s)}
-                    aria-label="Return leg" title={showReturn
-                      ? 'Return leg shown. The loop km (out + back) feed the plan; hide to read the outbound road alone.'
-                      : 'Return leg hidden - the corridor and km labels read the OUTBOUND road only.'}>
-                    <RotateCcw size={15} aria-hidden /><span className="mv2-layer-name">Return leg</span><span className="mv2-switch" aria-hidden="true" />
+                  <button type="button" className="mv2-layer-row" aria-pressed={showReturn} onClick={() => onShowReturnChange?.(!showReturn)}
+                    aria-label="Return home" title={showReturn
+                      ? 'Hide the drive home in All days'
+                      : 'Show the drive home in All days'}>
+                    <RotateCcw size={15} aria-hidden /><span className="mv2-layer-name">Return home</span><span className="mv2-switch" aria-hidden="true" />
                   </button>
                 )}
               </section>
@@ -2049,10 +2076,10 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
             <button
               className={`map-day-chip map-day-chip--util ${showReturn ? 'on' : ''}`}
               aria-pressed={showReturn}
-              onClick={() => setShowReturn(s => !s)}
+              onClick={() => onShowReturnChange?.(!showReturn)}
               title={showReturn
-                ? 'Return leg shown. The loop km (out + back) feed the plan; hide to read the outbound road alone.'
-                : 'Return leg hidden - the corridor and km labels read the OUTBOUND road only.'}
+                ? 'Hide the drive home in All days'
+                : 'Show the drive home in All days'}
             >
               <InlineIcon icon={RotateCcw} size={13} gap={4} />Return home
             </button>
@@ -2147,9 +2174,14 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
           </div>
         ) : (
           <MapLibreMap
+            key={mapAttempt}
+            onRetryMap={workspaceChrome ? () => {
+              setMapLoaded(false)
+              setMapAttempt(n => n + 1)
+            } : undefined}
             ref={mapRef}
             theme={theme}
-            styles={workspaceChrome ? WORKSPACE_MAP_STYLES : undefined}
+            styles={workspaceChrome ? (viewMode === '2d' ? FLAT_WORKSPACE_STYLES : WORKSPACE_MAP_STYLES) : undefined}
             onMapError={workspaceChrome ? basemapStatus.onMapError : undefined}
             className="yf-maplibre"
             center={[76.5, 10.5]}
@@ -2171,6 +2203,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
               today={toISODate(new Date())}
               focusDay={focusDay}
               recenterSignal={liveRecenterNonce}
+              onLiveFix={setHasLiveFix}
             />
             {workspaceChrome && <MapBasemapStatus failure={basemapStatus.failure} onRetry={basemapStatus.onRetry} onSourceReady={basemapStatus.onSourceReady} />}
             {journeyCursor && validMapCoordinate(journeyCursor.coordinate) && <MapMarker longitude={journeyCursor.coordinate.lng} latitude={journeyCursor.coordinate.lat}>
@@ -2276,7 +2309,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
             )}
             {/* Round-trip return drive home — dashed slate line so "coming back"
                 reads differently from the outbound day colours. Toggleable. */}
-            {dayFilter === 'all' && returnLeg && showReturn && (() => {
+            {visibleReturn && (() => {
               const rCoords = geom.return?.length ? geom.return : returnStraight!
               const dark = theme === 'dark'
               const rough = routeDrawGrade(geom.return) === 'rough'
@@ -2359,7 +2392,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
                 <MarkerTooltip>{w.label}</MarkerTooltip>
               </MapMarker>
             ))}
-            {routeMarks.filter(mark => validMapCoordinate({ lat: mark.lat, lng: mark.lng })).map(mark => (
+            {clockOn && routeMarks.filter(mark => validMapCoordinate({ lat: mark.lat, lng: mark.lng })).map(mark => (
               <MapMarker key={`route-${mark.id}`} longitude={mark.lng} latitude={mark.lat}>
                 <MarkerContent>
                   {mark.kind === 'tick'
@@ -2377,7 +2410,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
                 geometry. */}
             {clockMilestones && clockOn && dayFilter === 'all' && (
               <>
-                <ClockMilestoneLayer overlay={clockMilestones} showReturn={!returnLeg || showReturn} onOpenDay={onOpenHaltDay} pills={{ spots: markSpots, moving: camMoving }} />
+                <ClockMilestoneLayer overlay={clockMilestones} onOpenDay={onOpenHaltDay} pills={{ spots: markSpots, moving: camMoving }} />
                 <SuggestionDistanceLayer places={nearbyPois} road={geom.all ?? null} pills={{ spots: markSpots, moving: camMoving }} />
               </>
             )}
@@ -2472,7 +2505,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
                     : trip.transportMode === 'flight'
                       ? <PlaneTakeoff size={13} aria-hidden />
                       : <CircleDot size={13} aria-hidden />
-                  const c = showClockChips ? stopClock.get(p.id) : undefined
+                  const c = showClockChips ? stopClock?.get(p.id) : undefined
                   return (
                     <MapMarker key={p.id} longitude={p.lng} latitude={p.lat}>
                       <MarkerContent>
@@ -2487,7 +2520,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
                 }
                 const onLastNight = workspaceChrome && lastNightStayIds.has(String(p.id))
                 if (!onLastNight) num += 1
-                const c = showClockChips ? stopClock.get(p.id) : undefined
+                const c = showClockChips ? stopClock?.get(p.id) : undefined
                 return (
                   <MapMarker key={p.id} longitude={p.lng} latitude={p.lat}>
                     <MarkerContent>
@@ -2496,7 +2529,8 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
                       <button
                         className={`yf-map-pin ${workspaceChrome ? `mv2-map-stop${p.category === 'hotel' || onLastNight ? ' is-stay' : ''}${isBase && frameStayRing ? ' is-stay-hero' : ''}${p.status === 'maybe' ? ' is-tentative' : ''}` : 'yf-map-tear'}${p.status === 'maybe' ? ' yf-map-maybe' : ''}`}
                         style={{ '--pin-color': colorForDay(p.dayIndex), ...(workspaceChrome ? { '--mv2-marker-ink': '#FFFFFF' } : {}) } as React.CSSProperties}
-                        onClick={event => { stopJumpOpener.current = event.currentTarget; onOpenStop?.(p.id); if (onOpenInTimeline || onOpenInBoard || onDeleteStop) setSelectedStop({ id: p.id, title: p.title, dayIndex: p.dayIndex }) }}
+                        data-stop-id={p.id}
+                        onClick={event => chooseStopPin(event, p)}
                         aria-current={p.id === returnStopId ? 'location' : undefined}
                         data-active-day={workspaceChrome && activeTagDay != null && p.dayIndex === activeTagDay ? 'true' : undefined}
                         aria-label={`Stop ${num}: ${p.title}${workspaceChrome && trip.fixedCommitments?.some(lock => lock.stopId === p.id && lock.dayIndex === p.dayIndex) ? ', fixed time' : ''}`}
@@ -2543,8 +2577,8 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
             ))}
             {/* home anchor for round trips — the return drive ends here; gated on
                 the same Return home toggle as the line it belongs to */}
-            {dayFilter === 'all' && returnLeg && showReturn && (
-              <MapMarker longitude={returnLeg.home.lng} latitude={returnLeg.home.lat}>
+            {visibleReturn && (
+              <MapMarker longitude={visibleReturn.home.lng} latitude={visibleReturn.home.lat}>
                 <MarkerContent>
                   <span className="yf-map-pin yf-map-flag" title={trip.startLocation}><Home size={13} aria-hidden /></span>
                 </MarkerContent>
@@ -2614,6 +2648,15 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
           </MapLibreMap>
         )}
 
+        {overlappingStops.length > 1 && <Modal open title="Choose a stop" onClose={() => setOverlap(null)}>
+          <div className="mv2-overlapping-stops">
+            {overlappingStops.map(stop => <button type="button" key={stop.id} className="btn btn-outline"
+              onClick={() => { setOverlap(null); openStopPin(stop) }}>
+              <span className="mv2-overlap-day">Day {stop.dayIndex + 1}</span>
+              <span className="mv2-overlap-name">{stop.title}</span>
+            </button>)}
+          </div>
+        </Modal>}
         {selectedStop && (onOpenInTimeline || onOpenInBoard || onDeleteStop) && (
           <div ref={stopJumpRef} className="yf-stop-jump" role="dialog" aria-label={`Selected stop: ${selectedStop.title}`}
             style={{ position: 'absolute', left: '50%', bottom: 'calc(var(--mv2-sheet-height, 0px) + 14px)', transform: 'translateX(-50%)', zIndex: 5, display: 'flex', flexDirection: 'column', gap: 8, padding: '8px 10px', background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow-soft)', maxWidth: 'calc(100% - 24px)' }}>
@@ -2664,7 +2707,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
           {legendOpen && (workspaceChrome ? <MapWorkspaceKey id={keyId} onClose={closeWorkspaceKey} /> : (
             <div className="map-legend-body">
               {dayFilter === 'all'
-                ? <>Main line · Whole route{returnLeg ? ' · dashed = drive back home' : ''} · </>
+                ? <>Main line · Whole route{visibleReturn ? ' · dashed = drive back home' : ''} · </>
                 : <>Colours · Day · </>}
               Pin · Stop type · Number · Timeline order · Dashed pin · Tentative · Flag · Endpoint · Gold bulb · Nearby picks{onAddNearby ? ' (+ to add)' : ''}{ideaCats.length > 0 ? ' · chips filter ideas by type' : ''} · Teal count · Nearby picks · Pin · Place details · Hollow amber pin · Unplanned part
             </div>

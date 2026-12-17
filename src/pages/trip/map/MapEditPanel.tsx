@@ -3,7 +3,8 @@
 import type { Trip } from '../../../data/types'
 import { googleMapsStopDirectionsUrl } from '../../../lib/externalMaps'
 import { openExternal } from '../../../lib/native'
-import { useTimeFormat } from '../../../lib/timefmt'
+import type { Journey } from '../../../lib/engine'
+import { formatHM, useTimeFormat } from '../../../lib/timefmt'
 import { AddPreviewCard, FixedTimeConfirm, StopEditorCard } from './editing/EditCards'
 import { fixedGuardFor } from './editing/stopEdit'
 import { plannedArrivalLabel, swapOptionsFor } from './pickPreview'
@@ -48,7 +49,7 @@ export function MapEditAddPanel({ edit, onChooseDay }: { edit: MapEdit; onChoose
 }
 
 /** The editor for the selected planned stop, with the fixed-time confirm. */
-export function MapEditStopPanel({ edit, trip, stopId, editable, onClose }: { edit: MapEdit; trip: Trip; stopId: string | null; editable: boolean; onClose: () => void }) {
+export function MapEditStopPanel({ edit, trip, journey, stopId, editable, onClose }: { edit: MapEdit; trip: Trip; journey: Journey | null; stopId: string | null; editable: boolean; onClose: () => void }) {
   const fmt = useTimeFormat()
   if (!editable || stopId == null) return null
   const day = trip.days.find(d => d.stops.some(s => s.id === stopId))
@@ -56,6 +57,14 @@ export function MapEditStopPanel({ edit, trip, stopId, editable, onClose }: { ed
   if (!day || !stop) return null
   const fixed = fixedGuardFor(trip, trip, [day.index]).fixedStopIds.includes(stopId)
   const visit = typeof stop.visitMinutes === 'number' && Number.isFinite(stop.visitMinutes) ? stop.visitMinutes : null
+  // The itinerary uses the measured road. Keep its clock and distinguish
+  // time at the stop from the editable visit length.
+  const point = journey?.dayIndex === day.index ? journey.points.find(p => p.stop.id === stopId) : null
+  const clockLabel = point
+    ? `${formatHM(point.arrive, fmt)}–${formatHM(point.depart, fmt)}`
+    : plannedArrivalLabel(trip, day.index, stopId, fmt)
+  const buffer = point && visit != null ? point.dwellMinutes - visit : 0
+  const place = stop.locationName && stop.locationName !== stop.title ? stop.locationName : null
   const options = swapOptionsFor(day, stopId)
   const order = day.stops.findIndex(s => s.id === stopId) + 1
   const directionsUrl = googleMapsStopDirectionsUrl(stop)
@@ -63,8 +72,8 @@ export function MapEditStopPanel({ edit, trip, stopId, editable, onClose }: { ed
     <div className="map-edit-wrap">
       <StopEditorCard
         title={stop.title}
-        clockLabel={plannedArrivalLabel(trip, day.index, stopId, fmt)}
-        placeLabel={stop.locationName || null}
+        clockLabel={clockLabel}
+        placeLabel={[buffer > 0 ? `${buffer} min buffer` : null, place].filter(Boolean).join(' · ') || null}
         order={order}
         dayIndex={day.index}
         visitMinutes={visit}

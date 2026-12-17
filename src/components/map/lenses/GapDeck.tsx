@@ -1,6 +1,7 @@
 // Presentational gap deck. It draws lens data and calls callbacks.
 // Phase texts follow the stay deck. They name this day, not the stay.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { detourDisplayText } from '../../../pages/trip/map/detourRule'
 import type { GapPick, GapPicks } from '../../../pages/trip/map/gapLens'
 import type { JourneyRow } from '../../../lib/journeyProjection'
 import type { LensPhase } from '../../../lib/mapLensContracts'
@@ -51,9 +52,9 @@ export function gapAddLabel(dayNumber: number, title: string | null): string {
 }
 
 /** The three strip cells of one candidate, in board order. */
-export function gapCells(row: JourneyRow, clock: (min: number) => string): LensCostCell[] {
-  const arrive = row.arriveLabel ?? (typeof row.arriveMin === 'number' ? clock(row.arriveMin) : null)
-  const detour = row.detourMin == null ? null : `+${Math.round(row.detourMin)} min`
+export function gapCells(row: JourneyRow, clock: (min: number) => string, fallback?: (row: JourneyRow) => string | null): LensCostCell[] {
+  const arrive = row.arriveLabel ?? (typeof row.arriveMin === 'number' ? clock(row.arriveMin) : fallback?.(row) ?? null)
+  const detour = row.detourMin == null ? null : detourDisplayText(row.detourMin)
   const budget = row.budgetSharePct == null ? null : `${Math.round(row.budgetSharePct)}%`
   return [
     { key: 'arrive', label: 'Arrive', value: arrive },
@@ -67,6 +68,7 @@ export interface GapDeckProps {
   dayNumber: number
   phase: LensPhase
   gaps: Array<{ title: string; windowText: string | null; picks: GapPicks }>
+  arrivalOf?: ((row: JourneyRow) => string | null) | undefined
   onOpenPick: (pick: GapPick) => void
   onAddPick: (pick: GapPick) => void
   /** The Keep action. Absent hides the heart. */
@@ -136,7 +138,7 @@ export function GapDeck(props: GapDeckProps) {
                 category={hit.category}
                 name={hit.name}
                 reasons={reasons}
-                cells={gapCells(pick.candidate, clock)}
+                cells={gapCells(pick.candidate, clock, props.arrivalOf)}
                 addLabel={gapAddLabel(dayNumber, gap.title)}
                 onOpen={() => onOpenPick(pick)}
                 onAdd={() => onAddPick(pick)}

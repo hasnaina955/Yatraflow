@@ -27,7 +27,9 @@ export interface FixSummary {
 
 /** Render each stored "HH:MM" clock in one Fix text through the reader's clock. */
 export function formatFixEvidence(text: string, clock: (hm: string) => string): string {
-  const compact = text.replace(/^About (.+) of driving\/transit across ([\d.]+) km\.$/, 'Travel $1 · Distance $2 km')
+  const compact = text
+    .replace(/^The order of “(.+)” adds zig-zag distance\.$/, 'The route doubles back at $1.')
+    .replace(/^About (.+) of driving\/transit across ([\d.]+) km\.$/, 'Travel $1 · Distance $2 km')
   return compact.replace(/\b\d{1,2}:\d{2}\b/g, hm => clock(hm))
 }
 
@@ -185,11 +187,9 @@ function applyChange(day: ItineraryDay, change: FixChange): ItineraryDay | null 
       next[at] = { ...stops[at], visitMinutes: change.visitMin }
       return { ...day, stops: next }
     }
-    case 'move-commitment': {
-      const needs = stops.filter(stop => String(stop.id) !== String(change.stopId))
-      if (needs.length === stops.length) return null
-      return { ...day, stops: needs.map((stop, i) => ({ ...stop, orderInDay: i + 1 })) }
-    }
+    // Old proposals can still arrive from a preview. A trip start time
+    // is not a departure supplied by the booking operator.
+    case 'move-commitment': return null
     case 'shift-start': {
       // ItineraryDay.startTime is the day-start field, "HH:MM" (src/data/types.ts:268).
       if (!Number.isInteger(change.startMin) || change.startMin < 0 || change.startMin >= 1440) return null
@@ -212,31 +212,9 @@ export function applyFixChangeSet(trip: Trip, set: FixChangeSet): Trip | null {
   const source = trip.days[at]
   // Clone the target day and each of its stops, so no edit can reach the input.
   let day: ItineraryDay = { ...source, stops: source.stops.map(stop => ({ ...stop })) }
-  let days = trip.days.map((entry, i) => (i === at ? day : entry))
-  let commitments = trip.fixedCommitments.map(entry => ({ ...entry }))
   for (const change of set.changes) {
-    if (change.kind === 'move-commitment') {
-      if (change.fromDayIndex !== set.dayIndex || change.fromDayIndex === change.toDayIndex) return null
-      const to = days.findIndex(entry => entry.index === change.toDayIndex)
-      const from = days.findIndex(entry => entry.index === change.fromDayIndex)
-      const linked = commitments.find(entry => String(entry.id) === String(change.commitmentId))
-      if (to < 0 || from < 0 || !linked || linked.dayIndex !== change.fromDayIndex) return null
-      if (String(linked.stopId ?? '') !== String(change.stopId)) return null
-      if (!/^\d{1,2}:\d{2}$/.test(change.time)) return null
-      const moving = day.stops.find(stop => String(stop.id) === String(change.stopId))
-      if (!moving) return null
-      const shortened = applyChange(day, change)
-      if (!shortened) return null
-      day = shortened
-      const destination = days[to]
-      const moved = { ...moving }
-      moved.orderInDay = destination.stops.length + 1
-      days = days.map((entry, i) => (i === to ? { ...entry, stops: [...entry.stops.map(stop => ({ ...stop })), moved] } : entry))
-      commitments = commitments.map(entry => String(entry.id) === String(change.commitmentId)
-        ? { ...entry, dayIndex: change.toDayIndex, time: change.time }
-        : entry)
-      continue
-    }
+    if ((change.kind === 'remove' || change.kind === 'set-visit')
+        && trip.fixedCommitments.some(entry => entry.dayIndex === day.index && entry.stopId === change.stopId)) return null
     const next = applyChange(day, change)
     if (!next) return null
     day = next
@@ -244,7 +222,7 @@ export function applyFixChangeSet(trip: Trip, set: FixChangeSet): Trip | null {
   // The engine schedules stops by orderInDay, not by array position. A
   // reorder must rewrite it, or the engine still sees the old order.
   const reorders = set.changes.some(change =>
-    change.kind === 'move' || change.kind === 'swap' || change.kind === 'remove' || change.kind === 'move-commitment')
+    change.kind === 'move' || change.kind === 'swap' || change.kind === 'remove')
   if (reorders) {
     day = {
       ...day,
@@ -252,19 +230,16 @@ export function applyFixChangeSet(trip: Trip, set: FixChangeSet): Trip | null {
         stop.orderInDay === i + 1 ? stop : { ...stop, orderInDay: i + 1 }),
     }
   }
-  days = days.map((entry, i) => (i === at ? day : entry))
-  return { ...trip, days, fixedCommitments: commitments }
+  return { ...trip, days: trip.days.map((entry, i) => i === at ? day : entry) }
 }
 
-/**
- * The stop a warning names. ScheduleWarning carries no stop id, so the title's
- * own words decide: "Periyar boat: closes too soon", "Conflicts with Periyar
- * boat" and "Thin buffer before Periyar boat" all name the same stop (the one
- * shared subject rule the add preview uses). It returns null when no stop or
- * more than one stop matches.
- */
-function warningStopId(warning: { title: string; detail?: string | null }, day: ItineraryDay | undefined): string | null {
+/** Only a confirmed stop on this day can receive a marker or a proposed edit.
+ * Older warnings without an id must name a unique stop. */
+function warningStopId(warning: { stopId?: string | null; title: string; detail?: string | null }, day: ItineraryDay | undefined): string | null {
   if (!day) return null
+  if (warning.stopId !== undefined) {
+    return day.stops.some(stop => stop.id === warning.stopId) ? warning.stopId : null
+  }
   const subject = warningSubjectStop(warning, day)
   if (subject == null || subject === '') return null
   const hits = day.stops.filter(stop => stop.title === subject)
@@ -272,7 +247,7 @@ function warningStopId(warning: { title: string; detail?: string | null }, day: 
 }
 
 /** The contract ref of one warning. `severity` is the warning's severity field. */
-function toRef(warning: { code: string; severity: string; title: string; detail?: string }, day: ItineraryDay | undefined): FixWarningRef {
+export function warningRefFor(warning: { code: string; severity: string; title: string; detail?: string; stopId?: string | null }, day: ItineraryDay | undefined): FixWarningRef {
   return {
     code: warning.code,
     stopId: warningStopId(warning, day),
@@ -286,8 +261,8 @@ function warningRefsWithDay(trip: Trip, legCorrections?: Record<string, LegEstim
   const dayOf = (index: number) => trip.days.find(day => day.index === index)
   const { byDay, tripWide } = groupWarnings(collectWarnings(trip, legCorrections))
   const out: DayRef[] = []
-  const push = (dayIndex: number, warning: { code: string; severity: string; title: string; detail?: string }) => {
-    const ref = toRef(warning, dayOf(dayIndex))
+  const push = (dayIndex: number, warning: { code: string; severity: string; title: string; detail?: string; stopId?: string | null }) => {
+    const ref = warningRefFor(warning, dayOf(dayIndex))
     // The key names the day too: the same code on two days is two warnings.
     out.push({ dayIndex, key: `${dayIndex}|${ref.code}|${ref.stopId ?? ''}`, ref })
   }
@@ -373,11 +348,13 @@ export function verifyFixSet(
 /**
  * Unverified change sets for one target, in the order the Fix panel ranks them.
  * A null stop id makes only the shift-start sets: the target names the day.
- * There is no move-to-next-day set, because the contract has no cross-day change.
+ * A fixed booking keeps its original time and day.
  */
 export function fixCandidates(trip: Trip, dayIndex: number, target: FixTarget): FixChangeSet[] {
   const day = trip.days.find(entry => entry.index === dayIndex)
-  if (!day) return []
+  // A backtrack identifies the bend, not a stop that should move earlier.
+  // Schedule-only moves can erase the warning by changing the first stop.
+  if (!day || target.code === 'backtrack') return []
   const out: FixChangeSet[] = []
   const key = target.stopId ?? 'day'
   const add = (suffix: string, changes: FixChange[]) => {
@@ -391,26 +368,6 @@ export function fixCandidates(trip: Trip, dayIndex: number, target: FixTarget): 
   }
   const stopId = target.stopId
   const at = stopId == null ? -1 : day.stops.findIndex(stop => stop.id === stopId)
-  const commitment = stopId == null
-    ? null
-    : trip.fixedCommitments.find(entry => entry.dayIndex === dayIndex && String(entry.stopId ?? '') === String(stopId)) ?? null
-  // Move the booking to the next morning. The engine can prove the new day
-  // only when that day exists and has its own start clock; never invent one.
-  const nextDay = trip.days.find(entry => entry.index === dayIndex + 1)
-  if (commitment != null && stopId != null && nextDay != null && nextDay.startTime != null && /^\d{1,2}:\d{2}$/.test(nextDay.startTime)) {
-    const atMin = clockMin(nextDay.startTime)
-    if (atMin != null) {
-      const time = clockOf(Math.min(23 * 60 + 59, atMin + 30))
-      add('move-commitment-next-day', [{
-        kind: 'move-commitment',
-        commitmentId: String(commitment.id),
-        stopId,
-        fromDayIndex: dayIndex,
-        toDayIndex: nextDay.index,
-        time,
-      }])
-    }
-  }
   if (stopId != null && at >= 0) {
     // Move earlier: one set per earlier position. The engine can compute any of
     // them, so all are offered; the panel's own cap ranks them. The board's
@@ -421,7 +378,8 @@ export function fixCandidates(trip: Trip, dayIndex: number, target: FixTarget): 
     if (at > 0) {
       add('swap-previous', [{ kind: 'swap', stopId, withStopId: day.stops[at - 1].id }])
       const previous = day.stops[at - 1]
-      if (typeof previous.visitMinutes === 'number') {
+      const booked = trip.fixedCommitments.some(entry => entry.dayIndex === dayIndex && entry.stopId === previous.id)
+      if (!booked && typeof previous.visitMinutes === 'number') {
         for (const cut of [15, 30]) {
           const visitMin = previous.visitMinutes - cut
           // A visit under 15 min is not a real stop. Do not invent one.

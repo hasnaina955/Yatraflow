@@ -104,14 +104,14 @@ describe('deck kicker and title per lens', () => {
   })
 
   it('names the problem count and the day in the fix kicker', () => {
-    expect(fixDeckKicker(1, 3)).toBe('Fix · 1 problem on Day 3')
-    expect(fixDeckKicker(0, 3)).toBe('Fix · 0 problems on Day 3')
+    expect(fixDeckKicker(1, 3)).toBe('Day 3 · 1 issue')
+    expect(fixDeckKicker(0, 3)).toBe('Day 3 · Route check')
   })
 
   it('never writes an unknown day into a label', () => {
     expect(driveAddLabel(Number.NaN, 'Lunch gap')).toBe('Add')
     expect(stayAddLabel(Number.NaN, 1020, clock)).toBe('Add')
-    expect(fixDeckKicker(1, Number.NaN)).toBe('Fix · 1 problem')
+    expect(fixDeckKicker(1, Number.NaN)).toBe('1 issue')
     for (const text of [
       driveAddLabel(Number.NaN, 'Lunch gap'),
       stayAddLabel(Number.NaN, null, clock),
@@ -135,8 +135,9 @@ describe('LensPlaceCard', () => {
     expect(card({ hit: {} })).not.toContain('mv2-lens-place-rating')
   })
 
-  it('renders only the known cost cells', () => {
+  it('renders only the known cost cells for the selected place', () => {
     const html = card({
+      selected: true,
       cells: [
         { key: 'arrive', label: 'Arrive', value: null },
         { key: 'detour', label: 'Detour', value: '+6 min' },
@@ -155,8 +156,11 @@ describe('LensPlaceCard', () => {
   })
 
   it('draws the area and kind line from the hit', () => {
-    expect(card({ hit: { admin1: 'Kerala', category: 'waterfall' } })).toContain('Kerala · waterfall')
-    expect(card({ hit: {} })).not.toContain('mv2-lens-place-sub')
+    expect(card({ selected: true, hit: { admin1: 'Kerala', category: 'waterfall' } })).toContain('Kerala · waterfall')
+    expect(card({ selected: true, hit: {} })).not.toContain('mv2-lens-place-sub')
+    const compact = card({ hit: { admin1: 'Kerala', category: 'waterfall' }, cells: [{ key: 'detour', label: 'Detour', value: '+6 min' }] })
+    expect(compact).toContain('+6 min · Kerala')
+    expect(compact).not.toContain('mv2-lens-strip')
   })
 
   it('renders no heart and no swap button when their handlers are absent', () => {
@@ -352,7 +356,7 @@ describe('decks draw the shared header', () => {
 
   it('draws the fix kicker and the verified clearing line with a check icon', () => {
     const html = fixHtml()
-    expect(html).toContain('Fix · 1 problem on Day 3')
+    expect(html).toContain('Day 3 · 1 issue')
     expect(html).toContain('You reach the boat late')
     expect(html).toContain('Clears it · at the jetty 14:45, 15 min to spare')
     expect(html).toContain('mv2-lens-fix is-first')

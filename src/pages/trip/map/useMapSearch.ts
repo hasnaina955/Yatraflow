@@ -5,7 +5,7 @@
  * closures in `MapTab`. It is a hook now. Behaviour is unchanged.
  *
  * What this hook owns: both queries, both row lists, the omnibar pick, the
- * spinner, the show-all flag, the quota flag, the seq token and the abort
+ * spinner, the show-all flag, the request sequence and the abort
  * controller. What it does not own: the corridor fetch, the slot search, or
  * the list refs. Those stay in the page.
  */
@@ -25,6 +25,7 @@ export type MapSearchHit = { h: PlaceHit; km: number | null; off: number | null 
 export type UseMapSearchDeps = {
   /** Flat [lng, lat] road geometry for Search-Along-Route bias. */
   routeGeometry: [number, number][] | null
+  onQuota: (error: QuotaExhaustedError) => void
   /** Corridor anchors for the detour measure. */
   anchors: { lat: number; lng: number }[]
   /** Drawn-road polyline for the detour measure. */
@@ -41,6 +42,7 @@ export function useMapSearch({
   routePolyline,
   scopeKm,
   routeKmOf,
+  onQuota,
 }: UseMapSearchDeps): {
   searchQ: string
   setSearchQ: (q: string) => void
@@ -50,12 +52,12 @@ export function useMapSearch({
   showAllResults: boolean
   setShowAllResults: (v: boolean | ((v: boolean) => boolean)) => void
   omniQ: string
+  omniStatus: 'idle' | 'complete' | 'failed'
   setOmniQ: (q: string) => void
   omniResults: MapSearchHit[]
   setOmniResults: (rows: MapSearchHit[]) => void
   omniPicked: MapSearchHit | null
   setOmniPicked: (row: MapSearchHit | null) => void
-  searchQuotaOut: boolean
   runRouteSearch: (raw: string) => Promise<MapSearchHit[] | null>
   onSearch: (e: FormEvent) => Promise<void>
   onOmniSearch: () => Promise<void>
@@ -72,9 +74,10 @@ export function useMapSearch({
   // the rail's rows move that one on hover, so keying the placement step off it
   // would let the omnibar inherit the context of whatever rail was last active.
   const [omniQ, setOmniQ] = useState('')
+  const [omniStatus, setOmniStatus] = useState<'idle' | 'complete' | 'failed'>('idle')
   const [omniResults, setOmniResults] = useState<MapSearchHit[]>([])
   const [omniPicked, setOmniPicked] = useState<MapSearchHit | null>(null)
-  const [searchQuotaOut, setSearchQuotaOut] = useState(false)
+  const pausedSeq = useRef<number | null>(null)
   // Monotonic search token: a slow earlier query must never clobber the rows of
   // a newer one that resolved first (out-of-order responses).
   const searchSeq = useRef(0)
@@ -139,7 +142,10 @@ export function useMapSearch({
       return ranked
     } catch (err) {
       if (mySeq !== searchSeq.current || controller.signal.aborted) return null
-      if (err instanceof QuotaExhaustedError) { setSearchQuotaOut(true); toast('Google Places · Paused at 80% · Resumes next UTC month · Free search in Settings', 'err') } else {
+      if (err instanceof QuotaExhaustedError) {
+        pausedSeq.current = mySeq
+        onQuota(err)
+      } else {
         toast('Search · Failed · Retry', 'err')
       }
       return null
@@ -165,7 +171,15 @@ export function useMapSearch({
   /** #418: the omnibar's own submit. Its rows live in their own state so the
    *  rail's list is not silently replaced by a search made on the map. */
   async function onOmniSearch() {
-    const ranked = await runRouteSearch(omniQ)
+    if (omniQ.trim().length < 2) return
+    setOmniStatus('idle')
+    setOmniResults([])
+    setOmniPicked(null)
+    const pending = runRouteSearch(omniQ)
+    const seq = searchSeq.current
+    const ranked = await pending
+    if (seq !== searchSeq.current) return
+    setOmniStatus(ranked ? 'complete' : pausedSeq.current === seq ? 'idle' : 'failed')
     if (ranked) {
       setOmniResults(ranked)
       setOmniPicked(null)
@@ -181,12 +195,12 @@ export function useMapSearch({
     showAllResults,
     setShowAllResults,
     omniQ,
-    setOmniQ: q => { cancelSearch(); setOmniQ(q) },
+    omniStatus,
+    setOmniQ: q => { cancelSearch(); setOmniStatus('idle'); setOmniQ(q) },
     omniResults,
     setOmniResults,
     omniPicked,
     setOmniPicked,
-    searchQuotaOut,
     runRouteSearch,
     onSearch,
     onOmniSearch,

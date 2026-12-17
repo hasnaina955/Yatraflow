@@ -16,11 +16,9 @@ const PHASE_TEXT = {
   empty: 'Fix · No picks in scope',
 } as const
 
-/** The kicker of the deck header, for example "Fix · 1 problem on Day 3". */
 export function fixDeckKicker(count: number, dayNumber: number): string {
-  const noun = count === 1 ? 'problem' : 'problems'
-  const seat = Number.isFinite(dayNumber) ? ` on Day ${dayNumber}` : ''
-  return `Fix · ${count} ${noun}${seat}`
+  const day = Number.isFinite(dayNumber) ? `Day ${dayNumber} · ` : ''
+  return count ? `${day}${count} issue${count === 1 ? '' : 's'}` : `${day}Route check`
 }
 
 /** A clock such as 15:30 or 3:30 PM, to set in bold inside a problem line. */
@@ -38,13 +36,14 @@ function EvidenceLine({ text }: { text: string }) {
     : <Fragment key={index}>{part}</Fragment>)}</>
 }
 
-export function FixDeck({ phase, dayNumber, problem, fixes, onApply, onPreview, onClose, routeAdvice }: {
+export function FixDeck({ phase, dayNumber, problem, fixes, onApply, onPreview, onClose, routeAdvice, pager }: {
+  pager?: { count: number; index: number; next: () => void }
   routeAdvice?: ReactNode
   phase: LensPhase
   dayNumber: number
   problem: { title: string; evidence: string[]; foundBy: string } | null
   fixes: Array<{ set: FixChangeSet; summary: FixSummary }>
-  onApply: (set: FixChangeSet) => void
+  onApply?: (set: FixChangeSet) => void
   onPreview: (set: FixChangeSet) => void
   /** The fold handler. Absent uses the Map tab fold button. */
   onClose?: () => void
@@ -59,9 +58,10 @@ export function FixDeck({ phase, dayNumber, problem, fixes, onApply, onPreview, 
   const shown = problem ? fixes : []
   return <section className="mv2-lens mv2-lens-fix-deck" aria-label="Fix this day">
     <LensDeckHeader
-      kicker={fixDeckKicker(count, dayNumber)}
-      title={problem?.title ?? null}
-      tone="risk"
+      kicker={pager ? `Day ${dayNumber} · Issue ${pager.index + 1} of ${pager.count}` : fixDeckKicker(count, dayNumber)}
+      aside={pager && <button type="button" className="btn btn-ghost btn-sm mv2-next-issue" onClick={pager.next}>Next issue</button>}
+      title={problem?.title.replace(/^Day \d+:\s*/, '') ?? null}
+      {...(problem ? { tone: 'risk' as const } : {})}
       onClose={onClose}
     />
     {problem && <div className="mv2-lens-evidence" title={`Found by the ${problem.foundBy}`}>
@@ -75,9 +75,9 @@ export function FixDeck({ phase, dayNumber, problem, fixes, onApply, onPreview, 
     </div>}
     {routeAdvice}
     {problem == null
-      ? (routeAdvice ? null : <p className="mv2-lens-none">Day · No problems</p>)
+      ? (routeAdvice ? null : <p className="mv2-lens-none">No route issues found.</p>)
       : shown.length === 0
-        ? (routeAdvice ? null : <p className="mv2-lens-none">Fix · No safe change</p>)
+        ? (routeAdvice ? null : <p className="mv2-lens-none">No automatic change is available.</p>)
         : <ol className="mv2-lens-fixes">
           {shown.map((fix, index) => <li key={fix.set.id}
             className={`mv2-lens-fix${index === 0 ? ' is-first' : ''}`}>
@@ -93,8 +93,8 @@ export function FixDeck({ phase, dayNumber, problem, fixes, onApply, onPreview, 
               <span>{fix.summary.result}</span>
             </p>
             <div className="mv2-lens-fix-actions">
-              <button type="button" className={`btn mv2-lens-apply ${index === 0 ? 'btn-primary' : 'btn-secondary'}`}
-                onClick={() => onApply(fix.set)}>Apply</button>
+              {onApply && <button type="button" className={`btn mv2-lens-apply ${index === 0 ? 'btn-primary' : 'btn-secondary'}`}
+                onClick={() => onApply(fix.set)}>Apply</button>}
               <button type="button" className="mv2-lens-preview"
                 onClick={() => onPreview(fix.set)}>
                 <Route size={14} aria-hidden />

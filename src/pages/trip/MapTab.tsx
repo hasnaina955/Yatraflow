@@ -2,13 +2,13 @@
 // Mechanical extraction from src/pages/TripWorkspace.tsx (M3.4) — no behavior changes.
 import '../../styles/components/map-v2-rail.css'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { InlineIcon, CatIcon } from '../../components/icons'
-import { BedDouble, ChevronDown, ChevronLeft, ChevronRight, Coffee, Fuel, Lightbulb, Pause, Plus, RefreshCw, RotateCcw, Sparkles, Utensils, Route, PanelLeftOpen, PanelRightOpen, Clock } from 'lucide-react'
+import { InlineIcon } from '../../components/icons'
+import { BedDouble, ChevronDown, ChevronLeft, ChevronRight, Coffee, Fuel, Pause, RefreshCw, RotateCcw, Sparkles, Utensils, Route, PanelLeftOpen, Clock } from 'lucide-react'
 import type { Trip } from '../../data/types'
 import { removeStopWithUndo, type ApplyChange } from '../../lib/mutationLifecycle'
 import { mapRoadViewFromLegs, mapReturnGeometryFromLegs, outboundLegs, type TripRoadView } from '../../lib/tripRoad'
 import type { WriterRoadBinding } from './map/writerRoadBinding'
-import { buildJourney, type JourneyPoint, minutesToHM, hmToMinutes, fmtDur, computeCategoryBias, MODE_SPEED, isRoundTrip, isAirMode, tripJourneyGeometry, legBetween, getAssumptions, originOf, type LegEstimate } from '../../lib/engine'
+import { buildJourney, commitmentDeadline, type JourneyPoint, minutesToHM, hmToMinutes, fmtDur, computeCategoryBias, MODE_SPEED, isRoundTrip, isAirMode, tripJourneyGeometry, legBetween, getAssumptions, originOf, type LegEstimate } from '../../lib/engine'
 import { useTimeFormat, formatClocksInText, formatHM, formatHMRange, validHM } from '../../lib/timefmt'
 import type { MapTarget } from '../../lib/mapTarget'
 import { loadFlag, saveFlag, loadPref, savePref, loadHaltPinsForTrip, saveHaltPin, clearHaltPin, clearHaltPinsForTrip } from '../../lib/uiPrefs'
@@ -39,12 +39,16 @@ import { useRailView } from './map/useRailView'
 import { useMapEdit } from './map/useMapEdit'
 import { MapEditAddPanel, MapEditStopPanel, MapEditLive } from './map/MapEditPanel'
 import { travelDayAdviceFor, applyTravelDays } from '../../components/map/lenses/TravelDayAdvice'
+import { PillNav } from '../../components/PillNav'
+import { firstMapDeadline, MapPlanNav, MapPlanSummary } from './map/MapPlanSummary'
 import { MapLensPanel } from './map/MapLensPanel'
 import { driveLettersByRoad, useMapLenses, type MapLensId } from './map/useMapLenses'
 import { driveCardStrip, driveDeckIntro, filledStopClock, scopeBandOf, budgetHeldAlternativeIds, distinctPlaceBands, type DayBudgetWalk, type DriveTab } from './map/driveLens'
 import { STAY_RINGS, ringPolygon, ringRadiusKm, resolveStayBase } from './map/stayLens'
-import { applyFixChangeSet, verifyFixSet } from './map/fixLens'
-import { fixIsOffered, type FixChangeSet } from '../../lib/mapLensContracts'
+import { applyFixChangeSet } from './map/fixLens'
+import { fixPreviewRoad } from './map/previewRoad'
+import { checkedFixDay } from './map/mapScheduleReview'
+import type { FixChangeSet } from '../../lib/mapLensContracts'
 import type { RingId } from '../../components/map/lenses/StayDeck'
 import { hiddenDrivePicks } from '../../components/map/lenses/DriveTabs'
 import { MapScopeBand, bandCounts, phoneLensAriaLabel, type ScopeBandCounts } from './map/MapScopeBand'
@@ -287,7 +291,9 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   // from event handlers only, never during render.
   const { chipFilter, setChipFilter, folded, setFolded, mapFilter, setMapFilter,
     setLocalDay, activeDayIndex, sheetTab, setSheetTab, sheetApplies,
-    showReturn, setShowReturn } = useRailView({ dayFocus, dayIndexes: trip.days.map(d => d.index) })
+    showReturn, setShowReturn, clockOn, changeClock } = useRailView({ dayFocus, dayIndexes: trip.days.map(d => d.index) })
+  const mapShowsAll = mapFilter === 'all' || dayFocus === 'all'
+  const showReturnRoad = mapShowsAll && showReturn
   // #841: the persisted id of the day the rail is planning, found by the day's
   // own index (indexes can skip after a deletion). Undefined = no stable day,
   // and the writers then refuse instead of guessing one.
@@ -338,8 +344,8 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   )
   const routeGeometry = airPlan?.geometry ?? roadView.geometry
   const returnRouteGeometry = useMemo(
-    () => mapReturnGeometryFromLegs(road?.chain ?? null, road?.legs ?? null),
-    [road],
+    () => showReturnRoad ? mapReturnGeometryFromLegs(road?.chain ?? null, road?.legs ?? null) : null,
+    [road, showReturnRoad],
   )
   const routeTotalKm = airPlan ? airPlan.km : roadView.totalKm
   const routeTotalMin = airPlan ? airPlan.min : roadView.totalMin
@@ -600,8 +606,9 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   // carry leg:'return'; the map shows them only while its Return home toggle
   // is on.
   const clockMilestones = useMemo(
-    () => deriveClockMilestones({
+    () => !clockOn || !mapShowsAll ? [] : deriveClockMilestones({
       verdict: clockVerdict,
+      includeReturn: showReturnRoad,
       polyline: routePolyline,
       tripStartDate: trip.startDate,
       // anchors the return pass's dates at the trip's tail and decides which
@@ -614,7 +621,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
       // asks for.
       haltCandidates: pois.map(s => s.hit).filter((h): h is PlaceHit => h != null),
     }),
-    [clockVerdict, routePolyline, trip.startDate, trip.days.length, pois],
+    [clockOn, mapShowsAll, showReturnRoad, clockVerdict, routePolyline, trip.startDate, trip.days.length, pois],
   )
   // One clock story (#123): the banner count comes from the clock walk that
   // knows the start time; planDriveDays stays the geometry-free estimator.
@@ -634,7 +641,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   const splitDeclined = splitDeclinedAt === travelDayNeed
   const setSplitDeclined = (declined: boolean) => setSplitDeclinedAt(declined ? travelDayNeed : null)
   const [ribbonOpen, setRibbonOpen] = useState(() => loadFlag('map_ribbon', false))
-  const [fixPreview, setFixPreview] = useState<FixChangeSet | null>(null)
+  const [fixPreview, setFixPreview] = useState<{ tripId: string; dayId: string; setId: string } | null>(null)
   function toggleRibbon() {
     const next = !ribbonOpen
     setRibbonOpen(next)
@@ -645,15 +652,15 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   }
 
   // #420 slice 11: the corridor cache (hash, publish, both scans) lives in
-  // ./map/useCorridorCache. It returns values only, never callbacks.
-  const { canSearchMore, fractionPois, corridorQuotaOut, dailyResetAt, loadingPois, poisFailed, scanFailed, scanQuotaOut, mapInputsHash, corridorSource, poisInputsHash, poisScopeKm, fetchedAt: scanFetchedAt, coverage: scanCoverage, discoveryDayIndex } = useCorridorCache({
+  // ./map/useCorridorCache. All search paths share its quota pause.
+  const { canSearchMore, pauseSearch, fractionPois, corridorQuotaOut, dailyResetAt, loadingPois, poisFailed, scanFailed, scanQuotaOut, mapInputsHash, corridorSource, poisInputsHash, poisScopeKm, fetchedAt: scanFetchedAt, coverage: scanCoverage, discoveryDayIndex } = useCorridorCache({
     trip, anchors, routeGeometry, scopeKm, dayRainPct, dayWeatherCode, crewSeeds,
     dnaTick, onInputsHash, setPois, nearbyOpts, planKm,
-    roadPending: mapFilter === 'all' || dayFocus === 'all' ? road?.status === 'pending' : false,
+    roadPending: mapShowsAll ? road?.status === 'pending' : false,
     wholeTripMin: wholeTrip.min, drivingPlan,
     refreshTick, moreTick, suggestionCache,
     // One selected day scans on its own. Show-all keeps the trip-wide scan.
-    discoveryDay: mapFilter === 'all' || dayFocus === 'all' ? undefined : {
+    discoveryDay: mapShowsAll ? undefined : {
       dayIndex: activeDayIndex, routeGeometry: null, stayBase: dayStayBase(trip, activeDayIndex),
       purposes: dayPurposesFor([...drivingPlan.outbound, ...(drivingPlan.return ?? [])].find(d => d.dayIndex === activeDayIndex)),
       categoryBias: nearbyOpts.categoryBias, scopeMinutes,
@@ -679,11 +686,10 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     () => dayAttributionKeyFor(dayRoadKm, effectiveDays),
     [dayRoadKm, effectiveDays],
   )
-  // #420 slice 9: the add draft reads the same attribution. A known km with no
-  // derived plan day still discloses its pick-day guess.
+  // A place without an assigned day needs a choice in All days.
   const {
     poiDraft, setPoiDraft, pickDay, setPickDay,
-    pickDayGuessed, setPickDayGuessed, openAddModal,
+    openAddModal,
   } = useAddModal({ identity, dayForKm, days: trip.days })
 
   // When the activation came from the map (pin hover/click), bring the matching
@@ -728,10 +734,10 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   // memos below move with it since they render its rows on the map. Hook order
   // changes once, then stays fixed — every hook here runs each render.
   const {
-    searchResults, searching, omniQ, setOmniQ, omniResults,
-    setOmniResults, omniPicked, setOmniPicked, searchQuotaOut,
+    searchResults, searching, omniQ, setOmniQ, omniStatus, omniResults,
+    setOmniResults, omniPicked, setOmniPicked,
     onOmniSearch,
-  } = useMapSearch({ routeGeometry, anchors, routePolyline, scopeKm, routeKmOf })
+  } = useMapSearch({ routeGeometry, anchors, routePolyline, scopeKm, routeKmOf, onQuota: pauseSearch })
   // Search hits join the corridor ideas on the map so a hovered result row
   // eases the camera to its pin and draws its spur — the same cross-highlight
   // the suggestion rail already has. Deduped by id (a place can be BOTH a
@@ -827,7 +833,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
    *  or part is dropped. The provider call and the quota mapping stay here. */
   async function runSlotSearch(slot: DaySlot) {
     const q = (slotSearch?.key === slot.key ? slotSearch.q : '').trim()
-    if (q.length < 2 || slotSearch?.busy) return
+    if (q.length < 2 || slotSearch?.busy || quotaOut) return
     if (!searchContextForSlot(slot)) {
       toast('Day · Not ready · Reload trip', 'err')
       return
@@ -848,7 +854,11 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
           .map(h => ({ h, off: asymmetricDetourKm(h, anchors, routePolyline) }))
           .sort((a, b) => (a.off ?? 9999) - (b.off ?? 9999))
           .map(x => x.h),
-        isQuotaError: err => err instanceof QuotaExhaustedError,
+        isQuotaError: err => {
+          if (!(err instanceof QuotaExhaustedError)) return false
+          pauseSearch(err)
+          return true
+        },
         commit: patch => setSlotSearch(s => (s && s.key === slot.key ? { ...s, ...patch } : s)),
         onEmpty: query => toast(`Search "${query}" · No places`),
       })
@@ -1128,12 +1138,12 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   // Quota honesty (Google-only directive): when the textSearchPro soft cap is
   // hit, every Google-mode corridor scan returns [] — say why instead of
   // rendering an empty state that reads like "nothing around".
-  const corridorQuotaBlocked = corridorQuotaOut || searchQuotaOut || anyQuotaExhausted('textSearchPro', 'nearbySearch', 'placeDetails')
+  const corridorQuotaBlocked = corridorQuotaOut || anyQuotaExhausted('textSearchPro', 'nearbySearch', 'placeDetails')
   const quotaOut = googleEnabled() && (corridorQuotaBlocked || dailyResetAt != null)
-  const dailyQuotaNote = dailyResetAt == null ? null : `Daily map search limit reached · Resets at ${new Intl.DateTimeFormat('en-IN', {
+  const dailyQuotaNote = dailyResetAt == null ? null : `Daily search limit reached. Resets at ${new Intl.DateTimeFormat('en-IN', {
     hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
   }).format(dailyResetAt)}`
-  const quotaNote = dailyQuotaNote ?? 'Google search · Limit reached'
+  const quotaNote = dailyQuotaNote ?? 'Place search limit reached.'
   // #898: the scope counts read the rows already held. Loading, failed, paused and
   // retained stay apart, so a failed read never shows as "0 inside".
 
@@ -1159,13 +1169,10 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   const slotPins = (journeyDays.slotPinsByDay.get(activeDayIndex) ?? []).map(pin => ({ ...pin, meta: formatClocksInText(pin.meta, timeFormat) }))
   const daySlotDeps = journeyDays.daySlotDeps
 
-  // #I-41: the day the stop editor opens on lives in ./map/useOmnibarPlacement
-  // now (moved there by #420 slice 7) — one lookup feeds the placement label
-  // and the click, so the label and the editor cannot name two different days.
-  // An unknown road position falls back to the trip's first day — the same
-  // fallback the editor applies.
+  // Search and its day picker use the same scope.
   const { omniPlacement, placeOmnibarHit } = useOmnibarPlacement({
     picked: omniPicked,
+    allDays: mapShowsAll,
     activeDayIndex,
     days: trip.days,
     dayForKm,
@@ -1206,12 +1213,13 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
    *  the stretch hint, which would quietly mislabel any future kind. */
   const slotPattern = (kind: DaySlotKind): string | null => dnaSlotHints[kind] ?? null
   const [fillingDay, setFillingDay] = useState(false)
+  const [fillNotice, setFillNotice] = useState<{ dayId: string | undefined; reason: string } | null>(null)
   // #841: the writers get the stable day, the shared presence identity, the
   // measured-road grade and the detour measures. `dayPlan` is the day's ONE
   // effective plan: the rows, the counts, the vote button and the batch all read
   // it, so a pair on screen is the pair the vote and the fill select from.
   const { addPoiToDay, fillSlot, fillTheDay, raiseSlotVote, dayPlan } = useMapWriters({
-    resolvePick, applyChange, trip, pois, routeKmOf, anchors, routePolyline,
+    resolvePick, applyChange, trip, legCorrections, pois, routeKmOf, anchors, routePolyline,
     roadBinding, currentRoad,
     activeDayIndex, activeDaySlots, markStaged, addingAny, addingIdsRef,
     setAddingIds, setAddingAny, fillingDay, setFillingDay, setDnaTick,
@@ -1267,10 +1275,10 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
         editable={editable}
         shortlisted={hit ? isShortlisted(hit) : false}
         onSelectChip={key => setChipFilter(prev => (prev === key ? null : key))}
-        onAdd={() => { if (hit) openAddModal(hit) }}
+        onAdd={() => { if (hit) openAddModal(hit, undefined, mapShowsAll ? row?.dayIndex : activeDayIndex) }}
         onDismiss={dismissHit}
         onToggleShortlist={() => { if (hit) toggleShortlist(hit) }}
-        onOpenAlt={h => openAddModal(h)}
+        onOpenAlt={h => editable ? openAddModal(h, undefined, mapShowsAll ? undefined : activeDayIndex) : inspectHit(h)}
         onWiden={widenScope}
         onInspect={() => { if (hit) inspectHit(hit, { slotKey: row?.slotKey ?? null, slotRef: row?.slotRef ?? null, stopId: row?.stopId ?? null }) }}
       />
@@ -1312,16 +1320,31 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     }
   }, [])
   const compactMap = useMedia('(max-width: 1180px)')
-  const [itineraryOpen, setItineraryOpen] = useState(true)
-  // One panel at a time on a wide screen: the day rail shows, and the suggestions
-  // open from a lens. The phone sheet keeps its deck, because it peeks below the map.
-  const [deckOpen, setDeckOpen] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 760px)').matches)
+  const [itineraryWanted, setItineraryOpen] = useState(true)
+  const [panelFit, setPanelFit] = useState<'both' | 'single' | 'short'>('both')
+  // Show the plan first. Show nearby places when a traveller opens Places.
+  const [deckOpen, setDeckOpen] = useState(false)
+  const [showStops, setShowStops] = useState(false)
+  const [issueChoice, setIssueChoice] = useState<{ dayId: string; index: number } | null>(null)
+  const [reviewDayId, setReviewDayId] = useState<string | null>(null)
+  const planPeek = phoneSheet && !deckOpen
+  // The user's choice survives rotation. A narrow canvas shows the most
+  // recently opened panel. Folding suggestions restores the requested day.
+  const singlePanel = !phoneSheet && panelFit !== 'both'
+  const [detailSelection, setDetailSelection] = useState<{ tripId: string; id: string | number; binding: MapRowBinding | null } | null>(null)
+  const detailId = detailSelection?.tripId === trip.id ? detailSelection.id : null
+  const detailBinding = detailSelection?.tripId === trip.id ? detailSelection.binding : null
+  const [selectedStop, setSelectedStop] = useState<string | null>(null)
+  const rightPanelOpen = deckOpen || (editable && selectedStop != null)
+  const itineraryOpen = itineraryWanted && !(singlePanel && rightPanelOpen)
   const [snap, setSnap] = useState<SheetSnap>('peek')
   // A closing panel stays mounted for its exit, so it slides out in place of a cut.
   const railPresence = usePresence(itineraryOpen)
   const deckPresence = usePresence(deckOpen)
   // The one lens pill owns the map marks and the rail deck (W3-W).
-  const [lens, setLens] = useState<MapLensId>('drive')
+  const [chosenLens, setLens] = useState<MapLensId>('drive')
+  const placesOpen = deckOpen && sheetTab === 'see' && chosenLens !== 'fix'
+  const lens = deckOpen && sheetTab === 'see' ? chosenLens : 'drive'
   // The Gap part the user opened from a day-list row. Null means the first part.
   const [gapFocusKey, setGapFocusKey] = useState<string | null>(null)
   const [driveTab, setDriveTab] = useState<DriveTab | null>(null)
@@ -1354,14 +1377,13 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   const stayTravelMin = stayBaseStopForEvening == null || commitmentStop == null
     ? null
     : Math.round(legBetween(stayBaseStopForEvening, commitmentStop, getAssumptions(trip)).durationMinutes)
-  const stayEveningBook = stayCommitment == null
-    ? null
-    : {
-      startMin: hmToMinutes(stayCommitment.time),
-      visitMin: commitmentStop != null && typeof commitmentStop.visitMinutes === 'number' ? commitmentStop.visitMinutes : null,
-      backMin: stayTravelMin,
-    }
+  const stayEveningBook = stayCommitment == null ? null : {
+    startMin: hmToMinutes(stayCommitment.time),
+    visitMin: typeof commitmentStop?.visitMinutes === 'number' ? commitmentStop.visitMinutes : null,
+    backMin: stayTravelMin,
+  }
   const lenses = useMapLenses({
+    issueIndex: issueChoice && issueChoice.dayId === activeDayId ? issueChoice.index : 0,
     trip,
     dayIndex: activeDayIndex,
     status: journeyDays.status,
@@ -1389,19 +1411,26 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
       active: ring.id === stayRingDef.id,
     }))
     : undefined
-  // W10b: the phone sheet hides the bottom of the map. Its live height is the
-  // bottom inset, measured again when a snap transition ends.
+  // The live height also positions map credits and controls when short content
+  // fits below the snap limit. Do not feed this measurement into the sheet itself.
   const [phoneSheetHeight, setPhoneSheetHeight] = useState(0)
   useEffect(() => {
-    if (!phoneSheet) return
-    const sheet = [...document.querySelectorAll('.map-ideas-grid .poi-col, .map-ideas-grid .mv2-detail')]
-      .find(el => !el.hasAttribute('hidden') && el.getClientRects().length > 0 && getComputedStyle(el).display !== 'none')
-    if (!sheet) return
-    const measure = () => setPhoneSheetHeight(Math.round(sheet.getBoundingClientRect().height))
+    const grid = listRef.current
+    if (!phoneSheet || !grid) return
+    const measure = () => {
+      const boxes = grid.querySelectorAll<HTMLElement>(':scope > .poi-col:not([hidden]), :scope > .mv2-detail')
+      const height = Math.max(0, ...Array.from(boxes, el => el.offsetHeight))
+      grid.style.setProperty('--mv2-cover-height', `${height}px`)
+      setPhoneSheetHeight(height)
+    }
     measure()
-    sheet.addEventListener('transitionend', measure)
-    return () => sheet.removeEventListener('transitionend', measure)
-  }, [phoneSheet, snap, sheetTab, deckOpen])
+    const observer = new ResizeObserver(measure)
+    grid.querySelectorAll(':scope > .poi-col, :scope > .mv2-detail').forEach(el => observer.observe(el))
+    return () => {
+      observer.disconnect()
+      grid.style.removeProperty('--mv2-cover-height')
+    }
+  }, [phoneSheet, sheetTab, deckOpen, detailId, selectedStop])
   // The sheet leaves the Stay ring behind it. On a phone the ring is framed as
   // a bounds target, so the same insets that clear the sheet also fit the ring.
   const stayBaseLat = lenses.stay.base?.lat
@@ -1433,7 +1462,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   const shownDriveIds = new Set(lens === 'drive' ? (driveGroup?.shown ?? []).map(row => String(row.row.hit.id)) : [])
   const hiddenRows = hiddenDrivePicks(seeForRail, shownDriveIds)
   const drivePickLetters: Record<string, 'A' | 'B' | 'C'> = lens === 'drive'
-    ? driveLettersByRoad(lenses.drive.view.rows)
+    ? driveLettersByRoad(driveGroup?.shown ?? [])
     : {}
   const stayPickLetters: Record<string, 'A' | 'B' | 'C'> = {}
   const activeStayPicks = activeStayWindowId == null ? undefined : lenses.stay.picks[activeStayWindowId]
@@ -1442,9 +1471,10 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
       if (pick.letter != null) stayPickLetters[String(pick.row.row.hit.id)] = pick.letter
     }
   }
+  const gapFocusIndex = gapFocusKey == null ? -1 : lenses.gap.view.rows.findIndex(row => row.slotKey === gapFocusKey)
   const gapPickLetters: Record<string, 'A' | 'B' | 'C'> = {}
   if (lens === 'gap') {
-    for (const pick of lenses.gap.gaps[0]?.picks.picks ?? []) {
+    for (const pick of lenses.gap.gaps[Math.max(0, gapFocusIndex)]?.picks.picks ?? []) {
       gapPickLetters[String(pick.candidate.hit.id)] = pick.letter
     }
   }
@@ -1476,6 +1506,23 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     }
     return extra.length === 0 ? mapPois : [...mapPois, ...extra]
   }, [mapPois, stayMapHits])
+  // Some meal and gap picks only exist in the day projection. Use the
+  // visible cards themselves as the pin source, then include explicit searches.
+  const visiblePois = useMemo(() => {
+    const hits = new Map<string, PlaceHit>()
+    const include = (hit: PlaceHit) => hits.set(String(hit.id), hit)
+    if (placesOpen && lens === 'drive') {
+      driveGroup?.shown.forEach(row => include(row.row.hit))
+    } else if (placesOpen && lens === 'stay' && activeStayPicks?.kind === 'ready') {
+      activeStayPicks.picks.forEach(pick => include(pick.row.row.hit))
+    } else if (placesOpen && lens === 'gap') {
+      lenses.gap.gaps[Math.max(0, gapFocusIndex)]?.picks.picks.forEach(pick => include(pick.candidate.hit))
+    }
+    for (const hit of mapPoisForMap) {
+      if (searchHitIds.has(hit.id) || hit.id === detailId) include(hit)
+    }
+    return [...hits.values()]
+  }, [mapPoisForMap, searchHitIds, detailId, placesOpen, lens, driveGroup, activeStayPicks, lenses.gap.gaps, gapFocusIndex])
   const pickBands: Record<string, 'just-past' | 'over-budget'> = {}
   if (lens === 'drive') {
     for (const row of lenses.drive.view.rows) {
@@ -1520,7 +1567,6 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
       return hit.alongRouteKm ?? hit.cumKm ?? routeKmOf(hit.latitude, hit.longitude)
     }))
   }
-  const gapFocusIndex = gapFocusKey == null ? -1 : lenses.gap.view.rows.findIndex(row => row.slotKey === gapFocusKey)
   const gapRailWindows: ItineraryWindowRow[] = lenses.gap.view.rows.flatMap((row, index) => {
     if (row.windowMin == null || (dayStartMin > 0 && row.windowMin[1] <= dayStartMin)) return []
     const slot = activeDaySlots.find(entry => entry.key === row.slotKey)
@@ -1536,7 +1582,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
       endMin: row.windowMin[1],
       atMin: windowAtMin(row.windowMin[0], row.windowMin[1], slot?.segment?.etaMinutes),
       detail: detail === '' ? null : detail,
-      active: lens === 'gap' ? index === (gapFocusIndex >= 0 ? gapFocusIndex : 0) : lens === 'drive' && driveGroup?.tab === 'meal' && index === firstMealGap,
+      active: placesOpen && (lens === 'gap' ? index === Math.max(0, gapFocusIndex) : lens === 'drive' && driveGroup?.tab === 'meal' && index === firstMealGap),
       slotKey: row.slotKey,
     }]
   })
@@ -1594,14 +1640,11 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
       noFreeEvening: lenses.stay.noFreeTime === true,
     }),
   }
-  const fixStopId = lens === 'fix'
-    ? fixTargetStopId(lenses.fix.target, trip.fixedCommitments, activeDayIndex)
-      ?? trip.fixedCommitments.find(entry => entry.dayIndex === activeDayIndex && entry.stopId != null)?.stopId
-      ?? null
+  const reviewingIssue = lens === 'fix' || (reviewDayId != null && reviewDayId === activeDayId && !placesOpen)
+  const fixStopId = reviewingIssue
+    ? fixTargetStopId(lenses.fix.target, activeDayStops)
     : null
-  const problemStop = fixStopId == null
-    ? null
-    : trip.days.flatMap(day => day.stops).find(stop => stop.id === fixStopId) ?? null
+  const problemStop = activeDayStops.find(stop => stop.id === fixStopId) ?? null
   const problemStopIndex = problemStop != null && journeyDay?.daySchedule
     ? journeyDay.daySchedule.activeStops.findIndex(entry => entry.id === fixStopId)
     : -1
@@ -1611,22 +1654,21 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   const fixCommitment = fixStopId == null
     ? null
     : trip.fixedCommitments.find(entry => entry.dayIndex === activeDayIndex && entry.stopId != null && String(entry.stopId) === String(fixStopId))
-      ?? trip.fixedCommitments.find(entry => entry.dayIndex === activeDayIndex)
       ?? null
   const problemClock = problemTime == null ? null : lensClock(hmToMinutes(problemTime))
-  const commitmentClock = fixCommitment?.time == null ? null : lensClock(hmToMinutes(fixCommitment.time))
-  const fixMarkText = fixMarkFactsLabel(problemStop?.title ?? null, commitmentClock, problemClock)
+  const commitmentClock = fixCommitment?.time == null ? null : lensClock(hmToMinutes(commitmentDeadline(fixCommitment).time))
+  const fixMarkText = fixMarkFactsLabel(problemStop?.title ?? null, commitmentClock, problemClock) ?? problemStop?.title ?? null
   // The rail row names the engine's own problem, not a made-up pair of times.
   const fixRowLine = fixRailLine(lenses.fix.problem?.title ?? null, hm => lensClock(hmToMinutes(hm)))
   const fixProblem = lenses.fix.problem
-  const fixStopWarning = lens === 'fix' && problemStop != null && fixMarkText != null
+  const fixStopWarning = reviewingIssue && problemStop != null && fixMarkText != null
     && Number.isFinite(problemStop.lat) && Number.isFinite(problemStop.lng)
     && problemStop.lat !== 0 && problemStop.lng !== 0
     ? {
       stopId: String(problemStop.id),
       label: fixMarkText,
-      text: fixMarkText,
-      severe: true,
+      text: lenses.fix.problem?.title ?? fixMarkText,
+      severe: lenses.fix.problem?.severe === true,
     }
     : null
   const driveBudget = plannedDriveBudget(activeDayStops, journeyDay?.projection.rows ?? [], mapBudget, corridorReady)
@@ -1636,8 +1678,10 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     step: driveBudgetStep(driveBudget.usedMin, driveBudget.budgetMin),
   }
   function addLensHit(hit: PlaceHit, dayIndex: number) {
-    if (!editable || isAlreadyAdded(hit, identity)) return
-    edit.startAdd(hit, dayIndex)
+    // A lens card has no open detail panel. Confirm its target in the same
+    // dialog as a search pick, so the review is always visible.
+    if (!editable || previewOpen || addingAny || fillingDay) return
+    openAddModal(hit, undefined, dayIndex)
   }
   function addStayHit(hit: PlaceHit, dayIndex: number, startMin: number | null) {
     if (!editable || isAlreadyAdded(hit, identity)) return
@@ -1645,52 +1689,39 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
       toast('Pick · Outside free time · No change')
       return
     }
-    const stamped: PlaceHit = { ...hit, plannedStartMin: startMin } as PlaceHit
-    edit.startAdd(stamped, dayIndex)
-  }
-  function applyFixAgainst(baseTrip: Trip, set: FixChangeSet) {
-    // Check the real plan first. A fix that does not pass its check never writes.
-    const checked = verifyFixSet(baseTrip, set, legCorrections)
-    if (!fixIsOffered(checked)) {
-      toast('Fix · Check failed · No change')
-      return
-    }
-    const next = applyFixChangeSet(baseTrip, checked)
-    if (!next) {
-      toast('Fix · Unavailable · No change')
-      return
-    }
-    applyChange(draft => {
-      for (const changed of next.days) {
-        const target = draft.days.find(entry => entry.index === changed.index)
-        if (!target) continue
-        target.stops = changed.stops.map(stop => ({ ...stop }))
-        target.startTime = changed.startTime
-      }
-      draft.fixedCommitments = next.fixedCommitments.map(entry => ({ ...entry }))
-    }, 'edit', checked.dayIndex)
-    toast('Fix · Applied')
+    addLensHit({ ...hit, plannedStartMin: startMin }, dayIndex)
   }
   function applyLensFix(set: FixChangeSet) {
+    if (!editable || previewOpen || addingAny || fillingDay || set.dayIndex !== activeDayIndex) return
+    const checked = checkedFixDay(trip, set, legCorrections)
+    if (!checked) {
+      toast('Fix unavailable. Check the day again.', 'err')
+      return
+    }
     setFixPreview(null)
-    applyFixAgainst(trip, set)
+    applyChange(draft => {
+      const day = draft.days.find(entry => entry.id === checked.id && entry.index === set.dayIndex)
+      if (!day) return
+      const next = checkedFixDay(draft, set, legCorrections)
+      if (!next) return
+      day.stops = next.stops
+      day.startTime = next.startTime
+    }, 'edit', set.dayIndex)
   }
   function previewLensFix(set: FixChangeSet) {
-    setFixPreview(set)
-    // Preview draws nothing new: it selects the day and shows the Fix lens.
+    const day = trip.days.find(entry => entry.index === set.dayIndex)
+    if (!day || previewOpen) return
+    setFixPreview({ tripId: trip.id, dayId: day.id, setId: set.id })
+    // The Fix lens draws the proposed road and times for this day only.
     chooseDay(set.dayIndex)
     setLens('fix')
     setSheetTab('see')
     setDeckOpen(true)
   }
-  const [detailSelection, setDetailSelection] = useState<{ tripId: string; id: string | number; binding: MapRowBinding | null } | null>(null)
-  const detailId = detailSelection?.tripId === trip.id ? detailSelection.id : null
-  const detailBinding = detailSelection?.tripId === trip.id ? detailSelection.binding : null
   const [targetRequest, setTargetRequest] = useState<{ contextKey: string; target: MapTarget; instant: boolean } | null>(null)
   const [scrubCursor, setScrubCursor] = useState<{ contextKey: string; coordinate: { lat: number; lng: number }; minute: number } | null>(null)
   function setDetailId(id: string | number | null, binding: MapRowBinding | null = null) { setDetailSelection(id == null ? null : { tripId: trip.id, id, binding }) }
   function setLocalTarget(target: MapTarget | null, instant = false) { setTargetRequest(target ? { contextKey: scrubContext, target, instant } : null) }
-  const [selectedStop, setSelectedStop] = useState<string | null>(null)
   const detailOpener = useRef<HTMLElement | null>(null)
   const detailOpenerSnap = useRef<SheetSnap>('peek')
   // The control that opened the stop card. A close puts focus back on it.
@@ -1710,7 +1741,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
         : listRef.current?.querySelector<HTMLElement>('.maplibregl-canvas') ?? null
       const target = rawTarget && !rawTarget.closest('[aria-hidden="true"]')
         ? rawTarget
-        : listRef.current?.querySelector<HTMLElement>('.mv2-lenses > button') ?? null
+        : listRef.current?.querySelector<HTMLElement>('.mv2-plan-nav > button') ?? null
       target?.focus({ preventScroll: true })
     })
   }, [])
@@ -1722,7 +1753,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   // engine's own schedule. A day with no drawn road, or a stop off the road, has
   // no marks: the map never invents a position.
   const routeMarks: RouteMark[] = (() => {
-    if (lens !== 'drive' || routePolyline == null || journey == null) return []
+    if (!clockOn || lens !== 'drive' || routePolyline == null || journey == null) return []
     const marks: RouteMark[] = []
     const pts = journey.points.filter(point => !point.synthesized || point.legIn != null)
     let km = 0
@@ -1764,16 +1795,27 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   }))
   const scrubContext = `${trip.id}:${activeDayIndex}:${journey?.points.map(point => `${point.stop.id}:${point.lat}:${point.lng}:${point.arrive}:${point.depart}`).join('|') ?? ''}`
   const localTarget = targetRequest?.contextKey === scrubContext ? targetRequest.target : null
+  const hasTray = editable && trayShortlist.length > 0
   useEffect(() => {
     const canvas = listRef.current
     if (!canvas) return
+    const tray = canvas.parentElement?.querySelector<HTMLElement>(':scope > .poi-tray')
     const update = () => {
       const viewportHeight = window.visualViewport?.height ?? window.innerHeight
-      const height = `${Math.max(320, Math.floor(viewportHeight - canvas.getBoundingClientRect().top - 16))}px`
+      const trayHeight = tray?.getBoundingClientRect().height ?? 0
+      const bounds = canvas.getBoundingClientRect()
+      const room = Math.floor(viewportHeight - Math.max(0, bounds.top) - trayHeight - 16)
+      // Match the panel widths in map-v2-rail.css plus the two outer insets.
+      const panels = compactMap ? 272 + 280 + 24 : 380 + 372 + 24
+      const fit = phoneSheet ? 'both' : room < 430 ? 'short' : bounds.width - panels < 320 ? 'single' : 'both'
+      setPanelFit(fit)
+      const height = `${Math.max(fit === 'short' ? 194 : 320, room)}px`
       if (canvas.style.getPropertyValue('--mv2-canvas-height') !== height) canvas.style.setProperty('--mv2-canvas-height', height)
     }
     const observer = new ResizeObserver(update)
     if (canvas.parentElement) observer.observe(canvas.parentElement)
+    observer.observe(canvas)
+    if (tray) observer.observe(tray)
     const header = canvas.closest('.yf-workspace')?.querySelector('header')
     if (header) observer.observe(header)
     window.addEventListener('resize', update)
@@ -1785,12 +1827,12 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
       window.removeEventListener('resize', update)
       window.visualViewport?.removeEventListener('resize', update)
     }
-  }, [])
-  const selectedHit = mapPois.find(hit => hit.id === detailId) ?? null
+  }, [hasTray, compactMap, phoneSheet])
+  const selectedHit = visiblePois.find(hit => hit.id === detailId) ?? null
   // The stop card is on screen only while the deck is open and no place card
   // took its place. The Escape handler follows that same condition, so it never
   // closes a card the user cannot see.
-  const stopCardOpen = deckOpen && !selectedHit && editable && selectedStop != null
+  const stopCardOpen = !selectedHit && editable && selectedStop != null
   useEffect(() => {
     if (!stopCardOpen) return
     const onKey = (event: KeyboardEvent) => { if (cardCloseFromEvent(event)) closeSelectedStop() }
@@ -1799,7 +1841,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   }, [stopCardOpen, closeSelectedStop])
   const selectedDriveRow = selectedHit ? driveRowForHit(driveRows, selectedHit) : undefined
   // The card's day wins over a km guess, so the detail shows the same day.
-  const detailDay = selectedHit ? selectedDriveRow?.dayIndex ?? dayForKm(selectedHit.cumKm) : null
+  const detailDay = selectedHit ? (mapShowsAll ? selectedDriveRow?.dayIndex ?? dayForKm(selectedHit.cumKm) : activeDayIndex) : null
   // A projected row is the card's fact source. The rail selection names its
   // slot occurrence; a map pin names only the place, so repeated slot
   // occurrences stay ambiguous instead of borrowing another row's facts.
@@ -1817,8 +1859,8 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     if (raw == null) return null
     return {
       view: detailPreviewView(raw, hm => formatHM(hm, timeFormat)),
-      offer: addFixOffer(raw, trip),
-      proposed: raw.kind === 'ready' ? raw.proposedTrip : null,
+      offer: addFixOffer(raw, trip, legCorrections),
+      arrival: raw.kind === 'ready' && validHM(raw.newStop.arrive) ? hmToMinutes(raw.newStop.arrive) : null,
       visitMin: raw.kind === 'ready'
         ? raw.proposedTrip.days.find(day => day.index === raw.dayIndex)?.stops.find(stop => stop.id === raw.stopId)?.visitMinutes ?? null
         : null,
@@ -1831,9 +1873,8 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     ? Math.max(0, Math.round(driveBudget.usedMin + Math.max(0, detailDetourMin)))
     : null
   const detailArriveMin = selectedHit
-    ? selectedRow?.arriveMin ?? pickArrivalMin(passClockMin(passAnchors, selectedHit.alongRouteKm ?? selectedHit.cumKm ?? routeKmOf(selectedHit.latitude, selectedHit.longitude)), detailDetourMin)
+    ? detailPreviewData?.arrival ?? selectedRow?.arriveMin ?? pickArrivalMin(passClockMin(passAnchors, selectedHit.alongRouteKm ?? selectedHit.cumKm ?? routeKmOf(selectedHit.latitude, selectedHit.longitude)), detailDetourMin)
     : null
-  const mapShowsAll = mapFilter === 'all' || dayFocus === 'all'
   // Only the all-days view draws other days thin.
   const thinDays = mapShowsAll ? { selectedDay: activeDayIndex } : {}
   // A thin line has no click handler. The short copy states only what is true.
@@ -1843,6 +1884,12 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     setLocalDay(index)
     setMapFilter(index)
     onDayFocusChange?.(index)
+    // Preview can focus the current day without changing the chosen issue.
+    if (index !== activeDayIndex) {
+      setIssueChoice(null)
+      setReviewDayId(null)
+      setFixPreview(null)
+    }
     setDetailId(null)
     setSelectedStop(null)
   }
@@ -1855,32 +1902,80 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     setSnap('half')
     requestAnimationFrame(() => listRef.current?.querySelector<HTMLElement>('.mv2-pick-card')?.focus({ preventScroll: true }))
   }
-  function closeDetails() {
+  function closeDetails(restoreFocus = true) {
     setDetailId(null)
-    setSnap(detailOpenerSnap.current)
+    if (detailOpenerSnap.current === 'peek' && phoneSheet) foldDeck()
+    else setSnap(detailOpenerSnap.current)
+    if (!restoreFocus) return
     requestAnimationFrame(() => {
       const opener = detailOpener.current
-      const target = opener?.isConnected && opener.getClientRects().length ? opener : listRef.current?.querySelector<HTMLButtonElement>('.mv2-lenses > button')
+      const target = opener?.isConnected && opener.getClientRects().length ? opener : listRef.current?.querySelector<HTMLButtonElement>('.mv2-plan-nav > button')
       target?.focus({ preventScroll: true })
     })
   }
   function foldDeck() {
+    setReviewDayId(null)
     setDeckOpen(false)
-    requestAnimationFrame(() => listRef.current?.querySelector<HTMLButtonElement>('.mv2-lenses > button')?.focus({ preventScroll: true }))
+    setSheetTab('see')
+    setSnap('peek')
+    setSelectedStop(null)
+    setDetailId(null)
+    setFixPreview(null)
+    requestAnimationFrame(() => listRef.current?.querySelector<HTMLButtonElement>('.mv2-plan-nav > button')?.focus({ preventScroll: true }))
   }
-  /** A rail part row and the lens pill open the same Gap deck. */
+  function openPanel(next: MapLensId | 'plan', stops = false) {
+    setReviewDayId(null)
+    setSelectedStop(null)
+    setDetailId(null)
+    setFixPreview(null)
+    setShowStops(stops)
+    if (next !== 'plan') setLens(next)
+    setSheetTab(next === 'plan' ? 'needs' : 'see')
+    setDeckOpen(true)
+    setSnap('half')
+    requestAnimationFrame(() => {
+      const panel = document.getElementById(next === 'plan' ? 'rail-needs' : 'rail-see')
+      if (panel && !(next === 'plan' && stops && reviewingIssue) && next !== 'gap') panel.scrollTop = 0
+      if (phoneSheet) panel?.focus({ preventScroll: true })
+    })
+  }
   function openGapDeck(row?: { slotKey?: string | null }) {
     setGapFocusKey(row?.slotKey ?? null)
-    setLens('gap'); setSheetTab('see'); setDetailId(null); setDeckOpen(true); setSnap('half')
+    openPanel('gap')
   }
-  /** The day plan detail: search, vote and the pinned rest for each part. */
+  function reviewDay() {
+    if (phoneSheet) openPanel('plan', true)
+    else {
+      foldDeck()
+      setItineraryOpen(true)
+    }
+    if (lens === 'fix') setReviewDayId(activeDayId ?? null)
+  }
   function openDayPlan() {
-    setSheetTab('needs'); setDetailId(null); setDeckOpen(true); setSnap('half')
+    openPanel('plan')
+  }
+  function openWindow(row: ItineraryWindowRow) {
+    const meal = lenses.drive.tabs.tabs.find(group => group.tab === 'meal')
+    if (meal?.shown.length && meal.shown.every(pick => pick.row.slotKey === row.slotKey)) {
+      setDriveTab('meal')
+      openPanel('drive')
+    } else {
+      openGapDeck(row)
+    }
+  }
+  function snapPanel(next: SheetSnap) {
+    if (next === 'peek') {
+      foldDeck()
+      return
+    }
+    if (planPeek) openPanel('plan', true)
+    setSnap(next)
   }
 
   function toggleItinerary(open: boolean) {
+    if (open && singlePanel) foldDeck()
     setItineraryOpen(open)
-    requestAnimationFrame(() => listRef.current?.querySelector<HTMLButtonElement>(open ? '.mv2-fold-day' : '.mv2-reopen-day')?.focus({ preventScroll: true }))
+    requestAnimationFrame(() => listRef.current?.querySelector<HTMLButtonElement>('.mv2-edge-tab--day')?.focus({ preventScroll: true }))
   }
   /** Ticket 07: only a keyboard snap moves focus into the sheet region it just
    *  revealed. A pointer or touch snap keeps focus on the handle. The guard
@@ -1900,9 +1995,13 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   /** P5.3: the selected day's empty parts as hollow amber pins - their top
    *  candidate's real position, with P5.2's cost line in the tooltip. */
   // The clock choice and real add/fix previews control the map ribbon.
-  const activeFixPreview = fixPreview?.dayIndex === activeDayIndex ? fixPreview : null
+  const canStageFix = editable && !previewOpen && !addingAny && !fillingDay
+  const activeFixPreview = lens === 'fix' && !previewOpen && fixPreview?.tripId === trip.id && fixPreview.dayId === activeDayId
+    ? lenses.fix.fixes.find(fix => fix.set.id === fixPreview.setId)?.set ?? null
+    : null
   const fixPreviewTrip = activeFixPreview ? applyFixChangeSet(trip, activeFixPreview) : null
   const fixPreviewDay = fixPreviewTrip?.days.find(day => day.index === activeDayIndex)
+  const proposedRoad = fixPreviewDay ? fixPreviewRoad(trip, fixPreviewDay) : edit.previewRoad
   const ribbonJourney = fixPreviewTrip && fixPreviewDay ? buildJourney(fixPreviewTrip, fixPreviewDay, legCorrections) : journey
   const ribbonShown = ribbonOpen || openPreview != null || activeFixPreview != null
   const ribbonLockedIds = trip.fixedCommitments.filter(entry => entry.dayIndex === activeDayIndex && entry.stopId != null).map(entry => String(entry.stopId))
@@ -1917,21 +2016,16 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     }} />
   )
   const scopeBand = lens === 'drive'
-    ? <MapScopeBand minutes={scopeChoice} onMinutes={changeScope} counts={driveCounts} budgetKnown={driveBudget.kind !== 'unknown'} disabled={loadingPois || quotaOut} status={quotaOut ? quotaNote : loadingPois ? 'Searching…' : poisFailed || scanFailed ? 'Search failed' : null} />
+    ? <MapScopeBand minutes={scopeChoice} onMinutes={changeScope} counts={driveCounts} budgetKnown={driveBudget.kind !== 'unknown'} disabled={loadingPois || quotaOut} status={loadingPois ? 'Searching…' : null} />
     : null
-  // W10: the peek names the active lens with its real count, and shows the
-  // first pick from that lens. An unknown count stays null, never a guess.
-  const peekHit = seeForRail[0]?.hit ?? null
-  const peekLetter = peekHit ? drivePickLetters[String(peekHit.id)] ?? null : null
-  const peekDrive = peekHit ? driveRowForHit(driveRows, peekHit) : undefined
-  const peekTotal = lens === 'drive' ? lenses.counts.drive ?? (loadingPois ? null : seeForRail.length) : lenses.counts[lens]
-  const peekEyebrow = lens === 'drive' ? 'Along the drive' : lens === 'stay' ? 'Around the stay' : lens === 'gap' ? 'Gaps in this day' : 'Fix this day'
-  const peekTitle = peekTotal == null
-    ? 'Picks for this day'
-    : `${peekTotal} ${peekTotal === 1 ? 'pick' : 'picks'} ${lens === 'drive' ? 'along the drive' : lens === 'stay' ? 'around the stay' : lens === 'gap' ? 'in this day' : 'to fix this day'}`
-  const peekSub = peekDrive?.detourMin == null
-    ? null
-    : `+${Math.round(peekDrive.detourMin)} min detour${peekDrive.budgetSharePct != null && peekDrive.budgetSharePct > 0 ? ` · ${Math.round(peekDrive.budgetSharePct)}% of budget` : ''}`
+  const mealWindow = gapRailWindows.find(row => activeDaySlots.some(slot => slot.key === row.slotKey && slot.kind === 'meal'))
+  const nextWindow = mealWindow ?? gapRailWindows[0]
+  const deadline = firstMapDeadline(trip.fixedCommitments, activeDayIndex)
+  function roadArrival(hit: PlaceHit, detour: number | null) {
+    const km = hit.alongRouteKm ?? hit.cumKm ?? routeKmOf(hit.latitude, hit.longitude)
+    const arrival = pickArrivalMin(passClockMin(passAnchors, km), detour)
+    return arrival == null ? null : lensClock(arrival)
+  }
 
   // W10: on a phone the search settings leave the map's top flow and become
   // one row in the planning sheet. Desktop keeps them where they were.
@@ -1991,15 +2085,36 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   </>) : null
   // The live suggestion states sit on top of the deck, never behind a button:
   // the over-limit count, the rain note and the empty, failed or limit states.
+  async function requestDayFill() {
+    if (!canStageFix) return
+    setFillNotice(null)
+    const reason = await fillTheDay()
+    if (reason) setFillNotice({ dayId: activeDayId, reason })
+  }
+  const picksStamp = scanFetchedAt != null && pois.length > 0
+    ? new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit' }).format(scanFetchedAt)
+    : null
+  const providerNotice = !loadingPois && (quotaOut || poisFailed) ? (
+    <div className="mv2-provider-notice">
+      <span role="status">
+        <strong>{quotaOut ? quotaNote : 'Could not load new picks.'}</strong>
+        {picksStamp && <small>Showing picks from {picksStamp}.</small>}
+      </span>
+      {quotaOut
+        ? <button type="button" className="btn btn-outline btn-sm" onClick={onOpenDay ? () => onOpenDay(activeDayIndex) : openDayPlan}>Day plan</button>
+        : <button type="button" className="btn btn-outline btn-sm" onClick={retryScan}><RotateCcw size={14} aria-hidden />Retry</button>}
+    </div>
+  ) : null
   const deckStatus = <div className="mv2-suggestion-notes">
-        {quotaOut && <p className="muted small" role="status">{quotaNote}</p>}
+        {lens === 'gap' && fillNotice && fillNotice.dayId === activeDayId && <p role="alert">{formatClocksInText(fillNotice.reason, timeFormat)}</p>}
+        {providerNotice}
         {budgetHeldCount > 0 && <p>Over detour limit: {budgetHeldCount}</p>}
         {/* #141 standalone: drizzle-grade rain never flips the verdict, so it
             says itself when no split banner is up. */}
         {drizzleDay >= 0 && dayRainPct && !(splitVerdict && clockVerdict.verdict === 'ok' && travelDayNeed > trip.days.length) && clockVerdict.verdict === 'ok' && (
           <p className="hint-text" role="status">☁ {Math.round(dayRainPct[drizzleDay]!)}% rain chance on day {drizzleDay + 1} · Slower pace · Day split unchanged</p>
         )}
-        {!loadingPois && pois.length === 0 && (
+        {!loadingPois && !providerNotice && pois.length === 0 && (
           fractionPois && fractionPois.length > 0 ? (
             <div>
               <p className="muted small" style={{ marginBottom: 6 }}>
@@ -2028,7 +2143,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
                     {near ? (
                       <span className="small">
                         ~{Math.round(targetKm)} km - <b>{near.h.name}</b>
-                        {editable && <button className="btn btn-ghost btn-sm" disabled={addingAny} style={{ marginLeft: 8 }} onClick={() => openAddModal(near.h)}>+ Add</button>}
+                        {editable && <button className="btn btn-ghost btn-sm" disabled={addingAny} style={{ marginLeft: 8 }} onClick={() => openAddModal(near.h, near.km, mapShowsAll ? undefined : activeDayIndex)}>+ Add</button>}
                       </span>
                     ) : (
                       // #128c: a non-empty pool with no fit here is a scope/
@@ -2042,11 +2157,6 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
                 })
               })()}
             </div>
-          ) : quotaOut ? (
-            null
-          ) : poisFailed ? (
-            // #704: a failed search is not an empty one, so the route is not blamed.
-            <p className="muted small">Route stops · Unavailable</p>
           ) : (
             <p className="muted small">Short drive · Explore Around the stay</p>
           )
@@ -2062,9 +2172,20 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
       sources={deckHits(lens, lenses, { driveTab, stayWindow: activeStayWindowId }).map(hit => hit.source)}
       fetchedAt={scanFetchedAt} coverage={scanCoverage}
       fixed={lens === 'fix' ? (lenses.fix.phase === 'ready' && lenses.fix.problem != null ? FIX_SOURCE_LINE : '') : null} />
-    {canSearchMore && !quotaOut && !loadingPois && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setMoreTick(t => t + 1)}>More picks</button>}
-    <button type="button" className="btn btn-ghost btn-sm" onClick={retryScan} disabled={loadingPois || quotaOut} title={quotaOut ? quotaNote : "Refresh suggestions"}><RotateCcw size={14} aria-hidden />Refresh</button>
+    {lens !== 'fix' && canSearchMore && !quotaOut && !loadingPois && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setMoreTick(t => t + 1)}>More picks</button>}
+    {lens !== 'fix' && <button type="button" className="btn btn-ghost btn-sm" onClick={retryScan} disabled={loadingPois || quotaOut} title={quotaOut ? quotaNote : "Refresh suggestions"}><RotateCcw size={14} aria-hidden />Refresh</button>}
   </footer>
+  const planNav = <MapPlanNav
+    active={lens === 'fix' ? 'issues' : placesOpen ? 'places' : 'day'}
+    issues={lenses.counts.fix} alert={routeAlert ? routeAlertText : null}
+    onDay={reviewDay} dayTarget={phoneSheet ? 'rail-needs' : 'map-day-plan'}
+    onPlaces={() => openPanel('drive')}
+    onIssues={() => openPanel('fix')} />
+  const placeTabs = <PillNav className="mv2-place-tabs" role="group" aria-label="Find places" activeKey={lens}>
+    <button type="button" aria-label={phoneLensAriaLabel('Along the drive', lenses.counts.drive)} aria-controls="rail-see" data-pill-key="drive" aria-pressed={lens === 'drive'} onClick={() => openPanel('drive')}><Route size={16} aria-hidden />Drive</button>
+    <button type="button" aria-label={phoneLensAriaLabel('Around the stay', lenses.counts.stay)} aria-controls="rail-see" data-pill-key="stay" aria-pressed={lens === 'stay'} onClick={() => openPanel('stay')}><BedDouble size={16} aria-hidden />Stay</button>
+    <button type="button" aria-label={phoneLensAriaLabel('Gaps in this day', lenses.counts.gap)} aria-controls="rail-see" data-pill-key="gap" aria-pressed={lens === 'gap'} onClick={() => openGapDeck()}><Sparkles size={16} aria-hidden />Gaps</button>
+  </PillNav>
   // #1064: the universal Add control's Add place puts the cursor in the map's
   // own search. It hides on phones while a map sheet or the keyboard is open.
   const mapSheetOpen = phoneSheet && ((deckOpen && (snap !== 'peek' || sheetTab === 'needs' || !!selectedHit)) || stopCardOpen)
@@ -2091,14 +2212,16 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     } : {},
   })
 
+  const itinerary = <MapItinerary trip={trip} journey={journey} corrections={legCorrections} activeDay={activeDayIndex} budgetMin={mapBudget} selectedStop={selectedStop ?? returnStopId ?? null} allDays={mapShowsAll} onShowAll={showAllMapDays} onDayChange={chooseDay} onSelect={selectPoint} onOpenDay={onOpenDay} onOpenSlots={phoneSheet ? undefined : openDayPlan} onFold={phoneSheet ? foldDeck : () => toggleItinerary(false)} railExtras={<LensRailExtras lens={lens} ringId={stayRing} onRing={setStayRing} />} windowRows={railWindows} daysCaption={daysCaption} fixStopId={fixStopId} fixSubLine={reviewingIssue ? fixRowLine : null} fixProblem={reviewingIssue ? fixProblem : null} budgetBar={budgetBar} clock={lensClock} previewChip={previewChip} stayView={stayView} hotelSub={stayTownSub} hideBudget={lens === 'stay' || budgetBar == null || driveBudget?.kind === 'empty'} endTown={headerEndTown} onOpenWindow={openWindow} clockRange={phoneSheet || journey == null ? null : { text: dayClockRange, expanded: ribbonShown, onToggle: toggleRibbon }} />
+
   // Phone floors stay 0: TripMap measures the covers from the overlay rects,
   // and the mark margin joins once. The sheet height is the only floor the
   // DOM cannot re-derive, because the sheet is the map's sibling. Desktop
   // keeps its panel widths: the itinerary sits beside the canvas, so no
   // cover measurement sees it.
   return (
-    <div className={`mv2-workspace${railPresence.mounted ? '' : ' is-day-folded'}${deckPresence.mounted ? '' : ' is-deck-folded'}`} data-snap={snap} data-role={editable ? 'editor' : 'viewer'}>
-      {(poisFailed || quotaOut) && !deckOpen && <p className="mv2-provider-status" role="status">{quotaOut ? quotaNote : 'Route picks · Unavailable · Refresh to retry'}</p>}
+    <div className={`mv2-workspace${railPresence.mounted ? '' : ' is-day-folded'}${deckPresence.mounted || stopCardOpen ? '' : ' is-deck-folded'}`} data-panel-fit={panelFit} data-snap={snap} data-role={editable ? 'editor' : 'viewer'}>
+      {!deckOpen && !phoneSheet && providerNotice}
       {filterActive && (
         <div className="poi-filterbar" role="status">
           {/* #162: the bar reads the label, the filter keys on the stable key. */}
@@ -2108,7 +2231,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
       )}
       <div className={'map-ideas-grid' + (folded.needs ? ' is-needs-folded' : '') + (folded.see ? ' is-see-folded' : '')} ref={listRef}>
         <MapPhoneDay trip={trip} journey={journey} activeDay={activeDayIndex} allDays={mapShowsAll} onShowAll={showAllMapDays} onDayChange={chooseDay} onBack={onBackToTrip} backRef={backRef} returnName={returnName} endTown={headerEndTown} ribbonOpen={ribbonShown} onToggleRibbon={toggleRibbon} />
-        {railPresence.mounted && <div className={`map-edit-keys${railPresence.leaving ? ' is-leaving' : ''}`} aria-hidden={railPresence.leaving || undefined} onKeyDown={e => edit.onReorderKey(e, selectedStop, selectedStop == null ? null : trip.days.find(d => d.stops.some(st => st.id === selectedStop))?.index ?? null)}><MapItinerary trip={trip} journey={journey} corrections={legCorrections} activeDay={activeDayIndex} budgetMin={mapBudget} selectedStop={selectedStop ?? returnStopId ?? null} allDays={mapShowsAll} onShowAll={showAllMapDays} onDayChange={chooseDay} onSelect={selectPoint} onOpenDay={onOpenDay} onFold={() => toggleItinerary(false)} railExtras={<LensRailExtras lens={lens} ringId={stayRing} onRing={setStayRing} />} windowRows={railWindows} daysCaption={daysCaption} fixStopId={fixStopId} fixSubLine={lens === 'fix' ? fixRowLine : null} fixProblem={lens === 'fix' ? fixProblem : null} budgetBar={budgetBar} clock={lensClock} previewChip={previewChip} stayView={stayView} hotelSub={stayTownSub} hideBudget={lens === 'stay' || budgetBar == null || driveBudget?.kind === 'empty'} endTown={headerEndTown} onOpenWindow={openGapDeck} clockRange={phoneSheet || journey == null ? null : { text: dayClockRange, expanded: ribbonShown, onToggle: toggleRibbon }} /></div>}
+        {railPresence.mounted && !phoneSheet && <div className={`map-edit-keys${railPresence.leaving ? ' is-leaving' : ''}`} aria-hidden={railPresence.leaving || undefined} onKeyDown={e => edit.onReorderKey(e, selectedStop, selectedStop == null ? null : trip.days.find(d => d.stops.some(st => st.id === selectedStop))?.index ?? null)}>{itinerary}</div>}
         {!itineraryOpen && <button className="mv2-reopen-day mv2-icon-btn" type="button" aria-label="Show day itinerary" onClick={() => toggleItinerary(true)}><PanelLeftOpen size={19} /></button>}
         {/* Edge tabs: one handle at the middle of each panel's outer edge opens and closes it,
             as in most map apps. The corner buttons stay for the phone sheet only. */}
@@ -2117,18 +2240,17 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
           onClick={() => toggleItinerary(!itineraryOpen)}>{itineraryOpen ? <ChevronLeft size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />}</button>
         <button type="button" className={`mv2-edge-tab mv2-edge-tab--deck${deckOpen ? ' is-open' : ''}`} aria-expanded={deckOpen}
           aria-label={deckOpen ? 'Hide suggestions' : 'Show suggestions panel'} title={deckOpen ? 'Hide suggestions' : 'Show suggestions'}
-          onClick={() => (deckOpen ? foldDeck() : setDeckOpen(true))}>{deckOpen ? <ChevronRight size={16} aria-hidden /> : <ChevronLeft size={16} aria-hidden />}</button>
-        <div className="mv2-lenses mv2-lens-pill" role="group" aria-label="Map planning panels">
-          <button type="button" aria-label={phoneLensAriaLabel('Along the drive', lenses.counts.drive)} aria-controls="rail-see" aria-pressed={lens === 'drive' && sheetTab === 'see' && deckOpen && !selectedHit} onClick={() => { setLens('drive'); setSheetTab('see'); setDetailId(null); setDeckOpen(true); setSnap('half') }}><Route size={16} aria-hidden /><span>Drive</span></button>
-          <button type="button" aria-label={phoneLensAriaLabel('Around the stay', lenses.counts.stay)} aria-controls="rail-see" aria-pressed={lens === 'stay' && sheetTab === 'see' && deckOpen && !selectedHit} onClick={() => { setLens('stay'); setSheetTab('see'); setDetailId(null); setDeckOpen(true); setSnap('half') }}><BedDouble size={16} aria-hidden /><span>Stay</span>{lenses.counts.stay != null && <b>{lenses.counts.stay}</b>}</button>
-          <button type="button" aria-label={phoneLensAriaLabel('Gaps in this day', lenses.counts.gap)} aria-controls="rail-see" aria-pressed={lens === 'gap' && sheetTab === 'see' && deckOpen && !selectedHit} onClick={() => openGapDeck()}><Sparkles size={16} aria-hidden /><span>Gap</span>{lenses.counts.gap != null && <b>{lenses.counts.gap}</b>}</button>
-          <button type="button" aria-label={phoneLensAriaLabel('Fix this day', lenses.counts.fix)} aria-controls="rail-see" aria-pressed={lens === 'fix' && sheetTab === 'see' && deckOpen && !selectedHit} onClick={() => { setLens('fix'); setSheetTab('see'); setDetailId(null); setDeckOpen(true); setSnap('half') }} data-alert={routeAlert ? 'true' : undefined} title={routeAlert ? routeAlertText : undefined} aria-description={routeAlert ? routeAlertText : undefined}><Lightbulb size={16} aria-hidden /><span>Fix</span>{lenses.counts.fix != null && <b>{lenses.counts.fix}</b>}{routeAlert && <i className="mv2-lens-alert" aria-hidden="true" />}</button>
-          {!deckOpen && <button type="button" aria-label="Show suggestions" onClick={() => setDeckOpen(true)}><PanelRightOpen size={18} /></button>}
-        </div>
+          onClick={() => (deckOpen ? foldDeck() : openPanel('drive'))}>{deckOpen ? <ChevronRight size={16} aria-hidden /> : <ChevronLeft size={16} aria-hidden />}</button>
+        {!phoneSheet && <div className="mv2-lenses mv2-lens-pill">{planNav}</div>}
         <div tabIndex={-1} className={'poi-col poi-col--needs' + sheetHiddenClass('needs', sheetTab, sheetApplies) + (deckPresence.leaving ? ' is-leaving' : '')} id="rail-needs" hidden={!deckPresence.mounted || sheetTab !== 'needs' || !!selectedHit}>
-            <MapSheetHandle snap={snap} onChange={setSnap} onSnapSettled={(_next, source) => settleSheetSnap(source, 'rail-needs')} />
+            <MapSheetHandle snap={snap} onChange={snapPanel} onSnapSettled={(_next, source) => settleSheetSnap(source, _next === 'peek' ? 'rail-see' : 'rail-needs')} />
 
 
+            {phoneSheet && <div className="mv2-plan-bar">
+              <button type="button" onClick={() => setShowStops(!showStops)}>{showStops ? 'Plan open slots' : 'View itinerary'}</button>
+              <button type="button" onClick={foldDeck}>Back to map</button>
+            </div>}
+            {phoneSheet && showStops ? itinerary : <>
             <div className="poi-col-head">
               <div className="poi-col-head-txt">
                 <b>Day {activeDayIndex + 1} plan</b>
@@ -2154,11 +2276,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
                 <ChevronDown size={13} aria-hidden />
               </button>
             </div>
-            {quotaOut && (
-              <div className="slots-railmeta">
-                <span className="chip chip-sm" title={quotaNote}>{quotaNote}</span>
-              </div>
-            )}
+            {providerNotice}
             {shapeView && shapeBlocks.length > 0 ? (
               <div className="dayshape">
                 {shapeBlocks.map((b, i) => (
@@ -2177,9 +2295,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
               </div>
             ) : activeDaySlots.length === 0 ? (
               <div className="poi-plan-list is-emptyday">
-                <p className="muted small">{quotaOut
-                  ? quotaNote
-                  : needs.length === 0
+                <p className="muted small">{needs.length === 0
                     ? 'Driving plan · No days'
                     : `Day ${activeDayIndex + 1} · No stops`}</p>
               </div>
@@ -2330,7 +2446,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
                           {slotSearch?.key === slot.key && slotSearch.q.trim().length === 1 && !slotSearch.busy && (
                             <p className="muted small" style={{ margin: '0 0 6px' }}>Search · 2 characters minimum</p>
                           )}
-                          {slotSearch?.key === slot.key && slotSearch.err && (
+                          {slotSearch?.key === slot.key && slotSearch.err && !quotaOut && (
                             <p className="muted small" role="status" style={{ margin: '0 0 6px' }}>{slotSearch.err}</p>
                           )}
                           {slotSearch?.key === slot.key && !slotSearch.busy && slotSearch.hits.length > 0 && (
@@ -2405,6 +2521,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
                 })}
               </div>
             )}
+            </>}
           </div>
           <div className="map-ideas-map">
             {/* #418: the map's own search, above the canvas and outside both rails.
@@ -2412,9 +2529,10 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
                 explicit choice — this surface writes nothing on its own. */}
             <MapOmnibar
               editable={editable}
-              compact={phoneSheet}
+              compact={phoneSheet || singlePanel}
               {...(lens === 'stay' && lenses.stay.base?.name ? { placeholder: `Search near ${baseTagText(lenses.stay.base.name)}` } : {})}
               query={omniQ}
+              status={omniStatus}
               onQueryChange={q => {
                 setOmniQ(q)
                 // Same discipline as the rail's box: stale rows from a previous
@@ -2436,17 +2554,17 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
                 // …and the map agrees about which pin is being decided.
                 setActiveHitId(id)
               }}
-              onClear={() => { setOmniQ(''); setOmniResults([]); setOmniPicked(null) }}
+              onClear={() => { setOmniQ(''); setOmniResults([]); setOmniPicked(null); setActiveHitId(null) }}
               onPlace={placeOmnibarHit}
             />
             <TripMap
               trip={trip}
               dedicated
-              onBlankMapClick={() => { if (detailId != null) setDetailId(null); if (selectedStop != null) closeSelectedStop(false) }}
-              nearbyPois={mapPoisForMap}
-              onAddNearby={editable ? (hit) => openAddModal(hit) : undefined}
+              onBlankMapClick={() => { if (detailId != null) closeDetails(false); if (selectedStop != null) closeSelectedStop(false) }}
+              nearbyPois={visiblePois}
+              onAddNearby={editable ? (hit) => openAddModal(hit, undefined, mapShowsAll ? driveRowForHit(driveRows, hit)?.dayIndex : activeDayIndex) : undefined}
               activeHitId={activeHitId}
-              onActivateHit={id => { setActiveHitId(id); const hit = mapPoisForMap.find(item => item.id === id); if (hit) inspectHit(hit) }}
+              onActivateHit={id => { setActiveHitId(id); const hit = visiblePois.find(item => item.id === id); if (hit) inspectHit(hit) }}
               onOpenInTimeline={onOpenTimeline}
               onOpenInBoard={onOpenBoard ? () => onOpenBoard() : undefined}
               focusDay={mapShowsAll ? 'all' : activeDayIndex}
@@ -2466,7 +2584,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
                 onDayFocusChange?.(day)
                 if (typeof day === 'number') setLocalDay(day)
               }}
-              slotPins={slotPins}
+              slotPins={deckOpen && sheetTab === 'needs' && !showStops ? slotPins : undefined}
               hitCosts={hitCosts}
               searchHitIds={searchHitIds}
               onOpenSlot={(key) => {
@@ -2475,6 +2593,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
                 // appeared to do nothing at all.
                 setFolded(f => (f.needs ? { ...f, needs: false } : f))
                 setOpenSlotKey(key)
+                setShowStops(false)
                 setSheetTab('needs')
                 setDetailId(null)
                 setDeckOpen(true)
@@ -2485,6 +2604,8 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
                 })
               }}
               onOpenHaltDay={onOpenDay}
+              clockOn={clockOn}
+              onClockChange={changeClock}
               clockMilestones={clockMilestones}
               onDeleteStop={editable ? removeStopFromMap : undefined}
               returnStopId={returnStopId ?? null}
@@ -2493,11 +2614,12 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
               workspaceChrome
               instantTarget={!!localTarget && targetRequest?.instant === true}
               journeyCursor={scrubCursor?.contextKey === scrubContext ? { coordinate: scrubCursor.coordinate, label: formatHM(clockHM(scrubCursor.minute), timeFormat) } : null}
-              overlayInsets={{ left: itineraryOpen && !phoneSheet ? (compactMap ? 298 : 404) : 0, right: deckOpen && !phoneSheet ? (compactMap ? 306 : 396) : 0, top: 0, bottom: phoneSheet ? phoneSheetHeight : 0 }}
+              overlayInsets={{ left: itineraryOpen && !phoneSheet ? (compactMap ? 298 : 404) : 0, right: rightPanelOpen && !phoneSheet ? (compactMap ? 306 : 396) : 0, top: 0, bottom: phoneSheet ? phoneSheetHeight : 0 }}
               enableMapViewModes
               mainRouteGeometry={routeGeometry}
               returnRouteGeometry={returnRouteGeometry}
               allowSelfMeasurement={false}
+              showReturn={showReturn}
               onShowReturnChange={setShowReturn}
               {...(stayRings ? { stayRings } : {})}
               frameStayRing={lens === 'stay' && lenses.stay.base != null && !phoneSheet}
@@ -2508,38 +2630,33 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
               {...(routeMarks.length > 0 ? { routeMarks } : {})}
               {...(pickLetters && Object.keys(pickLetters).length > 0 ? { pickLetters } : {})}
               {...(fixStopWarning ? { stopWarning: fixStopWarning } : {})}
-              {...(edit.previewRoad ? { previewRoad: edit.previewRoad } : {})}
+              {...(proposedRoad ? { previewRoad: proposedRoad } : {})}
               corridorDay={lens === 'drive' ? activeDayIndex : null}
               mapInert={mapLayerInert}
               onBeforeMapInert={moveFocusFromInertMap}
             />
 
           </div>
-          <div tabIndex={-1} className={'poi-col poi-col--see' + sheetHiddenClass('see', sheetTab, sheetApplies) + (deckPresence.leaving ? ' is-leaving' : '')} id="rail-see" data-lens={lens} hidden={!deckPresence.mounted || sheetTab !== 'see' || !!selectedHit}>
-            <MapSheetHandle snap={snap} onChange={setSnap} onSnapSettled={(_next, source) => settleSheetSnap(source, 'rail-see')} />
+          <div tabIndex={-1} className={'poi-col poi-col--see' + sheetHiddenClass('see', sheetTab, sheetApplies) + (deckPresence.leaving && !planPeek ? ' is-leaving' : '')} id="rail-see" data-lens={planPeek ? 'plan' : lens} hidden={(!deckPresence.mounted && !planPeek) || sheetTab !== 'see' || !!selectedHit}>
+            <MapSheetHandle snap={snap} onChange={snapPanel} onSnapSettled={(_next, source) => settleSheetSnap(source, planPeek && _next !== 'peek' ? 'rail-needs' : 'rail-see')} />
 
-            {deckStatus}
-
-            {lens === 'drive' && <div className="mv2-peek">
-              {peekHit ? <>
-                <div className="mv2-peek-head">
-                  <span className="mv2-peek-eyebrow">{peekEyebrow}</span>
-                  {peekTotal != null && <span className="mv2-peek-count">1 of {peekTotal}</span>}
-                  <strong className="mv2-peek-title">{peekTitle}</strong>
-                </div>
-                <div className="mv2-peek-row">
-                  <span className="mv2-peek-mark"><CatIcon category={peekHit.category} size={20} /></span>
-                  <button type="button" className="mv2-peek-place" onClick={() => inspectHit(peekHit)}>
-                    {peekLetter != null && <span className="mv2-lens-place-letter" aria-hidden="true">{peekLetter}</span>}
-                    <strong>{peekHit.name}</strong>{peekSub != null && <small>{peekSub}</small>}
-                  </button>
-                  {editable && <button type="button" className="btn btn-primary mv2-peek-add" disabled={addingAny || !!previewOpen} onClick={() => openAddModal(peekHit)}><Plus size={15} aria-hidden />Add</button>}
-                </div>
-              </> : <p className="mv2-peek-empty">{quotaOut ? quotaNote : loadingPois ? 'Finding picks along the drive…' : poisFailed ? 'Picks · Unavailable · Refresh to retry' : 'Picks · None · Search or open the day plan'}</p>}
-            </div>}
+            {planPeek ? <>
+              {planNav}
+              {providerNotice}
+              <MapPlanSummary gap={nextWindow} meal={!!mealWindow} deadline={deadline}
+                clock={lensClock} day={activeDayIndex + 1} stopCount={journeyDay?.daySchedule?.activeStops.length ?? activeDayStops.length}
+                onFind={() => nextWindow ? openWindow(nextWindow) : openPanel('drive')}
+                onDay={() => openPanel('plan', true)} />
+            </> : <>
+            {lens !== 'fix' && <>{placeTabs}{deckStatus}</>}
             <MapLensPanel
               lens={lens}
               routeAdvice={routeAdvice}
+              onNextIssue={() => {
+                if (activeDayId == null || !lenses.counts.fix) return
+                setFixPreview(null)
+                setIssueChoice({ dayId: activeDayId, index: (lenses.fix.index + 1) % lenses.counts.fix })
+              }}
               scopeSlot={scopeBand}
               onFold={foldDeck}
               onRetry={quotaOut || loadingPois ? undefined : retryScan}
@@ -2554,11 +2671,9 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
               stripOf={row => {
                 const strip = driveCardStrip(row, lensClock)
                 if (strip.arrive != null) return strip
-                // The slot engine had no arrival. Read the day's road clock at the pick.
-                const km = row.row.hit.alongRouteKm ?? row.row.hit.cumKm ?? routeKmOf(row.row.hit.latitude, row.row.hit.longitude)
-                const arrive = pickArrivalMin(passClockMin(passAnchors, km), row.detourMin)
-                return arrive == null ? strip : { ...strip, arrive: lensClock(arrive) }
+                return { ...strip, arrive: roadArrival(row.row.hit, row.detourMin) }
               }}
+              gapArrival={row => roadArrival(row.hit, row.detourMin)}
               bandOf={row => scopeBandOf(row, scopeMinutes, budgetHeldIds)}
               introOf={row => driveDeckIntro(row, lensClock, routeKmOf(row.row.hit.latitude, row.row.hit.longitude))}
               onOpenDrive={row => inspectHit(row.row.hit)}
@@ -2569,16 +2684,16 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
               onStayRing={setStayRing}
               onOpenStayPick={pick => inspectHit(pick.row.row.hit)}
               onAddStayPick={(pick, startMin) => addStayHit(pick.row.row.hit, activeDayIndex, startMin)}
-              onSetStay={() => { setSheetTab('needs'); setDetailId(null); setDeckOpen(true); setSnap('half') }}
+              onSetStay={openDayPlan}
               onOpenGapPick={pick => inspectHit(pick.candidate.hit)}
               gapActiveIndex={gapFocusIndex >= 0 ? gapFocusIndex : null}
               gapAside={<div className="mv2-gap-actions">
                 {editable && dayCounts.fillable > 0 && batchSelection(dayPlan).items.length > 0 && (
                   <button
                     type="button"
-                    className="btn btn-primary btn-sm mv2-gap-fill"
-                    disabled={fillingDay}
-                    onClick={() => { void fillTheDay() }}
+                    className="btn btn-outline btn-sm mv2-gap-fill"
+                    disabled={!canStageFix}
+                    onClick={() => { void requestDayFill() }}
                     title="Add the top pick for every open part of the day"
                   >{fillingDay ? 'Planning…' : 'Fill the day'}</button>
                 )}
@@ -2587,7 +2702,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
                   title="Every part of the day, with search, votes and the pinned rest"><span className="mv2-gap-plan-txt">Day plan{openParts > 0 && <b>{openParts}</b>}</span></button>
               </div>}
               onAddGapPick={pick => addLensHit(pick.candidate.hit, activeDayIndex)}
-              onApplyFix={applyLensFix}
+              {...(canStageFix && !activeFixPreview ? { onApplyFix: applyLensFix } : {})}
               onPreviewFix={previewLensFix}
               {...(editable ? { onShortlist: (hit: PlaceHit) => toggleShortlist(hit), shortlistedOf: (hit: PlaceHit) => isShortlisted(hit) } : {})}
               {...(editable ? {
@@ -2635,30 +2750,23 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
                   )}
 
             </div>}
+            {lens === 'fix' && <button type="button" className="mv2-review-day" onClick={reviewDay}>Review day plan <ChevronRight size={16} aria-hidden /></button>}
             {deckFooter}
+            </>}
           </div>
           {selectedHit && deckPresence.mounted && <div className={`mv2-detail${deckPresence.leaving ? ' is-leaving' : ''}`} onKeyDown={e => { if (e.key === 'Escape' && !e.defaultPrevented) { e.stopPropagation(); closeDetails() } }}>
-            <MapSheetHandle snap={snap} onChange={setSnap} onSnapSettled={(_next, source) => settleSheetSnap(source, 'rail-detail')} />
+            <MapSheetHandle snap={snap} onChange={snapPanel} onSnapSettled={(_next, source) => settleSheetSnap(source, 'rail-detail')} />
 
 
             <MapPickCard hit={selectedHit} trip={trip} dayIndex={detailDay} detourMin={detailDetourMin} reason={selectedRow?.reason ?? null}
               arriveText={detailArriveMin == null ? null : lensClock(detailArriveMin)}
               {...(lens === 'stay' ? { kicker: `Around the stay · ${kindWordOf(selectedHit.category)}` } : {})}
               preview={detailPreviewData?.view ?? null}
-              fixOffer={detailPreviewData?.offer ? { label: `Add and fix ${detailPreviewData.offer.stopTitle ?? 'the day'}` } : null}
+              fixOffer={canStageFix && detailPreviewData?.offer ? { label: `Add and fix ${detailPreviewData.offer.stopTitle ?? 'the day'}` } : null}
               onAddAndFix={() => {
-                if (!editable || detailDay == null) return
-                const proposed = detailPreviewData?.proposed ?? null
-                const offer = detailPreviewData?.offer ?? null
-                edit.addNow(selectedHit, detailDay, () => {
-                  // The fix was checked on the proposed plan. That plan is the
-                  // one the add just wrote, so the same set is safe to apply.
-                  if (proposed != null && offer != null) applyFixAgainst(proposed, offer.set)
-                  chooseDay(detailDay)
-                  setLens('fix')
-                  setSheetTab('see')
-                  setDeckOpen(true)
-                })
+                const offer = detailPreviewData?.offer
+                if (!canStageFix || detailDay == null || !offer || isAlreadyAdded(selectedHit, identity)) return
+                void addPoiToDay(selectedHit, detailDay, offer.set)
               }}
               visitMin={selectedRow?.visitMin ?? detailPreviewData?.visitMin ?? (selectedProjected ? null : undefined)}
               budgetSharePct={selectedRow ? selectedRow.budgetSharePct : selectedProjected ? null : undefined}
@@ -2669,24 +2777,22 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
               {...(editable && selectedRow?.stopId != null && selectedHit != null ? {
                 onSwap: () => edit.swapPickIntoStop(selectedRow.stopId!, selectedHit),
               } : {})}
-              arriveMin={selectedRow ? selectedRow.arriveMin : selectedProjected ? null : undefined}
+              arriveMin={detailPreviewData?.arrival ?? (selectedRow ? selectedRow.arriveMin : selectedProjected ? null : undefined)}
               fetchedAt={selectedRow ? scanFetchedAt : undefined} coverage={selectedRow ? scanCoverage : undefined}
               added={isAlreadyAdded(selectedHit, identity)} editable={editable} busy={addingAny || !!previewOpen} shortlisted={isShortlisted(selectedHit)}
               onAdd={() => { if (editable && detailDay != null && !isAlreadyAdded(selectedHit, identity)) edit.addNow(selectedHit, detailDay); else openAddModal(selectedHit) }} onShortlist={() => toggleShortlist(selectedHit)} onClose={closeDetails}
               onDirections={() => openExternal(googleMapsStopDirectionsUrl({ lat: selectedHit.latitude, lng: selectedHit.longitude }) ?? googleMapsUrl(selectedHit))}
               onViewPlace={() => openExternal(googleMapsUrl(selectedHit))} />
-            <MapEditAddPanel edit={edit} onChooseDay={() => openAddModal(selectedHit)} />
+            <MapEditAddPanel edit={edit} onChooseDay={() => openAddModal(selectedHit, undefined, detailDay)} />
           </div>}
-          {stopCardOpen && <div className="mv2-detail"><MapEditStopPanel edit={edit} trip={trip} stopId={selectedStop} editable={editable} onClose={() => closeSelectedStop()} /></div>}
+          {stopCardOpen && <div className="mv2-detail"><MapEditStopPanel edit={edit} trip={trip} journey={journey} stopId={selectedStop} editable={editable} onClose={() => closeSelectedStop()} /></div>}
           <MapEditLive edit={edit} />
           {phoneRibbon}
           {/* The time range sits in the day header. The chip shows only while the day panel is folded. */}
           {!phoneSheet && !itineraryOpen && <button type="button" className="mv2-clock-chip" aria-expanded={ribbonShown} aria-label={ribbonShown ? 'Hide journey clock' : 'Show journey clock'} onClick={toggleRibbon}><Clock size={15} aria-hidden />{dayClockRange}</button>}
-          {activeFixPreview && <div className="mv2-fix-preview-actions"><button type="button" className="btn btn-primary" onClick={() => applyLensFix(activeFixPreview)}>Keep fix</button><button type="button" className="btn btn-ghost" onClick={() => setFixPreview(null)}>Cancel fix preview</button></div>}
+          {activeFixPreview && <div className="mv2-fix-preview-actions">{canStageFix && <button type="button" className="btn btn-primary" onClick={() => applyLensFix(activeFixPreview)}>Review changes</button>}<button type="button" className="btn btn-ghost" onClick={() => setFixPreview(null)}>Cancel fix preview</button></div>}
       </div>
-      {/* Shortlist tray: the rail collects, the tray decides. Sticky so it stays
-          reachable while the rails scroll. #420 slice 1 moved the markup into
-          map/ShortlistTray.tsx; the actions below stay here until slice 2. */}
+      {/* This sibling reserves space below the map, including wrapped actions. */}
       {editable && <ShortlistTray
         count={trayShortlist.length}
         busy={addingAny}
@@ -2695,26 +2801,29 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
         onClear={clearShortlist}
       />}
       {/* pick-a-day modal for adding a suggested POI — explicit confirm */}
-      <Modal open={!!poiDraft} onClose={() => setPoiDraft(null)} title={`Add “${poiDraft?.hit.name ?? ''}”`}>
+      <Modal open={editable && !!poiDraft} onClose={() => setPoiDraft(null)} title={`Add “${poiDraft?.hit.name ?? ''}”`}>
         {poiDraft && (
           <div>
             {poiDraft.hit.description && <p className="small muted" style={{ marginTop: 0 }}>{poiDraft.hit.description}</p>}
             <Field label="Target day">
               <Select
-                value={String(pickDay)}
-                onChange={v => { setPickDay(Number(v)); setPickDayGuessed(false) }}
+                value={pickDay == null ? '' : String(pickDay)}
+                placeholder="Choose a day"
+                aria-label="Target day"
+                onChange={v => setPickDay(Number(v))}
                 options={dayOptions.map(d => ({ value: String(d.index), label: `Day ${d.index + 1}` }))}
               />
-                {/* #333 A9: said out loud, beside the control it qualifies. The Select
-                    component forwards no extra props, so this cannot ride on describedby. */}
-                {pickDayCaveat(pickDay, !pickDayGuessed) && (
-                  <p className="hint-text" role="status">{pickDayCaveat(pickDay, !pickDayGuessed)}</p>
-                )}
+              {pickDay == null && <p className="hint-text" role="status">{pickDayCaveat(pickDay)}</p>}
             </Field>
             <p className="hint-text">Duration, fees and times · Edit in Timeline</p>
             <div style={{ display: 'flex', gap: 9, justifyContent: 'flex-end', marginTop: 8 }}>
               <button className="btn btn-outline" onClick={() => setPoiDraft(null)}>Cancel</button>
-              <button className="btn btn-primary" onClick={() => { recordDnaEvent({ tripId: trip.id, action: 'accept', haltKind: poiDraft.hit.haltPurpose, category: poiDraft.hit.category, detourMin: asymmetricDetourMinutes(poiDraft.hit, anchors, routePolyline ?? null, MODE_SPEED[trip.transportMode] ?? 40) ?? undefined, visitMin: visitMinutesForCategory(poiDraft.hit.category) }); setDnaTick(t => t + 1); addPoiToDay(poiDraft.hit, pickDay); setPoiDraft(null) }}>
+              <button className="btn btn-primary" disabled={pickDay == null || !editable || addingAny || !!previewOpen}
+                onClick={() => {
+                  if (!editable || pickDay == null || addingAny || previewOpen) return
+                  void addPoiToDay(poiDraft.hit, pickDay)
+                  setPoiDraft(null)
+                }}>
                 Add to timeline
               </button>
             </div>

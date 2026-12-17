@@ -272,6 +272,35 @@ export function NotificationPanelContent({
   )
 }
 
+// Keep one canonical owner outside the keyed page. A guide record can arrive
+// after the route effect, or replace an old slug in the address bar. This slice
+// lets the link follow that record without subscribing App to every publication.
+function CanonicalLink({ route }: { route: string }) {
+  const publications = usePublished()
+  const parts = routeParts(route)
+  const id = parts.length === 2
+    ? parts[0] === 'trip' ? extractGuideId(parts[1]) : parts[0] === 'pub' ? parts[1] : null
+    : null
+  const publication = id ? publications.find(candidate => candidate.id === id) : undefined
+  const canonicalTo = canonicalPath(parts, publication)
+  useEffect(() => {
+    const canonical = document.head.querySelector('link[rel="canonical"]')
+    const ogUrl = document.head.querySelector('meta[property="og:url"]')
+    if (canonicalTo !== null) {
+      const link = canonical ?? document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'canonical' }))
+      const address = `${PUBLIC_ORIGIN}${canonicalTo}`
+      link.setAttribute('href', address)
+      const meta = ogUrl ?? document.head.appendChild(document.createElement('meta'))
+      meta.setAttribute('property', 'og:url')
+      meta.setAttribute('content', address)
+    } else {
+      canonical?.remove()
+      ogUrl?.remove()
+    }
+  }, [canonicalTo])
+  return null
+}
+
 export default function App() {
   // Slice subscriptions: the shell re-renders only when profiles, the session
   // or notifications change - a trip edit no longer re-renders the entire
@@ -655,19 +684,6 @@ export default function App() {
         tag.setAttribute('content', original)
       }
     }
-    // The canonical names this route's own address, and only the home page and the
-    // copy pages name one. The shell ships no canonical (every route would inherit
-    // the homepage's), so the link is created here when a route needs it and
-    // removed when it does not (#1042). The origin is the production origin, so a
-    // preview never names itself.
-    const canonicalTo = canonicalPath(routeParts(route))
-    const canonical = document.querySelector('link[rel="canonical"]')
-    if (canonicalTo !== null) {
-      const link = canonical ?? document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'canonical' }))
-      link.setAttribute('href', `${PUBLIC_ORIGIN}${canonicalTo}`)
-    } else {
-      canonical?.remove()
-    }
     // Private pages are noindex. The server sends the same header for these paths
     // (vercel.json), so a crawler that does not run script sees it too.
     const robotsTag = document.querySelector('meta[name="robots"]')
@@ -1036,6 +1052,7 @@ export default function App() {
 
   return (
     <div className="app-shell">
+      <CanonicalLink route={route} />
       {/* Skip link (F-08): href="#main" would fight the hash router, so we
           preventDefault and focus <main> programmatically instead. */}
       <a className="skip-link" href="#main" onClick={e => { e.preventDefault(); document.getElementById('main')?.focus() }}>Skip to main content</a>

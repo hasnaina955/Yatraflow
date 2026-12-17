@@ -1236,6 +1236,10 @@ Row policies cannot protect authors or ballots inside JSON arrays. Check stored 
 - **Keep the home heading in place while the app starts.** Use `HeroCopy` in the static page, the loading view and the live page. Leave room for the app header. Check layout shifts on a cold load of the production build. The dev server skips the static page.
 - **Keep lazy page styles in the CSS checks.** Mark the import in `src/styles.css` with `/* lazy */`. Import the file from its page too. Update `tests/route-styles.test.ts` and check a production build. Development fixtures load the full list.
 - **A ready-made guide's keyword address is permanent (learned 2026-12-11).** `GUIDE_KEYWORD_ADDRESSES` in `src/lib/guideAddress.js` holds the `/trip/<address>` of each YatraFlow guide, and the title does not change it. Do not edit an address after it is live. To replace one, add the old address to `RETIRED_GUIDE_ADDRESSES` and add a permanent redirect in `vercel.json`.
+- **Check public URL variants through the real route matcher.** Test slash variants with both browser and crawler user agents. A crawler rewrite can miss a path that the app fallback accepts.
+- **A failed sitemap lookup must not invent another canonical path.** Return an uncached 503 when creator cards cannot be read. Omit confirmed missing or unavailable creators. Keep the UUID path only when an available card has no valid handle.
+- **Give client canonicals and Open Graph URLs one owner.** Resolve guide addresses from the matching active publication. Keep this writer outside the keyed route page. The shared shell must omit both URLs.
+- **Check both responses when the user agent selects the page.** The route must declare the variant even when the browser receives static HTML.
 - **Run `npm run lint:ste` after `git add -N` on each new file (learned 2026-11-26, #1042).** The default run reads tracked changes only. Two STE faults in a new file passed unchecked and reached a commit.
 - **`vite preview` does not read `vercel.json`, so it serves no rewrite or header from that file (learned 2026-11-26, #1042).** Test a rewrite against the file's own order and matcher. Check the deployed headers on a preview deployment.
 
@@ -1619,3 +1623,10 @@ The editor primitives are the default; a script is the exception.
 - Test a Map tab switch with a real unmount. Restore the remaining calls with the matching results. At the daily reset, discard the stopped budget as well as the message.
 
 - Read decisions, stop ideas and activity for a newly joined trip. The last account read can predate membership. Check a new invite again after a vote has added a stop with missing opening times.
+
+- Check a proposed map edit against the actual draft and its road times. A day start cannot prove that a new booking exists. Only a verified stop counts as an accepted suggestion.
+- Keep each map result with its request budget. Reuse both only for the same inputs. A return to the day must keep the first fetch time. Test a day change and a return before you test More picks.
+- Measure the map inside its workspace. Reserve room for the controls and panels when the screen turns.
+- Skip the calculations for hidden map layers. Keep the shared itinerary and route data available to other views.
+- Reserve space only where a control covers the map. A filter inside a side panel adds no bottom inset.
+- Link each map warning to a stop on the affected day. Never use the first booking as a fallback.

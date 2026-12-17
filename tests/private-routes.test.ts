@@ -46,18 +46,79 @@ describe('the route helpers name the private pages and the canonical pages', () 
   })
 })
 
+describe('public guide canonicals follow the active publication record', () => {
+  const keywordGuide = { id: 'pub_goa2026', title: 'Goa: a new title', slug: 'old-goa-title' }
+  const creatorGuide = { id: 'pub_creator123', title: 'A renamed route', slug: 'original-route' }
+
+  it.each([
+    '/trip/goa-itinerary-4-days',
+    '/trip/old-goa-title-pub_goa2026?ref=copy&campaign=pilot',
+    '/pub/pub_goa2026',
+  ])('keeps the keyword address for %s', route => {
+    expect(canonicalPath(routeParts(route), keywordGuide)).toBe('/trip/goa-itinerary-4-days')
+  })
+
+  it.each([
+    '/trip/original-route-pub_creator123',
+    '/trip/stale-title-pub_creator123?buyer=example',
+    '/pub/pub_creator123?ref=copy',
+  ])('uses the stored slug, without query values, for %s', route => {
+    expect(canonicalPath(routeParts(route), creatorGuide)).toBe('/trip/original-route-pub_creator123')
+  })
+
+  it('uses the same title fallback as the server when a stored slug is absent or invalid', () => {
+    const guide = { id: 'pub_legacy123', title: 'Spiti & Kinnaur: 7 days' }
+    const parts = routeParts('/pub/pub_legacy123')
+    expect(canonicalPath(parts, guide)).toBe('/trip/spiti-kinnaur-7-days-pub_legacy123')
+    expect(canonicalPath(parts, { ...guide, slug: 'invalid--slug' }))
+      .toBe('/trip/spiti-kinnaur-7-days-pub_legacy123')
+  })
+
+  it('does not infer an active publication from a valid-looking address', () => {
+    for (const route of ['/trip/original-route-pub_creator123', '/trip/goa-itinerary-4-days', '/pub/pub_creator123']) {
+      expect(canonicalPath(routeParts(route)), route).toBeNull()
+    }
+    expect(canonicalPath(routeParts('/trip/original-route-pub_creator123'), keywordGuide)).toBeNull()
+  })
+
+  it.each([0, 1797475800000])('removes the canonical when the guide is withdrawn at %s', unpublishedAt => {
+    expect(canonicalPath(routeParts('/trip/original-route-pub_creator123'), { ...creatorGuide, unpublishedAt }))
+      .toBeNull()
+  })
+
+  it.each([
+    '/trip/11111111-2222-3333-4444-555555555555',
+    '/mytrips/11111111-2222-3333-4444-555555555555/map',
+    '/trip/original-route-pub_creator123/map',
+    '/pub/pub_creator123/extra',
+    '/trip/not-a-guide',
+    '/pub/abc',
+  ])('cannot give %s a guide canonical from an unrelated record', route => {
+    expect(canonicalPath(routeParts(route), creatorGuide)).toBeNull()
+  })
+
+  it('does not change static-page metadata when a publication is available', () => {
+    expect(canonicalPath(routeParts('/faq'), creatorGuide)).toBe('/faq')
+    expect(canonicalPath(routeParts('/explore?q=goa'), creatorGuide)).toBe('/explore')
+    expect(canonicalPath(routeParts('/creators/Hasnain'), creatorGuide)).toBe('/creators/hasnain')
+  })
+})
+
 describe('App sets each route its own canonical and robots tag after boot', () => {
   const app = read('src/App.tsx')
 
   it('reads the canonical and the private-route rule from the same helpers the tests pin', () => {
     expect(app).toContain("import { canonicalPath, isPrivateRoute, pageMeta, routeParts } from './lib/pageTitle'")
-    expect(app).toContain('canonicalPath(routeParts(route))')
+    expect(app).toContain('canonicalPath(parts, publication)')
     expect(app).toContain('isPrivateRoute(routeParts(route))')
   })
 
-  it('creates the canonical only where a route names one, and removes it elsewhere', () => {
-    expect(app).toContain("link.setAttribute('href', `${PUBLIC_ORIGIN}${canonicalTo}`)")
+  it('keeps the canonical and Open Graph URL together through route changes', () => {
+    expect(app).toContain('const address = `${PUBLIC_ORIGIN}${canonicalTo}`')
+    expect(app).toContain("link.setAttribute('href', address)")
+    expect(app).toContain("meta.setAttribute('content', address)")
     expect(app).toContain('canonical?.remove()')
+    expect(app).toContain('ogUrl?.remove()')
   })
 
   it('sets noindex on a private route and removes the tag elsewhere', () => {

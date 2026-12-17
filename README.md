@@ -99,6 +99,12 @@ _Recent release highlights, newest first. See [CHANGELOG.md](CHANGELOG.md) for t
 
 Pending notes live in [change fragments](changelog.d/README.md). The release owner assembles them into the public record.
 
+## The v0.102.2 release
+
+The repository is at v0.102.2. See the [release record](CHANGELOG.md) for the full list of changes.
+
+- **Open the map with your day plan.** The Map tab shows a meal gap and the next fixed time together. Landing page text keeps its contrast in dark mode.
+
 ## The v0.102.1 release
 
 The repository is at v0.102.1. See the [release record](CHANGELOG.md) for the full list of changes.

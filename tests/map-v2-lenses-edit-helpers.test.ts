@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { Trip } from '../src/data/types'
 import type { PlaceHit } from '../src/lib/geocode'
 import { pickStopFor, roadInsertIndex, addMutator, UNDO_WINDOW_MS, undoSecondsLeft, settleFromOperation } from '../src/pages/trip/map/pickPreview'
-import { previewRoadOf } from '../src/pages/trip/map/previewRoad'
+import { fixPreviewRoad, previewRoadOf } from '../src/pages/trip/map/previewRoad'
 
 const hit = { id: 'p1', name: 'Hot springs', latitude: 32.2, longitude: 77.1, category: 'sightseeing', source: 'osm' } as unknown as PlaceHit
 const stop = (id: string, over: Record<string, unknown> = {}) => ({
@@ -76,5 +76,22 @@ describe('previewRoadOf', () => {
   it('is null when the new stop is not on the day', () => {
     const trip = { days: [{ index: 0, stops: [stop('a')] }] } as unknown as Trip
     expect(previewRoadOf({ dayIndex: 0, stopId: 'n', proposedTrip: trip, road: {} } as never)).toBeNull()
+  })
+})
+
+describe('Fix preview on the map', () => {
+  const trip = { days: [{ id: 'day', index: 2, stops: ['a', 'b', 'c', 'd', 'e']
+    .map((id, i) => stop(id, { lat: 10 + i })) }] } as unknown as Trip
+  const before = trip.days[0]
+  it('draws the edited section with neighbours as an estimate', () => {
+    const [a, b, c, d, e] = before.stops
+    const road = fixPreviewRoad(trip, { ...before, stops: [a, c, b, d, e] })
+    expect(road?.path.map(point => point.lat)).toEqual([10, 12, 11, 13])
+    expect(road).toMatchObject({ dayIndex: 2, legInMeasured: false, legOutMeasured: false })
+  })
+
+  it('keeps time-only changes and the wrong day off the route', () => {
+    expect(fixPreviewRoad(trip, { ...before, startTime: '07:00' })).toBeNull()
+    expect(fixPreviewRoad(trip, { ...before, id: 'other', stops: [...before.stops].reverse() })).toBeNull()
   })
 })

@@ -16,6 +16,62 @@ All notable changes to YatraFlow. Format loosely follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.102.2] - 2026-12-17
+
+### Changed
+
+- **The map opens with your day plan.** See a meal gap and the next fixed time together on your phone.
+
+- **Open Places to compare stops.** Drive and Gaps show the same arrival time for a lunch stop.
+
+- **Road milestones and Return home start off on the Map tab.** Open Layers to show them. The map remembers your milestone setting and skips calculations for hidden layers.
+
+### Fixed
+
+- **Landing page text stays readable in dark mode.** Buttons, the luggage tag, trip slide captions and postcard captions now keep strong contrast. Text over artwork uses fixed colours that do not change with the theme.
+
+- **A route warning points to the stop that caused it.** A warning without a matching stop stays on the day.
+
+- **The route stays in view when you open Places.** Map tools and credits have separate space on phones.
+
+- **The map reuses recent picks when you return to a day.**
+
+- **On narrow tablets, open the day plan or suggestions and keep the route in view.**
+
+- **On phones, tap Search beside the day name to find a place.**
+
+- **If a search fails, tap Retry in the panel. The map keeps picks for the same day and shows when it found them.**
+
+- **At the daily search limit, the map shows the reset time. You can still open the day plan.**
+
+- **The map keeps booked times and selected days when you plan a trip.**
+
+- **Fill the day checks bookings and opening times before it adds stops.**
+
+- **Viewers can preview a fix. Only editors can change the plan.**
+
+- **The map learns from a new stop only after you save it.**
+
+- **On phones, search has more room and the shortlist leaves the Add button visible.**
+
+- **The map loads elevation data when you choose Terrain or 3D.**
+
+- **Recentre shows the route when your live location is unavailable.**
+
+- **If stop pins overlap, tap to choose the stop you want.**
+
+- **You can retry the map if it cannot start.**
+
+- **Public guide and creator slash links reach their canonical pages.** The server redirects them before it chooses crawler content.
+
+- **Sitemaps keep creator addresses consistent during failed reads.** Failed card reads return an uncached 503. Missing or unavailable creators stay out.
+
+- **Tagged creator pages do not reload themselves.** Crawler responses keep clean canonicals and declare their user-agent variant.
+
+- **Guide pages set matching canonical and Open Graph URLs after the public record loads.** Private and withdrawn guides get neither URL.
+
+- **Caches can distinguish browser and crawler pages.** Guide and creator routes declare the user agent on both responses.
+
 ## [0.102.1] - 2026-12-16
 
 ### Changed

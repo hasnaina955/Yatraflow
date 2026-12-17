@@ -229,7 +229,8 @@ describe('the workspace markup consumes the rules', () => {
     expect(mapTab).toMatch(/<TripMap\b[\s\S]*?mapTarget=\{localTarget \?\? mapTarget \?\? phoneStayTarget\}/)
     expect(mapTab).toContain('if (localTarget) setLocalTarget(null); else if (mapTarget) onMapTargetConsumed?.()')
     const map = codeOf('../src/components/TripMap.tsx')
-    expect(map).toMatch(/targetCameraActive\.current = true\s*targetCameraDay\.current = dayFilter\s*onMapTargetConsumed\?\.\(\)/)
+    expect(map).toContain("normalized.kind === 'bounds' && stayRingsRef.current.length > 0")
+    expect(map).toMatch(/targetCameraActive\.current = !temporaryRing\s*if \(temporaryRing\) frameReleased\.current = false\s*targetCameraDay\.current = dayFilter\s*onMapTargetConsumed\?\.\(\)/)
     expect(map).toMatch(/!validMapCoordinate\(sourceStop\) \|\| sourceStop\.lat === 0/)
   })
 

@@ -40,6 +40,17 @@ export const UPDATE_KIND_LABEL: Record<UpdateKind, string> = {
 /** Recent release cards, newest first. See updatesArchive for earlier releases. */
 export const UPDATES_ENTRIES: readonly UpdateEntry[] = [
   {
+    version: '0.102.2',
+    date: '2026-12-17',
+    title: 'Clearer map days and readable landing text',
+    bullets: [
+      { kind: 'better', text: 'The Map tab opens with your day plan, so a meal gap and the next fixed time show together.' },
+      { kind: 'fixed', text: 'The map keeps booked times and selected days, and Fill the day checks bookings and opening times first.' },
+      { kind: 'fixed', text: 'Map search on phones has more room, and a failed search offers Retry.' },
+      { kind: 'fixed', text: 'Landing page text stays readable over artwork in dark mode.' },
+    ],
+  },
+  {
     version: '0.102.1',
     date: '2026-12-16',
     title: 'A steadier trip map',

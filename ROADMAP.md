@@ -15,9 +15,11 @@ user confirmation before any push. Feature work reaches `test` **via pull
 request** (never a direct push); `main` merges stay explicitly user-gated
 (AGENTS rule 1).
 
-**Snapshot (2026-12-16, v0.102.1)**
+**Snapshot (2026-12-17, v0.102.2)**
 
-Current version: **0.102.1**. A trip map no longer shows an error screen when you switch tabs. The sign-up and log-in page shows the 18+ consent line once. CI runs its checks in parallel.
+Current version: **0.102.2**. The Map tab opens with your day plan, so a meal gap and the next fixed time show together. Landing page text stays readable in dark mode.
+
+**0.102.1**. A trip map no longer shows an error screen when you switch tabs. The sign-up and log-in page shows the 18+ consent line once. CI runs its checks in parallel.
 
 **0.102.0**. Share keeps invitations, public guides and exports separate. A snapshot link shows the route before an import. Owners review a member’s access before they save it. The first page loads fewer files. Reconnects read fewer trip records, and guest catalogue reads wait for sign-out. The privacy policy states that YatraFlow keeps no scheduled backups.
 
@@ -45,6 +47,19 @@ number collides with a shipped release, the ledger wins.
 > **Strategy (2026-10-12):** [`docs/commercial/STRATEGY.md`](docs/commercial/STRATEGY.md) sets the distribution sprint. The Papercut track below has separate user authorization.
 
 ---
+
+## Search Console canonical follow-up (#699)
+
+Status: local patch for review. Deployment and indexing checks remain open.
+
+- [x] Compare main and test with public responses on 2026-12-17.
+- [x] Fix public slash redirects, creator handoffs, sitemap fallback paths, and client guide canonicals locally.
+- [x] Match the Open Graph URL to each guide and declare user agent variants on both responses.
+- [ ] After an approved deployment, check the public redirects, canonicals, and sitemap again.
+- [x] Record both keyword examples and Google's selected legacy URLs from indexed URL Inspection.
+
+See [the canonical review](docs/SEO-CANONICAL-REVIEW-2026-12-17.md) for evidence and limits.
+Issue #699 stays open. Search Console confirms the two selected URLs; the cause remains unproved.
 
 ## Issue #932: owner-only trip columns
 
@@ -463,6 +478,17 @@ and date), per the AGENTS §6 same-edit rule. Detail lives in
 ---
 
 ## Map V2 local UI work
+
+- [x] Start with Road milestones and Return home off. Skip work for hidden layers and keep the trip schedule.
+
+- [x] Show the day plan first. Group place suggestions and keep route checks separate. Show the same lunch estimate in Drive and Gaps.
+- [x] Use the stop that caused a warning. Fit the route to the visible map. Separate phone controls and size short panels to their content.
+
+- [x] Let the day plan and suggestions share space on narrow tablets. Keep search above the map on small phones.
+- [x] Keep up to six recent Map scans in the trip workspace. Reuse the remaining calls for More picks and keep the original expiry.
+- [x] Show one daily search notice. Offer the day plan during a pause and Retry after a failed search. Use one reset time for Map searches.
+- [x] Keep booked times and the selected day on the map. Check the combined schedule before filling a day. Limit Fix changes to editors and record preferences only after a confirmed add.
+- [x] Give map search and the shortlist their own space on phones. Let travellers choose among overlapping pins. Load elevation on demand and keep the itinerary available during a map retry.
 
 - [x] Map truth and control pass, steps 1 and 2. The ribbon opens on request. Drive owns scope. Fix owns route advice. The rail names planned spend, unknown costs, and empty plans. Picks use the remaining budget. Added days use Apply and Undo.
 

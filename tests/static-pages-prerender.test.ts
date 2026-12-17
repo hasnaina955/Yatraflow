@@ -324,6 +324,7 @@ describe('the prerendered home page', () => {
     const html = applyHead(SHELL, homeHead(HOME_PAGE), renderToStaticMarkup(createElement(HOME_PAGE.component)))
     expect(() => assertPrerenderedHome(html)).not.toThrow()
     expect(html).toContain('data-site-schema')
+    expect(html).toContain('<meta property="og:url" content="https://www.yatraflow.in/" />')
     expect(singleHeadTags(html)).toEqual({ title: 1, description: 1, canonical: 1, ogUrl: 1 })
   })
 

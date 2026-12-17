@@ -121,7 +121,7 @@ describe('item 3: Fix text uses the reader’s clock preference', () => {
     const lenses = read('src/pages/trip/map/useMapLenses.ts')
     expect(chrome).toContain('formatHM(fixPoint.arrive, timeFormat)')
     expect(chrome).toContain('fixProblemSubLine(fixProblem)')
-    expect(lenses).toContain('formatFixEvidence(chosen.warning.detail, clock)')
+    expect(lenses).toContain('formatFixEvidence(warning.detail, clock)')
   })
 })
 

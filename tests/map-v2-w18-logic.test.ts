@@ -20,7 +20,7 @@ import { fixProblemFor } from '../src/pages/trip/map/useMapLenses'
 import {
   applyFixChangeSet, fixCandidates, fixesForWarning, fixSummary, verifyFixSet, warningRefs,
 } from '../src/pages/trip/map/fixLens'
-import { fixIsOffered } from '../src/lib/mapLensContracts'
+import { fixIsOffered, type FixChangeSet } from '../src/lib/mapLensContracts'
 import { fixProblemSubLine } from '../src/components/map/railModel'
 import { stayPickStartMin, stayWindows } from '../src/pages/trip/map/stayLens'
 import { pickStopFor } from '../src/pages/trip/map/pickPreview'
@@ -215,7 +215,7 @@ describe('item 2: the Fix lens reads one schedule', () => {
     expect(fixSummary(set, id => id, minuteClock).result.startsWith('Clears it')).toBe(true)
   })
 
-  it('offers a real next-day booking move and never invents one without a next day', () => {
+  it('keeps paid bookings fixed even with another day and rejects old proposals', () => {
     const withNextDay = tripOf([
       day(0, [mealStop(), boatStop({ orderInDay: 2 })], '14:00'),
       day(1, [stop({ id: 'walk', title: 'Forest walk', orderInDay: 1 })], '09:00'),
@@ -223,15 +223,23 @@ describe('item 2: the Fix lens reads one schedule', () => {
     const problem = fixProblemFor(withNextDay, 0)
     if (!problem) throw new Error('the fixture must hold one problem')
     const candidates = fixCandidates(withNextDay, 0, problem.target)
-    const move = candidates.find(set => set.id.endsWith('move-commitment-next-day'))
-    expect(move).toBeDefined()
-    const proposed = applyFixChangeSet(withNextDay, move!)
-    expect(proposed?.days[1].stops.map(entry => entry.id)).toContain('boat')
-    expect(proposed?.fixedCommitments[0].dayIndex).toBe(1)
-    expect(proposed?.fixedCommitments[0].time).toBe('09:30')
-    const verified = verifyFixSet(withNextDay, move!)
-    expect(verified.verification.kind).toBe('verified')
-    if (verified.verification.kind === 'verified') expect(verified.verification.clearsTarget).toBe(true)
+    expect(candidates.length).toBeGreaterThan(0)
+    expect(candidates.flatMap(set => set.changes).some(change => change.kind === 'move-commitment')).toBe(false)
+    const move: FixChangeSet = {
+      ...candidates[0],
+      changes: [{ kind: 'move-commitment', commitmentId: withNextDay.fixedCommitments[0].id, stopId: 'boat', fromDayIndex: 0, toDayIndex: 1, time: '09:30' }],
+      verification: { kind: 'verified', clearsTarget: true, introduced: [], deltaMin: -109 },
+    }
+    expect(fixIsOffered(move)).toBe(false)
+    expect(applyFixChangeSet(withNextDay, move)).toBeNull()
+    expect(verifyFixSet(withNextDay, move).verification.kind).toBe('failed')
+    expect(applyFixChangeSet(withNextDay, { ...move, changes: [{ kind: 'remove', stopId: 'boat' }] })).toBeNull()
+    expect(applyFixChangeSet(withNextDay, { ...move, changes: [{ kind: 'set-visit', stopId: 'boat', visitMin: 15 }] })).toBeNull()
+    for (const set of candidates) {
+      const proposed = applyFixChangeSet(withNextDay, set)
+      expect(proposed?.fixedCommitments).toEqual(withNextDay.fixedCommitments)
+      expect(proposed?.days[0].stops.some(entry => entry.id === 'boat')).toBe(true)
+    }
     const noNextDay = tripOf([day(0, [mealStop(), boatStop({ orderInDay: 2 })], '14:00')], {
       fixedCommitments: [boatCommitment({ dayIndex: 0 })],
     })

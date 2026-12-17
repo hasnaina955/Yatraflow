@@ -4,6 +4,7 @@ Start here. The codebase is documented across the files below — read the ones 
 
 | Doc | What's in it |
 |---|---|
+| [`SEO-CANONICAL-REVIEW-2026-12-17.md`](SEO-CANONICAL-REVIEW-2026-12-17.md) | Reference: canonical alerts, public response evidence, local fixes, and checks after deployment. |
 | [`UI-CONTINUATION.md`](UI-CONTINUATION.md) | Trip UI progress, smart day planning, Google request limits, manual breaks, settings and verification steps. |
 | [`redesign/map-v2/IMPLEMENTATION.md`](redesign/map-v2/IMPLEMENTATION.md) | Map workspace UI, synthetic fixture, data boundaries and open acceptance gates. |
 | [`redesign/papercut-warmth/REFERENCES.md`](redesign/papercut-warmth/REFERENCES.md) | Papercut source manifest, authority and conflicts. The execution plan is in ROADMAP. |

@@ -146,16 +146,20 @@ describe('Group input entrance: one cascade, owned by the tab body', () => {
 })
 
 describe('Group input chart entrance: the bars grow from the zero edge', () => {
-  it('grows both bar kinds on scaleX from the left, on the slower step', () => {
+  it('slides both bar kinds in from the left edge, on the slower step', () => {
+    // #680: the keyframe has no `to`, so it ends at the fill's own value transform.
     const grow = ruleOf('.gin-option .gin-fill, .gin-crew-row .gin-fill')
-    expect(grow?.body).toMatch(/transform-origin:\s*left center/)
     expect(grow?.body).toMatch(/animation:\s*gin-grow-x var\(--motion-slower\) var\(--ease-paper\) backwards/)
-    expect(CSS).toMatch(/@keyframes gin-grow-x \{ from \{ transform: scaleX\(0\); \} to \{ transform: none; \} \}/)
+    expect(CSS).toMatch(/@keyframes gin-grow-x \{ from \{ transform: translateX\(-100%\); \} \}/)
+    expect(CSS).not.toMatch(/gin-grow-x[^}]*scaleX/)
   })
 
-  it('keeps the width transition for a later vote, because the pinned fill rule is unchanged', () => {
-    expect(ruleOf('.gin-fill')?.body).toContain('transition: width var(--motion-med) var(--ease-paper)')
-    expect(ruleOf('.gin-fill')?.body).not.toMatch(/animation/)
+  it('moves the fill on transform for a later vote, never on width', () => {
+    const fill = ruleOf('.gin-fill')?.body
+    expect(fill).toContain('transform: translateX(calc(var(--bar, 0) * 1% - 100%))')
+    expect(fill).toContain('transition: transform var(--motion-med) var(--ease-paper)')
+    expect(fill).not.toMatch(/transition:[^;]*\bwidth\b/)
+    expect(fill).not.toMatch(/animation/)
   })
 
   it('staggers each bar one step after its row, and holds the intro delay behind data-intro', () => {

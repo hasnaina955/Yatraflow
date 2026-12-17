@@ -168,8 +168,7 @@ a.cr-rank:focus-visible {
 .cr-delta--flat { color: var(--pw-ink-3); }
 
 @keyframes crMeterGrow {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
+  from { transform: translateX(-100%); }
 }
 .cr-meter {
   display: grid;
@@ -190,11 +189,12 @@ a.cr-rank:focus-visible {
   overflow: hidden;
 }
 .cr-meter__fill {
-  width: calc(var(--pct) * 1%);
+  /* #680: full track width, slid on transform; the track clips the rest. */
+  width: 100%;
   height: 100%;
   border-radius: var(--radius-pill);
   background: var(--pw-route);
-  transform-origin: 0 50%;
+  transform: translateX(calc(var(--pct) * 1% - 100%));
   animation: crMeterGrow var(--motion-slower) var(--ease-paper) backwards;
 }
 .cr-meter__fill[data-tone="route"] { background: var(--pw-route); }
@@ -386,10 +386,14 @@ a.cr-rank:focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
   a.cr-rank,
-  a.cr-rank:hover,
-  .cr-meter__fill {
+  a.cr-rank:hover {
     animation: none;
     transition: none;
     transform: none;
+  }
+  /* The fill keeps its transform: it places the fill at its value. */
+  .cr-meter__fill {
+    animation: none;
+    transition: none;
   }
 }

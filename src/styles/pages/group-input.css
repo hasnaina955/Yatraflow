@@ -69,7 +69,7 @@
 .gin-option-label { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; }
 .gin-option-detail { flex: 1; min-width: 0; margin: 0; }
 .gin-track { display: block; height: 6px; overflow: hidden; border-radius: var(--radius-pill); background: var(--line); }
-.gin-fill { display: block; height: 100%; width: 0; border-radius: var(--radius-pill); background: var(--teal); opacity: 0.35; transition: width var(--motion-med) var(--ease-paper); }
+.gin-fill { display: block; height: 100%; width: 100%; border-radius: var(--radius-pill); background: var(--teal); opacity: 0.35; transform: translateX(calc(var(--bar, 0) * 1% - 100%)); transition: transform var(--motion-med) var(--ease-paper); }
 .gin-fill--lead { opacity: 1; }
 .gin-option-end { flex: none; }
 .gin-option-pct { display: inline-block; min-width: 36px; text-align: right; font-size: 13px; font-weight: 700; color: var(--text-2); }
@@ -191,14 +191,13 @@ div[role="tabpanel"]:has(> .gin-page) { animation: none; }
 .gin-page[data-intro='true'] .gin-rows > .gin-row[data-presence='live'],
 .gin-page[data-intro='true'] .gin-feed > .feed-item { animation-delay: calc(var(--stagger-step) * (var(--gin-beat, 0) + var(--gin-k, 0))); }
 
-/* Chart entrance: the vote bars and the crew bars grow from the zero edge on
-   `scaleX`, as one element, `--motion-slower` on `--ease-paper`. Only the entrance
-   grows. A later vote moves the width on the transition that `.gin-fill` carries.
+/* Chart entrance: the vote bars and the crew bars slide in from the zero edge on
+   `translateX`, as one element, `--motion-slower` on `--ease-paper`. Only the entrance
+   slides in. A later vote moves the fill on the transform transition that `.gin-fill` carries.
    Each bar starts one step after its row. The percentage label is a label, so it
    fades in after its bar (the bar's step plus one `--motion-slower`). While the bars
    are off screen or the tab is hidden, `data-motion-paused` holds both. */
 .gin-option .gin-fill, .gin-crew-row .gin-fill {
-  transform-origin: left center;
   animation: gin-grow-x var(--motion-slower) var(--ease-paper) backwards;
 }
 .gin-option-end .gin-option-pct, .gin-crew-row .gin-option-pct {
@@ -211,7 +210,7 @@ div[role="tabpanel"]:has(> .gin-page) { animation: none; }
 .gin-page[data-intro='true'] .gin-crew-row .gin-option-pct { animation-delay: calc(var(--stagger-step) * (var(--gin-beat, 0) + var(--gin-k, 0)) + var(--motion-slower)); }
 [data-motion-paused='true'] .gin-fill,
 [data-motion-paused='true'] .gin-option-pct { animation-play-state: paused; }
-@keyframes gin-grow-x { from { transform: scaleX(0); } to { transform: none; } }
+@keyframes gin-grow-x { from { transform: translateX(-100%); } }
 
 /* Small pop: the "Needs your vote" and "Best fit" chips, both under 48px. They pop
    one step after the row or option that holds them. */

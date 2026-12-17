@@ -675,7 +675,7 @@ function CrewBarList({ bars }: { bars: ReturnType<typeof crewBars> }) {
 function ShareBar({ percent, lead }: { percent: number; lead?: boolean }) {
   return (
     <span className="gin-track" aria-hidden>
-      <span className={`gin-fill${lead ? ' gin-fill--lead' : ''}`} style={{ width: `${percent}%` }} />
+      <span className={`gin-fill${lead ? ' gin-fill--lead' : ''}`} style={{ '--bar': percent } as CSSProperties} />
     </span>
   )
 }

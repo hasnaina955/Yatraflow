@@ -30,7 +30,7 @@ const PINNED: Array<[selector: string, declarations: string[]]> = [
   ['.gin-card-title', ['font-family: var(--font-body)', 'font-size: 18px', 'font-weight: 800', 'line-height: 1.3', 'color: var(--text)']],
   ['.yf-surface.gin-panel', ['border-radius: var(--radius)', 'box-shadow: var(--shadow-card)', 'border-color: var(--line-soft)']],
   ['.stop-meta.gin-stop-meta', ['margin-top: 8px']],
-  ['.gin-fill', ['display: block', 'height: 100%', 'width: 0', 'border-radius: var(--radius-pill)', 'background: var(--teal)', 'opacity: 0.35', 'transition: width var(--motion-med) var(--ease-paper)']],
+  ['.gin-fill', ['display: block', 'height: 100%', 'width: 100%', 'border-radius: var(--radius-pill)', 'background: var(--teal)', 'opacity: 0.35', 'transform: translateX(calc(var(--bar, 0) * 1% - 100%))', 'transition: transform var(--motion-med) var(--ease-paper)']],
   // #839 stage B: the retarget / add-another-visit follow-up. Motion only. The
   // panel's own spacing comes from .gin-item-actions, which it is combined with.
   ['.gin-followup', ['animation: popover-in var(--motion-fast) var(--ease-glide)']],
@@ -65,9 +65,9 @@ describe('Group input tab: S9 layout classes', () => {
     expect(entry).not.toMatch(/\.gin-/)
   })
 
-  it('keeps one inline style: the vote bar width, which depends on data', () => {
+  it('keeps one inline style: the vote bar value, which depends on data', () => {
     expect(tab.match(/style=\{\{/g) ?? []).toHaveLength(1)
-    expect(tab).toContain("style={{ width: `${percent}%` }}")
+    expect(tab).toContain("style={{ '--bar': percent } as CSSProperties}")
   })
 
   it('keeps the two item cards on the shared focus target', () => {

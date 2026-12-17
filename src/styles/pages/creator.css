@@ -2330,58 +2330,47 @@ p.cr-store-planning {
   right: var(--space-4);
   bottom: var(--space-4);
 }
-/* Keep the published artwork separate from the route it links to. */
+/* Instagram owns the media and controls. Keep the route outside the frame. */
 .cr-store-post.cr-ig {
-  container: ig-card / inline-size;
   align-self: start;
   padding: 0;
 }
+.cr-ig:has(.cr-ig-media, .cr-ig-fallback) { container: ig-card / inline-size; }
+.cr-ig:only-child { width: min(100%, 720px); }
 .cr-ig-body {
-  display: flex;
-  flex-direction: column;
-  align-items: start;
-  padding: var(--space-6);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  padding: var(--space-5);
   gap: var(--space-4);
-  min-width: 0;
 }
-.cr-ig-cover {
-  width: 100%;
-  position: relative;
+.cr-ig-media {
+  container-type: inline-size;
+  width: min(100%, 370px);
+  justify-self: center;
+}
+.cr-store-post-embed-frame {
   display: block;
-  overflow: hidden;
-  padding: 0;
+  width: 100%;
+  /* Reserve a portrait post and its controls until Instagram measures them. */
+  height: calc(125cqi + 208px);
   border: 0;
   border-radius: var(--radius-sm);
-  aspect-ratio: 3 / 4;
   background: var(--pw-lagoon-50);
-  cursor: pointer;
 }
-.cr-ig-cover img {
+.cr-ig-fallback {
   display: block;
   width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform var(--motion-med) var(--ease-paper);
+  height: auto;
+  border-radius: var(--radius-sm);
 }
-.cr-ig-view {
-  position: absolute;
-  bottom: var(--space-4);
-  right: var(--space-4);
+.cr-ig-details {
   display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-pill);
-  background: var(--pw-card);
-  color: var(--pw-ink);
-  box-shadow: var(--elev-1);
-  transition: background-color var(--motion-fast) var(--ease-paper), color var(--motion-fast) var(--ease-paper);
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--space-3);
+  min-width: 0;
 }
-.cr-ig-cover:is(:hover, :focus-visible) .cr-ig-view {
-  background: var(--pw-sea-700);
-  color: var(--pw-on-sea);
-}
-.cr-ig-cover:hover img { transform: scale(1.025); }
 .cr-ig-source, .cr-ig-route-action {
   display: inline-flex;
   align-items: center;
@@ -2395,7 +2384,6 @@ p.cr-store-planning {
   text-decoration: none;
   transition: color var(--motion-fast) var(--ease-paper);
 }
-.cr-ig-body:not(.cr-ig-body--preview) .cr-ig-source { order: -1; }
 .cr-ig-source:hover { color: var(--pw-sea-700); }
 .cr-ig-caption {
   margin: 0;
@@ -2436,40 +2424,31 @@ p.cr-store-planning {
   letter-spacing: var(--pw-title-tracking);
   text-wrap: balance;
 }
-.cr-ig-route-action { margin-top: var(--space-4); }
+.cr-ig-route-action { margin-top: var(--space-3); }
 .cr-ig-route:hover { color: var(--pw-sea-700); }
 .cr-ig-route-action svg { transition: transform var(--motion-fast) var(--ease-paper); }
 .cr-ig-route:hover svg { transform: translateX(3px); }
-.cr-ig-body :is(button, a):focus-visible { outline: 2px solid var(--pw-sea-700); outline-offset: 2px; }
-@container ig-card (min-width: 440px) {
-  .cr-ig-body--preview {
-    display: grid;
-    grid-template-columns: min(43%, 216px) minmax(0, 1fr);
-    grid-template-rows: 1fr auto auto auto 1fr;
-    column-gap: var(--space-9);
-    justify-items: start;
+.cr-ig-body a:focus-visible { outline: 2px solid var(--pw-sea-700); outline-offset: 2px; }
+@container ig-card (min-width: 448px) {
+  .cr-ig-body {
+    grid-template-columns: min(62%, 356px) minmax(0, 1fr);
+    gap: var(--space-8);
+    padding-right: var(--space-8);
   }
-  .cr-ig-cover { grid-row: 1 / 6; align-self: center; }
-  .cr-ig-body--preview .cr-ig-source { grid-row: 2; }
-  .cr-ig-body--preview .cr-ig-caption { grid-row: 3; }
-  .cr-ig-body--preview .cr-ig-route { grid-row: 4; }
+  .cr-ig-route:has([data-cover-state="image"]) { grid-template-columns: minmax(0, 1fr); }
+  .cr-ig-route-cover {
+    width: 100%;
+    max-width: 340px;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    grid-row: auto;
+    margin-bottom: var(--space-5);
+    border-radius: var(--radius-sm);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cr-ig-cover img, .cr-ig-view, .cr-ig-source, .cr-ig-route, .cr-ig-route-action svg { transition: none; }
-  .cr-ig-cover:hover img, .cr-ig-route:hover svg { transform: none; }
-}
-.cr-store-post-embed-toggle {
-  --btn-radius: var(--radius-pill);
-  align-self: flex-start;
-  min-height: 44px;
-  padding-inline: var(--space-6);
-}
-.cr-store-post-embed-frame {
-  display: block;
-  width: 100%;
-  min-width: 0;
-  border: 1px solid var(--pw-line-soft);
-  border-radius: var(--radius-sm);
+  .cr-ig-source, .cr-ig-route, .cr-ig-route-action svg { transition: none; }
+  .cr-ig-route:hover svg { transform: none; }
 }
 @media (max-width: 699px) {
   .cr-store-post-glyph { display: none; }

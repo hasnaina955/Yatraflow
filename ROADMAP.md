@@ -138,7 +138,7 @@ Creator mockup gaps, local progress on 2026-11-16: plan prices and trip estimate
 Confirmed months drive card strips, the month filter and the seasonal shelf. India rank summaries reuse catalogue data.
 Identity cards include known planned distance and fit long names. Title guards cover the shared 18px role.
 YouTube posts use public thumbnails with a text fallback. Creator social links wrap together.
-Instagram posts show local covers when available. A visitor opens the full post with a tap.
+Instagram posts and Reels load as visitors scroll. Each frame adjusts to the post. A local cover can replace a blocked frame.
 Thumbnail crops remove letterbox bars. Post cards fill each row. Seasonal cards omit repeated month strips.
 Text post cards use platform tints and faint icons in spare space. The icons hide on phones.
 Fixture proof covers owner, public and hub views in both themes at 1280px and 390px. Hosted acceptance stays open.
@@ -1197,7 +1197,7 @@ Each row covers one mockup page. The bundles record gaps without a promise to bu
 | I-198 | 12 · Public itinerary, Ride along | REDESIGNED | 1 (T1 1) | Opening hours on each stop |
 | I-199 | 13 · Route card | PARTLY | 4 (T1 1, T2 3) | Landscape bands; door-to-door legs; stay neighbourhoods |
 | I-200 | 14 · Creator page | [x] Local identity layout | 4 (T2 4) | Visitors can copy the public address beside the creator name. Atlas, share kit, Story image and identity chips need decisions. |
-| I-201 | 15 · Creator page v2 | [x] Local storefront | 0 | Grouped actions, public route totals and separate guide and trip costs. The trip calendar keeps the route length. Visitors can open an Instagram post from its cover. The four prototype features stay on a separate branch. |
+| I-201 | 15 · Creator page v2 | [x] Local storefront | 0 | Grouped actions, public route totals and separate guide and trip costs. The trip calendar keeps the route length. Instagram posts load automatically and keep the route link. The four prototype features stay on a separate branch. |
 | I-202 | 16 · Creator hub | [x] Compact header and report cards local | 2 | Chart events need a source. Threads needs a public profile decision. |
 | I-203 | 17 · Creator rankings | [x] Podium, public fork bars and phone filters local | 0 | India uses all-time forks by travel style. Regional scores stay in the separate prototype. |
 | I-204 | 18 · Plan a trip | PARTLY | 8 (T1 7, T2 1) | Last-trip start prefill; drag reorder for stops; activities bill line |

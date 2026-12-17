@@ -1,57 +1,79 @@
-import { useState } from 'react'
-import { ArrowRight, ArrowUpRight, Expand, Play } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowRight, ArrowUpRight } from 'lucide-react'
 import { ExploreCover } from '../explore/ExploreCover'
 import type { PublishedItinerary } from '../../data/types'
 import { appLink } from '../../lib/appLink'
 import { guidePath } from '../../lib/guideAddress'
-import { POST_KIND_LABEL, postDayLabel, visiblePosts, type CreatorPost, type PostsRead } from '../../lib/creatorPosts'
-import { instagramEmbedUrl, postThumbnailUrl } from '../../lib/creatorPostThumb'
+import { POST_KIND_LABEL, POST_TIMEOUT_MS, postDayLabel, visiblePosts, type CreatorPost, type PostsRead } from '../../lib/creatorPosts'
+import { instagramEmbedHeight, instagramEmbedUrl, postThumbnailUrl } from '../../lib/creatorPostThumb'
 import { CrSectionHead } from './CrSectionHead'
 import { SocialIcon } from './SocialIcon'
 
+function InstagramEmbed({ src, title, cover }: { src: string; title: string; cover: string | null }) {
+  const frame = useRef<HTMLIFrameElement>(null)
+  const [height, setHeight] = useState<number | null>(null)
+  const [loaded, setLoaded] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [coverFailed, setCoverFailed] = useState(false)
+
+  useEffect(() => {
+    function measure(event: MessageEvent) {
+      const next = instagramEmbedHeight(event, frame.current?.contentWindow ?? null)
+      if (next !== null) setHeight(next)
+    }
+    window.addEventListener('message', measure)
+    return () => window.removeEventListener('message', measure)
+  }, [])
+
+  // A blocked frame can still fire load. Start the timeout only after the
+  // browser has fetched this lazy frame, never while it waits below the fold.
+  useEffect(() => {
+    if (!loaded || height !== null) return
+    const timer = window.setTimeout(() => setFailed(true), POST_TIMEOUT_MS)
+    return () => window.clearTimeout(timer)
+  }, [loaded, height])
+
+  if (failed) {
+    return cover && !coverFailed
+      ? <img className="cr-ig-fallback" src={cover} alt={title} onError={() => setCoverFailed(true)} />
+      : <p className="cr-ig-caption" role="status">Instagram preview unavailable</p>
+  }
+  return <div className="cr-ig-media">
+    <iframe ref={frame} className="cr-store-post-embed-frame" src={src}
+      title={title} loading="lazy" style={height ? { height } : undefined}
+      referrerPolicy="no-referrer" sandbox="allow-scripts allow-same-origin"
+      onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />
+  </div>
+}
+
 function StorePostCard({ post, pub }: { post: CreatorPost; pub: PublishedItinerary }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
-  // The canonical embed URL, never the raw post URL, keys the request. A card
-  // reused for a different link starts with no frame already loaded.
-  const [requestedEmbed, setRequestedEmbed] = useState<string | null>(null)
   const thumbnail = postThumbnailUrl(post, failedUrl)
   const embedUrl = post.kind === 'instagram' ? instagramEmbedUrl(post.url) : null
-  const showEmbed = embedUrl !== null && embedUrl === requestedEmbed
   const label = POST_KIND_LABEL[post.kind]
   const day = postDayLabel(post, pub.durationDays)
   const route = appLink(guidePath(pub.id, pub.title, pub.slug))
   if (embedUrl) {
     const reel = embedUrl.includes('/reel/')
-    const PreviewIcon = reel ? Play : Expand
-    const preview = thumbnail && !showEmbed
-    const action = showEmbed ? 'Hide Instagram post' : 'Show Instagram post'
     return <li className="cr-store-post cr-ig" data-kind={post.kind}>
-      <div className={preview ? 'cr-ig-body cr-ig-body--preview' : 'cr-ig-body'}>
-        <button type="button" className={preview ? 'cr-ig-cover' : 'btn btn-secondary btn-sm cr-store-post-embed-toggle'}
-          aria-expanded={showEmbed} aria-label={`${action} for ${pub.title}`}
-          onClick={() => setRequestedEmbed(showEmbed ? null : embedUrl)}>
-          {preview ? <>
-            <img src={thumbnail} width={720} height={960} loading="lazy" decoding="async" alt=""
-              onError={() => setFailedUrl(post.url)} />
-            <span className="cr-ig-view"><PreviewIcon size={17} aria-hidden /></span>
-          </> : action}
-        </button>
-        <a className="cr-ig-source" href={post.url} target="_blank" rel="noopener noreferrer nofollow">
-          <SocialIcon kind="instagram" size={17} gap={0} />
-          {reel ? 'Instagram Reel' : 'Instagram post'}
-          <ArrowUpRight size={15} aria-hidden />
-          <span className="sr-only">Opens in a new tab</span>
-        </a>
-        {showEmbed && <iframe className="cr-store-post-embed-frame" src={embedUrl}
-          title={`Instagram post: ${post.caption ?? pub.title}`} width={480} height={500} loading="lazy"
-          referrerPolicy="no-referrer" sandbox="allow-scripts allow-same-origin" />}
-        {post.caption && <p className="cr-ig-caption">{post.caption}</p>}
-        <a className="cr-ig-route" {...route}>
-          {!thumbnail && pub.coverImageUrl && <span className="cr-ig-route-cover"><ExploreCover pub={pub} sizes="64px" /></span>}
-          <span className="cr-ig-route-label">Linked route{day ? ` · ${day}` : ''}</span>
-          <strong>{pub.title}</strong>
-          <span className="cr-ig-route-action">Open this route <ArrowRight size={16} aria-hidden /></span>
-        </a>
+      <div className="cr-ig-body">
+        <InstagramEmbed key={embedUrl} src={embedUrl} cover={thumbnail}
+          title={`Instagram ${reel ? 'Reel' : 'post'}: ${post.caption ?? pub.title}`} />
+        <div className="cr-ig-details">
+          <a className="cr-ig-source" href={post.url} target="_blank" rel="noopener noreferrer nofollow">
+            <SocialIcon kind="instagram" size={17} gap={0} />
+            {reel ? 'Instagram Reel' : 'Instagram post'}
+            <ArrowUpRight size={15} aria-hidden />
+            <span className="sr-only">Opens in a new tab</span>
+          </a>
+          {post.caption && <p className="cr-ig-caption">{post.caption}</p>}
+          <a className="cr-ig-route" {...route}>
+            {pub.coverImageUrl && <span className="cr-ig-route-cover"><ExploreCover pub={pub} sizes="(min-width: 1080px) 220px, 64px" /></span>}
+            <span className="cr-ig-route-label">Linked route{day ? ` · ${day}` : ''}</span>
+            <strong>{pub.title}</strong>
+            <span className="cr-ig-route-action">Open this route <ArrowRight size={16} aria-hidden /></span>
+          </a>
+        </div>
       </div>
     </li>
   }

@@ -1,7 +1,6 @@
 // ============ Creator post thumbnails ============
-// YouTube supplies a public thumbnail URL. Instagram previews use approved
-// artwork in src/assets/instagram, named by the case-sensitive post shortcode.
-// A link never supplies an image address or triggers a lookup on Instagram.
+// YouTube supplies a public thumbnail URL. If an Instagram embed fails,
+// the fallback uses local artwork named by the case-sensitive post shortcode.
 const instagramCovers = import.meta.glob<string>('../assets/instagram/*.webp', {
   eager: true,
   query: '?url',
@@ -17,7 +16,8 @@ const THUMB_NAME = '/hqdefault.jpg'
 const INSTAGRAM_HOSTS: ReadonlySet<string> = new Set(['instagram.com', 'www.instagram.com'])
 const INSTAGRAM_POST_RE = /^\/(p|reel|tv)\/([A-Za-z0-9_-]{1,64})\/?$/
 const INSTAGRAM_REEL_ALIAS_RE = /^\/(?:reels|(?!share\/)[A-Za-z0-9_.]{1,30}\/reels?)\/([A-Za-z0-9_-]{1,64})\/?$/
-const INSTAGRAM_EMBED_BASE = 'https://www.instagram.com/'
+const INSTAGRAM_ORIGIN = 'https://www.instagram.com'
+const INSTAGRAM_EMBED_BASE = INSTAGRAM_ORIGIN + '/'
 
 export function postThumbnailUrl(post: { kind: string; url: string }, failedUrl: string | null = null): string | null {
   if (post.url === failedUrl) return null
@@ -90,4 +90,19 @@ export function instagramEmbedUrl(url: string): string | null {
   if (match) return `${INSTAGRAM_EMBED_BASE}${match[1]}/${match[2]}/embed/`
   const reel = INSTAGRAM_REEL_ALIAS_RE.exec(parsed.pathname)
   return reel ? `${INSTAGRAM_EMBED_BASE}reel/${reel[1]}/embed/` : null
+}
+
+/** Only the matching Instagram frame may resize its own card. */
+export function instagramEmbedHeight(event: Pick<MessageEvent, 'origin' | 'source' | 'data'>, frame: Window | null): number | null {
+  if (!frame || event.source !== frame || event.origin !== INSTAGRAM_ORIGIN) return null
+  let data: unknown = event.data
+  if (typeof data === 'string') {
+    if (data.length > 1024) return null
+    try { data = JSON.parse(data) } catch { return null }
+  }
+  if (!data || typeof data !== 'object' || !('type' in data) || data.type !== 'MEASURE' || !('details' in data)) return null
+  const { details } = data
+  if (!details || typeof details !== 'object' || !('height' in details)) return null
+  const { height } = details
+  return typeof height === 'number' && height >= 100 && height <= 2000 ? Math.ceil(height) : null
 }

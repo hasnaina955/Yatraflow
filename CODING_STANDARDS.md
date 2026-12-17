@@ -80,6 +80,7 @@ Webhook adapters must not grant access through a separate table insert.
 
 Weekend tickets and fork dates must use the copied itinerary day count. Source date ranges and publication summaries can differ from that count.
 Use `DateRangeCalendar` for trip date popups. The browser controls the popup on a native date input. Only `DobPicker` uses that input.
+Match the origin and source window before you accept a size from an embedded post. Check the bottom controls at phone and desktop widths.
 
 Flight records can exist without stored stops. Protect their days during date reconciliation and preserve them through imports and snapshots.
 Use resolved journey points for exports and insertion origins. Stored stops can omit airports and arrival anchors.

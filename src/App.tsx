@@ -758,7 +758,7 @@ export default function App() {
   }, [legacyTripRedirect])
 
   // #673: a signed-in reader opening `/` on the website goes straight to their
-  // trips. Replacing the address keeps Back from bouncing through `/`.
+  // trips. The address is replaced, so Back never bounces through `/`.
   const signedInHomeRedirect = signedInWebHomeRedirect({ native: isNative, bareRoute: !segment, signedIn: !!me })
   useEffect(() => {
     if (!signedInHomeRedirect) return

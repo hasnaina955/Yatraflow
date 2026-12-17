@@ -346,7 +346,8 @@ describe('the shell never renders the marketing landing', () => {
     // bar and all — before their app home arrives. Regression: the gate used
     // to exclude the bare route unconditionally, so every launch flashed the
     // marketing landing for as long as hydration took past the splash.
-    expect(app).toContain('(!bareRoute || isNative)')
+    // #673 adds a third case: a web visit with a stored session waits too.
+    expect(app).toContain('(!bareRoute || isNative || holdLanding)')
   })
 
   it('falls an unknown deep link back to the app home in the shell, not the landing', () => {

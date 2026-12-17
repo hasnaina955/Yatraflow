@@ -9,11 +9,10 @@ import { describe, expect, it } from 'vitest'
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8').replace(/\r\n/g, '\n').replace(/\/\*[\s\S]*?\*\//g, '')
 
-/** Bodies of the top-level rules whose selector is exactly `selector`. */
+/** Bodies of the rules whose selector is exactly `selector`. */
 function rules(css: string, selector: string): string[] {
   const out: string[] = []
-  const esc = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  for (const m of css.matchAll(new RegExp(`(?:^|\\n|\\})\\s*${esc}\\s*\\{([^}]*)\\}`, 'g'))) out.push(m[1])
+  for (const m of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) if (m[1].trim() === selector) out.push(m[2])
   return out
 }
 
@@ -55,9 +54,8 @@ describe('#680: fill bars slide on transform', () => {
   it('the entrance keyframes slide the fill in and end at its own value', () => {
     // No `to` frame: the animation ends at the fill's value transform.
     const css = STYLE_FILES.map(read).join('\n')
-    for (const name of ['board-load-in', 'gin-grow-x', 'crMeterGrow']) {
-      expect(css).toMatch(new RegExp(`@keyframes ${name}\\s*\\{\\s*from\\s*\\{\\s*transform:\\s*translateX\\(-100%\\);\\s*\\}\\s*\\}`))
-    }
+    const slideIn = (name: string) => css.match(/@keyframes\s+([\w-]+)\s*\{\s*from\s*\{\s*transform:\s*translateX\(-100%\);\s*\}\s*\}/g)?.some((k) => k.includes(` ${name} `))
+    for (const name of ['board-load-in', 'gin-grow-x', 'crMeterGrow']) expect(slideIn(name), name).toBe(true)
   })
 
   it('reduced motion stops the movement but keeps the value transform', () => {

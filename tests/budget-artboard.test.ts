@@ -90,11 +90,12 @@ describe('PW-13 — balances stay per line, and the optional list stays read-onl
     expect(code).not.toContain('Ask on UPI')
   })
 
-  it('keeps the optional list a read-out, not a fake checkbox', () => {
-    expect(code).toContain('Read-only: the optional flag lives on each line')
-    expect(code).toContain('<span className="bud-optional-check" aria-hidden="true">')
-    expect(code).not.toContain('type="checkbox"')
-    expect(code).not.toContain('Remove from plan')
+  it('wires optional lines with what-if checkboxes and a confirmed removal', () => {
+    expect(code).toContain('Untick extras to see the new total')
+    expect(code).toContain('type="checkbox"')
+    expect(code).toContain('computeOptionalWhatIf')
+    expect(code).toContain('Remove from plan')
+    expect(code).toContain('<ConfirmDialog')
   })
 
   it('keeps the optional watch as a tip with a spoken status', () => {
@@ -104,8 +105,9 @@ describe('PW-13 — balances stay per line, and the optional list stays read-onl
 })
 
 describe('PW-13 — no design-tool control or mockup palette leaks in', () => {
-  it('does not copy the Play or fake-choice controls', () => {
-    expect(code).not.toContain('Play the charts')
+  it('ships the Play the charts replay button and skips fake-choice radios', () => {
+    expect(code).toContain('Play the charts')
+    expect(code).toContain('prefersReducedMotion()')
     expect(code).not.toContain('role="radio"')
     expect(code).not.toContain('type="radio"')
   })

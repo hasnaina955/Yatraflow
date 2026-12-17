@@ -1356,7 +1356,7 @@ unbuilt). **Before picking up a row, and before quoting one in a plan, confirm i
 | I-85 | Crew receipt for an expense | budget | 1 d | After a save, offer a WhatsApp text for the crew. The text says "noted". It never says "paid". |
 | I-86 | Per-segment pace control | Timeline | 2 d | Let a planner slow one climb and see the new arrival time. Extends the travel-style caps in `src/lib/ridePlan.ts`. |
 | I-93 | Admin delete must not erase a published trip | security | 2–3 h | `admin_delete_trip` still removes a trip that backs a publication, and the orders and entitlements go with it. #807 closed the direct table DELETE only. Apply the same guard the owner delete now uses. Keep the refusal sentence honest. Pin it beside the owner delete tests. Deferred from #799 and #807. |
-| I-94 | Remove from plan with confirm and Undo | budget | 2–3 h | The optional list is read-only today. Add a reversible removal on an optional line. Keep the staged-change refusal. |
+| I-94 | Remove from plan with confirm and Undo | budget | done | Optional lines show what-if checkboxes and a confirmed Remove from plan action with Undo and staged-change refusal. |
 | I-116 | Phone pick card head | map | 1–2 h | Add the icon tile, kicker and rating row to the phone pick card, as the phone board draws them. |
 | I-117 | Drive deck "Breaks" tab | map | 2–3 h | **Stale (2026-11-20):** The Along the drive Breaks tab is built (`src/pages/trip/map/driveLens.ts:61`). Close this row. It lists stretch breaks and kilometres. |
 | I-118 | "Leave HH:MM" start pin tag | map | 1 h | Show the start time a stop needs on its pin, for example "Leave 07:45". |
@@ -1392,7 +1392,7 @@ I-108 and I-113 are complete. Shared status chips keep their colours. Settings c
 | I-100 | Peak callout and place labels on the height plot | More places with heights, and a callout box design | The artboard labels seven places and boxes the peak with a pointer. The page labels the start and the end. It labels more places as heights arrive. |
 | I-101 | Group / Per-person toggle on the Budget glance | A per-person budget model | The artboard draws a toggle. The page shows the group estimate only. |
 | I-102 | "Ask on UPI" per transfer | A writable per-transfer request model | Relates to I-95. |
-| I-103 | "Remove from plan" on optional lines | A write path | The optional list stays read-only today. |
+| I-103 | "Remove from plan" on optional lines | done | Optional lines support confirmed removal through the store expense path with Undo. |
 | I-104 | Per-transfer "Mark settled" | A per-transfer settlement write model | The app records money per expense line. |
 | I-105 | Deposit / To-book pills on expense lines | Booking-state data per line | The expense lines need booking-state data per line. |
 | I-106 | Rounded axis ticks (5k steps) on the day chart | A tick design that keeps exact figures on the bars | The chart prints exact rupee figures today. Rounded ticks must keep the exact figures on the bars. |

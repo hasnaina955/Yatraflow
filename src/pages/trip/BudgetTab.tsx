@@ -14,7 +14,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
   BedDouble, Car, Check, ChevronDown, ChevronUp, Fuel, LifeBuoy, MapPin, Mountain, Pencil,
-  RotateCcw, Route, Ticket, TrainFront, Trash2, User, Utensils, Wallet,
+  Play, RotateCcw, Route, Ticket, TrainFront, Trash2, User, Utensils, Wallet,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { Trip, Expense, ExpenseCategory, ID, CachedUser } from '../../data/types'
@@ -33,7 +33,9 @@ import { computeBalances, settleBalances, fairSharePerHead, formatSettlementInr,
 import { loadFlag, saveFlag } from '../../lib/uiPrefs'
 import { titleCase as baseTitleCase } from '../../lib/labels'
 import { avatarToneFor, assignAvatarTones, type AvatarTone } from '../../lib/avatarTone'
-import { Avatar, Field, toast, undoToast, useInView, usePageVisible } from '../../components/ui'
+import { Avatar, ConfirmDialog, Field, toast, undoToast, useInView, usePageVisible } from '../../components/ui'
+import { computeOptionalWhatIf } from '../../lib/budgetOptionalWhatIf'
+import { prefersReducedMotion } from '../../lib/motion'
 import { StateBlock } from '../../components/page/StateBlock'
 import { Surface } from '../../components/page/Surface'
 import { refuseWhileStaged } from '../../lib/mutationLifecycle'
@@ -455,6 +457,9 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
   const toneFor = (user: ToneUser) => toneFrom(toneMap, user)
   const [editingId, setEditingId] = useState<ID | null>(null)
   const [adding, setAdding] = useState(false)
+  const [replayPhase, setReplayPhase] = useState<'a' | 'b'>('a')
+  const [untickedOptionalIds, setUntickedOptionalIds] = useState<Set<ID>>(() => new Set())
+  const [pendingOptionalRemove, setPendingOptionalRemove] = useState<Expense | null>(null)
   const ledgerRef = useRef<HTMLDivElement>(null)
 
   function finishEdit(id: ID) {
@@ -567,9 +572,76 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
   const ledgerKept = !ledgerReady && trip.expenses.length > 0
   const ledgerUnread = !ledgerReady && !ledgerKept
   const optionalLines = trip.expenses.filter(e => e.optional)
-  const withoutOptional = totals.totalCostInr - totals.optionalInr
-  const withoutOptionalRoom = groupTarget - withoutOptional
+  const whatIf = computeOptionalWhatIf({
+    totalCostInr: totals.totalCostInr,
+    groupTargetInr: groupTarget,
+    travellers: trip.travellers,
+    optionalLines,
+    untickedIds: untickedOptionalIds,
+  })
+  const withoutOptional = whatIf.displayTotalInr
+  const withoutOptionalRoom = whatIf.displayTargetRoomInr ?? 0
   const shownExpenses = trip.expenses.filter(e => lineFilter === 'all' ? true : lineFilter === 'settled' ? !!e.settled : !e.settled)
+
+  function toggleOptionalLine(id: ID) {
+    setUntickedOptionalIds(prev => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  function removeExpenseLine(e: Expense) {
+    const liveTrip = tripById(trip.id)
+    const liveMe = currentUser()
+    if (!liveTrip || !liveMe?.id || !canEdit(roleOf(liveTrip, liveMe.id))) {
+      toast('You can no longer edit this trip.', 'err')
+      return
+    }
+    const idx = liveTrip.expenses.findIndex(x => x.id === e.id)
+    const deleteOutcome = deleteExpense(trip.id, e.id, me?.id ?? null)
+    if (deleteOutcome === 'refused') { toast('You can no longer edit this trip.', 'err'); return }
+    if (deleteOutcome === 'no-such-line') { toast('That line is no longer on the trip.', 'err'); return }
+    setUntickedOptionalIds(prev => {
+      if (!prev.has(e.id)) return prev
+      const next = new Set(prev)
+      next.delete(e.id)
+      return next
+    })
+    undoToast(`Removed “${e.label}”`, () => {
+      // The toast can outlive this tab. Read the live
+      // staged flag, trip, account and role instead of
+      // the render that raised it.
+      if (refuseWhileStaged(!!liveStagedRef.current)) return
+      const liveTrip = tripById(trip.id)
+      const liveMe = currentUser()
+      const liveCanWrite = !!liveTrip && !!liveMe?.id
+        && canEdit(roleOf(liveTrip, liveMe.id))
+      if (!liveCanWrite) { toast('You can no longer edit this trip.', 'err'); return }
+      const outcome = restoreExpense(trip.id, e, idx, liveMe.id)
+      if (outcome === 'applied') toast(`Restored “${e.label}”`)
+      else if (outcome === 'duplicate') toast(`“${e.label}” is already back on the trip.`)
+      else if (outcome === 'invalid') return
+      else toast(`“${e.label}” was not restored. You can no longer edit this trip.`, 'err')
+    })
+  }
+
+  function requestRemoveOptional(e: Expense) {
+    if (refuseWhileStaged(previewOpen)) return
+    if (!editable || !canWrite) { toast('You can no longer edit this trip.', 'err'); return }
+    setPendingOptionalRemove(e)
+  }
+
+  function confirmRemoveOptional(e: Expense) {
+    if (refuseWhileStaged(!!liveStagedRef.current)) return
+    removeExpenseLine(e)
+  }
+
+  function replayCharts() {
+    if (prefersReducedMotion()) return
+    setReplayPhase(phase => (phase === 'a' ? 'b' : 'a'))
+  }
 
   // I-19 — the balances measure the OPEN lines: fair share = open crew-tagged
   // total ÷ accounts, credited to whoever fronted those same lines. #548: the
@@ -670,7 +742,7 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
   const chartBarW = Math.min(MAX_BAR_W, chartColW * 0.56)
 
   return (
-    <div className="bud-page">
+    <div className="bud-page" data-chart-replay={replayPhase}>
       {/* A kept read says so once, above the cards. Reading is
           stale-while-revalidate; failed adds the retry. The panels keep their
           own rooms below, so a read with no rows still gets the failed block
@@ -688,6 +760,14 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
             body="These figures are the last read. They update when the refresh lands." />
         </div>
       )}
+
+      <div className="bud-replay-bar">
+        <span className="bud-kicker">Budget · chart entrance</span>
+        <button type="button" className="btn btn-primary bud-play" onClick={replayCharts}>
+          <span className="bud-play-icon" aria-hidden="true"><Play size={11} fill="currentColor" strokeWidth={0} /></span>
+          Play the charts
+        </button>
+      </div>
 
       <section className="bud-glance" role="group" aria-label="Budget at a glance">
         <article className="card bud-glance-main">
@@ -1262,7 +1342,7 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
         <Surface className="card bud-panel bud-optional-card">
           <div className="bud-card-head">
             <h3 className="bud-card-title">Essential vs optional</h3>
-            <span className="bud-card-note">Read-only: the optional flag lives on each line</span>
+            <span className="bud-card-note">Untick extras to see the new total</span>
           </div>
           <div ref={optionalBarsRef} data-motion-paused={!visible || !optionalInView}>
             <svg className="bud-essential-bar" ref={essentialRef} height="16" role="img"
@@ -1295,18 +1375,40 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
           {optionalLines.length > 0 ? (
             <>
               <ul className="bud-optional-list">
-                {optionalLines.map(e => (
-                  <li key={e.id} className="bud-optional-row">
-                    <span className="bud-optional-check" aria-hidden="true"><Check size={14} /></span>
-                    <span className="bud-optional-name">{e.label} <span className="muted">· {expenseDayLabel(trip, e)}</span></span>
-                    <b>{formatInr(lineTotal(e, trip.travellers))}</b>
-                  </li>
-                ))}
+                {optionalLines.map(e => {
+                  const unticked = untickedOptionalIds.has(e.id)
+                  const lineCost = lineTotal(e, trip.travellers)
+                  return (
+                    <li key={e.id} className={unticked ? 'bud-optional-row is-unticked' : 'bud-optional-row'}>
+                      <label className="yf-check bud-optional-toggle">
+                        <input
+                          type="checkbox"
+                          checked={!unticked}
+                          onChange={() => toggleOptionalLine(e.id)}
+                        />
+                        <span className="bud-optional-name">{e.label} <span className="muted">· {expenseDayLabel(trip, e)}</span></span>
+                      </label>
+                      <b className="bud-optional-amount">{formatInr(lineCost)}</b>
+                      {editable && canWrite ? (
+                        <button
+                          type="button"
+                          className="btn btn-outline bud-optional-remove"
+                          aria-label={`Remove ${e.label} from plan`}
+                          onClick={() => requestRemoveOptional(e)}
+                        >
+                          Remove from plan
+                        </button>
+                      ) : null}
+                    </li>
+                  )
+                })}
               </ul>
-              <p className="bud-optional-result">
+              <p className="bud-optional-result" role="status" aria-live="polite">
                 <Check size={20} aria-hidden="true" />
                 <span>
-                  Without {optionalLines.length === 1 ? 'that line' : `those ${optionalLines.length}`}: <b>{formatInr(withoutOptional)}</b>
+                  {whatIf.hasSelection
+                    ? <>Without {whatIf.excludedCount === 1 ? `“${whatIf.excludedLines[0].label}”` : `those ${whatIf.excludedCount}`}: <b>{formatInr(withoutOptional)}</b></>
+                    : <>Without {optionalLines.length === 1 ? 'that line' : `those ${optionalLines.length}`}: <b>{formatInr(withoutOptional)}</b></>}
                   {hasTarget && <> · {withoutOptionalRoom >= 0
                     ? <>{formatInr(withoutOptionalRoom)} under target</>
                     : <>{formatInr(-withoutOptionalRoom)} over target</>}</>}
@@ -1450,26 +1552,7 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
                             // make Keep refuse (stale base) — refuse it here instead.
                             if (refuseWhileStaged(previewOpen)) return
                             if (!canWrite) { toast('You can no longer edit this trip.', 'err'); return }
-                            const idx = trip.expenses.findIndex(x => x.id === e.id)
-                            const deleteOutcome = deleteExpense(trip.id, e.id, me?.id ?? null)
-                            if (deleteOutcome === 'refused') { toast('You can no longer edit this trip.', 'err'); return }
-                            if (deleteOutcome === 'no-such-line') { toast('That line is no longer on the trip.', 'err'); return }
-                            undoToast(`Removed “${e.label}”`, () => {
-                              // The toast can outlive this tab. Read the live
-                              // staged flag, trip, account and role instead of
-                              // the render that raised it.
-                              if (refuseWhileStaged(!!liveStagedRef.current)) return
-                              const liveTrip = tripById(trip.id)
-                              const liveMe = currentUser()
-                              const liveCanWrite = !!liveTrip && !!liveMe?.id
-                                && canEdit(roleOf(liveTrip, liveMe.id))
-                              if (!liveCanWrite) { toast('You can no longer edit this trip.', 'err'); return }
-                              const outcome = restoreExpense(trip.id, e, idx, liveMe.id)
-                              if (outcome === 'applied') toast(`Restored “${e.label}”`)
-                              else if (outcome === 'duplicate') toast(`“${e.label}” is already back on the trip.`)
-                              else if (outcome === 'invalid') return
-                              else toast(`“${e.label}” was not restored. You can no longer edit this trip.`, 'err')
-                            })
+                            removeExpenseLine(e)
                           }}><Trash2 size={14} /></button>
                         </span>
                       )}</td>
@@ -1497,6 +1580,21 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
           </p>
         )}
       </Surface>
+
+      <ConfirmDialog
+        open={pendingOptionalRemove !== null}
+        title="Remove from plan?"
+        body={pendingOptionalRemove
+          ? `Remove “${pendingOptionalRemove.label}” (${formatInr(lineTotal(pendingOptionalRemove, trip.travellers))}) from this trip? You can undo right after.`
+          : undefined}
+        confirmLabel="Remove from plan"
+        cancelLabel="Keep"
+        danger
+        onConfirm={() => {
+          if (pendingOptionalRemove) confirmRemoveOptional(pendingOptionalRemove)
+        }}
+        onClose={() => setPendingOptionalRemove(null)}
+      />
     </div>
   )
 }

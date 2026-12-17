@@ -6,11 +6,11 @@
 import type { StorefrontFigures, coverLinks } from '../../lib/creatorStorefront'
 import { countNoun } from '../../lib/creatorCopy'
 import type { ReactNode } from 'react'
-import { ArrowDown, Eye, GitFork, Route, Milestone } from 'lucide-react'
+import { ArrowDown, Eye, GitFork, Route, Milestone, Share2 } from 'lucide-react'
 import type { CachedUser, PublishedItinerary } from '../../data/types'
 import { appLinkHref, jumpToSection, shouldHandleAppLink } from '../../lib/appLink'
 import { creatorPath } from '../../lib/creatorHandle'
-import { openExternal } from '../../lib/native'
+import { canShareText, nativeShareText, openExternal } from '../../lib/native'
 import { ExploreCover } from '../explore/ExploreCover'
 import { Avatar, Chip } from '../ui'
 import { CreatorShare } from './CreatorShare'
@@ -87,20 +87,26 @@ export function StoreHero({ creator, cover, publishingSince, shareUrl, figures, 
                   {heading}
                   {creator.profile.isCreator && <Chip tone="teal">Creator</Chip>}
                 </div>
-                <p className="cr-store-chips">
+                <div className="cr-store-address">
                   {creator.profile.creatorHandle && <strong>@{creator.profile.creatorHandle}</strong>}
-                  {followerCount && <span>{followerCount}</span>}
-                  {publishingSince !== undefined && <span>Since {monthYear(publishingSince)}</span>}
-                </p>
+                  <CreatorShare url={shareUrl} />
+                </div>
                 {creator.profile.creatorBio && <p className="cr-store-bio">{creator.profile.creatorBio}</p>}
+                {(followerCount || publishingSince !== undefined) && <div className="cr-store-chips">
+                  {followerCount && <Chip>{followerCount}</Chip>}
+                  {publishingSince !== undefined && <Chip>Publishing since {monthYear(publishingSince)}</Chip>}
+                </div>}
                 <div className="cr-store-actions">
                   {showBrowse && (
-                    <a className="btn btn-primary cr-store-browse" href={libraryHref} onClick={jumpToSection}>
+                    <a className="btn btn-saffron cr-store-browse" href={libraryHref} onClick={jumpToSection}>
                       Browse {countNoun(routeCount, 'route')} <ArrowDown size={15} aria-hidden />
                     </a>
                   )}
                   {follow}
-                  <CreatorShare url={shareUrl} />
+                  {canShareText() &&
+                    <button type="button" className="btn btn-outline" onClick={() => {
+                      void nativeShareText({ title: name, text: name, url: shareUrl })
+                    }}><Share2 size={15} aria-hidden />Share</button>}
                 </div>
                 {channels.length > 0 && <div className="cr-store-socials">{channels.map(({ key, href, label }) => (
                   <a key={key} className="btn btn-ghost" href={href} target="_blank" rel="noreferrer noopener"
@@ -113,15 +119,17 @@ export function StoreHero({ creator, cover, publishingSince, shareUrl, figures, 
               </div>
             </div>
             {figures.liveRoutes !== 0 && <div className="cr-store-track">
-              <p className="cr-store-track-label">Track record</p>
-              <div className={`cr-tilegrid${plannedKm === undefined ? ' cr-store-tiles--three' : ''}`}>
-                <CrStatTile icon={<Route size={18} aria-hidden />} value={loading ? 'Loading…' : figures.liveRoutes} label="Published"
-                  note={figures.free !== null && figures.paid !== null ? `Free · ${figures.free} · Paid · ${figures.paid}` : undefined} />
-                <CrStatTile icon={<Eye size={18} aria-hidden />} value={loading ? 'Loading…' : figures.views?.toLocaleString('en-IN') ?? null} label="Route views" />
-                <CrStatTile icon={<GitFork size={18} aria-hidden />} value={loading ? 'Loading…' : figures.forks?.toLocaleString('en-IN') ?? null} label="Forks" />
-                {plannedKm !== undefined && <CrStatTile icon={<Milestone size={18} aria-hidden />} value={plannedKm.toLocaleString('en-IN')} label="Planned km" note="Known route distances" />}
+              <div className="cr-store-track-heading">
+                <p className="cr-store-track-label">Track record</p>
+                <span>Live routes · All time</span>
               </div>
-              <p className="cr-store-note">Live public routes · All time</p>
+              <div className={`cr-tilegrid${plannedKm === undefined ? ' cr-store-tiles--three' : ''}`}>
+                <CrStatTile soft icon={<Route size={18} aria-hidden />} value={loading ? 'Loading…' : figures.liveRoutes} label="Published"
+                  note={figures.free !== null && figures.paid !== null ? `Free · ${figures.free} · Paid · ${figures.paid}` : undefined} />
+                <CrStatTile soft icon={<Eye size={18} aria-hidden />} value={loading ? 'Loading…' : figures.views?.toLocaleString('en-IN') ?? null} label="Route views" />
+                <CrStatTile soft icon={<GitFork size={18} aria-hidden />} value={loading ? 'Loading…' : figures.forks?.toLocaleString('en-IN') ?? null} label="Forks" />
+                {plannedKm !== undefined && <CrStatTile soft icon={<Milestone size={18} aria-hidden />} value={plannedKm.toLocaleString('en-IN')} label="Planned km" note="Known route distances" />}
+              </div>
             </div>}
           </div>
         </div>

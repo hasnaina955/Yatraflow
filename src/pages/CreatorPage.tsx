@@ -232,7 +232,7 @@ function CreatorPageInner({ creatorId, initial, onOpenGuide, onNavigate, ownerRe
         follow={!isOwner && creator.profile.isCreator ? me && !viewer
           ? <span role="status">{profileRead === 'failed' ? 'Follow status unavailable' : 'Loading follow status…'}</span>
           : <div className="cr-store-follow">
-          <button type="button" className="btn btn-outline cr-store-follow-button"
+          <button type="button" className="btn btn-primary cr-store-follow-button"
             disabled={follows.busy || follows.following.kind === 'reading'}
             aria-pressed={follows.following.kind === 'ready' ? follows.following.value : undefined}
             aria-label={follows.following.kind === 'failed' ? 'Retry follow status' : undefined}

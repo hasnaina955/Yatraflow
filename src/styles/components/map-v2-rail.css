@@ -175,6 +175,9 @@
 .mv2-reason-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; }
 .mv2-reason-chips > span { padding: var(--space-1) var(--space-4); border-radius: var(--radius-pill); background: var(--pw-sunken); color: var(--pw-ink-2); font-size: 11.5px; font-weight: 700; }
 .mv2-reason-chips > .is-reason { background: var(--pw-lagoon-100); color: var(--pw-sea-700); }
+.mv2-reason-chips > .mv2-time-slot-chip { background: var(--pw-lagoon-100); color: var(--pw-sea-700); }
+.mv2-window-picks { display: grid; margin: 0; padding: 0; list-style: none; }
+.mv2-window-picks .mv2-lens-also-row { grid-template-columns: 24px minmax(0, 1fr); }
 .mv2-place-actions { display: flex; gap: var(--space-4); margin: 0; }
 .mv2-place-cta { flex: 1; display: flex; border-radius: var(--radius-pill); box-shadow: 0 0 0 4px var(--pw-lagoon-100); }
 .mv2-place-cta:has(> :disabled) { box-shadow: none; }
@@ -981,6 +984,12 @@
 .mv2-workspace .mv2-map-tools-card button.mv2-map-tools-btn.on,
 .mv2-workspace .mv2-map-tools-card button.mv2-map-tools-btn[aria-pressed='true'] { background: var(--pw-lagoon-100); color: var(--pw-sea-700); }
 .mv2-workspace .mv2-map-tools-card button.mv2-map-tools-btn:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.mv2-workspace .mv2-map-tools-card button.mv2-fit-day:disabled { opacity: .5; cursor: default; }
+@media (prefers-reduced-motion: reduce) {
+  .mv2-workspace .mv2-map-tools-card button.mv2-fit-day,
+  .mv2-window-picks .mv2-lens-also-row,
+  .mv2-workspace .mv2-free-time-tabs button { transition: none; }
+}
 .mv2-workspace .mv2-map-tools-card--mode button.mv2-map-tools-btn { height: 28px; min-height: 28px; border-radius: var(--radius-xs); color: var(--pw-ink-3); }
 .mv2-workspace .mv2-map-tools-card--mode button.mv2-map-tools-btn.on { color: var(--pw-sea-700); background: var(--pw-lagoon-100); }
 .mv2-workspace .mv2-map-tools-divider { display: block; flex: 0 0 1px; width: 32px; height: 1px; margin: var(--space-1) var(--space-3); border: 0; background: var(--pw-line-soft); }

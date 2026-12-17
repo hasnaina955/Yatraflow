@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { ArrowLeftRight, Check, Clock, Diamond, ExternalLink, Heart, Info, Plus, Route, Sparkle, Star, X } from 'lucide-react'
 import type { Trip } from '../../data/types'
 import type { PlaceHit } from '../../lib/geocode'
-import type { JourneyActions, JourneyFreshness } from '../../lib/journeyProjection'
+import type { JourneyActions, JourneyFreshness, JourneyRow } from '../../lib/journeyProjection'
 import type { DiscoveryCoverage } from '../../lib/providers/hits'
 import { hoursCardText, hoursDisplayFor, intendedVisitMinutes, visitDateForDay } from '../../lib/hoursContext'
 import { titleCase } from '../../lib/labels'
@@ -31,7 +31,7 @@ function PreviewLineView({ line }: { line: PreviewLine }) {
   </>
 }
 
-export function MapPickCard({ fetchedAt, coverage, hit, trip, dayIndex, detourMin, reason, added, editable, busy, shortlisted, visitMin, budgetSharePct, budgetText, source, freshness, actions, arriveMin, arriveText, kicker, preview, fixOffer, onSwap, onAdd, onAddAndFix, onShortlist, onClose, onDirections, onViewPlace = onDirections }: {
+export function MapPickCard({ fetchedAt, coverage, hit, trip, dayIndex, detourMin, reason, added, editable, busy, shortlisted, visitMin, budgetSharePct, budgetText, source, freshness, actions, arriveMin, arriveText, timeSlotLabel, alsoPicks, onOpenAlsoPick, kicker, preview, fixOffer, onSwap, onAdd, onAddAndFix, onShortlist, onClose, onDirections, onViewPlace = onDirections }: {
   hit: PlaceHit; trip: Trip; dayIndex: number | null; detourMin: number | null; reason: string | null; added: boolean; editable: boolean; busy: boolean; shortlisted: boolean
   /** Projected visit length. Undefined = unprojected (existing fallback); null = unknown. */
   visitMin?: number | null
@@ -49,6 +49,10 @@ export function MapPickCard({ fetchedAt, coverage, hit, trip, dayIndex, detourMi
   arriveMin?: number | null
   /** The arrival as a clock text for the Arrive cell. Null or absent hides the cell. */
   arriveText?: string | null
+  timeSlotLabel?: string | null
+  /** Null or absent hides the section. An empty list shows the empty state. */
+  alsoPicks?: readonly JourneyRow[] | null
+  onOpenAlsoPick?: (row: JourneyRow) => void
   /** The kicker over the title, for example "Along the drive · Sight". Absent builds it from the category. */
   kicker?: string
   /** The "If you add it" panel. Null hides it: there is nothing to preview. */
@@ -111,7 +115,11 @@ export function MapPickCard({ fetchedAt, coverage, hit, trip, dayIndex, detourMi
           {sub !== '' && <span className="mv2-place-description">{sub}</span>}
         </p>}
       </div>
-      {(hours || reason || factChips.length > 0) && <div className="mv2-reason-chips">{reason && reason !== SLOT_SEARCH_PROVENANCE && <span className="is-reason">{reason}</span>}{factChips.map(chip => <span key={chip}>{chip}</span>)}{hours && <span>{hours}</span>}</div>}
+      {(timeSlotLabel || hours || reason || factChips.length > 0) && <div className="mv2-reason-chips">
+        {timeSlotLabel && <span className="mv2-time-slot-chip">{timeSlotLabel}</span>}
+        {reason && reason !== SLOT_SEARCH_PROVENANCE && <span className="is-reason">{reason}</span>}
+        {factChips.map(chip => <span key={chip}>{chip}</span>)}{hours && <span>{hours}</span>}
+      </div>}
       {costCells.length > 0 && <div className="mv2-lens-strip mv2-detail-cells">{costCells.map(cell => <span className="mv2-lens-cell" data-cell={cell.key} key={cell.key}>
         <span className="mv2-lens-cell-label">{cell.label}</span>
         <span className="mv2-lens-cell-value">{cell.key === 'budget' && budgetUsed != null && budgetPct != null
@@ -138,6 +146,17 @@ export function MapPickCard({ fetchedAt, coverage, hit, trip, dayIndex, detourMi
         <button type="button" className="mv2-place-pill" disabled={!canNavigate} onClick={onDirections}><Route size={14} aria-hidden />Go</button>
       </div>}
       <button type="button" className="mv2-directions" disabled={!canNavigate} onClick={onViewPlace}><ExternalLink size={14} aria-hidden />View place in Google Maps</button>
+      {alsoPicks != null && onOpenAlsoPick && <section className="mv2-lens-also-block" aria-label="Also in this window">
+        <h3 className="mv2-section-label mv2-lens-also">Also in this window</h3>
+        {alsoPicks.length === 0 ? <p className="mv2-lens-more">No other picks in this window.</p> : <ul className="mv2-window-picks">
+          {alsoPicks.map(row => <li key={row.key}>
+            <button type="button" className="mv2-lens-also-row" onClick={() => onOpenAlsoPick(row)}>
+              <span className="mv2-lens-also-icon"><CatIcon category={row.hit.category} size={14} /></span>
+              <span className="mv2-lens-also-name">{row.hit.name}</span>
+            </button>
+          </li>)}
+        </ul>}
+      </section>}
     </div>
     <p className="mv2-source"><Info size={13} aria-hidden />{sourceLabel} · {hit.measuredRoadFact ? 'Road evidence supplied' : 'Driving estimate'} · {hoursNote}{freshnessLabel ? ` · ${freshnessLabel}` : ''}{dataFacts.map(fact => ` · ${fact}`).join('')}</p>
   </article>

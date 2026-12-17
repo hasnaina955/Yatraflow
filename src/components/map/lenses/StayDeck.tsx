@@ -190,6 +190,8 @@ export function StayDeck(props: StayDeckProps) {
   const selectedAt = selectedCardIndex(readyPicks.map(pick => String(pick.row.row.hit.id)), chosen)
   const openPick = selectedAt >= 0 ? readyPicks[selectedAt] : null
   const others = readyPicks.filter((_, index) => index !== selectedAt)
+  const alsoPicks = others.filter(pick => pick.fit?.fits === true)
+  const otherPicks = others.filter(pick => pick.fit?.fits !== true)
   const alsoCount = result.kind === 'ready' ? result.alsoCount : 0
   const hiddenByRing = result.kind === 'ready' ? result.picks.length - readyPicks.length : 0
   const widen = result.kind === 'ready' && readyPicks.length === 0 && stayWidenOffer(result.picks, ringId)
@@ -257,9 +259,16 @@ export function StayDeck(props: StayDeckProps) {
           </li>
         })()}
       </ul>
-      {(others.length > 0 || (alsoCount > 0 && hiddenByRing === 0)) && <div className="mv2-lens-also-block">
+      {activeWindow != null && <div className="mv2-lens-also-block">
         <p className="mv2-section-label mv2-lens-also">Also in this window</p>
-        {others.map(pick => <AlsoRow key={pick.row.row.hit.id} pick={pick} timeFormat={timeFormat}
+        {alsoPicks.length === 0 && <p className="mv2-lens-more">No other picks in this window.</p>}
+        {alsoPicks.map(pick => <AlsoRow key={pick.row.row.hit.id} pick={pick} timeFormat={timeFormat}
+          shortlisted={shortlistedOf?.(pick.row.row.hit) ?? false}
+          onChoose={() => setChosen(String(pick.row.row.hit.id))} />)}
+      </div>}
+      {(otherPicks.length > 0 || (alsoCount > 0 && hiddenByRing === 0)) && <div className="mv2-lens-also-block">
+        <p className="mv2-section-label mv2-lens-also">More places in reach</p>
+        {otherPicks.map(pick => <AlsoRow key={pick.row.row.hit.id} pick={pick} timeFormat={timeFormat}
           shortlisted={shortlistedOf?.(pick.row.row.hit) ?? false}
           onChoose={() => setChosen(String(pick.row.row.hit.id))} />)}
         {others.length === 0 && <p className="mv2-lens-more">More: {alsoCount}</p>}

@@ -484,6 +484,10 @@ and date), per the AGENTS §6 same-edit rule. Detail lives in
 
 ## Map V2 local UI work
 
+- [x] Fit the selected day's stops and road from the map tools (17.5).
+- [x] Show a meal fit chip when the place type and the planned window agree (17.7).
+- [x] Show other picks in the same time window and reach on the open place card (M03.2).
+- [x] Open day gaps and stay picks from the Free time lens (mapA).
 - [x] Start with Road milestones and Return home off. Skip work for hidden layers and keep the trip schedule.
 
 - [x] Show the day plan first. Group place suggestions and keep route checks separate. Show the same lunch estimate in Drive and Gaps.
@@ -1230,7 +1234,7 @@ Each row covers one mockup page. The bundles record gaps without a promise to bu
 | I-191 | 5 · Desktop, drive day with fixed times | REDESIGNED | 3 (T1 2, T2 1) | Fixed-time quick actions; halt drawn as a row |
 | I-192 | 6 · Timeline Redesign.pdf | NOT AUDITED | 1 (T1 1) | Side-by-side review of the PDF |
 | I-193 | 7 · Budget tab | PARTLY | 7 (T1 4, T2 3) | Chart playback; per-person toggle; remove from plan (see I-94) |
-| I-194 | 8 · Map tab | PARTLY | 30 (T1 15, T2 14, T3 1) | Single-day strip; per-slot inline filler; peek snap at 148 px |
+| I-194 | 8 · Map tab | PARTLY | 26 (T1 11, T2 14, T3 1) | Single-day strip; per-slot inline filler; peek snap at 148 px |
 | I-195 | 9 · Board view | PARTLY | 5 (T1 4, T3 1) | Day load word in the column head; drag lift and tilt |
 | I-196 | 10 · Explore | REDESIGNED | 1 (T2 1) | Trip-type quick picks: merged into I-121 |
 | I-197 | 11 · Public itinerary, Look inside | REDESIGNED | 3 (T1 2, T2 1) | Read-day link; fixed day time axis; photo credits |

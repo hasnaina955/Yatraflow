@@ -110,12 +110,15 @@ describe('the Map tab turns the failure into its own note (#704)', () => {
   })
 
   it('the failed note comes before the default copy, so a failure never reads as an empty route', () => {
-    const note = mapTab.indexOf('Route stops · Unavailable')
+    const note = mapTab.indexOf('Could not load new picks.')
     // The default copy a too-short route shows. It must never come before the
     // failure note, or a failed search would read as an empty route.
     const blame = mapTab.indexOf('Short drive · Explore Around the stay')
     expect(note).toBeGreaterThan(-1)
-    expect(mapTab).toMatch(/\) : poisFailed \? \(/)
+    expect(mapTab).toContain('const providerNotice = !loadingPois && (quotaOut || poisFailed)')
+    expect(mapTab).toContain('!loadingPois && !providerNotice && pois.length === 0')
+    expect(mapTab).toContain('onClick={retryScan}')
+    expect(mapTab).toContain('!deckOpen && providerNotice')
     expect(blame).toBeGreaterThan(note)
   })
 })

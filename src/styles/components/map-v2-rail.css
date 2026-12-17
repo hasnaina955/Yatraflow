@@ -1786,3 +1786,89 @@
   padding: var(--space-4);
 }
 .mv2-workspace .mv2-renderer-status > span { flex: 1 1 160px; white-space: normal; }
+
+/* Measure the canvas inside the workspace. Side panels share a slot when the
+   day and suggestions together would leave less than 320px of map. */
+@media (min-width: 761px) {
+  .mv2-workspace[data-panel-fit='single'].is-day-folded .mv2-omnibar {
+    width: min(390px, calc(100% - 428px));
+  }
+  .mv2-workspace[data-panel-fit='single'].is-day-folded .mv2-lenses { top: var(--mv2-inset); }
+  .mv2-workspace[data-panel-fit='single'].is-day-folded .map-ideas-grid > .poi-col,
+  .mv2-workspace[data-panel-fit='single'].is-day-folded .mv2-detail {
+    top: 80px; bottom: var(--mv2-inset);
+  }
+  .mv2-workspace[data-panel-fit='single'].is-day-folded .mv2-detail:has(> .map-edit-wrap) { max-height: calc(100% - 94px); }
+  .mv2-workspace[data-panel-fit='single'].is-day-folded .map-shell--workspace .map-toolbar { top: 80px; }
+  .mv2-workspace[data-panel-fit='single'] .mv2-ribbon { right: calc(var(--mv2-deck-width) + var(--space-10)); }
+  .mv2-workspace[data-panel-fit='short'] .map-ideas-grid { min-height: 194px; }
+  .mv2-workspace[data-panel-fit='short'] .mv2-lenses { top: var(--mv2-inset); gap: 0; }
+  .mv2-workspace[data-panel-fit='short'] .mv2-lenses > button { min-width: 44px; padding-inline: var(--space-2); }
+  .mv2-workspace[data-panel-fit='short'] .mv2-lenses > button > span { display: none; }
+  .mv2-workspace[data-panel-fit='short'] .mv2-omnibar {
+    width: min(390px, calc(100% - var(--mv2-day-width) - 266px));
+  }
+  .mv2-workspace[data-panel-fit='short'] .mv2-omnibar[data-active='true'] {
+    width: min(390px, calc(100% - var(--mv2-day-width) - 48px));
+    max-height: calc(100% - 24px); z-index: 8;
+  }
+  .mv2-workspace[data-panel-fit='short'] .map-ideas-grid > .poi-col,
+  .mv2-workspace[data-panel-fit='short'] .mv2-detail { top: 74px; bottom: var(--space-4); }
+  .mv2-workspace[data-panel-fit='short'] .mv2-detail:has(> .map-edit-wrap) { max-height: calc(100% - 82px); }
+  .mv2-workspace[data-panel-fit='short'] .map-shell--workspace .map-toolbar {
+    top: auto; bottom: var(--space-5); width: auto;
+  }
+  .mv2-workspace[data-panel-fit='short'] .map-toolbar .mv2-map-tools,
+  .mv2-workspace[data-panel-fit='short'] .map-toolbar .mv2-map-tools-card--zoom {
+    flex-direction: row; align-items: center; width: auto; gap: var(--space-1);
+  }
+  .mv2-workspace[data-panel-fit='short'] .map-toolbar .mv2-map-tools-card:is(.mv2-map-view, .mv2-map-expand) { display: none; }
+  .mv2-workspace[data-panel-fit='short'] .mv2-tool-menu-body > :is(.mv2-map-view-menu, .mv2-map-expand-menu) { display: flex; }
+  .mv2-workspace[data-panel-fit='short'] .mv2-tool-menu-body {
+    top: auto; bottom: 52px; right: 0; max-height: calc(var(--mv2-canvas-height) - 80px);
+  }
+  .mv2-workspace[data-panel-fit='short'] .mv2-edge-tab--deck.is-open { top: 58%; }
+  .mv2-workspace[data-panel-fit='short'] .map-shell--workspace .map-toolbar { right: calc(var(--mv2-deck-width) + 74px); }
+  .mv2-workspace[data-panel-fit='short'] .mv2-clock-chip { font-size: 0; min-width: 44px; min-height: 44px; justify-content: center; gap: 0; }
+  .mv2-workspace[data-panel-fit='short'] .mv2-ribbon { left: 24px; right: calc(var(--mv2-deck-width) + 24px); bottom: 76px; }
+}
+
+/* Keep small screens on one row and reserve map space above the half sheet. */
+@media (max-width: 760px) and (max-height: 680px) {
+  .mv2-workspace[data-snap='half'] {
+    --mv2-sheet-height: max(148px, min(68%, calc(100% - 282px - var(--safe-area-inset-top, env(safe-area-inset-top, 0px)))));
+  }
+}
+@media (max-width: 360px) {
+  .mv2-workspace:has(.mv2-lenses > button:nth-child(3)) .mv2-lenses {
+    left: auto; right: var(--space-4); top: calc(60px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
+  }
+  .mv2-workspace:has(.mv2-lenses > button:nth-child(3)) .mv2-omnibar[data-active='false'] {
+    right: calc(var(--space-4) + var(--mv2-pill-w) + var(--space-3));
+  }
+  .mv2-workspace .mv2-omnibar[data-active='false'] .mv2-search-icon { display: none; }
+}
+
+/* A single notice gives the next action even when the sheet is collapsed. */
+.mv2-provider-notice {
+  display: flex; align-items: center; gap: var(--space-4);
+  padding: var(--space-4) var(--space-5); margin: 0 0 var(--space-3);
+  border-radius: var(--radius-sm); background: var(--warn-soft); color: var(--ink-amber);
+  font-size: 12px; line-height: 1.45;
+}
+.mv2-provider-notice > span { flex: 1; min-width: 0; }
+.mv2-provider-notice small { display: block; font-size: inherit; color: var(--text-2); }
+.mv2-workspace .mv2-provider-notice > button { min-height: 44px; flex-shrink: 0; }
+.mv2-workspace .poi-col:has(.mv2-provider-notice) .mv2-lens-phase-note:is([data-phase='quota'], [data-phase='failed']) { display: none; }
+.mv2-workspace .mv2-lens-deck-head .mv2-lens-scope-count { white-space: nowrap; }
+@media (min-width: 761px) and (max-width: 1180px) {
+  .mv2-workspace .mv2-lens-deck-head:has(> .mv2-lens-scope-band) { flex-wrap: wrap; }
+  .mv2-workspace .mv2-lens-deck-head > .mv2-lens-scope-band { flex-basis: 100%; margin: 0; }
+}
+@media (max-width: 760px) {
+  .mv2-workspace[data-snap='peek'] .mv2-suggestion-notes:has(> .mv2-provider-notice) { padding: var(--space-3) var(--space-4) 0; }
+  .mv2-workspace[data-snap='peek'] .mv2-suggestion-notes:has(> .mv2-provider-notice) > p { display: none; }
+}
+@media (max-width: 760px) and (max-height: 680px) {
+  .mv2-workspace[data-snap='half'] .map-shell--workspace .maplibregl-ctrl-bottom-right { left: var(--space-4); right: auto; }
+}

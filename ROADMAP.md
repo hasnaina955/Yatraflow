@@ -464,6 +464,9 @@ and date), per the AGENTS §6 same-edit rule. Detail lives in
 
 ## Map V2 local UI work
 
+- [x] Let the day plan and suggestions share space on narrow tablets. Keep search above the map on small phones.
+- [x] Keep up to six recent Map scans in the trip workspace. Reuse the remaining calls for More picks and keep the original expiry.
+- [x] Show one daily search notice. Offer the day plan during a pause and Retry after a failed search. Use one reset time for Map searches.
 - [x] Keep booked times and the selected day on the map. Check the combined schedule before filling a day. Limit Fix changes to editors and record preferences only after a confirmed add.
 - [x] Give map search and the shortlist their own space on phones. Let travellers choose among overlapping pins. Load elevation on demand and keep the itinerary available during a map retry.
 

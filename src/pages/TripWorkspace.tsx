@@ -609,7 +609,11 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
   // the grid no longer has after a shrink. While the trip is still loading
   // there is no grid to compare against, so pruning waits (Infinity never
   // outranks a real key); the count lands the moment the trip does.
-  const suggestionCache = useSuggestionCache(tripId, trip ? trip.days.length : Number.POSITIVE_INFINITY)
+  const mapAccessKey = `${identityGeneration}:${me?.id}:${role}`
+  const suggestionCache = useSuggestionCache(
+    tripId, trip ? trip.days.length : Number.POSITIVE_INFINITY,
+    mapAccessKey,
+  )
 
   // Freshness the Map tab published for the scan it wrote (#404, lane A's
   // `onInputsHash`). Held here so the Overview's matrix can gate on it. Cleared
@@ -1261,7 +1265,7 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
       )}
       {tab === 'map' && (
         <React.Suspense fallback={<MapTabSkeleton />}>
-          <MapTab trip={effective} editable={editable} applyChange={applyChange}
+          <MapTab trip={effective} editable={editable} applyChange={applyChange} key={`${tripId}:${mapAccessKey}`}
             onBackToTrip={backFromMap}
             returnName={returnName} returnStopId={previous?.stop?.id ?? null}
             backRef={phoneMapFullscreen ? focusMapBack : undefined}

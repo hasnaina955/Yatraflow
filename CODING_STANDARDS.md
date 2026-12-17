@@ -1621,3 +1621,5 @@ The editor primitives are the default; a script is the exception.
 - Read decisions, stop ideas and activity for a newly joined trip. The last account read can predate membership. Check a new invite again after a vote has added a stop with missing opening times.
 
 - Check a proposed map edit against the actual draft and its road times. A day start cannot prove that a new booking exists. Only a verified stop counts as an accepted suggestion.
+- Keep each map result with its request budget. Reuse both only for the same inputs. A return to the day must keep the first fetch time. Test a day change and a return before you test More picks.
+- Measure the map inside its workspace. Reserve room for the controls and panels when the screen turns.

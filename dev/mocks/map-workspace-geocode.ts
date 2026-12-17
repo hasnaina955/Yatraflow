@@ -28,6 +28,7 @@ export async function planJourneyHalts(): Promise<SegmentHit[]> {
   }))
 }
 export async function searchNearbyPoisMulti(anchors: { lat: number; lng: number }[] = [], _radius?: number, _count?: number, opts?: FamilyScanOpts) {
+  if (state() === 'failed') throw new Error('Synthetic provider read failed')
   refuseQuota()
   const budget = opts?.mapBudget
   if (state() === 'adaptive' && budget && anchors.length > 0) {
@@ -45,6 +46,6 @@ export async function searchNearbyPoisMulti(anchors: { lat: number; lng: number 
 }
 export async function searchPlacesText() {
   if (state() === 'failed') throw new Error('Synthetic search failed')
-  if (state() === 'quota') throw new QuotaExhaustedError('textSearchPro')
+  refuseQuota()
   return fixturePlaces
 }

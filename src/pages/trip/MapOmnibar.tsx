@@ -132,9 +132,9 @@ export function MapOmnibar({
           ref={inputRef}
           value={query}
           disabled={quotaOut}
+          title={quotaOut ? 'Place search is paused' : compact ? placeholder : undefined}
           onChange={e => onQueryChange(e.target.value)}
-          placeholder={compact ? 'Search' : placeholder}
-          title={compact ? placeholder : undefined}
+          placeholder={quotaOut ? 'Paused' : compact ? 'Search' : placeholder}
           aria-label="Search the map for a place to add"
           style={{ flex: 1 }}
         />
@@ -142,10 +142,10 @@ export function MapOmnibar({
           className="btn btn-outline btn-sm"
           type="submit"
           disabled={busy || quotaOut || query.trim().length < 2}
-          title={quotaOut ? 'Search is paused by the provider’s own quota guard' : undefined}
+          hidden={quotaOut}
           style={{ flex: '0 0 auto' }}
         >
-          {busy ? 'Searching…' : quotaOut ? 'Search paused' : 'Find'}
+          {busy ? 'Searching…' : 'Find'}
         </button>
         {active && (
           <button className="btn btn-outline btn-sm" type="button" onClick={clear} style={{ flex: '0 0 auto' }}>
@@ -154,11 +154,6 @@ export function MapOmnibar({
         )}
       </form>
 
-      {quotaOut && (
-        <p className="muted small" role="status" style={{ margin: '8px 0 0' }}>
-          Search is paused by the provider’s own quota guard. Suggestions and the rails keep working.
-        </p>
-      )}
       {short && (
         <p className="muted small" role="status" style={{ margin: '8px 0 0' }}>
           Enter at least 2 characters, then tap Find.

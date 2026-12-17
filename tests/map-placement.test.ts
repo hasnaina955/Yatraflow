@@ -198,7 +198,7 @@ describe('#418 — the omnibar files nothing on its own', () => {
     expect(hookSites.length, 'the hook must hold only the shared runner').toBe(1)
     expect(mapTab).toContain('async function runSlotSearch(')
     expect(mapTab).not.toContain('async function runRouteSearch(')
-    expect(mapTab).toMatch(/\} = useMapSearch\(\{ routeGeometry, anchors, routePolyline, scopeKm, routeKmOf \}\)/)
+    expect(mapTab).toMatch(/\} = useMapSearch\(\{ routeGeometry, anchors, routePolyline, scopeKm, routeKmOf, onQuota: pauseSearch \}\)/)
     expect(searchHook).toContain('async function runRouteSearch(')
     expect(searchHook).toMatch(/onSearch[\s\S]{0,200}?await runRouteSearch\(searchQ\)/)
     expect(searchHook).toMatch(/async function onOmniSearch\(\)[\s\S]{0,260}?const pending = runRouteSearch\(omniQ\)/)

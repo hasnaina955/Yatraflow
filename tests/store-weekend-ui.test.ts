@@ -65,6 +65,13 @@ describe('StoreWeekend planner layout', () => {
     expect(component).toContain('className="cr-weekend-meta-grid"')
   })
 
+  it('opens the shared calendar with the copied route length and a start date from today', () => {
+    expect(component).toContain('<DateRangeCalendar start={start} end={end}')
+    expect(component).toContain('minDate: todayIso')
+    expect(component).toContain('endForStart: day => endForSpan(day, span)')
+    expect(component).toContain('onChange={({ startDate }) => setStart(startDate)}')
+  })
+
   it('collapses both bands to one column below 640px', () => {
     expect(narrow, 'missing 640px weekend media block').not.toBeNull()
     expect(narrowWhenRow, 'missing narrow .cr-weekend-when-row rule').not.toBeNull()

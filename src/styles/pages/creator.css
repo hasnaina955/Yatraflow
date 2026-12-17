@@ -2998,7 +2998,7 @@ p.cr-store-planning {
     color var(--motion-fast) var(--ease-paper);
 }
 .cr-weekend-pick:hover,
-.cr-weekend-date:hover {
+.cr-weekend-pick[aria-expanded='true'] {
   border-color: var(--pw-sea-700);
   color: var(--pw-sea-700);
 }
@@ -3027,32 +3027,13 @@ p.cr-store-planning {
   color: var(--pw-on-sea);
 }
 .cr-weekend-pick:focus-visible,
-.cr-weekend-step:focus-visible,
-.cr-weekend-date:focus-visible {
+.cr-weekend-step:focus-visible {
   outline: 2px solid var(--pw-sea-700);
   outline-offset: 2px;
 }
-.cr-weekend-other {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-4) var(--space-7);
-  animation: cr-weekend-reveal var(--motion-fast) var(--ease-paper) both;
-}
-@keyframes cr-weekend-reveal {
-  from { opacity: 0; transform: translateY(-4px); }
-}
-.cr-weekend-date {
+.cr-weekend-when-row .cal-wrap {
+  display: grid;
   min-width: 0;
-  max-width: 100%;
-  min-height: 44px;
-  padding: 0 var(--space-5);
-  border: 1px solid var(--pw-line);
-  border-radius: var(--radius-sm);
-  background: var(--pw-card);
-  color: var(--pw-ink);
-  font: var(--pw-ui);
-  transition: border-color var(--motion-fast) var(--ease-paper), color var(--motion-fast) var(--ease-paper);
 }
 .cr-weekend-meta-grid {
   display: grid;
@@ -3250,9 +3231,8 @@ p.cr-store-planning {
   .cr-weekend-stepper { gap: var(--space-5); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cr-weekend-pick, .cr-weekend-check, .cr-weekend-step, .cr-weekend-date { transition: none; }
+  .cr-weekend-pick, .cr-weekend-check, .cr-weekend-step { transition: none; }
   .cr-weekend-step:active:not(:disabled) { transform: none; }
-  .cr-weekend-other { animation: none; }
 }
 
 /* Private creator claim page and the admin invitation form. */

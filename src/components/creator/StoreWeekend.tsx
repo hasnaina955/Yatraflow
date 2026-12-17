@@ -13,7 +13,7 @@ import {
   PARTY_DEFAULT, PARTY_MAX, clampParty, copiedSpan, dateRangeLabel, endForSpan, headEstimateInr,
   isoDayOf, pickLabel, planLine, weekendStarts, type ForkPlan,
 } from '../../lib/weekendPlan'
-import { localMidnightMs } from '../../lib/dayCount'
+import { DateRangeCalendar } from '../DateRangeCalendar'
 import { ExploreCover } from '../explore/ExploreCover'
 import { StateBlock } from '../page/StateBlock'
 import { fetchPublicTrip, tripById } from '../../store/store'
@@ -26,7 +26,6 @@ export function StoreWeekend({ pub, creatorName, signedIn, onCopy }: {
 }) {
   const whenId = useId()
   const partyId = useId()
-  const otherId = useId()
   const [today] = useState(() => new Date())
   const todayIso = isoDayOf(today)
   const [picks] = useState(() => weekendStarts(today))
@@ -36,7 +35,6 @@ export function StoreWeekend({ pub, creatorName, signedIn, onCopy }: {
     return plan && plan.startDate >= todayIso ? plan : null
   })
   const [start, setStart] = useState(() => kept?.startDate ?? picks[0])
-  const [otherOpen, setOtherOpen] = useState(() => kept !== null && !picks.includes(kept.startDate))
   const [party, setParty] = useState(() => (kept ? clampParty(kept.travellers) : PARTY_DEFAULT))
 
   const [source, setSource] = useState(() => tripById(pub.tripId) ?? null)
@@ -71,9 +69,6 @@ export function StoreWeekend({ pub, creatorName, signedIn, onCopy }: {
   const ticketDates = `${dates} · ${countNoun(span, 'day')}`
 
   const copyRoute = () => { onCopy({ startDate: start, travellers: party, startTown: town }) }
-  const takeOtherDate = (value: string) => {
-    if (localMidnightMs(value) !== null && value >= todayIso) setStart(value)
-  }
 
   const customDates = !picks.includes(start)
   return (
@@ -88,28 +83,20 @@ export function StoreWeekend({ pub, creatorName, signedIn, onCopy }: {
             <span className="cr-weekend-label" id={whenId}>Trip dates</span>
             <div className="cr-weekend-when-row">
               {picks.map(p => (
-                <button key={p} type="button" className="cr-weekend-pick" aria-pressed={!otherOpen && start === p}
-                  onClick={() => { setStart(p); setOtherOpen(false) }}>
+                <button key={p} type="button" className="cr-weekend-pick" aria-pressed={start === p}
+                  onClick={() => setStart(p)}>
                   <span className="cr-weekend-check" aria-hidden="true"><Check size={12} strokeWidth={3} /></span>
                   {pickLabel(p, endForSpan(p, span) ?? p)}
                 </button>
               ))}
-              <button type="button" className="cr-weekend-pick" aria-pressed={otherOpen || customDates}
-                aria-label={customDates ? `Change dates, ${dates}` : undefined}
-                aria-expanded={otherOpen} aria-controls={otherId}
-                onClick={() => { setOtherOpen(open => !open) }}>
-                <CalendarDays size={17} aria-hidden />
-                {customDates ? dates : 'Other dates'}
-              </button>
-            </div>
-            <div id={otherId} hidden={!otherOpen}>
-              {otherOpen && (
-                <label className="cr-weekend-other">
-                  <span className="cr-weekend-label">Start date</span>
-                  <input type="date" className="cr-weekend-date" min={todayIso} value={start}
-                    onChange={e => { takeOtherDate(e.target.value) }} />
-                </label>
-              )}
+              <DateRangeCalendar start={start} end={end} label={customDates ? dates : 'Other dates'}
+                fixedTrip={{
+                  minDate: todayIso,
+                  endForStart: day => endForSpan(day, span),
+                  triggerClassName: 'cr-weekend-pick',
+                  selected: customDates,
+                }}
+                onChange={({ startDate }) => setStart(startDate)} />
             </div>
           </div>
 

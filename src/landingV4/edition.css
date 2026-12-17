@@ -596,7 +596,7 @@
 .yf-v4 .yf-backdrop:after {
   content: '';
   z-index: -1;
-  background: linear-gradient(color-mix(in srgb,var(--pw-ink) 65%,transparent), color-mix(in srgb,var(--pw-ink) 15%,transparent) 35%, transparent 59%, color-mix(in srgb,var(--pw-sea-900) 50%,transparent) 80%, var(--pw-sea-900) 100%);
+  background: linear-gradient(color-mix(in srgb,var(--on-art-ink) 65%,transparent), color-mix(in srgb,var(--on-art-ink) 15%,transparent) 35%, transparent 59%, color-mix(in srgb,var(--on-art-veil) 50%,transparent) 80%, var(--on-art-veil) 100%);
 }
 .yf-v4.night .postcard-art {
   filter: brightness(0.7) saturate(0.87);
@@ -613,7 +613,7 @@
 .yf-v4 .travel-title > span {
   font: 720 min(15.4vw, 24svh)/1 'Sora';
   letter-spacing: -0.085em;
-  color: var(--pw-paper);
+  color: var(--on-art-paper);
 }
 .yf-v4 .travel-title em,
 .yf-v4.night .travel-title em {
@@ -646,6 +646,7 @@
 }
 .yf-v4 .yf-gallery {
   margin: 0 auto 42px;
+  color: var(--on-art-paper);
 }
 .yf-v4 .yf-gallery strong {
   font: 600 clamp(20px, 2.1vw, 32px)/1.2 'Sora';

@@ -516,7 +516,7 @@
   transition: transform var(--med) var(--ease-paper);
 }
 .yf-v4 .primary {
-  background: linear-gradient(120deg, var(--pw-lagoon-600), var(--pw-sea-700));
+  background: linear-gradient(120deg, color-mix(in srgb,var(--pw-lagoon-600) 60%,var(--pw-sea-700)), var(--pw-sea-700));
   box-shadow:
     0 9px 23px color-mix(in srgb,var(--pw-lagoon-600) 16%,transparent),
     inset 0 1px 0 color-mix(in srgb,var(--pw-raised) 50%,transparent);
@@ -1380,6 +1380,10 @@
   --note: var(--pw-marigold-500);
   --cardtxt: var(--pw-ink);
   --stage: clamp(704px, calc(100svh - var(--offset)), 1080px);
+  /* Text and veils over artwork. These stay the same in light and dark. */
+  --on-art-ink: #22201E;
+  --on-art-paper: #FFFFFF;
+  --on-art-veil: #0B3F44;
 }
 .yf-v4.night {
   --mint: color-mix(in srgb,var(--pw-line) 40%,transparent);
@@ -1446,7 +1450,7 @@
   color: white;
 }
 .yf-v4.night .label {
-  color: var(--pw-route);
+  color: var(--pw-lagoon-300);
 }
 .yf-v4.night .tools button {
   background: var(--pw-card);
@@ -1463,7 +1467,7 @@
 .yf-v4.night .primary,
 .yf-v4.night .estimate .btn {
   background: var(--pw-lagoon-300);
-  color: var(--pw-route);
+  color: var(--on-art-ink);
 }
 .yf-v4 .stage .thread {
   position: absolute;
@@ -1896,7 +1900,7 @@
 .yf-v4 .panorama:after {
   content: '';
   background:
-    linear-gradient(0deg, color-mix(in srgb,var(--pw-ink) 73%,transparent), transparent 65%), linear-gradient(90deg, color-mix(in srgb,var(--pw-ink) 31%,transparent), transparent 60%);
+    linear-gradient(0deg, color-mix(in srgb,var(--on-art-ink) 73%,transparent), transparent 65%), linear-gradient(90deg, color-mix(in srgb,var(--on-art-ink) 31%,transparent), transparent 60%);
   z-index: -1;
 }
 .yf-v4 .panorama h3 {
@@ -1905,7 +1909,7 @@
     serif;
   letter-spacing: -0.035em;
   margin-bottom: 13px;
-  color: var(--pw-raised);
+  color: var(--on-art-paper);
 }
 .yf-v4 .panorama b {
   font-size: 13px;
@@ -2142,7 +2146,7 @@
   top: 10%;
   right: -7%;
   transform-origin: top left;
-  color: var(--pw-ink);
+  color: var(--on-art-ink);
   font: 700 7cqw 'Caveat Variable';
   box-shadow: 0 4px 9px color-mix(in srgb,var(--pw-ink) 20%,transparent);
   border-radius: 2cqw;

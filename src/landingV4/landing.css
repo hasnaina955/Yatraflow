@@ -937,7 +937,7 @@
   border-color: var(--pw-route);
 }
 .yf-v4 .estimate .btn {
-  background: var(--pw-lagoon-600);
+  background: color-mix(in srgb,var(--pw-lagoon-600) 60%,var(--pw-sea-700));
   color: white;
 }
 .yf-v4 .estimate .btn:hover {

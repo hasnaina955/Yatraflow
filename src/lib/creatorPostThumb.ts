@@ -1,11 +1,12 @@
 // ============ Creator post thumbnails ============
-// A post card can show a still image without a call to the platform: YouTube
-// serves a public thumbnail for every video id. The rules below read the id out
-// of a link the app already accepts (see creatorPosts.POST_URL_RE) and keep the
-// same posture: https only, allowlisted hosts, exact id. Instagram and Threads
-// have no public thumbnail without an API key, so both return null.
-//
-// Nothing here fetches a page. The caller builds an <img> or iframe source only.
+// YouTube supplies a public thumbnail URL. Instagram previews use approved
+// artwork in src/assets/instagram, named by the case-sensitive post shortcode.
+// A link never supplies an image address or triggers a lookup on Instagram.
+const instagramCovers = import.meta.glob<string>('../assets/instagram/*.webp', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+})
 
 const VIDEO_ID_RE = /^[A-Za-z0-9_-]{11}$/
 const YOUTUBE_HOSTS: ReadonlySet<string> = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be'])
@@ -19,7 +20,14 @@ const INSTAGRAM_REEL_ALIAS_RE = /^\/(?:reels|(?!share\/)[A-Za-z0-9_.]{1,30}\/ree
 const INSTAGRAM_EMBED_BASE = 'https://www.instagram.com/'
 
 export function postThumbnailUrl(post: { kind: string; url: string }, failedUrl: string | null = null): string | null {
-  return post.kind === 'youtube' && post.url !== failedUrl ? youtubeThumbUrl(post.url) : null
+  if (post.url === failedUrl) return null
+  if (post.kind === 'youtube') return youtubeThumbUrl(post.url)
+  if (post.kind !== 'instagram') return null
+  const embed = instagramEmbedUrl(post.url)
+  if (!embed) return null
+  // The canonical path is /p|reel|tv/<shortcode>/embed/.
+  const shortcode = new URL(embed).pathname.split('/')[2]
+  return instagramCovers[`../assets/instagram/${shortcode}.webp`] ?? null
 }
 
 /** The path segments with empty ones removed, so a trailing slash is harmless. */

@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { ArrowRight, ArrowUpRight, Expand, Play } from 'lucide-react'
+import { ExploreCover } from '../explore/ExploreCover'
 import type { PublishedItinerary } from '../../data/types'
 import { appLink } from '../../lib/appLink'
 import { guidePath } from '../../lib/guideAddress'
@@ -17,6 +19,42 @@ function StorePostCard({ post, pub }: { post: CreatorPost; pub: PublishedItinera
   const showEmbed = embedUrl !== null && embedUrl === requestedEmbed
   const label = POST_KIND_LABEL[post.kind]
   const day = postDayLabel(post, pub.durationDays)
+  const route = appLink(guidePath(pub.id, pub.title, pub.slug))
+  if (embedUrl) {
+    const reel = embedUrl.includes('/reel/')
+    const PreviewIcon = reel ? Play : Expand
+    const preview = thumbnail && !showEmbed
+    const action = showEmbed ? 'Hide Instagram post' : 'Show Instagram post'
+    return <li className="cr-store-post cr-ig" data-kind={post.kind}>
+      <div className={preview ? 'cr-ig-body cr-ig-body--preview' : 'cr-ig-body'}>
+        <button type="button" className={preview ? 'cr-ig-cover' : 'btn btn-secondary btn-sm cr-store-post-embed-toggle'}
+          aria-expanded={showEmbed} aria-label={`${action} for ${pub.title}`}
+          onClick={() => setRequestedEmbed(showEmbed ? null : embedUrl)}>
+          {preview ? <>
+            <img src={thumbnail} width={720} height={960} loading="lazy" decoding="async" alt=""
+              onError={() => setFailedUrl(post.url)} />
+            <span className="cr-ig-view"><PreviewIcon size={17} aria-hidden /></span>
+          </> : action}
+        </button>
+        <a className="cr-ig-source" href={post.url} target="_blank" rel="noopener noreferrer nofollow">
+          <SocialIcon kind="instagram" size={17} gap={0} />
+          {reel ? 'Instagram Reel' : 'Instagram post'}
+          <ArrowUpRight size={15} aria-hidden />
+          <span className="sr-only">Opens in a new tab</span>
+        </a>
+        {showEmbed && <iframe className="cr-store-post-embed-frame" src={embedUrl}
+          title={`Instagram post: ${post.caption ?? pub.title}`} width={480} height={500} loading="lazy"
+          referrerPolicy="no-referrer" sandbox="allow-scripts allow-same-origin" />}
+        {post.caption && <p className="cr-ig-caption">{post.caption}</p>}
+        <a className="cr-ig-route" {...route}>
+          {!thumbnail && pub.coverImageUrl && <span className="cr-ig-route-cover"><ExploreCover pub={pub} sizes="64px" /></span>}
+          <span className="cr-ig-route-label">Linked route{day ? ` · ${day}` : ''}</span>
+          <strong>{pub.title}</strong>
+          <span className="cr-ig-route-action">Open this route <ArrowRight size={16} aria-hidden /></span>
+        </a>
+      </div>
+    </li>
+  }
   return <li className={`cr-store-post${thumbnail ? ' cr-store-post--image' : ''}`} data-kind={post.kind}>
     {thumbnail && <img className="cr-store-post-image" src={thumbnail} width={308} height={380}
       loading="lazy" decoding="async" alt="" referrerPolicy="no-referrer" onError={() => { setFailedUrl(post.url) }} />}
@@ -25,17 +63,10 @@ function StorePostCard({ post, pub }: { post: CreatorPost; pub: PublishedItinera
       <span className="cr-store-post-caption">{post.caption ?? `${label} post`}</span>
       <span className="sr-only">Opens in a new tab</span>
     </a>
-    {embedUrl && <button type="button" className="btn btn-secondary btn-sm cr-store-post-embed-toggle"
-      aria-expanded={showEmbed}
-      onClick={() => { setRequestedEmbed(current => current === embedUrl ? null : embedUrl) }}>
-      {showEmbed ? 'Hide Instagram post' : 'Show Instagram post'}
-    </button>}
-    {showEmbed && <iframe className="cr-store-post-embed-frame" src={embedUrl} title={post.caption ? `Instagram post: ${post.caption}` : 'Instagram post'}
-      width={480} height={500} loading="lazy" referrerPolicy="no-referrer" sandbox="allow-scripts allow-same-origin" />}
-    {!thumbnail && !showEmbed && <span className="cr-store-post-glyph" aria-hidden="true"><SocialIcon kind={post.kind} size={160} gap={0} /></span>}
+    {!thumbnail && <span className="cr-store-post-glyph" aria-hidden="true"><SocialIcon kind={post.kind} size={160} gap={0} /></span>}
     <div className="cr-store-post-routebox">
       <p className="cr-store-post-meta">{pub.title}{day ? ` · ${day}` : ''}</p>
-      <a className="cr-store-post-route" {...appLink(guidePath(pub.id, pub.title, pub.slug))}>Open this route</a>
+      <a className="cr-store-post-route" {...route}>Open this route</a>
     </div>
   </li>
 }

@@ -116,6 +116,27 @@ describe('youtubeThumbUrl', () => {
   })
 })
 
+describe('first-party Instagram covers', () => {
+  const preview = (url: string) => postThumbnailUrl({ kind: 'instagram', url })
+  const reel = 'https://www.instagram.com/reel/Dg-HNPCPn11/'
+
+  it('maps the exact post code to a bundled cover, including shared Reel aliases', () => {
+    expect(preview(reel)).toMatch(/Dg-HNPCPn11\.webp$/)
+    expect(preview('https://instagram.com/yatraflow.in/reels/Dg-HNPCPn11/?igsh=tracking')).toBe(preview(reel))
+    expect(preview('https://instagram.com/p/DgcuE1Dk5pz/#details')).toMatch(/DgcuE1Dk5pz\.webp$/)
+    expect(preview(reel)).not.toContain('instagram.com')
+  })
+
+  it('skips unknown, failed and untrusted covers without guessing an image URL', () => {
+    expect(preview('https://instagram.com/p/dgcue1dk5pz/')).toBeNull()
+    expect(preview('https://instagram.com/p/UnknownPost/')).toBeNull()
+    expect(preview('https://other.example/p/DgcuE1Dk5pz/')).toBeNull()
+    expect(preview('https://instagram.com/share/reel/Dg-HNPCPn11/')).toBeNull()
+    expect(postThumbnailUrl({ kind: 'instagram', url: reel }, reel)).toBeNull()
+    expect(postThumbnailUrl({ kind: 'threads', url: reel })).toBeNull()
+  })
+})
+
 describe('instagramEmbedUrl', () => {
   const embed = 'https://www.instagram.com/p/Cabcdef1234/embed/'
 
@@ -193,6 +214,19 @@ describe('StorePosts first paint', () => {
     expect(html).toContain('aria-expanded="false"')
     expect(html).toContain('Show Instagram post')
     expect(html).not.toContain('<iframe')
+  })
+
+  it('offers the cover as the inline action and keeps the route separate', () => {
+    const html = render([{ ...post, url: 'https://www.instagram.com/reel/Dg-HNPCPn11/' }])
+    expect(html).toContain('class="cr-ig-cover"')
+    expect(html).toContain('Dg-HNPCPn11.webp')
+    expect(html).toContain('aria-expanded="false"')
+    expect(html).toContain('Instagram Reel')
+    expect(html).toContain('Linked route · Day 2')
+    expect(html).toContain('Backwater morning')
+    expect(html).toContain('href="/trip/kerala-backwaters-pub_creator1"')
+    expect(html).not.toContain('<iframe')
+    expect(html).not.toContain('src="https://www.instagram.com')
   })
 
   it('keeps an unsupported profile link external, with no button and no frame', () => {

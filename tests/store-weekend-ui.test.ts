@@ -85,6 +85,17 @@ describe('StoreWeekend planner layout', () => {
 })
 
 describe('StoreWeekend planner copy', () => {
+  it('names the route once and shows the guide price and personal estimate before the action', () => {
+    expect(component.match(/\{pub\.title\}/g)).toHaveLength(1)
+    const summary = component.indexOf('aria-label="Trip summary"')
+    const action = component.indexOf('onClick={copyRoute}')
+    expect(summary).toBeGreaterThan(-1)
+    expect(action).toBeGreaterThan(summary)
+    const details = component.slice(summary, action)
+    expect(details).toContain('<dt>Guide price</dt>')
+    expect(details).toContain('<dt>Trip estimate per person</dt>')
+  })
+
   it('names a weekend route only when the copied span is four days or fewer', () => {
     expect(component).toContain('const isWeekend = span <= 4')
     expect(component).toContain("const kickerLabel = isWeekend ? 'Make it your weekend' : 'Make this route yours'")

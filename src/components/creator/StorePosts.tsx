@@ -22,27 +22,27 @@ function InstagramEmbed({ src, title, cover }: { src: string; title: string; cov
       if (next !== null) setHeight(next)
     }
     window.addEventListener('message', measure)
-    return () => window.removeEventListener('message', measure)
+    return () => { window.removeEventListener('message', measure) }
   }, [])
 
   // A blocked frame can still fire load. Start the timeout only after the
   // browser has fetched this lazy frame, never while it waits below the fold.
   useEffect(() => {
     if (!loaded || height !== null) return
-    const timer = window.setTimeout(() => setFailed(true), POST_TIMEOUT_MS)
-    return () => window.clearTimeout(timer)
+    const timer = window.setTimeout(() => { setFailed(true) }, POST_TIMEOUT_MS)
+    return () => { window.clearTimeout(timer) }
   }, [loaded, height])
 
   if (failed) {
     return cover && !coverFailed
-      ? <img className="cr-ig-fallback" src={cover} alt={title} onError={() => setCoverFailed(true)} />
+      ? <img className="cr-ig-fallback" src={cover} alt={title} onError={() => { setCoverFailed(true) }} />
       : <p className="cr-ig-caption" role="status">Instagram preview unavailable</p>
   }
   return <div className="cr-ig-media">
     <iframe ref={frame} className="cr-store-post-embed-frame" src={src}
       title={title} loading="lazy" style={height ? { height } : undefined}
       referrerPolicy="no-referrer" sandbox="allow-scripts allow-same-origin"
-      onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />
+      onLoad={() => { setLoaded(true) }} onError={() => { setFailed(true) }} />
   </div>
 }
 

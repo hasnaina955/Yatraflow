@@ -54,7 +54,7 @@ export function FeaturedCard({ pub, creator, fromExplore, kicker, reason, health
         </p>
         <div className="ex-feature-foot">
           {creator ? (
-            <a className="ex-byline" {...appLink(`${creatorPath(creator ?? pub.creatorId)}${fromExplore ? '?src=explore' : ''}`)} aria-label={`View ${creatorName}’s page`}>
+            <a className="ex-byline" {...appLink(`${creatorPath(creator)}${fromExplore ? '?src=explore' : ''}`)} aria-label={`View ${creatorName}’s page`}>
               <Avatar user={creator} />
               <span>{creatorName}</span>
             </a>

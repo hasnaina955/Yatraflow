@@ -1259,6 +1259,7 @@ Row policies cannot protect authors or ballots inside JSON arrays. Check stored 
 
 ## 2. Conventions (`AGENTS.md` §4)
 
+- **Use braces for callbacks that call a function with a `void` result.** Write `() => { setOpen(false) }` for event handlers. Use the same form for effect cleanup.
 - **Compare a draft with the version that opened the form.** Keep untouched fields from the latest saved version. Treat a place and its pin as one edit. Ask for a choice if both versions change the same field.
 - **Keep retries inside the original request budget.** Count in-flight calls before dispatch. Test cancellation before and after quota reservation. A throttle response must not double the number of paid requests.
 

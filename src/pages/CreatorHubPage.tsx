@@ -1029,8 +1029,11 @@ export function HubOverview({ readStatus, followerCount = { kind: 'reading' }, o
       } />
       <div className="hub-strip cr-tilegrid cr-hub-kpis">
         {([
-          ['views', 'Route views', Eye], ['forks', 'Forks', GitFork], ['unlocks', 'Unlocks', LockOpen], ['net', 'Earned net', IndianRupee],
-        ] as const).filter(([key]) => !CREATOR_SELLING_LOCKED || key !== 'net').map(([key, label, Icon]) => {
+          ['views', 'Route views', Eye, series.map(point => point.views)],
+          ['forks', 'Forks', GitFork, series.map(point => point.forks)],
+          ['unlocks', 'Unlocks', LockOpen, series.map(point => point.unlocks)],
+          ['net', 'Earned net', IndianRupee, null],
+        ] as const).filter(([key]) => !CREATOR_SELLING_LOCKED || key !== 'net').map(([key, label, Icon, trend]) => {
           const read = key === 'views' || key === 'forks' ? trafficRead : unlockRead
           const delta = windows.delta?.[key]
           return (
@@ -1038,7 +1041,7 @@ export function HubOverview({ readStatus, followerCount = { kind: 'reading' }, o
               <span className="stat-label cr-tile__label"><Icon size={16} aria-hidden />{label}</span>
               {read === 'ready' ? <>
                 <span className="stat-value hub-cell-value cr-tile__value">{key === 'net' ? formatInr(windows.current[key]) : windows.current[key].toLocaleString('en-IN')}</span>
-                {key !== 'net' && <DailySparkline values={series.map(point => point[key])} />}
+                {trend && <DailySparkline values={trend} />}
                 {delta === undefined ? <span className="cr-tile__note">No earlier data</span> : <CrDelta value={delta} unit={key === 'net' ? 'INR' : undefined} />}
               </> : <UnreadFigure view={read} />}
             </div>
@@ -1175,7 +1178,7 @@ export function HubOverview({ readStatus, followerCount = { kind: 'reading' }, o
             <div className="hub-lead-head">
               <h2 className="hub-card-title" id="hub-pubs-h">Publications</h2>
               {pubsBody === 'list' && <button type="button" className="btn btn-outline btn-sm cr-hub-table-toggle"
-                aria-pressed={plain} onClick={() => setPlain(value => !value)}>
+                aria-pressed={plain} onClick={() => { setPlain(value => !value) }}>
                 {plain ? 'Show details' : 'Show as a plain table'}
               </button>}
               {!unknownPubs && tripsKnown && (

@@ -69,7 +69,7 @@ describe('StoreWeekend planner layout', () => {
     expect(component).toContain('<DateRangeCalendar start={start} end={end}')
     expect(component).toContain('minDate: todayIso')
     expect(component).toContain('endForStart: day => endForSpan(day, span)')
-    expect(component).toContain('onChange={({ startDate }) => setStart(startDate)}')
+    expect(component).toContain('onChange={({ startDate }) => { setStart(startDate) }}')
   })
 
   it('collapses both bands to one column below 640px', () => {

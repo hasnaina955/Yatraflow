@@ -53,7 +53,7 @@ export function StoreWeekend({ pub, creatorName, signedIn, onCopy }: {
   if (!source) return <div className="container cr-store-ticket-read">
     {failedAttempt === attempt
       ? <StateBlock kind="failed" size="compact" title="Route dates unavailable"
-          actions={<button type="button" className="btn btn-outline" onClick={() => setAttempt(n => n + 1)}>Try again</button>} />
+          actions={<button type="button" className="btn btn-outline" onClick={() => { setAttempt(n => n + 1) }}>Try again</button>} />
       : <StateBlock kind="loading" size="compact" title="Loading route dates…" />}
   </div>
   const span = copiedSpan(source)
@@ -84,7 +84,7 @@ export function StoreWeekend({ pub, creatorName, signedIn, onCopy }: {
             <div className="cr-weekend-when-row">
               {picks.map(p => (
                 <button key={p} type="button" className="cr-weekend-pick" aria-pressed={start === p}
-                  onClick={() => setStart(p)}>
+                  onClick={() => { setStart(p) }}>
                   <span className="cr-weekend-check" aria-hidden="true"><Check size={12} strokeWidth={3} /></span>
                   {pickLabel(p, endForSpan(p, span) ?? p)}
                 </button>
@@ -96,7 +96,7 @@ export function StoreWeekend({ pub, creatorName, signedIn, onCopy }: {
                   triggerClassName: 'cr-weekend-pick',
                   selected: customDates,
                 }}
-                onChange={({ startDate }) => setStart(startDate)} />
+                onChange={({ startDate }) => { setStart(startDate) }} />
             </div>
           </div>
 

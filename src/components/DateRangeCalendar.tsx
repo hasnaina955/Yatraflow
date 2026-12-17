@@ -69,7 +69,7 @@ export function DateRangeCalendar({ start, end, error, hint, label = 'Trip dates
       if (event.key === 'Escape') close()
     }
     document.addEventListener('keydown', escape)
-    return () => document.removeEventListener('keydown', escape)
+    return () => { document.removeEventListener('keydown', escape) }
   }, [open, close])
 
   function toggle() {
@@ -132,9 +132,9 @@ export function DateRangeCalendar({ start, end, error, hint, label = 'Trip dates
         <div ref={popupRef} id={dialogId} popover="manual" className="cal-pop popover" role="dialog"
           aria-label={fixedTrip ? 'Pick a start date' : 'Pick trip dates'}>
           <div className="cal-head">
-            <button type="button" className="cal-nav" aria-label="Previous month" disabled={atMinimum} onClick={() => shiftMonth(-1)}><ChevronLeft size={14} aria-hidden /></button>
+            <button type="button" className="cal-nav" aria-label="Previous month" disabled={atMinimum} onClick={() => { shiftMonth(-1) }}><ChevronLeft size={14} aria-hidden /></button>
             <b aria-live="polite">{CAL_MONTHS[view.m]} {view.y}</b>
-            <button type="button" className="cal-nav" aria-label="Next month" onClick={() => shiftMonth(1)}><ChevronRight size={14} aria-hidden /></button>
+            <button type="button" className="cal-nav" aria-label="Next month" onClick={() => { shiftMonth(1) }}><ChevronRight size={14} aria-hidden /></button>
           </div>
           <div className="cal-grid">
             {CAL_WEEKDAYS.map((w, i) => <span key={`wd${i}`} className="cal-wd" aria-hidden>{w}</span>)}
@@ -151,9 +151,9 @@ export function DateRangeCalendar({ start, end, error, hint, label = 'Trip dates
               return (
                 <button key={iso} type="button" className={`cal-day${cls}`} aria-label={iso}
                   disabled={past} aria-pressed={iso === start || (iso > start && iso <= end)}
-                  onFocus={() => setHover(iso)} onBlur={() => setHover(null)}
-                  onMouseEnter={() => { if (!past) setHover(iso) }} onMouseLeave={() => setHover(null)}
-                  onClick={() => pick(iso)}>{d}</button>
+                  onFocus={() => { setHover(iso) }} onBlur={() => { setHover(null) }}
+                  onMouseEnter={() => { if (!past) setHover(iso) }} onMouseLeave={() => { setHover(null) }}
+                  onClick={() => { pick(iso) }}>{d}</button>
               )
             })}
           </div>

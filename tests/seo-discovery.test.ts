@@ -254,6 +254,144 @@ describe('sitemap handler in node', () => {
     expect(res.body).toContain('<loc>https://ex.test/?a=1&amp;b=&lt;2&gt;/</loc>')
   })
 
+  describe('creator URLs use confirmed public cards', () => {
+    const alice = '11111111-1111-4111-8111-111111111111'
+    const bob = '22222222-2222-4222-8222-222222222222'
+    const publication = {
+      id: 'pub_sample', title: 'Renamed Sample', slug: 'original-sample',
+      creator_id: alice, published_at: SEP_17_2026_MS,
+    }
+    const card = { id: alice, name: 'Alice', creator_handle: 'alice', creator_available: true }
+
+    function queueCards(cards: unknown) {
+      fetchMock.mockResolvedValueOnce(new Response(JSON.stringify([publication])))
+      fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(cards)))
+    }
+
+    it('agrees with guide canonicals after title edits and uses the creator handle', async () => {
+      const keyword = {
+        ...publication, id: 'pub_meghalaya2026', title: 'New Meghalaya Title', slug: 'old-title',
+      }
+      fetchMock.mockImplementation(async input => {
+        const url = new URL(String(input))
+        if (url.pathname.endsWith('/get_public_profile_cards')) return new Response(JSON.stringify([card]))
+        if (url.pathname.endsWith('/get_public_trip')) return new Response(JSON.stringify([{ days: [] }]))
+        const id = url.searchParams.get('id')?.replace(/^eq\./, '')
+        return new Response(JSON.stringify(id ? [id === publication.id ? publication : keyword] : [publication, keyword]))
+      })
+      const result = await runHandler()
+      expect(result.statusCode).toBe(200)
+      expect(result.body).toContain('<loc>https://www.yatraflow.in/creators/alice</loc>')
+      expect(result.body).not.toContain(`/c/${alice}`)
+      const guideHandlerPath = '../api/_i.js'
+      const { default: guideHandler } = await import(guideHandlerPath)
+      for (const segment of ['original-sample-pub_sample', 'meghalaya-itinerary-5-days']) {
+        const guide = makeRes()
+        await guideHandler({ method: 'GET', query: { id: segment, via: 'trip' } }, guide)
+        const canonical = `https://www.yatraflow.in/trip/${segment}`
+        expect(result.body).toContain(`<loc>${canonical}</loc>`)
+        expect(guide.statusCode).toBe(200)
+        expect(guide.body).toContain(`<link rel="canonical" href="${canonical}" />`)
+      }
+      expect(result.body).not.toContain('/trip/renamed-sample-')
+      expect(result.body).not.toContain('/trip/old-title-')
+    })
+
+    it.each([null, 'bad--handle'])('keeps the UUID URL for an available creator with handle %s', async handle => {
+      queueCards([{ ...card, creator_handle: handle }])
+      const result = await runHandler()
+      expect(result.statusCode).toBe(200)
+      expect(result.body).toContain(`<loc>https://www.yatraflow.in/c/${alice}</loc>`)
+      expect(result.body).toContain('/trip/original-sample-pub_sample')
+    })
+
+    it.each([
+      ['unavailable', [{ ...card, creator_available: false }]],
+      ['absent', []],
+      ['nameless', [{ ...card, name: '  ' }]],
+    ])('omits %s creators without removing their guides', async (_label, cards) => {
+      queueCards(cards)
+      const result = await runHandler()
+      expect(result.statusCode).toBe(200)
+      expect(result.body).toContain('/trip/original-sample-pub_sample')
+      expect(result.body).not.toContain(`/c/${alice}`)
+      expect(result.body).not.toContain('/creators/alice')
+      expect((result.body.match(/<loc>/g) ?? []).length).toBe(STATIC_URLS + 1)
+    })
+
+    it('does not discover a creator through an invalid publication', async () => {
+      respond([{ ...publication, id: 'pub-fixture-hidden' }])
+      const result = await runHandler()
+      expect(result.statusCode).toBe(200)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      expect(result.body).not.toContain(`/c/${alice}`)
+      expect((result.body.match(/<loc>/g) ?? []).length).toBe(STATIC_URLS)
+    })
+
+    it.each(['GET', 'HEAD'])('returns uncached 503 for a failed creator lookup on %s', async method => {
+      for (const failure of ['http', 'network', 'invalid-json']) {
+        fetchMock.mockReset()
+        fetchMock.mockResolvedValueOnce(new Response(JSON.stringify([publication])))
+        if (failure === 'network') fetchMock.mockRejectedValueOnce(new Error('network down'))
+        else fetchMock.mockResolvedValueOnce(new Response(failure === 'http' ? '' : '{', { status: failure === 'http' ? 503 : 200 }))
+        const result = await runHandler(method)
+        expect(result.statusCode, failure).toBe(503)
+        expect(result.headers['cache-control'], failure).toBe('no-store')
+        expect(result.body, failure).toBe('')
+        expect(result.ended, failure).toBe(true)
+      }
+    })
+
+    it.each([
+      ['object body', {}],
+      ['null card', [null]],
+      ['missing identity', [{ name: 'Alice', creator_available: true }]],
+      ['foreign identity', [{ ...card, id: bob }]],
+      ['duplicate identity', [card, card]],
+      ['missing availability', [{ id: alice, name: 'Alice', creator_handle: 'alice' }]],
+      ['invalid availability', [{ ...card, creator_available: 'false' }]],
+      ['invalid name', [{ ...card, name: 7 }]],
+      ['invalid handle type', [{ ...card, creator_handle: { value: 'alice' } }]],
+    ])('returns uncached 503 for %s', async (_label, cards) => {
+      queueCards(cards)
+      const result = await runHandler()
+      expect(result.statusCode).toBe(503)
+      expect(result.headers['cache-control']).toBe('no-store')
+      expect(result.body).toBe('')
+    })
+
+    it('checks creator cards for HEAD before returning the same cache policy as GET', async () => {
+      queueCards([card])
+      const result = await runHandler('HEAD')
+      expect(result.statusCode).toBe(200)
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+      expect(result.headers['cache-control']).toContain('s-maxage=3600')
+      expect(result.body).toBe('')
+      expect(result.ended).toBe(true)
+    })
+
+    it('keeps creator lookups below the row limit before treating missing cards as absent', async () => {
+      const rows = Array.from({ length: 1001 }, (_, index) => ({
+        ...publication, id: `pub_${index}`,
+        creator_id: `11111111-1111-4111-8111-${String(index).padStart(12, '0')}`,
+      }))
+      fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(rows.slice(0, 1000))))
+      fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(rows.slice(1000))))
+      fetchMock.mockImplementation(async (_input, init) => {
+        const { p_ids: ids } = JSON.parse(String(init?.body)) as { p_ids: string[] }
+        return new Response(JSON.stringify(ids.slice(0, 1000).map(id => ({ ...card, id, creator_handle: null }))))
+      })
+      const result = await runHandler()
+      expect(result.statusCode).toBe(200)
+      const requests = fetchMock.mock.calls.slice(2).map(([, init]) => JSON.parse(String(init?.body)).p_ids as string[])
+      expect(requests.length).toBe(2)
+      expect(requests.every(ids => ids.length <= 1000)).toBe(true)
+      expect(new Set(requests.flat()).size).toBe(1001)
+      expect(result.body).toContain(`<loc>https://www.yatraflow.in/c/${rows[1000].creator_id}</loc>`)
+      expect((result.body.match(/<loc>/g) ?? []).length).toBe(STATIC_URLS + 2002)
+    })
+  })
+
   // #362 — the ceiling that was a comment instead of a fix, and the order that
   // buried updated classics.
   describe('pages past the 1000-row ceiling and orders by recency', () => {
@@ -311,12 +449,16 @@ describe('sitemap handler in node', () => {
     it('lists a creator page per creator with publications, deduped and id-validated', async () => {
       const alice = '11111111-1111-4111-8111-111111111111'
       const bob = '22222222-2222-4222-8222-222222222222'
-      respond([
-        { id: 'p1', published_at: SEP_17_2026_MS, refreshed_at: null, creator_id: alice },
-        { id: 'p2', published_at: SEP_17_2026_MS - 1, refreshed_at: null, creator_id: alice },
-        { id: 'p3', published_at: SEP_17_2026_MS - 2, refreshed_at: null, creator_id: bob },
-        { id: 'p4', published_at: SEP_17_2026_MS - 3, refreshed_at: null, creator_id: 'not-a-uuid' },
-      ])
+      fetchMock.mockResolvedValueOnce(new Response(JSON.stringify([
+        { id: 'pub_1', published_at: SEP_17_2026_MS, refreshed_at: null, creator_id: alice },
+        { id: 'pub_2', published_at: SEP_17_2026_MS - 1, refreshed_at: null, creator_id: alice },
+        { id: 'pub_3', published_at: SEP_17_2026_MS - 2, refreshed_at: null, creator_id: bob },
+        { id: 'pub_4', published_at: SEP_17_2026_MS - 3, refreshed_at: null, creator_id: 'not-a-uuid' },
+      ])))
+      fetchMock.mockResolvedValueOnce(new Response(JSON.stringify([
+        { id: alice, name: 'Alice', creator_available: true, creator_handle: null },
+        { id: bob, name: 'Bob', creator_available: true, creator_handle: null },
+      ])))
       const res = await runHandler()
       expect(res.body).toContain(`<loc>https://www.yatraflow.in/c/${alice}</loc>`)
       expect(res.body).toContain(`<loc>https://www.yatraflow.in/c/${bob}</loc>`)

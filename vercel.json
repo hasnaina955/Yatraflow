@@ -57,6 +57,15 @@
       ]
     },
     {
+      "source": "/(trip|pub|creators|creator)/:address",
+      "headers": [
+        {
+          "key": "Vary",
+          "value": "User-Agent"
+        }
+      ]
+    },
+    {
       "source": "/app.html",
       "headers": [
         {
@@ -106,6 +115,16 @@
     }
   ],
   "redirects": [
+    {
+      "source": "/trip/:slug/",
+      "destination": "/trip/:slug",
+      "permanent": true
+    },
+    {
+      "source": "/creators/:handle/",
+      "destination": "/creators/:handle",
+      "permanent": true
+    },
     {
       "source": "/trip/:tripId([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})",
       "destination": "/mytrips/:tripId",

@@ -789,8 +789,8 @@ describe('the production origin agrees everywhere it is written', () => {
     expect(inClient).toBe(inHandler)
   })
 
-  it('is what the shell advertises as its own url and card image (#1042: the shell names no canonical)', () => {
-    expect(shell).toContain(`<meta property="og:url" content="${inHandler}/" />`)
+  it('keeps the card image on the production origin without assigning the home URL to all guides', () => {
+    expect(shell).not.toContain('property="og:url"')
     // Every app route is served this shell, so a canonical here would name the home
     // page for all of them. The home page's canonical is an HTTP Link header instead
     // (vercel.json), and each route sets its own in App.

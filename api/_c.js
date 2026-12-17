@@ -85,7 +85,7 @@ function storefrontSummary(rows) {
  * crawler at its own address is the 404 hygiene #362 asks for), and a
  * <meta name="robots" content="noindex"> so a shared typo is never indexed.
  */
-function renderCreator(profile, id, publications, ref, post = null) {
+function renderCreator(profile, id, publications, ref, post = null, via = null) {
   const origin = resolveOrigin()
   const name = typeof profile?.name === 'string' && profile.name.trim() ? profile.name.trim() : null
   if (!name) {
@@ -129,6 +129,8 @@ ${CREATOR_STYLE_TAG}
   if (post) { params.set('src', 'post'); params.set('p', post) }
   const query = params.toString()
   const target = `${handle ? `/creators/${handle}` : `/creator/${id}`}${query ? `?${query}` : ''}`
+  // Crawler rewrites already serve the target path. A script handoff would reload it.
+  const atTarget = via === (handle ? 'creators' : 'creator')
   return `<!doctype html>
 <html lang="en-IN">
 <head>
@@ -149,7 +151,7 @@ ${twitterImageTags(defaultCard(origin))}
 <link rel="canonical" href="${escapeHtml(canonical)}" />
 ${CREATOR_STYLE_TAG}
 <script type="application/ld+json">${creatorJsonLd(profile, canonical)}</script>
-${ref || post ? `<script>location.replace(${JSON.stringify(target)})</script>` : ''}
+${(ref || post) && !atTarget ? `<script>location.replace(${JSON.stringify(target)})</script>` : ''}
 </head>
 <body>${renderCreatorBody(profile, publications, target)}</body>
 </html>`
@@ -203,6 +205,7 @@ export default async function handler(req, res) {
     return res.status(405).end()
   }
   const via = typeof req.query?.via === 'string' ? req.query.via : null
+  if (via === 'creator' || via === 'creators') res.setHeader('Vary', 'User-Agent')
   const rawHandle = req.query?.handle
   const isHandleRoute = via === 'creators' || ('handle' in (req.query ?? {}) && !req.query?.id)
   const id = req.query?.id
@@ -304,5 +307,5 @@ export default async function handler(req, res) {
   const named = typeof profile?.name === 'string' && profile.name.trim() !== ''
   if (named && publications !== null) res.setHeader('cache-control', CARD_CACHE_CONTROL)
   res.status(200)
-  return res.send(renderCreator(profile, resolvedId ?? '', publications, ref, post))
+  return res.send(renderCreator(profile, resolvedId ?? '', publications, ref, post, via))
 }

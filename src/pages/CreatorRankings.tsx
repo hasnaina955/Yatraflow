@@ -37,6 +37,7 @@ export function CreatorRankingsPage() {
   const ranked = active?.rows ?? all
   const view = read !== 'ready' ? read : ranked.length ? 'rows' : 'empty'
   const table = rankTableRows(ranked)
+  const leaderForks = ranked[0]?.forks ?? 0
   const viewer = users.find(user => user.id === me)
   const myRank = me ? rankOf(ranked, me) : undefined
   const leadRouteFor = (id: string) => {
@@ -47,18 +48,17 @@ export function CreatorRankingsPage() {
   return (
     <div className="container yf-page page-enter cr-rk-page">
       <PageHeader
-        kicker="Creator rankings"
+        kicker="Creator rankings · All time"
         headline={{ lead: 'Most forked', accent: 'creators' }}
-        lede="See whose public routes travellers copy most often."
-        meta={<div className="cr-rk-links">
-          <span>India · All time</span>
+        lede={leaderForks > 0 ? 'Each bar compares public forks with the leading creator in this list.' : 'See whose public routes travellers copy most often.'}
+        actions={<div className="cr-rk-links">
           <a className="text-link" href={appLinkHref('/creators') + '#cr-rk-how-title'} onClick={jumpToSection}>How ranking works</a>
           <a className="text-link" {...appLink('/for-creators')}>How to publish a route</a>
         </div>}
       />
 
       {all.length > 0 && <div className="cr-rk-filter" role="group" aria-label="Ranking filters">
-        <span className="cr-rk-filter__scope" aria-live="polite">{countNoun(ranked.length, 'creator')}</span>
+        <span className="cr-rk-filter__scope" aria-live="polite">India · {countNoun(ranked.length, 'creator')}{active && <> · {cap(active.candidate)}</>}</span>
         <div className="cr-rk-filter__chips">
           <FilterChip pressed={!active} onClick={() => { setStyle(undefined); setVisibleCount(TABLE_PAGE_SIZE) }}>
             All styles
@@ -96,7 +96,7 @@ export function CreatorRankingsPage() {
             {ranked.length > 3 && (
               <div className="cr-head">
                 <div>
-                  <h2 className="cr-head__title">Top three</h2>
+                  <h2 className="cr-head__title">Top three in India</h2>
                 </div>
               </div>
             )}
@@ -121,6 +121,7 @@ export function CreatorRankingsPage() {
       {view === 'rows' && table.total > 0 && (
         <RankTable
           rows={table.rows}
+          leaderForks={leaderForks}
           me={me}
           users={users}
           visibleCount={visibleCount}

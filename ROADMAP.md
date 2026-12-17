@@ -1198,7 +1198,7 @@ Each row covers one mockup page. The bundles record gaps without a promise to bu
 | I-200 | 14 · Creator page | [x] Local identity layout | 4 (T2 4) | Visitors can copy the public address beside the creator name. Atlas, share kit, Story image and identity chips need decisions. |
 | I-201 | 15 · Creator page v2 | [x] Local storefront | 0 | Grouped actions and public route totals. The four prototype features stay on a separate branch. |
 | I-202 | 16 · Creator hub | [x] Compact header and report cards local | 2 | Chart events need a source. Threads needs a public profile decision. |
-| I-203 | 17 · Creator rankings | Approved work complete locally | 0 | India uses all-time forks and travel styles. G6 lacks approval. |
+| I-203 | 17 · Creator rankings | [x] Podium, public fork bars and phone filters local | 0 | India uses all-time forks by travel style. Regional scores stay in the separate prototype. |
 | I-204 | 18 · Plan a trip | PARTLY | 8 (T1 7, T2 1) | Last-trip start prefill; drag reorder for stops; activities bill line |
 | I-205 | 19 · Plan bench, resolve, cover, dates, print | PARTLY | 9 (T1 8, T2 1) | Resolve dialog candidates; cover picker; print formats |
 | I-206 | 20 · Profile and settings | PARTLY | 10 (T1 5, T2 5) | Payout summary; profile completeness; G-blocks not approved |

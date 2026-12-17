@@ -79,6 +79,8 @@ Payment grants and refunds must lock the same order row before they check state 
 Webhook adapters must not grant access through a separate table insert.
 
 Weekend tickets and fork dates must use the copied itinerary day count. Source date ranges and publication summaries can differ from that count.
+Use `DateRangeCalendar` for trip date popups. The browser controls the popup on a native date input. Only `DobPicker` uses that input.
+Match the origin and source window before you accept a size from an embedded post. Check the bottom controls at phone and desktop widths.
 
 Flight records can exist without stored stops. Protect their days during date reconciliation and preserve them through imports and snapshots.
 Use resolved journey points for exports and insertion origins. Stored stops can omit airports and arrival anchors.
@@ -1257,8 +1259,11 @@ Row policies cannot protect authors or ballots inside JSON arrays. Check stored 
 
 6ce. **Check each layer behind a rounded cover.** A solid fill behind the image can show through the curved edge. Check the header, media and image in dark mode after the cover zoom ends.
 
+6cf. **Wait for the account before a read that needs the private profile.** On a public page, the session ID can arrive before the profile. Use `currentUser(db)` to start the read. A cold visit to a creator page must not show Retry while the profile loads.
+
 ## 2. Conventions (`AGENTS.md` §4)
 
+- **Use braces for callbacks that call a function with a `void` result.** Write `() => { setOpen(false) }` for event handlers. Use the same form for effect cleanup.
 - **Compare a draft with the version that opened the form.** Keep untouched fields from the latest saved version. Treat a place and its pin as one edit. Ask for a choice if both versions change the same field.
 - **Keep retries inside the original request budget.** Count in-flight calls before dispatch. Test cancellation before and after quota reservation. A throttle response must not double the number of paid requests.
 

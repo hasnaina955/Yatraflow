@@ -412,8 +412,8 @@ describe('#350 — Explore shows only what is live', () => {
 
 describe('#585 — the creator public page shows only what is live', () => {
   it('excludes retired and other creators’ routes from the public catalog, cover and figures', () => {
-    const visible = pub()
-    const retired = pub({ id: 'retired', unpublishedAt: 1_710_000_000_000, views: 900, copies: 90 })
+    const visible = pub({ coverImageUrl: '/visible.jpg' })
+    const retired = pub({ id: 'retired', unpublishedAt: 1_710_000_000_000, views: 900, copies: 90, coverImageUrl: '/retired.jpg' })
     const other = pub({ id: 'other', creatorId: 'elsewhere', copies: 100 })
     const { pubs, cover } = creatorShowcase([retired, other, visible], CREATOR, retired.id)
     expect(pubs).toEqual([visible])

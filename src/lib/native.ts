@@ -57,6 +57,10 @@ export async function nativeCopyImage(blob: Blob): Promise<boolean> {
   return false
 }
 
+export function canShareText(): boolean {
+  return isNative || (typeof navigator !== 'undefined' && typeof navigator.share === 'function')
+}
+
 /**
  * System share sheet for text/links. Returns 'shared' when a sheet was shown
  * (even if the user dismissed it), 'unavailable' when no share mechanism

@@ -19,6 +19,7 @@ export type WatchHandle = { stop: () => void }
 export async function nativeCopyText(): Promise<boolean> { return false }
 export async function nativeCopyImage(): Promise<boolean> { return false }
 
+export function canShareText(): boolean { return false }
 export async function nativeShareText(): Promise<'shared' | 'unavailable'> { return 'unavailable' }
 
 export async function nativeShareImage(): Promise<'shared' | 'copied' | 'downloaded' | 'dismissed'> {

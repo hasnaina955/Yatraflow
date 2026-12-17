@@ -3,7 +3,7 @@ import { PostgrestError } from '@supabase/supabase-js'
 vi.mock('../src/lib/supabase', () => ({ supabase: { rpc: vi.fn() } }))
 import { supabase } from '../src/lib/supabase'
 import {
-  mapCreatorShareSources, mapCreatorPageViews, creatorPageSource, claimCreatorPageView,
+  visitBreakdown, mapCreatorShareSources, mapCreatorPageViews, creatorPageSource, claimCreatorPageView,
   fetchCreatorShareSources, fetchCreatorPageViews, bumpCreatorPageView, CREATOR_PAGE_SOURCES, ownerActivityCsv, failedOwnerRead,
 } from '../src/lib/creatorOwnerReads'
 
@@ -146,4 +146,24 @@ it('exports the meter counts without feed truncation or buyer fields', () => {
   expect(lines.filter(row => row.startsWith('unlocked,')).length).toBe(1)
   expect(csv).toContain('"\'=private,route"')
   expect(csv).not.toMatch(/buyer|user_id|order_id/)
+})
+
+describe('page visits by source', () => {
+  it('sums each source across UTC days without including a partial extra day', () => {
+    const rows = [
+      { day: '2026-12-09', source: 'ig', visits: 900 },
+      { day: '2026-12-10', source: 'explore', visits: 1 },
+      { day: '2026-12-16', source: 'explore', visits: 2 },
+      { day: '2026-12-16', source: 'Direct link', visits: 1 },
+      { day: '2026-12-17', source: 'yt', visits: 100 },
+    ]
+    expect(visitBreakdown(rows, 7, Date.UTC(2026, 11, 16, 20))).toEqual({
+      total: 4, sources: [
+        { source: 'explore', visits: 3, percent: 75 },
+        { source: 'Direct link', visits: 1, percent: 25 },
+      ],
+    })
+    expect(visitBreakdown([], 30, Date.now())).toEqual({ total: 0, sources: [] })
+    expect(creatorPageSource('src=explore')).toBe('explore')
+  })
 })

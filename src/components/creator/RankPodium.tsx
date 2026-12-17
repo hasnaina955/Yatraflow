@@ -1,8 +1,9 @@
-import type { CreatorRankRow } from '../../lib/creatorRank'
+import { forkBarPercent, type CreatorRankRow } from '../../lib/creatorRank'
 import type { CachedUser, PublishedItinerary } from '../../data/types'
 import { Avatar } from '../ui'
 import { ExploreCover } from '../explore/ExploreCover'
 import { appLink } from '../../lib/appLink'
+import { CrMeterTrack } from './CrMeterRow'
 import { creatorPath } from '../../lib/creatorHandle'
 
 export function RankPodium({ rows, users, leadRouteFor }: {
@@ -12,7 +13,8 @@ export function RankPodium({ rows, users, leadRouteFor }: {
 }) {
   // Second, first, third: the winner stands in the middle.
   const top = rows.slice(0, 3)
-  const podiumRows = top.length > 1 ? [top[1], top[0], ...top.slice(2)] : top
+  const leaderForks = top[0]?.forks ?? 0
+  const podiumRows = top.length === 3 ? [top[1], top[0], ...top.slice(2)] : top
   return (
     <div className="cr-rk-podium__grid">
       {podiumRows.map(row => {
@@ -33,6 +35,7 @@ export function RankPodium({ rows, users, leadRouteFor }: {
                 <div><dt>Live routes</dt><dd>{row.plans}</dd></div>
                 <div><dt>Views</dt><dd>{row.views.toLocaleString('en-IN')}</dd></div>
               </dl>
+              {leaderForks > 0 && <CrMeterTrack pct={forkBarPercent(row.forks, leaderForks)} tone="lagoon-deep" />}
               <a className="btn btn-secondary btn-sm" aria-label={`View page for ${row.name}`} {...appLink(creatorPath(row.id, row.creatorHandle))}>View page</a>
             </div>
           </article>

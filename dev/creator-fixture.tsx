@@ -104,7 +104,7 @@ if (PAGE === 'hub') {
   const originalFetch = window.fetch.bind(window)
   window.fetch = (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input), location.href)
-    if (['/rest/v1/rpc/get_creator_sales', '/rest/v1/rpc/get_creator_funnel'].includes(url.pathname)) {
+    if (['/rest/v1/rpc/get_creator_page_views', '/rest/v1/rpc/get_creator_sales', '/rest/v1/rpc/get_creator_funnel'].includes(url.pathname)) {
       return Promise.resolve(new Response('[]', { headers: { 'Content-Type': 'application/json' } }))
     }
     if (url.origin !== location.origin) return Promise.reject(new Error('External requests are blocked in the hub fixture'))

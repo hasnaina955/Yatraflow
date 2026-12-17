@@ -131,6 +131,16 @@ function axisDay(day: string): string {
  *  rather than a boolean because waiting and failing are different sentences. */
 export type UnlockRead = 'ready' | 'reading' | 'failed'
 
+/** A compact view of one recorded daily series. No mark before the first event. */
+export function DailySparkline({ values }: { values: number[] }) {
+  const peak = Math.max(0, ...values)
+  if (!peak || values.length < 2) return null
+  const points = values.map((value, index) => xAt(index, values.length) + ',' + yAt(value, peak)).join(' ')
+  return <svg className="cr-hub-spark" viewBox={`0 0 ${W} ${H}`} aria-hidden="true" preserveAspectRatio="none">
+    <polyline points={points} pathLength="1" vectorEffect="non-scaling-stroke" />
+  </svg>
+}
+
 export function TrendChart({ points, label, unlockRead = 'ready' }: { points: FunnelDayPoint[]; label: string; unlockRead?: UnlockRead }) {
   // Unique per instance: the hub renders more than one chart (a fixture page,
   // or a future comparison), and duplicate SVG gradient ids would cross-wire.
@@ -147,14 +157,14 @@ export function TrendChart({ points, label, unlockRead = 'ready' }: { points: Fu
   // WHICH series peaked, not just how high: "peak 131 a day" named no series on
   // a chart that draws three, so the panel's only quantified number was the one
   // thing a reader could not attribute.
-  const peakPoint = points.reduce<{ v: number; series: 'visits' | 'forks' | 'unlocks'; day: string }>(
+  const peakPoint = points.reduce<{ v: number; series: 'route views' | 'forks' | 'unlocks'; day: string }>(
     (best, p) => {
       let next = best
-      const candidates: Array<[typeof best.series, number]> = [['visits', p.views], ['forks', p.forks], ['unlocks', p.unlocks]]
+      const candidates: Array<[typeof best.series, number]> = [['route views', p.views], ['forks', p.forks], ['unlocks', p.unlocks]]
       for (const [series, v] of candidates) if (v > next.v) next = { v, series, day: p.day }
       return next
     },
-    { v: 0, series: 'visits', day: points[0]?.day ?? '' },
+    { v: 0, series: 'route views', day: points[0]?.day ?? '' },
   )
   const peak = peakPoint.v
   const totalViews = points.reduce((s, p) => s + p.views, 0)
@@ -175,7 +185,7 @@ export function TrendChart({ points, label, unlockRead = 'ready' }: { points: Fu
    *  way rather than written as a sentence. The sentence form reads "1 forks" for a
    *  single fork — the small wrongness the hub's own `unit` helper exists to stop —
    *  and the labels keep the two readings identical besides. */
-  const activeSpoken = active === null ? '' : `${axisDay(active.day)} · Visits: ${active.views.toLocaleString('en-IN')}, Forks: ${active.forks.toLocaleString('en-IN')}, Unlocks: ${unlockRead === 'ready' ? active.unlocks.toLocaleString('en-IN') : unlockRead === 'reading' ? 'reading' : 'not read'}.`
+  const activeSpoken = active === null ? '' : `${axisDay(active.day)} · Route views: ${active.views.toLocaleString('en-IN')}, Forks: ${active.forks.toLocaleString('en-IN')}, Unlocks: ${unlockRead === 'ready' ? active.unlocks.toLocaleString('en-IN') : unlockRead === 'reading' ? 'reading' : 'not read'}.`
 
   /** Nearest day index to the pointer, or null when there is nothing to track.
    *  The SVG scales to its container, so the mouse position is converted through
@@ -240,7 +250,7 @@ export function TrendChart({ points, label, unlockRead = 'ready' }: { points: Fu
         className={`hub-chart-svg${quiet ? ' is-quiet' : ''}`}
         viewBox={`0 0 ${W} ${H}`}
         role="img"
-        aria-label={`Recorded traffic over ${label}: ${totalViews} visits, ${totalForks} forks${unlockRead === 'ready' ? `, ${totalUnlocks} unlocks` : unlockRead === 'reading' ? '; unlocks still being read' : '; unlocks could not be read'}.`}
+        aria-label={`Recorded traffic over ${label}: ${totalViews} route views, ${totalForks} forks${unlockRead === 'ready' ? `, ${totalUnlocks} unlocks` : unlockRead === 'reading' ? '; unlocks still being read' : '; unlocks could not be read'}.`}
         onPointerMove={trackPointer}
         onPointerDown={latchPointer}
         onPointerLeave={e => { if (e.pointerType === 'mouse') setLatch(null) }}
@@ -308,7 +318,7 @@ export function TrendChart({ points, label, unlockRead = 'ready' }: { points: Fu
       {active && (
         <div className="hub-chart-tip" style={{ left: `clamp(72px, ${tipPct}%, calc(100% - 72px))` }}>
           <b>{axisDay(active.day)}</b>
-          <span>Visits {active.views.toLocaleString('en-IN')}</span>
+          <span>Route views {active.views.toLocaleString('en-IN')}</span>
           <span>Forks {active.forks.toLocaleString('en-IN')}</span>
           {unlockRead === 'ready'
             ? <span>Unlocks {active.unlocks.toLocaleString('en-IN')}</span>
@@ -325,7 +335,7 @@ export function TrendChart({ points, label, unlockRead = 'ready' }: { points: Fu
       <span className="sr-only" role="status" aria-atomic="true">{activeSpoken}</span>
 
       <figcaption className="hub-chart-key">
-        <span className="hc-key"><i className="hc-swatch hc-swatch-views" aria-hidden />Visits <b className="num">{totalViews.toLocaleString('en-IN')}</b></span>
+        <span className="hc-key"><i className="hc-swatch hc-swatch-views" aria-hidden />Route views <b className="num">{totalViews.toLocaleString('en-IN')}</b></span>
         <span className="hc-key"><i className="hc-swatch hc-swatch-forks" aria-hidden />Forks <b className="num">{totalForks.toLocaleString('en-IN')}</b></span>
         <span className="hc-key"><i className="hc-swatch hc-swatch-unlocks" aria-hidden />Unlocks <b className="num">{unlockRead === 'ready' ? totalUnlocks.toLocaleString('en-IN') : unlockRead === 'reading' ? 'reading…' : 'not read'}</b></span>
       </figcaption>

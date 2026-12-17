@@ -75,6 +75,11 @@ export function creatorRankSummary(pubs: PublishedItinerary[], users: CachedUser
   return position ? { kind: 'ready', position } : { kind: 'unranked' }
 }
 
+/** Compare all rows with first place, including rows below the podium. */
+export function forkBarPercent(forks: number, leaderForks: number): number {
+  return leaderForks > 0 ? forks / leaderForks * 100 : 0
+}
+
 export function rankTableRows(rows: CreatorRankRow[]) {
   return { rows: rows.slice(3), total: Math.max(0, rows.length - 3) }
 }
@@ -90,4 +95,10 @@ export function rankOf(rows: CreatorRankRow[], id: string): RankPosition | undef
     total: rows.length,
     forksToNext: row.rank === 1 || !ahead ? 0 : ahead.forks - row.forks,
   }
+}
+
+export function rankGap({ rank, forksToNext }: RankPosition): string {
+  if (rank <= 1) return ''
+  if (forksToNext === 0) return 'Tied on forks with #' + (rank - 1)
+  return forksToNext + (forksToNext === 1 ? ' fork' : ' forks') + ' behind #' + (rank - 1)
 }

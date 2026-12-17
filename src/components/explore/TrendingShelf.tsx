@@ -40,7 +40,7 @@ export function TrendingShelf({ pubs, users, isSaved, needsLogin, onFork, onTogg
       </div>
       <div className="ex-grid ex-trend-cards" ref={attachList}>
         {entries.map(({ item: pub, key, exiting }, index) => (
-          <ExploreCard key={key} pub={pub} creator={users.find(user => user.id === pub.creatorId)}
+          <ExploreCard fromExplore key={key} pub={pub} creator={users.find(user => user.id === pub.creatorId)}
             presence={presenceAttrs({ exiting })}
             saved={isSaved(pub.id)} needsLogin={needsLogin} enterIndex={index} eager
             onFork={forkHandler(pub.id)}

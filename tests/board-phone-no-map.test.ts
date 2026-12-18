@@ -14,6 +14,13 @@ import { computeHealth, computeTotals } from '../src/lib/engine'
 import { BOARD_PHONE_QUERY, boardIsPhone, boardPeekActive, showBoardMap } from '../src/lib/boardLayout'
 
 vi.mock('../src/components/TripMap', () => ({ TripMap: () => null }))
+// #791: road measurement is off while the app uses OpenFreeMap. Tests that
+// need a measured road switch it on for their own case.
+const roadPolicy = vi.hoisted(() => ({ enabled: false }))
+vi.mock('../src/lib/appRoadPolicy', () => ({
+  appRoadMeasurementEnabled: () => roadPolicy.enabled,
+  allowedAppRoadResult: <T,>(result: T): T | undefined => (roadPolicy.enabled ? result : undefined),
+}))
 vi.mock('../src/components/StopEditor', () => ({ StopEditor: () => null }))
 vi.mock('../src/components/useStopConflict', () => ({ useStopConflict: () => ({}) }))
 vi.mock('../src/store/store', async importOriginal => ({
@@ -124,8 +131,17 @@ describe('the Board render', () => {
   })
 
   it('shows no empty route panel on a phone when the road is fine', () => {
-    expect(renderAt(390)).not.toContain('board-info')
-    expect(renderAt(820)).toContain('board-info')
+    roadPolicy.enabled = true
+    try {
+      expect(renderAt(390)).not.toContain('board-info')
+      expect(renderAt(820)).toContain('board-info')
+    } finally {
+      roadPolicy.enabled = false
+    }
+  })
+
+  it('labels the road as an estimate on a phone while measurement is off (#791)', () => {
+    expect(renderAt(390)).toContain('Road: not measured')
   })
 
   it('words the day button for a board with no map', () => {

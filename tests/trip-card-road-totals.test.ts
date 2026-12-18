@@ -1,3 +1,20 @@
+// The account-wide Routes quota asks Supabase before each Google request. These
+// tests drive the Google path, so the shared counter always grants here. The
+// fail-closed cases are covered in tests/shared-routes-quota.test.ts.
+vi.mock('../src/lib/supabase', () => {
+  const granted = () => {
+    const b: {
+      abortSignal: () => unknown
+      then: (ok: (v: unknown) => unknown, fail?: (e: unknown) => unknown) => Promise<unknown>
+    } = {
+      abortSignal: () => b,
+      then: (ok, fail) => Promise.resolve({ data: true, error: null }).then(ok, fail),
+    }
+    return b
+  }
+  return { isSupabaseConfigured: true, supabase: { rpc: () => granted() } }
+})
+
 // ============ Trip cards read the same road as the workspace ============
 // My Trips (cards, Up next, Memories) and the Home rows called computeTotals(trip)
 // with no road legs, so their km, drive time and per-person budget came from the
@@ -11,20 +28,19 @@ import { clearRouteCacheForTests, peekMeasuredLegs } from '../src/lib/routing'
 import { computeTotals, getAssumptions } from '../src/lib/engine'
 import { seedData } from '../src/data/seed'
 import type { Trip } from '../src/data/types'
+import { encodePolyline } from '../src/lib/providers/polyline'
+import { quotaResetForTests } from '../src/lib/providers/quota'
+import { routesBodyOf, waypointsOf } from './helpers/googleRoutesEcho'
 
 const readSrc = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 
-/** OSRM chain answer for whatever waypoints were asked: 50 km and 90 min per leg. */
-function echoOsrm(input: RequestInfo | URL): Promise<Response> {
-  const coords = String(input).split('/route/v1/driving/')[1]!.split('?')[0]!
-    .split(';').map(s => s.split(',').map(Number))
-  const coordinates = coords.map(([lng, lat]) => [lng, lat] as [number, number])
-  const legs = coords.slice(1).map(() => ({ distance: 50_000, duration: 5_400 }))
-  const body = {
-    code: 'Ok',
-    routes: [{ distance: 50_000 * legs.length, duration: 5_400 * legs.length, geometry: { type: 'LineString', coordinates }, legs }],
-  }
-  return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }))
+/** computeRoutes answer for the asked waypoints: 50 km and 90 min per leg. Google is the only road source (#791). */
+function echoGoogle(_input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const points = waypointsOf(routesBodyOf(init))
+  const polyline = { encodedPolyline: encodePolyline(points.map(p => [p.lng, p.lat] as [number, number])) }
+  const legs = points.slice(1).map(() => ({ distanceMeters: 50_000, duration: '5400s' }))
+  const route = { distanceMeters: 50_000 * legs.length, duration: `${5_400 * legs.length}s`, polyline }
+  return Promise.resolve(new Response(JSON.stringify({ routes: [points.length > 2 ? { ...route, legs } : route] }), { status: 200 }))
 }
 
 function roadTrip(): Trip {
@@ -38,7 +54,9 @@ function roadTrip(): Trip {
 
 beforeEach(() => {
   clearRouteCacheForTests()
-  vi.stubEnv('VITE_GOOGLE_MAPS_API_KEY', '')
+  quotaResetForTests()
+  vi.stubEnv('VITE_GOOGLE_MAPS_API_KEY', 'test-key')
+  vi.stubEnv('VITE_GOOGLE_MAPS_PROXY', 'off')
 })
 
 afterEach(() => {
@@ -57,7 +75,7 @@ describe('cardTotals', () => {
   })
 
   it('gives the workspace numbers once the workspace has measured the road', async () => {
-    vi.stubGlobal('fetch', vi.fn(echoOsrm))
+    vi.stubGlobal('fetch', vi.fn(echoGoogle))
     const trip = roadTrip()
     const chain = buildRoadChain(trip)
     const outcome = await measureRoadChain(chain.points, getAssumptions(trip), { retryDelayMs: 0 })
@@ -84,7 +102,7 @@ describe('cardTotals', () => {
 
 describe('peekMeasuredLegs', () => {
   it('never fetches', () => {
-    const fetchSpy = vi.fn(echoOsrm)
+    const fetchSpy = vi.fn(echoGoogle)
     vi.stubGlobal('fetch', fetchSpy)
     const legs = peekMeasuredLegs([{ lat: 10, lng: 77 }, { lat: 10.5, lng: 77.5 }], 'car')
     expect(legs).toEqual([undefined])

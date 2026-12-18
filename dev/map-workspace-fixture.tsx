@@ -164,7 +164,7 @@ const legs = chain.points.slice(1).map((point, index) => {
   return {
     distanceKm: onRoad?.distanceKm ?? estimate.distanceKm,
     durationMinutes: onRoad?.durationMinutes ?? estimate.durationMinutes,
-    source: 'osrm' as const,
+    source: 'google' as const,
     geometry: onRoad?.geometry ?? ([[from.lng, from.lat], [point.lng, point.lat]] as [number, number][]),
   }
 })

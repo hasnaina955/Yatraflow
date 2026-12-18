@@ -49,7 +49,7 @@ const tripOf = (over: Record<string, unknown> = {}) => ({
 const leg = (over: Partial<RoadLeg> = {}): RoadLeg => ({
   distanceKm: 100,
   durationMinutes: 120,
-  source: 'osrm',
+  source: 'google',
   geometry: [],
   ...over,
 })

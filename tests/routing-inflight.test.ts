@@ -79,8 +79,8 @@ function googleBody(body: Body, legCount?: number, polylinePoints?: LatLng[]): R
   return new Response(JSON.stringify({ routes: [(body.intermediates ?? []).length ? { ...base, legs } : base] }), { status: 200 })
 }
 
-/** An OSRM chain response for the coordinates named in the URL, in the real
- *  shape: the road shape sits on the route, and each leg carries its own counts. */
+/** A demo-server answer. #791 removed that fallback: the stub stays only as a
+ *  tripwire, so every test can assert that no request reaches the demo host. */
 function osrmChain(url: string): Response {
   const pts = url.split('/route/v1/driving/')[1]!.split('?')[0]!.split(';').map(s => s.split(',').map(Number))
   const legs = pts.slice(0, -1).map(() => ({ distance: 5000, duration: 300, annotation: { distance: [5000], duration: [300] } }))
@@ -141,151 +141,118 @@ describe('a cold load makes one Google attempt', () => {
     expect(calls.osrm).toHaveLength(0)
   })
 
-  it('transport failure: 1 Google request, then 1 OSRM chain, never one Google request per leg', async () => {
+  it('#791 transport failure: 1 Google request, no demo fallback, then estimates (planning never blocks)', async () => {
     stubFetch({ google: transportFailure, osrm: osrmChain })
     const legs = await routePath(KERALA, asm)
     expect(calls.google).toHaveLength(1)
-    expect(calls.osrm).toHaveLength(1)
+    expect(calls.osrm).toHaveLength(0)
     expect(legs).toHaveLength(14)
-    expect(legs.every(l => l.source === 'osrm')).toBe(true)
-  })
-
-  it('transport failure with OSRM down: 1 Google + 1 OSRM, then estimates (planning never blocks)', async () => {
-    stubFetch({ google: transportFailure })
-    const legs = await routePath(KERALA, asm)
-    expect(calls.google).toHaveLength(1)
-    expect(calls.osrm).toHaveLength(1)
-    expect(legs).toHaveLength(14)
+    expect(legs.transportFailed).toBe(true)
     expect(legs.every(l => l.source === 'estimate')).toBe(true)
   })
 
-  it('#959: transport failure with OSRM down makes exactly one Google request for the whole page load (no 2s retry)', async () => {
+  it('#959: a transport failure makes exactly one Google request for the whole page load (no 2s retry)', async () => {
     stubFetch({ google: transportFailure })
     const sleep = vi.fn(async () => {})
     const out = await measureRoadChain(KERALA, asm, { sleep })
     expect(out.ok).toBe(false)
     expect(calls.google).toHaveLength(1)
-    expect(calls.osrm).toHaveLength(1)
+    expect(calls.osrm).toHaveLength(0)
     expect(sleep).not.toHaveBeenCalled()
   })
 
-  it('#959: measureDayRide skips the 2s retry on transport failure with OSRM down', async () => {
+  it('#959: measureDayRide skips the 2s retry on a transport failure', async () => {
     stubFetch({ google: transportFailure })
     const sleep = vi.fn(async () => {})
     const out = await measureDayRide(KERALA, asm, { sleep })
     expect(out.ok).toBe(false)
     expect(calls.google).toHaveLength(1)
-    expect(calls.osrm).toHaveLength(1)
+    expect(calls.osrm).toHaveLength(0)
     expect(sleep).not.toHaveBeenCalled()
   })
 
-  it.each([401, 403, 429])('HTTP %i is an auth/quota failure: no per-leg Google retry', async status => {
+  it.each([401, 403, 429])('HTTP %i is an auth/quota failure: no per-leg Google retry and no demo fallback', async status => {
     stubFetch({ google: () => new Response('{}', { status }), osrm: osrmChain })
     const legs = await routePath(KERALA, asm)
     expect(calls.google).toHaveLength(1)
-    expect(calls.osrm).toHaveLength(1)
-    expect(legs.every(l => l.source === 'osrm')).toBe(true)
+    expect(calls.osrm).toHaveLength(0)
+    expect(legs.transportFailed).toBe(true)
+    expect(legs.every(l => l.source === 'estimate')).toBe(true)
   })
 
-  it('quota guard refusal sends no Google request, then 1 OSRM chain', async () => {
+  it('quota guard refusal sends no request at all and gives labelled estimates', async () => {
     const prev = SOFT_CAPS.routes
     SOFT_CAPS.routes = 0
     try {
       stubFetch({ google: ok, osrm: osrmChain })
       const legs = await routePath(KERALA, asm)
       expect(calls.google).toHaveLength(0)
-      expect(calls.osrm).toHaveLength(1)
-      expect(legs.every(l => l.source === 'osrm')).toBe(true)
+      expect(calls.osrm).toHaveLength(0)
+      expect(legs.transportFailed).toBe(true)
+      expect(legs.every(l => l.source === 'estimate')).toBe(true)
     } finally {
       SOFT_CAPS.routes = prev
     }
   })
 })
 
-describe('OSRM without Google', () => {
+describe('#791: no road provider without Google', () => {
   const points = Array.from({ length: 20 }, (_, i) => ({ lat: 10 + i * 0.01, lng: 77 + i * 0.01 }))
   beforeEach(() => {
     vi.stubEnv('VITE_GOOGLE_MAPS_API_KEY', '')
     vi.stubEnv('VITE_GOOGLE_MAPS_PROXY', 'off')
   })
 
-  it('shares one rate-limited chain between the workspace and day view and skips both retries', async () => {
-    stubFetch({ osrm: () => new Response('', { status: 429, headers: { 'Retry-After': '60' } }) })
+  it('sends no request to any host and returns labelled estimates', async () => {
+    stubFetch({ osrm: osrmChain })
+    const legs = await routePath(points, asm)
+    expect(calls.google).toHaveLength(0)
+    expect(calls.osrm).toHaveLength(0)
+    expect(legs).toHaveLength(19)
+    expect(legs.transportFailed).toBe(true)
+    expect(legs.every(l => l.source === 'estimate')).toBe(true)
+    // An estimate keeps the straight chord, so no surface paints it as a road.
+    expect(legs[0].geometry).toEqual([[points[0].lng, points[0].lat], [points[1].lng, points[1].lat]])
+  })
+
+  it('a single leg is an estimate too, with no fetch', async () => {
+    stubFetch({ osrm: osrmChain })
+    const leg = await roadLegBetween(A, B, asm)
+    expect(leg.source).toBe('estimate')
+    expect(calls.google).toHaveLength(0)
+    expect(calls.osrm).toHaveLength(0)
+  })
+
+  it('the workspace chain and the day view both give up at once: no retry, no fetch', async () => {
+    stubFetch({ osrm: osrmChain })
     const sleep = vi.fn(async () => {})
     const results = await Promise.all([
       measureRoadChain(points, asm, { sleep }),
       measureDayRide(points, asm, { sleep }),
     ])
     expect(results).toEqual([{ ok: false }, { ok: false }])
-    expect(calls.osrm).toHaveLength(1)
+    expect(calls.osrm).toHaveLength(0)
     expect(calls.google).toHaveLength(0)
     expect(sleep).not.toHaveBeenCalled()
   })
+})
 
-  it.each([401, 403, 429, 500, 503])('stops at the chain for HTTP %i and keeps the cached leg', async status => {
-    stubFetch({ osrm: osrmChain })
-    const cached = await roadLegBetween(A, B, asm)
-    stubFetch({ osrm: () => new Response('', { status }) })
-    const legs = await routePath(points, asm)
-    expect(legs.transportFailed).toBe(true)
-    expect(legs).toHaveLength(19)
-    expect(legs[0]).toBe(cached)
-    expect(legs.slice(1).every(l => l.source === 'estimate')).toBe(true)
-    expect(calls.osrm).toHaveLength(1)
+describe('#791: a refused single leg is an estimate, a transport failure stops the split', () => {
+  it('a Google refusal for one leg (HTTP 400) gives that leg an estimate without a transport flag', async () => {
+    stubFetch({ google: () => new Response('{}', { status: 400 }) })
+    const leg = await roadLegBetween(A, B, asm)
+    expect(leg.source).toBe('estimate')
+    expect(calls.google).toHaveLength(1)
+    expect(calls.osrm).toHaveLength(0)
   })
 
-  it('keeps a network outage to the three initial chunks for 60 points', async () => {
-    stubFetch({}) // Reject each OSRM fetch.
-    const long = Array.from({ length: 60 }, (_, i) => ({ lat: 10 + i * 0.01, lng: 77 }))
-    const sleep = vi.fn(async () => {})
-    expect(await measureRoadChain(long, asm, { sleep })).toEqual({ ok: false })
-    expect(calls.osrm).toHaveLength(3)
-    expect(sleep).not.toHaveBeenCalled()
-  })
-
-  it.each(['60', 'Mon, 01 Jun 2026 00:01:00 GMT'])('honours Retry-After %s across routes and legs, then recovers', async header => {
-    const now = Date.parse('2026-06-01T00:00:00Z')
-    const clock = vi.spyOn(Date, 'now').mockReturnValue(now)
-    try {
-      stubFetch({ osrm: url => calls.osrm.length === 1
-        ? new Response('', { status: 429, headers: { 'Retry-After': header } })
-        : osrmChain(url) })
-      expect((await routePath(points, asm)).transportFailed).toBe(true)
-      clock.mockReturnValue(now + 59_999)
-      expect((await routePath(points.slice(1), asm)).transportFailed).toBe(true)
-      expect((await roadLegBetween(A, B, asm)).source).toBe('estimate')
-      expect(calls.osrm).toHaveLength(1)
-      clock.mockReturnValue(now + 60_000)
-      expect((await routePath(points, asm)).every(l => l.source === 'osrm')).toBe(true)
-      expect(calls.osrm).toHaveLength(2)
-    } finally {
-      clock.mockRestore()
-    }
-  })
-
-  it('limits recovery after a malformed leg count and stops the split on transport failure', async () => {
-    stubFetch({ osrm: () => calls.osrm.length === 1
-      ? osrmChain('https://router.project-osrm.org/route/v1/driving/77,10;77.01,10.01')
-      : new Response('', { status: 503 }) })
-    const legs = await routePath(points, asm)
+  it('a split that meets a transport failure stops and flags it', async () => {
+    // First call: a leg-count mismatch (splittable). Every per-leg call after it fails in transport.
+    stubFetch({ google: body => calls.google.length === 1 ? googleBody(body, 1) : transportFailure(body, undefined) })
+    const legs = await routePath(KERALA.slice(0, 5), asm)
     expect(legs.transportFailed).toBe(true)
     expect(legs.every(l => l.source === 'estimate')).toBe(true)
-    expect(calls.osrm).toHaveLength(4) // One chain and three concurrent legs.
-  })
-
-  it('stops queued legs after cancellation during a route split', async () => {
-    const controller = new AbortController()
-    stubFetch({ osrm: async url => {
-      if (calls.osrm.length === 1) return Response.json({ code: 'NoRoute' }, { status: 400 })
-      await Promise.resolve()
-      controller.abort()
-      return osrmChain(url)
-    } })
-    const sleep = vi.fn(async () => {})
-    const result = await measureDayRide(points, asm, { sleep, signal: controller.signal })
-    expect(result.ok).toBe(false)
-    expect(calls.osrm).toHaveLength(4)
-    expect(sleep).not.toHaveBeenCalled()
+    expect(calls.osrm).toHaveLength(0)
   })
 })
 
@@ -298,11 +265,11 @@ describe('in-flight sharing', () => {
     expect(y.map(l => l.distanceKm)).toEqual(x.map(l => l.distanceKm))
   })
 
-  it('two concurrent identical calls on a transport failure: 1 Google + 1 OSRM in total', async () => {
+  it('two concurrent identical calls on a transport failure: 1 Google request in total, no demo fallback', async () => {
     stubFetch({ google: transportFailure, osrm: osrmChain })
     await Promise.all([routePath(KERALA, asm), routePath(KERALA, asm)])
     expect(calls.google).toHaveLength(1)
-    expect(calls.osrm).toHaveLength(1)
+    expect(calls.osrm).toHaveLength(0)
   })
 
   it('a different mode or a different route is not shared', async () => {

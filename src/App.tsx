@@ -1547,10 +1547,8 @@ function InviteGate({ codeOrTripId, onNavigate }: { codeOrTripId: string; onNavi
   const db = useDb()
   const me = currentUser(db)
   const profileState = profileLookupState(db.sessionUserId, !!me, db.sliceReads)
-  // The invited trip is (by definition) not the viewer's yet, so the
-  // membership-scoped hydration never loaded it - fetch it on demand. The
-  // RPC fallback covers private trips: holding the link (the trip's UUID)
-  // is the capability to preview it.
+  // Read the invite on demand. An old trip ID can open a trip for crew, but
+  // it cannot grant access. Only a current code can start the join flow.
   const [resolved, setResolved] = useState<{ target: string; identityGen: number; trip: Trip | null; preview: InvitePreviewIdentity | null } | null>(null)
   // #804 (B1) — 'joined-unloaded' and 'join-failed' are distinct outcomes of a
   // join, kept apart from 'broken' (the link read failed) and 'retired' (a
@@ -1895,11 +1893,13 @@ function InviteGate({ codeOrTripId, onNavigate }: { codeOrTripId: string; onNavi
         <StateBlock
           kind="empty"
           art={<Link2 size={38} aria-hidden />}
-          title="This invite link is retired"
-          body="This invite link no longer works. Ask the trip owner for a new one. If you are already on this trip, open it from My trips."
-          actions={(
-            <button className="btn btn-outline" onClick={() => onNavigate('/')}>Go home</button>
-          )}
+          title={db.sessionUserId ? 'This invite link is retired' : 'Sign in to open this trip'}
+          body={db.sessionUserId
+            ? 'This link cannot give you access. Ask the trip owner for a new invite code.'
+            : 'If you already have access, sign in to open the trip. If not, ask the trip owner for an invite code.'}
+          actions={db.sessionUserId
+            ? <button className="btn btn-outline" onClick={() => onNavigate('/')}>Go home</button>
+            : <button className="btn btn-primary" onClick={() => onNavigate(inviteLoginNext(codeOrTripId, true))}>Sign in</button>}
         />
       </div>
     )

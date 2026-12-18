@@ -213,7 +213,7 @@ No router library. [`App.tsx`](../src/App.tsx) parses `location.hash` into a rou
 | `/creator-hub` | Creator dashboard |
 | `/profile` | Profile |
 | `/join/:code` | Join-trip flow via short invite code |
-| `/invite/:id` | Join-trip flow (legacy UUID links, still honoured) |
+| `/invite/:id` | Open an old trip link with existing crew access |
 | `/admin` | Master admin console (linked from Profile → Account for masteradmins) |
 | `/share/<payload>` | Self-contained snapshot import |
 

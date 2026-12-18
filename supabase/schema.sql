@@ -1306,7 +1306,7 @@ grant execute on function public.can_read_publication(text) to anon, authenticat
 create policy "published read" on public.published_itineraries
   for select using (public.can_read_publication(id));
 
-drop function if exists public.get_invite_trip(uuid);
+-- A trip ID identifies a live trip. It grants no access to it.
 create or replace function public.get_invite_trip(p_trip_id uuid)
 returns setof public.trips
 language plpgsql
@@ -1316,8 +1316,12 @@ stable
 as $$
 declare
   v_trip public.trips;
-  v_level text;
 begin
+  if auth.uid() is null
+    or public.trip_access_level(p_trip_id) is distinct from 'crew' then
+    return;
+  end if;
+
   select t.* into v_trip
   from public.trips t
   where t.id = p_trip_id
@@ -1326,23 +1330,13 @@ begin
     return;
   end if;
 
-  v_level := public.trip_access_level(v_trip.id);
-  if v_level = 'none' then
-    return;
-  end if;
-  if v_level <> 'crew' and public.trip_has_publication_money(v_trip.id) then
-    return;
-  end if;
-
-  -- The code joins the trip. A caller with only the trip id never gets it.
   v_trip.invite_code := null;
   return next v_trip;
-  return;
 end;
 $$;
 
-revoke execute on function public.get_invite_trip(uuid) from public, anon;
-grant execute on function public.get_invite_trip(uuid) to anon, authenticated;
+revoke all on function public.get_invite_trip(uuid) from public, anon;
+grant execute on function public.get_invite_trip(uuid) to authenticated;
 
 create or replace function public.coarsen_public_place(p_place text)
 returns text

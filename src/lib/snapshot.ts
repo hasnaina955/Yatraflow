@@ -19,6 +19,7 @@
 //   repair pass in lib/tripImport.ts.
 import { Capacitor } from '@capacitor/core'
 import type { Trip } from '../data/types'
+import { randomToken } from './randomId'
 import {
   ITINERARY_FORMAT_VERSION, buildTripExport, emptyReport, isObject, migrateTrip,
   normalizeTrip, publicationExport,
@@ -44,7 +45,8 @@ function fromBase64Url(s: string): Uint8Array {
 export async function encodeTripSnapshot(trip: Trip): Promise<string> {
   // The version rides inside the payload so a link made today decodes into
   // tomorrow's shape — a snapshot is shared far more widely than a file.
-  const shareable: Record<string, unknown> = { ...trip }
+  // Give the copy its own ID. A static snapshot does not name a live trip.
+  const shareable: Record<string, unknown> = { ...trip, id: `snapshot_${randomToken(16)}` }
   const json = JSON.stringify({ ...withoutJoinSecrets(shareable), formatVersion: ITINERARY_FORMAT_VERSION })
   // 1-byte flag: 1 = deflate-raw, 0 = raw (browser without CompressionStream)
   const useDeflate = typeof CompressionStream !== 'undefined'
@@ -83,10 +85,10 @@ export async function decodeTripSnapshot(payload: string): Promise<Trip> {
 }
 
 // ---- the lossless half ----
-// The wall was built for foreign files: it mints import ids, forces the
-// visibility private and drops store-only fields. A snapshot is our own trip,
-// so those fields ride back from the payload after the wall. The wall still
-// owns the content: coords, orders and stale legs stay repaired.
+// The repair wall mints import IDs and resets trip visibility for files.
+// Restore the snapshot's own ID and visibility after that repair. Older links
+// keep their payload identity. Only the server can allow a live trip read.
+// Keep the repaired coordinates, stop order and travel legs.
 
 // The crew list and the join code are not identity here. A link must not carry
 // either one (see withoutJoinSecrets).

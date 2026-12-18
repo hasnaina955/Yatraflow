@@ -6,12 +6,14 @@ import { encodeTripSnapshot, decodeTripSnapshot } from '../src/lib/snapshot'
 import { seedData } from '../src/data/seed'
 
 describe('trip snapshot encode/decode symmetry (issue #21)', () => {
-  it('round-trips a full trip losslessly (deflate or raw path, whichever the runtime supports)', async () => {
+  it('keeps the trip contents but gives the copy a separate ID', async () => {
     const trip = seedData.trips[0]
     const payload = await encodeTripSnapshot(trip)
     expect(payload.startsWith('yf1_')).toBe(true)
     const back = await decodeTripSnapshot(payload)
-    expect(back).toEqual(trip)
+    expect(back.id).toMatch(/^snapshot_[0-9a-f]{32}$/)
+    expect(back).toEqual({ ...trip, id: back.id })
+    expect((await decodeTripSnapshot(await encodeTripSnapshot(trip))).id).not.toBe(back.id)
   })
 
   it('survives a trip that has been edited (expenses + notes present)', async () => {
@@ -52,6 +54,7 @@ describe('trip snapshot encode/decode symmetry (issue #21)', () => {
     expect(raw[0]).toBe(1)
     const json = JSON.parse(new TextDecoder().decode(inflateRawSync(raw.subarray(1))))
     expect(json.formatVersion).toBe(3)
+    expect(json.id).not.toBe(seedData.trips[0].id)
   })
 
   it('drops an invite code and member list that a link from an older build still carries', async () => {
@@ -65,5 +68,7 @@ describe('trip snapshot encode/decode symmetry (issue #21)', () => {
     const back = await decodeTripSnapshot(payload)
     expect(back).not.toHaveProperty('inviteCode')
     expect(back).not.toHaveProperty('members')
+    expect(back.id).toBe(legacy.id)
+    expect(back.name).toBe(legacy.name)
   })
 })

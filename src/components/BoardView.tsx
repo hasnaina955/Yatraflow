@@ -21,6 +21,7 @@ import type { Trip, ItineraryStop, FlightLeg } from '../data/types'
 import { computeTotals, computeHealth, collectWarnings, minutesToHM, formatInr, buildJourney, dayRoadPolyline, isRoadMeasuredMode, isAirMode, tripJourneyGeometry, flightForDay } from '../lib/engine'
 import type { ScheduleWarning, LegEstimate, Journey } from '../lib/engine'
 import { AIR_TIME_ASSUMPTION_TEXT } from '../lib/air'
+import { allowedAppRoadResult, appRoadMeasurementEnabled } from '../lib/appRoadPolicy'
 import { mapReturnGeometryFromLegs, mapRoadViewFromLegs, type TripRoadView } from '../lib/tripRoad'
 import type { ImpactResult } from '../lib/impact'
 import { useTimeFormat, formatHM } from '../lib/timefmt'
@@ -53,7 +54,7 @@ const NO_WARNINGS: ScheduleWarning[] = []
 const LazyTripMap = React.lazy(() => import('./TripMap').then(m => ({ default: m.TripMap })))
 const MemoTripMap = React.memo(LazyTripMap)
 
-export function BoardView({ trip, editable, applyChange, health, totals, onOpenOverview, onOpenTimeline, legCorrections, previewOpen, road, dayFocus, onDayFocusChange }: {
+export function BoardView({ trip, editable, applyChange, health, totals, onOpenOverview, onOpenTimeline, legCorrections: suppliedLegCorrections, previewOpen, road: suppliedRoad, dayFocus, onDayFocusChange }: {
   trip: Trip
   editable: boolean
   /** The 4th argument is the follow-up a staged change runs once the user KEEPS
@@ -82,6 +83,8 @@ export function BoardView({ trip, editable, applyChange, health, totals, onOpenO
   /** reports the board's day-axis choice (column click, fit-to-trip) back up. */
   onDayFocusChange?: (day: number | 'all') => void
 }) {
+  const road = allowedAppRoadResult(suppliedRoad)
+  const legCorrections = allowedAppRoadResult(suppliedLegCorrections)
   const db = useDb()
   const days = useMemo(() => [...trip.days].sort((a, b) => a.index - b.index), [trip])
   // #425 PR 2: the board no longer holds its own selection — the workspace's
@@ -182,7 +185,7 @@ export function BoardView({ trip, editable, applyChange, health, totals, onOpenO
    *  (#road-retry: the measurement offers a retry — it existed on the road
    *  view since #188 but no surface consumed it.) */
   const roadUnmeasured = !!trip.transportMode && isRoadMeasuredMode(trip.transportMode)
-    && (road?.status === 'failed' || road?.status === 'pending')
+    && (!appRoadMeasurementEnabled() || road?.status === 'failed' || road?.status === 'pending')
   const roadRetrying = road?.status === 'pending'
 
   /** Cross-day move — the shared stopOrder rule, and every Board mutation

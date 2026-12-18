@@ -16,6 +16,7 @@ import { SegmentedTabs } from '../components/page/SegmentedTabs'
 import { StateBlock } from '../components/page/StateBlock'
 import { authNext } from '../lib/authNext'
 import { computeHealth, computeTotals, getAssumptions, isRoadMeasuredMode } from '../lib/engine'
+import { allowedAppRoadResult, appRoadMeasurementEnabled } from '../lib/appRoadPolicy'
 import { carryStopLinkedRecords, moveStopToDay } from '../lib/stopOrder'
 import type { LegEstimate } from '../lib/engine'
 import { buildRoadChain, measureRoadChain, correctionsFromLegs, mapRoadViewFromLegs, type RoadStatus, type TripRoadView } from '../lib/tripRoad'
@@ -1337,6 +1338,8 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
  * the detour math could not see. The chain measured here is a superset of the
  * Map tab's points, so its legs are a strict prefix — see tripRoad.ts.
  */
+const ESTIMATE_ONLY_ROAD_STATE = { status: 'ok', legs: null } as const
+
 function useTripRoad(trip: Trip | null | undefined): {
   corrections: Record<string, LegEstimate> | undefined
   road: TripRoadView
@@ -1350,10 +1353,13 @@ function useTripRoad(trip: Trip | null | undefined): {
   // the split/clock verdicts keep their numbers.
   const chainSig = trip ? roadChainSig(trip) : ''
   const chain = useMemo(() => (trip ? buildRoadChain(trip) : null), [chainSig])
-  const [state, setState] = useState<{ status: RoadStatus; legs: TripRoadView['legs'] }>({ status: 'pending', legs: null })
+  const enabled = appRoadMeasurementEnabled()
+  const [stored, setState] = useState<{ status: RoadStatus; legs: TripRoadView['legs'] }>({ status: 'pending', legs: null })
+  const state = allowedAppRoadResult(stored) ?? ESTIMATE_ONLY_ROAD_STATE
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
+    if (!enabled) return
     // Nothing to measure is not a failure: no trip, or a single point.
     if (!trip || !chain || chain.points.length < 2) {
       setState({ status: 'ok', legs: [] })
@@ -1385,7 +1391,7 @@ function useTripRoad(trip: Trip | null | undefined): {
     return () => { cancelled = true; controller.abort() }
     // chain reflects chainSig; trip is read for assumptions only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chainSig, chain, attempt])
+  }, [chainSig, chain, attempt, enabled])
 
   const retry = useCallback(() => setAttempt(a => a + 1), [])
 

@@ -11,8 +11,9 @@ import type { PlaceHit } from '../lib/geocode'
 import { resolveHitCoords } from '../lib/geocode'
 import { hasCoords, mappablePois } from '../lib/providers/hits'
 import { buildRoadChain, measureDayRide, roadChainSig, routeDrawGrade } from '../lib/tripRoad'
+import { allowedAppRoadResult, appRoadMeasurementEnabled } from '../lib/appRoadPolicy'
 import { dayColor } from '../lib/mapStyles/dayColors'
-import { buildJourney, coLocates, getAssumptions, isRoundTrip, isAirMode, type LegEstimate } from '../lib/engine'
+import { buildJourney, coLocates, getAssumptions, isRoundTrip, isAirMode, tripJourneyGeometry, type LegEstimate } from '../lib/engine'
 import { buildStopClock } from '../lib/stopClock'
 import type { RouteMark } from '../lib/map/routeMarks'
 import { cardCloseFromEventWithin } from '../pages/trip/map/editing/cardClose'
@@ -526,7 +527,7 @@ const NO_MAP_ITEMS: never[] = []
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
-export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNearby, focusDay, onDayFilterChange, tripReadinessRows = [], showToolbar = true, enableMapViewModes = false, dedicated = false, activeHitId = null, onActivateHit, onOpenInTimeline, onOpenInBoard, onDeleteStop, mainRouteGeometry = null, returnRouteGeometry = null, allowSelfMeasurement = true, clockMilestones = null, clockOn = false, onClockChange, onOpenHaltDay, showReturn = false, onShowReturnChange, slotPins = NO_MAP_ITEMS, onOpenSlot, hitCosts, searchHitIds, legCorrections, mapTarget = null, returnStopId = null, onMapTargetConsumed, workspaceChrome = false, overlayInsets, instantTarget = false, journeyCursor = null, selectedDay = null, ghostRoad = null, previewRoad = null, stayRings = NO_MAP_ITEMS, frameStayRing = false, gapRings = [], onGapRing, pickBands, pickTags, routeMarks = [], pickLetters, warningMarks = [], stopWarning = null, corridorDay = null, onBlankMapClick, mapInert = false, onBeforeMapInert }: {
+export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNearby, focusDay, onDayFilterChange, tripReadinessRows = [], showToolbar = true, enableMapViewModes = false, dedicated = false, activeHitId = null, onActivateHit, onOpenInTimeline, onOpenInBoard, onDeleteStop, mainRouteGeometry = null, returnRouteGeometry = null, allowSelfMeasurement = true, clockMilestones = null, clockOn = false, onClockChange, onOpenHaltDay, showReturn = false, onShowReturnChange, slotPins = NO_MAP_ITEMS, onOpenSlot, hitCosts, searchHitIds, legCorrections: suppliedLegCorrections, mapTarget = null, returnStopId = null, onMapTargetConsumed, workspaceChrome = false, overlayInsets, instantTarget = false, journeyCursor = null, selectedDay = null, ghostRoad = null, previewRoad = null, stayRings = NO_MAP_ITEMS, frameStayRing = false, gapRings = [], onGapRing, pickBands, pickTags, routeMarks = [], pickLetters, warningMarks = [], stopWarning = null, corridorDay = null, onBlankMapClick, mapInert = false, onBeforeMapInert }: {
   trip: Trip
   onOpenStop?: (stopId: string) => void
   /** potential POIs to show as gold "idea" markers */
@@ -653,6 +654,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   /** Runs before the map layer becomes inert while holding keyboard focus. */
   onBeforeMapInert?: () => void
 }) {
+  const legCorrections = allowedAppRoadResult(suppliedLegCorrections)
   const [dayFilter, setDayFilter] = useState<number | 'all'>('all')
   // The settled map zoom. Other days' base tags appear only at zoom 9 or more.
   const [mapZoom, setMapZoom] = useState(5)
@@ -1157,7 +1159,16 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   // hide until the move ends. A stop never takes part: it stays on its coordinate the whole time.
   const [camMoving, setCamMoving] = useState(false)
   // The drawn road per day. The road labels read it, so it is declared before the layout below.
-  const [geom, setGeom] = useState<Record<string, [number, number][]>>({})
+  const [measuredGeom, setGeom] = useState<Record<string, [number, number][]>>({})
+  const geom = useMemo(() => {
+    const measured = allowedAppRoadResult(measuredGeom)
+    if (measured) return measured
+    // A flight still draws its independent arc. Ground views use stop chords.
+    const air = isAirMode(trip.transportMode) ? tripJourneyGeometry(trip).geometry : null
+    const schematic: Record<string, [number, number][]> = {}
+    if (air) schematic.all = dedupeConsecutive(air)
+    return schematic
+  }, [measuredGeom, trip])
   // Geometry depends on the road, day endpoints and travel mode. A turn of
   // the camera changes none of these. Flights allow long arc segments.
   const allRouteGrade = routeDrawGrade(geom.all)
@@ -1840,6 +1851,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   )
 
   useEffect(() => {
+    if (!appRoadMeasurementEnabled()) return
     if (!canDrawRoute) { setGeom({}); return }
     // AbortSignal, not just a flag: a cancelled effect must STOP the in-flight
     // fetches (they eat the shared OSRM rate-limit budget and their results
@@ -2211,7 +2223,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
             </MapMarker>}
             {/* The add preview's road is the lower line: the plan the traveller
                 owns must stay above a road that is only proposed. */}
-            {previewRoad && <PreviewRoadRoute road={previewRoad} dark={theme === 'dark'} />}
+            {previewRoad && <PreviewRoadRoute road={appRoadMeasurementEnabled() ? previewRoad : { ...previewRoad, legInMeasured: false, legOutMeasured: false }} dark={theme === 'dark'} />}
             {/* In All-days view a single connected main line from the trip start
                 through every stop to the end; in single-day view, coloured lines.
                 Both get a contrasting casing underneath (road-map halo) and
@@ -2381,7 +2393,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
                 </MapMarker>
               )
             })}
-            {ghostRoad && <>
+            {appRoadMeasurementEnabled() && ghostRoad && <>
               {ghostRoad.replaced && <GhostLegRoute id="yf-ghost-replaced" leg={ghostRoad.replaced} role="replaced" />}
               {ghostRoad.legIn && <GhostLegRoute id="yf-ghost-in" leg={ghostRoad.legIn} role="new" />}
               {ghostRoad.legOut && <GhostLegRoute id="yf-ghost-out" leg={ghostRoad.legOut} role="new" />}
@@ -2723,7 +2735,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
         </p>
       )}
       <p className="hint-text tm-note">
-        <InlineIcon icon={TriangleAlert} size={12} gap={3} />Roads · Google Routes · Offline routes · Estimated · Traffic · Unavailable
+        <InlineIcon icon={TriangleAlert} size={12} gap={3} />{appRoadMeasurementEnabled() ? 'Road geometry depends on route coverage.' : 'Dashed lines show estimates, not road directions.'}
       </p>
     </div>
   )

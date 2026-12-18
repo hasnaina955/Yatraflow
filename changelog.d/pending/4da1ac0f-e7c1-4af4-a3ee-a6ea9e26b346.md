@@ -1,3 +1,3 @@
 ### Changed
 
-- **Google Routes is the only road source (#791).** The app no longer sends route requests to the public OSRM demo server, because its policy forbids commercial traffic. When Google is off, over its monthly cap, refused or unreachable, each leg shows the labelled straight-line estimate. The privacy page no longer lists OSRM.
+- **The trip map shows route estimates.** It draws dashed lines between stops without asking Google Routes or the public OSRM demo for a road. Open a day's directions in Google Maps for navigation. (#791)

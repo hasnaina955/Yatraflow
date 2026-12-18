@@ -1898,8 +1898,8 @@ function InviteGate({ codeOrTripId, onNavigate }: { codeOrTripId: string; onNavi
             ? 'This link cannot give you access. Ask the trip owner for a new invite code.'
             : 'If you already have access, sign in to open the trip. If not, ask the trip owner for an invite code.'}
           actions={db.sessionUserId
-            ? <button className="btn btn-outline" onClick={() => onNavigate('/')}>Go home</button>
-            : <button className="btn btn-primary" onClick={() => onNavigate(inviteLoginNext(codeOrTripId, true))}>Sign in</button>}
+            ? <button className="btn btn-outline" onClick={() => { onNavigate('/') }}>Go home</button>
+            : <button className="btn btn-primary" onClick={() => { onNavigate(inviteLoginNext(codeOrTripId, true)) }}>Sign in</button>}
         />
       </div>
     )

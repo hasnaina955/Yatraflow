@@ -112,7 +112,16 @@ export function AdminPage({ onNavigate }: { onNavigate: (r: string) => void }) {
             {tab === 'trips' && <TripsTab />}
             {tab === 'invites' && <InvitesTab />}
             {tab === 'content' && <ContentTab />}
-            {tab === 'claims' && <AdminCreatorHandoffPanel />}
+            {tab === 'claims' && (
+              <AdminWorkspace
+                eyebrow="CREATOR PROGRAM / HANDOFFS"
+                title="Creator claims in motion"
+                description="Move promising routes from first signal to a trusted creator handoff."
+                meta="LIVE PROGRAM"
+              >
+                <AdminCreatorHandoffPanel />
+              </AdminWorkspace>
+            )}
             {tab === 'analytics' && <AnalyticsTab />}
             {tab === 'audit' && <AuditTab />}
           </div>
@@ -128,6 +137,45 @@ function AdminCell({ label, className, children }: { label: string; className?: 
       <span className="adm-cell-label" aria-hidden>{label}</span>
       <div className="adm-cell-value">{children}</div>
     </td>
+  )
+}
+
+function AdminWorkspace({
+  eyebrow,
+  title,
+  description,
+  meta,
+  signals,
+  children,
+}: {
+  eyebrow: string
+  title: string
+  description: string
+  meta: string
+  signals?: { label: string; value: string; detail: string }[]
+  children: ReactNode
+}) {
+  return (
+    <section className="adm-workspace" aria-label={title}>
+      <header className="adm-workspace-head">
+        <div>
+          <p className="adm-atlas-kicker">{eyebrow}</p>
+          <h2>{title}</h2>
+          <p>{description}</p>
+        </div>
+        <span className="adm-workspace-meta"><i aria-hidden />{meta}</span>
+      </header>
+      {signals && <div className="adm-workspace-pulse" aria-label={`${title} pulse`}>
+        {signals.map(signal => (
+          <div className="adm-workspace-signal" key={signal.label}>
+            <span>{signal.label}</span>
+            <strong>{signal.value}</strong>
+            <small>{signal.detail}</small>
+          </div>
+        ))}
+      </div>}
+      <div className="adm-workspace-body">{children}</div>
+    </section>
   )
 }
 
@@ -363,6 +411,8 @@ function UsersTab() {
   // Only the private account read can certify an empty directory.
   const adminProfilesRead = sliceState(db.sliceReads, 'admin profiles')
   const usersView = rowsView(adminProfilesRead, users.length)
+  const userPulseValue = adminProfilesRead === 'ready' ? String(accounts.length) : adminProfilesRead === 'reading' ? 'Loading…' : 'Unavailable'
+  const creatorPulseValue = adminProfilesRead === 'ready' ? String(accounts.filter(account => account.profile.isCreator).length) : '—'
   const [readRetrying, setReadRetrying] = useState(false)
   const retryUsers = () => {
     setReadRetrying(true)
@@ -370,7 +420,9 @@ function UsersTab() {
   }
 
   return (
-    <div className="adm-operation">
+    <AdminWorkspace eyebrow="DIRECTORY / PEOPLE" title="People in the network" description="Review access, creator status and account health." meta="DIRECTORY LIVE"
+      signals={[{ label: 'Accounts', value: userPulseValue, detail: 'private directory' }, { label: 'Creators', value: creatorPulseValue, detail: 'creator-ready profiles' }, { label: 'View', value: usersView === 'rows' ? 'Ready' : usersView, detail: 'current read state' }]}>
+      <div className="adm-operation">
       <h2 className="adm-card-title">Users</h2>
       <div className="adm-list-toolbar">
         <input className="input adm-list-search" type="search" value={q} onChange={e => setQ(e.target.value)}
@@ -523,7 +575,8 @@ function UsersTab() {
           <button className="btn btn-outline btn-sm" onClick={() => setDeleteTarget(null)}>Cancel</button>
         </div>
       </Modal>
-    </div>
+      </div>
+    </AdminWorkspace>
   )
 }
 
@@ -550,6 +603,8 @@ function TripsTab() {
   // Same rule as the user list: a failed trips read is failed, even with a
   // search typed, and kept rows stay on screen with their note.
   const tripsView = rowsView(sliceState(db.sliceReads, 'trips'), trips.length)
+  const publicTrips = db.trips.filter(trip => trip.visibility === 'public').length
+  const crewAverage = db.trips.length ? (db.trips.reduce((sum, trip) => sum + (trip.members?.length ?? 0), 0) / db.trips.length).toFixed(1) : '0'
   const [readRetrying, setReadRetrying] = useState(false)
   const retryTrips = () => {
     setReadRetrying(true)
@@ -557,7 +612,9 @@ function TripsTab() {
   }
 
   return (
-    <div className="adm-operation">
+    <AdminWorkspace eyebrow="JOURNEY INVENTORY" title="Journeys in motion" description="See the private plans carrying the network forward." meta="TRIPS LIVE"
+      signals={[{ label: 'Journeys', value: tripsView === 'rows' || tripsView === 'kept' ? String(db.trips.length) : tripsView === 'reading' ? 'Loading…' : 'Unavailable', detail: 'hydrated plans' }, { label: 'Public', value: String(publicTrips), detail: 'routes visible to Explore' }, { label: 'Crew size', value: crewAverage, detail: 'members per journey' }]}>
+      <div className="adm-operation">
       <h2 className="adm-card-title">Trips</h2>
       <div className="adm-list-toolbar adm-trip-filter-toolbar">
         <input className="input adm-list-search" type="search" value={q} onChange={e => setQ(e.target.value)}
@@ -646,7 +703,8 @@ function TripsTab() {
           <button className="btn btn-outline btn-sm" onClick={() => setDeleteTarget(null)}>Cancel</button>
         </div>
       </Modal>
-    </div>
+      </div>
+    </AdminWorkspace>
   )
 }
 
@@ -675,9 +733,12 @@ function InvitesTab() {
   // The invite ranking reads trips: no trips read, no ranking.
   const tripsView = rowsView(sliceState(db.sliceReads, 'trips'), rows.length)
   const [readRetrying, setReadRetrying] = useState(false)
+  const joinPulse = rows.reduce((sum, row) => sum + row.joins30d, 0)
 
   return (
-    <div className="adm-operation">
+    <AdminWorkspace eyebrow="COLLABORATION / INVITES" title="Crew velocity" description="Follow where people are joining the same journey." meta="JOIN SIGNALS"
+      signals={[{ label: 'Journeys', value: tripsView === 'rows' || tripsView === 'kept' ? String(rows.length) : '—', detail: 'with join signals' }, { label: 'Joins', value: tripsView === 'rows' || tripsView === 'kept' ? String(joinPulse) : '—', detail: 'in the last 30 days' }, { label: 'Rank', value: sort === 'joins' ? 'Velocity' : 'Curated', detail: 'current ordering' }]}>
+      <div className="adm-operation">
       <h2 className="adm-card-title">Invites</h2>
       <p className="hint-text adm-invite-ranking-intro">
         Joins count current members who joined in the last 30 days.
@@ -762,7 +823,8 @@ function InvitesTab() {
         }}
         onClose={() => setConfirmKick(null)}
       />
-    </div>
+      </div>
+    </AdminWorkspace>
   )
 }
 
@@ -792,9 +854,13 @@ function ContentTab() {
   // none may say nothing is published here.
   const pubsView = rowsView(sliceState(db.sliceReads, 'suggested itineraries'), pubs.length)
   const [readRetrying, setReadRetrying] = useState(false)
+  const livePubs = db.published.filter(publication => !publication.unpublishedAt).length
+  const contentViews = db.published.reduce((sum, publication) => sum + publication.views, 0)
 
   return (
-    <div className="adm-operation">
+    <AdminWorkspace eyebrow="PUBLIC SURFACE" title="Routes travelling outward" description="Curate what reaches Explore and protect the history behind every route." meta="EXPLORE LIVE"
+      signals={[{ label: 'Publications', value: pubsView === 'rows' || pubsView === 'kept' ? String(db.published.length) : '—', detail: 'published history' }, { label: 'Live', value: String(livePubs), detail: 'currently in Explore' }, { label: 'Views', value: contentViews.toLocaleString(), detail: 'all-time discovery' }]}>
+      <div className="adm-operation">
       <h2 className="adm-card-title">Published itineraries</h2>
       {/* #561 — the hint described the DELETE-based unpublish that died with
           #350, and contradicted its own dialog below. It now states the shipped
@@ -893,7 +959,8 @@ function ContentTab() {
         }}
         onClose={() => setConfirmUnpub(null)}
       />
-    </div>
+      </div>
+    </AdminWorkspace>
   )
 }
 
@@ -1026,7 +1093,9 @@ function AnalyticsTab() {
   }
 
   return (
-    <div className="adm-analytics">
+    <AdminWorkspace eyebrow="TELEMETRY / SIGNALS" title="Read the network" description="Trace the movement from first arrival to a route shared outward." meta="SIGNALS LIVE"
+      signals={[{ label: 'Activation', value: cacheFigure(pct(funnel.activationPct)), detail: 'accounts owning a trip' }, { label: 'Discovery', value: cacheFigure(String(views)), detail: 'Explore views recorded' }, { label: 'Attribution', value: attr.phase === 'ready' ? 'Ready' : attr.phase === 'loading' ? 'Reading…' : 'Unavailable', detail: 'share route signal' }]}>
+      <div className="adm-analytics">
       <div className="adm-section-head">
         <h2 className="adm-card-title">Lifetime funnel activity</h2>
         <button type="button" className="btn btn-primary adm-copy" disabled={!snapshotReady || copyState.kind === 'copying'}
@@ -1256,7 +1325,8 @@ function AnalyticsTab() {
         </>
       )}
       </Surface>
-    </div>
+      </div>
+    </AdminWorkspace>
   )
 }
 
@@ -1298,7 +1368,9 @@ function AuditTab() {
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [])
   return (
-    <div className="adm-operation">
+    <AdminWorkspace eyebrow="TRUST / AUDIT" title="Every intervention leaves a trace" description="Review the decisions that shape access, visibility and trust." meta="AUDIT LIVE"
+      signals={[{ label: 'Recent actions', value: auditFailed ? '—' : String(audit.length), detail: 'retained audit rows' }, { label: 'Filtered', value: String(rows.length), detail: 'matching this view' }, { label: 'Read', value: auditFailed ? 'Attention' : auditRead === 'reading' ? 'Reading…' : 'Healthy', detail: 'audit feed state' }]}>
+      <div className="adm-operation">
       <h2 className="adm-card-title">Audit log</h2>
       <div className="adm-list-toolbar">
         <input className="input adm-list-search" type="search" value={q} onChange={e => setQ(e.target.value)}
@@ -1344,7 +1416,8 @@ function AuditTab() {
           </tbody>
         </table>
       ) : null}
-    </div>
+      </div>
+    </AdminWorkspace>
   )
 }
 

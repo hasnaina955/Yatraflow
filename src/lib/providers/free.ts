@@ -106,15 +106,21 @@ async function searchMappls(q: string, count: number, signal: AbortSignal): Prom
       const isPoi = (l.type ?? '').toUpperCase() === 'POI'
       // The state can precede a trailing country.
       const segs = (l.placeAddress ?? '').split(',').map(s => s.trim()).filter(Boolean)
-      if (foldPlaceName(segs[segs.length - 1]) === 'india') segs.pop()
+      const hadCountry = foldPlaceName(segs[segs.length - 1]) === 'india'
+      if (hadCountry) segs.pop()
       const admin1 = segs[segs.length - 1]
+      const placeType = isPoi ? undefined : placeTypeFromMappls({
+        type: l.type,
+        name: l.placeName,
+        region: admin1 ?? (hadCountry ? l.placeName : undefined),
+      })
       return {
         id: `mappls_${l.eLoc}`,
         name: l.placeName,
         latitude: 0, longitude: 0,   // resolved on pick via resolveHitCoords
-        admin1,
+        admin1: admin1 ?? (placeType === 'state' ? l.placeName : undefined),
         kind: (isPoi ? 'poi' : 'place') as PlaceHit['kind'],
-        placeType: isPoi ? undefined : placeTypeFromMappls({ type: l.type, name: l.placeName, region: admin1 }),
+        placeType,
         description: l.placeAddress || undefined,
         eLoc: l.eLoc,
         source: 'mappls' as const,

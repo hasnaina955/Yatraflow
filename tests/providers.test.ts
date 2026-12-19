@@ -481,4 +481,94 @@ describe('free search with Mappls enabled', () => {
     const hits = await search.searchPlacesFree('goa')
     expect(hits.filter(h => h.name === 'Goa').map(h => h.source)).toEqual(['wikipedia'])
   })
+
+  it('collapses a Mappls CITY state hit whose address is only India (#1041)', async () => {
+    const MAPPLS_RAJ_INDIA = { suggestedLocations: [{ eLoc: 'RAJ_STATE', type: 'CITY', placeName: 'Rajasthan', placeAddress: 'India' }] }
+    const WIKI_RAJ = {
+      query: {
+        pages: {
+          '8': { pageid: 8, title: 'Rajasthan', coordinates: [{ lat: 26.58, lon: 73.83 }], description: 'State in India' },
+        },
+      },
+    }
+    vi.stubGlobal('fetch', routeFetch([
+      [/mappls/, MAPPLS_RAJ_INDIA],
+      [/open-meteo/, { results: [] }],
+      [/wikipedia/, EMPTY],
+    ]))
+    const autoHits = await search.searchPlacesFree('rajasthan', { autocomplete: true })
+    expect(autoHits.filter(h => h.name === 'Rajasthan')).toHaveLength(1)
+    expect(autoHits.find(h => h.name === 'Rajasthan')).toMatchObject({ source: 'open-meteo', id: 1258899, placeType: 'state' })
+
+    vi.stubGlobal('fetch', routeFetch([
+      [/mappls/, MAPPLS_RAJ_INDIA],
+      [/open-meteo/, { results: [] }],
+      [/wikipedia/, WIKI_RAJ],
+    ]))
+    const wikiHits = await search.searchPlacesFree('rajasthan')
+    expect(wikiHits.filter(h => h.name === 'Rajasthan').map(h => h.source)).toEqual(['wikipedia'])
+
+    vi.stubGlobal('fetch', routeFetch([
+      [/mappls/, MAPPLS_RAJ_INDIA],
+      [/open-meteo/, { results: [] }],
+      [/wikipedia/, EMPTY],
+    ]))
+    const soloHits = await search.searchPlacesFree('rajasthan')
+    expect(soloHits.find(h => h.name === 'Rajasthan')).toMatchObject({ id: 'mappls_RAJ_STATE', placeType: 'state', admin1: 'Rajasthan' })
+  })
+
+  it('keeps state region on STATE Goa with address India and dedupes Goa, India CITY hits (#1041)', async () => {
+    const MAPPLS_GOA_STATE_INDIA = { suggestedLocations: [{ eLoc: 'GOA_STATE', type: 'STATE', placeName: 'Goa', placeAddress: 'India' }] }
+    const MAPPLS_GOA_CITY_INDIA = { suggestedLocations: [{ eLoc: 'GOA_STATE', type: 'CITY', placeName: 'Goa', placeAddress: 'Goa, India' }] }
+    vi.stubGlobal('fetch', routeFetch([
+      [/mappls/, MAPPLS_GOA_STATE_INDIA],
+      [/open-meteo/, { results: [OM_STATE] }],
+      [/wikipedia/, EMPTY],
+    ]))
+    const stateHits = await search.searchPlacesFree('goa')
+    expect(stateHits.filter(h => h.name === 'Goa')).toHaveLength(1)
+    expect(stateHits.find(h => h.name === 'Goa')).toMatchObject({ source: 'open-meteo', latitude: 15.3, longitude: 74.1 })
+
+    vi.stubGlobal('fetch', routeFetch([
+      [/mappls/, MAPPLS_GOA_STATE_INDIA],
+      [/open-meteo/, { results: [] }],
+      [/wikipedia/, WIKI_GOA],
+    ]))
+    expect((await search.searchPlacesFree('goa')).filter(h => h.name === 'Goa').map(h => h.source)).toEqual(['wikipedia'])
+
+    vi.stubGlobal('fetch', routeFetch([
+      [/mappls/, MAPPLS_GOA_STATE_INDIA],
+      [/open-meteo/, { results: [OM_VILLAGE] }],
+      [/wikipedia/, EMPTY],
+    ]))
+    const villageHits = await search.searchPlacesFree('goa')
+    expect(villageHits.filter(h => h.name === 'Goa').map(h => h.source)).toEqual(['mappls', 'open-meteo'])
+    expect(calcDestHit('Goa', villageHits)).toMatchObject({ id: 'mappls_GOA_STATE', placeType: 'state', admin1: 'Goa' })
+
+    vi.stubGlobal('fetch', routeFetch([
+      [/mappls/, MAPPLS_GOA_CITY_INDIA],
+      [/open-meteo/, { results: [OM_STATE] }],
+      [/wikipedia/, EMPTY],
+    ]))
+    expect((await search.searchPlacesFree('goa')).filter(h => h.name === 'Goa').map(h => h.source)).toEqual(['open-meteo'])
+
+    vi.stubGlobal('fetch', routeFetch([
+      [/mappls/, MAPPLS_GOA_CITY_INDIA],
+      [/open-meteo/, { results: [OM_VILLAGE] }],
+      [/wikipedia/, EMPTY],
+    ]))
+    expect((await search.searchPlacesFree('goa')).filter(h => h.name === 'Goa').map(h => h.source)).toEqual(['mappls', 'open-meteo'])
+  })
+
+  it('does not promote a city-state CITY hit with address India to a state (#1041)', async () => {
+    const MAPPLS_DELHI = { suggestedLocations: [{ eLoc: 'DEL_CITY', type: 'CITY', placeName: 'Delhi', placeAddress: 'India' }] }
+    vi.stubGlobal('fetch', routeFetch([
+      [/mappls/, MAPPLS_DELHI],
+      [/open-meteo/, { results: [] }],
+      [/wikipedia/, EMPTY],
+    ]))
+    const hits = await search.searchPlacesFree('delhi')
+    expect(hits.find(h => h.id === 'mappls_DEL_CITY')?.placeType).toBeUndefined()
+    expect(hits.find(h => h.id === 'mappls_DEL_CITY')?.admin1).toBeUndefined()
+  })
 })

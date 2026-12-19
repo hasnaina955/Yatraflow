@@ -22,6 +22,7 @@
    its content at the top and leaves the rest of the row's box empty, instead of
    leaving a hole beside its taller neighbour. */
 .bud-grid { display: grid; gap: var(--space-7); align-items: stretch; }
+.bud-grid > * { min-width: 0; }
 .bud-grid-charts, .bud-grid-mid { grid-template-columns: 1.2fr 1fr; }
 .bud-panel {
   padding: var(--space-8); background: var(--card);
@@ -186,9 +187,18 @@
 .bud-seg { fill: var(--bud-cat); }
 
 /* ---- day chart ---- */
-.bud-plot-scroll { overflow: visible; }
-.bud-plot { position: relative; min-width: 0; }
-.bud-plot-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.bud-plot-frame {
+  display: grid; grid-template-columns: 80px minmax(0, 1fr);
+  align-items: start; min-width: 0;
+}
+.bud-axis-svg { display: block; width: 80px; height: 300px; flex: none; overflow: visible; }
+.bud-plot-scroll {
+  min-width: 0; overflow-x: auto; overflow-y: hidden;
+  padding-bottom: var(--space-3); -webkit-overflow-scrolling: touch;
+}
+.bud-plot-scroll:focus-visible { outline: none; box-shadow: var(--ring); border-radius: var(--radius-sm); }
+.bud-plot { position: relative; width: max-content; }
+.bud-plot-svg { display: block; max-width: none; overflow: visible; }
 .bud-grid-line { stroke: var(--pw-line-soft); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .bud-axis-label { fill: var(--text-3); font-family: var(--font-body); font-size: 11px; }
 /* The tick the target line lands on is the one the mockup bolds. `is-on` is a
@@ -197,10 +207,6 @@
 .bud-target-line {
   stroke: var(--text); stroke-width: 2; stroke-dasharray: 5 5; opacity: .55;
   vector-effect: non-scaling-stroke;
-}
-.bud-target-text {
-  fill: var(--text); font-family: var(--font-body); font-size: 11px; font-weight: 700;
-  paint-order: stroke; stroke: var(--card); stroke-width: 3px; stroke-linejoin: round;
 }
 /* A halo in the card tone keeps the total legible over a coloured segment,
    standing in for the mockup's pill behind the figure. */
@@ -229,11 +235,50 @@
 
 /* The day hit is a focusable read-out, not a button: it only reveals values. */
 .bud-hits {
-  position: absolute; inset: 8.667% 1.667% 15.333% 9.667%;
-  display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+  position: absolute; inset: 26px 0 46px;
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
 }
-.bud-hit { position: relative; border-radius: var(--radius-sm); }
+.bud-hit {
+  position: relative; border-radius: var(--radius-sm); cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-paper);
+}
+.bud-hit[data-active='true'] { background: color-mix(in srgb, var(--pw-route) 12%, transparent); }
 .bud-hit:focus-visible { outline: none; box-shadow: var(--ring); }
+/* External active-day detail panel sits outside the horizontal scroll box so long trips never clip it. */
+.bud-day-detail {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-5);
+  min-height: 44px; margin-top: var(--space-3);
+  padding: var(--space-3) var(--space-4a);
+  border: 1px solid var(--pw-line-soft); border-radius: var(--radius-sm);
+  background: var(--pw-soft); color: var(--text-2); font-size: 12.5px;
+  transition: border-color var(--motion-fast) var(--ease-paper), background-color var(--motion-fast) var(--ease-paper);
+}
+.bud-day-detail[data-active='true'] {
+  border-color: var(--pw-route); background: var(--pw-lagoon-50); color: var(--pw-sea-900);
+}
+.bud-day-detail[data-over='true'] {
+  border-color: var(--pw-risk); background: var(--pw-risk-100); color: var(--text);
+}
+.bud-day-detail-head {
+  display: inline-flex; flex-wrap: wrap; align-items: baseline;
+  gap: var(--space-2) var(--space-3); min-width: 0;
+}
+.bud-day-detail-head b { font-weight: 700; color: var(--text); }
+.bud-day-detail-list {
+  display: flex; flex-wrap: wrap; align-items: center;
+  gap: var(--space-2) var(--space-4); margin: 0; padding: 0; list-style: none;
+}
+.bud-day-detail-item {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+.bud-day-detail-item .bud-swatch { width: 9px; height: 9px; }
+.bud-day-detail-total {
+  margin-left: auto; font-style: normal; font-weight: 600;
+  color: var(--text-2); font-variant-numeric: tabular-nums;
+}
+.bud-day-detail[data-over='true'] .bud-day-detail-total { color: var(--pw-risk); }
+.bud-day-detail-prompt { margin: 0; color: var(--text-3); }
 /* The day read-out floats over the bars, so it always sits on the mockup's dark
    popover, in both themes. No theme-stable inverse pair exists (--pw-ink flips at
    night), so the light pair is pinned; the night theme lifts the surface to
@@ -723,6 +768,7 @@
     animation: none;
   }
   .bud-tip { transition: none; }
+  .bud-hit, .bud-day-detail { transition: none; }
   .bud-chakra img,
   .bud-chakra[data-state='poked'] img,
   .bud-chakra[data-state='waking'] img,
@@ -758,8 +804,8 @@
   .bud-bal-who { grid-area: who; }
   .bud-bal-track { grid-area: bar; }
   .bud-bal-amount { grid-area: amount; }
-  .bud-plot-scroll { overflow-x: auto; overflow-y: hidden; padding-bottom: var(--space-4); }
-  .bud-plot { min-width: 540px; }
+  .bud-plot-scroll { padding-bottom: var(--space-4); }
+  .bud-day-detail-total { margin-left: 0; }
   .bud-tip { display: none; }
   .bud-chart-hint-wide { display: none; }
   .bud-chart-hint-narrow { display: inline; }
@@ -822,7 +868,6 @@
 @media (pointer: coarse) {
   .bud-page .btn { --btn-min-height: 44px; }
   .bud-filter { min-height: 44px; min-width: 44px; }
-  .bud-hit { min-width: 40px; }
   .bud-table-view summary,
   .bud-method summary,
   .settled-history summary { min-height: 44px; padding: 12px 0; }

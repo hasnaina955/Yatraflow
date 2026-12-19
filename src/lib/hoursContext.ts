@@ -4,36 +4,14 @@
 // visit. The display helper names the intervals that apply to one date, so a
 // split or overnight place renders the relevant span instead of the first
 // legacy period.
-import { isoAddDays } from './weather'
+import { isISODate, visitDateForDay } from './visitDate'
 import { visitMinutesForCategory } from './slackPrompts'
 import { familyFactsFor } from './providers/families'
 import { openingVerdict, weekdayOfISO, type HoursVerdict, type OpeningInterval, type PlaceHours } from './providers/hours'
 import type { PlaceHit } from './providers/hits'
 import type { RideSegment } from './ridePlan'
 
-const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/
-
-/** True when the string is a real local calendar date. */
-export function isISODate(value: string | null | undefined): value is string {
-  if (!value) return false
-  const m = ISO_DAY.exec(value)
-  if (!m) return false
-  const year = Number(m[1])
-  const month = Number(m[2])
-  const day = Number(m[3])
-  const d = new Date(year, month - 1, day)
-  return d.getFullYear() === year && d.getMonth() === month - 1 && d.getDate() === day
-}
-
-/**
- * Local ISO date of a trip day. Null when the start date is unreadable or the
- * day index is invalid. The date is the trip's own calendar day, never today.
- */
-export function visitDateForDay(startDate: string | null | undefined, dayIndex: number): string | null {
-  if (!isISODate(startDate)) return null
-  if (!Number.isInteger(dayIndex) || dayIndex < 0) return null
-  return isoAddDays(startDate, dayIndex)
-}
+export { isISODate, visitDateForDay } from './visitDate'
 
 /**
  * Confirmed subtype visit minutes, or undefined when the source row is

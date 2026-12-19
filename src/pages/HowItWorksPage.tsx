@@ -7,8 +7,10 @@ import { appLink } from '../lib/appLink'
 import { isNative } from '../lib/native'
 import {
   BRAND_LINE_MAIN, BRAND_LINE_SUPPORT,
+  HOW_IT_WORKS_CALCULATORS_BODY, HOW_IT_WORKS_CALCULATORS_HEADING,
   HOW_IT_WORKS_CTAS, HOW_IT_WORKS_INTRO, HOW_IT_WORKS_LIMITS, HOW_IT_WORKS_STEPS,
 } from '../lib/howItWorksContent'
+import { CALCULATOR_LINKS } from './ListingIntros'
 
 export function HowItWorksPage() {
   // The web's calculator is the Plan Bench on the landing page. The installed
@@ -38,6 +40,19 @@ export function HowItWorksPage() {
           <p key={paragraph} className="hiw-limits-body">{paragraph}</p>
         ))}
       </section>
+      {showCalculator ? (
+        <section className="hiw-limits" aria-labelledby="hiw-calculators-heading">
+          <h2 id="hiw-calculators-heading" className="hiw-limits-title">{HOW_IT_WORKS_CALCULATORS_HEADING}</h2>
+          <p className="hiw-limits-body">{HOW_IT_WORKS_CALCULATORS_BODY}</p>
+          <ul>
+            {CALCULATOR_LINKS.map(link => (
+              <li key={link.href}>
+                <a className="hiw-step-link text-link" href={link.href}>{link.label}</a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <section className="hiw-close" aria-labelledby="hiw-close-heading">
         <h2 id="hiw-close-heading" className="hiw-close-line">{BRAND_LINE_MAIN}</h2>
         <p className="hiw-close-support">{BRAND_LINE_SUPPORT}</p>

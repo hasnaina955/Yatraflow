@@ -29,20 +29,20 @@ button.day-slot-top { background: none; border: 0; cursor: pointer; font: inheri
 .day-slot-lab { font-size: 12px; font-weight: 700; }
 .day-slot.is-auto .day-slot-lab { color: var(--text-3); font-weight: 600; }
 .day-slot.is-filled .day-slot-lab { color: var(--text-2); }
-.day-slot-win { font-size: 10px; color: var(--text-3); letter-spacing: .03em; text-transform: uppercase; font-weight: 600; font-variant-numeric: tabular-nums; }
+.day-slot-win { font-size: 12px; color: var(--text-3); letter-spacing: .03em; text-transform: uppercase; font-weight: 600; font-variant-numeric: tabular-nums; }
 /* B2: these five rules paint AMBER AS TEXT. `--warn` (#B47207) is a surface
    token — as ink it is 3.65:1 on --bg and 3.92:1 on --card, under AA's 4.5:1
    for normal text (and these run at 9.5–12px, far below the large-text
    exemption). `--ink-amber` is the token this codebase already routes amber
    ink through for exactly this reason; it measures 5.33:1 / 5.73:1. */
-.day-slot-urgent { flex: none; font-size: 10px; font-weight: 700; color: var(--ink-amber); }
+.day-slot-urgent { flex: none; font-size: 12px; font-weight: 700; color: var(--ink-amber); }
 /* B4: a part whose window has already CLOSED. Distinct from the closing state
    above — the message is "you missed it", not "hurry" — so it reads in the
    muted ink instead of shouting in amber. */
-.day-slot-missed { flex: none; font-size: 10px; font-weight: 700; color: var(--text-3); }
-.day-slot-val { margin-left: auto; font-size: 11px; color: var(--text-2); text-align: right; max-width: 55%; font-variant-numeric: tabular-nums; }
+.day-slot-missed { flex: none; font-size: 12px; font-weight: 700; color: var(--text-3); }
+.day-slot-val { margin-left: auto; font-size: 12px; color: var(--text-2); text-align: right; max-width: 55%; font-variant-numeric: tabular-nums; }
 .day-slot-val b { font-weight: 600; color: var(--text); }
-.day-slot-val small { display: block; color: var(--text-3); font-size: 10px; }
+.day-slot-val small { display: block; color: var(--text-3); font-size: 12px; }
 
 .day-slot-cands {
   margin: 0 10px 8px; border-top: 1px solid var(--line-2); padding-top: 6px;
@@ -56,9 +56,9 @@ button.day-slot-top { background: none; border: 0; cursor: pointer; font: inheri
 .day-slot-cand:last-of-type { border-bottom: 0; }
 .day-slot-cand-nm { flex: 1; min-width: 0; }
 .day-slot-cand-nm b { display: block; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.day-slot-cand-nm > span { font-size: 10.5px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.day-slot-cand-nm > span { font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .day-slot-fill {
-  flex: none; font-size: 11px; font-weight: 700; color: var(--teal-deep);
+  flex: none; font-size: 12px; font-weight: 700; color: var(--teal-deep);
   background: var(--teal-soft); border: 1px solid transparent; border-radius: 999px;
   padding: 4px 11px; cursor: pointer;
   transition: background var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
@@ -110,7 +110,7 @@ button.day-slot-top { background: none; border: 0; cursor: pointer; font: inheri
   grid-column: 2; grid-row: 1; min-width: 0; font-size: 12.5px; font-weight: 600; color: var(--text);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.lr-meta { grid-column: 2; grid-row: 2; font-size: 10.5px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.lr-meta { grid-column: 2; grid-row: 2; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .lr-go { grid-column: 3; grid-row: 1 / span 2; align-self: center; color: var(--text-3); transition: transform var(--motion-fast) var(--ease-out); }
 .lrow-new[open] .lr-go { transform: rotate(180deg); }
 .ledger-shelf {
@@ -149,7 +149,7 @@ button.day-slot-top { background: none; border: 0; cursor: pointer; font: inheri
 }
 .day-slot-hint {
   display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
-  margin: 0 10px 8px; font-size: 10.5px; font-weight: 600; color: var(--ink-amber);
+  margin: 0 10px 8px; font-size: 12px; font-weight: 600; color: var(--ink-amber);
 }
 .day-slot-hint .n { color: var(--text-3); font-weight: 500; }
 /* P2: the extras row dot (the mockup's .xrow .d) */
@@ -166,15 +166,15 @@ button.day-slot-top { background: none; border: 0; cursor: pointer; font: inheri
   transition: border-color var(--motion-fast) var(--ease-out);
 }
 .shelf-alt:hover { border-color: var(--yf-poi-see); }
-.shelf-alt-nm { flex: 1; min-width: 0; font-size: 11.5px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
-.shelf-alt-km { flex: none; font-size: 10.5px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.shelf-alt-nm { flex: 1; min-width: 0; font-size: 12px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.shelf-alt-km { flex: none; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 /* P2 polish: the shelf's last row must not sit flush on the card edge, and
    two wrapped rows need a hairline of air between them. */
 .ledger-shelf .shelf-alt + .shelf-alt { margin-top: 4px; }
 .lrow-new[open] { padding-bottom: 4px; }
 /* P4: the part's live vote (a chip + the leading option, opening Group input) */
 .day-slot-vote { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 10px 8px; }
-.day-slot-vote-lead { font-size: 10.5px; color: var(--text-3); }
+.day-slot-vote-lead { font-size: 12px; color: var(--text-3); }
 /* The rail's meta chips. */
 .slots-railmeta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 2px 8px; }
 /* P5.3: a slot pin - an empty part of the day, hollow amber, tap to open */
@@ -192,7 +192,7 @@ button.day-slot-top { background: none; border: 0; cursor: pointer; font: inheri
 .shape-block {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   border-radius: 8px; padding: 0 10px; min-height: 18px;
-  font-size: 10.5px; font-variant-numeric: tabular-nums; overflow: hidden;
+  font-size: 12px; font-variant-numeric: tabular-nums; overflow: hidden;
 }
 .shape-drive { background: var(--line-2); color: var(--text-2); }
 .shape-meal { background: var(--teal-soft); color: var(--teal-deep); }
@@ -205,9 +205,9 @@ button.day-slot-top { background: none; border: 0; cursor: pointer; font: inheri
 .shape-min { flex: none; opacity: .85; }
 
 /* P6.3: the trip's slot matrix on Overview */
-.slotmatrix-day { font-size: 11.5px; color: var(--text-2); }
+.slotmatrix-day { font-size: 12px; color: var(--text-2); }
 /* P7.2: the log's learned pattern for a kind of part (context, not a claim) */
-.day-slot-pattern { margin: 0 10px 6px; font-size: 10.5px; font-style: italic; color: var(--text-3); }
+.day-slot-pattern { margin: 0 10px 6px; font-size: 12px; font-style: italic; color: var(--text-3); }
 /* ============ I-20: the unlock moment + the purchases shelf ============ */
 
 /* The reveal is the app's own dialog with the sheet's padding handed to its

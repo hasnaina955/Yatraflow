@@ -1,3 +1,6 @@
+import { isoAddDays } from './visitDate'
+export { isoAddDays } from './visitDate'
+
 // ============ Weather layer ============
 // Daily forecasts per trip day via Open-Meteo (free, keyless, no usage caps
 // for this scale). Forecasts are only reliable ~7-14 days out — beyond that
@@ -192,15 +195,4 @@ export function weatherAnchor(day: { stops: Array<{ lat: number; lng: number; st
     if (Number.isFinite(s.lat) && Number.isFinite(s.lng)) return { lat: s.lat, lng: s.lng }
   }
   return null
-}
-
-export function isoAddDays(iso: string, days: number): string {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return ''
-  const d = new Date(iso + 'T00:00')
-  if (Number.isNaN(d.getTime())) return ''
-  d.setDate(d.getDate() + days)
-  // Format from LOCAL getters — toISOString() shifts the date back a day on
-  // positive-UTC-offset timezones (e.g. IST, +5:30) because the local-midnight
-  // timestamp converts to a UTC date that is one calendar day behind.
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }

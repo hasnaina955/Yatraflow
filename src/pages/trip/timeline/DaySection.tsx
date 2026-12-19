@@ -12,6 +12,8 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { Heart, ImagePlus } from 'lucide-react'
 import { savedDayId, savedStopId, loadFlag, saveFlag } from '../../../lib/uiPrefs'
 import { confirmedVisitMinutes } from '../../../lib/hoursContext'
+import { suggestedHours } from '../../../lib/hours'
+import { showsNearbyIdeas } from '../../../lib/nearbyIdeas'
 import {
   ArrowLeft, ArrowRight, Armchair, GripVertical, BedDouble, Car, ChevronDown, ChevronUp, CircleCheck, CircleHelp, Clock, CloudRain, CloudSun,
   Copy, Droplets, ExternalLink, Flag, Fuel, Landmark, Lock, MapPin, Mountain,
@@ -880,9 +882,11 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
   // and only while the day is OPEN, since the chips live in the body and `trip`
   // is handed to the open day alone (#347). A collapsed empty day used to search
   // the corridor for chips nobody could see.
-  // #842 F17: a day whose only rows are automatic anchors (trip start/end,
-  // route waypoints) is still an unplanned day — it gets discovery chips.
+  // An unplanned day can still have automatic or rejected rows. Only
+  // request chips when their empty-day panel is actually on screen.
   const hasPlannedStop = hasUserPlannedStop(ordered)
+  const emptyDay = showsNearbyIdeas(ordered.length)
+  const { nearbyIdeas } = suggestionCache
   // The bias is a real search input, so the effect keys on its VALUE: a
   // day-title rename changes `trip` but not the bias, and the paid search
   // must not re-fire (#842 F17, audit case 2).
@@ -893,16 +897,17 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
   const [nearbyFailed, setNearbyFailed] = useState(false)
   useEffect(() => {
     const anchor = facts.prevPoint ?? facts.homeCenter
-    if (!editable || !open || !trip || hasPlannedStop || (reviewMode && !inView) || !anchor) {
-      setNearby([]); setNearbyFailed(false); return
-    }
+    setNearby([]); setNearbyFailed(false)
+    if (!editable || !open || !trip || hasPlannedStop || (reviewMode && !inView) || !emptyDay || !anchor) return
     let cancelled = false
-    searchNearbyPois(anchor.lat, anchor.lng, 10000, 6, {
+    const options = {
       includeFuel: facts.assumptions.mode === 'car' || facts.assumptions.mode === 'motorcycle' || facts.assumptions.mode === 'rented-motorcycle',
       homeCenter: facts.homeCenter,
       categoryBias: nearbyBias,
-    })
-      .then(hits => { if (!cancelled) { setNearbyFailed(false); setNearby(hits.slice(0, 3)) } })
+      rejectOnFailure: true,
+    }
+    nearbyIdeas.load({ anchor, ...options }, () => searchNearbyPois(anchor.lat, anchor.lng, 10000, 6, options))
+      .then(hits => { if (!cancelled) setNearby(hits) })
       .catch(() => { if (!cancelled) setNearbyFailed(true) })
     return () => { cancelled = true }
     // #213 Phase 3 + #347: depend on the values the effect actually reads — the
@@ -910,6 +915,7 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
     // and the open flag that decides whether a body exists to show them in.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- nearbyBiasKey pins the bias value; the trip object must not re-fire the search
   }, [editable, open, nearbyBiasKey, hasPlannedStop, reviewMode, inView,
+      emptyDay, nearbyIdeas,
       facts.prevPoint?.lat, facts.prevPoint?.lng, facts.homeCenter?.lat, facts.homeCenter?.lng, facts.assumptions.mode])
 
   const dayStartHM = day.startTime ?? A.dayStart
@@ -1274,7 +1280,7 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
         projectedAddError={projectedAddError} onRetryProjectedRow={onRetryProjectedRow} projectedRetryAvailable={projectedRetryAvailable} projectedTerminal={projectedTerminal} projectedUnresolved={projectedUnresolved} projectedRetryBlockedReason={projectedRetryBlockedReason} projectedAvailability={projectedAvailability}
         onSetDayStart={onSetDayStart} onAddPlannedHalts={onAddPlannedHalts} />}
 
-      {ordered.length === 0 && (<>
+      {emptyDay && (<>
         <div className="tl-state">
         <StateBlock kind="empty" size="compact" icon={<CloudSun size={38} aria-hidden />} title="Nothing planned yet"
           body="Add your first stop for this day. Or drag one here from another day."
@@ -1883,7 +1889,8 @@ function poiQuickStop(h: PlaceHit): Omit<ItineraryStop, 'id' | 'orderInDay'> {
     title: h.name, category: (h.category as ItineraryStop['category']) ?? 'sightseeing', locationName: h.description ?? h.name,
     lat: h.latitude, lng: h.longitude,
     description: h.description ?? '', notes: 'Nearby idea',
-    visitMinutes: confirmedVisitMinutes(h) ?? (h.category === 'food' ? 45 : h.category === 'hotel' ? 0 : 60), openTime: '', closeTime: '',
+    visitMinutes: confirmedVisitMinutes(h) ?? (h.category === 'food' ? 45 : h.category === 'hotel' ? 0 : 60),
+    ...suggestedHours(h), ...(h.source ? { placeSource: h.source } : {}),
     entryFeeInrPerPerson: 0, transportCostInrTotal: 0,
     priority: 'nice-to-have', sourceUrl: '', status: 'suggested',
   }

@@ -61,9 +61,12 @@ describe('the What’s new route', () => {
   })
 
   it('is reachable on a direct load through its own prerendered rewrite, not the SPA catch-all', () => {
-    const vercel = JSON.parse(read('vercel.json')) as { rewrites: { source: string; destination: string }[] }
+    const vercel = JSON.parse(read('vercel.json')) as {
+      rewrites: { source: string; destination: string }[]
+      redirects: { source: string; destination: string; permanent?: boolean }[]
+    }
     expect(vercel.rewrites).toContainEqual({ source: '/updates', destination: '/updates/index.html' })
-    expect(vercel.rewrites).toContainEqual({ source: '/updates/', destination: '/updates/index.html' })
+    expect(vercel.redirects).toContainEqual({ source: '/updates/', destination: '/updates', permanent: true })
     expect(read('vercel.json')).toContain('|dmca|claim|')
   })
 })

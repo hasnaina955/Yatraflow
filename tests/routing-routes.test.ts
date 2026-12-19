@@ -109,24 +109,17 @@ describe('routing facade fallback chain', () => {
     expect(leg.distanceKm).toBeCloseTo(8)
   })
 
-  it('falls back to OSRM when Google fails but no key is configured', async () => {
+  it('#791: without a key there is no road fetch at all, only the estimate', async () => {
     vi.stubEnv('VITE_GOOGLE_MAPS_API_KEY', '')
-    // OSRM returns a route; Google is never called
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      if (String(input).includes('router.project-osrm.org')) {
-        return new Response(JSON.stringify({
-          code: 'Ok',
-          routes: [{ distance: 9000, duration: 720, geometry: { coordinates: [[77.0, 10.0], [77.1, 10.1]] } }],
-        }), { status: 200 })
-      }
-      throw new Error('unexpected fetch: ' + String(input))
-    }))
+    vi.stubEnv('VITE_GOOGLE_MAPS_PROXY', 'off')
+    const f = vi.fn(async (input: RequestInfo | URL) => { throw new Error('unexpected fetch: ' + String(input)) })
+    vi.stubGlobal('fetch', f)
     const leg = await roadLegBetween(A, B, getAssumptions({ transportMode: 'car' }))
-    expect(leg.source).toBe('osrm')
-    expect(leg.distanceKm).toBeCloseTo(9)
+    expect(leg.source).toBe('estimate')
+    expect(f).not.toHaveBeenCalled()
   })
 
-  it('falls back to the haversine estimate when both providers fail', async () => {
+  it('falls back to the haversine estimate when Google fails', async () => {
     vi.stubEnv('VITE_GOOGLE_MAPS_API_KEY', '')
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('network down') }))
     const leg = await roadLegBetween(A, B, getAssumptions({ transportMode: 'car' }))

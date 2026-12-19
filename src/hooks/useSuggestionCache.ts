@@ -8,6 +8,7 @@ import type { SegmentHit, HaltPlanItem, DrivingPlanDay } from '../lib/ridePlan'
 import type { PlaceHit } from '../lib/providers/hits'
 import type { VehicleProfile } from '../data/types'
 import { MAP_RESULT_TTL_MS, MapScanContinuation, type MapResult } from '../lib/providers/mapScanBudget'
+import { NearbyIdeas } from '../lib/nearbyIdeas'
 
 export interface SuggestionCache {
   map: MapResult | null
@@ -52,8 +53,12 @@ const CACHE_TTL_MS = MAP_RESULT_TTL_MS
  * Bumped to 10 on 2026-11-13: the Drive corridor keeps picks stretch by
  * stretch along the road, and a long drive keeps more of them. A v9 pool was
  * ranked for one town to fill every slot, so it evicts with the bump.
+ *
+ * Bumped to 11 on 2026-12-19: the first Map pass now searches the start, the
+ * middle and the end of a day, and the town search skips the trip start.
+ * A v10 result came only from the two ends, so it evicts with the bump.
  */
-const CACHE_VERSION = 10
+const CACHE_VERSION = 11
 
 /**
  * Build the cache key from every input the corridor search reads. Kept here
@@ -216,18 +221,16 @@ export function useSuggestionCache(id: string, dayCount: number, access?: string
   // TripWorkspace can outlive a trip or account switch. Use a fresh cache
   // before the next render so the old owner's rows never appear in Overview.
   const tripId = access == null ? id : JSON.stringify([id, access])
-  const [{ loadedFor, mapScanContinuation }, setSession] = useState(() => ({
-    loadedFor: tripId, mapScanContinuation: new MapScanContinuation(),
-  }))
+  const [{ loadedFor, mapScanContinuation, nearbyIdeas }, setSession] = useState(() => newSession(tripId))
   const [cache, setCache] = useState<SuggestionCache>(() => load(tripId, dayCount))
   if (loadedFor !== tripId) {
-    setSession({ loadedFor: tripId, mapScanContinuation: new MapScanContinuation() })
+    setSession(newSession(tripId))
     setCache(load(tripId, dayCount))
   }
   // The Map page unmounts when a traveller opens another workspace tab. Keep
   // its completed request promises for this trip's cache lifetime so More can
   // spend only the unused calls after the page mounts again.
-  useEffect(() => () => mapScanContinuation.clear(), [mapScanContinuation])
+  useEffect(() => () => { mapScanContinuation.clear() }, [mapScanContinuation])
 
   // #414: any shrink of the day grid (settings save, a direct reconcile
   // caller, a remote edit) prunes the tail keys here — one eviction point the
@@ -285,6 +288,10 @@ export function useSuggestionCache(id: string, dayCount: number, access?: string
   // Memoized so consumers (TimelineTab → memoized DaySection, MapTab) can take
   // this object as a prop without re-rendering on every parent render — the
   // reference only changes when the cache contents (or tripId) actually do.
-  return useMemo(() => ({ cache, setMapCache, setFractionCache, setHaltCache, clearMap, mapScanContinuation }),
-    [cache, setMapCache, setFractionCache, setHaltCache, clearMap, mapScanContinuation])
+  return useMemo(() => ({ cache, setMapCache, setFractionCache, setHaltCache, clearMap, mapScanContinuation, nearbyIdeas }),
+    [cache, setMapCache, setFractionCache, setHaltCache, clearMap, mapScanContinuation, nearbyIdeas])
+}
+
+function newSession(loadedFor: string) {
+  return { loadedFor, mapScanContinuation: new MapScanContinuation(), nearbyIdeas: new NearbyIdeas() }
 }

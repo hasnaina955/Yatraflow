@@ -87,7 +87,7 @@ describe('P12 — the in-flight save is its own block (R22, R23)', () => {
 describe('P12 — the static inline styles are gone', () => {
   it('no static value stays inline; only data-driven ones do', () => {
     // The remaining inline styles all read a value from data: the reorder
-    // opacity, the day-grid width, the health-bar width and the score width.
+    // opacity, the day-grid width, the health-bar score (`--bar`) and the score width.
     const inline = [...code.matchAll(/style=\{\{[^}]*\}\}/g)].map(m => m[0])
     for (const s of inline) {
       expect(s, `static inline style left: ${s}`).toMatch(/\$\{|opacity|width/)

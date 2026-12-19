@@ -39,7 +39,7 @@ import { visitMinutesForCategory } from '../../../lib/slackPrompts'
 import { confirmedVisitMinutes } from '../../../lib/hoursContext'
 import { newStopId, poiVisitMinutes } from './pageHelpers'
 import { saveHaltPin } from '../../../lib/uiPrefs'
-import { recordDnaEvent } from '../../../lib/tripDna'
+import { captureDnaRecorder } from '../../../lib/tripDna'
 import { addDecision, admitTripPreview, tripById } from '../../../store/store'
 import { reportCollabOutcome } from '../../../lib/collabFeedback'
 import { persistedPlaceFromHit } from '../../../lib/placeDraft'
@@ -217,6 +217,7 @@ export function useMapWriters({
    *  pick. A no-op when no uncertain ticket is held for that id. */
   retryUncertain: (operationId: string) => Promise<void>
 } {
+  const recordDnaEvent = captureDnaRecorder()
   /** F2: the exact uncertain tickets this hook may replay, keyed by operation
    *  id. A runner is registered only for a completion that carried the gate's
    *  retry proof and is consumed once. */

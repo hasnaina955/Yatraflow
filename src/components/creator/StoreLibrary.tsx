@@ -7,7 +7,7 @@ import { countNoun } from '../../lib/creatorCopy'
 import { useRef } from 'react'
 import { Compass, MapPin } from 'lucide-react'
 import type { CachedUser, PublishedItinerary } from '../../data/types'
-import { filterByStart, startPlaces } from '../../lib/creatorStorefront'
+import { filterByStart, libraryOrder, seasonShelf, startPlaces } from '../../lib/creatorStorefront'
 import { emptyCopyFor } from '../../lib/readState'
 import type { ReadState, RowsView } from '../../lib/readState'
 import { PubCard } from '../PubCard'
@@ -21,7 +21,10 @@ import { appLink } from '../../lib/appLink'
 import { ExploreCover } from '../explore/ExploreCover'
 import { formatInr } from '../../lib/engine'
 
-export function StoreLibrary({ start, setStart, thisMonth, setThisMonth, owner, name, pubs, view, read, month, retry, creator, savedIds, needsLogin, onFork, onToggleSave, onNavigate, emptyIsNotCreator }: {
+export function StoreLibrary({ featuredId, newestFirst, setNewestFirst, start, setStart, thisMonth, setThisMonth, owner, name, pubs, view, read, month, retry, creator, savedIds, needsLogin, onFork, onToggleSave, onNavigate, emptyIsNotCreator }: {
+  featuredId?: string
+  newestFirst: boolean
+  setNewestFirst: (value: boolean) => void
   start: string | null
   setStart: (value: string | null) => void
   thisMonth: boolean
@@ -50,7 +53,8 @@ export function StoreLibrary({ start, setStart, thisMonth, setThisMonth, owner, 
   const activePlace = places.length >= 2 && places.some(p => p.place === start) ? start : null
   const byMonth = thisMonth && hasMonths
   const filtered = activePlace !== null || byMonth
-  const rows = filterByStart(byMonth ? seasonal : pubs, activePlace)
+  const shelf = seasonShelf(pubs, month)
+  const rows = libraryOrder(filterByStart(byMonth ? seasonal : pubs, activePlace), newestFirst ? undefined : featuredId)
   function clearFilters() {
     setStart(null)
     setThisMonth(false)
@@ -121,6 +125,10 @@ export function StoreLibrary({ start, setStart, thisMonth, setThisMonth, owner, 
           <FilterChip pressed={!thisMonth} onClick={() => { setThisMonth(false) }}>Any month</FilterChip>
           <FilterChip pressed={thisMonth} count={filterByStart(seasonal, activePlace).length} onClick={() => { setThisMonth(true) }}>Good in {routeMonthName(month)}</FilterChip>
         </div>}
+        {featuredId && pubs.length > 1 && <div className="cr-store-filter cr-store-sort" role="group" aria-label="Route order">
+          <FilterChip pressed={!newestFirst} onClick={() => { setNewestFirst(false) }}>Featured first</FilterChip>
+          <FilterChip pressed={newestFirst} onClick={() => { setNewestFirst(true) }}>Newest first</FilterChip>
+        </div>}
       </div>
       {rows.length === 0 && <StateBlock kind="empty" size="compact" title="No matching routes"
         body="Try another starting point or travel month."
@@ -136,13 +144,15 @@ export function StoreLibrary({ start, setStart, thisMonth, setThisMonth, owner, 
         ))}
       </div>
     </section>
-    {!filtered && seasonal.length > 0 && <section className="container cr-store-seasonal" aria-labelledby="creator-season-title">
-      <CrSectionHead kicker="Good this month" title={`Routes for ${routeMonthName(month)}`} id="creator-season-title" />
+    {!filtered && hasMonths && shelf.routes.length > 0 && <section className="container cr-store-seasonal" aria-labelledby="creator-season-title">
+      <CrSectionHead kicker="Good this season" title={shelf.range} id="creator-season-title"
+        note={`Current month · ${routeMonthName(month)} (ringed) · Excluded without dates · ${shelf.unknown}`} />
       <div className="cr-store-seasonal-grid">
-        {seasonal.slice(0, 4).map(pub => <a key={pub.id} className="cr-store-seasonal-route" {...appLink(guidePath(pub.id, pub.title, pub.slug))}>
+        {shelf.routes.map(pub => <a key={pub.id} className="cr-store-seasonal-route" {...appLink(guidePath(pub.id, pub.title, pub.slug))}>
           <div className="cr-store-seasonal-cover"><ExploreCover pub={pub} sizes="64px" /></div>
           <div className="cr-store-seasonal-body"><h3>{pub.title}</h3>
             <span>{pub.premiumPriceInr ? formatInr(pub.premiumPriceInr) : 'Free'}</span>
+            <StoreMonths mask={pub.bestMonths} month={month} />
           </div>
         </a>)}
       </div>

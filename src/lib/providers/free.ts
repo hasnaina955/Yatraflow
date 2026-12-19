@@ -10,6 +10,7 @@ import { familyFromOsmTags, type PlaceFamily } from './families'
 import { queriesForPurpose, queriesForFamily } from '../purposeQueries'
 import { cap } from '../labels'
 import { requestSignal } from './requestSignal'
+import { osmVenueHours } from './osmHours'
 
 // Mappls autosuggest (when VITE_MAPPLS_KEY is set) → India's best place/POI
 // coverage. Results carry an eLoc but no coordinates; they are resolved on
@@ -104,16 +105,25 @@ async function searchMappls(q: string, count: number, signal: AbortSignal): Prom
     .map(l => {
       const isPoi = (l.type ?? '').toUpperCase() === 'POI'
       // The state can precede a trailing country.
-      const segs = (l.placeAddress ?? '').split(',').map(s => s.trim()).filter(Boolean)
-      if (foldPlaceName(segs[segs.length - 1]) === 'india') segs.pop()
+      const segs = (l.placeAddress ?? '').split(',')
+        .map(s => s.trim().replace(/[.,]+$/g, ''))
+        .filter(Boolean)
+      const country = foldPlaceName(segs[segs.length - 1])
+      const hadCountry = country === 'india' || country === 'in'
+      if (hadCountry) segs.pop()
       const admin1 = segs[segs.length - 1]
+      const placeType = isPoi ? undefined : placeTypeFromMappls({
+        type: l.type,
+        name: l.placeName,
+        region: admin1 ?? (hadCountry ? l.placeName : undefined),
+      })
       return {
         id: `mappls_${l.eLoc}`,
         name: l.placeName,
         latitude: 0, longitude: 0,   // resolved on pick via resolveHitCoords
-        admin1,
+        admin1: admin1 ?? (placeType === 'state' ? l.placeName : undefined),
         kind: (isPoi ? 'poi' : 'place') as PlaceHit['kind'],
-        placeType: isPoi ? undefined : placeTypeFromMappls({ type: l.type, name: l.placeName, region: admin1 }),
+        placeType,
         description: l.placeAddress || undefined,
         eLoc: l.eLoc,
         source: 'mappls' as const,
@@ -133,7 +143,12 @@ export async function resolveHitCoords(hit: PlaceHit, signal?: AbortSignal): Pro
   if (hasCoords(hit)) return hit
   if (!hit.eLoc) return hit
   try {
-    const q = [hit.name, hit.description].filter(Boolean).join(', ')
+    const description = hit.description?.trim()
+    const descriptionParts = description?.split(',').map(part => part.trim()).filter(Boolean)
+    const q = description && descriptionParts?.[0] &&
+      foldPlaceName(descriptionParts[0]) === foldPlaceName(hit.name)
+      ? description
+      : [hit.name, description].filter(Boolean).join(', ')
     const res = await fetch(
       `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=1&countrycodes=in`,
       { signal: requestSignal(signal, 6000) },
@@ -417,6 +432,7 @@ async function searchNearbyOverpass(
   anchors: { lat: number; lng: number }[],
   radiusM: number,
   count: number,
+  blocked: PlaceHit[],
   includeFuel = false,
   selectors?: string[],
   familySelectors?: readonly string[],
@@ -434,13 +450,23 @@ async function searchNearbyOverpass(
     anchors.map(a => `nwr(around:${radius},${a.lat},${a.lng})[${sel}];`)
   ).join('')
   const elements = await fetchOverpass(`[out:json][timeout:20];(${stmts});out center tags ${Math.max(60, count * 6)};`, signal, rejectOnFailure)
-  return nearbyOsmHits(elements, anchors)
+  return nearbyOsmHits(elements, anchors, undefined, blocked)
+}
+
+// A fallback article can describe the very venue that OSM marked private.
+// Match the whole name and a nearby pin. A shared word is not enough.
+export function isBlockedOsmPlace(hit: PlaceHit, blocked: readonly PlaceHit[]): boolean {
+  if (!blocked.length) return false
+  const key = foldPlaceName(hit.name)
+  return blocked.some(other => foldPlaceName(other.name) === key &&
+    haversineKm(hit.latitude, hit.longitude, other.latitude, other.longitude) <= 0.5)
 }
 
 export function nearbyOsmHits(
   elements: OverpassElement[],
   anchors: { lat: number; lng: number }[],
   readHours?: (tag: string) => PlaceHit['hours'],
+  blocked: PlaceHit[] = [],
 ): PlaceHit[] {
   const byName = new Map<string, PlaceHit>() // of same-named POIs keep only the nearest
   for (const el of elements) {
@@ -465,13 +491,19 @@ export function nearbyOsmHits(
       // coordinates above stay exactly as the classifier produced them.
       ...(familyFact ?? {}),
     }
-    if (readHours && tags.opening_hours) hit.hours = readHours(tags.opening_hours)
+    const hours = osmVenueHours(tags)
+    if (hours === 'closed') {
+      blocked.push(hit)
+      continue
+    }
+    const schedule = readHours && tags.opening_hours ? readHours(tags.opening_hours) : hours
+    if (schedule) hit.hours = schedule
     const prev = byName.get(hit.name.toLowerCase())
     if (!prev || distToNearest(hit, anchors) < distToNearest(prev, anchors)) {
       byName.set(hit.name.toLowerCase(), hit)
     }
   }
-  return [...byName.values()]
+  return [...byName.values()].filter(hit => !isBlockedOsmPlace(hit, blocked))
 }
 
 // Wikipedia geosearch covers attractions well, but returns ANY geo-located
@@ -700,8 +732,9 @@ export async function searchNearbyPoisMultiFree(
   const familySelectors = families && families.length > 0
     ? [...new Set(families.flatMap(f => queriesForFamily(f).overpassSelectors))]
     : undefined
+  const blocked: PlaceHit[] = []
   const reads = [
-    searchNearbyOverpass(capped, radiusM, count, opts.includeFuel, selectors, familySelectors, opts.signal, opts.rejectOnFailure),
+    searchNearbyOverpass(capped, radiusM, count, blocked, opts.includeFuel, selectors, familySelectors, opts.signal, opts.rejectOnFailure),
     searchNearbyWikipedia(capped, radiusM, Math.min(count, 6), opts.signal),
     searchNearbyMappls(capped[0], radiusM, count, opts.includeFuel, opts.signal, opts.rejectOnFailure),
   ]
@@ -714,6 +747,7 @@ export async function searchNearbyPoisMultiFree(
   const seen = new Set<string>()
   const merged: PlaceHit[] = []
   for (const h of [...osm, ...wiki, ...mappls]) {
+    if (h.source !== 'osm' && isBlockedOsmPlace(h, blocked)) continue
     const key = normWords(h.name).join(' ')
     if (!key || seen.has(key)) continue
     seen.add(key)

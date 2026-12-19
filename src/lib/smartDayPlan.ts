@@ -6,7 +6,7 @@ import type { DaySlot } from './daySlots'
 import { dayDetourBudgetForDay } from './detourBudget'
 import { addMinutesToClock, buildJourney, computeCategoryBias, getAssumptions, hmToMinutes } from './engine'
 import { visitDateForDay } from './hoursContext'
-import { openingVerdict } from './providers/hours'
+import { scheduledOpeningVerdict } from './hours'
 import type { LegCorrections } from './impact'
 import type { JourneyProjection, JourneyRow } from './journeyProjection'
 import { isAlreadyAdded, isSameEntity, placeIdentity } from './placeIdentity'
@@ -230,8 +230,8 @@ export function smartDayPlan(input: SmartDayInput): SmartDayPlan {
 }
 
 // Providers with multiple shifts also expose the first shift as simple
-// clocks. A saved stop only stores one span. Project the actual matching
-// shift through the writer once, after selection, to keep Impact consistent.
+// clocks. Keep the matching shift for older readers. The writer also keeps
+// the full schedule so a later date change can select a different shift.
 function withVisitHours(input: SmartDayInput, plan: SmartDayPlan): SmartDayPlan {
   if (!plan.fit || !plan.picks.some(p => p.row.hit.hours)) return plan
   const date = visitDateForDay(input.trip.startDate, input.projection.dayIndex)
@@ -239,7 +239,7 @@ function withVisitHours(input: SmartDayInput, plan: SmartDayPlan): SmartDayPlan 
     const hit = row.hit
     if (!hit.hours) return row
     let corrected = row
-    openingVerdict(hit.hours, date, arrivalMin, stop.visitMinutes, interval => {
+    scheduledOpeningVerdict(hit.hours, date, arrivalMin, stop.visitMinutes, interval => {
       const { startMin, endMin } = interval
       if (endMin == null || endMin - startMin >= 1440) return
       const openTime = addMinutesToClock(0, startMin)

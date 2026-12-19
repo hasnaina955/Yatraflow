@@ -46,7 +46,7 @@ export interface StopFormValues {
   legDistanceKm: number
   legTravelMinutes: number
   /** which provider produced the auto-filled leg ('estimate' = haversine fallback) */
-  legFromSource?: 'google' | 'osrm' | 'estimate'
+  legFromSource?: 'google' | 'estimate'
 }
 
 /** Where the user is travelling FROM (and optionally the next destination after). */

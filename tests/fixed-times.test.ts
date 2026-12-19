@@ -3,7 +3,8 @@
 // states, the stale-link rule and the optimiser's stop-id handoff.
 import { describe, it, expect } from 'vitest'
 import { fixedRowsFor, fixedStopIdsOf, waitingMinutesFor, worstFixedTone } from '../src/lib/fixedTimes'
-import type { FixedCommitment, ItineraryStop } from '../src/data/types'
+import { legKey, originOf, simulateDay } from '../src/lib/engine'
+import type { FixedCommitment, ItineraryStop, Trip } from '../src/data/types'
 
 const stops = [{ id: 's1' }, { id: 's2' }] as ItineraryStop[]
 const schedule = { activeStops: stops, arrivalTimes: ['10:00', '12:10'] }
@@ -13,6 +14,16 @@ function fc(over: Partial<FixedCommitment>): FixedCommitment {
 }
 
 describe('fixedRowsFor', () => {
+  it('keeps next-day arrivals and boarding deadlines consistent with the warnings', () => {
+    const late = { ...schedule, startsAt: '22:00', arrivalMinutes: [1470], arrivalTimes: ['00:30'] }
+    const rows = fixedRowsFor(late, [fc({ stopId: 's1', time: '23:30' })])
+    expect(rows[0]).toMatchObject({ tone: 'clash', spareMin: -60 })
+    expect(waitingMinutesFor(rows)).toBe(0)
+    const early = fixedRowsFor(late, [fc({ stopId: 's1', time: '01:45', boardingTime: '00:45' })])
+    expect(early[0]).toMatchObject({ tone: 'tight', spareMin: 15 })
+    expect(waitingMinutesFor(early)).toBe(15)
+  })
+
   it('reads an on-time commitment with its spare minutes', () => {
     const [row] = fixedRowsFor(schedule, [fc({ stopId: 's1', time: '11:00' })])
     expect(row.tone).toBe('ok')
@@ -112,5 +123,44 @@ describe('fixedStopIdsOf and worstFixedTone', () => {
     ])
     expect(worstFixedTone(rows)).toBe('clash')
     expect(worstFixedTone([])).toBeNull()
+  })
+})
+
+// A flight day that starts the evening before: a 690-minute run from Kochi to
+// the airport arrives at 09:00 for an 11:00 departure, boarding closing 10:30.
+const KOCHI = { lat: 9.9312, lng: 76.2673 }
+const COK = { lat: 10.152, lng: 76.4019 }
+const DELHI = { lat: 28.6, lng: 77.2 }
+const LONG_LEG = { [legKey(KOCHI, COK)]: { distanceKm: 600, durationMinutes: 690 } }
+
+function overnightFlightTrip(commitment: FixedCommitment): Trip {
+  return {
+    id: 'trip', name: 'Overnight flight', startLocation: 'Kochi', startLocationCoords: KOCHI,
+    destinations: ['Delhi'], destinationCoords: [DELHI], startDate: '2026-12-20', endDate: '2026-12-22',
+    travellers: 2, transportMode: 'flight', roundTrip: false, budgetPerPersonInr: 20000, travelStyle: 'balanced',
+    flights: [{ id: 'f', dayIndex: 0, fromAirport: 'COK', toAirport: 'DEL', departAt: '11:00', arriveAt: '14:00' }],
+    days: [{ id: 'd0', index: 0, stops: [{
+      id: 'del', title: 'del', locationName: 'del', lat: DELHI.lat, lng: DELHI.lng, orderInDay: 1,
+      category: 'sightseeing', visitMinutes: 60, entryFeeInrPerPerson: 0, transportCostInrTotal: 0,
+      priority: 'must-do', status: 'confirmed',
+    }] }],
+    fixedCommitments: [commitment], expenses: [], coverEmoji: 'x', visibility: 'private', createdAt: 1, updatedAt: 1,
+  } as unknown as Trip
+}
+
+const GATE: FixedCommitment = {
+  id: 'fc_gate', title: 'Flight to Delhi', type: 'flight-departure', dayIndex: 0,
+  time: '11:00', boardingTime: '10:30', stopId: 'journey_air_0_COK',
+}
+
+describe('fixedRowsFor on an overnight flight day', () => {
+  it('keeps boarding on the flight day after a 690-minute ground leg', () => {
+    const trip = overnightFlightTrip(GATE)
+    const sim = simulateDay(trip.days[0], trip, originOf(trip, 0), 0, LONG_LEG)
+    expect(sim.arrivalTimes[0]).toBe('09:00')
+    expect(fixedRowsFor(sim, [GATE])[0]).toMatchObject({ tone: 'ok', spareMin: 90 })
+    // The same arrival, 15 minutes after boarding closes, is still a clash.
+    const late = { ...sim, arrivalTimes: ['10:45'], arrivalMinutes: [645] }
+    expect(fixedRowsFor(late, [GATE])[0]).toMatchObject({ tone: 'clash', spareMin: -15 })
   })
 })

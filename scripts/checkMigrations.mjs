@@ -148,6 +148,12 @@ export function deriveProbes(sql) {
  *  errors at call time) or covered by another live suite. A silent failure to
  *  apply is the one thing this check refuses to wave through. */
 export const NO_PROBE_SURFACE = {
+  '20261220_route_summary_array_check.sql': {
+    reason: 'Adds a CHECK constraint on `published_itineraries.route_summary` and an internal quarantine table with no API grants. A read-only GET probe cannot check the constraint or read the locked table. Covered by tests/public-route-summary-guard-db.test.ts on PGlite.',
+  },
+  '20261219_private_trip_snapshot_boundary.sql': {
+    reason: 'The legacy trip reader already exists. A table GET cannot verify its new access rule or execute grant. The paid access matrix checks both on PGlite. Verify the function body and grants in the database before release.',
+  },
   '20261215_profile_card_candidates.sql': {
     reason: 'The catalogue reader changes its query and adds a partial index. A table GET cannot check either change. Check the function and index in PostgreSQL. The profile-cards-visibility tests compare access rules on PGlite.',
   },

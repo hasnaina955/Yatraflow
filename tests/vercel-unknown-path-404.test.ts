@@ -38,10 +38,15 @@ describe('unknown paths return a real 404 (#1100)', () => {
     const staticPaths = vercel.rewrites
       .filter(r => r.destination.endsWith('/index.html'))
       .map(r => matcher(r.source))
+    // A static page's slash form redirects to its canonical address (#1281).
+    const fixedRedirects = new Map(vercel.redirects
+      .filter(r => !r.source.includes(':'))
+      .map(r => [r.source, r.destination]))
     for (const pattern of ROUTE_TABLE) {
       for (const example of examplesOf(pattern)) {
-        for (const candidate of [example, `${example}/`]) {
-          expect(catchRe.test(candidate) || staticPaths.some(rule => rule.test(candidate)), candidate).toBe(true)
+        for (const requested of [example, `${example}/`]) {
+          const candidate = fixedRedirects.get(requested) ?? requested
+          expect(catchRe.test(candidate) || staticPaths.some(rule => rule.test(candidate)), requested).toBe(true)
         }
       }
     }

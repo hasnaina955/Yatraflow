@@ -462,7 +462,7 @@
 /* The assumption sentence printed beside a modelled number — the transparency
    promise's "no estimate without its assumptions on screen". */
 .flight-note {
-  margin-top: 8px; font-size: 11.5px; line-height: 1.45; color: var(--text-3);
+  margin-top: 8px; font-size: 12px; line-height: 1.45; color: var(--text-3);
 }
 .flight-form { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-end; margin-top: 12px; }
 .flight-empty {
@@ -500,7 +500,7 @@
   border-radius: 0; padding: 0; white-space: nowrap;
   box-shadow: none;
 }
-.tl-time.tl-dep { line-height: 1.3; font-family: var(--font-body); font-size: 11.5px; font-weight: 600; color: var(--pw-ink-3); background: none; border-color: transparent; }
+.tl-time.tl-dep { line-height: 1.3; font-family: var(--font-body); font-size: 12px; font-weight: 600; color: var(--pw-ink-3); background: none; border-color: transparent; }
 /* The line sits in the middle of the ring's own column, so the stop rail and
    the travel-leg rail share one x and the ring is centred on both.
    Thickness and dash are the artboard's: 3px wide, a 5px dash with a 4px gap
@@ -578,7 +578,7 @@
 /* Mid-dot between the day-header's facts, as the artboard draws it. It is a
    graphic, so it needs the 3:1 non-text floor rather than the text one; ink-4
    clears both themes. */
-.stat-sep { color: var(--pw-ink-4); opacity: 1; padding: 0 6px; }
+.stat-sep { color: var(--pw-ink-3); opacity: 1; padding: 0 6px; }
 /* The header's one stats line, set to the artboard's measure: 14px on the
    second ink. It was 12.5px muted, which read as a footnote rather than as
    the day's summary. */
@@ -865,7 +865,7 @@
 .day-warn-pill {
   align-self: flex-start;
   border-radius: var(--radius-sm); padding: var(--space-3) var(--space-5);
-  font-size: 11.5px; font-weight: 700;
+  font-size: 12px; font-weight: 700;
   background: var(--yf-amber-100); color: var(--ink-amber);
   max-width: 340px;
 }
@@ -892,7 +892,7 @@
 .day-cost-chip, .day-dwell-chip {
   align-self: flex-start;
   border-radius: 999px; padding: 4px 11px;
-  font-size: 11.5px; font-weight: 700; line-height: 1.5;
+  font-size: 12px; font-weight: 700; line-height: 1.5;
   white-space: nowrap;
   color: var(--text-2); background: var(--bg-soft);
 }
@@ -1226,7 +1226,7 @@
 [data-theme='dark'] .tab-btn:hover { background: rgba(255, 255, 255, .06); }
 .tab-btn.active { color: var(--teal-deep); }
 
-.tab-count { background: var(--teal-soft); color: var(--teal-deep); font-size: 11px; font-weight: 700; border-radius: 999px; padding: 1px 7px; }
+.tab-count { background: var(--teal-soft); color: var(--teal-deep); font-size: 12px; font-weight: 700; border-radius: 999px; padding: 1px 7px; }
 /* The pill nav's count-badge fill is owned by components/pill-nav-02.css. */
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 .modal-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; gap: 10px; }
@@ -2456,6 +2456,7 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
 }
 .day-badge-date .day-badge-wd {
   font: var(--pw-kicker);
+  font-size: 12px;
   /* The artboard tracks the weekday at 0.1em, not 0.12em. */
   letter-spacing: .1em;
   color: var(--pw-marigold-ink);
@@ -2467,7 +2468,7 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
 }
 .day-badge-date .day-badge-mon {
   font: var(--pw-kicker);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--pw-ink-2);
 }
@@ -3038,8 +3039,8 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
   box-shadow: var(--elev-2);
 }
 .day-section > .day-cover:not(.is-folded) + .day-header .day-badge-date b { font-size: 30px; }
-.day-section > .day-cover:not(.is-folded) + .day-header .day-badge-date .day-badge-wd { font-size: 11px; }
-.day-section > .day-cover:not(.is-folded) + .day-header .day-badge-date .day-badge-mon { font-size: 11px; }
+.day-section > .day-cover:not(.is-folded) + .day-header .day-badge-date .day-badge-wd { font-size: 12px; }
+.day-section > .day-cover:not(.is-folded) + .day-header .day-badge-date .day-badge-mon { font-size: 12px; }
 @media (max-width: 720px) {
   .day-budget { margin-inline-start: 0; }
   /* The phone row is one line, so nothing in it may set a floor. The title
@@ -3139,6 +3140,7 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
 }
 .brief-kicker {
   font: var(--pw-kicker);
+  font-size: 12px;
   letter-spacing: .1em;
   text-transform: uppercase;
   color: var(--pw-ink-3);
@@ -3146,7 +3148,7 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
 }
 .brief-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-5); }
 .brief-grid b { display: block; font: var(--pw-title); }
-.brief-grid span { display: block; font-size: 11.5px; color: var(--pw-ink-3); margin-top: 2px; }
+.brief-grid span { display: block; font-size: 12px; color: var(--pw-ink-3); margin-top: 2px; }
 .brief-lines {
   margin: var(--space-5) 0 0;
   padding-top: var(--space-4);
@@ -3276,7 +3278,7 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
   border-radius: var(--radius-pill);
   background: var(--pw-sea-900);
   color: var(--pw-on-sea);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -3295,7 +3297,7 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
   border-radius: var(--radius-pill);
   background: var(--pw-sea-900);
   color: var(--pw-on-sea);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -3317,7 +3319,7 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
   border-radius: var(--radius-pill);
   background: var(--pw-ok-100);
   color: var(--pw-ok);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0;
   white-space: nowrap;

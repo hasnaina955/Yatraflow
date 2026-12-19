@@ -63,6 +63,7 @@ vi.mock('../src/lib/supabase', () => {
       upsert: () => b,
       delete: () => b,
       setHeader: () => b,
+      abortSignal: () => b,
       then: (res: (v: { data: unknown; error: unknown }) => unknown) => {
         state.tableReads.push(table)
         const id = filters.find(([k]) => k === 'id')?.[1]
@@ -209,6 +210,20 @@ describe('the profile lookup follows the private read', () => {
     expect(state.tableReads.length).toBeGreaterThan(readsBefore)
     expect(store.getSnapshot().sliceReads['self profile']).not.toBe('failed')
     expect(store.currentUser()?.email).toBe('a@example.invalid')
+  })
+
+  it('retries a failed preference read when the same session reconnects', async () => {
+    const store = await freshStore()
+    state.profileRows = { 'u-1': OWNER_PRIVATE }
+    state.tableErrors.user_dna = { message: 'network down' }
+    store.getSnapshot().sessionUserId = 'u-1'
+    await store.resumeSync()
+    await flush()
+    expect(state.tableReads.filter(table => table === 'user_dna')).toHaveLength(1)
+    delete state.tableErrors.user_dna
+    await store.resumeSync()
+    await flush()
+    expect(state.tableReads.filter(table => table === 'user_dna')).toHaveLength(2)
   })
 })
 

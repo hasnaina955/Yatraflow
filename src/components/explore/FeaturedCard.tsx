@@ -16,9 +16,10 @@ import { ExploreFacts } from './ExploreFacts'
 import { ExplorePriceTag } from './ExplorePriceTag'
 import { RouteTrail } from './RouteTrail'
 
-export function FeaturedCard({ pub, creator, kicker, reason, healthScore, facts, showPriceTag = true, saved, needsLogin, onFork, onToggleSave }: {
+export function FeaturedCard({ pub, creator, fromExplore, kicker, reason, healthScore, facts, showPriceTag = true, saved, needsLogin, onFork, onToggleSave }: {
   pub: PublishedItinerary
   creator?: CachedUser
+  fromExplore?: boolean
   /** The kicker line. The page builds it, because it states the filter case. */
   kicker: ReactNode
   reason?: ReactNode
@@ -53,7 +54,7 @@ export function FeaturedCard({ pub, creator, kicker, reason, healthScore, facts,
         </p>
         <div className="ex-feature-foot">
           {creator ? (
-            <a className="ex-byline" {...appLink(creatorPath(creator ?? pub.creatorId))} aria-label={`View ${creatorName}’s page`}>
+            <a className="ex-byline" {...appLink(`${creatorPath(creator)}${fromExplore ? '?src=explore' : ''}`)} aria-label={`View ${creatorName}’s page`}>
               <Avatar user={creator} />
               <span>{creatorName}</span>
             </a>

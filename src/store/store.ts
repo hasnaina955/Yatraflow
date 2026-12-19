@@ -1762,6 +1762,11 @@ function observeSession(session: ObservedSession | null | undefined, reserved?: 
   const state = correlateSession(session, previous, nextIncarnation())
   const next = state.kind === 'active' ? { ...state.owner, authorityEpoch } : null
   const changed = previous !== null ? !sameSession(previous, next) : next !== null
+  if (changed || state.kind === 'unavailable' || (!next && lastAuthUserId)) {
+    // Select the new local log before any snapshot or profile can render.
+    // A new session for the same user also retires pending callbacks.
+    detachDnaAccount(next?.userId ?? null, state.kind === 'unavailable')
+  }
   if (changed) {
     ++identityEpoch
     ++hydrateGen
@@ -1842,7 +1847,6 @@ export function init(demand: CatalogueDemand = 'all'): void {
       activeHydrate = null
       _cancelTripWrites()
       disconnectRealtime()
-      detachDnaAccount()
       recentLocalWrites.clear()
       serverTripTimestamps.clear()
       queuedLocalTrips.clear()
@@ -1970,7 +1974,7 @@ export function init(demand: CatalogueDemand = 'all'): void {
       patch({ ready: true })
       commit()
       if (hydrationSucceeded && gen === hydrateGen && cache.sessionUserId === userId) connectRealtime(userId)
-      if (hydrationSucceeded && gen === hydrateGen && cache.sessionUserId === userId) void attachDnaAccount(supabase, userId)
+      if (hydrationSucceeded && gen === hydrateGen && cache.sessionUserId === userId && owner?.userId === userId) void attachDnaAccount(supabase, userId, () => credentialsFor(owner)?.bearer)
       if (hydrationSucceeded && gen === hydrateGen && cache.sessionUserId === userId) void replayQueuedWrites()
     })()
     // Register the whole operation, including its first storage await.
@@ -2065,6 +2069,8 @@ export async function resumeSync(): Promise<void> {
   // every read above. Ask the server directly, fenced to the account that asked.
   if (hydrationSucceeded && gen === hydrateGen && cache.sessionUserId === userId && sameSession(currentOwner(), owner)) await enforceDisabledCheck()
   if (hydrationSucceeded && gen === hydrateGen && cache.sessionUserId === userId) connectRealtime(userId)
+  // A previous preference read can have failed without changing the session.
+  if (hydrationSucceeded && gen === hydrateGen && cache.sessionUserId === userId && sameSession(currentOwner(), owner)) void attachDnaAccount(supabase, userId, () => credentialsFor(owner)?.bearer)
   // PWA phase 3: a resumed app is by definition back on the network - push any
   // edits the backgrounded device is still holding.
   if (hydrationSucceeded && gen === hydrateGen && cache.sessionUserId === userId) void replayQueuedWrites()
@@ -2866,6 +2872,10 @@ function rowToPublished(row: unknown): PublishedItinerary {
  *  survives — the creator being part of the key is what keeps two people's
  *  same-named route from collapsing into one card.
  *
+ *  Rows with a hidden start (`routeSummary[0]` is empty or missing) have no
+ *  start place to tell them apart. Key those rows by publication id so two
+ *  distinct guides with the same creator and title both stay.
+ *
  *  There is deliberately no "is the underlying trip visible to me?" test. A
  *  publication is not a view of a trip row — it is the public artifact the
  *  preview handler, the public page and Explore all serve — and the database
@@ -2878,7 +2888,10 @@ function rowToPublished(row: unknown): PublishedItinerary {
 function dedupePublished(rows: PublishedItinerary[]): PublishedItinerary[] {
   const byKey = new Map<string, PublishedItinerary>()
   for (const r of rows) {
-    const key = `${r.creatorId}::${r.title}::${Array.isArray(r.routeSummary) ? (r.routeSummary[0] ?? '') : ''}`
+    const start = Array.isArray(r.routeSummary) ? (r.routeSummary[0] ?? '') : ''
+    const key = start
+      ? `${r.creatorId}::${r.title}::${start}`
+      : `id::${r.id}`
     const prev = byKey.get(key)
     if (!prev || (r.publishedAt ?? 0) >= (prev.publishedAt ?? 0)) byKey.set(key, r)
   }
@@ -3022,27 +3035,10 @@ export function tripById(id: ID): Trip | undefined {
 }
 
 /**
- * On-demand fetch of a trip the viewer may not be a member of — the public
- * itinerary page and the invite gate both need OTHER people's trips, which the
- * membership-scoped hydration deliberately keeps out of the cache. Reads the
- * row directly (owner / member / `visibility='public'` — published trips are
- * public); when `allowInvitePreview` is set, falls back to the
- * `get_invite_trip` security-definer RPC so a private trip can still be
- * previewed by whoever holds its invite link (the UUID is the capability).
- * A fetched trip is merged into the cache so `tripById` finds it on the next
- * render; it disappears again on the next hydration, which is fine — callers
- * re-fetch. Returns null when nothing readable exists (RLS or a bad id).
- *
- * #804 (N1) — THIS PATH IS NOT LIKE THE CODE PATH. `get_invite_trip` returns the
- * FULL 34-column row and ITS OWN `get_invite_trip` nulls `invite_code` in SQL, so
- * the preview it produces IS cached here, and the cache stays safe because the
- * server strips the capability. That is the opposite of
- * `fetchTripByInviteCode`, which never caches at all.
- * The consequence is a DEPLOYMENT PREREQUISITE: this client relies on the
- * server SQL to withhold `invite_code`, and it does not strip anything itself.
- * An unpatched server (the separate Branch A migration) would let a UUID holder
- * read the invite code off a cached preview. Nothing in this change makes that
- * true or false — only the installed SQL decides it.
+ * Read a trip on demand. The table applies row-level security. For a signed-in
+ * reader with an old trip-ID link, the fallback needs server-verified crew
+ * access and returns no invite code. Code invitations use their own reader.
+ * Only a row for the current account and link may join the cache.
  */
 export type SharedTripRead =
   | { kind: 'found'; trip: Trip }
@@ -3063,7 +3059,7 @@ export async function readSharedTrip(tripId: ID, allowInvitePreview = false): Pr
     if (error) console.error('[yatraflow] shared trip fetch failed', error)
     let failed = !!error
     if (!error && data) row = data as TripRow
-    if (!row && allowInvitePreview) {
+    if (!row && allowInvitePreview && userId) {
       const rpc = await supabase.rpc('get_invite_trip', { p_trip_id: tripId })
       if (!live()) return { kind: 'cancelled' }
       if (rpc.error) console.error('[yatraflow] invite preview fetch failed', rpc.error)

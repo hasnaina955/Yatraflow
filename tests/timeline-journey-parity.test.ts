@@ -163,7 +163,10 @@ function producerDay() {
   return { trip, model, day }
 }
 
+import { NearbyIdeas } from '../src/lib/nearbyIdeas'
+
 const suggestionCache: ReturnType<typeof useSuggestionCache> = {
+  nearbyIdeas: new NearbyIdeas(),
   cache: { map: null, fraction: null, halts: {} },
   setMapCache: () => {},
   setFractionCache: () => {},

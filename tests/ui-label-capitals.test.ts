@@ -13,8 +13,8 @@ interface Allowed { file: string, text: string, reason: string }
 const entry = (file: string, texts: string[], reason: string): Allowed[] => texts.map(text => ({ file, text, reason }))
 
 export const ALLOWLIST: Allowed[] = [
-  ...entry('src/components/creator/CrRankTile.tsx', ['of'], 'MID: "of {total} creators" follows the rank value'),
-  ...entry('src/components/creator/OwnerLayer.tsx', ['page visits', 'route activity', 'unlocks', 'share sources'], 'MID: label prop joined into "Loading/Could not load {label}" sentences'),
+  ...entry('src/components/creator/VisitSources.tsx', ['page visits'], 'MID: label follows a read status in ReadNote'),
+  ...entry('src/components/creator/OwnerLayer.tsx', ['route activity', 'unlocks', 'share sources'], 'MID: label prop joined into "Loading/Could not load {label}" sentences'),
   ...entry('src/components/PlanBench.tsx', ['actually'], 'MID: inside "What will your road trip actually cost?"'),
   ...entry('src/components/explore/RouteTrail.tsx', ['stop', 'stops'], 'UNIT: follows "{n} more" in "3 more stops not shown"'),
   ...entry('src/components/PlanBench.tsx', ['round trip', 'one way'], 'MID: inside the parentheses after "km on the road"'),

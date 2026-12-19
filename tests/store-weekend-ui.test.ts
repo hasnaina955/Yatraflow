@@ -65,6 +65,13 @@ describe('StoreWeekend planner layout', () => {
     expect(component).toContain('className="cr-weekend-meta-grid"')
   })
 
+  it('opens the shared calendar with the copied route length and a start date from today', () => {
+    expect(component).toContain('<DateRangeCalendar start={start} end={end}')
+    expect(component).toContain('minDate: todayIso')
+    expect(component).toContain('endForStart: day => endForSpan(day, span)')
+    expect(component).toContain('onChange={({ startDate }) => { setStart(startDate) }}')
+  })
+
   it('collapses both bands to one column below 640px', () => {
     expect(narrow, 'missing 640px weekend media block').not.toBeNull()
     expect(narrowWhenRow, 'missing narrow .cr-weekend-when-row rule').not.toBeNull()
@@ -85,6 +92,17 @@ describe('StoreWeekend planner layout', () => {
 })
 
 describe('StoreWeekend planner copy', () => {
+  it('names the route once and shows the guide price and personal estimate before the action', () => {
+    expect(component.match(/\{pub\.title\}/g)).toHaveLength(1)
+    const summary = component.indexOf('aria-label="Trip summary"')
+    const action = component.indexOf('onClick={copyRoute}')
+    expect(summary).toBeGreaterThan(-1)
+    expect(action).toBeGreaterThan(summary)
+    const details = component.slice(summary, action)
+    expect(details).toContain('<dt>Guide price</dt>')
+    expect(details).toContain('<dt>Trip estimate per person</dt>')
+  })
+
   it('names a weekend route only when the copied span is four days or fewer', () => {
     expect(component).toContain('const isWeekend = span <= 4')
     expect(component).toContain("const kickerLabel = isWeekend ? 'Make it your weekend' : 'Make this route yours'")

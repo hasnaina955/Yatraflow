@@ -6,12 +6,16 @@
 // Only coarsen_public_place is lifted from the privacy migration: the rest of that
 // file redefines get_public_trip against the full trips table, which this focused
 // harness does not build. The guard itself is loaded verbatim from its file.
+//
+// #1116 item 3: the array-of-strings CHECK is loaded verbatim after the guard,
+// so these tests run against the same column rule as production.
 import { PGlite } from '@electric-sql/pglite'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 const GUARD = 'supabase/migrations/20261202_public_route_summary_guard.sql'
+const ARRAY_CHECK = 'supabase/migrations/20261220_route_summary_array_check.sql'
 const PRIVACY = 'supabase/migrations/20261201b_public_place_last_segment.sql'
 
 /** coarsen_public_place, copied verbatim from the privacy migration. */
@@ -38,6 +42,7 @@ beforeAll(async () => {
   `)
   await db.exec(coarsenFunction())
   await db.exec(readFileSync(resolve(process.cwd(), GUARD), 'utf8'))
+  await db.exec(readFileSync(resolve(process.cwd(), ARRAY_CHECK), 'utf8'))
 }, 120_000)
 
 afterAll(async () => {
@@ -74,12 +79,15 @@ describe('#1109 start-slot write guard, on a real database', () => {
     expect((await summary('pub_insert'))?.[0]).toBe('Kochi')
   })
 
-  it('leaves a non-array summary alone, so a bad write still surfaces', async () => {
-    await db.query(
+  // #1116 item 3 changes this test on purpose. It used to store the object and
+  // read it back. The trigger still does not rewrite the object, but the CHECK
+  // now refuses the write, so the bad write surfaces as an error to the writer.
+  it('refuses a non-array summary, so a bad write surfaces at the writer', async () => {
+    await expect(db.query(
       `insert into public.published_itineraries (id, route_summary)
        values ('pub_bad', '{"not":"an array"}'::jsonb)`
-    )
-    expect(await summary('pub_bad')).toEqual({ not: 'an array' })
+    )).rejects.toThrow(/published_itineraries_route_summary_string_array/)
+    expect(await summary('pub_bad')).toBeUndefined()
   })
 
   it('leaves an empty slot 0 alone rather than inventing a place', async () => {
@@ -120,6 +128,68 @@ describe('#1109 start-slot write guard, on a real database', () => {
         where n.nspname = 'public' and p.proname = 'coarsen_public_route_summary'`
     )
     expect(rows).toHaveLength(1)
+    expect(rows[0].acl ?? '').not.toMatch(/anon=/)
+    expect(rows[0].acl ?? '').not.toMatch(/authenticated=/)
+  })
+})
+
+describe('#1116 item 3: route_summary is an array of strings, on a real database', () => {
+  const quarantine = async () => (await db.query<{ pub_id: string; route_summary: unknown }>(
+    `select pub_id, route_summary from public.published_itineraries_route_summary_quarantine order by pub_id`
+  )).rows
+
+  it.each([
+    ['an object in slot 0', '[{"address": "Flat 3B, Palm Grove"}, "Munnar"]'],
+    ['a number item', '[560038, "Kochi"]'],
+    ['a nested array, which a lax jsonpath lets through', '[["42 MG Road"], "Coorg"]'],
+    ['a JSON null item', '["Kochi", null]'],
+    ['a JSON null value', 'null'],
+    ['a JSON string value', '"Delhi & Agra"'],
+  ])('refuses %s', async (_label, json) => {
+    await expect(db.query(
+      `insert into public.published_itineraries (id, route_summary) values ('pub_shape', $1::jsonb)`, [json]
+    )).rejects.toThrow(/published_itineraries_route_summary_string_array/)
+  })
+
+  it('accepts an empty array and an empty start slot', async () => {
+    await db.query(`insert into public.published_itineraries (id, route_summary) values ('pub_none', '[]'::jsonb)`)
+    expect(await summary('pub_none')).toEqual([])
+    expect((await summary('pub_empty'))?.[0]).toBe('')
+  })
+
+  it('repairs a bad row stored before the constraint, and keeps the original in quarantine', async () => {
+    const sql = readFileSync(resolve(process.cwd(), ARRAY_CHECK), 'utf8')
+    await db.exec('alter table public.published_itineraries drop constraint published_itineraries_route_summary_string_array')
+    await db.query(
+      `insert into public.published_itineraries (id, route_summary) values
+         ('pub_old_obj', '{"raw": "Flat 3B, Palm Grove"}'::jsonb),
+         ('pub_old_slot0', '[{"address": "Flat 3B"}, "Munnar", 5, "Kochi"]'::jsonb),
+         ('pub_old_tail', '["Kochi", null, "Munnar"]'::jsonb)`
+    )
+    await db.exec(sql)
+    // The repaired value is the one the readers already show (rowToPublished).
+    expect(await summary('pub_old_obj')).toEqual([])
+    expect(await summary('pub_old_slot0')).toEqual(['', 'Munnar', 'Kochi'])
+    expect(await summary('pub_old_tail')).toEqual(['Kochi', 'Munnar'])
+    expect(await quarantine()).toEqual([
+      { pub_id: 'pub_old_obj', route_summary: { raw: 'Flat 3B, Palm Grove' } },
+      { pub_id: 'pub_old_slot0', route_summary: [{ address: 'Flat 3B' }, 'Munnar', 5, 'Kochi'] },
+      { pub_id: 'pub_old_tail', route_summary: ['Kochi', null, 'Munnar'] },
+    ])
+    // A rerun finds no bad row, so it copies nothing and changes nothing.
+    await db.exec(sql)
+    expect(await quarantine()).toHaveLength(3)
+    expect(await summary('pub_old_slot0')).toEqual(['', 'Munnar', 'Kochi'])
+  })
+
+  it('keeps the quarantine table off the API surface', async () => {
+    const { rows } = await db.query<{ rls: boolean; acl: string | null }>(
+      `select c.relrowsecurity as rls, array_to_string(c.relacl, ',') as acl from pg_class c
+         join pg_namespace n on n.oid = c.relnamespace
+        where n.nspname = 'public' and c.relname = 'published_itineraries_route_summary_quarantine'`
+    )
+    expect(rows).toHaveLength(1)
+    expect(rows[0].rls).toBe(true)
     expect(rows[0].acl ?? '').not.toMatch(/anon=/)
     expect(rows[0].acl ?? '').not.toMatch(/authenticated=/)
   })

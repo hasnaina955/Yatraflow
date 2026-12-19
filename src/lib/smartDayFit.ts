@@ -7,7 +7,7 @@ import { dayDetourBudgetForDay } from './detourBudget'
 import { namedMealOf } from './daySlots'
 import { visitDateForDay } from './hoursContext'
 import type { PlaceHit } from './providers/hits'
-import { openingVerdict } from './providers/hours'
+import { savedVisitHours, scheduledOpeningVerdict } from './hours'
 import { BREAKFAST_WINDOW, DINNER_WINDOW, LUNCH_WINDOW, wheelCapHoursForParty } from './ridePlan'
 import { validHM } from './timefmt'
 
@@ -181,9 +181,15 @@ function checkExisting(
     if (oldMin == null || min == null) return 'invalid'
     const delay = delays?.get(stop.id) ?? 0
     if (min === oldMin && !delay) continue
-    const was = visitHours(oldMin, stop.visitMinutes, stop.openTime, stop.closeTime)
-    const now = visitHours(min, stop.visitMinutes + delay, stop.openTime, stop.closeTime)
-    if (now.early > was.early || now.late > was.late) return 'hours'
+    const current = savedVisitHours(stop, trip.startDate, after.day.index, min, stop.visitMinutes + delay)
+    if (current?.state === 'closed') {
+      const prior = savedVisitHours(stop, trip.startDate, before.day.index, oldMin)
+      if (prior?.state !== 'closed' || (current.missMin ?? Infinity) > (prior.missMin ?? Infinity)) return 'hours'
+    } else if (!current) {
+      const was = visitHours(oldMin, stop.visitMinutes, stop.openTime, stop.closeTime)
+      const now = visitHours(min, stop.visitMinutes + delay, stop.openTime, stop.closeTime)
+      if (now.early > was.early || now.late > was.late) return 'hours'
+    }
     // A named meal takes precedence over a stale slot. A restaurant name
     // alone carries no commitment to eat a particular meal there.
     const window = mealWindow(namedMealOf(stop) ?? stop.slotKey)
@@ -274,20 +280,16 @@ export function prepareSmartDayFit({
       if (window && (!window.every(Number.isFinite) || missesWindow(min, window) ||
         missesWindow(min + delay, window))) return failure('window')
       const duration = stop.visitMinutes + delay
-      if (hit?.hours) {
-        const result = openingVerdict(hit.hours, date, min, duration)
-        if (result.state === 'closed') return failure('hours')
-        if (result.state === 'unknown') {
-          // A missing weekday cannot confirm the visit. Still respect a
-          // known clock conflict that would appear in the impact preview.
-          const simple = visitHours(min, duration, stop.openTime, stop.closeTime)
-          if (simple.early || simple.late) return failure('hours')
-          unverifiedHours.push(stopId)
-        }
+      const provider = hit?.hours && hit.hours.basis !== 'none'
+        ? scheduledOpeningVerdict(hit.hours, date, min, duration)
+        : savedVisitHours(stop, trip.startDate, dayIndex, min, duration)
+      if (provider) {
+        if (provider.state === 'closed') return failure('hours')
+        if (provider.state === 'unknown') unverifiedHours.push(stopId)
       } else {
         const result = visitHours(min, duration, hit?.openTime || stop.openTime, hit?.closeTime || stop.closeTime)
         if (result.early || result.late) return failure('hours')
-        if (!result.known) unverifiedHours.push(stopId)
+        if (!result.known || hit?.hours?.basis === 'none') unverifiedHours.push(stopId)
       }
     }
     // Count the same timeline rows as the engine's over-packed warning.

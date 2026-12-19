@@ -1,14 +1,13 @@
 // ============ Google Routes API provider (issue #6) ============
-// Primary source for leg road distances/times, mirroring the geocode facade
-// (Google-first, free OSRM fallback, quota-guarded). computeRoutes returns
-// India-tuned road geometry + polyline (the same [lng, lat][] shape the rest
-// of the app already draws), so the map and the distance numbers come from the
-// same provider — and OSRM (no key) remains the 100%-free fallback.
+// The only source for leg road distances/times (#791 removed the public OSRM
+// demo fallback). computeRoutes returns India-tuned road geometry + polyline
+// (the same [lng, lat][] shape the rest of the app already draws), so the map
+// and the distance numbers come from the same provider.
 //
 // Every entry point throws on failure — the routing facade (src/lib/routing.ts)
-// catches and falls back to OSRM. The Phase-B quota guard (quota.ts) gates
-// each call BEFORE it goes out, so the app silently drops to the free stack
-// long before paid events can fire.
+// catches and degrades to the engine's labelled estimate. The Phase-B quota
+// guard (quota.ts) gates each call BEFORE it goes out, so the app drops to
+// estimates long before paid events can fire.
 import { reserveLocalQuota, reserveSharedQuota, type QuotaSku } from './quota'
 import { decodePolyline } from './polyline'
 import { requestSignal } from './requestSignal'
@@ -40,7 +39,7 @@ export function routesEnabled(): boolean {
  * DRIVE. Routes accepts DRIVE, BICYCLE, WALK, TWO_WHEELER and TRANSIT. BUS, TRAIN
  * and FLYING answer HTTP 400. A 400 makes the app retry each leg, and each retry
  * spends a shared quota unit. TWO_WHEELER is billed as Enterprise. DRIVE matches
- * the OSRM driving geometry.
+ * the driving geometry the rest of the app draws.
  */
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- every mode is DRIVE; the parameter keeps one call shape
 export function travelModeFor(mode: string | undefined): string {
@@ -245,7 +244,7 @@ export function routeFailureIsSplittable(err: unknown): boolean {
 /** Thrown when the Phase-B soft cap says no more Routes events this month. */
 export class QuotaExhaustedError extends Error {
   constructor(sku: QuotaSku) {
-    super(`Google Routes quota soft-cap reached for ${sku}. Falling back to OSRM`)
+    super(`Google Routes quota soft-cap reached for ${sku}. Falling back to estimates`)
     this.name = 'QuotaExhaustedError'
   }
 }

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { appLink } from '../../lib/appLink'
+import { countNoun } from '../../lib/creatorCopy'
 import { CrDelta } from './CrDelta'
 
 type AppRoute = `/${string}`
@@ -27,7 +28,7 @@ export function CrRankTile({
       ) : (
         <div className="cr-rank__value">#{rank}</div>
       )}
-      <div className="cr-rank__total">of {total} creators</div>
+      <div className="cr-rank__total">Of {countNoun(total, 'creator')}</div>
       {delta !== undefined && <CrDelta value={delta} />}
     </>
   )

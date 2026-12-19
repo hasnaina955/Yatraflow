@@ -15,9 +15,11 @@ user confirmation before any push. Feature work reaches `test` **via pull
 request** (never a direct push); `main` merges stay explicitly user-gated
 (AGENTS rule 1).
 
-**Snapshot (2026-12-17, v0.102.2)**
+**Snapshot (2026-12-20, v0.102.3)**
 
-Current version: **0.102.2**. The Map tab opens with your day plan, so a meal gap and the next fixed time show together. Landing page text stays readable in dark mode.
+Current version: **0.102.3**. Signed-in web readers open straight to My trips. Google Routes is the only road source. Old trip links need crew access, and checkout keeps lower open orders when a price rises.
+
+**0.102.2**. The Map tab opens with your day plan, so a meal gap and the next fixed time show together. Landing page text stays readable in dark mode.
 
 **0.102.1**. A trip map no longer shows an error screen when you switch tabs. The sign-up and log-in page shows the 18+ consent line once. CI runs its checks in parallel.
 
@@ -153,6 +155,7 @@ Creator mockup gaps, local progress on 2026-11-16: plan prices and trip estimate
 Confirmed months drive card strips, the month filter and the seasonal shelf. India rank summaries reuse catalogue data.
 Identity cards include known planned distance and fit long names. Title guards cover the shared 18px role.
 YouTube posts use public thumbnails with a text fallback. Creator social links wrap together.
+Instagram posts and Reels load as visitors scroll. Each frame adjusts to the post. A local cover can replace a blocked frame.
 Thumbnail crops remove letterbox bars. Post cards fill each row. Seasonal cards omit repeated month strips.
 Text post cards use platform tints and faint icons in spare space. The icons hide on phones.
 Fixture proof covers owner, public and hub views in both themes at 1280px and 390px. Hosted acceptance stays open.
@@ -512,6 +515,16 @@ and date), per the AGENTS §6 same-edit rule. Detail lives in
 - [ ] **Map tab v2 acceptance for #911 stays open.** Browser, phone and signed-in checks against the six boards remain open. (#911)
 
 The implementation boundary and local fixture are recorded in [the Map workspace note](docs/redesign/map-v2/IMPLEMENTATION.md). Existing issue claims are unchanged.
+
+## Planner review on 19 December 2026
+
+- [x] Keep preference logs and pending writes separate for each account.
+- [x] Route repeated pins once. Keep earlier pins when the last place has no coordinates.
+- [x] Check arrivals across midnight. Count each drive once, including the last drive home.
+- [x] Skip hidden searches. Keep meal, fuel and stay options on the map.
+- [x] Check venue access and keep weekly hours for later date changes.
+
+These local changes cover the eight findings. See [planner checks](docs/PLANNER-CHECKS.md) for the test cases and limits.
 
 ## Suggestions repair sequence (#832)
 
@@ -1203,7 +1216,7 @@ Route heights from public terrain ship in PW-14.
 ### Redesign mockup gaps (2026-11-20 audit)
 
 The full gap list for each page lives in `E:\YatraFlow\Redesign\REDESIGN-CHECKLIST.md` under "Pending (not started)".
-None of these gaps has been started.
+Rows show local progress where work has started.
 Each row covers one mockup page. The bundles record gaps without a promise to build them.
 
 | # | Page (checklist row) | Verdict | Pending gaps | Top gaps |
@@ -1221,10 +1234,10 @@ Each row covers one mockup page. The bundles record gaps without a promise to bu
 | I-197 | 11 · Public itinerary, Look inside | REDESIGNED | 3 (T1 2, T2 1) | Read-day link; fixed day time axis; photo credits |
 | I-198 | 12 · Public itinerary, Ride along | REDESIGNED | 1 (T1 1) | Opening hours on each stop |
 | I-199 | 13 · Route card | PARTLY | 4 (T1 1, T2 3) | Landscape bands; door-to-door legs; stay neighbourhoods |
-| I-200 | 14 · Creator page | PARTLY | 10 (T1 5, T2 5) | Route atlas; story snapshot; identity chips |
-| I-201 | 15 · Creator page v2 | PARTLY (approved slice only) | 2 (T1 2) | Cover tab strip; itinerary stats; G-blocks not approved |
-| I-202 | 16 · Creator hub | PARTLY (approved slice only) | 5 (T1 4, T2 1) | Threads account row; chart annotations; G-blocks not approved |
-| I-203 | 17 · Creator rankings | PARTLY (ranks by forks) | 1 (T2 1) | Route-kind chips; G-blocks not approved |
+| I-200 | 14 · Creator page | [x] Local identity layout | 4 (T2 4) | Visitors can copy the public address beside the creator name. Atlas, share kit, Story image and identity chips need decisions. |
+| I-201 | 15 · Creator page v2 | [x] Local storefront | 0 | Grouped actions, public route totals and separate guide and trip costs. The trip calendar keeps the route length. Instagram posts load automatically and keep the route link. The four prototype features stay on a separate branch. |
+| I-202 | 16 · Creator hub | [x] Compact header and report cards local | 2 | Chart events need a source. Threads needs a public profile decision. |
+| I-203 | 17 · Creator rankings | [x] Podium, public fork bars and phone filters local | 0 | India uses all-time forks by travel style. Regional scores stay in the separate prototype. |
 | I-204 | 18 · Plan a trip | PARTLY | 8 (T1 7, T2 1) | Last-trip start prefill; drag reorder for stops; activities bill line |
 | I-205 | 19 · Plan bench, resolve, cover, dates, print | PARTLY | 9 (T1 8, T2 1) | Resolve dialog candidates; cover picker; print formats |
 | I-206 | 20 · Profile and settings | PARTLY | 10 (T1 5, T2 5) | Payout summary; profile completeness; G-blocks not approved |
@@ -1404,7 +1417,7 @@ Both page-view function signatures run. Failed post reads keep the owner's retry
 | I-48 | Creator route-library foundation | Five-creator pilot | Proposed medium scope: separate unlock price from trip spend, feature one route, preview and share, then measure edits and invites. Reuse I-23's checklist. [Brainstorm](docs/commercial/BRAINSTORM-2026-10-12-creator-portfolio.md). |
 | I-49 | Routes from your city | Clean origin names and trip lengths | Test whether visitors find and open plans by origin. [Brainstorm](docs/commercial/BRAINSTORM-2026-10-12-creator-portfolio.md). |
 | I-50 | Reel-to-route links | Creator pilot | Test optional post links and source tags against repeat shares and plan opens. [Brainstorm](docs/commercial/BRAINSTORM-2026-10-12-creator-portfolio.md). |
-| I-51 | Make this your weekend | Creator pilot | The I-133 card copies dates and party size. Ticket dates match the copied itinerary day count. Test plan edits and invites in the pilot. [Brainstorm](docs/commercial/BRAINSTORM-2026-10-12-creator-portfolio.md). |
+| I-51 | Make this your weekend | Creator pilot | The I-133 card copies dates and party size. The summary shows the dates for the full route and keeps the guide price separate from the trip estimate. Test plan edits and invites in the pilot. [Brainstorm](docs/commercial/BRAINSTORM-2026-10-12-creator-portfolio.md). |
 | I-52 | Seasonal collections | Creator-confirmed months | Test whether visitors open a season shelf and edit a plan. [Brainstorm](docs/commercial/BRAINSTORM-2026-10-12-creator-portfolio.md). |
 | I-53 | Public route atlas | Safe public place anchors | Use one clustered map with a list fallback. Load route detail on demand and keep map credits. [Brainstorm](docs/commercial/BRAINSTORM-2026-10-12-creator-portfolio.md). |
 | I-54 | Route freshness note | Review date and scope | Test whether a dated review note helps creators maintain plans and lowers uncertainty. [Brainstorm](docs/commercial/BRAINSTORM-2026-10-12-creator-portfolio.md). |

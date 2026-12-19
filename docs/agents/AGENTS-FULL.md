@@ -477,7 +477,8 @@ an implementer reaches for the one rule that covers the area being changed.
 ## 5. External services
 
 Supabase (auth/data) · Vercel (auto-deploy from `main`) · Google Places
-(opt-in key, quota-guarded) · OSRM ·
+(opt-in key, quota-guarded) · Google Routes (the only road source since #791;
+the public OSRM demo is gone, and a failed leg is a labelled estimate) ·
 Open-Meteo · Mappls · **OpenFreeMap** (basemap tiles — keyless, no request
 limits, commercial-OK; its TileJSON carries the required attribution, see §4). Live probe for
 Google: `scripts/verify-google-places.mjs`.

@@ -1,123 +1,35 @@
 // ============ Real road routing ============
-// Primary source: Google Routes API (computeRoutes) for India-tuned road
-// distance/time + geometry (issue #6). Free fallback: the OSRM demo server
-// (no key). The app never blocks on routing — any Google failure (no key,
-// quota, network) transparently drops to OSRM, and OSRM failure drops to the
-// engine's haversine estimate. Provider-parity with geocode.ts facade.
+// One source: Google Routes API (computeRoutes) for India-tuned road
+// distance/time + geometry (issue #6). #791 removed the public OSRM demo
+// server: its policy forbids commercial traffic, so the app has no free road
+// fallback. When Google is off, over its quota, refused or unreachable, a leg
+// degrades to the engine's haversine estimate. Estimate legs carry
+// `source: 'estimate'` and the straight chord, so no surface paints them as a
+// measured road (#188, #370). Planning never blocks on routing.
 //
-// #polylines (Sep 2026): the facade used to fire N−1 SEQUENTIAL per-leg
-// fetches per chain — a 20-stop trip cost 19 serial round-trips against the
-// shared rate-limited OSRM demo, so the map drew straight chords for seconds
-// (or permanently, once the rate limiter answered). Now:
-//   1. one OSRM request carries the WHOLE chain (waypoints joined with `;`)
-//      and the per-leg geometry/duration/annotations are split back out —
-//      chunked at 25 waypoints so huge corridors degrade gracefully;
-//   2. only route and geometry refusals can split a chain. Limit parallel
-//      requests to the shared OSRM server when Google is off;
-//   3. every fetch takes the caller's AbortSignal (Google Routes included), so
-//      a cancelled effect stops burning the rate-limit budget instead of
-//      discarding results;
+// #polylines (Sep 2026) and the cold-load work still hold:
+//   1. one Google request carries a whole span (origin, up to 10
+//      intermediates, destination), so a 20-stop trip is two requests, not 19;
+//   2. only route and geometry refusals can split a chain into per-leg calls;
+//   3. every fetch takes the caller's AbortSignal, so a cancelled effect stops
+//      spending the quota instead of discarding results;
 //   4. a small session cache remembers measured legs (rounded pair + mode),
 //      so the workspace chain, the map's day lines, the Board and the stop
-//      editor share one measurement instead of re-fetching the same roads.
-// Estimate legs are deliberately NOT cached: a rate-limited leg must stay
-// free to succeed on the next open, never pinned as a chord for the session.
-//
-// One cold page load makes ONE Google request (it made 16 before):
-//   5. a request that is still in flight is shared. Two callers that ask for
-//      the same chain (React StrictMode replays the workspace effect in dev) or
-//      the same leg wait on one fetch. Each keeps its own cancellation;
+//      editor share one measurement instead of re-fetching the same roads;
+//   5. a request that is still in flight is shared. Each caller keeps its own
+//      cancellation;
 //   6. a chain that failed in TRANSPORT (rejected fetch, 401/403/429, a quota
-//      refusal) is not split into per-leg Google calls, because splitting
-//      cannot fix it. It makes one OSRM chain request, then degrades to
-//      estimates. Only a refusal that splitting can fix (leg-count mismatch,
-//      geometry assertion) still measures leg by leg.
+//      refusal, no provider) is not split, because splitting cannot fix it.
+//      It degrades to estimates and flags `transportFailed` (#959).
+// Estimate legs are deliberately NOT cached: a leg that failed must stay free
+// to succeed on the next open, never pinned as a chord for the session.
 import { legBetween } from './engine'
 import type { EngineAssumptions, LegEstimate } from './engine'
 import {
-  googleRoute, routesEnabled, routeFailureIsSplittable, RoutesRefusalError,
+  googleRoute, routesEnabled, routeFailureIsSplittable, RoutesRefusalError, RoutesHttpError,
   type RouteResult, type CorridorResult, type RoadLegResult,
 } from './providers/routes'
-import { requestSignal } from './providers/requestSignal'
 import type { RoadProfilePoint } from './ridePlan'
-
-const OSRM = 'https://router.project-osrm.org/route/v1/driving'
-
-/** Waypoints per OSRM chain request before we chunk (demo-server headroom). */
-const OSRM_CHAIN_WAYPOINTS = 25
-const OSRM_LEG_CONCURRENCY = 3
-
-// One deadline for the OSRM host. Use estimates during backoff so no
-// delayed request survives the trip that asked for it.
-let osrmRetryAt = 0
-
-async function fetchOsrm(url: string, signal?: AbortSignal): Promise<Response> {
-  if (Date.now() < osrmRetryAt) throw new Error('OSRM retry pending')
-  const res = await fetch(url, { signal: requestSignal(signal) })
-  if (res.ok) return res
-  const retryAfter = res.headers?.get('Retry-After')?.trim()
-  if (retryAfter) {
-    const until = /^\d+$/.test(retryAfter) ? Date.now() + Number(retryAfter) * 1000 : Date.parse(retryAfter)
-    if (Number.isSafeInteger(until)) osrmRetryAt = Math.max(osrmRetryAt, until)
-  }
-  // OSRM can return a route error with HTTP 400. A shorter URL can fix 414.
-  if (Date.now() >= osrmRetryAt && (res.status === 400 || res.status === 414)) return res
-  throw new Error(`OSRM HTTP ${res.status}`)
-}
-
-/**
- * Final gate before any OSRM fetch: the URL must be EXACTLY our fixed origin
- * + driving path, with a coordinate path of digits/dot/comma/semicolon and a
- * query built only from the known parameter vocabulary. Stop coordinates are
- * already strict-checked by coordValid(); this closes the same taint AT the
- * HTTP-client boundary, so no interpolated value can ever reach fetch in any
- * other shape. (Static engines model regex allowlists as sanitization —
- * helper boundaries and encodeURIComponent alone did not cut it.) The path
- * class carries `-` — negative lat/lng are legitimate (-90…90 / -180…180).
- */
-const OSRM_URL_OK = /^https:\/\/router\.project-osrm\.org\/route\/v1\/driving\/[-0-9.,;]+\?[a-z=,&]+$/
-
-function osrmUrl(coordsPath: string): string | null {
-  const candidate = `${OSRM}/${coordsPath}?overview=full&geometries=geojson&annotations=distance,duration`
-  if (!OSRM_URL_OK.test(candidate)) return null
-  // WHATWG URL validation (the OWASP SSRF-prevention pattern): the parser
-  // THROWS on malformed input, and the origin assertion pins the fetch target
-  // to the fixed OSRM host no matter what the interpolation produced. fetch
-  // only ever sees a URL that survived both gates.
-  try {
-    const parsed = new URL(candidate)
-    if (parsed.origin !== 'https://router.project-osrm.org') return null
-    return parsed.toString()
-  } catch {
-    return null
-  }
-}
-
-interface OsrmRoute {
-  distance: number      // metres
-  duration: number      // seconds
-  geometry?: { coordinates: [number, number][] } // [lng, lat]
-  /** Per-coordinate segment annotations (asked for with annotations=…): entry i
-   *  describes the hop from coordinate i to i+1. This is the only intra-leg
-   *  terrain signal any provider here gives us (#204). */
-  legs?: { annotation?: { distance?: number[]; duration?: number[] } }[]
-}
-
-/** One leg of a chain answer. It has no geometry of its own: `annotation` gives one entry per segment. */
-interface OsrmChainLeg {
-  distance?: number
-  duration?: number
-  annotation?: { distance?: number[]; duration?: number[] }
-}
-
-/** The chain-request shape. The road shape sits on the route, and the legs cut it. */
-interface OsrmChainRoute {
-  code?: string
-  routes?: {
-    geometry?: { coordinates: [number, number][] }
-    legs?: OsrmChainLeg[]
-  }[]
-}
 
 /**
  * A stop's coordinates, validated at the untyped-JSON boundary. Stop data
@@ -159,162 +71,42 @@ export function coordValid(p: LatLng): { lat: number; lng: number } | null {
   return { lat: p.lat, lng: p.lng }
 }
 
-/** One validated stop as an OSRM path segment (`lng,lat`). */
-function coordParam(p: LatLng): string | null {
-  const v = coordValid(p)
-  if (!v) return null
-  // encodeURIComponent is a runtime NO-OP here — a validated numeric renders
-  // as digits and `.` only, both unreserved — but it is the sanitizer that
-  // cuts the static user-controlled-URL taint flagged by SAST (Codacy).
-  return `${encodeURIComponent(String(v.lng))},${encodeURIComponent(String(v.lat))}`
-}
-
-/** A route refusal returns null. A transport error stops the remaining legs. */
-async function osrmRoute(a: LatLng, b: LatLng, signal?: AbortSignal): Promise<{ km: number; min: number; coords: [number, number][]; segments?: RoadProfilePoint[] } | null> {
-  // `overview=full` + `annotations` so the leg carries per-coordinate times:
-  // the Day Planner's terrain profile needs to see a ghat INSIDE a leg, which
-  // a per-stop measurement cannot (#204). Same request count — wider payload.
-  const ca = coordParam(a)
-  const cb = coordParam(b)
-  if (!ca || !cb) return null
-  const url = osrmUrl(`${ca};${cb}`)
-  if (!url) return null
-  const res = await fetchOsrm(url, signal)
-  if (!res.ok) return null
-  const data = await res.json()
-  const r: OsrmRoute | undefined = data.routes?.[0]
-  if (data.code !== 'Ok' || !r) return null
-  return {
-    km: r.distance / 1000,
-    min: r.duration / 60,
-    coords: r.geometry?.coordinates ?? [],
-    segments: annotationsToProfile(r.legs?.[0]?.annotation),
-  }
-}
-
-/**
- * A transport error in any chunk rules out per-leg requests for this span.
- * A route refusal can still resolve when measured one leg at a time.
- * Chunked at OSRM_CHAIN_WAYPOINTS so a 60-stop corridor still resolves as a
- * few parallel requests instead of one oversized (rejected) one.
- */
-async function osrmRouteChain(points: LatLng[], signal?: AbortSignal): Promise<ChainOutcome> {
-  if (points.length < 2) return { legs: [] }
-  const chunks: LatLng[][] = []
-  for (let i = 0; i < points.length - 1; i += OSRM_CHAIN_WAYPOINTS - 1) {
-    chunks.push(points.slice(i, i + OSRM_CHAIN_WAYPOINTS))
-  }
-  try {
-    const results = await Promise.all(chunks.map(chunk => osrmChainOnce(chunk, signal)))
-    if (results.some(r => r === null)) return { legs: null, perLeg: true }
-    return { legs: results.flatMap(r => r ?? []) }
-  } catch {
-    return CHAIN_REFUSED
-  }
-}
-
-/**
- * Cuts the route's road shape into one slice per leg. Leg i starts where leg i-1
- * ends. It spans its own segment count, one `annotation.distance` entry per
- * segment, so adjacent slices share a waypoint. Returns null when the shape is
- * missing or a leg has no usable count. Returns null when the counts do not sum
- * to the coordinate count. The caller then falls back. It never tags a chord as
- * measured road.
- */
-function sliceRouteGeometry(coords: [number, number][] | undefined, legs: OsrmChainLeg[]): [number, number][][] | null {
-  if (!Array.isArray(coords) || coords.length < 2) return null
-  const counts: number[] = []
-  for (const l of legs) {
-    const dist = l.annotation?.distance
-    const dur = l.annotation?.duration
-    if (!Array.isArray(dist) || !Array.isArray(dur) || dist.length < 1 || dist.length !== dur.length) return null
-    counts.push(dist.length)
-  }
-  if (counts.reduce((sum, n) => sum + n, 0) !== coords.length - 1) return null
-  const slices: [number, number][][] = []
-  let start = 0
-  for (const n of counts) {
-    slices.push(coords.slice(start, start + n + 1))
-    start += n
-  }
-  return slices
-}
-
-async function osrmChainOnce(points: LatLng[], signal?: AbortSignal): Promise<RoadLeg[] | null> {
-  const coords = points.map(coordParam)
-  if (coords.some(c => c === null)) return null
-  const url = osrmUrl(coords.join(';'))
-  if (!url) return null
-  const res = await fetchOsrm(url, signal)
-  if (res.status === 414) return null
-  const data = (await res.json()) as OsrmChainRoute
-  if (!res.ok && !['NoRoute', 'NoSegment', 'TooBig'].includes(data.code ?? '')) {
-    throw new Error('OSRM rejected the request')
-  }
-  const r = data.routes?.[0]
-  if (data.code !== 'Ok' || !r || !r.legs || r.legs.length !== points.length - 1) return null
-  const shapes = sliceRouteGeometry(r.geometry?.coordinates, r.legs)
-  if (!shapes) return null
-  const out: RoadLeg[] = []
-  for (let i = 0; i < r.legs.length; i++) {
-    const l = r.legs[i]
-    if (typeof l.distance !== 'number' || typeof l.duration !== 'number') return null
-    const segs = annotationsToProfile(l.annotation)
-    out.push({
-      distanceKm: l.distance / 1000,
-      durationMinutes: Math.round(l.duration / 60),
-      source: 'osrm',
-      geometry: shapes[i],
-      ...(segs ? { segments: segs } : {}),
-    })
-  }
-  return out
-}
-
-/**
- * OSRM's per-coordinate distance/duration arrays → a cumulative (km, min)
- * profile for one leg. Null when the arrays are missing, mismatched or carry
- * no usable hop, so callers fall back to the leg's own endpoints.
- */
-function annotationsToProfile(ann?: { distance?: number[]; duration?: number[] }): RoadProfilePoint[] | undefined {
-  const dist = ann?.distance
-  const dur = ann?.duration
-  if (!dist || !dur || dist.length === 0 || dist.length !== dur.length) return undefined
-  const pts: RoadProfilePoint[] = [{ km: 0, min: 0 }]
-  let km = 0
-  let min = 0
-  for (let i = 0; i < dist.length; i++) {
-    const d = dist[i]
-    const t = dur[i]
-    if (!Number.isFinite(d) || !Number.isFinite(t) || d < 0 || t < 0) continue
-    km += d / 1000
-    min += t / 60
-    pts.push({ km, min })
-  }
-  return pts.length >= 2 ? pts : undefined
-}
-
 export interface LatLng { lat: number; lng: number }
 
 export interface RoadLeg extends LegEstimate {
   /** which provider produced this leg */
-  source: 'google' | 'osrm' | 'estimate'
-  /** road geometry [lng, lat][] for map drawing (empty if estimate fallback) */
+  source: 'google' | 'estimate'
+  /** Exact local zero. There is no road to measure between these two stops. */
+  stationary?: true
+  /** Road shape, estimate chord or one stationary pin in [lng, lat] order. */
   geometry: [number, number][]
-  /** Per-coordinate (km, min) profile of THIS leg (#204), when the provider
-   *  returned annotations — the terrain inside the leg, not just its endpoints.
-   *  Absent from the Google and estimate paths, where the profile builder falls
-   *  back to the leg's totals. */
+  /** Per-coordinate (km, min) profile of THIS leg (#204), when a provider
+   *  returns annotations. Google Routes and the estimate path do not, so the
+   *  profile builder falls back to the leg's totals. */
   segments?: RoadProfilePoint[]
 }
 
 /** `routePath` returns a plain `RoadLeg[]` that may carry a `transportFailed`
- *  flag. When true, every provider was unreachable (rejected fetch, 401/403/429,
- *  OSRM down) — retrying after a backoff would only send the same doomed
+ *  flag. When true, Google was unreachable or not configured (rejected fetch,
+ *  401/403/429, quota refusal, no provider) — retrying after a backoff would only send the same doomed
  *  request again (#959). The flag is on the ARRAY, not on each leg, because a
  *  single transport outage affects every leg at once. Callers that treat the
  *  value as a plain `RoadLeg[]` lose only the flag. */
 export type RoutePathResult = RoadLeg[] & { transportFailed?: boolean }
+
+// Compare before rounding cache keys. Nearby pins can still need a road.
+function samePin(a: LatLng, b: LatLng): boolean {
+  return a.lat === b.lat && a.lng === b.lng && coordValid(a) !== null
+}
+
+function stationaryLeg(point: LatLng): RoadLeg {
+  // Keep a vertex for the stop binding. A local result must never count as
+  // a Google measurement or hide a failure on the rest of the route.
+  return {
+    source: 'estimate', stationary: true, distanceKm: 0, durationMinutes: 0,
+    geometry: [[point.lng, point.lat]],
+  }
+}
 
 // ---- session leg cache -----------------------------------------------------
 // Measured legs are remembered for the tab's lifetime, keyed by the rounded
@@ -354,7 +146,7 @@ function cacheSet(key: string, leg: RoadLeg): void {
 }
 
 /**
- * The measured legs this tab already holds for a chain, read without a fetch
+ * The measured legs and local zeros for a chain, read without a fetch
  * and without moving anything in the LRU order. A leg the cache does not know
  * comes back `undefined`. This is how a list page (My Trips, Home) reuses the
  * road the workspace measured, so a trip card and the trip itself show the
@@ -363,6 +155,10 @@ function cacheSet(key: string, leg: RoadLeg): void {
 export function peekMeasuredLegs(points: LatLng[], mode: string): (RoadLeg | undefined)[] {
   const out: (RoadLeg | undefined)[] = []
   for (let i = 0; i < points.length - 1; i++) {
+    if (samePin(points[i], points[i + 1])) {
+      out.push(stationaryLeg(points[i]))
+      continue
+    }
     const key = legCacheKey(points[i], points[i + 1], mode)
     out.push(key === UNCACHEABLE_SENTINEL ? undefined : legCache.get(key))
   }
@@ -372,7 +168,6 @@ export function peekMeasuredLegs(points: LatLng[], mode: string): (RoadLeg | und
 /** Test seam: drop every cached leg (routing-routes tests re-stub fetch). */
 export function clearRouteCacheForTests(): void {
   legCache.clear()
-  osrmRetryAt = 0
   pendingChains.clear()
   pendingLegs.clear()
 }
@@ -497,39 +292,34 @@ function routeToLeg(r: RouteResult, a: LatLng, b: LatLng): RoadLeg {
   }
 }
 
-/** Share only the provider answer. Each caller computes its own estimate. */
+/**
+ * One leg from Google, shared while pending. 'no-route' means Google answered
+ * but cannot route this pair (a refusal or HTTP 400): the caller uses the
+ * estimate. Any other failure, or no provider at all, throws. The in-flight
+ * share turns that into null, which the chain reports as `transportFailed`.
+ * There is no second provider to try (#791).
+ */
 async function bestRoute(a: LatLng, b: LatLng, mode: string, signal?: AbortSignal): Promise<RoadLeg | 'no-route'> {
-  if (routesEnabled()) {
-    try {
-      const r = await googleRoute(a, b, mode, [], signal) as RouteResult | CorridorResult
-      if (!('legs' in r)) return routeToLeg(r, a, b)
-      // a corridor-shaped response cannot come back without `via` — treat as refusal
-      return {
-        distanceKm: r.legs.reduce((s, l) => s + l.km, 0),
-        durationMinutes: Math.round(r.legs.reduce((s, l) => s + l.min, 0)),
-        source: 'google',
-        geometry: r.legs.flatMap(l => l.coords),
-      }
-    } catch {
-      /* Google failed (quota/network/key) — fall through to OSRM */
-    }
-  }
-  const r = await osrmRoute(a, b, signal)
-  if (r) {
+  if (!routesEnabled()) throw new Error('routing: no road provider configured')
+  try {
+    const r = await googleRoute(a, b, mode, [], signal) as RouteResult | CorridorResult
+    if (!('legs' in r)) return routeToLeg(r, a, b)
+    // a corridor-shaped response cannot come back without `via` — treat as refusal
     return {
-      distanceKm: r.km,
-      durationMinutes: Math.round(r.min),
-      source: 'osrm',
-      geometry: r.coords.length ? r.coords : [[a.lng, a.lat], [b.lng, b.lat]],
-      ...(r.segments ? { segments: r.segments } : {}),
+      distanceKm: r.legs.reduce((s, l) => s + l.km, 0),
+      durationMinutes: Math.round(r.legs.reduce((s, l) => s + l.min, 0)),
+      source: 'google',
+      geometry: r.legs.flatMap(l => l.coords),
     }
+  } catch (err) {
+    if (err instanceof RoutesRefusalError || (err instanceof RoutesHttpError && err.status === 400)) return 'no-route'
+    throw err
   }
-  return 'no-route'
 }
 
 /**
- * Road leg between two points: Google-first, OSRM fallback, then haversine.
- * `assumptions` only matters in the haversine fallback mode.
+ * Road leg between two points: Google Routes, else the haversine estimate.
+ * `assumptions` only matters in the estimate fallback.
  */
 export async function roadLegBetween(
   a: LatLng,
@@ -547,6 +337,7 @@ async function measureLeg(
   assumptions: EngineAssumptions,
   signal?: AbortSignal,
 ): Promise<RoadLeg | null> {
+  if (samePin(a, b)) return stationaryLeg(a)
   const key = legCacheKey(a, b, assumptions.mode)
   if (key === UNCACHEABLE_SENTINEL) return estimateRoadLeg(a, b, assumptions)
   const cached = cacheGet(key)
@@ -589,27 +380,27 @@ async function googleChainLegs(span: LatLng[], mode: string, signal: AbortSignal
 }
 
 /**
- * One measurement of a waypoint span: Google Routes `intermediates` when a key
- * is configured, else the OSRM chain.
+ * One measurement of a waypoint span through Google Routes `intermediates`.
  *
- * Keyed failure ladder: a refusal that SPLITTING CAN FIX (leg-count mismatch,
+ * Failure ladder: a refusal that SPLITTING CAN FIX (leg-count mismatch,
  * geometry assertion) reports `perLeg: true`. Any other failure — a rejected
- * fetch, 401/403/429, a quota refusal — means Google is unreachable or
- * disallowed, so per-leg Google calls would only fail again. It makes ONE OSRM
- * chain request and, if that fails, reports `perLeg: false` (estimates).
+ * fetch, 401/403/429, a quota refusal, or no provider configured — means
+ * Google is unreachable or disallowed, so per-leg calls would only fail again.
+ * It reports `perLeg: false`, and the legs degrade to estimates (#791: no
+ * public demo fallback).
  */
 async function measureSpanChainOnce(span: LatLng[], mode: string, signal: AbortSignal): Promise<ChainOutcome> {
-  if (routesEnabled()) {
-    try {
-      return { legs: await googleChainLegs(span, mode, signal) }
-    } catch (err) {
-      if (signal.aborted) return CHAIN_REFUSED
-      if (routeFailureIsSplittable(err)) return { legs: null, perLeg: true }
-      const osrm = await osrmRouteChain(span, signal)
-      return osrm.legs ? osrm : CHAIN_REFUSED
-    }
+  if (!routesEnabled()) return CHAIN_REFUSED
+  // A malformed or out-of-range stop never reaches a request body. The per-leg
+  // path then measures the valid pairs and gives the others an estimate.
+  const valid = span.map(coordValid)
+  if (valid.some(p => p === null)) return { legs: null, perLeg: true }
+  try {
+    return { legs: await googleChainLegs(valid as LatLng[], mode, signal) }
+  } catch (err) {
+    if (signal.aborted) return CHAIN_REFUSED
+    return routeFailureIsSplittable(err) ? { legs: null, perLeg: true } : CHAIN_REFUSED
   }
-  return osrmRouteChain(span, signal)
 }
 
 /** `measureSpanChainOnce`, shared while pending (same span + mode = one fetch). */
@@ -626,11 +417,9 @@ async function measureSpanChain(span: LatLng[], mode: string, signal?: AbortSign
 const GOOGLE_CHAIN_WAYPOINTS = 12
 
 /**
- * Route every consecutive pair of points — the corridor as ONE chain request
- * when keyless (a 20-stop trip is one fetch, not nineteen serial
- * ones), with legs the cache already knows skipped from the measured span.
- * Google-keyed callers measure the corridor as ONE chain request too; a chain
- * refusal that splitting can fix falls back to parallel per-leg measurement:
+ * Route every consecutive pair of points — the corridor as one Google chain
+ * request per 12 waypoints, with legs the cache already knows skipped from
+ * the measured span. A chain refusal that splitting can fix falls back to parallel per-leg measurement:
  * the sequential loop this used to be was the reason a day's road line took
  * half a minute to finish drawing (#polylines). A chain that failed in
  * transport does NOT split (see measureSpanChainOnce). Unmeasured legs degrade
@@ -642,6 +431,31 @@ export async function routePath(
   signal?: AbortSignal,
 ): Promise<RoutePathResult> {
   if (points.length < 2) return []
+  // A new trip starts at its first automatic stop. Remove only adjacent
+  // repeats before cache lookup and chunking, so A → B → A stays intact.
+  const pins = [points[0]]
+  const aligned: RoutePathResult = []
+  for (let i = 1; i < points.length; i++) {
+    if (samePin(points[i - 1], points[i])) aligned[i - 1] = stationaryLeg(points[i])
+    else pins.push(points[i])
+  }
+  if (pins.length === 1) return aligned
+  if (pins.length === points.length) return routeDistinctPath(points, assumptions, signal)
+
+  const routed = await routeDistinctPath(pins, assumptions, signal)
+  let next = 0
+  for (let i = 0; i < points.length - 1; i++) {
+    aligned[i] ??= routed[next++]
+  }
+  if (routed.transportFailed) aligned.transportFailed = true
+  return aligned
+}
+
+async function routeDistinctPath(
+  points: LatLng[],
+  assumptions: EngineAssumptions,
+  signal?: AbortSignal,
+): Promise<RoutePathResult> {
   const legs: RoadLeg[] = new Array(points.length - 1)
   const missing: number[] = []
   for (let i = 0; i < points.length - 1; i++) {
@@ -651,10 +465,9 @@ export async function routePath(
   }
   if (missing.length === 0) return legs
 
-  // Measure the missing span. ONE request covers first→last missing leg: the
-  // OSRM chain when keyless, Google Routes intermediates when keyed — both
-  // cost a single quota/elasticity event for the whole corridor (#polylines;
-  // the old keyed path spent one Google event PER LEG, 19× the quota for the
+  // Measure the missing span. ONE request covers first→last missing leg
+  // through Google Routes intermediates — a single quota event per chunk of
+  // the corridor (#polylines; the old keyed path spent one Google event PER LEG, 19× the quota for the
   // same corridor). Per-leg fallback runs in parallel when the chain refuses.
   const first = missing[0]
   const last = missing[missing.length - 1]
@@ -671,11 +484,11 @@ export async function routePath(
     return legs
   }
 
-  // Bound parallel work after a shape refusal on the shared OSRM server.
-  // A transport failure during the split also stops the remaining requests.
+  // Per-leg measurement after a shape refusal. A transport failure during the
+  // split stops the remaining requests.
   let transportFailed = 'perLeg' in outcome && !outcome.perLeg
   if (!transportFailed && !signal?.aborted) {
-    const limit = routesEnabled() ? missing.length : Math.min(missing.length, OSRM_LEG_CONCURRENCY)
+    const limit = missing.length
     let next = 0
     await Promise.all(Array.from({ length: limit }, async () => {
       while (next < missing.length && !signal?.aborted && !transportFailed) {

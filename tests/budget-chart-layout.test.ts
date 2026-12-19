@@ -72,9 +72,9 @@ describe('Issue #1248 — bounded segment gaps and external detail panel', () =>
     // Four closing tags close .bud-hits, .bud-plot, .bud-plot-scroll, and .bud-plot-frame before the detail panel.
     expect((code.slice(hitsAt, detailAt).match(/<\/div>/g) ?? []).length).toBe(4)
     expect(code.slice(plotFrameAt, detailAt)).not.toContain('bud-tip')
-    expect(code).toContain('onMouseEnter={() => setActiveDayIndex(d.dayIndex)}')
-    expect(code).toContain('onFocus={() => setActiveDayIndex(d.dayIndex)}')
-    expect(code).toContain('onClick={() => setActiveDayIndex(d.dayIndex)}')
+    expect(code).toContain('onMouseEnter={() => { setActiveDayIndex(d.dayIndex) }}')
+    expect(code).toContain('onFocus={() => { setActiveDayIndex(d.dayIndex) }}')
+    expect(code).toContain('onClick={() => { setActiveDayIndex(d.dayIndex) }}')
     expect(code).toContain("data-active={activeDay ? 'true' : 'false'}")
     expect(code).toContain("data-over={activeDayOver ? 'true' : 'false'}")
     expect(code).not.toMatch(/style=\{\{/)

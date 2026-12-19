@@ -175,11 +175,11 @@ describe('the copy and listing pages render in node, with their own copy', () =>
     ] as const
     for (const slug of ['how-it-works', 'for-creators']) {
       const markup = renderToStaticMarkup(createElement(STATIC_PAGES.find(page => page.slug === slug)!.component))
-      for (const [href, label] of expected) {
-        expect(markup, `${slug} -> ${href}`).toMatch(new RegExp(`<a [^>]*href="${href}"[^>]*>${label}<\\/a>`))
-      }
       const anchors = [...markup.matchAll(/<a [^>]*href="(\/(?:trip-cost-calculators|(?:goa|rajasthan|meghalaya|ladakh)-trip-cost-calculator)\/)"[^>]*>([\s\S]*?)<\/a>/g)]
       expect(anchors.length, slug).toBeGreaterThanOrEqual(expected.length)
+      for (const [href, label] of expected) {
+        expect(anchors.some(([, foundHref, text]) => foundHref === href && text === label), `${slug} -> ${href}`).toBe(true)
+      }
       for (const [, href, text] of anchors) {
         expect(text, `${slug} ${href}`).not.toContain('₹')
         expect(text, `${slug} ${href}`).not.toMatch(/click here/i)

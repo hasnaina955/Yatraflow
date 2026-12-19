@@ -307,29 +307,30 @@ function stackDaySegments(
   const gapCount = Math.max(0, positive.length - 1)
   const effectiveGap = gapCount === 0 ? 0 : Math.min(gap, Math.max(0, (totalH - positive.length) / gapCount))
   const availH = totalH - gapCount * effectiveGap
-  const heights = availH >= positive.length
-    ? positive.map(s => Math.max(1, (s.amount / amountSum) * availH))
-    : positive.map(s => (s.amount / amountSum) * totalH)
+  const items = positive.map(s => ({
+    category: s.category,
+    height: availH >= positive.length
+      ? Math.max(1, (s.amount / amountSum) * availH)
+      : (s.amount / amountSum) * totalH,
+  }))
   if (availH >= positive.length) {
-    let excess = heights.reduce((sum, h) => sum + h, 0) - availH
+    let excess = items.reduce((sum, item) => sum + item.height, 0) - availH
     while (excess > 1e-6) {
-      let best = -1
-      for (let i = 0; i < heights.length; i++) {
-        if (heights[i] > 1 && (best === -1 || heights[i] > heights[best])) best = i
+      let best: { category: ExpenseCategory; height: number } | undefined
+      for (const item of items) {
+        if (item.height > 1 && (!best || item.height > best.height)) best = item
       }
-      if (best === -1) break
-      const room = heights[best] - 1
-      const take = Math.min(room, excess)
-      heights[best] -= take
+      if (!best) break
+      const take = Math.min(best.height - 1, excess)
+      best.height -= take
       excess -= take
     }
   }
   let cursor = plotTop + plotHeight
-  return positive.map((s, i) => {
-    const height = heights[i]
-    const y = cursor - height
+  return items.map(item => {
+    const y = cursor - item.height
     cursor = y - effectiveGap
-    return { category: s.category, y, height }
+    return { category: item.category, y, height: item.height }
   })
 }
 
@@ -914,9 +915,9 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
                           <div key={d.dayIndex} tabIndex={0} role="group"
                             className={over ? 'bud-hit is-over' : 'bud-hit'}
                             data-active={isActive ? 'true' : undefined}
-                            onMouseEnter={() => setActiveDayIndex(d.dayIndex)}
-                            onFocus={() => setActiveDayIndex(d.dayIndex)}
-                            onClick={() => setActiveDayIndex(d.dayIndex)}
+                            onMouseEnter={() => { setActiveDayIndex(d.dayIndex) }}
+                            onFocus={() => { setActiveDayIndex(d.dayIndex) }}
+                            onClick={() => { setActiveDayIndex(d.dayIndex) }}
                             aria-label={`${d.label}${d.title ? `, ${d.title}` : ''}, ${formatInr(d.totalInr)}${dayTarget > 0 ? (over ? `, ${formatInr(d.totalInr - dayTarget)} over the day target` : ', within the day target') : ''}`} />
                         )
                       })}

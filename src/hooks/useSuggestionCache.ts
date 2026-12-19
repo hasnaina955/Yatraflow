@@ -8,6 +8,7 @@ import type { SegmentHit, HaltPlanItem, DrivingPlanDay } from '../lib/ridePlan'
 import type { PlaceHit } from '../lib/providers/hits'
 import type { VehicleProfile } from '../data/types'
 import { MAP_RESULT_TTL_MS, MapScanContinuation, type MapResult } from '../lib/providers/mapScanBudget'
+import { NearbyIdeas } from '../lib/nearbyIdeas'
 
 export interface SuggestionCache {
   map: MapResult | null
@@ -228,12 +229,10 @@ export function useSuggestionCache(id: string, dayCount: number, access?: string
   // TripWorkspace can outlive a trip or account switch. Use a fresh cache
   // before the next render so the old owner's rows never appear in Overview.
   const tripId = access == null ? id : JSON.stringify([id, access])
-  const [{ loadedFor, mapScanContinuation }, setSession] = useState(() => ({
-    loadedFor: tripId, mapScanContinuation: new MapScanContinuation(),
-  }))
+  const [{ loadedFor, mapScanContinuation, nearbyIdeas }, setSession] = useState(() => newSession(tripId))
   const [cache, setCache] = useState<SuggestionCache>(() => load(tripId, dayCount))
   if (loadedFor !== tripId) {
-    setSession({ loadedFor: tripId, mapScanContinuation: new MapScanContinuation() })
+    setSession(newSession(tripId))
     setCache(load(tripId, dayCount))
   }
   // The Map page unmounts when a traveller opens another workspace tab. Keep
@@ -297,6 +296,10 @@ export function useSuggestionCache(id: string, dayCount: number, access?: string
   // Memoized so consumers (TimelineTab → memoized DaySection, MapTab) can take
   // this object as a prop without re-rendering on every parent render — the
   // reference only changes when the cache contents (or tripId) actually do.
-  return useMemo(() => ({ cache, setMapCache, setFractionCache, setHaltCache, clearMap, mapScanContinuation }),
-    [cache, setMapCache, setFractionCache, setHaltCache, clearMap, mapScanContinuation])
+  return useMemo(() => ({ cache, setMapCache, setFractionCache, setHaltCache, clearMap, mapScanContinuation, nearbyIdeas }),
+    [cache, setMapCache, setFractionCache, setHaltCache, clearMap, mapScanContinuation, nearbyIdeas])
+}
+
+function newSession(loadedFor: string) {
+  return { loadedFor, mapScanContinuation: new MapScanContinuation(), nearbyIdeas: new NearbyIdeas() }
 }

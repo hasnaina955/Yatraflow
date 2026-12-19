@@ -123,7 +123,7 @@
 
 .stop-sheet-status { display: flex; flex-direction: column; gap: 8px; }
 .stop-sheet-label {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: .06em;
   text-transform: uppercase;

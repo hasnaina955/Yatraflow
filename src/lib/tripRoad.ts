@@ -211,6 +211,12 @@ export function resolvedLegs(legs: RoadLeg[]): RoadLeg[] | null {
   return legs.some(l => l.source !== 'estimate') ? legs : null
 }
 
+// A trip at one pin has exact zero costs and needs no retry. It still has
+// no measured road for the map or for suggestions along a route.
+function allStationary(legs: RoadLeg[]): boolean {
+  return legs.length > 0 && legs.every(leg => leg.stationary)
+}
+
 /** What a surface may claim about a line it is drawing (#370). */
 export type RouteGrade = 'measured' | 'rough'
 
@@ -249,7 +255,7 @@ export async function measureDayRide(
   const attempt = async (): Promise<RoadLeg[] | null> => {
     const raw = (await measure(points, assumptions)) as RoutePathResult
     if (raw?.transportFailed) transportFailed = true
-    return resolvedLegs(raw)
+    return allStationary(raw) ? raw : resolvedLegs(raw)
   }
   const first = await attempt().catch(() => null)
   if (first) return { ok: true, legs: first }
@@ -296,7 +302,7 @@ export async function measureRoadChain(
   const attempt = async (): Promise<RoadLeg[] | null> => {
     const raw = (await measure(points, assumptions)) as RoutePathResult
     if (raw?.transportFailed) transportFailed = true
-    return resolvedLegs(raw)
+    return allStationary(raw) ? raw : resolvedLegs(raw)
   }
   const first = await attempt().catch(() => null)
   if (first) return { ok: true, legs: first }
@@ -328,7 +334,7 @@ export function correctionsFromLegs(
       // `resolvedLegs` accepts the chain when ANY leg resolved. Carry the
       // fallback flag so a distance label can tell a road number from a
       // haversine number on the same chain (#671).
-      ...(legs[i].source === 'estimate' ? { estimated: true } : {}),
+      ...(legs[i].source === 'estimate' && !legs[i].stationary ? { estimated: true } : {}),
     }
     map[legKey(chain.points[i], chain.points[i + 1])] = est
     const rk = legKey(chain.points[i + 1], chain.points[i])
@@ -436,7 +442,7 @@ export function mapRoadViewFromLegs(
     : undefined
   const drawnLegs = tail && startsWhereLineEnds(legsView, tail) ? [...legsView, tail] : legsView
   return {
-    geometry: drawnLegs.flatMap(l => l.geometry),
+    geometry: drawnLegs.flatMap(l => l.stationary ? [] : l.geometry),
     totalKm: legsView.reduce((sum, l) => sum + l.distanceKm, 0),
     totalMin: legsView.reduce((sum, l) => sum + l.durationMinutes, 0),
     dayRoadKm: dayIndexes.map(idx => perDay.get(idx) ?? 0),

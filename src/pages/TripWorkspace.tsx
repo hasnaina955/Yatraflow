@@ -31,7 +31,7 @@ import { presenceView } from '../lib/presence'
 import { Mascot } from '../components/mascot/Mascot'
 import { ImpactPreviewPanel } from '../components/ImpactPreview'
 import { useSuggestionCache } from '../hooks/useSuggestionCache'
-import { buildDnaVectorAcrossTrips, loadDnaLog, crewSeedEvents, crewSeedsFromSuggestions, recordDnaEvent } from '../lib/tripDna'
+import { buildDnaVectorAcrossTrips, loadDnaLog, crewSeedEvents, crewSeedsFromSuggestions, captureDnaRecorder } from '../lib/tripDna'
 import { placeIdentity } from '../lib/placeIdentity'
 import type { PlaceHit } from '../lib/providers/hits'
 import { useJourneyDays } from './trip/journey/useJourneyDays'
@@ -699,10 +699,11 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
   const crewSeeds = useMemo(() => crewSeedsFromSuggestions(crewSuggestions), [crewSuggestions])
   const decisions = useMemo(() => db.decisions.filter(d => d.tripId === trip?.id), [db.decisions, trip?.id])
   const dnaVector = useMemo(() => {
+    void identityGeneration
     // dnaTick is a refresh token: the log is read here, not on every render.
     void dnaTick
     return trip ? buildDnaVectorAcrossTrips(loadDnaLog(), crewSeedEvents(trip.id, crewSeeds)) : null
-  }, [trip, crewSeeds, dnaTick])
+  }, [trip, crewSeeds, dnaTick, identityGeneration])
   const effectiveTrip = pending?.proposed ?? trip
   // The header and each tab must use the same preview and measured road.
   // Keep this above the loading and signed-out returns as the trip hydrates.
@@ -778,6 +779,7 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
   const projectedWriterHop = useMemo(() => {
     const committed = trip
     if (!committed || !roadBinding || timelineRoute.length < 2) return undefined
+    const recordDnaEvent = captureDnaRecorder()
     return {
       road: {
         routeKmOf: (lat: number, lng: number) => {

@@ -77,7 +77,9 @@ export interface LatLng { lat: number; lng: number }
 export interface RoadLeg extends LegEstimate {
   /** which provider produced this leg */
   source: 'google' | 'estimate'
-  /** road geometry [lng, lat][] for map drawing (empty if estimate fallback) */
+  /** Exact local zero. There is no road to measure between these two stops. */
+  stationary?: true
+  /** Road shape, estimate chord or one stationary pin in [lng, lat] order. */
   geometry: [number, number][]
   /** Per-coordinate (km, min) profile of THIS leg (#204), when a provider
    *  returns annotations. Google Routes and the estimate path do not, so the
@@ -92,6 +94,20 @@ export interface RoadLeg extends LegEstimate {
  *  single transport outage affects every leg at once. Callers that treat the
  *  value as a plain `RoadLeg[]` lose only the flag. */
 export type RoutePathResult = RoadLeg[] & { transportFailed?: boolean }
+
+// Compare before rounding cache keys. Nearby pins can still need a road.
+function samePin(a: LatLng, b: LatLng): boolean {
+  return a.lat === b.lat && a.lng === b.lng && coordValid(a) !== null
+}
+
+function stationaryLeg(point: LatLng): RoadLeg {
+  // Keep a vertex for the stop binding. A local result must never count as
+  // a Google measurement or hide a failure on the rest of the route.
+  return {
+    source: 'estimate', stationary: true, distanceKm: 0, durationMinutes: 0,
+    geometry: [[point.lng, point.lat]],
+  }
+}
 
 // ---- session leg cache -----------------------------------------------------
 // Measured legs are remembered for the tab's lifetime, keyed by the rounded
@@ -131,16 +147,24 @@ function cacheSet(key: string, leg: RoadLeg): void {
 }
 
 /**
- * The measured legs this tab already holds for a chain, read without a fetch
+ * The measured legs and local zeros for a chain, read without a fetch
  * and without moving anything in the LRU order. A leg the cache does not know
  * comes back `undefined`. This is how a list page (My Trips, Home) reuses the
  * road the workspace measured, so a trip card and the trip itself show the
  * same km and hours instead of a straight-line guess next to a road number.
  */
 export function peekMeasuredLegs(points: LatLng[], mode: string): (RoadLeg | undefined)[] {
-  if (!appRoadMeasurementEnabled()) return points.slice(1).map(() => undefined)
   const out: (RoadLeg | undefined)[] = []
   for (let i = 0; i < points.length - 1; i++) {
+    if (samePin(points[i], points[i + 1])) {
+      out.push(stationaryLeg(points[i]))
+      continue
+    }
+    // #791: no provider road data while measurement is off.
+    if (!appRoadMeasurementEnabled()) {
+      out.push(undefined)
+      continue
+    }
     const key = legCacheKey(points[i], points[i + 1], mode)
     out.push(key === UNCACHEABLE_SENTINEL ? undefined : legCache.get(key))
   }
@@ -320,6 +344,7 @@ async function measureLeg(
   assumptions: EngineAssumptions,
   signal?: AbortSignal,
 ): Promise<RoadLeg | null> {
+  if (samePin(a, b)) return stationaryLeg(a)
   const key = legCacheKey(a, b, assumptions.mode)
   if (key === UNCACHEABLE_SENTINEL) return estimateRoadLeg(a, b, assumptions)
   const cached = cacheGet(key)
@@ -413,6 +438,31 @@ export async function routePath(
   signal?: AbortSignal,
 ): Promise<RoutePathResult> {
   if (points.length < 2) return []
+  // A new trip starts at its first automatic stop. Remove only adjacent
+  // repeats before cache lookup and chunking, so A → B → A stays intact.
+  const pins = [points[0]]
+  const aligned: RoutePathResult = []
+  for (let i = 1; i < points.length; i++) {
+    if (samePin(points[i - 1], points[i])) aligned[i - 1] = stationaryLeg(points[i])
+    else pins.push(points[i])
+  }
+  if (pins.length === 1) return aligned
+  if (pins.length === points.length) return routeDistinctPath(points, assumptions, signal)
+
+  const routed = await routeDistinctPath(pins, assumptions, signal)
+  let next = 0
+  for (let i = 0; i < points.length - 1; i++) {
+    aligned[i] ??= routed[next++]
+  }
+  if (routed.transportFailed) aligned.transportFailed = true
+  return aligned
+}
+
+async function routeDistinctPath(
+  points: LatLng[],
+  assumptions: EngineAssumptions,
+  signal?: AbortSignal,
+): Promise<RoutePathResult> {
   if (!appRoadMeasurementEnabled()) {
     const estimates: RoutePathResult = points.slice(1).map((point, i) => estimateRoadLeg(points[i], point, assumptions))
     estimates.transportFailed = true // No provider can answer a retry.

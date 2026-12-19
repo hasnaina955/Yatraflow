@@ -25,7 +25,7 @@ function revealDayChip(strip: HTMLDivElement, chip: HTMLButtonElement) {
 export function MapPhoneDay({ trip, journey, activeDay, allDays, onShowAll, onDayChange, onBack, returnName, backRef, endTown, ribbonOpen, onToggleRibbon }: { trip: Trip; journey: Journey | null; activeDay: number; allDays: boolean; onShowAll: () => void; onDayChange: (index: number) => void; onBack?: (() => void) | undefined; returnName?: string | null | undefined; backRef?: React.Ref<HTMLButtonElement> | undefined; /** The town the day ends in. Absent keeps the last stop's name. */ endTown?: string | null; ribbonOpen?: boolean; onToggleRibbon?: () => void }) {
   const days = [...trip.days].sort((a, b) => a.index - b.index)
   const at = days.findIndex(day => day.index === activeDay)
-  const day = days[at]
+  const day = at < 0 ? undefined : days.at(at)
   const visit = day && visitDateForDay(trip.startDate, day.index)
   const dateText = visit ? new Date(`${visit}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '') : null
   const title = journey ? `${journey.startTitle ?? ''} → ${endTown ?? journey.endTitle ?? ''}` : day?.title || 'Your day on the map'
@@ -58,7 +58,7 @@ export function MapPhoneDay({ trip, journey, activeDay, allDays, onShowAll, onDa
           closeDayMenu()
         }
       }}>
-      <button type="button" className="mv2-phone-day-overflow" aria-label="Map day options" aria-description={`Day ${activeDay + 1} · ${title}`} aria-expanded={menuOpen} aria-haspopup="menu" onClick={() => setMenuOpen(open => !open)}>
+      <button type="button" className="mv2-phone-day-overflow" aria-label="Map day options" aria-description={`Day ${activeDay + 1} · ${title}`} aria-expanded={menuOpen} aria-haspopup="menu" onClick={() => { setMenuOpen(open => !open) }}>
         <span className="mv2-phone-day-copy">
           <span className="mv2-phone-day-label"><i className="mv2-day-dot" style={{ '--mv2-day-tone': dayColor(activeDay) } as CSSProperties} aria-hidden="true" />{allDays ? `All · Day ${activeDay + 1}` : `Day ${activeDay + 1}${dateText ? ` · ${dateText}` : ''}`}</span>
           <strong title={title}>{title}</strong>
@@ -345,7 +345,7 @@ export function MapItinerary({ trip, journey, corrections, activeDay, budgetMin,
         <button type="button" className="mv2-icon-btn" disabled={position <= 0} aria-label="Previous day" onClick={() => { const previous = days[position - 1]; if (previous) onDayChange(previous.index) }}><ChevronLeft size={18} /></button>
         <div className="mv2-day-head" key={allDays ? 'all' : activeDay}>
           <button type="button" className="mv2-day-mark" ref={dayPickerRef} aria-expanded={dayPickerOpen}
-            aria-controls={dayPickerId} title="Choose map day" onClick={() => setDayPickerOpen(open => !open)}><i className="mv2-day-dot" style={{ '--mv2-day-tone': dayColor(activeDay) } as CSSProperties} aria-hidden="true" />{allDays ? 'All · ' : ''}Day {activeDay + 1}{!allDays && dateLabel && ` · ${dateLabel}`}<ChevronDown size={14} aria-hidden /></button>
+            aria-controls={dayPickerId} title="Choose map day" onClick={() => { setDayPickerOpen(open => !open) }}><i className="mv2-day-dot" style={{ '--mv2-day-tone': dayColor(activeDay) } as CSSProperties} aria-hidden="true" />{allDays ? 'All · ' : ''}Day {activeDay + 1}{!allDays && dateLabel && ` · ${dateLabel}`}<ChevronDown size={14} aria-hidden /></button>
           <h2 title={headTitleText}>{headTitle ?? (journey ? <>{journey.startTitle}<ArrowRight size={17} aria-hidden />{endTown ?? journey.endTitle}</> : day?.title || 'Your day on the map')}</h2>
         </div>
         <button type="button" className="mv2-icon-btn" disabled={position < 0 || position >= days.length - 1} aria-label="Next day" onClick={() => { const next = days[position + 1]; if (next) onDayChange(next.index) }}><ChevronRight size={18} /></button>

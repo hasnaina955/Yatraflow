@@ -42,7 +42,7 @@ export function useAddModal({ identity, dayForKm, days }: UseAddModalDeps): {
   const [poiDraft, setPoiDraft] = useState<{ hit: PlaceHit } | null>(null)
   const [pickedId, setPickedId] = useState<string | null>(null)
   const pickDay = days.find(day => day.id === pickedId)?.index ?? null
-  const setPickDay = (index: number | null) => setPickedId(days.find(day => day.index === index)?.id ?? null)
+  const setPickDay = (index: number | null) => { setPickedId(days.find(day => day.index === index)?.id ?? null) }
 
   function openAddModal(hit: PlaceHit, kmOverride?: number | null, dayOverride?: number | null) {
     // Duplicate guard (#179 family): a place already in the plan (matched by

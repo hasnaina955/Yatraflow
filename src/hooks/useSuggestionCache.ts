@@ -226,7 +226,7 @@ export function useSuggestionCache(id: string, dayCount: number, access?: string
   // The Map page unmounts when a traveller opens another workspace tab. Keep
   // its completed request promises for this trip's cache lifetime so More can
   // spend only the unused calls after the page mounts again.
-  useEffect(() => () => mapScanContinuation.clear(), [mapScanContinuation])
+  useEffect(() => () => { mapScanContinuation.clear() }, [mapScanContinuation])
 
   // #414: any shrink of the day grid (settings save, a direct reconcile
   // caller, a remote edit) prunes the tail keys here — one eviction point the

@@ -25,7 +25,7 @@ function revealDayChip(strip: HTMLDivElement, chip: HTMLButtonElement) {
 export function MapPhoneDay({ trip, journey, activeDay, allDays, onShowAll, onDayChange, onBack, returnName, backRef, endTown, ribbonOpen, onToggleRibbon }: { trip: Trip; journey: Journey | null; activeDay: number; allDays: boolean; onShowAll: () => void; onDayChange: (index: number) => void; onBack?: (() => void) | undefined; returnName?: string | null | undefined; backRef?: React.Ref<HTMLButtonElement> | undefined; /** The town the day ends in. Absent keeps the last stop's name. */ endTown?: string | null; ribbonOpen?: boolean; onToggleRibbon?: () => void }) {
   const days = [...trip.days].sort((a, b) => a.index - b.index)
   const at = days.findIndex(day => day.index === activeDay)
-  const day = at < 0 ? undefined : days.at(at)
+  const day = days.find(entry => entry.index === activeDay)
   const visit = day && visitDateForDay(trip.startDate, day.index)
   const dateText = visit ? new Date(`${visit}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '') : null
   const title = journey ? `${journey.startTitle ?? ''} → ${endTown ?? journey.endTitle ?? ''}` : day?.title || 'Your day on the map'

@@ -273,6 +273,21 @@ create table if not exists public.published_itineraries (
         or jsonb_typeof(free_day_indexes) <> 'array'
         or jsonb_array_length(free_day_indexes) >= 1
       )
+    ),
+  -- #1116 item 3: PostgREST sends route_summary to anon as stored, so the
+  -- column must be a JSON array of strings ('' is the hidden start). The path
+  -- is strict, because a lax filter lets [["x"]] pass, and the CASE keeps the
+  -- strict path away from a value that is not an array. Mirrors
+  -- 20261220_route_summary_array_check.sql, which adds it NOT VALID, repairs
+  -- old rows, then validates it. A fresh instance has no old rows, so here it
+  -- is plain.
+  constraint published_itineraries_route_summary_string_array
+    check (
+      case
+        when jsonb_typeof(route_summary) = 'array'
+          then not jsonb_path_exists(route_summary, 'strict $[*] ? (@.type() != "string")')
+        else false
+      end
     )
 );
 
@@ -1427,6 +1442,20 @@ create trigger published_itineraries_coarsen_start
   before insert or update of route_summary on public.published_itineraries
   for each row
   execute function public.coarsen_public_route_summary();
+
+-- #1116 item 3: 20261220_route_summary_array_check.sql copies each old row
+-- that breaks the array-of-strings rule here before it repairs the row. A
+-- fresh instance has no such rows, but the table is kept so both build paths
+-- give the same schema. A route can hold a raw address, so the table is not
+-- API surface: RLS is on, it has no policy, and the API roles have no grant.
+create table if not exists public.published_itineraries_route_summary_quarantine (
+  pub_id         text not null,
+  route_summary  jsonb not null,
+  quarantined_at timestamptz not null default now(),
+  primary key (pub_id, quarantined_at)
+);
+alter table public.published_itineraries_route_summary_quarantine enable row level security;
+revoke all on table public.published_itineraries_route_summary_quarantine from public, anon, authenticated;
 
 -- ---------------------------------------------- legacy anchor backfill
 -- A trip created before this release has an unmarked start anchor. If the owner

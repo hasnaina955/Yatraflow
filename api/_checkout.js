@@ -361,6 +361,14 @@ export default async function handler(req, res) {
         : await fetchGatewayOrderStatus(keyId, keySecret, order.razorpay_order_id, signal)
       if (gatewayStatus === 'paid') {
         recovering = true // from here, any throw means money moved and we failed to finish
+        // #999 item 1: the scan stops at this paid order, so a later live order
+        // gets no probe. If the buyer also paid that order, nothing marks it and
+        // the refund tools cannot see it. Name those orders for the operator.
+        // This adds no gateway call, so the scan does not get longer.
+        const unprobed = scan.slice(scan.indexOf(order) + 1)
+        if (unprobed.length > 0) {
+          console.error(`[yatraflow] checkout recovery: order ${order.razorpay_order_id} is paid; ${unprobed.length} later live order(s) not probed for user ${userId} pub ${pubId}: ${unprobed.map(o => `${o.razorpay_order_id} (${o.status})`).join(', ')}`)
+        }
         if (order.status === 'pending') {
           // A captured payment this flow never confirmed: read its REAL payment
           // id from the gateway and mark the row with that (#595). The column is
@@ -440,14 +448,14 @@ export default async function handler(req, res) {
       return json(res, 403, { error: 'this is your own publication' })
     }
     const atPrice = payable.filter(p => p.order.amount_inr === price)
-    // #594 — several orders at the CURRENT price, all still payable, means the
-    // structural guard has not landed yet (or predates these rows). Re-serving
-    // either one risks a second capture on a plan whose money may already have
-    // moved, and minting adds a third. Refuse if more than one remains payable,
-    // with the ids for the operator. This is the overpayment case the issue asks
-    // to be surfaced rather than silently resolved.
-    if (atPrice.length > 1) {
-      console.error(`[yatraflow] checkout: ${atPrice.length} live pending orders for user ${userId} pub ${pubId}: ${atPrice.map(p => p.order.razorpay_order_id).join(', ')}`)
+    // #594, #999 item 2: more than one payable order, AT ANY PRICE, means the
+    // one-pending-order index has not landed, or these rows are older than it.
+    // Re-serving one order leaves the other one payable, so the buyer can pay
+    // twice. Minting adds a third order. Refuse, and name the ids for the
+    // operator. This is the overpayment case the issue asks to show, not to
+    // resolve quietly.
+    if (payable.length > 1) {
+      console.error(`[yatraflow] checkout: ${payable.length} live pending orders for user ${userId} pub ${pubId}: ${payable.map(p => `${p.order.razorpay_order_id} at ${p.order.amount_inr}`).join(', ')}`)
       return json(res, 409, {
         error: 'more than one unfinished payment exists for this plan — nothing further will be charged. If you were charged twice, contact support and quote your receipts.',
         code: 'open_orders_conflict',

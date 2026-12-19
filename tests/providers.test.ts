@@ -600,6 +600,7 @@ describe('free search with Mappls enabled', () => {
       latitude: 0,
       longitude: 0,
       admin1: 'Rajasthan',
+      kind: 'place',
       description: 'Rajasthan, India',
       eLoc: 'RAJ_STATE',
       source: 'mappls',

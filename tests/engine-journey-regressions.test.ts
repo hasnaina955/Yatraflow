@@ -317,6 +317,32 @@ describe('overnight pre-flight commitments and start-day rounding', () => {
     expect(waitingMinutesFor([waitRow])).toBe(30)
   })
 
+  it('anchors boarding to the flight departure day after a long overnight ground leg', () => {
+    // Journey starts 21:30 the evening before. A 690-minute transfer reaches the
+    // airport at 09:00 on the flight date; boarding closes 10:30 for an 11:00 flight.
+    const longLegs = [
+      { fromTitle: 'Kochi', toTitle: 'COK', distanceKm: 600, durationMinutes: 690 },
+      { fromTitle: 'COK', toTitle: 'DEL', distanceKm: 2045, durationMinutes: 180, kind: 'air' as const },
+    ]
+    const onTime = {
+      startsAt: '21:30', startDayOffset: -1, arrivalTimes: ['09:00', '14:00'],
+      arrivalMinutes: [540, 840], legs: longLegs,
+    } as DaySchedule
+    expect(commitmentSlackMinutes(onTime, 0, '10:30', '11:00')).toBe(90)
+
+    // Arrival at 10:45 really misses the 10:30 boarding close: negative slack stays.
+    const late = { ...onTime, arrivalTimes: ['10:45', '14:00'], arrivalMinutes: [645, 840] } as DaySchedule
+    expect(commitmentSlackMinutes(late, 0, '10:30', '11:00')).toBe(-15)
+    // A long delay does not push the missed deadline into the previous day.
+    const veryLate = { ...onTime, arrivalTimes: ['12:00', '14:00'], arrivalMinutes: [720, 840] } as DaySchedule
+    expect(commitmentSlackMinutes(veryLate, 0, '10:30', '11:00')).toBe(-90)
+
+    // Boarding on the previous evening for a departure just after midnight still works.
+    const pre = { startsAt: '21:30', startDayOffset: -1, arrivalTimes: ['23:55'], arrivalMinutes: [-5], legs: flightLegs } as DaySchedule
+    expect(commitmentSlackMinutes(pre, 0, '23:45', '00:30')).toBe(-10)
+    expect(commitmentSlackMinutes(pre, 0, '23:30', '00:30')).toBe(-25)
+  })
+
   it('falls back to negative arrival minutes when a partial schedule omits legs', () => {
     const pre = { startsAt: '21:30', startDayOffset: -1, arrivalTimes: ['23:00'], arrivalMinutes: [-60] } as DaySchedule
     const board = { startsAt: '21:30', startDayOffset: -1, arrivalTimes: ['23:55'], arrivalMinutes: [-5] } as DaySchedule

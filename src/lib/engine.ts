@@ -1387,7 +1387,8 @@ export function collectWarnings(trip: Trip, legCorrections?: Record<string, LegE
     // is also shut at 15:30 — the sailing time alone never reads as a buffer.
     const { time, hasBoarding } = commitmentDeadline(fc)
     // Day-offset aware: an arrival past midnight is not "early" (finding 3).
-    const slack = commitmentSlackMinutes(sim, atIdx, time) ?? 0
+    const flightDeparture = hasBoarding && fc.type === 'flight-departure' ? fc.time : undefined
+    const slack = commitmentSlackMinutes(sim, atIdx, time, flightDeparture) ?? 0
     const deadlineWords = hasBoarding ? `boarding closes at ${fc.boardingTime}` : `the ${fc.time} commitment`
     if (slack < 0) {
       const title = `Conflicts with ${fc.title}`
@@ -1507,12 +1508,18 @@ export function commitmentStopIndex(
  * resolve pre-flight deadlines (before the first air leg, or with negative
  * arrival minutes when no air leg is present) against that previous evening
  * instead of the flight date. Destination commitments stay on the flight date.
+ *
+ * `flightDepartureHM` is the flight's own departure clock on the flight date.
+ * When it is given, the boarding deadline is the last such clock at or before
+ * that departure, so a boarding close of 10:30 for an 11:00 flight stays on the
+ * flight date, even after a long ground leg. Without it, the 12-hour rule
+ * above decides.
  */
 type CommitmentSchedule = Pick<DaySchedule, 'arrivalTimes' | 'arrivalMinutes' | 'startDayOffset'> & {
   startsAt?: string
   legs?: DaySchedule['legs']
 }
-export function commitmentSlackMinutes(sim: CommitmentSchedule, atIdx: number, deadlineHM: string): number | null {
+export function commitmentSlackMinutes(sim: CommitmentSchedule, atIdx: number, deadlineHM: string, flightDepartureHM?: string): number | null {
   const clock = sim.arrivalTimes[atIdx]
   if (clock == null) return null
   const stored = sim.arrivalMinutes?.[atIdx]
@@ -1520,7 +1527,11 @@ export function commitmentSlackMinutes(sim: CommitmentSchedule, atIdx: number, d
   const offset = sim.startDayOffset ?? 0
   const dayStart = hmToMinutes(sim.startsAt ?? '00:00') + offset * 1440
   let deadline = hmToMinutes(deadlineHM)
-  if (offset < 0) {
+  const departure = flightDepartureHM ? validHM(flightDepartureHM) : undefined
+  if (offset < 0 && departure) {
+    const dep = hmToMinutes(departure)
+    deadline = dep - (((dep - deadline) % 1440) + 1440) % 1440
+  } else if (offset < 0) {
     const airIdx = sim.legs ? sim.legs.findIndex(leg => leg?.kind === 'air') : -1
     const isPreFlight = airIdx >= 0 ? atIdx < airIdx : arrival < 0
     if (isPreFlight && deadline > dayStart + 720) deadline -= 1440

@@ -1,3 +1,6 @@
+// Exercise the provider under mocks, independent of the app's map policy.
+vi.mock('../src/lib/appRoadPolicy', () => ({ appRoadMeasurementEnabled: () => true }))
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createTripPersisted } from '../src/store/store'
 import { getAssumptions, legKey } from '../src/lib/engine'

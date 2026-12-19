@@ -24,6 +24,7 @@
 // Estimate legs are deliberately NOT cached: a leg that failed must stay free
 // to succeed on the next open, never pinned as a chord for the session.
 import { legBetween } from './engine'
+import { appRoadMeasurementEnabled } from './appRoadPolicy'
 import type { EngineAssumptions, LegEstimate } from './engine'
 import {
   googleRoute, routesEnabled, routeFailureIsSplittable, RoutesRefusalError, RoutesHttpError,
@@ -157,6 +158,11 @@ export function peekMeasuredLegs(points: LatLng[], mode: string): (RoadLeg | und
   for (let i = 0; i < points.length - 1; i++) {
     if (samePin(points[i], points[i + 1])) {
       out.push(stationaryLeg(points[i]))
+      continue
+    }
+    // #791: no provider road data while measurement is off.
+    if (!appRoadMeasurementEnabled()) {
+      out.push(undefined)
       continue
     }
     const key = legCacheKey(points[i], points[i + 1], mode)
@@ -327,6 +333,9 @@ export async function roadLegBetween(
   assumptions: EngineAssumptions,
   signal?: AbortSignal,
 ): Promise<RoadLeg> {
+  // A stay at one pin is an exact zero, never an estimate (#791).
+  if (samePin(a, b)) return stationaryLeg(a)
+  if (!appRoadMeasurementEnabled()) return estimateRoadLeg(a, b, assumptions)
   return (await measureLeg(a, b, assumptions, signal)) ?? estimateRoadLeg(a, b, assumptions)
 }
 
@@ -456,6 +465,11 @@ async function routeDistinctPath(
   assumptions: EngineAssumptions,
   signal?: AbortSignal,
 ): Promise<RoutePathResult> {
+  if (!appRoadMeasurementEnabled()) {
+    const estimates: RoutePathResult = points.slice(1).map((point, i) => estimateRoadLeg(points[i], point, assumptions))
+    estimates.transportFailed = true // No provider can answer a retry.
+    return estimates
+  }
   const legs: RoadLeg[] = new Array(points.length - 1)
   const missing: number[] = []
   for (let i = 0; i < points.length - 1; i++) {

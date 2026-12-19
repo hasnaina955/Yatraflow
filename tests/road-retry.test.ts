@@ -25,7 +25,7 @@ function assertLivePin(label: string, source: string, pattern: RegExp, marker: s
 describe('the source still wires the retry into the measurement (#188)', () => {
   it('useTripRoad keeps attempt in the effect deps and hands retry out on the view', () => {
     expect(workspace).toMatch(/const retry = useCallback\(\(\) => setAttempt\(a => a \+ 1\), \[\]\)/)
-    expect(workspace).toMatch(/\}, \[chainSig, chain, attempt\]\)/)
+    expect(workspace).toMatch(/\}, \[chainSig, chain, attempt, enabled\]\)/)
     expect(workspace).toMatch(/status: state\.status, retry \}/)
   })
 })
@@ -35,7 +35,7 @@ describe('BoardView — the failed note carries its retry', () => {
     // a gate keyed on `failed` alone would blink the note off the moment the
     // retry flipped status to pending — and nothing else on this surface says
     // the figures are estimates
-    expect(board).toMatch(/&& \(road\?\.status === 'failed' \|\| road\?\.status === 'pending'\)/)
+    expect(board).toMatch(/&& \(!appRoadMeasurementEnabled\(\) \|\| road\?\.status === 'failed' \|\| road\?\.status === 'pending'\)/)
     expect(board).toMatch(/const roadRetrying = road\?\.status === 'pending'/)
     expect(board).toMatch(/Measuring the road…/)
   })
@@ -71,11 +71,10 @@ describe('MapTab — the travel-day banner carries its retry', () => {
     expect(nextRoadLatch({ tripId: 'trip-a', failedEver: false }, 'trip-a', 'pending').failedEver).toBe(false)
     expect(mapTab).toMatch(/const roadNeedsRetry = routeFailed \|\| roadRetryUnderway/)
     // the banner gate accepts the latched failure, not just the live one
-    expect(mapTab).toMatch(/\(routeTotalKm != null \|\| roadNeedsRetry\)/)
+    expect(mapTab).toMatch(/\(!appRoadMeasurementEnabled\(\) \|\| routeTotalKm != null \|\| roadNeedsRetry\)/)
     expect(mapTab).not.toMatch(/\(routeTotalKm != null \|\| routeFailed\)/)
-    // the "rough estimate" sentence keys on the LIVE failure — the latch holds
-    // the banner open without claiming a failure that is being re-measured
-    expect(mapTab).toMatch(/routeFailed && 'Road · Estimated/)
+    // Deliberate estimates stay labeled, even when nothing has failed.
+    expect(mapTab).toMatch(/\(routeFailed \|\| !appRoadMeasurementEnabled\(\)\) && 'Road · Estimated/)
   })
 
   it('says the in-flight state and offers the button from the banner', () => {

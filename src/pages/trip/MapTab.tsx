@@ -7,6 +7,7 @@ import { BedDouble, ChevronDown, ChevronLeft, ChevronRight, Coffee, Fuel, Pause,
 import type { Trip } from '../../data/types'
 import { removeStopWithUndo, type ApplyChange } from '../../lib/mutationLifecycle'
 import { mapRoadViewFromLegs, mapReturnGeometryFromLegs, outboundLegs, type TripRoadView } from '../../lib/tripRoad'
+import { allowedAppRoadResult, appRoadMeasurementEnabled } from '../../lib/appRoadPolicy'
 import type { WriterRoadBinding } from './map/writerRoadBinding'
 import { buildJourney, commitmentDeadline, type JourneyPoint, minutesToHM, hmToMinutes, fmtDur, computeCategoryBias, MODE_SPEED, isRoundTrip, isAirMode, tripJourneyGeometry, legBetween, getAssumptions, originOf, type LegEstimate } from '../../lib/engine'
 import { useTimeFormat, formatClocksInText, formatHM, formatHMRange, validHM } from '../../lib/timefmt'
@@ -142,7 +143,7 @@ function SlotGlyph({ kind, label }: { kind: DaySlotKind; label: string }) {
   const G = label === 'Breakfast' ? Coffee : KIND_GLYPH[kind]
   return G ? <InlineIcon icon={G} size={12} /> : null
 }
-export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsHash, onCorridorState, journeyDays, presence, crewSeeds, dnaVector, dnaTick, setDnaTick, setAddedIds, dismissedIds, setDismissedIds, setStagedSnapshot, stagedIdsRef, slotManual, setSlotManual, road, roadBinding, currentRoad, onOpenTimeline, onOpenBoard, onOpenDay, onOpenGroupInput, previewOpen, dayFocus, onDayFocusChange, mapTarget, onMapTargetConsumed, legCorrections, onBackToTrip, returnName, returnStopId, backRef }: {
+export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsHash, onCorridorState, journeyDays, presence, crewSeeds, dnaVector, dnaTick, setDnaTick, setAddedIds, dismissedIds, setDismissedIds, setStagedSnapshot, stagedIdsRef, slotManual, setSlotManual, road: suppliedRoad, roadBinding: suppliedRoadBinding, currentRoad: suppliedCurrentRoad, onOpenTimeline, onOpenBoard, onOpenDay, onOpenGroupInput, previewOpen, dayFocus, onDayFocusChange, mapTarget, onMapTargetConsumed, legCorrections: suppliedLegCorrections, onBackToTrip, returnName, returnStopId, backRef }: {
   trip: Trip
   editable: boolean
   /** #841: the workspace's shared write type. The first four arguments keep
@@ -214,6 +215,10 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   /** The workspace's measured road data — pin clocks read it (#611). */
   legCorrections?: Record<string, LegEstimate>
 }) {
+  const road = allowedAppRoadResult(suppliedRoad)
+  const roadBinding = allowedAppRoadResult(suppliedRoadBinding)
+  const currentRoad = allowedAppRoadResult(suppliedCurrentRoad)
+  const legCorrections = allowedAppRoadResult(suppliedLegCorrections)
   const [pois, setPois] = useState<SegmentHit[]>([])
   const recordDnaEvent = captureDnaRecorder()
   const timeFormat = useTimeFormat()
@@ -2053,12 +2058,12 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
             <span className="small muted">{clockVerdict.reason}</span>
           </div>
         )}
-        {(routeTotalKm != null || roadNeedsRetry) && splitVerdict && clockVerdict.verdict === 'ok' && travelDayNeed > trip.days.length && (
+        {(!appRoadMeasurementEnabled() || routeTotalKm != null || roadNeedsRetry) && splitVerdict && clockVerdict.verdict === 'ok' && travelDayNeed > trip.days.length && (
           <div className="dayplanner-banner" role="status">
             <b>{travelDayNeed} travel days needed{tripIsRoundTrip ? ' · Round trip' : ''}</b>
             {/* Non-breaking spaces keep each fact on one line; the line breaks only at a separator. */}
             <span className="small muted">
-              {routeFailed && 'Road · Estimated · '}Daily&nbsp;distance&nbsp;≈{Math.round(splitVerdict.perDay)}&nbsp;km · Wheel&nbsp;time&nbsp;≈{minutesToHM(splitVerdict.maxDailyWheelMin)} · Pace&nbsp;{(trip.travelStyle ?? 'balanced').replace(/^./, letter => letter.toUpperCase())}
+              {(routeFailed || !appRoadMeasurementEnabled()) && 'Road · Estimated · '}Daily&nbsp;distance&nbsp;≈{Math.round(splitVerdict.perDay)}&nbsp;km · Wheel&nbsp;time&nbsp;≈{minutesToHM(splitVerdict.maxDailyWheelMin)} · Pace&nbsp;{(trip.travelStyle ?? 'balanced').replace(/^./, letter => letter.toUpperCase())}
             </span>
             {roadRetryUnderway && (
               <span className="small muted">

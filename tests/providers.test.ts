@@ -571,4 +571,40 @@ describe('free search with Mappls enabled', () => {
     expect(hits.find(h => h.id === 'mappls_DEL_CITY')?.placeType).toBeUndefined()
     expect(hits.find(h => h.id === 'mappls_DEL_CITY')?.admin1).toBeUndefined()
   })
+
+  it.each(['IN', 'India.'])('handles Mappls state address %s without mis-setting admin1 (#1041)', async placeAddress => {
+    const MAPPLS_RAJ = { suggestedLocations: [{ eLoc: 'RAJ_STATE', type: 'CITY', placeName: 'Rajasthan', placeAddress }] }
+    vi.stubGlobal('fetch', routeFetch([
+      [/mappls/, MAPPLS_RAJ],
+      [/open-meteo/, { results: [] }],
+      [/wikipedia/, EMPTY],
+    ]))
+    const autoHits = await search.searchPlacesFree('rajasthan', { autocomplete: true })
+    expect(autoHits.filter(h => h.name === 'Rajasthan')).toHaveLength(1)
+    expect(autoHits.find(h => h.name === 'Rajasthan')).toMatchObject({ source: 'open-meteo', id: 1258899, placeType: 'state' })
+
+    const soloHits = await search.searchPlacesFree('rajasthan')
+    expect(soloHits.find(h => h.name === 'Rajasthan')).toMatchObject({ id: 'mappls_RAJ_STATE', placeType: 'state', admin1: 'Rajasthan' })
+  })
+
+  it('does not duplicate the place name when resolving Mappls coordinates (#1041)', async () => {
+    const seenUrls: string[] = []
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+      const url = String(input)
+      seenUrls.push(url)
+      return new Response(JSON.stringify([{ lat: '26.58333', lon: '73.83333' }]), { status: 200 })
+    })
+    const resolved = await search.resolveHitCoords({
+      id: 'mappls_RAJ_STATE',
+      name: 'Rajasthan',
+      latitude: 0,
+      longitude: 0,
+      admin1: 'Rajasthan',
+      description: 'Rajasthan, India',
+      eLoc: 'RAJ_STATE',
+      source: 'mappls',
+    })
+    expect(resolved).toMatchObject({ latitude: 26.58333, longitude: 73.83333 })
+    expect(seenUrls[0]).toContain(`q=${encodeURIComponent('Rajasthan, India')}`)
+  })
 })

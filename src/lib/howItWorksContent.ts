@@ -55,6 +55,10 @@ export const HOW_IT_WORKS_STEPS: readonly HowItWorksStep[] = [
   },
 ]
 
+export const HOW_IT_WORKS_CALCULATORS_HEADING = 'Price a trip first'
+export const HOW_IT_WORKS_CALCULATORS_BODY =
+  'Estimate transport, stay, food and entry costs in rupees before you build a group plan.'
+
 export const HOW_IT_WORKS_LIMITS: readonly string[] = [
   'It doesn’t book anything. It doesn’t move your money: you pay each other. It doesn’t promise your drive times to the minute; it gives you a plan you can defend and warnings when a day won’t fit.',
   'It also doesn’t need your whole crew on day one. Two people can start and the rest can join a week later without losing the thread.',

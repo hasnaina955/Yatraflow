@@ -119,16 +119,13 @@ describe('buildIcs', () => {
   })
 
   it('emits timed VEVENTs for fixed commitments, 1h default duration', () => {
-    const trip = structuredClone(keralaTrip) as Trip
+    const trip = calendarTrip()
     trip.fixedCommitments = [
       { id: 'fc-1', title: 'Munnar resort check-in', type: 'hotel-checkin', dayIndex: 0, time: '14:00' },
     ]
     const ics = buildIcs(trip)
-    expect(ics).toContain('DTSTART:2026') // timed (not VALUE=DATE) start
-    const starts = [...ics.matchAll(/DTSTART:(\d{8}T\d{6})/g)].map(m => m[1])
-    expect(starts.some(s => s.endsWith('T083000'))).toBe(true)
-    const ends = [...ics.matchAll(/DTEND:(\d{8}T\d{6})/g)].map(m => m[1])
-    expect(ends.some(s => s.endsWith('T093000'))).toBe(true)
+    expect(ics).toContain('DTSTART:20261231T083000Z')
+    expect(ics).toContain('DTEND:20261231T093000Z')
   })
 
   it('keeps a midnight commitment end on the correct India day', () => {

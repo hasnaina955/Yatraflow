@@ -20,10 +20,18 @@ function redirectFor(path: string) {
   return null
 }
 
+const SOCIAL_BOT_PATTERN = '.*(facebookexternalhit|facebookcatalog|meta-externalagent|meta-externalfetcher|WhatsApp|Twitterbot|LinkedInBot|Slackbot|Slack-ImgProxy|Discordbot|TelegramBot|SkypeUriPreview|Applebot|Pinterestbot|Pinterest/0\\.|redditbot|Embedly).*'
+const CRAWLER_BOT_PATTERN = '.*(facebookexternalhit|facebookcatalog|meta-externalagent|meta-externalfetcher|WhatsApp|Twitterbot|LinkedInBot|Slackbot|Slack-ImgProxy|Discordbot|TelegramBot|SkypeUriPreview|Applebot|Pinterestbot|Pinterest/0\\.|redditbot|Embedly|Googlebot|bingbot|Google-InspectionTool|DuckDuckBot|Baiduspider|YandexBot|Slurp|GPTBot|OAI-SearchBot|ChatGPT-User|PerplexityBot|Perplexity-User|ClaudeBot|Claude-SearchBot|Claude-User|DuckAssistBot|Amazonbot|MistralAI-User).*'
+const USER_AGENT_MATCHERS = new Map<string, RegExp>([
+  [SOCIAL_BOT_PATTERN, /(facebookexternalhit|facebookcatalog|meta-externalagent|meta-externalfetcher|WhatsApp|Twitterbot|LinkedInBot|Slackbot|Slack-ImgProxy|Discordbot|TelegramBot|SkypeUriPreview|Applebot|Pinterestbot|Pinterest\/0\.|redditbot|Embedly)/],
+  [CRAWLER_BOT_PATTERN, /(facebookexternalhit|facebookcatalog|meta-externalagent|meta-externalfetcher|WhatsApp|Twitterbot|LinkedInBot|Slackbot|Slack-ImgProxy|Discordbot|TelegramBot|SkypeUriPreview|Applebot|Pinterestbot|Pinterest\/0\.|redditbot|Embedly|Googlebot|bingbot|Google-InspectionTool|DuckDuckBot|Baiduspider|YandexBot|Slurp|GPTBot|OAI-SearchBot|ChatGPT-User|PerplexityBot|Perplexity-User|ClaudeBot|Claude-SearchBot|Claude-User|DuckAssistBot|Amazonbot|MistralAI-User)/],
+])
+
 function rewriteFor(path: string, userAgent: string) {
   return config.rewrites.find(rule => pathToRegexp(rule.source, [], options).test(path)
     && (!rule.has || rule.has.every(condition => condition.type === 'header'
-      && condition.key === 'user-agent' && new RegExp(condition.value).test(userAgent))))
+      && condition.key === 'user-agent'
+      && (USER_AGENT_MATCHERS.get(condition.value)?.test(userAgent) ?? false))))
 }
 
 describe('public canonical routes', () => {
@@ -69,9 +77,16 @@ describe('public canonical routes', () => {
       '/mytrips/550e8400-e29b-41d4-a716-446655440000/',
       '/mytrips/550e8400-e29b-41d4-a716-446655440000/map/',
       '/trip/goa-itinerary-4-days/extra/', '/creators/hasnain/extra/',
-      '/creators/', '/trip-cost-calculators/', '/goa-trip-cost-calculator/',
-      '/ladakh-trip-cost-calculator/', '/ladakh-bike-rent/', '/about/', '/api/share/',
+      '/trip-cost-calculators/', '/goa-trip-cost-calculator/',
+      '/ladakh-trip-cost-calculator/', '/ladakh-bike-rent/', '/api/share/',
     ]) expect(redirectFor(path), path).toBeNull()
+  })
+
+  it('sends the slash form of a static page to its canonical address (#1281)', () => {
+    for (const path of ['/creators', '/about']) {
+      expect(redirectFor(`${path}/`)?.target, `${path}/`).toBe(path)
+      expect(redirectFor(path), path).toBeNull()
+    }
   })
 
   it('keeps the established calculator and keyword redirects', () => {

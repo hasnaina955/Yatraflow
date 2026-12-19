@@ -39,3 +39,13 @@ export function appLink(route: AppRoute) {
     },
   }
 }
+
+/** Focus an on-page destination. Leave modified clicks to the browser. */
+export function jumpToSection(event: MouseEvent<HTMLAnchorElement>): void {
+  if (!shouldHandleAppLink(event, event.currentTarget.target, event.currentTarget.hasAttribute('download'))) return
+  event.preventDefault()
+  const target = document.getElementById(event.currentTarget.hash.slice(1))
+  if (!target) return
+  target.scrollIntoView()
+  target.focus({ preventScroll: true })
+}

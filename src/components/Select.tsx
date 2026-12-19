@@ -8,8 +8,9 @@
 // `Field` clones custom controls with id / aria-describedby / aria-invalid —
 // all three land on the trigger button, so labels and errors associate the
 // same way they do for `.input` (the PayerSelect lesson, batch 1).
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
+import { useAnchoredPopover } from '../hooks/useAnchoredPopover'
 import { moveActive, typeaheadIndex, type ListboxMove } from '../lib/listbox'
 
 export interface SelectOption {
@@ -39,8 +40,6 @@ interface Props {
 export function Select({ value, onChange, options, disabled, compact, placeholder, id, buttonRef, 'aria-describedby': describedby, 'aria-invalid': invalid, 'aria-label': ariaLabel }: Props) {
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
-  const wrapRef = useRef<HTMLDivElement>(null)
-  const popupRef = useRef<HTMLUListElement>(null)
   const typeahead = useRef<{ buffer: string; at: number }>({ buffer: '', at: 0 })
   const listId = useId()
 
@@ -51,64 +50,7 @@ export function Select({ value, onChange, options, disabled, compact, placeholde
   if (open && !shown) setOpen(false)
   if (shown && active >= options.length) setActive(options.length - 1)
 
-  useEffect(() => {
-    if (!shown) return
-    function dismiss(event: Event) {
-      if (!wrapRef.current?.contains(event.target as Node)) setOpen(false)
-    }
-    document.addEventListener('pointerdown', dismiss, true)
-    document.addEventListener('focusin', dismiss)
-    return () => {
-      document.removeEventListener('pointerdown', dismiss, true)
-      document.removeEventListener('focusin', dismiss)
-    }
-  }, [shown])
-
-  // A top-layer list stays inside the dialog's DOM and above clipped cards.
-  // Older web views keep the inline list. Only the list scrolls on arrow keys.
-  useLayoutEffect(() => {
-    const menu = popupRef.current
-    const trigger = wrapRef.current?.querySelector('button')
-    if (!shown || !menu || !trigger || typeof menu.showPopover !== 'function') return
-    menu.showPopover()
-    const viewport = window.visualViewport
-    const place = () => {
-      const box = trigger.getBoundingClientRect()
-      const left = viewport?.offsetLeft ?? 0
-      const top = viewport?.offsetTop ?? 0
-      const bottom = top + (viewport?.height ?? window.innerHeight)
-      const right = left + (viewport?.width ?? document.documentElement.clientWidth)
-      if (box.bottom <= top || box.top >= bottom || !box.width) {
-        setOpen(false)
-        return
-      }
-      const width = Math.min(Math.max(box.width, 212), right - left - 24)
-      menu.style.width = width + 'px'
-      menu.style.left = Math.max(left + 12, Math.min(box.left, right - width - 12)) + 'px'
-      const below = bottom - box.bottom - 18
-      const above = box.top - top - 18
-      const up = below < Math.min(280, menu.scrollHeight + 2) && above > below
-      menu.style.maxHeight = Math.max(0, Math.min(280, up ? above : below)) + 'px'
-      menu.style.top = (up ? box.top - 6 - menu.offsetHeight : box.bottom + 6) + 'px'
-    }
-    place()
-    const onScroll = (event: Event) => { if (event.target !== menu) place() }
-    const observer = new ResizeObserver(place)
-    observer.observe(trigger)
-    observer.observe(menu)
-    window.addEventListener('scroll', onScroll, true)
-    window.addEventListener('resize', place)
-    viewport?.addEventListener('resize', place)
-    viewport?.addEventListener('scroll', place)
-    return () => {
-      observer.disconnect()
-      window.removeEventListener('scroll', onScroll, true)
-      window.removeEventListener('resize', place)
-      viewport?.removeEventListener('resize', place)
-      viewport?.removeEventListener('scroll', place)
-      if (menu.isConnected) menu.hidePopover()
-    }
-  }, [shown])
+  const { wrapRef, popupRef } = useAnchoredPopover<HTMLUListElement>(shown, setOpen, { minWidth: 212, maxHeight: 280 })
 
   useLayoutEffect(() => {
     if (!shown) return
@@ -119,7 +61,7 @@ export function Select({ value, onChange, options, disabled, compact, placeholde
     const bottom = item.offsetTop + item.offsetHeight + 5
     if (top < menu.scrollTop) menu.scrollTop = top
     else if (bottom > menu.scrollTop + menu.clientHeight) menu.scrollTop = bottom - menu.clientHeight
-  }, [shown, active])
+  }, [shown, active, popupRef])
 
   function openPopup() {
     if (disabled || open || options.length === 0) return

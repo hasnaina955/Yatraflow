@@ -1,3 +1,4 @@
+import { ReadNote, VisitSources } from './VisitSources'
 import { ReadinessFix } from './ReadinessFix'
 import { countNoun, sourceDisplayLabel } from '../../lib/creatorCopy'
 import type { PublishedItinerary, PublicUser } from '../../data/types'
@@ -14,16 +15,6 @@ import type { ReadState } from '../../lib/readState'
 const CHECK_LABELS: Record<ReadinessKey, string> = {
   cover: 'Add a route cover', cost: 'Set a trip cost', freeDays: 'Add free days to paid routes',
   season: 'Add the best season', freshness: 'Review routes within 90 days',
-}
-
-function ReadNote<T>({ read, label, retry, rowCount }: { read: OwnerRead<T>; label: string; retry: () => void; rowCount?: number }) {
-  const actions = <button className="btn btn-ghost btn-sm" onClick={retry}>Try again</button>
-  if (read.kind === 'reading') return <StateBlock size="compact" kind="loading" title={`Loading ${label}`} />
-  if (read.kind === 'failed') return <StateBlock size="compact" kind="failed" title={`Could not load ${label}`} actions={actions} />
-  if (read.kind === 'kept') return <StateBlock size="compact" kind="kept" title={`Kept ${label}`}
-    body={`Refresh failed. Last read ${new Date(read.at).toLocaleString()}.`} actions={actions} />
-  if ((rowCount ?? read.data.length) === 0) return <StateBlock size="compact" kind="empty" title={`No ${label} in this range`} />
-  return null
 }
 
 function downloadCsv(csv: string) {
@@ -64,13 +55,19 @@ export function OwnerLayer({ creator, pubs, pubsRead, retryPubs, shareLink, now,
   const pageVisits = visits.reduce((sum, row) => sum + row.visits, 0)
   const readable = (read: OwnerRead<unknown>) => read.kind === 'ready' || read.kind === 'kept'
   const metrics = [
-    { label: 'Page visits', value: readable(reads.visits) ? pageVisits : null, tone: 'route' },
-    { label: 'Route opens', value: readable(reads.funnel) ? figures.views : null, tone: 'lagoon' },
-    { label: 'Copies', value: readable(reads.funnel) ? figures.forks : null, tone: 'lagoon-deep' },
-    { label: 'Unlocks', value: readable(reads.sales) ? figures.unlocks : null, tone: 'marigold' },
+    { label: 'Page visits', read: reads.visits, value: readable(reads.visits) ? pageVisits : null, tone: 'route' },
+    { label: 'Route opens', read: reads.funnel, value: readable(reads.funnel) ? figures.views : null, tone: 'lagoon' },
+    { label: 'Copies', read: reads.funnel, value: readable(reads.funnel) ? figures.forks : null, tone: 'lagoon-deep' },
+    { label: 'Unlocks', read: reads.sales, value: readable(reads.sales) ? figures.unlocks : null, tone: 'marigold' },
   ] as const
   const max = Math.max(1, ...metrics.map(metric => metric.value ?? 0))
   const sourceMax = Math.max(1, ...(reads.sources.data ?? []).map(row => row.views))
+  const ratio = (n: number, d: number, ...inputs: OwnerRead<unknown>[]) => {
+    if (inputs.some(read => read.kind === 'failed')) return 'Unavailable'
+    if (inputs.some(read => read.kind === 'reading')) return 'Loading…'
+    if (!d) return 'No comparison'
+    return n + ' / ' + d + ' (' + formatPct(n / d * 100) + ')'
+  }
   const canExport = [reads.funnel, reads.sales, reads.visits].every(readable)
   return (
     <section className="container cr-own" aria-label="Private creator activity">
@@ -86,7 +83,7 @@ export function OwnerLayer({ creator, pubs, pubsRead, retryPubs, shareLink, now,
         </div>
         <div className="cr-own-actions">
           <button className="btn btn-secondary btn-sm" onClick={onPreview}>Preview as a visitor</button>
-          <a className="btn btn-secondary btn-sm" {...appLink('/creator-hub')}>Edit page</a>
+          <a className="btn btn-secondary btn-sm" {...appLink('/creator-hub?tab=profile')}>Edit page</a>
           <CreatorShare url={shareLink} />
         </div>
       </div>
@@ -117,20 +114,20 @@ export function OwnerLayer({ creator, pubs, pubsRead, retryPubs, shareLink, now,
           <button className="btn btn-ghost btn-sm" disabled={!canExport}
             onClick={() => { downloadCsv(ownerActivityCsv(daily, sales, visits, now)) }}>Export CSV</button>
           <button className="btn btn-ghost btn-sm" onClick={retry}>Refresh activity</button>
-          <ReadNote read={reads.visits} rowCount={visits.length} label="page visits" retry={retry} />
           <ReadNote read={reads.funnel} rowCount={daily.length} label="route activity" retry={retry} />
           <ReadNote read={reads.sales} rowCount={sales.length} label="unlocks" retry={retry} />
           {metrics.map(metric => <CrMeterRow key={metric.label} label={metric.label} tone={metric.tone}
-            value={metric.value ?? 'Unavailable'} pct={(metric.value ?? 0) / max * 100} />)}
-          <p className="cr-own-ratios">{readable(reads.funnel) && readable(reads.sales)
-            ? figures.views > 0
-              ? `${formatPct(figures.forks / figures.views * 100)} copies per open · ${formatPct(figures.unlocks / figures.views * 100)} unlocks per open`
-              : 'Ratios need route opens.'
-            : 'Ratios unavailable.'}</p>
+            value={metric.value ?? (metric.read.kind === 'reading' ? 'Loading…' : 'Unavailable')} pct={(metric.value ?? 0) / max * 100} />)}
+          <div className="cr-own-ratios">
+            <span>Opens per visit · {ratio(figures.views, pageVisits, reads.funnel, reads.visits)}</span>
+            <span>Copies per open · {ratio(figures.forks, figures.views, reads.funnel)}</span>
+            <span>Unlocks per open · {ratio(figures.unlocks, figures.views, reads.funnel, reads.sales)}</span>
+            <span className="cr-tile__note">Event totals · No individual conversion data</span>
+          </div>
         </section>
-        <section className="cr-card cr-own-sources" aria-label="Where visits came from">
-          <h2 className="cr-card__title">Where visits came from</h2>
-          <p>Route opens and copies by share source, over the last 30 days. Page visits are counted separately.</p>
+        <section className="cr-card cr-own-sources" aria-label="Traffic sources">
+          <VisitSources read={reads.visits} days={30} now={now} retry={retry} />
+          <h3 className="cr-card__title">Route opens by share source</h3>
           <ReadNote read={reads.sources} label="share sources" retry={retry} />
           {readable(reads.sources) && reads.sources.data?.map(row => <CrMeterRow key={row.source}
             label={sourceDisplayLabel(row.source)} value={row.views} pct={row.views / sourceMax * 100} tone="lagoon"

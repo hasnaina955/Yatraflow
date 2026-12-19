@@ -5,6 +5,19 @@ import type { CSSProperties, ReactNode } from 'react'
  *  lagoon-deep → --pw-lagoon-600, marigold → --pw-marigold-ink. */
 export type MeterTone = 'route' | 'lagoon' | 'lagoon-deep' | 'marigold'
 
+export function CrMeterTrack({ pct, tone }: { pct: number; tone: MeterTone }) {
+  const bar = Number.isFinite(pct) ? Math.min(100, Math.max(0, pct)) : 0
+  return (
+    <div className="cr-meter__track" aria-hidden="true">
+      <div
+        className="cr-meter__fill"
+        data-tone={tone}
+        style={{ '--pct': bar } as CSSProperties}
+      />
+    </div>
+  )
+}
+
 /** Meter row (cr-meter). The bar is decorative: the shown value carries the
  *  information, so the track is hidden from the screen reader. The bar is
  *  clamped to 0-100; the shown value is printed exactly as given. */
@@ -21,17 +34,10 @@ export function CrMeterRow({
   note?: ReactNode
   tone: MeterTone
 }) {
-  const bar = Number.isFinite(pct) ? Math.min(100, Math.max(0, pct)) : 0
   return (
     <div className="cr-meter">
       <div className="cr-meter__label">{label}</div>
-      <div className="cr-meter__track" aria-hidden="true">
-        <div
-          className="cr-meter__fill"
-          data-tone={tone}
-          style={{ '--pct': bar } as CSSProperties}
-        />
-      </div>
+      <CrMeterTrack pct={pct} tone={tone} />
       <div className="cr-meter__value">{value}</div>
       {note && <div className="cr-tile__note">{note}</div>}
     </div>

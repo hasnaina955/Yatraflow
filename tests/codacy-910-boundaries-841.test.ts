@@ -65,7 +65,7 @@ describe('#910 safe field and index lookups', () => {
     const trip = makeTrip()
     const chain = buildRoadChain(trip)
     const geometry = [[76, 10], null, [76.5, 10.5], [77]] as unknown as [number, number][]
-    const legs: RoadLeg[] = [{ source: 'osrm', distanceKm: 100, durationMinutes: 90, geometry }]
+    const legs: RoadLeg[] = [{ source: 'google', distanceKm: 100, durationMinutes: 90, geometry }]
     const view: TripRoadView = { status: 'ok', chain, legs, retry: () => {} }
     const context = slotResolutionRoadFor(trip, view)
     expect(context.measured).not.toBeNull()

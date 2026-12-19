@@ -18,7 +18,7 @@ export function CreatorsPanel({ rows, users }: { rows: CreatorTile[]; users: Cac
       <ul className="ex-creators">
         {rows.map((row, index) => (
           <li key={row.id}>
-            <a className="ex-creator" {...appLink(creatorPath(row.id, row.creatorHandle))}>
+            <a className="ex-creator" {...appLink(`${creatorPath(row.id, row.creatorHandle)}?src=explore`)}>
               <span className="ex-creator-rank" aria-hidden="true">{index + 1}</span>
               <Avatar user={users.find(user => user.id === row.id)} />
               <span className="ex-creator-text">

@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { funnelWindowStart } from './pubFunnel'
 import { SHARE_SOURCES } from './shareUrl'
 import { isPostId } from './creatorPosts'
 import { activityCsv, activityFeed } from './creatorHub'
@@ -129,4 +130,20 @@ export function ownerActivityCsv(daily: FunnelDailyRow[], sales: SaleRow[], visi
     ...visits.map(row => `page-visit,${row.day}T00:00:00.000Z,,${row.visits},`),
   ]
   return [activityCsv(events), ...extra].join('\r\n')
+}
+
+/** Use the same UTC day boundaries as the activity report. */
+export function visitBreakdown(rows: readonly CreatorPageView[], days: number, now: number) {
+  const start = funnelWindowStart(days, now)
+  const counts = new Map<string, number>()
+  let total = 0
+  for (const { day, source, visits } of rows) {
+    const at = Date.parse(day + 'T00:00:00Z')
+    if (at < start || at > now || !Number.isFinite(at) || visits === 0) continue
+    total += visits
+    counts.set(source, (counts.get(source) ?? 0) + visits)
+  }
+  const sources = [...counts].sort(([, a], [, b]) => b - a)
+    .map(([source, visits]) => ({ source, visits, percent: visits * 100 / total }))
+  return { total, sources }
 }

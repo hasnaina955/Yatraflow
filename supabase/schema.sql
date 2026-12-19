@@ -273,6 +273,21 @@ create table if not exists public.published_itineraries (
         or jsonb_typeof(free_day_indexes) <> 'array'
         or jsonb_array_length(free_day_indexes) >= 1
       )
+    ),
+  -- #1116 item 3: PostgREST sends route_summary to anon as stored, so the
+  -- column must be a JSON array of strings ('' is the hidden start). The path
+  -- is strict, because a lax filter lets [["x"]] pass, and the CASE keeps the
+  -- strict path away from a value that is not an array. Mirrors
+  -- 20261220_route_summary_array_check.sql, which adds it NOT VALID, repairs
+  -- old rows, then validates it. A fresh instance has no old rows, so here it
+  -- is plain.
+  constraint published_itineraries_route_summary_string_array
+    check (
+      case
+        when jsonb_typeof(route_summary) = 'array'
+          then not jsonb_path_exists(route_summary, 'strict $[*] ? (@.type() != "string")')
+        else false
+      end
     )
 );
 
@@ -1306,7 +1321,7 @@ grant execute on function public.can_read_publication(text) to anon, authenticat
 create policy "published read" on public.published_itineraries
   for select using (public.can_read_publication(id));
 
-drop function if exists public.get_invite_trip(uuid);
+-- A trip ID identifies a live trip. It grants no access to it.
 create or replace function public.get_invite_trip(p_trip_id uuid)
 returns setof public.trips
 language plpgsql
@@ -1316,8 +1331,12 @@ stable
 as $$
 declare
   v_trip public.trips;
-  v_level text;
 begin
+  if auth.uid() is null
+    or public.trip_access_level(p_trip_id) is distinct from 'crew' then
+    return;
+  end if;
+
   select t.* into v_trip
   from public.trips t
   where t.id = p_trip_id
@@ -1326,23 +1345,13 @@ begin
     return;
   end if;
 
-  v_level := public.trip_access_level(v_trip.id);
-  if v_level = 'none' then
-    return;
-  end if;
-  if v_level <> 'crew' and public.trip_has_publication_money(v_trip.id) then
-    return;
-  end if;
-
-  -- The code joins the trip. A caller with only the trip id never gets it.
   v_trip.invite_code := null;
   return next v_trip;
-  return;
 end;
 $$;
 
-revoke execute on function public.get_invite_trip(uuid) from public, anon;
-grant execute on function public.get_invite_trip(uuid) to anon, authenticated;
+revoke all on function public.get_invite_trip(uuid) from public, anon;
+grant execute on function public.get_invite_trip(uuid) to authenticated;
 
 create or replace function public.coarsen_public_place(p_place text)
 returns text
@@ -1433,6 +1442,20 @@ create trigger published_itineraries_coarsen_start
   before insert or update of route_summary on public.published_itineraries
   for each row
   execute function public.coarsen_public_route_summary();
+
+-- #1116 item 3: 20261220_route_summary_array_check.sql copies each old row
+-- that breaks the array-of-strings rule here before it repairs the row. A
+-- fresh instance has no such rows, but the table is kept so both build paths
+-- give the same schema. A route can hold a raw address, so the table is not
+-- API surface: RLS is on, it has no policy, and the API roles have no grant.
+create table if not exists public.published_itineraries_route_summary_quarantine (
+  pub_id         text not null,
+  route_summary  jsonb not null,
+  quarantined_at timestamptz not null default now(),
+  primary key (pub_id, quarantined_at)
+);
+alter table public.published_itineraries_route_summary_quarantine enable row level security;
+revoke all on table public.published_itineraries_route_summary_quarantine from public, anon, authenticated;
 
 -- ---------------------------------------------- legacy anchor backfill
 -- A trip created before this release has an unmarked start anchor. If the owner

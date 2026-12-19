@@ -71,15 +71,63 @@ describe('Razorpay script on a purchase click', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it.each([403, 409, 503])('returns a %i without waiting for the script or opening a modal', async status => {
+  it.each([403, 503])('returns a %i without waiting for the script or opening a modal', async status => {
     const { purchaseUnlock } = await import('../src/lib/unlock')
     fetchMock.mockResolvedValueOnce(Response.json({ error: 'refused' }, { status }))
-    expect(await purchaseUnlock(input)).toBe(status === 409 ? 'already' : 'failed')
-    expect(input.onUnlocked).toHaveBeenCalledTimes(status === 409 ? 1 : 0)
+    expect(await purchaseUnlock(input)).toBe('failed')
+    expect(input.onUnlocked).toHaveBeenCalledTimes(0)
     installGateway()
     scripts[0].onload!()
     await vi.advanceTimersByTimeAsync(0)
     expect(open).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['coded already_unlocked', { error: 'already unlocked', code: 'already_unlocked' }],
+    ['legacy already unlocked', { error: 'already unlocked' }],
+  ])('treats 409 %s as already unlocked without opening a modal', async (_label, body) => {
+    const { purchaseUnlock } = await import('../src/lib/unlock')
+    fetchMock.mockResolvedValueOnce(Response.json(body, { status: 409 }))
+    expect(await purchaseUnlock(input)).toBe('already')
+    expect(input.onUnlocked).toHaveBeenCalledTimes(1)
+    installGateway()
+    scripts[0].onload!()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(open).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['order_refunded', { error: 'refunded', code: 'order_refunded' }],
+    ['open_orders_conflict', { error: 'more than one open order', code: 'open_orders_conflict' }],
+    ['price_changed_open_order', { error: 'price changed', code: 'price_changed_open_order' }],
+    ['checkout_race', { error: 'race lost', code: 'checkout_race' }],
+    ['unknown code', { error: 'conflict', code: 'something_else' }],
+    ['legacy refused', { error: 'refused' }],
+  ])('treats non-unlock 409 (%s) as failed without unlocking or opening a modal', async (_label, body) => {
+    const { purchaseUnlock } = await import('../src/lib/unlock')
+    const { toast } = await import('../src/components/ui')
+    fetchMock.mockResolvedValueOnce(Response.json(body, { status: 409 }))
+    expect(await purchaseUnlock(input)).toBe('failed')
+    expect(input.onUnlocked).toHaveBeenCalledTimes(0)
+    expect(toast).toHaveBeenCalledWith(body.error, 'err')
+    installGateway()
+    scripts[0].onload!()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(open).not.toHaveBeenCalled()
+  })
+
+  it('shows a price notice before opening a re-served lower old-price order (#999 item 5)', async () => {
+    const { purchaseUnlock } = await import('../src/lib/unlock')
+    const { toast } = await import('../src/components/ui')
+    const oldOrder = { orderId: 'order_OLD', keyId: 'rzp_test', amountPaise: 30000, code: 'open_order_old_price', pricePaise: 50000 }
+    fetchMock.mockResolvedValueOnce(Response.json(oldOrder, { status: 200 }))
+    const attempt = purchaseUnlock(input)
+    await vi.waitFor(() => { expect(scripts).toHaveLength(1) })
+    installGateway()
+    scripts[0].onload!()
+    expect(await attempt).toBe('cancelled')
+    expect(toast).toHaveBeenCalledWith('Your earlier order is still open at ₹300. You pay ₹300.')
+    expect(open).toHaveBeenCalledExactlyOnceWith('order_OLD')
   })
 
   it.each(['blocked', 'timeout', 'missing global'])('lets the buyer retry a script failure (%s)', async failure => {

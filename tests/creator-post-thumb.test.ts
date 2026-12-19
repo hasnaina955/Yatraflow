@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { StorePosts } from '../src/components/creator/StorePosts'
 import type { PublishedItinerary } from '../src/data/types'
 import type { CreatorPost } from '../src/lib/creatorPosts'
-import { instagramEmbedUrl, postThumbnailUrl, youtubeThumbUrl, youtubeVideoId } from '../src/lib/creatorPostThumb'
+import { instagramEmbedHeight, instagramEmbedUrl, postThumbnailUrl, youtubeThumbUrl, youtubeVideoId } from '../src/lib/creatorPostThumb'
 
 const ID = 'dQw4w9WgXcQ'
 const THUMB = 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg'
@@ -116,6 +116,27 @@ describe('youtubeThumbUrl', () => {
   })
 })
 
+describe('first-party Instagram covers', () => {
+  const preview = (url: string) => postThumbnailUrl({ kind: 'instagram', url })
+  const reel = 'https://www.instagram.com/reel/Dg-HNPCPn11/'
+
+  it('maps the exact post code to a bundled cover, including shared Reel aliases', () => {
+    expect(preview(reel)).toMatch(/Dg-HNPCPn11\.webp$/)
+    expect(preview('https://instagram.com/yatraflow.in/reels/Dg-HNPCPn11/?igsh=tracking')).toBe(preview(reel))
+    expect(preview('https://instagram.com/p/DgcuE1Dk5pz/#details')).toMatch(/DgcuE1Dk5pz\.webp$/)
+    expect(preview(reel)).not.toContain('instagram.com')
+  })
+
+  it('skips unknown, failed and untrusted covers without guessing an image URL', () => {
+    expect(preview('https://instagram.com/p/dgcue1dk5pz/')).toBeNull()
+    expect(preview('https://instagram.com/p/UnknownPost/')).toBeNull()
+    expect(preview('https://other.example/p/DgcuE1Dk5pz/')).toBeNull()
+    expect(preview('https://instagram.com/share/reel/Dg-HNPCPn11/')).toBeNull()
+    expect(postThumbnailUrl({ kind: 'instagram', url: reel }, reel)).toBeNull()
+    expect(postThumbnailUrl({ kind: 'threads', url: reel })).toBeNull()
+  })
+})
+
 describe('instagramEmbedUrl', () => {
   const embed = 'https://www.instagram.com/p/Cabcdef1234/embed/'
 
@@ -185,14 +206,27 @@ describe('StorePosts first paint', () => {
     creatorName: 'Asha', posts: { kind: 'ready', value: posts }, pubs: [pub], isOwner: false, retry: () => {},
   }))
 
-  it('serves the direct post and route links, a standard button, and no frame before a click', () => {
+  it('renders a lazy, sandboxed post with both links and no action to reveal it', () => {
     const html = render([post])
     expect(html).toContain('href="https://www.instagram.com/p/Cabcdef1234/"')
     expect(html).toContain('href="/trip/kerala-backwaters-pub_creator1"')
-    expect(html).toContain('<button type="button"')
-    expect(html).toContain('aria-expanded="false"')
-    expect(html).toContain('Show Instagram post')
-    expect(html).not.toContain('<iframe')
+    expect(html).toContain('<iframe')
+    expect(html).toContain('src="https://www.instagram.com/p/Cabcdef1234/embed/"')
+    expect(html).toContain('loading="lazy"')
+    expect(html).toContain('referrerPolicy="no-referrer"')
+    expect(html).toContain('sandbox="allow-scripts allow-same-origin"')
+    expect(html).not.toContain('<button')
+  })
+
+  it('loads a Reel without a local cover request or sharing parameters', () => {
+    const html = render([{ ...post, url: 'https://www.instagram.com/reel/Dg-HNPCPn11/?igsh=tracking' }])
+    expect(html).toContain('src="https://www.instagram.com/reel/Dg-HNPCPn11/embed/"')
+    expect(html).not.toContain('Dg-HNPCPn11.webp')
+    expect(html).not.toContain('<button')
+    expect(html).toContain('Instagram Reel')
+    expect(html).toContain('Linked route · Day 2')
+    expect(html).toContain('Backwater morning')
+    expect(html).toContain('href="/trip/kerala-backwaters-pub_creator1"')
   })
 
   it('keeps an unsupported profile link external, with no button and no frame', () => {
@@ -221,5 +255,27 @@ describe('the Instagram frame boundary', () => {
     expect(source).toContain('sandbox="allow-scripts allow-same-origin"')
     expect(source).not.toMatch(/allow-top-navigation|allow-popups|allow-modals|allow-forms|allow-downloads/)
     expect(source).not.toMatch(/<script|srcDoc|dangerouslySetInnerHTML/)
+  })
+})
+
+describe('Instagram embed sizing', () => {
+  const frame = {} as Window
+  const origin = 'https://www.instagram.com'
+  const measure = { type: 'MEASURE', details: { height: 608 } }
+
+  it('accepts size updates only from the exact frame and Instagram origin', () => {
+    const event = { origin, source: frame, data: JSON.stringify(measure) }
+    expect(instagramEmbedHeight(event, frame)).toBe(608)
+    expect(instagramEmbedHeight({ ...event, data: measure }, frame)).toBe(608)
+    expect(instagramEmbedHeight({ ...event, origin: origin + '.example.org' }, frame)).toBeNull()
+    expect(instagramEmbedHeight(event, {} as Window)).toBeNull()
+    expect(instagramEmbedHeight({ ...event, source: null }, null)).toBeNull()
+  })
+
+  it('ignores unrelated messages and invalid or excessive heights', () => {
+    for (const data of [null, 'invalid', { ...measure, type: 'MOUNTED' }, { type: 'MEASURE' },
+      ...[0, -20, Infinity, NaN, 999999, '608px'].map(height => ({ type: 'MEASURE', details: { height } }))]) {
+      expect(instagramEmbedHeight({ data, origin, source: frame }, frame)).toBeNull()
+    }
   })
 })

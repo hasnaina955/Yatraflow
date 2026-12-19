@@ -1,6 +1,7 @@
 // ============ YatraFlow core data model ============
 // Designed so Indian destinations, transport modes and regional
 // languages can be added without schema changes.
+import type { PlaceHours } from '../lib/providers/hours'
 
 export type ID = string
 
@@ -242,6 +243,9 @@ export interface ItineraryStop {
   visitMinutes: number
   openTime?: string         // "HH:MM"
   closeTime?: string        // "HH:MM"
+  /** Schedule from placeSource. The clocks below identify later manual edits. */
+  hours?: PlaceHours
+  hoursClocks?: { openTime: string; closeTime: string }
   entryFeeInrPerPerson: number
   transportCostInrTotal: number   // cost of travelling TO this stop from previous point
   priority: 'must-do' | 'nice-to-have' | 'optional'

@@ -427,7 +427,7 @@ export function BoardView({ trip, editable, applyChange, health, totals, onOpenO
                     </span>
                   </div>
                   <div className="health-bar" aria-hidden="true">
-                    <i className={healthBandClass(health.band)} style={{ width: `${Math.max(4, health.score)}%` }} />
+                    <i className={healthBandClass(health.band)} style={{ '--bar': Math.max(4, health.score) } as React.CSSProperties} />
                   </div>
                 </>}
                 <div className="board-pulse-lines">

@@ -33,6 +33,9 @@ vi.mock('../src/lib/tripDna', async importOriginal => ({
 }))
 
 import { useCorridorCache, type CorridorCacheArgs } from '../src/pages/trip/map/useCorridorCache'
+import { useRailContent } from '../src/pages/trip/map/useRailContent'
+import { placeIdentity } from '../src/lib/placeIdentity'
+import { NearbyIdeas } from '../src/lib/nearbyIdeas'
 import { MAP_RESULT_TTL_MS, MAP_SESSION_LIMIT, MapScanBudget, MapScanContinuation } from '../src/lib/providers/mapScanBudget'
 import { QuotaExhaustedError } from '../src/lib/providers/google'
 
@@ -56,6 +59,7 @@ function input(dayIndex = 0): CorridorCacheArgs {
     drivingPlan: { outbound: [], inbound: [], clock: { verdict: 'defer' } } as unknown as CorridorCacheArgs['drivingPlan'],
     refreshTick: 0,
     suggestionCache: {
+      nearbyIdeas: new NearbyIdeas(),
       cache,
       setMapCache: vi.fn((segments, inputsHash, scopeKm, _plan, evidence) => { cache.map = { segments, inputsHash, scopeKm, ts: Date.now(), ...evidence } }),
       setFractionCache: vi.fn(), setHaltCache: vi.fn(), clearMap: vi.fn(),
@@ -76,6 +80,37 @@ async function settle() { await new Promise(resolve => setImmediate(resolve)) }
 beforeEach(() => { runtime.slots = []; runtime.scan.mockReset() })
 
 describe('day scan ownership and evidence', () => {
+  it('keeps day needs through the cache, rails and alternatives without disguising them as sights', async () => {
+    const args = input()
+    args.discoveryDay!.purposes = ['meal', 'sight', 'overnight', 'fuel', 'stretch']
+    const categories = ['food', 'hotel', 'cafe', 'museum', 'transport-hub']
+    runtime.scan.mockResolvedValue(categories.map(category => ({ ...hit, id: category, category, name: category })))
+    render(args).start()
+    await settle()
+    const pois = render(args).result.discoveryRows
+    expect(runtime.scan).toHaveBeenCalledTimes(1)
+    expect(args.suggestionCache.cache.map?.segments).toEqual(pois)
+    expect(new Set(pois.map(p => p.segment.index)).size).toBe(5)
+    const rail = useRailContent({ pois, identity: placeIdentity(args.trip), detourKmFor: () => null })
+    expect(rail.seeAndDoLive.map(p => p.hit?.category)).toEqual(['museum'])
+    expect(rail.needs.map(p => p.segment.purpose)).toEqual(['meal', 'overnight', 'stretch', 'fuel'])
+    expect(rail.altPool.all).toHaveLength(5)
+    expect(rail.altPool.byPurpose.get('overnight')?.[0].h.category).toBe('hotel')
+    expect(rail.altPool.byPurpose.get('fuel')?.[0].h.category).toBe('transport-hub')
+  })
+
+  it('keeps cafés on stay days and omits unrequested fuel and overnight rows', async () => {
+    const args = input()
+    args.discoveryDay!.purposes = ['meal', 'sight']
+    runtime.scan.mockResolvedValue(['cafe', 'food', 'hotel', 'museum', 'transport-hub']
+      .map(category => ({ ...hit, id: category, category })))
+    render(args).start()
+    await settle()
+    expect(render(args).result.discoveryRows.map(p => [p.hit?.category, p.segment.purpose])).toEqual([
+      ['museum', 'sight'], ['cafe', 'meal'], ['food', 'meal'],
+    ])
+  })
+
   it('distinguishes trips with the same route and copied day ids', () => {
     const args = input()
     const original = render(args).result.mapInputsHash

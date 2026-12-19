@@ -88,7 +88,7 @@
 
 .board-fit {
   margin-top: 0; border: none; background: var(--teal-soft); color: var(--teal-deep);
-  border-radius: 999px; font-size: 11px; font-weight: 800; padding: 5px 11px; cursor: pointer;
+  border-radius: 999px; font-size: 12px; font-weight: 800; padding: 5px 11px; cursor: pointer;
 }
 
 .board-fit:hover { filter: brightness(.96); }
@@ -106,7 +106,7 @@
 
 .board-pulse { flex: 0 1 264px; border-radius: var(--radius); padding: 10px 12px; max-width: 264px; box-shadow: inset 0 1px 0 var(--yf-glass-sheen), var(--shadow-soft); }
 
-.board-pulse .pulse-label { font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--yf-text-muted); }
+.board-pulse .pulse-label { font-size: var(--kicker-size); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--yf-text-muted); }
 
 .board-pulse-row { display: flex; align-items: center; gap: 10px; margin-top: 3px; }
 
@@ -167,7 +167,7 @@
 
 .board-col-day { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 800; color: var(--text); text-transform: uppercase; white-space: nowrap; }
 .board-col-day i { width: 10px; height: 10px; flex: none; border-radius: 50%; }
-.board-col-date { font-size: 11.5px; font-weight: 500; color: var(--text-3); text-transform: none; }
+.board-col-date { font-size: 12px; font-weight: 500; color: var(--text-3); text-transform: none; }
 
 .board-col-subtitle, .board-col-load {
   color: var(--text-3);
@@ -179,15 +179,17 @@
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
 }
 
-.board-col-load { display: flex; align-items: center; gap: 6px; font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.board-col-load { display: flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .board-load-track { flex: 1; height: 5px; border-radius: 5px; background: var(--line); overflow: hidden; }
 :root[data-theme='dark'] .board-load-track { background: var(--bg); }
-.board-load-fill { display: block; height: 100%; width: var(--load-width); border-radius: inherit; background: var(--load-color); transform-origin: left; animation: board-load-in var(--motion-slower) var(--ease-paper) both; transition: width var(--motion-slower) var(--ease-paper), background-color var(--motion-slow) var(--ease-paper); }
+/* #680: the fill is as wide as the track and slides on transform. The track clips
+   the part outside it, so the fill keeps its round end at every load. */
+.board-load-fill { display: block; height: 100%; width: 100%; border-radius: inherit; background: var(--load-color); transform: translateX(calc(var(--load-width) - 100%)); animation: board-load-in var(--motion-slower) var(--ease-paper) backwards; transition: transform var(--motion-slower) var(--ease-paper), background-color var(--motion-slow) var(--ease-paper); }
 .load-light { --load-color: var(--board-day-color); --load-width: 35%; }
 .load-full { --load-color: var(--board-day-color); --load-width: 78%; }
 .load-long { --load-color: #B23A2E; --load-width: 96%; }
 .load-stay { --load-color: var(--board-day-color); --load-width: 25%; }
-@keyframes board-load-in { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes board-load-in { from { transform: translateX(-100%); } }
 
 /* The warning and the focus button are siblings. Reserve the end of the
    date row for the warning so neither its ink nor its hit area touches the art. */
@@ -251,7 +253,7 @@
 }
 
 .board-stop-meta {
-  display: block; margin-top: 0; font-size: 11px; line-height: 1.2; color: var(--text-3); font-weight: 500;
+  display: block; margin-top: 0; font-size: 12px; line-height: 1.2; color: var(--text-3); font-weight: 500;
   /* Duration and cost share this line — the same data role already uses tabular
      figures in .stop-meta, so the board's columns should line up too. */
   font-variant-numeric: tabular-nums;

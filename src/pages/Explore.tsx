@@ -333,7 +333,7 @@ export function ExplorePage({ onNavigate, initial, onOpenGuide }: {
   const featuredCard = (
     <>
       {pubsRead === 'ready' && featured && (
-        <FeaturedCard
+        <FeaturedCard fromExplore
           key={featured.id}
           pub={featured}
           creator={userOf(users, featured.creatorId)}
@@ -510,7 +510,7 @@ function ExploreGrid({ entries, attachList, users, isSaved, needsLogin, onFork, 
   return (
     <div className="ex-grid" ref={attachList}>
       {entries.map(({ item: p, key, exiting }, index) => (
-        <ExploreCard key={key} pub={p} creator={userOf(users, p.creatorId)} saved={isSaved(p.id)} eager={index < 3}
+        <ExploreCard fromExplore key={key} pub={p} creator={userOf(users, p.creatorId)} saved={isSaved(p.id)} eager={index < 3}
           enterIndex={index % PAGE_SIZE} presence={presenceAttrs({ exiting })}
           onFork={() => onFork(p.id)} onToggleSave={() => onToggleSave(p.id)} needsLogin={needsLogin} />
       ))}

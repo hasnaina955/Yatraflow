@@ -40,6 +40,17 @@ export const UPDATE_KIND_LABEL: Record<UpdateKind, string> = {
 /** Recent release cards, newest first. See updatesArchive for earlier releases. */
 export const UPDATES_ENTRIES: readonly UpdateEntry[] = [
   {
+    version: '0.102.3',
+    date: '2026-12-20',
+    title: 'Faster return to your trips and steadier drives',
+    bullets: [
+      { kind: 'better', text: 'Signed-in visitors on the website now open straight to My trips.' },
+      { kind: 'better', text: 'Creator pages separate the guide price from the trip estimate and compare views, forks and unlocks over equal periods.' },
+      { kind: 'fixed', text: 'Map suggestions cover the middle of long drives, and trip totals count each drive once.' },
+      { kind: 'fixed', text: 'Old trip links need crew access, and checkout honors lower open orders when a price rises.' },
+    ],
+  },
+  {
     version: '0.102.2',
     date: '2026-12-17',
     title: 'Clearer map days and readable landing text',

@@ -52,7 +52,7 @@ const closed: PlaceHit = {
 async function suggest(trip: Trip, hits: PlaceHit[]) {
   const chain = buildRoadChain(trip)
   const legs: RoadLeg[] = [{
-    source: 'osrm', distanceKm: 11, durationMinutes: 26,
+    source: 'google', distanceKm: 11, durationMinutes: 26,
     geometry: [[73.8278, 15.4989], [73.8515, 15.498], [73.889, 15.501], [73.919, 15.501]],
   }]
   const binding = buildTimelineRoadBinding({ trip, road: { chain, legs, status: 'ok' }, hasLine: true })

@@ -111,6 +111,7 @@ describe('decodeTripSnapshot — the repair wall on a link (#368)', () => {
       ],
     } as unknown as Trip
     const back = await decodeTripSnapshot(await encodeTripSnapshot(cleanTrip))
-    expect(back).toEqual(cleanTrip)
+    expect(back.id).not.toBe(cleanTrip.id)
+    expect(back).toEqual({ ...cleanTrip, id: back.id })
   })
 })

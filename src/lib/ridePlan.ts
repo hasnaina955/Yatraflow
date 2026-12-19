@@ -1850,6 +1850,46 @@ export function leftoverAsSight(
   return out
 }
 
+// A selected-day scan has no scheduled halt segments. Keep the provider's
+// suggestions for requested needs alongside the separate sightseeing list.
+// These are options, so they have no arrival time or overnight boundary.
+export function dayDiscoveryRows(
+  hits: PlaceHit[], anchors: { lat: number; lng: number }[], purposes: HaltPurpose[], opts: AssignOpts = {},
+): SegmentHit[] {
+  const requested = new Set(purposes)
+  const rows = requested.has('sight') ? leftoverAsSight(hits, [], anchors, opts) : []
+  const used = new Set(rows.map(row => row.hit?.id))
+  for (const hit of hits) {
+    if (used.has(hit.id) || hit.isPopulatedPlace || !hit.category || isSightCategory(hit.category)) continue
+    const purpose = needForDayHit(hit.category, requested)
+    if (!purpose) continue
+    const km = kmFromStartForHit(hit, anchors, opts)
+    if (km == null) continue
+    used.add(hit.id)
+    rows.push({
+      segment: {
+        index: 1000 + rows.length, purpose, targetKm: km, minKm: Math.max(0, km - 25), maxKm: km + 25,
+        kmFromPrev: 0, minutesFromPrev: 0, label: DAY_NEED_LABEL[purpose], hint: 'Nearby option for this day',
+      },
+      hit: { ...hit, haltPurpose: purpose }, score: 0,
+    })
+  }
+  return rows
+}
+
+const DAY_NEED_LABEL = { meal: 'Meal', stretch: 'Short break', rest: 'Rest break', fuel: 'Fuel', overnight: 'Stay' }
+function needForDayHit(category: string, requested: Set<HaltPurpose>): keyof typeof DAY_NEED_LABEL | undefined {
+  // Prefer an exact category match. A café also suits a meal on a stay day.
+  // A pump or hotel must never become a lunch suggestion through a weak fit.
+  const fit = PURPOSE_FIT[category]
+  for (const purpose of ['meal', 'stretch', 'rest', 'fuel', 'overnight'] as const) {
+    if (requested.has(purpose) && fit?.[purpose] === 3) return purpose
+  }
+  if (category === 'cafe' && requested.has('meal')) return 'meal'
+  if (category === 'rest' && requested.has('stretch')) return 'stretch'
+  return undefined
+}
+
 /**
  * Nearest populated place to a hit within `radiusKm` (from the city-candidate
  * pool) — the "nearest big city" label shown on suggestion cards.

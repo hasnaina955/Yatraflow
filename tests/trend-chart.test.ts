@@ -45,9 +45,9 @@ describe('the trend chart readout', () => {
     // Labelled like the tooltip, NOT pluralised into a sentence: the sentence form
     // reads "1 forks" for a single fork, which is the small wrongness the hub's own
     // `unit` helper exists to stop. Scoped to the spoken line — the svg's own
-    // `aria-label` legitimately says "${totalViews} visits, ${totalForks} forks".
+    // `aria-label` legitimately says "${totalViews} route views, ${totalForks} forks".
     const spokenLine = chart.split('\n').find(line => line.includes('const activeSpoken')) ?? ''
-    expect(spokenLine).toContain('Visits:')
-    expect(spokenLine).not.toContain(' visits, ')
+    expect(spokenLine).toContain('Route views:')
+    expect(spokenLine).not.toContain(' route views, ')
   })
 })

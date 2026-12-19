@@ -1,8 +1,9 @@
 // ============ Make it your weekend: the creator storefront card (F-40, I-133) ============
 // A visitor picks a start date and a party size, then copies the featured route
-// with those answers. The ticket shows what the copy will hold. The route figures
+// with those answers. The summary shows what the copy will hold. The route figures
 // come from the publication row, and a figure the row does not have is left off.
 import { useEffect, useId, useState } from 'react'
+import { CalendarDays, Check, GitFork, MapPin, Minus, Plus, UsersRound } from 'lucide-react'
 import type { PublishedItinerary } from '../../data/types'
 import { CREW_MIN } from '../../lib/crew'
 import { countNoun } from '../../lib/creatorCopy'
@@ -12,7 +13,9 @@ import {
   PARTY_DEFAULT, PARTY_MAX, clampParty, copiedSpan, dateRangeLabel, endForSpan, headEstimateInr,
   isoDayOf, pickLabel, planLine, weekendStarts, type ForkPlan,
 } from '../../lib/weekendPlan'
-import { localMidnightMs } from '../../lib/dayCount'
+import { DateRangeCalendar } from '../DateRangeCalendar'
+import { ExploreCover } from '../explore/ExploreCover'
+import { StateBlock } from '../page/StateBlock'
 import { fetchPublicTrip, tripById } from '../../store/store'
 
 export function StoreWeekend({ pub, creatorName, signedIn, onCopy }: {
@@ -23,8 +26,6 @@ export function StoreWeekend({ pub, creatorName, signedIn, onCopy }: {
 }) {
   const whenId = useId()
   const partyId = useId()
-  const fromId = useId()
-  const otherId = useId()
   const [today] = useState(() => new Date())
   const todayIso = isoDayOf(today)
   const [picks] = useState(() => weekendStarts(today))
@@ -34,16 +35,27 @@ export function StoreWeekend({ pub, creatorName, signedIn, onCopy }: {
     return plan && plan.startDate >= todayIso ? plan : null
   })
   const [start, setStart] = useState(() => kept?.startDate ?? picks[0])
-  const [otherOpen, setOtherOpen] = useState(() => kept !== null && !picks.includes(kept.startDate))
   const [party, setParty] = useState(() => (kept ? clampParty(kept.travellers) : PARTY_DEFAULT))
 
   const [source, setSource] = useState(() => tripById(pub.tripId) ?? null)
+  const [attempt, setAttempt] = useState(0)
+  const [failedAttempt, setFailedAttempt] = useState<number | null>(null)
   useEffect(() => {
     if (source) return
-    let alive = true
-    void fetchPublicTrip(pub.id).then(trip => { if (alive) setSource(trip) }).catch(() => {})
-    return () => { alive = false }
-  }, [pub.id, source])
+    const ac = new AbortController()
+    void fetchPublicTrip(pub.id, ac.signal).then(trip => {
+      if (ac.signal.aborted) return
+      if (trip) setSource(trip)
+      else setFailedAttempt(attempt)
+    }).catch(() => { if (!ac.signal.aborted) setFailedAttempt(attempt) })
+    return () => { ac.abort() }
+  }, [pub.id, source, attempt])
+  if (!source) return <div className="container cr-store-ticket-read">
+    {failedAttempt === attempt
+      ? <StateBlock kind="failed" size="compact" title="Route dates unavailable"
+          actions={<button type="button" className="btn btn-outline" onClick={() => { setAttempt(n => n + 1) }}>Try again</button>} />
+      : <StateBlock kind="loading" size="compact" title="Loading route dates…" />}
+  </div>
   const span = copiedSpan(source)
   const end = span === null ? null : endForSpan(start, span)
   if (span === null || end === null) return null
@@ -53,111 +65,102 @@ export function StoreWeekend({ pub, creatorName, signedIn, onCopy }: {
   const plan = planLine(pub.premiumPriceInr)
   const head = headEstimateInr(pub.estimatedBudgetPerPersonInr)
   const partyLabel = countNoun(party, 'person', 'people')
-  const ticketDates = `${dateRangeLabel(start, end)} · ${countNoun(span, 'day')}`
+  const dates = dateRangeLabel(start, end)
+  const ticketDates = `${dates} · ${countNoun(span, 'day')}`
 
   const copyRoute = () => { onCopy({ startDate: start, travellers: party, startTown: town }) }
-  const takeOtherDate = (value: string) => {
-    if (localMidnightMs(value) !== null && value >= todayIso) setStart(value)
-  }
 
+  const customDates = !picks.includes(start)
   return (
-    <section className="container cr-store-weekend" aria-label={kickerLabel}>
-      <div className="cr-weekend-form">
-        <span className="cr-weekend-kicker">{kickerLabel}</span>
-        <h2 className="cr-weekend-title">{pub.title}, with your dates and your people</h2>
-        <div className="cr-weekend-fields">
-          <div className="cr-weekend-field cr-weekend-when-block" role="group" aria-labelledby={whenId}>
-            <span className="cr-weekend-label" id={whenId}>Choose start dates</span>
+    <section className="container" aria-label={kickerLabel}>
+      <div className="cr-store-weekend">
+        <div className="cr-weekend-form">
+          <header>
+            <span className="cr-weekend-kicker">{kickerLabel}</span>
+            <h2 className="cr-weekend-title">{pub.title}</h2>
+          </header>
+          <div className="cr-weekend-field" role="group" aria-labelledby={whenId}>
+            <span className="cr-weekend-label" id={whenId}>Trip dates</span>
             <div className="cr-weekend-when-row">
               {picks.map(p => (
                 <button key={p} type="button" className="cr-weekend-pick" aria-pressed={start === p}
-                  onClick={() => { setStart(p); setOtherOpen(false) }}>
+                  onClick={() => { setStart(p) }}>
+                  <span className="cr-weekend-check" aria-hidden="true"><Check size={12} strokeWidth={3} /></span>
                   {pickLabel(p, endForSpan(p, span) ?? p)}
                 </button>
               ))}
-              <button type="button" className="cr-weekend-pick" aria-expanded={otherOpen} aria-controls={otherId}
-                onClick={() => { setOtherOpen(open => !open) }}>
-                Other dates
-              </button>
+              <DateRangeCalendar start={start} end={end} label={customDates ? dates : 'Other dates'}
+                fixedTrip={{
+                  minDate: todayIso,
+                  endForStart: day => endForSpan(day, span),
+                  triggerClassName: 'cr-weekend-pick',
+                  selected: customDates,
+                }}
+                onChange={({ startDate }) => { setStart(startDate) }} />
             </div>
-            {otherOpen && (
-              <label className="cr-weekend-other" id={otherId}>
-                <span className="cr-weekend-label">Start date</span>
-                <input type="date" className="cr-weekend-date" min={todayIso} value={start}
-                  onChange={e => { takeOtherDate(e.target.value) }} />
-              </label>
-            )}
           </div>
 
           <div className="cr-weekend-meta-grid">
-            <div className="cr-weekend-field">
-              <span className="cr-weekend-label" id={partyId}>Who’s coming</span>
+            <div className="cr-weekend-field cr-weekend-party">
+              <span className="cr-weekend-label" id={partyId}>Travellers</span>
               <div className="cr-weekend-stepper" role="group" aria-labelledby={partyId}>
                 <button type="button" className="cr-weekend-step" aria-label="Fewer people"
-                  disabled={party <= CREW_MIN} onClick={() => { setParty(n => clampParty(n - 1)) }}>−</button>
+                  disabled={party <= CREW_MIN} onClick={() => { setParty(n => clampParty(n - 1)) }}>
+                  <Minus size={18} aria-hidden />
+                </button>
                 <output className="cr-weekend-count" aria-live="polite">{partyLabel}</output>
                 <button type="button" className="cr-weekend-step" aria-label="More people"
-                  disabled={party >= PARTY_MAX} onClick={() => { setParty(n => clampParty(n + 1)) }}>+</button>
+                  disabled={party >= PARTY_MAX} onClick={() => { setParty(n => clampParty(n + 1)) }}>
+                  <Plus size={18} aria-hidden />
+                </button>
               </div>
-              <span className="cr-weekend-note">Invite them after you copy</span>
+              <span className="cr-weekend-note">Invite others after you copy the route.</span>
             </div>
-
-            <div className="cr-weekend-field">
-              <span className="cr-weekend-label" id={fromId}>Leaving from</span>
-              <div className={town ? 'cr-weekend-from' : 'cr-weekend-from cr-weekend-from--empty'} aria-labelledby={fromId}>
-                <span className="cr-weekend-from-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" width="13" height="13">
-                    <path className="cr-weekend-pin-body" d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z" strokeWidth="1.9" />
-                    <circle className="cr-weekend-pin-dot" cx="12" cy="9.5" r="2.5" />
-                  </svg>
-                </span>
+            <div className="cr-weekend-field cr-weekend-origin">
+              <span className="cr-weekend-label">Starting point</span>
+              <div className="cr-weekend-from">
+                <MapPin size={18} aria-hidden />
                 {town ?? 'Not named'}
               </div>
-              {town && <span className="cr-weekend-note">Same start as {creatorName}’s route</span>}
+              {town && <span className="cr-weekend-note">From {creatorName}’s route</span>}
             </div>
           </div>
         </div>
 
+        <aside className="cr-weekend-ticket" aria-label="Trip summary">
+          {pub.coverImageUrl && (
+            <div className="cr-weekend-ticket-cover">
+              <ExploreCover pub={pub} sizes="(max-width: 640px) calc(100vw - 28px), (max-width: 960px) 38vw, 410px" />
+            </div>
+          )}
+          <div className="cr-weekend-ticket-body">
+            <div className="cr-weekend-details">
+              <span aria-live="polite"><CalendarDays size={17} aria-hidden />{ticketDates}</span>
+              <span><UsersRound size={17} aria-hidden />{partyLabel}</span>
+            </div>
+            {(plan || head !== null) && (
+              <dl className="cr-weekend-ticket-rows">
+                {plan && (
+                  <div>
+                    <dt>Guide price</dt>
+                    <dd>{plan.kind === 'free' ? 'Free' : formatInr(plan.inr)}</dd>
+                  </div>
+                )}
+                {head !== null && <div><dt>Trip estimate per person</dt><dd>{formatInr(head)}</dd></div>}
+              </dl>
+            )}
+            {head !== null && <span className="cr-weekend-note">Estimate by {creatorName}. No bookings included.</span>}
+          </div>
+        </aside>
+
         <div className="cr-weekend-copy-row">
-          <button type="button" className="btn btn-primary btn-lg cr-weekend-copy" onClick={() => { copyRoute() }}>
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9"
-              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <circle cx="6" cy="5" r="2" /><circle cx="18" cy="5" r="2" /><circle cx="12" cy="19" r="2" />
-              <path d="M6 7v2a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3V7M12 12v5" />
-            </svg>
+          <button type="button" className="btn btn-primary btn-lg cr-weekend-copy" onClick={copyRoute}>
+            <GitFork size={17} aria-hidden />
             Copy to my trips
           </button>
-          {!signedIn && <span className="cr-weekend-note">You sign in once, then come straight back here with these answers kept.</span>}
+          {!signedIn && <span className="cr-weekend-note">Sign in to copy. We’ll keep your choices.</span>}
         </div>
       </div>
-
-      <aside className="cr-weekend-ticket" aria-label="Your trip ticket">
-        <div className="cr-weekend-ticket-head">
-          <span className="cr-weekend-ticket-brand">Yatra<span>Flow</span></span>
-          <span className="cr-weekend-ticket-tag">Your ticket</span>
-        </div>
-        {pub.coverImageUrl && (
-          <div className="cr-weekend-ticket-cover"><img src={pub.coverImageUrl} alt="" loading="lazy" /></div>
-        )}
-        <div className="cr-weekend-ticket-body">
-          <b className="cr-weekend-ticket-title">{pub.title}</b>
-          <div className="cr-weekend-ticket-perforation" aria-hidden="true" />
-          <dl className="cr-weekend-ticket-rows">
-            <div><dt>Dates</dt><dd>{ticketDates}</dd></div>
-            <div><dt>Party</dt><dd>{partyLabel}</dd></div>
-            {plan && (
-              <div>
-                <dt>Plan</dt>
-                <dd className={plan.kind === 'free' ? 'cr-weekend-free' : undefined}>
-                  {plan.kind === 'free' ? 'Free' : formatInr(plan.inr)}
-                </dd>
-              </div>
-            )}
-            {head !== null && <div><dt>Planning budget per person</dt><dd>{formatInr(head)}</dd></div>}
-          </dl>
-          {head !== null && <span className="cr-weekend-ticket-note">Published by {creatorName}. It is not a booking.</span>}
-        </div>
-      </aside>
     </section>
   )
 }

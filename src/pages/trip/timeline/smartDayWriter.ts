@@ -46,8 +46,8 @@ function picksFor(trip: Trip, rows: readonly JourneyRow[], dayIndex: number) {
   return { context, picks }
 }
 
-// A stop carries its title, category, coordinates, visit duration and simple
-// hours. Keep the other timing evidence that does not survive on a stop.
+// Snapshot the schedule at review time. A later mutation of the provider
+// result must invalidate the preview even if both stops share the same data.
 function timingEvidence(row: JourneyRow, hit: PlaceHit): string {
   return JSON.stringify([
     row.slotKey, row.windowMin, row.detourMin,

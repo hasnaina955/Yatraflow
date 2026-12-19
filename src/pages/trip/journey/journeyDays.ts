@@ -33,6 +33,7 @@ import type { CorridorSnapshot } from '../map/corridorSnapshot'
 import { driveRowsFromSegments, type DriveSuggestionRow } from '../map/driveSuggestionView'
 import { buildDayPlanForDay, type ManualPicksForDay } from '../map/manualPicks'
 import { intendedVisitMinutes } from '../../../lib/hoursContext'
+import { suggestedHours } from '../../../lib/hours'
 import { planSlotPlacements, type SlotPlacementItem } from '../../../lib/slotPlacement'
 import { STOP_CATEGORIES } from '../../../data/types'
 import type { JourneyFreshness, NetAddedInput } from '../../../lib/journeyProjection'
@@ -296,8 +297,7 @@ function netAddedSeamFor(input: {
           priority: 'nice-to-have',
           notes: 'Net added minutes',
           description: row.hit.description ?? '',
-          openTime: row.hit.openTime ?? '',
-          closeTime: row.hit.closeTime ?? '',
+          ...suggestedHours(row.hit),
           status: 'suggested',
         }),
       },

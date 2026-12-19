@@ -55,6 +55,8 @@ export interface SlotPlacementStopFields {
   description?: string
   openTime?: string
   closeTime?: string
+  hours?: ItineraryStop['hours']
+  hoursClocks?: ItineraryStop['hoursClocks']
   status?: ItineraryStop['status']
 }
 
@@ -440,6 +442,7 @@ export function planSlotPlacements(input: SlotPlacementInput): SlotPlacementResu
       sourceUrl: fields.sourceUrl ?? '',
       ...(fields.openTime ? { openTime: fields.openTime } : {}),
       ...(fields.closeTime ? { closeTime: fields.closeTime } : {}),
+      ...(fields.hours ? { hours: fields.hours, hoursClocks: fields.hoursClocks } : {}),
       status: fields.status ?? 'suggested',
       orderInDay: proposedStops.length + 1,
     }

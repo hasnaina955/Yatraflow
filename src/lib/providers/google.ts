@@ -748,8 +748,10 @@ export async function googleCitiesAlong(
   budget?: MapScanBudget,
 ): Promise<PlaceHit[]> {
   const valid = anchors.filter(a => Number.isFinite(a.lat) && Number.isFinite(a.lng))
-  // In bounded scans, use the overnight anchors before the start anchor.
-  const capped = budget && valid.length > 2 ? valid.slice(1).filter((_, i, a) => i === 0 || i === a.length - 1) : valid.slice(0, 6)
+  // In bounded scans, search only the overnight anchors. A town at the start
+  // cannot fill a night halt far down the road, and each search spends a
+  // request that the corridor search needs.
+  const capped = budget && valid.length >= 2 ? valid.slice(1).filter((_, i, a) => i === 0 || i === a.length - 1) : valid.slice(0, 6)
   if (capped.length === 0) return []
   // Nearby Search with the locality TYPE — Text Search matches text against
   // POI NAMES ("Top N Town Ice Cream"), so a textQuery like 'towns and

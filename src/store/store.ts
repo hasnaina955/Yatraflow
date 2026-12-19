@@ -2872,6 +2872,10 @@ function rowToPublished(row: unknown): PublishedItinerary {
  *  survives — the creator being part of the key is what keeps two people's
  *  same-named route from collapsing into one card.
  *
+ *  Rows with a hidden start (`routeSummary[0]` is empty or missing) have no
+ *  start place to tell them apart. Key those rows by publication id so two
+ *  distinct guides with the same creator and title both stay.
+ *
  *  There is deliberately no "is the underlying trip visible to me?" test. A
  *  publication is not a view of a trip row — it is the public artifact the
  *  preview handler, the public page and Explore all serve — and the database
@@ -2884,7 +2888,10 @@ function rowToPublished(row: unknown): PublishedItinerary {
 function dedupePublished(rows: PublishedItinerary[]): PublishedItinerary[] {
   const byKey = new Map<string, PublishedItinerary>()
   for (const r of rows) {
-    const key = `${r.creatorId}::${r.title}::${Array.isArray(r.routeSummary) ? (r.routeSummary[0] ?? '') : ''}`
+    const start = Array.isArray(r.routeSummary) ? (r.routeSummary[0] ?? '') : ''
+    const key = start
+      ? `${r.creatorId}::${r.title}::${start}`
+      : `id::${r.id}`
     const prev = byKey.get(key)
     if (!prev || (r.publishedAt ?? 0) >= (prev.publishedAt ?? 0)) byKey.set(key, r)
   }

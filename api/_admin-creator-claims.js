@@ -65,7 +65,7 @@ async function createShadowUser(url, serviceKey) {
     headers: serviceHeaders(serviceKey),
     body: JSON.stringify({
       email: `unclaimed+${randomUUID()}@internal.yatraflow.invalid`,
-      password: randomBytes(48).toString('hex'),
+      password: randomBytes(32).toString('hex'),
       email_confirm: false,
       user_metadata: { name: 'Unclaimed creator' },
       app_metadata: { is_unclaimed_shadow: true },

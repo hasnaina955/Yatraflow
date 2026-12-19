@@ -198,7 +198,7 @@ export function MapOmnibar({
                 className={`row-between${isSelected ? ' is-selected' : ''}`}
                 style={{ gap: 8 }}
                 onFocus={() => setHighlight(rowIndex)}
-                onClick={() => select(isSelected ? null : (r.h.id as string | number))}
+                onClick={() => { select(isSelected ? null : (r.h.id as string | number)) }}
                 onKeyDown={e => {
                   // #576: the shared grammar (lib/railKeys), the same wiring
                   // the rails use. Claim Space here, or the page scrolls

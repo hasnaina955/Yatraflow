@@ -19,7 +19,7 @@ import { appLink } from '../lib/appLink'
 import { FEATURED_CREATORS, FEATURED_GUIDES } from '../lib/featuredGuides'
 
 /** The trip cost calculators. The same five paths the sitemap lists. */
-const CALCULATORS: { href: `/${string}`; label: string }[] = [
+export const CALCULATOR_LINKS: readonly { href: `/${string}`; label: string }[] = [
   { href: '/trip-cost-calculators/', label: 'All trip cost calculators' },
   { href: '/goa-trip-cost-calculator/', label: 'Goa trip cost calculator' },
   { href: '/rajasthan-trip-cost-calculator/', label: 'Rajasthan trip cost calculator' },
@@ -28,7 +28,7 @@ const CALCULATORS: { href: `/${string}`; label: string }[] = [
 ]
 
 /** A plain list of links. Each one is a real href, so a crawler can follow it. */
-function LinkList({ links }: { links: { href: `/${string}`; label: string }[] }) {
+function LinkList({ links }: { links: readonly { href: `/${string}`; label: string }[] }) {
   return (
     <ul>
       {links.map(link => (
@@ -61,7 +61,7 @@ export function ExploreIntro() {
       <section aria-labelledby="explore-intro-plan">
         <h2 id="explore-intro-plan">Plan the cost first</h2>
         <p>Estimate what a trip costs before you pick a route.</p>
-        <LinkList links={CALCULATORS} />
+        <LinkList links={CALCULATOR_LINKS} />
       </section>
       <section aria-labelledby="explore-intro-more">
         <h2 id="explore-intro-more">More from YatraFlow</h2>

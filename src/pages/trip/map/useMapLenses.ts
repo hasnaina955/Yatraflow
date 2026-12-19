@@ -186,8 +186,9 @@ export function fixProblemFor(
   if (warnings.length === 0) return null
   // Match the title and pin from the same record. No second schedule pass.
   const ordered = [...warnings.filter(w => w.severity === 'high'), ...warnings.filter(w => w.severity !== 'high')]
-  const index = ordered[issueIndex] ? issueIndex : 0
-  const warning = ordered[index]
+  const index = Number.isInteger(issueIndex) && issueIndex >= 0 && issueIndex < ordered.length ? issueIndex : 0
+  const warning = ordered.find((_, i) => i === index)
+  if (!warning) return null
   const target = warningRefFor(warning, trip.days.find(day => day.index === dayIndex))
   return {
     index,

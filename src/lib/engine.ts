@@ -15,6 +15,14 @@ export function commitmentDeadline(fc: FixedCommitment) {
   return { time: fc.time, hasBoarding: false }
 }
 
+/**
+ * The flight's own departure clock, for `commitmentSlackMinutes`. Only a
+ * flight with a boarding time has one: other commitments keep the 12-hour rule.
+ */
+export function commitmentFlightDeparture(fc: FixedCommitment): string | undefined {
+  return fc.type === 'flight-departure' && commitmentDeadline(fc).hasBoarding ? fc.time : undefined
+}
+
 export interface EngineAssumptions {
   mode: string
   avgSpeedKmph: number
@@ -734,6 +742,11 @@ export function flightFareInrPerPerson(
   return airFareEstimateInr(from, to)
 }
 
+function clockFromRoundedMinute(rounded: number): string {
+  const m = ((rounded % 1440) + 1440) % 1440
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+}
+
 /**
  * The clock a flight day starts so the traveller reaches the origin airport
  * `AIRPORT_CHECKIN_MIN` before a STATED departure. Only applied when a
@@ -750,9 +763,7 @@ export function airDayStartHM(
 ): string {
   const dep = parseHM(flight.departAt)
   if (dep == null) return fallback
-  const start = dep - AIRPORT_CHECKIN_MIN - groundMinutesToAirport
-  const m = ((Math.round(start) % 1440) + 1440) % 1440
-  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+  return clockFromRoundedMinute(Math.round(dep - AIRPORT_CHECKIN_MIN - groundMinutesToAirport))
 }
 
 /** Great-circle distance of a sector, in km. */
@@ -906,9 +917,12 @@ export function buildJourney(
   let startDayOffset = 0
   if (air && flight && beforeFlight.every(s => s.auto)) {
     const groundToAirport = leg(startPoint, air.from, startTitle, air.from.iata).durationMinutes
-    startHM = airDayStartHM(flight, groundToAirport, startHM)
     const dep = parseHM(flight.departAt)
-    if (dep != null && dep - AIRPORT_CHECKIN_MIN - groundToAirport < 0) startDayOffset = -1
+    if (dep != null) {
+      const rounded = Math.round(dep - AIRPORT_CHECKIN_MIN - groundToAirport) || 0
+      startHM = clockFromRoundedMinute(rounded)
+      startDayOffset = Math.floor(rounded / 1440) || 0
+    }
   }
   // The walk's clock origin follows the (possibly back-computed) start.
   startMin = hmToMinutes(startHM) + startDayOffset * 1440
@@ -1381,7 +1395,7 @@ export function collectWarnings(trip: Trip, legCorrections?: Record<string, LegE
     // is also shut at 15:30 — the sailing time alone never reads as a buffer.
     const { time, hasBoarding } = commitmentDeadline(fc)
     // Day-offset aware: an arrival past midnight is not "early" (finding 3).
-    const slack = commitmentSlackMinutes(sim, atIdx, time) ?? 0
+    const slack = commitmentSlackMinutes(sim, atIdx, time, commitmentFlightDeparture(fc)) ?? 0
     const deadlineWords = hasBoarding ? `boarding closes at ${fc.boardingTime}` : `the ${fc.time} commitment`
     if (slack < 0) {
       const title = `Conflicts with ${fc.title}`
@@ -1496,16 +1510,41 @@ export function commitmentStopIndex(
  * A clock more than 12 hours behind an evening start belongs to the next
  * morning. Anchor that choice to departure, so an edit that delays arrival
  * cannot push a missed deadline into tomorrow.
+ *
+ * When a flight day starts on the previous evening (`startDayOffset < 0`),
+ * resolve pre-flight deadlines (before the first air leg, or with negative
+ * arrival minutes when no air leg is present) against that previous evening
+ * instead of the flight date. Destination commitments stay on the flight date.
+ *
+ * `flightDepartureHM` is the flight's own departure clock on the flight date.
+ * When it is given, the boarding deadline is the last such clock at or before
+ * that departure, so a boarding close of 10:30 for an 11:00 flight stays on the
+ * flight date, even after a long ground leg. Without it, the 12-hour rule
+ * above decides.
  */
-type CommitmentSchedule = Pick<DaySchedule, 'arrivalTimes' | 'arrivalMinutes' | 'startDayOffset'> & { startsAt?: string }
-export function commitmentSlackMinutes(sim: CommitmentSchedule, atIdx: number, deadlineHM: string): number | null {
+type CommitmentSchedule = Pick<DaySchedule, 'arrivalTimes' | 'arrivalMinutes' | 'startDayOffset'> & {
+  startsAt?: string
+  legs?: DaySchedule['legs']
+}
+export function commitmentSlackMinutes(sim: CommitmentSchedule, atIdx: number, deadlineHM: string, flightDepartureHM?: string): number | null {
   const clock = sim.arrivalTimes[atIdx]
   if (clock == null) return null
   const stored = sim.arrivalMinutes?.[atIdx]
   const arrival = typeof stored === 'number' && Number.isFinite(stored) ? stored : hmToMinutes(clock)
-  const dayStart = hmToMinutes(sim.startsAt ?? '00:00') + (sim.startDayOffset ?? 0) * 1440
+  const offset = sim.startDayOffset ?? 0
+  const dayStart = hmToMinutes(sim.startsAt ?? '00:00') + offset * 1440
   let deadline = hmToMinutes(deadlineHM)
-  if (dayStart > deadline + 720) deadline += 1440
+  const departure = flightDepartureHM ? validHM(flightDepartureHM) : undefined
+  if (offset < 0 && departure) {
+    const dep = hmToMinutes(departure)
+    deadline = dep - (((dep - deadline) % 1440) + 1440) % 1440
+  } else if (offset < 0) {
+    const airIdx = sim.legs ? sim.legs.findIndex(leg => leg?.kind === 'air') : -1
+    const isPreFlight = airIdx >= 0 ? atIdx < airIdx : arrival < 0
+    if (isPreFlight && deadline > dayStart + 720) deadline -= 1440
+  } else if (dayStart > deadline + 720) {
+    deadline += 1440
+  }
   return deadline - arrival
 }
 

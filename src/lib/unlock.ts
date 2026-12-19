@@ -375,13 +375,18 @@ export async function purchaseUnlock(input: {
   try {
     const { status, json } = await postJson('/api/checkout', token, { pubId: input.pubId })
     if (status === 409) {
-      // Both the plain already-unlocked case and the self-heal land here;
-      // refresh either way — the self-heal may have JUST granted it, and the
-      // page should show the unlocked days without demanding a reload.
-      input.onUnlocked()
-      const message = typeof json.error === 'string' && json.error ? json.error : 'This plan is already unlocked.'
-      toast(message)
-      return 'already'
+      const message = typeof json.error === 'string' && json.error ? json.error : ''
+      // Only already_unlocked (or legacy responses starting "already unlocked")
+      // mean the buyer owns the plan; other 409 codes leave it locked.
+      const alreadyUnlocked = json.code === 'already_unlocked'
+        || (json.code === undefined && /^already unlocked\b/i.test(message))
+      if (alreadyUnlocked) {
+        input.onUnlocked()
+        toast(message || 'This plan is already unlocked.')
+        return 'already'
+      }
+      toast(message || 'Could not start the payment.', 'err')
+      return 'failed'
     }
     if (status !== 200 || typeof json.orderId !== 'string' || typeof json.keyId !== 'string' || typeof json.amountPaise !== 'number') {
       const message = typeof json.error === 'string' ? json.error : 'Could not start the payment.'

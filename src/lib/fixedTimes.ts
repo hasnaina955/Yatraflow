@@ -4,7 +4,7 @@
 // pill, the Fixed times panel and the engine's conflict warning cannot drift.
 // A missing link is never guessed: it stays `unlinked`.
 import type { FixedCommitment } from '../data/types'
-import { commitmentDeadline, commitmentSlackMinutes, commitmentStopIndex, hmToMinutes, type DaySchedule } from './engine'
+import { commitmentDeadline, commitmentFlightDeparture, commitmentSlackMinutes, commitmentStopIndex, hmToMinutes, type DaySchedule } from './engine'
 import { validHM } from './timefmt'
 
 export type FixedTone = 'ok' | 'tight' | 'clash' | 'anchor' | 'unlinked' | 'invalid'
@@ -43,7 +43,7 @@ export function fixedRowsFor(
     const arrival = validHM(rawArrival ?? undefined) ?? null
     const commit = validHM(commitmentDeadline(fc).time)
     const arrivalMin = arrival != null && at != null ? schedule.arrivalMinutes?.[at] ?? hmToMinutes(arrival) : null
-    const spareMin = commit != null && arrivalMin != null && at != null ? commitmentSlackMinutes(schedule, at, commit) : null
+    const spareMin = commit != null && arrivalMin != null && at != null ? commitmentSlackMinutes(schedule, at, commit, commitmentFlightDeparture(fc)) : null
     const tone: FixedTone = commit == null
       ? 'invalid'
       : fc.type === 'hotel-checkin'

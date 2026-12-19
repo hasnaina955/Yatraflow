@@ -725,9 +725,10 @@ function ViewerGuide({ slug, onNavigate, creatorBack, generation, className }: P
           .catch(() => { setEntitlementsError(true); setEntitlementsReadFor(null) })
       },
     }).then(async outcome => {
-      // Both a completed purchase and a 409 mean the days are readable now (the
-      // 409 path can have just self-healed the grant), but only a purchase
-      // earns the ceremony.
+      // Both a completed purchase and an unlocked 409 ('already') mean the days
+      // are readable now (the already path can have just self-healed the
+      // grant), but only a purchase earns the ceremony. Non-unlock 409s return
+      // 'failed' and stop at the guard below.
       if (outcome !== 'unlocked' && outcome !== 'already') return
       if (generation !== getIdentityGeneration()) return
       // This page holds the copy the server served BEFORE the purchase, and

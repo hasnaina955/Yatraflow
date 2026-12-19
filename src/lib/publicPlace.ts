@@ -2,7 +2,7 @@
 // Returns the last non-street place name from a start location only when it
 // matches a known Indian state, union territory, or airport city.
 // Kept aligned with `public.coarsen_public_place` in
-// supabase/migrations/20261201b_public_place_last_segment.sql and api/_publicPlace.js.
+// supabase/migrations/20261201b_public_place_last_segment.sql.
 
 import knownPublicPlaces from '../data/knownPublicPlaces.json'
 

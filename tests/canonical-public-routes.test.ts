@@ -20,10 +20,18 @@ function redirectFor(path: string) {
   return null
 }
 
+const SOCIAL_BOT_PATTERN = '.*(facebookexternalhit|facebookcatalog|meta-externalagent|meta-externalfetcher|WhatsApp|Twitterbot|LinkedInBot|Slackbot|Slack-ImgProxy|Discordbot|TelegramBot|SkypeUriPreview|Applebot|Pinterestbot|Pinterest/0\\.|redditbot|Embedly).*'
+const CRAWLER_BOT_PATTERN = '.*(facebookexternalhit|facebookcatalog|meta-externalagent|meta-externalfetcher|WhatsApp|Twitterbot|LinkedInBot|Slackbot|Slack-ImgProxy|Discordbot|TelegramBot|SkypeUriPreview|Applebot|Pinterestbot|Pinterest/0\\.|redditbot|Embedly|Googlebot|bingbot|Google-InspectionTool|DuckDuckBot|Baiduspider|YandexBot|Slurp|GPTBot|OAI-SearchBot|ChatGPT-User|PerplexityBot|Perplexity-User|ClaudeBot|Claude-SearchBot|Claude-User|DuckAssistBot|Amazonbot|MistralAI-User).*'
+const USER_AGENT_MATCHERS = new Map<string, RegExp>([
+  [SOCIAL_BOT_PATTERN, /(facebookexternalhit|facebookcatalog|meta-externalagent|meta-externalfetcher|WhatsApp|Twitterbot|LinkedInBot|Slackbot|Slack-ImgProxy|Discordbot|TelegramBot|SkypeUriPreview|Applebot|Pinterestbot|Pinterest\/0\.|redditbot|Embedly)/],
+  [CRAWLER_BOT_PATTERN, /(facebookexternalhit|facebookcatalog|meta-externalagent|meta-externalfetcher|WhatsApp|Twitterbot|LinkedInBot|Slackbot|Slack-ImgProxy|Discordbot|TelegramBot|SkypeUriPreview|Applebot|Pinterestbot|Pinterest\/0\.|redditbot|Embedly|Googlebot|bingbot|Google-InspectionTool|DuckDuckBot|Baiduspider|YandexBot|Slurp|GPTBot|OAI-SearchBot|ChatGPT-User|PerplexityBot|Perplexity-User|ClaudeBot|Claude-SearchBot|Claude-User|DuckAssistBot|Amazonbot|MistralAI-User)/],
+])
+
 function rewriteFor(path: string, userAgent: string) {
   return config.rewrites.find(rule => pathToRegexp(rule.source, [], options).test(path)
     && (!rule.has || rule.has.every(condition => condition.type === 'header'
-      && condition.key === 'user-agent' && new RegExp(condition.value).test(userAgent))))
+      && condition.key === 'user-agent'
+      && (USER_AGENT_MATCHERS.get(condition.value)?.test(userAgent) ?? false))))
 }
 
 describe('public canonical routes', () => {

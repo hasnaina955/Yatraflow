@@ -3,9 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { INDIA_STATES } from '../src/data/indiaStates'
 import { INDIAN_AIRPORTS } from '../src/lib/air'
 import knownPublicPlaces from '../src/data/knownPublicPlaces.json'
-import { coarsenPublicPlace, visibleRoutePlaces } from '../src/lib/publicPlace'
-import * as publicPlaceApi from '../api/_publicPlace.js'
-const coarsenPublicPlaceApi = publicPlaceApi.coarsenPublicPlace
+import * as publicPlace from '../src/lib/publicPlace'
+const { coarsenPublicPlace, visibleRoutePlaces } = publicPlace
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 
@@ -16,7 +15,7 @@ function extractSqlKnownPlaces(sql: string): string[] {
 }
 
 describe('coarsenPublicPlace (#1015, #1109)', () => {
-  it('keeps the generated known-place list in sync across TS, api JS, and SQL', () => {
+  it('keeps the generated known-place list in sync across TS and SQL', () => {
     const expected = [...new Set([
       ...INDIA_STATES.map(state => state.name.trim().toLowerCase()),
       ...INDIAN_AIRPORTS.map(airport => airport.city.trim().toLowerCase()),
@@ -24,7 +23,6 @@ describe('coarsenPublicPlace (#1015, #1109)', () => {
 
     expect(knownPublicPlaces).toEqual(expected)
     expect(read('../src/lib/publicPlace.ts')).toContain("from '../data/knownPublicPlaces.json'")
-    expect(read('../api/_publicPlace.js')).toContain("from '../src/data/knownPublicPlaces.json'")
     expect(extractSqlKnownPlaces(read('../supabase/migrations/20261201b_public_place_last_segment.sql'))).toEqual(knownPublicPlaces)
     expect(extractSqlKnownPlaces(read('../supabase/schema.sql'))).toEqual(knownPublicPlaces)
   })
@@ -62,7 +60,7 @@ describe('coarsenPublicPlace (#1015, #1109)', () => {
     expect(coarsenPublicPlace({ secret: 'Kochi' } as unknown as string)).toBe('')
   })
 
-  it('matches the api/_publicPlace.js helper and is strictly idempotent across all examples and known places', () => {
+  it('is strictly idempotent across all examples and known places', () => {
     const samples = [
       'Flat 3B, Palm Grove',
       'Flat 3B, Palm Grove, Kochi',
@@ -88,23 +86,18 @@ describe('coarsenPublicPlace (#1015, #1109)', () => {
     ]
     for (const sample of samples) {
       const tsOut = coarsenPublicPlace(sample as string | null | undefined)
-      const jsOut = coarsenPublicPlaceApi(sample)
-      expect(jsOut).toBe(tsOut)
       expect(coarsenPublicPlace(tsOut)).toBe(tsOut)
-      expect(coarsenPublicPlaceApi(jsOut)).toBe(jsOut)
     }
 
     for (const place of knownPublicPlaces) {
       const first = coarsenPublicPlace(place)
       expect(first).toBe(place)
       expect(coarsenPublicPlace(first)).toBe(first)
-      expect(coarsenPublicPlaceApi(place)).toBe(place)
-      expect(coarsenPublicPlaceApi(first)).toBe(first)
     }
   })
 
-  it('removes coarsenPublicRouteSummary from api/_publicPlace.js and filters empty or non-string route entries in visibleRoutePlaces', () => {
-    expect('coarsenPublicRouteSummary' in publicPlaceApi).toBe(false)
+  it('keeps coarsenPublicRouteSummary removed and filters empty or non-string route entries in visibleRoutePlaces', () => {
+    expect('coarsenPublicRouteSummary' in publicPlace).toBe(false)
     expect(visibleRoutePlaces(['', 'Munnar', 'Thekkady'])).toEqual(['Munnar', 'Thekkady'])
     expect(visibleRoutePlaces(['Kochi', 'Munnar'])).toEqual(['Kochi', 'Munnar'])
     expect(visibleRoutePlaces(['  ', null, { secret: 'x' }, 123, 'Alleppey'])).toEqual(['Alleppey'])

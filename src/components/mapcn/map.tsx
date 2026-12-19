@@ -318,8 +318,8 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
   const canRetry = !!onRetryMap;
   useEffect(() => {
     if (isLoaded || !canRetry || startup !== "starting") return;
-    const timer = window.setTimeout(() => setStartup("slow"), 8000);
-    return () => window.clearTimeout(timer);
+    const timer = window.setTimeout(() => { setStartup("slow"); }, 8000);
+    return () => { window.clearTimeout(timer); };
   }, [canRetry, isLoaded, startup]);
   const [isStyleLoaded, setIsStyleLoaded] = useState(false);
   const [pendingStyle, setPendingStyle] = useState<MapStyleOption | null>(null);
@@ -389,8 +389,8 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
       });
     } catch (error) {
       if (!canRetry) throw error;
-      const frame = requestAnimationFrame(() => setStartup("unavailable"));
-      return () => cancelAnimationFrame(frame);
+      const frame = requestAnimationFrame(() => { setStartup("unavailable"); });
+      return () => { cancelAnimationFrame(frame); };
     }
 
     const observesErrors = onMapErrorRef.current !== undefined;

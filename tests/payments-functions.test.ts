@@ -315,6 +315,7 @@ describe('POST /api/checkout', () => {
     })
     const res = await run({ pubId: 'kerala-trip_1' })
     expect(res.statusCode).toBe(409)
+    expect(JSON.parse(res.body).code).toBe('already_unlocked')
     expect(fetchMock.mock.calls.some(c => String(c[0]).includes('/rpc/claim_paid_order'))).toBe(true)
     expect(fetchMock.mock.calls.filter(c => String(c[0]) === 'https://api.razorpay.com/v1/orders')).toHaveLength(0)
   })
@@ -328,6 +329,7 @@ describe('POST /api/checkout', () => {
     })
     const res = await run({ pubId: 'kerala-trip_1' })
     expect(res.statusCode).toBe(409)
+    expect(JSON.parse(res.body).code).toBe('already_unlocked')
     expect(fetchMock.mock.calls.filter(c => String(c[0]) === 'https://api.razorpay.com/v1/orders')).toHaveLength(0)
   })
 
@@ -386,6 +388,7 @@ describe('POST /api/checkout', () => {
     const res = await run({ pubId: 'kerala-trip_1' })
     expect(res.statusCode).toBe(409)
     const body = JSON.parse(res.body)
+    expect(body.code).toBe('already_unlocked')
     expect(body.error).toContain('already unlocked')
     expect(body.error).toContain('reload')
     // The order was marked paid and the claim rode the BUYER's JWT.
@@ -417,6 +420,35 @@ describe('POST /api/checkout', () => {
     expect(body.error).toContain('no second payment will be taken')
     expect(body.error).toContain('order_PAID')
     // NO new gateway order was minted — the double charge cannot happen.
+    expect(fetchMock.mock.calls.filter(c => String(c[0]) === 'https://api.razorpay.com/v1/orders')).toHaveLength(0)
+  })
+
+  it('refuses to grant a captured order whose local row was refunded (#999)', async () => {
+    let claimCalls = 0
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init: RequestInit = {}) => {
+      const url = String(input)
+      if (url.includes('/auth/v1/user')) return jsonResponse({ id: 'buyer-1' })
+      if (url.includes('/rest/v1/rpc/checkout_offer')) return jsonResponse(pubRow)
+      if (url.includes('/rest/v1/entitlements')) return jsonResponse([])
+      if (url.includes('/rest/v1/purchase_orders') && url.includes('select=razorpay_order_id')) {
+        return jsonResponse([{ razorpay_order_id: 'order_REFUNDED', amount_inr: 500, status: 'pending' }])
+      }
+      if (url === 'https://api.razorpay.com/v1/orders/order_REFUNDED/payments') {
+        return jsonResponse({ count: 1, items: [{ id: 'pay_REFUNDED', status: 'captured' }] })
+      }
+      if (url === 'https://api.razorpay.com/v1/orders/order_REFUNDED') return jsonResponse({ id: 'order_REFUNDED', status: 'paid' })
+      if (url.includes('/rest/v1/purchase_orders') && init.method === 'PATCH') return jsonResponse([])
+      if (url.includes('/rest/v1/purchase_orders') && url.includes('select=status')) return jsonResponse([{ status: 'failed' }])
+      if (url.includes('/rpc/claim_paid_order')) { claimCalls += 1; return jsonResponse('ent-uuid') }
+      throw new Error(`unexpected fetch ${url}`)
+    })
+    const res = await run({ pubId: 'kerala-trip_1' })
+    expect(res.statusCode).toBe(409)
+    const body = JSON.parse(res.body)
+    expect(body.code).toBe('order_refunded')
+    expect(body.error).toContain('refunded')
+    expect(body.error).toContain('order_REFUNDED')
+    expect(claimCalls).toBe(0)
     expect(fetchMock.mock.calls.filter(c => String(c[0]) === 'https://api.razorpay.com/v1/orders')).toHaveLength(0)
   })
 
@@ -578,6 +610,7 @@ describe('POST /api/checkout', () => {
       // Recovered: the grant is finished on the OLD order, and NO fresh modal is
       // handed back (a 200 with orderId would be a second payable thing).
       expect(res.statusCode).toBe(409)
+      expect(JSON.parse(res.body).code).toBe('already_unlocked')
       expect(JSON.parse(res.body).error).toMatch(/earlier payment was confirmed/)
       expect(JSON.parse(res.body).orderId).toBeUndefined()
       expect(fetchMock.mock.calls.some(c => String(c[0]) === 'https://api.razorpay.com/v1/orders')).toBe(false)
@@ -612,6 +645,7 @@ describe('POST /api/checkout', () => {
       })
       const res = await run({ pubId: 'kerala-trip_1' })
       expect(res.statusCode).toBe(409)
+      expect(JSON.parse(res.body).code).toBe('already_unlocked')
       expect(JSON.parse(res.body).error).toMatch(/earlier payment was confirmed/)
       const patch = fetchMock.mock.calls.find(c => String(c[0]).includes('/rest/v1/purchase_orders') && (c[1] as RequestInit | undefined)?.method === 'PATCH')
       expect(JSON.parse(String((patch![1] as RequestInit).body)).razorpay_payment_id).toBeNull()
@@ -639,6 +673,7 @@ describe('POST /api/checkout', () => {
       })
       const res = await run({ pubId: 'kerala-trip_1' })
       expect(res.statusCode).toBe(409)
+      expect(JSON.parse(res.body).code).toBe('open_orders_conflict')
       expect(JSON.parse(res.body).error).toMatch(/more than one unfinished payment/)
       expect(fetchMock.mock.calls.some(c => String(c[0]) === 'https://api.razorpay.com/v1/orders')).toBe(false)
     })
@@ -655,6 +690,7 @@ describe('POST /api/checkout', () => {
       })
       const res = await run({ pubId: 'kerala-trip_1' })
       expect(res.statusCode).toBe(409)
+      expect(JSON.parse(res.body).code).toBe('checkout_race')
       // Never hand back an order_id whose row does not exist — that modal opens
       // and Razorpay takes money for a payment the app can never resolve.
       expect(JSON.parse(res.body).orderId).toBeUndefined()
@@ -753,6 +789,7 @@ describe('POST /api/checkout', () => {
       const res = await run({ pubId: 'kerala-trip_1' })
       expect(offerReads).toBe(2)
       expect(res.statusCode).toBe(409)
+      expect(JSON.parse(res.body).code).toBe('price_changed_open_order')
       expect(JSON.parse(res.body).orderId).toBeUndefined()
     })
     it('failed rows are not live: they never enter the scan', async () => {
@@ -772,6 +809,7 @@ describe('POST /api/checkout', () => {
       })
       const res = await run({ pubId: 'kerala-trip_1' })
       expect(res.statusCode).toBe(409)
+      expect(JSON.parse(res.body).code).toBe('already_unlocked')
       expect(JSON.parse(res.body).error).toMatch(/earlier payment was confirmed/)
       expect(fetchMock.mock.calls.some(c => String(c[0]) === 'https://api.razorpay.com/v1/orders')).toBe(false)
       const patch = fetchMock.mock.calls.find(c => String(c[0]).includes('/rest/v1/purchase_orders') && (c[1] as RequestInit | undefined)?.method === 'PATCH')
@@ -786,6 +824,7 @@ describe('POST /api/checkout', () => {
       expect(fetchMock.mock.calls.some(c => String(c[0]).includes('api.razorpay.com/v1/orders/order_OLDPAID'))).toBe(false)
       expect(fetchMock.mock.calls.some(c => String(c[0]).includes('/rpc/claim_paid_order'))).toBe(true)
       expect(res.statusCode).toBe(409)
+      expect(JSON.parse(res.body).code).toBe('already_unlocked')
       expect(fetchMock.mock.calls.some(c => String(c[0]) === 'https://api.razorpay.com/v1/orders')).toBe(false)
     })
 
@@ -793,6 +832,7 @@ describe('POST /api/checkout', () => {
       stubLiveOrders([liveRow('order_OLD', 'pending', 300)], { order_OLD: 'created' })
       const res = await run({ pubId: 'kerala-trip_1' })
       expect(res.statusCode).toBe(409)
+      expect(JSON.parse(res.body).code).toBe('price_changed_open_order')
       expect(JSON.parse(res.body).error).toMatch(/price of this plan changed/)
       expect(fetchMock.mock.calls.some(c => String(c[0]) === 'https://api.razorpay.com/v1/orders')).toBe(false)
       expect(fetchMock.mock.calls.some(c => String(c[0]).includes('/rest/v1/purchase_orders') && (c[1] as RequestInit | undefined)?.method === 'POST')).toBe(false)
@@ -806,6 +846,7 @@ describe('POST /api/checkout', () => {
       })
       const res = await run({ pubId: 'kerala-trip_1' })
       expect(res.statusCode).toBe(409)
+      expect(JSON.parse(res.body).code).toBe('already_unlocked')
       expect(JSON.parse(res.body).error).toMatch(/earlier payment was confirmed/)
       const probes = fetchMock.mock.calls.map(c => String(c[0])).filter(u => u.includes('api.razorpay.com/v1/orders/'))
       expect(probes.some(u => u.includes('order_OLD'))).toBe(true)
@@ -817,6 +858,38 @@ describe('POST /api/checkout', () => {
       const res = await run({ pubId: 'kerala-trip_1' })
       expect(res.statusCode).toBe(503)
       expect(JSON.parse(res.body).error).toMatch(/could not verify your earlier attempt/)
+      expect(fetchMock.mock.calls.some(c => String(c[0]) === 'https://api.razorpay.com/v1/orders')).toBe(false)
+    })
+
+    it('stops with a 503 when an older probe is unknown even if a newer order is payable', async () => {
+      stubLiveOrders([liveRow('order_NEW1', 'pending'), liveRow('order_OLD', 'pending', 300)], {
+        order_NEW1: 'created',
+      }, {}, ['order_OLD'])
+      const res = await run({ pubId: 'kerala-trip_1' })
+      expect(res.statusCode).toBe(503)
+      expect(JSON.parse(res.body).error).toMatch(/could not verify your earlier attempt/)
+      expect(res.body).not.toContain('order_NEW1')
+      expect(fetchMock.mock.calls.some(c => String(c[0]) === 'https://api.razorpay.com/v1/orders')).toBe(false)
+      expect(fetchMock.mock.calls.some(c => String(c[0]).includes('/rest/v1/rpc/create_pending_purchase_order'))).toBe(false)
+    })
+
+    it('recovers a newer capture when an older probe is unknown', async () => {
+      stubLiveOrders([liveRow('order_NEW1', 'pending'), liveRow('order_OLD', 'pending', 300)], {
+        order_NEW1: 'paid',
+      }, {
+        order_NEW1: [{ id: 'pay_NEW1', status: 'captured' }],
+      }, ['order_OLD'])
+      const res = await run({ pubId: 'kerala-trip_1' })
+      expect(res.statusCode).toBe(409)
+      const body = JSON.parse(res.body)
+      expect(body.code).toBe('already_unlocked')
+      expect(body.error).toMatch(/earlier payment was confirmed/)
+      const patch = fetchMock.mock.calls.find(c => String(c[0]).includes('/rest/v1/purchase_orders') && (c[1] as RequestInit | undefined)?.method === 'PATCH')
+      expect(patch).toBeTruthy()
+      expect(JSON.parse(String((patch![1] as RequestInit).body)).razorpay_payment_id).toBe('pay_NEW1')
+      const claim = fetchMock.mock.calls.find(c => String(c[0]).includes('/rpc/claim_paid_order'))
+      expect(claim).toBeTruthy()
+      expect(JSON.parse(String((claim![1] as RequestInit).body)).p_razorpay_order_id).toBe('order_NEW1')
       expect(fetchMock.mock.calls.some(c => String(c[0]) === 'https://api.razorpay.com/v1/orders')).toBe(false)
     })
 

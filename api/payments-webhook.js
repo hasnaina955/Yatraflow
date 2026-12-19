@@ -233,6 +233,14 @@ export default async function handler(req, res) {
       return json(res, 200, { ok: true, note: 'order was refunded — nothing to grant' })
     }
     const outcome = await grantEntitlement(supabaseUrl, serviceKey, orderId, signal)
+    // #999 item 1: this call moved the row from pending to paid, but the buyer
+    // already holds the plan. Usually that is a second capture on another
+    // order. Rarely it is a race with the browser verify on this same order.
+    // Name it for the operator, who confirms it with the duplicate-capture
+    // query. No extra read, and the answer to Razorpay stays 200.
+    if (outcome === 'already-granted' && mark.marked) {
+      console.error(`[yatraflow] webhook: possible second capture: order ${orderId} payment ${paymentId} is now paid, but the buyer already holds this plan`)
+    }
     if (outcome !== 'granted' && outcome !== 'already-granted') {
       return json(res, 200, { ok: true, note: 'no eligible paid local order for this gateway order' })
     }

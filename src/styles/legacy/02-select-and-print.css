@@ -3140,6 +3140,7 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
 }
 .brief-kicker {
   font: var(--pw-kicker);
+  font-size: 12px;
   letter-spacing: .1em;
   text-transform: uppercase;
   color: var(--pw-ink-3);

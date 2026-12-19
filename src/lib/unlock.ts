@@ -393,6 +393,10 @@ export async function purchaseUnlock(input: {
       toast(message, 'err')
       return 'failed'
     }
+    if (json.code === 'open_order_old_price') {
+      const rupees = Math.round(json.amountPaise / 100).toLocaleString('en-IN')
+      toast(`Your earlier order is still open at ₹${rupees}. You pay ₹${rupees}.`)
+    }
     session = { orderId: json.orderId, keyId: json.keyId, amountPaise: json.amountPaise }
   } catch {
     toast('Could not reach the payment service. Check your connection.', 'err')

@@ -105,8 +105,11 @@ async function searchMappls(q: string, count: number, signal: AbortSignal): Prom
     .map(l => {
       const isPoi = (l.type ?? '').toUpperCase() === 'POI'
       // The state can precede a trailing country.
-      const segs = (l.placeAddress ?? '').split(',').map(s => s.trim()).filter(Boolean)
-      const hadCountry = foldPlaceName(segs[segs.length - 1]) === 'india'
+      const segs = (l.placeAddress ?? '').split(',')
+        .map(s => s.trim().replace(/[.,]+$/g, ''))
+        .filter(Boolean)
+      const country = foldPlaceName(segs[segs.length - 1])
+      const hadCountry = country === 'india' || country === 'in'
       if (hadCountry) segs.pop()
       const admin1 = segs[segs.length - 1]
       const placeType = isPoi ? undefined : placeTypeFromMappls({
@@ -140,7 +143,12 @@ export async function resolveHitCoords(hit: PlaceHit, signal?: AbortSignal): Pro
   if (hasCoords(hit)) return hit
   if (!hit.eLoc) return hit
   try {
-    const q = [hit.name, hit.description].filter(Boolean).join(', ')
+    const description = hit.description?.trim()
+    const descriptionParts = description?.split(',').map(part => part.trim()).filter(Boolean)
+    const q = description && descriptionParts?.[0] &&
+      foldPlaceName(descriptionParts[0]) === foldPlaceName(hit.name)
+      ? description
+      : [hit.name, description].filter(Boolean).join(', ')
     const res = await fetch(
       `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=1&countrycodes=in`,
       { signal: requestSignal(signal, 6000) },

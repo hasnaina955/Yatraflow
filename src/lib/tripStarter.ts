@@ -270,16 +270,15 @@ export function buildOutlineSeedStops(opts: {
 }): ItineraryStop[][] | undefined {
   const dayCount = Math.max(0, Math.round(opts.dayCount))
   if (dayCount < 1) return undefined
-  const geocoded = opts.dests.filter(d => Number.isFinite(d.lat) && Number.isFinite(d.lng))
-  if (geocoded.length === 0) return undefined
-
-  // Split by the caller's tail count FIRST, then drop the store-anchored
-  // final destination from seeding (createTrip auto-anchors trip.destinations'
-  // last geocoded entry on the last day — seeding it too would pin it twice).
-  const returnCount = Math.min(Math.max(0, Math.round(opts.returnCount)), geocoded.length)
-  const out = geocoded.slice(0, geocoded.length - returnCount)
-  const ret = geocoded.slice(geocoded.length - returnCount)
-  if (ret.length > 0) ret.pop(); else out.pop()
+  // The store anchors the last input only if it has coordinates. Keep the
+  // original route indices until we have split the return leg and reserved
+  // that final slot. A typed destination must never displace an earlier pin.
+  const returnCount = Math.min(Math.max(0, Math.round(opts.returnCount)), opts.dests.length)
+  const split = opts.dests.length - returnCount
+  const seedable = opts.dests.slice(0, -1)
+  const pinned = (d: OutlineDest) => Number.isFinite(d.lat) && Number.isFinite(d.lng)
+  const out = seedable.slice(0, split).filter(pinned)
+  const ret = seedable.slice(split).filter(pinned)
   if (out.length + ret.length === 0) return undefined
   const lastDay = dayCount - 1
   // With a custom return leg, outbound stops stay inside the first 60% of days.

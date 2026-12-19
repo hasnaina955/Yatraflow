@@ -6,6 +6,7 @@ import type { ItineraryDay, ItineraryStop, Trip } from '../../../data/types'
 import { scheduleRowsById, simulateDay, originOf, type DaySchedule } from '../../../lib/engine'
 import type { PlaceHit } from '../../../lib/geocode'
 import { intendedVisitMinutes } from '../../../lib/hoursContext'
+import { suggestedHours } from '../../../lib/hours'
 import { clockHM } from '../../../lib/clockOverlay'
 import { activeStopsInOrder } from '../../../lib/stopOrder'
 import { formatHM, type TimeFormat } from '../../../lib/timefmt'
@@ -59,6 +60,7 @@ export function undoSecondsLeft(startedAt: number, now: number): number {
  * preview names admission price as unknown on its own.
  */
 export function pickStopFor(hit: PlaceHit, id: string): ItineraryStop {
+  const { openTime, closeTime, ...schedule } = suggestedHours(hit)
   return {
     id,
     title: hit.name,
@@ -70,8 +72,9 @@ export function pickStopFor(hit: PlaceHit, id: string): ItineraryStop {
     lng: hit.longitude,
     ...(hit.description ? { description: hit.description } : {}),
     visitMinutes: intendedVisitMinutes(hit),
-    ...(hit.openTime ? { openTime: hit.openTime } : {}),
-    ...(hit.closeTime ? { closeTime: hit.closeTime } : {}),
+    ...schedule,
+    ...(openTime ? { openTime } : {}),
+    ...(closeTime ? { closeTime } : {}),
     ...(hit.plannedStartMin != null && Number.isFinite(hit.plannedStartMin)
       ? { arrivalTime: formatHM(clockHM(hit.plannedStartMin), '24h') }
       : {}),

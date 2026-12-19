@@ -1762,6 +1762,11 @@ function observeSession(session: ObservedSession | null | undefined, reserved?: 
   const state = correlateSession(session, previous, nextIncarnation())
   const next = state.kind === 'active' ? { ...state.owner, authorityEpoch } : null
   const changed = previous !== null ? !sameSession(previous, next) : next !== null
+  if (changed || state.kind === 'unavailable' || (!next && lastAuthUserId)) {
+    // Select the new local log before any snapshot or profile can render.
+    // A new session for the same user also retires pending callbacks.
+    detachDnaAccount(next?.userId ?? null, state.kind === 'unavailable')
+  }
   if (changed) {
     ++identityEpoch
     ++hydrateGen
@@ -1842,7 +1847,6 @@ export function init(demand: CatalogueDemand = 'all'): void {
       activeHydrate = null
       _cancelTripWrites()
       disconnectRealtime()
-      detachDnaAccount()
       recentLocalWrites.clear()
       serverTripTimestamps.clear()
       queuedLocalTrips.clear()
@@ -1970,7 +1974,7 @@ export function init(demand: CatalogueDemand = 'all'): void {
       patch({ ready: true })
       commit()
       if (hydrationSucceeded && gen === hydrateGen && cache.sessionUserId === userId) connectRealtime(userId)
-      if (hydrationSucceeded && gen === hydrateGen && cache.sessionUserId === userId) void attachDnaAccount(supabase, userId)
+      if (hydrationSucceeded && gen === hydrateGen && cache.sessionUserId === userId && owner?.userId === userId) void attachDnaAccount(supabase, userId, () => credentialsFor(owner)?.bearer)
       if (hydrationSucceeded && gen === hydrateGen && cache.sessionUserId === userId) void replayQueuedWrites()
     })()
     // Register the whole operation, including its first storage await.
@@ -2065,6 +2069,8 @@ export async function resumeSync(): Promise<void> {
   // every read above. Ask the server directly, fenced to the account that asked.
   if (hydrationSucceeded && gen === hydrateGen && cache.sessionUserId === userId && sameSession(currentOwner(), owner)) await enforceDisabledCheck()
   if (hydrationSucceeded && gen === hydrateGen && cache.sessionUserId === userId) connectRealtime(userId)
+  // A previous preference read can have failed without changing the session.
+  if (hydrationSucceeded && gen === hydrateGen && cache.sessionUserId === userId && sameSession(currentOwner(), owner)) void attachDnaAccount(supabase, userId, () => credentialsFor(owner)?.bearer)
   // PWA phase 3: a resumed app is by definition back on the network - push any
   // edits the backgrounded device is still holding.
   if (hydrationSucceeded && gen === hydrateGen && cache.sessionUserId === userId) void replayQueuedWrites()

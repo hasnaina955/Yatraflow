@@ -34,6 +34,7 @@ import {
 } from '../../../lib/slotPlacement'
 import type { EffectiveDaySlot } from '../../../lib/dayPlan'
 import { confirmedVisitMinutes } from '../../../lib/hoursContext'
+import { suggestedHours } from '../../../lib/hours'
 import { acknowledgedReceiptOf, type AcknowledgedReceipt } from '../../../lib/previewChain'
 import type { WriterOperationContext, WriterOperationGate, WriterRetryTicket } from './writerOperationGate'
 import { writerRequestKey } from './writerOperationGate'
@@ -399,8 +400,7 @@ export function planWriterDay(input: {
           notes: entry?.notes ?? 'Filled from the day plan',
           ...(entry?.slotKey ? { slotKey: entry.slotKey } : {}),
           description: pinned.description ?? '',
-          openTime: pinned.openTime ?? '',
-          closeTime: pinned.closeTime ?? '',
+          ...suggestedHours(pinned),
           status: 'suggested',
         }
       },

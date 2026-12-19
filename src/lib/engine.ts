@@ -7,6 +7,7 @@ import { STAY_RATE_PER_NIGHT } from './rates'
 import { airportByIata, airBlockMinutes, airDistanceKm, airArc, airFareEstimateInr, nearestAirport, type Airport } from './air'
 import { validHM } from './timefmt'
 import { allowedAmount } from './expenseAmount'
+import { savedVisitHours } from './hours'
 
 export function commitmentDeadline(fc: FixedCommitment) {
   const boarding = validHM(fc.boardingTime?.trim().padStart(5, '0'))
@@ -383,6 +384,12 @@ export interface DaySchedule {
   dayIndex: number
   startsAt: string           // clock the day starts (per-day override or default)
   arrivalTimes: string[]     // per stop (active stops only)
+  /** Per stop, aligned with `arrivalTimes`: minutes from this day's own
+   *  midnight, NOT wrapped at 24 h (and below zero on a day that starts the
+   *  evening before). `arrivalTimes` is a wall clock, so 00:30 after a 22:00
+   *  start reads as 30; this array keeps it at 1470. Optional for schedules
+   *  built outside `simulateDay`. */
+  arrivalMinutes?: number[]
   departures: string[]
   legs: ScheduledLeg[]
   totalTravelMinutes: number
@@ -424,6 +431,7 @@ export function simulateDay(
     dayIndex,
     startsAt: j.startTime,
     arrivalTimes: rows.map(p => p.arrive),
+    arrivalMinutes: rows.map(p => p.arriveMin ?? hmToMinutes(p.arrive)),
     departures: rows.map(p => p.depart),
     legs: rows.map(p => p.legIn ?? { fromTitle: j.startTitle, toTitle: j.startTitle, distanceKm: 0, durationMinutes: 0 }),
     totalTravelMinutes: j.driveMinutes,
@@ -501,13 +509,17 @@ export function predecessorOf(trip: Trip, dayIndex: number): LegAnchor | null {
  * the nearest later day, else the trip's final geocoded destination anchor.
  */
 export function nextAfter(trip: Trip, dayIndex: number): LegAnchor | null {
-  for (let d = dayIndex + 1; d < trip.days.length; d++) {
-    const stops = trip.days.find(x => x.index === d)?.stops.filter(s => s.status !== 'rejected') ?? []
-    if (stops.length) {
-      const first = [...stops].sort((a, b) => a.orderInDay - b.orderInDay)[0]
-      return { name: first.locationName || first.title, point: { lat: first.lat, lng: first.lng } }
+  let nextIndex = Infinity
+  let first: ItineraryStop | undefined
+  for (const day of trip.days) {
+    if (day.index <= dayIndex || day.index >= nextIndex) continue
+    for (const stop of day.stops) {
+      if (stop.status === 'rejected') continue
+      if (day.index < nextIndex || !first || stop.orderInDay < first.orderInDay) first = stop
+      nextIndex = day.index
     }
   }
+  if (first) return { name: first.locationName || first.title, point: { lat: first.lat, lng: first.lng } }
   if (trip.destinationCoords?.length) {
     for (let i = trip.destinationCoords.length - 1; i >= 0; i--) {
       const c = trip.destinationCoords[i]
@@ -541,6 +553,8 @@ export interface JourneyPoint {
   /** the drive INTO this point (null only for a journey that never moves) */
   legIn: ScheduledLeg | null
   arrive: string
+  /** `arrive` as minutes from the day's own midnight, not wrapped at 24 h. */
+  arriveMin?: number
   depart: string
   dwellMinutes: number
 }
@@ -904,7 +918,7 @@ export function buildJourney(
     kind: 'start', title: startTitle, lat: startPoint.lat, lng: startPoint.lng,
     stop: startStop ?? synthesizedAnchor(`journey_start_${day.index}`, startTitle, startPoint),
     synthesized: !startStop, legIn: null,
-    arrive: startHM, depart: startHM, dwellMinutes: 0,
+    arrive: startHM, arriveMin: startMin, depart: startHM, dwellMinutes: 0,
   }]
   const halts: ItineraryStop[] = []
   let cursor = startMin
@@ -922,6 +936,7 @@ export function buildJourney(
     const p = { lat: s.lat, lng: s.lng }
     const lg = leg(prev.point, p, prev.title, title)
     cursor += lg.durationMinutes
+    const arriveMin = cursor
     const arrive = addMinutesToClock(startMin, cursor - startMin)
     // pure waypoints (auto anchors) count for distance but add no dwell/buffer
     const dwell = isWaypoint ? 0 : visitMin + A.bufferMinutesPerStop
@@ -930,7 +945,7 @@ export function buildJourney(
     points.push({
       kind: isWaypoint ? 'waypoint' : isHalt ? 'halt' : 'visit',
       title, lat: s.lat, lng: s.lng, stop: s, synthesized: false,
-      legIn: lg, arrive, depart, dwellMinutes: dwell,
+      legIn: lg, arrive, arriveMin, depart, dwellMinutes: dwell,
     })
     if (isHalt) halts.push(s)
     prev = { title, point: p }
@@ -982,7 +997,7 @@ export function buildJourney(
       points.push({
         kind: 'waypoint', title: a.title, lat: a.point.lat, lng: a.point.lng,
         stop: synthesizedAnchor(`journey_air_${day.index}_${a.title.slice(0, 3)}`, a.title, a.point),
-        synthesized: true, legIn: lg, arrive, depart: arrive, dwellMinutes: 0,
+        synthesized: true, legIn: lg, arrive, arriveMin: cursor, depart: arrive, dwellMinutes: 0,
       })
       prev = { title: a.title, point: a.point }
     }
@@ -996,7 +1011,7 @@ export function buildJourney(
       kind: 'destination', title: synthDest.title,
       lat: synthDest.point.lat, lng: synthDest.point.lng,
       stop: synthesizedAnchor(`journey_dest_${day.index}`, synthDest.title, synthDest.point),
-      synthesized: true, legIn: lg, arrive, depart: arrive, dwellMinutes: 0,
+      synthesized: true, legIn: lg, arrive, arriveMin: cursor, depart: arrive, dwellMinutes: 0,
     })
   }
 
@@ -1297,8 +1312,18 @@ export function collectWarnings(trip: Trip, legCorrections?: Record<string, LegE
 
     // Opening-hours conflicts
     sim.activeStops.forEach((s, i) => {
-      if (!s.openTime || !s.closeTime) return
       const arr = sim.arrivalTimes[i]
+      const saved = savedVisitHours(s, trip.startDate, day.index, sim.arrivalMinutes?.[i] ?? hmToMinutes(arr))
+      if (saved) {
+        if (saved.state === 'closed') warnings.push({
+          code: 'hours', stopId: s.id, severity: 'medium', dayIndex: day.index,
+          title: `${s.title}: outside visiting hours`,
+          detail: `The visit at ~${arr} does not fit the listed hours for this date.`,
+          fix: 'Check the opening times and move this visit.',
+        })
+        return
+      }
+      if (!s.openTime || !s.closeTime) return
       const hours = visitHours(hmToMinutes(arr), s.visitMinutes, s.openTime, s.closeTime)
       if (hours.early > 0) {
         warnings.push({ code: 'hours', stopId: s.id, severity: 'medium', dayIndex: day.index, title: `${s.title}: arrives before opening`, detail: `You reach ~${arr}, opens at ${s.openTime}.`, fix: 'Reorder stops so this comes later in the day.' })
@@ -1350,20 +1375,20 @@ export function collectWarnings(trip: Trip, legCorrections?: Record<string, LegE
       warnings.push({ code: 'commitment-unlinked', stopId: null, severity: 'low', dayIndex: fc.dayIndex, title, detail, fix })
       continue
     }
-    const arrivalMin = hmToMinutes(sim.arrivalTimes[atIdx])
     const atName = sim.activeStops[atIdx].title
     // A boarding clock is the real deadline. A gate that closes at 15:00 for a
     // 15:30 sailing is shut at 15:05, though the sailing is still ahead, and it
     // is also shut at 15:30 — the sailing time alone never reads as a buffer.
     const { time, hasBoarding } = commitmentDeadline(fc)
-    const deadlineMin = hmToMinutes(time)
+    // Day-offset aware: an arrival past midnight is not "early" (finding 3).
+    const slack = commitmentSlackMinutes(sim, atIdx, time) ?? 0
     const deadlineWords = hasBoarding ? `boarding closes at ${fc.boardingTime}` : `the ${fc.time} commitment`
-    if (arrivalMin > deadlineMin) {
+    if (slack < 0) {
       const title = `Conflicts with ${fc.title}`
       const detail = `You reach ${atName} ~${sim.arrivalTimes[atIdx]}, after ${deadlineWords}.`
       const fix = 'Cut an earlier stop so you arrive with buffer.'
       warnings.push({ code: 'commitment', stopId: sim.activeStops[atIdx].id, severity: 'high', dayIndex: fc.dayIndex, title, detail, fix })
-    } else if (deadlineMin - arrivalMin < 45) {
+    } else if (slack < 45) {
       const title = `Thin buffer before ${fc.title}`
       const detail = `You reach ${atName} ~${sim.arrivalTimes[atIdx]}, under ~45 min before ${deadlineWords}.`
       const fix = 'Drop one optional stop to protect your connection.'
@@ -1457,6 +1482,31 @@ export function commitmentStopIndex(
   if (fc.stopId == null) return null
   const at = stops.findIndex(s => String(s.id) === String(fc.stopId))
   return at >= 0 ? at : null
+}
+
+/**
+ * Spare minutes between the arrival at row `atIdx` and a deadline clock on the
+ * same day schedule: positive is time in hand, negative is late. Null when the
+ * row has no arrival.
+ *
+ * Both sides are minutes from the day's own midnight. The arrival keeps its
+ * day offset (`arrivalMinutes`), so 00:30 after a 22:00 start is 1470, not 30,
+ * and a 23:30 train is an hour missed instead of 23 hours ahead.
+ *
+ * A clock more than 12 hours behind an evening start belongs to the next
+ * morning. Anchor that choice to departure, so an edit that delays arrival
+ * cannot push a missed deadline into tomorrow.
+ */
+type CommitmentSchedule = Pick<DaySchedule, 'arrivalTimes' | 'arrivalMinutes' | 'startDayOffset'> & { startsAt?: string }
+export function commitmentSlackMinutes(sim: CommitmentSchedule, atIdx: number, deadlineHM: string): number | null {
+  const clock = sim.arrivalTimes[atIdx]
+  if (clock == null) return null
+  const stored = sim.arrivalMinutes?.[atIdx]
+  const arrival = typeof stored === 'number' && Number.isFinite(stored) ? stored : hmToMinutes(clock)
+  const dayStart = hmToMinutes(sim.startsAt ?? '00:00') + (sim.startDayOffset ?? 0) * 1440
+  let deadline = hmToMinutes(deadlineHM)
+  if (dayStart > deadline + 720) deadline += 1440
+  return deadline - arrival
 }
 
 export function scoreWarnings(warnings: ScheduleWarning[]): HealthResult {
@@ -1557,7 +1607,13 @@ function dayEndPosition(trip: Trip, dayIndex: number, startPos: { lat: number; l
     return { lat: last.lat, lng: last.lng }
   }
   const active = [...day.stops].filter(s => s.status !== 'rejected').sort((a, b) => a.orderInDay - b.orderInDay)
-  if (active.length === 0) return startPos
+  if (active.length === 0) {
+    // An empty day is not a stay day: buildJourney drives it on to the next
+    // planned point. Wake up there, or the next day replays that drive and
+    // the trip counts A → B twice (finding 4).
+    const target = nextAfter(trip, day.index)
+    return target && !coLocates(startPos, target.point) ? target.point : startPos
+  }
   const home = trip.startLocationCoords ?? null
   const lastDest = trip.destinationCoords?.length
     ? trip.destinationCoords[trip.destinationCoords.length - 1]
@@ -1597,6 +1653,13 @@ export function originOf(trip: Trip, dayIndex: number): { lat: number; lng: numb
     pos = dayEndPosition(trip, d, pos)
   }
   return pos
+}
+
+/** Where the trip's LAST day journey ends: the origin the day after the final
+ *  day would wake up at. Walks the same per-day end positions as `originOf`,
+ *  so an empty or halt-only last day ends at its synthesized destination. */
+export function tripEndPosition(trip: Trip): { lat: number; lng: number } {
+  return originOf(trip, lastDayIndexOf(trip) + 1)
 }
 
 export function firstFixedPoint(trip: Trip): { lat: number; lng: number } {
@@ -1885,7 +1948,6 @@ export function computeTotals(trip: Trip, legCorrections?: Record<string, LegEst
   // Per-km fuel/fare AND the rental per-day stack — one transport number, so
   // the name says what it holds (#521; it used to be km-only).
   let transportCost = 0
-  let journeyReturnsHome = false
   // Travellers scales every per-person line; a missing/zero count reads as one
   // rather than poisoning the sums with NaN.
   const travellers = num0(trip.travellers) > 0 ? num0(trip.travellers) : 1
@@ -1934,18 +1996,21 @@ export function computeTotals(trip: Trip, legCorrections?: Record<string, LegEst
       bucket.transportInr += A.rentPerDayInr
       transportCost += A.rentPerDayInr
     }
-    if (sim.endsAtStart) journeyReturnsHome = true
   })
 
   // Round trip: the drive back to the start burns fuel too, so it belongs in
-  // the budget — unless a planned return day already drives home inside its
-  // own journey (adding it again would double-count). Priced with the same
-  // assumptions and refined by the OSRM correction for that leg when the UI
-  // has fetched one.
-  if (isRoundTrip(trip) && !journeyReturnsHome) {
-    const turnaround = lastActiveStopPoint(trip)
-    if (turnaround) {
-      const home = firstFixedPoint(trip)
+  // the budget — unless the trip's journeys already END at home (a planned
+  // return day drives home inside its own journey; adding it again would
+  // double-count). Decided from the FINAL endpoint only (finding 4): a mid-trip
+  // day that passes home must not cancel the drive back after later days move
+  // on. The turnaround is where the last journey actually ends — a synthesized
+  // destination on a halt-only or empty last day, not the last stored stop.
+  // Priced with the same assumptions and refined by the measured correction
+  // for that leg when the UI has fetched one.
+  if (isRoundTrip(trip)) {
+    const home = firstFixedPoint(trip)
+    const turnaround = tripEndPosition(trip)
+    if (!coLocates(turnaround, home)) {
       const ret = legCorrections?.[legKey(turnaround, home)] ?? legBetween(turnaround, home, A)
       distanceKm += ret.distanceKm
       travelMinutes += ret.durationMinutes

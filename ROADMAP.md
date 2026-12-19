@@ -514,6 +514,16 @@ and date), per the AGENTS §6 same-edit rule. Detail lives in
 
 The implementation boundary and local fixture are recorded in [the Map workspace note](docs/redesign/map-v2/IMPLEMENTATION.md). Existing issue claims are unchanged.
 
+## Planner review on 19 December 2026
+
+- [x] Keep preference logs and pending writes separate for each account.
+- [x] Route repeated pins once. Keep earlier pins when the last place has no coordinates.
+- [x] Check arrivals across midnight. Count each drive once, including the last drive home.
+- [x] Skip hidden searches. Keep meal, fuel and stay options on the map.
+- [x] Check venue access and keep weekly hours for later date changes.
+
+These local changes cover the eight findings. See [planner checks](docs/PLANNER-CHECKS.md) for the test cases and limits.
+
 ## Suggestions repair sequence (#832)
 
 The [full issue specification](https://github.com/hasnaina955/Yatraflow/issues/832) owns the contracts and all five checks per stage.

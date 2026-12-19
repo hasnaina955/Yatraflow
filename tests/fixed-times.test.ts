@@ -13,6 +13,16 @@ function fc(over: Partial<FixedCommitment>): FixedCommitment {
 }
 
 describe('fixedRowsFor', () => {
+  it('keeps next-day arrivals and boarding deadlines consistent with the warnings', () => {
+    const late = { ...schedule, startsAt: '22:00', arrivalMinutes: [1470], arrivalTimes: ['00:30'] }
+    const rows = fixedRowsFor(late, [fc({ stopId: 's1', time: '23:30' })])
+    expect(rows[0]).toMatchObject({ tone: 'clash', spareMin: -60 })
+    expect(waitingMinutesFor(rows)).toBe(0)
+    const early = fixedRowsFor(late, [fc({ stopId: 's1', time: '01:45', boardingTime: '00:45' })])
+    expect(early[0]).toMatchObject({ tone: 'tight', spareMin: 15 })
+    expect(waitingMinutesFor(early)).toBe(15)
+  })
+
   it('reads an on-time commitment with its spare minutes', () => {
     const [row] = fixedRowsFor(schedule, [fc({ stopId: 's1', time: '11:00' })])
     expect(row.tone).toBe('ok')

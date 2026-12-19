@@ -1,0 +1,260 @@
+// Regressions for the 19 Dec 2026 engine review, findings 3 and 4.
+//
+// Finding 3: a stop reached after midnight read as "early" for a same-day
+// train, because the warning and the edit preview compared wrapped wall
+// clocks (00:30 → 30 min) with the deadline (23:30 → 1410 min).
+//
+// Finding 4: an empty day drove on to the next stop but the next day still
+// woke up at the old place, so A → B was counted twice; and any day that
+// ended at home cancelled the round trip's final drive back, even when later
+// days moved on.
+import { describe, it, expect } from 'vitest'
+import type { FixedCommitment, ItineraryStop, Trip } from '../src/data/types'
+import {
+  buildJourney, collectWarnings, commitmentSlackMinutes, computeTotals, getAssumptions,
+  legKey, originOf, simulateDay, tripEndPosition, type DaySchedule, type LegEstimate,
+} from '../src/lib/engine'
+import { computeImpact } from '../src/lib/impact'
+
+type P = { lat: number; lng: number }
+
+const HOME: P = { lat: 15.4909, lng: 73.8278 }      // Panjim
+const VENUE: P = { lat: 15.4918, lng: 73.8278 }     // ~100 m from home: no drive
+const STATION: P = { lat: 15.2667, lng: 73.9667 }   // Madgaon
+const CALANGUTE: P = { lat: 15.5439, lng: 73.7553 }
+const FAR: P = { lat: 15.3, lng: 74.0 }
+const NORTH: P = { lat: 15.6, lng: 73.9 }
+
+function stop(id: string, p: P, orderInDay: number, over: Partial<ItineraryStop> = {}): ItineraryStop {
+  return {
+    id, title: id, locationName: id, lat: p.lat, lng: p.lng, orderInDay,
+    category: 'sightseeing', visitMinutes: 60, entryFeeInrPerPerson: 0, transportCostInrTotal: 0,
+    priority: 'must-do', status: 'confirmed', ...over,
+  }
+}
+
+function makeTrip(over: Partial<Trip>): Trip {
+  return {
+    id: 'trip', name: 'Regression trip', startLocation: 'Panjim', startLocationCoords: HOME,
+    destinations: [], destinationCoords: [], startDate: '2026-12-20', endDate: '2026-12-22',
+    travellers: 2, transportMode: 'car', budgetPerPersonInr: 20000, travelStyle: 'balanced',
+    days: [], fixedCommitments: [], expenses: [],
+    coverEmoji: 'x', visibility: 'private', createdAt: 1, updatedAt: 1,
+    ...over,
+  } as Trip
+}
+
+/** Measured legs, keyed exactly as the routing layer keys them. */
+function corrections(pairs: Array<[P, P, number, number]>): Record<string, LegEstimate> {
+  return Object.fromEntries(pairs.map(([a, b, distanceKm, durationMinutes]) => [legKey(a, b), { distanceKm, durationMinutes }]))
+}
+
+// ============ Finding 3: a next-day arrival must not look early ============
+
+const TRAIN_LEGS = corrections([
+  [HOME, STATION, 40, 60],
+  [VENUE, STATION, 40, 60],
+])
+
+function train(time: string, dayIndex = 0): FixedCommitment {
+  return { id: 'fc_train', title: 'Train', type: 'train-departure', dayIndex, time, stopId: 'station' }
+}
+
+const stationStop = (order: number) => stop('station', STATION, order, { category: 'transport-hub', visitMinutes: 10 })
+
+/** 22:00 start, 60 min drive: the station at 23:00. */
+function beforeEdit(time: string): Trip {
+  return makeTrip({
+    roundTrip: false,
+    days: [{ id: 'd0', index: 0, startTime: '22:00', stops: [stationStop(1)] }] as Trip['days'],
+    fixedCommitments: [train(time)],
+  })
+}
+
+/** The edit adds a 75 min visit (+15 min buffer) first: the station at 00:30. */
+function afterEdit(time: string): Trip {
+  return makeTrip({
+    roundTrip: false,
+    days: [{
+      id: 'd0', index: 0, startTime: '22:00',
+      stops: [stop('venue', VENUE, 1, { visitMinutes: 75 }), stationStop(2)],
+    }] as Trip['days'],
+    fixedCommitments: [train(time)],
+  })
+}
+
+const deadlineCodes = (t: Trip) => collectWarnings(t, TRAIN_LEGS)
+  .filter(w => w.code === 'commitment' || w.code === 'buffer')
+  .map(w => w.code)
+
+describe('finding 3: deadlines keep the day offset', () => {
+  it('the scenario adds up: 22:00 + 60 min drive + 75 min visit + 15 min buffer', () => {
+    expect(getAssumptions(afterEdit('23:30')).bufferMinutesPerStop).toBe(15)
+    const t = afterEdit('23:30')
+    const sim = simulateDay(t.days[0], t, originOf(t, 0), 0, TRAIN_LEGS)
+    const at = sim.activeStops.findIndex(s => s.id === 'station')
+    expect(sim.arrivalTimes[at]).toBe('00:30')
+    // The wall clock wraps; the schedule keeps the real elapsed minutes.
+    expect(sim.arrivalMinutes?.[at]).toBe(24 * 60 + 30)
+    expect(commitmentSlackMinutes(sim, at, '23:30')).toBe(-60)
+  })
+
+  it('warns about the missed 23:30 train after the edit, and only a thin buffer before it', () => {
+    expect(deadlineCodes(beforeEdit('23:30'))).toEqual(['buffer'])      // 23:00 for 23:30
+    expect(deadlineCodes(afterEdit('23:30'))).toEqual(['commitment'])   // 00:30 for 23:30
+    const missed = collectWarnings(afterEdit('23:30'), TRAIN_LEGS).find(w => w.code === 'commitment')
+    expect(missed?.severity).toBe('high')
+    expect(missed?.stopId).toBe('station')
+  })
+
+  it('the edit preview reports the conflict the edit creates, and clears it on undo', () => {
+    const add = computeImpact(beforeEdit('23:30'), afterEdit('23:30'), 'add', 0, TRAIN_LEGS)
+    expect(add.commitmentConflicts).toEqual(['Train (23:30)'])
+    expect(add.existingCommitmentConflicts).toEqual([])
+    expect(add.newWarnings.some(w => w.code === 'commitment')).toBe(true)
+
+    const undo = computeImpact(afterEdit('23:30'), beforeEdit('23:30'), 'remove', 0, TRAIN_LEGS)
+    expect(undo.commitmentConflicts).toEqual([])
+    expect(undo.clearedWarnings.some(w => w.code === 'commitment')).toBe(true)
+  })
+
+  it('a train that really leaves after midnight is not a missed connection', () => {
+    // 00:30 arrival for a 01:30 train: an hour in hand, no warning at all.
+    expect(deadlineCodes(afterEdit('01:30'))).toEqual([])
+    expect(computeImpact(beforeEdit('01:30'), afterEdit('01:30'), 'add', 0, TRAIN_LEGS).commitmentConflicts).toEqual([])
+    // 00:30 arrival for a 00:45 train: 15 min is thin, but it is not missed.
+    expect(deadlineCodes(afterEdit('00:45'))).toEqual(['buffer'])
+    // 23:00 arrival for a 00:45 train: 105 min early, never "after" it.
+    expect(deadlineCodes(beforeEdit('00:45'))).toEqual([])
+    expect(computeImpact(afterEdit('00:45'), beforeEdit('00:45'), 'remove', 0, TRAIN_LEGS).commitmentConflicts).toEqual([])
+  })
+
+  it('a deadline the day cannot reach on its own date stays a same-day conflict', () => {
+    // 08:30 start, the stop at 10:00, an 08:00 deadline: late, not "tomorrow".
+    const sim = { startsAt: '08:30', arrivalTimes: ['10:00'], arrivalMinutes: [600] } as DaySchedule
+    expect(commitmentSlackMinutes(sim, 0, '08:00')).toBe(-120)
+    // A hand-built schedule without arrivalMinutes falls back to its clock.
+    const bare = { startsAt: '08:30', arrivalTimes: ['10:00'] } as DaySchedule
+    expect(commitmentSlackMinutes(bare, 0, '08:00')).toBe(-120)
+    expect(commitmentSlackMinutes(bare, 3, '08:00')).toBeNull()
+  })
+
+  it('reads the commitment against its own day on a multi-day trip', () => {
+    const t = makeTrip({
+      roundTrip: false,
+      days: [
+        { id: 'd0', index: 0, stops: [stop('home_visit', HOME, 1)] },
+        {
+          id: 'd1', index: 1, startTime: '22:00',
+          stops: [stop('venue', VENUE, 1, { visitMinutes: 75 }), stationStop(2)],
+        },
+      ] as Trip['days'],
+      fixedCommitments: [train('23:30', 1)],
+    })
+    const missed = collectWarnings(t, TRAIN_LEGS).filter(w => w.code === 'commitment')
+    expect(missed).toHaveLength(1)
+    expect(missed[0].dayIndex).toBe(1)
+  })
+})
+
+// ============ Finding 4a: an empty day must not double-count A → B ============
+
+const AB_LEGS = corrections([
+  [HOME, CALANGUTE, 36.8, 50],
+  [CALANGUTE, HOME, 36.8, 50],
+])
+
+function emptyMiddleDay(roundTrip: boolean): Trip {
+  return makeTrip({
+    roundTrip,
+    fuelEconomyKmL: 15,
+    destinations: ['Calangute'],
+    destinationCoords: [CALANGUTE],
+    days: [
+      { id: 'd0', index: 0, stops: [stop('a', HOME, 1)] },
+      { id: 'd1', index: 1, stops: [] },
+      { id: 'd2', index: 2, stops: [stop('b', CALANGUTE, 1)] },
+    ] as Trip['days'],
+  })
+}
+
+describe('finding 4a: A → empty day → B counts the drive once', () => {
+  it('the day after the empty day wakes up where the empty day drove to', () => {
+    const t = emptyMiddleDay(false)
+    expect(buildJourney(t, t.days[1], AB_LEGS).endTitle).toBe('b')
+    expect(originOf(t, 2)).toEqual(CALANGUTE)
+    expect(buildJourney(t, t.days[2], AB_LEGS).distanceKm).toBe(0)
+  })
+
+  it('distance, time, fuel and cost see one traversal', () => {
+    const t = emptyMiddleDay(false)
+    const totals = computeTotals(t, AB_LEGS)
+    expect(totals.totalDistanceKm).toBeCloseTo(36.8, 6)
+    expect(totals.totalTravelMinutes).toBeCloseTo(50, 6)
+    const perDay = totals.byDay.map(d => d.distanceKm)
+    expect(perDay[0]).toBeCloseTo(0, 6)
+    expect(perDay[1]).toBeCloseTo(36.8, 6)
+    expect(perDay[2]).toBeCloseTo(0, 6)
+    const inrPerKm = getAssumptions(t).inrPerKm ?? 0
+    expect(inrPerKm).toBeCloseTo(7, 6) // ₹105/L at 15 km/L
+    expect(totals.byCategory.transport).toBeCloseTo(36.8 * inrPerKm, 6)
+    const litres = t.days.reduce((sum, d) => sum + (buildJourney(t, d, AB_LEGS).fuelLitres ?? 0), 0)
+    expect(litres).toBeCloseTo(36.8 / 15, 6)
+    expect(computeImpact(t, t, 'edit', 1, AB_LEGS).beforeTotals.distanceKm).toBeCloseTo(36.8, 6)
+  })
+
+  it('a round trip counts out and back once each, the drive home on the last day', () => {
+    const t = emptyMiddleDay(true)
+    expect(tripEndPosition(t)).toEqual(CALANGUTE)
+    const totals = computeTotals(t, AB_LEGS)
+    expect(totals.totalDistanceKm).toBeCloseTo(73.6, 6)
+    expect(totals.totalTravelMinutes).toBeCloseTo(100, 6)
+    expect(totals.byDay[2].distanceKm).toBeCloseTo(36.8, 6)
+  })
+})
+
+// ============ Finding 4b: an earlier return home must not hide the last one ============
+
+const LOOP_LEGS = corrections([
+  [HOME, FAR, 30, 40],
+  [FAR, HOME, 30, 40],
+  [HOME, NORTH, 20, 30],
+  [NORTH, HOME, 20, 30],
+])
+
+/** Day 1 goes out and comes home; Day 2 goes out again. */
+function loopTrip(day2Stops: ItineraryStop[]): Trip {
+  return makeTrip({
+    roundTrip: true,
+    days: [
+      { id: 'd0', index: 0, stops: [stop('far', FAR, 1), stop('home_again', HOME, 2)] },
+      ...(day2Stops.length ? [{ id: 'd1', index: 1, stops: day2Stops }] : []),
+    ] as Trip['days'],
+  })
+}
+
+describe('finding 4b: the drive home is decided from the final endpoint', () => {
+  it('a mid-trip return home does not cancel the final drive back', () => {
+    const t = loopTrip([stop('north', NORTH, 1)])
+    expect(buildJourney(t, t.days[0], LOOP_LEGS).endsAtStart).toBe(true) // the premise
+    const totals = computeTotals(t, LOOP_LEGS)
+    expect(totals.totalDistanceKm).toBeCloseTo(30 + 30 + 20 + 20, 6)
+    expect(totals.totalTravelMinutes).toBeCloseTo(40 + 40 + 30 + 30, 6)
+    expect(totals.byDay[1].distanceKm).toBeCloseTo(20 + 20, 6)
+    expect(totals.byCategory.transport).toBeCloseTo(100 * (getAssumptions(t).inrPerKm ?? 0), 6)
+  })
+
+  it('a last day that already ends at home adds no extra drive', () => {
+    const t = loopTrip([stop('north', NORTH, 1), stop('home_last', HOME, 2)])
+    expect(computeTotals(t, LOOP_LEGS).totalDistanceKm).toBeCloseTo(100, 6)
+  })
+
+  it('the edit preview charges the new day and its drive home', () => {
+    const before = loopTrip([])
+    const after = loopTrip([stop('north', NORTH, 1)])
+    const impact = computeImpact(before, after, 'add', 1, LOOP_LEGS)
+    expect(impact.beforeTotals.distanceKm).toBeCloseTo(60, 6)
+    expect(impact.afterTotals.distanceKm).toBeCloseTo(100, 6)
+    expect(impact.distanceDeltaKm).toBeCloseTo(40, 6)
+  })
+})

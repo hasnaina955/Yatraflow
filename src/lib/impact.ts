@@ -1,9 +1,10 @@
 // ============ Impact Preview engine ============
 // Compares the current plan against a hypothetical modified plan.
 import type { Trip } from '../data/types'
+import { savedVisitHours } from './hours'
 import {
   getAssumptions, simulateDay, computeTotals, originOf,
-  hmToMinutes, legBetween, legKey, collectWarnings, commitmentStopIndex, commitmentDeadline, visitHours,
+  hmToMinutes, legBetween, legKey, collectWarnings, commitmentStopIndex, commitmentDeadline, commitmentSlackMinutes, visitHours,
   type LegEstimate, type ScheduleWarning,
 } from './engine'
 
@@ -97,7 +98,10 @@ function commitmentConflictsFor(trip: Trip, legCorrections?: LegCorrections): st
     const atIdx = commitmentStopIndex(sim.activeStops, fc)
     if (atIdx == null || sim.arrivalTimes[atIdx] == null) continue
     const { time } = commitmentDeadline(fc)
-    if (hmToMinutes(sim.arrivalTimes[atIdx]) > hmToMinutes(time)) out.push(`${fc.title} (${time})`)
+    // The same day-offset-aware rule as collectWarnings: an arrival after
+    // midnight is late for a 23:30 train, never early (finding 3).
+    const slack = commitmentSlackMinutes(sim, atIdx, time)
+    if (slack != null && slack < 0) out.push(`${fc.title} (${time})`)
   }
   return out
 }
@@ -107,8 +111,13 @@ function openingHoursIssuesFor(trip: Trip, legCorrections?: LegCorrections): str
   trip.days.forEach(day => {
     const sim = simulateDay(day, trip, originOf(trip, day.index), day.index, legCorrections)
     sim.activeStops.forEach((s, i) => {
-      if (!s.openTime || !s.closeTime) return
       const arr = sim.arrivalTimes[i]
+      const saved = savedVisitHours(s, trip.startDate, day.index, sim.arrivalMinutes?.[i] ?? hmToMinutes(arr))
+      if (saved) {
+        if (saved.state === 'closed') out.push(`${s.title}: the visit at ${arr} falls outside the listed hours`)
+        return
+      }
+      if (!s.openTime || !s.closeTime) return
       const hours = visitHours(hmToMinutes(arr), s.visitMinutes, s.openTime, s.closeTime)
       if (hours.early > 0) out.push(`${s.title}: arrive ${arr}, opens ${s.openTime}`)
       else if (hours.late > 0) out.push(`${s.title}: closes at ${s.closeTime} before you can finish`)

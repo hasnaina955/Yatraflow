@@ -198,6 +198,20 @@ describe('buildOutlineSeedStops', () => {
     expect(days.flat()).toHaveLength(1)
   })
 
+  it('keeps an earlier pin when the last destination has only a name', () => {
+    const days = buildOutlineSeedStops({ dests: [dests[0], { name: 'Typed' }], returnCount: 0, dayCount: 3 })!
+    expect(days.map(day => day.map(s => s.title))).toEqual([[], ['Munnar'], []])
+    expect(buildOutlineSeedStops({ dests: [{ name: 'Typed' }, dests[0]], returnCount: 0, dayCount: 3 })).toBeUndefined()
+  })
+
+  it('splits the return leg at the original index even with missing pins on both legs', () => {
+    const days = buildOutlineSeedStops({
+      dests: [{ name: 'Outbound' }, ...dests, { name: 'Return' }, { name: 'Varkala', ...VARKALA }, { name: 'End' }],
+      returnCount: 3, dayCount: 6,
+    })!
+    expect(days.map(day => day.map(s => s.title))).toEqual([[], ['Munnar'], ['Thekkady'], [], ['Varkala'], []])
+  })
+
   it('fills the return leg into the later days', () => {
     const days = buildOutlineSeedStops({
       dests: [...dests, { name: 'Varkala', ...VARKALA }],

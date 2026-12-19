@@ -578,12 +578,11 @@ describe('a full row carries all five columns through the real serializers', () 
 
 describe('B-2 — the invite code is not reachable from a shared-trip fetch', () => {
   it('get_invite_trip (the UUID path) never returns a code', () => {
-    // The trip-id path is what the legacy /invite/<uuid> link uses. This is the
-    // function that matters for a non-member holding a UUID: it nulls the code
-    // before it answers, so a caller with only the trip id learns nothing.
-    const src = readFileSync(new URL('../supabase/migrations/20261012b_member_insert_owner_only.sql', import.meta.url), 'utf8')
-    const body = src.slice(src.indexOf('function public.get_invite_trip'))
-    expect(body).toContain('v_trip.invite_code := null;')
+    const src = readFileSync(new URL('../supabase/migrations/20261219_private_trip_snapshot_boundary.sql', import.meta.url), 'utf8')
+    const schema = readFileSync(new URL('../supabase/schema.sql', import.meta.url), 'utf8')
+    const definition = src.slice(src.indexOf('create or replace function public.get_invite_trip')).trim()
+    expect(schema).toContain(definition)
+    expect(definition).toContain('v_trip.invite_code := null;')
   })
 
   it('fetchSharedTrip reads through the UUID RPC, never the code RPC', () => {

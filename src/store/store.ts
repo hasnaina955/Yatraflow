@@ -3028,27 +3028,10 @@ export function tripById(id: ID): Trip | undefined {
 }
 
 /**
- * On-demand fetch of a trip the viewer may not be a member of — the public
- * itinerary page and the invite gate both need OTHER people's trips, which the
- * membership-scoped hydration deliberately keeps out of the cache. Reads the
- * row directly (owner / member / `visibility='public'` — published trips are
- * public); when `allowInvitePreview` is set, falls back to the
- * `get_invite_trip` security-definer RPC so a private trip can still be
- * previewed by whoever holds its invite link (the UUID is the capability).
- * A fetched trip is merged into the cache so `tripById` finds it on the next
- * render; it disappears again on the next hydration, which is fine — callers
- * re-fetch. Returns null when nothing readable exists (RLS or a bad id).
- *
- * #804 (N1) — THIS PATH IS NOT LIKE THE CODE PATH. `get_invite_trip` returns the
- * FULL 34-column row and ITS OWN `get_invite_trip` nulls `invite_code` in SQL, so
- * the preview it produces IS cached here, and the cache stays safe because the
- * server strips the capability. That is the opposite of
- * `fetchTripByInviteCode`, which never caches at all.
- * The consequence is a DEPLOYMENT PREREQUISITE: this client relies on the
- * server SQL to withhold `invite_code`, and it does not strip anything itself.
- * An unpatched server (the separate Branch A migration) would let a UUID holder
- * read the invite code off a cached preview. Nothing in this change makes that
- * true or false — only the installed SQL decides it.
+ * Read a trip on demand. The table applies row-level security. For a signed-in
+ * reader with an old trip-ID link, the fallback needs server-verified crew
+ * access and returns no invite code. Code invitations use their own reader.
+ * Only a row for the current account and link may join the cache.
  */
 export type SharedTripRead =
   | { kind: 'found'; trip: Trip }
@@ -3069,7 +3052,7 @@ export async function readSharedTrip(tripId: ID, allowInvitePreview = false): Pr
     if (error) console.error('[yatraflow] shared trip fetch failed', error)
     let failed = !!error
     if (!error && data) row = data as TripRow
-    if (!row && allowInvitePreview) {
+    if (!row && allowInvitePreview && userId) {
       const rpc = await supabase.rpc('get_invite_trip', { p_trip_id: tripId })
       if (!live()) return { kind: 'cancelled' }
       if (rpc.error) console.error('[yatraflow] invite preview fetch failed', rpc.error)

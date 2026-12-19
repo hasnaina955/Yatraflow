@@ -2,7 +2,7 @@
 // The public itinerary page and the invite gate need OTHER people's trips,
 // which the membership-scoped hydration deliberately keeps out of the cache.
 // Guards the fetch → merge contract: direct select first (published trips are
-// public via RLS), RPC fallback for private invite previews, honest null when
+// public via RLS), no signed-out fallback for old links, honest null when
 // nothing readable exists — and a fetched trip lands in the cache so
 // tripById() finds it on the next render.
 import { describe, it, expect, vi } from 'vitest'
@@ -89,7 +89,7 @@ describe('fetchSharedTrip', () => {
     expect(tripById(row().id)?.name).toBe('Creator/public trip')
   })
 
-  it('falls back to the invite-preview RPC when the direct select is RLS-empty', async () => {
+  it('does not ask the legacy reader to resolve a signed-out request', async () => {
     const privateRow = row({
       id: '33333333-3333-4333-8333-333333333333',
       visibility: 'private',
@@ -97,9 +97,8 @@ describe('fetchSharedTrip', () => {
     })
     state.tripRow = null
     state.rpcRows = [privateRow]
-    const t = await fetchSharedTrip(privateRow.id, true)
-    expect(t?.name).toBe('Private invite')
-    expect(tripById(privateRow.id)?.name).toBe('Private invite')
+    expect(await readSharedTrip(privateRow.id, true)).toEqual({ kind: 'unavailable' })
+    expect(tripById(privateRow.id)).toBeUndefined()
   })
 
   it('returns null when neither the select nor the RPC yields a row', async () => {

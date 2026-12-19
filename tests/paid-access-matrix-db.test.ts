@@ -21,6 +21,7 @@ const CHAIN = [
   'supabase/migrations/20261127c_gate_091_paid_access_fixes.sql',
   'supabase/migrations/20261128a_public_trip_privacy.sql',
   'supabase/migrations/20261201b_public_place_last_segment.sql',
+  'supabase/migrations/20261219_private_trip_snapshot_boundary.sql',
 ]
 const NEW = 'supabase/migrations/20261127c_gate_091_paid_access_fixes.sql'
 const PRIVACY_MIGRATION = 'supabase/migrations/20261201b_public_place_last_segment.sql'
@@ -171,7 +172,7 @@ async function seedTrips(db: PGlite) {
       ('${T.private}', '${U.owner}', 'Private guide', '${CODE.private}', 'private', null, '${DAYS}', '${FIXED}', '${EXPENSES}', '${FLIGHTS}', false, 1, 1, 9, 3),
       ('${T.trash}', '${U.owner}', 'Trashed guide', '${CODE.trash}', 'public', now(), '${DAYS}', '${FIXED}', '${EXPENSES}', '${FLIGHTS}', false, 1, 1, 10, 3),
       ('${T.free}', '${U.owner}', 'Free guide', '${CODE.free}', 'public', null, '${DAYS}', '${FIXED}', '${EXPENSES}', '${FLIGHTS}', false, 1, 1, 11, 3),
-      ('${T.never}', '${U.owner}', 'Never published', '${CODE.never}', 'public', null, '${DAYS}', '${FIXED}', '${EXPENSES}', '${FLIGHTS}', false, 1, 1, 12, 3);
+      ('${T.never}', '${U.owner}', 'Never published', '${CODE.never}', 'private', null, '${DAYS}', '${FIXED}', '${EXPENSES}', '${FLIGHTS}', false, 1, 1, 12, 3);
     insert into public.published_itineraries (id, trip_id, creator_id, premium_price_inr, free_day_indexes, unpublished_at) values
       ('${PUB.listed}', '${T.listed}', '${U.owner}', 99, '[0]', null),
       ('${PUB.unpub}', '${T.unpub}', '${U.owner}', 99, '[0]', ${UNPUBLISHED_AT}),
@@ -254,7 +255,7 @@ function callerUid(caller: string): string | null {
   const map: Record<string, string | null> = {
     anon: null, outsider: U.outsider, buyer: U.buyer, refunded: U.refunded, premark: U.premark,
     owner: U.owner, admin: U.admin, editor: U.editor, viewer: U.viewer, disBuyer: U.disBuyer, disMember: U.disMember,
-    partial: U.partial, partialPremark: U.partialPremark, outsider2: U.outsider2, outsider3: U.outsider3, outsider4: U.outsider4,
+    partial: U.partial, partialPremark: U.partialPremark, outsider2: U.outsider2, outsider3: U.outsider3, outsider4: U.outsider4, removed: U.removed,
   }
   return map[caller] ?? null
 }
@@ -289,8 +290,14 @@ describe('the decision table is the contract: one level function, every reader a
     db = await freshDb()
     // The chain runs a second time. A database that already has it accepts the re-run.
     await db.exec(readFileSync(resolve(process.cwd(), NEW), 'utf8'))
+    await db.exec(readFileSync(resolve(process.cwd(), CHAIN[CHAIN.length - 1]), 'utf8'))
     await seedTrips(db)
     await seedMoney(db)
+    await db.query(
+      `insert into public.trip_member_access (trip_id, user_id, owner_id, state, role, joined_at)
+       values ($1, $2, $3, 'removed', 'viewer', 1)`,
+      [T.never, U.removed, U.owner],
+    )
   }, 120_000)
 
   afterAll(async () => db?.close())
@@ -359,21 +366,26 @@ describe('the decision table is the contract: one level function, every reader a
     expect(mismatches).toEqual([])
   })
 
-  it('get_invite_trip matches the table for every caller and every trip', async () => {
+  it('grants the old trip reader to authenticated but not anon', async () => {
+    const { rows } = await db.query(`
+      select
+        has_function_privilege('anon', 'public.get_invite_trip(uuid)', 'EXECUTE') as anon_allowed,
+        has_function_privilege('authenticated', 'public.get_invite_trip(uuid)', 'EXECUTE') as auth_allowed
+    `)
+    expect(rows).toEqual([{ anon_allowed: false, auth_allowed: true }])
+  })
+
+  it('returns an active trip only to signed-in crew and leaves out the code', async () => {
     const mismatches: string[] = []
-    for (const caller of ALL_CALLERS) {
+    for (const caller of [...ALL_CALLERS.filter(caller => caller !== 'anon'), 'removed' as const]) {
       for (const state of ALL_STATES) {
-        const level = levelOf(caller, state)
+        const crew = caller !== 'removed' && levelOf(caller, state) === 'crew'
         const cell = `${caller} x ${state}`
         const rows = await rowsOf(db, caller, 'select row_to_json(r)::text as row from public.get_invite_trip($1::uuid) r', [T[state]])
-        if (state === 'trash' || level === 'none') {
-          if (rows.length !== 0) mismatches.push(`${cell}: expected empty`)
-        } else if (level === 'crew') {
+        if (state !== 'trash' && crew) {
           if (rows.length !== 1 || rows[0].invite_code !== null) mismatches.push(`${cell}: crew expected the row with no code`)
-        } else if (published(state)) {
-          if (rows.length !== 0) mismatches.push(`${cell}: a published UUID served a non-crew caller`)
-        } else if (rows.length !== 1 || rows[0].invite_code !== null) {
-          mismatches.push(`${cell}: an unpublished trip should serve the row with no code (M9)`)
+        } else if (rows.length !== 0) {
+          mismatches.push(`${cell}: expected empty`)
         }
       }
     }

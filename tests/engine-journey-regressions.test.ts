@@ -14,6 +14,7 @@ import {
   buildJourney, collectWarnings, commitmentSlackMinutes, computeTotals, getAssumptions,
   legKey, originOf, simulateDay, tripEndPosition, type DaySchedule, type LegEstimate,
 } from '../src/lib/engine'
+import { fixedRowsFor, waitingMinutesFor } from '../src/lib/fixedTimes'
 import { computeImpact } from '../src/lib/impact'
 
 type P = { lat: number; lng: number }
@@ -256,5 +257,114 @@ describe('finding 4b: the drive home is decided from the final endpoint', () => 
     expect(impact.beforeTotals.distanceKm).toBeCloseTo(60, 6)
     expect(impact.afterTotals.distanceKm).toBeCloseTo(100, 6)
     expect(impact.distanceDeltaKm).toBeCloseTo(40, 6)
+  })
+})
+
+// ============ Overnight pre-flight commitments and start-day rounding ============
+
+const KOCHI: P = { lat: 9.9312, lng: 76.2673 }
+const COK: P = { lat: 10.152, lng: 76.4019 }
+const DELHI: P = { lat: 28.6, lng: 77.2 }
+
+describe('overnight pre-flight commitments and start-day rounding', () => {
+  const flightLegs = [
+    { fromTitle: 'Kochi', toTitle: 'COK', distanceKm: 30, durationMinutes: 90 },
+    { fromTitle: 'COK', toTitle: 'DEL', distanceKm: 2045, durationMinutes: 180, kind: 'air' as const },
+    { fromTitle: 'DEL', toTitle: 'Delhi stop', distanceKm: 15, durationMinutes: 30 },
+  ]
+
+  it('resolves pre-flight deadlines on the previous evening while keeping post-flight deadlines on day 0', () => {
+    const sim = {
+      startsAt: '21:30',
+      startDayOffset: -1,
+      activeStops: [
+        stop('cok', COK, 1),
+        stop('del', DELHI, 2),
+        stop('delhi_stop', DELHI, 3),
+      ],
+      arrivalTimes: ['23:00', '03:30', '14:00'],
+      arrivalMinutes: [-60, 210, 840],
+      legs: flightLegs,
+    } as DaySchedule
+
+    // Pre-flight row (before the first air leg): 23:00 arrival vs 22:30 deadline -> -30.
+    expect(commitmentSlackMinutes(sim, 0, '22:30')).toBe(-30)
+    // Pre-flight row delayed past midnight still resolves its previous-evening deadline to day -1.
+    const delayedPre = { ...sim, arrivalTimes: ['00:05', '03:30', '14:00'], arrivalMinutes: [5, 210, 840] } as DaySchedule
+    expect(commitmentSlackMinutes(delayedPre, 0, '23:45')).toBe(-20)
+    // Post-flight row (at or after the air leg): 14:00 arrival vs 15:00 deadline -> +60 (not -1380).
+    expect(commitmentSlackMinutes(sim, 2, '15:00')).toBe(60)
+    expect(commitmentSlackMinutes(sim, 1, '15:00')).toBe(690)
+
+    // Pre-flight boarding deadline via fixedRowsFor and waitingMinutesFor.
+    const boardingSim = {
+      ...sim,
+      arrivalTimes: ['23:55', '03:30', '14:00'],
+      arrivalMinutes: [-5, 210, 840],
+    } as DaySchedule
+    const [lateRow] = fixedRowsFor(boardingSim, [{
+      id: 'fc_board', title: 'Gate close', type: 'flight-departure', dayIndex: 0,
+      time: '00:30', boardingTime: '23:45', stopId: 'cok',
+    }])
+    expect(lateRow).toMatchObject({ tone: 'clash', spareMin: -10 })
+    expect(waitingMinutesFor([lateRow])).toBe(0)
+
+    const [waitRow] = fixedRowsFor(sim, [{
+      id: 'fc_wait', title: 'Drop bag', type: 'flight-departure', dayIndex: 0,
+      time: '00:30', boardingTime: '23:30', stopId: 'cok',
+    }])
+    expect(waitRow).toMatchObject({ tone: 'tight', spareMin: 30 })
+    expect(waitingMinutesFor([waitRow])).toBe(30)
+  })
+
+  it('falls back to negative arrival minutes when a partial schedule omits legs', () => {
+    const pre = { startsAt: '21:30', startDayOffset: -1, arrivalTimes: ['23:00'], arrivalMinutes: [-60] } as DaySchedule
+    const board = { startsAt: '21:30', startDayOffset: -1, arrivalTimes: ['23:55'], arrivalMinutes: [-5] } as DaySchedule
+    const post = { startsAt: '21:30', startDayOffset: -1, arrivalTimes: ['14:00'], arrivalMinutes: [840] } as DaySchedule
+    expect(commitmentSlackMinutes(pre, 0, '22:30')).toBe(-30)
+    expect(commitmentSlackMinutes(board, 0, '23:45')).toBe(-10)
+    expect(commitmentSlackMinutes(post, 0, '15:00')).toBe(60)
+  })
+
+  it('preserves ordinary-day rollover and strict 720-minute boundaries', () => {
+    const daytime = { startsAt: '08:00', arrivalTimes: ['19:00'], arrivalMinutes: [19 * 60] } as DaySchedule
+    expect(commitmentSlackMinutes(daytime, 0, '20:01')).toBe(61)
+
+    const missingStart = { arrivalTimes: ['12:10'], arrivalMinutes: [12 * 60 + 10] } as DaySchedule
+    expect(commitmentSlackMinutes(missingStart, 0, '12:30')).toBe(20)
+
+    const lateNight = { startsAt: '22:00', arrivalTimes: ['00:30'], arrivalMinutes: [1470] } as DaySchedule
+    expect(commitmentSlackMinutes(lateNight, 0, '23:30')).toBe(-60)
+    // Strict > 720 on an ordinary day: 22:00 - 10:00 === 720 stays same day; 09:59 wraps forward.
+    expect(commitmentSlackMinutes(lateNight, 0, '10:00')).toBe(-870)
+    expect(commitmentSlackMinutes(lateNight, 0, '09:59')).toBe(569)
+
+    // Strict > 720 on a negative-offset pre-flight row: 09:30 - (-150) === 720 stays day 0; 09:31 wraps back.
+    const pre = { startsAt: '21:30', startDayOffset: -1, arrivalTimes: ['23:00'], arrivalMinutes: [-60], legs: flightLegs } as DaySchedule
+    expect(commitmentSlackMinutes(pre, 0, '09:30')).toBe(630)
+    expect(commitmentSlackMinutes(pre, 0, '09:31')).toBe(-809)
+  })
+
+  it('derives startTime and startDayOffset from the same rounded minute in buildJourney', () => {
+    const makeFlightTrip = () => makeTrip({
+      roundTrip: false,
+      transportMode: 'flight',
+      startLocation: 'Kochi',
+      startLocationCoords: KOCHI,
+      destinations: ['Delhi'],
+      destinationCoords: [DELHI],
+      flights: [{ id: 'f_dawn', dayIndex: 0, fromAirport: 'COK', toAirport: 'DEL', departAt: '03:00', arriveAt: '06:00' }],
+      days: [{ id: 'd0', index: 0, stops: [stop('del_visit', DELHI, 1)] }] as Trip['days'],
+    })
+
+    // 180 - 120 - 60.2 = -0.2 -> rounds to 0: same-day 00:00, never startDayOffset -1 or -0.
+    const sameDay = buildJourney(makeFlightTrip(), makeFlightTrip().days[0], corrections([[KOCHI, COK, 30, 60.2]]))
+    expect(sameDay.startTime).toBe('00:00')
+    expect(Object.is(sameDay.startDayOffset, 0)).toBe(true)
+
+    // 180 - 120 - 60.6 = -0.6 -> rounds to -1: previous-day 23:59 with startDayOffset -1.
+    const prevDay = buildJourney(makeFlightTrip(), makeFlightTrip().days[0], corrections([[KOCHI, COK, 30, 60.6]]))
+    expect(prevDay.startTime).toBe('23:59')
+    expect(prevDay.startDayOffset).toBe(-1)
   })
 })

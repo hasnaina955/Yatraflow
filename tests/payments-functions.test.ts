@@ -771,7 +771,31 @@ describe('POST /api/checkout', () => {
       expect(body.orderId).toBeUndefined()
       expect(res.body).not.toContain('order_EXISTING')
     })
-    it('refuses to reuse an existing order if the price changed during the gateway probe', async () => {
+    it('refuses to reuse an existing order if the price dropped during the gateway probe', async () => {
+      let offerReads = 0
+      fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.includes('/auth/v1/user')) return jsonResponse({ id: 'buyer-1' })
+        if (url.includes('/rest/v1/rpc/checkout_offer')) {
+          offerReads += 1
+          return jsonResponse(offerReads === 1 ? pubRow : { ...pubRow, price_inr: 399 })
+        }
+        if (url.includes('/rest/v1/entitlements')) return jsonResponse([])
+        if (url.includes('/rest/v1/purchase_orders') && url.includes('select=razorpay_order_id')) {
+          return jsonResponse([{ razorpay_order_id: 'order_EXISTING', amount_inr: 500, status: 'pending' }])
+        }
+        if (url === 'https://api.razorpay.com/v1/orders/order_EXISTING') {
+          return jsonResponse({ id: 'order_EXISTING', status: 'created' })
+        }
+        throw new Error(`unexpected fetch ${url}`)
+      })
+      const res = await run({ pubId: 'kerala-trip_1' })
+      expect(offerReads).toBe(2)
+      expect(res.statusCode).toBe(409)
+      expect(JSON.parse(res.body).code).toBe('price_changed_open_order')
+      expect(JSON.parse(res.body).orderId).toBeUndefined()
+    })
+    it('re-serves an existing order at its old lower price if the price rose during the probe (#999 item 5)', async () => {
       let offerReads = 0
       fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
         const url = String(input)
@@ -791,9 +815,14 @@ describe('POST /api/checkout', () => {
       })
       const res = await run({ pubId: 'kerala-trip_1' })
       expect(offerReads).toBe(2)
-      expect(res.statusCode).toBe(409)
-      expect(JSON.parse(res.body).code).toBe('price_changed_open_order')
-      expect(JSON.parse(res.body).orderId).toBeUndefined()
+      expect(res.statusCode).toBe(200)
+      expect(JSON.parse(res.body)).toMatchObject({
+        orderId: 'order_EXISTING',
+        amountPaise: 50000,
+        currency: 'INR',
+        code: 'open_order_old_price',
+        pricePaise: 69900,
+      })
     })
     it('failed rows are not live: they never enter the scan', async () => {
       stubLiveOrders([], {})
@@ -831,8 +860,23 @@ describe('POST /api/checkout', () => {
       expect(fetchMock.mock.calls.some(c => String(c[0]) === 'https://api.razorpay.com/v1/orders')).toBe(false)
     })
 
-    it('refuses to mint when an old-price order is still payable', async () => {
+    it('re-serves a lower old-price open order at its own amount instead of minting (#999 item 5)', async () => {
       stubLiveOrders([liveRow('order_OLD', 'pending', 300)], { order_OLD: 'created' })
+      const res = await run({ pubId: 'kerala-trip_1' })
+      expect(res.statusCode).toBe(200)
+      expect(JSON.parse(res.body)).toMatchObject({
+        orderId: 'order_OLD',
+        amountPaise: 30000,
+        currency: 'INR',
+        code: 'open_order_old_price',
+        pricePaise: 50000,
+      })
+      expect(fetchMock.mock.calls.some(c => String(c[0]) === 'https://api.razorpay.com/v1/orders')).toBe(false)
+      expect(fetchMock.mock.calls.some(c => String(c[0]).includes('/rest/v1/purchase_orders') && (c[1] as RequestInit | undefined)?.method === 'POST')).toBe(false)
+    })
+
+    it('refuses a higher old-price open order so the buyer is not overcharged (#999 item 5)', async () => {
+      stubLiveOrders([liveRow('order_HIGH', 'pending', 700)], { order_HIGH: 'created' })
       const res = await run({ pubId: 'kerala-trip_1' })
       expect(res.statusCode).toBe(409)
       expect(JSON.parse(res.body).code).toBe('price_changed_open_order')

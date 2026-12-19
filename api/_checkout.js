@@ -447,7 +447,6 @@ export default async function handler(req, res) {
     if (offer.buyer_is_creator === true) {
       return json(res, 403, { error: 'this is your own publication' })
     }
-    const atPrice = payable.filter(p => p.order.amount_inr === price)
     // #594, #999 item 2: more than one payable order, AT ANY PRICE, means the
     // one-pending-order index has not landed, or these rows are older than it.
     // Re-serving one order leaves the other one payable, so the buyer can pay
@@ -461,8 +460,8 @@ export default async function handler(req, res) {
         code: 'open_orders_conflict',
       })
     }
-    if (atPrice.length === 1) {
-      const order = atPrice[0].order
+    if (payable.length === 1) {
+      const order = payable[0].order
       // Recheck listing and price after the gateway probes above, because a
       // guide can be withdrawn or repriced while probing Razorpay orders.
       const recheck = await fetchCheckoutOffer(supabaseUrl, serviceKey, userId, pubId, signal)
@@ -478,13 +477,17 @@ export default async function handler(req, res) {
       if (recheck.publication_found !== true || recheck.listed !== true || !Number.isInteger(recheck.price_inr) || recheck.price_inr < 1) {
         return json(res, 410, { error: 'This guide is no longer for sale' })
       }
-      if (recheck.price_inr !== order.amount_inr) {
-        console.error(`[yatraflow] checkout: price changed with an open order for user ${userId} pub ${pubId}: ${order.razorpay_order_id} at ${order.amount_inr} -> ${recheck.price_inr}`)
+      // #999 item 5 (Option A): never mark a still-payable row failed. If the
+      // price dropped, refuse so the buyer is not overcharged. If the price
+      // stayed the same or rose, re-serve this open order at its own amount.
+      if (order.amount_inr > recheck.price_inr) {
+        console.error(`[yatraflow] checkout: price dropped with an open order for user ${userId} pub ${pubId}: ${order.razorpay_order_id} at ${order.amount_inr} -> ${recheck.price_inr}`)
         return json(res, 409, {
           error: 'the price of this plan changed while an earlier payment was still open. No payment on it is complete yet. Contact support before you buy again, so you are not charged twice.',
           code: 'price_changed_open_order',
         })
       }
+      const isOldPrice = order.amount_inr < recheck.price_inr
       // RE-SERVE this same order. `created` is still payable. `attempted` means
       // a try did not finish, and Razorpay keeps such an order payable. That is
       // why the gateway does not treat that status as final. Re-serving cannot
@@ -492,14 +495,12 @@ export default async function handler(req, res) {
       // buyer made. A second order creates a second thing to pay (#355). This
       // also stops the orphan pile: an abandoned try left a pending row behind
       // because the retry minted a fresh order (#595).
-      return json(res, 200, { orderId: order.razorpay_order_id, keyId, amountPaise: price * 100, currency: 'INR' })
-    }
-    const stale = payable.filter(p => p.order.amount_inr !== price)
-    if (stale.length > 0) {
-      console.error(`[yatraflow] checkout: price changed with an open order for user ${userId} pub ${pubId}: ${stale.map(p => `${p.order.razorpay_order_id} at ${p.order.amount_inr}`).join(', ')}`)
-      return json(res, 409, {
-        error: 'the price of this plan changed while an earlier payment was still open. No payment on it is complete yet. Contact support before you buy again, so you are not charged twice.',
-        code: 'price_changed_open_order',
+      return json(res, 200, {
+        orderId: order.razorpay_order_id,
+        keyId,
+        amountPaise: order.amount_inr * 100,
+        currency: 'INR',
+        ...(isOldPrice ? { code: 'open_order_old_price', pricePaise: recheck.price_inr * 100 } : {}),
       })
     }
     const receipt = `r${stable(pubId, 8)}${stable(userId, 4)}`

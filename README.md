@@ -53,7 +53,7 @@ A collaborative travel-planning web app, built India-first. Real multi-day itine
 
 #### 💰 Budget & time (transparently)
 
-- **Schedule engine** — simulates each day leg-by-leg (OSRM road distances, per-mode speeds and ₹/km costs); flags tight days, missed check-ins, late arrivals
+- **Schedule engine** — simulates each day leg-by-leg with per-mode speeds and ₹/km costs; flags tight days, missed check-ins, late arrivals
 - **Budget engine** — totals split per-person vs group, essential vs optional, category breakdown, hotel nights
 - **Every rupee attributed** — per-day cost bars show what each day really costs (expenses + that day's drive) against a daily-average line; hot days light up amber with a trim suggestion
 - **Split expenses fairly** — tag who paid on any expense and a balances card shows who owes whom, with the simplest set of settlements spelled out
@@ -68,7 +68,7 @@ A collaborative travel-planning web app, built India-first. Real multi-day itine
 #### 🗺 Maps & routing
 
 - **Interactive MapLibre maps** — numbered stop pins per day, colour-coded routes, day filters, light and dark basemaps
-- **Road routing** uses OSRM and can fall back to a distance estimate when routing is unavailable
+- **Road routing** uses Google Routes only. When Google is off, over its monthly limit or unreachable, each leg shows a labelled straight-line estimate
 - **Nearby POIs** along your route (verified coordinates) plus fatigue-aware stop suggestions for long drives
 - **Weather along the route** — per-day forecast from Open-Meteo with icon, minimum and maximum temperature, and rain chance
 - **Expandable map** — filter pills, marker-key chip, full-screen Expand mode
@@ -254,7 +254,7 @@ Its highlights stay here until the next release.
 - **Group input is one Decide together page.** Decisions, stop ideas and activity share one layout. A decision can close at a set time, and each member can answer a short interest quiz.
 - **Creators can copy a route as a weekend trip.** Pick a start date and a party size, and the copy keeps both. Storefronts also show the Indian states their routes cover.
 - **Map Expand has its own control.** A tablet or desktop keeps it beside the view switch, not in the More menu.
-- **Google route requests share one monthly limit across all users.** Past the limit, routes come from OpenStreetMap. The compiler moves to TypeScript 6 and the test runner to Vitest 5.
+- **Google route requests share one monthly limit across all users.** Past the limit, each leg shows a labelled straight-line estimate. The compiler moves to TypeScript 6 and the test runner to Vitest 5.
 
 ## The v0.87.1 release
 
@@ -315,7 +315,7 @@ You need a [Supabase](https://supabase.com) project for accounts and shared data
 | State | `useSyncExternalStore` over a module store | Tiny reactive cache hydrated from Supabase; every mutation writes through |
 | Maps | [mapcn](https://github.com/AnmolSaini16/mapcn) (MapLibre GL) | OpenFreeMap basemaps |
 | Backend | [Supabase](https://supabase.com) (Postgres + Auth + RLS) | Accounts and shared trip data |
-| Routing / geo | OSRM, Open-Meteo, Wikipedia, Overpass | Optional Google and Mappls keys enable provider-specific features |
+| Routing / geo | Google Routes, Open-Meteo, Wikipedia, Overpass | Optional Google and Mappls keys enable provider-specific features |
 
 The web app routes on real paths (`/trip/<id>`, `/pub/<slug>`, `/creator/<id>`, `/join/<code>`). The creator share link `/c/<id>` redirects to `/creator/<id>`. The native shell and the file build keep the hash form. Hosts must serve `index.html` for app paths and provide equivalent serverless functions.
 
@@ -344,12 +344,12 @@ Deep dives: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (data model, engine mat
 
 ## 🗺 Data sources, basemaps & attribution
 
-OSRM, Open-Meteo, Wikipedia, and Overpass run without app keys. Provider terms and availability apply.
+Open-Meteo, Wikipedia, and Overpass run without app keys. Road routing uses Google Routes through the app's server. Provider terms and availability apply.
 
 | Concern | Provider | Licensing / terms |
 |---|---|---|
 | **Basemap tiles** | [OpenFreeMap](https://openfreemap.org) (OpenMapTiles schema) | Map data © [OSM](https://www.openstreetmap.org/copyright) contributors (ODbL) |
-| Road routing | [OSRM](https://project-osrm.org/) | The app can use a haversine estimate when road routing is unavailable |
+| Road routing | Google Routes | The app shows a labelled straight-line estimate when Google routing is unavailable |
 | Weather | [Open-Meteo](https://open-meteo.com) | Attribution: CC BY 4.0 |
 | Geocoding and POIs | Open-Meteo, Wikipedia geosearch, [Overpass (OSM)](https://overpass-api.de) | Provider terms apply |
 | Place autocomplete | [Mappls](https://about.mappls.com/api/) when `VITE_MAPPLS_KEY` is set | Key required |

@@ -99,6 +99,14 @@ _Recent release highlights, newest first. See [CHANGELOG.md](CHANGELOG.md) for t
 
 Pending notes live in [change fragments](changelog.d/README.md). The release owner assembles them into the public record.
 
+## The v0.102.3 release
+
+The repository is at v0.102.3. See the [release record](CHANGELOG.md) for the full list of changes.
+
+- **Find routes and trip tools faster.** Signed-in web readers open straight to My trips. How it works and creator pages link to destination trip cost calculators.
+- **Plan drives with clearer results.** Google Routes is the only road source. Map suggestions cover the middle of long drives, and trip totals count each drive once.
+- **Keep links, rankings and creator tools steady.** Old trip links need crew access. Creator pages show guide prices beside trip estimates, and the hub tracks daily route views.
+
 ## The v0.102.2 release
 
 The repository is at v0.102.2. See the [release record](CHANGELOG.md) for the full list of changes.

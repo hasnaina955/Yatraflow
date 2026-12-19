@@ -49,9 +49,11 @@ export interface SegmentedTabsProps {
   ink?: boolean
   /** Block toggle changes during a write while keeping the focused button reachable. */
   toggleBusy?: boolean
+  /** Disable the sliding indicator when the owner paints its own active state. */
+  glider?: boolean
 }
 
-export function SegmentedTabs({ semantics, items, value, onChange, label, className, ink, toggleBusy }: SegmentedTabsProps) {
+export function SegmentedTabs({ semantics, items, value, onChange, label, className, ink, toggleBusy, glider = true }: SegmentedTabsProps) {
   const keys = useMemo(() => items.map(item => item.key), [items])
   const activate = useCallback((key: string) => onChange(key), [onChange])
   // The hook is called for both semantics so the hook order never changes. A
@@ -60,7 +62,7 @@ export function SegmentedTabs({ semantics, items, value, onChange, label, classN
 
   if (semantics === 'toggle') {
     return (
-      <PillNav className={className} role="group" aria-label={label} activeKey={value}>
+      <PillNav className={className} role="group" aria-label={label} activeKey={value} glider={glider}>
         {items.map(item => (
           <button key={item.key} type="button" data-pill-key={item.key} aria-pressed={value === item.key}
             aria-disabled={toggleBusy || undefined} onClick={() => { if (!toggleBusy) onChange(item.key) }}>
@@ -72,8 +74,8 @@ export function SegmentedTabs({ semantics, items, value, onChange, label, classN
   }
 
   return (
-    <PillNav className={className ?? 'tabbar'} role="tablist" aria-label={label} activeKey={value}
-      ink={ink ? items.map(item => {
+    <PillNav className={className ?? 'tabbar'} role="tablist" aria-label={label} activeKey={value} glider={glider}
+      ink={ink && glider ? items.map(item => {
         const hasCount = item.count !== undefined && item.count > 0
         return (
           <span key={item.key} className={`tab-btn${value === item.key ? ' active' : ''}`}>

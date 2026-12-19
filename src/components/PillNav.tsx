@@ -12,7 +12,7 @@ import { pillScrollToReveal, railOverflow } from '../lib/railOverflow'
 import { gliderBox } from '../lib/pillGeometry'
 import { scrollBehavior } from '../lib/motion'
 
-export function PillNav({ activeKey, className, role = 'presentation', 'aria-label': ariaLabel, ink, children }: {
+export function PillNav({ activeKey, className, role = 'presentation', 'aria-label': ariaLabel, ink, glider = true, children }: {
   activeKey: string
   className?: string
   /** the workspace tab bar keeps its tablist semantics; navs use 'navigation' */
@@ -28,6 +28,8 @@ export function PillNav({ activeKey, className, role = 'presentation', 'aria-lab
    * before the fill arrives, after it leaves, and under its leading edge.
    */
   ink?: ReactNode
+  /** Disable the sliding indicator when the owner paints its own active state. */
+  glider?: boolean
   children: ReactNode
 }) {
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -269,11 +271,11 @@ export function PillNav({ activeKey, className, role = 'presentation', 'aria-lab
       wrap.removeEventListener('scroll', syncOverflow)
       wrap.removeEventListener('focusin', revealFocused)
     }
-  }, [activeKey, children])
+  }, [activeKey, children, glider])
 
   return (
     <div ref={wrapRef} className={`pill-nav ${className ?? ''}`} role={role} aria-label={ariaLabel}>
-      <span ref={gliderRef} className="pill-glider" aria-hidden />
+      {glider ? <span ref={gliderRef} className="pill-glider" aria-hidden /> : null}
       {ink
         ? <span ref={inkWinRef} className="pill-ink" aria-hidden>
             <span ref={inkRowRef} className="pill-ink-row">{ink}</span>

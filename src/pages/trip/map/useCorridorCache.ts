@@ -15,7 +15,7 @@ import {
   type DrivingPlan, type NearbyOpts, type PlaceHit, type SegmentHit,
 } from '../../../lib/geocode'
 import { anchorHash, corridorAnchors, corridorPickCount, hasCoords, polylineKm, ROUTE_STRETCH_KM, type HaltPurpose, type DiscoveryCoverage } from '../../../lib/providers/hits'
-import { leftoverAsSight } from '../../../lib/ridePlan'
+import { dayDiscoveryRows } from '../../../lib/ridePlan'
 import { QuotaExhaustedError, googleEnabled } from '../../../lib/providers/google'
 import { currentMapResult, MAP_SCAN_FIRST_PASS, MapScanBudget } from '../../../lib/providers/mapScanBudget'
 import type { PlaceFamily } from '../../../lib/providers/families'
@@ -60,7 +60,7 @@ export function dayDiscoveryContext(input: Omit<DayDiscoveryInput, 'dayIndex'> &
     kind: anchors.length > 0 ? 'ready' as const : 'needs-anchor' as const,
     anchors, routeGeometry, purposes, scopeMinutes,
     plannedStops: stops,
-    key: JSON.stringify(['day-discovery', input.day?.id ?? null, input.day?.index ?? null, stops, routeGeometry, stayBase, purposes, scopeMinutes, input.categoryBias ?? null]),
+    key: JSON.stringify(['day-discovery-v2', input.day?.id ?? null, input.day?.index ?? null, stops, routeGeometry, stayBase, purposes, scopeMinutes, input.categoryBias ?? null]),
   }
 }
 
@@ -361,7 +361,7 @@ export function useCorridorCache({
           // A longer drive keeps more picks, spread stretch by stretch.
           scopeKm * 1000, corridorPickCount(polylineKm(routeGeometry)),
           { ...scanOpts, ...failurePolicy, spreadKm: ROUTE_STRETCH_KM, signal: controller.signal, families: CORRIDOR_FAMILIES, onCoverage: value => { coverage = value } },
-        ).then(hits => leftoverAsSight(hits, [], anchors, { routePolyline: routeGeometry?.map(([lng, lat]) => ({ lat, lng })) }))
+        ).then(hits => dayDiscoveryRows(hits, anchors, dayContext.purposes, { routePolyline: routeGeometry?.map(([lng, lat]) => ({ lat, lng })) }))
       : planJourneyHalts(anchors, planKm, wholeTripMin, {
       ...nearbyOpts, plan: drivingPlan, signal: controller.signal,
       ...failurePolicy,

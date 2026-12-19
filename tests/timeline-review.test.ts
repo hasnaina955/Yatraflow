@@ -100,6 +100,9 @@ describe('the provider pitfall is answered by one viewport gate (#421)', () => {
     // "planned"; the effect keys on the bias VALUE and anchor coords, so a
     // title rename cannot re-fire the paid search.
     expect(day).toMatch(/hasPlannedStop \|\| \(reviewMode && !inView\)/)
+    expect(day).toContain('const emptyDay = showsNearbyIdeas(ordered.length)')
+    expect(day).toContain('|| !emptyDay || !anchor) return')
+    expect(day).toContain('{emptyDay && (<>')
     expect(day).toMatch(/\[editable, open, nearbyBiasKey, hasPlannedStop, reviewMode, inView,/)
     expect(day).not.toMatch(/\[editable, open, trip,/)
     // What the day shows from its own resolved facts is never gated: every stop

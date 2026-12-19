@@ -40,12 +40,6 @@ const STEPS = [
   'replayQueuedWrites',
 ]
 
-/** The three steps resumeSync repeats after its refetch. Root needs the
- *  authoritative caller-disabled check on a RESUME as well as on auth and on a
- *  reconnect: a frozen process or a dead socket can hide a disablement that
- *  landed while it was down, and every read that came back still says enabled. */
-const RESUME_STEPS = ['enforceDisabledCheck', 'connectRealtime', 'replayQueuedWrites']
-
 /** Characters that may precede a call of a seam we scan for. A hit that
  *  starts after one of these is part of a longer name, not a call. */
 const NOT_A_BOUNDARY = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$.'
@@ -130,7 +124,7 @@ describe('the post-hydrate gates (#759)', () => {
   })
 
   it('guards the steps resumeSync repeats', () => {
-    for (const step of RESUME_STEPS) expectGated(callsOf(resume, step), step, 'resumeSync()')
+    for (const step of STEPS) expectGated(callsOf(resume, step), step, 'resumeSync()')
   })
 
   it('takes the verdict from the awaited fetch, so a failure runs none of them', () => {
@@ -437,12 +431,10 @@ describe('the four steps act only when the gates say yes (#759)', () => {
     state.releaseWrite()
     await drain()
 
-    // resumeSync's own steps ran once each — the authoritative disabled check
-    // signs this disabled account out, which is the point of running it on a
-    // resume. The superseded run added nothing beyond that: its two exclusive
-    // steps never fired.
+    // The mock counts signOut without delivering an auth event. Resume retries
+    // the preference read too. All four steps must come from that run alone.
     expect(instruments()).toEqual({
-      enforceDisabledCheck: 1, connectRealtime: 1, attachDnaAccount: 0,
+      enforceDisabledCheck: 1, connectRealtime: 1, attachDnaAccount: 1,
       replayQueuedWrites: 1,
     })
   })

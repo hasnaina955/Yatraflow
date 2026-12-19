@@ -1,0 +1,186 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createTripPersisted } from '../src/store/store'
+import { getAssumptions, legKey } from '../src/lib/engine'
+import { encodePolyline } from '../src/lib/providers/polyline'
+import { resetGoogleMapsTransportForTests } from '../src/lib/providers/googleMapsTransport'
+import { quotaResetForTests } from '../src/lib/providers/quota'
+import {
+  clearRouteCacheForTests, peekMeasuredLegs, roadLegBetween, routeCacheSizeForTests, routePath,
+} from '../src/lib/routing'
+import {
+  buildRoadChain, cardTotals, correctionsFromLegs, mapReturnGeometryFromLegs,
+  mapRoadViewFromLegs, measureDayRide, measureRoadChain, resolvedLegs,
+} from '../src/lib/tripRoad'
+import { echoShape, round5, waypointsOf, type LatLngPoint, type RoutesBody } from './helpers/googleRoutesEcho'
+
+// Use the real trip creator and Maps transport. Keep storage and auth in memory.
+vi.mock('../src/lib/supabase', async () => {
+  const { memberBootstrapClient } = await import('./helpers/memberBootstrapClient')
+  const success = { data: [], error: null }
+  return {
+    isSupabaseConfigured: true,
+    supabase: memberBootstrapClient({
+      auth: { getSession: async () => ({ data: { session: { access_token: 'test-token', user: { id: 'owner' } } } }) },
+      from: () => ({
+        select: () => ({ limit: async () => success }),
+        insert: () => ({ ...success, select: async () => success }),
+      }),
+    }),
+  }
+})
+
+const A = { lat: 15.5, lng: 73.8 }
+const B = { lat: 15.2, lng: 74 }
+const C = { lat: 15.3, lng: 73.9 }
+const D = { lat: 15.1, lng: 74.1 }
+const asm = getAssumptions({ transportMode: 'car' })
+const zero = { distanceKm: 0, durationMinutes: 0, stationary: true, source: 'estimate' }
+const shape = (a: LatLngPoint, b: LatLngPoint) => round5(echoShape([a, b]))
+
+async function newTrip(roundTrip: boolean) {
+  const { trip, persisted } = await createTripPersisted('owner', {
+    name: 'Goa', startLocation: 'Panaji', startLocationCoords: A,
+    destinations: ['Margao'], destinationCoords: [B], roundTrip,
+    startDate: '2026-12-19', endDate: '2026-12-20', travellers: 2,
+    transportMode: 'car', budgetPerPersonInr: 5000, travelStyle: 'balanced', fixedCommitments: [],
+  })
+  expect(persisted).toBe(true)
+  return trip
+}
+
+// Different costs in each direction expose a misplaced leg even on a loop.
+function answer(points: LatLngPoint[]) {
+  const legs = points.slice(1).map((_, i) => ({
+    distanceMeters: (i + 1) * 10_000, duration: String((i + 1) * 900) + 's',
+  }))
+  const units = legs.length * (legs.length + 1) / 2
+  return Response.json({ routes: [{
+    distanceMeters: units * 10_000, duration: String(units * 900) + 's',
+    polyline: { encodedPolyline: encodePolyline(echoShape(points)) },
+    ...(legs.length > 1 ? { legs } : {}),
+  }] })
+}
+
+const requests: LatLngPoint[][] = []
+const proxy = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+  const body = JSON.parse(String(init?.body)) as { op: string; request: RoutesBody }
+  if (url !== '/api/google-maps' || body.op !== 'route') throw new Error('Unexpected request')
+  const points = waypointsOf(body.request)
+  requests.push(points)
+  return answer(points)
+})
+
+beforeEach(() => {
+  requests.length = 0
+  proxy.mockClear()
+  vi.stubEnv('VITE_GOOGLE_MAPS_PROXY', 'on')
+  vi.stubGlobal('location', { protocol: 'https:' })
+  vi.stubGlobal('fetch', proxy)
+})
+
+afterEach(() => {
+  clearRouteCacheForTests()
+  resetGoogleMapsTransportForTests()
+  quotaResetForTests()
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
+
+describe('adjacent pins through the Google Routes proxy', () => {
+  it.each([false, true])('keeps the automatic stops and reuses the road on reopen (round trip %s)', async roundTrip => {
+    const trip = await newTrip(roundTrip)
+    const chain = buildRoadChain(trip)
+    const stops = trip.days.flatMap(day => day.stops)
+    expect(stops.map(stop => stop.autoRole)).toEqual(['start', 'end'])
+    expect(chain.points).toEqual(roundTrip ? [A, A, B, A] : [A, A, B])
+    expect(chain.ptStopId.slice(1, 3)).toEqual(stops.map(stop => stop.id))
+    const result = await measureRoadChain(chain.points, asm, { retryDelayMs: 0 })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    const { legs } = result
+    expect(legs).toHaveLength(chain.points.length - 1)
+    expect(legs[0]).toMatchObject(zero)
+    expect(legs[1]).toMatchObject({ distanceKm: 10, durationMinutes: 15, source: 'google', geometry: shape(A, B) })
+    const costs = correctionsFromLegs(chain, legs)
+    expect(costs[legKey(A, A)]).toMatchObject({ distanceKm: 0, durationMinutes: 0 })
+    expect(costs[legKey(A, B)].distanceKm).toBe(10)
+    expect(mapRoadViewFromLegs(chain, legs, [0, 1])).toEqual({
+      geometry: shape(A, B), totalKm: 10, totalMin: 15, dayRoadKm: [0, 10],
+    })
+    expect(mapReturnGeometryFromLegs(chain, legs)).toEqual(roundTrip ? shape(B, A) : null)
+    if (roundTrip) {
+      expect(costs[legKey(B, A)]).toMatchObject({ distanceKm: 20, durationMinutes: 30 })
+    }
+    expect(cardTotals(trip).measured).toBe(true)
+    const reopened = buildRoadChain(structuredClone(trip))
+    expect(await measureRoadChain(reopened.points, asm)).toEqual(result)
+    expect(requests).toEqual([roundTrip ? [A, B, A] : [A, B]])
+    expect(proxy).toHaveBeenCalledOnce()
+    expect(routeCacheSizeForTests()).toBe(roundTrip ? 2 : 1)
+  })
+
+  it('keeps a cached middle leg between two new legs after an edit', async () => {
+    const trip = await newTrip(false)
+    await measureRoadChain(buildRoadChain(trip).points, asm)
+    trip.startLocationCoords = C
+    trip.destinationCoords = [D]
+    const stop = trip.days[1].stops[0]
+    trip.days[1].stops.push({ ...stop, id: 'second-stop', orderInDay: 2 })
+    const chain = buildRoadChain(trip)
+    expect(chain.points).toEqual([C, A, B, B, D])
+    const legs = await routePath(chain.points, asm)
+    expect(legs.map(leg => leg.distanceKm)).toEqual([10, 10, 0, 30])
+    expect(legs[2]).toMatchObject(zero)
+    expect(legs[3].geometry).toEqual(shape(B, D))
+    expect(peekMeasuredLegs(chain.points, asm.mode)).toEqual(legs)
+    expect(await routePath([B, D], asm)).toEqual([legs[3]])
+    expect(requests).toEqual([[A, B], [C, A, B, D]])
+  })
+
+  it('settles a stay at one pin without a request, retry or measured line', async () => {
+    const points = [A, { ...A }, A, A]
+    const sleep = vi.fn(async () => {})
+    const result = await measureRoadChain(points, asm, { sleep })
+    expect(result).toMatchObject({ ok: true, legs: [zero, zero, zero] })
+    if (!result.ok) return
+    expect(resolvedLegs(result.legs)).toBeNull()
+    expect(await measureDayRide(points, asm, { sleep })).toEqual(result)
+    expect(await roadLegBetween(A, A, asm)).toMatchObject(zero)
+    expect(sleep).not.toHaveBeenCalled()
+    expect(proxy).not.toHaveBeenCalled()
+    expect(routeCacheSizeForTests()).toBe(0)
+  })
+
+  it('shares a pending route while each caller keeps its own stop positions', async () => {
+    const [first, second] = await Promise.all([
+      routePath([A, A, B, C], asm), routePath([A, B, B, C], asm),
+    ])
+    expect(first.map(leg => leg.distanceKm)).toEqual([0, 10, 20])
+    expect(second.map(leg => leg.distanceKm)).toEqual([10, 0, 20])
+    expect(requests).toEqual([[A, B, C]])
+  })
+
+  it('distinguishes exact repeats from nearby pins and invalid coordinates', async () => {
+    const near = { ...A, lat: A.lat + 0.000001 }
+    const invalid = { lat: 0, lng: 0 }
+    expect(await roadLegBetween(A, near, asm)).toMatchObject({ source: 'google' })
+    expect(await roadLegBetween(A, A, asm)).toMatchObject(zero)
+    expect(peekMeasuredLegs([A, A, near], asm.mode)).toMatchObject([zero, { source: 'google' }])
+    expect((await roadLegBetween(invalid, invalid, asm)).stationary).toBeUndefined()
+    expect(requests).toEqual([[A, near]])
+  })
+
+  it('keeps proxy failures visible and retries the real leg on reopen', async () => {
+    const points = [A, A, B, B]
+    const sleep = vi.fn(async () => {})
+    proxy.mockResolvedValueOnce(new Response(null, { status: 503 }))
+    expect(await measureRoadChain(points, asm, { sleep })).toEqual({ ok: false })
+    expect(sleep).not.toHaveBeenCalled()
+    expect(proxy).toHaveBeenCalledOnce()
+    expect(routeCacheSizeForTests()).toBe(0)
+    expect(await measureRoadChain(points, asm)).toMatchObject({
+      ok: true, legs: [zero, { source: 'google', geometry: shape(A, B) }, zero],
+    })
+    expect(proxy).toHaveBeenCalledTimes(2)
+  })
+})

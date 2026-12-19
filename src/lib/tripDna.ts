@@ -82,7 +82,7 @@ export function buildDnaVector(events: DnaEvent[], tripId?: string): DnaVector {
 }
 
 /**
- * Build the preference vector for EVERY trip on the device (no tripId scope).
+ * Build the preference vector for every trip in the current log.
  * This is the "across a user's trips" learning — a hire of a waterfall in one
  * trip gently biases corridor ties in later trips. Returns an empty vector's
  * twin when the log is empty.
@@ -147,7 +147,8 @@ export function slotPatternHint(log: DnaEvent[], kind: SlotKind): string | null 
   return `Accepted before · ${accepts.length}`
 }
 // ---- best-effort log (impure; UI layer only) ----
-const DNA_KEY = 'yatraflow_dna_log'
+// The old bare key has no owner. Never import it, even into the guest log.
+const DNA_KEY = 'yatraflow_dna_log:'
 const DNA_CAP = 500
 /** One upsert per burst of accepts, rather than one per tap. */
 const DNA_PUSH_DELAY_MS = 1200
@@ -195,18 +196,18 @@ export function mergeDnaLogs(device: DnaEvent[], account: DnaEvent[], cap: numbe
   return out.slice(-Math.max(0, cap))
 }
 
-function readDeviceLog(): DnaEvent[] {
+function readDeviceLog(key: string): DnaEvent[] {
   try {
-    const raw = localStorage.getItem(DNA_KEY)
+    const raw = localStorage.getItem(key)
     return raw ? normalizeDnaLog(JSON.parse(raw)) : []
   } catch {
     return []
   }
 }
 
-function writeDeviceLog(log: DnaEvent[]): void {
+function writeDeviceLog(key: string, log: DnaEvent[]): void {
   try {
-    localStorage.setItem(DNA_KEY, JSON.stringify(log.slice(-DNA_CAP)))
+    localStorage.setItem(key, JSON.stringify(log.slice(-DNA_CAP)))
   } catch {
     /* DNA is best-effort — a full/blocked store never breaks suggestions */
   }
@@ -215,10 +216,41 @@ function writeDeviceLog(log: DnaEvent[]): void {
 // ---- account copy (I-16) — one `user_dna` row per user, migration
 // 20260921_user_dna.sql. Read once per hydrate; written back debounced. ----
 
-let accountClient: SupabaseClient | null = null
-let accountUserId: string | null = null
-let accountLog: DnaEvent[] = []
-let pushTimer: ReturnType<typeof setTimeout> | null = null
+function localScope(userId: string | null, unavailable = false) {
+  const key = unavailable ? null : DNA_KEY + (userId ? `user:${userId}` : 'guest')
+  const pendingKey = key && userId ? DNA_KEY + `pending:${userId}` : null
+  return { userId, key, pendingKey, pending: [] as DnaEvent[], log: [] as DnaEvent[] }
+}
+
+// The cached profile can contain old events another device has already
+// displaced. Only local actions awaiting acknowledgement can update a row.
+function pendingEvents(): DnaEvent[] {
+  return scope.pendingKey ? mergeDnaLogs(scope.pending, readDeviceLog(scope.pendingKey)) : []
+}
+
+function storePending(events: DnaEvent[]): void {
+  if (!scope.pendingKey) return
+  scope.pending = events
+  writeDeviceLog(scope.pendingKey, events)
+}
+
+function acknowledge(log: DnaEvent[]): void {
+  const accepted = new Set(log.map(dnaEventKey))
+  storePending(pendingEvents().filter(event => !accepted.has(dnaEventKey(event))))
+}
+
+interface DnaSync {
+  userId: string
+  client: SupabaseClient
+  bearer?: () => string | undefined
+  controller: AbortController
+  ready: boolean
+  pushing: boolean
+  timer: ReturnType<typeof setTimeout> | null
+}
+
+let scope = localScope(null)
+let sync: DnaSync | null = null
 let warnedMissingTable = false
 
 /** "The table does not exist yet" — PGRST205/42P01, or the message when a proxy
@@ -231,24 +263,42 @@ function isMissingTableError(error: unknown): boolean {
   return /could not find the table|relation .* does not exist/i.test(msg)
 }
 
-/**
- * Point the log at the signed-in account and fold in what it already knows.
- * Called from the store's hydrate; a null client or userId (signed out, public
- * view, no backend) leaves the device-only behaviour exactly as it was.
- *
- * Best-effort by construction: a database that has not run
- * 20260921_user_dna.sql answers PGRST205, which is treated as a capability and
- * warned about once. Every other failure (offline, RLS denial, a malformed
- * row) is silent — the device log stays the source of truth until the account
- * copy proves otherwise.
- */
-export async function attachDnaAccount(client: SupabaseClient | null, userId: string | null): Promise<void> {
-  detachDnaAccount()
+function stopSync(): void {
+  const old = sync
+  sync = null
+  if (!old) return
+  if (old.timer !== null) clearTimeout(old.timer)
+  old.controller.abort()
+}
+
+/** Select local storage before the store can publish a cached trip. Network
+ *  access starts separately, only after a successful account hydrate. */
+export function detachDnaAccount(nextUserId: string | null = null, unavailable = false): void {
+  stopSync()
+  scope = localScope(nextUserId, unavailable)
+}
+
+/** A new read retires the previous one even on an A → B → A switch. */
+export async function attachDnaAccount(
+  client: SupabaseClient | null,
+  userId: string | null,
+  bearer?: () => string | undefined,
+): Promise<void> {
+  if (!scope.key || scope.userId !== userId) detachDnaAccount(userId)
+  else stopSync()
   if (!client || !userId) return
-  accountClient = client
-  accountUserId = userId
+  const current: DnaSync = {
+    client, userId, bearer, controller: new AbortController(),
+    ready: false, pushing: false, timer: null,
+  }
+  sync = current
   try {
-    const { data, error } = await client.from('user_dna').select('log').eq('user_id', userId).maybeSingle()
+    const token = bearer?.()
+    if (bearer && !token) return
+    const query = client.from('user_dna').select('log').eq('user_id', userId)
+    if (token) query.setHeader('Authorization', `Bearer ${token}`).abortSignal(current.controller.signal)
+    const { data, error } = await query.maybeSingle()
+    if (sync !== current || !scope.key) return
     if (error) {
       if (isMissingTableError(error) && !warnedMissingTable) {
         console.warn('[yatraflow] user_dna missing: run supabase/migrations/20260921_user_dna.sql; Trip DNA stays device-local until then.')
@@ -256,61 +306,70 @@ export async function attachDnaAccount(client: SupabaseClient | null, userId: st
       }
       return
     }
-    // An account switch during the read must not adopt the wrong log.
-    if (accountUserId !== userId) return
-    accountLog = normalizeDnaLog((data as { log?: unknown } | null)?.log)
-    const merged = mergeDnaLogs(readDeviceLog(), accountLog)
-    if (merged.length !== accountLog.length) {
-      // Something lived only on this device: adopt the union locally and let
-      // the debounced push carry it up, so the profile follows the account
-      // from here on instead of starting over per device.
-      accountLog = merged
-      writeDeviceLog(merged)
-      schedulePush()
-    }
-  } catch { /* offline / transport — device-only until the next hydrate */ }
+    // Include events recorded while this read was in flight. A failed read
+    // must never replace the remote row with a partial device log.
+    const remote = normalizeDnaLog((data as { log?: unknown } | null)?.log)
+    acknowledge(remote)
+    const merged = mergeDnaLogs(scope.pending, remote)
+    scope.log = merged
+    writeDeviceLog(scope.key, merged)
+    current.ready = true
+    if (scope.pending.length) schedulePush(current)
+  } catch { /* Keep local events for the next hydrate. */ }
 }
 
-/** Sign-out and anonymous hydrates: stop syncing and forget the account's log,
- *  so the next person on this device never inherits the last one's profile. */
-export function detachDnaAccount(): void {
-  if (pushTimer) { clearTimeout(pushTimer); pushTimer = null }
-  accountClient = null
-  accountUserId = null
-  accountLog = []
-}
-
-/** The log the engine reads: the device copy plus whatever the account brought. */
 export function loadDnaLog(): DnaEvent[] {
-  const device = readDeviceLog()
-  return accountUserId ? mergeDnaLogs(device, accountLog) : mergeDnaLogs(device, [])
+  return scope.key ? mergeDnaLogs(readDeviceLog(scope.key), scope.log) : []
 }
 
-function schedulePush(): void {
-  if (!accountClient || !accountUserId) return
-  if (pushTimer) clearTimeout(pushTimer)
-  pushTimer = setTimeout(() => {
-    pushTimer = null
-    const client = accountClient
-    const userId = accountUserId
-    if (!client || !userId) return
-    const log = loadDnaLog().slice(-DNA_CAP)
-    accountLog = log
-    void client.from('user_dna')
-      .upsert({ user_id: userId, log, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
-      .then(({ error }) => {
-        if (error) console.warn('[yatraflow] Trip DNA sync failed', error)
-      })
+function schedulePush(current: DnaSync): void {
+  if (!current.ready || current.pushing) return
+  if (current.timer !== null) clearTimeout(current.timer)
+  current.timer = setTimeout(() => {
+    current.timer = null
+    void pushLog(current)
   }, DNA_PUSH_DELAY_MS)
 }
 
-/** Record one accept/decline/seed. The device copy is written synchronously (it
- *  is what the next render reads); the account copy follows, debounced. */
+async function pushLog(current: DnaSync): Promise<void> {
+  if (sync !== current) return
+  const snapshot = scope.log
+  current.pushing = true
+  try {
+    const token = current.bearer?.()
+    if (current.bearer && !token) return
+    const log = mergeDnaLogs(pendingEvents(), snapshot)
+    const query = current.client.from('user_dna').upsert(
+      { user_id: current.userId, log, updated_at: new Date().toISOString() },
+      { onConflict: 'user_id' },
+    )
+    if (token) query.setHeader('Authorization', `Bearer ${token}`).abortSignal(current.controller.signal)
+    const { error } = await query
+    if (sync !== current) return
+    if (error) console.warn('[yatraflow] Trip DNA sync failed', error)
+    else acknowledge(log)
+  } catch { /* Retry from the scoped device log on the next hydrate. */ }
+  finally {
+    current.pushing = false
+    // Serialize writes. A tap during the request needs a fresh snapshot.
+    if (sync === current && scope.log !== snapshot) schedulePush(current)
+  }
+}
+
 export function recordDnaEvent(event: DnaEvent): void {
-  const log = readDeviceLog()
-  log.push(event)
-  writeDeviceLog(log)
-  schedulePush()
+  if (!scope.key) return
+  if (scope.pendingKey) storePending(mergeDnaLogs([event], pendingEvents()))
+  scope.log = mergeDnaLogs([event], sync?.ready ? scope.log : loadDnaLog())
+  writeDeviceLog(scope.key, scope.log)
+  if (sync) schedulePush(sync)
+}
+
+/** A delayed placement or retry belongs to the session that started it. */
+export function captureDnaRecorder(): (event: DnaEvent) => void {
+  const owner = scope
+  return event => {
+    if (owner === scope) recordDnaEvent(event)
+  }
 }
 
 // ---- crew seeds (Horizon 3.4): open group-input ideas feed the engine ----

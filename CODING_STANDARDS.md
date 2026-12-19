@@ -1635,3 +1635,6 @@ The editor primitives are the default; a script is the exception.
 - Skip the calculations for hidden map layers. Keep the shared itinerary and route data available to other views.
 - Reserve space only where a control covers the map. A filter inside a side panel adds no bottom inset.
 - Link each map warning to a stop on the affected day. Never use the first booking as a fallback.
+- Keep account data and delayed callbacks with the session that owns them. Never adopt a device log with no owner.
+- Keep arrival minutes across midnight. Format the clock for display only. Use the same deadline in warnings and previews.
+- Preserve the original stop indexes when a route omits repeated pins. Restore a zero leg for each stationary stop.

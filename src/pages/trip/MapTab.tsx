@@ -109,7 +109,7 @@ import { discardedStagedIds, isAlreadyAdded, normalizePlaceName, type PlaceIdent
 import { dayDetourBudgetMin } from '../../lib/detourBudget'
 import type { WorkspaceJourneyDays } from './journey/journeyDays'
 import { anyQuotaExhausted } from '../../lib/providers/quota'
-import { recordDnaEvent, dnaNoteForHit, crewSeedsToPlannedStops, crewNoteForHit, type CrewSeed, type DnaVector } from '../../lib/tripDna'
+import { captureDnaRecorder, dnaNoteForHit, crewSeedsToPlannedStops, crewNoteForHit, type CrewSeed, type DnaVector } from '../../lib/tripDna'
 import { visitMinutesForCategory } from '../../lib/slackPrompts'
 import { scrollBehavior } from '../../lib/motion'
 import type { SegmentHit } from '../../lib/geocode'
@@ -215,6 +215,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   legCorrections?: Record<string, LegEstimate>
 }) {
   const [pois, setPois] = useState<SegmentHit[]>([])
+  const recordDnaEvent = captureDnaRecorder()
   const timeFormat = useTimeFormat()
 
   // bump to force a corridor re-search — the only refetch path besides a

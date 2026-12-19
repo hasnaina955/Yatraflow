@@ -343,6 +343,25 @@ describe('overnight pre-flight commitments and start-day rounding', () => {
     expect(commitmentSlackMinutes(pre, 0, '23:30', '00:30')).toBe(-25)
   })
 
+  it('raises no commitment warning for a 690-minute leg that still beats boarding', () => {
+    const gate: FixedCommitment = {
+      id: 'fc_gate', title: 'Flight to Delhi', type: 'flight-departure', dayIndex: 0,
+      time: '11:00', boardingTime: '10:30', stopId: 'journey_air_0_COK',
+    }
+    const trip = makeTrip({
+      roundTrip: false, transportMode: 'flight', startLocation: 'Kochi', startLocationCoords: KOCHI,
+      destinations: ['Delhi'], destinationCoords: [DELHI],
+      flights: [{ id: 'f', dayIndex: 0, fromAirport: 'COK', toAirport: 'DEL', departAt: '11:00', arriveAt: '14:00' }],
+      days: [{ id: 'd0', index: 0, stops: [stop('del', DELHI, 1)] }] as Trip['days'],
+      fixedCommitments: [gate],
+    })
+    const long = corrections([[KOCHI, COK, 600, 690]])
+    const codes = (t: Trip) => collectWarnings(t, long).map(w => w.code)
+    expect(codes(trip)).not.toContain('commitment')
+    // Boarding at 08:30 is genuinely missed by the 09:00 arrival: the high warning stays.
+    expect(codes({ ...trip, fixedCommitments: [{ ...gate, boardingTime: '08:30' }] })).toContain('commitment')
+  })
+
   it('falls back to negative arrival minutes when a partial schedule omits legs', () => {
     const pre = { startsAt: '21:30', startDayOffset: -1, arrivalTimes: ['23:00'], arrivalMinutes: [-60] } as DaySchedule
     const board = { startsAt: '21:30', startDayOffset: -1, arrivalTimes: ['23:55'], arrivalMinutes: [-5] } as DaySchedule

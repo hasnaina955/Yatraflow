@@ -15,6 +15,14 @@ export function commitmentDeadline(fc: FixedCommitment) {
   return { time: fc.time, hasBoarding: false }
 }
 
+/**
+ * The flight's own departure clock, for `commitmentSlackMinutes`. Only a
+ * flight with a boarding time has one: other commitments keep the 12-hour rule.
+ */
+export function commitmentFlightDeparture(fc: FixedCommitment): string | undefined {
+  return fc.type === 'flight-departure' && commitmentDeadline(fc).hasBoarding ? fc.time : undefined
+}
+
 export interface EngineAssumptions {
   mode: string
   avgSpeedKmph: number
@@ -1387,8 +1395,7 @@ export function collectWarnings(trip: Trip, legCorrections?: Record<string, LegE
     // is also shut at 15:30 — the sailing time alone never reads as a buffer.
     const { time, hasBoarding } = commitmentDeadline(fc)
     // Day-offset aware: an arrival past midnight is not "early" (finding 3).
-    const flightDeparture = hasBoarding && fc.type === 'flight-departure' ? fc.time : undefined
-    const slack = commitmentSlackMinutes(sim, atIdx, time, flightDeparture) ?? 0
+    const slack = commitmentSlackMinutes(sim, atIdx, time, commitmentFlightDeparture(fc)) ?? 0
     const deadlineWords = hasBoarding ? `boarding closes at ${fc.boardingTime}` : `the ${fc.time} commitment`
     if (slack < 0) {
       const title = `Conflicts with ${fc.title}`

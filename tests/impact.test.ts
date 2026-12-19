@@ -4,9 +4,9 @@
 // extension — the halt's own duration was invisible to the preview.
 import { describe, it, expect } from 'vitest'
 import { computeImpact } from '../src/lib/impact'
-import { getAssumptions } from '../src/lib/engine'
+import { getAssumptions, legKey } from '../src/lib/engine'
 import { seedData } from '../src/data/seed'
-import type { Trip, ItineraryStop } from '../src/data/types'
+import type { Trip, ItineraryStop, FixedCommitment } from '../src/data/types'
 
 const kerala = seedData.trips[0]
 const A = getAssumptions(kerala)
@@ -68,5 +68,42 @@ describe('computeImpact — survives dirty stop data', () => {
     const impact = computeImpact(broken, withHalt, 'add', 0)
     expect(Number.isFinite(impact.timeDeltaMin)).toBe(true)
     expect(impact.timeDeltaMin).toBeGreaterThanOrEqual(20 + A.bufferMinutesPerStop)
+  })
+})
+
+// A flight day that starts the evening before: a 690-minute run from Kochi to
+// the airport arrives at 09:00 for an 11:00 departure, boarding closing 10:30.
+const KOCHI = { lat: 9.9312, lng: 76.2673 }
+const COK = { lat: 10.152, lng: 76.4019 }
+const DELHI = { lat: 28.6, lng: 77.2 }
+const LONG_LEG = { [legKey(KOCHI, COK)]: { distanceKm: 600, durationMinutes: 690 } }
+
+function overnightFlightTrip(commitment: FixedCommitment): Trip {
+  return {
+    id: 'trip', name: 'Overnight flight', startLocation: 'Kochi', startLocationCoords: KOCHI,
+    destinations: ['Delhi'], destinationCoords: [DELHI], startDate: '2026-12-20', endDate: '2026-12-22',
+    travellers: 2, transportMode: 'flight', roundTrip: false, budgetPerPersonInr: 20000, travelStyle: 'balanced',
+    flights: [{ id: 'f', dayIndex: 0, fromAirport: 'COK', toAirport: 'DEL', departAt: '11:00', arriveAt: '14:00' }],
+    days: [{ id: 'd0', index: 0, stops: [{
+      id: 'del', title: 'del', locationName: 'del', lat: DELHI.lat, lng: DELHI.lng, orderInDay: 1,
+      category: 'sightseeing', visitMinutes: 60, entryFeeInrPerPerson: 0, transportCostInrTotal: 0,
+      priority: 'must-do', status: 'confirmed',
+    }] }],
+    fixedCommitments: [commitment], expenses: [], coverEmoji: 'x', visibility: 'private', createdAt: 1, updatedAt: 1,
+  } as unknown as Trip
+}
+
+const GATE: FixedCommitment = {
+  id: 'fc_gate', title: 'Flight to Delhi', type: 'flight-departure', dayIndex: 0,
+  time: '11:00', boardingTime: '10:30', stopId: 'journey_air_0_COK',
+}
+
+describe('computeImpact commitment conflicts on an overnight flight day', () => {
+  it('reports no conflict when a 690-minute ground leg still beats boarding', () => {
+    const trip = overnightFlightTrip(GATE)
+    expect(computeImpact(trip, trip, 'add', 0, LONG_LEG).commitmentConflicts).toEqual([])
+    // Boarding at 08:30 is genuinely missed by the 09:00 arrival.
+    const missed = overnightFlightTrip({ ...GATE, boardingTime: '08:30' })
+    expect(computeImpact(missed, missed, 'add', 0, LONG_LEG).commitmentConflicts).toEqual(['Flight to Delhi (08:30)'])
   })
 })

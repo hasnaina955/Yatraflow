@@ -41,11 +41,13 @@ export function fixPreviewRoad(trip: Trip, next: ItineraryDay): PreviewRoad | nu
   if (!day) return null
   const before = day.stops.filter(stop => stop.status !== 'rejected')
   const after = next.stops.filter(stop => stop.status !== 'rejected')
-  const from = after.findIndex((stop, index) => stop.id !== before[index]?.id)
+  const from = after.findIndex((stop, index) => stop.id !== before.find((_, i) => i === index)?.id)
   if (from === -1) return null
+  const firstChanged = after.find((_, i) => i === from)
+  if (!firstChanged) return null
   let end = after.length - 1
-  while (end > from && before[end]?.id === after[end].id) end--
+  while (end > from && before.find((_, i) => i === end)?.id === after.find((_, i) => i === end)?.id) end--
   const path = after.slice(Math.max(0, from - 1), end + 2).map(({ lat, lng }) => ({ lat, lng }))
   if (path.length < 2 || path.some(p => !Number.isFinite(p.lat) || !Number.isFinite(p.lng))) return null
-  return { dayIndex: next.index, stopId: after[from].id, path, legInMeasured: false, legOutMeasured: false }
+  return { dayIndex: next.index, stopId: firstChanged.id, path, legInMeasured: false, legOutMeasured: false }
 }

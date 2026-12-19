@@ -57,7 +57,7 @@ describe('OpenFreeMap app roads (#791)', () => {
     expect(map).toContain('Dashed lines show estimates, not road directions.')
     expect(read('../src/pages/trip/MapTab.tsx')).toContain('allowedAppRoadResult(suppliedRoad)')
     expect(read('../src/components/BoardView.tsx')).toContain('allowedAppRoadResult(suppliedRoad)')
-    expect(read('../src/hooks/useSuggestionCache.ts')).toContain('const CACHE_VERSION = 11')
+    expect(read('../src/hooks/useSuggestionCache.ts')).toContain('const CACHE_VERSION = 12')
   })
 
   it('discards old automatic results but preserves manual halt drafts with valid inputs', () => {

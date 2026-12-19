@@ -328,7 +328,7 @@ export default async function handler(req, res) {
   try {
     if (entitlementRead.status === 'rejected') throw entitlementRead.reason
     if (entitlementRead.value) {
-      return json(res, 409, { error: 'already unlocked' })
+      return json(res, 409, { error: 'already unlocked', code: 'already_unlocked' })
     }
     // Every LIVE order for this buyer+publication decides the branch, whatever
     // its price (#996). A price change does not undo a payment that already
@@ -381,6 +381,7 @@ export default async function handler(req, res) {
           if (mark.state === 'refunded') {
             return json(res, 409, {
               error: `your earlier payment on order ${order.razorpay_order_id} was refunded — the plan is not unlocked; nothing further will be charged`,
+              code: 'order_refunded',
             })
           }
         }
@@ -390,7 +391,7 @@ export default async function handler(req, res) {
             error: `your earlier payment is confirmed, but the unlock could not be saved just now — no second payment will be taken; try again in a moment or contact support with order ${order.razorpay_order_id}`,
           })
         }
-        return json(res, 409, { error: 'already unlocked — your earlier payment was confirmed just now; reload to see the full plan' })
+        return json(res, 409, { error: 'already unlocked — your earlier payment was confirmed just now; reload to see the full plan', code: 'already_unlocked' })
       }
       if (gatewayStatus === 'created' || gatewayStatus === 'attempted') {
         payable.push({ order, gatewayStatus })
@@ -449,6 +450,7 @@ export default async function handler(req, res) {
       console.error(`[yatraflow] checkout: ${atPrice.length} live pending orders for user ${userId} pub ${pubId}: ${atPrice.map(p => p.order.razorpay_order_id).join(', ')}`)
       return json(res, 409, {
         error: 'more than one unfinished payment exists for this plan — nothing further will be charged. If you were charged twice, contact support and quote your receipts.',
+        code: 'open_orders_conflict',
       })
     }
     if (atPrice.length === 1) {
@@ -472,6 +474,7 @@ export default async function handler(req, res) {
         console.error(`[yatraflow] checkout: price changed with an open order for user ${userId} pub ${pubId}: ${order.razorpay_order_id} at ${order.amount_inr} -> ${recheck.price_inr}`)
         return json(res, 409, {
           error: 'the price of this plan changed while an earlier payment was still open. No payment on it is complete yet. Contact support before you buy again, so you are not charged twice.',
+          code: 'price_changed_open_order',
         })
       }
       // RE-SERVE this same order. `created` is still payable. `attempted` means
@@ -488,6 +491,7 @@ export default async function handler(req, res) {
       console.error(`[yatraflow] checkout: price changed with an open order for user ${userId} pub ${pubId}: ${stale.map(p => `${p.order.razorpay_order_id} at ${p.order.amount_inr}`).join(', ')}`)
       return json(res, 409, {
         error: 'the price of this plan changed while an earlier payment was still open. No payment on it is complete yet. Contact support before you buy again, so you are not charged twice.',
+        code: 'price_changed_open_order',
       })
     }
     const receipt = `r${stable(pubId, 8)}${stable(userId, 4)}`
@@ -513,6 +517,7 @@ export default async function handler(req, res) {
       }
       return json(res, 409, {
         error: 'another attempt at this payment just started — nothing was charged. Open the plan again to continue.',
+        code: 'checkout_race',
       })
     }
     return json(res, 200, { orderId: razorpayOrderId, keyId, amountPaise: price * 100, currency: 'INR' })

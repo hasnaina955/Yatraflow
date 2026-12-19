@@ -243,8 +243,9 @@ function isRoundTripRoute(route: [number, number][]): boolean {
 
 /**
  * Google-only round-trip supplement: point searches at the first few anchors.
- * Sequential (not Promise.all) so one failing anchor doesn't kill the scan,
- * and early-exits once the result count is met.
+ * Each anchor fails on its own, so one failing anchor doesn't kill the scan.
+ * An unbounded scan walks the anchors in turn and early-exits once the result
+ * count is met.
  */
 async function googlePointScan(
   anchors: { lat: number; lng: number }[],
@@ -267,30 +268,51 @@ async function googlePointScan(
   const samples = budget && anchors.length > maxAnchors
     ? Array.from({ length: maxAnchors }, (_, index) => anchors[Math.round(index * (anchors.length - 1) / (maxAnchors - 1))])
     : anchors.slice(0, maxAnchors)
-  // Give the first pass both ends before it spends calls in the middle.
-  const points = budget && samples.length === 3 ? [samples[0], samples[2], samples[1]] : samples
-  for (const [index, a] of points.entries()) {
-    try {
-      if (signal?.aborted) throw new DOMException('The request was aborted.', 'AbortError')
-      let searched = false
-      const hits = await googleNearbyAtPoint({
-        lat: a.lat, lng: a.lng, radiusM, count, signal,
-        ...(budget ? { budget, queryLimit: pointQueryLimit, queryOffset: index * pointQueryLimit, onSearched: () => { searched = true } } : {}),
-        ...(purposes && purposes.length > 0 ? { purposes } : {}),
-        ...(families && families.length > 0 ? { families } : {}),
-      })
-      if (!budget || searched) scanned.push(a)
-      for (const h of hits) {
-        if (!h.id || seen.has(h.id)) continue
-        seen.add(h.id)
-        out.push(h)
+  // A bounded scan gives every point one query, in route order, before any
+  // point gets its next query. The first pass then reaches the middle of the
+  // route, and enough results at the start cannot stop it before the end.
+  const rounds = budget ? pointQueryLimit : 1
+  const failed = new Set<number>()
+  const searchPoint = async (a: { lat: number; lng: number }, index: number, round: number) => {
+    let searched = false
+    const hits = await googleNearbyAtPoint({
+      lat: a.lat, lng: a.lng, radiusM, count, signal,
+      ...(budget ? { budget, queryLimit: round, queryOffset: index * pointQueryLimit, onSearched: () => { searched = true } } : {}),
+      ...(purposes && purposes.length > 0 ? { purposes } : {}),
+      ...(families && families.length > 0 ? { families } : {}),
+    })
+    return { hits, searched }
+  }
+  for (let round = 1; round <= rounds; round++) {
+    if (round > 1 && out.length >= count) break
+    if (signal?.aborted) throw new DOMException('The request was aborted.', 'AbortError')
+    // A bounded scan starts the whole round at once. Its budget limits the
+    // requests in flight. The empty handler keeps an unread failure handled.
+    const started = budget ? samples.map((a, index) => {
+      if (failed.has(index)) return null
+      const search = searchPoint(a, index, round)
+      search.catch(() => {})
+      return search
+    }) : null
+    for (const [index, a] of samples.entries()) {
+      if (failed.has(index)) continue
+      try {
+        if (signal?.aborted) throw new DOMException('The request was aborted.', 'AbortError')
+        const { hits, searched } = await (started?.[index] ?? searchPoint(a, index, round))
+        if ((!budget || searched) && !scanned.includes(a)) scanned.push(a)
+        for (const h of hits) {
+          if (!h.id || seen.has(h.id)) continue
+          seen.add(h.id)
+          out.push(h)
+        }
+        if (!budget && out.length >= count) break
+      } catch (err) {
+        if (err instanceof QuotaExhaustedError || signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) throw err
+        /* this anchor failed — try the next one */
+        failed.add(index)
+        failedAnchors++
+        lastError = err
       }
-      if (out.length >= count) break
-    } catch (err) {
-      if (err instanceof QuotaExhaustedError || signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) throw err
-      /* this anchor failed — try the next one */
-      failedAnchors++
-      lastError = err
     }
   }
   // No hits and at least one anchor failed: the scan failed, it did not come back empty (#704).

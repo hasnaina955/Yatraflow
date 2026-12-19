@@ -1499,6 +1499,10 @@ process.
   reports success on a wrong page. Compare the page content, such as the h1.
   Link to a page with `appLink('/path')`, never with a `#/` anchor. `tests/app-link.test.ts` fails when a source file does.
 
+- **A snapshot is a copy, not a grant to read its source (#1261).**
+  Give new snapshots their own IDs. Old links keep their contents.
+  Check access on the server before returning a live trip by ID.
+
 - **A snapshot payload keeps its fragment, and every reader of it must agree (learned 2026-10-18, #805).**
   `snapshotUrl` returns `<origin>/#/share/<payload>`. A browser sends `pathname
   + search` and never the fragment, so that is what keeps the trip out of a

@@ -151,6 +151,10 @@ describe('admin creator claims', () => {
     expect(account.user_metadata).toEqual({ name: 'Unclaimed creator' })
     expect(account.email).toMatch(/^unclaimed\+.+@internal\.yatraflow\.invalid$/)
     expect(account.email_confirm).toBe(false)
+    // Supabase auth refuses a password longer than 72 characters (bcrypt limit).
+    expect(typeof account.password).toBe('string')
+    expect(account.password.length).toBeGreaterThanOrEqual(32)
+    expect(account.password.length).toBeLessThanOrEqual(72)
     expect(fetchMock.mock.calls[2][1]?.headers).toMatchObject({ apikey: ENV.SUPABASE_SERVICE_ROLE_KEY })
     expect(fetchMock.mock.calls[2][1]?.headers).not.toHaveProperty('authorization')
     const row = JSON.parse(String(fetchMock.mock.calls[3][1]?.body))

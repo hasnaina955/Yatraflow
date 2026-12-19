@@ -148,6 +148,9 @@ export function deriveProbes(sql) {
  *  errors at call time) or covered by another live suite. A silent failure to
  *  apply is the one thing this check refuses to wave through. */
 export const NO_PROBE_SURFACE = {
+  '20261219_private_trip_snapshot_boundary.sql': {
+    reason: 'The legacy trip reader already exists. A table GET cannot verify its new access rule or execute grant. The paid access matrix checks both on PGlite. Verify the function body and grants in the database before release.',
+  },
   '20261215_profile_card_candidates.sql': {
     reason: 'The catalogue reader changes its query and adds a partial index. A table GET cannot check either change. Check the function and index in PostgreSQL. The profile-cards-visibility tests compare access rules on PGlite.',
   },

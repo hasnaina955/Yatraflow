@@ -53,9 +53,16 @@ const CACHE_TTL_MS = MAP_RESULT_TTL_MS
  * Bumped to 10 on 2026-11-13: the Drive corridor keeps picks stretch by
  * stretch along the road, and a long drive keeps more of them. A v9 pool was
  * ranked for one town to fill every slot, so it evicts with the bump.
+ *
+ * Bumped to 11 on 2026-12-19: the first Map pass now searches the start, the
+ * middle and the end of a day, and the town search skips the trip start.
+ * A v10 result came only from the two ends, so it evicts with the bump.
+ *
+ * Bumped to 12 on 2026-12-19 (#791): the map no longer measures roads. A v11
+ * automatic result can rest on road data, so only its manual halt drafts
+ * carry forward (see hydrateSuggestionCache).
  */
-// #791: Do not hydrate old automatic road suggestions.
-const CACHE_VERSION = 11
+const CACHE_VERSION = 12
 
 /**
  * Build the cache key from every input the corridor search reads. Kept here
@@ -189,7 +196,7 @@ export function pruneHaltKeys(
   return next
 }
 
-/** Version 10 did not mark which automatic results used provider road data.
+/** The previous version did not mark which automatic results used provider road data.
  * Preserve manual halt drafts. The Timeline still checks each draft's exact
  * route and settings hash before it shows the draft. */
 export function hydrateSuggestionCache(raw: string | null, legacy: string | null, dayCount: number, now = Date.now()): SuggestionCache {
@@ -213,7 +220,7 @@ export function hydrateSuggestionCache(raw: string | null, legacy: string | null
 function load(tripId: string, dayCount: number): SuggestionCache {
   try {
     const raw = localStorage.getItem(cacheKey(tripId))
-    return hydrateSuggestionCache(raw, raw ? null : localStorage.getItem(cacheKey(tripId, 10)), dayCount)
+    return hydrateSuggestionCache(raw, raw ? null : localStorage.getItem(cacheKey(tripId, CACHE_VERSION - 1)), dayCount)
   } catch {
     return { map: null, fraction: null, halts: {} }
   }
@@ -238,7 +245,7 @@ export function useSuggestionCache(id: string, dayCount: number, access?: string
   // The Map page unmounts when a traveller opens another workspace tab. Keep
   // its completed request promises for this trip's cache lifetime so More can
   // spend only the unused calls after the page mounts again.
-  useEffect(() => () => mapScanContinuation.clear(), [mapScanContinuation])
+  useEffect(() => () => { mapScanContinuation.clear() }, [mapScanContinuation])
 
   // #414: any shrink of the day grid (settings save, a direct reconcile
   // caller, a remote edit) prunes the tail keys here — one eviction point the

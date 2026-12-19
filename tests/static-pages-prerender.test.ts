@@ -164,6 +164,29 @@ describe('the copy and listing pages render in node, with their own copy', () =>
     expect(creators).toContain('href="/explore"')
     expect(creators).toContain('href="/for-creators"')
   })
+
+  it('links the destination trip cost calculators from how-it-works and for-creators (#1276)', () => {
+    const expected = [
+      ['/trip-cost-calculators/', 'All trip cost calculators'],
+      ['/goa-trip-cost-calculator/', 'Goa trip cost calculator'],
+      ['/rajasthan-trip-cost-calculator/', 'Rajasthan trip cost calculator'],
+      ['/meghalaya-trip-cost-calculator/', 'Meghalaya trip cost calculator'],
+      ['/ladakh-trip-cost-calculator/', 'Ladakh trip cost calculator'],
+    ] as const
+    for (const slug of ['how-it-works', 'for-creators']) {
+      const markup = renderToStaticMarkup(createElement(STATIC_PAGES.find(page => page.slug === slug)!.component))
+      const anchors = [...markup.matchAll(/<a [^>]*href="(\/(?:trip-cost-calculators|(?:goa|rajasthan|meghalaya|ladakh)-trip-cost-calculator)\/)"[^>]*>([\s\S]*?)<\/a>/g)]
+      expect(anchors.length, slug).toBeGreaterThanOrEqual(expected.length)
+      for (const [href, label] of expected) {
+        expect(anchors.some(([, foundHref, text]) => foundHref === href && text === label), `${slug} -> ${href}`).toBe(true)
+      }
+      for (const [, href, text] of anchors) {
+        expect(text, `${slug} ${href}`).not.toContain('₹')
+        expect(text, `${slug} ${href}`).not.toMatch(/click here/i)
+      }
+      expect(markup, slug).not.toMatch(/free trip cost calculators/i)
+    }
+  })
 })
 
 describe('the head the driver writes for each page', () => {

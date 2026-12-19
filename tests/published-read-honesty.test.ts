@@ -558,6 +558,37 @@ describe('#704 — the signed-in hydrate keeps the cached list on a failed read'
   })
 })
 
+describe('#1116 — dedupePublished keys hidden-start guides by publication id', () => {
+  it('keeps distinct guides that share creator, title, and an empty or missing start', async () => {
+    const store = await freshStore()
+    signedIn([
+      { ...pubRow('pub-hidden-1', 'tripA'), title: 'Weekend Escape', route_summary: ['', 'Jaipur'], published_at: 10 },
+      { ...pubRow('pub-hidden-2', 'tripB'), title: 'Weekend Escape', route_summary: ['', 'Jaipur'], published_at: 20 },
+      { ...pubRow('pub-empty-1', 'tripC'), title: 'Solo Loop', route_summary: [], published_at: 10 },
+      { ...pubRow('pub-empty-2', 'tripD'), title: 'Solo Loop', route_summary: [], published_at: 20 },
+    ])
+    await signIn(store)
+
+    expect(store.getSnapshot().published.map(p => p.id)).toEqual([
+      'pub-hidden-1',
+      'pub-hidden-2',
+      'pub-empty-1',
+      'pub-empty-2',
+    ])
+  })
+
+  it('still collapses legacy duplicates with a non-empty start to the newer row', async () => {
+    const store = await freshStore()
+    signedIn([
+      { ...pubRow('pub-new', 'tripB'), title: 'Kerala Hills', route_summary: ['Kochi', 'Munnar'], published_at: 20 },
+      { ...pubRow('pub-old', 'tripA'), title: 'Kerala Hills', route_summary: ['Kochi', 'Munnar'], published_at: 10 },
+    ])
+    await signIn(store)
+
+    expect(store.getSnapshot().published.map(p => p.id)).toEqual(['pub-new'])
+  })
+})
+
 // ================= the panel body keys off the verdict =================
 
 describe('#704 — the publications panel keys its body off the verdict, never the raw list', () => {

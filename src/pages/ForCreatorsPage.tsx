@@ -12,7 +12,9 @@ import { CreatorSalesNotice } from '../components/CreatorSalesNotice'
 import { InlineIcon } from '../components/icons'
 import { PageHeader } from '../components/page/PageHeader'
 import { appLink } from '../lib/appLink'
+import { isNative } from '../lib/native'
 import { currentUser, useDb } from '../store/store'
+import { CALCULATOR_LINKS } from './ListingIntros'
 
 /** The three live surfaces the page links to. */
 const CREATOR_HUB = '/creator-hub'
@@ -86,6 +88,7 @@ const THREAD = [
 
 export function ForCreatorsPage() {
   const me = currentUser(useDb())
+  const showCalculator = !isNative
   const actionPath = me?.profile.isCreator ? CREATOR_HUB : me ? '/trips' : '/auth?mode=signup&next=%2Ftrips'
   const actionLabel = me?.profile.isCreator ? 'Open creator hub' : me ? 'Choose a trip' : 'Start planning free'
   return (
@@ -187,6 +190,24 @@ export function ForCreatorsPage() {
           ))}
         </div>
       </section>
+
+      {showCalculator ? (
+        <section className="fcr-section" aria-labelledby="fcr-calculators">
+          <div className="fcr-section-head">
+            <h2 id="fcr-calculators" className="fcr-section-title">Price a trip first</h2>
+            <p className="fcr-section-lede">
+              Estimate transport, stay, food and entry costs in rupees before you publish or share a route.
+            </p>
+          </div>
+          <ul>
+            {CALCULATOR_LINKS.map(link => (
+              <li key={link.href}>
+                <a className="fcr-link" href={link.href}>{link.label}</a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <section className="fcr-section" aria-labelledby="fcr-next">
         <div className="fcr-section-head">

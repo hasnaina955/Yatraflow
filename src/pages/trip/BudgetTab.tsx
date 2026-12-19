@@ -274,10 +274,85 @@ function lineTotal(e: Pick<Expense, 'amountInr' | 'perPerson'>, travellers: numb
   return e.amountInr * (e.perPerson ? travellers : 1)
 }
 
-/** The chart's fixed drawing box. Its own scale keeps every label legible. */
-const PLOT = { w: 600, h: 300, left: 58, right: 10, top: 26, bottom: 46 }
-const PLOT_W = PLOT.w - PLOT.left - PLOT.right
+/** The chart's vertical drawing box and stationary axis sizing. */
+const PLOT = { h: 300, top: 26, bottom: 46 }
 const PLOT_H = PLOT.h - PLOT.top - PLOT.bottom
+const AXIS_W = 80
+const DAY_COL_MIN_W = 88
+const MAX_BAR_W = 58
+const BAR_SEG_GAP = 2
+const PLOT_FALLBACK_VIEWPORT_W = 520
+
+/** Horizontal plot width: fill the viewport on short trips, keep 88px per day on long trips. */
+function computePlotWidth(viewportWidth: number, dayCount: number): number {
+  const safeViewport = Number.isFinite(viewportWidth) && viewportWidth > 0 ? Math.floor(viewportWidth) : 0
+  const safeDays = Math.max(0, dayCount)
+  return Math.max(safeViewport, safeDays * DAY_COL_MIN_W)
+}
+
+/** Stacked bar segments kept strictly inside the day's bar height, gaps included. */
+function stackDaySegments(
+  segments: DayChartRow['segments'],
+  totalInr: number,
+  maxDay: number,
+  plotTop: number,
+  plotHeight: number,
+  gap = BAR_SEG_GAP,
+): { category: ExpenseCategory; y: number; height: number }[] {
+  const totalH = (Math.max(0, totalInr) / Math.max(1, maxDay)) * plotHeight
+  const positive = segments.filter(s => s.amount > 0)
+  if (positive.length === 0 || totalH <= 0) return []
+  const amountSum = positive.reduce((sum, s) => sum + s.amount, 0)
+  if (amountSum <= 0) return []
+  const gapCount = Math.max(0, positive.length - 1)
+  const effectiveGap = gapCount === 0 ? 0 : Math.min(gap, Math.max(0, (totalH - positive.length) / gapCount))
+  const availH = totalH - gapCount * effectiveGap
+  const items = positive.map(s => ({
+    category: s.category,
+    height: availH >= positive.length
+      ? Math.max(1, (s.amount / amountSum) * availH)
+      : (s.amount / amountSum) * totalH,
+  }))
+  if (availH >= positive.length) {
+    let excess = items.reduce((sum, item) => sum + item.height, 0) - availH
+    while (excess > 1e-6) {
+      let best: { category: ExpenseCategory; height: number } | undefined
+      for (const item of items) {
+        if (item.height > 1 && (!best || item.height > best.height)) best = item
+      }
+      if (!best) break
+      const take = Math.min(best.height - 1, excess)
+      best.height -= take
+      excess -= take
+    }
+  }
+  let cursor = plotTop + plotHeight
+  return items.map(item => {
+    const y = cursor - item.height
+    cursor = y - effectiveGap
+    return { category: item.category, y, height: item.height }
+  })
+}
+
+/** The inner viewport width of a scrollable element, kept current across resizes. */
+function useScrollViewportWidth(ref: { current: HTMLDivElement | null }, enabled: boolean): number {
+  const [width, setWidth] = useState(0)
+  useLayoutEffect(() => {
+    if (!enabled) return
+    const el = ref.current
+    if (!el) return
+    const read = () => {
+      const next = el.clientWidth || Math.floor(el.getBoundingClientRect().width)
+      setWidth(prev => (prev === next ? prev : next))
+    }
+    read()
+    if (typeof ResizeObserver === 'undefined') return
+    const watcher = new ResizeObserver(read)
+    watcher.observe(el)
+    return () => watcher.disconnect()
+  }, [ref, enabled])
+  return enabled ? width : 0
+}
 
 /** A rectangle with one radius per corner, as an SVG path.
  *
@@ -390,6 +465,7 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
     )?.focus())
   }
   const [lineFilter, setLineFilter] = useState<'all' | 'open' | 'settled'>('all')
+  const [activeDayIndex, setActiveDayIndex] = useState<number | null>(null)
   const [watchOptional, setWatchOptional] = useState<boolean>(() => loadFlag('optional_watch', false))
   // The parent's staged ref is stable across a role remount. A standalone
   // render falls back to a local copy, which is enough when nothing unmounts.
@@ -446,10 +522,14 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
   const days = chartRows(trip, totals)
   const dayTarget = hasTarget ? groupTarget / Math.max(1, trip.days.length) : totals.costPerDayInr
   const maxDay = Math.max(dayTarget, ...days.map(d => d.totalInr), 1)
+  const hasDayChart = days.length > 0 && maxDay > 0
+  const plotViewportW = useScrollViewportWidth(dayBarsRef, hasDayChart)
   const chartCats = EXPENSE_CATEGORIES.filter(c => days.some(d => d.segments.some(s => s.category === c)))
   const overDay = days
     .filter(d => dayTarget > 0 && d.totalInr > dayTarget * 1.15)
     .sort((a, b) => b.totalInr - a.totalInr)[0]
+  const activeDay = activeDayIndex === null ? null : days.find(d => d.dayIndex === activeDayIndex) ?? null
+  const activeDayOver = !!activeDay && dayTarget > 0 && activeDay.totalInr > dayTarget
 
   const cats = EXPENSE_CATEGORIES
     .map(c => [c, totals.byCategory[c] ?? 0] as const)
@@ -583,12 +663,11 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
   const chartTargetLabel = hasTarget ? 'day target' : 'daily average'
   const chartTargetY = PLOT.top + PLOT_H - (Math.min(dayTarget, maxDay) / maxDay) * PLOT_H
   const chartTicks = [1, 0.75, 0.5, 0.25, 0].map(f => ({ f, value: maxDay * f, y: PLOT.top + PLOT_H * (1 - f) }))
-  // A target that lands on a grid tick would print the same rupee value twice.
-  // The comparison is on the VALUE, not on pixels: a tick 200 rupees away from
-  // the target is not the target, and bolding it claimed otherwise.
-  const targetHasTick = chartTicks.some(tick => Math.abs(Math.round(tick.value) - Math.round(dayTarget)) <= 1)
-  const chartColW = PLOT_W / Math.max(1, days.length)
-  const chartBarW = Math.min(58, chartColW * 0.56)
+  const effectivePlotViewportW = plotViewportW > 0 ? plotViewportW : PLOT_FALLBACK_VIEWPORT_W
+  const plotWidth = computePlotWidth(effectivePlotViewportW, days.length)
+  const plotOverflows = plotViewportW > 0 && plotWidth > plotViewportW
+  const chartColW = plotWidth / Math.max(1, days.length)
+  const chartBarW = Math.min(MAX_BAR_W, chartColW * 0.56)
 
   return (
     <div className="bud-page">
@@ -763,81 +842,124 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
               ))}
             </ul>
           )}
-          {days.length > 0 && maxDay > 0 ? (
+          {hasDayChart ? (
             <>
-              <div className="bud-plot-scroll" ref={dayBarsRef} data-motion-paused={!visible || !daysInView}>
-                <div className="bud-plot">
-                  <svg className="bud-plot-svg" viewBox={`0 0 ${PLOT.w} ${PLOT.h}`} role="img"
-                    aria-label={`Cost per day. ${days.map(d => `${d.label} ${formatInr(d.totalInr)}`).join('; ')}. Dashed line is the ${chartTargetLabel} at ${formatInr(dayTarget)}. The axis runs from ${formatInr(0)} to ${formatInr(Math.round(maxDay))}.`}>
-                    <title>Cost per day</title>
-                    <desc>{`Each column stacks one day's spend by category. The dashed line marks the ${chartTargetLabel}. Every value is also written in the table below the chart.`}</desc>
-                    {chartTicks.map(t => {
-                      // Only the tick that IS the target carries the weight.
-                      const onTarget = dayTarget > 0 && Math.abs(Math.round(t.value) - Math.round(dayTarget)) <= 1
-                      return (
-                        <g key={t.f}>
-                          <line className="bud-grid-line" x1={PLOT.left} x2={PLOT.w - PLOT.right} y1={t.y} y2={t.y} />
-                          <text className={onTarget ? 'bud-axis-label is-on' : 'bud-axis-label'} x={PLOT.left - 8} y={t.y + 4} textAnchor="end">
-                            {formatInr(Math.round(t.value))}
-                          </text>
-                        </g>
-                      )
-                    })}
-                    {dayTarget > 0 && (
-                      <g className="bud-target-group">
-                        <line className="bud-target-line" x1={PLOT.left} x2={PLOT.w - PLOT.right} y1={chartTargetY} y2={chartTargetY} />
+              <div className="bud-plot-frame">
+                <svg className="bud-axis-svg" width={AXIS_W} height={PLOT.h} viewBox={`0 0 ${AXIS_W} ${PLOT.h}`} aria-hidden="true">
+                  {chartTicks.map(t => {
+                    // Only the tick that IS the target carries the weight.
+                    const onTarget = dayTarget > 0 && Math.abs(Math.round(t.value) - Math.round(dayTarget)) <= 1
+                    return (
+                      <g key={t.f}>
+                        <line className="bud-grid-line" x1={AXIS_W - 4} x2={AXIS_W} y1={t.y} y2={t.y} />
+                        <text className={onTarget ? 'bud-axis-label is-on' : 'bud-axis-label'} x={AXIS_W - 8} y={t.y + 4} textAnchor="end">
+                          {formatInr(Math.round(t.value))}
+                        </text>
                       </g>
-                    )}
-                    <g className="bud-bars">
-                      {days.map((d, i) => {
-                        const cx = PLOT.left + chartColW * (i + 0.5)
-                        const barTop = PLOT.top + PLOT_H - (d.totalInr / maxDay) * PLOT_H
-                        let cursor = PLOT.top + PLOT_H
-                        return (
-                          <g key={d.dayIndex} className="bud-day-group">
-                            <g className="bud-stack">
-                              {d.segments.map(s => {
-                                const h = Math.max(1, (s.amount / maxDay) * PLOT_H)
-                                const y = cursor - h
-                                cursor = y - 2
-                                return <rect key={s.category} className={`bud-seg ${catClass(s.category)}`}
-                                  x={cx - chartBarW / 2} y={y} width={chartBarW} height={h} rx="2" />
-                              })}
+                    )
+                  })}
+                  {dayTarget > 0 && (
+                    <line className="bud-target-line" x1={AXIS_W - 6} x2={AXIS_W} y1={chartTargetY} y2={chartTargetY} />
+                  )}
+                </svg>
+                <div
+                  className="bud-plot-scroll"
+                  ref={dayBarsRef}
+                  data-motion-paused={!visible || !daysInView}
+                  tabIndex={plotOverflows ? 0 : undefined}
+                  role={plotOverflows ? 'region' : undefined}
+                  aria-label={plotOverflows ? 'Scrollable daily cost chart' : undefined}
+                >
+                  <div className="bud-plot">
+                    <svg className="bud-plot-svg" width={plotWidth} height={PLOT.h} viewBox={`0 0 ${plotWidth} ${PLOT.h}`} role="img"
+                      aria-label={`Cost per day. ${days.map(d => `${d.label} ${formatInr(d.totalInr)}`).join('; ')}. Dashed line is the ${chartTargetLabel} at ${formatInr(dayTarget)}. The axis runs from ${formatInr(0)} to ${formatInr(Math.round(maxDay))}.`}>
+                      <title>Cost per day</title>
+                      <desc>{`Each column stacks one day's spend by category. The dashed line marks the ${chartTargetLabel}. Every value is also written in the table below the chart.`}</desc>
+                      {chartTicks.map(t => (
+                        <line key={t.f} className="bud-grid-line" x1={0} x2={plotWidth} y1={t.y} y2={t.y} />
+                      ))}
+                      {dayTarget > 0 && (
+                        <g className="bud-target-group">
+                          <line className="bud-target-line" x1={0} x2={plotWidth} y1={chartTargetY} y2={chartTargetY} />
+                        </g>
+                      )}
+                      <g className="bud-bars">
+                        {days.map((d, i) => {
+                          const cx = chartColW * (i + 0.5)
+                          const barTop = PLOT.top + PLOT_H - (d.totalInr / maxDay) * PLOT_H
+                          const stacked = stackDaySegments(d.segments, d.totalInr, maxDay, PLOT.top, PLOT_H)
+                          return (
+                            <g key={d.dayIndex} className="bud-day-group">
+                              <g className="bud-stack">
+                                {stacked.map(s => (
+                                  <rect key={s.category} className={`bud-seg ${catClass(s.category)}`}
+                                    x={cx - chartBarW / 2} y={s.y} width={chartBarW} height={s.height} rx="2" />
+                                ))}
+                              </g>
+                              {d.totalInr > 0 && (
+                                <text className={d.totalInr > dayTarget && dayTarget > 0 ? 'bud-bar-total is-over' : 'bud-bar-total'}
+                                  x={cx} y={barTop - 8} textAnchor="middle">{formatInr(d.totalInr)}</text>
+                              )}
+                              <text className="bud-day-name" x={cx} y={PLOT.h - 22} textAnchor="middle">Day {i + 1}</text>
+                              {d.dateLabel && <text className="bud-day-date" x={cx} y={PLOT.h - 8} textAnchor="middle">{d.dateLabel}</text>}
                             </g>
-                            {d.totalInr > 0 && (
-                              <text className={d.totalInr > dayTarget && dayTarget > 0 ? 'bud-bar-total is-over' : 'bud-bar-total'}
-                                x={cx} y={barTop - 8} textAnchor="middle">{formatInr(d.totalInr)}</text>
-                            )}
-                            <text className="bud-day-name" x={cx} y={PLOT.h - 22} textAnchor="middle">Day {i + 1}</text>
-                            {d.dateLabel && <text className="bud-day-date" x={cx} y={PLOT.h - 8} textAnchor="middle">{d.dateLabel}</text>}
-                          </g>
+                          )
+                        })}
+                      </g>
+                    </svg>
+                    <div className="bud-hits">
+                      {days.map(d => {
+                        const over = dayTarget > 0 && d.totalInr > dayTarget
+                        const isActive = activeDay?.dayIndex === d.dayIndex
+                        return (
+                          <div key={d.dayIndex} tabIndex={0} role="group"
+                            className={over ? 'bud-hit is-over' : 'bud-hit'}
+                            data-active={isActive ? 'true' : undefined}
+                            onMouseEnter={() => { setActiveDayIndex(d.dayIndex) }}
+                            onFocus={() => { setActiveDayIndex(d.dayIndex) }}
+                            onClick={() => { setActiveDayIndex(d.dayIndex) }}
+                            aria-label={`${d.label}${d.title ? `, ${d.title}` : ''}, ${formatInr(d.totalInr)}${dayTarget > 0 ? (over ? `, ${formatInr(d.totalInr - dayTarget)} over the day target` : ', within the day target') : ''}`} />
                         )
                       })}
-                    </g>
-                    {/* Drawn after the bars so a tall first day cannot paint over the figure. */}
-                    {dayTarget > 0 && !targetHasTick && (
-                      <text className="bud-target-text" x={PLOT.left + 2} y={chartTargetY - 6}>{formatInr(Math.round(dayTarget))}</text>
-                    )}
-                  </svg>
-                  <div className="bud-hits">
-                    {days.map(d => {
-                      const over = dayTarget > 0 && d.totalInr > dayTarget
-                      return (
-                        <div key={d.dayIndex} tabIndex={0} role="group"
-                          className={over ? 'bud-hit is-over' : 'bud-hit'}
-                          aria-label={`${d.label}${d.title ? `, ${d.title}` : ''}, ${formatInr(d.totalInr)}${dayTarget > 0 ? (over ? `, ${formatInr(d.totalInr - dayTarget)} over the day target` : ', within the day target') : ''}`}>
-                          <span className="bud-tip" aria-hidden="true">
-                            <b>{d.label}{d.title ? ` · ${d.title}` : ''}</b>
-                            {d.segments.map(s => (
-                              <span key={s.category}><i className={`bud-swatch ${catClass(s.category)}`} />{titleCase(s.category)}<b>{formatInr(s.amount)}</b></span>
-                            ))}
-                            <em>Total {formatInr(d.totalInr)}{dayTarget > 0 ? (over ? ` · ${formatInr(d.totalInr - dayTarget)} over the ${chartTargetLabel}` : ` · within the ${chartTargetLabel}`) : ''}</em>
-                          </span>
-                        </div>
-                      )
-                    })}
+                    </div>
                   </div>
                 </div>
+              </div>
+              <div
+                className="bud-day-detail"
+                role="region"
+                aria-label="Selected day cost split"
+                data-active={activeDay ? 'true' : 'false'}
+                data-over={activeDayOver ? 'true' : 'false'}
+              >
+                {activeDay ? (
+                  <>
+                    <div className="bud-day-detail-head">
+                      <b>{activeDay.label}</b>
+                      {activeDay.dateLabel && <span>{activeDay.dateLabel}</span>}
+                      {activeDay.title && <span>{activeDay.title}</span>}
+                    </div>
+                    {activeDay.segments.length > 0 ? (
+                      <ul className="bud-day-detail-list" aria-label="Category split">
+                        {activeDay.segments.map(s => (
+                          <li key={s.category} className="bud-day-detail-item">
+                            <i className={`bud-swatch ${catClass(s.category)}`} aria-hidden="true" />
+                            <span>{titleCase(s.category)}</span>
+                            <b>{formatInr(s.amount)}</b>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="bud-day-detail-prompt">No spend recorded for this day.</p>
+                    )}
+                    <em className="bud-day-detail-total">
+                      Total {formatInr(activeDay.totalInr)}
+                      {dayTarget > 0 ? (activeDayOver ? ` · ${formatInr(activeDay.totalInr - dayTarget)} over the ${chartTargetLabel}` : ` · within the ${chartTargetLabel}`) : ''}
+                    </em>
+                  </>
+                ) : (
+                  <p className="bud-day-detail-prompt">Hover, focus, or tap a day to see its category split.</p>
+                )}
               </div>
               {overDay && (
                 <p className="bud-note">

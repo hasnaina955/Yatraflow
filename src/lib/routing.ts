@@ -333,6 +333,8 @@ export async function roadLegBetween(
   assumptions: EngineAssumptions,
   signal?: AbortSignal,
 ): Promise<RoadLeg> {
+  // A stay at one pin is an exact zero, never an estimate (#791).
+  if (samePin(a, b)) return stationaryLeg(a)
   if (!appRoadMeasurementEnabled()) return estimateRoadLeg(a, b, assumptions)
   return (await measureLeg(a, b, assumptions, signal)) ?? estimateRoadLeg(a, b, assumptions)
 }

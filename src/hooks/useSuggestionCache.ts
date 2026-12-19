@@ -53,8 +53,12 @@ const CACHE_TTL_MS = MAP_RESULT_TTL_MS
  * Bumped to 10 on 2026-11-13: the Drive corridor keeps picks stretch by
  * stretch along the road, and a long drive keeps more of them. A v9 pool was
  * ranked for one town to fill every slot, so it evicts with the bump.
+ *
+ * Bumped to 11 on 2026-12-19: the first Map pass now searches the start, the
+ * middle and the end of a day, and the town search skips the trip start.
+ * A v10 result came only from the two ends, so it evicts with the bump.
  */
-const CACHE_VERSION = 10
+const CACHE_VERSION = 11
 
 /**
  * Build the cache key from every input the corridor search reads. Kept here

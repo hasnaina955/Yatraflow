@@ -15,9 +15,11 @@ user confirmation before any push. Feature work reaches `test` **via pull
 request** (never a direct push); `main` merges stay explicitly user-gated
 (AGENTS rule 1).
 
-**Snapshot (2026-12-20, v0.102.3)**
+**Snapshot (2026-12-20, v0.102.4)**
 
-Current version: **0.102.3**. Signed-in web readers open straight to My trips. Google Routes is the only road source. Old trip links need crew access, and checkout keeps lower open orders when a price rises.
+Current version: **0.102.4**. Creator invitations stay valid up to 180 days, show social links, and let creators switch accounts. Admin claim tools check inputs inline, search recent claims, and revoke expired invitations.
+
+**0.102.3**. Signed-in web readers open straight to My trips. Google Routes is the only road source. Old trip links need crew access, and checkout keeps lower open orders when a price rises.
 
 **0.102.2**. The Map tab opens with your day plan, so a meal gap and the next fixed time show together. Landing page text stays readable in dark mode.
 

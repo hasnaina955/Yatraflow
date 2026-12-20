@@ -95,15 +95,15 @@ describe('also in this window detail line', () => {
   it('shows pin letter, shortlist mark, reach and known hours without inventing missing fields', () => {
     const market = pick('Market', {
       detourMin: null,
-      hit: { id: 'm', name: 'Kumily spice market', source: 'osm', latitude: 9.6, longitude: 77.16, category: 'shopping', closeTime: '21:00' },
+      hit: { id: 'm', name: 'Kumily spice market', source: 'osm', kind: 'poi', latitude: 9.6, longitude: 77.16, category: 'shopping', closeTime: '21:00' },
     }).row
     const viewpoint = pick('View', {
       detourMin: null,
-      hit: { id: 'v', name: 'Boat landing viewpoint', source: 'osm', latitude: 9.6, longitude: 77.17, category: 'viewpoint' },
+      hit: { id: 'v', name: 'Boat landing viewpoint', source: 'osm', kind: 'poi', latitude: 9.6, longitude: 77.17, category: 'viewpoint' },
     }).row
     const unknown = pick('Plain', {
       detourMin: null,
-      hit: { id: 'u', name: 'Unnamed trail', source: 'osm', latitude: 9.6, longitude: 77.18, category: 'nature' },
+      hit: { id: 'u', name: 'Unnamed trail', source: 'osm', kind: 'poi', latitude: 9.6, longitude: 77.18, category: 'nature' },
     }).row
     const details = new Map<string, AlsoPickDetail>([
       [market.key, { letter: 'B', reach: '9 min walk' }],

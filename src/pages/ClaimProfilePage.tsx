@@ -4,7 +4,7 @@ import { Calendar, Lock, MapPin, CheckCircle2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { currentUser, getSnapshot, resumeSync, useDb } from '../store/store'
 import { appLink } from '../lib/appLink'
-import { clearClaimToken, readClaimToken } from '../lib/claimToken'
+import { clearClaimToken, readClaimToken, setClaimExpiry } from '../lib/claimToken'
 import { browseClaimAvatar, claimAccountReady } from '../lib/creatorClaimView'
 import { claimError, readClaimPreview, readClaimTransfer, type ClaimPreview, type ClaimTransfer } from '../lib/creatorClaim'
 import { PageHeader } from '../components/page/PageHeader'
@@ -22,6 +22,8 @@ const terminalCopy = {
   revoked: 'This invitation is no longer active.',
 }
 
+const localStore = () => window.localStorage
+const tabStore = () => window.sessionStorage
 const TERMINAL_REDEEM_CODES = new Set(['claim_not_found', 'claim_already_redeemed', 'claim_revoked', 'claim_expired'])
 
 function ClaimBody({ token }: { token: string }) {
@@ -50,7 +52,8 @@ function ClaimBody({ token }: { token: string }) {
           throw new Error('Preview unavailable')
         }
         if (!controller.signal.aborted) {
-          if (preview.status !== 'unclaimed') clearClaimToken(() => window.localStorage)
+          if (preview.status !== 'unclaimed') clearClaimToken(localStore, token, tabStore)
+          else setClaimExpiry(localStore, token, preview.expires_at)
           setRead({ kind: 'ready', preview })
         }
       } catch {
@@ -94,7 +97,7 @@ function ClaimBody({ token }: { token: string }) {
       if (!response.ok) {
         // A dead invitation can never succeed, so do not keep its token on this device.
         const code = body && typeof body === 'object' ? (body as { code?: unknown }).code : undefined
-        if (typeof code === 'string' && TERMINAL_REDEEM_CODES.has(code)) clearClaimToken(() => window.localStorage)
+        if (typeof code === 'string' && TERMINAL_REDEEM_CODES.has(code)) clearClaimToken(localStore, token, tabStore)
         setError(claimError(body, 'We could not complete the claim. Check My trips before you try again.'))
         return
       }
@@ -103,7 +106,7 @@ function ClaimBody({ token }: { token: string }) {
         setError('We could not confirm the claim. Check My trips before you try again.')
         return
       }
-      clearClaimToken(() => window.localStorage)
+      clearClaimToken(localStore, token, tabStore)
       setTransfer(result)
       await refreshAccount(result)
     } catch {
@@ -208,7 +211,7 @@ export function ClaimProfilePage() {
     if (initialized.current) return
     initialized.current = true
     // Read the browser address after mount, then remove the private fragment.
-    setToken(readClaimToken(window.location.hash, () => window.localStorage, () => window.history.replaceState(null, '', '/claim')))
+    setToken(readClaimToken(window.location.hash, localStore, () => window.history.replaceState(null, '', '/claim'), Date.now, tabStore))
   }, [])
   return <div className="container yf-page page-enter claim-page">
     {token === undefined ? <StateBlock kind="loading" titleLevel="h1" title="Loading your private invitation" /> : token ? <ClaimBody token={token} /> :

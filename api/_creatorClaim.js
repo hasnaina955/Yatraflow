@@ -37,6 +37,37 @@ export function claimUnavailable(res) {
   return claimJson(res, 503, { error: 'The claim service is not available. Try again later.' })
 }
 
+const upstreamClasses = {
+  rate_limited: [429, 'auth_rate_limited', 'The account service is busy. Wait a minute, then try again.'],
+  rejected: [422, 'auth_rejected', 'The account service refused the request. Check the creator details and links, then try again. If it keeps failing, ask a developer to check the server logs.'],
+  unavailable: [503, 'auth_unavailable', 'The account service did not answer. Wait a minute, then try again.'],
+}
+
+/** A short, safe label for an upstream error: a snake_case code or "none". Never the body. */
+export async function upstreamErrorCode(response) {
+  const body = await response.clone().json().catch(() => null)
+  const code = isRecord(body) ? (body.error_code ?? body.code) : null
+  return typeof code === 'string' && /^[a-z0-9_]{1,64}$/i.test(code) ? code : 'none'
+}
+
+/** Sort a failed auth service call. A thrown error has a null status. */
+export function upstreamClass(status) {
+  if (status === 429) return 'rate_limited'
+  if (status === 400 || status === 422) return 'rejected'
+  if (status === null || status >= 500 || status < 400) return 'unavailable'
+  return null
+}
+
+/** Answer a failed call with a message the admin can act on. Log only the step,
+ *  the HTTP status and the error code: never bodies, tokens, keys or addresses. */
+export function upstreamFailure(res, step, status, code) {
+  console.error(`claim.create step=${step} status=${status ?? 'none'} code=${code}`)
+  const kind = upstreamClass(status)
+  if (!kind) return claimUnavailable(res)
+  const [httpStatus, errorCode, error] = upstreamClasses[kind]
+  return claimJson(res, httpStatus, { code: errorCode, error })
+}
+
 const errorStatus = {
   claim_not_found: [404, 'This claim link is not valid.'],
   claim_already_redeemed: [409, 'This profile has already been claimed.'],

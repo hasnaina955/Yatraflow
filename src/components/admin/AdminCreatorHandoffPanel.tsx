@@ -248,7 +248,7 @@ export function AdminCreatorHandoffPanel() {
       {list.kind === 'ready' && (rows.length ? rows.map(row => <div key={row.id} className="claim-card claim-list-row">
         <div><strong>{row.target_name}</strong><p className="muted">Expires {new Date(row.expires_at).toLocaleDateString()}</p></div>
         <Chip tone={rowStatus(row) === 'claimed' ? 'ok' : undefined}>{rowStatus(row)}</Chip>
-        {row.status === 'unclaimed' && <button className="btn btn-outline btn-sm" disabled={revoking} onClick={() => setRevoke(row)}>Revoke</button>}
+        {(rowStatus(row) === 'unclaimed' || rowStatus(row) === 'expired') && <button className="btn btn-outline btn-sm" disabled={revoking} onClick={() => setRevoke(row)}>Revoke</button>}
       </div>) : <StateBlock kind="empty" size="compact" title={list.rows.length ? "No invitations match" : "No invitations yet"} />)}
     </Surface>
     <ConfirmDialog open={revoke !== null} title="Revoke this invitation?" body="This deletes the unclaimed trips and disables the link. You cannot undo this." danger

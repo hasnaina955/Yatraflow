@@ -4529,7 +4529,7 @@ begin
     or p_trips is null or jsonb_typeof(p_trips) <> 'array' then
     raise exception 'invalid creator claim' using errcode = '22023';
   end if;
-  if jsonb_array_length(p_trips) not between 1 and 50 then
+  if jsonb_array_length(p_trips) not between 1 and 20 then
     raise exception 'invalid creator claim trip count' using errcode = '22023';
   end if;
 

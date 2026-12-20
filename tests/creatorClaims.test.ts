@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { hashClaimToken, generateClaimToken, isValidTokenFormat } from '../api/_auth.js'
 import { normalizeSeedTrip } from '../api/_creatorClaimTrip.js'
+import { CLAIM_MAX_BYTES, CLAIM_MAX_DAYS_PER_TRIP, CLAIM_MAX_STOPS_PER_DAY, CLAIM_MAX_TRIPS } from '../api/_creatorClaimBudget.js'
 import admin from '../api/_admin-creator-claims.js'
 import claim from '../api/creator-claim.js'
 import { authNext } from '../src/lib/authNext'
@@ -189,7 +190,9 @@ describe('admin creator claims', () => {
     await admin({ method: 'POST', headers: auth, body: claimInput() }, res)
     expect(res.statusCode).toBe(503)
     expect(res.body).toContain('could not confirm')
-    expect(fetchMock).toHaveBeenCalledTimes(4)
+    // The fifth call is the claim lookup. It fails here, so nothing is deleted.
+    expect(fetchMock).toHaveBeenCalledTimes(5)
+    expect(fetchMock.mock.calls.some(call => call[1]?.method === 'DELETE')).toBe(false)
   })
 
   it('revokes with the single admin RPC', async () => {
@@ -236,6 +239,290 @@ describe('admin creator claims', () => {
     await admin({ method: 'GET', headers: auth }, res)
     expect(res.statusCode).toBe(503)
     expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+  it('rejects oversized bodies with 413 before any Auth or RPC call', async () => {
+    const cases = [
+      { ...claimInput(), outreachNote: 'x'.repeat(CLAIM_MAX_BYTES) },
+      { ...claimInput(), trips: Array.from({ length: CLAIM_MAX_TRIPS + 1 }, () => parsedTrip()) },
+      { ...claimInput(), trips: [{ name: 'Long', days: Array.from({ length: CLAIM_MAX_DAYS_PER_TRIP + 1 }, (_, i) => ({ id: `d${i}`, index: i, stops: [] })) }] },
+      { ...claimInput(), trips: [{ name: 'Busy', days: [{ id: 'd0', index: 0, stops: Array.from({ length: CLAIM_MAX_STOPS_PER_DAY + 1 }, (_, i) => ({ id: `s${i}` })) }] }] },
+    ]
+    for (const body of cases) {
+      const res = makeRes()
+      await admin({ method: 'POST', headers: auth, body }, res)
+      expect(res.statusCode).toBe(413)
+      expect(JSON.parse(res.body)).toMatchObject({ code: 'claim_too_large' })
+      expect(fetchMock).not.toHaveBeenCalled()
+    }
+  })
+})
+
+type Handler = (body: Record<string, unknown>, url: string) => Response | Promise<Response>
+/** Routes each backend call by address, so a test sees what was sent to every service. */
+function routeFetch(h: { shadow?: Handler; rpc?: Handler; lookup?: Handler; del?: Handler; get?: Handler }) {
+  fetchMock.mockImplementation(async (input, init) => {
+    const url = String(input)
+    const method = init?.method ?? 'GET'
+    const body = init?.body ? JSON.parse(String(init.body)) : {}
+    if (url.endsWith('/auth/v1/user')) return jsonResponse(adminUser)
+    if (url.includes('/rest/v1/profiles')) return jsonResponse([{ is_disabled: false }])
+    if (url.endsWith('/auth/v1/admin/users') && method === 'POST') {
+      return h.shadow ? h.shadow(body, url) : jsonResponse({ id: body.id })
+    }
+    if (url.includes('/auth/v1/admin/users/') && method === 'GET') return h.get ? h.get(body, url) : jsonResponse({}, 404)
+    if (url.includes('/auth/v1/admin/users/') && method === 'DELETE') return h.del ? h.del(body, url) : jsonResponse({})
+    if (url.endsWith('/rpc/admin_create_creator_claim')) {
+      return h.rpc ? h.rpc(body, url) : jsonResponse([{ claim_id: claimId, trip_ids: [tripId] }])
+    }
+    if (url.includes('/rest/v1/creator_profile_claims?')) return h.lookup ? h.lookup(body, url) : jsonResponse([])
+    throw new Error('Unexpected fetch ' + url)
+  })
+}
+const callsTo = (part: string, method?: string) => fetchMock.mock.calls
+  .filter(call => String(call[0]).includes(part) && (!method || (call[1]?.method ?? 'GET') === method))
+const sentBody = (call: Parameters<typeof fetch>) => JSON.parse(String(call[1]?.body))
+const found = (shadow: string, extra: Record<string, unknown> = {}) => jsonResponse([
+  { id: claimId, shadow_profile_id: shadow, status: 'unclaimed', trip_ids: [tripId], ...extra },
+])
+
+describe('admin claim creation is recoverable', () => {
+  it('chooses the placeholder account id before it creates the account', async () => {
+    routeFetch({})
+    const res = makeRes()
+    await admin({ method: 'POST', headers: auth, body: claimInput() }, res)
+    expect(res.statusCode).toBe(201)
+    const account = sentBody(callsTo('/auth/v1/admin/users', 'POST')[0] as Parameters<typeof fetch>)
+    expect(account.id).toMatch(/^[0-9a-f-]{36}$/)
+    const rpc = sentBody(callsTo('/rpc/admin_create_creator_claim')[0] as Parameters<typeof fetch>)
+    expect(rpc.p_shadow_profile_id).toBe(account.id)
+  })
+
+  it('uses the account id the auth service reports if it differs from the chosen id', async () => {
+    routeFetch({ shadow: () => jsonResponse({ id: shadowId }) })
+    const res = makeRes()
+    await admin({ method: 'POST', headers: auth, body: claimInput() }, res)
+    expect(res.statusCode).toBe(201)
+    const rpc = sentBody(callsTo('/rpc/admin_create_creator_claim')[0] as Parameters<typeof fetch>)
+    expect(rpc.p_shadow_profile_id).toBe(shadowId)
+  })
+
+  const placeholderBody = (id: string, extra: Record<string, unknown> = {}) => ({
+    id, email: `unclaimed+${id}@internal.yatraflow.invalid`, email_confirmed_at: null,
+    app_metadata: { is_unclaimed_shadow: true }, ...extra,
+  })
+  const placeholder = (id: string, extra: Record<string, unknown> = {}) => jsonResponse(placeholderBody(id, extra))
+  const chosenId = () => sentBody(callsTo('/auth/v1/admin/users', 'POST')[0] as Parameters<typeof fetch>).id as string
+  const userAddress = () => 'https://database.example.test/auth/v1/admin/users/' + chosenId()
+
+  it.each([
+    ['a lost reply', () => Promise.reject(new Error('Response lost'))],
+    ['a timeout', () => Promise.reject(new DOMException('The operation timed out', 'TimeoutError'))],
+    ['an unreadable reply', () => new Response('not json', { status: 200 })],
+    ['a reply with no account id', () => jsonResponse({})],
+    ['a server error', () => jsonResponse({ msg: 'boom' }, 500)],
+  ])('removes the account after %s only once the check shows our placeholder', async (_name, shadow) => {
+    routeFetch({ shadow, get: (_b, url) => placeholder(url.split('/').pop() as string) })
+    const res = makeRes()
+    await admin({ method: 'POST', headers: auth, body: claimInput() }, res)
+    expect(res.statusCode).toBe(503)
+    const checks = callsTo('/auth/v1/admin/users/', 'GET')
+    expect(checks).toHaveLength(1)
+    expect(String(checks[0][0])).toBe(userAddress())
+    const removed = callsTo('/auth/v1/admin/users/', 'DELETE')
+    expect(removed).toHaveLength(1)
+    expect(String(removed[0][0])).toBe(userAddress())
+    // The check comes first, then the delete.
+    const order = fetchMock.mock.calls.map(c => c[1]?.method ?? 'GET')
+    expect(order.lastIndexOf('GET')).toBeLessThan(order.indexOf('DELETE'))
+    expect(callsTo('/rpc/admin_create_creator_claim')).toHaveLength(0)
+  })
+
+  it.each([
+    [409, { error_code: 'user_already_exists' }],
+    [422, { error_code: 'email_exists' }],
+    [400, { error_code: 'validation_failed' }],
+  ])('never deletes or even looks up an account when the create is refused with %s', async (status, upstream) => {
+    routeFetch({ shadow: () => jsonResponse(upstream, status) })
+    const res = makeRes()
+    await admin({ method: 'POST', headers: auth, body: claimInput() }, res)
+    expect(res.statusCode).toBeGreaterThanOrEqual(400)
+    expect(callsTo('/auth/v1/admin/users/')).toHaveLength(0)
+    expect(callsTo('/rpc/admin_create_creator_claim')).toHaveLength(0)
+  })
+
+  it.each([
+    ['a confirmed account', (id: string) => placeholder(id, { email_confirmed_at: '2026-01-01T00:00:00Z' })],
+    ['a missing confirmation field', (id: string) => {
+      const { email_confirmed_at: _gone, ...rest } = placeholderBody(id)
+      void _gone
+      return jsonResponse(rest)
+    }],
+    ['an empty confirmation value', (id: string) => placeholder(id, { email_confirmed_at: '' })],
+    ['a false confirmation value', (id: string) => placeholder(id, { email_confirmed_at: false })],
+    ['an account with no placeholder marker', (id: string) => placeholder(id, { app_metadata: {} })],
+    ['an account with a real email', (id: string) => placeholder(id, { email: 'person@example.test' })],
+    ['an account with another id', () => placeholder('10000000-0000-4000-8000-0000000000ff')],
+    ['an unreadable account', () => new Response('not json', { status: 200 })],
+    ['a failed check', () => jsonResponse({}, 500)],
+  ])('keeps the account after a lost reply when the check shows %s', async (_name, user) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    routeFetch({
+      shadow: () => Promise.reject(new Error('Response lost')),
+      get: (_b, url) => user(url.split('/').pop() as string),
+    })
+    const res = makeRes()
+    await admin({ method: 'POST', headers: auth, body: claimInput() }, res)
+    expect(res.statusCode).toBe(503)
+    expect(callsTo('/auth/v1/admin/users/', 'GET')).toHaveLength(1)
+    expect(callsTo('/auth/v1/admin/users/', 'DELETE')).toHaveLength(0)
+    expect(console.error).toHaveBeenCalledWith(expect.stringMatching(/^claim\.create step=cleanup status=\S+ code=(not_placeholder|lookup_failed)$/))
+    vi.restoreAllMocks()
+  })
+
+  it('does not delete after a malformed success reply when the account is not found', async () => {
+    routeFetch({ shadow: () => jsonResponse({ unexpected: true }) })
+    const res = makeRes()
+    await admin({ method: 'POST', headers: auth, body: claimInput() }, res)
+    expect(res.statusCode).toBe(503)
+    expect(callsTo('/auth/v1/admin/users/', 'GET')).toHaveLength(1)
+    expect(callsTo('/auth/v1/admin/users/', 'DELETE')).toHaveLength(0)
+  })
+})
+
+describe('admin claim creation reconciles an uncertain reply', () => {
+  const lostReply = () => Promise.reject(new Error('Response lost'))
+  function assertLink(res: ReturnType<typeof makeRes>) {
+    expect(res.statusCode).toBe(201)
+    const result = JSON.parse(res.body)
+    expect(result.claimId).toBe(claimId)
+    expect(result.tripIds).toEqual([tripId])
+    const sentHash = sentBody(callsTo('/rpc/admin_create_creator_claim')[0] as Parameters<typeof fetch>).p_token_hash
+    expect(hashClaimToken(result.claimPath.slice('/claim#'.length))).toBe(sentHash)
+    expect(result.claimUrl).toBe(ENV.PUBLIC_ORIGIN + result.claimPath)
+  }
+
+  it.each([
+    ['a lost reply', lostReply],
+    ['a gateway error', () => jsonResponse({}, 504)],
+    ['a malformed reply', () => jsonResponse({ unexpected: true })],
+  ])('returns the link when the claim exists after %s', async (_name, rpc) => {
+    routeFetch({ rpc, lookup: (_b, url) => {
+      const hash = sentBody(callsTo('/rpc/admin_create_creator_claim')[0] as Parameters<typeof fetch>).p_token_hash
+      expect(url).toContain(`token_hash=eq.${hash}`)
+      return found(sentBody(callsTo('/auth/v1/admin/users', 'POST')[0] as Parameters<typeof fetch>).id as string)
+    } })
+    const res = makeRes()
+    await admin({ method: 'POST', headers: auth, body: claimInput() }, res)
+    assertLink(res)
+    const lookup = callsTo('/rest/v1/creator_profile_claims?')[0]
+    expect(lookup[1]?.headers).toMatchObject(auth)
+    expect(String(lookup[0])).toContain('select=id,shadow_profile_id,status')
+    expect(callsTo('/auth/v1/admin/users/', 'DELETE')).toHaveLength(0)
+  })
+
+  it('removes the account and asks for a retry when the claim is confirmed absent', async () => {
+    routeFetch({ rpc: lostReply, lookup: () => jsonResponse([]) })
+    const res = makeRes()
+    await admin({ method: 'POST', headers: auth, body: claimInput() }, res)
+    expect(res.statusCode).toBe(503)
+    expect(JSON.parse(res.body).error).toMatch(/was not created.*try again/i)
+    const chosen = sentBody(callsTo('/auth/v1/admin/users', 'POST')[0] as Parameters<typeof fetch>).id
+    const removed = callsTo('/auth/v1/admin/users/', 'DELETE')
+    expect(removed).toHaveLength(1)
+    expect(String(removed[0][0])).toBe('https://database.example.test/auth/v1/admin/users/' + chosen)
+  })
+
+  it.each([
+    ['a timeout', () => Promise.reject(new DOMException('The operation timed out', 'TimeoutError'))],
+    ['a gateway timeout', () => jsonResponse({}, 504)],
+  ])('keeps the account when the claim is absent after %s, because the write may still run', async (_name, rpc) => {
+    routeFetch({ rpc, lookup: () => jsonResponse([]) })
+    const res = makeRes()
+    await admin({ method: 'POST', headers: auth, body: claimInput() }, res)
+    expect(res.statusCode).toBe(503)
+    expect(JSON.parse(res.body).error).toContain('Check the claim list before you try again')
+    expect(callsTo('/auth/v1/admin/users/', 'DELETE')).toHaveLength(0)
+  })
+
+  it('reports cleanup for review when the claim is absent and the account stays', async () => {
+    routeFetch({ rpc: lostReply, lookup: () => jsonResponse([]), del: () => jsonResponse({}, 500) })
+    const res = makeRes()
+    await admin({ method: 'POST', headers: auth, body: claimInput() }, res)
+    expect(res.statusCode).toBe(503)
+    expect(JSON.parse(res.body).error).toContain('needs admin review')
+  })
+
+  it.each([
+    ['fails', () => jsonResponse({}, 500)],
+    ['is malformed', () => jsonResponse({ rows: 1 })],
+    ['is lost', () => Promise.reject(new Error('Lookup lost'))],
+    ['names another account', () => found(shadowId)],
+    ['returns two rows', () => jsonResponse([{ id: claimId }, { id: claimId }])],
+  ])('keeps the account and the check-the-list message when the lookup %s', async (_name, lookup) => {
+    routeFetch({ rpc: lostReply, lookup })
+    const res = makeRes()
+    await admin({ method: 'POST', headers: auth, body: claimInput() }, res)
+    expect(res.statusCode).toBe(503)
+    expect(JSON.parse(res.body).error).toContain('Check the claim list before you try again')
+    expect(callsTo('/auth/v1/admin/users/', 'DELETE')).toHaveLength(0)
+  })
+})
+
+describe('admin claim error classes', () => {
+  const secret = 'upstream-secret-body unclaimed+person@example.test sb_secret_example'
+  let logged: unknown[][]
+  beforeEach(() => {
+    logged = []
+    vi.spyOn(console, 'error').mockImplementation((...args) => { logged.push(args) })
+  })
+  afterEach(() => { vi.restoreAllMocks() })
+
+  it.each([
+    [429, { error_code: 'over_request_rate_limit', msg: secret }, 429, 'auth_rate_limited', /busy.*try again/i, 'over_request_rate_limit'],
+    [422, { error_code: 'validation_failed', msg: secret }, 422, 'auth_rejected', /refused.*(check|change)/i, 'validation_failed'],
+    [400, { error_code: 'weak_password', msg: secret }, 422, 'auth_rejected', /refused.*(check|change)/i, 'weak_password'],
+    [500, { error_code: 'unexpected_failure', msg: secret }, 503, 'auth_unavailable', /did not answer.*try again/i, 'unexpected_failure'],
+    [502, 'bad gateway ' + secret, 503, 'auth_unavailable', /did not answer.*try again/i, 'none'],
+  ])('maps auth status %s to a distinct safe message', async (status, upstream, outStatus, code, message, logCode) => {
+    routeFetch({ shadow: () => jsonResponse(upstream, status) })
+    const res = makeRes()
+    await admin({ method: 'POST', headers: auth, body: claimInput() }, res)
+    const body = JSON.parse(res.body)
+    expect(res.statusCode).toBe(outStatus)
+    expect(body.code).toBe(code)
+    expect(body.error).toMatch(message)
+    expect(body.error).not.toBe('The claim service is not available. Try again later.')
+    expect(res.body).not.toContain('upstream-secret')
+    expect(logged).toHaveLength(1)
+    expect(logged[0].join(' ')).toBe(`claim.create step=shadow status=${status} code=${logCode}`)
+    expect(JSON.stringify(logged)).not.toMatch(/upstream-secret|person@example|sb_secret|session-token/)
+  })
+
+  it('treats a timeout as a retryable auth service failure', async () => {
+    routeFetch({ shadow: () => Promise.reject(new DOMException('The operation timed out', 'TimeoutError')) })
+    const res = makeRes()
+    await admin({ method: 'POST', headers: auth, body: claimInput() }, res)
+    expect(res.statusCode).toBe(503)
+    expect(JSON.parse(res.body).code).toBe('auth_unavailable')
+    expect(logged[0].join(' ')).toBe('claim.create step=shadow status=none code=timeout')
+  })
+
+  it('keeps the generic outage message for a missing service key', async () => {
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', '')
+    const res = makeRes()
+    await admin({ method: 'POST', headers: auth, body: claimInput() }, res)
+    expect(JSON.parse(res.body).error).toBe('The claim service is not available. Try again later.')
+  })
+})
+
+describe('admin invitation list', () => {
+  it('offers Revoke for an unclaimed invitation, including one past its expiry', () => {
+    const panel = readFileSync('src/components/admin/AdminCreatorHandoffPanel.tsx', 'utf8').replace(/\r\n/g, '\n')
+    const button = panel.split('\n').find(line => line.includes('>Revoke</button>'))
+    expect(button).toContain("rowStatus(row) === 'unclaimed'")
+    expect(button).toContain("rowStatus(row) === 'expired'")
+    // A claimed or revoked row must never offer the button.
+    expect(button).not.toMatch(/'(claimed|revoked)'/)
   })
 })
 

@@ -148,6 +148,9 @@ export function deriveProbes(sql) {
  *  errors at call time) or covered by another live suite. A silent failure to
  *  apply is the one thing this check refuses to wave through. */
 export const NO_PROBE_SURFACE = {
+  '20261221_creator_claim_admin_resilience.sql': {
+    reason: 'Redefines `admin_create_creator_claim` with a 20-trip limit. The function exists before and after, and an RPC cannot be probed read-only. tests/creator-claim-db.test.ts checks the limit on PGlite. Verify the function body in the database before release.',
+  },
   '20261220_route_summary_array_check.sql': {
     reason: 'Adds a CHECK constraint on `published_itineraries.route_summary` and an internal quarantine table with no API grants. A read-only GET probe cannot check the constraint or read the locked table. Covered by tests/public-route-summary-guard-db.test.ts on PGlite.',
   },

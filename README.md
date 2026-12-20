@@ -99,6 +99,12 @@ _Recent release highlights, newest first. See [CHANGELOG.md](CHANGELOG.md) for t
 
 Pending notes live in [change fragments](changelog.d/README.md). The release owner assembles them into the public record.
 
+## The v0.102.4 release
+
+The repository is at v0.102.4. See the [release record](CHANGELOG.md) for the full list of changes.
+
+- **Keep creator invitations reliable and clear.** Invitations stay valid up to 180 days, show social links, let creators switch accounts, and check requests before submit.
+
 ## The v0.102.3 release
 
 The repository is at v0.102.3. See the [release record](CHANGELOG.md) for the full list of changes.

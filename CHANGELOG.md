@@ -16,6 +16,40 @@ All notable changes to YatraFlow. Format loosely follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.102.4] - 2026-12-20
+
+### Added
+
+- **Creator invitation form checks fields inline with live character counts.** Invalid links and over-limit fields block submit with a visible reason.
+
+- **Creator invitation requests show a size summary before submit.** Requests over 3.5 MB or past trip limits stop before account creation starts.
+
+- **Recent creator invitations support name search and status filter chips.** The list shows the count loaded out of the newest 100 claims.
+
+### Changed
+
+- **The creator claim page shows reviewed social links.** The preview card lists verified YouTube and Instagram links with their host or handle. Creators with no links see no empty heading.
+
+- **Creators can switch accounts on the claim page.** The claim card shows who is signed in with a Use a different account button. Signing out keeps the invitation link ready in this tab. Wrong-account errors offer the same switch action.
+
+- **Creator invitation list separates loading, failed, empty, and no-match states.** Failed loads offer a Retry action. No-match views offer Clear filters.
+
+### Fixed
+
+- **A lost reply no longer loses a creator claim link.** The server now checks the claim list before it reports a failure. It returns the link when the claim exists. It removes the temporary account only when the claim is absent.
+
+- **A failed creator claim no longer leaves a temporary account behind.** After a lost reply, the server removes the account only if it created that unconfirmed account. It never removes an account after a refusal.
+
+- **Admins now see why a claim link failed.** The form tells you to wait after a rate limit or an outage. It tells you to check the details after a refusal.
+
+- **A claim now accepts at most 20 trips on the server.** This matches the limit in the form.
+
+- **Admins can now revoke an invitation after it expires.** The Revoke button shows for unclaimed invitations that are past their expiry date.
+
+- **The README describes road sources correctly.** It now says Google Routes is the only road source. A labelled straight-line estimate shows when Google is unavailable.
+
+- **A creator keeps a valid invitation after a slow email confirmation.** The claim page saves each invitation until it expires, up to 180 days. Before, it cleared the saved invitation after 7 days. Each invitation stays separate, so a second one does not replace the first. A tab restores only the invitation that started its sign-in. A new tab restores the only saved invitation. With two saved invitations, it asks the creator to open the link again.
+
 ## [0.102.3] - 2026-12-20
 
 ### Added

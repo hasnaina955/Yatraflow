@@ -28,7 +28,7 @@ export function PillNav({ activeKey, className, role = 'presentation', 'aria-lab
    * before the fill arrives, after it leaves, and under its leading edge.
    */
   ink?: ReactNode
-  /** Disable the sliding indicator when the owner paints its own active state. */
+  /** Disable the sliding active state when the owner paints its own active state. */
   glider?: boolean
   children: ReactNode
 }) {

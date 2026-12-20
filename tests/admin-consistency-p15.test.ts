@@ -1,7 +1,7 @@
-// ============ P15 - the admin console reads like the catalog pages ============
-// The page moved onto the shared page scope, header, tab row, card skin and
-// state blocks. These pins read the shipped source, so a later page pass that
-// undoes one of them fails here instead of in a screenshot review.
+// ============ P15 - the admin console reads like the command centre ============
+// The page uses one top shell, a horizontal tab row, visual metrics and state
+// blocks. These pins read the shipped source, so a later page pass that undoes
+// one of them fails here instead of in a screenshot review.
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { readCssSource } from '../scripts/css-source-graph.mjs'
@@ -19,14 +19,13 @@ const inlineStyles = [...page.matchAll(/style=\{\{/g)].length
 
 describe('P15 — the page scope, the header and the tab row', () => {
   it('carries the page scope, and the allowlist entry is gone', () => {
-    expect(page).toMatch(/className="container yf-page form-page page-enter adm-page"/)
+    expect(page).toMatch(/className="container yf-page form-page page-enter adm-page adm-command-center"/)
     expect(baseline.pageRootAllowlist).not.toContain('src/pages/AdminPage.tsx')
   })
 
-  it('uses the shared header, with the audit boundary visible', () => {
-    expect(page).toMatch(/import \{ PageHeader \} from '\.\.\/components\/page\/PageHeader'/)
-    expect(page).toMatch(/<PageHeader\s+headline=/)
-    expect(page).toMatch(/headline=\{\{ lead: 'Master admin' \}\}/)
+  it('uses the command-centre header, with the audit boundary visible', () => {
+    expect(page).toMatch(/<header className="adm-topbar">/)
+    expect(page).toContain('Master admin')
     // #367 — the boundary sentence the console exists to state.
     expect(page).toContain('The audit log records console actions. Changes made in the regular workspace are outside that log.')
     expect(page).not.toMatch(/<h1[\s>]/)

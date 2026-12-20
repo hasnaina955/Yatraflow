@@ -49,7 +49,7 @@ export interface SegmentedTabsProps {
   ink?: boolean
   /** Block toggle changes during a write while keeping the focused button reachable. */
   toggleBusy?: boolean
-  /** Disable the sliding indicator when the owner paints its own active state. */
+  /** Disable the sliding active state when the owner paints its own active state. */
   glider?: boolean
 }
 

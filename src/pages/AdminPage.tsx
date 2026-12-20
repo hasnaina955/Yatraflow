@@ -8,12 +8,11 @@
 import '../styles/pages/admin.css'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
-  BarChart3, BadgeCheck, BookOpen, ClipboardCopy, Eye, EyeOff, LayoutDashboard,
-  MapPinned, RefreshCw, ScrollText, ShieldAlert, Trash2, UserPlus, UserX, Users,
+  BarChart3, BadgeCheck, Bell, BookOpen, ClipboardCopy, Eye, EyeOff, LayoutDashboard,
+  MapPinned, RefreshCw, ScrollText, Search, ShieldAlert, Trash2, UserPlus, UserX, Users,
 } from 'lucide-react'
 import { PillNav } from '../components/PillNav'
 import { Avatar, Chip, ConfirmDialog, EmptyState, Modal } from '../components/ui'
-import { PageHeader } from '../components/page/PageHeader'
 import { SegmentedTabs } from '../components/page/SegmentedTabs'
 import { StateBlock } from '../components/page/StateBlock'
 import { Surface } from '../components/page/Surface'
@@ -36,7 +35,7 @@ import {
 import { fetchCreateFunnelEvents } from '../lib/createFunnelRead'
 import { deriveCreateFunnel } from '../lib/createEvents'
 import { formatInr } from '../lib/engine'
-import type { Trip, CachedUser, PrivateUser } from '../data/types'
+import type { Trip, CachedUser, PrivateUser, PublishedItinerary } from '../data/types'
 import { appLink } from '../lib/appLink'
 import { guidePath } from '../lib/guideAddress'
 import { visibleRoutePlaces } from '../lib/publicPlace'
@@ -87,24 +86,30 @@ export function AdminPage({ onNavigate }: { onNavigate: (r: string) => void }) {
   }
 
   return (
-    <div className="container yf-page form-page page-enter adm-page">
-      <PageHeader
-        headline={{ lead: 'Master admin' }}
-        kicker="YatraFlow / Operations"
-        lede="The audit log records console actions. Changes made in the regular workspace are outside that log."
-        actions={<button type="button" className="btn btn-outline adm-refresh" disabled={refreshing} onClick={refresh}>
-          <RefreshCw size={15} aria-hidden className={refreshing ? 'adm-refresh-icon is-spinning' : 'adm-refresh-icon'} />
-          {refreshing ? 'Refreshing…' : 'Refresh data'}
-        </button>}
-        meta={<span className="adm-live-status"><span aria-hidden /> Live admin data</span>}
-      />
+    <div className="container yf-page form-page page-enter adm-page adm-command-center">
+      <header className="adm-topbar">
+        <div className="adm-brand-lockup" aria-label="YatraFlow master admin">
+          <span className="adm-brand-mark" aria-hidden>Y</span>
+          <span><strong>Master admin</strong><small>YatraFlow · production</small></span>
+        </div>
+        <nav className="adm-product-links" aria-label="YatraFlow product">
+          <a {...appLink('/trips')}>My trips</a><a {...appLink('/new')}>Plan a trip</a><a {...appLink('/explore')}>Explore</a><a {...appLink('/creator-hub')}>Creator hub</a>
+        </nav>
+        <SegmentedTabs semantics="tablist" className="tabbar yf-tabbar adm-tabs" label="Admin sections"
+          ink glider={false} items={ADMIN_TABS} value={tab} onChange={(key) => { setTab(key as AdminTab) }} />
+        <div className="adm-top-actions">
+          <button type="button" className="adm-command-search" aria-label="Find a person, trip or ID" onClick={() => setTab('users')}>
+            <Search size={15} aria-hidden /><span>Find a person, trip or ID</span><kbd>/</kbd>
+          </button>
+          <button type="button" className="adm-top-refresh" disabled={refreshing} onClick={refresh}>
+            <RefreshCw size={15} aria-hidden className={refreshing ? 'adm-refresh-icon is-spinning' : 'adm-refresh-icon'} />
+            <span>{refreshing ? 'Refreshing…' : 'Refresh'}</span>
+          </button>
+          <button type="button" className="adm-icon-button" aria-label="Notifications"><Bell size={16} aria-hidden /><i aria-hidden /></button>
+          <span className="adm-avatar" aria-label="Signed in as Hasnain">Ha</span>
+        </div>
+      </header>
       <div className="adm-layout">
-        <aside className="adm-nav-panel" aria-label="Admin navigation">
-          <h2 className="adm-nav-title">Admin sections</h2>
-          <SegmentedTabs semantics="tablist" className="tabbar yf-tabbar adm-tabs" label="Admin sections"
-            ink glider={false} items={ADMIN_TABS} value={tab} onChange={(key) => { setTab(key as AdminTab) }} />
-          <p className="adm-nav-note">Use the audit log for actions made in this console.</p>
-        </aside>
         <div id="admin-panel" role="tabpanel" aria-labelledby={`admin-tab-${tab}`}>
           <div className="adm-content">
             {tab === 'overview' && <OverviewTab />}
@@ -114,10 +119,10 @@ export function AdminPage({ onNavigate }: { onNavigate: (r: string) => void }) {
             {tab === 'content' && <ContentTab />}
             {tab === 'claims' && (
               <AdminWorkspace
-                eyebrow="CREATOR PROGRAM / HANDOFFS"
+                eyebrow="Creator program / handoffs"
                 title="Creator claims in motion"
                 description="Move promising routes from first signal to a trusted creator handoff."
-                meta="LIVE PROGRAM"
+                meta="Live program"
               >
                 <AdminCreatorHandoffPanel />
               </AdminWorkspace>
@@ -156,10 +161,10 @@ function AdminWorkspace({
   children: ReactNode
 }) {
   return (
-    <section className="adm-workspace" aria-label={title}>
+    <section className="adm-workspace" data-admin-surface={eyebrow.toUpperCase()} aria-label={title}>
       <header className="adm-workspace-head">
         <div>
-          <p className="adm-atlas-kicker">{eyebrow}</p>
+          <p className="adm-ops-kicker">{eyebrow}</p>
           <h2>{title}</h2>
           <p>{description}</p>
         </div>
@@ -187,7 +192,7 @@ function AnalyticsTable({ label, children }: { label: string; children: ReactNod
   )
 }
 
-function AdminNetworkField({ growth, values, ready }: { growth: ReturnType<typeof computeGrowthSeries>; values: string[]; ready: boolean }) {
+function AdminNetworkField({ growth, values, ready, rangeLabel }: { growth: ReturnType<typeof computeGrowthSeries>; values: string[]; ready: boolean; rangeLabel?: string }) {
   const width = 760
   const height = 430
   const max = Math.max(1, ...growth.map(point => point.signups))
@@ -205,7 +210,7 @@ function AdminNetworkField({ growth, values, ready }: { growth: ReturnType<typeo
   ]
   return (
     <div className="adm-network-field">
-      <div className="adm-network-field-head"><span>Network field</span><span>12-week trajectory</span></div>
+      <div className="adm-network-field-head"><span>Daily active network</span><span>{rangeLabel ?? '12-week trajectory'}</span></div>
       <svg className="adm-network-svg" viewBox={`0 0 ${width} ${height}`} role="img"
         aria-label="Visual network of people, plans, published routes and Explore discovery">
         <defs>
@@ -241,7 +246,7 @@ function AdminNetworkField({ growth, values, ready }: { growth: ReturnType<typeo
           <g key={node.label} className={`adm-network-node adm-network-node-${index}`} transform={`translate(${node.x} ${node.y})`}>
             <circle className="adm-network-node-halo" r="23" />
             <circle className="adm-network-node-core" r="5" />
-            <text className="adm-network-node-value" y="-32" textAnchor="middle">{ready ? node.value : '—'}</text>
+            <text className="adm-network-node-value" y="-32" textAnchor="middle">{ready ? node.value : 'N/A'}</text>
             <text className="adm-network-node-label" y="39" textAnchor="middle">{node.label}</text>
           </g>
         ))}
@@ -264,7 +269,7 @@ function AdminFunnelRibbon({ values, ready }: { values: string[]; ready: boolean
         <div className={`adm-funnel-step adm-funnel-step-${index}`} key={stage.label}>
           <div className="adm-funnel-step-top"><span>0{index + 1}</span><small>{stage.label}</small></div>
           <div className="adm-funnel-bar"><span /></div>
-          <strong>{ready ? stage.value : '—'}</strong>
+          <strong>{ready ? stage.value : 'N/A'}</strong>
           <em>{stage.detail}</em>
         </div>
       ))}
@@ -272,14 +277,56 @@ function AdminFunnelRibbon({ values, ready }: { values: string[]; ready: boolean
   )
 }
 
-function AdminAtlasMetric({ label, value, detail, tone }: { label: string; value: string; detail: string; tone: 'teal' | 'lime' | 'orange' }) {
+function AdminMissionMetric({ label, value, detail, tone }: { label: string; value: string; detail: string; tone: 'teal' | 'lime' | 'orange' }) {
   return (
-    <div className={`adm-atlas-metric adm-atlas-metric-${tone}`}>
+    <div className={`adm-mission-metric adm-mission-metric-${tone}`}>
       <span>{label}</span>
       <strong>{value}</strong>
       <small>{detail}</small>
     </div>
   )
+}
+
+function AdminKpiStrip({ overview, visualValue }: { overview: ReturnType<typeof computeAdminOverview>; visualValue: (value: string) => string }) {
+  const metrics = [
+    ['Accounts', String(overview.totalUsers), 'private directory'],
+    ['Trips planned', String(overview.totalTrips), 'all active plans'],
+    ['Published routes', String(overview.publishedCount), 'visible on Explore'],
+    ['Explore views', String(overview.totalViews), 'all-time route views'],
+    ['Forks', String(overview.totalCopies), 'routes copied into plans'],
+    ['Creator-ready', String(overview.creators), 'profiles with a route signal'],
+  ]
+  return <section className="adm-kpi-strip" aria-label="Platform key figures">
+    {metrics.map(([label, value, detail]) => <article className="adm-kpi" key={label}>
+      <span>{label}</span><strong>{visualValue(value)}</strong><small>{detail}</small>
+    </article>)}
+  </section>
+}
+
+function AdminTravelPulse({ published, openDecisions, openSuggestions, ready }: { published: PublishedItinerary[]; openDecisions: number; openSuggestions: number; ready: boolean }) {
+  const liveRoutes = published.filter(route => !route.unpublishedAt)
+  const stateCounts = new Map<string, number>()
+  liveRoutes.forEach(route => (route.stateCodes ?? []).forEach(code => {
+    const shortCode = code.split('-').pop() ?? code
+    stateCounts.set(shortCode, (stateCounts.get(shortCode) ?? 0) + 1)
+  }))
+  const states = [...stateCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8)
+  const routes = [...liveRoutes].sort((a, b) => b.views - a.views).slice(0, 4)
+  const maxViews = Math.max(1, ...routes.map(route => route.views))
+  return <section className="adm-travel-pulse" aria-label="Travel activity and operational signals">
+    <div className="adm-travel-surface">
+      <div className="adm-panel-head"><div><p className="adm-ops-kicker">Discovery surface</p><h3>Where YatraFlow is travelling.</h3></div><span>Live routes · {ready ? liveRoutes.length : 'N/A'}</span></div>
+      <div className="adm-state-field" aria-label="Most active route states">
+        {states.length ? states.map(([code, count], index) => <span key={code} className={`adm-state-node adm-state-node-${index} adm-state-node-size-${Math.min(4, Math.max(1, count))}`}><b>{code}</b><small>{count}</small></span>) : <p className="muted">State coverage will appear when published routes include route regions.</p>}
+      </div>
+      <div className="adm-state-footer"><span>Most represented regions</span><strong>{states.slice(0, 4).map(([code]) => code).join(' · ') || 'Waiting for route data'}</strong></div>
+    </div>
+    <div className="adm-route-surface">
+      <div className="adm-panel-head"><div><p className="adm-ops-kicker">Top routes</p><h3>What people are opening.</h3></div><span>30 days</span></div>
+      <div className="adm-route-list">{routes.length ? routes.map(route => <article className="adm-route-row" key={route.id}><div className="adm-route-row-copy"><strong>{route.title}</strong><span>{route.routeSummary.slice(0, 3).join(' → ') || 'Route summary unavailable'}</span></div><div className="adm-route-bar"><i className={`adm-route-bar-level-${Math.max(1, Math.ceil((route.views / maxViews) * 5))}`} /></div><b>{route.views.toLocaleString()}</b></article>) : <p className="muted">No published routes yet.</p>}</div>
+      <div className="adm-signal-queue"><span><i className="adm-signal-dot coral" /> {ready ? openDecisions : 'N/A'} open decisions</span><span><i className="adm-signal-dot orange" /> {ready ? openSuggestions : 'N/A'} suggestions waiting</span></div>
+    </div>
+  </section>
 }
 
 function OverviewTab() {
@@ -298,12 +345,14 @@ function OverviewTab() {
       .map(s => sliceState(db.sliceReads, s)),
   )
   const [readRetrying, setReadRetrying] = useState(false)
-  const growth = useMemo(() => computeGrowthSeries(db.users, db.trips, 12), [db.users, db.trips])
+  const [range, setRange] = useState<'7 days' | '30 days' | '90 days' | 'All'>('30 days')
+  const growthWeeks = range === '7 days' ? 4 : range === '30 days' ? 5 : range === '90 days' ? 13 : 12
+  const growth = useMemo(() => computeGrowthSeries(db.users, db.trips, growthWeeks), [db.users, db.trips, growthWeeks])
   const recent = useMemo(() => [...db.activity].sort((a, b) => b.at - a.at).slice(0, 5), [db.activity])
   const activityRead = sliceState(db.sliceReads, 'activity')
   const visualValue = (value: string) => feedsRead === 'ready' ? value : feedsRead === 'reading' ? 'Loading…' : 'Unavailable'
   return (
-    <div className="adm-overview adm-overview-atlas">
+    <div className="adm-overview adm-overview-mission">
       {feedsRead === 'failed' && (
         <StateBlock kind="failed" size="compact" title="Couldn’t load overview figures."
           body="Nothing has been lost."
@@ -312,32 +361,40 @@ function OverviewTab() {
             {readRetrying ? 'Trying…' : 'Try again'}
           </button>} />
       )}
-      <section className="adm-atlas-stage" aria-labelledby="adm-atlas-title">
-        <div className="adm-atlas-head">
+      <section className="adm-mission-hero" aria-labelledby="adm-mission-title">
+        <div className="adm-mission-head">
           <div>
-            <p className="adm-atlas-kicker">YATRAFLOW / NETWORK ATLAS</p>
-            <h2 id="adm-atlas-title">See the network forming.</h2>
-            <p>People enter, plans take shape, and the best journeys travel outward.</p>
+            <p className="adm-ops-kicker">YatraFlow / operations</p>
+            <h2 id="adm-mission-title">Mission control for <em>YatraFlow in motion.</em></h2>
+            <p>See whether the platform is healthy, growing and turning private plans into public discovery.</p>
           </div>
-          <div className="adm-atlas-live"><span aria-hidden /><strong>Live field</strong><small>refreshes with admin data</small></div>
+          <div className="adm-mission-live"><span aria-hidden /><strong>All systems normal</strong><small>Live admin data · refreshes automatically</small></div>
         </div>
-        <div className="adm-atlas-main">
-          <AdminNetworkField growth={growth} ready={feedsRead === 'ready'} values={[String(o.totalUsers), String(o.totalTrips), String(o.publishedCount), String(o.totalViews)]} />
-          <aside className="adm-atlas-rail" aria-label="Platform pulse">
-            <AdminAtlasMetric tone="teal" label="People in motion" value={visualValue(String(o.totalUsers))} detail="accounts shaping the network" />
-            <AdminAtlasMetric tone="lime" label="Journeys alive" value={visualValue(String(o.totalTrips))} detail="plans moving through the system" />
-            <AdminAtlasMetric tone="orange" label="Discovery surface" value={visualValue(String(o.totalViews))} detail={`${visualValue(String(o.publishedCount))} routes open to Explore`} />
-            <p className="adm-atlas-rail-note">The console follows the movement between private planning and public discovery.</p>
+        <div className="adm-mission-main">
+          <div className="adm-mission-chart-column">
+            <div className="adm-range-pills" role="group" aria-label="Chart range">
+              {(['7 days', '30 days', '90 days', 'All'] as const).map(option => <button key={option} type="button" className={range === option ? 'is-active' : ''} onClick={() => setRange(option)}>{option}</button>)}
+            </div>
+            <AdminNetworkField growth={growth} ready={feedsRead === 'ready'} rangeLabel={range} values={[String(o.totalUsers), String(o.totalTrips), String(o.publishedCount), String(o.totalViews)]} />
+          </div>
+          <aside className="adm-mission-rail" aria-label="Platform pulse">
+            <AdminMissionMetric tone="teal" label="People in motion" value={visualValue(String(o.totalUsers))} detail="accounts shaping the network" />
+            <AdminMissionMetric tone="lime" label="Journeys alive" value={visualValue(String(o.totalTrips))} detail="plans moving through the system" />
+            <AdminMissionMetric tone="orange" label="Discovery surface" value={visualValue(String(o.totalViews))} detail={`${visualValue(String(o.publishedCount))} routes open to Explore`} />
+            <p className="adm-mission-rail-note">The console follows the movement between private planning and public discovery.</p>
           </aside>
         </div>
-        <div className="adm-atlas-footer"><span>Collaboration <b>{visualValue(o.avgMembersPerTrip.toFixed(1))}</b> per journey</span><span>Open decisions <b>{visualValue(String(o.openDecisions))}</b></span><span>Active creators <b>{visualValue(String(o.creators))}</b></span></div>
+        <div className="adm-mission-footer"><span>Collaboration <b>{visualValue(o.avgMembersPerTrip.toFixed(1))}</b> per journey</span><span>Open decisions <b>{visualValue(String(o.openDecisions))}</b></span><span>Active creators <b>{visualValue(String(o.creators))}</b></span></div>
+        <p className="adm-mission-boundary">The audit log records console actions. Changes made in the regular workspace are outside that log.</p>
       </section>
+      <AdminKpiStrip overview={o} visualValue={visualValue} />
+      <AdminTravelPulse published={db.published} openDecisions={o.openDecisions} openSuggestions={o.openSuggestions} ready={feedsRead === 'ready'} />
       <section className="adm-funnel-section" aria-labelledby="adm-funnel-title">
-        <div className="adm-atlas-section-head"><div><p className="adm-atlas-kicker">THE PATHWAY</p><h3 id="adm-funnel-title">Every journey leaves a trace.</h3></div><span>From arrival to discovery</span></div>
+        <div className="adm-mission-section-head"><div><p className="adm-ops-kicker">The pathway</p><h3 id="adm-funnel-title">Every journey leaves a trace.</h3></div><span>From arrival to discovery</span></div>
         <AdminFunnelRibbon ready={feedsRead === 'ready'} values={[String(o.totalUsers), String(o.totalTrips), String(o.publishedCount), String(o.totalViews)]} />
       </section>
       <section className="adm-stream-section" aria-labelledby="adm-stream-title">
-        <div className="adm-atlas-section-head"><div><p className="adm-atlas-kicker">LIVE STREAM</p><h3 id="adm-stream-title">The latest movement.</h3></div><span>{recent.length} recent events</span></div>
+        <div className="adm-mission-section-head"><div><p className="adm-ops-kicker">Live stream</p><h3 id="adm-stream-title">The latest movement.</h3></div><span>{recent.length} recent events</span></div>
         {activityRead === 'reading' && <p className="muted" role="status">Loading trip activity…</p>}
         {activityRead === 'failed' && <p className="muted" role="status">Trip activity is unavailable.</p>}
         {activityRead === 'ready' && (recent.length ? (
@@ -389,6 +446,7 @@ function UsersTab() {
   const deleteTargetEmail = privateUser(deleteTarget) ? deleteTarget.email : ''
   const accounts = useMemo(() => db.users.filter(privateUser), [db.users])
   const ownedCounts = useMemo(() => countOwnedTrips(db.trips), [db.trips])
+  const maxOwnedTrips = useMemo(() => Math.max(1, ...Array.from(ownedCounts.values())), [ownedCounts])
   const tripsReady = sliceState(db.sliceReads, 'trips') === 'ready'
   const users = useMemo(() => {
     const needle = q.trim().toLowerCase()
@@ -412,7 +470,7 @@ function UsersTab() {
   const adminProfilesRead = sliceState(db.sliceReads, 'admin profiles')
   const usersView = rowsView(adminProfilesRead, users.length)
   const userPulseValue = adminProfilesRead === 'ready' ? String(accounts.length) : adminProfilesRead === 'reading' ? 'Loading…' : 'Unavailable'
-  const creatorPulseValue = adminProfilesRead === 'ready' ? String(accounts.filter(account => account.profile.isCreator).length) : '—'
+  const creatorPulseValue = adminProfilesRead === 'ready' ? String(accounts.filter(account => account.profile.isCreator).length) : 'N/A'
   const [readRetrying, setReadRetrying] = useState(false)
   const retryUsers = () => {
     setReadRetrying(true)
@@ -467,7 +525,11 @@ function UsersTab() {
                     </span>
                   </span>
                 </AdminCell>
-                <AdminCell label="Owned trips" className="num">{tripsReady ? ownedCounts.get(u.id) ?? 0 : 'Unavailable'}</AdminCell>
+                <AdminCell label="Owned trips" className="num">{tripsReady ? (() => {
+                  const owned = ownedCounts.get(u.id) ?? 0
+              const level = Math.max(1, Math.ceil((owned / maxOwnedTrips) * 5))
+              return <span className="adm-trip-progress"><i className={`adm-trip-progress-level-${level}`} /><b>{owned}</b></span>
+                })() : 'Unavailable'}</AdminCell>
                 <AdminCell label="Flags">
                   <span className="adm-user-badges">
                     {u.profile.isCreator && <Chip tone="ok">Creator</Chip>}
@@ -734,15 +796,23 @@ function InvitesTab() {
   const tripsView = rowsView(sliceState(db.sliceReads, 'trips'), rows.length)
   const [readRetrying, setReadRetrying] = useState(false)
   const joinPulse = rows.reduce((sum, row) => sum + row.joins30d, 0)
+  const averageCrew = rows.length ? (rows.reduce((sum, row) => sum + (row.trip.members?.length ?? 0), 0) / rows.length).toFixed(1) : '0'
 
   return (
-    <AdminWorkspace eyebrow="COLLABORATION / INVITES" title="Crew velocity" description="Follow where people are joining the same journey." meta="JOIN SIGNALS"
-      signals={[{ label: 'Journeys', value: tripsView === 'rows' || tripsView === 'kept' ? String(rows.length) : '—', detail: 'with join signals' }, { label: 'Joins', value: tripsView === 'rows' || tripsView === 'kept' ? String(joinPulse) : '—', detail: 'in the last 30 days' }, { label: 'Rank', value: sort === 'joins' ? 'Velocity' : 'Curated', detail: 'current ordering' }]}>
+    <AdminWorkspace eyebrow="Collaboration / invites" title="Crew velocity" description="Follow where people are joining the same journey." meta="Join signals"
+      signals={[{ label: 'Journeys', value: tripsView === 'rows' || tripsView === 'kept' ? String(rows.length) : 'N/A', detail: 'with join signals' }, { label: 'Joins', value: tripsView === 'rows' || tripsView === 'kept' ? String(joinPulse) : 'N/A', detail: 'in the last 30 days' }, { label: 'Rank', value: sort === 'joins' ? 'Velocity' : 'Curated', detail: 'current ordering' }]}>
       <div className="adm-operation">
       <h2 className="adm-card-title">Invites</h2>
       <p className="hint-text adm-invite-ranking-intro">
         Joins count current members who joined in the last 30 days.
       </p>
+      <div className="adm-invite-flow" aria-label="Invite activity flow">
+        <div><span>Journeys with signals</span><strong>{tripsView === 'rows' || tripsView === 'kept' ? rows.length : 'N/A'}</strong></div>
+        <i aria-hidden />
+        <div><span>Recent joins</span><strong>{tripsView === 'rows' || tripsView === 'kept' ? joinPulse : 'N/A'}</strong></div>
+        <i aria-hidden />
+        <div><span>Average crew</span><strong>{averageCrew}</strong></div>
+      </div>
       <div className="adm-list-toolbar">
         <input className="input adm-list-search" type="search" value={q}
           onChange={e => { setQ(e.target.value); setLimit(50) }}
@@ -858,8 +928,8 @@ function ContentTab() {
   const contentViews = db.published.reduce((sum, publication) => sum + publication.views, 0)
 
   return (
-    <AdminWorkspace eyebrow="PUBLIC SURFACE" title="Routes travelling outward" description="Curate what reaches Explore and protect the history behind every route." meta="EXPLORE LIVE"
-      signals={[{ label: 'Publications', value: pubsView === 'rows' || pubsView === 'kept' ? String(db.published.length) : '—', detail: 'published history' }, { label: 'Live', value: String(livePubs), detail: 'currently in Explore' }, { label: 'Views', value: contentViews.toLocaleString(), detail: 'all-time discovery' }]}>
+    <AdminWorkspace eyebrow="Public surface" title="Routes travelling outward" description="Curate what reaches Explore and protect the history behind every route." meta="Explore live"
+      signals={[{ label: 'Publications', value: pubsView === 'rows' || pubsView === 'kept' ? String(db.published.length) : 'N/A', detail: 'published history' }, { label: 'Live', value: String(livePubs), detail: 'currently in Explore' }, { label: 'Views', value: contentViews.toLocaleString(), detail: 'all-time discovery' }]}>
       <div className="adm-operation">
       <h2 className="adm-card-title">Published itineraries</h2>
       {/* #561 — the hint described the DELETE-based unpublish that died with
@@ -899,6 +969,12 @@ function ContentTab() {
                 {readRetrying ? 'Trying…' : 'Try again'}
               </button>} />
           )}
+          <div className="adm-content-showcase" aria-label="Publication performance preview">
+            {pubs.slice(0, 3).map(publication => <article className="adm-publication-card" key={publication.id}>
+              <div className="adm-publication-cover">{publication.coverImageUrl && <img src={publication.coverImageUrl} alt="" loading="lazy" />}</div>
+              <div className="adm-publication-copy"><span>{publication.unpublishedAt ? 'Withdrawn' : 'Live in Explore'}</span><strong>{publication.title}</strong><small>{publication.views.toLocaleString()} views · {publication.copies.toLocaleString()} forks</small></div>
+            </article>)}
+          </div>
           <table className="compare-table adm-records" role="table" aria-label="Published itineraries">
           <thead role="rowgroup"><tr role="row"><th role="columnheader">Itinerary</th><th role="columnheader">State</th><th role="columnheader">Creator</th><th role="columnheader" className="num">Views</th><th role="columnheader" className="num">Forks</th><th role="columnheader">Published</th><th role="columnheader">Actions</th></tr></thead>
           <tbody role="rowgroup">
@@ -1369,7 +1445,7 @@ function AuditTab() {
   }, [])
   return (
     <AdminWorkspace eyebrow="TRUST / AUDIT" title="Every intervention leaves a trace" description="Review the decisions that shape access, visibility and trust." meta="AUDIT LIVE"
-      signals={[{ label: 'Recent actions', value: auditFailed ? '—' : String(audit.length), detail: 'retained audit rows' }, { label: 'Filtered', value: String(rows.length), detail: 'matching this view' }, { label: 'Read', value: auditFailed ? 'Attention' : auditRead === 'reading' ? 'Reading…' : 'Healthy', detail: 'audit feed state' }]}>
+      signals={[{ label: 'Recent actions', value: auditFailed ? 'N/A' : String(audit.length), detail: 'retained audit rows' }, { label: 'Filtered', value: String(rows.length), detail: 'matching this view' }, { label: 'Read', value: auditFailed ? 'Attention' : auditRead === 'reading' ? 'Reading…' : 'Healthy', detail: 'audit feed state' }]}>
       <div className="adm-operation">
       <h2 className="adm-card-title">Audit log</h2>
       <div className="adm-list-toolbar">

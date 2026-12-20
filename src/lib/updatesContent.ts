@@ -40,6 +40,17 @@ export const UPDATE_KIND_LABEL: Record<UpdateKind, string> = {
 /** Recent release cards, newest first. See updatesArchive for earlier releases. */
 export const UPDATES_ENTRIES: readonly UpdateEntry[] = [
   {
+    version: '0.102.4',
+    date: '2026-12-20',
+    title: 'Clearer, more reliable creator invitations',
+    bullets: [
+      { kind: 'new', text: 'The creator invitation form checks fields inline, shows request size limits, and adds name search and status filters.' },
+      { kind: 'better', text: 'The claim page shows verified YouTube and Instagram links and lets creators switch accounts.' },
+      { kind: 'fixed', text: 'Creator invitations stay valid after slow email confirmations, for up to 180 days.' },
+      { kind: 'fixed', text: 'Failed creator claims recover after lost replies, explain errors, and let admins revoke expired invitations.' },
+    ],
+  },
+  {
     version: '0.102.3',
     date: '2026-12-20',
     title: 'Faster return to your trips and steadier drives',

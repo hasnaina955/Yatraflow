@@ -435,6 +435,8 @@ export function AdminHero({
                 <b className={headlineStats.deltaUp === false ? 'adm-delta-down' : headlineStats.deltaUp === true ? 'adm-delta-up' : ''}>
                   {headlineStats.deltaText}
                 </b>
+              ) : daily.status === 'loading' ? (
+                'Loading comparison…'
               ) : daily.status === 'error' ? (
                 daily.message
               ) : daily.status === 'ready' && !headlineStats ? (

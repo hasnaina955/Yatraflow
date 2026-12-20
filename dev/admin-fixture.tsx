@@ -12,6 +12,11 @@ import '../src/styles/pages/admin.css'
 import { PageHeader } from '../src/components/page/PageHeader'
 import { SegmentedTabs } from '../src/components/page/SegmentedTabs'
 import { AdminOverviewDashboard, AdminShellChrome } from '../src/pages/AdminPage'
+import { ToastZone } from '../src/components/ui'
+import { seedData } from '../src/data/seed'
+import type { ActivityEntry, PrivateUser, PublishedItinerary, Trip } from '../src/data/types'
+import { setAdminForTest } from '../src/lib/adminSession'
+import { getSnapshot, type AdminAuditEntry } from '../src/store/store'
 import type { AdminWindowDays } from '../src/components/admin/AdminHero'
 import type { AdminDashboardData, DailyActive } from '../src/lib/adminDashboard'
 
@@ -20,6 +25,111 @@ const THEME = params.get('theme') === 'dark' ? 'dark' : 'light'
 const STATE = params.get('state') ?? 'populated'
 
 document.documentElement.dataset.theme = THEME
+
+const FIXTURE_DAY = 86_400_000
+const FIXTURE_NOW = Date.parse('2026-12-20T18:40:00Z')
+const FIXTURE_ME = 'fx-admin'
+
+function mkFixtureUser(
+  id: string,
+  name: string,
+  email: string,
+  joinedDaysAgo: number,
+  opts: { isCreator?: boolean; isDisabled?: boolean; homeCity?: string } = {},
+): PrivateUser {
+  return {
+    id,
+    kind: 'private',
+    email,
+    createdAt: FIXTURE_NOW - joinedDaysAgo * FIXTURE_DAY,
+    profile: {
+      name,
+      isCreator: Boolean(opts.isCreator),
+      isDisabled: Boolean(opts.isDisabled),
+      creatorAvailable: !opts.isDisabled,
+      homeCity: opts.homeCity,
+      languages: ['en'],
+      travelStyles: ['balanced'],
+    },
+  }
+}
+
+const fixtureUsers: PrivateUser[] = [
+  mkFixtureUser(FIXTURE_ME, 'Has9 Admin', 'has9@yatraflow.in', 1, { isCreator: true, homeCity: 'Kochi' }),
+  mkFixtureUser('fx-ruchi', 'Ruchi K', 'ruchi.k@example.in', 2, { isCreator: true, homeCity: 'Bengaluru' }),
+  mkFixtureUser('fx-jyothi', 'Jyothi T', 'jyothi.t@example.in', 4, { isCreator: true, homeCity: 'Mysuru' }),
+  mkFixtureUser('fx-meera', 'Meera S', 'meera.s@example.in', 12, { homeCity: 'Pune' }),
+  mkFixtureUser('fx-karan', 'Karan D', 'karan.d@example.in', 22, { isDisabled: true, homeCity: 'Mumbai' }),
+  mkFixtureUser('fx-anand', 'Anand', 'anand@example.in', 35, { homeCity: 'Chennai' }),
+]
+
+const baseTrip = seedData.trips[0]
+const fixtureTrips: Trip[] = [
+  ...Array.from({ length: 14 }, (_, i) => ({
+    ...baseTrip,
+    id: `fx-trip-h-${i + 1}`,
+    name: `Kochi route ${i + 1}`,
+    members: [{ userId: FIXTURE_ME, role: 'owner' as const, joinedAt: FIXTURE_NOW - (i + 5) * FIXTURE_DAY }],
+    createdAt: FIXTURE_NOW - (i + 5) * FIXTURE_DAY,
+    updatedAt: FIXTURE_NOW - i * FIXTURE_DAY,
+  })),
+  ...Array.from({ length: 9 }, (_, i) => ({
+    ...baseTrip,
+    id: `fx-trip-r-${i + 1}`,
+    name: `Kerala loop ${i + 1}`,
+    members: [{ userId: 'fx-ruchi', role: 'owner' as const, joinedAt: FIXTURE_NOW - (i + 3) * FIXTURE_DAY }],
+    createdAt: FIXTURE_NOW - (i + 3) * FIXTURE_DAY,
+    updatedAt: FIXTURE_NOW - i * FIXTURE_DAY,
+  })),
+  ...Array.from({ length: 5 }, (_, i) => ({
+    ...baseTrip,
+    id: `fx-trip-j-${i + 1}`,
+    name: `Coorg trail ${i + 1}`,
+    members: [{ userId: 'fx-jyothi', role: 'owner' as const, joinedAt: FIXTURE_NOW - (i + 6) * FIXTURE_DAY }],
+    createdAt: FIXTURE_NOW - (i + 6) * FIXTURE_DAY,
+    updatedAt: FIXTURE_NOW - i * FIXTURE_DAY,
+  })),
+]
+
+const basePub = seedData.published[0]
+const fixturePublished: PublishedItinerary[] = [
+  { ...basePub, id: 'fx-pub-1', tripId: 'fx-trip-j-1', creatorId: 'fx-jyothi', title: 'Coorg coffee-country loop', views: 6200, copies: 412, premiumPriceInr: 299, publishedAt: FIXTURE_NOW - 18 * FIXTURE_DAY },
+  { ...basePub, id: 'fx-pub-2', tripId: 'fx-trip-h-1', creatorId: FIXTURE_ME, title: 'Kerala in six days', views: 5500, copies: 388, premiumPriceInr: 349, publishedAt: FIXTURE_NOW - 14 * FIXTURE_DAY },
+  { ...basePub, id: 'fx-pub-3', tripId: 'fx-trip-r-1', creatorId: 'fx-ruchi', title: 'Manali — Leh, slow', views: 4900, copies: 301, premiumPriceInr: 399, publishedAt: FIXTURE_NOW - 10 * FIXTURE_DAY },
+  { ...basePub, id: 'fx-pub-4', tripId: 'fx-trip-r-2', creatorId: 'fx-ruchi', title: 'Pondicherry long weekend', views: 3100, copies: 167, premiumPriceInr: undefined, publishedAt: FIXTURE_NOW - 7 * FIXTURE_DAY },
+  { ...basePub, id: 'fx-pub-5', tripId: 'fx-trip-h-2', creatorId: FIXTURE_ME, title: 'Western Ghats monsoon', views: 2800, copies: 140, premiumPriceInr: 249, publishedAt: FIXTURE_NOW - 4 * FIXTURE_DAY },
+]
+
+const fixtureActivity: ActivityEntry[] = [
+  { id: 'fx-act-1', tripId: 'fx-trip-r-1', actorId: 'fx-ruchi', verb: 'voted in', target: 'Kerala loop', at: FIXTURE_NOW - 60_000 },
+  { id: 'fx-act-2', tripId: 'fx-trip-j-1', actorId: 'fx-jyothi', verb: 'updated a stop in', target: 'Coorg trail', at: FIXTURE_NOW - FIXTURE_DAY },
+  { id: 'fx-act-3', tripId: 'fx-trip-h-1', actorId: FIXTURE_ME, verb: 'published', target: 'Kerala in six days', at: FIXTURE_NOW - 2 * FIXTURE_DAY },
+  { id: 'fx-act-4', tripId: 'fx-trip-r-1', actorId: 'fx-meera', verb: 'joined', target: 'Kerala loop', at: FIXTURE_NOW - 3 * FIXTURE_DAY },
+  { id: 'fx-act-5', tripId: 'fx-trip-r-1', actorId: 'fx-anand', verb: 'commented on', target: 'Kerala loop', at: FIXTURE_NOW - 5 * FIXTURE_DAY },
+]
+
+const fixtureAudit: AdminAuditEntry[] = [
+  { id: 'fx-aud-1', actorId: FIXTURE_ME, action: 'user.disable', targetType: 'user', targetId: 'fx-karan', detail: { disabled: true }, at: FIXTURE_NOW - 2 * 3_600_000 },
+  { id: 'fx-aud-2', actorId: FIXTURE_ME, action: 'user.set_creator', targetType: 'user', targetId: 'fx-ruchi', detail: { is_creator: true }, at: FIXTURE_NOW - 6 * FIXTURE_DAY },
+  { id: 'fx-aud-3', actorId: FIXTURE_ME, action: 'trip.hide', targetType: 'trip', targetId: 'fx-trip-r-2', detail: { hidden: true }, at: FIXTURE_NOW - 9 * FIXTURE_DAY },
+  { id: 'fx-aud-4', actorId: FIXTURE_ME, action: 'pub.unpublish', targetType: 'published', targetId: 'fx-pub-5', detail: { reason: 'review' }, at: FIXTURE_NOW - 12 * FIXTURE_DAY },
+]
+
+setAdminForTest(true)
+const fixtureDb = getSnapshot()
+fixtureDb.sessionUserId = FIXTURE_ME
+fixtureDb.ready = true
+fixtureDb.users = STATE === 'populated' ? fixtureUsers : []
+fixtureDb.trips = STATE === 'populated' ? fixtureTrips : []
+fixtureDb.published = STATE === 'populated' ? fixturePublished : []
+fixtureDb.activity = STATE === 'populated' ? fixtureActivity : []
+fixtureDb.adminAudit = STATE === 'populated' ? fixtureAudit : []
+fixtureDb.adminAuditFailed = STATE === 'error'
+fixtureDb.sliceReads = STATE === 'loading'
+  ? {}
+  : STATE === 'error'
+    ? { 'admin profiles': 'failed', profiles: 'failed', trips: 'failed', 'suggested itineraries': 'failed', activity: 'failed', audit: 'failed' }
+    : { 'admin profiles': 'ok', profiles: 'ok', trips: 'ok', 'suggested itineraries': 'ok', activity: 'ok', audit: 'ok' }
 
 function makeDailySeries(days: number): DailyActive[] {
   const baseValues = [
@@ -235,6 +345,7 @@ function AdminFixtureApp() {
 
   return (
     <div className="container yf-page form-page page-enter adm-page">
+      <ToastZone />
       <div id="admin-panel" role="tabpanel" aria-labelledby="admin-tab-overview">
         <AdminOverviewDashboard
           header={shellChrome}

@@ -76,16 +76,20 @@ export function AdminHealth({ items }: { items: Loadable<HealthItem[]> }): JSX.E
             )}
             {rows.length > 0 && (
               <div className="admp-health-rows">
-                {rows.map((item, index) => (
-                  <div className="admp-health-row" key={item.key} style={{ animationDelay: staggerDelay(index) }}>
-                    <i className={`admp-dot ${statusClass(item.status)}`} aria-hidden="true" />
-                    <span className="admp-health-copy">
-                      <span className="admp-health-label">{item.label}</span>
-                      {item.note && <span className="admp-health-note">{item.note}</span>}
-                    </span>
-                    <span className="admp-health-value">{item.value ?? 'Not tracked yet'}</span>
-                  </div>
-                ))}
+                {rows.map((item, index) => {
+                  const valueText = item.value ?? 'Not tracked yet'
+                  const showNote = Boolean(item.note && item.note !== valueText)
+                  return (
+                    <div className="admp-health-row" key={item.key} style={{ animationDelay: staggerDelay(index) }}>
+                      <i className={`admp-dot ${statusClass(item.status)}`} aria-hidden="true" />
+                      <span className="admp-health-copy">
+                        <span className="admp-health-label">{item.label}</span>
+                        {showNote && <span className="admp-health-note">{item.note}</span>}
+                      </span>
+                      <span className="admp-health-value">{valueText}</span>
+                    </div>
+                  )
+                })}
               </div>
             )}
           </>

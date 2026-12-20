@@ -146,9 +146,9 @@ export function AdminClaimsCards(): JSX.Element {
       <div className="admp-card-head">
         <div className="admp-head-stack">
           <span className="admp-eyebrow">
-            {list.kind === 'ready' ? `Creator claims · ${waiting.length} waiting` : 'Creator claims'}
+            {list.kind === 'ready' ? `Creator claims · ${waiting.length} unclaimed` : 'Creator claims'}
           </span>
-          <h2 className="admp-title" id="admp-claims-title">Who wants a storefront</h2>
+          <h2 className="admp-title" id="admp-claims-title">Creator claim invitations</h2>
         </div>
         {oldest && <span className="admp-badge admp-badge--warn">oldest {oldest}</span>}
       </div>
@@ -162,7 +162,7 @@ export function AdminClaimsCards(): JSX.Element {
         <StateBlock kind="empty" size="compact" title="No invitations yet" body="Create an invitation in the Creator claims tab to see it here." />
       )}
       {list.kind === 'ready' && rows.length > 0 && waiting.length === 0 && (
-        <StateBlock kind="empty" size="compact" title="No claims waiting" body="New invitations appear here until a creator claims them." />
+        <StateBlock kind="empty" size="compact" title="No unclaimed invitations" body="New invitations appear here until a creator claims them." />
       )}
       {list.kind === 'ready' && shown.length > 0 && (
         <div className="admp-claim-list">
@@ -198,7 +198,7 @@ export function AdminClaimsCards(): JSX.Element {
             )
           })}
           {waiting.length > shown.length && (
-            <p className="admp-claim-more">Showing {shown.length} of {waiting.length} waiting claims.</p>
+            <p className="admp-claim-more">Showing {shown.length} of {waiting.length} unclaimed invitations.</p>
           )}
         </div>
       )}

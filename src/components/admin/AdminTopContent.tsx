@@ -112,9 +112,13 @@ export function AdminTopContent(): JSX.Element {
                 <span className="admp-top-revenue">
                   {isFree
                     ? <Chip>Free</Chip>
-                    : gross !== undefined
-                      ? <b className="admp-top-revenue-value" title="Lifetime gross">{formatInr(gross)}</b>
-                      : null}
+                    : revenue.phase === 'loading'
+                      ? <span className="admp-top-revenue-muted">Loading…</span>
+                      : revenue.phase === 'error'
+                        ? <span className="admp-top-revenue-muted">Unavailable</span>
+                        : gross !== undefined
+                          ? <b className="admp-top-revenue-value" title="Lifetime gross">{formatInr(gross)}</b>
+                          : <span className="admp-top-revenue-muted" title="Lifetime gross">{formatInr(0)}</span>}
                 </span>
               </li>
             )

@@ -535,11 +535,19 @@ export function AdminPeople({ variant }: { variant: 'overview' | 'full' }) {
       ) : usersView === 'reading' ? (
         <StateBlock kind="loading" size="compact" title="Loading accounts…" />
       ) : usersView === 'empty' ? (
-        <EmptyState
-          icon={<Users size={38} aria-hidden />}
-          title="No accounts match"
-          body="Clear the search or pick another segment."
-        />
+        accounts.length === 0 ? (
+          <EmptyState
+            icon={<Users size={38} aria-hidden />}
+            title="No accounts yet"
+            body="New accounts appear here after people sign up."
+          />
+        ) : (
+          <EmptyState
+            icon={<Users size={38} aria-hidden />}
+            title="No accounts match"
+            body="Clear the search or pick another segment."
+          />
+        )
       ) : (
         <>
           <div className={`adm-ppl-cols${showActivityColumn ? '' : ' no-activity'}`} aria-hidden="true">

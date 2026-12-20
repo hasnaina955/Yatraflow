@@ -173,5 +173,5 @@ export function claimAccountLabel(name?: string | null, email?: string | null): 
   if (cleanName && cleanName !== 'Traveller' && cleanEmail && cleanName.toLowerCase() !== cleanEmail.toLowerCase()) {
     return `${cleanName} (${cleanEmail})`
   }
-  return cleanEmail || cleanName || 'your account'
+  return cleanEmail || cleanName || 'Unnamed account'
 }

@@ -171,7 +171,7 @@ describe('wrong-account error mapping and account label', () => {
     expect(claimAccountLabel('  ', 'riya@example.test')).toBe('riya@example.test')
     expect(claimAccountLabel('riya@example.test', 'riya@example.test')).toBe('riya@example.test')
     expect(claimAccountLabel('Riya Sharma', '')).toBe('Riya Sharma')
-    expect(claimAccountLabel(null, null)).toBe('your account')
+    expect(claimAccountLabel(null, null)).toBe('Unnamed account')
   })
 })
 

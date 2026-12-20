@@ -2,11 +2,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { Calendar, Lock, MapPin, CheckCircle2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { currentUser, getSnapshot, resumeSync, useDb } from '../store/store'
+import { currentUser, getSnapshot, logout, resumeSync, useDb } from '../store/store'
 import { appLink } from '../lib/appLink'
 import { clearClaimToken, readClaimToken, setClaimExpiry } from '../lib/claimToken'
 import { browseClaimAvatar, claimAccountReady } from '../lib/creatorClaimView'
-import { claimError, readClaimPreview, readClaimTransfer, type ClaimPreview, type ClaimTransfer } from '../lib/creatorClaim'
+import {
+  claimAccountLabel,
+  readClaimError,
+  readClaimPreview,
+  readClaimSocialLinks,
+  readClaimTransfer,
+  type ClaimPreview,
+  type ClaimTransfer,
+} from '../lib/creatorClaim'
+import { SocialIcon } from '../components/creator/SocialIcon'
 import { PageHeader } from '../components/page/PageHeader'
 import { StateBlock } from '../components/page/StateBlock'
 import { Surface } from '../components/page/Surface'
@@ -32,8 +41,10 @@ function ClaimBody({ token }: { token: string }) {
   const [read, setRead] = useState<PreviewRead>({ kind: 'loading' })
   const [retry, setRetry] = useState(0)
   const [busy, setBusy] = useState(false)
+  const [switching, setSwitching] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [switchOffer, setSwitchOffer] = useState(false)
   const [transfer, setTransfer] = useState<ClaimTransfer | null>(null)
   const [refreshed, setRefreshed] = useState(false)
   const inFlight = useRef(false)
@@ -76,17 +87,40 @@ function ClaimBody({ token }: { token: string }) {
     }
   }
 
+  async function switchAccount(expiresAt?: string) {
+    setConfirmOpen(false)
+    if (inFlight.current) return
+    inFlight.current = true
+    setSwitching(true)
+    setError(null)
+    setSwitchOffer(false)
+    try {
+      await logout()
+    } catch {
+      setError('We could not finish signing out. Try again.')
+      setSwitchOffer(true)
+    } finally {
+      // Sign-out clears claim storage, so restore this invitation's token and expiry.
+      readClaimToken(`#${token}`, localStore, () => {}, Date.now, tabStore)
+      if (expiresAt) setClaimExpiry(localStore, token, expiresAt)
+      inFlight.current = false
+      setSwitching(false)
+    }
+  }
+
   async function redeem() {
     setConfirmOpen(false)
     if (inFlight.current) return
     inFlight.current = true
     setBusy(true)
     setError(null)
+    setSwitchOffer(false)
     try {
       const { data, error: sessionError } = await supabase.auth.getSession()
       const session = data.session
       if (sessionError || !session || session.user.id !== me?.id) {
-        setError('Your sign-in changed. Sign in to the account that will own these trips.')
+        setError('Your sign-in changed. Use the account that will own these trips.')
+        setSwitchOffer(true)
         return
       }
       const response = await fetch('/api/creator-claim', {
@@ -95,10 +129,11 @@ function ClaimBody({ token }: { token: string }) {
       })
       const body: unknown = await response.json()
       if (!response.ok) {
+        const parsed = readClaimError(body, 'We could not complete the claim. Check My trips before you try again.')
         // A dead invitation can never succeed, so do not keep its token on this device.
-        const code = body && typeof body === 'object' ? (body as { code?: unknown }).code : undefined
-        if (typeof code === 'string' && TERMINAL_REDEEM_CODES.has(code)) clearClaimToken(localStore, token, tabStore)
-        setError(claimError(body, 'We could not complete the claim. Check My trips before you try again.'))
+        if (parsed.code && TERMINAL_REDEEM_CODES.has(parsed.code)) clearClaimToken(localStore, token, tabStore)
+        setError(parsed.message)
+        setSwitchOffer(parsed.offerSwitchAccount)
         return
       }
       const result = readClaimTransfer(body)
@@ -148,6 +183,9 @@ function ClaimBody({ token }: { token: string }) {
     body={terminalCopy[preview.status]} actions={<a className="btn btn-outline" {...appLink('/trips')}>My trips</a>} />
 
   const avatar = browseClaimAvatar(preview.creator.avatar_url)
+  const socialLinks = readClaimSocialLinks(preview.creator.social_links)
+  const accountLabel = me ? claimAccountLabel(me.profile.name, me.email) : ''
+  const actionDisabled = busy || switching
   return <>
     <PageHeader kicker="Private creator invitation" headline={{ lead: preview.creator.name }}
       lede="We prepared these trips for you. Review them here, then take ownership when you are ready."
@@ -156,10 +194,19 @@ function ClaimBody({ token }: { token: string }) {
           <span className="muted">Valid until {new Date(preview.expires_at).toLocaleDateString()}</span>}</div>} />
     <Surface className="claim-card claim-identity">
       {avatar ? <img className="avatar lg" src={avatar} alt="" width={44} height={44} referrerPolicy="no-referrer" /> : null}
-      <div>
+      <div className="claim-identity-body">
         <h2>{preview.creator.name}</h2>
         {preview.creator.home_city && <p className="muted">{preview.creator.home_city}</p>}
         {preview.creator.creator_bio && <p>{preview.creator.creator_bio}</p>}
+        {socialLinks.length > 0 && <div className="claim-socials" aria-label="Reviewed social links">
+          {socialLinks.map(link => (
+            <a key={link.platform} className="claim-social-link" href={link.href} target="_blank" rel="noopener noreferrer">
+              <SocialIcon kind={link.platform} size={14} gap={0} />
+              <span className="claim-social-label">{link.label}</span>
+              <span className="claim-social-meta">{link.display}</span>
+            </a>
+          ))}
+        </div>}
       </div>
     </Surface>
     <section className="claim-stack" aria-label="Trips in your invitation">
@@ -179,18 +226,28 @@ function ClaimBody({ token }: { token: string }) {
     <Surface as="section" className="claim-card claim-stack claim-take-ownership">
       <h2>Claim your creator profile</h2>
       <p>Claiming transfers these private trips to your account and turns on Creator Hub. You decide when to publish.</p>
-      {error && <p className="err-text" role="alert">{error}</p>}
+      {error && (switchOffer && me ? <div className="claim-error-box" role="alert">
+        <p>{error}</p>
+        <button type="button" className="btn btn-outline" disabled={actionDisabled} onClick={() => void switchAccount(preview.expires_at)}>
+          {switching ? 'Signing out…' : 'Use a different account'}
+        </button>
+      </div> : <p className="err-text" role="alert">{error}</p>)}
       {!db.ready ? <p role="status" className="muted">Checking your account…</p> :
         db.sessionUserId && (!me || db.sliceReads['self profile'] === 'failed') ? <>
           <p role="alert">We could not load your account. Try again before you claim the trips.</p>
-          <button className="btn btn-outline" type="button" disabled={busy} onClick={async () => {
+          <button className="btn btn-outline" type="button" disabled={actionDisabled} onClick={async () => {
             setBusy(true)
             try { await resumeSync() } catch { /* The account read still needs a retry. */ }
             finally { setBusy(false) }
           }}>Try again</button>
         </> : me ? <>
-        <p>Signed in as <strong>{me.email}</strong></p>
-        <button type="button" className="btn btn-primary" disabled={busy || !preview.trips.length} onClick={() => setConfirmOpen(true)}>
+        <div className="claim-account-strip">
+          <p>Signed in as <strong>{accountLabel}</strong></p>
+          {!switchOffer && <button type="button" className="btn btn-outline" disabled={actionDisabled} onClick={() => void switchAccount(preview.expires_at)}>
+            {switching ? 'Signing out…' : 'Use a different account'}
+          </button>}
+        </div>
+        <button type="button" className="btn btn-primary" disabled={actionDisabled || switchOffer || !preview.trips.length} onClick={() => setConfirmOpen(true)}>
           {busy ? 'Claiming…' : 'Claim and take ownership'}
         </button>
         <ConfirmDialog open={confirmOpen} title="Claim these trips?"

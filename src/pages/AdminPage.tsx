@@ -6,8 +6,8 @@
 // store. Destructive actions confirm first; trip delete confirms by typing
 // the trip name (no undo — cascades take the collab layer).
 import '../styles/pages/admin.css'
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { ClipboardCopy, Eye, EyeOff, ShieldAlert, Trash2, UserX, Users } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { ClipboardCopy, Eye, EyeOff, Search, Shield, ShieldAlert, Trash2, UserX, Users } from 'lucide-react'
 import { PillNav } from '../components/PillNav'
 import { Avatar, Chip, ConfirmDialog, EmptyState, Modal } from '../components/ui'
 import { PageHeader } from '../components/page/PageHeader'
@@ -21,11 +21,14 @@ import {
   adminRemoveMember, adminUnpublish, adminDeleteTrip, adminDeleteUser, privateUser, resumeSync,
 } from '../store/store'
 import {
-  computeAdminOverview, computeGrowthSeries, computeFunnel, recentJoins,
+  computeGrowthSeries, computeFunnel, recentJoins,
   platformRevenue, type PlatformRevenue, type PlatformSale,
 } from '../lib/adminStats'
 import { fetchAdminRevenue, fetchAdminShareAttribution, type ShareAttributionRow } from '../lib/unlock'
 import { nativeCopyText } from '../lib/native'
+import { supabase } from '../lib/supabase'
+import { record } from '../lib/creatorClaim'
+import { resolveClaimStatus, type ClaimListItem } from '../lib/creatorClaimAdminForm'
 import {
   ADMIN_ATTRIBUTION_DAYS, ADMIN_ATTRIBUTION_NOTE, ADMIN_LIFETIME_NOTE,
   adminForkRatio, adminPercent, adminShareSource, adminWeekDate, formatAdminFunnelSnapshot,
@@ -41,6 +44,17 @@ import { AdminCampaignAttribution } from '../components/admin/AdminCampaignAttri
 import { AdminCreatorHandoffPanel } from '../components/admin/AdminCreatorHandoffPanel'
 import { AdminListSelect } from '../components/admin/AdminListSelect'
 import { AdminUserDetails } from '../components/admin/AdminUserDetails'
+import { AdminHero, type AdminWindowDays } from '../components/admin/AdminHero'
+import { AdminFunnel } from '../components/admin/AdminFunnel'
+import { AdminFeed } from '../components/admin/AdminFeed'
+import { AdminPeople } from '../components/admin/AdminPeople'
+import { AdminStateMap } from '../components/admin/AdminStateMap'
+import { AdminTopContent } from '../components/admin/AdminTopContent'
+import { AdminClaimsCards } from '../components/admin/AdminClaimsCards'
+import { AdminHealth } from '../components/admin/AdminHealth'
+import { AdminAuditCompact } from '../components/admin/AdminAuditCompact'
+import type { AdminDashboardData } from '../lib/adminDashboard'
+import { useAdminDashboard } from '../lib/useAdminDashboard'
 import { compareAdminNames, countOwnedTrips } from '../lib/adminDirectory'
 
 type AdminTab = 'overview' | 'users' | 'trips' | 'invites' | 'content' | 'claims' | 'analytics' | 'audit'
@@ -56,11 +70,146 @@ const ADMIN_TABS = ADMIN_SECTIONS.map(([key, label]) => ({
   key, label, id: `admin-tab-${key}`, controls: 'admin-panel',
 }))
 
+function adminEnvironmentLabel(): string {
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname
+    if (host === 'localhost' || host === '127.0.0.1') return 'local'
+  }
+  return import.meta.env.MODE === 'production' ? 'production' : import.meta.env.MODE
+}
+
+function isClaimCountRow(value: unknown): value is ClaimListItem {
+  return record(value) && typeof value.id === 'string' && typeof value.target_name === 'string' &&
+    (value.status === 'unclaimed' || value.status === 'claimed' || value.status === 'revoked' || value.status === 'expired') &&
+    typeof value.expires_at === 'string'
+}
+
+export function AdminShellChrome({
+  tabs,
+  activeTab,
+  onTabChange,
+  searchValue,
+  onSearchChange,
+  onSearchSubmit,
+  searchInputRef,
+  user,
+  environmentLabel,
+}: {
+  tabs: ReadonlyArray<{ key: AdminTab; label: string; id: string; controls: string; count?: number }>
+  activeTab: AdminTab
+  onTabChange: (tab: AdminTab) => void
+  searchValue: string
+  onSearchChange: (value: string) => void
+  onSearchSubmit: (e: FormEvent) => void
+  searchInputRef?: React.RefObject<HTMLInputElement | null>
+  user?: CachedUser
+  environmentLabel: string
+}) {
+  return (
+    <div className="adm-shell-chrome">
+      <div className="adm-shell-top">
+        <div className="adm-shell-brand">
+          <span className="adm-shell-mark" aria-hidden="true">
+            <Shield size={18} />
+          </span>
+          <PageHeader
+            headline={{ lead: 'Master admin' }}
+            kicker="Admin · master dashboard"
+            lede="The audit log records console actions. Changes made in the regular workspace are outside that log."
+            meta={<span className="adm-env-line">YatraFlow · {environmentLabel}</span>}
+            className="adm-shell-header"
+          />
+        </div>
+
+        <div className="adm-shell-controls">
+          <form className="adm-global-search" role="search" onSubmit={onSearchSubmit}>
+            <Search size={15} className="adm-global-search-icon" aria-hidden="true" />
+            <input
+              ref={searchInputRef}
+              type="search"
+              value={searchValue}
+              onChange={e => onSearchChange(e.target.value)}
+              placeholder="Find a person, trip or ID"
+              aria-label="Find a person, trip or ID"
+            />
+            <kbd className="adm-global-search-kbd" aria-hidden="true">/</kbd>
+          </form>
+          <span className="adm-shell-avatar">
+            <Avatar user={user} size="sm" />
+          </span>
+        </div>
+      </div>
+
+      <SegmentedTabs semantics="tablist" className="tabbar yf-tabbar adm-tabs" label="Admin sections"
+        ink items={tabs} value={activeTab} onChange={(key) => { onTabChange(key as AdminTab) }} />
+    </div>
+  )
+}
+
+export function AdminOverviewDashboard({
+  header,
+  data,
+  windowDays,
+  onWindowChange,
+  onOpenAudit,
+}: {
+  header?: ReactNode
+  data: AdminDashboardData
+  windowDays: AdminWindowDays
+  onWindowChange: (days: AdminWindowDays) => void
+  onOpenAudit: () => void
+}) {
+  return (
+    <div className="adm-overview-dash">
+      <AdminHero
+        header={header}
+        windowDays={windowDays}
+        onWindowChange={onWindowChange}
+        daily={data.daily}
+        kpis={data.kpis}
+        health={data.health}
+      />
+
+      <div className="adm-grid-row adm-grid-row--primary">
+        <AdminStateMap states={data.states} topRoutes={data.topRoutes} />
+        <AdminFunnel funnel={data.funnel} />
+        <AdminFeed feed={data.feed} />
+      </div>
+
+      <div className="adm-grid-row adm-grid-row--people">
+        <AdminPeople variant="overview" />
+      </div>
+
+      <div className="adm-grid-row adm-grid-row--bottom">
+        <AdminTopContent />
+        <AdminClaimsCards />
+        <div className="adm-grid-stack">
+          <AdminHealth items={data.health} />
+          <AdminAuditCompact onOpenFull={onOpenAudit} />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function AdminPage({ onNavigate }: { onNavigate: (r: string) => void }) {
   const isAdmin = useIsAdmin()
-  const readyGate = useDb().ready
+  const db = useDb()
+  const readyGate = db.ready
+  const sessionUserId = useSessionUserId()
+  const loggedIn = Boolean(sessionUserId)
   const [tab, setTab] = useState<AdminTab>('overview')
-  const loggedIn = Boolean(useSessionUserId())
+  const [windowDays, setWindowDays] = useState<AdminWindowDays>(30)
+  const [globalQuery, setGlobalQuery] = useState('')
+  const [usersSeedQuery, setUsersSeedQuery] = useState<{ q: string; seq: number }>({ q: '', seq: 0 })
+  const [pendingClaimsCount, setPendingClaimsCount] = useState<number>(0)
+  const searchRef = useRef<HTMLInputElement>(null)
+  const dashboard = useAdminDashboard(windowDays)
+  const currentUser = useMemo(
+    () => db.users.find(user => user.id === sessionUserId),
+    [db.users, sessionUserId],
+  )
+  const envLabel = useMemo(() => adminEnvironmentLabel(), [])
 
   useEffect(() => { if (!loggedIn) onNavigate('/auth') }, [loggedIn, onNavigate])
   // Gate AFTER the first hydrate settles: the admin flag rides the JWT fetch
@@ -69,20 +218,101 @@ export function AdminPage({ onNavigate }: { onNavigate: (r: string) => void }) {
   useEffect(() => {
     if (readyGate && loggedIn && !isAdmin) onNavigate('/')
   }, [readyGate, loggedIn, isAdmin, onNavigate])
+
+  useEffect(() => {
+    if (!loggedIn || !readyGate || !isAdmin) return
+    const controller = new AbortController()
+    async function loadClaimsCount() {
+      try {
+        const { data, error } = await supabase.auth.getSession()
+        if (error || !data.session) return
+        const response = await fetch('/api/admin-creator-claims', {
+          headers: { authorization: `Bearer ${data.session.access_token}` },
+          signal: controller.signal,
+          cache: 'no-store',
+        })
+        if (!response.ok) return
+        const body: unknown = await response.json()
+        if (!Array.isArray(body) || !body.every(isClaimCountRow)) return
+        const waiting = body.filter(row => resolveClaimStatus(row) === 'unclaimed').length
+        if (!controller.signal.aborted) setPendingClaimsCount(waiting)
+      } catch {
+        // Leave badge hidden if claims endpoint is unreachable.
+      }
+    }
+    void loadClaimsCount()
+    return () => controller.abort()
+  }, [loggedIn, readyGate, isAdmin])
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return
+      const target = event.target as HTMLElement | null
+      if (target && (
+        target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.tagName === 'SELECT' ||
+        target.isContentEditable
+      )) return
+      event.preventDefault()
+      searchRef.current?.focus()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  const tabs = useMemo(
+    () => ADMIN_TABS.map(item => (
+      item.key === 'claims' && pendingClaimsCount > 0
+        ? { ...item, count: pendingClaimsCount }
+        : item
+    )),
+    [pendingClaimsCount],
+  )
+
+  const handleGlobalSearchSubmit = useCallback((event: FormEvent) => {
+    event.preventDefault()
+    const next = globalQuery.trim()
+    if (!next) return
+    setUsersSeedQuery(prev => ({ q: next, seq: prev.seq + 1 }))
+    setTab('users')
+  }, [globalQuery])
+
   if (!loggedIn || !readyGate) return null
   if (!isAdmin) return null
 
+  const shellChrome = (
+    <AdminShellChrome
+      tabs={tabs}
+      activeTab={tab}
+      onTabChange={setTab}
+      searchValue={globalQuery}
+      onSearchChange={setGlobalQuery}
+      onSearchSubmit={handleGlobalSearchSubmit}
+      searchInputRef={searchRef}
+      user={currentUser}
+      environmentLabel={envLabel}
+    />
+  )
+
   return (
     <div className="container yf-page form-page page-enter adm-page">
-      <PageHeader
-        headline={{ lead: 'Master admin' }}
-        lede="The audit log records console actions. Changes made in the regular workspace are outside that log."
-      />
-      <SegmentedTabs semantics="tablist" className="tabbar yf-tabbar adm-tabs" label="Admin sections"
-        ink items={ADMIN_TABS} value={tab} onChange={(key) => { setTab(key as AdminTab) }} />
+      {tab !== 'overview' && (
+        <div className="adm-shell-band">
+          {shellChrome}
+        </div>
+      )}
       <div id="admin-panel" role="tabpanel" aria-labelledby={`admin-tab-${tab}`}>
-        {tab === 'overview' && <OverviewTab />}
-        {tab === 'users' && <UsersTab />}
+        {tab === 'overview' && (
+          <AdminOverviewDashboard
+            header={shellChrome}
+            data={dashboard}
+            windowDays={windowDays}
+            onWindowChange={setWindowDays}
+            onOpenAudit={() => setTab('audit')}
+          />
+        )}
+        {tab === 'users' && <UsersTab key={usersSeedQuery.seq} initialQuery={usersSeedQuery.q} />}
         {tab === 'trips' && <TripsTab />}
         {tab === 'invites' && <InvitesTab />}
         {tab === 'content' && <ContentTab />}
@@ -111,77 +341,6 @@ function AnalyticsTable({ label, children }: { label: string; children: ReactNod
   )
 }
 
-function OverviewTab() {
-  const db = useDb()
-  const o = useMemo(() => computeAdminOverview(
-    db.users, db.trips, db.suggestions, db.decisions, db.published, db.activity,
-  ), [db])
-  // Every tile below derives from the hydrated cache, so a failed feed makes
-  // its figures unknown, not zero. One verdict over the six feeding slices.
-  //
-  // #800 F1: `Users`, `Creators` and `Disabled` count PRIVATE rows, so the
-  // private bulk read (`admin profiles`) feeds them too. A public catalogue that
-  // succeeded while the private read failed must not certify these figures.
-  const feedsRead = combinedReadState(
-    ['profiles', 'admin profiles', 'trips', 'suggested itineraries', 'suggestions', 'decisions', 'activity']
-      .map(s => sliceState(db.sliceReads, s)),
-  )
-  const [readRetrying, setReadRetrying] = useState(false)
-  const tiles: [string, string][] = [
-    ['Users', String(o.totalUsers)],
-    ['Trips', String(o.totalTrips)],
-    ['Published itineraries', String(o.publishedCount)],
-    ['Explore views', String(o.totalViews)],
-    ['Private / public trips', `${o.privateTrips} / ${o.publicTrips}`],
-    ['Forks', String(o.totalCopies)],
-    ['Open suggestions', String(o.openSuggestions)],
-    ['Open decisions', String(o.openDecisions)],
-    ['Average crew size', o.avgMembersPerTrip.toFixed(1)],
-    ['Activity, last 7 days (prior 7)', `${o.activityLast7d} (${o.activityPrev7d})`],
-    ['Creators', String(o.creators)],
-    ['Disabled', String(o.disabledUsers)],
-  ]
-  const recent = useMemo(() => [...db.activity].sort((a, b) => b.at - a.at).slice(0, 5), [db.activity])
-  const activityRead = sliceState(db.sliceReads, 'activity')
-  return (
-    <div className="adm-overview">
-      <h2 className="adm-card-title">Platform overview</h2>
-      {feedsRead === 'failed' && (
-        <StateBlock kind="failed" size="compact" title="Couldn’t load overview figures."
-          body="Nothing has been lost."
-          actions={<button type="button" className="btn btn-outline btn-sm" disabled={readRetrying}
-            onClick={() => { setReadRetrying(true); void rereadTrips().finally(() => setReadRetrying(false)) }}>
-            {readRetrying ? 'Trying…' : 'Try again'}
-          </button>} />
-      )}
-      <dl className="adm-metrics" aria-label="Platform counts">
-        {tiles.map(([label, value], index) => (
-          <div key={label} className={index < 4 ? 'adm-metric adm-metric-lead' : 'adm-metric'}>
-            <dt>{label}</dt>
-            <dd>{feedsRead === 'ready' ? value : feedsRead === 'reading' ? 'Loading…' : 'Unavailable'}</dd>
-          </div>
-        ))}
-      </dl>
-      <section className="adm-activity">
-        <h3 className="adm-card-subtitle">Recent trip activity</h3>
-        {activityRead === 'reading' && <p className="muted" role="status">Loading trip activity…</p>}
-        {activityRead === 'failed' && <p className="muted" role="status">Trip activity is unavailable.</p>}
-        {activityRead === 'ready' && (recent.length ? (
-          <ul className="adm-activity-list">
-            {recent.map(entry => (
-              <li key={entry.id}>
-                <span><strong>{db.users.find(user => user.id === entry.actorId)?.profile.name ?? 'Unknown account'}</strong>
-                  {' '}{entry.verb}{entry.target ? ` ${entry.target}` : ''}</span>
-                <time dateTime={new Date(entry.at).toISOString()}>{new Date(entry.at).toLocaleString()}</time>
-              </li>
-            ))}
-          </ul>
-        ) : <p className="muted">No recent trip activity.</p>)}
-      </section>
-    </div>
-  )
-}
-
 const userSorts = [['newest', 'Newest accounts'], ['oldest', 'Oldest accounts'], ['name', 'Name A–Z'], ['trips', 'Most owned trips']] as const
 const userFilters = [['all', 'All accounts'], ['enabled', 'Enabled'], ['disabled', 'Disabled'], ['creator', 'Creators']] as const
 const tripSorts = [['updated', 'Recently updated'], ['created', 'Recently created'], ['name', 'Name A–Z'], ['crew', 'Largest crew']] as const
@@ -191,10 +350,10 @@ const contentFilters = [['all', 'All publications'], ['live', 'Live'], ['withdra
 const auditSorts = [['newest', 'Newest first'], ['oldest', 'Oldest first'], ['action', 'Action A–Z']] as const
 type Choice<Options extends ReadonlyArray<readonly [string, string]>> = Options[number][0]
 
-function UsersTab() {
+function UsersTab({ initialQuery = '' }: { initialQuery?: string }) {
   const db = useDb()
   const meId = useSessionUserId()
-  const [q, setQ] = useState('')
+  const [q, setQ] = useState(initialQuery)
   const [sort, setSort] = useState<Choice<typeof userSorts>>('newest')
   const [filter, setFilter] = useState<Choice<typeof userFilters>>('all')
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null)

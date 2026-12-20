@@ -49,7 +49,7 @@ import { applyFixChangeSet } from './map/fixLens'
 import { fixPreviewRoad } from './map/previewRoad'
 import { checkedFixDay } from './map/mapScheduleReview'
 import type { FixChangeSet } from '../../lib/mapLensContracts'
-import { stayPicksInRing, type RingId } from '../../components/map/lenses/StayDeck'
+import { stayPicksInRing, stayReachText, type RingId } from '../../components/map/lenses/StayDeck'
 import { hiddenDrivePicks } from '../../components/map/lenses/DriveTabs'
 import { MapScopeBand, bandCounts, phoneLensAriaLabel, type ScopeBandCounts } from './map/MapScopeBand'
 import { LensRailExtras, fixRailLine, fixTargetStopId, driveBudgetBarText, plannedDriveBudget, driveBudgetStep, windowDurationText } from './map/LensRailExtras'
@@ -70,7 +70,7 @@ import { passClockMin, pickArrivalMin, type PassAnchor } from './map/passClock'
 import { addFixOffer, detailAddPreview, detailPreviewView } from './map/detailPreview'
 import { kindWordOf } from '../../components/map/placeCardFacts'
 import { MapPickCard } from '../../components/map/MapPickCard'
-import { alsoInWindow, gapWindowPick, mealFitLabel, type WindowPick } from './map/placeWindows'
+import { alsoInWindow, gapWindowPick, mealFitLabel, type AlsoPickDetail, type WindowPick } from './map/placeWindows'
 import { MapItinerary, MapJourneyRibbon, MapPhoneDay, MapSheetHandle, type ItineraryStayView, type ItineraryWindowRow, type SheetSnap, type SheetSnapSource } from '../../components/map/MapWorkspaceChrome'
 import { mapLayerInertForSnap } from '../../lib/mapSheetGesture'
 import { clockTicks, pickBandTag, tickText, windowLabel, type RouteMark, type TickAnchor } from '../../lib/map/routeMarks'
@@ -78,6 +78,7 @@ import { pointAtKm } from '../../lib/geo'
 import { aroundKmText, dayEndTown, daysCaptionText, picksText, stayRailSub, stayRailTitle, windowAroundKm, windowAtMin } from '../../components/map/railModel'
 import { ROUTE_PAINT } from '../../lib/mapStyles/routeTreatment'
 import { driveRowForHit, mapAllJourneyRowsForDays, mapCardActions, mapRailRowForHit, mapRowForHit, mapRowsForHit, type MapRowBinding } from './map/mapJourneyRows'
+import type { JourneyRow } from '../../lib/journeyProjection'
 import { hoursCardText, hoursDisplayFor, intendedVisitMinutes, visitDateForDay } from '../../lib/hoursContext'
 import { LedgerRow } from './map/RailRowViews'
 import { filingOptionsFor } from './map/slotFiling'
@@ -1861,10 +1862,30 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   const selectedGapPick = selectedRow && detailGap ? gapWindowPick(selectedRow) : null
   const stayWindowForCard = lens === 'stay' && detailDay === activeDayIndex
     ? lenses.stay.windows.find(window => window.id === activeStayWindowId) : undefined
-  const stayWindowPicks = stayWindowForCard && activeStayPicks?.kind === 'ready'
-    ? stayPicksInRing(activeStayPicks.picks, stayRing).map<WindowPick>(pick => ({
+  const stayRingPicks = stayWindowForCard && activeStayPicks?.kind === 'ready'
+    ? stayPicksInRing(activeStayPicks.picks, stayRing) : []
+  const stayWindowPicks = stayWindowForCard
+    ? stayRingPicks.map<WindowPick>(pick => ({
       row: pick.row.row, window: [stayWindowForCard.startMin, stayWindowForCard.endMin], fits: pick.fit?.fits === true,
     })) : []
+  const stayPickByRowKey = new Map(stayRingPicks.map(pick => [pick.row.row.key, pick] as const))
+  const gapPickLetterByRowKey = !stayWindowForCard && detailDay === activeDayIndex
+    ? new Map(lenses.gap.gaps.flatMap(gap => gap.picks.picks.map(pick => [pick.candidate.key, pick.letter] as const)))
+    : null
+  const alsoPickDetailOf = (row: JourneyRow): AlsoPickDetail => {
+    const stayPick = stayPickByRowKey.get(row.key)
+    if (stayPick != null) {
+      return {
+        letter: stayPick.letter,
+        reach: stayReachText(stayPick.reach),
+        shortlisted: isShortlisted(row.hit),
+      }
+    }
+    return {
+      letter: gapPickLetterByRowKey?.get(row.key) ?? null,
+      shortlisted: isShortlisted(row.hit),
+    }
+  }
   const selectedStayPick = stayWindowPicks.find(pick => pick.row.key === selectedRow?.key) ?? null
   const detailWindowPicks = (() => {
     if (journeyDays.status.kind !== 'ready') return null
@@ -2801,6 +2822,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
               arriveText={detailArriveMin == null ? null : lensClock(detailArriveMin)}
               timeSlotLabel={detailTimeSlotLabel}
               alsoPicks={detailWindowPicks}
+              alsoPickDetail={alsoPickDetailOf}
               onOpenAlsoPick={row => inspectHit(row.hit, row)}
               {...(lens === 'stay' ? { kicker: `Around the stay · ${kindWordOf(selectedHit.category)}` } : {})}
               preview={detailPreviewData?.view ?? null}

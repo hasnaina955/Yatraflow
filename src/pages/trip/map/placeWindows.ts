@@ -9,6 +9,22 @@ export interface WindowPick {
   fits: boolean
 }
 
+export interface AlsoPickDetail {
+  letter?: string | null
+  reach?: string | null
+  hours?: string | null
+  shortlisted?: boolean
+}
+
+/** Join only the known parts of an "Also in this window" detail line. */
+export function alsoPickLine(detail: AlsoPickDetail | null | undefined): string | null {
+  if (detail == null) return null
+  const line = [detail.shortlisted ? 'Shortlisted' : null, detail.reach, detail.hours]
+    .filter((part): part is string => part != null && part.trim() !== '')
+    .join(' · ')
+  return line === '' ? null : line
+}
+
 function knownWindow(window: WindowMinutes | null): window is WindowMinutes {
   return window != null && Number.isFinite(window[0]) && Number.isFinite(window[1]) && window[1] > window[0]
 }

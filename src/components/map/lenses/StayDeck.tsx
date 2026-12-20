@@ -155,12 +155,26 @@ export function stayHoursText(
   return close == null ? null : `Open till ${formatHM(clockHM(close), format)}`
 }
 
+/** "4 min walk" inside the walk ring, else "8 min drive". Unknown gives null. */
+export function stayReachText(
+  reach: { walkMin?: number | null; driveMin?: number | null } | null | undefined,
+): string | null {
+  if (reach == null) return null
+  if (typeof reach.walkMin === 'number' && Number.isFinite(reach.walkMin) && reach.walkMin <= 15) {
+    return `${reach.walkMin} min walk`
+  }
+  if (typeof reach.driveMin === 'number' && Number.isFinite(reach.driveMin)) {
+    return `${reach.driveMin} min drive`
+  }
+  return null
+}
+
 /** One row of the "also in this window" list. A tap opens that pick in the deck. */
 function AlsoRow({ pick, timeFormat, onChoose, shortlisted }: { pick: StayPick; timeFormat: TimeFormat; onChoose: () => void; shortlisted: boolean }) {
   const hit = pick.row.row.hit
   const hours = stayHoursText(hit, timeFormat)
-  const walk = `${pick.reach.walkMin} min ${pick.reach.walkMin <= 15 ? 'walk' : 'drive'}`
-  const line = [shortlisted ? 'Shortlisted' : null, pick.reach.walkMin <= 15 ? walk : `${pick.reach.driveMin} min drive`, hours].filter(part => part != null && part !== '').join(' · ')
+  const reach = stayReachText(pick.reach)
+  const line = [shortlisted ? 'Shortlisted' : null, reach, hours].filter(part => part != null && part !== '').join(' · ')
   return <button type="button" className="mv2-lens-also-row" onClick={onChoose}>
     {pick.letter != null && <span className="mv2-lens-also-letter">{pick.letter}</span>}
     <span className="mv2-lens-also-icon"><CatIcon category={hit.category} size={13} /></span>

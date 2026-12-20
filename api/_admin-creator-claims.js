@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { extractBearerToken, getAuthUser, isMasterAdmin, generateClaimToken, hashClaimToken, isUuid } from './_auth.js'
 import { adminHeaders, claimConfig, claimError, claimFetch, claimJson, claimUnavailable, isRecord, serviceHeaders, upstreamErrorCode, upstreamFailure } from './_creatorClaim.js'
 import { normalizeSeedTrip } from './_creatorClaimTrip.js'
+import { checkClaimBudgetError } from './_creatorClaimBudget.js'
 import { resolveOrigin } from './_origin.js'
 
 const maxTrips = 20
@@ -183,6 +184,7 @@ export default async function handler(req, res) {
   if (!url || !anonKey || !serviceKey) return claimUnavailable(res)
 
   try {
+    if (req.method === 'POST') { const over = checkClaimBudgetError(req.body); if (over) return claimJson(res, 413, over) }
     const user = await getAuthUser(url, anonKey, token, AbortSignal.timeout(10000))
     if (!isMasterAdmin(user)) return claimJson(res, 403, { error: 'Master admin access is required.' })
     const headers = adminHeaders(anonKey, token)

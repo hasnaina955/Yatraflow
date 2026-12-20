@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { hashClaimToken, generateClaimToken, isValidTokenFormat } from '../api/_auth.js'
 import { normalizeSeedTrip } from '../api/_creatorClaimTrip.js'
+import { CLAIM_MAX_BYTES, CLAIM_MAX_DAYS_PER_TRIP, CLAIM_MAX_STOPS_PER_DAY, CLAIM_MAX_TRIPS } from '../api/_creatorClaimBudget.js'
 import admin from '../api/_admin-creator-claims.js'
 import claim from '../api/creator-claim.js'
 import { authNext } from '../src/lib/authNext'
@@ -238,6 +239,21 @@ describe('admin creator claims', () => {
     await admin({ method: 'GET', headers: auth }, res)
     expect(res.statusCode).toBe(503)
     expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+  it('rejects oversized bodies with 413 before any Auth or RPC call', async () => {
+    const cases = [
+      { ...claimInput(), outreachNote: 'x'.repeat(CLAIM_MAX_BYTES) },
+      { ...claimInput(), trips: Array.from({ length: CLAIM_MAX_TRIPS + 1 }, () => parsedTrip()) },
+      { ...claimInput(), trips: [{ name: 'Long', days: Array.from({ length: CLAIM_MAX_DAYS_PER_TRIP + 1 }, (_, i) => ({ id: `d${i}`, index: i, stops: [] })) }] },
+      { ...claimInput(), trips: [{ name: 'Busy', days: [{ id: 'd0', index: 0, stops: Array.from({ length: CLAIM_MAX_STOPS_PER_DAY + 1 }, (_, i) => ({ id: `s${i}` })) }] }] },
+    ]
+    for (const body of cases) {
+      const res = makeRes()
+      await admin({ method: 'POST', headers: auth, body }, res)
+      expect(res.statusCode).toBe(413)
+      expect(JSON.parse(res.body)).toMatchObject({ code: 'claim_too_large' })
+      expect(fetchMock).not.toHaveBeenCalled()
+    }
   })
 })
 

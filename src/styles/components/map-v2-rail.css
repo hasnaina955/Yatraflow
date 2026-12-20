@@ -275,7 +275,7 @@
   .mv2-workspace .poi-plan-list { padding-top: var(--space-2); }
   .mv2-workspace .mv2-ribbon { left: var(--space-4); right: var(--space-4); bottom: calc(var(--mv2-sheet-height) + var(--space-3)); min-height: 56px; height: 56px; padding-block: var(--space-3); gap: var(--space-3); transition: bottom var(--motion-med) var(--ease-resize); }
   .mv2-workspace.is-deck-folded .mv2-ribbon { bottom: var(--space-4); }
-  .mv2-place-art { height: 44px; flex-direction: row; justify-content: flex-start; padding-inline: var(--mv2-panel-pad); }
+  .mv2-place-art { height: 44px; flex-direction: row; justify-content: flex-start; gap: var(--space-3); padding-inline: var(--mv2-panel-pad); }
   .mv2-place-art > svg { width: 22px; height: 22px; }
   .mv2-place-art > button { top: var(--space-2); }
   .mv2-place-art > span { position: static; padding: 0; background: transparent; font-size: var(--text-xs); }

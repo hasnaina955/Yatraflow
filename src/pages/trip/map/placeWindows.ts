@@ -21,7 +21,7 @@ export function gapWindowPick(row: JourneyRow, previewArrival?: number | null): 
   return { row, window, fits }
 }
 
-/** A meal label requires a food pick and a confirmed fit in the named meal window. */
+/** A meal label needs a food pick and a confirmed fit in the named meal window. */
 export function mealFitLabel(pick: WindowPick | null): string | null {
   if (pick == null || !pick.fits || !knownWindow(pick.window) || pick.row.hit.category !== 'food') return null
   const key = pick.row.slotKey

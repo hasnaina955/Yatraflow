@@ -4,9 +4,9 @@ import { allowedAmount } from './expenseAmount'
 export interface OptionalWhatIfSummary {
   /** Total estimated trip cost before any what-if exclusions. */
   savedTotalInr: number
-  /** Optional lines currently unticked by the user. */
+  /** Optional lines now unticked by the user. */
   excludedLines: readonly Pick<Expense, 'id' | 'label' | 'amountInr' | 'perPerson'>[]
-  /** Number of currently unticked optional lines. */
+  /** Number of now unticked optional lines. */
   excludedCount: number
   /** Combined INR amount of the unticked optional lines. */
   excludedInr: number

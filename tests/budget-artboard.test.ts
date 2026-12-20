@@ -108,6 +108,7 @@ describe('PW-13 — no design-tool control or mockup palette leaks in', () => {
   it('ships the Play the charts replay button and skips fake-choice radios', () => {
     expect(code).toContain('Play the charts')
     expect(code).toContain('prefersReducedMotion()')
+    expect(css).toContain('.bud-replay-bar, .bud-play { display: none; }')
     expect(code).not.toContain('role="radio"')
     expect(code).not.toContain('type="radio"')
   })

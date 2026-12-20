@@ -37,14 +37,14 @@ describe('PW-13 review — editor downgrade', () => {
     expect(count(code, "if (!canWrite) { toast('You can no longer edit this trip.', 'err'); return }")).toBe(3)
     expect(code).toContain('addExpense(trip.id, patchOf(form), meId ?? null)')
     expect(code).toContain('updateExpense(trip.id, expense.id, changedFields(form, openedWith.current), meId ?? null)')
-    expect(code).toContain('deleteExpense(trip.id, e.id, me?.id ?? null)')
+    expect(code).toContain('deleteExpense(trip.id, e.id, liveMe.id)')
   })
 
   it('only announces add and delete success after the writer applied', () => {
     expect(code).toContain('const addOutcome = addExpense(trip.id, patchOf(form), meId ?? null)')
     expect(code).toContain("if (addOutcome === 'applied') {")
     expect(code).toContain("} else if (addOutcome === 'refused') {")
-    expect(code).toContain('const deleteOutcome = deleteExpense(trip.id, e.id, me?.id ?? null)')
+    expect(code).toContain('const deleteOutcome = deleteExpense(trip.id, e.id, liveMe.id)')
     expect(code).toContain("if (deleteOutcome === 'refused')")
     expect(code).toContain("if (deleteOutcome === 'no-such-line')")
     const noLineAt = code.indexOf("if (deleteOutcome === 'no-such-line')")

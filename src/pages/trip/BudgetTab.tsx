@@ -600,7 +600,7 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
       return
     }
     const idx = liveTrip.expenses.findIndex(x => x.id === e.id)
-    const deleteOutcome = deleteExpense(trip.id, e.id, me?.id ?? null)
+    const deleteOutcome = deleteExpense(trip.id, e.id, liveMe.id)
     if (deleteOutcome === 'refused') { toast('You can no longer edit this trip.', 'err'); return }
     if (deleteOutcome === 'no-such-line') { toast('That line is no longer on the trip.', 'err'); return }
     setUntickedOptionalIds(prev => {

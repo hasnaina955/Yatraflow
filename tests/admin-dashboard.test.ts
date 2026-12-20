@@ -207,43 +207,18 @@ describe('feedFrom', () => {
 })
 
 describe('healthFrom', () => {
-  it('marks every service untracked with no source', () => {
+  it('marks every service untracked, including Places and Routes quotas', () => {
     const items = healthFrom()
-    expect(items.length).toBeGreaterThanOrEqual(8)
-    for (const item of items) {
-      expect(item).toMatchObject({ value: null, note: 'Not tracked yet', status: 'untracked', pct: null })
-    }
     expect(items.map(item => item.key)).toEqual([
       'places', 'routes', 'uptime', 'errorRate', 'database', 'osrm', 'mapTiles', 'ai',
     ])
-  })
-
-  it('reports Places and Routes quotas and keeps the rest untracked', () => {
-    const items = healthFrom({
-      places: { used: 18, allowance: 100 },
-      routes: { used: 99, allowance: 100 },
-      month: 'Dec',
-    })
+    for (const item of items) {
+      expect(item).toMatchObject({ value: null, status: 'untracked', pct: null })
+    }
     const byKey = new Map(items.map(item => [item.key, item]))
-    expect(byKey.get('places')).toEqual({
-      key: 'places', label: 'Google Places', value: '18%',
-      note: 'Dec quota · pauses at 80%', status: 'ok', pct: 18,
-    })
-    expect(byKey.get('routes')).toEqual({
-      key: 'routes', label: 'Routes API', value: '99%',
-      note: 'Dec quota', status: 'warn', pct: 99,
-    })
-    expect(byKey.get('uptime')).toMatchObject({ status: 'untracked', note: 'Not tracked yet', value: null })
-  })
-
-  it('warns from 60 percent and treats a zero allowance as untracked', () => {
-    const items = healthFrom({
-      places: { used: 60, allowance: 100 },
-      routes: { used: 5, allowance: 0 },
-    })
-    const byKey = new Map(items.map(item => [item.key, item]))
-    expect(byKey.get('places')).toMatchObject({ status: 'warn', pct: 60, value: '60%' })
-    expect(byKey.get('routes')).toMatchObject({ status: 'untracked', pct: null, value: null, note: 'Not tracked yet' })
+    expect(byKey.get('places')).toMatchObject({ note: 'Not tracked yet: no account-wide quota read' })
+    expect(byKey.get('routes')).toMatchObject({ note: 'Not tracked yet: no account-wide quota read' })
+    expect(byKey.get('uptime')).toMatchObject({ note: 'Not tracked yet' })
   })
 })
 

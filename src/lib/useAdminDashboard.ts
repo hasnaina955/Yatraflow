@@ -6,7 +6,6 @@ import { useDb } from '../store/store'
 import { combinedReadState, sliceState } from './readState'
 import { fetchAdminRevenue, fetchAdminShareAttribution, type ShareAttributionRow } from './unlock'
 import { platformRevenue, type PlatformSale } from './adminStats'
-import { SKU_ALLOWANCE, quotaUsed, type QuotaSku } from './providers/quota'
 import { livePubs } from './livePubs'
 import {
   dailyActiveFrom,
@@ -21,17 +20,13 @@ import {
   type FeedItem,
   type FunnelSummary,
   type HealthItem,
-  type HealthSources,
   type KpiTile,
   type Loadable,
-  type QuotaSnapshot,
   type StateCount,
   type TopRoute,
 } from './adminDashboard'
 
 const DAY_MS = 86_400_000
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-const PLACES_SKUS: readonly QuotaSku[] = ['autocomplete', 'placeDetails', 'textSearchPro', 'nearbySearch']
 
 function loading<T>(): Loadable<T> {
   return { status: 'loading' }
@@ -56,24 +51,6 @@ function messageOf(err: unknown): string {
 
 function currentTime(): number {
   return Date.now()
-}
-
-function readHealthSources(): HealthSources {
-  let places: QuotaSnapshot | null = null
-  let bestRatio = -1
-  for (const sku of PLACES_SKUS) {
-    const allowance = SKU_ALLOWANCE[sku]
-    if (!(allowance > 0)) continue
-    const used = quotaUsed(sku)
-    const ratio = used / allowance
-    if (ratio > bestRatio) {
-      bestRatio = ratio
-      places = { used, allowance }
-    }
-  }
-  const routesAllowance = SKU_ALLOWANCE.routes
-  const routes = routesAllowance > 0 ? { used: quotaUsed('routes'), allowance: routesAllowance } : null
-  return { places, routes, month: MONTHS[new Date().getUTCMonth()] ?? null }
 }
 
 export function useAdminDashboard(windowDays: 7 | 30 | 90 | 0): AdminDashboardData {
@@ -197,7 +174,7 @@ export function useAdminDashboard(windowDays: 7 | 30 | 90 | 0): AdminDashboardDa
     return ready(feedFrom(db.adminAudit, db.activity, db.users))
   }, [auditState, activityState, db.adminAudit, db.activity, db.users])
 
-  const health = useMemo<Loadable<HealthItem[]>>(() => ready(healthFrom(readHealthSources())), [])
+  const health = useMemo<Loadable<HealthItem[]>>(() => ready(healthFrom()), [])
 
   return { daily, kpis, states, topRoutes, funnel, feed, health }
 }

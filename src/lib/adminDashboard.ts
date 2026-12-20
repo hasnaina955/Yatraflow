@@ -32,9 +32,9 @@ export interface AdminDashboardData {
 
 const DAY_MS = 86_400_000
 const UNTRACKED_NOTE = 'Not tracked yet'
+const QUOTA_UNTRACKED_NOTE = 'Not tracked yet: no account-wide quota read'
 const FEED_LIMIT = 20
 const TOP_ROUTE_LIMIT = 3
-const WARN_QUOTA_PCT = 60
 
 const STATE_BY_KEY = new Map<string, IndiaState>()
 for (const state of INDIA_STATES) {
@@ -219,17 +219,6 @@ export function feedFrom(
   return items.slice(0, FEED_LIMIT).map(entry => entry.item)
 }
 
-export interface QuotaSnapshot {
-  used: number
-  allowance: number
-}
-
-export interface HealthSources {
-  places?: QuotaSnapshot | null
-  routes?: QuotaSnapshot | null
-  month?: string | null
-}
-
 const UNTRACKED_SERVICES: ReadonlyArray<{ key: string; label: string }> = [
   { key: 'uptime', label: 'Uptime' },
   { key: 'errorRate', label: 'Error rate' },
@@ -239,33 +228,15 @@ const UNTRACKED_SERVICES: ReadonlyArray<{ key: string; label: string }> = [
   { key: 'ai', label: 'AI companion' },
 ]
 
-function untrackedItem(key: string, label: string): HealthItem {
-  return { key, label, value: null, note: UNTRACKED_NOTE, status: 'untracked', pct: null }
+function untrackedItem(key: string, label: string, note = UNTRACKED_NOTE): HealthItem {
+  return { key, label, value: null, note, status: 'untracked', pct: null }
 }
 
-function quotaItem(key: string, label: string, snapshot: QuotaSnapshot | null | undefined, note: string): HealthItem {
-  if (!snapshot || !Number.isFinite(snapshot.used) || !Number.isFinite(snapshot.allowance) || snapshot.allowance <= 0) {
-    return untrackedItem(key, label)
-  }
-  const pct = round1((Math.max(0, snapshot.used) / snapshot.allowance) * 100)
-  return {
-    key,
-    label,
-    value: `${pct}%`,
-    note,
-    status: pct >= WARN_QUOTA_PCT ? 'warn' : 'ok',
-    pct,
-  }
-}
-
-/** Build health rows. Services without a source stay untracked. */
-export function healthFrom(sources: HealthSources = {}): HealthItem[] {
-  const month = sources.month?.trim()
-  const placesNote = month ? `${month} quota · pauses at 80%` : 'Monthly quota · pauses at 80%'
-  const routesNote = month ? `${month} quota` : 'Monthly quota'
+/** Build health rows. Every service has no account-wide source yet. */
+export function healthFrom(): HealthItem[] {
   return [
-    quotaItem('places', 'Google Places', sources.places, placesNote),
-    quotaItem('routes', 'Routes API', sources.routes, routesNote),
+    untrackedItem('places', 'Google Places', QUOTA_UNTRACKED_NOTE),
+    untrackedItem('routes', 'Routes API', QUOTA_UNTRACKED_NOTE),
     ...UNTRACKED_SERVICES.map(service => untrackedItem(service.key, service.label)),
   ]
 }
@@ -316,7 +287,7 @@ export function kpisFrom(sources: KpiSources = {}): KpiTile[] {
   ]
 }
 
-/** Daily active accounts from trip activity. No rows means no series. */
+/** Counts distinct people with trip activity, not app sessions. */
 export function dailyActiveFrom(
   rows: readonly ActivityEntry[] | null | undefined,
   windowDays = 30,

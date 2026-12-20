@@ -1,18 +1,25 @@
-// Overview panel: top published routes. It reads the same hydrated published
-// slice as the Content tab. Revenue has no per-publication source here, so the
-// panel shows views, forks and the price (or Free) only.
-import { useMemo, useState, type JSX } from 'react'
+// Overview panel: top published routes for the lifetime window. It reads the
+// same hydrated published slice as the Content tab and the admin revenue RPC
+// that feeds Analytics, then matches per-publication gross to each route.
+import { useEffect, useMemo, useState, type JSX } from 'react'
 import '../../styles/pages/admin-panels.css'
 import { useDb, rereadPublicSlices } from '../../store/store'
 import { rowsView, sliceState } from '../../lib/readState'
 import { appLink } from '../../lib/appLink'
 import { guidePath } from '../../lib/guideAddress'
 import { formatInr } from '../../lib/engine'
+import { platformRevenue, type PlatformSale } from '../../lib/adminStats'
+import { fetchAdminRevenue } from '../../lib/unlock'
 import { staggerDelay } from '../../lib/motion'
 import { Chip } from '../ui'
 import { StateBlock } from '../page/StateBlock'
 
 const TOP_LIMIT = 5
+
+type RevenueState =
+  | { phase: 'loading' }
+  | { phase: 'error' }
+  | { phase: 'ready'; rows: PlatformSale[] }
 
 function formatCompactCount(value: number): string {
   if (value < 1000) return String(value)
@@ -24,6 +31,7 @@ function formatCompactCount(value: number): string {
 export function AdminTopContent(): JSX.Element {
   const db = useDb()
   const [readRetrying, setReadRetrying] = useState(false)
+  const [revenue, setRevenue] = useState<RevenueState>({ phase: 'loading' })
   const creatorNames = useMemo(() => new Map(db.users.map(user => [user.id, user.profile.name])), [db.users])
   const top = useMemo(() => db.published
     .filter(row => !row.unpublishedAt)
@@ -31,6 +39,21 @@ export function AdminTopContent(): JSX.Element {
     .slice(0, TOP_LIMIT), [db.published])
   const view = rowsView(sliceState(db.sliceReads, 'suggested itineraries'), top.length)
   const maxViews = Math.max(1, ...top.map(row => row.views))
+  const revenueByPub = useMemo(() => {
+    if (revenue.phase !== 'ready') return new Map<string, number>()
+    const titles = new Map(db.published.map(row => [row.id, row.title]))
+    const books = platformRevenue(revenue.rows, pubId => titles.get(pubId) ?? pubId)
+    return new Map(books.publications.map(item => [item.pubId, item.grossInr]))
+  }, [revenue, db.published])
+
+  useEffect(() => {
+    let live = true
+    fetchAdminRevenue()
+      .then(rows => { if (live) setRevenue({ phase: 'ready', rows }) })
+      .catch(() => { if (live) setRevenue({ phase: 'error' }) })
+    return () => { live = false }
+  }, [])
+
   const retry = (
     <button type="button" className="btn btn-outline btn-sm" disabled={readRetrying}
       onClick={() => { setReadRetrying(true); void rereadPublicSlices().finally(() => setReadRetrying(false)) }}>
@@ -43,7 +66,7 @@ export function AdminTopContent(): JSX.Element {
       <div className="admp-card-head">
         <div className="admp-head-stack">
           <span className="admp-eyebrow">Content</span>
-          <h2 className="admp-title" id="admp-top-content-title">Top published routes</h2>
+          <h2 className="admp-title" id="admp-top-content-title">Top published routes · Lifetime</h2>
         </div>
       </div>
       {view === 'reading' && <StateBlock kind="loading" size="compact" title="Loading published routes" />}
@@ -61,7 +84,8 @@ export function AdminTopContent(): JSX.Element {
           {top.map((row, index) => {
             const pct = row.views > 0 ? Math.max(2, Math.round((row.views / maxViews) * 100)) : 0
             const creator = creatorNames.get(row.creatorId) ?? 'Not available'
-            const priced = typeof row.premiumPriceInr === 'number' && row.premiumPriceInr > 0
+            const isFree = !(typeof row.premiumPriceInr === 'number' && row.premiumPriceInr > 0)
+            const gross = revenueByPub.get(row.id)
             return (
               <li className="admp-top-row" key={row.id} style={{ animationDelay: staggerDelay(index) }}>
                 <b className="admp-top-rank">{index + 1}</b>
@@ -85,8 +109,12 @@ export function AdminTopContent(): JSX.Element {
                   <span className="admp-sr"> views</span>
                 </span>
                 <span className="admp-top-forks"><b>{row.copies}</b> forks</span>
-                <span className="admp-top-price">
-                  {priced ? <Chip tone="saffron">{formatInr(row.premiumPriceInr ?? 0)}</Chip> : <Chip>Free</Chip>}
+                <span className="admp-top-revenue">
+                  {isFree
+                    ? <Chip>Free</Chip>
+                    : gross !== undefined
+                      ? <b className="admp-top-revenue-value" title="Lifetime gross">{formatInr(gross)}</b>
+                      : null}
                 </span>
               </li>
             )

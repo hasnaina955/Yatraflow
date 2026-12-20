@@ -431,9 +431,15 @@
   font-variant-numeric: tabular-nums;
 }
 
-.admp-top-price {
+.admp-top-revenue {
   justify-self: end;
   text-align: right;
+  white-space: nowrap;
+}
+
+.admp-top-revenue-value {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---------- Creator claim cards ---------- */
@@ -809,7 +815,7 @@
   .admp-top-row {
     grid-template-columns: 18px minmax(0, 1fr) auto;
     grid-template-areas:
-      "rank main price"
+      "rank main revenue"
       "rank views forks";
     gap: 4px 10px;
   }
@@ -832,8 +838,8 @@
     grid-area: forks;
   }
 
-  .admp-top-price {
-    grid-area: price;
+  .admp-top-revenue {
+    grid-area: revenue;
   }
 }
 

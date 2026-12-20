@@ -9,7 +9,7 @@ import { appLink } from '../../lib/appLink'
 import { guidePath } from '../../lib/guideAddress'
 import { formatInr } from '../../lib/engine'
 import { platformRevenue, type PlatformSale } from '../../lib/adminStats'
-import { fetchAdminRevenue } from '../../lib/unlock'
+import { ADMIN_REVENUE_LIMIT, fetchAdminRevenue } from '../../lib/unlock'
 import { staggerDelay } from '../../lib/motion'
 import { Chip } from '../ui'
 import { StateBlock } from '../page/StateBlock'
@@ -54,6 +54,14 @@ export function AdminTopContent(): JSX.Element {
     return () => { live = false }
   }, [])
 
+  const revenueTruncated = revenue.phase === 'ready' && revenue.rows.length >= ADMIN_REVENUE_LIMIT
+  const revenueWindowLabel = revenueTruncated
+    ? `Latest ${ADMIN_REVENUE_LIMIT.toLocaleString('en-IN')} sales`
+    : 'Lifetime'
+  const revenueTitle = revenueTruncated
+    ? `Gross from latest ${ADMIN_REVENUE_LIMIT.toLocaleString('en-IN')} sales`
+    : 'Lifetime gross'
+
   const retry = (
     <button type="button" className="btn btn-outline btn-sm" disabled={readRetrying}
       onClick={() => { setReadRetrying(true); void rereadPublicSlices().finally(() => setReadRetrying(false)) }}>
@@ -66,7 +74,7 @@ export function AdminTopContent(): JSX.Element {
       <div className="admp-card-head">
         <div className="admp-head-stack">
           <span className="admp-eyebrow">Content</span>
-          <h2 className="admp-title" id="admp-top-content-title">Top published routes · Lifetime</h2>
+          <h2 className="admp-title" id="admp-top-content-title">Top published routes · {revenueWindowLabel}</h2>
         </div>
       </div>
       {view === 'reading' && <StateBlock kind="loading" size="compact" title="Loading published routes" />}
@@ -117,8 +125,8 @@ export function AdminTopContent(): JSX.Element {
                       : revenue.phase === 'error'
                         ? <span className="admp-top-revenue-muted">Unavailable</span>
                         : gross !== undefined
-                          ? <b className="admp-top-revenue-value" title="Lifetime gross">{formatInr(gross)}</b>
-                          : <span className="admp-top-revenue-muted" title="Lifetime gross">{formatInr(0)}</span>}
+                          ? <b className="admp-top-revenue-value" title={revenueTitle}>{formatInr(gross)}</b>
+                          : <span className="admp-top-revenue-muted" title={revenueTitle}>{formatInr(0)}</span>}
                 </span>
               </li>
             )

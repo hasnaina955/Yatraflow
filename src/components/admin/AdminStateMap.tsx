@@ -176,7 +176,7 @@ export function AdminStateMap({ states, topRoutes }: { states: Loadable<StateCou
       <div className="admp-card-head">
         <div className="admp-head-stack">
           <span className="admp-eyebrow">Where India is travelling</span>
-          <h2 className="admp-title" id="admp-states-title">Trips by state</h2>
+          <h2 className="admp-title" id="admp-states-title">Trips by state · All time</h2>
         </div>
         {leader && (
           <span className="admp-badge">{leader.name} leads · {leader.trips}</span>
@@ -184,7 +184,7 @@ export function AdminStateMap({ states, topRoutes }: { states: Loadable<StateCou
       </div>
       <StatesSection states={states} />
       <div className="admp-routes-block">
-        <span className="admp-subhead">Top routes</span>
+        <span className="admp-subhead">Top routes · All time</span>
         <RoutesSection topRoutes={topRoutes} />
       </div>
     </section>

@@ -374,7 +374,11 @@ function UsersTab({ initialQuery = '' }: { initialQuery?: string }) {
   const deleteTargetEmail = privateUser(deleteTarget) ? deleteTarget.email : ''
   const accounts = useMemo(() => db.users.filter(privateUser), [db.users])
   const ownedCounts = useMemo(() => countOwnedTrips(db.trips), [db.trips])
-  const tripsReady = sliceState(db.sliceReads, 'trips') === 'ready'
+  const tripsRead = sliceState(db.sliceReads, 'trips')
+  const pubsRead = sliceState(db.sliceReads, 'suggested itineraries')
+  const tripsReady = tripsRead === 'ready'
+  const deleteCountsReady = tripsReady && pubsRead === 'ready'
+  const [retryingDeleteCounts, setRetryingDeleteCounts] = useState(false)
   const users = useMemo(() => {
     const needle = q.trim().toLowerCase()
     return accounts.filter(account => {
@@ -517,6 +521,27 @@ function UsersTab({ initialQuery = '' }: { initialQuery?: string }) {
           crews' trips, and their notifications. The audit log keeps a snapshot.
         </p>
         {(() => {
+          if (!deleteCountsReady) {
+            return (
+              <p className="muted small" role="status">
+                {tripsRead === 'failed' || pubsRead === 'failed'
+                  ? 'Owned trip and published listing counts could not be read. Retry before deleting this account.'
+                  : 'Loading owned trip and published listing counts before deletion.'}
+                {' '}
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  disabled={retryingDeleteCounts}
+                  onClick={() => {
+                    setRetryingDeleteCounts(true)
+                    void Promise.all([rereadTrips(), rereadPublicSlices()]).finally(() => setRetryingDeleteCounts(false))
+                  }}
+                >
+                  {retryingDeleteCounts ? 'Retrying…' : 'Retry'}
+                </button>
+              </p>
+            )
+          }
           const pubs = deleteTarget ? db.published.filter(p => p.creatorId === deleteTarget.id).length : 0
           const owned = deleteTarget ? ownedCounts.get(deleteTarget.id) ?? 0 : 0
           return (
@@ -527,6 +552,7 @@ function UsersTab({ initialQuery = '' }: { initialQuery?: string }) {
           )
         })()}
         {(() => {
+          if (!deleteCountsReady) return null
           const pubs = deleteTarget ? db.published.filter(p => p.creatorId === deleteTarget.id).length : 0
           return pubs > 0 ? (
             <label className="adm-force-delete-choice yf-check">
@@ -544,7 +570,7 @@ function UsersTab({ initialQuery = '' }: { initialQuery?: string }) {
         <div className="confirm-actions">
           <button
             className="btn btn-sm btn-danger"
-            disabled={busy || deleteName.trim().toLowerCase() !== deleteTargetEmail.trim().toLowerCase() || deleteTargetEmail.trim() === ''}
+            disabled={busy || !deleteCountsReady || deleteName.trim().toLowerCase() !== deleteTargetEmail.trim().toLowerCase() || deleteTargetEmail.trim() === ''}
             onClick={() => {
               if (!deleteTarget) return
               const target = deleteTarget

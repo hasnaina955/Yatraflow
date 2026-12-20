@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useDb } from '../store/store'
 import { combinedReadState, sliceState } from './readState'
-import { fetchAdminRevenue, fetchAdminShareAttribution, type ShareAttributionRow } from './unlock'
+import { ADMIN_REVENUE_LIMIT, fetchAdminRevenue, fetchAdminShareAttribution, type ShareAttributionRow } from './unlock'
 import { platformRevenue, type PlatformSale } from './adminStats'
 import { livePubs } from './livePubs'
 import {
@@ -128,7 +128,8 @@ export function useAdminDashboard(windowDays: 7 | 30 | 90 | 0): AdminDashboardDa
     const paid = ledger.sales.rows
       .filter(row => inWindow(row.grantedAt))
       .reduce((sum, row) => sum + row.netInr, 0)
-    return ready(kpisFrom({
+    const revenueTruncated = revenue.status === 'ready' && revenue.data.length >= ADMIN_REVENUE_LIMIT
+    const tiles = kpisFrom({
       accounts: db.users.length,
       trips: db.trips.length,
       published: live.length,
@@ -139,7 +140,12 @@ export function useAdminDashboard(windowDays: 7 | 30 | 90 | 0): AdminDashboardDa
       newTrips: cutoff == null ? null : db.trips.filter(trip => trip.createdAt >= cutoff).length,
       newPublished: cutoff == null ? null : live.filter(pub => pub.publishedAt >= cutoff).length,
       windowDays,
-    }))
+    })
+    return ready(revenueTruncated
+      ? tiles.map(tile => tile.key === 'paidCreators'
+          ? { ...tile, window: `Latest ${ADMIN_REVENUE_LIMIT.toLocaleString('en-IN')} sales` }
+          : tile)
+      : tiles)
   }, [accountsState, tripsState, pubsState, revenue, ledger, db.users, db.trips, db.published, windowDays])
 
   const funnel = useMemo<Loadable<FunnelSummary>>(() => {
@@ -160,11 +166,15 @@ export function useAdminDashboard(windowDays: 7 | 30 | 90 | 0): AdminDashboardDa
     const forks = windowDays === 0
       ? db.published.reduce((sum, pub) => sum + pub.copies, 0)
       : attributionState.status === 'ready' ? attributionState.data.reduce((sum, row) => sum + row.forks, 0) : 0
+    const revenueTruncated = revenue.status === 'ready' && revenue.data.length >= ADMIN_REVENUE_LIMIT
     const note = windowDays === 0 ? 'Lifetime' : `Last ${windowDays} days`
+    const unlockedNote = revenueTruncated
+      ? `Latest ${ADMIN_REVENUE_LIMIT.toLocaleString('en-IN')} sales`
+      : note
     return ready(funnelFrom([
       { key: 'views', label: 'Explore views', note, count: views },
       { key: 'forks', label: 'Forked a route', note, count: forks },
-      { key: 'unlocked', label: 'Unlocked (paid)', note, count: sales.length },
+      { key: 'unlocked', label: 'Unlocked (paid)', note: unlockedNote, count: sales.length },
     ]))
   }, [pubsState, revenue, ledger, windowDays, attributionState, db.published])
 

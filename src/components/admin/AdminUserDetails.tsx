@@ -14,6 +14,8 @@ import {
   adminDeleteUser,
   adminSetCreator,
   adminSetDisabled,
+  rereadPublicSlices,
+  rereadTrips,
   useDb,
   useSessionUserId,
 } from '../../store/store'
@@ -70,6 +72,8 @@ export function AdminUserDetails({
   const [showPubs, setShowPubs] = useState(false)
   const [deleteEmailInput, setDeleteEmailInput] = useState('')
   const [deleteForce, setDeleteForce] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [retryingDeleteCounts, setRetryingDeleteCounts] = useState(false)
   const [busy, setBusy] = useState(false)
   const [localEarned, setLocalEarned] = useState<{ userId: string; state: CreatorEarnedState }>(() => ({
     userId: user.id,
@@ -81,6 +85,7 @@ export function AdminUserDetails({
     setPrevUserId(user.id)
     setDeleteEmailInput('')
     setDeleteForce(false)
+    setDeleteError(null)
     setShowTrips(false)
     setShowPubs(false)
   }
@@ -195,6 +200,7 @@ export function AdminUserDetails({
 
   const owned = records.memberships.filter(({ member }) => member.role === 'owner').length
   const pubCount = records.publications.length
+  const deleteCountsReady = tripsRead === 'ready' && publishedRead === 'ready'
   const isDisabled = Boolean(user.profile.isDisabled)
 
   const activity30d = useMemo(
@@ -462,16 +468,36 @@ export function AdminUserDetails({
           {!isMe && (
             <div className="adm-drawer-danger">
               <span className="adm-drawer-danger-title">Delete this account</span>
-              <p className="adm-drawer-danger-copy">
-                This cannot be undone. Type <strong>{user.email || 'the account email'}</strong> to confirm.
-                Deleting this account permanently deletes <strong>{owned} owned trip{owned === 1 ? '' : 's'}</strong> (plans,
-                expenses, votes, decisions, and activity), their rows in other crews&apos; trips, and their notifications.
-                {pubCount > 0 && (
-                  <> Their <strong>{pubCount} published listing{pubCount === 1 ? '' : 's'}</strong> stay unless you check the box below.</>
-                )}{' '}
-                The audit log keeps a snapshot.
-              </p>
-              {pubCount > 0 && (
+              {deleteCountsReady ? (
+                <p className="adm-drawer-danger-copy">
+                  This cannot be undone. Type <strong>{user.email || 'the account email'}</strong> to confirm.
+                  Deleting this account permanently deletes <strong>{owned} owned trip{owned === 1 ? '' : 's'}</strong> (plans,
+                  expenses, votes, decisions, and activity), their rows in other crews&apos; trips, and their notifications.
+                  {pubCount > 0 && (
+                    <> Their <strong>{pubCount} published listing{pubCount === 1 ? '' : 's'}</strong> stay unless you check the box below.</>
+                  )}{' '}
+                  The audit log keeps a snapshot.
+                </p>
+              ) : (
+                <p className="adm-drawer-danger-copy" role="status">
+                  {tripsRead === 'failed' || publishedRead === 'failed'
+                    ? 'Owned trip and published listing counts could not be read. Retry before deleting this account.'
+                    : 'Loading owned trip and published listing counts before deletion.'}
+                  {' '}
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    disabled={retryingDeleteCounts}
+                    onClick={() => {
+                      setRetryingDeleteCounts(true)
+                      void Promise.all([rereadTrips(), rereadPublicSlices()]).finally(() => setRetryingDeleteCounts(false))
+                    }}
+                  >
+                    {retryingDeleteCounts ? 'Retrying…' : 'Retry'}
+                  </button>
+                </p>
+              )}
+              {deleteCountsReady && pubCount > 0 && (
                 <label className="adm-drawer-force">
                   <input
                     type="checkbox"
@@ -481,6 +507,7 @@ export function AdminUserDetails({
                   <span>Also delete the published itinerary listings. They disappear from Explore for everyone.</span>
                 </label>
               )}
+              {deleteError && <p className="adm-drawer-danger-copy" role="alert">{deleteError}</p>}
               <div className="adm-drawer-confirm-row">
                 <input
                   className="adm-drawer-confirm-input"
@@ -492,16 +519,23 @@ export function AdminUserDetails({
                 <button
                   type="button"
                   className="adm-drawer-btn adm-drawer-btn--danger"
-                  disabled={busy || !emailConfirmMatches}
+                  disabled={busy || !deleteCountsReady || !emailConfirmMatches}
                   onClick={() => {
                     setBusy(true)
-                    void adminDeleteUser(user.id, deleteForce).then(ok => {
-                      setBusy(false)
-                      if (ok) {
-                        onAccountDeleted?.(user.id)
-                        onClose()
-                      }
-                    })
+                    setDeleteError(null)
+                    void adminDeleteUser(user.id, deleteForce)
+                      .then(ok => {
+                        if (ok) {
+                          onAccountDeleted?.(user.id)
+                          onClose()
+                        }
+                      })
+                      .catch(err => {
+                        setDeleteError(err instanceof Error ? err.message : 'Could not delete this account.')
+                      })
+                      .finally(() => {
+                        setBusy(false)
+                      })
                   }}
                 >
                   <Trash2 size={15} aria-hidden />

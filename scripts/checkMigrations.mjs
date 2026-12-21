@@ -148,6 +148,9 @@ export function deriveProbes(sql) {
  *  errors at call time) or covered by another live suite. A silent failure to
  *  apply is the one thing this check refuses to wave through. */
 export const NO_PROBE_SURFACE = {
+  '20261223_collab_gate_null_type.sql': {
+    reason: 'Replaces `submit_collab_command` and revokes access from the service role. A GET probe cannot check the function body or grants. tests/collab-commenter-gate-db.test.ts checks both on PGlite.',
+  },
   '20261221_creator_claim_admin_resilience.sql': {
     reason: 'Redefines `admin_create_creator_claim` with a 20-trip limit. The function exists before and after, and an RPC cannot be probed read-only. tests/creator-claim-db.test.ts checks the limit on PGlite. Verify the function body in the database before release.',
   },

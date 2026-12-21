@@ -2169,8 +2169,7 @@ returns boolean language sql immutable set search_path = '' as $$
 $$;
 revoke all on function public.collab_valid_decision_place(jsonb) from public, anon, authenticated;
 
-drop function if exists public.submit_collab_command(text,text,jsonb);
-create function public.submit_collab_command(p_command_id text, p_trip_id text, p_command jsonb)
+create or replace function public.submit_collab_command(p_command_id text, p_trip_id text, p_command jsonb)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   v_actor uuid := auth.uid();
@@ -2226,7 +2225,7 @@ begin
     return jsonb_build_object('status','invalid','tripRevision',null);
   end if;
   v_kind:=p_command->>'type';
-  if not (public.is_editor(v_trip_id) or (v_kind in ('suggestion.comment','suggestion.ballot','decision.comment','decision.ballot') and public.can_comment(v_trip_id))) then
+  if not (public.is_editor(v_trip_id) or (coalesce(v_kind in ('suggestion.comment','suggestion.ballot','decision.comment','decision.ballot'), false) and public.can_comment(v_trip_id))) then
     return jsonb_build_object('status','forbidden','tripRevision',null);
   end if;
   if v_kind in ('suggestion.accept','suggestion.decline','decision.resolve') then
@@ -2822,7 +2821,7 @@ begin
   end;
 end;
 $$;
-revoke all on function public.submit_collab_command(text,text,jsonb) from public, anon;
+revoke all on function public.submit_collab_command(text,text,jsonb) from public, anon, service_role;
 grant execute on function public.submit_collab_command(text,text,jsonb) to authenticated;
 
 -- Stage A cutover for #801/#802. Apply only after every active client uses RPCs.

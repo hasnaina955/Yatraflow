@@ -1399,6 +1399,7 @@ I-108 and I-113 are complete. Shared status chips keep their colours. Settings c
 | I-112 | Settings sticky bottom save bar | Saving-state acceptance | The bar shows at 1180px and below. The panel Save stays. A synthetic saving-state check remains. |
 | I-114 | Settings states in the fixture | Workspace read-state acceptance | The form receives a loaded trip. Its fixture supports empty and filled days. Failed and retained reads belong to the workspace. |
 | I-222 | Server-side adult check at account creation | A product decision and a Gate review | Use a Supabase before-user-created hook for every signup path. Today the 18+ check runs in the client for both email and Google signup, so a direct call to the Auth API can skip it. |
+| I-223 | Creator storefront requests queue in Master admin | A SQL migration, RLS policies, and a Gate review | Add a creator-initiated storefront request flow with handle, follower count, bio-link check, and Approve / Ask for more / Decline actions. Today Master admin only issues claim links and revokes unclaimed invitations. |
 #### Creator portfolio proposals
 
 G1 and G2 have SQL migrations dated 2026-11-15. Share-source and page-view contracts pass on PGlite.

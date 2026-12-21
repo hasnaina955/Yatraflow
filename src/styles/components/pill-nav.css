@@ -51,6 +51,10 @@
 .pill-nav[data-overflow='middle'] { mask-image: linear-gradient(90deg, transparent, #000 var(--pill-edge-fade), #000 calc(100% - var(--pill-edge-fade)), transparent); }
 .pill-nav[data-overflow='end'] { mask-image: linear-gradient(90deg, transparent, #000 var(--pill-edge-fade)); }
 .map-day-filter .pill-glider { visibility: hidden; }
+/* Admin tabs use two rows on phones. Only the active button paints a fill. */
+@media (max-width: 760px) {
+  .adm-tabs .pill-glider, .adm-tabs .pill-ink { display: none; }
+}
 /* The Map drive deck tabs (Meals, Sights, Breaks): the glider is the raised paper
    pill on the sunken track, so the switch glides instead of snapping. */
 .mv2-lens-tabs.pill-nav .pill-glider { background: var(--pw-card); box-shadow: inset 0 0 0 1px var(--pw-line); }

@@ -319,7 +319,9 @@ export async function fetchAdminShareAttribution(days = 90): Promise<ShareAttrib
   }))
 }
 
-export async function fetchAdminRevenue(limit = 1000): Promise<PlatformSale[]> {
+export const ADMIN_REVENUE_LIMIT = 1000
+
+export async function fetchAdminRevenue(limit = ADMIN_REVENUE_LIMIT): Promise<PlatformSale[]> {
   const { data, error } = await supabase
     .rpc('admin_revenue', { p_limit: limit })
   if (error) {

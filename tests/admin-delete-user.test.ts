@@ -15,9 +15,7 @@ import { describe, expect, it } from 'vitest'
 
 const SQL_PATH = '../supabase/migrations/20260916_admin_delete_user.sql'
 const STORE_PATH = '../src/store/store.ts'
-const PAGE_PATH = '../src/pages/AdminPage.tsx'
-
-const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8')
+const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 
 describe('admin_delete_user migration guards', () => {
   const sql = read(SQL_PATH)
@@ -73,13 +71,11 @@ describe('admin_delete_user migration guards', () => {
 
 describe('adminDeleteUser store + UI wiring', () => {
   const store = read(STORE_PATH)
-  const page = read(PAGE_PATH)
 
-  it('store calls the RPC with both parameters and restores the cache on error', () => {
+  it('store calls the RPC with both parameters and waits for confirmation before eviction', () => {
     expect(store).toContain("supabase.rpc('admin_delete_user'")
     expect(store).toMatch(/admin_delete_user', \{ p_user_id: userId, p_force: force \}/)
-    // optimistic patch covers every slice the cascade takes; error path restores them
-    expect(store).toMatch(/export async function adminDeleteUser\(userId: ID, force = false\)/)
+    expect(store).toMatch(/export async function adminDeleteUser\(userId: ID, force = false, confirmed\?: AdminDeleteImpact\)/)
     const fnStart = store.indexOf('export async function adminDeleteUser')
     const fnEnd = store.indexOf('// ---------------- Trip deletion + undo ----------------', fnStart)
     const body = store.slice(fnStart, fnEnd)
@@ -87,21 +83,40 @@ describe('adminDeleteUser store + UI wiring', () => {
     // the store's one install gate, so the authority revision is re-checked and
     // the stamp is rewritten — and a rollback cannot reinstate a private row the
     // authority no longer covers.
-    for (const slice of ['trips:', 'published:', 'suggestions:', 'decisions:', 'activity:', 'notifications:']) {
-      expect(body).toContain(slice)
-    }
+    const request = body.indexOf("supabase.rpc('admin_delete_user'")
+    expect(request).toBeGreaterThan(0)
+    expect(body.indexOf('removeCatalogEntry(userId)')).toBeGreaterThan(request)
     expect(body).toContain('removeCatalogEntry(userId)')
-    expect(body).toContain('trips: prevTrips, published: prevPubs,')
+    expect(body).toContain('await readAdminDeleteImpact(userId)')
+    // A refusal must preserve concurrent edits to trips and their children.
+    for (const slice of ['trips', 'published', 'suggestions', 'decisions', 'activity', 'notifications']) {
+      expect(body.indexOf(slice + ': cache.' + slice)).toBeGreaterThan(request)
+      expect(body).not.toContain(slice + ': prev')
+    }
   })
 
-  it('the UI gate is the type-to-confirm modal; the force flag rides the call', () => {
-    expect(page).toContain('adminDeleteUser(target.id, deleteForce)')
-    // email-typed confirmation (case-insensitive trim)
-    // #800: the typed email is read through the narrowed local, because the
-    // address exists only on a private row.
-    expect(page).toMatch(/deleteName\.trim\(\)\.toLowerCase\(\) !== deleteTargetEmail\.trim\(\)\.toLowerCase\(\)/)    // the force checkbox only renders when the user has publications
-    expect(page).toMatch(/pubs > 0 \? \([\s\S]*?deleteForce/)
-    // never rendered for the admin's own row
-    expect(page).toMatch(/\{u\.id !== meId && \(\s*<button[^>]*permanent/)
+  it('the UI gate is the type-to-confirm drawer; the force flag rides the call', () => {
+    const drawer = read('../src/components/admin/AdminUserDetails.tsx')
+    expect(drawer).toContain('adminDeleteUser(user.id, deleteForce, checked)')
+    expect(drawer).toContain('deleteEmailInput.trim().toLowerCase() === user.email.trim().toLowerCase()')
+    expect(drawer).toMatch(/deleteCountsReady && deletePubCount > 0 && \([\s\S]*?deleteForce/)
+    expect(drawer).toContain('emailConfirmMatches && (deletePubCount === 0 || deleteForce)')
+    expect(drawer).toContain('disabled={!canDelete}')
+    expect(drawer).toContain('if (!canDelete) return')
+    expect(drawer).toContain('owned trip')
+    expect(drawer).toContain('in Trash')
+    expect(drawer).toContain('including withdrawn ones')
+    expect(drawer).not.toContain('stay unless')
+    expect(drawer).toMatch(/\{!isMe && \([\s\S]*?Delete this account/)
+  })
+
+  it('blocks dismissal during deletion and only closes on confirmed success', () => {
+    const drawer = read('../src/components/admin/AdminUserDetails.tsx')
+    expect(drawer).toContain("if (closingRef.current || operationRef.current === 'delete') return")
+    expect(drawer).toMatch(/aria-label="Close account details"\s+disabled=\{deleting\}\s+onClick=\{requestClose\}/)
+    expect(drawer).toMatch(/e\.key === 'Escape'[\s\S]{0,120}requestClose\(\)/)
+    expect(drawer).toContain('if (e.target === e.currentTarget) requestClose()')
+    expect(drawer).toMatch(/kind === 'delete' && result === true\) \{\s+onAccountDeleted\?\.\(user\.id\)\s+onClose\(\)/)
+    expect(drawer).toContain("if (kind === 'delete') setDeleteError(")
   })
 })

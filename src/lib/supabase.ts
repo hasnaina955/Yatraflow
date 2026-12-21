@@ -34,14 +34,19 @@ if (!isSupabaseConfigured) {
 // running without a configured backend. Fall back to a syntactically valid
 // placeholder so the UI still renders; individual data/auth calls then fail
 // with a normal fetch error instead of killing the app at startup.
+// Standalone local admin fixtures must never open the signed-in browser's
+// storage or broadcast channel. Production builds discard this branch.
+const fixture = import.meta.env.DEV && typeof window !== 'undefined'
+  && /^\/dev\/admin(?:-people|-tabs)?-fixture\.html$/.test(window.location.pathname)
+
 export const supabase: SupabaseClient = createClient(
   url ?? PLACEHOLDER_SUPABASE_URL,
   anonKey ?? 'public-anon-key-placeholder',
   {
     auth: {
-      persistSession: true,
-      autoRefreshToken: true,
-      detectSessionInUrl: true, // handles the OAuth redirect callback (?code=...)
+      persistSession: !fixture,
+      autoRefreshToken: !fixture,
+      detectSessionInUrl: !fixture, // handles the OAuth redirect callback (?code=...)
     },
   },
 )

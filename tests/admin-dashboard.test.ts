@@ -99,11 +99,11 @@ describe('feedFrom', () => {
   const users: CachedUser[] = [
     {
       id: 'u1', kind: 'private', email: 'ruchi@example.com', createdAt: 1,
-      profile: { name: 'Ruchi K', isCreator: true, creatorAvailable: false, languages: [], travelStyles: [] },
+      profile: { name: 'Ruchi K', isCreator: true, creatorAvailable: false, languages: [], travelStyles: [], privacyPolicyVersion: null },
     },
     {
       id: 'u2', kind: 'private', email: 'meera@example.com', createdAt: 1,
-      profile: { name: 'Meera S', isCreator: false, creatorAvailable: false, languages: [], travelStyles: [] },
+      profile: { name: 'Meera S', isCreator: false, creatorAvailable: false, languages: [], travelStyles: [], privacyPolicyVersion: null },
     },
   ]
 

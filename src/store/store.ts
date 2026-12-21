@@ -630,6 +630,8 @@ type PrivateReadOutcome = SliceRead<PrivateUser>
  *  confirmation or a token refresh keeps every older ticket's key valid. */
 let sessionOwner: Owner | null = null
 let sessionCredentials: Credentials | null = null
+// #1197: the accepted version for the current session survives stale private reads.
+let confirmedPrivacy: { userId: string; sessionId: string; version: string } | null = null
 // Global sign-out keeps the SDK session until the server answers. The SDK
 // supplies its own bearer on requests without an explicit header.
 let awaitingGuestSession = false
@@ -637,6 +639,20 @@ let awaitingGuestSession = false
 
 function currentOwner(): Owner | null {
   return sessionOwner
+}
+
+export function privacyDismissScope(): { userId: string; sessionId: string } | null {
+  const owner = currentOwner()
+  return owner ? { userId: owner.userId, sessionId: owner.sessionId } : null
+}
+
+function withConfirmedPrivacy(user: PrivateUser): PrivateUser {
+  const owner = currentOwner()
+  if (!confirmedPrivacy || !owner || owner.userId !== confirmedPrivacy.userId
+    || owner.sessionId !== confirmedPrivacy.sessionId || user.id !== confirmedPrivacy.userId) return user
+  const version = user.profile.privacyPolicyVersion
+  if (typeof version === 'string' && version >= confirmedPrivacy.version) return user
+  return { ...user, profile: { ...user.profile, privacyPolicyVersion: confirmedPrivacy.version } }
 }
 
 function credentialsFor(owner: Owner | null): Credentials | null {
@@ -653,10 +669,13 @@ async function readSelfProfile(ticket: ReadTicket): Promise<PrivateReadOutcome> 
     return { status: 'failed', reason: 'identity changed' }
   }
   try {
-    const { data, error } = await pinBearer(
+    const readRow = () => pinBearer(
       supabase.from('profiles').select('*').eq('id', ticket.owner.userId).maybeSingle(),
       credentials.bearer,
     )
+    const { data: initialData, error } = await readRow()
+    let data = initialData
+    let consentUnknown = false
     if (!sameSession(ticket.owner, sessionOwner)) return { status: 'failed', reason: 'session changed' }
     if (error) return { status: 'failed', reason: error.message ?? 'read failed' }
     if (!data) return { status: 'absent' }
@@ -668,18 +687,37 @@ async function readSelfProfile(ticket: ReadTicket): Promise<PrivateReadOutcome> 
     // the profile read into a failure: the app still works, and the next
     // hydrate retries.
     if (needsPrivacyConsent((data as ProfileRow).privacy_policy_version)) {
+      let recorded = false
       try {
         const { error: consentError } = await pinBearer(
           supabase.rpc('record_privacy_consent', { p_version: PRIVACY_POLICY_VERSION }),
           credentials.bearer,
         )
         if (consentError) console.error('[yatraflow] privacy consent write failed', consentError)
+        else recorded = true
       } catch (e) {
         console.error('[yatraflow] privacy consent write rejected', e)
       }
+      if (recorded) {
+        if (!sameSession(ticket.owner, sessionOwner)) return { status: 'failed', reason: 'session changed' }
+        consentUnknown = true
+        try {
+          const reread = await readRow()
+          if (!sameSession(ticket.owner, sessionOwner)) return { status: 'failed', reason: 'session changed' }
+          if (!reread.error && !reread.data) return { status: 'absent' }
+          if (!reread.error && reread.data) {
+            data = reread.data
+            consentUnknown = false
+          }
+        } catch {
+          // Keep the first row when the re-read fails.
+        }
+      }
       if (!sameSession(ticket.owner, sessionOwner)) return { status: 'failed', reason: 'session changed' }
     }
-    return { status: 'ok', value: rowToPrivateUser(data) }
+    const user = rowToPrivateUser(data)
+    if (consentUnknown) user.profile.privacyPolicyVersion = undefined
+    return { status: 'ok', value: withConfirmedPrivacy(user) }
   } catch (e) {
     return { status: 'failed', reason: e instanceof Error ? e.message : 'read failed' }
   }
@@ -701,7 +739,7 @@ async function readAdminProfiles(scope: AccessScope, ticket: ReadTicket): Promis
     if (scope.authorityEpoch !== authorityEpoch) return { status: 'failed', reason: 'authority revision changed' }
     if (!isAdminCached()) return { status: 'failed', reason: 'authority changed' }
     if (error) return { status: 'failed', reason: error.message ?? 'read failed' }
-    return { status: 'ok', value: (Array.isArray(data) ? data : []).map(rowToPrivateUser) }
+    return { status: 'ok', value: (Array.isArray(data) ? data : []).map(row => withConfirmedPrivacy(rowToPrivateUser(row))) }
   } catch (e) {
     return { status: 'failed', reason: e instanceof Error ? e.message : 'read failed' }
   }
@@ -781,6 +819,7 @@ export function rowToPrivateUser(row: unknown): PrivateUser {
       languages: r.languages ?? ['en'],
       travelStyles: (r.travel_styles ?? ['balanced']) as PrivateUserProfile['travelStyles'],
       isDisabled: r.is_disabled ?? false,
+      privacyPolicyVersion: r.privacy_policy_version ?? null,
     },
   }
 }
@@ -1028,6 +1067,7 @@ export async function logout(options: { localOnly?: boolean } = {}): Promise<voi
   ++observationSeq
   sessionOwner = null
   sessionCredentials = null
+  confirmedPrivacy = null
   lastAuthUserId = null
   activeHydrate = null
   settledCatalogue = null
@@ -1101,6 +1141,49 @@ export async function deleteMyAccount(typedEmail: string): Promise<AccountDelete
     try { window.sessionStorage.clear() } catch { /* Storage may be unavailable. */ }
   }
   return result
+}
+
+/** #1197: record the signed-in account's acceptance of the current privacy
+ *  policy. The server takes the user id from the session and stamps the time.
+ *  On success the new version is installed on the current row. */
+export async function acceptPrivacyPolicy(): Promise<{ ok: true } | { ok: false; reason: string }> {
+  const owner = currentOwner()
+  const credentials = credentialsFor(owner)
+  if (!owner || !credentials || credentials.bearer === '') return { ok: false, reason: 'sign in first' }
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    const timeoutMessage = 'timed out'
+    const timeout = new Promise<{ error: { message: string } }>(resolve => {
+      timer = setTimeout(() => resolve({ error: { message: timeoutMessage } }), 15000)
+    })
+    const { error } = await Promise.race([
+      pinBearer(supabase.rpc('accept_privacy_policy', { p_version: PRIVACY_POLICY_VERSION }), credentials.bearer),
+      timeout,
+    ])
+    if (error) {
+      console.error('[yatraflow] privacy policy acceptance failed', error)
+      return { ok: false, reason: error.message || 'could not save' }
+    }
+    if (!sameSession(owner, currentOwner())) return { ok: true }
+    confirmedPrivacy = { userId: owner.userId, sessionId: owner.sessionId, version: PRIVACY_POLICY_VERSION }
+    const ticket = currentTicket()
+    const before = previousCatalog()
+    const mutated = before.users.map(u => (u.id === owner.userId && u.kind === 'private'
+      && !(typeof u.profile.privacyPolicyVersion === 'string' && u.profile.privacyPolicyVersion >= PRIVACY_POLICY_VERSION)
+      ? { ...u, profile: { ...u.profile, privacyPolicyVersion: PRIVACY_POLICY_VERSION } }
+      : u))
+    installCatalog(ticket, {
+      public: { users: mutated.map(toPublicUser), failed: false, complete: false, requested: false },
+      self: { status: 'not-requested' },
+      admin: { status: 'not-requested' },
+    }, { ...before, users: mutated })
+    return { ok: true }
+  } catch (e) {
+    console.error('[yatraflow] privacy policy acceptance rejected', e)
+    return { ok: false, reason: e instanceof Error ? e.message : 'could not save' }
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+  }
 }
 
 /** A disabled account can still complete Auth (Supabase has no soft-delete),
@@ -1373,7 +1456,8 @@ function installCatalog(ticket: InstallTicket, reads: CatalogReads, previous?: P
   const built = buildCatalog(scope, reads, previous ?? previousCatalog())
   const result = { ...built, users: built.users.map(user => {
     const ledger = ledgers.get(user.id)
-    return user.kind === 'private' && ledger ? { ...user, profile: applyLedger(ledger, user.profile) } : user
+    const next = user.kind === 'private' && ledger ? { ...user, profile: applyLedger(ledger, user.profile) } : user
+    return next.kind === 'private' ? withConfirmedPrivacy(next) : next
   }) }
   patch({
     users: result.users,
@@ -1750,6 +1834,7 @@ function observeSession(session: ObservedSession | null | undefined, reserved?: 
     ++hydrateGen
     activeHydrate = null
     ledgers.clear()
+    confirmedPrivacy = null
     retireOperations()
     retireRefreshWorker()
     const expected = state.kind === 'anonymous' && ownedSignOut && sameSession(previous, ownedSignOut.owner)
@@ -2988,7 +3073,7 @@ async function reconcileProfileEdits(id: ID, scope: AccessScope): Promise<void> 
     if (!live()) return
     if (error) throw error
     const before = previousCatalog()
-    const row = data ? rowToPrivateUser(data) : null
+    const row = data ? withConfirmedPrivacy(rowToPrivateUser(data)) : null
     const users = before.users.map(user => user.id !== id ? user : row ?? toPublicUser(user))
     installCatalog(ticket, {
       public: { users: users.map(toPublicUser), complete: false, failed: false, requested: false },

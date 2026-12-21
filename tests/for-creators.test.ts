@@ -10,7 +10,7 @@ vi.mock('../src/store/store', () => ({ useDb: vi.fn(), currentUser: vi.fn() }))
 function renderPage(role: 'creator' | 'traveller' | null) {
   vi.mocked(currentUser).mockReturnValue(role && {
     id: 'user-id', kind: 'private', email: 'test@example.com', createdAt: 0,
-    profile: { name: 'Traveller', isCreator: role === 'creator', creatorAvailable: true, languages: [], travelStyles: [] },
+    profile: { name: 'Traveller', isCreator: role === 'creator', creatorAvailable: true, languages: [], travelStyles: [], privacyPolicyVersion: null },
   })
   return renderToStaticMarkup(createElement(ForCreatorsPage))
 }

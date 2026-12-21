@@ -41,6 +41,7 @@ function makePrivateUser(id: string, name: string, email = `${id}@example.com`):
       creatorAvailable: true,
       languages: [],
       travelStyles: [],
+      privacyPolicyVersion: null,
     },
   }
 }

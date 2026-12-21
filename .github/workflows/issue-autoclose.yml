@@ -10,8 +10,13 @@ name: Issue auto-close
 # scripts/pr-auto-close.mjs for the keyword grammar, which tests pin).
 #
 # It runs only on MERGED PRs (`merged == true`), so a closed-unmerged PR
-# changes nothing. The checkout uses the merge commit, whose tree always
-# contains the script — including on the very merge that first lands it.
+# changes nothing.
+#
+# The job holds `issues: write`, so the script must not come from the merged
+# PR. The checkout takes only `scripts/pr-auto-close.mjs`, from the base
+# commit of the PR (`base.sha`), which no change in the PR can alter. A change
+# to the script takes effect on the next merge after its own PR lands.
+# `persist-credentials: false` leaves no token in the git config.
 #
 # If this job is ever red, fall back to closing by hand (rule 12 still holds);
 # the tracker must mirror reality, not the keyword's promise.
@@ -32,11 +37,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          ref: ${{ github.event.pull_request.base.sha }}
+          sparse-checkout: scripts/pr-auto-close.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           # Same Node as ci.yml: vite 8 requires ^20.19.0 || >=22.12.0; this
           # job only needs fetch() for the REST calls, but stay consistent.

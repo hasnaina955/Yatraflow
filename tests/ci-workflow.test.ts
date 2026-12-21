@@ -14,7 +14,7 @@
 // future merge.
 import { describe, it, expect } from 'vitest'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
@@ -461,5 +461,47 @@ describe('ci.yml — concurrency cancels only superseded pull request runs', () 
     expect(block).toContain('github.run_id')
     expect(block).not.toContain('github.ref')
     expect(block).toContain("cancel-in-progress: ${{ github.event_name == 'pull_request' }}")
+  })
+})
+
+describe('workflows — every action is pinned to a commit SHA (#1317)', () => {
+  const dir = new URL('../.github/workflows/', import.meta.url)
+  const files = readdirSync(dir).filter(name => /\.ya?ml$/.test(name))
+
+  it('finds the workflow files', () => {
+    expect(files.length).toBeGreaterThan(0)
+  })
+
+  for (const name of files) {
+    it(`${name} pins each uses: line to 40 hex characters and names the version`, () => {
+      const text = readFileSync(new URL(name, dir), 'utf8').replace(/\r\n/g, '\n')
+      const lines = text.split('\n').filter(line => /^\s*(?:-\s+)?uses:/.test(line))
+      for (const line of lines) {
+        expect(line, `unpinned action in ${name}`).toMatch(
+          /uses:\s+[\w.-]+\/[\w./-]+@[0-9a-f]{40}\s+#\s+v\d+\.\d+\.\d+\s*$/,
+        )
+      }
+    })
+  }
+})
+
+describe('issue-autoclose.yml — the script comes from the PR base commit (#1317)', () => {
+  const autoclose = readFileSync(
+    new URL('../.github/workflows/issue-autoclose.yml', import.meta.url),
+    'utf8',
+  ).replace(/\r\n/g, '\n')
+  const code = autoclose
+    .split('\n')
+    .filter(line => !/^\s*#/.test(line))
+    .join('\n')
+
+  it('checks out base.sha, never the merge commit', () => {
+    expect(code).toContain('ref: ${{ github.event.pull_request.base.sha }}')
+    expect(code).not.toContain('merge_commit_sha')
+  })
+
+  it('takes only the one script and keeps no token in the git config', () => {
+    expect(code).toContain('sparse-checkout: scripts/pr-auto-close.mjs')
+    expect(code).toContain('persist-credentials: false')
   })
 })

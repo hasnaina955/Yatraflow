@@ -8,7 +8,7 @@
   min-width: 0;
   padding: 22px;
   border-radius: 22px;
-  border: 1px solid var(--pw-line);
+  border: 1px solid var(--pw-line-soft);
   background: var(--pw-card);
   box-shadow: var(--elev-1);
   color: var(--pw-ink);
@@ -1228,6 +1228,12 @@
   .adm-drawer-meta > div {
     grid-template-columns: minmax(0, 1fr);
     gap: 2px;
+  }
+}
+
+@media (max-width: 640px) {
+  .adm-ppl-seg {
+    min-height: 44px;
   }
 }
 

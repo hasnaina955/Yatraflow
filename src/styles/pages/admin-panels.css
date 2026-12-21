@@ -9,11 +9,11 @@
   min-width: 0;
   box-sizing: border-box;
   padding: 22px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--pw-line-soft);
   border-radius: 22px;
-  background: var(--card);
-  color: var(--text);
-  box-shadow: var(--shadow-soft);
+  background: var(--pw-card);
+  color: var(--pw-ink);
+  box-shadow: var(--elev-1);
   font-family: var(--font-body);
 }
 
@@ -43,7 +43,7 @@
   font-weight: 800;
   letter-spacing: .09em;
   text-transform: uppercase;
-  color: var(--ink-teal);
+  color: var(--pw-sea-700);
 }
 
 .admp-title {
@@ -146,7 +146,7 @@
 
 .admp-tile span {
   font-size: clamp(8px, 2.4cqw, 11px);
-  opacity: .85;
+  opacity: 1;
 }
 
 .admp-tile.is-lead {
@@ -184,8 +184,8 @@
 .admp-tile--tone-2 { background: #C8EAE3; color: #22201E; }
 .admp-tile--tone-3 { background: #9FD9CF; color: #22201E; }
 .admp-tile--tone-4 { background: #6CCAB3; color: #22201E; }
-.admp-tile--tone-5 { background: #2EB1A6; color: #FFFFFF; }
-.admp-tile--tone-6 { background: #0D8D82; color: #FFFFFF; }
+.admp-tile--tone-5 { background: #2EB1A6; color: #0A1622; }
+.admp-tile--tone-6 { background: #0A7870; color: #FFFFFF; }
 .admp-tile--tone-7 { background: #0B5F67; color: #FFFFFF; }
 
 .admp-busiest {
@@ -820,6 +820,7 @@
 @media (max-width: 560px) {
   .admp-card {
     padding: 16px;
+    border-radius: 18px;
   }
 
   .admp-route-grid {

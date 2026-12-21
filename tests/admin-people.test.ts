@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
 import type { ActivityEntry, PrivateUser } from '../src/data/types'
 import {
   accountInitials,
@@ -77,6 +78,7 @@ describe('AdminPeople pure helpers', () => {
     ]
     expect(computePeopleSegments(accounts, NOW)).toEqual({
       all: 4,
+      enabled: 2,
       creator: 2,
       disabled: 2,
       new: 2,
@@ -91,6 +93,7 @@ describe('AdminPeople pure helpers', () => {
     ]
     const owned = new Map([['a', 1], ['b', 9], ['c', 3]])
 
+    expect(filterAndSortPeople(accounts, { q: '', segment: 'enabled', sort: 'newest', ownedCounts: owned, tripsReady: true, now: NOW }).map(u => u.id)).toEqual(['a', 'b'])
     expect(filterAndSortPeople(accounts, { q: '', segment: 'creator', sort: 'newest', ownedCounts: owned, tripsReady: true, now: NOW }).map(u => u.id)).toEqual(['b'])
     expect(filterAndSortPeople(accounts, { q: '', segment: 'disabled', sort: 'newest', ownedCounts: owned, tripsReady: true, now: NOW }).map(u => u.id)).toEqual(['c'])
     expect(filterAndSortPeople(accounts, { q: '', segment: 'new', sort: 'newest', ownedCounts: owned, tripsReady: true, now: NOW }).map(u => u.id)).toEqual(['a'])
@@ -156,5 +159,13 @@ describe('AdminPeople pure helpers', () => {
     expect(totals.get('c1')?.grossInr).toBe(1500)
     expect(totals.get('c1')?.netInr).toBeLessThanOrEqual(1500)
     expect(totals.get('c2')?.salesCount).toBe(1)
+  })
+
+  it('seeds search query from initialQuery and exposes the Enabled segment', () => {
+    const src = readFileSync(new URL('../src/components/admin/AdminPeople.tsx', import.meta.url), 'utf8')
+    expect(src).toMatch(/initialQuery\?:\s*string/)
+    expect(src).toMatch(/const \[q,\s*setQ\] = useState\(initialQuery\)/)
+    expect(src).toMatch(/\['enabled',\s*'Enabled',\s*counts\.enabled\]/)
+    expect(src).toMatch(/setPage\(1\)/)
   })
 })

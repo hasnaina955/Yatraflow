@@ -5,8 +5,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { useDb } from '../store/store'
 import { combinedReadState, sliceState } from './readState'
 import { DAY_MS } from './dayCount'
-import { ADMIN_REVENUE_LIMIT, fetchAdminRevenue, fetchAdminShareAttribution, type ShareAttributionRow } from './unlock'
-import { platformRevenue, type PlatformSale } from './adminStats'
+import { fetchAdminShareAttribution, type ShareAttributionRow, ADMIN_REVENUE_LIMIT } from './unlock'
+import { useAdminRevenue } from './useAdminRevenue'
+import { platformRevenue } from './adminStats'
 import { livePubs } from './livePubs'
 import {
   dailyActiveFrom,
@@ -52,7 +53,7 @@ function currentTime(): number {
   return Date.now()
 }
 
-export function useAdminDashboard(windowDays: 7 | 30 | 90 | 0): AdminDashboardData {
+export function useAdminDashboard(windowDays: 7 | 30 | 90 | 0, enabled = true): AdminDashboardData {
   const db = useDb()
   const reads = db.sliceReads
   const accountsState = combinedReadState([sliceState(reads, 'profiles'), sliceState(reads, 'admin profiles')])
@@ -61,27 +62,20 @@ export function useAdminDashboard(windowDays: 7 | 30 | 90 | 0): AdminDashboardDa
   const activityState = sliceState(reads, 'activity')
   const auditState = db.adminAuditFailed ? 'failed' as const : sliceState(reads, 'audit')
 
-  const [revenue, setRevenue] = useState<Loadable<PlatformSale[]>>({ status: 'loading' })
-  useEffect(() => {
-    let live = true
-    fetchAdminRevenue()
-      .then(rows => { if (live) setRevenue({ status: 'ready', data: rows }) })
-      .catch((err: unknown) => { if (live) setRevenue({ status: 'error', message: messageOf(err) }) })
-    return () => { live = false }
-  }, [])
+  const revenue = useAdminRevenue(enabled)
 
   const [attribution, setAttribution] = useState<{ days: number; state: Loadable<ShareAttributionRow[]> }>({
     days: windowDays,
     state: { status: 'loading' },
   })
   useEffect(() => {
-    if (windowDays === 0) return
+    if (!enabled || windowDays === 0) return
     let live = true
     fetchAdminShareAttribution(windowDays)
       .then(rows => { if (live) setAttribution({ days: windowDays, state: { status: 'ready', data: rows } }) })
       .catch((err: unknown) => { if (live) setAttribution({ days: windowDays, state: { status: 'error', message: messageOf(err) } }) })
     return () => { live = false }
-  }, [windowDays])
+  }, [enabled, windowDays])
 
   const attributionState = useMemo<Loadable<ShareAttributionRow[]>>(() => (
     windowDays === 0
@@ -94,7 +88,7 @@ export function useAdminDashboard(windowDays: 7 | 30 | 90 | 0): AdminDashboardDa
   const ledger = useMemo(() => {
     if (revenue.status !== 'ready') return null
     const titles = new Map(db.published.map(pub => [pub.id, pub.title]))
-    return platformRevenue(revenue.data, pubId => titles.get(pubId) ?? pubId)
+    return platformRevenue(revenue.rows, pubId => titles.get(pubId) ?? pubId)
   }, [revenue, db.published])
 
   const daily = useMemo<Loadable<DailyActive[]>>(() => {
@@ -127,7 +121,7 @@ export function useAdminDashboard(windowDays: 7 | 30 | 90 | 0): AdminDashboardDa
     const paid = ledger.sales.rows
       .filter(row => inWindow(row.grantedAt))
       .reduce((sum, row) => sum + row.netInr, 0)
-    const revenueTruncated = revenue.status === 'ready' && revenue.data.length >= ADMIN_REVENUE_LIMIT
+    const revenueTruncated = revenue.status === 'ready' && revenue.truncated
     const tiles = kpisFrom({
       accounts: db.users.length,
       trips: db.trips.length,
@@ -165,7 +159,7 @@ export function useAdminDashboard(windowDays: 7 | 30 | 90 | 0): AdminDashboardDa
     const forks = windowDays === 0
       ? db.published.reduce((sum, pub) => sum + pub.copies, 0)
       : attributionState.status === 'ready' ? attributionState.data.reduce((sum, row) => sum + row.forks, 0) : 0
-    const revenueTruncated = revenue.status === 'ready' && revenue.data.length >= ADMIN_REVENUE_LIMIT
+    const revenueTruncated = revenue.status === 'ready' && revenue.truncated
     const note = windowDays === 0 ? 'Lifetime' : `Last ${windowDays} days`
     const unlockedNote = revenueTruncated
       ? `Latest ${ADMIN_REVENUE_LIMIT.toLocaleString('en-IN')} sales`

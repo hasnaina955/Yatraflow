@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Activity, AlertTriangle, Flag, IndianRupee } from 'lucide-react'
+import { StateBlock } from '../page/StateBlock'
 import type { FeedItem, FeedKind, Loadable } from '../../lib/adminDashboard'
 
 type FeedFilter = 'all' | 'money' | 'report' | 'system'
@@ -110,15 +111,13 @@ export function AdminFeed({ feed }: { feed: Loadable<FeedItem[]> }) {
       </div>
 
       {feed.status === 'loading' ? (
-        <p className="adm-state-copy" role="status">Loading recent events…</p>
+        <StateBlock kind="loading" size="compact" title="Loading recent events" />
       ) : feed.status === 'error' ? (
-        <p className="adm-state-copy adm-state-copy--err" role="status">
-          Feed unavailable. {feed.message}
-        </p>
+        <StateBlock kind="failed" size="compact" title="Feed unavailable" body={feed.message} />
       ) : feed.data.length === 0 ? (
-        <p className="adm-state-copy" role="status">No recent activity yet.</p>
+        <StateBlock kind="empty" size="compact" title="No recent activity yet" body="Admin and trip actions appear here as they happen." />
       ) : filtered.length === 0 ? (
-        <p className="adm-state-copy" role="status">No events match this filter.</p>
+        <StateBlock kind="empty" size="compact" title="No events match this filter" body="Pick another filter to see recent events." />
       ) : (
         <ul className="adm-feed-list">
           {filtered.slice(0, 7).map((item, idx) => (

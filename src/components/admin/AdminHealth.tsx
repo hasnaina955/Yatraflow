@@ -22,6 +22,15 @@ function statusClass(status: HealthStatus): string {
   return `is-${status}`
 }
 
+function formatHealthNote(note: string, valueText: string): string {
+  if (note === valueText) return ''
+  if (valueText === 'Not tracked yet' && note.startsWith('Not tracked yet: ')) {
+    const rest = note.slice('Not tracked yet: '.length).trim()
+    return rest ? `${rest.charAt(0).toUpperCase()}${rest.slice(1)}` : ''
+  }
+  return note
+}
+
 export function AdminHealth({ items }: { items: Loadable<HealthItem[]> }): JSX.Element {
   return (
     <section className="admp-card admp-health" aria-labelledby="admp-health-title">
@@ -78,13 +87,13 @@ export function AdminHealth({ items }: { items: Loadable<HealthItem[]> }): JSX.E
               <div className="admp-health-rows">
                 {rows.map((item, index) => {
                   const valueText = item.value ?? 'Not tracked yet'
-                  const showNote = Boolean(item.note && item.note !== valueText)
+                  const noteText = formatHealthNote(item.note, valueText)
                   return (
                     <div className="admp-health-row" key={item.key} style={{ animationDelay: staggerDelay(index) }}>
                       <i className={`admp-dot ${statusClass(item.status)}`} aria-hidden="true" />
                       <span className="admp-health-copy">
                         <span className="admp-health-label">{item.label}</span>
-                        {showNote && <span className="admp-health-note">{item.note}</span>}
+                        {noteText && <span className="admp-health-note">{noteText}</span>}
                       </span>
                       <span className="admp-health-value">{valueText}</span>
                     </div>

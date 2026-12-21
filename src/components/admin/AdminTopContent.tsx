@@ -1,25 +1,21 @@
 // Overview panel: top published routes for the lifetime window. It reads the
 // same hydrated published slice as the Content tab and the admin revenue RPC
 // that feeds Analytics, then matches per-publication gross to each route.
-import { useEffect, useMemo, useState, type JSX } from 'react'
+import { useMemo, useState, type JSX } from 'react'
 import '../../styles/pages/admin-panels.css'
 import { useDb, rereadPublicSlices } from '../../store/store'
 import { rowsView, sliceState } from '../../lib/readState'
 import { appLink } from '../../lib/appLink'
 import { guidePath } from '../../lib/guideAddress'
 import { formatInr } from '../../lib/engine'
-import { platformRevenue, type PlatformSale } from '../../lib/adminStats'
-import { ADMIN_REVENUE_LIMIT, fetchAdminRevenue } from '../../lib/unlock'
+import { platformRevenue } from '../../lib/adminStats'
+import { ADMIN_REVENUE_LIMIT } from '../../lib/unlock'
+import { useAdminRevenue } from '../../lib/useAdminRevenue'
 import { staggerDelay } from '../../lib/motion'
 import { Chip } from '../ui'
 import { StateBlock } from '../page/StateBlock'
 
 const TOP_LIMIT = 5
-
-type RevenueState =
-  | { phase: 'loading' }
-  | { phase: 'error' }
-  | { phase: 'ready'; rows: PlatformSale[] }
 
 function formatCompactCount(value: number): string {
   if (value < 1000) return String(value)
@@ -31,7 +27,7 @@ function formatCompactCount(value: number): string {
 export function AdminTopContent(): JSX.Element {
   const db = useDb()
   const [readRetrying, setReadRetrying] = useState(false)
-  const [revenue, setRevenue] = useState<RevenueState>({ phase: 'loading' })
+  const revenue = useAdminRevenue(true)
   const creatorNames = useMemo(() => new Map(db.users.map(user => [user.id, user.profile.name])), [db.users])
   const top = useMemo(() => db.published
     .filter(row => !row.unpublishedAt)
@@ -40,21 +36,13 @@ export function AdminTopContent(): JSX.Element {
   const view = rowsView(sliceState(db.sliceReads, 'suggested itineraries'), top.length)
   const maxViews = Math.max(1, ...top.map(row => row.views))
   const revenueByPub = useMemo(() => {
-    if (revenue.phase !== 'ready') return new Map<string, number>()
+    if (revenue.status !== 'ready') return new Map<string, number>()
     const titles = new Map(db.published.map(row => [row.id, row.title]))
     const books = platformRevenue(revenue.rows, pubId => titles.get(pubId) ?? pubId)
     return new Map(books.publications.map(item => [item.pubId, item.grossInr]))
   }, [revenue, db.published])
 
-  useEffect(() => {
-    let live = true
-    fetchAdminRevenue()
-      .then(rows => { if (live) setRevenue({ phase: 'ready', rows }) })
-      .catch(() => { if (live) setRevenue({ phase: 'error' }) })
-    return () => { live = false }
-  }, [])
-
-  const revenueTruncated = revenue.phase === 'ready' && revenue.rows.length >= ADMIN_REVENUE_LIMIT
+  const revenueTruncated = revenue.status === 'ready' && revenue.truncated
   const revenueWindowLabel = revenueTruncated
     ? `Latest ${ADMIN_REVENUE_LIMIT.toLocaleString('en-IN')} sales`
     : 'Lifetime'
@@ -119,9 +107,9 @@ export function AdminTopContent(): JSX.Element {
                 <span className="admp-top-revenue">
                   {isFree
                     ? <Chip>Free</Chip>
-                    : revenue.phase === 'loading'
+                    : revenue.status === 'loading'
                       ? <span className="admp-top-revenue-muted">Loading…</span>
-                      : revenue.phase === 'error'
+                      : revenue.status === 'error'
                         ? <span className="admp-top-revenue-muted">Unavailable</span>
                         : gross !== undefined
                           ? <b className="admp-top-revenue-value" title={revenueTitle}>{formatInr(gross)}</b>

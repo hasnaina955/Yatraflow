@@ -9,7 +9,7 @@ import { formatInrShort } from '../../lib/engine'
 import { buildSalesLedger } from '../../lib/earnings'
 import { motionExitTiming, prefersReducedMotion } from '../../lib/motion'
 import { sliceState } from '../../lib/readState'
-import { ADMIN_REVENUE_LIMIT, fetchAdminRevenue } from '../../lib/unlock'
+import { useAdminRevenue } from '../../lib/useAdminRevenue'
 import {
   adminDeleteUser,
   adminSetCreator,
@@ -75,10 +75,6 @@ export function AdminUserDetails({
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [retryingDeleteCounts, setRetryingDeleteCounts] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [localEarned, setLocalEarned] = useState<{ userId: string; state: CreatorEarnedState }>(() => ({
-    userId: user.id,
-    state: { status: 'loading' },
-  }))
   const [prevUserId, setPrevUserId] = useState(user.id)
 
   if (prevUserId !== user.id) {
@@ -90,42 +86,25 @@ export function AdminUserDetails({
     setShowPubs(false)
   }
 
-  const earned: CreatorEarnedState = earnedProp ?? (
-    localEarned.userId === user.id ? localEarned.state : { status: 'loading' }
-  )
+  // Share the cached revenue read when mounted standalone (no earned prop).
+  const revenue = useAdminRevenue(earnedProp === undefined)
 
-  // Fetch creator earnings when mounted standalone (e.g. from legacy UsersTab).
-  useEffect(() => {
-    if (earnedProp !== undefined) return
-    let active = true
-    fetchAdminRevenue()
-      .then(sales => {
-        if (!active) return
-        if (sales.length >= ADMIN_REVENUE_LIMIT) {
-          setLocalEarned({
-            userId: user.id,
-            state: { status: 'error', reason: 'Exceeds 1,000-sale read cap' },
-          })
-          return
-        }
-        const mine = sales.filter(row => row.creatorId === user.id)
-        const ledger = buildSalesLedger(mine, id => id)
-        setLocalEarned({
-          userId: user.id,
-          state: {
-            status: 'ready',
-            netInr: ledger.netInr,
-            grossInr: ledger.grossInr,
-            salesCount: ledger.rows.length,
-          },
-        })
-      })
-      .catch(() => {
-        if (!active) return
-        setLocalEarned({ userId: user.id, state: { status: 'error' } })
-      })
-    return () => { active = false }
-  }, [earnedProp, user.id])
+  const earned = useMemo<CreatorEarnedState>(() => {
+    if (earnedProp !== undefined) return earnedProp
+    if (revenue.status === 'loading') return { status: 'loading' }
+    if (revenue.status === 'error') return { status: 'error', reason: revenue.message }
+    if (revenue.truncated) {
+      return { status: 'error', reason: 'Exceeds 1,000-sale read cap' }
+    }
+    const mine = revenue.rows.filter(row => row.creatorId === user.id)
+    const ledger = buildSalesLedger(mine, id => id)
+    return {
+      status: 'ready',
+      netInr: ledger.netInr,
+      grossInr: ledger.grossInr,
+      salesCount: ledger.rows.length,
+    }
+  }, [earnedProp, revenue, user.id])
 
   const requestClose = useCallback(() => {
     if (closingRef.current) return

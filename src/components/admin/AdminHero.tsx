@@ -55,8 +55,8 @@ function formatLongDate(iso: string): string {
 }
 
 function useAnimatedNumber(target: number | null): number | null {
-  const [display, setDisplay] = useState<number | null>(() => target)
-  const prevRef = useRef<number>(target ?? 0)
+  const [display, setDisplay] = useState<number>(() => (prefersReducedMotion() ? (target ?? 0) : 0))
+  const prevRef = useRef<number>(prefersReducedMotion() ? (target ?? 0) : 0)
 
   useEffect(() => {
     if (target === null || prefersReducedMotion()) {
@@ -72,19 +72,19 @@ function useAnimatedNumber(target: number | null): number | null {
       const p = total === 0 ? 1 : Math.min(1, (now - start) / total)
       const eased = 1 - Math.pow(1 - p, 3)
       const value = from + (target - from) * eased
+      prevRef.current = value
       setDisplay(value)
       if (p < 1) {
         raf = requestAnimationFrame(tick)
-      } else {
-        prevRef.current = target
       }
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
   }, [target])
 
-  if (target === null || prefersReducedMotion()) return target
-  return display ?? target
+  if (target === null) return null
+  if (prefersReducedMotion()) return target
+  return display
 }
 
 function deriveStatusLine(health: Loadable<HealthItem[]>): { tone: 'ok' | 'warn' | 'muted'; text: string } {

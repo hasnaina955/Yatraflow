@@ -7,7 +7,7 @@
 // the trip name (no undo — cascades take the collab layer).
 import '../styles/pages/admin.css'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { ClipboardCopy, Eye, EyeOff, Search, Shield, ShieldAlert, Trash2, UserX, Users } from 'lucide-react'
+import { ClipboardCopy, Eye, EyeOff, Search, Shield, ShieldAlert, Trash2, Users } from 'lucide-react'
 import { PillNav } from '../components/PillNav'
 import { Avatar, Chip, ConfirmDialog, EmptyState, Modal } from '../components/ui'
 import { PageHeader } from '../components/page/PageHeader'
@@ -17,8 +17,8 @@ import { Surface } from '../components/page/Surface'
 import { sliceState, rowsView, combinedReadState } from '../lib/readState'
 import {
   useDb, useIsAdmin, useAdminAudit, useAdminAuditFailed, useSessionUserId, refreshAdminAuditNow,
-  adminSetDisabled, adminSetCreator, adminSetTripVisibility, rereadTrips, rereadPublicSlices,
-  adminRemoveMember, adminUnpublish, adminDeleteTrip, adminDeleteUser, privateUser, resumeSync,
+  adminSetTripVisibility, rereadTrips, rereadPublicSlices,
+  adminRemoveMember, adminUnpublish, adminDeleteTrip, privateUser, resumeSync,
 } from '../store/store'
 import {
   computeGrowthSeries, computeFunnel, recentJoins,
@@ -43,7 +43,6 @@ import { visibleRoutePlaces } from '../lib/publicPlace'
 import { AdminCampaignAttribution } from '../components/admin/AdminCampaignAttribution'
 import { AdminCreatorHandoffPanel } from '../components/admin/AdminCreatorHandoffPanel'
 import { AdminListSelect } from '../components/admin/AdminListSelect'
-import { AdminUserDetails } from '../components/admin/AdminUserDetails'
 import { AdminHero, type AdminWindowDays } from '../components/admin/AdminHero'
 import { AdminFunnel } from '../components/admin/AdminFunnel'
 import { AdminFeed } from '../components/admin/AdminFeed'
@@ -55,7 +54,7 @@ import { AdminHealth } from '../components/admin/AdminHealth'
 import { AdminAuditCompact } from '../components/admin/AdminAuditCompact'
 import type { AdminDashboardData } from '../lib/adminDashboard'
 import { useAdminDashboard } from '../lib/useAdminDashboard'
-import { compareAdminNames, countOwnedTrips } from '../lib/adminDirectory'
+import { compareAdminNames } from '../lib/adminDirectory'
 
 type AdminTab = 'overview' | 'users' | 'trips' | 'invites' | 'content' | 'claims' | 'analytics' | 'audit'
 
@@ -129,8 +128,8 @@ export function AdminShellChrome({
               type="search"
               value={searchValue}
               onChange={e => onSearchChange(e.target.value)}
-              placeholder="Find a person, trip or ID"
-              aria-label="Find a person, trip or ID"
+              placeholder="Find a person or account ID"
+              aria-label="Find a person or account ID"
             />
             <kbd className="adm-global-search-kbd" aria-hidden="true">/</kbd>
           </form>
@@ -203,8 +202,13 @@ export function AdminPage({ onNavigate }: { onNavigate: (r: string) => void }) {
   const [globalQuery, setGlobalQuery] = useState('')
   const [usersSeedQuery, setUsersSeedQuery] = useState<{ q: string; seq: number }>({ q: '', seq: 0 })
   const [pendingClaimsCount, setPendingClaimsCount] = useState<number>(0)
+  const [claimsRefreshSeq, setClaimsRefreshSeq] = useState<number>(0)
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- passed to AdminCreatorHandoffPanel on integration
+  const refreshClaimsCount = useCallback(() => {
+    setClaimsRefreshSeq(prev => prev + 1)
+  }, [])
   const searchRef = useRef<HTMLInputElement>(null)
-  const dashboard = useAdminDashboard(windowDays)
+  const dashboard = useAdminDashboard(windowDays, tab === 'overview' && loggedIn && readyGate && isAdmin)
   const currentUser = useMemo(
     () => db.users.find(user => user.id === sessionUserId),
     [db.users, sessionUserId],
@@ -242,17 +246,19 @@ export function AdminPage({ onNavigate }: { onNavigate: (r: string) => void }) {
     }
     void loadClaimsCount()
     return () => controller.abort()
-  }, [loggedIn, readyGate, isAdmin])
+  }, [loggedIn, readyGate, isAdmin, claimsRefreshSeq])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
       const target = event.target as HTMLElement | null
       if (target && (
         target.tagName === 'INPUT' ||
         target.tagName === 'TEXTAREA' ||
         target.tagName === 'SELECT' ||
-        target.isContentEditable
+        target.isContentEditable ||
+        target.closest('[role="dialog"]')
       )) return
       event.preventDefault()
       searchRef.current?.focus()
@@ -312,7 +318,7 @@ export function AdminPage({ onNavigate }: { onNavigate: (r: string) => void }) {
             onOpenAudit={() => setTab('audit')}
           />
         )}
-        {tab === 'users' && <UsersTab key={usersSeedQuery.seq} initialQuery={usersSeedQuery.q} />}
+        {tab === 'users' && <AdminPeople key={usersSeedQuery.seq} variant="full" initialQuery={usersSeedQuery.q} />}
         {tab === 'trips' && <TripsTab />}
         {tab === 'invites' && <InvitesTab />}
         {tab === 'content' && <ContentTab />}
@@ -341,272 +347,12 @@ function AnalyticsTable({ label, children }: { label: string; children: ReactNod
   )
 }
 
-const userSorts = [['newest', 'Newest accounts'], ['oldest', 'Oldest accounts'], ['name', 'Name A–Z'], ['trips', 'Most owned trips']] as const
-const userFilters = [['all', 'All accounts'], ['enabled', 'Enabled'], ['disabled', 'Disabled'], ['creator', 'Creators']] as const
 const tripSorts = [['updated', 'Recently updated'], ['created', 'Recently created'], ['name', 'Name A–Z'], ['crew', 'Largest crew']] as const
 const inviteSorts = [['joins', 'Most joins in 30 days'], ['updated', 'Recently updated'], ['name', 'Name A–Z'], ['crew', 'Largest crew']] as const
 const contentSorts = [['newest', 'Newest publications'], ['oldest', 'Oldest publications'], ['title', 'Title A–Z'], ['views', 'Most views'], ['forks', 'Most forks']] as const
 const contentFilters = [['all', 'All publications'], ['live', 'Live'], ['withdrawn', 'Withdrawn']] as const
 const auditSorts = [['newest', 'Newest first'], ['oldest', 'Oldest first'], ['action', 'Action A–Z']] as const
 type Choice<Options extends ReadonlyArray<readonly [string, string]>> = Options[number][0]
-
-function UsersTab({ initialQuery = '' }: { initialQuery?: string }) {
-  const db = useDb()
-  const meId = useSessionUserId()
-  const [q, setQ] = useState(initialQuery)
-  const [sort, setSort] = useState<Choice<typeof userSorts>>('newest')
-  const [filter, setFilter] = useState<Choice<typeof userFilters>>('all')
-  const [selectedUserId, setSelectedUserId] = useState<string | null>(null)
-  const [selectedUserSnapshot, setSelectedUserSnapshot] = useState<PrivateUser | null>(null)
-  const closeDetails = useCallback(() => {
-    setSelectedUserId(null)
-    setSelectedUserSnapshot(null)
-  }, [])
-  const handleDeleted = useCallback((deletedId: string) => {
-    setSelectedUserId(curr => (curr === deletedId ? null : curr))
-    setSelectedUserSnapshot(curr => (curr?.id === deletedId ? null : curr))
-  }, [])
-  const [confirmDisable, setConfirmDisable] = useState<CachedUser | null>(null)
-  // Type-to-confirm delete (same pattern as the Trips tab's trip deletion —
-  // ConfirmDialog has no child slot, so this is a Modal). `force` is the
-  // second explicit opt-in the RPC demands before destroying published
-  // Explore listings; it only becomes checkable inside the modal.
-  const [deleteTarget, setDeleteTarget] = useState<CachedUser | null>(null)
-  const [deleteName, setDeleteName] = useState('')
-  const [deleteForce, setDeleteForce] = useState(false)
-  const [deleteError, setDeleteError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  // #800: the delete flow types the target's EMAIL to confirm, which lives only
-  // on a private row. `deleteTarget` is chosen from the console's user table, and
-  // that table only renders private rows (an admin hydrates them directly), so
-  // this narrowed local is the one place the address is read.
-  const deleteTargetEmail = privateUser(deleteTarget) ? deleteTarget.email : ''
-  const accounts = useMemo(() => db.users.filter(privateUser), [db.users])
-  const ownedCounts = useMemo(() => countOwnedTrips(db.trips), [db.trips])
-  const tripsRead = sliceState(db.sliceReads, 'trips')
-  const pubsRead = sliceState(db.sliceReads, 'suggested itineraries')
-  const tripsReady = tripsRead === 'ready'
-  const deleteCountsReady = tripsReady && pubsRead === 'ready'
-  const [retryingDeleteCounts, setRetryingDeleteCounts] = useState(false)
-  const users = useMemo(() => {
-    const needle = q.trim().toLowerCase()
-    return accounts.filter(account => {
-      const disabled = Boolean(account.profile.isDisabled)
-      if (filter === 'enabled' && disabled) return false
-      if (filter === 'disabled' && !disabled) return false
-      if (filter === 'creator' && !account.profile.isCreator) return false
-      return !needle || `${account.profile.name} ${account.email} ${account.id}`.toLowerCase().includes(needle)
-    }).sort((a, b) => {
-      if (sort === 'name') return compareAdminNames(a.profile.name, b.profile.name) || b.createdAt - a.createdAt
-      if (sort === 'oldest') return a.createdAt - b.createdAt
-      if (sort === 'trips' && tripsReady) {
-        return (ownedCounts.get(b.id) ?? 0) - (ownedCounts.get(a.id) ?? 0) || b.createdAt - a.createdAt
-      }
-      return b.createdAt - a.createdAt
-    })
-  }, [accounts, filter, ownedCounts, q, sort, tripsReady])
-  const selectedUser = accounts.find(account => account.id === selectedUserId)
-    ?? (selectedUserSnapshot?.id === selectedUserId ? selectedUserSnapshot : null)
-  // Only the private account read can certify an empty directory.
-  const adminProfilesRead = sliceState(db.sliceReads, 'admin profiles')
-  const usersView = rowsView(adminProfilesRead, users.length)
-  const [readRetrying, setReadRetrying] = useState(false)
-  const retryUsers = () => {
-    setReadRetrying(true)
-    void resumeSync().finally(() => setReadRetrying(false))
-  }
-
-  return (
-    <div className="adm-operation">
-      <h2 className="adm-card-title">Users</h2>
-      <div className="adm-list-toolbar">
-        <input className="input adm-list-search" type="search" value={q} onChange={e => setQ(e.target.value)}
-          placeholder="Name, email, or account ID" aria-label="Search users" />
-        <AdminListSelect label="Status" name="Filter users" value={filter} options={userFilters} onChange={setFilter} />
-        <AdminListSelect label="Sort by" name="Sort users" value={sort} options={userSorts} onChange={setSort} />
-      </div>
-      {sort === 'trips' && !tripsReady && <p className="hint-text">Trip counts are unavailable. Showing newest accounts first.</p>}
-      {usersView !== 'failed' && usersView !== 'reading' && (
-        <p className="adm-list-count" role="status">{users.length} of {accounts.length} users</p>
-      )}
-      {usersView === 'kept' && (
-        <StateBlock kind="kept" size="compact" title="Couldn’t refresh users." body="Showing the last loaded rows."
-          actions={<button type="button" className="btn btn-outline btn-sm" disabled={readRetrying} onClick={retryUsers}>
-            {readRetrying ? 'Trying…' : 'Try again'}
-          </button>} />
-      )}
-      {usersView === 'failed' ? (
-        <StateBlock kind="failed" size="compact" title="Couldn’t load users." body="Nothing has been lost."
-          actions={<button type="button" className="btn btn-outline btn-sm" disabled={readRetrying} onClick={retryUsers}>
-            {readRetrying ? 'Trying…' : 'Try again'}
-          </button>} />
-      ) : usersView === 'reading' ? (
-        <StateBlock kind="loading" size="compact" title="Loading users…" />
-      ) : usersView === 'empty' ? (
-        <EmptyState icon={<Users size={38} aria-hidden />} title="No users match" body="Clear the search or change the status filter." />
-      ) : (
-        <table className="compare-table adm-records" role="table" aria-label="Users">
-          <thead role="rowgroup"><tr role="row"><th role="columnheader">Account</th><th role="columnheader" className="num">Owned trips</th><th role="columnheader">Flags</th><th role="columnheader">Joined</th><th role="columnheader">Actions</th></tr></thead>
-          <tbody role="rowgroup">
-            {users.map(u => (
-              <tr role="row" key={u.id} style={u.profile.isDisabled ? { opacity: 0.6 } : undefined}>
-                <AdminCell label="Account">
-                  <span className="adm-user-identity">
-                    <Avatar user={u} size="sm" />
-                    <span>
-                      <button type="button" className="adm-user-link" aria-label={`View account details for ${u.profile.name}`}
-                        onClick={() => { setSelectedUserId(u.id); setSelectedUserSnapshot(u) }}>
-                        {u.profile.name}
-                      </button>
-                      <span className="muted small">{u.email}</span>
-                    </span>
-                  </span>
-                </AdminCell>
-                <AdminCell label="Owned trips" className="num">{tripsReady ? ownedCounts.get(u.id) ?? 0 : 'Unavailable'}</AdminCell>
-                <AdminCell label="Flags">
-                  <span className="adm-user-badges">
-                    {u.profile.isCreator && <Chip tone="ok">Creator</Chip>}
-                    {u.profile.isDisabled && <Chip tone="danger">Disabled</Chip>}
-                    {u.id === meId && <Chip tone="info">You</Chip>}
-                  </span>
-                </AdminCell>
-                <AdminCell label="Joined" className="small muted">{new Date(u.createdAt).toLocaleDateString()}</AdminCell>
-                <AdminCell label="Actions">
-                  <span className="adm-user-actions">
-                    <button className="btn btn-outline btn-sm" disabled={busy}
-                      onClick={() => { setBusy(true); void adminSetCreator(u.id, !u.profile.isCreator).finally(() => setBusy(false)) }}>
-                      {u.profile.isCreator ? 'Unmake creator' : 'Make creator'}
-                    </button>
-                    {u.id !== meId && (
-                      u.profile.isDisabled ? (
-                        <button className="btn btn-outline btn-sm" disabled={busy}
-                          onClick={() => { setBusy(true); void adminSetDisabled(u.id, false).finally(() => setBusy(false)) }}>
-                          Re-enable
-                        </button>
-                      ) : (
-                        <button className="btn btn-danger btn-sm" disabled={busy} onClick={() => setConfirmDisable(u)}>
-                          Disable
-                        </button>
-                      )
-                    )}
-                    {u.id !== meId && (
-                      <button className="btn btn-outline btn-sm" disabled={busy}
-                        aria-label={`Delete ${u.profile.name} permanently`}
-                        onClick={() => { setDeleteTarget(u); setDeleteName(''); setDeleteForce(false); setDeleteError(null) }}>
-                        <UserX size={13} aria-hidden />
-                      </button>
-                    )}
-                  </span>
-                </AdminCell>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      {selectedUser && <AdminUserDetails user={selectedUser} onClose={closeDetails} onAccountDeleted={handleDeleted} />}
-      <ConfirmDialog
-        open={!!confirmDisable}
-        title={`Disable ${confirmDisable?.profile.name ?? ''}?`}
-        body="They stay able to sign in, but every table reads as denied and the app signs them back out with an explanation. Reversible from this same table."
-        confirmLabel="Disable account"
-        danger
-        onConfirm={() => {
-          if (!confirmDisable) return
-          const target = confirmDisable
-          setConfirmDisable(null)
-          setBusy(true)
-          void adminSetDisabled(target.id, true).finally(() => setBusy(false))
-        }}
-        onClose={() => setConfirmDisable(null)}
-      />
-      {/* Type-to-confirm PERMANENT delete — no undo: the FK cascades take the
-          account, every owned trip (plan + collab layer), authored rows in
-          other crews' trips, and (force only) public Explore listings. The
-          audit log keeps a snapshot row. */}
-      <Modal open={!!deleteTarget} onClose={() => { setDeleteTarget(null); setDeleteError(null) }}
-        title={`Delete ${deleteTarget?.profile.name ?? ''} permanently?`}>
-        <p className="muted adm-user-delete-warning">
-          This cannot be undone. Deleting <strong>{deleteTargetEmail}</strong> removes
-          every trip they own (plans, expenses, votes, decisions, activity), their rows in other
-          crews' trips, and their notifications. The audit log keeps a snapshot.
-        </p>
-        {(() => {
-          if (!deleteCountsReady) {
-            return (
-              <p className="muted small" role="status">
-                {tripsRead === 'failed' || pubsRead === 'failed'
-                  ? 'Owned trip and published listing counts could not be read. Retry before deleting this account.'
-                  : 'Loading owned trip and published listing counts before deletion.'}
-                {' '}
-                <button
-                  type="button"
-                  className="btn btn-outline btn-sm"
-                  disabled={retryingDeleteCounts}
-                  onClick={() => {
-                    setRetryingDeleteCounts(true)
-                    void Promise.all([rereadTrips(), rereadPublicSlices()]).finally(() => setRetryingDeleteCounts(false))
-                  }}
-                >
-                  {retryingDeleteCounts ? 'Retrying…' : 'Retry'}
-                </button>
-              </p>
-            )
-          }
-          const pubs = deleteTarget ? db.published.filter(p => p.creatorId === deleteTarget.id).length : 0
-          const owned = deleteTarget ? ownedCounts.get(deleteTarget.id) ?? 0 : 0
-          return (
-            <p className="muted small">
-              {owned} owned trip{owned === 1 ? '' : 's'}
-              {pubs > 0 && <> · <strong>{pubs} published listing{pubs === 1 ? '' : 's'}</strong></>}
-            </p>
-          )
-        })()}
-        {(() => {
-          if (!deleteCountsReady) return null
-          const pubs = deleteTarget ? db.published.filter(p => p.creatorId === deleteTarget.id).length : 0
-          return pubs > 0 ? (
-            <label className="adm-force-delete-choice yf-check">
-              <input className="adm-force-delete-checkbox" type="checkbox" checked={deleteForce} onChange={e => setDeleteForce(e.target.checked)}
-              />
-              <span className="small">
-                Also delete the published itinerary(ies). They are public on Explore and will
-                disappear for everyone. The RPC refuses the deletion without this.
-              </span>
-            </label>
-          ) : null
-        })()}
-        {deleteError && <p className="muted small" role="alert">{deleteError}</p>}
-        <input className="input adm-user-delete-confirm" value={deleteName} onChange={e => setDeleteName(e.target.value)}
-          placeholder={deleteTargetEmail || 'Email'} aria-label="Type the user's email to confirm" />
-        <div className="confirm-actions">
-          <button
-            className="btn btn-sm btn-danger"
-            disabled={busy || !deleteCountsReady || deleteName.trim().toLowerCase() !== deleteTargetEmail.trim().toLowerCase() || deleteTargetEmail.trim() === ''}
-            onClick={() => {
-              if (!deleteTarget) return
-              const target = deleteTarget
-              setDeleteError(null)
-              setBusy(true)
-              void adminDeleteUser(target.id, deleteForce)
-                .then(ok => {
-                  if (ok) {
-                    setDeleteTarget(null)
-                    return
-                  }
-                  setDeleteError('Could not delete this account. Retry after checking the error notice.')
-                })
-                .catch(err => {
-                  setDeleteError(err instanceof Error ? err.message : 'Could not delete this account.')
-                })
-                .finally(() => setBusy(false))
-            }}
-          >Delete user forever</button>
-          <button className="btn btn-outline btn-sm" disabled={busy} onClick={() => { setDeleteTarget(null); setDeleteError(null) }}>Cancel</button>
-        </div>
-      </Modal>
-    </div>
-  )
-}
 
 function TripsTab() {
   const db = useDb()

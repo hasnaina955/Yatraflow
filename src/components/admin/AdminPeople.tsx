@@ -1,6 +1,6 @@
 // ============ Admin People · Accounts table & helpers ============
 import '../../styles/pages/admin-people.css'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import {
   ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Download, MoreHorizontal, Search, Users,
 } from 'lucide-react'
@@ -10,7 +10,7 @@ import { DAY_MS } from '../../lib/dayCount'
 import { buildSalesLedger } from '../../lib/earnings'
 import { staggerStep } from '../../lib/motion'
 import { rowsView, sliceState } from '../../lib/readState'
-import { ADMIN_REVENUE_LIMIT, fetchAdminRevenue } from '../../lib/unlock'
+import { useAdminRevenue } from '../../lib/useAdminRevenue'
 import type { PlatformSale } from '../../lib/adminStats'
 import { privateUser, resumeSync, useDb, useSessionUserId } from '../../store/store'
 import { EmptyState } from '../ui'
@@ -30,10 +30,11 @@ export const PEOPLE_SORTS = [
 ] as const
 
 export type PeopleSort = (typeof PEOPLE_SORTS)[number][0]
-export type PeopleSegment = 'all' | 'creator' | 'disabled' | 'new'
+export type PeopleSegment = 'all' | 'enabled' | 'creator' | 'disabled' | 'new'
 
 export interface PeopleSegmentCounts {
   all: number
+  enabled: number
   creator: number
   disabled: number
   new: number
@@ -110,15 +111,17 @@ export function computePeopleSegments(
   now = Date.now(),
 ): PeopleSegmentCounts {
   const weekCutoff = now - 7 * DAY_MS
+  let enabled = 0
   let creator = 0
   let disabled = 0
   let newCount = 0
   for (const u of accounts) {
+    if (!u.profile.isDisabled) enabled += 1
     if (u.profile.isCreator) creator += 1
     if (u.profile.isDisabled) disabled += 1
     if (u.createdAt >= weekCutoff && u.createdAt <= now + DAY_MS) newCount += 1
   }
-  return { all: accounts.length, creator, disabled, new: newCount }
+  return { all: accounts.length, enabled, creator, disabled, new: newCount }
 }
 
 /** Filter and sort private account rows for the table. */
@@ -138,6 +141,7 @@ export function filterAndSortPeople(
   const weekCutoff = now - 7 * DAY_MS
   return accounts
     .filter(account => {
+      if (segment === 'enabled' && account.profile.isDisabled) return false
       if (segment === 'creator' && !account.profile.isCreator) return false
       if (segment === 'disabled' && !account.profile.isDisabled) return false
       if (segment === 'new' && (account.createdAt < weekCutoff || account.createdAt > now + DAY_MS)) return false
@@ -343,39 +347,29 @@ function maxOwnedTrips(ownedCounts: ReadonlyMap<string, number>, accounts: reado
   return max
 }
 
-export function AdminPeople({ variant }: { variant: 'overview' | 'full' }) {
+export function AdminPeople({ variant, initialQuery = '' }: { variant: 'overview' | 'full'; initialQuery?: string }) {
   const db = useDb()
   const meId = useSessionUserId()
-  const [q, setQ] = useState('')
+  const [q, setQ] = useState(initialQuery)
+  const [prevInitialQuery, setPrevInitialQuery] = useState(initialQuery)
   const [segment, setSegment] = useState<PeopleSegment>('all')
   const [sort, setSort] = useState<PeopleSort>('newest')
   const [page, setPage] = useState(1)
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null)
   const [selectedUserSnapshot, setSelectedUserSnapshot] = useState<PrivateUser | null>(null)
   const [readRetrying, setReadRetrying] = useState(false)
-  const [revenueState, setRevenueState] = useState<
-    | { status: 'loading' }
-    | { status: 'error' }
-    | { status: 'ready'; totals: Map<string, { netInr: number; grossInr: number; salesCount: number }>; truncated: boolean }
-  >({ status: 'loading' })
+  const revenue = useAdminRevenue(true)
 
-  useEffect(() => {
-    let active = true
-    fetchAdminRevenue()
-      .then(sales => {
-        if (!active) return
-        setRevenueState({
-          status: 'ready',
-          totals: creatorEarnedTotals(sales),
-          truncated: sales.length >= ADMIN_REVENUE_LIMIT,
-        })
-      })
-      .catch(() => {
-        if (!active) return
-        setRevenueState({ status: 'error' })
-      })
-    return () => { active = false }
-  }, [])
+  if (prevInitialQuery !== initialQuery) {
+    setPrevInitialQuery(initialQuery)
+    setQ(initialQuery)
+    setPage(1)
+  }
+
+  const revenueTotals = useMemo(
+    () => (revenue.status === 'ready' ? creatorEarnedTotals(revenue.rows) : null),
+    [revenue],
+  )
 
   const accounts = useMemo(() => db.users.filter(privateUser), [db.users])
   const ownedCounts = useMemo(() => countOwnedTrips(db.trips as readonly Trip[]), [db.trips])
@@ -442,11 +436,12 @@ export function AdminPeople({ variant }: { variant: 'overview' | 'full' }) {
   }
 
   const earnedForUser = (userId: string): CreatorEarnedState => {
-    if (revenueState.status !== 'ready') return revenueState
-    if (revenueState.truncated) {
+    if (revenue.status === 'loading') return { status: 'loading' }
+    if (revenue.status === 'error') return { status: 'error', reason: revenue.message }
+    if (revenue.truncated) {
       return { status: 'error', reason: 'Exceeds 1,000-sale read cap' }
     }
-    const row = revenueState.totals.get(userId)
+    const row = revenueTotals?.get(userId)
     return {
       status: 'ready',
       netInr: row?.netInr ?? 0,
@@ -457,8 +452,9 @@ export function AdminPeople({ variant }: { variant: 'overview' | 'full' }) {
 
   const segmentItems: Array<[PeopleSegment, string, number]> = [
     ['all', 'All accounts', counts.all],
-    ['creator', 'Creators', counts.creator],
+    ['enabled', 'Enabled', counts.enabled],
     ['disabled', 'Disabled', counts.disabled],
+    ['creator', 'Creators', counts.creator],
     ['new', 'New this week', counts.new],
   ]
 

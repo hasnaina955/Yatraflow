@@ -1,4 +1,5 @@
 import { Sparkles } from 'lucide-react'
+import { StateBlock } from '../page/StateBlock'
 import type { FunnelSummary, Loadable } from '../../lib/adminDashboard'
 
 function formatCount(n: number): string {
@@ -16,13 +17,11 @@ export function AdminFunnel({ funnel }: { funnel: Loadable<FunnelSummary> }) {
       </div>
 
       {funnel.status === 'loading' ? (
-        <p className="adm-state-copy" role="status">Loading funnel…</p>
+        <StateBlock kind="loading" size="compact" title="Loading funnel" />
       ) : funnel.status === 'error' ? (
-        <p className="adm-state-copy adm-state-copy--err" role="status">
-          Funnel unavailable. {funnel.message}
-        </p>
+        <StateBlock kind="failed" size="compact" title="Funnel unavailable" body={funnel.message} />
       ) : funnel.data.steps.length === 0 ? (
-        <p className="adm-state-copy" role="status">Not tracked yet</p>
+        <StateBlock kind="empty" size="compact" title="Not tracked yet" body="Funnel steps appear here after routes record views." />
       ) : (() => {
         const { steps, weakestKey } = funnel.data
         const maxCount = Math.max(...steps.map(s => s.count), 1)

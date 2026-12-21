@@ -71,7 +71,7 @@
 }
 .adm-page .adm-tabs .tab-btn { min-block-size: 36px; }
 
-.adm-page :is([role='tabpanel'], .adm-analytics, .adm-section, .adm-table-scroll) { min-width: 0; }
+.adm-page :is([role='tabpanel'], .adm-analytics, .adm-section, .adm-operation, .adm-table-scroll) { min-width: 0; }
 .adm-page :is(.adm-overview, .adm-analytics, .adm-operation) > .adm-card-title,
 .adm-section-head {
   margin: 0 0 var(--space-5);
@@ -338,7 +338,7 @@
 .adm-shell-band {
   position: relative;
   overflow: hidden;
-  border-radius: var(--radius-lg);
+  border-radius: 28px;
   background: radial-gradient(1100px 420px at 85% -15%, #1B3A55 0%, #0C1420 60%), #0C1420;
   color: #E8EFF5;
   margin-block-end: var(--space-8);
@@ -545,7 +545,7 @@
 
 .adm-shell-chrome .adm-tabs .tab-btn.active,
 .adm-shell-chrome .adm-tabs .tab-btn.active:hover {
-  color: #ADBCCF;
+  color: var(--pw-on-sea);
 }
 
 .adm-shell-chrome .adm-tabs .pill-ink .tab-btn {
@@ -887,7 +887,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
-  padding: var(--space-9);
+  padding: 22px;
   border-radius: 22px;
   background: var(--pw-card);
   border: 1px solid var(--pw-line-soft);
@@ -1297,6 +1297,7 @@
     display: none;
   }
 
+  .adm-shell-band,
   .adm-hero {
     border-radius: var(--radius-lg);
   }
@@ -1316,8 +1317,8 @@
   }
 
   .adm-dash-card {
-    padding: var(--space-7);
-    border-radius: var(--radius);
+    padding: 16px;
+    border-radius: 18px;
   }
 }
 

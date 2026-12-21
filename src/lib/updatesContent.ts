@@ -40,6 +40,17 @@ export const UPDATE_KIND_LABEL: Record<UpdateKind, string> = {
 /** Recent release cards, newest first. See updatesArchive for earlier releases. */
 export const UPDATES_ENTRIES: readonly UpdateEntry[] = [
   {
+    version: '0.103.0',
+    date: '2026-12-21',
+    title: 'Clearer map days, budget tools, and smoother menus',
+    bullets: [
+      { kind: 'new', text: 'In Map, fit the selected day in view and see which meal a place fits, with other picks nearby.' },
+      { kind: 'new', text: 'In Budget, replay chart animations and test or remove optional lines with confirmation and Undo.' },
+      { kind: 'better', text: 'Drawers and menus animate out smoothly when closed, and the creator landing page previews Ladakh, Goa and Meghalaya trips.' },
+      { kind: 'fixed', text: 'My Trips moves completed trips to Memories at local midnight without a reload, and existing accounts see a one-time privacy-policy notice.' },
+    ],
+  },
+  {
     version: '0.102.4',
     date: '2026-12-20',
     title: 'Clearer, more reliable creator invitations',

@@ -1,14 +1,12 @@
 // Collaboration commenters (#935): the commenter gate, run for real on PGlite.
 // The schema and the migration chain follow tests/group-input-phase2-db.test.ts.
-// The chain ends with 20261120_collab_commenter_commands.sql, so the gate under
-// test is the shipped one. is_disabled reads a table here, so a test can disable
-// one account.
+// The is_disabled function reads a table so a test can disable one account.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { PGlite } from '@electric-sql/pglite'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-const readSql = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8')
+const readSql = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8').replace(/\r\n/g, '\n')
 const owner = '10000000-0000-4000-8000-000000000001'
 const editor = '10000000-0000-4000-8000-000000000002'
 const commenter = '10000000-0000-4000-8000-000000000003'
@@ -16,6 +14,7 @@ const viewer = '10000000-0000-4000-8000-000000000004'
 const disabledCommenter = '10000000-0000-4000-8000-000000000005'
 const trip = '20000000-0000-4000-8000-000000000935'
 const suggestion = '30000000-0000-4000-8000-000000000935'
+const decision = '40000000-0000-4000-8000-000000001001'
 const command = (id: number) => `50000000-0000-4000-8000-${String(id).padStart(12, '0')}`
 const commentId = 'cm-935-commenter'
 
@@ -37,8 +36,8 @@ describe('collaboration commenter gate (#935)', () => {
     return result.rows[0].receipt
   }
   const suggestionComment = () => send({ type: 'suggestion.comment', suggestionId: suggestion, commentId: `${commentId}-${commandSeq + 1}`, text: 'Looks good' })
-  const suggestionCreate = () => send({
-    type: 'suggestion.create', suggestionId: '30000000-0000-4000-8000-000000009351',
+  const suggestionCreate = (suggestionId = '30000000-0000-4000-8000-000000009351') => send({
+    type: 'suggestion.create', suggestionId,
     suggestion: { dayIndex: 0, title: 'River walk', visitMinutes: 45, estimatedEntryFeeInr: 0, estimatedTransportInr: 0 },
   })
   const commentsOnSuggestion = async () => {
@@ -95,6 +94,8 @@ describe('collaboration commenter gate (#935)', () => {
         ('${trip}','${commenter}','commenter'),('${trip}','${viewer}','viewer'),
         ('${trip}','${disabledCommenter}','commenter');
       insert into public.suggestions(id,trip_id,proposed_by,title) values ('${suggestion}','${trip}','${owner}','Existing');
+      insert into public.decisions(id,trip_id,raised_by,question,options) values
+        ('${decision}','${trip}','${owner}','Where next?', '[{"id":"a","label":"Lake"},{"id":"b","label":"Fort"}]');
       grant usage on schema public, auth to authenticated;
       grant select,insert,update,delete on all tables in schema public to authenticated;
       grant execute on all functions in schema public to authenticated;
@@ -106,10 +107,50 @@ describe('collaboration commenter gate (#935)', () => {
     await db.exec(readSql('supabase/migrations/20261120_collab_commenter_commands.sql'))
     // The commenter migration is idempotent: a second run changes nothing and does not fail.
     await db.exec(readSql('supabase/migrations/20261120_collab_commenter_commands.sql'))
+    const gate = readSql('supabase/migrations/20261223_collab_gate_null_type.sql')
+    await db.exec(gate)
+    await db.exec(gate)
     await actor(owner)
   }, 60_000)
 
   afterAll(async () => db?.close())
+
+  it.each([
+    ['commenter', commenter],
+    ['viewer', viewer],
+  ])('refuses a command with no type from a %s', async (_, user) => {
+    await actor(user)
+    expect(await send({ suggestionId: suggestion, value: 1 })).toMatchObject({ status: 'forbidden' })
+  })
+
+  it('records a commenter vote on a suggestion', async () => {
+    await actor(commenter)
+    expect(await send({ type: 'suggestion.ballot', suggestionId: suggestion, value: 1 })).toMatchObject({
+      status: 'applied', suggestion: { votes: [{ userId: commenter, value: 1 }] },
+    })
+  })
+
+  it('records a commenter vote on a decision', async () => {
+    await actor(commenter)
+    expect(await send({ type: 'decision.ballot', decisionId: decision, optionId: 'a' })).toMatchObject({
+      status: 'applied', decision: { votes_by_user_id: { [commenter]: 'a' } },
+    })
+  })
+
+  it.each([
+    { type: 'suggestion.accept', suggestionId: suggestion, expectedRevision: 7 },
+    { type: 'suggestion.decline', suggestionId: suggestion },
+    { type: 'decision.resolve', decisionId: decision, optionId: 'a', expectedRevision: 7 },
+    { type: 'decision.option.add', decisionId: decision, option: { id: 'c', label: 'Museum' } },
+  ])('refuses $type from a commenter', async payload => {
+    await actor(commenter)
+    expect(await send(payload)).toMatchObject({ status: 'forbidden' })
+  })
+
+  it('allows an editor to create a suggestion', async () => {
+    await actor(editor)
+    expect(await suggestionCreate('30000000-0000-4000-8000-000000001001')).toMatchObject({ status: 'applied' })
+  })
 
   it('applies a commenter suggestion comment', async () => {
     await actor(commenter)

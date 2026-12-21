@@ -2226,7 +2226,7 @@ begin
     return jsonb_build_object('status','invalid','tripRevision',null);
   end if;
   v_kind:=p_command->>'type';
-  if not (public.is_editor(v_trip_id) or (v_kind in ('suggestion.comment','suggestion.ballot','decision.comment','decision.ballot') and public.can_comment(v_trip_id))) then
+  if not (public.is_editor(v_trip_id) or (coalesce(v_kind in ('suggestion.comment','suggestion.ballot','decision.comment','decision.ballot'), false) and public.can_comment(v_trip_id))) then
     return jsonb_build_object('status','forbidden','tripRevision',null);
   end if;
   if v_kind in ('suggestion.accept','suggestion.decline','decision.resolve') then

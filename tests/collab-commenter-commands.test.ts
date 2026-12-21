@@ -129,9 +129,16 @@ describe('#935 schema mirror matches the migrations', () => {
     const gate = "  if not (public.is_editor(v_trip_id) or (coalesce(v_kind in ('suggestion.comment','suggestion.ballot','decision.comment','decision.ballot'), false) and public.can_comment(v_trip_id))) then"
     expect(gateLineOf(submitOf(HARDENED))).toBe(gate)
     expect(gateLineOf(submitOf(SCHEMA))).toBe(gate)
-    const expected = submitOf(MIGRATION).replace(GATE_LINE, gate)
-    expect(submitOf(HARDENED)).toBe(expected.replace('create function', 'create or replace function'))
+    const expected = submitOf(MIGRATION).replace(GATE_LINE, gate).replace('create function', 'create or replace function')
+    expect(submitOf(HARDENED)).toBe(expected)
     expect(submitOf(SCHEMA)).toBe(expected)
+  })
+
+  it('keeps the same command permissions in the migration and schema', () => {
+    for (const sql of [HARDENED, SCHEMA]) {
+      expect(sql).toContain('revoke all on function public.submit_collab_command(text,text,jsonb) from public, anon, service_role;')
+      expect(sql).toContain('grant execute on function public.submit_collab_command(text,text,jsonb) to authenticated;')
+    }
   })
 
   it('schema.sql carries the same can_comment text', () => {

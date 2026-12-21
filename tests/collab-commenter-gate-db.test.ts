@@ -107,6 +107,8 @@ describe('collaboration commenter gate (#935)', () => {
     await db.exec(readSql('supabase/migrations/20261120_collab_commenter_commands.sql'))
     // The commenter migration is idempotent: a second run changes nothing and does not fail.
     await db.exec(readSql('supabase/migrations/20261120_collab_commenter_commands.sql'))
+    // Simulate a direct grant from the API defaults before the function replacement.
+    await db.exec('grant execute on function public.submit_collab_command(text,text,jsonb) to service_role')
     const gate = readSql('supabase/migrations/20261223_collab_gate_null_type.sql')
     await db.exec(gate)
     await db.exec(gate)
@@ -114,6 +116,19 @@ describe('collaboration commenter gate (#935)', () => {
   }, 60_000)
 
   afterAll(async () => db?.close())
+
+  it('removes the service role grant and keeps access for authenticated users after two runs', async () => {
+    const result = await db.query<{ role: string; allowed: boolean }>(`
+      select r as role, has_function_privilege(r, 'public.submit_collab_command(text,text,jsonb)', 'execute') as allowed
+      from unnest(array['public', 'anon', 'service_role', 'authenticated']) as r
+    `)
+    expect(result.rows).toEqual([
+      { role: 'public', allowed: false },
+      { role: 'anon', allowed: false },
+      { role: 'service_role', allowed: false },
+      { role: 'authenticated', allowed: true },
+    ])
+  })
 
   it.each([
     ['commenter', commenter],

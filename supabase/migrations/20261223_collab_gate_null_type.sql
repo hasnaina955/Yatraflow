@@ -1,5 +1,5 @@
 -- Reject commands without a type from anyone who is not an editor (#1001).
--- Only the role check changes from 20261120_collab_commenter_commands.sql.
+-- Revoke any direct grant to service_role when the function is replaced.
 -- This migration is safe to run again. The same check is in supabase/schema.sql.
 -- Admins may comment and vote on any trip (decision of 2026-11-21).
 -- The can_comment function still calls is_admin.
@@ -658,6 +658,6 @@ begin
   end;
 end;
 $$;
-revoke all on function public.submit_collab_command(text,text,jsonb) from public, anon;
+revoke all on function public.submit_collab_command(text,text,jsonb) from public, anon, service_role;
 grant execute on function public.submit_collab_command(text,text,jsonb) to authenticated;
 commit;

@@ -2169,8 +2169,7 @@ returns boolean language sql immutable set search_path = '' as $$
 $$;
 revoke all on function public.collab_valid_decision_place(jsonb) from public, anon, authenticated;
 
-drop function if exists public.submit_collab_command(text,text,jsonb);
-create function public.submit_collab_command(p_command_id text, p_trip_id text, p_command jsonb)
+create or replace function public.submit_collab_command(p_command_id text, p_trip_id text, p_command jsonb)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   v_actor uuid := auth.uid();
@@ -2822,7 +2821,7 @@ begin
   end;
 end;
 $$;
-revoke all on function public.submit_collab_command(text,text,jsonb) from public, anon;
+revoke all on function public.submit_collab_command(text,text,jsonb) from public, anon, service_role;
 grant execute on function public.submit_collab_command(text,text,jsonb) to authenticated;
 
 -- Stage A cutover for #801/#802. Apply only after every active client uses RPCs.

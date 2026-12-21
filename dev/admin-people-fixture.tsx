@@ -1,3 +1,5 @@
+import './admin-sandbox'
+import { supabase } from '../src/lib/supabase'
 import React, { useEffect } from 'react'
 import ReactDOM from 'react-dom/client'
 import '@fontsource/sora/500.css'
@@ -10,7 +12,7 @@ import '@fontsource/plus-jakarta-sans/700.css'
 import '../src/styles.css'
 import type { ActivityEntry, PrivateUser, PublishedItinerary, Trip } from '../src/data/types'
 import { seedData } from '../src/data/seed'
-import { getSnapshot, type AdminAuditEntry } from '../src/store/store'
+import { getSnapshot, _installUsersForTest, type AdminAuditEntry } from '../src/store/store'
 import { setAdminForTest } from '../src/lib/adminSession'
 import { ToastZone } from '../src/components/ui'
 import { AdminPeople } from '../src/components/admin/AdminPeople'
@@ -124,6 +126,9 @@ const sampleAudit: AdminAuditEntry[] = [
   { id: 'fx-aud-2', actorId: ME_ID, action: 'user.set_creator', targetType: 'user', targetId: 'fx-ruchi', detail: { is_creator: true }, at: NOW - 6 * DAY },
 ]
 
+Object.assign(supabase.auth, {
+  getSession: async () => ({ data: { session: { access_token: 'sample' } }, error: null }),
+})
 setAdminForTest(true)
 const db = getSnapshot()
 db.sessionUserId = ME_ID
@@ -146,6 +151,8 @@ db.sliceReads = STATE === 'loading'
         activity: NO_ACTIVITY ? 'ok' : 'ok',
         audit: 'ok',
       }
+
+_installUsersForTest(db.users)
 
 document.documentElement.dataset.theme = THEME
 

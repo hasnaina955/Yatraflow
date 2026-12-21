@@ -1,6 +1,6 @@
 import '../../styles/pages/admin-trips-invites.css'
 import { useMemo, useState, type CSSProperties, type JSX } from 'react'
-import { ShieldAlert, Users } from 'lucide-react'
+import { Users } from 'lucide-react'
 import { Chip, ConfirmDialog } from '../ui'
 import { StateBlock } from '../page/StateBlock'
 import { appLink } from '../../lib/appLink'
@@ -20,13 +20,13 @@ import {
 } from './AdminTabPrimitives'
 import { AdminListSelect } from './AdminListSelect'
 
-export const INVITES_SUBTITLE = 'There is no invite-link table yet. Recent member joins across trips are the signal.'
+export const INVITES_SUBTITLE = 'Counts include owners who joined in the last 30 days. Sent and pending invites are unavailable.'
 export const INVITE_REMOVE_COPY = 'Removal blocks private trip access and replaces the invite. The trip owner cannot be removed. Transfer ownership first.'
 export const INVITES_PAGE_SIZE = 50
 export const INVITE_MEMBER_PREVIEW = 8
 
 export const INVITE_SORTS = [
-  ['joins', 'Most joins in 30 days'],
+  ['joins', 'Most joins · 30d'],
   ['updated', 'Recently updated'],
   ['name', 'Name A–Z'],
   ['crew', 'Largest crew'],
@@ -64,11 +64,16 @@ export function buildInviteRows(
 
 export function inviteMemberPreview(
   members: readonly TripMember[],
-): { shown: TripMember[]; overflow: number } {
+  expanded = false,
+): { shown: readonly TripMember[]; overflow: number } {
   return {
-    shown: members.slice(0, INVITE_MEMBER_PREVIEW),
-    overflow: Math.max(0, members.length - INVITE_MEMBER_PREVIEW),
+    shown: expanded ? members : members.slice(0, INVITE_MEMBER_PREVIEW),
+    overflow: expanded ? 0 : Math.max(0, members.length - INVITE_MEMBER_PREVIEW),
   }
+}
+
+export function canRemoveInviteMember(member: TripMember | undefined): boolean {
+  return member?.role === 'editor' || member?.role === 'commenter' || member?.role === 'viewer'
 }
 
 export function formatMemberRole(role: TripMember['role']): string {
@@ -80,6 +85,60 @@ export function formatMemberRole(role: TripMember['role']): string {
 
 export function visibleInviteCount(limit: number, total: number): number {
   return Math.min(Math.max(0, limit), Math.max(0, total))
+}
+
+function InviteMembers({ trip, usersById, busy, onRemove }: {
+  trip: Trip
+  usersById: ReadonlyMap<string, CachedUser>
+  busy: boolean
+  onRemove: (user: CachedUser) => void
+}): JSX.Element {
+  const [expanded, setExpanded] = useState(false)
+  const members = trip.members ?? []
+  if (!members.length) return <span className="admti-value admti-value--muted">No members</span>
+  const preview = inviteMemberPreview(members, expanded)
+  return (
+    <div className="admti-member-list">
+      {preview.shown.map(member => {
+        const user = usersById.get(member.userId)
+        const displayName = user?.profile.name.trim() || 'Unknown member'
+        return (
+          <div key={member.userId} className="admti-member-tag">
+            <span className="admti-member-info">
+              <span className="admti-member-name">{displayName}</span>
+              <span className="admti-member-role">{formatMemberRole(member.role)}</span>
+            </span>
+            {canRemoveInviteMember(member) && (
+              <button
+                type="button"
+                className="admti-remove-member"
+                aria-label={`Remove ${displayName} from ${trip.name}`}
+                disabled={busy || !user}
+                onClick={() => {
+                  if (user && !busy) onRemove(user)
+                }}
+              >
+                Remove
+              </button>
+            )}
+          </div>
+        )
+      })}
+      {members.length > INVITE_MEMBER_PREVIEW && (
+        <button
+          type="button"
+          className="admti-member-more"
+          aria-expanded={expanded}
+          aria-label={expanded
+            ? `Show fewer members of ${trip.name}`
+            : `Show ${preview.overflow} more members of ${trip.name}`}
+          onClick={() => setExpanded(value => !value)}
+        >
+          {expanded ? 'Show fewer' : `+${preview.overflow} more`}
+        </button>
+      )}
+    </div>
+  )
 }
 
 export function AdminInvitesTab(): JSX.Element {
@@ -121,6 +180,9 @@ export function AdminInvitesTab(): JSX.Element {
   const confirmRemove = () => {
     if (!confirmKick || busy) return
     const { trip, user } = confirmKick
+    const currentTrip = db.trips.find(row => row.id === trip.id)
+    const member = currentTrip?.members?.find(row => row.userId === user.id)
+    if (!canRemoveInviteMember(member) || !usersById.has(user.id)) return
     setBusy(true)
     void adminRemoveMember(trip.id, user.id)
       .catch(() => false)
@@ -186,7 +248,7 @@ export function AdminInvitesTab(): JSX.Element {
           icon={<Users size={28} aria-hidden />}
           title={db.trips.length === 0 ? 'No trips yet' : 'No trips match'}
           body={db.trips.length === 0
-            ? 'Invite activity appears here once trips exist.'
+            ? 'Crew members appear here after people create trips.'
             : 'Clear the search to see all trips.'}
         />
       ) : (
@@ -209,7 +271,6 @@ export function AdminInvitesTab(): JSX.Element {
           <div className="admt-rows" role="list" aria-label="Invite ranking">
             {rows.slice(0, limit).map(({ trip, joins30d }, index) => {
               const members = trip.members ?? []
-              const preview = inviteMemberPreview(members)
               const isPublic = trip.visibility === 'public'
               const step = Math.min(index, 6)
               return (
@@ -238,47 +299,12 @@ export function AdminInvitesTab(): JSX.Element {
                   </div>
                   <div className="admti-cell admti-cell--members">
                     <span className="admti-cell-label">Members</span>
-                    {members.length === 0 ? (
-                      <span className="admti-value admti-value--muted">No members</span>
-                    ) : (
-                      <div className="admti-member-list">
-                        {preview.shown.map(member => {
-                          const user = usersById.get(member.userId)
-                          const displayName = user?.profile.name ?? 'Unknown'
-                          const role = formatMemberRole(member.role)
-                          return (
-                            <span
-                              key={member.userId}
-                              className="admti-member-tag"
-                              title={`${displayName} · ${role}`}
-                            >
-                              <span className="admti-member-name">{displayName}</span>
-                              <button
-                                type="button"
-                                className="admti-remove-member"
-                                aria-label={user
-                                  ? `Remove ${displayName} from ${trip.name}`
-                                  : `Remove member from ${trip.name}`}
-                                disabled={busy || !user}
-                                onClick={() => {
-                                  if (user && !busy) setConfirmKick({ trip, user })
-                                }}
-                              >
-                                <ShieldAlert size={13} aria-hidden />
-                              </button>
-                            </span>
-                          )
-                        })}
-                        {preview.overflow > 0 && (
-                          <span
-                            className="admti-member-more"
-                            aria-label={`${preview.overflow} more members`}
-                          >
-                            +{preview.overflow}
-                          </span>
-                        )}
-                      </div>
-                    )}
+                    <InviteMembers
+                      trip={trip}
+                      usersById={usersById}
+                      busy={busy}
+                      onRemove={user => setConfirmKick({ trip, user })}
+                    />
                   </div>
                 </div>
               )
@@ -298,7 +324,7 @@ export function AdminInvitesTab(): JSX.Element {
 
       <ConfirmDialog
         open={!!confirmKick}
-        title={`Remove ${confirmKick?.user.profile.name ?? ''}?`}
+        title={`Remove ${confirmKick?.user.profile.name.trim() || 'this member'} from “${confirmKick?.trip.name ?? ''}”?`}
         body={INVITE_REMOVE_COPY}
         confirmLabel="Remove member"
         danger

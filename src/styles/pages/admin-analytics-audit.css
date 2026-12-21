@@ -20,8 +20,28 @@
   color: var(--pw-ink);
 }
 
-.admaa-subtitle--spaced {
-  margin-top: var(--space-7a);
+.admaa-card .admaa-stats {
+  gap: 1px;
+  border-radius: var(--radius-sm);
+  background: var(--pw-line);
+  overflow: hidden;
+}
+
+.admaa-stats > div {
+  justify-content: space-between;
+  border: 0;
+  border-radius: 0;
+  background: var(--pw-soft);
+  padding: var(--space-4a) var(--space-5);
+}
+
+.admaa-stats > div > span:first-child {
+  text-transform: none;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: normal;
+  color: var(--pw-ink-2);
 }
 
 .admaa-copy {
@@ -36,8 +56,8 @@
   color: var(--pw-ink-2);
 }
 
-.admaa-copy-status:not(:empty) {
-  margin-top: var(--space-2);
+.admaa-copy-status:empty {
+  display: none;
 }
 
 .admaa-snapshot {
@@ -55,32 +75,72 @@
   line-height: 1.45;
 }
 
-.admaa-inline-action {
+.admaa-card .admaa-inline-action,
+.admaa-audit-card .admaa-audit-action {
+  min-height: 44px;
   white-space: nowrap;
 }
 
-.admaa-funnel-raw,
-.admaa-attribution-explanation,
-.admaa-payout-explanation,
-.admaa-create-notes {
-  margin: var(--space-2) 0 0;
+.admaa-details {
+  min-width: 0;
+  color: var(--pw-ink-2);
+  font-size: 13px;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
-.admaa-growth-bars {
-  display: inline-flex;
-  align-items: flex-end;
-  gap: 4px;
-  height: 18px;
-  vertical-align: middle;
+.admaa-details summary {
+  min-height: 44px;
+  padding-block: var(--space-5);
+  color: var(--pw-sea-700);
+  font-weight: 700;
+  cursor: pointer;
+  transition: color var(--motion-fast) var(--ease-paper);
+}
+
+.admaa-details summary:hover {
+  color: var(--pw-ink);
+}
+
+.admaa-details summary:focus-visible {
+  outline: 2px solid var(--pw-sea-700);
+  outline-offset: 2px;
+}
+
+.admaa-details p {
+  max-width: 72ch;
+  margin: 0;
+}
+
+.admaa-table.admaa-growth {
+  table-layout: fixed;
+}
+
+.admaa-growth th:first-child {
+  width: 9rem;
+}
+
+.admaa-growth-cell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(2ch, var(--admaa-count-width));
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.admaa-growth-track,
+.admaa-growth-bar {
+  display: block;
+  height: 7px;
+  border-radius: var(--radius-mark);
+}
+
+.admaa-growth-track {
+  background: var(--pw-sunken);
 }
 
 .admaa-growth-bar {
-  display: inline-block;
-  width: 10px;
-  border-radius: var(--radius-mark) var(--radius-mark) 0 0;
-  transform-origin: 50% 100%;
-  animation: admaaGrowY var(--motion-slower) var(--ease-paper) backwards;
+  transform-origin: left;
+  animation: admaaGrowX var(--motion-slower) var(--ease-paper) backwards;
 }
 
 .admaa-growth-bar--signups {
@@ -88,11 +148,7 @@
 }
 
 .admaa-growth-bar--trips {
-  background: var(--pw-marigold-500);
-}
-
-.admaa-growth-legend {
-  margin: var(--space-2) 0 0;
+  background: color-mix(in srgb, var(--pw-marigold-500) 60%, var(--pw-marigold-ink));
 }
 
 .admaa-revenue-note {
@@ -130,7 +186,7 @@
   line-height: 1.3;
   text-align: left;
   text-transform: uppercase;
-  vertical-align: bottom;
+  vertical-align: middle;
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -139,14 +195,15 @@
   padding: var(--space-4a);
   border-bottom: 1px solid var(--pw-line-soft);
   color: var(--pw-ink-2);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.4;
   text-align: left;
-  vertical-align: top;
+  vertical-align: middle;
   overflow-wrap: anywhere;
 }
 
 .admaa-table td:first-child {
+  min-width: 5.5rem;
   color: var(--pw-ink);
   font-weight: 600;
 }
@@ -169,16 +226,11 @@
   white-space: nowrap;
 }
 
-.admaa-table .admaa-small {
+.admaa-secondary {
+  display: block;
   font-size: 12px;
-}
-
-.admaa-cell-label {
-  display: none;
-}
-
-.admaa-cell-value {
-  min-width: 0;
+  font-weight: 500;
+  color: var(--pw-ink-3);
   overflow-wrap: anywhere;
 }
 
@@ -218,7 +270,6 @@
 }
 
 .admaa-audit-action {
-  white-space: nowrap;
   transition: border-color var(--motion-fast) var(--ease-paper),
     background-color var(--motion-fast) var(--ease-paper),
     translate var(--motion-instant) var(--ease-paper);
@@ -245,7 +296,7 @@
 .admaa-audit-cols,
 .admaa-audit-row {
   display: grid;
-  grid-template-columns: minmax(120px, 0.8fr) minmax(140px, 1fr) minmax(0, 1.5fr) minmax(0, 1.4fr);
+  grid-template-columns: minmax(120px, 0.9fr) minmax(140px, 1fr) minmax(0, 1.3fr) minmax(0, 1.2fr);
   gap: var(--space-5);
   align-items: start;
   min-width: 0;
@@ -261,18 +312,14 @@
   padding: 0;
 }
 
-.admaa-audit-row {
+.admaa-audit-list .admaa-audit-row {
+  align-items: center;
   animation: admaaRowIn var(--motion-slow) var(--ease-paper) backwards;
-  transition: translate var(--motion-fast) var(--ease-paper),
-    box-shadow var(--motion-fast) var(--ease-paper),
-    border-color var(--motion-fast) var(--ease-paper),
-    background-color var(--motion-fast) var(--ease-paper);
+  transition: background-color var(--motion-fast) var(--ease-paper);
 }
 
-.admaa-audit-row:hover {
-  translate: 0 -1px;
-  background: var(--pw-soft);
-  box-shadow: var(--elev-2);
+.admaa-audit-list .admaa-audit-row:has(details[open]) {
+  align-items: start;
 }
 
 .admaa-audit-when,
@@ -319,40 +366,32 @@
 }
 
 .admaa-audit-main {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3) var(--space-4);
-}
-
-.admaa-audit-action-pill {
-  display: inline-block;
-  max-width: 100%;
-  padding: var(--space-1) var(--space-4a);
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--pw-line-soft);
-  background: var(--pw-sunken);
-  color: var(--pw-ink);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11.5px;
-  font-weight: 700;
-  line-height: 1.35;
+  display: grid;
+  gap: var(--space-1);
+  font-size: 14px;
+  line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
 .admaa-audit-target {
-  min-width: 0;
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: 13px;
   color: var(--pw-ink-2);
-  overflow-wrap: anywhere;
 }
 
-.admaa-audit-detail {
+.admaa-audit-detail dl {
+  margin: 0;
   font-size: 12.5px;
-  line-height: 1.45;
+}
+
+.admaa-audit-detail dt {
   color: var(--pw-ink-3);
-  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+
+.admaa-audit-detail dd {
+  margin: 0 0 var(--space-3);
+  white-space: pre-wrap;
+  user-select: text;
 }
 
 @keyframes admaaRowIn {
@@ -366,9 +405,9 @@
   }
 }
 
-@keyframes admaaGrowY {
+@keyframes admaaGrowX {
   from {
-    scale: 1 0;
+    scale: 0 1;
   }
   to {
     scale: 1 1;
@@ -386,12 +425,12 @@
   }
 
   .admaa-audit-row {
-    grid-template-columns: minmax(110px, 0.8fr) minmax(0, 1.2fr);
+    grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
-      "when actor"
       "main main"
+      "actor when"
       "detail detail";
-    gap: var(--space-4) var(--space-5);
+    gap: var(--space-4) var(--space-3);
   }
 
   .admaa-audit-when {
@@ -412,96 +451,85 @@
 }
 
 @media (max-width: 760px) {
-  .admaa-table,
-  .admaa-table tbody {
-    display: block;
-    width: 100%;
+  .admaa-table th {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: normal;
+    text-transform: none;
+    color: var(--pw-ink-2);
   }
 
-  .admaa-table thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+  .admaa-growth th:first-child {
+    width: 6.5rem;
   }
 
-  .admaa-table tbody tr {
-    display: grid;
-    gap: var(--space-4);
-    margin: 0 0 var(--space-5);
-    padding: var(--space-5);
-    border: 1px solid var(--pw-line-soft);
-    border-radius: var(--radius-sm);
-    background: var(--pw-card);
+  .admaa-growth td {
+    padding-block: var(--space-3);
   }
 
-  .admaa-table tbody tr:last-child {
-    margin-bottom: 0;
+  .admaa-audit-card .admaa-audit-toolbar > div {
+    flex: 1 1 100%;
   }
 
-  .admaa-table tbody tr:hover {
-    background: var(--pw-card);
+  .admaa-audit-toolbar > div > div {
+    flex: 1 1 auto;
   }
 
-  .admaa-table tbody tr > td {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-    align-items: baseline;
-    gap: var(--space-4);
-    padding: 0;
-    border: 0;
-    text-align: left;
+  .admaa-window button {
+    min-height: 44px;
+    padding-inline: var(--space-5);
   }
 
-  .admaa-table tbody tr > td:first-child {
-    display: block;
-    padding-bottom: var(--space-4);
-    border-bottom: 1px solid var(--pw-line-soft);
+  .admaa-audit-toolbar input,
+  .admaa-snapshot {
+    font-size: 16px;
   }
 
-  .admaa-table tbody tr > td.admaa-num {
-    text-align: left;
-    white-space: normal;
-  }
-
-  .admaa-table .admaa-cell-label {
-    display: block;
-    margin-bottom: var(--space-2);
+  .admaa-audit-toolbar input::placeholder {
     color: var(--pw-ink-3);
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.07em;
-    line-height: 1.3;
-    text-transform: uppercase;
-    overflow-wrap: anywhere;
   }
 
-  .admaa-table .admaa-cell-value {
-    min-width: 0;
-    overflow-wrap: anywhere;
+  .admaa-audit-when {
+    max-width: 8rem;
+    line-height: 1.25;
+    text-align: right;
   }
-}
 
-@media (max-width: 600px) {
-  .admaa-audit-row {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      "when"
-      "actor"
-      "main"
-      "detail";
-    gap: var(--space-4);
+  .admaa-audit-detail {
+    border-top: 1px solid var(--pw-line-soft);
+  }
+
+  .admaa-audit-list .admaa-audit-row {
+    padding: var(--space-5) var(--space-5) 0;
+  }
+
+  .admaa-audit-detail dl {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--space-4a);
+    padding-bottom: var(--space-4);
   }
 }
 
 @media (max-width: 420px) {
-  .admaa-table tbody tr > td {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-1);
+  .admaa-table th,
+  .admaa-table td {
+    padding-inline: var(--space-2);
   }
 
+  .admaa-table :is(th, td):first-child {
+    padding-left: var(--space-4);
+  }
+
+  .admaa-table :is(th, td):last-child {
+    padding-right: var(--space-4);
+  }
+
+  .admaa-growth :is(th, td):nth-child(2) {
+    padding-right: var(--space-4);
+  }
+
+  .admaa-card div:has(> .admaa-copy),
   .admaa-copy {
     width: 100%;
     justify-content: center;
@@ -510,17 +538,17 @@
 
 @media (prefers-reduced-motion: reduce) {
   .admaa-growth-bar,
-  .admaa-audit-row {
+  .admaa-audit-list .admaa-audit-row {
     animation: none;
   }
 
+  .admaa-details summary,
   .admaa-table tbody tr,
-  .admaa-audit-row,
+  .admaa-audit-list .admaa-audit-row,
   .admaa-audit-action {
     transition: none;
   }
 
-  .admaa-audit-row:hover,
   .admaa-audit-action:hover:not(:disabled) {
     translate: none;
   }

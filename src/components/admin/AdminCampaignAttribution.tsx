@@ -5,7 +5,7 @@
 // The three windows are visible pressed buttons, not a native select.
 // A change clears old figures and cancels the in-flight request.
 // A late reply from a cancelled window is ignored.
-import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type JSX } from 'react'
 import { SegmentedTabs } from '../page/SegmentedTabs'
 import { StateBlock } from '../page/StateBlock'
 import {
@@ -26,15 +26,6 @@ interface CampaignState {
 
 const LOADING: CampaignState = { phase: 'loading', groups: [], totalGroups: 0, message: '' }
 const WINDOWS = ADMIN_CAMPAIGN_DAYS.map(days => ({ key: String(days), label: `${days} days` }))
-
-function CampaignCell({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
-  return (
-    <td role="cell" className={className}>
-      <span className="admaa-cell-label" aria-hidden="true">{label}</span>
-      <div className="admaa-cell-value">{children}</div>
-    </td>
-  )
-}
 
 export function AdminCampaignAttribution(): JSX.Element {
   const [days, setDays] = useState<AdminCampaignWindow>(ADMIN_CAMPAIGN_DEFAULT_DAYS)
@@ -120,18 +111,16 @@ export function AdminCampaignAttribution(): JSX.Element {
         <>
           <AdminTableFrame label={`Campaign attribution · Last ${days} days`}>
             <table
-              className="compare-table adm-campaign-table admaa-table"
+              className="adm-campaign-table admaa-table"
               role="table"
               aria-label="Campaign attribution by campaign group"
             >
               <thead role="rowgroup">
                 <tr role="row">
                   <th role="columnheader" scope="col">Campaign</th>
-                  <th role="columnheader" scope="col">Source</th>
-                  <th role="columnheader" scope="col">Placement</th>
                   <th role="columnheader" scope="col" className="num admaa-num">Visits</th>
-                  <th role="columnheader" scope="col" className="num admaa-num">Unique browsers</th>
-                  <th role="columnheader" scope="col" className="num admaa-num">Attributed signups</th>
+                  <th role="columnheader" scope="col" className="num admaa-num" aria-label="Unique browsers">Unique<br />browsers</th>
+                  <th role="columnheader" scope="col" className="num admaa-num" aria-label="Attributed signups">Attributed<br />signups</th>
                 </tr>
               </thead>
               <tbody role="rowgroup">
@@ -140,21 +129,17 @@ export function AdminCampaignAttribution(): JSX.Element {
                   const key = JSON.stringify([group.source, group.campaign, group.placement])
                   return (
                     <tr role="row" key={key}>
-                      <CampaignCell label="Campaign">
+                      <td>
                         <span className="adm-campaign-name admaa-campaign-name">{label.primary}</span>
                         {label.secondary && (
                           <span className="muted small adm-campaign-sub admaa-campaign-sub">{label.secondary}</span>
                         )}
-                      </CampaignCell>
-                      <CampaignCell label="Source" className="small">{group.source ?? 'Not tagged'}</CampaignCell>
-                      <CampaignCell label="Placement" className="small">{group.placement ?? 'Not tagged'}</CampaignCell>
-                      <CampaignCell label="Visits" className="num admaa-num">{group.visits.toLocaleString()}</CampaignCell>
-                      <CampaignCell label="Unique browsers" className="num admaa-num">
-                        {group.uniqueVisitors.toLocaleString()}
-                      </CampaignCell>
-                      <CampaignCell label="Attributed signups" className="num admaa-num">
-                        {group.signups.toLocaleString()}
-                      </CampaignCell>
+                        <span className="admaa-secondary">{group.source ? `Source · ${group.source}` : 'Source not tagged'}</span>
+                        <span className="admaa-secondary">{group.placement ? `Placement · ${group.placement}` : 'Placement not tagged'}</span>
+                      </td>
+                      <td className="num admaa-num">{group.visits.toLocaleString('en-IN')}</td>
+                      <td className="num admaa-num">{group.uniqueVisitors.toLocaleString('en-IN')}</td>
+                      <td className="num admaa-num">{group.signups.toLocaleString('en-IN')}</td>
                     </tr>
                   )
                 })}

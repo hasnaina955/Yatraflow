@@ -12,6 +12,7 @@ import {
 } from '../src/components/admin/AdminTripsTab'
 import {
   buildInviteRows,
+  canRemoveInviteMember,
   formatMemberRole,
   inviteMemberPreview,
   visibleInviteCount,
@@ -260,15 +261,29 @@ describe('AdminInvitesTab pure helpers', () => {
       .toBe(1)
   })
 
-  it('previews the first eight members and counts the overflow', () => {
+  it('previews eight members and expands to include every remaining member in order', () => {
     const members = Array.from({ length: 10 }, (_, index) => (
       member(`u${index}`, 'editor', NOW - index * DAY_MS)
     ))
+    members[8] = member('late-owner', 'owner', NOW)
     const preview = inviteMemberPreview(members)
-    expect(preview.shown).toHaveLength(INVITE_MEMBER_PREVIEW)
+    expect(preview.shown).toEqual(members.slice(0, INVITE_MEMBER_PREVIEW))
     expect(preview.overflow).toBe(2)
+    const expanded = inviteMemberPreview(members, true)
+    expect(expanded).toEqual({ shown: members, overflow: 0 })
+    expect(canRemoveInviteMember(expanded.shown[8])).toBe(false)
+    expect(canRemoveInviteMember(expanded.shown[9])).toBe(true)
+    expect(inviteMemberPreview(members, false)).toEqual(preview)
     expect(inviteMemberPreview(members.slice(0, 8)).overflow).toBe(0)
     expect(inviteMemberPreview([])).toEqual({ shown: [], overflow: 0 })
+  })
+
+  it('excludes owners and missing members from removal', () => {
+    expect(canRemoveInviteMember(undefined)).toBe(false)
+    expect(canRemoveInviteMember(member('owner', 'owner', NOW))).toBe(false)
+    for (const role of ['editor', 'commenter', 'viewer'] as const) {
+      expect(canRemoveInviteMember(member('crew', role, NOW))).toBe(true)
+    }
   })
 
   it('formats member roles and visible count caps', () => {
@@ -285,7 +300,7 @@ describe('AdminInvitesTab pure helpers', () => {
     expect(INVITES_PAGE_SIZE).toBe(50)
     expect(INVITE_MEMBER_PREVIEW).toBe(8)
     expect(INVITES_SUBTITLE).toBe(
-      'There is no invite-link table yet. Recent member joins across trips are the signal.',
+      'Counts include owners who joined in the last 30 days. Sent and pending invites are unavailable.',
     )
     expect(INVITE_REMOVE_COPY).toBe(
       'Removal blocks private trip access and replaces the invite. The trip owner cannot be removed. Transfer ownership first.',
@@ -368,9 +383,6 @@ describe('Admin Trips and Invites source contracts', () => {
     expect(invitesSource).toMatch(
       /<AdminTabCard[\s\S]*?eyebrow="Invites"[\s\S]*?title="Recent crew joins"[\s\S]*?subtitle=\{INVITES_SUBTITLE\}/,
     )
-    expect(invitesSource).toContain(
-      "export const INVITES_SUBTITLE = 'There is no invite-link table yet. Recent member joins across trips are the signal.'",
-    )
     expect(invitesSource).toContain('<AdminTabToolbar className="admti-toolbar">')
     expect(invitesSource).toContain('<AdminTabSearch')
     expect(invitesSource).toContain('<AdminListSelect')
@@ -388,7 +400,10 @@ describe('Admin Trips and Invites source contracts', () => {
     expect(invitesSource).toContain('Show more trips')
     expect(invitesSource).toContain('members.slice(0, INVITE_MEMBER_PREVIEW)')
     expect(invitesSource).toContain('preview.shown.map')
-    expect(invitesSource).toContain('preview.overflow > 0')
+    expect(invitesSource).toContain('inviteMemberPreview(members, expanded)')
+    expect(invitesSource).toContain('members.length > INVITE_MEMBER_PREVIEW')
+    expect(invitesSource).toContain('aria-expanded={expanded}')
+    expect(invitesSource).toContain('setExpanded(value => !value)')
     expect(invitesSource.match(/setLimit\(INVITES_PAGE_SIZE\)/g)?.length).toBeGreaterThanOrEqual(2)
   })
 
@@ -413,12 +428,17 @@ describe('Admin Trips and Invites source contracts', () => {
     expect(invitesSource).toContain(
       "export const INVITE_REMOVE_COPY = 'Removal blocks private trip access and replaces the invite. The trip owner cannot be removed. Transfer ownership first.'",
     )
+    expect(invitesSource).toContain('from “${confirmKick?.trip.name')
+    expect(invitesSource).toContain('className="admti-member-role">{formatMemberRole(member.role)}')
+    expect(invitesSource).toContain('canRemoveInviteMember(member) && (')
+    expect(invitesSource).toContain('if (!canRemoveInviteMember(member) || !usersById.has(user.id)) return')
+    expect(invitesSource).toMatch(/className="admti-remove-member"[\s\S]*?>\s+Remove\s+<\/button>/)
+    expect(invitesSource).not.toContain('ShieldAlert')
     expect(invitesSource).toContain('adminRemoveMember(trip.id, user.id)')
     expect(invitesSource).toContain('if (!confirmKick || busy) return')
     expect(invitesSource).toContain('disabled={busy || !user}')
     expect(invitesSource).toContain('.catch(() => false)')
     expect(invitesSource).toContain('.finally(() => setBusy(false))')
-    expect(invitesSource).toContain('aria-label={user')
     expect(invitesSource).toContain('`Remove ${displayName} from ${trip.name}`')
     expect(invitesSource).toContain('{...appLink(`/mytrips/${trip.id}`)}')
   })
@@ -452,5 +472,13 @@ describe('Admin Trips and Invites source contracts', () => {
     const removeRule = css.match(/\.admti-remove-member\s*\{[^}]*\}/)?.[0] ?? ''
     expect(removeRule).toContain('flex: 0 0 auto')
     expect(removeRule).not.toContain('position: absolute')
+  })
+
+  it('keeps the action column wide enough and groups related fields on narrow screens', () => {
+    expect(css).toContain('64px 96px 116px 172px')
+    expect(css).toContain('"trip owner visibility"')
+    expect(css).toContain('"trip trip visibility"')
+    expect(css).toContain('"crew updated updated"')
+    expect(css).toContain('"joins crew"')
   })
 })

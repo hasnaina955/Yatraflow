@@ -1,3 +1,5 @@
+import { CoverMedia } from '../CoverMedia'
+import { publicationIdentity } from '../../lib/publicationIdentity'
 // Overview panel: top published routes for the lifetime window. It reads the
 // same hydrated published slice as the Content tab and the admin revenue RPC
 // that feeds Analytics, then matches per-publication gross to each route.
@@ -87,7 +89,7 @@ export function AdminTopContent(): JSX.Element {
                 <b className="admp-top-rank">{index + 1}</b>
                 <span className="admp-top-main">
                   <span className="admp-top-thumb" aria-hidden="true">
-                    {row.coverImageUrl ? <img src={row.coverImageUrl} alt="" loading="lazy" /> : null}
+                    <CoverMedia plan={publicationIdentity(row).cover} sizes="60px" ratio="1:1" />
                   </span>
                   <span className="admp-top-text">
                     <a className="admp-top-name" {...appLink(guidePath(row.id, row.title))}>{row.title}</a>

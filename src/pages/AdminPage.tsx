@@ -7,14 +7,14 @@
 // the trip name (no undo — cascades take the collab layer).
 import '../styles/pages/admin.css'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Search, Shield } from 'lucide-react'
+import { Info, Search, Shield } from 'lucide-react'
 import { Avatar } from '../components/ui'
 import { PageHeader } from '../components/page/PageHeader'
 import { SegmentedTabs } from '../components/page/SegmentedTabs'
 import { useDb, useIsAdmin, useSessionUserId } from '../store/store'
 import { supabase } from '../lib/supabase'
 import { record } from '../lib/creatorClaim'
-import { resolveClaimStatus, type ClaimListItem } from '../lib/creatorClaimAdminForm'
+import { CLAIM_LIST_LIMIT, resolveClaimStatus, type ClaimListItem } from '../lib/creatorClaimAdminForm'
 import type { CachedUser } from '../data/types'
 import { AdminCreatorHandoffPanel } from '../components/admin/AdminCreatorHandoffPanel'
 import { AdminHero, type AdminWindowDays } from '../components/admin/AdminHero'
@@ -50,7 +50,8 @@ const ADMIN_TABS = ADMIN_SECTIONS.map(([key, label]) => ({
 function adminEnvironmentLabel(): string {
   if (typeof window !== 'undefined') {
     const host = window.location.hostname
-    if (host === 'localhost' || host === '127.0.0.1') return 'Local'
+    if (host === 'localhost' || host === '127.0.0.1' || host === '[::1]') return 'Local'
+    if (host.endsWith('.vercel.app')) return 'Preview'
   }
   return import.meta.env.MODE === 'production' ? 'Production' : import.meta.env.MODE
 }
@@ -82,17 +83,20 @@ export function AdminShellChrome({
   user?: CachedUser
   environmentLabel: string
 }) {
+  const [showAuditInfo, setShowAuditInfo] = useState(false)
+  const compactTabs = tabs.map(item => item.key === 'claims' || item.key === 'audit'
+    ? { ...item, label: <><span className="adm-wide-label">{item.label}</span><span className="adm-short-label">{item.key === 'claims' ? 'Claims' : 'Audit'}</span></> }
+    : item)
   return (
     <div className="adm-shell-chrome">
       <div className="adm-shell-top">
         <div className="adm-shell-brand">
-          <span className="adm-shell-mark" aria-hidden="true">
-            <Shield size={18} />
-          </span>
+          <button type="button" className="adm-shell-mark" aria-label="Audit coverage" aria-expanded={showAuditInfo}
+            onClick={() => setShowAuditInfo(value => !value)}>
+            {showAuditInfo ? <Info size={18} /> : <Shield size={18} />}
+          </button>
           <PageHeader
             headline={{ lead: 'Master admin' }}
-            kicker="Admin · master dashboard"
-            lede="The audit log records console actions. Changes made in the regular workspace are outside that log."
             meta={<span className="adm-env-line">YatraFlow · {environmentLabel}</span>}
             className="adm-shell-header"
           />
@@ -106,7 +110,7 @@ export function AdminShellChrome({
               type="search"
               value={searchValue}
               onChange={e => onSearchChange(e.target.value)}
-              placeholder="Find a person or account ID"
+              placeholder="Find user"
               aria-label="Find a person or account ID"
             />
             <kbd className="adm-global-search-kbd" aria-hidden="true">/</kbd>
@@ -118,7 +122,8 @@ export function AdminShellChrome({
       </div>
 
       <SegmentedTabs semantics="tablist" className="tabbar yf-tabbar adm-tabs" label="Admin sections"
-        ink items={tabs} value={activeTab} onChange={(key) => { onTabChange(key as AdminTab) }} />
+        ink items={compactTabs} value={activeTab} onChange={(key) => { onTabChange(key as AdminTab) }} />
+      {showAuditInfo && <p className="adm-audit-info">The audit log records console actions. Changes made in the regular workspace are outside that log.</p>}
     </div>
   )
 }
@@ -129,7 +134,9 @@ export function AdminOverviewDashboard({
   windowDays,
   onWindowChange,
   onOpenAudit,
+  onClaimsChanged,
 }: {
+  onClaimsChanged?: () => void
   header?: ReactNode
   data: AdminDashboardData
   windowDays: AdminWindowDays
@@ -149,7 +156,7 @@ export function AdminOverviewDashboard({
 
       <div className="adm-grid-row adm-grid-row--primary">
         <AdminStateMap states={data.states} topRoutes={data.topRoutes} />
-        <AdminFunnel funnel={data.funnel} />
+        <AdminFunnel funnel={data.funnel} onRetry={data.retryActivity} />
         <AdminFeed feed={data.feed} />
       </div>
 
@@ -159,7 +166,7 @@ export function AdminOverviewDashboard({
 
       <div className="adm-grid-row adm-grid-row--bottom">
         <AdminTopContent />
-        <AdminClaimsCards />
+        <AdminClaimsCards onClaimsChanged={onClaimsChanged} />
         <div className="adm-grid-stack">
           <AdminHealth items={data.health} />
           <AdminAuditCompact onOpenFull={onOpenAudit} />
@@ -179,7 +186,7 @@ export function AdminPage({ onNavigate }: { onNavigate: (r: string) => void }) {
   const [windowDays, setWindowDays] = useState<AdminWindowDays>(30)
   const [globalQuery, setGlobalQuery] = useState('')
   const [usersSeedQuery, setUsersSeedQuery] = useState<{ q: string; seq: number }>({ q: '', seq: 0 })
-  const [pendingClaimsCount, setPendingClaimsCount] = useState<number>(0)
+  const [claimCount, setClaimCount] = useState<{ owner: string; seq: number; count: number }>()
   const [claimsRefreshSeq, setClaimsRefreshSeq] = useState<number>(0)
   const refreshClaimsCount = useCallback(() => {
     setClaimsRefreshSeq(prev => prev + 1)
@@ -202,6 +209,8 @@ export function AdminPage({ onNavigate }: { onNavigate: (r: string) => void }) {
 
   useEffect(() => {
     if (!loggedIn || !readyGate || !isAdmin) return
+    if (!sessionUserId) return
+    const owner = sessionUserId
     const controller = new AbortController()
     async function loadClaimsCount() {
       try {
@@ -214,21 +223,31 @@ export function AdminPage({ onNavigate }: { onNavigate: (r: string) => void }) {
         })
         if (!response.ok) return
         const body: unknown = await response.json()
-        if (!Array.isArray(body) || !body.every(isClaimCountRow)) return
+        if (!Array.isArray(body) || body.length >= CLAIM_LIST_LIMIT || !body.every(isClaimCountRow)) return
         const waiting = body.filter(row => resolveClaimStatus(row) === 'unclaimed').length
-        if (!controller.signal.aborted) setPendingClaimsCount(waiting)
+        if (!controller.signal.aborted) setClaimCount({ owner, seq: claimsRefreshSeq, count: waiting })
       } catch {
         // Leave badge hidden if claims endpoint is unreachable.
       }
     }
     void loadClaimsCount()
     return () => controller.abort()
-  }, [loggedIn, readyGate, isAdmin, claimsRefreshSeq])
+  }, [loggedIn, readyGate, isAdmin, sessionUserId, claimsRefreshSeq])
+
+  useEffect(() => {
+    function refreshOnReturn() {
+      if (document.visibilityState === 'visible') refreshClaimsCount()
+    }
+    document.addEventListener('visibilitychange', refreshOnReturn)
+    return () => document.removeEventListener('visibilitychange', refreshOnReturn)
+  }, [refreshClaimsCount])
+
+  const pendingClaimsCount = claimCount?.owner === sessionUserId && claimCount?.seq === claimsRefreshSeq ? claimCount.count : 0
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return
-      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
+      if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"], [role="alertdialog"]')) return
       const target = event.target as HTMLElement | null
       if (target && (
         target.tagName === 'INPUT' ||
@@ -280,15 +299,13 @@ export function AdminPage({ onNavigate }: { onNavigate: (r: string) => void }) {
 
   return (
     <div className="container yf-page form-page page-enter adm-page">
-      {tab !== 'overview' && (
-        <div className="adm-shell-band">
-          {shellChrome}
-        </div>
-      )}
+      <div className={tab === 'overview' ? 'adm-shell-band adm-shell-band--overview' : 'adm-shell-band'}>
+        {shellChrome}
+      </div>
       <div id="admin-panel" role="tabpanel" aria-labelledby={`admin-tab-${tab}`}>
         {tab === 'overview' && (
           <AdminOverviewDashboard
-            header={shellChrome}
+            onClaimsChanged={refreshClaimsCount}
             data={dashboard}
             windowDays={windowDays}
             onWindowChange={setWindowDays}

@@ -1,3 +1,4 @@
+import { auditActionLabel } from './AdminAuditTab'
 // Overview panel: the last four audit rows. It reads the same store slice and
 // refresh path as the Audit tab and opens the full log through onOpenFull.
 import { useEffect, useMemo, useState, type JSX } from 'react'
@@ -81,7 +82,7 @@ export function AdminAuditCompact({ onOpenFull }: { onOpenFull: () => void }): J
       <div className="admp-card-head">
         <div className="admp-head-stack">
           <span className="admp-eyebrow">Audit log</span>
-          <h2 className="admp-title" id="admp-audit-title">Every admin action, kept</h2>
+          <h2 className="admp-title" id="admp-audit-title">Recent console actions</h2>
         </div>
         <button type="button" className="admp-link-btn" onClick={onOpenFull}>
           Full log <ChevronRight size={15} aria-hidden />
@@ -111,7 +112,7 @@ export function AdminAuditCompact({ onOpenFull }: { onOpenFull: () => void }): J
                 <span className="admp-audit-actor" title={actorName ?? row.actorId.slice(0, 8)}>{initials}</span>
                 <span className="admp-audit-copy">
                   <span className="admp-audit-line">
-                    <code className="admp-audit-code">{row.action}</code>
+                    <span className="admp-audit-code" title={row.action}>{auditActionLabel(row.action)}</span>
                     <b className="admp-audit-target">{targetLabel(row, users)}</b>
                   </span>
                   {note && <span className="admp-audit-note">{note}</span>}

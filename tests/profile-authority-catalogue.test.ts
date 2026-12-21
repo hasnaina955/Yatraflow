@@ -1232,7 +1232,7 @@ describe('every catalogue writer installs through the gate', () => {
     expect(privateIds(store).sort()).toEqual(['u-1', 'u-2'])
   })
 
-  it('adminDeleteUser removes the row through the gate and restores it on refusal', async () => {
+  it('adminDeleteUser keeps the private row until the server accepts', async () => {
     const store = await freshStore()
     signIn(store, 'u-1', true)
     state.profileRows = { 'u-1': OWNER_PRIVATE }
@@ -1246,9 +1246,9 @@ describe('every catalogue writer installs through the gate', () => {
     state.rpcFailures = ['admin_delete_user']
     const pending = store.adminDeleteUser('u-2')
     await flush()
-    expect(store.getSnapshot().users.some(u => u.id === 'u-2')).toBe(false)
+    expect(privateIds(store)).toContain('u-2')
 
-    // Refused: the row comes back, still private, and the stamp still covers it.
+    // Refusal leaves the private row and its authority stamp intact.
     release()
     expect(await pending).toBe(false)
     expect(privateIds(store).sort()).toEqual(['u-1', 'u-2'])
@@ -1607,7 +1607,25 @@ describe('a refused edit restores only its own operation-owned data', () => {
   })
 })
 
-describe('a refused delete restores only the row it removed', () => {
+describe('a refused delete preserves the current catalogue', () => {
+  it('a public retry that began before deletion cannot restore the account', async () => {
+    const store = await freshStore()
+    signIn(store, 'u-1', true)
+    state.profileRows = { 'u-1': OWNER_PRIVATE }
+    state.allProfileRows = [OWNER_PRIVATE, OTHER_PRIVATE]
+    store.init()
+    await flush(); await flush()
+    let release!: () => void
+    state.deferred.get_public_profile_cards = () => new Promise<void>(resolve => { release = resolve })
+    const retry = store.rereadPublicSlices()
+    await flush()
+    expect(await store.adminDeleteUser('u-2')).toBe(true)
+    expect(store.getSnapshot().users.some(u => u.id === 'u-2')).toBe(false)
+    release()
+    await retry
+    expect(store.getSnapshot().users.some(u => u.id === 'u-2')).toBe(false)
+  })
+
   it('a refusal preserves an unrelated accepted rename', async () => {
     const store = await freshStore()
     signIn(store, 'u-1', true)
@@ -1622,7 +1640,7 @@ describe('a refused delete restores only the row it removed', () => {
     state.rpcFailures = ['admin_delete_user']
     const pending = store.adminDeleteUser('u-2')
     await flush()
-    expect(store.getSnapshot().users.some(u => u.id === 'u-2')).toBe(false)
+    expect(privateIds(store)).toContain('u-2')
 
     // An unrelated accepted rename lands while the delete is in flight.
     state.allProfileRows = [OWNER_PRIVATE, { ...OTHER_PRIVATE, name: 'Bilal Ahmed' }]
@@ -1635,7 +1653,7 @@ describe('a refused delete restores only the row it removed', () => {
 
     release()
     expect(await pending).toBe(false)
-    // The deleted row is back, and the rename survived.
+    // The private row and concurrent rename both survive.
     const u2 = store.getSnapshot().users.find(u => u.id === 'u-2') as { kind: string; profile: { name: string } }
     expect(u2.kind).toBe('private')
     expect(u2.profile.name).toBe('Bilal Ahmed')
@@ -1655,7 +1673,7 @@ describe('a refused delete restores only the row it removed', () => {
     state.rpcFailures = ['admin_delete_user']
     const pending = store.adminDeleteUser('u-2')
     await flush()
-    expect(store.getSnapshot().users.some(u => u.id === 'u-2')).toBe(false)
+    expect(privateIds(store)).toContain('u-2')
 
     // B signs in as admin while the delete is in flight.
     state.sessionUser = 'u-2'

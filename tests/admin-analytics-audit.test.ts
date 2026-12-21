@@ -9,6 +9,7 @@ import {
   shouldSuppressRevenueTotals,
 } from '../src/components/admin/AdminAnalyticsTab'
 import {
+  auditActionLabel,
   auditInitials,
   auditSorts,
   filterAndSortAudit,
@@ -45,7 +46,8 @@ describe('AdminAnalyticsTab pure helpers', () => {
 
   it('formats create funnel events and template picks', () => {
     expect(createFunnelEventLabel('moment_invite_sent')).toBe('Share destination opened')
-    expect(createFunnelEventLabel('started')).toBe('started')
+    expect(createFunnelEventLabel('started')).toBe('Started')
+    expect(createFunnelEventLabel('draft_resumed')).toBe('Draft resumed')
     expect(activeCreateFunnelEvents({
       started: 3,
       template_picked: 0,
@@ -101,10 +103,26 @@ describe('AdminAuditTab pure helpers', () => {
     expect(filterAndSortAudit(rows, users, 'claim-1', 'newest').map(row => row.id)).toEqual(['3'])
   })
 
+  it('keeps action codes searchable alongside labels, trip titles, record IDs and details', () => {
+    const trips = new Map([['trip-12345678', 'Varkala beach']])
+    expect(auditActionLabel('user.disable')).toBe('Disabled account')
+    expect(auditActionLabel('trip.remove_member')).toBe('Removed trip member')
+    expect(auditActionLabel('other.new_event')).toBe('Other new event')
+    expect(filterAndSortAudit(rows, users, 'disabled account', 'newest').map(row => row.id)).toEqual(['4', '1'])
+    expect(filterAndSortAudit(rows, users, 'varkala', 'newest', trips)).toEqual([rows[1]])
+    expect(filterAndSortAudit(rows, users, 'copyright', 'newest')).toEqual([rows[1]])
+    const removed = { ...rows[1], id: 'event-abc', detail: { name: 'Old trip title' } }
+    expect(filterAndSortAudit([removed], users, 'old trip', 'newest', trips)).toEqual([removed])
+    expect(filterAndSortAudit([removed], users, 'event-abc', 'newest')).toEqual([removed])
+    expect(filterAndSortAudit(rows, users, 'no results', 'newest')).toEqual([])
+  })
+
   it('sorts newest, oldest, and action with newest tie breaks', () => {
     expect(filterAndSortAudit(rows, users, '', 'newest').map(row => row.id)).toEqual(['4', '3', '2', '1'])
     expect(filterAndSortAudit(rows, users, '', 'oldest').map(row => row.id)).toEqual(['1', '2', '3', '4'])
     expect(filterAndSortAudit(rows, users, '', 'action').map(row => row.id)).toEqual(['3', '2', '4', '1'])
+    const changed = { ...rows[2], action: 'user.set_creator' }
+    expect(filterAndSortAudit([rows[0], changed], users, '', 'action')).toEqual([changed, rows[0]])
     expect(auditSorts).toEqual([
       ['newest', 'Newest first'],
       ['oldest', 'Oldest first'],
@@ -114,9 +132,10 @@ describe('AdminAuditTab pure helpers', () => {
 
   it('formats audit detail and target values honestly', () => {
     expect(formatAuditDetail({
-      reason: 'copyright', count: 3, list: ['a', 'b'], empty: null, missing: undefined,
-    })).toBe('reason: copyright · count: 3 · list: a, b')
-    expect(formatAuditDetail({ long: 'x'.repeat(81), ok: 'x'.repeat(80) })).toBe(`ok: ${'x'.repeat(80)}`)
+      reason: 'copyright', count: 3, list: ['a', 'b'], empty: null,
+    })).toBe('reason: copyright · count: 3 · list: ["a","b"] · empty: null')
+    expect(formatAuditDetail({ long: 'x'.repeat(81), nested: { key: 1 } }))
+      .toBe(`long: ${'x'.repeat(81)} · nested: {"key":1}`)
     expect(formatAuditDetail({})).toBe('Not available')
     expect(formatAuditTarget({ targetType: 'user', targetId: '1234567890' })).toBe('user · 12345678')
     expect(formatAuditTarget({ targetType: null, targetId: null })).toBe('Not available')
@@ -137,7 +156,6 @@ describe('Admin Analytics and Audit source contracts', () => {
     expect(analytics.match(/<AdminTabCard\b/g)).toHaveLength(4)
     expect(analytics).toContain('className="admt-stack admaa-analytics"')
     expect(analytics).toContain('title="Funnel & growth"')
-    expect(analytics).toContain('title="Share & campaign attribution"')
     expect(analytics).toContain('title="Platform revenue"')
     expect(analytics).toContain('title="Create funnel: last 30 days"')
     expect(analytics.match(/<AdminTableFrame\b/g)).toHaveLength(5)
@@ -158,14 +176,18 @@ describe('Admin Analytics and Audit source contracts', () => {
     expect(analytics).toContain('fetchAdminShareAttribution(ADMIN_ATTRIBUTION_DAYS)')
     expect(analytics).toContain('setAttrAttempt(a => a + 1)')
     expect(analytics).toContain('adminShareSource(row.source)')
-    expect(analytics).toContain('Share attribution · Last {ADMIN_ATTRIBUTION_DAYS} days')
+    expect(analytics).toContain('Share attribution · Last ${ADMIN_ATTRIBUTION_DAYS} days')
     expect(analytics).toContain('useAdminRevenue()')
     expect(analytics).not.toContain('fetchAdminRevenue(')
     expect(analytics).toContain('platformRevenue(revenue.rows, pubTitle)')
     expect(analytics).toContain('revenue.truncated')
     expect(analytics).toContain('role="note"')
-    expect(analytics.match(/revenueTruncated \? 'Unavailable'/g)).toHaveLength(6)
-    expect(analytics).toContain("Showing the latest {ADMIN_REVENUE_LIMIT.toLocaleString('en-IN')} sales. Fee and net totals are unavailable because the ladder needs full history.")
+    expect(analytics.match(/revenueTruncated \? 'Unavailable'/g)).toHaveLength(2)
+    expect(analytics.match(/<RevenueCells row=\{p\} truncated=\{revenueTruncated\}/g)).toHaveLength(2)
+    expect(analytics).toContain('truncated ? unavailable : formatInr(row.feeInr)')
+    expect(analytics).toContain('truncated ? unavailable : formatInr(row.netInr)')
+    expect(analytics).toContain('Fee and net totals are unavailable without the full sales history.')
+    expect(analytics).toMatch(/actions=\{revenue.status === 'ready' \? \([\s\S]*?aria-label="Refresh revenue"[\s\S]*?onClick=\{revenue.retry\}/)
     expect(analytics).toContain('aria-label="Platform revenue"')
     expect(analytics).toContain('Platform revenue by week')
     expect(analytics).toContain('Revenue by publication')
@@ -175,15 +197,19 @@ describe('Admin Analytics and Audit source contracts', () => {
     expect(analytics).toContain('deriveCreateFunnel(cfRows)')
     expect(analytics).toContain('setCfAttempt(a => a + 1)')
     expect(analytics).toContain('directional')
+    expect(analytics).toContain("cf.phase === 'ready' && createEvents.length === 0")
+    expect(analytics).toContain("cf.phase === 'ready' && cfStats && createEvents.length > 0")
   })
 
-  it('places Campaign attribution after Share attribution and before revenue', () => {
+  it('shows revenue before growth and groups both attribution reports together', () => {
     const shareAt = analytics.indexOf('Share attribution · Last')
     const campaignAt = analytics.indexOf('<AdminCampaignAttribution />')
     const revenueAt = analytics.indexOf('title="Platform revenue"')
     expect(shareAt).toBeGreaterThan(-1)
     expect(campaignAt).toBeGreaterThan(shareAt)
-    expect(revenueAt).toBeGreaterThan(campaignAt)
+    expect(revenueAt).toBeGreaterThan(-1)
+    expect(revenueAt).toBeLessThan(analytics.indexOf('title="Funnel & growth"'))
+    expect(analytics.indexOf('title="Funnel & growth"')).toBeLessThan(shareAt)
   })
 
   it('keeps the Campaign card, table frame, toggle, abort guards, and privacy copy', () => {
@@ -219,7 +245,12 @@ describe('Admin Analytics and Audit source contracts', () => {
     expect(audit).toContain("audit.length === 0 && auditRead === 'reading' && !auditFailed")
     expect(audit).toContain('rows.length === 0 && (!auditFailed || audit.length > 0)')
     expect(audit).toContain("title={audit.length ? 'No matching actions' : 'No admin actions yet'}")
-    expect(audit).toContain('Every disable, visibility flip, removal, unpublish and delete lands here with who did it and when.')
+    expect(audit).toContain('This log shows who made a change in the console and when.')
+    expect(audit).toContain('auditActionLabel(entry.action)')
+    expect(audit).toContain('auditTargetName(entry, users, trips)')
+    expect(audit).toContain('<code>{entry.action}</code>')
+    expect(audit).toContain('<dt>Target ID</dt><dd>{entry.targetId')
+    expect(audit).toContain('<dt>Actor ID</dt><dd>{entry.actorId}')
     expect(audit).toContain('eyebrow="Audit log"')
     expect(audit).toContain('title="Admin action log"')
     expect(audit).toContain('AdminTabToolbar')
@@ -228,6 +259,16 @@ describe('Admin Analytics and Audit source contracts', () => {
     expect(audit).toContain('admt-row admaa-audit-row')
     expect(audit).toContain('formatAuditDetail(entry.detail)')
     expect(audit).toContain('formatAuditTarget(entry)')
+  })
+
+  it('keeps numeric rows aligned on mobile and plots zeros at zero on a shared scale', () => {
+    expect(css).not.toMatch(/\.admaa-table[^{}]*\b(?:tr|td|thead|tbody)\b[^{}]*\{[^}]*display:\s*(?:grid|block)/)
+    expect(analytics).toContain('<GrowthCell count={g.signups} peak={maxBar} series="signups"')
+    expect(analytics).toContain('<GrowthCell count={g.trips} peak={maxBar} series="trips"')
+    expect(analytics).toContain('width: `${100 * count / peak}%`')
+    expect(analytics).not.toContain('Math.max(2, Math.round(')
+    expect(campaign).toContain('group.source')
+    expect(campaign).toContain('group.placement')
   })
 
   it('keeps the stylesheet prefixed, tokenised, responsive, and reduced-motion safe', () => {

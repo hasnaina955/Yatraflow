@@ -183,6 +183,11 @@ export function AdminTripsTab(): JSX.Element {
   const confirmDelete = () => {
     if (!deleteTarget || busy || deleteBusy || !deleteNameMatches) return
     const id = deleteTarget.id
+    const latest = db.trips.find(trip => trip.id === id)
+    if (tripsView !== 'rows' || !latest || latest.name !== deleteTarget.name) {
+      setDeleteError('The trip changed or could not be verified. Close this dialog and check the trip again.')
+      return
+    }
     setBusy(true)
     setDeleteBusy(true)
     setDeleteError(null)
@@ -335,6 +340,7 @@ export function AdminTripsTab(): JSX.Element {
                         type="button"
                         className="btn btn-outline btn-sm admti-action-btn"
                         disabled={busy}
+                        aria-label={`${isPublic ? 'Make private' : 'Make public'} · ${trip.name}`}
                         onClick={() => toggleVisibility(trip)}
                       >
                         {isPublic ? <EyeOff size={14} aria-hidden /> : <Eye size={14} aria-hidden />}

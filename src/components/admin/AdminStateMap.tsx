@@ -1,5 +1,7 @@
+import { CoverMedia } from '../CoverMedia'
+import { publicationIdentity } from '../../lib/publicationIdentity'
 // Overview panel: the tile map of Indian states, the busiest states and the
-// top routes. Worker 1 mounts it with the Loadable slices from useAdminDashboard.
+// top routes by fork count.
 import type { CSSProperties, JSX } from 'react'
 import '../../styles/pages/admin-panels.css'
 import type { Loadable, StateCount, TopRoute } from '../../lib/adminDashboard'
@@ -45,7 +47,7 @@ function StatesSection({ states }: { states: Loadable<StateCount[]> }): JSX.Elem
     return <StateBlock kind="failed" size="compact" title="Could not load states" body={states.message} />
   }
   if (states.data.length === 0) {
-    return <StateBlock kind="empty" size="compact" title="No trips yet" body="State counts appear here after trips are planned." />
+    return <StateBlock kind="empty" size="compact" title="No matching states" body="State counts use the destinations listed on each trip." />
   }
   const sorted = [...states.data].sort((a, b) => b.trips - a.trips || a.name.localeCompare(b.name))
   const leader = sorted[0]
@@ -53,7 +55,8 @@ function StatesSection({ states }: { states: Loadable<StateCount[]> }): JSX.Elem
   const byCode = new Map(states.data.map(state => [state.code.toUpperCase(), state]))
   const gridCodes = new Set(GRID.map(([code]) => code))
   const extraStates = sorted.filter(state => !gridCodes.has(state.code.toUpperCase()))
-  const busiest = sorted.slice(0, 5)
+  const sparse = sorted.length < 8
+  const busiest = sparse ? sorted : sorted.slice(0, 5)
   const barMax = Math.max(1, maxTrips)
   const tiles = GRID.flatMap(([code, left, top]) => {
     const state = byCode.get(code)
@@ -63,11 +66,11 @@ function StatesSection({ states }: { states: Loadable<StateCount[]> }): JSX.Elem
   return (
     <>
       <div className="admp-map-body">
-        <div className="admp-map-wrap">
+        {!sparse && <div className="admp-map-wrap">
           <div className="admp-map-frame" role="group" aria-label="Trips by state map">
             {tiles.map(({ code, left, top, state }, index) => {
               const tone = toneFor(state.trips, maxTrips)
-              const isLead = maxTrips > 0 && state.code.toUpperCase() === leader.code.toUpperCase()
+              const isLead = maxTrips > 0 && state.trips === maxTrips
               const style = {
                 left: `${(left / MAP_WIDTH) * 100}%`,
                 top: `${(top / MAP_HEIGHT) * 100}%`,
@@ -107,14 +110,14 @@ function StatesSection({ states }: { states: Loadable<StateCount[]> }): JSX.Elem
               })}
             </div>
           )}
-        </div>
-        <div className="admp-busiest">
-          <span className="admp-subhead">Busiest states</span>
+        </div>}
+        <div className={sparse ? 'admp-busiest admp-busiest--full' : 'admp-busiest'}>
+          {!sparse && <span className="admp-subhead">Busiest states</span>}
           {busiest.map((state, index) => {
             const pct = Math.round((state.trips / barMax) * 100)
             return (
               <div className="admp-busiest-row" key={state.code}>
-                <b className="admp-busiest-code" title={state.name}>{state.code.toUpperCase()}</b>
+                <b className="admp-busiest-code" title={state.name}>{sparse ? state.name : state.code.toUpperCase()}</b>
                 <span className="admp-bar-track" aria-hidden="true">
                   <span
                     className="admp-bar-fill admp-grow"
@@ -127,11 +130,11 @@ function StatesSection({ states }: { states: Loadable<StateCount[]> }): JSX.Elem
           })}
         </div>
       </div>
-      <div className="admp-legend" aria-label="Fewer trips to more trips">
+      {!sparse && <div className="admp-legend" aria-label="Fewer trips to more trips">
         <span>Fewer</span>
         {[1, 2, 3, 4, 5, 6, 7].map(tone => <i key={tone} className={`admp-swatch admp-tile--tone-${tone}`} aria-hidden="true" />)}
         <span>More trips</span>
-      </div>
+      </div>}
     </>
   )
 }
@@ -144,7 +147,7 @@ function RoutesSection({ topRoutes }: { topRoutes: Loadable<TopRoute[]> }): JSX.
     return <StateBlock kind="failed" size="compact" title="Could not load top routes" body={topRoutes.message} />
   }
   if (topRoutes.data.length === 0) {
-    return <StateBlock kind="empty" size="compact" title="No trips yet" body="Top routes appear here after trips are planned." />
+    return <StateBlock kind="empty" size="compact" title="No published routes" body="Live routes appear here in order of forks." />
   }
   const routes = [...topRoutes.data].sort((a, b) => a.rank - b.rank)
   return (
@@ -154,8 +157,9 @@ function RoutesSection({ topRoutes }: { topRoutes: Loadable<TopRoute[]> }): JSX.
         return (
           <article className="admp-route" key={`${route.rank}-${route.title}`}>
             <span className="admp-route-media">
+              <CoverMedia plan={publicationIdentity(route.publication).cover} sizes="180px" ratio="16:9" />
               <b className="admp-route-rank">{route.rank}</b>
-              <b className="admp-route-trips">{route.trips} {tripWord(route.trips)}</b>
+              <b className="admp-route-trips">{route.forks} {route.forks === 1 ? 'fork' : 'forks'}</b>
             </span>
             <b className="admp-route-title" title={route.title}>{route.title}</b>
             {meta && <span className="admp-route-meta">{meta}</span>}
@@ -178,13 +182,13 @@ export function AdminStateMap({ states, topRoutes }: { states: Loadable<StateCou
           <span className="admp-eyebrow">Where India is travelling</span>
           <h2 className="admp-title" id="admp-states-title">Trips by state · All time</h2>
         </div>
-        {leader && (
+        {leader && states.status === 'ready' && states.data.filter(state => state.trips === leader.trips).length === 1 && (
           <span className="admp-badge">{leader.name} leads · {leader.trips}</span>
         )}
       </div>
       <StatesSection states={states} />
       <div className="admp-routes-block">
-        <span className="admp-subhead">Top routes · All time</span>
+        <span className="admp-subhead">Most forked routes · All time</span>
         <RoutesSection topRoutes={topRoutes} />
       </div>
     </section>

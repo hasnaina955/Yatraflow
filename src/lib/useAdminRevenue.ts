@@ -3,10 +3,10 @@
 // TopContent, UserDetails, and Analytics. Clears automatically whenever the
 // signed-in session user changes.
 
-import { useCallback, useEffect, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
 import type { PlatformSale } from './adminStats'
 import { ADMIN_REVENUE_LIMIT, fetchAdminRevenue } from './unlock'
-import { useSessionUserId } from '../store/store'
+import { useIdentityGeneration, useIsAdmin, useSessionUserId } from '../store/store'
 
 export type AdminRevenueState =
   | { status: 'loading' }
@@ -97,34 +97,32 @@ function startFetch(userId: string): void {
  */
 export function useAdminRevenue(enabled = true): AdminRevenueState & { retry: () => void } {
   const sessionUserId = useSessionUserId()
+  const session = useIdentityGeneration()
+  const isAdmin = useIsAdmin()
+  const key = isAdmin && sessionUserId ? `${session}:${sessionUserId}` : null
   const entry = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 
   useEffect(() => {
-    if (cache.userId !== null && cache.userId !== sessionUserId) {
-      clearAdminRevenueCache()
+    if (cache.userId !== null && cache.userId !== key) clearAdminRevenueCache()
+    if (!enabled || !key) return
+    // New panels and foreground returns revalidate even a previous error.
+    // All subscribers to this session share the same in-flight request.
+    startFetch(key)
+    function onReturn() {
+      if (document.visibilityState === 'visible' && key) startFetch(key)
     }
-    if (!enabled || !sessionUserId) return
-    if (cache.userId === sessionUserId && (cache.state.status === 'ready' || cache.state.status === 'error')) {
-      return
-    }
-    startFetch(sessionUserId)
-  }, [enabled, sessionUserId])
+    document.addEventListener('visibilitychange', onReturn)
+    return () => document.removeEventListener('visibilitychange', onReturn)
+  }, [enabled, key])
 
   const retry = useCallback(() => {
-    if (!sessionUserId) {
-      clearAdminRevenueCache()
-      return
-    }
-    generation += 1
-    inFlight = null
-    inFlightUserId = null
-    startFetch(sessionUserId)
-  }, [sessionUserId])
+    if (enabled && key && cache.userId === key) startFetch(key)
+  }, [enabled, key])
 
   const state: AdminRevenueState =
-    !sessionUserId || entry.userId !== sessionUserId
+    !enabled || !key || entry.userId !== key
       ? LOADING_STATE
       : entry.state
 
-  return { ...state, retry }
+  return useMemo(() => ({ ...state, retry }), [state, retry])
 }

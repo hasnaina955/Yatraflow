@@ -1,4 +1,3 @@
-import { Sparkles } from 'lucide-react'
 import { StateBlock } from '../page/StateBlock'
 import type { FunnelSummary, Loadable } from '../../lib/adminDashboard'
 
@@ -6,35 +5,31 @@ function formatCount(n: number): string {
   return Math.round(n).toLocaleString('en-IN')
 }
 
-export function AdminFunnel({ funnel }: { funnel: Loadable<FunnelSummary> }) {
+export function AdminFunnel({ funnel, onRetry }: { funnel: Loadable<FunnelSummary>; onRetry?: () => void }) {
   return (
-    <section className="adm-dash-card adm-funnel" aria-label="Buyer funnel">
+    <section className="adm-dash-card adm-funnel" aria-label="Route activity">
       <div className="adm-card-head">
         <div>
-          <span className="adm-kicker">Buyer funnel</span>
-          <h2 className="adm-dash-title">Browse → fork → pay</h2>
+          <span className="adm-kicker">Route activity</span>
+          <h2 className="adm-dash-title">Views, forks and sales</h2>
         </div>
       </div>
 
       {funnel.status === 'loading' ? (
-        <StateBlock kind="loading" size="compact" title="Loading funnel" />
+        <StateBlock kind="loading" size="compact" title="Loading activity" />
       ) : funnel.status === 'error' ? (
-        <StateBlock kind="failed" size="compact" title="Funnel unavailable" body={funnel.message} />
+        <StateBlock kind="failed" size="compact" title="Activity unavailable" body={funnel.message}
+          actions={onRetry && <button type="button" className="btn btn-outline btn-sm" onClick={onRetry}>Try again</button>} />
       ) : funnel.data.steps.length === 0 ? (
-        <StateBlock kind="empty" size="compact" title="Not tracked yet" body="Funnel steps appear here after routes record views." />
+        <StateBlock kind="empty" size="compact" title="Not tracked yet" body="Views, forks and paid unlocks appear here." />
       ) : (() => {
-        const { steps, weakestKey } = funnel.data
+        const { steps } = funnel.data
         const maxCount = Math.max(...steps.map(s => s.count), 1)
-        const weakIdx = weakestKey ? steps.findIndex(s => s.key === weakestKey) : -1
-        const weakStep = weakIdx >= 0 ? steps[weakIdx] : null
-        const prevStep = weakIdx > 0 ? steps[weakIdx - 1] : null
-
         return (
           <>
             <ol className="adm-funnel-steps">
               {steps.map((step, idx) => {
-                const rawPct = (step.count / maxCount) * 100
-                const barWidth = step.count > 0 ? Math.max(8, Math.min(100, rawPct)) : 0
+                const barWidth = (step.count / maxCount) * 100
                 const stepTone = idx === steps.length - 1 ? 'amber' : `teal-${Math.min(idx, 2)}`
                 return (
                   <li key={step.key} className="adm-funnel-step">
@@ -49,27 +44,13 @@ export function AdminFunnel({ funnel }: { funnel: Loadable<FunnelSummary> }) {
                         style={{ width: `${barWidth}%` }}
                       />
                     </div>
-                    <span className="adm-funnel-note">
-                      {step.pctOfPrevious !== null
-                        ? (step.note.startsWith('Latest ')
-                            ? `${step.pctOfPrevious.toFixed(1)}% of previous · ${step.note}`
-                            : `${step.pctOfPrevious.toFixed(1)}% of previous`)
-                        : step.note}
-                    </span>
+                    <span className="adm-funnel-note">{step.note}</span>
                   </li>
                 )
               })}
             </ol>
 
-            {weakStep ? (
-              <div className="adm-funnel-callout" role="note">
-                <Sparkles size={16} className="adm-funnel-callout-icon" aria-hidden="true" />
-                <span>
-                  <b>{prevStep ? `${prevStep.label} → ${weakStep.label}` : weakStep.label} is the weak step.</b>
-                  {weakStep.pctOfPrevious !== null ? ` ${weakStep.pctOfPrevious.toFixed(1)}% conversion from previous step.` : ''}
-                </span>
-              </div>
-            ) : null}
+            <p className="adm-state-copy">Each count comes from a separate record. A buyer can unlock a route without forking it.</p>
           </>
         )
       })()}

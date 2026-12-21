@@ -47,9 +47,16 @@ export function AdminHealth({ items }: { items: Loadable<HealthItem[]> }): JSX.E
       )}
       {items.status === 'ready' && items.data.length > 0 && (() => {
         const rings = items.data.filter(isRingItem)
-        const rows = items.data.filter(item => !isRingItem(item))
+        const untracked = items.data.filter(item => item.status === 'untracked')
+        const rows = items.data.filter(item => item.status !== 'untracked' && !isRingItem(item))
         return (
           <>
+            {untracked.length > 0 && (
+              <details className="admp-untracked">
+                <summary>{untracked.length} {untracked.length === 1 ? 'check has' : 'checks have'} no monitoring data</summary>
+                <p>{untracked.map(item => item.label).join(' · ')}</p>
+              </details>
+            )}
             {rings.length > 0 && (
               <div className="admp-rings">
                 {rings.map((item, index) => {

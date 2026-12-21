@@ -6,12 +6,14 @@ import {
   computeContentCounts,
   filterAndSortPublications,
   formatPublicationDate,
+  missingTripLabel,
   unpublishDisabledTooltip,
 } from '../src/components/admin/AdminContentTab'
 import {
   claimAvatarTone,
   claimExpirySummary,
   claimInitials,
+  claimListSummary,
   computeClaimCounts,
   isClaimRow,
   sortClaimRows,
@@ -65,6 +67,12 @@ describe('AdminContentTab helpers', () => {
     expect(computeContentCounts([])).toEqual({ all: 0, live: 0, withdrawn: 0 })
   })
 
+  it('only reports a missing trip after a successful trip read', () => {
+    expect(missingTripLabel('reading')).toBe('Loading trip…')
+    expect(missingTripLabel('failed')).toBe('Trip unavailable')
+    expect(missingTripLabel('ready')).toBe('Trip not found')
+  })
+
   it('filters by status and searches title or creator without mutating input', () => {
     const snapshot = rows.map(r => r.id)
     expect(filterAndSortPublications(rows, creators, { q: '', filter: 'live', sort: 'newest' }).map(r => r.id)).toEqual(['p3', 'p1'])
@@ -94,6 +102,13 @@ describe('AdminContentTab helpers', () => {
 
 describe('AdminCreatorHandoffPanel helpers', () => {
   const now = Date.UTC(2026, 11, 21, 12, 0, 0)
+
+  it('limits the invitation count to the API window even when no rows match', () => {
+    expect(claimListSummary(1, 1)).toBe('Showing 1 of 1 invitation.')
+    expect(claimListSummary(3, 99)).toBe('Showing 3 of 99 invitations.')
+    expect(claimListSummary(100, 100)).toBe('Showing 100 of the newest 100 invitations.')
+    expect(claimListSummary(0, 100)).toBe('Showing 0 of the newest 100 invitations.')
+  })
 
   it('validates minimal and full claim rows and rejects malformed ones', () => {
     expect(isClaimRow(makeClaim({}))).toBe(true)
@@ -149,7 +164,9 @@ describe('AdminCreatorHandoffPanel helpers', () => {
     const claimed = makeClaim({ status: 'claimed', expires_at: new Date(now + 3 * DAY_MS).toISOString() })
     expect(claimExpirySummary(inThreeDays, now)).toContain('Expires in 3 days')
     expect(claimExpirySummary(inOneDay, now)).toContain('Expires in 1 day')
-    expect(claimExpirySummary(claimed, now)).toBe(`Expires ${new Date(now + 3 * DAY_MS).toLocaleDateString()}`)
+    expect(claimExpirySummary(claimed, now)).toBe(`Link expiry ${new Date(now + 3 * DAY_MS).toLocaleDateString()}`)
+    const past = makeClaim({ expires_at: new Date(now - DAY_MS).toISOString() })
+    expect(claimExpirySummary(past, now)).toBe(`Expired ${new Date(now - DAY_MS).toLocaleDateString()}`)
     expect(claimExpirySummary(makeClaim({ expires_at: 'invalid' }), now)).toBe('Expiry unavailable')
   })
 })
@@ -157,6 +174,7 @@ describe('AdminCreatorHandoffPanel helpers', () => {
 describe('s3 source and stylesheet contracts', () => {
   const contentSrc = readFileSync('src/components/admin/AdminContentTab.tsx', 'utf8').replace(/\r\n/g, '\n')
   const claimsSrc = readFileSync('src/components/admin/AdminCreatorHandoffPanel.tsx', 'utf8').replace(/\r\n/g, '\n')
+  const overviewSrc = readFileSync('src/components/admin/AdminClaimsCards.tsx', 'utf8').replace(/\r\n/g, '\n')
   const cssSrc = readFileSync('src/styles/pages/admin-content-claims.css', 'utf8').replace(/\r\n/g, '\n')
 
   it('preserves pinned #561 copy and read-state guards in AdminContentTab', () => {
@@ -170,9 +188,30 @@ describe('s3 source and stylesheet contracts', () => {
     expect(contentSrc).toContain('Already unpublished on ${new Date(p.unpublishedAt)')
     expect(contentSrc).toContain("sliceState(db.sliceReads, 'suggested itineraries')")
     expect(contentSrc).toContain('rereadPublicSlices()')
+    expect(contentSrc).toContain("sliceState(db.sliceReads, 'trips')")
+    expect(contentSrc).toContain('missingTripLabel(tripsRead)')
+    expect(contentSrc).toContain('rereadTrips()')
     expect(contentSrc).toContain('adminUnpublish(id)')
     expect(contentSrc).toContain('appLink(guidePath(p.id, p.title))')
     expect(contentSrc).toContain('visibleRoutePlaces(p.routeSummary)')
+  })
+
+  it('keeps the list available before opening the invitation form', () => {
+    expect(claimsSrc).toContain('const [creating, setCreating] = useState(false)')
+    expect(claimsSrc).toContain('aria-expanded={creating}')
+    expect(claimsSrc).toContain('aria-controls="adm-claims-create"')
+    expect(claimsSrc).toContain('creating && !generatedUrl && (')
+    expect(claimsSrc).toContain('<details className="admcc-options">')
+    expect(claimsSrc).toContain('disabled={Boolean(blockReason)}')
+    expect(claimsSrc).toContain('claimListSummary(rows.length, loadedRows.length)')
+  })
+
+  it('refreshes the header on manual list reads and confirmed revocations', () => {
+    expect(claimsSrc).toMatch(/function refreshList\(\) \{[^}]*setList\(\{ kind: 'loading' \}\)[\s\S]*?onClaimsChanged\?\.\(\)/)
+    expect(claimsSrc).toContain('onClick={refreshList}')
+    expect(overviewSrc).toMatch(/body\.revoked !== true[^\n]+\n\s*setRevoked\(true\)\s*refreshList\(\)\s*onClaimsChanged\?\.\(\)/)
+    expect(overviewSrc).toContain('rows.length >= CLAIM_LIST_LIMIT')
+    expect(overviewSrc).toContain('unclaimed in the newest ${CLAIM_LIST_LIMIT} invitations')
   })
 
   it('preserves claims API contract, callback, Revoke guard, and omits unsupported review actions', () => {

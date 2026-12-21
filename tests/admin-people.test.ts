@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import type { ActivityEntry, PrivateUser } from '../src/data/types'
+import { adminUserRecords } from '../src/lib/adminDirectory'
+import { recentAccountHistory } from '../src/components/admin/AdminUserDetails'
 import {
   accountInitials,
   avatarBucketForId,
@@ -131,6 +133,37 @@ describe('AdminPeople pure helpers', () => {
     expect(geom.total).toBe(2)
   })
 
+  it('keeps the latest ten events from each source even when all the admin actions are older', () => {
+    const activity = Array.from({ length: 13 }, (_, i) => ({
+      id: 'act-' + i, tripId: 't1', actorId: 'u1', verb: 'Edited', target: 'a stop', at: NOW + i,
+    }))
+    const audit = Array.from({ length: 12 }, (_, i) => ({
+      id: 'audit-' + i, actorId: i === 11 ? 'u1' : 'admin', targetType: 'user', targetId: 'u1',
+      action: 'user.set_creator', detail: {}, at: NOW - DAY + i,
+    }))
+    const records = adminUserRecords('u1', [], [], activity, audit)
+    const recent = recentAccountHistory(records, 'u1')
+    expect(recent.activity).toHaveLength(10)
+    expect(recent.activity[0]).toMatchObject({ id: 'act-12', text: 'Edited a stop' })
+    expect(recent.activity[9].id).toBe('act-3')
+    expect(recent.audit).toHaveLength(10)
+    expect(recent.audit[0]).toMatchObject({ id: 'audit-11', text: 'Changed creator access · By this account' })
+    expect(recent.audit[9]).toMatchObject({ id: 'audit-2', text: 'Changed creator access · On this account' })
+    expect(recentAccountHistory({ activity: [], audit }, 'u1').activity).toEqual([])
+    expect(recentAccountHistory({ activity, audit: [] }, 'u1').audit).toEqual([])
+  })
+
+  it('separates history read states and retries the right source', () => {
+    const drawer = readFileSync(new URL('../src/components/admin/AdminUserDetails.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
+    expect(drawer).toContain('rowsView(read, items.length)')
+    expect(drawer).toContain("view === 'kept'")
+    expect(drawer).toContain("view === 'empty'")
+    expect(drawer).toContain("read === 'reading'")
+    expect(drawer).toContain("read === 'failed'")
+    expect(drawer).toMatch(/read=\{activityRead\} items=\{recent\.activity\}[\s\S]{0,140}runOperation\('activity', rereadTrips\)/)
+    expect(drawer).toMatch(/read=\{auditRead\} items=\{recent\.audit\}[\s\S]{0,140}runOperation\('audit', refreshAdminAuditNow\)/)
+  })
+
   it('exports RFC 4180 CSV with masked emails and neutralized formulas', () => {
     const accounts = [
       makeUser({
@@ -162,7 +195,7 @@ describe('AdminPeople pure helpers', () => {
   })
 
   it('seeds search query from initialQuery and exposes the Enabled segment', () => {
-    const src = readFileSync(new URL('../src/components/admin/AdminPeople.tsx', import.meta.url), 'utf8')
+    const src = readFileSync(new URL('../src/components/admin/AdminPeople.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
     expect(src).toMatch(/initialQuery\?:\s*string/)
     expect(src).toMatch(/const \[q,\s*setQ\] = useState\(initialQuery\)/)
     expect(src).toMatch(/\['enabled',\s*'Enabled',\s*counts\.enabled\]/)

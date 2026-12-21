@@ -108,20 +108,22 @@ export function sortClaimRows(rows: readonly ClaimRow[], sort: ClaimSortKey): Cl
   })
 }
 
+export function claimListSummary(shown: number, loaded: number): string {
+  if (loaded >= CLAIM_LIST_LIMIT) return `Showing ${shown} of the newest ${CLAIM_LIST_LIMIT} invitations.`
+  return `Showing ${shown} of ${loaded} ${loaded === 1 ? 'invitation' : 'invitations'}.`
+}
+
 export function claimExpirySummary(row: ClaimRow, nowMs: number = Date.now()): string {
   const expMs = Date.parse(row.expires_at)
   if (!Number.isFinite(expMs)) return 'Expiry unavailable'
   const dateText = new Date(expMs).toLocaleDateString()
   const status = resolveClaimStatus(row, nowMs)
-  if (status !== 'unclaimed') return `Expires ${dateText}`
+  if (status === 'expired') return `Expired ${dateText}`
+  if (status !== 'unclaimed') return `Link expiry ${dateText}`
   const daysLeft = Math.ceil((expMs - nowMs) / DAY_MS)
   if (daysLeft <= 0) return `Expires today (${dateText})`
   if (daysLeft === 1) return `Expires in 1 day (${dateText})`
   return `Expires in ${daysLeft} days (${dateText})`
-}
-
-function rowStatus(row: ClaimRow): ClaimRow['status'] {
-  return resolveClaimStatus(row)
 }
 
 function claimChipTone(status: ClaimStatus): 'ok' | 'teal' | 'danger' | undefined {
@@ -175,6 +177,9 @@ function FieldCounter({ value, max }: { value: string; max: number }) {
 
 export function AdminCreatorHandoffPanel(props?: { onClaimsChanged?: () => void }): JSX.Element {
   const onClaimsChanged = props?.onClaimsChanged
+  const [creating, setCreating] = useState(false)
+  const createToggle = useRef<HTMLButtonElement>(null)
+  const linkField = useRef<HTMLInputElement>(null)
   const [name, setName] = useState('')
   const [avatarUrl, setAvatarUrl] = useState('')
   const [homeCity, setHomeCity] = useState('')
@@ -192,7 +197,7 @@ export function AdminCreatorHandoffPanel(props?: { onClaimsChanged?: () => void 
   const [copied, setCopied] = useState(false)
   const [busy, setBusy] = useState(false)
   const inFlight = useRef(false)
-  const [list, setList] = useState<{ kind: 'loading' | 'failed' } | { kind: 'ready'; rows: ClaimRow[] }>({ kind: 'loading' })
+  const [list, setList] = useState<{ kind: 'loading' | 'failed' } | { kind: 'ready'; rows: ClaimRow[]; readAt: number }>({ kind: 'loading' })
   const [listRetry, setListRetry] = useState(0)
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState<ClaimSortKey>('recent')
@@ -200,6 +205,7 @@ export function AdminCreatorHandoffPanel(props?: { onClaimsChanged?: () => void 
   const [revoke, setRevoke] = useState<ClaimRow | null>(null)
   const [revoking, setRevoking] = useState(false)
   const [listError, setListError] = useState<string | null>(null)
+  const [listNotice, setListNotice] = useState<string | null>(null)
 
   const formValues: ClaimFormValues = { name, homeCity, avatarUrl, instagramUrl, youtubeUrl, creatorBio, outreachNote }
   const formErrors = validateClaimForm(formValues)
@@ -232,6 +238,10 @@ export function AdminCreatorHandoffPanel(props?: { onClaimsChanged?: () => void 
   }
 
   useEffect(() => {
+    if (generatedUrl) linkField.current?.focus()
+  }, [generatedUrl])
+
+  useEffect(() => {
     const controller = new AbortController()
     async function load() {
       try {
@@ -239,7 +249,7 @@ export function AdminCreatorHandoffPanel(props?: { onClaimsChanged?: () => void 
         const response = await fetch(API, { headers, signal: controller.signal, cache: 'no-store' })
         const body: unknown = await response.json()
         if (!response.ok || !Array.isArray(body) || !body.every(isClaimRow)) throw new Error('List unavailable')
-        if (!controller.signal.aborted) setList({ kind: 'ready', rows: body })
+        if (!controller.signal.aborted) setList({ kind: 'ready', rows: body, readAt: Date.now() })
       } catch {
         if (!controller.signal.aborted) setList({ kind: 'failed' })
       }
@@ -249,8 +259,11 @@ export function AdminCreatorHandoffPanel(props?: { onClaimsChanged?: () => void 
   }, [listRetry])
 
   function refreshList() {
+    setListError(null)
+    setListNotice(null)
     setList({ kind: 'loading' })
     setListRetry(n => n + 1)
+    onClaimsChanged?.()
   }
 
   function clearFilters() {
@@ -295,7 +308,6 @@ export function AdminCreatorHandoffPanel(props?: { onClaimsChanged?: () => void 
       if (!url) throw new Error('We could not confirm the invitation. Check the list before you try again.')
       setGeneratedUrl(url)
       refreshList()
-      onClaimsChanged?.()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'We could not confirm the invitation. Check the list before you try again.')
     } finally {
@@ -305,15 +317,17 @@ export function AdminCreatorHandoffPanel(props?: { onClaimsChanged?: () => void 
   }
 
   async function revokeClaim(id: string) {
+    if (revoking) return
     setRevoking(true)
     setListError(null)
+    setListNotice(null)
     try {
       const headers = await authorizedHeaders()
       const response = await fetch(`${API}?id=${encodeURIComponent(id)}`, { method: 'DELETE', headers })
       const body: unknown = await response.json()
       if (!response.ok || !record(body) || body.revoked !== true) throw new Error(claimError(body, 'We could not revoke the invitation.'))
       refreshList()
-      onClaimsChanged?.()
+      setListNotice('Invitation revoked.')
     } catch (err) {
       setListError(err instanceof Error ? err.message : 'We could not revoke the invitation.')
     } finally {
@@ -322,10 +336,12 @@ export function AdminCreatorHandoffPanel(props?: { onClaimsChanged?: () => void 
   }
 
   const loadedRows = useMemo(() => (list.kind === 'ready' ? list.rows : []), [list])
-  const counts = useMemo(() => computeClaimCounts(loadedRows), [loadedRows])
+  const readAt = list.kind === 'ready' ? list.readAt : 0
+  const rowStatus = (row: ClaimRow) => resolveClaimStatus(row, readAt)
+  const counts = useMemo(() => computeClaimCounts(loadedRows, readAt), [loadedRows, readAt])
   const rows = useMemo(() => (
-    list.kind === 'ready' ? sortClaimRows(filterClaimRows(loadedRows, search, filter), sort) : []
-  ), [filter, list.kind, loadedRows, search, sort])
+    list.kind === 'ready' ? sortClaimRows(filterClaimRows(loadedRows, search, filter, readAt), sort) : []
+  ), [filter, list.kind, loadedRows, readAt, search, sort])
   const viewState = claimListViewState(list.kind, loadedRows.length, rows.length)
 
   const filterItems: ReadonlyArray<AdminFilterChip<ClaimStatusFilter>> = CLAIM_STATUS_FILTERS.map(([key, label]) => ({
@@ -334,181 +350,204 @@ export function AdminCreatorHandoffPanel(props?: { onClaimsChanged?: () => void 
     count: list.kind === 'ready' ? counts[key] : undefined,
   }))
 
-  const listBadge = list.kind === 'ready' ? (
-    <span className={`admcc-badge${counts.unclaimed > 0 ? ' admcc-badge--warn' : ''}`}>
-      {counts.unclaimed.toLocaleString('en-IN')} unclaimed
-    </span>
-  ) : undefined
+  const capped = loadedRows.length >= CLAIM_LIST_LIMIT
+  const hasDraft = files.length > 0 || Object.values(formValues).some(value => value.length > 0)
+  const optionalError = Object.keys(formErrors).some(key => key !== 'name')
 
   return (
     <div className="admt-stack admcc-scope">
       <AdminTabCard
-        id="adm-claims-create"
-        eyebrow="Creator claims"
-        title="Create invitation"
-        subtitle="Add trip files and profile details. Trips stay private until claimed. Invitations expire after 30 days."
-      >
-        <form className="admcc-form" noValidate onSubmit={handleCreate}>
-          <div className="admcc-form-grid">
-            <Field label="Creator name" error={shownError('name')}>
-              <input className="input" required disabled={busy} value={name} onChange={e => setName(e.target.value)} onBlur={() => markTouched('name')} />
-              <FieldCounter value={name} max={CLAIM_NAME_MAX} />
-            </Field>
-            <Field label="Home city (optional)" error={shownError('homeCity')}>
-              <input className="input" disabled={busy} value={homeCity} onChange={e => setHomeCity(e.target.value)} onBlur={() => markTouched('homeCity')} />
-              <FieldCounter value={homeCity} max={CLAIM_HOME_CITY_MAX} />
-            </Field>
-            <Field label="Avatar URL (optional)" error={shownError('avatarUrl')}>
-              <input className="input" type="url" disabled={busy} value={avatarUrl} onChange={e => setAvatarUrl(e.target.value)} onBlur={() => markTouched('avatarUrl')} />
-              <FieldCounter value={avatarUrl} max={CLAIM_URL_MAX} />
-            </Field>
-            <Field label="Instagram URL (optional)" error={shownError('instagramUrl')}>
-              <input className="input" type="url" disabled={busy} value={instagramUrl} onChange={e => setInstagramUrl(e.target.value)} onBlur={() => markTouched('instagramUrl')} />
-              <FieldCounter value={instagramUrl} max={CLAIM_URL_MAX} />
-            </Field>
-            <Field label="YouTube URL (optional)" error={shownError('youtubeUrl')}>
-              <input className="input" type="url" disabled={busy} value={youtubeUrl} onChange={e => setYoutubeUrl(e.target.value)} onBlur={() => markTouched('youtubeUrl')} />
-              <FieldCounter value={youtubeUrl} max={CLAIM_URL_MAX} />
-            </Field>
-          </div>
-
-          <Field label="Creator bio (optional)" error={shownError('creatorBio')}>
-            <textarea className="textarea" rows={3} disabled={busy} value={creatorBio} onChange={e => setCreatorBio(e.target.value)} onBlur={() => markTouched('creatorBio')} />
-            <FieldCounter value={creatorBio} max={CLAIM_BIO_MAX} />
-          </Field>
-
-          <Field label="Private admin note (optional)" error={shownError('outreachNote')}>
-            <input className="input" disabled={busy} value={outreachNote} onChange={e => setOutreachNote(e.target.value)} onBlur={() => markTouched('outreachNote')} />
-            <FieldCounter value={outreachNote} max={CLAIM_OUTREACH_NOTE_MAX} />
-          </Field>
-
-          <Field label="Trip files (JSON)" error={budget.overBudget ? budget.reason ?? undefined : undefined}>
-            <input
-              className="input"
-              type="file"
-              accept=".json,application/json"
-              multiple
-              disabled={parsing || busy}
-              onChange={e => { void handleFiles(e.target.files); e.target.value = '' }}
-            />
-            <p className={`admcc-budget${budget.overBudget ? ' is-over' : ''}`} role="status">
-              {formatBudgetSummary(budget)}
-            </p>
-          </Field>
-
-          {parsing && <p className="admt-note" role="status">Reading trip files…</p>}
-
-          {files.length > 0 && (
-            <div className="admt-rows">
-              {files.map((file, index) => (
-                <div className="admt-row admcc-file-card" key={`${file.name}-${index}`}>
-                  <div className="admcc-file-head">
-                    <div className="admcc-file-copy">
-                      <strong className="admcc-file-name">{file.name}</strong>
-                      <span className="admcc-meta">{file.parsed.trip.name} · {file.parsed.summary}</span>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-sm"
-                      disabled={busy || parsing}
-                      onClick={() => { setFiles(prev => prev.filter((_, i) => i !== index)); setReviewed(false) }}
-                    >
-                      Remove
-                    </button>
-                  </div>
-                  {importWarnings(file.parsed).length > 0 && (
-                    <ul className="admcc-warnings">
-                      {importWarnings(file.parsed).map((warning, i) => <li key={i}>{warning}</li>)}
-                    </ul>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {dropped && (
-            <p className="err-text admcc-alert" role="alert">
-              Some stops have no usable location. Fix the files and add them again.
-            </p>
-          )}
-
-          {warnings && !dropped && (
-            <label className="admcc-review yf-check">
-              <input type="checkbox" checked={reviewed} onChange={e => setReviewed(e.target.checked)} />
-              <span>I reviewed the import changes.</span>
-            </label>
-          )}
-
-          {error && <p className="err-text admcc-alert" role="alert">{error}</p>}
-
-          <div className="admcc-submit-row">
-            <button
-              className="btn btn-primary"
-              type="submit"
-              disabled={Boolean(blockReason)}
-              aria-describedby={blockReason ? 'claim-submit-reason' : undefined}
-            >
-              {busy ? 'Creating invitation…' : 'Generate claim link'}
-            </button>
-            {blockReason && (
-              <span id="claim-submit-reason" className="hint-text admcc-submit-reason" role="status" aria-live="polite">
-                {blockReason}
-              </span>
-            )}
-          </div>
-        </form>
-
-        {generatedUrl && (
-          <div className="admcc-reveal-card">
-            <strong className="admcc-reveal-title">Copy this private link now. It will not appear again.</strong>
-            <Field label="Claim link">
-              <input className="input" value={generatedUrl} readOnly />
-            </Field>
-            <div className="admcc-reveal-actions">
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={async () => {
-                  const ok = await nativeCopyText(generatedUrl)
-                  setCopied(ok)
-                  if (!ok) setError('Copy the link from the field above.')
-                }}
-              >
-                Copy link
-              </button>
-              <button
-                type="button"
-                className="btn btn-outline"
-                onClick={() => {
-                  setGeneratedUrl(null); setCopied(false); setError(null)
-                  setName(''); setHomeCity(''); setAvatarUrl(''); setCreatorBio(''); setInstagramUrl(''); setYoutubeUrl(''); setOutreachNote('')
-                  setTouched({}); setSubmitAttempted(false); setFiles([]); setReviewed(false)
-                }}
-              >
-                Done
-              </button>
-              {copied && <span className="admcc-copied" role="status">Link copied.</span>}
-            </div>
-          </div>
-        )}
-      </AdminTabCard>
-
-      <AdminTabCard
         id="adm-claims-list"
         eyebrow="Creator claims"
         title="Claim invitations"
-        badge={listBadge}
         actions={(
-          <button
-            type="button"
-            className="btn btn-outline btn-sm"
-            disabled={list.kind === 'loading'}
-            onClick={refreshList}
-          >
-            Refresh
-          </button>
+          <>
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              disabled={list.kind === 'loading' || revoking}
+              onClick={refreshList}
+            >
+              Refresh
+            </button>
+            <button
+              ref={createToggle}
+              type="button"
+              className={creating ? 'btn btn-outline btn-sm' : 'btn btn-primary btn-sm'}
+              aria-expanded={creating}
+              aria-controls="adm-claims-create"
+              disabled={busy || parsing}
+              onClick={() => {
+                if (generatedUrl) linkField.current?.focus()
+                else setCreating(open => !open)
+              }}
+            >
+              {generatedUrl ? 'View claim link' : creating ? 'Hide form' : hasDraft ? 'Resume invitation' : 'Create invitation'}
+            </button>
+          </>
         )}
       >
+        <div id="adm-claims-create" hidden={!creating}>
+          {creating && !generatedUrl && (
+            <form className="admcc-form" noValidate onSubmit={handleCreate}>
+              <p className="admt-note">Trips stay private until claimed. Invitations expire after 30 days.</p>
+              <div className="admcc-form-grid">
+                <Field label="Creator name" error={shownError('name')}>
+                  <input className="input" required disabled={busy} value={name} onChange={e => setName(e.target.value)} onBlur={() => markTouched('name')} />
+                  <FieldCounter value={name} max={CLAIM_NAME_MAX} />
+                </Field>
+                <Field label="Trip files (JSON)" error={budget.overBudget ? budget.reason ?? undefined : undefined}>
+                  <input
+                    className="input"
+                    type="file"
+                    accept=".json,application/json"
+                    multiple
+                    disabled={parsing || busy}
+                    onChange={e => { void handleFiles(e.target.files); e.target.value = '' }}
+                  />
+                  <p className={`admcc-budget${budget.overBudget ? ' is-over' : ''}`} role="status">
+                    {formatBudgetSummary(budget)}
+                  </p>
+                </Field>
+              </div>
+
+              {parsing && <p className="admt-note" role="status">Reading trip files…</p>}
+
+              {files.length > 0 && (
+                <div className="admt-rows">
+                  {files.map((file, index) => (
+                    <div className="admt-row admcc-file-card" key={`${file.name}-${index}`}>
+                      <div className="admcc-file-head">
+                        <div className="admcc-file-copy">
+                          <strong className="admcc-file-name">{file.name}</strong>
+                          <span className="admcc-meta">{file.parsed.trip.name} · {file.parsed.summary}</span>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          disabled={busy || parsing}
+                          onClick={() => { setFiles(prev => prev.filter((_, i) => i !== index)); setReviewed(false) }}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                      {importWarnings(file.parsed).length > 0 && (
+                        <ul className="admcc-warnings">
+                          {importWarnings(file.parsed).map((warning, i) => <li key={i}>{warning}</li>)}
+                        </ul>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {dropped && (
+                <p className="err-text admcc-alert" role="alert">
+                  Some stops have no usable location. Fix the files and add them again.
+                </p>
+              )}
+
+              {warnings && !dropped && (
+                <label className="admcc-review yf-check">
+                  <input type="checkbox" checked={reviewed} onChange={e => setReviewed(e.target.checked)} />
+                  <span>I reviewed the import changes.</span>
+                </label>
+              )}
+
+              <details className="admcc-options">
+                <summary>
+                  Profile and notes (optional)
+                  {optionalError && <span className="err-text">Check these fields</span>}
+                </summary>
+                <div className="admcc-form-grid">
+                  <Field label="Home city (optional)" error={shownError('homeCity')}>
+                    <input className="input" disabled={busy} value={homeCity} onChange={e => setHomeCity(e.target.value)} onBlur={() => markTouched('homeCity')} />
+                    <FieldCounter value={homeCity} max={CLAIM_HOME_CITY_MAX} />
+                  </Field>
+                  <Field label="Avatar URL (optional)" error={shownError('avatarUrl')}>
+                    <input className="input" type="url" disabled={busy} value={avatarUrl} onChange={e => setAvatarUrl(e.target.value)} onBlur={() => markTouched('avatarUrl')} />
+                    <FieldCounter value={avatarUrl} max={CLAIM_URL_MAX} />
+                  </Field>
+                  <Field label="Instagram URL (optional)" error={shownError('instagramUrl')}>
+                    <input className="input" type="url" disabled={busy} value={instagramUrl} onChange={e => setInstagramUrl(e.target.value)} onBlur={() => markTouched('instagramUrl')} />
+                    <FieldCounter value={instagramUrl} max={CLAIM_URL_MAX} />
+                  </Field>
+                  <Field label="YouTube URL (optional)" error={shownError('youtubeUrl')}>
+                    <input className="input" type="url" disabled={busy} value={youtubeUrl} onChange={e => setYoutubeUrl(e.target.value)} onBlur={() => markTouched('youtubeUrl')} />
+                    <FieldCounter value={youtubeUrl} max={CLAIM_URL_MAX} />
+                  </Field>
+                </div>
+                <Field label="Creator bio (optional)" error={shownError('creatorBio')}>
+                  <textarea className="textarea" rows={3} disabled={busy} value={creatorBio} onChange={e => setCreatorBio(e.target.value)} onBlur={() => markTouched('creatorBio')} />
+                  <FieldCounter value={creatorBio} max={CLAIM_BIO_MAX} />
+                </Field>
+
+                <Field label="Private admin note (optional)" error={shownError('outreachNote')}>
+                  <input className="input" disabled={busy} value={outreachNote} onChange={e => setOutreachNote(e.target.value)} onBlur={() => markTouched('outreachNote')} />
+                  <FieldCounter value={outreachNote} max={CLAIM_OUTREACH_NOTE_MAX} />
+                </Field>
+              </details>
+
+              {error && <p className="err-text admcc-alert" role="alert">{error}</p>}
+
+              <div className="admcc-submit-row">
+                <button
+                  className="btn btn-primary"
+                  type="submit"
+                  disabled={Boolean(blockReason)}
+                  aria-describedby={blockReason ? 'claim-submit-reason' : undefined}
+                >
+                  {busy ? 'Creating invitation…' : 'Generate claim link'}
+                </button>
+                {blockReason && (
+                  <span id="claim-submit-reason" className="hint-text admcc-submit-reason" role="status" aria-live="polite">
+                    {blockReason}
+                  </span>
+                )}
+              </div>
+            </form>
+          )}
+
+          {generatedUrl && (
+            <div className="admcc-reveal-card">
+              <strong className="admcc-reveal-title" role="status">Invitation created. Copy this private link now. It will not appear again.</strong>
+              <Field label="Claim link">
+                <input ref={linkField} className="input" value={generatedUrl} readOnly />
+              </Field>
+              {error && <p className="err-text admcc-alert" role="alert">{error}</p>}
+              <div className="admcc-reveal-actions">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={async () => {
+                    const ok = await nativeCopyText(generatedUrl)
+                    if (linkField.current?.value !== generatedUrl) return
+                    setCopied(ok)
+                    setError(ok ? null : 'Copy the link from the field above.')
+                  }}
+                >
+                  Copy link
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={() => {
+                    createToggle.current?.focus()
+                    setCreating(false)
+                    setGeneratedUrl(null); setCopied(false); setError(null)
+                    setName(''); setHomeCity(''); setAvatarUrl(''); setCreatorBio(''); setInstagramUrl(''); setYoutubeUrl(''); setOutreachNote('')
+                    setTouched({}); setSubmitAttempted(false); setFiles([]); setReviewed(false)
+                  }}
+                >
+                  Done
+                </button>
+                {copied && <span className="admcc-copied" role="status">Link copied.</span>}
+              </div>
+            </div>
+          )}
+        </div>
+        {revoking && <p className="admt-note" role="status">Revoking invitation…</p>}
+        {listNotice && <p className="admcc-copied" role="status">{listNotice}</p>}
         {listError && <p className="err-text admcc-alert" role="alert">{listError}</p>}
 
         {viewState === 'loading' && (
@@ -531,7 +570,7 @@ export function AdminCreatorHandoffPanel(props?: { onClaimsChanged?: () => void 
               <AdminTabSearch
                 value={search}
                 onChange={setSearch}
-                placeholder="Search by creator name"
+                placeholder="Creator name"
                 ariaLabel="Search invitations by creator name"
               />
               <div className="admcc-sort">
@@ -552,9 +591,11 @@ export function AdminCreatorHandoffPanel(props?: { onClaimsChanged?: () => void 
               onChange={setFilter}
             />
 
-            <p className="admt-count" role="status">
-              Showing {rows.length} of {loadedRows.length} loaded. The list holds the newest {CLAIM_LIST_LIMIT} claims.
-            </p>
+            {(capped || search.trim() || filter !== 'all') && (
+              <p className="admt-count" role="status">
+                {claimListSummary(rows.length, loadedRows.length)}
+              </p>
+            )}
           </div>
         )}
 
@@ -563,7 +604,7 @@ export function AdminCreatorHandoffPanel(props?: { onClaimsChanged?: () => void 
             kind="empty"
             size="compact"
             title="No invitations yet"
-            body="Create an invitation above to see it here."
+            body="Generate a private link to share trips with a creator."
           />
         )}
 
@@ -571,7 +612,7 @@ export function AdminCreatorHandoffPanel(props?: { onClaimsChanged?: () => void 
           <StateBlock
             kind="empty"
             size="compact"
-            title="No invitations match"
+            title={capped ? `No matches in the newest ${CLAIM_LIST_LIMIT} invitations` : 'No invitations match'}
             body="Change the search or status filter."
             actions={<button type="button" className="btn btn-outline btn-sm" onClick={clearFilters}>Clear filters</button>}
           />
@@ -607,24 +648,29 @@ export function AdminCreatorHandoffPanel(props?: { onClaimsChanged?: () => void 
                       </span>
                       <div className="admcc-pub-copy">
                         <strong className="admcc-claim-name">{row.target_name}</strong>
-                        <span className="admcc-meta">{claimExpirySummary(row)}</span>
+                        <span className="admcc-meta">{claimExpirySummary(row, readAt)}</span>
                       </div>
                     </div>
 
-                    <div className="admcc-cell">
-                      <span className="admcc-cell-label">Status</span>
+                    <div className="admcc-cell admcc-cell--state">
                       <Chip tone={claimChipTone(status)}>{claimStatusLabel(status)}</Chip>
                     </div>
 
                     <div className="admcc-cell admcc-cell--note">
-                      <span className="admcc-cell-label">Outreach note</span>
-                      {row.outreach_note
-                        ? <p className="admcc-outreach" title={row.outreach_note}>{row.outreach_note}</p>
-                        : <span className="admcc-muted">No note</span>}
+                      {row.outreach_note && row.outreach_note.length > 120 ? (
+                        <details className="admcc-long-note">
+                          <summary>Outreach note</summary>
+                          <p className="admcc-outreach">{row.outreach_note}</p>
+                        </details>
+                      ) : row.outreach_note ? (
+                        <p className="admcc-outreach">{row.outreach_note}</p>
+                      ) : (
+                        <span className="admcc-muted admcc-no-note">No note</span>
+                      )}
                     </div>
 
                     <div className="admcc-cell admcc-cell--action">
-                      {(rowStatus(row) === 'unclaimed' || rowStatus(row) === 'expired') && <button type="button" className="btn btn-outline btn-sm" disabled={revoking} onClick={() => setRevoke(row)}>Revoke</button>}
+                      {(rowStatus(row) === 'unclaimed' || rowStatus(row) === 'expired') && <button type="button" className="btn btn-outline btn-sm" disabled={revoking || busy} onClick={() => { setRevoke(row) }}>Revoke</button>}
                     </div>
                   </article>
                 )
@@ -636,7 +682,7 @@ export function AdminCreatorHandoffPanel(props?: { onClaimsChanged?: () => void 
 
       <ConfirmDialog
         open={revoke !== null}
-        title="Revoke this invitation?"
+        title={`Revoke the invitation for ${revoke?.target_name ?? ''}?`}
         body="This deletes the unclaimed trips and disables the link. You cannot undo this."
         danger
         confirmLabel="Revoke invitation"

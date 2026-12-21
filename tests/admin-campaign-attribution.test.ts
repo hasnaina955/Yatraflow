@@ -146,7 +146,8 @@ describe('the client read and its wiring', () => {
     const revenueAt = page.indexOf('title="Platform revenue"')
     expect(shareAt).toBeGreaterThan(-1)
     expect(campaignAt).toBeGreaterThan(shareAt)
-    expect(campaignAt).toBeLessThan(revenueAt)
+    expect(revenueAt).toBeGreaterThan(-1)
+    expect(revenueAt).toBeLessThan(shareAt)
 
     expect(panel).toContain('semantics="toggle"')
     expect(panel).not.toMatch(/<select\b/)

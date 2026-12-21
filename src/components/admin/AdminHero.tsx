@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { DAY_MS } from '../../lib/dayCount'
 import { motionTiming, prefersReducedMotion } from '../../lib/motion'
 import type { DailyActive, HealthItem, KpiTile, Loadable } from '../../lib/adminDashboard'
 
@@ -47,7 +46,7 @@ function formatLongDate(iso: string): string {
   const parsed = Date.parse(`${iso}T00:00:00Z`)
   if (!Number.isFinite(parsed)) return iso
   return new Date(parsed).toLocaleDateString('en-GB', {
-    weekday: 'short',
+    year: 'numeric',
     day: 'numeric',
     month: 'short',
     timeZone: 'UTC',
@@ -103,69 +102,41 @@ function heroWindowLabel(windowDays: AdminWindowDays): string {
   return windowDays === 0 ? 'All time' : `Last ${windowDays} days`
 }
 
-function isContiguousSeries(rows: readonly DailyActive[]): boolean {
-  if (rows.length <= 1) return true
-  const first = Date.parse(`${rows[0].date}T00:00:00Z`)
-  const last = Date.parse(`${rows[rows.length - 1].date}T00:00:00Z`)
-  if (!Number.isFinite(first) || !Number.isFinite(last)) return false
-  return last - first === (rows.length - 1) * DAY_MS
-}
-
-function deriveHeadlineStats(rows: readonly DailyActive[], windowDays: AdminWindowDays): {
-  total: number
-  deltaText: string | null
-  deltaUp: boolean | null
-} {
-  // All-time dailyActiveFrom() omits inactive dates, so never treat it as
-  // consecutive calendar weeks.
-  if (windowDays === 0) {
-    return {
-      total: rows.reduce((sum, item) => sum + item.active, 0),
-      deltaText: null,
-      deltaUp: null,
-    }
-  }
-  const recent = rows.slice(-7)
-  const total = recent.reduce((sum, item) => sum + item.active, 0)
-  if (rows.length >= 14 && isContiguousSeries(rows.slice(-14))) {
-    const previous = rows.slice(-14, -7).reduce((sum, item) => sum + item.active, 0)
-    if (previous > 0) {
-      const pct = Math.round(((total - previous) / previous) * 100)
-      if (pct > 0) return { total, deltaText: `▲ ${pct}% on previous week`, deltaUp: true }
-      if (pct < 0) return { total, deltaText: `▼ ${Math.abs(pct)}% on previous week`, deltaUp: false }
-      return { total, deltaText: 'No change on previous week', deltaUp: null }
-    }
-  }
-  return { total, deltaText: null, deltaUp: null }
-}
-
-function niceMax(peak: number): number {
-  if (peak <= 0) return 100
-  if (peak <= 10) return 10
-  if (peak <= 50) return Math.ceil(peak / 10) * 10
-  if (peak <= 200) return Math.ceil(peak / 50) * 50
-  if (peak <= 1000) return Math.ceil(peak / 200) * 200
-  return Math.ceil(peak / 500) * 500
+function axisTicks(peak: number): number[] {
+  if (peak <= 3) return Array.from({ length: Math.max(1, peak) + 1 }, (_, i) => i)
+  const unit = 10 ** Math.floor(Math.log10(peak / 4))
+  const step = Math.max(1, Math.ceil(peak / 4 / unit) * unit)
+  return Array.from({ length: Math.ceil(peak / step) + 1 }, (_, i) => i * step)
 }
 
 function DailyActiveChart({ daily }: { daily: Loadable<DailyActive[]> }) {
+  const wrap = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(360)
+  const canMeasure = daily.status === 'ready' && daily.data.length > 0
+  useEffect(() => {
+    const el = wrap.current
+    if (!el) return
+    const measure = () => { if (el.clientWidth) setWidth(el.clientWidth) }
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [canMeasure])
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
 
   const chart = useMemo(() => {
     if (daily.status !== 'ready' || daily.data.length === 0) return null
     const rows = daily.data
-    const w = 760
-    const h = 230
-    const left = 42
-    const right = 732
-    const top = 34
-    const bottom = 198
+    const w = width
+    const h = w < 480 ? 174 : 226
+    const rawMax = rows.reduce((max, row) => Math.max(max, row.active), 0)
+    const yTicks = axisTicks(rawMax)
+    const yMax = yTicks[yTicks.length - 1]
+    const left = Math.max(26, formatAxisTick(yMax).length * 8 + 12)
+    const right = w - 26
+    const top = 15
+    const bottom = h - 29
     const plotW = right - left
     const plotH = bottom - top
-
-    const rawMax = Math.max(...rows.map(r => r.active), 0)
-    const yMax = niceMax(rawMax)
-    const yTicks = [0, yMax / 3, (yMax * 2) / 3, yMax]
 
     const xAt = (i: number) => (rows.length === 1 ? left + plotW / 2 : left + (i / (rows.length - 1)) * plotW)
     const yAt = (val: number) => bottom - (Math.max(0, val) / yMax) * plotH
@@ -179,12 +150,12 @@ function DailyActiveChart({ daily }: { daily: Loadable<DailyActive[]> }) {
       if (rows[i].active > rows[peakIdx].active) peakIdx = i
     }
 
-    const labelIndices = rows.length <= 5
-      ? rows.map((_, i) => i)
-      : [0, Math.floor((rows.length - 1) * 0.25), Math.floor((rows.length - 1) * 0.5), Math.floor((rows.length - 1) * 0.75), rows.length - 1]
+    const labels = Math.min(rows.length, Math.max(2, Math.min(6, Math.floor(plotW / 75) + 1)))
+    const labelIndices = Array.from({ length: labels }, (_, i) =>
+      Math.round(i * (rows.length - 1) / Math.max(1, labels - 1)))
 
     return { w, h, left, right, top, bottom, yTicks, yAt, pts, linePath, areaPath, peakIdx, labelIndices }
-  }, [daily])
+  }, [daily, width])
 
   if (daily.status === 'loading') {
     return (
@@ -214,18 +185,49 @@ function DailyActiveChart({ daily }: { daily: Loadable<DailyActive[]> }) {
 
   const activeIdx = hoverIdx !== null && hoverIdx >= 0 && hoverIdx < chart.pts.length ? hoverIdx : chart.peakIdx
   const activePt = chart.pts[activeIdx]
-  const tipWidth = 176
-  const tipHeight = 52
-  const tipX = activePt.x > 520 ? activePt.x - tipWidth - 14 : activePt.x + 14
-  const tipY = Math.max(8, Math.min(chart.bottom - tipHeight - 8, activePt.y - 24))
+  const selected = activePt.row
+  const readout = `${formatLongDate(selected.date)} · ${formatCount(selected.active)} active`
+  const maxIndex = chart.pts.length - 1
+
+  function selectPoint(event: React.PointerEvent<SVGSVGElement>) {
+    if (!chart) return
+    const x = event.clientX - event.currentTarget.getBoundingClientRect().left
+    const index = Math.round((x - chart.left) / (chart.right - chart.left) * maxIndex)
+    setHoverIdx(Math.max(0, Math.min(maxIndex, index)))
+  }
 
   return (
-    <div className="adm-hero-chart-wrap" onMouseLeave={() => setHoverIdx(null)}>
+    <div className="adm-hero-chart-wrap" ref={wrap}>
+      <div className="adm-hero-legend">
+        <span className="adm-legend-item"><i className="adm-legend-line" />Daily active</span>
+        {chart.pts.length === 1 && <span>One recorded day</span>}
+        <span className="adm-chart-reading">{readout}</span>
+      </div>
       <svg
         className="adm-hero-chart"
         viewBox={`0 0 ${chart.w} ${chart.h}`}
-        role="img"
-        aria-label="Daily active planners"
+        role="slider"
+        tabIndex={0}
+        aria-label="Daily active planners by date, UTC"
+        aria-valuemin={0}
+        aria-valuemax={maxIndex}
+        aria-valuenow={activeIdx}
+        aria-valuetext={readout}
+        onPointerDown={selectPoint}
+        onPointerMove={selectPoint}
+        onKeyDown={event => {
+          switch (event.key) {
+            case 'ArrowRight':
+            case 'ArrowUp': setHoverIdx(Math.min(maxIndex, activeIdx + 1)); break
+            case 'ArrowLeft':
+            case 'ArrowDown': setHoverIdx(Math.max(0, activeIdx - 1)); break
+            case 'Home': setHoverIdx(0); break
+            case 'End': setHoverIdx(maxIndex); break
+            case 'Escape': setHoverIdx(null); break
+            default: return
+          }
+          event.preventDefault()
+        }}
       >
         <defs>
           <linearGradient id="admHeroAreaGrad" x1="0" y1="0" x2="0" y2="1">
@@ -254,7 +256,7 @@ function DailyActiveChart({ daily }: { daily: Loadable<DailyActive[]> }) {
         })}
 
         {chart.labelIndices.map(i => (
-          <text key={i} x={chart.pts[i].x} y={220} textAnchor="middle" className="adm-chart-axis">
+          <text key={i} x={chart.pts[i].x} y={chart.h - 6} textAnchor="middle" className="adm-chart-axis">
             {formatShortDate(chart.pts[i].row.date)}
           </text>
         ))}
@@ -288,33 +290,7 @@ function DailyActiveChart({ daily }: { daily: Loadable<DailyActive[]> }) {
             stroke="#0C1420"
             strokeWidth={2.5}
           />
-          <rect
-            x={tipX}
-            y={tipY}
-            width={tipWidth}
-            height={tipHeight}
-            rx={12}
-            className="adm-chart-tip-box"
-          />
-          <text x={tipX + 12} y={tipY + 19} className="adm-chart-tip-date">
-            {formatLongDate(activePt.row.date)}
-          </text>
-          <text x={tipX + 12} y={tipY + 39} className="adm-chart-tip-val">
-            {formatCount(activePt.row.active)} active
-          </text>
         </g>
-
-        {chart.pts.map((pt, idx) => (
-          <rect
-            key={pt.row.date}
-            x={pt.x - (chart.pts.length > 1 ? (chart.right - chart.left) / (chart.pts.length - 1) / 2 : 20)}
-            y={chart.top}
-            width={chart.pts.length > 1 ? (chart.right - chart.left) / (chart.pts.length - 1) : 40}
-            height={chart.bottom - chart.top}
-            fill="transparent"
-            onMouseEnter={() => setHoverIdx(idx)}
-          />
-        ))}
       </svg>
     </div>
   )
@@ -376,8 +352,7 @@ function KpiRow({ kpis }: { kpis: Loadable<KpiTile[]> }) {
               {tile.delta ? (
                 <b className={tile.delta.startsWith('▼') ? 'adm-delta-down' : 'adm-delta-up'}>{tile.delta}</b>
               ) : null}
-              {tile.delta ? ' ' : ''}
-              {tile.window}
+              {!tile.delta && tile.window}
             </span>
           </div>
         )
@@ -404,11 +379,10 @@ export function AdminHero({
   health,
 }: AdminHeroProps) {
   const status = deriveStatusLine(health)
-  const headlineStats = useMemo(
-    () => (daily.status === 'ready' && daily.data.length > 0 ? deriveHeadlineStats(daily.data, windowDays) : null),
-    [daily, windowDays],
-  )
-  const animatedTotal = useAnimatedNumber(headlineStats ? headlineStats.total : null)
+  const peak = useMemo(() => daily.status === 'ready'
+    ? daily.data.reduce<DailyActive | null>((best, day) => !best || day.active > best.active ? day : best, null)
+    : null, [daily])
+  const animatedTotal = useAnimatedNumber(peak?.active ?? null)
 
   return (
     <section className="adm-hero adm-motion-hero" aria-label="Platform overview hero">
@@ -428,40 +402,31 @@ export function AdminHero({
 
       <div className="adm-hero-body">
         <div className="adm-hero-summary">
-          <span className={`adm-live-line adm-live-line--${status.tone}`}>
+          {status.tone !== 'muted' && <span className={`adm-live-line adm-live-line--${status.tone}`}>
             <i className={`adm-live-dot adm-live-dot--${status.tone}`} aria-hidden="true" />
             {status.text}
-          </span>
+          </span>}
 
           <div className="adm-hero-metric">
             <span className="adm-hero-eyebrow">
-              Planner-days · {windowDays > 0 && daily.status === 'ready' && daily.data.length >= 7 ? 'Last 7 days' : heroWindowLabel(windowDays)}
+              Peak daily planners · {heroWindowLabel(windowDays)}
             </span>
             {daily.status === 'loading' ? (
               <b className="adm-hero-figure adm-hero-figure--text">Loading…</b>
             ) : daily.status === 'error' ? (
               <b className="adm-hero-figure adm-hero-figure--text">Unavailable</b>
-            ) : headlineStats ? (
-              <b className="adm-hero-figure" aria-label={formatCount(headlineStats.total)}>
-                {formatCount(animatedTotal ?? headlineStats.total)}
+            ) : peak ? (
+              <b className="adm-hero-figure" aria-label={formatCount(peak.active)}>
+                {formatCount(animatedTotal ?? peak.active)}
               </b>
             ) : (
               <b className="adm-hero-figure adm-hero-figure--text">Not tracked yet</b>
             )}
             <span className="adm-hero-trend">
-              {headlineStats?.deltaText ? (
-                <b className={headlineStats.deltaUp === false ? 'adm-delta-down' : headlineStats.deltaUp === true ? 'adm-delta-up' : ''}>
-                  {headlineStats.deltaText}
-                </b>
-              ) : daily.status === 'loading' ? (
-                'Loading comparison…'
-              ) : daily.status === 'error' ? (
-                daily.message
-              ) : daily.status === 'ready' && !headlineStats ? (
-                'Waiting for daily active events'
-              ) : (
-                'Previous week comparison unavailable'
-              )}
+              {peak ? peak.active > 0
+                ? `${formatLongDate(peak.date)} · UTC`
+                : 'No trip activity in this period'
+                : daily.status === 'loading' ? 'Reading trip activity…' : 'Daily trip activity'}
             </span>
           </div>
 
@@ -479,15 +444,9 @@ export function AdminHero({
             ))}
           </div>
 
-          <div className="adm-hero-legend" aria-hidden="true">
-            <span className="adm-legend-item">
-              <i className="adm-legend-line" />
-              Daily active
-            </span>
-          </div>
         </div>
 
-        <DailyActiveChart daily={daily} />
+        <DailyActiveChart key={windowDays} daily={daily} />
       </div>
 
       <KpiRow kpis={kpis} />

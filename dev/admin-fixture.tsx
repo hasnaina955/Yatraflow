@@ -1,3 +1,5 @@
+import './admin-sandbox'
+import { supabase } from '../src/lib/supabase'
 import React, { useState } from 'react'
 import ReactDOM from 'react-dom/client'
 import '@fontsource/sora/600.css'
@@ -16,7 +18,7 @@ import { ToastZone } from '../src/components/ui'
 import { seedData } from '../src/data/seed'
 import type { ActivityEntry, PrivateUser, PublishedItinerary, Trip } from '../src/data/types'
 import { setAdminForTest } from '../src/lib/adminSession'
-import { getSnapshot, type AdminAuditEntry } from '../src/store/store'
+import { getSnapshot, _installUsersForTest, type AdminAuditEntry } from '../src/store/store'
 import type { AdminWindowDays } from '../src/components/admin/AdminHero'
 import type { AdminDashboardData, DailyActive } from '../src/lib/adminDashboard'
 
@@ -115,6 +117,9 @@ const fixtureAudit: AdminAuditEntry[] = [
   { id: 'fx-aud-4', actorId: FIXTURE_ME, action: 'pub.unpublish', targetType: 'published', targetId: 'fx-pub-5', detail: { reason: 'review' }, at: FIXTURE_NOW - 12 * FIXTURE_DAY },
 ]
 
+Object.assign(supabase.auth, {
+  getSession: async () => ({ data: { session: { access_token: 'sample' } }, error: null }),
+})
 setAdminForTest(true)
 const fixtureDb = getSnapshot()
 fixtureDb.sessionUserId = FIXTURE_ME
@@ -130,6 +135,8 @@ fixtureDb.sliceReads = STATE === 'loading'
   : STATE === 'error'
     ? { 'admin profiles': 'failed', profiles: 'failed', trips: 'failed', 'suggested itineraries': 'failed', activity: 'failed', audit: 'failed' }
     : { 'admin profiles': 'ok', profiles: 'ok', trips: 'ok', 'suggested itineraries': 'ok', activity: 'ok', audit: 'ok' }
+
+_installUsersForTest(fixtureDb.users)
 
 function makeDailySeries(days: number): DailyActive[] {
   const baseValues = [
@@ -190,7 +197,7 @@ function buildFixtureData(windowDays: AdminWindowDays): AdminDashboardData {
       },
       states: { status: 'ready', data: [] },
       topRoutes: { status: 'ready', data: [] },
-      funnel: { status: 'ready', data: { steps: [], weakestKey: null } },
+      funnel: { status: 'ready', data: { steps: [] } },
       feed: { status: 'ready', data: [] },
       health: {
         status: 'ready',
@@ -230,21 +237,20 @@ function buildFixtureData(windowDays: AdminWindowDays): AdminDashboardData {
     topRoutes: {
       status: 'ready',
       data: [
-        { rank: 1, title: 'Kochi → Munnar loop', region: 'Kerala', length: '5–7 days', trips: 214 },
-        { rank: 2, title: 'Manali → Leh', region: 'Himachal, Ladakh', length: '9 days', trips: 167 },
-        { rank: 3, title: 'Bengaluru → Coorg', region: 'Karnataka', length: 'weekend', trips: 149 },
+        { rank: 1, title: 'Kochi → Munnar loop', region: 'Kerala', length: '5–7 days', forks: 214, publication: { id: 'route-1', routeSummary: ['', 'Kochi'] } },
+        { rank: 2, title: 'Manali → Leh', region: 'Himachal, Ladakh', length: '9 days', forks: 167, publication: { id: 'route-2', routeSummary: ['', 'Manali'] } },
+        { rank: 3, title: 'Bengaluru → Coorg', region: 'Karnataka', length: 'weekend', forks: 149, publication: { id: 'route-3', routeSummary: ['', 'Coorg'] } },
       ],
     },
     funnel: {
       status: 'ready',
       data: {
         steps: [
-          { key: 'views', label: 'Explore views', note: 'everyone who browsed', count: 41200, pctOfPrevious: null },
-          { key: 'look_inside', label: 'Opened Look inside', note: 'opened a route detail', count: 9870, pctOfPrevious: 24.0 },
-          { key: 'fork', label: 'Forked a route', note: 'copied into their trips', count: 1930, pctOfPrevious: 19.6 },
-          { key: 'paid', label: 'Unlocked (paid)', note: 'completed checkout', count: 612, pctOfPrevious: 31.7 },
+          { key: 'views', label: 'Explore views', note: 'everyone who browsed', count: 41200 },
+          { key: 'look_inside', label: 'Opened Look inside', note: 'opened a route detail', count: 9870 },
+          { key: 'fork', label: 'Forked a route', note: 'copied into their trips', count: 1930 },
+          { key: 'paid', label: 'Unlocked (paid)', note: 'completed checkout', count: 612 },
         ],
-        weakestKey: 'fork',
       },
     },
     feed: {

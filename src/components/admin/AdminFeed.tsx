@@ -1,3 +1,4 @@
+import { auditActionLabel } from './AdminAuditTab'
 import { useEffect, useMemo, useState } from 'react'
 import { Activity, AlertTriangle, Flag, IndianRupee } from 'lucide-react'
 import { StateBlock } from '../page/StateBlock'
@@ -61,6 +62,7 @@ function KindBadge({ kind }: { kind: FeedKind }) {
 }
 
 export function AdminFeed({ feed }: { feed: Loadable<FeedItem[]> }) {
+  const [expanded, setExpanded] = useState(false)
   const [filter, setFilter] = useState<FeedFilter>('all')
   const [nowMs, setNowMs] = useState(() => Date.now())
 
@@ -75,25 +77,13 @@ export function AdminFeed({ feed }: { feed: Loadable<FeedItem[]> }) {
     return feed.data.filter(item => item.kind === filter)
   }, [feed, filter])
 
-  const isLive = feed.status === 'ready' && feed.data.length > 0
-
   return (
-    <section className="adm-dash-card adm-feed" aria-label="Live activity feed">
+    <section className="adm-dash-card adm-feed" aria-label="Recent activity">
       <div className="adm-card-head">
         <div>
-          <span className="adm-kicker adm-kicker--ok">Live</span>
-          <h2 className="adm-dash-title">What’s happening</h2>
+          <span className="adm-kicker adm-kicker--ok">Activity</span>
+          <h2 className="adm-dash-title">Recent events</h2>
         </div>
-        {isLive ? (
-          <span className="adm-stream-chip">
-            <i className="adm-live-dot adm-live-dot--ok" aria-hidden="true" />
-            Streaming
-          </span>
-        ) : (
-          <span className="adm-pill-chip">
-            {feed.status === 'loading' ? 'Loading…' : feed.status === 'error' ? 'Unavailable' : 'Quiet'}
-          </span>
-        )}
       </div>
 
       <div className="adm-feed-filters" role="group" aria-label="Feed filter">
@@ -103,7 +93,7 @@ export function AdminFeed({ feed }: { feed: Loadable<FeedItem[]> }) {
             type="button"
             className={`adm-feed-chip${filter === key ? ' is-active' : ''}`}
             aria-pressed={filter === key}
-            onClick={() => setFilter(key)}
+            onClick={() => { setFilter(key); setExpanded(false) }}
           >
             {label}
           </button>
@@ -120,7 +110,7 @@ export function AdminFeed({ feed }: { feed: Loadable<FeedItem[]> }) {
         <StateBlock kind="empty" size="compact" title="No events match this filter" body="Pick another filter to see recent events." />
       ) : (
         <ul className="adm-feed-list">
-          {filtered.slice(0, 7).map((item, idx) => (
+          {filtered.slice(0, expanded ? filtered.length : 4).map((item, idx) => (
             <li
               key={item.id}
               className="adm-feed-row adm-motion-up"
@@ -133,7 +123,7 @@ export function AdminFeed({ feed }: { feed: Loadable<FeedItem[]> }) {
                 <KindBadge kind={item.kind} />
               </span>
               <span className="adm-feed-copy">
-                <b>{item.actor}</b> {item.verb}
+                <b>{item.actor}</b> {item.verb.includes('.') ? auditActionLabel(item.verb) : item.verb}
                 {item.target ? <> <b>{item.target}</b></> : null}
                 {item.amount ? <> · {item.amount}</> : null}
               </span>
@@ -143,6 +133,12 @@ export function AdminFeed({ feed }: { feed: Loadable<FeedItem[]> }) {
             </li>
           ))}
         </ul>
+      )}
+      {filtered.length > 4 && (
+        <button className="btn btn-ghost btn-sm" type="button" aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}>
+          {expanded ? 'Show fewer events' : `Show all ${filtered.length} events`}
+        </button>
       )}
     </section>
   )

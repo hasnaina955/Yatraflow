@@ -421,7 +421,7 @@ describe('the admin read is honest about failure', () => {
     const page = codeOf(read('../src/components/admin/AdminAnalyticsTab.tsx'))
     expect(page).toContain('fetchAdminShareAttribution')
     expect(page).toContain('adminShareSource(row.source)')
-    expect(page).toContain('Share attribution · Last {ADMIN_ATTRIBUTION_DAYS} days')
+    expect(page).toContain('Share attribution · Last ${ADMIN_ATTRIBUTION_DAYS} days')
     // The empty-vs-error rule (the §6 lesson): a failed read renders Retry,
     // never a friendly zero that reads as "no shares".
     expect(page).toContain('setAttrAttempt(a => a + 1)')

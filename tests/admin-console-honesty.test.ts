@@ -21,7 +21,9 @@ const read = (p: string) => readFileSync(resolve(REPO, p), 'utf8').replace(/\r\n
 const { state, toast } = vi.hoisted(() => ({
   state: {
     /** Rows answered for `.rpc(name)` calls, keyed by function name. */
+    pending: null as null | Promise<{ error: { message: string } | null }>,
     rpcErrors: new Map<string, { message: string } | null>(),
+    publicationIds: [] as string[],
     /** Rows the `.from('admin_audit')` read answers with (or an error). */
     auditRows: [] as Array<Record<string, unknown>>,
     auditReadError: null as { message: string } | null,
@@ -36,6 +38,9 @@ vi.mock('../src/lib/supabase', () => {
   function makeBuilder(table: string) {
     const qb: any = {}
     qb.select = () => qb
+    qb.range = () => Promise.resolve(table === 'published_itineraries'
+      ? { data: state.publicationIds.map(id => ({ id })), error: null, count: state.publicationIds.length }
+      : { data: [], error: null, count: 0 })
     qb.eq = () => qb
     qb.order = () => qb
     qb.limit = () => Promise.resolve({
@@ -54,6 +59,11 @@ vi.mock('../src/lib/supabase', () => {
       from: (t: string) => makeBuilder(t),
       rpc: (name: string, _args: unknown) => {
         state.writes.push({ kind: 'rpc', name })
+        if (state.pending && (name === 'admin_delete_user' || name === 'admin_delete_trip')) {
+          const result = state.pending
+          state.pending = null
+          return result
+        }
         const err = state.rpcErrors.get(name) ?? null
         return Promise.resolve({ data: null, error: err })
       },
@@ -71,12 +81,14 @@ vi.mock('../src/lib/supabase', () => {
 // store keeps its own cache. Flip it through the store's test seam if one
 // exists, else seed the session cache directly.
 import {
-  adminDeleteUser, adminRemoveMember, getSnapshot, _applyRealtimeEventForTest,
+  adminDeleteUser, readAdminDeleteImpact, adminDeleteTrip, adminRemoveMember, getSnapshot, _applyRealtimeEventForTest,
 } from '../src/store/store'
 import { seedData } from '../src/data/seed'
 import { setAdminForTest } from '../src/lib/adminSession'
 
 beforeEach(() => {
+  state.pending = null
+  state.publicationIds = []
   state.rpcErrors.clear()
   state.auditRows = []
   state.auditReadError = null
@@ -136,7 +148,58 @@ describe("#367 — deleting a mere member keeps the crew's trip", () => {
     expect(getSnapshot().trips.find(t => t.id === 'trip-evict-test')).toBeUndefined()
   })
 
-  it('an RPC failure restores the exact pre-patch slices (rollback intact)', async () => {
+  it('a refusal never resurrects a different account’s deleted trip or publication', async () => {
+    const first = crewTripWith('owner-a', null)
+    first.id = 'a'
+    const other = crewTripWith('owner-b', null)
+    other.id = 'b'
+    seedTrip(first)
+    seedTrip(other)
+    getSnapshot().published = [{ tripId: 'b', creatorId: 'owner-b' }] as typeof seedData.published
+    let refuse!: () => void
+    state.pending = new Promise(resolve => { refuse = () => resolve({ error: { message: 'Refused' } }) })
+    const request = adminDeleteUser('owner-a')
+    expect(await adminDeleteUser('owner-a')).toBe(false)
+    expect(state.writes.filter(row => row.name === 'admin_delete_user')).toHaveLength(1)
+    expect(getSnapshot().trips.some(t => t.id === 'a')).toBe(true)
+    expect(await adminDeleteUser('owner-b', true)).toBe(true)
+    refuse()
+    expect(await request).toBe(false)
+    expect(getSnapshot().trips.some(t => t.id === 'a')).toBe(true)
+    expect(getSnapshot().trips.some(t => t.id === 'b')).toBe(false)
+    expect(getSnapshot().published.some(p => p.tripId === 'b')).toBe(false)
+  })
+
+  it('drops a late trip delete under a different session and releases the pending guard', async () => {
+    seedTrip(crewTripWith('owner', null))
+    let release!: () => void
+    state.pending = new Promise(resolve => { release = () => resolve({ error: null }) })
+    const request = adminDeleteTrip('trip-evict-test')
+    getSnapshot().sessionUserId = 'admin-2'
+    release()
+    expect(await request).toBe(false)
+    expect(getSnapshot().trips.some(t => t.id === 'trip-evict-test')).toBe(true)
+    getSnapshot().sessionUserId = 'admin-1'
+    state.pending = Promise.reject(new Error('Network unavailable'))
+    expect(await adminDeleteTrip('trip-evict-test')).toBe(false)
+    expect(getSnapshot().trips.some(t => t.id === 'trip-evict-test')).toBe(true)
+    expect(await adminDeleteTrip('trip-evict-test')).toBe(true)
+    expect(getSnapshot().trips.some(t => t.id === 'trip-evict-test')).toBe(false)
+  })
+
+  it('requires fresh consent when the publication IDs change at the same count', async () => {
+    state.publicationIds = ['pub-2', 'pub-1']
+    const impact = await readAdminDeleteImpact('creator')
+    expect(impact?.publications).toEqual(['pub-1', 'pub-2'])
+    state.publicationIds = ['pub-2', 'pub-3']
+    expect(await adminDeleteUser('creator', true, impact!)).toBe(false)
+    expect(state.writes.some(row => row.name === 'admin_delete_user')).toBe(false)
+    const updated = await readAdminDeleteImpact('creator')
+    expect(await adminDeleteUser('creator', true, updated!)).toBe(true)
+    expect(state.writes.filter(row => row.name === 'admin_delete_user')).toHaveLength(1)
+  })
+
+  it('an RPC failure leaves the current slices intact', async () => {
     seedTrip(crewTripWith('owner-1', 'member-9'))
     state.rpcErrors.set('admin_delete_user', { message: 'cannot delete the last admin account' })
     const before = getSnapshot().trips.find(t => t.id === 'trip-evict-test')

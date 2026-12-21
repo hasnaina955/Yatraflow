@@ -2,7 +2,7 @@
 import '../../styles/pages/admin-people.css'
 import { useCallback, useMemo, useState } from 'react'
 import {
-  ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Download, MoreHorizontal, Search, Users,
+  ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Download, MoreHorizontal, Search, Sparkles, Users,
 } from 'lucide-react'
 import type { ActivityEntry, PrivateUser, Trip } from '../../data/types'
 import { compareAdminNames, countOwnedTrips } from '../../lib/adminDirectory'
@@ -333,7 +333,7 @@ export function AdminPeopleAvatar({
   const cls = `adm-ppl-avatar${size === 'lg' ? ' adm-ppl-avatar--lg' : ''} adm-ppl-avatar--${avatarBucketForId(user.id)}`
   if (user.profile.avatarUrl) {
     const px = size === 'lg' ? 64 : 38
-    return <img className={cls} src={user.profile.avatarUrl} alt={user.profile.name} width={px} height={px} />
+    return <img className={cls} src={user.profile.avatarUrl} alt="" width={px} height={px} />
   }
   return <span className={cls} aria-hidden="true">{accountInitials(user.profile.name)}</span>
 }
@@ -373,7 +373,8 @@ export function AdminPeople({ variant, initialQuery = '' }: { variant: 'overview
 
   const accounts = useMemo(() => db.users.filter(privateUser), [db.users])
   const ownedCounts = useMemo(() => countOwnedTrips(db.trips as readonly Trip[]), [db.trips])
-  const tripsReady = sliceState(db.sliceReads, 'trips') === 'ready'
+  const tripsRead = sliceState(db.sliceReads, 'trips')
+  const tripsReady = tripsRead === 'ready'
   const activityRead = sliceState(db.sliceReads, 'activity')
   const activityByUser = useMemo(
     () => (activityRead === 'ready' ? buildAllActivitySeries(db.activity, ACTIVITY_DAYS) : new Map<string, number[]>()),
@@ -391,8 +392,8 @@ export function AdminPeople({ variant, initialQuery = '' }: { variant: 'overview
 
   const pageSize = variant === 'overview' ? OVERVIEW_PAGE_SIZE : FULL_PAGE_SIZE
   const paged = useMemo(() => paginatePeople(users, page, pageSize), [users, page, pageSize])
-  const selectedUser = accounts.find(account => account.id === selectedUserId)
-    ?? (selectedUserSnapshot?.id === selectedUserId ? selectedUserSnapshot : null)
+  const currentUser = accounts.find(account => account.id === selectedUserId)
+  const selectedUser = currentUser ?? (selectedUserSnapshot?.id === selectedUserId ? selectedUserSnapshot : null)
 
   const adminProfilesRead = sliceState(db.sliceReads, 'admin profiles')
   const usersView = rowsView(adminProfilesRead, users.length)
@@ -412,7 +413,8 @@ export function AdminPeople({ variant, initialQuery = '' }: { variant: 'overview
 
   const retryUsers = () => {
     setReadRetrying(true)
-    void resumeSync().finally(() => setReadRetrying(false))
+    void resumeSync().catch(() => { /* Keep the failed read and its retry visible. */ })
+      .finally(() => setReadRetrying(false))
   }
 
   const toggleJoinedSort = () => {
@@ -473,7 +475,7 @@ export function AdminPeople({ variant, initialQuery = '' }: { variant: 'overview
               type="search"
               value={q}
               onChange={e => handleSearch(e.target.value)}
-              placeholder="Name, email, or account ID"
+              placeholder="Name, email or ID"
               aria-label="Search accounts"
             />
           </label>
@@ -489,11 +491,11 @@ export function AdminPeople({ variant, initialQuery = '' }: { variant: 'overview
           <button
             type="button"
             className="adm-ppl-export"
-            disabled={users.length === 0 || usersView === 'reading' || usersView === 'failed'}
+            disabled={users.length === 0 || adminProfilesRead !== 'ready'}
             onClick={() => downloadCsv(peopleCsv(users, ownedCounts, tripsReady), 'yatraflow-accounts.csv')}
           >
             <Download size={15} aria-hidden />
-            Export CSV
+            <span>Export CSV</span>
           </button>
         </div>
       </div>
@@ -515,8 +517,20 @@ export function AdminPeople({ variant, initialQuery = '' }: { variant: 'overview
         ))}
       </div>
 
-      {sort === 'trips' && !tripsReady && (
-        <p className="adm-ppl-hint">Trip counts are unavailable. Showing newest accounts first.</p>
+      {accounts.length > 0 && (!tripsReady || activityRead === 'failed') && (
+        <div className="adm-ppl-read-note">
+          <p className="adm-ppl-hint" role="status">
+            {tripsRead === 'reading' && 'Loading trip counts. '}
+            {tripsRead === 'failed' && 'Trip counts are unavailable. '}
+            {sort === 'trips' && !tripsReady && 'Showing newest accounts first. '}
+            {activityRead === 'failed' && 'Trip activity is unavailable.'}
+          </p>
+          {(tripsRead === 'failed' || activityRead === 'failed') && (
+            <button type="button" className="adm-drawer-btn" disabled={readRetrying} onClick={retryUsers}>
+              {readRetrying ? 'Trying…' : 'Try again'}
+            </button>
+          )}
+        </div>
       )}
 
       {usersView === 'kept' && (
@@ -563,13 +577,13 @@ export function AdminPeople({ variant, initialQuery = '' }: { variant: 'overview
         )
       ) : (
         <>
-          <div className={`adm-ppl-cols${showActivityColumn ? '' : ' no-activity'}`} aria-hidden="true">
+          <div className={`adm-ppl-cols${showActivityColumn ? '' : ' no-activity'}`}>
             <span className="adm-ppl-col-label">Account</span>
             <button
               type="button"
               className={`adm-ppl-col-sort${sort === 'newest' || sort === 'oldest' ? ' is-active' : ''}`}
               onClick={toggleJoinedSort}
-              tabIndex={-1}
+              aria-label={sort === 'newest' ? 'Show oldest accounts first' : 'Show newest accounts first'}
             >
               <span>Joined</span>
               {sort === 'oldest' ? <ArrowUp size={12} /> : <ArrowDown size={12} />}
@@ -613,12 +627,12 @@ export function AdminPeople({ variant, initialQuery = '' }: { variant: 'overview
                     </button>
                   </div>
 
-                  <div className="adm-ppl-cell">
+                  <div className="adm-ppl-cell adm-ppl-cell--joined">
                     <span className="adm-ppl-cell-label">Joined</span>
                     <span className="adm-ppl-joined">{formatJoinDate(u.createdAt)}</span>
                   </div>
 
-                  <div className="adm-ppl-cell">
+                  <div className="adm-ppl-cell adm-ppl-cell--trips">
                     <span className="adm-ppl-cell-label">Owned trips</span>
                     {tripsReady ? (
                       <div className="adm-ppl-trips">
@@ -628,16 +642,15 @@ export function AdminPeople({ variant, initialQuery = '' }: { variant: 'overview
                         <span className="adm-ppl-trips-count">{owned}</span>
                       </div>
                     ) : (
-                      <span className="adm-ppl-trips-na">Unavailable</span>
+                      <span className="adm-ppl-trips-na">{tripsRead === 'reading' ? 'Loading…' : 'Unavailable'}</span>
                     )}
                   </div>
 
                   <div className="adm-ppl-cell adm-ppl-cell--flags">
                     <span className="adm-ppl-cell-label">Flags</span>
                     <span className="adm-ppl-flags">
-                      {isMe && <span className="adm-ppl-pill adm-ppl-pill--admin">Admin</span>}
-                      {u.profile.isCreator && <span className="adm-ppl-pill adm-ppl-pill--creator">✦ Creator</span>}
-                      {isMe && <span className="adm-ppl-pill adm-ppl-pill--neutral">You</span>}
+                      {isMe && <span className="adm-ppl-pill adm-ppl-pill--admin">Admin · You</span>}
+                      {u.profile.isCreator && <span className="adm-ppl-pill adm-ppl-pill--creator"><Sparkles size={12} aria-hidden />Creator</span>}
                     </span>
                   </div>
 
@@ -648,7 +661,7 @@ export function AdminPeople({ variant, initialQuery = '' }: { variant: 'overview
                     </div>
                   )}
 
-                  <div className="adm-ppl-cell">
+                  <div className="adm-ppl-cell adm-ppl-cell--status">
                     <span className="adm-ppl-cell-label">Status</span>
                     <span className={`adm-ppl-pill ${isDisabled ? 'adm-ppl-pill--disabled' : 'adm-ppl-pill--active'}`}>
                       <span className="adm-ppl-dot" aria-hidden="true" />
@@ -701,7 +714,10 @@ export function AdminPeople({ variant, initialQuery = '' }: { variant: 'overview
 
       {selectedUser && (
         <AdminUserDetails
+          key={selectedUser.id}
           user={selectedUser}
+          accountCurrent={Boolean(currentUser) && adminProfilesRead === 'ready'}
+          onRetryRevenue={revenue.retry}
           onClose={closeDetails}
           meId={meId}
           earned={earnedForUser(selectedUser.id)}

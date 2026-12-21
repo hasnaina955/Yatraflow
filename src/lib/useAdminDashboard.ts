@@ -2,7 +2,7 @@
 // Joins the hydrated store and the existing admin RPC reads.
 
 import { useEffect, useMemo, useState } from 'react'
-import { useDb } from '../store/store'
+import { useDb, useIdentityGeneration } from '../store/store'
 import { combinedReadState, sliceState } from './readState'
 import { DAY_MS } from './dayCount'
 import { fetchAdminShareAttribution, type ShareAttributionRow, ADMIN_REVENUE_LIMIT } from './unlock'
@@ -64,26 +64,28 @@ export function useAdminDashboard(windowDays: 7 | 30 | 90 | 0, enabled = true): 
 
   const revenue = useAdminRevenue(enabled)
 
-  const [attribution, setAttribution] = useState<{ days: number; state: Loadable<ShareAttributionRow[]> }>({
-    days: windowDays,
+  const session = useIdentityGeneration()
+  const [refresh, setRefresh] = useState(0)
+  const [attribution, setAttribution] = useState<{ refresh: number; session: number; days: number; state: Loadable<ShareAttributionRow[]> }>({
+    days: windowDays, session, refresh,
     state: { status: 'loading' },
   })
   useEffect(() => {
     if (!enabled || windowDays === 0) return
     let live = true
     fetchAdminShareAttribution(windowDays)
-      .then(rows => { if (live) setAttribution({ days: windowDays, state: { status: 'ready', data: rows } }) })
-      .catch((err: unknown) => { if (live) setAttribution({ days: windowDays, state: { status: 'error', message: messageOf(err) } }) })
+      .then(rows => { if (live) setAttribution({ days: windowDays, session, refresh, state: { status: 'ready', data: rows } }) })
+      .catch((err: unknown) => { if (live) setAttribution({ days: windowDays, session, refresh, state: { status: 'error', message: messageOf(err) } }) })
     return () => { live = false }
-  }, [enabled, windowDays])
+  }, [enabled, windowDays, session, refresh])
 
   const attributionState = useMemo<Loadable<ShareAttributionRow[]>>(() => (
     windowDays === 0
       ? { status: 'ready', data: [] }
-      : attribution.days === windowDays
+      : attribution.days === windowDays && attribution.session === session && attribution.refresh === refresh
         ? attribution.state
         : { status: 'loading' }
-  ), [windowDays, attribution])
+  ), [windowDays, attribution, session, refresh])
 
   const ledger = useMemo(() => {
     if (revenue.status !== 'ready') return null
@@ -112,13 +114,11 @@ export function useAdminDashboard(windowDays: 7 | 30 | 90 | 0, enabled = true): 
   const kpis = useMemo<Loadable<KpiTile[]>>(() => {
     const cacheState = combinedReadState([accountsState, tripsState, pubsState])
     if (cacheState === 'failed') return failed('Dashboard figures could not be read.')
-    if (cacheState === 'reading' || revenue.status === 'loading') return loading()
-    if (revenue.status === 'error') return failed(revenue.message)
-    if (!ledger) return loading()
+    if (cacheState === 'reading') return loading()
     const cutoff = windowDays === 0 ? null : currentTime() - windowDays * DAY_MS
     const inWindow = (at: number) => cutoff == null || at >= cutoff
     const live = livePubs(db.published)
-    const paid = ledger.sales.rows
+    const paid = ledger?.sales.rows
       .filter(row => inWindow(row.grantedAt))
       .reduce((sum, row) => sum + row.netInr, 0)
     const revenueTruncated = revenue.status === 'ready' && revenue.truncated
@@ -134,9 +134,10 @@ export function useAdminDashboard(windowDays: 7 | 30 | 90 | 0, enabled = true): 
       newPublished: cutoff == null ? null : live.filter(pub => pub.publishedAt >= cutoff).length,
       windowDays,
     })
-    return ready(revenueTruncated
+    return ready(revenueTruncated || revenue.status !== 'ready'
       ? tiles.map(tile => tile.key === 'paidCreators'
-          ? { ...tile, value: 'Unavailable', window: 'Exceeds 1,000-sale read cap' }
+          ? { ...tile, value: revenue.status === 'loading' ? 'Loading…' : '–',
+              window: revenueTruncated ? '1,000-sale limit' : revenue.status === 'error' ? 'Read failed' : 'Reading sales' }
           : tile)
       : tiles)
   }, [accountsState, tripsState, pubsState, revenue, ledger, db.users, db.trips, db.published, windowDays])
@@ -144,11 +145,11 @@ export function useAdminDashboard(windowDays: 7 | 30 | 90 | 0, enabled = true): 
   const funnel = useMemo<Loadable<FunnelSummary>>(() => {
     if (pubsState === 'failed') return failed('Published routes could not be read.')
     if (pubsState === 'reading' || revenue.status === 'loading') return loading()
-    if (revenue.status === 'error') return failed(revenue.message)
+    if (revenue.status === 'error') return failed('The sales ledger could not be read.')
     if (!ledger) return loading()
     if (windowDays > 0) {
       if (attributionState.status === 'loading') return loading()
-      if (attributionState.status === 'error') return failed(attributionState.message)
+      if (attributionState.status === 'error') return failed('Share activity could not be read.')
     }
     const cutoff = windowDays === 0 ? null : currentTime() - windowDays * DAY_MS
     const inWindow = (at: number) => cutoff == null || at >= cutoff
@@ -162,12 +163,12 @@ export function useAdminDashboard(windowDays: 7 | 30 | 90 | 0, enabled = true): 
     const revenueTruncated = revenue.status === 'ready' && revenue.truncated
     const note = windowDays === 0 ? 'Lifetime' : `Last ${windowDays} days`
     const unlockedNote = revenueTruncated
-      ? `Latest ${ADMIN_REVENUE_LIMIT.toLocaleString('en-IN')} sales`
+      ? `${note} · Latest ${ADMIN_REVENUE_LIMIT.toLocaleString('en-IN')} sales`
       : note
     return ready(funnelFrom([
-      { key: 'views', label: 'Explore views', note, count: views },
-      { key: 'forks', label: 'Forked a route', note, count: forks },
-      { key: 'unlocked', label: 'Unlocked (paid)', note: unlockedNote, count: sales.length },
+      { key: 'views', label: windowDays === 0 ? 'Explore views' : 'Route views', note, count: views },
+      { key: 'forks', label: 'Route forks', note, count: forks },
+      { key: 'unlocked', label: 'Paid unlocks', note: unlockedNote, count: sales.length },
     ]))
   }, [pubsState, revenue, ledger, windowDays, attributionState, db.published])
 
@@ -179,5 +180,10 @@ export function useAdminDashboard(windowDays: 7 | 30 | 90 | 0, enabled = true): 
 
   const health = useMemo<Loadable<HealthItem[]>>(() => ready(healthFrom()), [])
 
-  return { daily, kpis, states, topRoutes, funnel, feed, health }
+  function retryActivity() {
+    if (revenue.status === 'error') revenue.retry()
+    setRefresh(value => value + 1)
+  }
+
+  return { daily, kpis, states, topRoutes, funnel, feed, health, retryActivity }
 }

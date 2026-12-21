@@ -59,7 +59,7 @@ describe('topRoutesFrom', () => {
       pub('d', { title: 'Route D', copies: 20, durationDays: 0, stateCodes: undefined }),
       pub('gone', { title: 'Route Gone', copies: 99, unpublishedAt: 123 }),
     ])
-    expect(routes.map(route => [route.rank, route.title, route.trips])).toEqual([
+    expect(routes.map(route => [route.rank, route.title, route.forks])).toEqual([
       [1, 'Route B', 50],
       [2, 'Route C', 30],
       [3, 'Route D', 20],
@@ -83,65 +83,15 @@ describe('topRoutesFrom', () => {
 })
 
 describe('funnelFrom', () => {
-  it('returns empty steps and no weak step for empty input', () => {
-    expect(funnelFrom([])).toEqual({ steps: [], weakestKey: null })
-  })
-
-  it('computes one-decimal ratios and names the weakest step', () => {
-    const summary = funnelFrom([
-      { key: 'views', label: 'Explore views', note: 'Lifetime', count: 1000 },
-      { key: 'forks', label: 'Forked a route', note: 'Lifetime', count: 250 },
-      { key: 'unlocked', label: 'Unlocked (paid)', note: 'Lifetime', count: 50 },
-    ])
-    expect(summary.steps.map(step => step.pctOfPrevious)).toEqual([null, 25, 20])
-    expect(summary.weakestKey).toBe('unlocked')
-    expect(summary.steps[0].count).toBe(1000)
-  })
-
-  it('rounds to one decimal place and keeps ratios above 100', () => {
-    const summary = funnelFrom([
-      { key: 'a', label: 'A', note: '', count: 3 },
-      { key: 'b', label: 'B', note: '', count: 1 },
-      { key: 'c', label: 'C', note: '', count: 2 },
-    ])
-    expect(summary.steps[1].pctOfPrevious).toBe(33.3)
-    expect(summary.steps[2].pctOfPrevious).toBe(200)
-    expect(summary.weakestKey).toBe('b')
-  })
-
-  it('returns no weak step when fewer than two steps have counts', () => {
-    expect(funnelFrom([
-      { key: 'a', label: 'A', note: '', count: 10 },
-      { key: 'b', label: 'B', note: '', count: 0 },
-    ]).weakestKey).toBeNull()
-    expect(funnelFrom([
-      { key: 'a', label: 'A', note: '', count: 0 },
-      { key: 'b', label: 'B', note: '', count: 10 },
-    ])).toEqual({
-      steps: [
-        { key: 'a', label: 'A', note: '', count: 0, pctOfPrevious: null },
-        { key: 'b', label: 'B', note: '', count: 10, pctOfPrevious: null },
-      ],
-      weakestKey: null,
-    })
-  })
-
-  it('uses null for a zero previous count and picks the earliest tied weak step', () => {
-    const zeroPrev = funnelFrom([
-      { key: 'a', label: 'A', note: '', count: 0 },
-      { key: 'b', label: 'B', note: '', count: 5 },
-      { key: 'c', label: 'C', note: '', count: 5 },
-    ])
-    expect(zeroPrev.steps[1].pctOfPrevious).toBeNull()
-    expect(zeroPrev.steps[2].pctOfPrevious).toBe(100)
-    expect(zeroPrev.weakestKey).toBe('c')
-
-    const tied = funnelFrom([
-      { key: 'a', label: 'A', note: '', count: 100 },
-      { key: 'b', label: 'B', note: '', count: 50 },
-      { key: 'c', label: 'C', note: '', count: 25 },
-    ])
-    expect(tied.weakestKey).toBe('b')
+  it('keeps unlinked events independent even when sales exceed forks', () => {
+    const steps = [
+      { key: 'views', label: 'Views', note: 'Last 30 days', count: 80 },
+      { key: 'forks', label: 'Forks', note: 'Last 30 days', count: 1 },
+      { key: 'paid', label: 'Paid unlocks', note: 'Latest 1,000 sales', count: 3 },
+    ]
+    expect(funnelFrom(steps)).toEqual({ steps })
+    expect(funnelFrom([])).toEqual({ steps: [] })
+    expect(funnelFrom([{ ...steps[0], count: NaN }]).steps[0].count).toBe(0)
   })
 })
 

@@ -9,9 +9,9 @@ import { formatInr, formatInrShort } from './engine'
 import { livePubs } from './livePubs'
 
 export interface StateCount { code: string; name: string; trips: number }
-export interface TopRoute { rank: number; title: string; region: string; length: string; trips: number }
-export interface FunnelStep { key: string; label: string; note: string; count: number; pctOfPrevious: number | null }
-export interface FunnelSummary { steps: FunnelStep[]; weakestKey: string | null }
+export interface TopRoute { rank: number; title: string; region: string; length: string; forks: number; publication: Pick<PublishedItinerary, 'id' | 'routeSummary' | 'coverImageUrl'> }
+export interface FunnelStep { key: string; label: string; note: string; count: number }
+export interface FunnelSummary { steps: FunnelStep[] }
 export type FeedKind = 'money' | 'report' | 'system' | 'activity'
 export interface FeedItem { id: string; kind: FeedKind; actor: string; initials: string; verb: string; target: string; amount: string | null; at: string /* ISO */ }
 export type HealthStatus = 'ok' | 'warn' | 'slow' | 'untracked'
@@ -27,6 +27,7 @@ export interface AdminDashboardData {
   states: Loadable<StateCount[]>
   topRoutes: Loadable<TopRoute[]>
   funnel: Loadable<FunnelSummary>
+  retryActivity?: () => void
   feed: Loadable<FeedItem[]>
   health: Loadable<HealthItem[]>
 }
@@ -40,10 +41,6 @@ const STATE_BY_KEY = new Map<string, IndiaState>()
 for (const state of INDIA_STATES) {
   STATE_BY_KEY.set(state.name.toLowerCase(), state)
   STATE_BY_KEY.set(state.code.toLowerCase(), state)
-}
-
-function round1(value: number): number {
-  return Math.round(value * 10) / 10
 }
 
 function cleanCount(value: number): number {
@@ -97,47 +94,15 @@ export function topRoutesFrom(pubs: readonly PublishedItinerary[]): TopRoute[] {
         title: routeTitle,
         region: regions.length > 0 ? regions.join(', ') : 'Region not tracked',
         length: days > 0 ? `${days} ${days === 1 ? 'day' : 'days'}` : 'Length not tracked',
-        trips: cleanCount(pub.copies),
+        forks: cleanCount(pub.copies),
+        publication: { id: pub.id, routeSummary: pub.routeSummary, coverImageUrl: pub.coverImageUrl },
       }
     })
 }
 
-export interface FunnelCount {
-  key: string
-  label: string
-  note: string
-  count: number
-}
-
-/** Build funnel ratios and name the weakest step. */
-export function funnelFrom(counts: readonly FunnelCount[]): FunnelSummary {
-  const steps: FunnelStep[] = counts.map((step, index) => {
-    const count = cleanCount(step.count)
-    if (index === 0) {
-      return { key: step.key, label: step.label, note: step.note, count, pctOfPrevious: null }
-    }
-    const previous = cleanCount(counts[index - 1].count)
-    return {
-      key: step.key,
-      label: step.label,
-      note: step.note,
-      count,
-      pctOfPrevious: previous > 0 ? round1((count / previous) * 100) : null,
-    }
-  })
-  const counted = steps.filter(step => step.count > 0).length
-  let weakestKey: string | null = null
-  if (counted >= 2) {
-    let lowest: number | null = null
-    for (const step of steps) {
-      if (step.pctOfPrevious == null) continue
-      if (lowest == null || step.pctOfPrevious < lowest) {
-        lowest = step.pctOfPrevious
-        weakestKey = step.key
-      }
-    }
-  }
-  return { steps, weakestKey }
+/** These streams have no shared buyer identifier. Keep each total independent. */
+export function funnelFrom(counts: readonly FunnelStep[]): FunnelSummary {
+  return { steps: counts.map(step => ({ ...step, count: cleanCount(step.count) })) }
 }
 
 /** Map an audit action name to a feed kind. */

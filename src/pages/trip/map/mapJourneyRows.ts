@@ -24,6 +24,7 @@ export interface MapJourneyRow extends JourneyRow {
 
 /** The occurrence a selection actually names. An absent field is no constraint. */
 export interface MapRowBinding {
+  dayIndex?: number | null
   slotKey?: SlotKey | null
   slotRef?: SlotRef | null
   stopId?: string | null
@@ -89,6 +90,7 @@ export function mapRowsForHit(
 }
 
 function satisfies(row: MapJourneyRow, binding: MapRowBinding): boolean {
+  if (binding.dayIndex != null && row.dayIndex !== binding.dayIndex) return false
   if (binding.slotKey != null && row.slotKey !== binding.slotKey) return false
   if (binding.stopId != null && row.stopId !== binding.stopId) return false
   if (binding.slotRef != null) {

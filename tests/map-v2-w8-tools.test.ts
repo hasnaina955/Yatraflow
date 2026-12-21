@@ -15,16 +15,24 @@ describe('W8 tools map controls', () => {
   it('keeps primary tools in a column and secondary tools in menus', () => {
     const b = workspaceBranch()
     expect(b.length).toBeGreaterThan(0)
-    expect(b).toContain('aria-label="Zoom and recentre"')
+    expect(b).toContain('aria-label="Zoom and fit"')
     expect(b).toContain('mv2-map-view')
     expect(b).toContain('aria-label="More map tools"')
     expect(b).toContain('aria-label="Layers"')
   })
 
-  it('keeps the zoom buttons and their labels', () => {
+  it('keeps Fit the day with the zoom buttons', () => {
     const b = workspaceBranch()
     expect(b).toContain('aria-label="Zoom in"')
     expect(b).toContain('aria-label="Zoom out"')
+    expect(b).toMatch(/aria-label="Zoom out"[^\n]*\n\s*<button[^\n]*aria-label="Fit the day"[^\n]*onClick=\{fitTheDay\}/)
+  })
+
+  it('fits only the selected day from the all-days view', () => {
+    const fit = tsx.slice(tsx.indexOf('const dayToFit ='), tsx.indexOf('// A mark moved by the spread'))
+    expect(fit).toContain("dayFilter === 'all' ? selectedDay ?? null : dayFilter")
+    expect(fit).toContain('point.dayIndex === dayToFit')
+    expect(fit).toContain('focused.find(slice => slice.selected)?.coordinates')
   })
 
   it('keeps the view switch in the tools column, out of the Layers menu', () => {

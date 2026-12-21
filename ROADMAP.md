@@ -484,6 +484,10 @@ and date), per the AGENTS §6 same-edit rule. Detail lives in
 
 ## Map V2 local UI work
 
+- [x] Fit the selected day's stops and road from the map tools (17.5).
+- [x] Show a meal fit chip when the place type and the planned window agree (17.7).
+- [x] Show other picks in the same time window and reach on the open place card (M03.2).
+- [x] Open day gaps and stay picks from the Free time lens (mapA).
 - [x] Start with Road milestones and Return home off. Skip work for hidden layers and keep the trip schedule.
 
 - [x] Show the day plan first. Group place suggestions and keep route checks separate. Show the same lunch estimate in Drive and Gaps.
@@ -901,11 +905,9 @@ Neither decision touches a colour value, per [ADR 0002](docs/adr/0002-mockup-pal
     days" or "Starts tomorrow" for an upcoming trip, and "Day N of M" for a live one. It returns
     null for past and draft trips. The departure wording and its helper were removed on 2026-10-11
     with the other unused ports.
-  - **The clock moves while the page lives (2026-10-06, #648).** The page read the clock once, at
-    mount, and kept that value. One calendar-day clock now feeds the countdown and the date
-    filter. It wakes at local midnight and re-reads the day on focus or visibility. The unit is a
-    day, so nothing polls. Eleven cases in `tests/day-clock.test.ts` drive it with an injected
-    clock.
+  - [x] **My Trips updates at local midnight (2026-12-21, #648).** Up next, trip cards and Memories
+    use the same day from `useToday`. The clock checks the day when the window regains focus
+    or the tab becomes visible. `tests/trips-list-day-clock.test.ts` covers day, month and year changes.
   - **The 2026-10-10 pair left the repo (2026-10-13).** It holds `mr6-countdown-1440.png`
     and `mr6-countdown-390.png`. The pair showed the old copy. It does not show the current copy.
 - [x] **MR7. Day strip with transit markers.** `src/pages/TripWorkspace.tsx`, timeline tab. Days as
@@ -1230,7 +1232,7 @@ Each row covers one mockup page. The bundles record gaps without a promise to bu
 | I-191 | 5 · Desktop, drive day with fixed times | REDESIGNED | 3 (T1 2, T2 1) | Fixed-time quick actions; halt drawn as a row |
 | I-192 | 6 · Timeline Redesign.pdf | NOT AUDITED | 1 (T1 1) | Side-by-side review of the PDF |
 | I-193 | 7 · Budget tab | PARTLY | 7 (T1 4, T2 3) | Chart playback; per-person toggle; remove from plan (see I-94) |
-| I-194 | 8 · Map tab | PARTLY | 30 (T1 15, T2 14, T3 1) | Single-day strip; per-slot inline filler; peek snap at 148 px |
+| I-194 | 8 · Map tab | PARTLY | 26 (T1 11, T2 14, T3 1) | Single-day strip; per-slot inline filler; peek snap at 148 px |
 | I-195 | 9 · Board view | PARTLY | 5 (T1 4, T3 1) | Day load word in the column head; drag lift and tilt |
 | I-196 | 10 · Explore | REDESIGNED | 1 (T2 1) | Trip-type quick picks: merged into I-121 |
 | I-197 | 11 · Public itinerary, Look inside | REDESIGNED | 3 (T1 2, T2 1) | Read-day link; fixed day time axis; photo credits |
@@ -1352,7 +1354,7 @@ unbuilt). **Before picking up a row, and before quoting one in a plan, confirm i
 | I-85 | Crew receipt for an expense | budget | 1 d | After a save, offer a WhatsApp text for the crew. The text says "noted". It never says "paid". |
 | I-86 | Per-segment pace control | Timeline | 2 d | Let a planner slow one climb and see the new arrival time. Extends the travel-style caps in `src/lib/ridePlan.ts`. |
 | I-93 | Admin delete must not erase a published trip | security | 2–3 h | `admin_delete_trip` still removes a trip that backs a publication, and the orders and entitlements go with it. #807 closed the direct table DELETE only. Apply the same guard the owner delete now uses. Keep the refusal sentence honest. Pin it beside the owner delete tests. Deferred from #799 and #807. |
-| I-94 | Remove from plan with confirm and Undo | budget | 2–3 h | The optional list is read-only today. Add a reversible removal on an optional line. Keep the staged-change refusal. |
+| I-94 | Remove from plan with confirm and Undo | budget | done | Optional lines show what-if checkboxes and a confirmed Remove from plan action with Undo and staged-change refusal. |
 | I-116 | Phone pick card head | map | 1–2 h | Add the icon tile, kicker and rating row to the phone pick card, as the phone board draws them. |
 | I-117 | Drive deck "Breaks" tab | map | 2–3 h | **Stale (2026-11-20):** The Along the drive Breaks tab is built (`src/pages/trip/map/driveLens.ts:61`). Close this row. It lists stretch breaks and kilometres. |
 | I-118 | "Leave HH:MM" start pin tag | map | 1 h | Show the start time a stop needs on its pin, for example "Leave 07:45". |
@@ -1388,7 +1390,7 @@ I-108 and I-113 are complete. Shared status chips keep their colours. Settings c
 | I-100 | Peak callout and place labels on the height plot | More places with heights, and a callout box design | The artboard labels seven places and boxes the peak with a pointer. The page labels the start and the end. It labels more places as heights arrive. |
 | I-101 | Group / Per-person toggle on the Budget glance | A per-person budget model | The artboard draws a toggle. The page shows the group estimate only. |
 | I-102 | "Ask on UPI" per transfer | A writable per-transfer request model | Relates to I-95. |
-| I-103 | "Remove from plan" on optional lines | A write path | The optional list stays read-only today. |
+| I-103 | "Remove from plan" on optional lines | done | Optional lines support confirmed removal through the store expense path with Undo. |
 | I-104 | Per-transfer "Mark settled" | A per-transfer settlement write model | The app records money per expense line. |
 | I-105 | Deposit / To-book pills on expense lines | Booking-state data per line | The expense lines need booking-state data per line. |
 | I-106 | Rounded axis ticks (5k steps) on the day chart | A tick design that keeps exact figures on the bars | The chart prints exact rupee figures today. Rounded ticks must keep the exact figures on the bars. |

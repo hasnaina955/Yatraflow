@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useId, useState } from 'react'
 import { Calendar, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useAnchoredPopover } from '../hooks/useAnchoredPopover'
+import { usePresence } from '../hooks/usePresence'
 import { selectTripDay } from '../lib/createDateRange'
 import { Field } from './ui'
 
@@ -52,8 +53,9 @@ export function DateRangeCalendar({ start, end, error, hint, label = 'Trip dates
     return { y: t.getFullYear(), m: t.getMonth() }
   })
   const dialogId = useId()
+  const { mounted, leaving } = usePresence(open, '--motion-fast')
   const { wrapRef, popupRef } = useAnchoredPopover<HTMLDivElement>(open, setOpen, {
-    minWidth: 336, maxWidth: 336, align: fixedTrip ? 'end' : 'start',
+    minWidth: 336, maxWidth: 336, align: fixedTrip ? 'end' : 'start', leaving,
   })
 
   const close = useCallback(() => {
@@ -128,8 +130,9 @@ export function DateRangeCalendar({ start, end, error, hint, label = 'Trip dates
           <ChevronDown size={14} className="cal-caret" aria-hidden />
         </>}
       </button>
-      {open && (
-        <div ref={popupRef} id={dialogId} popover="manual" className="cal-pop popover" role="dialog"
+      {mounted && (
+        <div ref={popupRef} id={dialogId} popover="manual" className={`cal-pop popover${leaving ? ' is-closing' : ''}`} role="dialog"
+          aria-hidden={leaving || undefined} inert={leaving || undefined}
           aria-label={fixedTrip ? 'Pick a start date' : 'Pick trip dates'}>
           <div className="cal-head">
             <button type="button" className="cal-nav" aria-label="Previous month" disabled={atMinimum} onClick={() => { shiftMonth(-1) }}><ChevronLeft size={14} aria-hidden /></button>

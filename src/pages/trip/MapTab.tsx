@@ -49,7 +49,7 @@ import { applyFixChangeSet } from './map/fixLens'
 import { fixPreviewRoad } from './map/previewRoad'
 import { checkedFixDay } from './map/mapScheduleReview'
 import type { FixChangeSet } from '../../lib/mapLensContracts'
-import type { RingId } from '../../components/map/lenses/StayDeck'
+import { stayPicksInRing, stayReachText, type RingId } from '../../components/map/lenses/StayDeck'
 import { hiddenDrivePicks } from '../../components/map/lenses/DriveTabs'
 import { MapScopeBand, bandCounts, phoneLensAriaLabel, type ScopeBandCounts } from './map/MapScopeBand'
 import { LensRailExtras, fixRailLine, fixTargetStopId, driveBudgetBarText, plannedDriveBudget, driveBudgetStep, windowDurationText } from './map/LensRailExtras'
@@ -70,6 +70,7 @@ import { passClockMin, pickArrivalMin, type PassAnchor } from './map/passClock'
 import { addFixOffer, detailAddPreview, detailPreviewView } from './map/detailPreview'
 import { kindWordOf } from '../../components/map/placeCardFacts'
 import { MapPickCard } from '../../components/map/MapPickCard'
+import { alsoInWindow, gapWindowPick, mealFitLabel, type AlsoPickDetail, type WindowPick } from './map/placeWindows'
 import { MapItinerary, MapJourneyRibbon, MapPhoneDay, MapSheetHandle, type ItineraryStayView, type ItineraryWindowRow, type SheetSnap, type SheetSnapSource } from '../../components/map/MapWorkspaceChrome'
 import { mapLayerInertForSnap } from '../../lib/mapSheetGesture'
 import { clockTicks, pickBandTag, tickText, windowLabel, type RouteMark, type TickAnchor } from '../../lib/map/routeMarks'
@@ -77,6 +78,7 @@ import { pointAtKm } from '../../lib/geo'
 import { aroundKmText, dayEndTown, daysCaptionText, picksText, stayRailSub, stayRailTitle, windowAroundKm, windowAtMin } from '../../components/map/railModel'
 import { ROUTE_PAINT } from '../../lib/mapStyles/routeTreatment'
 import { driveRowForHit, mapAllJourneyRowsForDays, mapCardActions, mapRailRowForHit, mapRowForHit, mapRowsForHit, type MapRowBinding } from './map/mapJourneyRows'
+import type { JourneyRow } from '../../lib/journeyProjection'
 import { hoursCardText, hoursDisplayFor, intendedVisitMinutes, visitDateForDay } from '../../lib/hoursContext'
 import { LedgerRow } from './map/RailRowViews'
 import { filingOptionsFor } from './map/slotFiling'
@@ -120,6 +122,8 @@ import { useTabAdd } from '../../lib/universalAddStore'
 import { isCommitEnter } from '../../lib/imeEnter'
 // MapLibre is heavy (~1MB) — load it only when the Map tab is actually opened.
 const TripMap = React.lazy(() => import('../../components/TripMap').then(m => ({ default: m.TripMap })))
+type MapTabLens = 'drive' | 'free-time' | 'fix'
+type FreeTimeView = Extract<MapLensId, 'gap' | 'stay'>
 
 // #420 slice 3: the page's module-level constants and pure helpers live in
 // ./map/pageHelpers now, where they have direct tests. `clockHM` is NOT among them
@@ -1343,9 +1347,11 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   const railPresence = usePresence(itineraryOpen)
   const deckPresence = usePresence(deckOpen)
   // The one lens pill owns the map marks and the rail deck (W3-W).
-  const [chosenLens, setLens] = useState<MapLensId>('drive')
+  const [chosenLens, setLens] = useState<MapTabLens>('drive')
+  const [freeTimeView, setFreeTimeView] = useState<FreeTimeView>('gap')
   const placesOpen = deckOpen && sheetTab === 'see' && chosenLens !== 'fix'
-  const lens = deckOpen && sheetTab === 'see' ? chosenLens : 'drive'
+  const activeLens = deckOpen && sheetTab === 'see' ? chosenLens : 'drive'
+  const lens = activeLens === 'free-time' ? freeTimeView : activeLens
   // The Gap part the user opened from a day-list row. Null means the first part.
   const [gapFocusKey, setGapFocusKey] = useState<string | null>(null)
   const [driveTab, setDriveTab] = useState<DriveTab | null>(null)
@@ -1842,13 +1848,53 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   }, [stopCardOpen, closeSelectedStop])
   const selectedDriveRow = selectedHit ? driveRowForHit(driveRows, selectedHit) : undefined
   // The card's day wins over a km guess, so the detail shows the same day.
-  const detailDay = selectedHit ? (mapShowsAll ? selectedDriveRow?.dayIndex ?? dayForKm(selectedHit.cumKm) : activeDayIndex) : null
+  const detailDay = selectedHit ? (mapShowsAll ? detailBinding?.dayIndex ?? selectedDriveRow?.dayIndex ?? dayForKm(selectedHit.cumKm) : activeDayIndex) : null
   // A projected row is the card's fact source. The rail selection names its
   // slot occurrence; a map pin names only the place, so repeated slot
   // occurrences stay ambiguous instead of borrowing another row's facts.
   const selectedMatches = selectedHit ? mapRowsForHit(mapRows, selectedHit, detailDay) : []
   const selectedProjected = selectedMatches.length > 0
   const selectedRow = selectedHit ? mapRowForHit(mapRows, selectedHit, detailDay, detailBinding) : undefined
+  const detailJourneyDay = detailDay == null ? undefined : journeyDays.byDay.get(detailDay)
+  const detailGap = selectedRow?.stopId === null && selectedRow.slotKey !== 'stay'
+    ? detailJourneyDay?.slots.find(slot => slot.key === selectedRow.slotKey && slot.state === 'empty' && slot.windowMin != null)
+    : undefined
+  const selectedGapPick = selectedRow && detailGap ? gapWindowPick(selectedRow) : null
+  const stayWindowForCard = lens === 'stay' && detailDay === activeDayIndex
+    ? lenses.stay.windows.find(window => window.id === activeStayWindowId) : undefined
+  const stayRingPicks = stayWindowForCard && activeStayPicks?.kind === 'ready'
+    ? stayPicksInRing(activeStayPicks.picks, stayRing) : []
+  const stayWindowPicks = stayWindowForCard
+    ? stayRingPicks.map<WindowPick>(pick => ({
+      row: pick.row.row, window: [stayWindowForCard.startMin, stayWindowForCard.endMin], fits: pick.fit?.fits === true,
+    })) : []
+  const stayPickByRowKey = new Map(stayRingPicks.map(pick => [pick.row.row.key, pick] as const))
+  const gapPickLetterByRowKey = !stayWindowForCard && detailDay === activeDayIndex
+    ? new Map(lenses.gap.gaps.flatMap(gap => gap.picks.picks.map(pick => [pick.candidate.key, pick.letter] as const)))
+    : null
+  const alsoPickDetailOf = (row: JourneyRow): AlsoPickDetail => {
+    const stayPick = stayPickByRowKey.get(row.key)
+    if (stayPick != null) {
+      return {
+        letter: stayPick.letter,
+        reach: stayReachText(stayPick.reach),
+        shortlisted: isShortlisted(row.hit),
+      }
+    }
+    return {
+      letter: gapPickLetterByRowKey?.get(row.key) ?? null,
+      shortlisted: isShortlisted(row.hit),
+    }
+  }
+  const selectedStayPick = stayWindowPicks.find(pick => pick.row.key === selectedRow?.key) ?? null
+  const detailWindowPicks = (() => {
+    if (journeyDays.status.kind !== 'ready') return null
+    if (stayWindowForCard) return alsoInWindow(selectedStayPick, stayWindowPicks, () => true)
+    if (selectedGapPick == null) return null
+    const candidates = mapRows.filter(row => row.dayIndex === detailDay && row.slotKey === selectedGapPick.row.slotKey)
+    return alsoInWindow(selectedGapPick, candidates.map(row => gapWindowPick(row)), row =>
+      scopeBandOf({ row, detourMin: row.detourMin, budgetSharePct: row.budgetSharePct, netAddedMin: row.netAddedMin, freshness: row.freshness }, scopeMinutes, budgetHeldIds) === 'inside')
+  })()
   // The detail's "If you add it" panel: the add preview the Keep step reads, and
   // the first engine fix for a risk the add would bring. Only for an unadded pick.
   const detailPreviewData = (() => {
@@ -1867,6 +1913,8 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
         : null,
     }
   })()
+  const detailTimeSlotLabel = selectedGapPick == null ? null
+    : mealFitLabel(gapWindowPick(selectedGapPick.row, detailPreviewData?.arrival))
   const detailDetourMin = selectedHit ? (selectedRow ? selectedRow.detourMin : selectedProjected ? null : detourMinFor(selectedHit) ?? null) : null
   // The detail's budget cell reads the day after the add: its current spend
   // plus this pick. Unknown parts keep the whole used-of line out.
@@ -1895,13 +1943,19 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     setSelectedStop(null)
   }
   function inspectHit(hit: PlaceHit, binding: MapRowBinding | null = null) {
-    detailOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    detailOpenerSnap.current = snap
+    if (detailId == null) {
+      detailOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+      detailOpenerSnap.current = snap
+      setSnap('half')
+    }
     setDetailId(hit.id, binding)
     setActiveHitId(hit.id)
     setDeckOpen(true)
-    setSnap('half')
-    requestAnimationFrame(() => listRef.current?.querySelector<HTMLElement>('.mv2-pick-card')?.focus({ preventScroll: true }))
+    requestAnimationFrame(() => {
+      const card = listRef.current?.querySelector<HTMLElement>('.mv2-pick-card')
+      if (card?.parentElement) card.parentElement.scrollTop = 0
+      card?.focus({ preventScroll: true })
+    })
   }
   function closeDetails(restoreFocus = true) {
     setDetailId(null)
@@ -1924,7 +1978,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     setFixPreview(null)
     requestAnimationFrame(() => listRef.current?.querySelector<HTMLButtonElement>('.mv2-plan-nav > button')?.focus({ preventScroll: true }))
   }
-  function openPanel(next: MapLensId | 'plan', stops = false) {
+  function openPanel(next: MapTabLens | 'plan', stops = false, preserveScroll = false) {
     setReviewDayId(null)
     setSelectedStop(null)
     setDetailId(null)
@@ -1936,13 +1990,14 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     setSnap('half')
     requestAnimationFrame(() => {
       const panel = document.getElementById(next === 'plan' ? 'rail-needs' : 'rail-see')
-      if (panel && !(next === 'plan' && stops && reviewingIssue) && next !== 'gap') panel.scrollTop = 0
+      if (panel && !(next === 'plan' && stops && reviewingIssue) && !preserveScroll) panel.scrollTop = 0
       if (phoneSheet) panel?.focus({ preventScroll: true })
     })
   }
   function openGapDeck(row?: { slotKey?: string | null }) {
     setGapFocusKey(row?.slotKey ?? null)
-    openPanel('gap')
+    setFreeTimeView('gap')
+    openPanel('free-time', false, row?.slotKey != null)
   }
   function reviewDay() {
     if (phoneSheet) openPanel('plan', true)
@@ -2182,10 +2237,13 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     onDay={reviewDay} dayTarget={phoneSheet ? 'rail-needs' : 'map-day-plan'}
     onPlaces={() => openPanel('drive')}
     onIssues={() => openPanel('fix')} />
-  const placeTabs = <PillNav className="mv2-place-tabs" role="group" aria-label="Find places" activeKey={lens}>
+  const placeTabs = <PillNav className="mv2-place-tabs" role="group" aria-label="Find places" activeKey={activeLens}>
     <button type="button" aria-label={phoneLensAriaLabel('Along the drive', lenses.counts.drive)} aria-controls="rail-see" data-pill-key="drive" aria-pressed={lens === 'drive'} onClick={() => openPanel('drive')}><Route size={16} aria-hidden />Drive</button>
-    <button type="button" aria-label={phoneLensAriaLabel('Around the stay', lenses.counts.stay)} aria-controls="rail-see" data-pill-key="stay" aria-pressed={lens === 'stay'} onClick={() => openPanel('stay')}><BedDouble size={16} aria-hidden />Stay</button>
-    <button type="button" aria-label={phoneLensAriaLabel('Gaps in this day', lenses.counts.gap)} aria-controls="rail-see" data-pill-key="gap" aria-pressed={lens === 'gap'} onClick={() => openGapDeck()}><Sparkles size={16} aria-hidden />Gaps</button>
+    <button type="button" aria-controls="rail-see" data-pill-key="free-time" aria-pressed={activeLens === 'free-time'} onClick={() => openPanel('free-time')}><Sparkles size={16} aria-hidden />Free time</button>
+  </PillNav>
+  const freeTimeTabs = <PillNav className="mv2-place-tabs mv2-free-time-tabs" role="group" aria-label="Free time options" activeKey={freeTimeView}>
+    <button type="button" aria-label={phoneLensAriaLabel('Day gaps', lenses.counts.gap)} data-pill-key="gap" aria-pressed={freeTimeView === 'gap'} onClick={() => { setGapFocusKey(null); setFreeTimeView('gap') }}>Day gaps</button>
+    <button type="button" aria-label={phoneLensAriaLabel('Around the stay', lenses.counts.stay)} data-pill-key="stay" aria-pressed={freeTimeView === 'stay'} onClick={() => setFreeTimeView('stay')}>Around the stay</button>
   </PillNav>
   // #1064: the universal Add control's Add place puts the cursor in the map's
   // own search. It hides on phones while a map sheet or the keyboard is open.
@@ -2650,6 +2708,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
                 onDay={() => openPanel('plan', true)} />
             </> : <>
             {lens !== 'fix' && <>{placeTabs}{deckStatus}</>}
+            {activeLens === 'free-time' && freeTimeTabs}
             <MapLensPanel
               lens={lens}
               routeAdvice={routeAdvice}
@@ -2677,16 +2736,16 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
               gapArrival={row => roadArrival(row.hit, row.detourMin)}
               bandOf={row => scopeBandOf(row, scopeMinutes, budgetHeldIds)}
               introOf={row => driveDeckIntro(row, lensClock, routeKmOf(row.row.hit.latitude, row.row.hit.longitude))}
-              onOpenDrive={row => inspectHit(row.row.hit)}
+              onOpenDrive={row => inspectHit(row.row.hit, row.row.slotKey == null ? null : row.row)}
               onAddDrive={row => addLensHit(row.row.hit, activeDayIndex)}
               activeStayWindow={activeStayWindowId}
               onStayWindow={setStayWindow}
               stayRing={stayRing}
               onStayRing={setStayRing}
-              onOpenStayPick={pick => inspectHit(pick.row.row.hit)}
+              onOpenStayPick={pick => inspectHit(pick.row.row.hit, pick.row.row)}
               onAddStayPick={(pick, startMin) => addStayHit(pick.row.row.hit, activeDayIndex, startMin)}
               onSetStay={openDayPlan}
-              onOpenGapPick={pick => inspectHit(pick.candidate.hit)}
+              onOpenGapPick={pick => inspectHit(pick.candidate.hit, pick.candidate)}
               gapActiveIndex={gapFocusIndex >= 0 ? gapFocusIndex : null}
               gapAside={<div className="mv2-gap-actions">
                 {editable && dayCounts.fillable > 0 && batchSelection(dayPlan).items.length > 0 && (
@@ -2761,6 +2820,10 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
 
             <MapPickCard hit={selectedHit} trip={trip} dayIndex={detailDay} detourMin={detailDetourMin} reason={selectedRow?.reason ?? null}
               arriveText={detailArriveMin == null ? null : lensClock(detailArriveMin)}
+              timeSlotLabel={detailTimeSlotLabel}
+              alsoPicks={detailWindowPicks}
+              alsoPickDetail={alsoPickDetailOf}
+              onOpenAlsoPick={row => inspectHit(row.hit, row)}
               {...(lens === 'stay' ? { kicker: `Around the stay · ${kindWordOf(selectedHit.category)}` } : {})}
               preview={detailPreviewData?.view ?? null}
               fixOffer={canStageFix && detailPreviewData?.offer ? { label: `Add and fix ${detailPreviewData.offer.stopTitle ?? 'the day'}` } : null}

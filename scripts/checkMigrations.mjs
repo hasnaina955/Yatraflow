@@ -148,6 +148,9 @@ export function deriveProbes(sql) {
  *  errors at call time) or covered by another live suite. A silent failure to
  *  apply is the one thing this check refuses to wave through. */
 export const NO_PROBE_SURFACE = {
+  '20261223_collab_gate_null_type.sql': {
+    reason: 'Replaces `submit_collab_command` and revokes access from the service role. A GET probe cannot check the function body or grants. tests/collab-commenter-gate-db.test.ts checks both on PGlite.',
+  },
   '20261222_privacy_policy_acceptance.sql': {
     reason: 'Function and grants only (`accept_privacy_policy`). A missing RPC fails at call time with PGRST202. Covered by tests/privacy-consent.test.ts, which pins the function body and grants.',
   },

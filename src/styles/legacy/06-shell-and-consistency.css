@@ -169,11 +169,19 @@ html:has(.bottom-nav[data-web='true']:not([data-hide='map'])) {
   box-shadow: var(--shadow-soft);
   animation: popover-in var(--motion-med) var(--ease-glide);
 }
+.popover.is-closing {
+  pointer-events: none;
+  animation: popover-out var(--motion-fast) var(--ease-exit) forwards;
+}
 @keyframes popover-in {
   from { opacity: 0; transform: translateY(4px); }
 }
+@keyframes popover-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(4px); }
+}
 @media (prefers-reduced-motion: reduce) {
-  .popover { animation: none; }
+  .popover, .popover.is-closing { animation: none; }
 }
 /* Create-Trip's section labels had no base rule at all (rendered as 15px/400
    body text) — type specs come from the unification block above, colour here. */

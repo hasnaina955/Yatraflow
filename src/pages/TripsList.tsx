@@ -5,6 +5,7 @@ import { isNative } from '../lib/native'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { restoreTripLink, tripListDeparture, type TripListReturn, type TripSort as SortKey } from '../lib/tripListReturn'
 import { useArrival } from '../lib/useArrival'
+import { useToday } from '../hooks/useToday'
 import { ArrowDownAZ, ArrowDownWideNarrow, ArrowUpNarrowWide, CalendarClock, CalendarDays, History, Compass, Download, Plus, Rocket, ShoppingBag, Trash2, X } from 'lucide-react'
 import { InlineIcon } from '../components/icons'
 import { useTrips, useTrashedTrips, useUsers, useSessionUserId, useSliceReads, useTrashLoaded, useTrashFailed, tripsForUser, trashTrip, restoreTrashedTrip, restoreTrashedTripById, permanentlyDeleteTrip, fetchTrashedTrips, rereadTrips, addDemoTrips, duplicateTripPersisted } from '../store/store'
@@ -21,7 +22,7 @@ import type { Trip } from '../data/types'
 import { TRAVEL_STYLES } from '../data/types'
 import { compareSoonest, countsLine, greetingCounts, greetingDateLabel, greetingHeadline, otherTripsEmptyKind, pickUpNext, splitByMemory, travelSoFar, tripBrowserLayout, tripSearch, whenBucket } from '../lib/tripsPage'
 import { dayStrip, isReadyToGo, openChecks } from '../lib/tripDayStrip'
-import { layoutFromPref, startOfLocalDay, TRIPS_LAYOUT_PREF } from '../lib/tripsCard'
+import { layoutFromPref, TRIPS_LAYOUT_PREF } from '../lib/tripsCard'
 import { loadPref, savePref } from '../lib/uiPrefs'
 import { usePresenceList, presenceAttrs } from '../lib/usePresenceList'
 import { TripArtSprite } from '../components/trips/TripArt'
@@ -122,13 +123,8 @@ export function TripsListPage({ onNavigate, initial, onOpenTrip }: {
     } else (headerTrashToggleRef.current ?? heroTrashToggleRef.current)?.focus()
   }, [view])
 
-  // The clock is read at the top of the render. Every date rule below works in
-  // whole calendar days and takes `today` as an argument. `todayStart` is the
-  // memo key for the filter: the list is filtered again when the day changes.
-  // It is a separate read because the React Compiler lint rejects a memo key
-  // that is derived from a Date which later calls receive.
-  const today = new Date()
-  const todayStart = startOfLocalDay(new Date())
+  // The hook keeps the same local midnight until the day changes.
+  const today = useToday()
 
   // Read the round trip once on arrival. A click records the next return
   // without changing the current list while the workspace loads.
@@ -196,15 +192,14 @@ export function TripsListPage({ onNavigate, initial, onOpenTrip }: {
   // line and the "Ready to go" rule all read these warnings.
   const tripChecks = useMemo(() => {
     const checks = new Map<string, ReturnType<typeof collectWarnings>>()
-    const checkToday = new Date(todayStart)
-    for (const t of mine) if (whenBucket(t, checkToday) !== 'past') checks.set(t.id, collectWarnings(t))
+    for (const t of mine) if (whenBucket(t, today) !== 'past') checks.set(t.id, collectWarnings(t))
     return checks
-  }, [mine, todayStart])
+  }, [mine, today])
   const memoryCards = memoryTrips.map(t => {
     const card = cardTotals(t)
     return { trip: t, distanceKm: card.totals.totalDistanceKm, distanceMeasured: card.measured }
   })
-  const pastAll = useMemo(() => splitByMemory(mine, new Date(todayStart)).past, [mine, todayStart])
+  const pastAll = useMemo(() => splitByMemory(mine, today).past, [mine, today])
   const travel = useMemo(
     () => travelSoFar({ trips: pastAll, meId, kmOf: t => cardTotals(t as Trip).totals.totalDistanceKm }),
     [pastAll, meId],
@@ -339,7 +334,7 @@ export function TripsListPage({ onNavigate, initial, onOpenTrip }: {
         phone={phone}
         onFind={phone && !isTrashView && tripsReady && mine.length > 1 ? focusTripSearch : undefined}
         dateLabel={greetingDateLabel(today)}
-        title={greetingHeadline(me?.profile.name, today)}
+        title={greetingHeadline(me?.profile.name)}
         counts={greetingCountsText}
         primary={
           <button className="btn btn-primary mt-greet-cta" onClick={() => onNavigate('/new')}><Plus size={18} aria-hidden />{phone && mine.length > 1 ? 'New trip' : 'Plan a new trip'}</button>

@@ -6,10 +6,11 @@ import {
 } from 'lucide-react'
 import type { ActivityEntry, PrivateUser, Trip } from '../../data/types'
 import { compareAdminNames, countOwnedTrips } from '../../lib/adminDirectory'
+import { DAY_MS } from '../../lib/dayCount'
 import { buildSalesLedger } from '../../lib/earnings'
 import { staggerStep } from '../../lib/motion'
 import { rowsView, sliceState } from '../../lib/readState'
-import { fetchAdminRevenue } from '../../lib/unlock'
+import { ADMIN_REVENUE_LIMIT, fetchAdminRevenue } from '../../lib/unlock'
 import type { PlatformSale } from '../../lib/adminStats'
 import { privateUser, resumeSync, useDb, useSessionUserId } from '../../store/store'
 import { EmptyState } from '../ui'
@@ -17,7 +18,6 @@ import { StateBlock } from '../page/StateBlock'
 import { AdminListSelect } from './AdminListSelect'
 import { AdminUserDetails, type CreatorEarnedState } from './AdminUserDetails'
 
-const DAY_MS = 86400000
 const ACTIVITY_DAYS = 14
 const OVERVIEW_PAGE_SIZE = 6
 const FULL_PAGE_SIZE = 20
@@ -355,7 +355,7 @@ export function AdminPeople({ variant }: { variant: 'overview' | 'full' }) {
   const [revenueState, setRevenueState] = useState<
     | { status: 'loading' }
     | { status: 'error' }
-    | { status: 'ready'; totals: Map<string, { netInr: number; grossInr: number; salesCount: number }> }
+    | { status: 'ready'; totals: Map<string, { netInr: number; grossInr: number; salesCount: number }>; truncated: boolean }
   >({ status: 'loading' })
 
   useEffect(() => {
@@ -363,7 +363,11 @@ export function AdminPeople({ variant }: { variant: 'overview' | 'full' }) {
     fetchAdminRevenue()
       .then(sales => {
         if (!active) return
-        setRevenueState({ status: 'ready', totals: creatorEarnedTotals(sales) })
+        setRevenueState({
+          status: 'ready',
+          totals: creatorEarnedTotals(sales),
+          truncated: sales.length >= ADMIN_REVENUE_LIMIT,
+        })
       })
       .catch(() => {
         if (!active) return
@@ -429,6 +433,9 @@ export function AdminPeople({ variant }: { variant: 'overview' | 'full' }) {
 
   const earnedForUser = (userId: string): CreatorEarnedState => {
     if (revenueState.status !== 'ready') return revenueState
+    if (revenueState.truncated) {
+      return { status: 'error', reason: 'Exceeds 1,000-sale read cap' }
+    }
     const row = revenueState.totals.get(userId)
     return {
       status: 'ready',
@@ -496,7 +503,7 @@ export function AdminPeople({ variant }: { variant: 'overview' | 'full' }) {
           >
             <span>{label}</span>
             <span className="adm-ppl-seg-count">
-              {adminProfilesRead === 'ready' ? count.toLocaleString('en-IN') : '—'}
+              {adminProfilesRead === 'ready' ? count.toLocaleString('en-IN') : '-'}
             </span>
           </button>
         ))}

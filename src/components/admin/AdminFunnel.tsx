@@ -52,7 +52,9 @@ export function AdminFunnel({ funnel }: { funnel: Loadable<FunnelSummary> }) {
                     </div>
                     <span className="adm-funnel-note">
                       {step.pctOfPrevious !== null
-                        ? `${step.pctOfPrevious.toFixed(1)}% of previous`
+                        ? (step.note.startsWith('Latest ')
+                            ? `${step.pctOfPrevious.toFixed(1)}% of previous · ${step.note}`
+                            : `${step.pctOfPrevious.toFixed(1)}% of previous`)
                         : step.note}
                     </span>
                   </li>

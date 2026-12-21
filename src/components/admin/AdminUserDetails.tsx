@@ -9,7 +9,7 @@ import { formatInrShort } from '../../lib/engine'
 import { buildSalesLedger } from '../../lib/earnings'
 import { motionExitTiming, prefersReducedMotion } from '../../lib/motion'
 import { sliceState } from '../../lib/readState'
-import { fetchAdminRevenue } from '../../lib/unlock'
+import { ADMIN_REVENUE_LIMIT, fetchAdminRevenue } from '../../lib/unlock'
 import {
   adminDeleteUser,
   adminSetCreator,
@@ -31,7 +31,7 @@ import {
 
 export type CreatorEarnedState =
   | { status: 'loading' }
-  | { status: 'error' }
+  | { status: 'error'; reason?: string }
   | { status: 'ready'; netInr: number; grossInr: number; salesCount: number }
 
 export interface AdminUserDetailsProps {
@@ -101,6 +101,13 @@ export function AdminUserDetails({
     fetchAdminRevenue()
       .then(sales => {
         if (!active) return
+        if (sales.length >= ADMIN_REVENUE_LIMIT) {
+          setLocalEarned({
+            userId: user.id,
+            state: { status: 'error', reason: 'Exceeds 1,000-sale read cap' },
+          })
+          return
+        }
         const mine = sales.filter(row => row.creatorId === user.id)
         const ledger = buildSalesLedger(mine, id => id)
         setLocalEarned({
@@ -241,12 +248,12 @@ export function AdminUserDetails({
     deleteEmailInput.trim().toLowerCase() === user.email.trim().toLowerCase()
 
   const earnedDisplay = (() => {
-    if (earned.status === 'loading') return { value: 'Loading…', muted: true }
-    if (earned.status === 'error') return { value: 'Unavailable', muted: true }
+    if (earned.status === 'loading') return { value: 'Loading…', muted: true, title: undefined }
+    if (earned.status === 'error') return { value: 'Unavailable', muted: true, title: earned.reason }
     if (!user.profile.isCreator && pubCount === 0 && earned.salesCount === 0) {
-      return { value: '—', muted: true }
+      return { value: '-', muted: true, title: undefined }
     }
-    return { value: formatInrShort(earned.netInr), muted: false }
+    return { value: formatInrShort(earned.netInr), muted: false, title: undefined }
   })()
 
   return (
@@ -313,7 +320,7 @@ export function AdminUserDetails({
             </div>
             <div className="adm-drawer-stat">
               <span className="adm-drawer-stat-label">Earned</span>
-              <span className={`adm-drawer-stat-value${earnedDisplay.muted ? ' is-muted' : ''}`}>
+              <span className={`adm-drawer-stat-value${earnedDisplay.muted ? ' is-muted' : ''}`} title={earnedDisplay.title}>
                 {earnedDisplay.value}
               </span>
             </div>
@@ -470,7 +477,7 @@ export function AdminUserDetails({
               <span className="adm-drawer-danger-title">Delete this account</span>
               {deleteCountsReady ? (
                 <p className="adm-drawer-danger-copy">
-                  This cannot be undone. Type <strong>{user.email || 'the account email'}</strong> to confirm.
+                  This cannot be undone. Type <strong>{user.email || 'Account email'}</strong> to confirm.
                   Deleting this account permanently deletes <strong>{owned} owned trip{owned === 1 ? '' : 's'}</strong> (plans,
                   expenses, votes, decisions, and activity), their rows in other crews&apos; trips, and their notifications.
                   {pubCount > 0 && (

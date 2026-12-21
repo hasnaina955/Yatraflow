@@ -86,7 +86,7 @@ export function AdminFeed({ feed }: { feed: Loadable<FeedItem[]> }) {
         {isLive ? (
           <span className="adm-stream-chip">
             <i className="adm-live-dot adm-live-dot--ok" aria-hidden="true" />
-            streaming
+            Streaming
           </span>
         ) : (
           <span className="adm-pill-chip">

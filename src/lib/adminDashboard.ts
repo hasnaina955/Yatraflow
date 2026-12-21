@@ -4,6 +4,7 @@
 import type { ActivityEntry, CachedUser, PublishedItinerary, Trip } from '../data/types'
 import { INDIA_STATES, indiaStateByCode, type IndiaState } from '../data/indiaStates'
 import type { AdminAuditEntry } from '../store/store'
+import { DAY_MS } from './dayCount'
 import { formatInr, formatInrShort } from './engine'
 import { livePubs } from './livePubs'
 
@@ -30,7 +31,6 @@ export interface AdminDashboardData {
   health: Loadable<HealthItem[]>
 }
 
-const DAY_MS = 86_400_000
 const UNTRACKED_NOTE = 'Not tracked yet'
 const QUOTA_UNTRACKED_NOTE = 'Not tracked yet: no account-wide quota read'
 const FEED_LIMIT = 20

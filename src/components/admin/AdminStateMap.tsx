@@ -128,9 +128,9 @@ function StatesSection({ states }: { states: Loadable<StateCount[]> }): JSX.Elem
         </div>
       </div>
       <div className="admp-legend" aria-label="Fewer trips to more trips">
-        <span>fewer</span>
+        <span>Fewer</span>
         {[1, 2, 3, 4, 5, 6, 7].map(tone => <i key={tone} className={`admp-swatch admp-tile--tone-${tone}`} aria-hidden="true" />)}
-        <span>more trips</span>
+        <span>More trips</span>
       </div>
     </>
   )

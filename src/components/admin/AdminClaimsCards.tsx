@@ -150,7 +150,7 @@ export function AdminClaimsCards(): JSX.Element {
           </span>
           <h2 className="admp-title" id="admp-claims-title">Creator claim invitations</h2>
         </div>
-        {oldest && <span className="admp-badge admp-badge--warn">oldest {oldest}</span>}
+        {oldest && <span className="admp-badge admp-badge--warn">Oldest {oldest}</span>}
       </div>
       {listError && <p className="admp-error" role="alert">{listError}</p>}
       {list.kind === 'loading' && <StateBlock kind="loading" size="compact" title="Loading creator claims" />}

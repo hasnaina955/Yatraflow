@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useDb } from '../store/store'
 import { combinedReadState, sliceState } from './readState'
+import { DAY_MS } from './dayCount'
 import { ADMIN_REVENUE_LIMIT, fetchAdminRevenue, fetchAdminShareAttribution, type ShareAttributionRow } from './unlock'
 import { platformRevenue, type PlatformSale } from './adminStats'
 import { livePubs } from './livePubs'
@@ -25,8 +26,6 @@ import {
   type StateCount,
   type TopRoute,
 } from './adminDashboard'
-
-const DAY_MS = 86_400_000
 
 function loading<T>(): Loadable<T> {
   return { status: 'loading' }
@@ -135,7 +134,7 @@ export function useAdminDashboard(windowDays: 7 | 30 | 90 | 0): AdminDashboardDa
       published: live.length,
       views: db.published.reduce((sum, pub) => sum + pub.views, 0),
       forks: db.published.reduce((sum, pub) => sum + pub.copies, 0),
-      paidToCreatorsInr: paid,
+      paidToCreatorsInr: revenueTruncated ? null : paid,
       newAccounts: cutoff == null ? null : db.users.filter(user => user.kind === 'private' && user.createdAt >= cutoff).length,
       newTrips: cutoff == null ? null : db.trips.filter(trip => trip.createdAt >= cutoff).length,
       newPublished: cutoff == null ? null : live.filter(pub => pub.publishedAt >= cutoff).length,
@@ -143,7 +142,7 @@ export function useAdminDashboard(windowDays: 7 | 30 | 90 | 0): AdminDashboardDa
     })
     return ready(revenueTruncated
       ? tiles.map(tile => tile.key === 'paidCreators'
-          ? { ...tile, window: `Latest ${ADMIN_REVENUE_LIMIT.toLocaleString('en-IN')} sales` }
+          ? { ...tile, value: 'Unavailable', window: 'Exceeds 1,000-sale read cap' }
           : tile)
       : tiles)
   }, [accountsState, tripsState, pubsState, revenue, ledger, db.users, db.trips, db.published, windowDays])

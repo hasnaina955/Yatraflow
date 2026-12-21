@@ -103,10 +103,10 @@ export function AdminTopContent(): JSX.Element {
                   </span>
                   <span className="admp-top-text">
                     <a className="admp-top-name" {...appLink(guidePath(row.id, row.title))}>{row.title}</a>
-                    <span className="admp-top-by">by {creator}</span>
+                    <span className="admp-top-by">By {creator}</span>
                   </span>
                 </span>
-                <span className="admp-top-views" title={`${row.views} views`}>
+                <span className="admp-top-views" title={`${row.views} views`} aria-label={`${row.views} views`}>
                   <span className="admp-bar-track" aria-hidden="true">
                     <span
                       className="admp-bar-fill admp-grow"
@@ -114,7 +114,6 @@ export function AdminTopContent(): JSX.Element {
                     />
                   </span>
                   <b>{formatCompactCount(row.views)}</b>
-                  <span className="admp-sr"> views</span>
                 </span>
                 <span className="admp-top-forks"><b>{row.copies}</b> forks</span>
                 <span className="admp-top-revenue">

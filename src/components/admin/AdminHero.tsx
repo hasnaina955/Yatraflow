@@ -309,7 +309,7 @@ function KpiRow({ kpis }: { kpis: Loadable<KpiTile[]> }) {
         {Array.from({ length: 6 }, (_, i) => (
           <div key={i} className="adm-kpi-tile adm-kpi-tile--loading" data-stagger={i}>
             <span className="adm-kpi-label">Loading…</span>
-            <span className="adm-kpi-untracked">—</span>
+            <span className="adm-kpi-untracked">-</span>
             <span className="adm-kpi-foot">Waiting for data</span>
           </div>
         ))}

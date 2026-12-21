@@ -73,9 +73,9 @@ const ADMIN_TABS = ADMIN_SECTIONS.map(([key, label]) => ({
 function adminEnvironmentLabel(): string {
   if (typeof window !== 'undefined') {
     const host = window.location.hostname
-    if (host === 'localhost' || host === '127.0.0.1') return 'local'
+    if (host === 'localhost' || host === '127.0.0.1') return 'Local'
   }
-  return import.meta.env.MODE === 'production' ? 'production' : import.meta.env.MODE
+  return import.meta.env.MODE === 'production' ? 'Production' : import.meta.env.MODE
 }
 
 function isClaimCountRow(value: unknown): value is ClaimListItem {
@@ -366,6 +366,7 @@ function UsersTab({ initialQuery = '' }: { initialQuery?: string }) {
   const [deleteTarget, setDeleteTarget] = useState<CachedUser | null>(null)
   const [deleteName, setDeleteName] = useState('')
   const [deleteForce, setDeleteForce] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   // #800: the delete flow types the target's EMAIL to confirm, which lives only
   // on a private row. `deleteTarget` is chosen from the console's user table, and
@@ -482,7 +483,7 @@ function UsersTab({ initialQuery = '' }: { initialQuery?: string }) {
                     {u.id !== meId && (
                       <button className="btn btn-outline btn-sm" disabled={busy}
                         aria-label={`Delete ${u.profile.name} permanently`}
-                        onClick={() => { setDeleteTarget(u); setDeleteName(''); setDeleteForce(false) }}>
+                        onClick={() => { setDeleteTarget(u); setDeleteName(''); setDeleteForce(false); setDeleteError(null) }}>
                         <UserX size={13} aria-hidden />
                       </button>
                     )}
@@ -513,7 +514,7 @@ function UsersTab({ initialQuery = '' }: { initialQuery?: string }) {
           account, every owned trip (plan + collab layer), authored rows in
           other crews' trips, and (force only) public Explore listings. The
           audit log keeps a snapshot row. */}
-      <Modal open={!!deleteTarget} onClose={() => setDeleteTarget(null)}
+      <Modal open={!!deleteTarget} onClose={() => { setDeleteTarget(null); setDeleteError(null) }}
         title={`Delete ${deleteTarget?.profile.name ?? ''} permanently?`}>
         <p className="muted adm-user-delete-warning">
           This cannot be undone. Deleting <strong>{deleteTargetEmail}</strong> removes
@@ -565,6 +566,7 @@ function UsersTab({ initialQuery = '' }: { initialQuery?: string }) {
             </label>
           ) : null
         })()}
+        {deleteError && <p className="muted small" role="alert">{deleteError}</p>}
         <input className="input adm-user-delete-confirm" value={deleteName} onChange={e => setDeleteName(e.target.value)}
           placeholder={deleteTargetEmail || 'Email'} aria-label="Type the user's email to confirm" />
         <div className="confirm-actions">
@@ -574,12 +576,23 @@ function UsersTab({ initialQuery = '' }: { initialQuery?: string }) {
             onClick={() => {
               if (!deleteTarget) return
               const target = deleteTarget
-              setDeleteTarget(null)
+              setDeleteError(null)
               setBusy(true)
-              void adminDeleteUser(target.id, deleteForce).finally(() => setBusy(false))
+              void adminDeleteUser(target.id, deleteForce)
+                .then(ok => {
+                  if (ok) {
+                    setDeleteTarget(null)
+                    return
+                  }
+                  setDeleteError('Could not delete this account. Retry after checking the error notice.')
+                })
+                .catch(err => {
+                  setDeleteError(err instanceof Error ? err.message : 'Could not delete this account.')
+                })
+                .finally(() => setBusy(false))
             }}
           >Delete user forever</button>
-          <button className="btn btn-outline btn-sm" onClick={() => setDeleteTarget(null)}>Cancel</button>
+          <button className="btn btn-outline btn-sm" disabled={busy} onClick={() => { setDeleteTarget(null); setDeleteError(null) }}>Cancel</button>
         </div>
       </Modal>
     </div>

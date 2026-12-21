@@ -11,6 +11,7 @@ import {
   type AdminAuditEntry,
 } from '../../store/store'
 import { sliceState } from '../../lib/readState'
+import { DAY_MS } from '../../lib/dayCount'
 import { staggerDelay } from '../../lib/motion'
 import { StateBlock } from '../page/StateBlock'
 
@@ -33,7 +34,7 @@ function formatWhen(at: number, now: number): string {
   if (date.toDateString() === today.toDateString()) {
     return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
   }
-  const days = Math.floor((now - at) / 86400000)
+  const days = Math.floor((now - at) / DAY_MS)
   if (days >= 0 && days < 7) return date.toLocaleDateString([], { weekday: 'short' })
   return date.toLocaleDateString([], { day: 'numeric', month: 'short' })
 }

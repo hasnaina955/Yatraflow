@@ -117,7 +117,7 @@ function AccountHistory({ label, read, items, busy, retrying, onRetry }: {
       )}
       {items.length > 3 && (
         <button className="btn btn-ghost btn-sm" type="button" aria-expanded={expanded}
-          onClick={() => setExpanded(value => !value)}>
+          onClick={() => { setExpanded(value => !value) }}>
           {expanded ? 'Show less' : `Show all ${items.length} entries`}
         </button>
       )}
@@ -252,7 +252,7 @@ export function AdminUserDetails({
     }
 
     window.addEventListener('keydown', onKeyDown, true)
-    return () => window.removeEventListener('keydown', onKeyDown, true)
+    return () => { window.removeEventListener('keydown', onKeyDown, true) }
   }, [confirmDisable, requestClose])
 
   const records = useMemo(
@@ -497,7 +497,7 @@ export function AdminUserDetails({
               type="button"
               className="adm-drawer-details-toggle"
               aria-expanded={showTrips}
-              onClick={() => setShowTrips(v => !v)}
+              onClick={() => { setShowTrips(v => !v) }}
             >
               <span>Trips{tripsRead === 'ready' ? ` (${records.memberships.length})` : ''}</span>
               <ChevronDown size={17} aria-hidden />
@@ -530,7 +530,7 @@ export function AdminUserDetails({
               type="button"
               className="adm-drawer-details-toggle"
               aria-expanded={showPubs}
-              onClick={() => setShowPubs(v => !v)}
+              onClick={() => { setShowPubs(v => !v) }}
             >
               <span>Publications{publishedRead === 'ready' ? ` (${pubCount})` : ''}</span>
               <ChevronDown size={17} aria-hidden />
@@ -567,7 +567,7 @@ export function AdminUserDetails({
                 <>
                   <p className="adm-drawer-danger-copy">
                     This permanently deletes the account and all its trips, including those in Trash.
-                    We found <strong>{checked?.ownedTrips.length} owned trip{checked?.ownedTrips.length === 1 ? '' : 's'}</strong>. Everyone loses those plans, expenses, votes and activity.
+                    We found <strong>{checked.ownedTrips.length} owned trip{checked.ownedTrips.length === 1 ? '' : 's'}</strong>. Everyone loses those plans, expenses, votes and activity.
                   </p>
                   <p className="adm-drawer-danger-copy">
                     Other owners keep their trips. This removes the user’s memberships, suggestions, decisions, activity and notifications.
@@ -594,7 +594,7 @@ export function AdminUserDetails({
                       type="checkbox"
                       disabled={busy || !accountCurrent}
                       checked={deleteForce}
-                      onChange={e => setDeleteForce(e.target.checked)}
+                      onChange={e => { setDeleteForce(e.target.checked) }}
                     />
                     <span>Delete all publications with this account.</span>
                   </label>
@@ -617,7 +617,7 @@ export function AdminUserDetails({
                   autoComplete="off"
                   disabled={busy || !accountCurrent || !deleteCountsReady || !user.email.trim()}
                   value={deleteEmailInput}
-                  onChange={e => setDeleteEmailInput(e.target.value)}
+                  onChange={e => { setDeleteEmailInput(e.target.value) }}
                   placeholder="Account email"
                   aria-label="Type the user email to confirm deletion"
                 />
@@ -627,7 +627,6 @@ export function AdminUserDetails({
                   disabled={!canDelete}
                   onClick={() => {
                     if (!canDelete) return
-                    if (!checked) return
                     void runOperation('delete', () => adminDeleteUser(user.id, deleteForce, checked))
                   }}
                 >
@@ -649,7 +648,7 @@ export function AdminUserDetails({
         onConfirm={() => {
           if (accountCurrent && !isMe && meId && !isDisabled) void runOperation('disable', () => adminSetDisabled(user.id, true))
         }}
-        onClose={() => setConfirmDisable(false)}
+        onClose={() => { setConfirmDisable(false) }}
       />
     </>
   )

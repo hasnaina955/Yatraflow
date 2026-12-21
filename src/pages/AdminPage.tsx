@@ -92,7 +92,7 @@ export function AdminShellChrome({
       <div className="adm-shell-top">
         <div className="adm-shell-brand">
           <button type="button" className="adm-shell-mark" aria-label="Audit coverage" aria-expanded={showAuditInfo}
-            onClick={() => setShowAuditInfo(value => !value)}>
+            onClick={() => { setShowAuditInfo(value => !value) }}>
             {showAuditInfo ? <Info size={18} /> : <Shield size={18} />}
           </button>
           <PageHeader
@@ -109,7 +109,7 @@ export function AdminShellChrome({
               ref={searchInputRef}
               type="search"
               value={searchValue}
-              onChange={e => onSearchChange(e.target.value)}
+              onChange={e => { onSearchChange(e.target.value) }}
               placeholder="Find user"
               aria-label="Find a person or account ID"
             />
@@ -231,7 +231,7 @@ export function AdminPage({ onNavigate }: { onNavigate: (r: string) => void }) {
       }
     }
     void loadClaimsCount()
-    return () => controller.abort()
+    return () => { controller.abort() }
   }, [loggedIn, readyGate, isAdmin, sessionUserId, claimsRefreshSeq])
 
   useEffect(() => {
@@ -239,10 +239,10 @@ export function AdminPage({ onNavigate }: { onNavigate: (r: string) => void }) {
       if (document.visibilityState === 'visible') refreshClaimsCount()
     }
     document.addEventListener('visibilitychange', refreshOnReturn)
-    return () => document.removeEventListener('visibilitychange', refreshOnReturn)
+    return () => { document.removeEventListener('visibilitychange', refreshOnReturn) }
   }, [refreshClaimsCount])
 
-  const pendingClaimsCount = claimCount?.owner === sessionUserId && claimCount?.seq === claimsRefreshSeq ? claimCount.count : 0
+  const pendingClaimsCount = claimCount && claimCount.owner === sessionUserId && claimCount.seq === claimsRefreshSeq ? claimCount.count : 0
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -260,7 +260,7 @@ export function AdminPage({ onNavigate }: { onNavigate: (r: string) => void }) {
       searchRef.current?.focus()
     }
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    return () => { window.removeEventListener('keydown', onKeyDown) }
   }, [])
 
   const tabs = useMemo(
@@ -309,7 +309,7 @@ export function AdminPage({ onNavigate }: { onNavigate: (r: string) => void }) {
             data={dashboard}
             windowDays={windowDays}
             onWindowChange={setWindowDays}
-            onOpenAudit={() => setTab('audit')}
+            onOpenAudit={() => { setTab('audit') }}
           />
         )}
         {tab === 'users' && <AdminPeople key={usersSeedQuery.seq} variant="full" initialQuery={usersSeedQuery.q} />}

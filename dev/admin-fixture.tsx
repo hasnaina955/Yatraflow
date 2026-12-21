@@ -343,7 +343,7 @@ function AdminFixtureApp() {
       onTabChange={() => undefined}
       searchValue={search}
       onSearchChange={setSearch}
-      onSearchSubmit={e => e.preventDefault()}
+      onSearchSubmit={e => { e.preventDefault() }}
       user={{ id: 'fixture-admin', kind: 'public', profile: { name: 'Has9 Admin', isCreator: true, creatorAvailable: true } }}
       environmentLabel="fixture"
     />
@@ -365,7 +365,9 @@ function AdminFixtureApp() {
   )
 }
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
+const root = document.getElementById('root')
+if (!root) throw new Error('Missing admin preview root')
+ReactDOM.createRoot(root).render(
   <React.StrictMode>
     {STATE === 'before' ? <BeforeFixture /> : <AdminFixtureApp />}
     <div

@@ -160,7 +160,7 @@ export function useAdminDashboard(windowDays: 7 | 30 | 90 | 0, enabled = true): 
     const forks = windowDays === 0
       ? db.published.reduce((sum, pub) => sum + pub.copies, 0)
       : attributionState.status === 'ready' ? attributionState.data.reduce((sum, row) => sum + row.forks, 0) : 0
-    const revenueTruncated = revenue.status === 'ready' && revenue.truncated
+    const revenueTruncated = revenue.truncated
     const note = windowDays === 0 ? 'Lifetime' : `Last ${windowDays} days`
     const unlockedNote = revenueTruncated
       ? `${note} · Latest ${ADMIN_REVENUE_LIMIT.toLocaleString('en-IN')} sales`

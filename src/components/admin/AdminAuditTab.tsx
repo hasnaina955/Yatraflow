@@ -103,14 +103,14 @@ export function AdminAuditTab(): JSX.Element {
   const rows = useMemo(() => filterAndSortAudit(audit, users, q, sort, trips), [audit, q, sort, users, trips])
   const refreshAudit = () => {
     setRefreshing(true)
-    void refreshAdminAuditNow().finally(() => setRefreshing(false))
+    void refreshAdminAuditNow().finally(() => { setRefreshing(false) })
   }
 
   useEffect(() => {
     void refreshAdminAuditNow()
     const onVisible = () => { if (document.visibilityState === 'visible') void refreshAdminAuditNow() }
     document.addEventListener('visibilitychange', onVisible)
-    return () => document.removeEventListener('visibilitychange', onVisible)
+    return () => { document.removeEventListener('visibilitychange', onVisible) }
   }, [])
 
   return (

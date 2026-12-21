@@ -62,7 +62,8 @@ export function statesFromTrips(trips: readonly Trip[]): StateCount[] {
   const counts = new Map<string, number>()
   for (const trip of trips) {
     const seen = new Set<string>()
-    for (const destination of trip.destinations ?? []) {
+    if (!Array.isArray(trip.destinations)) continue
+    for (const destination of trip.destinations) {
       if (typeof destination !== 'string') continue
       const state = stateForDestination(destination)
       if (!state || seen.has(state.code)) continue
@@ -123,15 +124,14 @@ function initialsFrom(name: string): string {
 
 function auditTarget(row: AdminAuditEntry, names: ReadonlyMap<string, string>): string {
   if (row.targetType === 'user' && row.targetId) return names.get(row.targetId) ?? row.targetId
-  const detailName = row.detail?.name
+  const detailName = row.detail.name
   if (typeof detailName === 'string' && detailName.trim()) return detailName
   if (row.targetId) return row.targetId
   return row.targetType ?? ''
 }
 
 function detailAmount(detail: Record<string, unknown>): string | null {
-  for (const key of ['amount_paid_inr', 'amount_inr', 'amount']) {
-    const value = detail[key]
+  for (const value of [detail.amount_paid_inr, detail.amount_inr, detail.amount]) {
     if (typeof value === 'number' && Number.isFinite(value)) return formatInr(value)
   }
   return null
@@ -158,7 +158,7 @@ export function feedFrom(
         initials: initialsFrom(actor),
         verb: row.action,
         target: auditTarget(row, names),
-        amount: kind === 'money' ? detailAmount(row.detail ?? {}) : null,
+        amount: kind === 'money' ? detailAmount(row.detail) : null,
         at: new Date(row.at).toISOString(),
       },
     })

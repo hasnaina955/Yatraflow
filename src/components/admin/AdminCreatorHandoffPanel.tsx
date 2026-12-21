@@ -73,7 +73,7 @@ export function claimInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean)
   if (parts.length === 0) return '?'
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
-  return `${parts[0][0] ?? ''}${parts[1][0] ?? ''}`.toUpperCase()
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
 }
 
 export function claimAvatarTone(name: string): number {
@@ -287,6 +287,13 @@ export function AdminCreatorHandoffPanel(props?: { onClaimsChanged?: () => void 
     }
   }
 
+  async function copyClaimLink(link: string) {
+    const copiedLink = await nativeCopyText(link).catch(() => false)
+    if (linkField.current?.value !== link) return
+    setCopied(copiedLink)
+    setError(copiedLink ? null : 'Copy the link from the field above.')
+  }
+
   async function handleCreate(e: FormEvent) {
     e.preventDefault()
     setSubmitAttempted(true)
@@ -338,7 +345,7 @@ export function AdminCreatorHandoffPanel(props?: { onClaimsChanged?: () => void 
   const loadedRows = useMemo(() => (list.kind === 'ready' ? list.rows : []), [list])
   const readAt = list.kind === 'ready' ? list.readAt : 0
   const rowStatus = (row: ClaimRow) => resolveClaimStatus(row, readAt)
-  const counts = useMemo(() => computeClaimCounts(loadedRows, readAt), [loadedRows, readAt])
+  const counts = useMemo(() => new Map(Object.entries(computeClaimCounts(loadedRows, readAt))), [loadedRows, readAt])
   const rows = useMemo(() => (
     list.kind === 'ready' ? sortClaimRows(filterClaimRows(loadedRows, search, filter, readAt), sort) : []
   ), [filter, list.kind, loadedRows, readAt, search, sort])
@@ -347,7 +354,7 @@ export function AdminCreatorHandoffPanel(props?: { onClaimsChanged?: () => void 
   const filterItems: ReadonlyArray<AdminFilterChip<ClaimStatusFilter>> = CLAIM_STATUS_FILTERS.map(([key, label]) => ({
     key,
     label,
-    count: list.kind === 'ready' ? counts[key] : undefined,
+    count: list.kind === 'ready' ? counts.get(key) : undefined,
   }))
 
   const capped = loadedRows.length >= CLAIM_LIST_LIMIT
@@ -389,11 +396,11 @@ export function AdminCreatorHandoffPanel(props?: { onClaimsChanged?: () => void 
       >
         <div id="adm-claims-create" hidden={!creating}>
           {creating && !generatedUrl && (
-            <form className="admcc-form" noValidate onSubmit={handleCreate}>
+            <form className="admcc-form" noValidate onSubmit={e => { void handleCreate(e) }}>
               <p className="admt-note">Trips stay private until claimed. Invitations expire after 30 days.</p>
               <div className="admcc-form-grid">
                 <Field label="Creator name" error={shownError('name')}>
-                  <input className="input" required disabled={busy} value={name} onChange={e => setName(e.target.value)} onBlur={() => markTouched('name')} />
+                  <input className="input" required disabled={busy} value={name} onChange={e => { setName(e.target.value) }} onBlur={() => { markTouched('name') }} />
                   <FieldCounter value={name} max={CLAIM_NAME_MAX} />
                 </Field>
                 <Field label="Trip files (JSON)" error={budget.overBudget ? budget.reason ?? undefined : undefined}>
@@ -449,7 +456,7 @@ export function AdminCreatorHandoffPanel(props?: { onClaimsChanged?: () => void 
 
               {warnings && !dropped && (
                 <label className="admcc-review yf-check">
-                  <input type="checkbox" checked={reviewed} onChange={e => setReviewed(e.target.checked)} />
+                  <input type="checkbox" checked={reviewed} onChange={e => { setReviewed(e.target.checked) }} />
                   <span>I reviewed the import changes.</span>
                 </label>
               )}
@@ -461,29 +468,29 @@ export function AdminCreatorHandoffPanel(props?: { onClaimsChanged?: () => void 
                 </summary>
                 <div className="admcc-form-grid">
                   <Field label="Home city (optional)" error={shownError('homeCity')}>
-                    <input className="input" disabled={busy} value={homeCity} onChange={e => setHomeCity(e.target.value)} onBlur={() => markTouched('homeCity')} />
+                    <input className="input" disabled={busy} value={homeCity} onChange={e => { setHomeCity(e.target.value) }} onBlur={() => { markTouched('homeCity') }} />
                     <FieldCounter value={homeCity} max={CLAIM_HOME_CITY_MAX} />
                   </Field>
                   <Field label="Avatar URL (optional)" error={shownError('avatarUrl')}>
-                    <input className="input" type="url" disabled={busy} value={avatarUrl} onChange={e => setAvatarUrl(e.target.value)} onBlur={() => markTouched('avatarUrl')} />
+                    <input className="input" type="url" disabled={busy} value={avatarUrl} onChange={e => { setAvatarUrl(e.target.value) }} onBlur={() => { markTouched('avatarUrl') }} />
                     <FieldCounter value={avatarUrl} max={CLAIM_URL_MAX} />
                   </Field>
                   <Field label="Instagram URL (optional)" error={shownError('instagramUrl')}>
-                    <input className="input" type="url" disabled={busy} value={instagramUrl} onChange={e => setInstagramUrl(e.target.value)} onBlur={() => markTouched('instagramUrl')} />
+                    <input className="input" type="url" disabled={busy} value={instagramUrl} onChange={e => { setInstagramUrl(e.target.value) }} onBlur={() => { markTouched('instagramUrl') }} />
                     <FieldCounter value={instagramUrl} max={CLAIM_URL_MAX} />
                   </Field>
                   <Field label="YouTube URL (optional)" error={shownError('youtubeUrl')}>
-                    <input className="input" type="url" disabled={busy} value={youtubeUrl} onChange={e => setYoutubeUrl(e.target.value)} onBlur={() => markTouched('youtubeUrl')} />
+                    <input className="input" type="url" disabled={busy} value={youtubeUrl} onChange={e => { setYoutubeUrl(e.target.value) }} onBlur={() => { markTouched('youtubeUrl') }} />
                     <FieldCounter value={youtubeUrl} max={CLAIM_URL_MAX} />
                   </Field>
                 </div>
                 <Field label="Creator bio (optional)" error={shownError('creatorBio')}>
-                  <textarea className="textarea" rows={3} disabled={busy} value={creatorBio} onChange={e => setCreatorBio(e.target.value)} onBlur={() => markTouched('creatorBio')} />
+                  <textarea className="textarea" rows={3} disabled={busy} value={creatorBio} onChange={e => { setCreatorBio(e.target.value) }} onBlur={() => { markTouched('creatorBio') }} />
                   <FieldCounter value={creatorBio} max={CLAIM_BIO_MAX} />
                 </Field>
 
                 <Field label="Private admin note (optional)" error={shownError('outreachNote')}>
-                  <input className="input" disabled={busy} value={outreachNote} onChange={e => setOutreachNote(e.target.value)} onBlur={() => markTouched('outreachNote')} />
+                  <input className="input" disabled={busy} value={outreachNote} onChange={e => { setOutreachNote(e.target.value) }} onBlur={() => { markTouched('outreachNote') }} />
                   <FieldCounter value={outreachNote} max={CLAIM_OUTREACH_NOTE_MAX} />
                 </Field>
               </details>
@@ -519,12 +526,7 @@ export function AdminCreatorHandoffPanel(props?: { onClaimsChanged?: () => void 
                 <button
                   type="button"
                   className="btn btn-primary"
-                  onClick={async () => {
-                    const ok = await nativeCopyText(generatedUrl)
-                    if (linkField.current?.value !== generatedUrl) return
-                    setCopied(ok)
-                    setError(ok ? null : 'Copy the link from the field above.')
-                  }}
+                  onClick={() => { void copyClaimLink(generatedUrl) }}
                 >
                   Copy link
                 </button>
@@ -686,7 +688,7 @@ export function AdminCreatorHandoffPanel(props?: { onClaimsChanged?: () => void 
         body="This deletes the unclaimed trips and disables the link. You cannot undo this."
         danger
         confirmLabel="Revoke invitation"
-        onClose={() => setRevoke(null)}
+        onClose={() => { setRevoke(null) }}
         onConfirm={() => { if (revoke) void revokeClaim(revoke.id) }}
       />
     </div>

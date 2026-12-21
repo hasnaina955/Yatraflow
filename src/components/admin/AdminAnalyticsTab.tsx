@@ -83,6 +83,11 @@ function RevenueCells({ row, truncated }: {
   )
 }
 
+function readErrorMessage(err: unknown): string {
+  if (err && typeof err === 'object' && 'message' in err && typeof err.message === 'string') return err.message
+  return typeof err === 'string' ? err : 'The report could not be loaded.'
+}
+
 export function AdminAnalyticsTab(): JSX.Element {
   const db = useDb()
   const funnel = useMemo(() => computeFunnel(db.users, db.trips, db.published), [db])
@@ -99,7 +104,7 @@ export function AdminAnalyticsTab(): JSX.Element {
       .then(rows => { if (live) setAttr({ phase: 'ready', rows }) })
       .catch((err: unknown) => {
         if (!live) return
-        const message = err instanceof Error ? err.message : String((err as { message?: string })?.message ?? err)
+        const message = readErrorMessage(err)
         setAttr({ phase: 'error', message })
       })
     return () => { live = false }
@@ -118,7 +123,7 @@ export function AdminAnalyticsTab(): JSX.Element {
       })
       .catch((err: unknown) => {
         if (!live) return
-        const message = err instanceof Error ? err.message : String((err as { message?: string })?.message ?? err)
+        const message = readErrorMessage(err)
         setCf({ phase: 'error', message })
       })
     return () => { live = false }
@@ -159,7 +164,7 @@ export function AdminAnalyticsTab(): JSX.Element {
   >({ kind: 'idle' })
   const retryFeeds = () => {
     setReadRetrying(true)
-    void resumeSync().finally(() => setReadRetrying(false))
+    void resumeSync().finally(() => { setReadRetrying(false) })
   }
   const cacheFigure = (value: string) => cacheFigureFor(value, feedsRead)
   const views = db.published.reduce((sum, publication) => sum + publication.views, 0)
@@ -217,7 +222,7 @@ export function AdminAnalyticsTab(): JSX.Element {
               <button
                 type="button"
                 className="btn btn-outline btn-sm admaa-inline-action"
-                onClick={() => revenue.retry()}
+                onClick={revenue.retry}
               >
                 Retry
               </button>

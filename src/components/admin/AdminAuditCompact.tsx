@@ -67,12 +67,12 @@ export function AdminAuditCompact({ onOpenFull }: { onOpenFull: () => void }): J
     void refreshAdminAuditNow()
     const onVisible = () => { if (document.visibilityState === 'visible') void refreshAdminAuditNow() }
     document.addEventListener('visibilitychange', onVisible)
-    return () => document.removeEventListener('visibilitychange', onVisible)
+    return () => { document.removeEventListener('visibilitychange', onVisible) }
   }, [])
 
   const retry = (
     <button type="button" className="btn btn-outline btn-sm" disabled={refreshing}
-      onClick={() => { setRefreshing(true); void refreshAdminAuditNow().finally(() => setRefreshing(false)) }}>
+      onClick={() => { setRefreshing(true); void refreshAdminAuditNow().finally(() => { setRefreshing(false) }) }}>
       {refreshing ? 'Refreshing…' : 'Retry'}
     </button>
   )

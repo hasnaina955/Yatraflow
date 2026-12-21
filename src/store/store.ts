@@ -4341,9 +4341,11 @@ export async function adminSetTripVisibility(tripId: ID, visibility: 'private' |
   if (!requireAdmin()) return false
   return runAdminChange(`trip:${tripId}`,
     () => supabase.rpc('admin_set_trip_visibility', { p_trip_id: tripId, p_visibility: visibility }),
-    () => patch({
-      trips: cache.trips.map(t => t.id === tripId ? { ...t, visibility, updatedAt: Date.now() } : t),
-    }),
+    () => {
+      patch({
+        trips: cache.trips.map(t => t.id === tripId ? { ...t, visibility, updatedAt: Date.now() } : t),
+      })
+    },
     `Trip is now ${visibility}.`,
   )
 }
@@ -4359,11 +4361,13 @@ export async function adminRemoveMember(tripId: ID, userId: ID): Promise<boolean
   }
   return runAdminChange(`member:${tripId}:${userId}`,
     () => supabase.rpc('admin_remove_member', { p_trip_id: tripId, p_user_id: userId }),
-    () => patch({
-      trips: cache.trips.map(t => t.id === tripId
-        ? { ...t, members: (t.members ?? []).filter(m => m.userId !== userId), updatedAt: Date.now() }
-        : t),
-    }),
+    () => {
+      patch({
+        trips: cache.trips.map(t => t.id === tripId
+          ? { ...t, members: (t.members ?? []).filter(m => m.userId !== userId), updatedAt: Date.now() }
+          : t),
+      })
+    },
     'Member removed.',
   )
 }
@@ -4395,14 +4399,16 @@ export async function adminDeleteTrip(tripId: ID): Promise<boolean> {
   if (!requireAdmin()) return false
   return runAdminChange(`trip:${tripId}`,
     () => supabase.rpc('admin_delete_trip', { p_trip_id: tripId }),
-    () => patch({
-      trips: cache.trips.filter(t => t.id !== tripId),
-      published: cache.published.filter(p => p.tripId !== tripId),
-      suggestions: cache.suggestions.filter(s => s.tripId !== tripId),
-      decisions: cache.decisions.filter(d => d.tripId !== tripId),
-      activity: cache.activity.filter(a => a.tripId !== tripId),
-      notifications: cache.notifications.filter(n => n.tripId !== tripId),
-    }),
+    () => {
+      patch({
+        trips: cache.trips.filter(t => t.id !== tripId),
+        published: cache.published.filter(p => p.tripId !== tripId),
+        suggestions: cache.suggestions.filter(s => s.tripId !== tripId),
+        decisions: cache.decisions.filter(d => d.tripId !== tripId),
+        activity: cache.activity.filter(a => a.tripId !== tripId),
+        notifications: cache.notifications.filter(n => n.tripId !== tripId),
+      })
+    },
     'Trip deleted.',
   )
 }

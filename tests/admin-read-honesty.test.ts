@@ -96,8 +96,8 @@ describe('P15 R23 — every console panel reads its verdict, not the raw length'
   })
 
   it('every retry re-reads the slice the panel renders', () => {
-    expect(page).toMatch(/void rereadTrips\(\)\.finally\(\(\) => setReadRetrying\(false\)\)/)
-    expect(page).toMatch(/void rereadPublicSlices\(\)\.finally\(\(\) => setReadRetrying\(false\)\)/)
+    expect(page).toMatch(/void rereadTrips\(\)\.finally\(\(\) => \{ setReadRetrying\(false\) \}\)/)
+    expect(page).toMatch(/void rereadPublicSlices\(\)\.finally\(\(\) => \{ setReadRetrying\(false\) \}\)/)
     expect(store).toMatch(/export async function rereadPublicSlices\(\)/)
     expect(page).toMatch(/void refreshAdminAuditNow\(\)/)
   })

@@ -70,7 +70,7 @@ export function accountInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean)
   if (parts.length === 0) return '?'
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
-  return `${parts[0][0] ?? ''}${parts[1][0] ?? ''}`.toUpperCase()
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
 }
 
 /** Deterministic avatar color bucket (0..5) from an account ID. */
@@ -179,7 +179,29 @@ function utcDayIndex(ms: number): number {
   return Math.floor(ms / DAY_MS)
 }
 
-/** Build a daily activity count series (oldest -> newest) for one account over `days`. */
+/** Count only days with activity, then fill missing UTC days for the sparkline. */
+function activityDays(activity: readonly ActivityEntry[], count: number, now: number, onlyUser?: string) {
+  const firstDay = utcDayIndex(now) - (count - 1)
+  const byUser = new Map<string, Map<number, number>>()
+  for (const entry of activity) {
+    if (!entry.actorId || !Number.isFinite(entry.at)) continue
+    if (onlyUser !== undefined && entry.actorId !== onlyUser) continue
+    const idx = utcDayIndex(entry.at) - firstDay
+    if (idx < 0 || idx >= count) continue
+    let buckets = byUser.get(entry.actorId)
+    if (!buckets) {
+      buckets = new Map<number, number>()
+      byUser.set(entry.actorId, buckets)
+    }
+    buckets.set(idx, (buckets.get(idx) ?? 0) + 1)
+  }
+  return byUser
+}
+
+function dailySeries(buckets: ReadonlyMap<number, number> | undefined, count: number): number[] {
+  return Array.from({ length: count }, (_, day) => buckets?.get(day) ?? 0)
+}
+
 export function buildUserActivitySeries(
   userId: string,
   activity: readonly ActivityEntry[],
@@ -187,39 +209,20 @@ export function buildUserActivitySeries(
   now = Date.now(),
 ): number[] {
   const count = Math.max(1, Math.floor(days))
-  const buckets = new Array<number>(count).fill(0)
-  const today = utcDayIndex(now)
-  const firstDay = today - (count - 1)
-  for (const entry of activity) {
-    if (entry.actorId !== userId || !Number.isFinite(entry.at)) continue
-    const idx = utcDayIndex(entry.at) - firstDay
-    if (idx >= 0 && idx < count) buckets[idx] += 1
-  }
-  return buckets
+  return dailySeries(activityDays(activity, count, now, userId).get(userId), count)
 }
 
-/** Group activity counts per actorId over the last `days` UTC days. */
 export function buildAllActivitySeries(
   activity: readonly ActivityEntry[],
   days: number,
   now = Date.now(),
 ): Map<string, number[]> {
   const count = Math.max(1, Math.floor(days))
-  const today = utcDayIndex(now)
-  const firstDay = today - (count - 1)
-  const byUser = new Map<string, number[]>()
-  for (const entry of activity) {
-    if (!entry.actorId || !Number.isFinite(entry.at)) continue
-    const idx = utcDayIndex(entry.at) - firstDay
-    if (idx < 0 || idx >= count) continue
-    let buckets = byUser.get(entry.actorId)
-    if (!buckets) {
-      buckets = new Array<number>(count).fill(0)
-      byUser.set(entry.actorId, buckets)
-    }
-    buckets[idx] += 1
+  const result = new Map<string, number[]>()
+  for (const [id, buckets] of activityDays(activity, count, now)) {
+    result.set(id, dailySeries(buckets, count))
   }
-  return byUser
+  return result
 }
 
 /** Build normalized SVG path geometry for a sparkline. Path uses pathLength="1" for stroke draw. */
@@ -303,7 +306,7 @@ function downloadCsv(csv: string, filename: string) {
   link.href = url
   link.download = filename
   link.click()
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  window.setTimeout(() => { URL.revokeObjectURL(url) }, 1000)
 }
 
 function ActivitySparkline({ values, step }: { values: readonly number[]; step: number }) {
@@ -414,7 +417,7 @@ export function AdminPeople({ variant, initialQuery = '' }: { variant: 'overview
   const retryUsers = () => {
     setReadRetrying(true)
     void resumeSync().catch(() => { /* Keep the failed read and its retry visible. */ })
-      .finally(() => setReadRetrying(false))
+      .finally(() => { setReadRetrying(false) })
   }
 
   const toggleJoinedSort = () => {
@@ -474,7 +477,7 @@ export function AdminPeople({ variant, initialQuery = '' }: { variant: 'overview
               className="adm-ppl-search-input"
               type="search"
               value={q}
-              onChange={e => handleSearch(e.target.value)}
+              onChange={e => { handleSearch(e.target.value) }}
               placeholder="Name, email or ID"
               aria-label="Search accounts"
             />
@@ -492,7 +495,7 @@ export function AdminPeople({ variant, initialQuery = '' }: { variant: 'overview
             type="button"
             className="adm-ppl-export"
             disabled={users.length === 0 || adminProfilesRead !== 'ready'}
-            onClick={() => downloadCsv(peopleCsv(users, ownedCounts, tripsReady), 'yatraflow-accounts.csv')}
+            onClick={() => { downloadCsv(peopleCsv(users, ownedCounts, tripsReady), 'yatraflow-accounts.csv') }}
           >
             <Download size={15} aria-hidden />
             <span>Export CSV</span>
@@ -507,7 +510,7 @@ export function AdminPeople({ variant, initialQuery = '' }: { variant: 'overview
             type="button"
             className={`adm-ppl-seg${segment === key ? ' is-active' : ''}`}
             aria-pressed={segment === key}
-            onClick={() => handleSegment(key)}
+            onClick={() => { handleSegment(key) }}
           >
             <span>{label}</span>
             <span className="adm-ppl-seg-count">
@@ -617,7 +620,7 @@ export function AdminPeople({ variant, initialQuery = '' }: { variant: 'overview
                       type="button"
                       className="adm-ppl-account-btn"
                       aria-label={`View account details for ${u.profile.name}`}
-                      onClick={() => openDetails(u)}
+                      onClick={() => { openDetails(u) }}
                     >
                       <AdminPeopleAvatar user={u} />
                       <span className="adm-ppl-identity">
@@ -674,7 +677,7 @@ export function AdminPeople({ variant, initialQuery = '' }: { variant: 'overview
                       type="button"
                       className="adm-ppl-more-btn"
                       aria-label={`Open actions for ${u.profile.name}`}
-                      onClick={() => openDetails(u)}
+                      onClick={() => { openDetails(u) }}
                     >
                       <MoreHorizontal size={18} aria-hidden />
                     </button>
@@ -694,7 +697,7 @@ export function AdminPeople({ variant, initialQuery = '' }: { variant: 'overview
                 className="adm-ppl-page-btn"
                 aria-label="Previous page"
                 disabled={paged.page <= 1}
-                onClick={() => setPage(p => Math.max(1, p - 1))}
+                onClick={() => { setPage(p => Math.max(1, p - 1)) }}
               >
                 <ChevronLeft size={15} aria-hidden />
               </button>
@@ -703,7 +706,7 @@ export function AdminPeople({ variant, initialQuery = '' }: { variant: 'overview
                 className="adm-ppl-page-btn"
                 aria-label="Next page"
                 disabled={paged.page >= paged.pageCount}
-                onClick={() => setPage(p => Math.min(paged.pageCount, p + 1))}
+                onClick={() => { setPage(p => Math.min(paged.pageCount, p + 1)) }}
               >
                 <ChevronRight size={15} aria-hidden />
               </button>

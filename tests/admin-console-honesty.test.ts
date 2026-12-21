@@ -157,7 +157,7 @@ describe("#367 — deleting a mere member keeps the crew's trip", () => {
     seedTrip(other)
     getSnapshot().published = [{ tripId: 'b', creatorId: 'owner-b' }] as typeof seedData.published
     let refuse!: () => void
-    state.pending = new Promise(resolve => { refuse = () => resolve({ error: { message: 'Refused' } }) })
+    state.pending = new Promise(resolve => { refuse = () => { resolve({ error: { message: 'Refused' } }) } })
     const request = adminDeleteUser('owner-a')
     expect(await adminDeleteUser('owner-a')).toBe(false)
     expect(state.writes.filter(row => row.name === 'admin_delete_user')).toHaveLength(1)
@@ -173,7 +173,7 @@ describe("#367 — deleting a mere member keeps the crew's trip", () => {
   it('drops a late trip delete under a different session and releases the pending guard', async () => {
     seedTrip(crewTripWith('owner', null))
     let release!: () => void
-    state.pending = new Promise(resolve => { release = () => resolve({ error: null }) })
+    state.pending = new Promise(resolve => { release = () => { resolve({ error: null }) } })
     const request = adminDeleteTrip('trip-evict-test')
     getSnapshot().sessionUserId = 'admin-2'
     release()
@@ -190,12 +190,14 @@ describe("#367 — deleting a mere member keeps the crew's trip", () => {
   it('requires fresh consent when the publication IDs change at the same count', async () => {
     state.publicationIds = ['pub-2', 'pub-1']
     const impact = await readAdminDeleteImpact('creator')
-    expect(impact?.publications).toEqual(['pub-1', 'pub-2'])
+    if (!impact) throw new Error('Missing initial deletion impact')
+    expect(impact.publications).toEqual(['pub-1', 'pub-2'])
     state.publicationIds = ['pub-2', 'pub-3']
-    expect(await adminDeleteUser('creator', true, impact!)).toBe(false)
+    expect(await adminDeleteUser('creator', true, impact)).toBe(false)
     expect(state.writes.some(row => row.name === 'admin_delete_user')).toBe(false)
     const updated = await readAdminDeleteImpact('creator')
-    expect(await adminDeleteUser('creator', true, updated!)).toBe(true)
+    if (!updated) throw new Error('Missing refreshed deletion impact')
+    expect(await adminDeleteUser('creator', true, updated)).toBe(true)
     expect(state.writes.filter(row => row.name === 'admin_delete_user')).toHaveLength(1)
   })
 

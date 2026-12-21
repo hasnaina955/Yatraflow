@@ -132,7 +132,7 @@ function InviteMembers({ trip, usersById, busy, onRemove }: {
           aria-label={expanded
             ? `Show fewer members of ${trip.name}`
             : `Show ${preview.overflow} more members of ${trip.name}`}
-          onClick={() => setExpanded(value => !value)}
+          onClick={() => { setExpanded(value => !value) }}
         >
           {expanded ? 'Show fewer' : `+${preview.overflow} more`}
         </button>
@@ -164,7 +164,7 @@ export function AdminInvitesTab(): JSX.Element {
   const retryTrips = () => {
     if (readRetrying) return
     setReadRetrying(true)
-    void rereadTrips().finally(() => setReadRetrying(false))
+    void rereadTrips().finally(() => { setReadRetrying(false) })
   }
 
   const handleSearch = (value: string) => {
@@ -186,7 +186,7 @@ export function AdminInvitesTab(): JSX.Element {
     setBusy(true)
     void adminRemoveMember(trip.id, user.id)
       .catch(() => false)
-      .finally(() => setBusy(false))
+      .finally(() => { setBusy(false) })
   }
 
   const retryAction = (
@@ -303,7 +303,7 @@ export function AdminInvitesTab(): JSX.Element {
                       trip={trip}
                       usersById={usersById}
                       busy={busy}
-                      onRemove={user => setConfirmKick({ trip, user })}
+                      onRemove={user => { setConfirmKick({ trip, user }) }}
                     />
                   </div>
                 </div>
@@ -314,7 +314,7 @@ export function AdminInvitesTab(): JSX.Element {
             <button
               type="button"
               className="btn btn-outline admti-show-more"
-              onClick={() => setLimit(value => value + INVITES_PAGE_SIZE)}
+              onClick={() => { setLimit(value => value + INVITES_PAGE_SIZE) }}
             >
               Show more trips
             </button>
@@ -329,7 +329,7 @@ export function AdminInvitesTab(): JSX.Element {
         confirmLabel="Remove member"
         danger
         onConfirm={confirmRemove}
-        onClose={() => setConfirmKick(null)}
+        onClose={() => { setConfirmKick(null) }}
       />
     </AdminTabCard>
   )

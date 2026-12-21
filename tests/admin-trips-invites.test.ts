@@ -335,7 +335,7 @@ describe('Admin Trips and Invites source contracts', () => {
     expect(tripsSource).toContain(
       "const tripsView = rowsView(sliceState(db.sliceReads, 'trips'), trips.length)",
     )
-    expect(tripsSource).toContain('void rereadTrips().finally(() => setReadRetrying(false))')
+    expect(tripsSource).toContain('void rereadTrips().finally(() => { setReadRetrying(false) })')
     for (const kind of ['failed', 'kept', 'loading', 'empty']) {
       expect(tripsSource).toMatch(new RegExp(`kind="${kind}"\\s+size="compact"`))
     }
@@ -411,7 +411,7 @@ describe('Admin Trips and Invites source contracts', () => {
     expect(invitesSource).toContain(
       "const tripsView = rowsView(sliceState(db.sliceReads, 'trips'), rows.length)",
     )
-    expect(invitesSource).toContain('void rereadTrips().finally(() => setReadRetrying(false))')
+    expect(invitesSource).toContain('void rereadTrips().finally(() => { setReadRetrying(false) })')
     for (const kind of ['failed', 'kept', 'loading', 'empty']) {
       expect(invitesSource).toMatch(new RegExp(`kind="${kind}"\\s+size="compact"`))
     }
@@ -438,7 +438,7 @@ describe('Admin Trips and Invites source contracts', () => {
     expect(invitesSource).toContain('if (!confirmKick || busy) return')
     expect(invitesSource).toContain('disabled={busy || !user}')
     expect(invitesSource).toContain('.catch(() => false)')
-    expect(invitesSource).toContain('.finally(() => setBusy(false))')
+    expect(invitesSource).toContain('.finally(() => { setBusy(false) })')
     expect(invitesSource).toContain('`Remove ${displayName} from ${trip.name}`')
     expect(invitesSource).toContain('{...appLink(`/mytrips/${trip.id}`)}')
   })

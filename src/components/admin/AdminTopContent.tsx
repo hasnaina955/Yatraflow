@@ -54,7 +54,7 @@ export function AdminTopContent(): JSX.Element {
 
   const retry = (
     <button type="button" className="btn btn-outline btn-sm" disabled={readRetrying}
-      onClick={() => { setReadRetrying(true); void rereadPublicSlices().finally(() => setReadRetrying(false)) }}>
+      onClick={() => { setReadRetrying(true); void rereadPublicSlices().finally(() => { setReadRetrying(false) }) }}>
       {readRetrying ? 'Trying…' : 'Try again'}
     </button>
   )

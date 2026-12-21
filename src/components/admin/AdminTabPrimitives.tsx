@@ -65,7 +65,7 @@ export function AdminTabSearch(props: {
         className="admt-search-input"
         type="search"
         value={props.value}
-        onChange={e => props.onChange(e.target.value)}
+        onChange={e => { props.onChange(e.target.value) }}
         placeholder={props.placeholder}
         aria-label={props.ariaLabel}
       />
@@ -96,7 +96,7 @@ export function AdminFilterChips<K extends string>(props: {
             type="button"
             className={`admt-chip${active ? ' is-active' : ''}`}
             aria-pressed={active}
-            onClick={() => props.onChange(item.key)}
+            onClick={() => { props.onChange(item.key) }}
           >
             <span>{item.label}</span>
             {item.count !== undefined && (

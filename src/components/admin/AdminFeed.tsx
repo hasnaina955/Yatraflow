@@ -67,8 +67,8 @@ export function AdminFeed({ feed }: { feed: Loadable<FeedItem[]> }) {
   const [nowMs, setNowMs] = useState(() => Date.now())
 
   useEffect(() => {
-    const timer = window.setInterval(() => setNowMs(Date.now()), 60_000)
-    return () => window.clearInterval(timer)
+    const timer = window.setInterval(() => { setNowMs(Date.now()) }, 60_000)
+    return () => { window.clearInterval(timer) }
   }, [])
 
   const filtered = useMemo(() => {
@@ -136,7 +136,7 @@ export function AdminFeed({ feed }: { feed: Loadable<FeedItem[]> }) {
       )}
       {filtered.length > 4 && (
         <button className="btn btn-ghost btn-sm" type="button" aria-expanded={expanded}
-          onClick={() => setExpanded(!expanded)}>
+          onClick={() => { setExpanded(!expanded) }}>
           {expanded ? 'Show fewer events' : `Show all ${filtered.length} events`}
         </button>
       )}

@@ -124,7 +124,7 @@ export function AdminContentTab(): JSX.Element {
   function retryRead() {
     setUnpublishError(false)
     setReadRetrying(true)
-    void rereadPublicSlices().finally(() => setReadRetrying(false))
+    void rereadPublicSlices().finally(() => { setReadRetrying(false) })
   }
 
   return (
@@ -385,7 +385,7 @@ export function AdminContentTab(): JSX.Element {
             .catch(() => { setUnpublishError(true) })
             .finally(() => { setBusy(false) })
         }}
-        onClose={() => setConfirmUnpub(null)}
+        onClose={() => { setConfirmUnpub(null) }}
       />
     </div>
   )

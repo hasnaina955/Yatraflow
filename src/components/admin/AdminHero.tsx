@@ -78,7 +78,7 @@ function useAnimatedNumber(target: number | null): number | null {
       }
     }
     raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
+    return () => { cancelAnimationFrame(raf) }
   }, [target])
 
   if (target === null) return null
@@ -119,7 +119,7 @@ function DailyActiveChart({ daily }: { daily: Loadable<DailyActive[]> }) {
     const measure = () => { if (el.clientWidth) setWidth(el.clientWidth) }
     const observer = new ResizeObserver(measure)
     observer.observe(el)
-    return () => observer.disconnect()
+    return () => { observer.disconnect() }
   }, [canMeasure])
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
 
@@ -141,20 +141,18 @@ function DailyActiveChart({ daily }: { daily: Loadable<DailyActive[]> }) {
     const xAt = (i: number) => (rows.length === 1 ? left + plotW / 2 : left + (i / (rows.length - 1)) * plotW)
     const yAt = (val: number) => bottom - (Math.max(0, val) / yMax) * plotH
 
-    const pts = rows.map((row, i) => ({ x: xAt(i), y: yAt(row.active), row }))
+    const pts = rows.map((row, i) => ({ index: i, x: xAt(i), y: yAt(row.active), row }))
     const linePath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ')
     const areaPath = `${linePath} L${pts[pts.length - 1].x.toFixed(1)} ${bottom} L${pts[0].x.toFixed(1)} ${bottom} Z`
 
-    let peakIdx = 0
-    for (let i = 1; i < rows.length; i += 1) {
-      if (rows[i].active > rows[peakIdx].active) peakIdx = i
-    }
+    const peak = pts.reduce((best, pt) => pt.row.active > best.row.active ? pt : best)
 
     const labels = Math.min(rows.length, Math.max(2, Math.min(6, Math.floor(plotW / 75) + 1)))
-    const labelIndices = Array.from({ length: labels }, (_, i) =>
-      Math.round(i * (rows.length - 1) / Math.max(1, labels - 1)))
+    const labelIndices = new Set(Array.from({ length: labels }, (_, i) =>
+      Math.round(i * (rows.length - 1) / Math.max(1, labels - 1))))
+    const ticks = pts.filter(pt => labelIndices.has(pt.index))
 
-    return { w, h, left, right, top, bottom, yTicks, yAt, pts, linePath, areaPath, peakIdx, labelIndices }
+    return { w, h, left, right, top, bottom, yTicks, yAt, pts, linePath, areaPath, peak, ticks }
   }, [daily, width])
 
   if (daily.status === 'loading') {
@@ -183,8 +181,8 @@ function DailyActiveChart({ daily }: { daily: Loadable<DailyActive[]> }) {
     )
   }
 
-  const activeIdx = hoverIdx !== null && hoverIdx >= 0 && hoverIdx < chart.pts.length ? hoverIdx : chart.peakIdx
-  const activePt = chart.pts[activeIdx]
+  const activePt = hoverIdx === null ? chart.peak : chart.pts.find(pt => pt.index === hoverIdx) ?? chart.peak
+  const activeIdx = activePt.index
   const selected = activePt.row
   const readout = `${formatLongDate(selected.date)} · ${formatCount(selected.active)} active`
   const maxIndex = chart.pts.length - 1
@@ -255,9 +253,9 @@ function DailyActiveChart({ daily }: { daily: Loadable<DailyActive[]> }) {
           )
         })}
 
-        {chart.labelIndices.map(i => (
-          <text key={i} x={chart.pts[i].x} y={chart.h - 6} textAnchor="middle" className="adm-chart-axis">
-            {formatShortDate(chart.pts[i].row.date)}
+        {chart.ticks.map(pt => (
+          <text key={pt.index} x={pt.x} y={chart.h - 6} textAnchor="middle" className="adm-chart-axis">
+            {formatShortDate(pt.row.date)}
           </text>
         ))}
 
@@ -437,7 +435,7 @@ export function AdminHero({
                 type="button"
                 className={`adm-window-btn${windowDays === days ? ' is-active' : ''}`}
                 aria-pressed={windowDays === days}
-                onClick={() => onWindowChange(days)}
+                onClick={() => { onWindowChange(days) }}
               >
                 {label}
               </button>

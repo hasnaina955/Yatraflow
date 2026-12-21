@@ -112,7 +112,7 @@ export function useAdminRevenue(enabled = true): AdminRevenueState & { retry: ()
       if (document.visibilityState === 'visible' && key) startFetch(key)
     }
     document.addEventListener('visibilitychange', onReturn)
-    return () => document.removeEventListener('visibilitychange', onReturn)
+    return () => { document.removeEventListener('visibilitychange', onReturn) }
   }, [enabled, key])
 
   const retry = useCallback(() => {

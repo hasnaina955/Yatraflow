@@ -51,7 +51,7 @@ function StatesSection({ states }: { states: Loadable<StateCount[]> }): JSX.Elem
   }
   const sorted = [...states.data].sort((a, b) => b.trips - a.trips || a.name.localeCompare(b.name))
   const leader = sorted[0]
-  const maxTrips = leader?.trips ?? 0
+  const maxTrips = leader.trips
   const byCode = new Map(states.data.map(state => [state.code.toUpperCase(), state]))
   const gridCodes = new Set(GRID.map(([code]) => code))
   const extraStates = sorted.filter(state => !gridCodes.has(state.code.toUpperCase()))

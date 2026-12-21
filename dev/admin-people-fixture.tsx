@@ -191,7 +191,9 @@ function FixtureShell() {
   )
 }
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
+const root = document.getElementById('root')
+if (!root) throw new Error('Missing admin preview root')
+ReactDOM.createRoot(root).render(
   <React.StrictMode>
     <FixtureShell />
   </React.StrictMode>,

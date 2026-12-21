@@ -155,7 +155,7 @@ export function AdminTripsTab(): JSX.Element {
   const retryTrips = () => {
     if (readRetrying) return
     setReadRetrying(true)
-    void rereadTrips().finally(() => setReadRetrying(false))
+    void rereadTrips().finally(() => { setReadRetrying(false) })
   }
 
   const toggleVisibility = (trip: Trip) => {
@@ -163,7 +163,7 @@ export function AdminTripsTab(): JSX.Element {
     setBusy(true)
     void adminSetTripVisibility(trip.id, trip.visibility === 'public' ? 'private' : 'public')
       .catch(() => false)
-      .finally(() => setBusy(false))
+      .finally(() => { setBusy(false) })
   }
 
   const openDelete = (trip: Trip) => {
@@ -341,7 +341,7 @@ export function AdminTripsTab(): JSX.Element {
                         className="btn btn-outline btn-sm admti-action-btn"
                         disabled={busy}
                         aria-label={`${isPublic ? 'Make private' : 'Make public'} · ${trip.name}`}
-                        onClick={() => toggleVisibility(trip)}
+                        onClick={() => { toggleVisibility(trip) }}
                       >
                         {isPublic ? <EyeOff size={14} aria-hidden /> : <Eye size={14} aria-hidden />}
                         {isPublic ? 'Make private' : 'Make public'}
@@ -352,7 +352,7 @@ export function AdminTripsTab(): JSX.Element {
                         disabled={busy}
                         aria-label={`Delete ${trip.name}`}
                         title={`Delete ${trip.name}`}
-                        onClick={() => openDelete(trip)}
+                        onClick={() => { openDelete(trip) }}
                       >
                         <Trash2 size={14} aria-hidden />
                       </button>
@@ -377,7 +377,7 @@ export function AdminTripsTab(): JSX.Element {
         <input
           className="input admti-delete-input"
           value={deleteName}
-          onChange={event => setDeleteName(event.target.value)}
+          onChange={event => { setDeleteName(event.target.value) }}
           placeholder={deleteTarget?.name ?? 'Trip name'}
           aria-label="Type the trip name to confirm"
           disabled={deleteBusy}

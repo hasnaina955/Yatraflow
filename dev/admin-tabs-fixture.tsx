@@ -169,7 +169,7 @@ function FixtureShell() {
     if (query) {
       const input = document.querySelector<HTMLInputElement>('.adm-global-search input')
       if (input) {
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, query)
+        input.setRangeText(query, 0, input.value.length, 'end')
         input.dispatchEvent(new Event('input', { bubbles: true }))
         queueMicrotask(() => input.form?.requestSubmit())
       }
@@ -186,4 +186,6 @@ function FixtureShell() {
   )
 }
 
-ReactDOM.createRoot(document.getElementById('root')!).render(<FixtureShell />)
+const root = document.getElementById('root')
+if (!root) throw new Error('Missing admin preview root')
+ReactDOM.createRoot(root).render(<FixtureShell />)

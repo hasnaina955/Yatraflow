@@ -97,18 +97,16 @@ export function AdminClaimsCards({ onClaimsChanged }: { onClaimsChanged?: () => 
   useEffect(() => {
     const controller = new AbortController()
     async function load() {
-      try {
-        const headers = await authorizedHeaders()
-        const response = await fetch(API, { headers, signal: controller.signal, cache: 'no-store' })
-        const body: unknown = await response.json()
-        if (!response.ok || !Array.isArray(body) || !body.every(isClaimRow)) throw new Error('List unavailable')
-        if (!controller.signal.aborted) setList({ kind: 'ready', rows: body, readAt: Date.now() })
-      } catch {
-        if (!controller.signal.aborted) setList({ kind: 'failed' })
-      }
+      const headers = await authorizedHeaders()
+      const response = await fetch(API, { headers, signal: controller.signal, cache: 'no-store' })
+      const body: unknown = await response.json()
+      if (!response.ok || !Array.isArray(body) || !body.every(isClaimRow)) throw new Error('List unavailable')
+      if (!controller.signal.aborted) setList({ kind: 'ready', rows: body, readAt: Date.now() })
     }
-    void load()
-    return () => controller.abort()
+    void load().catch(() => {
+      if (!controller.signal.aborted) setList({ kind: 'failed' })
+    })
+    return () => { controller.abort() }
   }, [listRetry])
 
   function refreshList() {
@@ -202,7 +200,7 @@ export function AdminClaimsCards({ onClaimsChanged }: { onClaimsChanged?: () => 
                 )}
                 <div className="admp-claim-actions">
                   <Chip tone={status === 'unclaimed' ? 'teal' : 'danger'}>{claimStatusLabel(status)}</Chip>
-                  <button type="button" className="btn btn-outline btn-sm" disabled={revoking} onClick={() => setRevoke(row)}>
+                  <button type="button" className="btn btn-outline btn-sm" disabled={revoking} onClick={() => { setRevoke(row) }}>
                     Revoke
                   </button>
                 </div>
@@ -216,7 +214,7 @@ export function AdminClaimsCards({ onClaimsChanged }: { onClaimsChanged?: () => 
       )}
       <ConfirmDialog open={revoke !== null} title={`Revoke the invitation for ${revoke?.target_name ?? ''}?`}
         body="This deletes the unclaimed trips and disables the link. You cannot undo this." danger
-        confirmLabel="Revoke invitation" onClose={() => setRevoke(null)}
+        confirmLabel="Revoke invitation" onClose={() => { setRevoke(null) }}
         onConfirm={() => { if (revoke) void revokeClaim(revoke.id) }} />
     </section>
   )

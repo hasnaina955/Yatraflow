@@ -7,9 +7,10 @@ if (!import.meta.env.DEV || !['localhost', '127.0.0.1', '[::1]'].includes(locati
 const params = new URLSearchParams(location.search)
 const now = Date.now()
 const date = (days: number) => new Date(now + days * 86_400_000).toISOString()
+const sampleNames = new Map([[0, 'Naina Rao'], [1, 'Aman Das'], [2, 'Anu Singh']])
 const claims = Array.from({ length: params.has('capped') ? 100 : 3 }, (_, index) => ({
   id: 'sample-' + index,
-  target_name: ['Naina Rao', 'Aman Das', 'Anu Singh'][index] ?? 'Sample creator ' + index,
+  target_name: sampleNames.get(index) ?? 'Sample creator ' + index,
   status: index === 1 ? 'claimed' : index === 2 ? 'expired' : 'unclaimed',
   expires_at: date(index === 2 ? -1 : 12),
   created_at: date(-index - 1),

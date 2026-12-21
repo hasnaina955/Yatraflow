@@ -26,6 +26,9 @@ export function PrivacyAcceptancePrompt() {
   const [failed, setFailed] = useState(false)
 
   if (dismissed || !me) return null
+  // A profile restored from an offline snapshot saved before #1197 has no version field.
+  // Unknown (undefined) is not "never accepted" (null): ask only after a fresh read.
+  if ((me.profile.privacyPolicyVersion as string | null | undefined) === undefined) return null
   if (!needsPrivacyAcceptance(me.profile.privacyPolicyVersion, PRIVACY_POLICY_VERSION)) return null
   if (isPrivacyPromptDismissed(sessionStore(), PRIVACY_POLICY_VERSION)) return null
 

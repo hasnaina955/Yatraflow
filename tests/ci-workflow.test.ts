@@ -505,3 +505,44 @@ describe('issue-autoclose.yml — the script comes from the PR base commit (#131
     expect(code).toContain('persist-credentials: false')
   })
 })
+
+describe('sync-test.yml — the release sync starts after the APK run', () => {
+  const read = (name: string) =>
+    readFileSync(new URL(`../.github/workflows/${name}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
+  const sync = read('sync-test.yml')
+  const code = sync
+    .split('\n')
+    .filter(line => !/^\s*#/.test(line))
+    .join('\n')
+
+  it('listens for the finished APK workflow on main', () => {
+    expect(code).toContain('workflow_run:')
+    expect(code).toContain("workflows: ['Android APK']")
+    expect(code).toContain('types: [completed]')
+    expect(code).toContain('branches: [main]')
+  })
+
+  it('names the APK workflow by its real name', () => {
+    expect(read('yatraflow-apk.yml')).toMatch(/^name: Android APK$/m)
+  })
+
+  it('syncs only after a successful APK run, and keeps the other triggers', () => {
+    // The first half keeps schedule and manual runs alive: for them the
+    // workflow_run data is empty, so the success check alone would skip them.
+    expect(code).toContain(
+      "if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'",
+    )
+    expect(code).toContain("tags: ['v*']")
+    expect(code).toContain('workflow_dispatch:')
+    expect(code).toContain('schedule:')
+  })
+
+  it('never puts event data into a shell step', () => {
+    expect(code).not.toMatch(/\$\{\{\s*github\.event/)
+  })
+
+  it('keeps the write permissions the merge and the CI dispatch need', () => {
+    expect(code).toContain('contents: write')
+    expect(code).toContain('actions: write')
+  })
+})

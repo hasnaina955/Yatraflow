@@ -492,9 +492,11 @@ Vercel, while the merge itself is what burns an Android build.
 **`sync-test.yml` closes the release gap in the other direction.** A promotion
 leaves the release assembly and the promotion merge on `main`, not on `test`.
 The workflow merges `main` into `test` on every `v*` tag, once a day, and by
-hand. It stops on a conflict instead of resolving one. A push made with
-`GITHUB_TOKEN` starts no workflow run, so its last step dispatches `ci.yml` on
-`test`. The merged tree then carries a `CI complete` check. Use `gh pr checks
+hand. It also starts when the Android APK run on `main` succeeds, because a
+`GITHUB_TOKEN` tag starts no workflow. It stops on a conflict instead of
+resolving one. A push made with `GITHUB_TOKEN` starts no workflow run, so its
+last step dispatches `ci.yml` on `test`. The merged tree then carries a
+`CI complete` check. Use `gh pr checks
 <n>` to read the check list. It names the workflow that actually fired.
 
 **The APK bundle comes from this workflow, so only its `env:` block reaches the

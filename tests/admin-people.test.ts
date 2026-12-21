@@ -36,6 +36,7 @@ function makeUser(overrides: Partial<PrivateUser> & { id: string; name?: string;
       creatorAvailable: !isDisabled,
       languages: ['en'],
       travelStyles: ['balanced'],
+      privacyPolicyVersion: null,
       ...rest.profile,
     },
   }

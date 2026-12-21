@@ -28,6 +28,7 @@ import { OfflineTripPacksPage } from './pages/OfflineTripPacks'
 import { isOnline, serverOnline, subscribeConnection } from './lib/tripPacks'
 import { offlinePackOwner, subscribeBrowserStorage } from './lib/offlinePackOwner'
 import { OfflineBanner } from './components/OfflineBanner'
+import { PrivacyAcceptancePrompt } from './components/PrivacyAcceptancePrompt'
 import { UpdateNotice } from './components/UpdateNotice'
 import { PillNav } from './components/PillNav'
 import { SharedTripPreview } from './components/SharedTripPreview'
@@ -1265,6 +1266,8 @@ export default function App() {
 
       {/* The pack reader shows its own saved date and connection notice. */}
       {!showOfflinePack && <OfflineBanner />}
+
+      <PrivacyAcceptancePrompt />
 
       {/* A newer Android build, when the reviewed core finds one. Nonmodal and
           dismissible; it never takes focus and never blocks a tap. */}

@@ -57,7 +57,7 @@ function user(id: string, name: string): CachedUser {
     kind: 'private',
     email: `${id}@example.com`,
     createdAt: 0,
-    profile: { name, languages: ['en'], travelStyles: [], isCreator: true, creatorAvailable: false },
+    profile: { name, languages: ['en'], travelStyles: [], isCreator: true, creatorAvailable: false, privacyPolicyVersion: null },
   }
 }
 

@@ -1447,7 +1447,7 @@ describe('a hostile nested social key never survives a public projection', () =>
   const HOSTILE = {
     id: 'u-1', kind: 'private' as const, email: 'a@example.invalid', createdAt: 1,
     profile: {
-      name: 'Asha', languages: ['en'], travelStyles: [], isCreator: true, creatorAvailable: true,
+      name: 'Asha', languages: ['en'], travelStyles: [], isCreator: true, creatorAvailable: true, privacyPolicyVersion: null,
       socialLinks: { youtube: 'https://y/@a', email: 'a@example.invalid' } as unknown as { youtube?: string },
     },
   }

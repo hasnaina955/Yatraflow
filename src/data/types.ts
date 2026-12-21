@@ -140,6 +140,7 @@ export interface PrivateUserProfile extends PublicUserProfile {
   travelStyles: TravelStyle[]
   /** masteradmin console: true when the account is disabled (see admin_set_disabled RPC) */
   isDisabled?: boolean
+  privacyPolicyVersion: string | null
 }
 
 /** A public identity card. Carries no account field. */

@@ -781,6 +781,7 @@ export function rowToPrivateUser(row: unknown): PrivateUser {
       languages: r.languages ?? ['en'],
       travelStyles: (r.travel_styles ?? ['balanced']) as PrivateUserProfile['travelStyles'],
       isDisabled: r.is_disabled ?? false,
+      privacyPolicyVersion: r.privacy_policy_version ?? null,
     },
   }
 }
@@ -1101,6 +1102,30 @@ export async function deleteMyAccount(typedEmail: string): Promise<AccountDelete
     try { window.sessionStorage.clear() } catch { /* Storage may be unavailable. */ }
   }
   return result
+}
+
+/** #1197: record the signed-in account's acceptance of the current privacy
+ *  policy. The server takes the user id from the session and stamps the time.
+ *  On success the private profile is re-read so the notice clears. */
+export async function acceptPrivacyPolicy(): Promise<{ ok: true } | { ok: false; reason: string }> {
+  const owner = currentOwner()
+  const credentials = credentialsFor(owner)
+  if (!owner || !credentials || credentials.bearer === '') return { ok: false, reason: 'sign in first' }
+  try {
+    const { error } = await pinBearer(
+      supabase.rpc('accept_privacy_policy', { p_version: PRIVACY_POLICY_VERSION }),
+      credentials.bearer,
+    )
+    if (error) {
+      console.error('[yatraflow] privacy policy acceptance failed', error)
+      return { ok: false, reason: error.message || 'could not save' }
+    }
+    await coalescedPrivateRefresh(currentTicket())
+    return { ok: true }
+  } catch (e) {
+    console.error('[yatraflow] privacy policy acceptance rejected', e)
+    return { ok: false, reason: e instanceof Error ? e.message : 'could not save' }
+  }
 }
 
 /** A disabled account can still complete Auth (Supabase has no soft-delete),

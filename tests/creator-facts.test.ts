@@ -56,7 +56,7 @@ describe('creator facts', () => {
     for (const row of [{ planned_km: -1 }, { planned_km: 20000 }, { reviewed_at: 'bad' }, { best_months: 4096 }]) expect(() => publicationFacts(row)).toThrow()
   })
   it('rolls back refused picks and keeps accepted notes', () => {
-    const base: PrivateUserProfile = { name: 'Creator', isCreator: true, creatorAvailable: true, languages: [], travelStyles: [] }
+    const base: PrivateUserProfile = { name: 'Creator', isCreator: true, creatorAvailable: true, languages: [], travelStyles: [], privacyPolicyVersion: null }
     let ledger = beginLedger(undefined, base, 1, { featuredPubId: 'live' })
     ledger = beginLedger(ledger, base, 2, { planningNotes: ['Start early.'] })
     ledger = settleLedger(ledger, 1, 'failed')

@@ -16,6 +16,42 @@ All notable changes to YatraFlow. Format loosely follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.103.0] - 2026-12-21
+
+### Added
+
+- **Budget tab adds chart replay and optional line controls.** Play the charts replays chart entrances, and optional lines now test totals or remove with confirmation and Undo.
+
+- **Existing accounts see a one-time privacy-policy notice and can agree to it.** Select Later to hide it for the session. You can keep using the app.
+
+- **Repository guidelines now need a check on commands from external GitHub comments.** Contributors must verify these commands before they run them.
+
+- **Fit the selected day from the map tools.** The map frames the day's stops and road.
+
+- **See which meal a place fits and find other picks for that time.** Other picks show their letter, reach, and known closing hours.
+
+### Changed
+
+- **Travel creators can preview the plans they share with followers.** On `/for-creators`, switch between illustrated trips to Ladakh, Goa and Meghalaya. Step through each day or open the full guide. Anyone can publish a free route. Creator profiles and the creator hub need an invitation. The animations respect the motion setting on your device.
+
+- **Closing drawers and menus now animate out, and the unlock reveal cover shows one border sweep.** The AI drawer, dropdowns, date picker, notifications, and account menu close smoothly before they disappear. The unlock reveal cover plays one teal and saffron border sweep on arrival. Reduced motion shows the final state right away.
+
+- **Open day gaps and stay picks from Free time.** One Map lens gives access to both views.
+
+- **All eight admin tabs now share one dashboard.** The phone layout shows every tab and keeps weekly figures in a table. Select a date on the activity chart with a pointer or arrow keys. Press `/` to search accounts. The shortcut leaves text fields and dialogs alone. Open Creator claims to see existing invitations first. The invitation count stays hidden if the list cannot load. If the clipboard is unavailable, copy the private invitation link from the form.
+
+- **The build workflows now pin every action to a fixed commit.** The issue auto-close job runs its script from the base commit of the merged pull request.
+
+### Fixed
+
+- **The permission check now rejects commands without a type from comment-only collaborators.** It stops these commands before the app checks their fields. The migration also removes direct access to this function from the service role.
+
+- **My Trips moves completed trips to Memories at local midnight without a reload.** It also checks the date when the window regains focus or the tab becomes visible.
+
+- **The dashboard reports views, forks and sales separately.** The activity peak uses the selected period. Route counts show forks. The sales ledger refreshes when you return and has a retry button.
+
+- **A failed admin action no longer restores unrelated deleted records.** To delete an account, enter its email address and confirm removal of all its publications. The console waits for confirmation before it removes related records.
+
 ## [0.102.4] - 2026-12-20
 
 ### Added

@@ -15,9 +15,11 @@ user confirmation before any push. Feature work reaches `test` **via pull
 request** (never a direct push); `main` merges stay explicitly user-gated
 (AGENTS rule 1).
 
-**Snapshot (2026-12-20, v0.102.4)**
+**Snapshot (2026-12-21, v0.103.0)**
 
-Current version: **0.102.4**. Creator invitations stay valid up to 180 days, show social links, and let creators switch accounts. Admin claim tools check inputs inline, search recent claims, and revoke expired invitations.
+Current version: **0.103.0**. Map tools fit the selected day and show meal fits and other picks. Budget charts replay and optional lines support what-if checks or removal with Undo. Existing accounts see a one-time privacy-policy notice. `/for-creators` previews illustrated trips, and all eight admin tabs share one dashboard. Drawers animate out on close, and My Trips moves completed trips to Memories at local midnight.
+
+**0.102.4**. Creator invitations stay valid up to 180 days, show social links, and let creators switch accounts. Admin claim tools check inputs inline, search recent claims, and revoke expired invitations.
 
 **0.102.3**. Signed-in web readers open straight to My trips. Google Routes is the only road source. Old trip links need crew access, and checkout keeps lower open orders when a price rises.
 

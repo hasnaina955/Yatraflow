@@ -244,16 +244,18 @@ describe('MapLensPanel', () => {
 describe('MapTab source guard', () => {
   const source = readFileSync(new URL('../src/pages/trip/MapTab.tsx', import.meta.url), 'utf8')
     .replace(/\r\n/g, '\n')
-  const pill = source.slice(source.indexOf('const placeTabs ='), source.indexOf('// #1064'))
+  const pill = source.slice(source.indexOf('const placeTabs ='), source.indexOf('const freeTimeTabs ='))
+  const freeTime = source.slice(source.indexOf('const freeTimeTabs ='), source.indexOf('// #1064'))
 
-  it('keeps the three place categories together and route checks separate', () => {
+  it('puts both free time views under a single place lens and keeps route checks separate', () => {
     expect(source).toContain("onIssues={() => openPanel('fix')}")
     expect(pill.length).toBeGreaterThan(0)
-    const order = ['Along the drive', 'Around the stay', 'Gaps in this day']
-      .map(label => pill.indexOf(`phoneLensAriaLabel('${label}'`))
-    expect(order.every(index => index >= 0)).toBe(true)
-    expect([...order].sort((a, b) => a - b)).toEqual(order)
-    expect(pill.match(/aria-controls="rail-see"/g)).toHaveLength(3)
+    expect(pill.match(/data-pill-key="([^"]+)"/g)).toEqual(['data-pill-key="drive"', 'data-pill-key="free-time"'])
+    expect(pill).toContain('>Free time</button>')
+    expect(freeTime).toContain("phoneLensAriaLabel('Day gaps'")
+    expect(freeTime).toContain("phoneLensAriaLabel('Around the stay'")
+    expect(source).toContain("{activeLens === 'free-time' && freeTimeTabs}")
+    expect(source).toContain("const lens = activeLens === 'free-time' ? freeTimeView : activeLens")
   })
 
   it('drops the old 90 km sentence and points a short route at the stay lens', () => {

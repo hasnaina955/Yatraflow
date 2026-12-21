@@ -31,7 +31,7 @@ import { DAY_MS } from '../../lib/dayCount'
 import { staggerStep } from '../../lib/motion'
 import { nativeCopyText } from '../../lib/native'
 import { claimTokenFromHash } from '../../lib/routes'
-import { supabase } from '../../lib/supabase'
+import { INVITATIONS_API, invitationHeaders, readAdminInvitations, type ClaimRow } from '../../lib/adminInvitations'
 import { parseTripImport, type ParsedTripImport } from '../../lib/tripImport'
 import { StateBlock } from '../page/StateBlock'
 import { Chip, ConfirmDialog, Field } from '../ui'
@@ -44,30 +44,7 @@ import {
   type AdminFilterChip,
 } from './AdminTabPrimitives'
 
-const API = '/api/admin-creator-claims'
-
 interface ImportedFile { name: string; parsed: ParsedTripImport }
-
-export interface ClaimRow {
-  id: string
-  target_name: string
-  status: ClaimStatus
-  expires_at: string
-  target_avatar_url?: string | null
-  outreach_note?: string | null
-  created_at?: string | null
-}
-
-export function isClaimRow(value: unknown): value is ClaimRow {
-  if (!record(value)) return false
-  if (typeof value.id !== 'string' || typeof value.target_name !== 'string') return false
-  if (value.status !== 'unclaimed' && value.status !== 'claimed' && value.status !== 'revoked' && value.status !== 'expired') return false
-  if (typeof value.expires_at !== 'string') return false
-  if (!(value.target_avatar_url == null || typeof value.target_avatar_url === 'string')) return false
-  if (!(value.outreach_note == null || typeof value.outreach_note === 'string')) return false
-  if (!(value.created_at == null || typeof value.created_at === 'string')) return false
-  return true
-}
 
 export function claimInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean)
@@ -131,12 +108,6 @@ function claimChipTone(status: ClaimStatus): 'ok' | 'teal' | 'danger' | undefine
   if (status === 'unclaimed') return 'teal'
   if (status === 'expired') return 'danger'
   return undefined
-}
-
-async function authorizedHeaders(): Promise<Record<string, string>> {
-  const { data, error } = await supabase.auth.getSession()
-  if (error || !data.session) throw new Error('Sign in to your admin account.')
-  return { authorization: `Bearer ${data.session.access_token}` }
 }
 
 function claimLink(value: unknown): string | null {
@@ -243,19 +214,14 @@ export function AdminCreatorHandoffPanel(props?: { onClaimsChanged?: () => void 
 
   useEffect(() => {
     const controller = new AbortController()
-    async function load() {
-      try {
-        const headers = await authorizedHeaders()
-        const response = await fetch(API, { headers, signal: controller.signal, cache: 'no-store' })
-        const body: unknown = await response.json()
-        if (!response.ok || !Array.isArray(body) || !body.every(isClaimRow)) throw new Error('List unavailable')
-        if (!controller.signal.aborted) setList({ kind: 'ready', rows: body, readAt: Date.now() })
-      } catch {
+    void readAdminInvitations(controller.signal)
+      .then(rows => {
+        if (!controller.signal.aborted) setList({ kind: 'ready', rows, readAt: Date.now() })
+      })
+      .catch(() => {
         if (!controller.signal.aborted) setList({ kind: 'failed' })
-      }
-    }
-    void load()
-    return () => controller.abort()
+      })
+    return () => { controller.abort() }
   }, [listRetry])
 
   function refreshList() {
@@ -303,8 +269,8 @@ export function AdminCreatorHandoffPanel(props?: { onClaimsChanged?: () => void 
     setCopied(false)
     setBusy(true)
     try {
-      const headers = await authorizedHeaders()
-      const response = await fetch(API, {
+      const headers = await invitationHeaders()
+      const response = await fetch(INVITATIONS_API, {
         method: 'POST',
         headers: { ...headers, 'content-type': 'application/json' },
         body: JSON.stringify(payload),
@@ -329,8 +295,8 @@ export function AdminCreatorHandoffPanel(props?: { onClaimsChanged?: () => void 
     setListError(null)
     setListNotice(null)
     try {
-      const headers = await authorizedHeaders()
-      const response = await fetch(`${API}?id=${encodeURIComponent(id)}`, { method: 'DELETE', headers })
+      const headers = await invitationHeaders()
+      const response = await fetch(`${INVITATIONS_API}?id=${encodeURIComponent(id)}`, { method: 'DELETE', headers })
       const body: unknown = await response.json()
       if (!response.ok || !record(body) || body.revoked !== true) throw new Error(claimError(body, 'We could not revoke the invitation.'))
       refreshList()

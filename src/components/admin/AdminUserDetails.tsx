@@ -204,7 +204,7 @@ export function AdminUserDetails({
 
   // Focus trap, Escape close, body scroll lock, and return focus on unmount.
   useLayoutEffect(() => {
-    const previouslyFocused = document.activeElement as HTMLElement | null
+    const previouslyFocused = document.activeElement
     const prevOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
 
@@ -214,7 +214,9 @@ export function AdminUserDetails({
 
     return () => {
       document.body.style.overflow = prevOverflow
-      if (previouslyFocused?.isConnected) previouslyFocused.focus({ preventScroll: true })
+      if (previouslyFocused instanceof HTMLElement && previouslyFocused.isConnected) {
+        previouslyFocused.focus({ preventScroll: true })
+      }
     }
   }, [])
 
@@ -238,7 +240,7 @@ export function AdminUserDetails({
         }
         const first = focusables[0]
         const last = focusables[focusables.length - 1]
-        if (!focusables.includes(document.activeElement as HTMLElement)) {
+        if (!focusables.some(el => el === document.activeElement)) {
           e.preventDefault()
           ;(e.shiftKey ? last : first).focus()
         } else if (e.shiftKey && document.activeElement === first) {
@@ -300,7 +302,7 @@ export function AdminUserDetails({
     setDeleteForce(false)
   }
 
-  async function runOperation(kind: Operation, action: () => Promise<boolean | void>) {
+  async function runOperation(kind: Operation, action: () => Promise<boolean> | Promise<void>) {
     if (operationRef.current || closingRef.current) return
     operationRef.current = kind
     setOperation(kind)

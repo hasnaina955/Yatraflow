@@ -12,9 +12,8 @@ import { Avatar } from '../components/ui'
 import { PageHeader } from '../components/page/PageHeader'
 import { SegmentedTabs } from '../components/page/SegmentedTabs'
 import { useDb, useIsAdmin, useSessionUserId } from '../store/store'
-import { supabase } from '../lib/supabase'
-import { record } from '../lib/creatorClaim'
-import { CLAIM_LIST_LIMIT, resolveClaimStatus, type ClaimListItem } from '../lib/creatorClaimAdminForm'
+import { readAdminInvitations } from '../lib/adminInvitations'
+import { CLAIM_LIST_LIMIT, resolveClaimStatus } from '../lib/creatorClaimAdminForm'
 import type { CachedUser } from '../data/types'
 import { AdminCreatorHandoffPanel } from '../components/admin/AdminCreatorHandoffPanel'
 import { AdminHero, type AdminWindowDays } from '../components/admin/AdminHero'
@@ -54,12 +53,6 @@ function adminEnvironmentLabel(): string {
     if (host.endsWith('.vercel.app')) return 'Preview'
   }
   return import.meta.env.MODE === 'production' ? 'Production' : import.meta.env.MODE
-}
-
-function isClaimCountRow(value: unknown): value is ClaimListItem {
-  return record(value) && typeof value.id === 'string' && typeof value.target_name === 'string' &&
-    (value.status === 'unclaimed' || value.status === 'claimed' || value.status === 'revoked' || value.status === 'expired') &&
-    typeof value.expires_at === 'string'
 }
 
 export function AdminShellChrome({
@@ -212,25 +205,16 @@ export function AdminPage({ onNavigate }: { onNavigate: (r: string) => void }) {
     if (!sessionUserId) return
     const owner = sessionUserId
     const controller = new AbortController()
-    async function loadClaimsCount() {
-      try {
-        const { data, error } = await supabase.auth.getSession()
-        if (error || !data.session) return
-        const response = await fetch('/api/admin-creator-claims', {
-          headers: { authorization: `Bearer ${data.session.access_token}` },
-          signal: controller.signal,
-          cache: 'no-store',
-        })
-        if (!response.ok) return
-        const body: unknown = await response.json()
-        if (!Array.isArray(body) || body.length >= CLAIM_LIST_LIMIT || !body.every(isClaimCountRow)) return
-        const waiting = body.filter(row => resolveClaimStatus(row) === 'unclaimed').length
-        if (!controller.signal.aborted) setClaimCount({ owner, seq: claimsRefreshSeq, count: waiting })
-      } catch {
-        // Leave badge hidden if claims endpoint is unreachable.
-      }
-    }
-    void loadClaimsCount()
+    void readAdminInvitations(controller.signal)
+      .then(rows => {
+        if (controller.signal.aborted || rows.length >= CLAIM_LIST_LIMIT) return
+        const waiting = rows.filter(row => resolveClaimStatus(row) === 'unclaimed').length
+        setClaimCount({ owner, seq: claimsRefreshSeq, count: waiting })
+      })
+      .catch(() => {
+        // A failed refresh must not leave an old invitation count on the tab.
+        if (!controller.signal.aborted) setClaimCount(undefined)
+      })
     return () => { controller.abort() }
   }, [loggedIn, readyGate, isAdmin, sessionUserId, claimsRefreshSeq])
 
@@ -248,13 +232,8 @@ export function AdminPage({ onNavigate }: { onNavigate: (r: string) => void }) {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return
       if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"], [role="alertdialog"]')) return
-      const target = event.target as HTMLElement | null
-      if (target && (
-        target.tagName === 'INPUT' ||
-        target.tagName === 'TEXTAREA' ||
-        target.tagName === 'SELECT' ||
-        target.isContentEditable ||
-        target.closest('[role="dialog"]')
+      if (event.target instanceof HTMLElement && (
+        event.target.isContentEditable || event.target.closest('input, textarea, select, [role="dialog"]')
       )) return
       event.preventDefault()
       searchRef.current?.focus()

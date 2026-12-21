@@ -5,47 +5,18 @@
 import { useEffect, useState, type JSX } from 'react'
 import '../../styles/pages/admin-panels.css'
 import '../../styles/pages/admin-content-claims.css'
-import { supabase } from '../../lib/supabase'
+import { INVITATIONS_API, invitationHeaders, readAdminInvitations, type ClaimRow } from '../../lib/adminInvitations'
 import { claimError, record } from '../../lib/creatorClaim'
 import {
   CLAIM_LIST_LIMIT,
   claimStatusLabel,
   resolveClaimStatus,
-  type ClaimStatus,
 } from '../../lib/creatorClaimAdminForm'
 import { staggerDelay } from '../../lib/motion'
 import { Chip, ConfirmDialog } from '../ui'
 import { StateBlock } from '../page/StateBlock'
 
-const API = '/api/admin-creator-claims'
 const SHOWN_LIMIT = 3
-
-interface ClaimRow {
-  id: string
-  target_name: string
-  status: ClaimStatus
-  expires_at: string
-  target_avatar_url?: string | null
-  outreach_note?: string | null
-  created_at?: string | null
-}
-
-function isClaimRow(value: unknown): value is ClaimRow {
-  if (!record(value)) return false
-  if (typeof value.id !== 'string' || typeof value.target_name !== 'string') return false
-  if (value.status !== 'unclaimed' && value.status !== 'claimed' && value.status !== 'revoked' && value.status !== 'expired') return false
-  if (typeof value.expires_at !== 'string') return false
-  if (!(value.target_avatar_url == null || typeof value.target_avatar_url === 'string')) return false
-  if (!(value.outreach_note == null || typeof value.outreach_note === 'string')) return false
-  if (!(value.created_at == null || typeof value.created_at === 'string')) return false
-  return true
-}
-
-async function authorizedHeaders(): Promise<Record<string, string>> {
-  const { data, error } = await supabase.auth.getSession()
-  if (error || !data.session) throw new Error('Sign in to your admin account.')
-  return { authorization: `Bearer ${data.session.access_token}` }
-}
 
 function initialsOf(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean)
@@ -96,16 +67,13 @@ export function AdminClaimsCards({ onClaimsChanged }: { onClaimsChanged?: () => 
 
   useEffect(() => {
     const controller = new AbortController()
-    async function load() {
-      const headers = await authorizedHeaders()
-      const response = await fetch(API, { headers, signal: controller.signal, cache: 'no-store' })
-      const body: unknown = await response.json()
-      if (!response.ok || !Array.isArray(body) || !body.every(isClaimRow)) throw new Error('List unavailable')
-      if (!controller.signal.aborted) setList({ kind: 'ready', rows: body, readAt: Date.now() })
-    }
-    void load().catch(() => {
-      if (!controller.signal.aborted) setList({ kind: 'failed' })
-    })
+    void readAdminInvitations(controller.signal)
+      .then(rows => {
+        if (!controller.signal.aborted) setList({ kind: 'ready', rows, readAt: Date.now() })
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setList({ kind: 'failed' })
+      })
     return () => { controller.abort() }
   }, [listRetry])
 
@@ -120,8 +88,8 @@ export function AdminClaimsCards({ onClaimsChanged }: { onClaimsChanged?: () => 
     setRevoked(false)
     setListError(null)
     try {
-      const headers = await authorizedHeaders()
-      const response = await fetch(`${API}?id=${encodeURIComponent(id)}`, { method: 'DELETE', headers })
+      const headers = await invitationHeaders()
+      const response = await fetch(`${INVITATIONS_API}?id=${encodeURIComponent(id)}`, { method: 'DELETE', headers })
       const body: unknown = await response.json()
       if (!response.ok || !record(body) || body.revoked !== true) throw new Error(claimError(body, 'We could not revoke the invitation.'))
       setRevoked(true)

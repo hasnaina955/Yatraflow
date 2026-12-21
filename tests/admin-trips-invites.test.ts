@@ -22,6 +22,11 @@ import {
   INVITE_REMOVE_COPY,
 } from '../src/components/admin/AdminInvitesTab'
 
+function expectCompactStates(source: string) {
+  const states = Array.from(source.matchAll(/kind="([^"]+)"\s+size="compact"/g), match => match[1])
+  expect(states).toEqual(expect.arrayContaining(['failed', 'kept', 'loading', 'empty']))
+}
+
 const NOW = Date.UTC(2026, 11, 20, 12, 0, 0)
 
 function makePrivateUser(id: string, name: string, email = `${id}@example.com`): PrivateUser {
@@ -336,9 +341,7 @@ describe('Admin Trips and Invites source contracts', () => {
       "const tripsView = rowsView(sliceState(db.sliceReads, 'trips'), trips.length)",
     )
     expect(tripsSource).toContain('void rereadTrips().finally(() => { setReadRetrying(false) })')
-    for (const kind of ['failed', 'kept', 'loading', 'empty']) {
-      expect(tripsSource).toMatch(new RegExp(`kind="${kind}"\\s+size="compact"`))
-    }
+    expectCompactStates(tripsSource)
     expect(tripsSource).toContain("db.trips.length === 0 ? 'No trips yet' : 'No trips match'")
     expect(tripsSource).toContain('body="Nothing has been lost."')
     expect(tripsSource).toContain('body="Showing the last loaded rows."')
@@ -412,9 +415,7 @@ describe('Admin Trips and Invites source contracts', () => {
       "const tripsView = rowsView(sliceState(db.sliceReads, 'trips'), rows.length)",
     )
     expect(invitesSource).toContain('void rereadTrips().finally(() => { setReadRetrying(false) })')
-    for (const kind of ['failed', 'kept', 'loading', 'empty']) {
-      expect(invitesSource).toMatch(new RegExp(`kind="${kind}"\\s+size="compact"`))
-    }
+    expectCompactStates(invitesSource)
     expect(invitesSource).toContain("db.trips.length === 0 ? 'No trips yet' : 'No trips match'")
     expect(invitesSource).toContain('body="Nothing has been lost."')
     expect(invitesSource).toContain('body="Showing the last loaded rows."')

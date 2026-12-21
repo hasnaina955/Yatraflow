@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { PublishedItinerary } from '../src/data/types'
+import { isClaimRow, type ClaimRow } from '../src/lib/adminInvitations'
 import { DAY_MS } from '../src/lib/dayCount'
 import {
   computeContentCounts,
@@ -15,9 +16,7 @@ import {
   claimInitials,
   claimListSummary,
   computeClaimCounts,
-  isClaimRow,
   sortClaimRows,
-  type ClaimRow,
 } from '../src/components/admin/AdminCreatorHandoffPanel'
 
 function makePub(overrides: Partial<PublishedItinerary>): PublishedItinerary {

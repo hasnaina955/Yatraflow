@@ -63,14 +63,14 @@ export function clearAdminRevenueCache(): void {
 
 function startFetch(userId: string): void {
   if (inFlight && inFlightUserId === userId) return
-  const token = ++generation
+  const requestGeneration = ++generation
   inFlightUserId = userId
   if (cache.userId !== userId || cache.state.status !== 'loading') {
     setCache(userId, LOADING_STATE)
   }
   const promise = fetchAdminRevenue(ADMIN_REVENUE_LIMIT)
     .then(rows => {
-      if (token !== generation) return
+      if (requestGeneration !== generation) return
       setCache(userId, {
         status: 'ready',
         rows,
@@ -78,11 +78,11 @@ function startFetch(userId: string): void {
       })
     })
     .catch((err: unknown) => {
-      if (token !== generation) return
+      if (requestGeneration !== generation) return
       setCache(userId, { status: 'error', message: messageOf(err) })
     })
     .finally(() => {
-      if (token === generation) {
+      if (requestGeneration === generation) {
         inFlight = null
         inFlightUserId = null
       }

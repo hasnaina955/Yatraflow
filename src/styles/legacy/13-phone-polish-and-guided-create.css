@@ -1176,6 +1176,7 @@ html.native-shell .app-shell:not(:has(> .topnav)) > main {
 .gcf .ct-q-field { margin-top: 16px; }
 .trip-starter :is(.input, .loc-input, .namebox-in) { min-height: 46px; --input-radius: 12px; --input-background: var(--card); --input-color: var(--text); }
 .gcf :is(.input, .loc-input, .namebox-in) { font-size: 15px; }
+@media (pointer: coarse) { .gcf :is(.input, .loc-input, .namebox-in) { font-size: 16px; } }
 .gcf :is(input, textarea) { caret-color: var(--teal-deep); }
 .gcf ::selection { background: var(--teal-soft); color: var(--text); }
 .gcf :is(button, input, summary):focus-visible { outline: 2px solid var(--teal-deep); outline-offset: 3px; }

@@ -484,3 +484,24 @@ describe('workflows — every action is pinned to a commit SHA (#1317)', () => {
     })
   }
 })
+
+describe('issue-autoclose.yml — the script comes from the PR base commit (#1317)', () => {
+  const autoclose = readFileSync(
+    new URL('../.github/workflows/issue-autoclose.yml', import.meta.url),
+    'utf8',
+  ).replace(/\r\n/g, '\n')
+  const code = autoclose
+    .split('\n')
+    .filter(line => !/^\s*#/.test(line))
+    .join('\n')
+
+  it('checks out base.sha, never the merge commit', () => {
+    expect(code).toContain('ref: ${{ github.event.pull_request.base.sha }}')
+    expect(code).not.toContain('merge_commit_sha')
+  })
+
+  it('takes only the one script and keeps no token in the git config', () => {
+    expect(code).toContain('sparse-checkout: scripts/pr-auto-close.mjs')
+    expect(code).toContain('persist-credentials: false')
+  })
+})

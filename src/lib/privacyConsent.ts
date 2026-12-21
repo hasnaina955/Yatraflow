@@ -19,18 +19,19 @@ export function needsPrivacyAcceptance(accepted: string | null | undefined, curr
   return accepted == null || accepted === '' || accepted < current
 }
 
-export function privacyPromptDismissKey(version: string, userId: string): string {
-  return `yf.privacyPromptDismissed:${version}:${userId}`
+export function privacyPromptDismissKey(version: string, userId: string, sessionId: string): string {
+  return `yf.privacyPromptDismissed:${version}:${userId}:${sessionId}`
 }
 
 export function isPrivacyPromptDismissed(
   storage: { getItem(k: string): string | null } | null | undefined,
   version: string,
   userId: string,
+  sessionId: string,
 ): boolean {
   if (!storage) return false
   try {
-    return storage.getItem(privacyPromptDismissKey(version, userId)) === '1'
+    return storage.getItem(privacyPromptDismissKey(version, userId, sessionId)) === '1'
   } catch {
     return false
   }
@@ -40,10 +41,11 @@ export function dismissPrivacyPrompt(
   storage: { setItem(k: string, v: string): void } | null | undefined,
   version: string,
   userId: string,
+  sessionId: string,
 ): void {
   if (!storage) return
   try {
-    storage.setItem(privacyPromptDismissKey(version, userId), '1')
+    storage.setItem(privacyPromptDismissKey(version, userId, sessionId), '1')
   } catch {
     // Storage may be unavailable.
   }

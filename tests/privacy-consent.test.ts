@@ -129,32 +129,34 @@ describe('the session dismissal helpers', () => {
     }
   }
 
-  it('keys the dismissal by the policy version and the account', () => {
-    expect(privacyPromptDismissKey('2026-12-14', 'user-a')).toBe('yf.privacyPromptDismissed:2026-12-14:user-a')
-    expect(privacyPromptDismissKey('2026-12-14', 'user-b')).not.toBe(privacyPromptDismissKey('2026-12-14', 'user-a'))
+  it('keys the dismissal by the policy version, the account and the session', () => {
+    expect(privacyPromptDismissKey('2026-12-14', 'user-a', 'session-1')).toBe('yf.privacyPromptDismissed:2026-12-14:user-a:session-1')
+    expect(privacyPromptDismissKey('2026-12-14', 'user-a', 'session-2')).not.toBe(privacyPromptDismissKey('2026-12-14', 'user-a', 'session-1'))
+    expect(privacyPromptDismissKey('2026-12-14', 'user-b', 'session-1')).not.toBe(privacyPromptDismissKey('2026-12-14', 'user-a', 'session-1'))
   })
 
-  it('stores and reads a dismissal for one account and version only', () => {
+  it('stores and reads a dismissal for one account, session and version only', () => {
     const storage = memoryStorage()
-    expect(isPrivacyPromptDismissed(storage, '2026-12-14', 'user-a')).toBe(false)
-    dismissPrivacyPrompt(storage, '2026-12-14', 'user-a')
-    expect(storage.values.get('yf.privacyPromptDismissed:2026-12-14:user-a')).toBe('1')
-    expect(isPrivacyPromptDismissed(storage, '2026-12-14', 'user-a')).toBe(true)
-    expect(isPrivacyPromptDismissed(storage, '2026-12-14', 'user-b')).toBe(false)
-    expect(isPrivacyPromptDismissed(storage, '2026-12-15', 'user-a')).toBe(false)
+    expect(isPrivacyPromptDismissed(storage, '2026-12-14', 'user-a', 'session-1')).toBe(false)
+    dismissPrivacyPrompt(storage, '2026-12-14', 'user-a', 'session-1')
+    expect(storage.values.get('yf.privacyPromptDismissed:2026-12-14:user-a:session-1')).toBe('1')
+    expect(isPrivacyPromptDismissed(storage, '2026-12-14', 'user-a', 'session-1')).toBe(true)
+    expect(isPrivacyPromptDismissed(storage, '2026-12-14', 'user-a', 'session-2')).toBe(false)
+    expect(isPrivacyPromptDismissed(storage, '2026-12-14', 'user-b', 'session-1')).toBe(false)
+    expect(isPrivacyPromptDismissed(storage, '2026-12-15', 'user-a', 'session-1')).toBe(false)
   })
 
   it('treats missing storage and storage errors as not dismissed, and never throws on write', () => {
-    expect(isPrivacyPromptDismissed(null, '2026-12-14', 'user-a')).toBe(false)
-    expect(isPrivacyPromptDismissed(undefined, '2026-12-14', 'user-a')).toBe(false)
-    expect(() => dismissPrivacyPrompt(null, '2026-12-14', 'user-a')).not.toThrow()
-    expect(() => dismissPrivacyPrompt(undefined, '2026-12-14', 'user-a')).not.toThrow()
+    expect(isPrivacyPromptDismissed(null, '2026-12-14', 'user-a', 'session-1')).toBe(false)
+    expect(isPrivacyPromptDismissed(undefined, '2026-12-14', 'user-a', 'session-1')).toBe(false)
+    expect(() => dismissPrivacyPrompt(null, '2026-12-14', 'user-a', 'session-1')).not.toThrow()
+    expect(() => dismissPrivacyPrompt(undefined, '2026-12-14', 'user-a', 'session-1')).not.toThrow()
     const throwing = {
       getItem: () => { throw new Error('blocked') },
       setItem: () => { throw new Error('blocked') },
     }
-    expect(isPrivacyPromptDismissed(throwing, '2026-12-14', 'user-a')).toBe(false)
-    expect(() => dismissPrivacyPrompt(throwing, '2026-12-14', 'user-a')).not.toThrow()
+    expect(isPrivacyPromptDismissed(throwing, '2026-12-14', 'user-a', 'session-1')).toBe(false)
+    expect(() => dismissPrivacyPrompt(throwing, '2026-12-14', 'user-a', 'session-1')).not.toThrow()
   })
 })
 
@@ -238,51 +240,279 @@ describe('the privacy acceptance wiring', () => {
     }
   }
 
-  it('names accept_privacy_policy in src code only in the store RPC and its generated type', () => {
-    const hits = files
-      .filter(f => codeTokens(f.file, f.text).includes('accept_privacy_policy'))
-      .map(f => f.file)
+  function parseSource(file: string, text: string): ts.SourceFile {
+    const kind = file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
+    return ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind)
+  }
+
+  function jsxLabel(element: ts.JsxElement, tree: ts.SourceFile): string {
+    return element.children.map(child => {
+      if (ts.isJsxText(child)) return child.text
+      if (ts.isJsxExpression(child) && child.expression && ts.isStringLiteralLike(child.expression)) return child.expression.text
+      return ''
+    }).join('').replace(/\s+/g, ' ').trim()
+  }
+
+  function onClickAttribute(button: ts.JsxElement): ts.JsxAttribute | undefined {
+    return button.openingElement.attributes.properties.find(
+      (prop): prop is ts.JsxAttribute => ts.isJsxAttribute(prop) && prop.name.getText() === 'onClick',
+    )
+  }
+
+  function calledNames(node: ts.Node): string[] {
+    const names: string[] = []
+    function visit(child: ts.Node) {
+      if (ts.isCallExpression(child) && ts.isIdentifier(child.expression)) names.push(child.expression.text)
+      ts.forEachChild(child, visit)
+    }
+    visit(node)
+    return names
+  }
+
+  function enclosingFunction(node: ts.Node): ts.Node | undefined {
+    for (let cur: ts.Node | undefined = node.parent; cur; cur = cur.parent) {
+      if (ts.isFunctionDeclaration(cur) || ts.isArrowFunction(cur) || ts.isFunctionExpression(cur)) return cur
+    }
+    return undefined
+  }
+
+  function privacyAcceptanceViolations(entries: readonly { file: string; text: string }[]): string[] {
+    const violations: string[] = []
+    const promptFile = 'src/components/PrivacyAcceptancePrompt.tsx'
+    const storeFile = 'src/store/store.ts'
+    const generatedFile = 'src/types/database.generated.ts'
+
+    const named = entries
+      .filter(entry => codeTokens(entry.file, entry.text).includes('accept_privacy_policy'))
+      .map(entry => entry.file)
       .sort()
-    expect(hits).toEqual(['src/store/store.ts', 'src/types/database.generated.ts'])
+    const allowedNamed = [storeFile, generatedFile].sort()
+    if (JSON.stringify(named) !== JSON.stringify(allowedNamed)) {
+      violations.push(`accept_privacy_policy is named in ${named.join(', ') || 'no files'}`)
+    }
+
+    const parsed = entries.map(entry => ({ file: entry.file, tree: parseSource(entry.file, entry.text) }))
+    const trees = new Map(parsed.map(item => [item.file, item.tree]))
+
+    const rpcCalls: { file: string; node: ts.CallExpression }[] = []
+    for (const item of parsed) {
+      function visitRpc(node: ts.Node) {
+        if (ts.isCallExpression(node)) {
+          const callee = node.expression
+          const isRpc = (ts.isPropertyAccessExpression(callee) && callee.name.text === 'rpc')
+            || (ts.isElementAccessExpression(callee)
+              && ts.isStringLiteralLike(callee.argumentExpression)
+              && callee.argumentExpression.text === 'rpc')
+          const first = node.arguments[0]
+          if (isRpc && first && ts.isStringLiteralLike(first) && first.text === 'accept_privacy_policy') {
+            rpcCalls.push({ file: item.file, node })
+          }
+        }
+        ts.forEachChild(node, visitRpc)
+      }
+      visitRpc(item.tree)
+    }
+    const storeTree = trees.get(storeFile)
+    let acceptFn: ts.FunctionDeclaration | undefined
+    if (storeTree) {
+      for (const statement of storeTree.statements) {
+        if (ts.isFunctionDeclaration(statement) && statement.name?.text === 'acceptPrivacyPolicy') acceptFn = statement
+      }
+    }
+    if (!acceptFn) violations.push('acceptPrivacyPolicy is missing')
+    else if (!acceptFn.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.ExportKeyword)) {
+      violations.push('acceptPrivacyPolicy is not exported')
+    }
+    if (rpcCalls.length !== 1) violations.push(`accept_privacy_policy RPC calls: ${rpcCalls.length}`)
+    const rpcCall = rpcCalls[0]
+    if (rpcCall && (rpcCall.file !== storeFile || !acceptFn || rpcCall.node.pos < acceptFn.pos || rpcCall.node.end > acceptFn.end)) {
+      violations.push('accept_privacy_policy RPC call is outside acceptPrivacyPolicy')
+    }
+
+    const storeModule = 'src/store/store'
+    function resolvesToStore(fromFile: string, specifier: string): boolean {
+      if (!specifier.startsWith('.')) return specifier === storeModule || specifier.endsWith('/store/store')
+      const parts = fromFile.split('/').slice(0, -1)
+      for (const part of specifier.split('/')) {
+        if (part === '' || part === '.') continue
+        if (part === '..') parts.pop()
+        else parts.push(part)
+      }
+      return parts.join('/').replace(/\.(?:ts|tsx)$/, '') === storeModule
+    }
+
+    for (const { file, tree } of parsed) {
+      const bindings = new Set<string>()
+      const namespaces = new Set<string>()
+      let aliased = false
+      for (const statement of tree.statements) {
+        if (!ts.isImportDeclaration(statement) || !ts.isStringLiteralLike(statement.moduleSpecifier)) continue
+        if (!resolvesToStore(file, statement.moduleSpecifier.text)) continue
+        const named = statement.importClause?.namedBindings
+        if (!named) continue
+        if (ts.isNamedImports(named)) {
+          for (const spec of named.elements) {
+            if ((spec.propertyName ?? spec.name).text !== 'acceptPrivacyPolicy') continue
+            const local = spec.name.text
+            if (local !== 'acceptPrivacyPolicy') aliased = true
+            bindings.add(local)
+          }
+        } else if (ts.isNamespaceImport(named)) {
+          namespaces.add(named.name.text)
+        }
+      }
+
+      const references: ts.Node[] = []
+      function visitReferences(node: ts.Node) {
+        if (ts.isImportDeclaration(node)) return
+        if (ts.isIdentifier(node)) {
+          const parent = node.parent
+          const isPropertyName = ts.isPropertyAccessExpression(parent) && parent.name === node
+          const isDeclarationName = (ts.isFunctionDeclaration(parent) || ts.isVariableDeclaration(parent)
+            || ts.isParameter(parent) || ts.isPropertyAssignment(parent)) && parent.name === node
+          if (!isPropertyName && !isDeclarationName
+            && (bindings.has(node.text) || node.text === 'acceptPrivacyPolicy')) {
+            references.push(node)
+          }
+        }
+        if (ts.isPropertyAccessExpression(node) && node.name.text === 'acceptPrivacyPolicy'
+          && namespaces.has(node.expression.getText(tree))) {
+          references.push(node)
+        }
+        ts.forEachChild(node, visitReferences)
+      }
+      visitReferences(tree)
+
+      if (file === storeFile) {
+        if (references.length) violations.push(`store references acceptPrivacyPolicy ${references.length} times`)
+      } else if (file !== promptFile) {
+        if (bindings.size) violations.push(`${file} imports acceptPrivacyPolicy`)
+        if (references.length) violations.push(`${file} references acceptPrivacyPolicy`)
+      } else {
+        if (aliased || !bindings.has('acceptPrivacyPolicy')) violations.push('prompt does not import acceptPrivacyPolicy directly')
+        const call = references[0]
+        if (references.length !== 1) violations.push(`prompt references acceptPrivacyPolicy ${references.length} times`)
+        if (call) {
+          const callExpression = ts.isCallExpression(call.parent) && call.parent.expression === call ? call.parent : undefined
+          const fn = callExpression ? enclosingFunction(callExpression) : undefined
+          const onAgreeFn = fn && ts.isFunctionDeclaration(fn) && fn.name?.text === 'onAgree' ? fn : undefined
+          const component = onAgreeFn ? onAgreeFn.parent.parent : undefined
+          if (!component || !ts.isFunctionDeclaration(component) || component.name?.text !== 'PrivacyAcceptancePrompt') {
+            violations.push('acceptPrivacyPolicy is not called from the prompt onAgree handler')
+          }
+        }
+      }
+    }
+
+    const promptTree = trees.get(promptFile)
+    if (!promptTree) {
+      violations.push('prompt source is missing')
+      return violations
+    }
+    const buttons: ts.JsxElement[] = []
+    function visitButtons(node: ts.Node) {
+      if (ts.isJsxElement(node) && node.openingElement.tagName.getText(promptTree) === 'button') buttons.push(node)
+      ts.forEachChild(node, visitButtons)
+    }
+    visitButtons(promptTree)
+    const agreeButton = buttons.find(button => jsxLabel(button, promptTree) === 'I agree')
+    const laterButton = buttons.find(button => jsxLabel(button, promptTree) === 'Later')
+    if (!agreeButton) violations.push('the I agree button is missing')
+    if (!laterButton) violations.push('the Later button is missing')
+    const agreeOnClick = agreeButton ? onClickAttribute(agreeButton) : undefined
+    const laterOnClick = laterButton ? onClickAttribute(laterButton) : undefined
+    if (!agreeOnClick) violations.push('the I agree button has no onClick')
+    if (!laterOnClick) violations.push('the Later button has no onClick')
+    if (agreeOnClick) {
+      const calls = calledNames(agreeOnClick)
+      if (!calls.includes('onAgree') || calls.includes('later')) {
+        violations.push('the I agree button does not call onAgree')
+      }
+    }
+    if (laterOnClick) {
+      const calls = calledNames(laterOnClick)
+      if (!calls.includes('later') || calls.includes('onAgree')) {
+        violations.push('the Later button does not call later')
+      }
+    }
+    if (agreeOnClick) {
+      const agreeAttr = agreeOnClick
+      const stray: number[] = []
+      function visitAgreeRefs(node: ts.Node) {
+        if (ts.isImportDeclaration(node)) return
+        if (ts.isIdentifier(node) && node.text === 'onAgree'
+          && !(ts.isFunctionDeclaration(node.parent) && node.parent.name === node)) {
+          if (node.pos < agreeAttr.pos || node.end > agreeAttr.end) stray.push(node.pos)
+        }
+        ts.forEachChild(node, visitAgreeRefs)
+      }
+      visitAgreeRefs(promptTree)
+      if (stray.length) violations.push('onAgree is referenced outside the I agree button')
+    }
+    return violations
+  }
+
+  it('passes the source scan for the real tree', () => {
+    expect(privacyAcceptanceViolations(files)).toEqual([])
   })
 
-  it('calls the accept_privacy_policy RPC once, inside acceptPrivacyPolicy', () => {
-    const store = files.find(f => f.file === 'src/store/store.ts')!.text
-    const rpc = "supabase.rpc('accept_privacy_policy'"
-    expect(store.split(rpc)).toHaveLength(2)
+  it('rejects swapped onClick handlers between the I agree and Later buttons', () => {
+    const agree = 'onClick={() => { if (busy) return; void onAgree() }}'
+    const later = 'onClick={() => { if (busy) return; later() }}'
+    const mutated = files.map(entry => {
+      if (entry.file !== 'src/components/PrivacyAcceptancePrompt.tsx') return entry
+      expect(entry.text).toContain(agree)
+      expect(entry.text).toContain(later)
+      const text = entry.text.replace(agree, '__AGREE__').replace(later, agree).replace('__AGREE__', later)
+      return { ...entry, text }
+    })
+    expect(privacyAcceptanceViolations(mutated)).toContain('the I agree button does not call onAgree')
+  })
+
+  it('rejects an aliased acceptPrivacyPolicy import used outside the prompt', () => {
+    const mutated = files.map(entry => {
+      if (entry.file !== 'src/App.tsx') return entry
+      const text = entry.text + "\nimport { acceptPrivacyPolicy as agree } from './store/store'\nvoid agree()\n"
+      return { ...entry, text }
+    })
+    expect(privacyAcceptanceViolations(mutated)).not.toEqual([])
+  })
+
+  it.each(['"', '`'])('rejects a second accept_privacy_policy RPC with %s quotes', quote => {
+    const mutated = files.map(entry => {
+      if (entry.file !== 'src/store/store.ts') return entry
+      const text = entry.text + `\nexport async function extraAccept() { await supabase.rpc(${quote}accept_privacy_policy${quote}, { p_version: PRIVACY_POLICY_VERSION }) }\n`
+      return { ...entry, text }
+    })
+    expect(privacyAcceptanceViolations(mutated)).not.toEqual([])
+  })
+
+  it('reads the dismissal scope from the store in the prompt', () => {
+    const prompt = files.find(entry => entry.file === 'src/components/PrivacyAcceptancePrompt.tsx')!.text
+    expect(prompt).toContain('const scope = privacyDismissScope()')
+    expect(prompt).toMatch(/if \(!scope\) return null/)
+    for (const name of ['isPrivacyPromptDismissed', 'dismissPrivacyPrompt']) {
+      const spans = callSpans(prompt, name)
+      expect(spans).toHaveLength(1)
+      expect(spans[0]).toContain('scope.userId')
+      expect(spans[0]).toContain('scope.sessionId')
+    }
+  })
+
+  it('installs the accepted version locally without a private refresh', () => {
+    const store = files.find(entry => entry.file === 'src/store/store.ts')!.text
     const start = store.indexOf('export async function acceptPrivacyPolicy')
     expect(start).toBeGreaterThan(-1)
     const nextExport = store.indexOf('\nexport ', start + 1)
     const fn = store.slice(start, nextExport === -1 ? undefined : nextExport)
-    expect(fn).toContain(rpc)
+    expect(fn).not.toContain('coalescedPrivateRefresh')
+    expect(fn).toContain('installCatalogEdit')
+    expect(fn).toContain('settleOwnedFields')
   })
 
-  it('calls acceptPrivacyPolicy only from the prompt agree handler', () => {
-    const callers = files.filter(f => /acceptPrivacyPolicy\s*\(/.test(f.text))
-    expect(callers.map(f => f.file).sort()).toEqual([
-      'src/components/PrivacyAcceptancePrompt.tsx',
-      'src/store/store.ts',
-    ])
-    const store = callers.find(f => f.file.endsWith('/store/store.ts'))!.text
-    expect(store.match(/acceptPrivacyPolicy\s*\(/g)).toHaveLength(1)
-    expect(store).toMatch(/export async function acceptPrivacyPolicy\(/)
-    const prompt = callers.find(f => f.file.endsWith('/PrivacyAcceptancePrompt.tsx'))!.text
-    expect(prompt.match(/acceptPrivacyPolicy\s*\(/g)).toHaveLength(1)
-    const handler = prompt.match(/async function onAgree\(\)[^{]*\{([\s\S]*?)\n  \}/)?.[1] ?? ''
-    expect(handler).toContain('acceptPrivacyPolicy(')
-    const refs = [...prompt.matchAll(/\bonAgree\b/g)].map(match => match.index ?? 0)
-    expect(refs).toHaveLength(2)
-    const lineAt = (index: number) => prompt.slice(prompt.lastIndexOf('\n', index) + 1, prompt.indexOf('\n', index))
-    expect(lineAt(refs[0])).toContain('async function onAgree(')
-    expect(lineAt(refs[1])).toMatch(/onClick=\{/)
-    for (const body of callSpans(prompt, 'useEffect')) {
-      expect(body).not.toContain('acceptPrivacyPolicy')
-      expect(body).not.toContain('onAgree')
-    }
-  })
-
-  it('mounts the prompt per account and never on the privacy page', () => {
-    const app = files.find(f => f.file === 'src/App.tsx')!.text
-    expect(app).toMatch(/parts\[0\] !== 'privacy' && <PrivacyAcceptancePrompt key=\{sessionUserId \?\? 'none'\} \/>/)
+  it('mounts the prompt per account and session and never on the privacy page', () => {
+    const app = files.find(entry => entry.file === 'src/App.tsx')!.text
+    expect(app).toMatch(/parts\[0\] !== 'privacy' && <PrivacyAcceptancePrompt key=\{`\$\{sessionUserId \?\? 'none'\}:\$\{privacyDismissScope\(\)\?\.sessionId \?\? ''\}`\} \/>/)
+    expect(app).toMatch(/import \{[^}]*\bprivacyDismissScope\b[^}]*\} from '\.\/store\/store'/)
   })
 })

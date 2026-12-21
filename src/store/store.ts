@@ -639,6 +639,11 @@ function currentOwner(): Owner | null {
   return sessionOwner
 }
 
+export function privacyDismissScope(): { userId: string; sessionId: string } | null {
+  const owner = currentOwner()
+  return owner ? { userId: owner.userId, sessionId: owner.sessionId } : null
+}
+
 function credentialsFor(owner: Owner | null): Credentials | null {
   if (!owner || !sessionCredentials) return null
   if (!sameSession(owner, sessionCredentials.owner)) return null
@@ -659,6 +664,7 @@ async function readSelfProfile(ticket: ReadTicket): Promise<PrivateReadOutcome> 
     )
     const { data: initialData, error } = await readRow()
     let data = initialData
+    let consentUnknown = false
     if (!sameSession(ticket.owner, sessionOwner)) return { status: 'failed', reason: 'session changed' }
     if (error) return { status: 'failed', reason: error.message ?? 'read failed' }
     if (!data) return { status: 'absent' }
@@ -682,16 +688,25 @@ async function readSelfProfile(ticket: ReadTicket): Promise<PrivateReadOutcome> 
         console.error('[yatraflow] privacy consent write rejected', e)
       }
       if (recorded) {
+        if (!sameSession(ticket.owner, sessionOwner)) return { status: 'failed', reason: 'session changed' }
+        consentUnknown = true
         try {
           const reread = await readRow()
-          if (!reread.error && reread.data) data = reread.data
+          if (!sameSession(ticket.owner, sessionOwner)) return { status: 'failed', reason: 'session changed' }
+          if (!reread.error && !reread.data) return { status: 'absent' }
+          if (!reread.error && reread.data) {
+            data = reread.data
+            consentUnknown = false
+          }
         } catch {
           // Keep the first row when the re-read fails.
         }
       }
       if (!sameSession(ticket.owner, sessionOwner)) return { status: 'failed', reason: 'session changed' }
     }
-    return { status: 'ok', value: rowToPrivateUser(data) }
+    const user = rowToPrivateUser(data)
+    if (consentUnknown) user.profile.privacyPolicyVersion = undefined
+    return { status: 'ok', value: user }
   } catch (e) {
     return { status: 'failed', reason: e instanceof Error ? e.message : 'read failed' }
   }
@@ -1118,30 +1133,38 @@ export async function deleteMyAccount(typedEmail: string): Promise<AccountDelete
 
 /** #1197: record the signed-in account's acceptance of the current privacy
  *  policy. The server takes the user id from the session and stamps the time.
- *  On success the private profile is re-read so the notice clears. */
+ *  On success the new version is installed on the current row. */
 export async function acceptPrivacyPolicy(): Promise<{ ok: true } | { ok: false; reason: string }> {
   const owner = currentOwner()
   const credentials = credentialsFor(owner)
   if (!owner || !credentials || credentials.bearer === '') return { ok: false, reason: 'sign in first' }
+  let timer: ReturnType<typeof setTimeout> | undefined
   try {
-    const { error } = await pinBearer(
-      supabase.rpc('accept_privacy_policy', { p_version: PRIVACY_POLICY_VERSION }),
-      credentials.bearer,
-    )
+    const timeoutMessage = 'timed out'
+    const timeout = new Promise<{ error: { message: string } }>(resolve => {
+      timer = setTimeout(() => resolve({ error: { message: timeoutMessage } }), 15000)
+    })
+    const { error } = await Promise.race([
+      pinBearer(supabase.rpc('accept_privacy_policy', { p_version: PRIVACY_POLICY_VERSION }), credentials.bearer),
+      timeout,
+    ])
     if (error) {
       console.error('[yatraflow] privacy policy acceptance failed', error)
       return { ok: false, reason: error.message || 'could not save' }
     }
     if (!sameSession(owner, currentOwner())) return { ok: true }
-    try {
-      await coalescedPrivateRefresh(currentTicket())
-    } catch {
-      // The server saved the choice. A refresh failure does not undo it.
+    const u = currentUser()
+    if (u) {
+      const owned: OwnedFields = { id: u.id, patch: { privacyPolicyVersion: PRIVACY_POLICY_VERSION } }
+      const applied = installCatalogEdit(owned, x => ({ ...x, profile: { ...x.profile, privacyPolicyVersion: PRIVACY_POLICY_VERSION } }))
+      if (applied) settleOwnedFields(owned, applied, 'accepted')
     }
     return { ok: true }
   } catch (e) {
     console.error('[yatraflow] privacy policy acceptance rejected', e)
     return { ok: false, reason: e instanceof Error ? e.message : 'could not save' }
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
   }
 }
 

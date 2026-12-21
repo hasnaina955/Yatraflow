@@ -223,6 +223,7 @@ const OTHER_PRIVATE = {
   ...OWNER_PRIVATE, id: 'u-2', email: 'b@example.invalid', name: 'Bilal',
   social_links: { youtube: 'https://y/@b' },
 }
+const OWNER_PRIVATE_UNCONSENTED = { ...OWNER_PRIVATE, privacy_policy_version: null }
 const OWNER_CARD = { id: 'u-1', name: 'Asha', avatar_url: 'https://cdn/a.png', is_creator: true, creator_bio: 'Kerala', social_links: { youtube: 'https://y/@a', instagram: 'https://i/a' }, creator_available: true }
 const OTHER_CARD = { id: 'u-2', name: 'Bilal', avatar_url: null, is_creator: false, creator_bio: null, social_links: null, creator_available: false }
 
@@ -659,6 +660,58 @@ describe('public cards on reconnect', () => {
     await flush()
     expect(store.getSnapshot().users.some(user => user.id === 'stale')).toBe(false)
     expect(privateIds(store)).toEqual(change === 'logout' ? [] : ['u-1'])
+  })
+})
+
+describe('privacy consent on self profile reads', () => {
+  it('reads self once, records consent once, and re-reads once for a null version', async () => {
+    const store = await freshStore()
+    signIn(store, 'u-1', false)
+    state.profileRows = { 'u-1': OWNER_PRIVATE_UNCONSENTED }
+    let selfReads = 0
+    state.deferred.record_privacy_consent = async () => {
+      selfReads = state.tableReads.filter(table => table === 'profiles').length
+      state.profileRows['u-1'] = { ...OWNER_PRIVATE }
+    }
+    store.init()
+    await flush(); await flush()
+    const totalReads = state.tableReads.filter(table => table === 'profiles').length
+    expect(selfReads).toBe(1)
+    expect(totalReads - selfReads).toBe(1)
+    expect(state.rpcCalls.filter(call => call.fn === 'record_privacy_consent')).toHaveLength(1)
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe('2026-12-14')
+  })
+
+  it('returns absent when the consent re-read returns no row', async () => {
+    const store = await freshStore()
+    signIn(store, 'u-1', false)
+    state.profileRows = { 'u-1': OWNER_PRIVATE_UNCONSENTED }
+    state.deferred.record_privacy_consent = async () => { delete state.profileRows['u-1'] }
+    store.init()
+    await flush(); await flush()
+    expect(state.tableReads.filter(table => table === 'profiles')).toHaveLength(2)
+    expect(state.rpcCalls.filter(call => call.fn === 'record_privacy_consent')).toHaveLength(1)
+    expect(store.currentUser()).toBeNull()
+    expect(store.getSnapshot().users.find(user => user.id === 'u-1')?.kind).toBe('public')
+    expect(store.getSnapshot().sliceReads['self profile']).toBe('ok')
+  })
+
+  it('keeps the first row and marks consent unknown when the re-read fails', async () => {
+    const store = await freshStore()
+    signIn(store, 'u-1', false)
+    state.profileRows = { 'u-1': OWNER_PRIVATE_UNCONSENTED }
+    state.deferred.record_privacy_consent = async () => {
+      state.profileErrors['u-1'] = { message: 'offline' }
+    }
+    store.init()
+    await flush(); await flush()
+    expect(state.tableReads.filter(table => table === 'profiles')).toHaveLength(2)
+    expect(state.rpcCalls.filter(call => call.fn === 'record_privacy_consent')).toHaveLength(1)
+    const me = store.currentUser()
+    expect(me).not.toBeNull()
+    expect(me?.profile.name).toBe('Asha')
+    expect(me?.profile.privacyPolicyVersion).toBeUndefined()
+    expect(store.getSnapshot().sliceReads['self profile']).toBe('ok')
   })
 })
 

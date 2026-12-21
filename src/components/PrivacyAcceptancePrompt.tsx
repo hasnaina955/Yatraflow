@@ -1,7 +1,7 @@
 // #1197: a one-time privacy-policy notice for existing accounts.
 // Acceptance is written only from the "I agree" button click handler.
 import { useState } from 'react'
-import { currentUser, acceptPrivacyPolicy, useDb } from '../store/store'
+import { currentUser, acceptPrivacyPolicy, useDb, privacyDismissScope } from '../store/store'
 import {
   PRIVACY_POLICY_VERSION, isPrivacyPromptDismissed, dismissPrivacyPrompt, needsPrivacyAcceptance,
 } from '../lib/privacyConsent'
@@ -25,17 +25,19 @@ export function PrivacyAcceptancePrompt() {
   const [accepted, setAccepted] = useState(false)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
+  const scope = privacyDismissScope()
 
   if (dismissed || accepted || !me) return null
+  if (!scope) return null
   // A profile restored from an offline snapshot saved before #1197 has no version field.
   // Unknown (undefined) is not "never accepted" (null): ask only after a fresh read.
-  if ((me.profile.privacyPolicyVersion as string | null | undefined) === undefined) return null
+  if (me.profile.privacyPolicyVersion === undefined) return null
   if (!needsPrivacyAcceptance(me.profile.privacyPolicyVersion, PRIVACY_POLICY_VERSION)) return null
-  if (isPrivacyPromptDismissed(sessionStore(), PRIVACY_POLICY_VERSION, me.id)) return null
-  const userId = me.id
+  if (isPrivacyPromptDismissed(sessionStore(), PRIVACY_POLICY_VERSION, scope.userId, scope.sessionId)) return null
 
   function later() {
-    dismissPrivacyPrompt(sessionStore(), PRIVACY_POLICY_VERSION, userId)
+    if (!scope) return
+    dismissPrivacyPrompt(sessionStore(), PRIVACY_POLICY_VERSION, scope.userId, scope.sessionId)
     setDismissed(true)
   }
 

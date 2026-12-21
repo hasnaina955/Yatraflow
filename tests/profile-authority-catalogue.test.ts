@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { rowToPrivateUser, rowToPublicUser } from '../src/store/store'
+import { needsPrivacyAcceptance, PRIVACY_POLICY_VERSION } from '../src/lib/privacyConsent'
 
 /** A synthetic JWT whose payload carries `sub` and a stable `session_id`. The
  *  signature is not verified and confers nothing; it exists so the observation
@@ -140,6 +141,11 @@ vi.mock('../src/lib/supabase', () => {
           if (eqId !== undefined) state.deferred.__holdSelf = undefined
           else state.deferred.__holdProfiles = undefined
           return gate().then(() => Promise.resolve({ data: failed ? null : (single ? row : rows), error: failed })).then(res)
+        }
+        const auditGate = table === 'admin_audit' ? state.deferred.__holdAudit : undefined
+        if (auditGate) {
+          state.deferred.__holdAudit = undefined
+          return auditGate().then(() => Promise.resolve({ data: failed ? null : (single ? row : rows), count: rows.length, error: failed })).then(res)
         }
         return Promise.resolve({
           data: failed ? null : (single ? row : rows),
@@ -805,6 +811,110 @@ describe('privacy consent on self profile reads', () => {
     await flush(); await flush()
     expect(store.currentUser()?.id).toBe('u-1')
     expect(store.currentUser()?.profile.privacyPolicyVersion).toBeNull()
+  })
+
+  it.each([
+    { label: 'null', row: OWNER_PRIVATE_UNCONSENTED, staleReads: 2 },
+    { label: '2026-05-01', row: { ...OWNER_PRIVATE, privacy_policy_version: '2026-05-01' }, staleReads: 1 },
+  ])('keeps the confirmed version after a held public-card read with a $label row', async ({ row, staleReads }) => {
+    const store = await freshStore()
+    signIn(store, 'u-1', false)
+    state.profileRows = { 'u-1': OWNER_PRIVATE_UNCONSENTED }
+    store.init()
+    await flush(); await flush()
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBeNull()
+    state.profileRows = { 'u-1': row }
+    let release!: () => void
+    let held = false
+    state.deferred.get_public_profile_cards = () => {
+      held = true
+      return new Promise<void>(resolve => { release = resolve })
+    }
+    const readsBefore = state.tableReads.filter(table => table === 'profiles').length
+    const resume = store.resumeSync()
+    await flush(); await flush()
+    expect(held).toBe(true)
+    expect(state.tableReads.filter(table => table === 'profiles').length - readsBefore).toBe(staleReads)
+    expect(await store.acceptPrivacyPolicy()).toEqual({ ok: true })
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe('2026-12-14')
+    release()
+    await resume
+    await flush(); await flush()
+    const me = store.currentUser()
+    expect(me?.profile.privacyPolicyVersion).toBe('2026-12-14')
+    expect(needsPrivacyAcceptance(me?.profile.privacyPolicyVersion, PRIVACY_POLICY_VERSION)).toBe(false)
+  })
+
+  it('keeps the confirmed version after a held admin-audit read', async () => {
+    const store = await freshStore()
+    signIn(store, 'u-1', true)
+    state.profileRows = { 'u-1': OWNER_PRIVATE_UNCONSENTED }
+    state.allProfileRows = [OWNER_PRIVATE_UNCONSENTED, OTHER_PRIVATE]
+    store.init()
+    await flush(); await flush()
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBeNull()
+    let release!: () => void
+    let held = false
+    state.deferred.__holdAudit = () => {
+      held = true
+      return new Promise<void>(resolve => { release = resolve })
+    }
+    const resume = store.resumeSync()
+    await flush(); await flush()
+    expect(held).toBe(true)
+    expect(await store.acceptPrivacyPolicy()).toEqual({ ok: true })
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe('2026-12-14')
+    release()
+    await resume
+    await flush(); await flush()
+    const me = store.currentUser()
+    expect(me?.profile.privacyPolicyVersion).toBe('2026-12-14')
+    expect(needsPrivacyAcceptance(me?.profile.privacyPolicyVersion, PRIVACY_POLICY_VERSION)).toBe(false)
+  })
+
+  it('keeps a newer version installed while the accept RPC is pending', async () => {
+    const store = await freshStore()
+    signIn(store, 'u-1', false)
+    state.profileRows = { 'u-1': OWNER_PRIVATE_UNCONSENTED }
+    store.init()
+    await flush(); await flush()
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBeNull()
+    let release!: () => void
+    let held = false
+    state.deferred.accept_privacy_policy = () => {
+      held = true
+      return new Promise<void>(resolve => { release = resolve })
+    }
+    const accepting = store.acceptPrivacyPolicy()
+    await flush(); await flush()
+    expect(held).toBe(true)
+    state.profileRows['u-1'] = { ...OWNER_PRIVATE, privacy_policy_version: '2027-01-10' }
+    await store.resumeSync()
+    await flush(); await flush()
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe('2027-01-10')
+    release()
+    expect(await accepting).toEqual({ ok: true })
+    await flush(); await flush()
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe('2027-01-10')
+  })
+
+  it('does not override another user in the same admin catalogue', async () => {
+    const store = await freshStore()
+    signIn(store, 'u-1', true)
+    state.profileRows = { 'u-1': OWNER_PRIVATE_UNCONSENTED }
+    state.allProfileRows = [OWNER_PRIVATE_UNCONSENTED, { ...OTHER_PRIVATE, privacy_policy_version: null }]
+    store.init()
+    await flush(); await flush()
+    expect(await store.acceptPrivacyPolicy()).toEqual({ ok: true })
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe('2026-12-14')
+    await store.resumeSync()
+    await flush(); await flush()
+    const me = store.getSnapshot().users.find(user => user.id === 'u-1')
+    const other = store.getSnapshot().users.find(user => user.id === 'u-2')
+    expect(me?.kind).toBe('private')
+    expect(me?.kind === 'private' ? me.profile.privacyPolicyVersion : undefined).toBe('2026-12-14')
+    expect(other?.kind).toBe('private')
+    expect(other?.kind === 'private' ? other.profile.privacyPolicyVersion : undefined).toBeNull()
   })
 })
 

@@ -1169,6 +1169,7 @@ export async function acceptPrivacyPolicy(): Promise<{ ok: true } | { ok: false;
     const ticket = currentTicket()
     const before = previousCatalog()
     const mutated = before.users.map(u => (u.id === owner.userId && u.kind === 'private'
+      && !(typeof u.profile.privacyPolicyVersion === 'string' && u.profile.privacyPolicyVersion >= PRIVACY_POLICY_VERSION)
       ? { ...u, profile: { ...u.profile, privacyPolicyVersion: PRIVACY_POLICY_VERSION } }
       : u))
     installCatalog(ticket, {
@@ -1455,7 +1456,8 @@ function installCatalog(ticket: InstallTicket, reads: CatalogReads, previous?: P
   const built = buildCatalog(scope, reads, previous ?? previousCatalog())
   const result = { ...built, users: built.users.map(user => {
     const ledger = ledgers.get(user.id)
-    return user.kind === 'private' && ledger ? { ...user, profile: applyLedger(ledger, user.profile) } : user
+    const next = user.kind === 'private' && ledger ? { ...user, profile: applyLedger(ledger, user.profile) } : user
+    return next.kind === 'private' ? withConfirmedPrivacy(next) : next
   }) }
   patch({
     users: result.users,

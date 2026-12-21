@@ -67,10 +67,10 @@ describe('#428 wiring — every funnel event fires at its real call site', () =>
   })
 
   it('the admin read surface reads the derivation, not a hand-rolled count', () => {
-    const admin = codeOf('../src/pages/AdminPage.tsx')
+    const admin = codeOf('../src/components/admin/AdminAnalyticsTab.tsx')
     expect(admin).toMatch(/deriveCreateFunnel\(cfRows\)/)
     expect(admin).toMatch(/fetchCreateFunnelEvents\(\)/)
     // a failed funnel read renders Retry, never a friendly empty (empty-vs-error)
-    expect(admin).toMatch(/cf\.phase === 'error'[\s\S]{0,400}Retry/)
+    expect(admin).toMatch(/cf\.phase === 'error'[\s\S]{0,600}Retry/)
   })
 })

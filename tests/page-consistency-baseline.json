@@ -16,9 +16,9 @@
       "rawH1": 0
     },
     "src/pages/AdminPage.tsx": {
-      "EmptyState": 5,
+      "EmptyState": 0,
       "loadingBlock": 0,
-      "inlineStyle": 3,
+      "inlineStyle": 0,
       "rawH1": 0
     },
     "src/pages/Auth.tsx": {

@@ -147,9 +147,9 @@ describe('admin_remove_member guards', () => {
     expect(auditBefore(body, /delete from public\.trip_members/)).toBe(true)
   })
 
-  it('the UI copy mirrors the last-owner refusal (AdminPage)', () => {
-    const page = readRaw(PAGE).replace(/\r\n/g, '\n')
-    expect(page).toMatch(/Transfer ownership first/)
+  it('the UI copy mirrors the last-owner refusal (AdminInvitesTab)', () => {
+    const invites = readRaw('../src/components/admin/AdminInvitesTab.tsx').replace(/\r\n/g, '\n')
+    expect(invites).toMatch(/Transfer ownership first/)
   })
 })
 

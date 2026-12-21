@@ -418,7 +418,7 @@ describe('the admin read is honest about failure', () => {
   })
 
   it('the console renders the breakdown with its labels and a Retry state', () => {
-    const page = codeOf(read('../src/pages/AdminPage.tsx'))
+    const page = codeOf(read('../src/components/admin/AdminAnalyticsTab.tsx'))
     expect(page).toContain('fetchAdminShareAttribution')
     expect(page).toContain('adminShareSource(row.source)')
     expect(page).toContain('Share attribution · Last {ADMIN_ATTRIBUTION_DAYS} days')

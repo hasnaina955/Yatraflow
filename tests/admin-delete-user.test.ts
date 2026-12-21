@@ -94,14 +94,11 @@ describe('adminDeleteUser store + UI wiring', () => {
     expect(body).toContain('trips: prevTrips, published: prevPubs,')
   })
 
-  it('the UI gate is the type-to-confirm modal; the force flag rides the call', () => {
-    expect(page).toContain('adminDeleteUser(target.id, deleteForce)')
-    // email-typed confirmation (case-insensitive trim)
-    // #800: the typed email is read through the narrowed local, because the
-    // address exists only on a private row.
-    expect(page).toMatch(/deleteName\.trim\(\)\.toLowerCase\(\) !== deleteTargetEmail\.trim\(\)\.toLowerCase\(\)/)    // the force checkbox only renders when the user has publications
-    expect(page).toMatch(/pubs > 0 \? \([\s\S]*?deleteForce/)
-    // never rendered for the admin's own row
-    expect(page).toMatch(/\{u\.id !== meId && \(\s*<button[^>]*permanent/)
+  it('the UI gate is the type-to-confirm drawer; the force flag rides the call', () => {
+    const drawer = read('../src/components/admin/AdminUserDetails.tsx')
+    expect(drawer).toContain('adminDeleteUser(user.id, deleteForce)')
+    expect(drawer).toContain('deleteEmailInput.trim().toLowerCase() === user.email.trim().toLowerCase()')
+    expect(drawer).toMatch(/deleteCountsReady && pubCount > 0 && \([\s\S]*?deleteForce/)
+    expect(drawer).toMatch(/\{!isMe && \([\s\S]*?Delete this account/)
   })
 })

@@ -205,8 +205,9 @@ describe('#367 — source invariants', () => {
   })
 
   it('the audit tab re-reads on focus (the socket gap is replayed for trips only)', () => {
-    expect(page).toMatch(/refreshAdminAuditNow\(\)/)
-    expect(page).toMatch(/visibilitychange/)
+    const auditTab = read('src/components/admin/AdminAuditTab.tsx')
+    expect(auditTab).toMatch(/refreshAdminAuditNow\(\)/)
+    expect(auditTab).toMatch(/visibilitychange/)
   })
 })
 
@@ -217,7 +218,7 @@ describe('#367 — source invariants', () => {
 // live ones — the marker was already in the cache and the table never read it.
 // Copy and moderation UX only, no wire behaviour: the pins are on the source.
 describe('#561 — the content tab labels live vs withdrawn', () => {
-  const page = read('src/pages/AdminPage.tsx')
+  const page = read('src/components/admin/AdminContentTab.tsx')
 
   it('no longer claims unpublish flips the trip back to private', () => {
     // The string that shipped — and that its own ConfirmDialog below already

@@ -136,14 +136,14 @@ describe('the client read and its wiring', () => {
   })
 
   it('places one report under Share attribution, with visible window buttons', () => {
-    const page = codeOf(read('../src/pages/AdminPage.tsx'))
+    const page = codeOf(read('../src/components/admin/AdminAnalyticsTab.tsx'))
     const panel = codeOf(read('../src/components/admin/AdminCampaignAttribution.tsx'))
     const adapter = codeOf(read('../src/lib/adminCampaignAttribution.ts'))
 
     expect(page.match(/<AdminCampaignAttribution \/>/g)).toHaveLength(1)
     const shareAt = page.indexOf('Share attribution · Last')
     const campaignAt = page.indexOf('<AdminCampaignAttribution />')
-    const revenueAt = page.indexOf('<h2 className="adm-card-title">Revenue</h2>')
+    const revenueAt = page.indexOf('title="Platform revenue"')
     expect(shareAt).toBeGreaterThan(-1)
     expect(campaignAt).toBeGreaterThan(shareAt)
     expect(campaignAt).toBeLessThan(revenueAt)

@@ -329,7 +329,8 @@ describe('the console renders the books, or says it could not read them', () => 
   // The Analytics tab needs an admin session to render, which a node test cannot
   // supply, so the wiring is pinned at the source: these are the ways a correctly
   // computed figure could still reach the operator wrong.
-  const page = readFileSync(new URL('../src/pages/AdminPage.tsx', import.meta.url), 'utf8')
+  const page = readFileSync(new URL('../src/components/admin/AdminAnalyticsTab.tsx', import.meta.url), 'utf8')
+  const revenueHook = readFileSync(new URL('../src/lib/useAdminRevenue.ts', import.meta.url), 'utf8')
   const unlock = readFileSync(new URL('../src/lib/unlock.ts', import.meta.url), 'utf8')
   const sql = readFileSync(new URL('../supabase/migrations/20260921_admin_revenue.sql', import.meta.url), 'utf8')
 
@@ -363,7 +364,8 @@ describe('the console renders the books, or says it could not read them', () => 
     // this tab the revenue read is a network call that can fail \u2014 and \u20b90 revenue
     // over a failed read is the one wrong answer an operator cannot detect.
     expect(page).toMatch(/The sales ledger could not be read/)
-    expect(page).toMatch(/fetchAdminRevenue\(\)/)
+    expect(page).toMatch(/useAdminRevenue\(\)/)
+    expect(revenueHook).toMatch(/fetchAdminRevenue\(\)/)
     expect(page).toMatch(/aria-label="Platform revenue"/)
   })
 

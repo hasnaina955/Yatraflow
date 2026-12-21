@@ -34,6 +34,7 @@ import { SharedTripPreview } from './components/SharedTripPreview'
 import { decodeTripSnapshot } from './lib/snapshot'
 import { analyticsBeforeSend } from './lib/analyticsPrivacy'
 import { scrollBehavior } from './lib/motion'
+import { usePresence } from './hooks/usePresence'
 import { canonicalPath, isPrivateRoute, pageMeta, routeParts } from './lib/pageTitle'
 import { PUBLIC_ORIGIN } from './lib/shareUrl'
 import { CREATE_SEGMENT, CREATE_PATH, ROUTED_SEGMENTS, needsSignupForCreate, signupThenCreatePath, tripPanelKey } from './lib/routes'
@@ -340,11 +341,13 @@ export default function App() {
   // DOM + persistence + status bar and notifies both render trees.
   const dark = useTheme()
   const [notifOpen, setNotifOpen] = useState(false)
+  const notifPresence = usePresence(notifOpen, '--motion-fast')
   // #84: the panel capped at 12 with no way to reach older items - silently
   // lossy. "Show all" expands the list in place; it resets when the popover
   // closes so the bell always opens on the recent view.
   const [notifShowAll, setNotifShowAll] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  const menuPresence = usePresence(menuOpen, '--motion-fast')
   const [mobileNav, setMobileNav] = useState(false)
   const [segment, target] = routeParts(route)
   const guideId = segment === 'trip' ? extractGuideId(target) : segment === 'pub' ? target : null
@@ -787,12 +790,14 @@ export default function App() {
   const notifs = notificationPanel.rows
   const unread = notifs.filter(n => !n.read).length
   function retryNotifications() { void resumeSync() }
-  const notifPopover = me && notifOpen ? createPortal(
+  const notifPopover = me && notifPresence.mounted ? createPortal(
     <div
-      className="notif-pop popover"
+      className={`notif-pop popover${notifPresence.leaving ? ' is-closing' : ''}`}
       id="notif-pop"
       ref={notifPopRef}
       tabIndex={-1}
+      aria-hidden={notifPresence.leaving || undefined}
+      inert={notifPresence.leaving || undefined}
       data-phone-notif={showPhoneChrome ? 'true' : undefined}
       style={{ top: notifPos.top, right: notifPos.right }}
     >
@@ -1149,8 +1154,16 @@ export default function App() {
               <button className="avatar-btn" onClick={() => { syncMenuPos(); setMenuOpen(o => !o) }} aria-label="Account menu" aria-expanded={menuOpen} aria-controls="user-menu">
                 <Avatar user={me} />
               </button>
-              {menuOpen && createPortal(
-                <div className="user-menu popover" id="user-menu" ref={userMenuRef} tabIndex={-1} style={{ top: menuPos.top, right: menuPos.right }}>
+              {menuPresence.mounted && createPortal(
+                <div
+                  className={`user-menu popover${menuPresence.leaving ? ' is-closing' : ''}`}
+                  id="user-menu"
+                  ref={userMenuRef}
+                  tabIndex={-1}
+                  aria-hidden={menuPresence.leaving || undefined}
+                  inert={menuPresence.leaving || undefined}
+                  style={{ top: menuPos.top, right: menuPos.right }}
+                >
                   <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--line)' }}>
                     <b>{me.profile.name}</b>
                     <div className="small muted">{me.email}</div>

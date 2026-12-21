@@ -1862,10 +1862,15 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
   /* Edge-to-edge: keep content clear of the landscape home-indicator edge. */
   padding-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
 }
-.ai-drawer:not(.open) {
+.ai-drawer:not(.open):not(.is-closing) {
   display: none;
 }
+.ai-drawer.is-closing {
+  pointer-events: none;
+  animation: drawerOut var(--motion-med) var(--ease-exit) forwards;
+}
 @keyframes drawerIn { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes drawerOut { from { transform: none; opacity: 1; } to { transform: translateX(40px); opacity: 0; } }
 /* Header: the trip-hero navy→teal band, so the companion reads as part of the
    product rather than a bolted-on chat widget. Padding-top is the status-bar inset. */
 .ai-head {
@@ -1907,7 +1912,7 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
    like every other animated surface (AGENTS §10). */
 @media (prefers-reduced-motion: reduce) {
   .typing-dots span { animation: none; opacity: .6; }
-  .ai-drawer { animation: none; }
+  .ai-drawer, .ai-drawer.is-closing { animation: none; }
 }
 
 /* ---------- Notifications ---------- */

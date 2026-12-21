@@ -325,6 +325,9 @@ export function AdminUserDetails({
               </span>
             </div>
           </div>
+          {earnedDisplay.title && (
+            <p className="adm-ppl-hint" role="note">Earned is unavailable: {earnedDisplay.title}.</p>
+          )}
 
           <dl className="adm-drawer-meta">
             <div><dt>Email</dt><dd>{user.email || 'Unavailable'}</dd></div>

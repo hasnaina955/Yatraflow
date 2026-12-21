@@ -24,7 +24,7 @@ import {
   computeGrowthSeries, computeFunnel, recentJoins,
   platformRevenue, type PlatformRevenue, type PlatformSale,
 } from '../lib/adminStats'
-import { fetchAdminRevenue, fetchAdminShareAttribution, type ShareAttributionRow } from '../lib/unlock'
+import { ADMIN_REVENUE_LIMIT, fetchAdminRevenue, fetchAdminShareAttribution, type ShareAttributionRow } from '../lib/unlock'
 import { nativeCopyText } from '../lib/native'
 import { supabase } from '../lib/supabase'
 import { record } from '../lib/creatorClaim'
@@ -1055,6 +1055,7 @@ function AnalyticsTab() {
     () => (revenue.phase === 'ready' ? platformRevenue(revenue.rows, pubTitle) : null),
     [revenue, pubTitle],
   )
+  const revenueTruncated = revenue.phase === 'ready' && revenue.rows.length >= ADMIN_REVENUE_LIMIT
   const maxBar = Math.max(1, ...growth.map(g => Math.max(g.signups, g.trips)))
   const pct = adminPercent
   // The funnel tiles, the raw totals and the growth series all come from the
@@ -1224,10 +1225,15 @@ function AnalyticsTab() {
         </p>
       ) : (
         <>
+          {revenueTruncated && (
+            <p className="hint-text" role="note">
+              Showing the latest {ADMIN_REVENUE_LIMIT.toLocaleString('en-IN')} sales. Fee and net totals are unavailable because the ladder needs full history.
+            </p>
+          )}
           <div className="creator-stats" role="group" aria-label="Platform revenue">
             <div className="stat-tile"><div className="stat-label">Gross</div><div className="stat-value">{formatInr(books.sales.grossInr)}</div></div>
-            <div className="stat-tile"><div className="stat-label">Platform fee</div><div className="stat-value">{formatInr(books.sales.feeInr)}</div></div>
-            <div className="stat-tile"><div className="stat-label">Creator net</div><div className="stat-value">{formatInr(books.sales.netInr)}</div></div>
+            <div className="stat-tile"><div className="stat-label">Platform fee</div><div className="stat-value">{revenueTruncated ? 'Unavailable' : formatInr(books.sales.feeInr)}</div></div>
+            <div className="stat-tile"><div className="stat-label">Creator net</div><div className="stat-value">{revenueTruncated ? 'Unavailable' : formatInr(books.sales.netInr)}</div></div>
             <div className="stat-tile"><div className="stat-label">Sales</div><div className="stat-value">{books.sales.rows.length}</div></div>
           </div>
           <AnalyticsTable label="Platform revenue by week">
@@ -1238,8 +1244,8 @@ function AnalyticsTab() {
                   <td className="small">{new Date(p.runAt).toLocaleDateString()}</td>
                   <td className="num">{p.salesCount}</td>
                   <td className="num">{formatInr(p.grossInr)}</td>
-                  <td className="num">{formatInr(p.feeInr)}</td>
-                  <td className="num">{formatInr(p.netInr)}</td>
+                  <td className="num">{revenueTruncated ? 'Unavailable' : formatInr(p.feeInr)}</td>
+                  <td className="num">{revenueTruncated ? 'Unavailable' : formatInr(p.netInr)}</td>
                 </tr>
               ))}
             </tbody>
@@ -1263,8 +1269,8 @@ function AnalyticsTab() {
                   <td className="small">{creatorName(p.creatorId)}</td>
                   <td className="num">{p.salesCount}</td>
                   <td className="num">{formatInr(p.grossInr)}</td>
-                  <td className="num">{formatInr(p.feeInr)}</td>
-                  <td className="num">{formatInr(p.netInr)}</td>
+                  <td className="num">{revenueTruncated ? 'Unavailable' : formatInr(p.feeInr)}</td>
+                  <td className="num">{revenueTruncated ? 'Unavailable' : formatInr(p.netInr)}</td>
                 </tr>
               ))}
             </tbody>

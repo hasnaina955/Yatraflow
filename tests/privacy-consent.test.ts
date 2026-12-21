@@ -4,9 +4,10 @@
 // a unit test cannot see: grants, search_path, and the server-side clock.
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { PRIVACY_POLICY_VERSION, PRIVACY_UPDATED } from '../src/lib/privacyContent'
+import ts from 'typescript'
+import { PRIVACY_UPDATED } from '../src/lib/privacyContent'
 import {
-  needsPrivacyConsent, needsPrivacyAcceptance, privacyPromptDismissKey,
+  PRIVACY_POLICY_VERSION, needsPrivacyConsent, needsPrivacyAcceptance, privacyPromptDismissKey,
   isPrivacyPromptDismissed, dismissPrivacyPrompt,
 } from '../src/lib/privacyConsent'
 import { sourceFiles } from './uiSourceScan'
@@ -128,35 +129,38 @@ describe('the session dismissal helpers', () => {
     }
   }
 
-  it('keys the dismissal by the policy version', () => {
-    expect(privacyPromptDismissKey('2026-12-14')).toBe('yf.privacyPromptDismissed:2026-12-14')
+  it('keys the dismissal by the policy version and the account', () => {
+    expect(privacyPromptDismissKey('2026-12-14', 'user-a')).toBe('yf.privacyPromptDismissed:2026-12-14:user-a')
+    expect(privacyPromptDismissKey('2026-12-14', 'user-b')).not.toBe(privacyPromptDismissKey('2026-12-14', 'user-a'))
   })
 
-  it('stores and reads a dismissal for one version only', () => {
+  it('stores and reads a dismissal for one account and version only', () => {
     const storage = memoryStorage()
-    expect(isPrivacyPromptDismissed(storage, '2026-12-14')).toBe(false)
-    dismissPrivacyPrompt(storage, '2026-12-14')
-    expect(storage.values.get('yf.privacyPromptDismissed:2026-12-14')).toBe('1')
-    expect(isPrivacyPromptDismissed(storage, '2026-12-14')).toBe(true)
-    expect(isPrivacyPromptDismissed(storage, '2026-12-15')).toBe(false)
+    expect(isPrivacyPromptDismissed(storage, '2026-12-14', 'user-a')).toBe(false)
+    dismissPrivacyPrompt(storage, '2026-12-14', 'user-a')
+    expect(storage.values.get('yf.privacyPromptDismissed:2026-12-14:user-a')).toBe('1')
+    expect(isPrivacyPromptDismissed(storage, '2026-12-14', 'user-a')).toBe(true)
+    expect(isPrivacyPromptDismissed(storage, '2026-12-14', 'user-b')).toBe(false)
+    expect(isPrivacyPromptDismissed(storage, '2026-12-15', 'user-a')).toBe(false)
   })
 
   it('treats missing storage and storage errors as not dismissed, and never throws on write', () => {
-    expect(isPrivacyPromptDismissed(null, '2026-12-14')).toBe(false)
-    expect(isPrivacyPromptDismissed(undefined, '2026-12-14')).toBe(false)
-    expect(() => dismissPrivacyPrompt(null, '2026-12-14')).not.toThrow()
-    expect(() => dismissPrivacyPrompt(undefined, '2026-12-14')).not.toThrow()
+    expect(isPrivacyPromptDismissed(null, '2026-12-14', 'user-a')).toBe(false)
+    expect(isPrivacyPromptDismissed(undefined, '2026-12-14', 'user-a')).toBe(false)
+    expect(() => dismissPrivacyPrompt(null, '2026-12-14', 'user-a')).not.toThrow()
+    expect(() => dismissPrivacyPrompt(undefined, '2026-12-14', 'user-a')).not.toThrow()
     const throwing = {
       getItem: () => { throw new Error('blocked') },
       setItem: () => { throw new Error('blocked') },
     }
-    expect(isPrivacyPromptDismissed(throwing, '2026-12-14')).toBe(false)
-    expect(() => dismissPrivacyPrompt(throwing, '2026-12-14')).not.toThrow()
+    expect(isPrivacyPromptDismissed(throwing, '2026-12-14', 'user-a')).toBe(false)
+    expect(() => dismissPrivacyPrompt(throwing, '2026-12-14', 'user-a')).not.toThrow()
   })
 })
 
 describe('the privacy policy acceptance migration', () => {
-  const sql = codeOf(read('../supabase/migrations/20261222_privacy_policy_acceptance.sql'))
+  const raw = read('../supabase/migrations/20261222_privacy_policy_acceptance.sql')
+  const sql = codeOf(raw)
 
   it('defines the RPC as definer with a pinned search_path', () => {
     expect(sql).toMatch(/create or replace function public\.accept_privacy_policy\(p_version text\)/)
@@ -165,31 +169,36 @@ describe('the privacy policy acceptance migration', () => {
     expect(sql).toMatch(/set search_path = public/)
   })
 
-  it('checks the caller, the account flag and the version range', () => {
+  it('checks the caller, the account flag and the one published version', () => {
     expect(sql).toMatch(/if auth\.uid\(\) is null then\s+raise exception 'sign in first' using errcode = 'insufficient_privilege';/)
     expect(sql).toMatch(/if coalesce\(public\.is_disabled\(\), false\) then\s+raise exception 'account disabled' using errcode = 'insufficient_privilege';/)
-    expect(sql).toMatch(/p_version is null or p_version !~ '\^\[0-9\]\{4\}-\[0-9\]\{2\}-\[0-9\]\{2\}\$'/)
-    expect(sql).toMatch(/p_version::date > \(now\(\) at time zone 'Asia\/Kolkata'\)::date/)
-    expect(sql).toMatch(/p_version::date < date '2026-12-14'/)
+    const literal = /if p_version is distinct from '([^']+)' then\s+raise exception 'invalid privacy policy version' using errcode = '22023';/.exec(sql)?.[1]
+    expect(literal).toBe(PRIVACY_POLICY_VERSION)
+    expect(sql).not.toMatch(/p_version !~/)
+    expect(sql).not.toMatch(/Asia\/Kolkata/)
   })
 
-  it('writes through the guard flag, advances the version and stamps the time', () => {
+  it('writes through the guard flag, requires an enabled row and stamps the time', () => {
     expect(sql).toMatch(/perform set_config\('yatraflow\.privacy_consent_write', 'on', true\);/)
     expect(sql).toMatch(/perform set_config\('yatraflow\.privacy_consent_write', 'off', true\);/)
     expect(sql).toMatch(/set privacy_policy_version = p_version,\s+privacy_consented_at = now\(\)/)
-    expect(sql).toMatch(/and \(privacy_policy_version is null or privacy_policy_version < p_version\)/)
+    expect(sql).toMatch(/where id = auth\.uid\(\)\s+and not is_disabled\s+and \(privacy_policy_version is null or privacy_policy_version < p_version\);/)
+  })
+
+  it('fails when the write did not leave the accepted version on the row', () => {
+    expect(sql).toMatch(/if not exists \(select 1 from public\.profiles where id = auth\.uid\(\) and privacy_policy_version >= p_version\) then\s+raise exception 'privacy consent not recorded' using errcode = 'insufficient_privilege';/)
   })
 
   it('grants the RPC to authenticated only', () => {
-    expect(sql).toMatch(/revoke all on function public\.accept_privacy_policy\(text\) from public, anon;/)
+    expect(sql).toMatch(/revoke all on function public\.accept_privacy_policy\(text\) from public, anon, authenticated, service_role;/)
     expect(sql).toMatch(/grant execute on function public\.accept_privacy_policy\(text\) to authenticated;/)
-    expect(sql).not.toMatch(/grant execute on function public\.accept_privacy_policy\(text\) to (?:anon|public)/)
+    expect(sql).not.toMatch(/grant execute on function public\.accept_privacy_policy\(text\) to (?:anon|public|service_role)/)
   })
 
-  it('is mirrored into schema.sql', () => {
-    const schema = codeOf(read('../supabase/schema.sql'))
-    expect(schema).toContain('accept_privacy_policy')
-    expect(schema).toContain(sql.trim())
+  it('is mirrored byte for byte into schema.sql', () => {
+    const schema = read('../supabase/schema.sql')
+    expect(schema).toContain(raw)
+    expect(codeOf(schema)).toContain(sql.trim())
   })
 })
 
@@ -198,6 +207,16 @@ describe('the privacy acceptance wiring', () => {
     file: file.replace(/\\/g, '/'),
     text: readFileSync(file, 'utf8').replace(/\r\n/g, '\n'),
   }))
+
+  function codeTokens(file: string, text: string): string {
+    const variant = file.endsWith('.tsx') ? ts.LanguageVariant.JSX : ts.LanguageVariant.Standard
+    const scanner = ts.createScanner(ts.ScriptTarget.Latest, true, variant, text)
+    const tokens: string[] = []
+    for (let kind = scanner.scan(); kind !== ts.SyntaxKind.EndOfFileToken; kind = scanner.scan()) {
+      tokens.push(scanner.getTokenText())
+    }
+    return tokens.join(' ')
+  }
 
   function callSpans(source: string, name: string): string[] {
     const spans: string[] = []
@@ -219,9 +238,23 @@ describe('the privacy acceptance wiring', () => {
     }
   }
 
-  it('names accept_privacy_policy in src only in the store RPC and its generated type', () => {
-    const hits = files.filter(f => f.text.includes('accept_privacy_policy')).map(f => f.file).sort()
+  it('names accept_privacy_policy in src code only in the store RPC and its generated type', () => {
+    const hits = files
+      .filter(f => codeTokens(f.file, f.text).includes('accept_privacy_policy'))
+      .map(f => f.file)
+      .sort()
     expect(hits).toEqual(['src/store/store.ts', 'src/types/database.generated.ts'])
+  })
+
+  it('calls the accept_privacy_policy RPC once, inside acceptPrivacyPolicy', () => {
+    const store = files.find(f => f.file === 'src/store/store.ts')!.text
+    const rpc = "supabase.rpc('accept_privacy_policy'"
+    expect(store.split(rpc)).toHaveLength(2)
+    const start = store.indexOf('export async function acceptPrivacyPolicy')
+    expect(start).toBeGreaterThan(-1)
+    const nextExport = store.indexOf('\nexport ', start + 1)
+    const fn = store.slice(start, nextExport === -1 ? undefined : nextExport)
+    expect(fn).toContain(rpc)
   })
 
   it('calls acceptPrivacyPolicy only from the prompt agree handler', () => {
@@ -230,14 +263,26 @@ describe('the privacy acceptance wiring', () => {
       'src/components/PrivacyAcceptancePrompt.tsx',
       'src/store/store.ts',
     ])
-    const store = callers.find(f => f.file.endsWith('/store/store.ts'))!
-    expect(store.text.match(/acceptPrivacyPolicy\s*\(/g)).toHaveLength(1)
-    expect(store.text).toMatch(/export async function acceptPrivacyPolicy\(/)
-    const prompt = callers.find(f => f.file.endsWith('/PrivacyAcceptancePrompt.tsx'))!
-    expect(prompt.text.match(/acceptPrivacyPolicy\s*\(/g)).toHaveLength(1)
-    const handler = prompt.text.match(/async function onAgree\(\)[^{]*\{([\s\S]*?)\n  \}/)?.[1] ?? ''
+    const store = callers.find(f => f.file.endsWith('/store/store.ts'))!.text
+    expect(store.match(/acceptPrivacyPolicy\s*\(/g)).toHaveLength(1)
+    expect(store).toMatch(/export async function acceptPrivacyPolicy\(/)
+    const prompt = callers.find(f => f.file.endsWith('/PrivacyAcceptancePrompt.tsx'))!.text
+    expect(prompt.match(/acceptPrivacyPolicy\s*\(/g)).toHaveLength(1)
+    const handler = prompt.match(/async function onAgree\(\)[^{]*\{([\s\S]*?)\n  \}/)?.[1] ?? ''
     expect(handler).toContain('acceptPrivacyPolicy(')
-    expect(prompt.text).toMatch(/onClick=\{\(\) => \{ void onAgree\(\) \}\}/)
-    for (const body of callSpans(prompt.text, 'useEffect')) expect(body).not.toContain('acceptPrivacyPolicy')
+    const refs = [...prompt.matchAll(/\bonAgree\b/g)].map(match => match.index ?? 0)
+    expect(refs).toHaveLength(2)
+    const lineAt = (index: number) => prompt.slice(prompt.lastIndexOf('\n', index) + 1, prompt.indexOf('\n', index))
+    expect(lineAt(refs[0])).toContain('async function onAgree(')
+    expect(lineAt(refs[1])).toMatch(/onClick=\{/)
+    for (const body of callSpans(prompt, 'useEffect')) {
+      expect(body).not.toContain('acceptPrivacyPolicy')
+      expect(body).not.toContain('onAgree')
+    }
+  })
+
+  it('mounts the prompt per account and never on the privacy page', () => {
+    const app = files.find(f => f.file === 'src/App.tsx')!.text
+    expect(app).toMatch(/parts\[0\] !== 'privacy' && <PrivacyAcceptancePrompt key=\{sessionUserId \?\? 'none'\} \/>/)
   })
 })

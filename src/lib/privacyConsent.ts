@@ -1,5 +1,6 @@
 /** The policy's "Last updated" date, ISO form. This is also the version that a
- *  signup records as accepted (#1145), so the page and the record cannot drift. */
+ *  signup records as accepted (#1145), so the page and the record cannot drift.
+ *  A version bump needs the matching migration first (see accept_privacy_policy). */
 export const PRIVACY_POLICY_VERSION = '2026-12-14'
 
 // #1145: the one decision about recording privacy consent, kept pure and testable.
@@ -18,17 +19,18 @@ export function needsPrivacyAcceptance(accepted: string | null | undefined, curr
   return accepted == null || accepted === '' || accepted < current
 }
 
-export function privacyPromptDismissKey(version: string): string {
-  return `yf.privacyPromptDismissed:${version}`
+export function privacyPromptDismissKey(version: string, userId: string): string {
+  return `yf.privacyPromptDismissed:${version}:${userId}`
 }
 
 export function isPrivacyPromptDismissed(
   storage: { getItem(k: string): string | null } | null | undefined,
   version: string,
+  userId: string,
 ): boolean {
   if (!storage) return false
   try {
-    return storage.getItem(privacyPromptDismissKey(version)) === '1'
+    return storage.getItem(privacyPromptDismissKey(version, userId)) === '1'
   } catch {
     return false
   }
@@ -37,10 +39,11 @@ export function isPrivacyPromptDismissed(
 export function dismissPrivacyPrompt(
   storage: { setItem(k: string, v: string): void } | null | undefined,
   version: string,
+  userId: string,
 ): void {
   if (!storage) return
   try {
-    storage.setItem(privacyPromptDismissKey(version), '1')
+    storage.setItem(privacyPromptDismissKey(version, userId), '1')
   } catch {
     // Storage may be unavailable.
   }

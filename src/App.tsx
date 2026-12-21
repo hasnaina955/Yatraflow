@@ -1267,7 +1267,7 @@ export default function App() {
       {/* The pack reader shows its own saved date and connection notice. */}
       {!showOfflinePack && <OfflineBanner />}
 
-      <PrivacyAcceptancePrompt />
+      {parts[0] !== 'privacy' && <PrivacyAcceptancePrompt key={sessionUserId ?? 'none'} />}
 
       {/* A newer Android build, when the reviewed core finds one. Nonmodal and
           dismissible; it never takes focus and never blocks a tap. */}

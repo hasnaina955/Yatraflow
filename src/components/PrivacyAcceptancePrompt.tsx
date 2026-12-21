@@ -22,19 +22,26 @@ export function PrivacyAcceptancePrompt() {
   const db = useDb()
   const me = currentUser(db)
   const [dismissed, setDismissed] = useState(false)
+  const [accepted, setAccepted] = useState(false)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
 
-  if (dismissed || !me) return null
+  if (dismissed || accepted || !me) return null
   // A profile restored from an offline snapshot saved before #1197 has no version field.
   // Unknown (undefined) is not "never accepted" (null): ask only after a fresh read.
   if ((me.profile.privacyPolicyVersion as string | null | undefined) === undefined) return null
   if (!needsPrivacyAcceptance(me.profile.privacyPolicyVersion, PRIVACY_POLICY_VERSION)) return null
-  if (isPrivacyPromptDismissed(sessionStore(), PRIVACY_POLICY_VERSION)) return null
+  if (isPrivacyPromptDismissed(sessionStore(), PRIVACY_POLICY_VERSION, me.id)) return null
+  const userId = me.id
 
   function later() {
-    dismissPrivacyPrompt(sessionStore(), PRIVACY_POLICY_VERSION)
+    dismissPrivacyPrompt(sessionStore(), PRIVACY_POLICY_VERSION, userId)
     setDismissed(true)
+  }
+
+  function close() {
+    if (busy) return
+    later()
   }
 
   async function onAgree() {
@@ -43,13 +50,14 @@ export function PrivacyAcceptancePrompt() {
     setFailed(false)
     const result = await acceptPrivacyPolicy()
     setBusy(false)
-    if (!result.ok) setFailed(true)
+    if (result.ok) setAccepted(true)
+    else setFailed(true)
   }
 
   const policy = appLink('/privacy')
 
   return (
-    <Modal open onClose={later} title="Privacy policy" initialFocus=".confirm-actions .btn-primary">
+    <Modal open onClose={close} title="Privacy policy" initialFocus=".confirm-actions .btn-outline">
       <p className="muted" style={{ marginTop: 0 }}>We keep a record of the policy version you accept.</p>
       <p>
         <a
@@ -66,18 +74,23 @@ export function PrivacyAcceptancePrompt() {
           Read the privacy policy
         </a>
       </p>
-      {failed && <p className="err-text" role="alert">Could not save. Try again.</p>}
+      {failed && <p className="err-text" role="alert">We could not save your choice. Try again.</p>}
       <div className="confirm-actions">
         <button
           type="button"
           className="btn btn-primary btn-sm"
-          disabled={busy}
+          aria-disabled={busy}
           aria-busy={busy}
-          onClick={() => { void onAgree() }}
+          onClick={() => { if (busy) return; void onAgree() }}
         >
           I agree
         </button>
-        <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={later}>
+        <button
+          type="button"
+          className="btn btn-outline btn-sm"
+          aria-disabled={busy}
+          onClick={() => { if (busy) return; later() }}
+        >
           Later
         </button>
       </div>

@@ -5887,8 +5887,8 @@ grant execute on function public.record_privacy_consent(text) to authenticated;
 -- of the two columns; this function sets the same transaction flag to write
 -- them, and the server stamps the time.
 --
--- The version must be an ISO date from 2026-12-14 up to the server date in
--- Asia/Kolkata. A write moves the recorded version forward only.
+-- The version must equal the one published policy version below. A policy
+-- change ships a new migration that replaces this function.
 --
 -- Safe to re-run (function replace and grants only).
 -- Also mirrored into supabase/schema.sql for fresh bootstrap parity.
@@ -5906,10 +5906,10 @@ begin
   if coalesce(public.is_disabled(), false) then
     raise exception 'account disabled' using errcode = 'insufficient_privilege';
   end if;
-  if p_version is null or p_version !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then
-    raise exception 'invalid privacy policy version' using errcode = '22023';
-  end if;
-  if p_version::date > (now() at time zone 'Asia/Kolkata')::date or p_version::date < date '2026-12-14' then
+  -- This literal is the one published policy version. It must equal
+  -- PRIVACY_POLICY_VERSION in src/lib/privacyConsent.ts. A policy change ships
+  -- a new migration that replaces this function. A test pins the two together.
+  if p_version is distinct from '2026-12-14' then
     raise exception 'invalid privacy policy version' using errcode = '22023';
   end if;
   perform set_config('yatraflow.privacy_consent_write', 'on', true);
@@ -5917,11 +5917,15 @@ begin
      set privacy_policy_version = p_version,
          privacy_consented_at = now()
    where id = auth.uid()
+     and not is_disabled
      and (privacy_policy_version is null or privacy_policy_version < p_version);
   perform set_config('yatraflow.privacy_consent_write', 'off', true);
+  if not exists (select 1 from public.profiles where id = auth.uid() and privacy_policy_version >= p_version) then
+    raise exception 'privacy consent not recorded' using errcode = 'insufficient_privilege';
+  end if;
 end;
 $$;
-revoke all on function public.accept_privacy_policy(text) from public, anon;
+revoke all on function public.accept_privacy_policy(text) from public, anon, authenticated, service_role;
 grant execute on function public.accept_privacy_policy(text) to authenticated;
 
 -- ============================================================

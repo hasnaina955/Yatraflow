@@ -217,6 +217,7 @@ const OWNER_PRIVATE = {
   id: 'u-1', email: 'a@example.invalid', name: 'Asha', avatar_url: 'https://cdn/a.png', home_city: 'Kochi',
   languages: ['en', 'ml'], travel_styles: ['balanced'], is_creator: true, creator_bio: 'Kerala',
   social_links: { youtube: 'https://y/@a', instagram: 'https://i/a' }, is_disabled: false, created_at: 111,
+  privacy_policy_version: '2026-12-14',
 }
 const OTHER_PRIVATE = {
   ...OWNER_PRIVATE, id: 'u-2', email: 'b@example.invalid', name: 'Bilal',

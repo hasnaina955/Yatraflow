@@ -653,10 +653,12 @@ async function readSelfProfile(ticket: ReadTicket): Promise<PrivateReadOutcome> 
     return { status: 'failed', reason: 'identity changed' }
   }
   try {
-    const { data, error } = await pinBearer(
+    const readRow = () => pinBearer(
       supabase.from('profiles').select('*').eq('id', ticket.owner.userId).maybeSingle(),
       credentials.bearer,
     )
+    const { data: initialData, error } = await readRow()
+    let data = initialData
     if (!sameSession(ticket.owner, sessionOwner)) return { status: 'failed', reason: 'session changed' }
     if (error) return { status: 'failed', reason: error.message ?? 'read failed' }
     if (!data) return { status: 'absent' }
@@ -668,14 +670,24 @@ async function readSelfProfile(ticket: ReadTicket): Promise<PrivateReadOutcome> 
     // the profile read into a failure: the app still works, and the next
     // hydrate retries.
     if (needsPrivacyConsent((data as ProfileRow).privacy_policy_version)) {
+      let recorded = false
       try {
         const { error: consentError } = await pinBearer(
           supabase.rpc('record_privacy_consent', { p_version: PRIVACY_POLICY_VERSION }),
           credentials.bearer,
         )
         if (consentError) console.error('[yatraflow] privacy consent write failed', consentError)
+        else recorded = true
       } catch (e) {
         console.error('[yatraflow] privacy consent write rejected', e)
+      }
+      if (recorded) {
+        try {
+          const reread = await readRow()
+          if (!reread.error && reread.data) data = reread.data
+        } catch {
+          // Keep the first row when the re-read fails.
+        }
       }
       if (!sameSession(ticket.owner, sessionOwner)) return { status: 'failed', reason: 'session changed' }
     }
@@ -1120,7 +1132,12 @@ export async function acceptPrivacyPolicy(): Promise<{ ok: true } | { ok: false;
       console.error('[yatraflow] privacy policy acceptance failed', error)
       return { ok: false, reason: error.message || 'could not save' }
     }
-    await coalescedPrivateRefresh(currentTicket())
+    if (!sameSession(owner, currentOwner())) return { ok: true }
+    try {
+      await coalescedPrivateRefresh(currentTicket())
+    } catch {
+      // The server saved the choice. A refresh failure does not undo it.
+    }
     return { ok: true }
   } catch (e) {
     console.error('[yatraflow] privacy policy acceptance rejected', e)

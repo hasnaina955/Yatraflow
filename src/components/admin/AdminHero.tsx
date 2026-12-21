@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { DAY_MS } from '../../lib/dayCount'
 import { motionTiming, prefersReducedMotion } from '../../lib/motion'
 import type { DailyActive, HealthItem, KpiTile, Loadable } from '../../lib/adminDashboard'
 
@@ -102,14 +103,31 @@ function heroWindowLabel(windowDays: AdminWindowDays): string {
   return windowDays === 0 ? 'All time' : `Last ${windowDays} days`
 }
 
-function deriveHeadlineStats(rows: readonly DailyActive[]): {
+function isContiguousSeries(rows: readonly DailyActive[]): boolean {
+  if (rows.length <= 1) return true
+  const first = Date.parse(`${rows[0].date}T00:00:00Z`)
+  const last = Date.parse(`${rows[rows.length - 1].date}T00:00:00Z`)
+  if (!Number.isFinite(first) || !Number.isFinite(last)) return false
+  return last - first === (rows.length - 1) * DAY_MS
+}
+
+function deriveHeadlineStats(rows: readonly DailyActive[], windowDays: AdminWindowDays): {
   total: number
   deltaText: string | null
   deltaUp: boolean | null
 } {
+  // All-time dailyActiveFrom() omits inactive dates, so never treat it as
+  // consecutive calendar weeks.
+  if (windowDays === 0) {
+    return {
+      total: rows.reduce((sum, item) => sum + item.active, 0),
+      deltaText: null,
+      deltaUp: null,
+    }
+  }
   const recent = rows.slice(-7)
   const total = recent.reduce((sum, item) => sum + item.active, 0)
-  if (rows.length >= 14) {
+  if (rows.length >= 14 && isContiguousSeries(rows.slice(-14))) {
     const previous = rows.slice(-14, -7).reduce((sum, item) => sum + item.active, 0)
     if (previous > 0) {
       const pct = Math.round(((total - previous) / previous) * 100)
@@ -387,8 +405,8 @@ export function AdminHero({
 }: AdminHeroProps) {
   const status = deriveStatusLine(health)
   const headlineStats = useMemo(
-    () => (daily.status === 'ready' && daily.data.length > 0 ? deriveHeadlineStats(daily.data) : null),
-    [daily],
+    () => (daily.status === 'ready' && daily.data.length > 0 ? deriveHeadlineStats(daily.data, windowDays) : null),
+    [daily, windowDays],
   )
   const animatedTotal = useAnimatedNumber(headlineStats ? headlineStats.total : null)
 
@@ -417,7 +435,7 @@ export function AdminHero({
 
           <div className="adm-hero-metric">
             <span className="adm-hero-eyebrow">
-              Planners active · {daily.status === 'ready' && daily.data.length >= 7 ? 'Last 7 days' : heroWindowLabel(windowDays)}
+              Planner-days · {windowDays > 0 && daily.status === 'ready' && daily.data.length >= 7 ? 'Last 7 days' : heroWindowLabel(windowDays)}
             </span>
             {daily.status === 'loading' ? (
               <b className="adm-hero-figure adm-hero-figure--text">Loading…</b>

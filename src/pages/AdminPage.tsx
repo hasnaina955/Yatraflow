@@ -357,7 +357,15 @@ function UsersTab({ initialQuery = '' }: { initialQuery?: string }) {
   const [sort, setSort] = useState<Choice<typeof userSorts>>('newest')
   const [filter, setFilter] = useState<Choice<typeof userFilters>>('all')
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null)
-  const closeDetails = useCallback(() => setSelectedUserId(null), [])
+  const [selectedUserSnapshot, setSelectedUserSnapshot] = useState<PrivateUser | null>(null)
+  const closeDetails = useCallback(() => {
+    setSelectedUserId(null)
+    setSelectedUserSnapshot(null)
+  }, [])
+  const handleDeleted = useCallback((deletedId: string) => {
+    setSelectedUserId(curr => (curr === deletedId ? null : curr))
+    setSelectedUserSnapshot(curr => (curr?.id === deletedId ? null : curr))
+  }, [])
   const [confirmDisable, setConfirmDisable] = useState<CachedUser | null>(null)
   // Type-to-confirm delete (same pattern as the Trips tab's trip deletion —
   // ConfirmDialog has no child slot, so this is a Modal). `force` is the
@@ -398,6 +406,7 @@ function UsersTab({ initialQuery = '' }: { initialQuery?: string }) {
     })
   }, [accounts, filter, ownedCounts, q, sort, tripsReady])
   const selectedUser = accounts.find(account => account.id === selectedUserId)
+    ?? (selectedUserSnapshot?.id === selectedUserId ? selectedUserSnapshot : null)
   // Only the private account read can certify an empty directory.
   const adminProfilesRead = sliceState(db.sliceReads, 'admin profiles')
   const usersView = rowsView(adminProfilesRead, users.length)
@@ -446,7 +455,7 @@ function UsersTab({ initialQuery = '' }: { initialQuery?: string }) {
                     <Avatar user={u} size="sm" />
                     <span>
                       <button type="button" className="adm-user-link" aria-label={`View account details for ${u.profile.name}`}
-                        onClick={() => setSelectedUserId(u.id)}>
+                        onClick={() => { setSelectedUserId(u.id); setSelectedUserSnapshot(u) }}>
                         {u.profile.name}
                       </button>
                       <span className="muted small">{u.email}</span>
@@ -494,7 +503,7 @@ function UsersTab({ initialQuery = '' }: { initialQuery?: string }) {
           </tbody>
         </table>
       )}
-      {selectedUser && <AdminUserDetails user={selectedUser} onClose={closeDetails} />}
+      {selectedUser && <AdminUserDetails user={selectedUser} onClose={closeDetails} onAccountDeleted={handleDeleted} />}
       <ConfirmDialog
         open={!!confirmDisable}
         title={`Disable ${confirmDisable?.profile.name ?? ''}?`}

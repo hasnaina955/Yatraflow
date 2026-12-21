@@ -538,7 +538,9 @@ export function AdminUserDetails({
                         if (ok) {
                           onAccountDeleted?.(user.id)
                           onClose()
+                          return
                         }
+                        setDeleteError('Could not delete this account. Retry after checking the error notice.')
                       })
                       .catch(err => {
                         setDeleteError(err instanceof Error ? err.message : 'Could not delete this account.')

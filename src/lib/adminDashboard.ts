@@ -261,28 +261,29 @@ function countValue(value: number | null | undefined): string | null {
   return COUNT_FORMAT.format(Math.max(0, value))
 }
 
-function newDelta(value: number | null | undefined): string | null {
+function newDelta(value: number | null | undefined, windowDays: number): string | null {
   if (typeof value !== 'number' || !Number.isFinite(value)) return null
-  return `${COUNT_FORMAT.format(value)} new`
+  return windowDays > 0 ? `${COUNT_FORMAT.format(value)} new (${windowDays} d)` : `${COUNT_FORMAT.format(value)} new`
 }
 
 /** Build the six KPI tiles. A missing source gives a null value. */
 export function kpisFrom(sources: KpiSources = {}): KpiTile[] {
   const windowDays = typeof sources.windowDays === 'number' && sources.windowDays > 0 ? sources.windowDays : 0
-  const window = windowDays > 0 ? `Last ${windowDays} days` : 'All time'
+  const totalWindow = 'All time'
+  const earnedWindow = windowDays > 0 ? `Last ${windowDays} days` : 'All time'
   const paid = sources.paidToCreatorsInr
   return [
-    { key: 'accounts', label: 'Accounts', value: countValue(sources.accounts), delta: newDelta(sources.newAccounts), window },
-    { key: 'trips', label: 'Trips planned', value: countValue(sources.trips), delta: newDelta(sources.newTrips), window },
-    { key: 'published', label: 'Published routes', value: countValue(sources.published), delta: newDelta(sources.newPublished), window },
-    { key: 'views', label: 'Explore views', value: countValue(sources.views), delta: null, window },
-    { key: 'forks', label: 'Forks', value: countValue(sources.forks), delta: null, window },
+    { key: 'accounts', label: 'Accounts', value: countValue(sources.accounts), delta: newDelta(sources.newAccounts, windowDays), window: totalWindow },
+    { key: 'trips', label: 'Trips planned', value: countValue(sources.trips), delta: newDelta(sources.newTrips, windowDays), window: totalWindow },
+    { key: 'published', label: 'Published routes', value: countValue(sources.published), delta: newDelta(sources.newPublished, windowDays), window: totalWindow },
+    { key: 'views', label: 'Explore views', value: countValue(sources.views), delta: null, window: totalWindow },
+    { key: 'forks', label: 'Forks', value: countValue(sources.forks), delta: null, window: totalWindow },
     {
       key: 'paidCreators',
-      label: 'Paid to creators',
+      label: 'Creator net earned',
       value: typeof paid === 'number' && Number.isFinite(paid) ? formatInrShort(Math.max(0, paid)) : null,
       delta: null,
-      window,
+      window: earnedWindow,
     },
   ]
 }

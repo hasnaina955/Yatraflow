@@ -674,7 +674,7 @@
 .adm-drawer-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: var(--z-modal);
   display: flex;
   justify-content: flex-end;
   padding: 16px;
@@ -1091,7 +1091,7 @@
 
 /* ============ Responsive: phone <= 760px ============ */
 
-@media (max-width: 760px) {
+@media (max-width: 1020px) {
   .adm-ppl-card {
     padding: 16px;
     border-radius: 18px;

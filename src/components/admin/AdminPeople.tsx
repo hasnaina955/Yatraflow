@@ -351,6 +351,7 @@ export function AdminPeople({ variant }: { variant: 'overview' | 'full' }) {
   const [sort, setSort] = useState<PeopleSort>('newest')
   const [page, setPage] = useState(1)
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null)
+  const [selectedUserSnapshot, setSelectedUserSnapshot] = useState<PrivateUser | null>(null)
   const [readRetrying, setReadRetrying] = useState(false)
   const [revenueState, setRevenueState] = useState<
     | { status: 'loading' }
@@ -396,14 +397,23 @@ export function AdminPeople({ variant }: { variant: 'overview' | 'full' }) {
 
   const pageSize = variant === 'overview' ? OVERVIEW_PAGE_SIZE : FULL_PAGE_SIZE
   const paged = useMemo(() => paginatePeople(users, page, pageSize), [users, page, pageSize])
-  const selectedUser = accounts.find(account => account.id === selectedUserId) ?? null
+  const selectedUser = accounts.find(account => account.id === selectedUserId)
+    ?? (selectedUserSnapshot?.id === selectedUserId ? selectedUserSnapshot : null)
 
   const adminProfilesRead = sliceState(db.sliceReads, 'admin profiles')
   const usersView = rowsView(adminProfilesRead, users.length)
 
-  const closeDetails = useCallback(() => setSelectedUserId(null), [])
+  const openDetails = useCallback((account: PrivateUser) => {
+    setSelectedUserId(account.id)
+    setSelectedUserSnapshot(account)
+  }, [])
+  const closeDetails = useCallback(() => {
+    setSelectedUserId(null)
+    setSelectedUserSnapshot(null)
+  }, [])
   const handleDeleted = useCallback((deletedId: string) => {
     setSelectedUserId(curr => (curr === deletedId ? null : curr))
+    setSelectedUserSnapshot(curr => (curr?.id === deletedId ? null : curr))
   }, [])
 
   const retryUsers = () => {
@@ -597,7 +607,7 @@ export function AdminPeople({ variant }: { variant: 'overview' | 'full' }) {
                       type="button"
                       className="adm-ppl-account-btn"
                       aria-label={`View account details for ${u.profile.name}`}
-                      onClick={() => setSelectedUserId(u.id)}
+                      onClick={() => openDetails(u)}
                     >
                       <AdminPeopleAvatar user={u} />
                       <span className="adm-ppl-identity">
@@ -655,7 +665,7 @@ export function AdminPeople({ variant }: { variant: 'overview' | 'full' }) {
                       type="button"
                       className="adm-ppl-more-btn"
                       aria-label={`Open actions for ${u.profile.name}`}
-                      onClick={() => setSelectedUserId(u.id)}
+                      onClick={() => openDetails(u)}
                     >
                       <MoreHorizontal size={18} aria-hidden />
                     </button>

@@ -231,7 +231,7 @@ describe('kpisFrom', () => {
       ['published', 'Published routes', null, null, 'All time'],
       ['views', 'Explore views', null, null, 'All time'],
       ['forks', 'Forks', null, null, 'All time'],
-      ['paidCreators', 'Paid to creators', null, null, 'All time'],
+      ['paidCreators', 'Creator net earned', null, null, 'All time'],
     ])
   })
 
@@ -249,19 +249,19 @@ describe('kpisFrom', () => {
       windowDays: 30,
     })
     const byKey = new Map(tiles.map(tile => [tile.key, tile]))
-    expect(byKey.get('accounts')).toMatchObject({ value: '8,412', delta: '214 new', window: 'Last 30 days' })
-    expect(byKey.get('trips')).toMatchObject({ value: '3,106', delta: '12 new' })
-    expect(byKey.get('published')).toMatchObject({ value: '182', delta: '9 new' })
-    expect(byKey.get('views')).toMatchObject({ value: '41,200', delta: null })
-    expect(byKey.get('forks')).toMatchObject({ value: '1,930', delta: null })
-    expect(byKey.get('paidCreators')).toMatchObject({ value: '₹1.8L', delta: null })
+    expect(byKey.get('accounts')).toMatchObject({ value: '8,412', delta: '214 new (30 d)', window: 'All time' })
+    expect(byKey.get('trips')).toMatchObject({ value: '3,106', delta: '12 new (30 d)', window: 'All time' })
+    expect(byKey.get('published')).toMatchObject({ value: '182', delta: '9 new (30 d)', window: 'All time' })
+    expect(byKey.get('views')).toMatchObject({ value: '41,200', delta: null, window: 'All time' })
+    expect(byKey.get('forks')).toMatchObject({ value: '1,930', delta: null, window: 'All time' })
+    expect(byKey.get('paidCreators')).toMatchObject({ value: '₹1.8L', delta: null, window: 'Last 30 days' })
   })
 
   it('leaves missing fields null while keeping present ones', () => {
     const tiles = kpisFrom({ accounts: 10, windowDays: 7 })
-    expect(tiles[0]).toMatchObject({ value: '10', delta: null, window: 'Last 7 days' })
+    expect(tiles[0]).toMatchObject({ value: '10', delta: null, window: 'All time' })
     expect(tiles[1].value).toBeNull()
-    expect(tiles[5].value).toBeNull()
+    expect(tiles[5]).toMatchObject({ value: null, window: 'Last 7 days' })
   })
 })
 

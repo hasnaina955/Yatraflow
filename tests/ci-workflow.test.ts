@@ -14,7 +14,7 @@
 // future merge.
 import { describe, it, expect } from 'vitest'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
@@ -462,4 +462,25 @@ describe('ci.yml — concurrency cancels only superseded pull request runs', () 
     expect(block).not.toContain('github.ref')
     expect(block).toContain("cancel-in-progress: ${{ github.event_name == 'pull_request' }}")
   })
+})
+
+describe('workflows — every action is pinned to a commit SHA (#1317)', () => {
+  const dir = new URL('../.github/workflows/', import.meta.url)
+  const files = readdirSync(dir).filter(name => /\.ya?ml$/.test(name))
+
+  it('finds the workflow files', () => {
+    expect(files.length).toBeGreaterThan(0)
+  })
+
+  for (const name of files) {
+    it(`${name} pins each uses: line to 40 hex characters and names the version`, () => {
+      const text = readFileSync(new URL(name, dir), 'utf8').replace(/\r\n/g, '\n')
+      const lines = text.split('\n').filter(line => /^\s*(?:-\s+)?uses:/.test(line))
+      for (const line of lines) {
+        expect(line, `unpinned action in ${name}`).toMatch(
+          /uses:\s+[\w.-]+\/[\w./-]+@[0-9a-f]{40}\s+#\s+v\d+\.\d+\.\d+\s*$/,
+        )
+      }
+    })
+  }
 })

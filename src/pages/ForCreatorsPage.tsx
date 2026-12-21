@@ -86,6 +86,7 @@ function FlightPath() {
 function RoutePostcard({ route }: { route: ExampleRoute }) {
   const [day, setDay] = useState(0)
   const count = route.days.length
+  const stops = route.days.find((_, i) => i === day) ?? route.days[0]
   return (
     <article className="fcr-postcard" aria-label={`${route.name} itinerary preview`}>
       <div className="fcr-cover">
@@ -99,10 +100,10 @@ function RoutePostcard({ route }: { route: ExampleRoute }) {
         <div className="fcr-day-bar">
           <strong>Day {day + 1} of {count}</strong>
           <div className="fcr-buttons">
-            <button type="button" aria-label="Previous day" onClick={() => setDay((day + count - 1) % count)}>
+            <button type="button" aria-label="Previous day" onClick={() => { setDay(current => (current + count - 1) % count) }}>
               <ChevronLeft aria-hidden="true" />
             </button>
-            <button type="button" aria-label="Next day" onClick={() => setDay((day + 1) % count)}>
+            <button type="button" aria-label="Next day" onClick={() => { setDay(current => (current + 1) % count) }}>
               <ChevronRight aria-hidden="true" />
             </button>
           </div>
@@ -110,7 +111,7 @@ function RoutePostcard({ route }: { route: ExampleRoute }) {
         <div aria-live="polite" aria-atomic="true">
           <span className="sr-only">Day {day + 1} highlights</span>
           <ol className="fcr-stops" key={day}>
-            {route.days[day].map(stop => <li key={stop}>{stop}</li>)}
+            {stops.map(stop => <li key={stop}>{stop}</li>)}
           </ol>
         </div>
         <a className="fcr-link" {...appLink(guidePath(route.id))}>
@@ -124,7 +125,7 @@ function RoutePostcard({ route }: { route: ExampleRoute }) {
 export function ForCreatorsPage() {
   const me = currentUser(useDb())
   const [index, setIndex] = useState(0)
-  const route = ROUTES[index]
+  const route = ROUTES.find((_, i) => i === index) ?? ROUTES[0]
   const startPath = me?.profile.isCreator ? CREATOR_HUB : me ? '/trips' : '/auth?mode=signup&next=%2Ftrips'
   const startLabel = me?.profile.isCreator ? 'Open creator hub' : me ? 'Choose a trip' : 'Start planning free'
   useReveal()
@@ -163,10 +164,10 @@ export function ForCreatorsPage() {
           <div className="fcr-scene-picker" role="group" aria-label="Change illustrated trip">
             <span aria-live="polite" aria-atomic="true"><MapPin size={17} aria-hidden="true" />{route.name}, India</span>
             <div className="fcr-buttons">
-              <button type="button" aria-label="Previous destination" onClick={() => setIndex((index + ROUTES.length - 1) % ROUTES.length)}>
+              <button type="button" aria-label="Previous destination" onClick={() => { setIndex(current => (current + ROUTES.length - 1) % ROUTES.length) }}>
                 <ChevronLeft aria-hidden="true" />
               </button>
-              <button type="button" aria-label="Next destination" onClick={() => setIndex((index + 1) % ROUTES.length)}>
+              <button type="button" aria-label="Next destination" onClick={() => { setIndex(current => (current + 1) % ROUTES.length) }}>
                 <ChevronRight aria-hidden="true" />
               </button>
             </div>
@@ -181,7 +182,7 @@ export function ForCreatorsPage() {
           <p>Send one link in a reply, a DM or your bio. Your followers can copy the plan, move stops and split costs with friends. Your original stays yours.</p>
           <div className="fcr-picks" role="group" aria-label="Choose a sample itinerary">
             {ROUTES.map((trip, i) => (
-              <button type="button" key={trip.id} aria-pressed={i === index} onClick={() => setIndex(i)}>
+              <button type="button" key={trip.id} aria-pressed={i === index} onClick={() => { setIndex(i) }}>
                 <img src={trip.cover} alt="" width="52" height="40" loading="lazy" />
                 {trip.name}
                 <span>{trip.days.length} days</span>

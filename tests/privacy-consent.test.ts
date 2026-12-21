@@ -276,6 +276,7 @@ describe('the privacy acceptance wiring', () => {
     return undefined
   }
 
+  // This scan checks source structure only. It cannot prove a human click.
   function privacyAcceptanceViolations(entries: readonly { file: string; text: string }[]): string[] {
     const violations: string[] = []
     const promptFile = 'src/components/PrivacyAcceptancePrompt.tsx'
@@ -343,22 +344,17 @@ describe('the privacy acceptance wiring', () => {
 
     for (const { file, tree } of parsed) {
       const bindings = new Set<string>()
-      const namespaces = new Set<string>()
       let aliased = false
       for (const statement of tree.statements) {
         if (!ts.isImportDeclaration(statement) || !ts.isStringLiteralLike(statement.moduleSpecifier)) continue
         if (!resolvesToStore(file, statement.moduleSpecifier.text)) continue
         const named = statement.importClause?.namedBindings
-        if (!named) continue
-        if (ts.isNamedImports(named)) {
-          for (const spec of named.elements) {
-            if ((spec.propertyName ?? spec.name).text !== 'acceptPrivacyPolicy') continue
-            const local = spec.name.text
-            if (local !== 'acceptPrivacyPolicy') aliased = true
-            bindings.add(local)
-          }
-        } else if (ts.isNamespaceImport(named)) {
-          namespaces.add(named.name.text)
+        if (!named || !ts.isNamedImports(named)) continue
+        for (const spec of named.elements) {
+          if ((spec.propertyName ?? spec.name).text !== 'acceptPrivacyPolicy') continue
+          const local = spec.name.text
+          if (local !== 'acceptPrivacyPolicy') aliased = true
+          bindings.add(local)
         }
       }
 
@@ -375,8 +371,12 @@ describe('the privacy acceptance wiring', () => {
             references.push(node)
           }
         }
-        if (ts.isPropertyAccessExpression(node) && node.name.text === 'acceptPrivacyPolicy'
-          && namespaces.has(node.expression.getText(tree))) {
+        if (ts.isPropertyAccessExpression(node) && node.name.text === 'acceptPrivacyPolicy') {
+          references.push(node)
+        }
+        if (ts.isElementAccessExpression(node) && node.argumentExpression
+          && ts.isStringLiteralLike(node.argumentExpression)
+          && node.argumentExpression.text === 'acceptPrivacyPolicy') {
           references.push(node)
         }
         ts.forEachChild(node, visitReferences)
@@ -409,6 +409,15 @@ describe('the privacy acceptance wiring', () => {
       violations.push('prompt source is missing')
       return violations
     }
+    let onAgreeCalls = 0
+    function visitOnAgreeCalls(node: ts.Node) {
+      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'onAgree') {
+        onAgreeCalls += 1
+      }
+      ts.forEachChild(node, visitOnAgreeCalls)
+    }
+    visitOnAgreeCalls(promptTree)
+    if (onAgreeCalls !== 1) violations.push(`prompt invokes onAgree ${onAgreeCalls} times`)
     const buttons: ts.JsxElement[] = []
     function visitButtons(node: ts.Node) {
       if (ts.isJsxElement(node) && node.openingElement.tagName.getText(promptTree) === 'button') buttons.push(node)
@@ -487,6 +496,35 @@ describe('the privacy acceptance wiring', () => {
     expect(privacyAcceptanceViolations(mutated)).not.toEqual([])
   })
 
+  it('rejects two onAgree invocations in one click', () => {
+    const mutated = files.map(entry => {
+      if (entry.file !== 'src/components/PrivacyAcceptancePrompt.tsx') return entry
+      expect(entry.text).toContain('void onAgree()')
+      return { ...entry, text: entry.text.replace('void onAgree()', 'void onAgree(); void onAgree()') }
+    })
+    expect(privacyAcceptanceViolations(mutated)).toContain('prompt invokes onAgree 2 times')
+  })
+
+  it('rejects a dynamic-import caller of acceptPrivacyPolicy', () => {
+    const mutated = files.map(entry => {
+      if (entry.file !== 'src/App.tsx') return entry
+      const text = entry.text + "\nvoid import('./store/store').then(module => module.acceptPrivacyPolicy())\n"
+      return { ...entry, text }
+    })
+    expect(privacyAcceptanceViolations(mutated)).not.toEqual([])
+  })
+
+  it.each([
+    { form: 'namespace access', addition: "import * as privacyStore from './store/store'\nvoid privacyStore.acceptPrivacyPolicy()\n" },
+    { form: 'bracket access', addition: "import * as privacyStore from './store/store'\nvoid privacyStore['acceptPrivacyPolicy']()\n" },
+  ])('rejects a namespace or bracket caller ($form)', ({ addition }) => {
+    const mutated = files.map(entry => {
+      if (entry.file !== 'src/App.tsx') return entry
+      return { ...entry, text: entry.text + '\n' + addition }
+    })
+    expect(privacyAcceptanceViolations(mutated)).not.toEqual([])
+  })
+
   it('reads the dismissal scope from the store in the prompt', () => {
     const prompt = files.find(entry => entry.file === 'src/components/PrivacyAcceptancePrompt.tsx')!.text
     expect(prompt).toContain('const scope = privacyDismissScope()')
@@ -499,15 +537,16 @@ describe('the privacy acceptance wiring', () => {
     }
   })
 
-  it('installs the accepted version locally without a private refresh', () => {
+  it('accepts without a ledger, reconciliation or private refresh', () => {
     const store = files.find(entry => entry.file === 'src/store/store.ts')!.text
     const start = store.indexOf('export async function acceptPrivacyPolicy')
     expect(start).toBeGreaterThan(-1)
     const nextExport = store.indexOf('\nexport ', start + 1)
     const fn = store.slice(start, nextExport === -1 ? undefined : nextExport)
+    expect(fn).not.toContain('settleOwnedFields')
+    expect(fn).not.toContain('installCatalogEdit')
     expect(fn).not.toContain('coalescedPrivateRefresh')
-    expect(fn).toContain('installCatalogEdit')
-    expect(fn).toContain('settleOwnedFields')
+    expect(fn).toContain('installCatalog(')
   })
 
   it('mounts the prompt per account and session and never on the privacy page', () => {

@@ -713,6 +713,99 @@ describe('privacy consent on self profile reads', () => {
     expect(me?.profile.privacyPolicyVersion).toBeUndefined()
     expect(store.getSnapshot().sliceReads['self profile']).toBe('ok')
   })
+
+  it('accepts without a follow-up profile read and keeps the route ready', async () => {
+    const store = await freshStore()
+    signIn(store, 'u-1', false)
+    state.profileRows = { 'u-1': OWNER_PRIVATE_UNCONSENTED }
+    store.init()
+    await flush(); await flush()
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBeNull()
+    state.tableReads = []
+    state.rpcCalls = []
+    const result = await store.acceptPrivacyPolicy()
+    expect(result).toEqual({ ok: true })
+    expect(state.tableReads.filter(table => table === 'profiles')).toHaveLength(0)
+    expect(state.rpcCalls.map(call => call.fn)).toEqual(['accept_privacy_policy'])
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe('2026-12-14')
+    const { profileLookupState, profileLookupBlocksRoute } = await import('../src/lib/profileLookup')
+    const lookup = profileLookupState('u-1', !!store.currentUser(), store.getSnapshot().sliceReads)
+    expect(lookup).toBe('ready')
+    expect(profileLookupBlocksRoute('u-1', !!store.currentUser(), lookup, true, false)).toBe(false)
+    expect(profileLookupBlocksRoute('u-1', !!store.currentUser(), lookup, false, false)).toBe(false)
+  })
+
+  it('keeps the confirmed version when a delayed hydrate reply carries null', async () => {
+    const store = await freshStore()
+    signIn(store, 'u-1', false)
+    state.profileRows = { 'u-1': OWNER_PRIVATE_UNCONSENTED }
+    store.init()
+    await flush(); await flush()
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBeNull()
+    let release!: () => void
+    let held = false
+    state.deferred.__holdSelf = () => {
+      held = true
+      return new Promise<void>(resolve => { release = resolve })
+    }
+    const resume = store.resumeSync()
+    await flush(); await flush()
+    expect(held).toBe(true)
+    expect(await store.acceptPrivacyPolicy()).toEqual({ ok: true })
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe('2026-12-14')
+    release()
+    await resume
+    await flush(); await flush()
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe('2026-12-14')
+  })
+
+  it('does not override a null row for a new session of the same user', async () => {
+    const store = await freshStore()
+    signIn(store, 'u-1', false)
+    state.profileRows = { 'u-1': OWNER_PRIVATE_UNCONSENTED }
+    store.init()
+    await flush(); await flush()
+    expect(await store.acceptPrivacyPolicy()).toEqual({ ok: true })
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe('2026-12-14')
+    state.sessionId = '22222222-2222-4222-8222-222222222222'
+    state.authHandler!('SIGNED_IN', signedSession('u-1', state.sessionId))
+    await flush(); await flush()
+    expect(store.currentUser()?.id).toBe('u-1')
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBeNull()
+  })
+
+  it('does not override a null row for a different user', async () => {
+    const store = await freshStore()
+    signIn(store, 'u-1', false)
+    state.profileRows = { 'u-1': OWNER_PRIVATE_UNCONSENTED }
+    store.init()
+    await flush(); await flush()
+    expect(await store.acceptPrivacyPolicy()).toEqual({ ok: true })
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe('2026-12-14')
+    state.sessionUser = 'u-2'
+    state.sessionId = '33333333-3333-4333-8333-333333333333'
+    state.profileRows = { 'u-1': OWNER_PRIVATE_UNCONSENTED, 'u-2': { ...OTHER_PRIVATE, privacy_policy_version: null } }
+    state.authHandler!('SIGNED_IN', signedSession('u-2', state.sessionId))
+    await flush(); await flush()
+    expect(store.currentUser()?.id).toBe('u-2')
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBeNull()
+  })
+
+  it('clears the confirmation on logout', async () => {
+    const store = await freshStore()
+    signIn(store, 'u-1', false)
+    state.profileRows = { 'u-1': OWNER_PRIVATE_UNCONSENTED }
+    store.init()
+    await flush(); await flush()
+    expect(await store.acceptPrivacyPolicy()).toEqual({ ok: true })
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe('2026-12-14')
+    await store.logout()
+    state.profileRows = { 'u-1': OWNER_PRIVATE_UNCONSENTED }
+    state.authHandler!('SIGNED_IN', signedSession('u-1', state.sessionId))
+    await flush(); await flush()
+    expect(store.currentUser()?.id).toBe('u-1')
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBeNull()
+  })
 })
 
 describe('the catalogue installs under the authority that is current', () => {

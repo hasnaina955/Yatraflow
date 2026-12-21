@@ -630,6 +630,8 @@ type PrivateReadOutcome = SliceRead<PrivateUser>
  *  confirmation or a token refresh keeps every older ticket's key valid. */
 let sessionOwner: Owner | null = null
 let sessionCredentials: Credentials | null = null
+// #1197: the accepted version for the current session survives stale private reads.
+let confirmedPrivacy: { userId: string; sessionId: string; version: string } | null = null
 // Global sign-out keeps the SDK session until the server answers. The SDK
 // supplies its own bearer on requests without an explicit header.
 let awaitingGuestSession = false
@@ -642,6 +644,15 @@ function currentOwner(): Owner | null {
 export function privacyDismissScope(): { userId: string; sessionId: string } | null {
   const owner = currentOwner()
   return owner ? { userId: owner.userId, sessionId: owner.sessionId } : null
+}
+
+function withConfirmedPrivacy(user: PrivateUser): PrivateUser {
+  const owner = currentOwner()
+  if (!confirmedPrivacy || !owner || owner.userId !== confirmedPrivacy.userId
+    || owner.sessionId !== confirmedPrivacy.sessionId || user.id !== confirmedPrivacy.userId) return user
+  const version = user.profile.privacyPolicyVersion
+  if (typeof version === 'string' && version >= confirmedPrivacy.version) return user
+  return { ...user, profile: { ...user.profile, privacyPolicyVersion: confirmedPrivacy.version } }
 }
 
 function credentialsFor(owner: Owner | null): Credentials | null {
@@ -706,7 +717,7 @@ async function readSelfProfile(ticket: ReadTicket): Promise<PrivateReadOutcome> 
     }
     const user = rowToPrivateUser(data)
     if (consentUnknown) user.profile.privacyPolicyVersion = undefined
-    return { status: 'ok', value: user }
+    return { status: 'ok', value: withConfirmedPrivacy(user) }
   } catch (e) {
     return { status: 'failed', reason: e instanceof Error ? e.message : 'read failed' }
   }
@@ -728,7 +739,7 @@ async function readAdminProfiles(scope: AccessScope, ticket: ReadTicket): Promis
     if (scope.authorityEpoch !== authorityEpoch) return { status: 'failed', reason: 'authority revision changed' }
     if (!isAdminCached()) return { status: 'failed', reason: 'authority changed' }
     if (error) return { status: 'failed', reason: error.message ?? 'read failed' }
-    return { status: 'ok', value: (Array.isArray(data) ? data : []).map(rowToPrivateUser) }
+    return { status: 'ok', value: (Array.isArray(data) ? data : []).map(row => withConfirmedPrivacy(rowToPrivateUser(row))) }
   } catch (e) {
     return { status: 'failed', reason: e instanceof Error ? e.message : 'read failed' }
   }
@@ -1056,6 +1067,7 @@ export async function logout(options: { localOnly?: boolean } = {}): Promise<voi
   ++observationSeq
   sessionOwner = null
   sessionCredentials = null
+  confirmedPrivacy = null
   lastAuthUserId = null
   activeHydrate = null
   settledCatalogue = null
@@ -1153,12 +1165,17 @@ export async function acceptPrivacyPolicy(): Promise<{ ok: true } | { ok: false;
       return { ok: false, reason: error.message || 'could not save' }
     }
     if (!sameSession(owner, currentOwner())) return { ok: true }
-    const u = currentUser()
-    if (u) {
-      const owned: OwnedFields = { id: u.id, patch: { privacyPolicyVersion: PRIVACY_POLICY_VERSION } }
-      const applied = installCatalogEdit(owned, x => ({ ...x, profile: { ...x.profile, privacyPolicyVersion: PRIVACY_POLICY_VERSION } }))
-      if (applied) settleOwnedFields(owned, applied, 'accepted')
-    }
+    confirmedPrivacy = { userId: owner.userId, sessionId: owner.sessionId, version: PRIVACY_POLICY_VERSION }
+    const ticket = currentTicket()
+    const before = previousCatalog()
+    const mutated = before.users.map(u => (u.id === owner.userId && u.kind === 'private'
+      ? { ...u, profile: { ...u.profile, privacyPolicyVersion: PRIVACY_POLICY_VERSION } }
+      : u))
+    installCatalog(ticket, {
+      public: { users: mutated.map(toPublicUser), failed: false, complete: false, requested: false },
+      self: { status: 'not-requested' },
+      admin: { status: 'not-requested' },
+    }, { ...before, users: mutated })
     return { ok: true }
   } catch (e) {
     console.error('[yatraflow] privacy policy acceptance rejected', e)
@@ -1815,6 +1832,7 @@ function observeSession(session: ObservedSession | null | undefined, reserved?: 
     ++hydrateGen
     activeHydrate = null
     ledgers.clear()
+    confirmedPrivacy = null
     retireOperations()
     retireRefreshWorker()
     const expected = state.kind === 'anonymous' && ownedSignOut && sameSession(previous, ownedSignOut.owner)
@@ -3053,7 +3071,7 @@ async function reconcileProfileEdits(id: ID, scope: AccessScope): Promise<void> 
     if (!live()) return
     if (error) throw error
     const before = previousCatalog()
-    const row = data ? rowToPrivateUser(data) : null
+    const row = data ? withConfirmedPrivacy(rowToPrivateUser(data)) : null
     const users = before.users.map(user => user.id !== id ? user : row ?? toPublicUser(user))
     installCatalog(ticket, {
       public: { users: users.map(toPublicUser), complete: false, failed: false, requested: false },

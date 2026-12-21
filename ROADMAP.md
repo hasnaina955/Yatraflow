@@ -901,11 +901,9 @@ Neither decision touches a colour value, per [ADR 0002](docs/adr/0002-mockup-pal
     days" or "Starts tomorrow" for an upcoming trip, and "Day N of M" for a live one. It returns
     null for past and draft trips. The departure wording and its helper were removed on 2026-10-11
     with the other unused ports.
-  - **The clock moves while the page lives (2026-10-06, #648).** The page read the clock once, at
-    mount, and kept that value. One calendar-day clock now feeds the countdown and the date
-    filter. It wakes at local midnight and re-reads the day on focus or visibility. The unit is a
-    day, so nothing polls. Eleven cases in `tests/day-clock.test.ts` drive it with an injected
-    clock.
+  - [x] **My Trips updates at local midnight (2026-12-21, #648).** Up next, trip cards and Memories
+    use the same day from `useToday`. The clock checks the day when the window regains focus
+    or the tab becomes visible. `tests/trips-list-day-clock.test.ts` covers day, month and year changes.
   - **The 2026-10-10 pair left the repo (2026-10-13).** It holds `mr6-countdown-1440.png`
     and `mr6-countdown-390.png`. The pair showed the old copy. It does not show the current copy.
 - [x] **MR7. Day strip with transit markers.** `src/pages/TripWorkspace.tsx`, timeline tab. Days as

@@ -1,7 +1,7 @@
-// ============ My trips page — pure logic ============
+// ============ My trips page ============
 // Status, "Up next" pick, countdown, planning progress, next step, date range
-// text and the destination-to-region lookup. No clock reads: every function
-// takes `today`. Dates compare as calendar days (yyyy-mm-dd), never as
+// text and the destination-to-region lookup. Date rules take the page's
+// shared day. Dates compare as calendar days (yyyy-mm-dd), never as
 // timestamps, so a time zone cannot move a trip to another day.
 import type { Trip, TripMember } from '../data/types'
 import { lastStop } from './tripsCard'
@@ -454,8 +454,7 @@ export function heroNote({ trips, today, ready }: {
 
 // ============ The My trips greeting, soonest sort and Memories ============
 // The header greets the viewer and counts their trips. The grid sorts by start
-// day. Trips that ended move out of the grid into Memories. Each helper takes
-// `today`, so none of them reads the clock.
+// day. Trips that ended move out of the grid into Memories.
 
 const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const MONTH_LONG_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -477,8 +476,8 @@ export function firstNameOf(name: string | null | undefined): string {
   return (name ?? '').trim().split(/\s+/)[0] ?? ''
 }
 
-/** "Good morning, Asha", or "Good morning" alone when the viewer has no name. */
-export function greetingHeadline(name: string | null | undefined, now: Date): string {
+/** The greeting needs the current hour. The shared day always starts at midnight. */
+export function greetingHeadline(name: string | null | undefined, now: Date = new Date()): string {
   const first = firstNameOf(name)
   const lead = `Good ${greetingWord(now)}`
   return first ? `${lead}, ${first}` : lead

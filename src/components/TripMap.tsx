@@ -54,7 +54,7 @@ import {
 import type { MapRef } from './mapcn/map'
 import { InlineIcon, CatIcon } from './icons'
 import {
-  Box, Car, CircleDot, Clock, Compass, Crosshair, Flag, Home, Info, Layers, Lightbulb, LocateFixed, Map as MapIcon, Maximize2, Minus, MoreHorizontal, Mountain, Navigation, PersonStanding, PlaneTakeoff, Plus,
+  Box, Car, CircleDot, Clock, Compass, Crosshair, Flag, Home, Info, Layers, Lightbulb, LocateFixed, Map as MapIcon, Maximize, Maximize2, Minus, MoreHorizontal, Mountain, Navigation, PersonStanding, PlaneTakeoff, Plus,
   RotateCcw, Search, TriangleAlert, X,
 } from 'lucide-react'
 import { prefersReducedMotion, motionExitTiming, motionTiming } from '../lib/motion'
@@ -1749,14 +1749,30 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   // a theme swap. This component's `mapLoaded` is a camera latch: the watchdog
   // opens it on a stalled style, where a style write throws.
 
-  function fitToTrip() {
-    // A denied, off-trip or stale location must leave the route reachable.
-    if (liveOn && hasLiveFix) { setLiveRecenterNonce(n => n + 1); return }
+  function fitMapBounds(bounds: ReturnType<typeof boundsOf>) {
     const m = mapRef.current
-    const bounds = boundsOf(fitPoints)
     if (!m || !bounds) return
     m.resize()
     m.fitBounds(bounds, { padding: cameraPadding(), maxZoom: 12, duration: prefersReducedMotion() ? 0 : motionTiming('--motion-slow').duration })
+  }
+
+  function fitToTrip() {
+    // A denied, off-trip or stale location must leave the route reachable.
+    if (liveOn && hasLiveFix) { setLiveRecenterNonce(n => n + 1); return }
+    fitMapBounds(boundsOf(fitPoints))
+  }
+
+  const dayToFit = dayFilter === 'all' ? selectedDay ?? null : dayFilter
+  const dayFitStops = dayToFit == null ? [] : allPoints.filter(point => point.dayIndex === dayToFit)
+  const dayFitChain = dayToFit == null ? null : dayRoutePoints[String(dayToFit)]
+  function fitTheDay() {
+    const route = (dayFilter === 'all' ? focused.find(slice => slice.selected)?.coordinates : measuredDay) ?? []
+    const bounds = boundsOf([...dayFitStops, ...(dayFitChain ?? []), ...route.map(([lng, lat]) => ({ lat, lng }))])
+    if (!bounds) return
+    // Stop a pending auto-fit from taking the camera back to the trip.
+    targetCameraActive.current = false
+    frameReleased.current = true
+    fitMapBounds(bounds)
   }
 
   // A mark moved by the spread keeps its real coordinate. Only the drawing moves.
@@ -1947,9 +1963,10 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
       <div className="map-toolbar" id={toolbarId}>
         {workspaceChrome ? (
         <div className="mv2-map-tools" role="group" aria-label="Map tools">
-          <div className="mv2-map-tools-card mv2-map-tools-card--zoom" role="group" aria-label="Zoom and recentre">
+          <div className="mv2-map-tools-card mv2-map-tools-card--zoom" role="group" aria-label="Zoom and fit">
             <button type="button" className="mv2-map-tools-btn mv2-zoom" aria-label="Zoom in" title="Zoom in" onClick={() => { const m = mapRef.current; if (m) m.zoomTo(m.getZoom() + 1, { duration: motionTiming('--motion-med').duration }) }}><Plus size={17} aria-hidden /></button>
             <button type="button" className="mv2-map-tools-btn mv2-zoom" aria-label="Zoom out" title="Zoom out" onClick={() => { const m = mapRef.current; if (m) m.zoomTo(m.getZoom() - 1, { duration: motionTiming('--motion-med').duration }) }}><Minus size={17} aria-hidden /></button>
+            <button type="button" className="mv2-map-tools-btn mv2-fit-day" aria-label="Fit the day" title="Fit the day" disabled={!mapLoaded || (dayFitStops.length === 0 && dayFitChain == null)} onClick={fitTheDay}><Maximize size={17} aria-hidden /></button>
             <button type="button" className="mv2-map-tools-btn map-recenter" onClick={fitToTrip} aria-label="Recentre the map on the trip route" title="Recentre the map on the trip route"><Crosshair size={17} aria-hidden /></button>
             {bearing !== 0 && <button type="button" className="mv2-map-tools-btn map-compass" data-bearing={bearing} onClick={() => mapRef.current?.resetNorth({ duration: motionTiming('--motion-med').duration })} aria-label="Turn the map back to north" title="Turn the map back to north"><Compass size={17} aria-hidden style={{ rotate: `${-45 - bearing}deg` }} /></button>}
           </div>

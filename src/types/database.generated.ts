@@ -1338,6 +1338,7 @@ export type Database = {
       prune_trip_contribution_restore_events: { Args: never; Returns: number }
       purge_trashed_trip: { Args: { p_trip_id: string }; Returns: undefined }
       purge_trashed_trips: { Args: never; Returns: number }
+      accept_privacy_policy: { Args: { p_version: string }; Returns: undefined }
       record_privacy_consent: { Args: { p_version: string }; Returns: undefined }
       restore_trashed_trip: { Args: { p_trip_id: string }; Returns: undefined }
       trip_access_state: { Args: { p_trip_id: string }; Returns: Json }

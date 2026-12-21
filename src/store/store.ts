@@ -473,6 +473,8 @@ export function sliceReadReport(partial: readonly string[], asked: readonly stri
  * Never throws: the verdict is the report, and a caller renders from it.
  */
 let publicRetrySeq = 0
+// A list requested before an accepted admin mutation cannot replace newer rows.
+let adminMutationRevision = 0
 
 export async function rereadPublicSlices(): Promise<void> {
   // A throw is as much a failure as an error response, and must report as one
@@ -628,6 +630,8 @@ type PrivateReadOutcome = SliceRead<PrivateUser>
  *  confirmation or a token refresh keeps every older ticket's key valid. */
 let sessionOwner: Owner | null = null
 let sessionCredentials: Credentials | null = null
+// #1197: the accepted version for the current session survives stale private reads.
+let confirmedPrivacy: { userId: string; sessionId: string; version: string } | null = null
 // Global sign-out keeps the SDK session until the server answers. The SDK
 // supplies its own bearer on requests without an explicit header.
 let awaitingGuestSession = false
@@ -635,6 +639,20 @@ let awaitingGuestSession = false
 
 function currentOwner(): Owner | null {
   return sessionOwner
+}
+
+export function privacyDismissScope(): { userId: string; sessionId: string } | null {
+  const owner = currentOwner()
+  return owner ? { userId: owner.userId, sessionId: owner.sessionId } : null
+}
+
+function withConfirmedPrivacy(user: PrivateUser): PrivateUser {
+  const owner = currentOwner()
+  if (!confirmedPrivacy || !owner || owner.userId !== confirmedPrivacy.userId
+    || owner.sessionId !== confirmedPrivacy.sessionId || user.id !== confirmedPrivacy.userId) return user
+  const version = user.profile.privacyPolicyVersion
+  if (typeof version === 'string' && version >= confirmedPrivacy.version) return user
+  return { ...user, profile: { ...user.profile, privacyPolicyVersion: confirmedPrivacy.version } }
 }
 
 function credentialsFor(owner: Owner | null): Credentials | null {
@@ -651,10 +669,13 @@ async function readSelfProfile(ticket: ReadTicket): Promise<PrivateReadOutcome> 
     return { status: 'failed', reason: 'identity changed' }
   }
   try {
-    const { data, error } = await pinBearer(
+    const readRow = () => pinBearer(
       supabase.from('profiles').select('*').eq('id', ticket.owner.userId).maybeSingle(),
       credentials.bearer,
     )
+    const { data: initialData, error } = await readRow()
+    let data = initialData
+    let consentUnknown = false
     if (!sameSession(ticket.owner, sessionOwner)) return { status: 'failed', reason: 'session changed' }
     if (error) return { status: 'failed', reason: error.message ?? 'read failed' }
     if (!data) return { status: 'absent' }
@@ -666,18 +687,37 @@ async function readSelfProfile(ticket: ReadTicket): Promise<PrivateReadOutcome> 
     // the profile read into a failure: the app still works, and the next
     // hydrate retries.
     if (needsPrivacyConsent((data as ProfileRow).privacy_policy_version)) {
+      let recorded = false
       try {
         const { error: consentError } = await pinBearer(
           supabase.rpc('record_privacy_consent', { p_version: PRIVACY_POLICY_VERSION }),
           credentials.bearer,
         )
         if (consentError) console.error('[yatraflow] privacy consent write failed', consentError)
+        else recorded = true
       } catch (e) {
         console.error('[yatraflow] privacy consent write rejected', e)
       }
+      if (recorded) {
+        if (!sameSession(ticket.owner, sessionOwner)) return { status: 'failed', reason: 'session changed' }
+        consentUnknown = true
+        try {
+          const reread = await readRow()
+          if (!sameSession(ticket.owner, sessionOwner)) return { status: 'failed', reason: 'session changed' }
+          if (!reread.error && !reread.data) return { status: 'absent' }
+          if (!reread.error && reread.data) {
+            data = reread.data
+            consentUnknown = false
+          }
+        } catch {
+          // Keep the first row when the re-read fails.
+        }
+      }
       if (!sameSession(ticket.owner, sessionOwner)) return { status: 'failed', reason: 'session changed' }
     }
-    return { status: 'ok', value: rowToPrivateUser(data) }
+    const user = rowToPrivateUser(data)
+    if (consentUnknown) user.profile.privacyPolicyVersion = undefined
+    return { status: 'ok', value: withConfirmedPrivacy(user) }
   } catch (e) {
     return { status: 'failed', reason: e instanceof Error ? e.message : 'read failed' }
   }
@@ -699,7 +739,7 @@ async function readAdminProfiles(scope: AccessScope, ticket: ReadTicket): Promis
     if (scope.authorityEpoch !== authorityEpoch) return { status: 'failed', reason: 'authority revision changed' }
     if (!isAdminCached()) return { status: 'failed', reason: 'authority changed' }
     if (error) return { status: 'failed', reason: error.message ?? 'read failed' }
-    return { status: 'ok', value: (Array.isArray(data) ? data : []).map(rowToPrivateUser) }
+    return { status: 'ok', value: (Array.isArray(data) ? data : []).map(row => withConfirmedPrivacy(rowToPrivateUser(row))) }
   } catch (e) {
     return { status: 'failed', reason: e instanceof Error ? e.message : 'read failed' }
   }
@@ -779,6 +819,7 @@ export function rowToPrivateUser(row: unknown): PrivateUser {
       languages: r.languages ?? ['en'],
       travelStyles: (r.travel_styles ?? ['balanced']) as PrivateUserProfile['travelStyles'],
       isDisabled: r.is_disabled ?? false,
+      privacyPolicyVersion: r.privacy_policy_version ?? null,
     },
   }
 }
@@ -1026,6 +1067,7 @@ export async function logout(options: { localOnly?: boolean } = {}): Promise<voi
   ++observationSeq
   sessionOwner = null
   sessionCredentials = null
+  confirmedPrivacy = null
   lastAuthUserId = null
   activeHydrate = null
   settledCatalogue = null
@@ -1099,6 +1141,49 @@ export async function deleteMyAccount(typedEmail: string): Promise<AccountDelete
     try { window.sessionStorage.clear() } catch { /* Storage may be unavailable. */ }
   }
   return result
+}
+
+/** #1197: record the signed-in account's acceptance of the current privacy
+ *  policy. The server takes the user id from the session and stamps the time.
+ *  On success the new version is installed on the current row. */
+export async function acceptPrivacyPolicy(): Promise<{ ok: true } | { ok: false; reason: string }> {
+  const owner = currentOwner()
+  const credentials = credentialsFor(owner)
+  if (!owner || !credentials || credentials.bearer === '') return { ok: false, reason: 'sign in first' }
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    const timeoutMessage = 'timed out'
+    const timeout = new Promise<{ error: { message: string } }>(resolve => {
+      timer = setTimeout(() => resolve({ error: { message: timeoutMessage } }), 15000)
+    })
+    const { error } = await Promise.race([
+      pinBearer(supabase.rpc('accept_privacy_policy', { p_version: PRIVACY_POLICY_VERSION }), credentials.bearer),
+      timeout,
+    ])
+    if (error) {
+      console.error('[yatraflow] privacy policy acceptance failed', error)
+      return { ok: false, reason: error.message || 'could not save' }
+    }
+    if (!sameSession(owner, currentOwner())) return { ok: true }
+    confirmedPrivacy = { userId: owner.userId, sessionId: owner.sessionId, version: PRIVACY_POLICY_VERSION }
+    const ticket = currentTicket()
+    const before = previousCatalog()
+    const mutated = before.users.map(u => (u.id === owner.userId && u.kind === 'private'
+      && !(typeof u.profile.privacyPolicyVersion === 'string' && u.profile.privacyPolicyVersion >= PRIVACY_POLICY_VERSION)
+      ? { ...u, profile: { ...u.profile, privacyPolicyVersion: PRIVACY_POLICY_VERSION } }
+      : u))
+    installCatalog(ticket, {
+      public: { users: mutated.map(toPublicUser), failed: false, complete: false, requested: false },
+      self: { status: 'not-requested' },
+      admin: { status: 'not-requested' },
+    }, { ...before, users: mutated })
+    return { ok: true }
+  } catch (e) {
+    console.error('[yatraflow] privacy policy acceptance rejected', e)
+    return { ok: false, reason: e instanceof Error ? e.message : 'could not save' }
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+  }
 }
 
 /** A disabled account can still complete Auth (Supabase has no soft-delete),
@@ -1371,7 +1456,8 @@ function installCatalog(ticket: InstallTicket, reads: CatalogReads, previous?: P
   const built = buildCatalog(scope, reads, previous ?? previousCatalog())
   const result = { ...built, users: built.users.map(user => {
     const ledger = ledgers.get(user.id)
-    return user.kind === 'private' && ledger ? { ...user, profile: applyLedger(ledger, user.profile) } : user
+    const next = user.kind === 'private' && ledger ? { ...user, profile: applyLedger(ledger, user.profile) } : user
+    return next.kind === 'private' ? withConfirmedPrivacy(next) : next
   }) }
   patch({
     users: result.users,
@@ -1503,6 +1589,7 @@ async function runRefreshWorker(worker: RefreshWorker, ticket: InstallTicket): P
 }
 
 async function runPrivateRefresh(ticket: InstallTicket): Promise<RefreshOutcome> {
+  const revision = adminMutationRevision
   if (retiredReason(ticket) || ticket.scope.userId === null) return 'retired'
   const owner = currentOwner()
   const credentials = credentialsFor(owner)
@@ -1517,6 +1604,7 @@ async function runPrivateRefresh(ticket: InstallTicket): Promise<RefreshOutcome>
     else self = await readSelfProfile(readTicket)
   }
   if (retiredReason(ticket)) return 'retired'
+  if (revision !== adminMutationRevision) return runPrivateRefresh(ticket)
   // The public catalogue was NOT read here, so this run says nothing about it:
   // an existing public failure must survive a successful private read.
   const outcome = installCatalog(ticket, {
@@ -1642,38 +1730,12 @@ function settleOwnedFields(owned: OwnedFields, record: OperationRecord, outcome:
   }
 }
 
-/** Drop one entry from the installed catalogue, through the one gate. Returns the
- *  ownership record the refusal needs, or null when there was nothing to drop or
- *  the caller holds no authority. */
-function removeCatalogEntry(id: ID): OperationRecord | null {
+/** Remove a confirmed account deletion through the current catalogue gate. */
+function removeCatalogEntry(id: ID): void {
   const ticket = currentTicket()
-  if (retiredReason(ticket)) return null
   const before = previousCatalog()
-  // Nothing to drop is a successful no-op, not a refusal.
-  if (!before.users.some(u => u.id === id)) return startOperation('profile-delete', ticket)
-  const stamp = cache.catalogAuthority
-  if (ticket.scope.userId === null || !stamp || stamp.authorityEpoch !== ticket.scope.authorityEpoch) return null
+  if (!before.users.some(u => u.id === id)) return
   const mutated = before.users.filter(u => u.id !== id)
-  const outcome = installCatalog(ticket, {
-    public: { users: mutated.map(toPublicUser), failed: false, complete: false, requested: false },
-    self: { status: 'not-requested' },
-    admin: { status: 'not-requested' },
-  }, { ...before, users: mutated })
-  return outcome.status === 'installed' ? startOperation('profile-delete', ticket) : null
-}
-
-/** Restore the one entry a refused delete removed, and only that entry.
- *
- *  The current catalogue is the starting point, so an unrelated rename that
- *  landed while the request was in flight survives. A whole-array restore would
- *  overwrite it. */
-function restoreCatalogEntry(record: OperationRecord, row: CachedUser): void {
-  if (!operationIsLive(record)) return
-  finishOperation(record)
-  const ticket = record.ticket
-  const before = previousCatalog()
-  if (before.users.some(u => u.id === row.id)) return
-  const mutated = [...before.users, row]
   installCatalog(ticket, {
     public: { users: mutated.map(toPublicUser), failed: false, complete: false, requested: false },
     self: { status: 'not-requested' },
@@ -1772,6 +1834,7 @@ function observeSession(session: ObservedSession | null | undefined, reserved?: 
     ++hydrateGen
     activeHydrate = null
     ledgers.clear()
+    confirmedPrivacy = null
     retireOperations()
     retireRefreshWorker()
     const expected = state.kind === 'anonymous' && ownedSignOut && sameSession(previous, ownedSignOut.owner)
@@ -2134,6 +2197,7 @@ async function confirmMembership(scope: ReadScope, tripId: ID, userId: ID, role?
 }
 
 async function hydrateFromSupabase(userId: string, gen: number, seedIfEmpty = true): Promise<boolean> {
+  const mutationAtStart = adminMutationRevision
   const accessAtStart = new Map(tripAccessEpochs)
   const revisions = new Map(tableRevisions)
   const changed = (table: TripTable) => revisions.get(table) !== tableRevisions.get(table)
@@ -2321,6 +2385,8 @@ async function hydrateFromSupabase(userId: string, gen: number, seedIfEmpty = tr
       activityReadFailed = !!actRes.error
       suggestionsReadFailed = !!sugRes.error
       notificationsReadFailed = !!notRes.error
+      if (gen !== hydrateGen) return false
+      if (mutationAtStart !== adminMutationRevision) return hydrateFromSupabase(userId, gen, false)
       // The admin's bulk private read is the authoritative list of private rows.
       // A failure names its own slice, so the console's user state follows a read
       // that actually happened instead of a public RPC success certifying data it
@@ -2521,6 +2587,8 @@ async function hydrateFromSupabase(userId: string, gen: number, seedIfEmpty = tr
     // queries were in flight. Writing now would leak the previous account's rows
     // (and its sessionUserId) into the new session, so drop the whole patch.
     if (gen !== hydrateGen) return false
+
+    if (mutationAtStart !== adminMutationRevision) return hydrateFromSupabase(userId, gen, false)
 
     // A failed trips/memberships read overwrote the cache with a partial (often
     // empty) result — the account kept rendering, but every trip was gone from
@@ -3005,7 +3073,7 @@ async function reconcileProfileEdits(id: ID, scope: AccessScope): Promise<void> 
     if (!live()) return
     if (error) throw error
     const before = previousCatalog()
-    const row = data ? rowToPrivateUser(data) : null
+    const row = data ? withConfirmedPrivacy(rowToPrivateUser(data)) : null
     const users = before.users.map(user => user.id !== id ? user : row ?? toPublicUser(user))
     installCatalog(ticket, {
       public: { users: users.map(toPublicUser), complete: false, failed: false, requested: false },
@@ -4310,25 +4378,61 @@ export async function adminSetCreator(userId: ID, isCreator: boolean): Promise<b
   return true
 }
 
+// The RPC must settle before we remove related records. A stale
+// rollback can bring back a record another admin deleted.
+const pendingAdminChanges = new Set<string>()
+
+async function runAdminChange(
+  key: string,
+  send: () => PromiseLike<{ error: unknown }>,
+  accept: () => void,
+  success: string,
+): Promise<boolean> {
+  const scope = identityScope()
+  const authority = scopeForInstall().authorityEpoch
+  if (!scope || !isCurrentIdentity(scope) || !isAdminCached()) return false
+  const id = [scope.epoch, authority, key].join(':')
+  if (pendingAdminChanges.has(id)) {
+    toast('That change is already in progress.', 'err')
+    return false
+  }
+  pendingAdminChanges.add(id)
+  try {
+    let error: unknown
+    try {
+      error = (await send()).error
+    } catch (cause) {
+      error = cause ?? new Error('Could not confirm the change. Refresh to check the result.')
+    }
+    if (!isCurrentIdentity(scope) || authority !== authorityEpoch || !isAdminCached()) return false
+    if (error) {
+      toast(rpcErrorMessage(error), 'err')
+      return false
+    }
+    ++adminMutationRevision
+    ++publicRetrySeq
+    accept()
+    commit()
+    toast(success)
+    void refreshAdminAudit()
+    return true
+  } finally {
+    pendingAdminChanges.delete(id)
+  }
+}
+
 /** Flip any trip's visibility. */
 export async function adminSetTripVisibility(tripId: ID, visibility: 'private' | 'public'): Promise<boolean> {
   if (!requireAdmin()) return false
-  const prev = cache.trips
-  patch({
-    trips: prev.map(t => t.id === tripId ? { ...t, visibility, updatedAt: Date.now() } : t),
-  })
-  commit()
-  const { error } = await supabase.rpc('admin_set_trip_visibility', { p_trip_id: tripId, p_visibility: visibility })
-  if (error) {
-    console.error('[yatraflow] admin_set_trip_visibility failed', error)
-    patch({ trips: prev })
-    commit()
-    toast(rpcErrorMessage(error), 'err')
-    return false
-  }
-  toast(`Trip is now ${visibility}.`)
-  void refreshAdminAudit()
-  return true
+  return runAdminChange(`trip:${tripId}`,
+    () => supabase.rpc('admin_set_trip_visibility', { p_trip_id: tripId, p_visibility: visibility }),
+    () => {
+      patch({
+        trips: cache.trips.map(t => t.id === tripId ? { ...t, visibility, updatedAt: Date.now() } : t),
+      })
+    },
+    `Trip is now ${visibility}.`,
+  )
 }
 
 /** Remove any member from any trip (revokes invites, kicks collaborators). */
@@ -4336,24 +4440,21 @@ export async function adminRemoveMember(tripId: ID, userId: ID): Promise<boolean
   if (!requireAdmin()) return false
   const trip = cache.trips.find(t => t.id === tripId)
   if (!trip) { toast('Trip not in cache.', 'err'); return false }
-  const prevMembers = trip.members ?? []
-  patch({
-    trips: cache.trips.map(t => t.id === tripId
-      ? { ...t, members: prevMembers.filter(m => m.userId !== userId), updatedAt: Date.now() }
-      : t),
-  })
-  commit()
-  const { error } = await supabase.rpc('admin_remove_member', { p_trip_id: tripId, p_user_id: userId })
-  if (error) {
-    console.error('[yatraflow] admin_remove_member failed', error)
-    patch({ trips: cache.trips.map(t => t.id === tripId ? { ...t, members: prevMembers } : t) })
-    commit()
-    toast(rpcErrorMessage(error), 'err')
+  if (trip.members?.some(m => m.userId === userId && m.role === 'owner')) {
+    toast('You cannot remove the trip owner.', 'err')
     return false
   }
-  toast('Member removed.')
-  void refreshAdminAudit()
-  return true
+  return runAdminChange(`member:${tripId}:${userId}`,
+    () => supabase.rpc('admin_remove_member', { p_trip_id: tripId, p_user_id: userId }),
+    () => {
+      patch({
+        trips: cache.trips.map(t => t.id === tripId
+          ? { ...t, members: (t.members ?? []).filter(m => m.userId !== userId), updatedAt: Date.now() }
+          : t),
+      })
+    },
+    'Member removed.',
+  )
 }
 
 /** Unpublish any itinerary (admin variant — the owner path is creator-scoped).
@@ -4366,52 +4467,65 @@ export async function adminRemoveMember(tripId: ID, userId: ID): Promise<boolean
  *  `get_public_trip` refuse the very buyers the soft policy protects. */
 export async function adminUnpublish(tripId: ID): Promise<boolean> {
   if (!requireAdmin()) return false
-  const prevPubs = cache.published
-  const stamp = Date.now()
-  patch({
-    published: prevPubs.map(p => (p.tripId === tripId ? { ...p, unpublishedAt: stamp } : p)),
-  })
-  commit()
-  const { error } = await supabase.rpc('admin_unpublish', { p_trip_id: tripId })
-  if (error) {
-    console.error('[yatraflow] admin_unpublish failed', error)
-    patch({ published: prevPubs })
-    commit()
-    toast(rpcErrorMessage(error), 'err')
-    return false
-  }
-  toast('Publication unpublished.')
-  void refreshAdminAudit()
-  return true
+  return runAdminChange(`unpublish:${tripId}`,
+    () => supabase.rpc('admin_unpublish', { p_trip_id: tripId }),
+    () => {
+      const stamp = Date.now()
+      patch({
+        published: cache.published.map(p => p.tripId === tripId && !p.unpublishedAt ? { ...p, unpublishedAt: stamp } : p),
+      })
+    },
+    'Publication unpublished.',
+  )
 }
 
 /** Delete any trip. No undo — the console confirms by typing the trip name. */
 export async function adminDeleteTrip(tripId: ID): Promise<boolean> {
   if (!requireAdmin()) return false
-  const prevTrips = cache.trips
-  const prevPubs = cache.published
-  const prevSug = cache.suggestions
-  const prevDec = cache.decisions
-  const prevAct = cache.activity
-  patch({
-    trips: prevTrips.filter(t => t.id !== tripId),
-    published: prevPubs.filter(p => p.tripId !== tripId),
-    suggestions: prevSug.filter(s => s.tripId !== tripId),
-    decisions: prevDec.filter(d => d.tripId !== tripId),
-    activity: prevAct.filter(a => a.tripId !== tripId),
-  })
-  commit()
-  const { error } = await supabase.rpc('admin_delete_trip', { p_trip_id: tripId })
-  if (error) {
-    console.error('[yatraflow] admin_delete_trip failed', error)
-    patch({ trips: prevTrips, published: prevPubs, suggestions: prevSug, decisions: prevDec, activity: prevAct })
-    commit()
-    toast(rpcErrorMessage(error), 'err')
-    return false
+  return runAdminChange(`trip:${tripId}`,
+    () => supabase.rpc('admin_delete_trip', { p_trip_id: tripId }),
+    () => {
+      patch({
+        trips: cache.trips.filter(t => t.id !== tripId),
+        published: cache.published.filter(p => p.tripId !== tripId),
+        suggestions: cache.suggestions.filter(s => s.tripId !== tripId),
+        decisions: cache.decisions.filter(d => d.tripId !== tripId),
+        activity: cache.activity.filter(a => a.tripId !== tripId),
+        notifications: cache.notifications.filter(n => n.tripId !== tripId),
+      })
+    },
+    'Trip deleted.',
+  )
+}
+
+export interface AdminDeleteImpact {
+  userId: ID
+  identity: number
+  authority: number
+  publications: string[]
+  ownedTrips: string[]
+}
+
+/** The Explore catalogue merges lookalikes. Consent needs original row IDs. */
+export async function readAdminDeleteImpact(userId: ID): Promise<AdminDeleteImpact | null> {
+  const ticket = currentTicket()
+  if (!ticket.scope.admin || !ticket.scope.userId || ticket.scope.userId === userId) return null
+  const scope = listScope(ticket)
+  try {
+    const [publications, owned] = await Promise.all([
+      readPages(() => supabase.from('published_itineraries').select('id', { count: 'exact' }).eq('creator_id', userId), scope),
+      readPages(() => supabase.from('trip_members').select('trip_id,user_id', { count: 'exact' })
+        .eq('user_id', userId).eq('role', 'owner'), scope, ['trip_id', 'user_id']),
+    ])
+    if (!scope.live() || !publications.data || !owned.data) return null
+    return {
+      userId, identity: ticket.scope.identityEpoch, authority: ticket.scope.authorityEpoch,
+      publications: publications.data.map(row => String(row.id)).sort(),
+      ownedTrips: owned.data.map(row => String(row.trip_id)).sort(),
+    }
+  } catch {
+    return null
   }
-  toast('Trip deleted.')
-  void refreshAdminAudit()
-  return true
 }
 
 /** Delete a user outright (audited `admin_delete_user` RPC, Sep 2026).
@@ -4424,66 +4538,44 @@ export async function adminDeleteTrip(tripId: ID): Promise<boolean> {
  *  their published Explore listings. The RPC is guarded (admin-only, refuses
  *  self-deletion and last-admin deletion) and audit-logged BEFORE the delete.
  *
- *  The optimistic patch mirrors exactly that blast radius: the user row, the
- *  owned trips with their children, the collab rows they authored ANYWHERE,
- *  their notifications, and the publications (force only). A trip the target
- *  was only a member of loses just the membership row — the trip itself stays
- *  for the remaining crew (#367). Restored wholesale on RPC error, same as
- *  adminDeleteTrip. */
-export async function adminDeleteUser(userId: ID, force = false): Promise<boolean> {
-  if (!requireAdmin()) return false
-  const prevUsers = cache.users
-  const prevTrips = cache.trips
-  const prevPubs = cache.published
-  const prevSug = cache.suggestions
-  const prevDec = cache.decisions
-  const prevAct = cache.activity
-  const prevNotif = cache.notifications
-  const ownedTripIds = new Set(prevTrips
-    .filter(t => (t.members ?? []).some(m => m.userId === userId && m.role === 'owner'))
+ *  Apply the cascade to the latest cache only after server acceptance. */
+export async function adminDeleteUser(userId: ID, force = false, confirmed?: AdminDeleteImpact): Promise<boolean> {
+  if (!requireAdmin() || userId === cache.sessionUserId) return false
+  const ownedTripIds = new Set(confirmed?.ownedTrips ?? cache.trips
+    .filter(t => t.members?.some(m => m.userId === userId && m.role === 'owner'))
     .map(t => t.id))
   const isOwnedTrip = (tripId: ID) => ownedTripIds.has(tripId)
-  // The user row leaves through the SAME install gate as every other catalogue
-  // write, under the ownership this operation captured. A refusal restores ONLY
-  // that row into the current catalogue, so an unrelated rename that landed while
-  // the request was in flight survives.
-  const deleted = prevUsers.find(u => u.id === userId)
-  const removed = removeCatalogEntry(userId)
-  if (!removed) return false
-  patch({
-    // #367: the DB cascade deletes OWNED trips and takes their children; a
-    // trip the target was only a MEMBER of survives for the remaining crew —
-    // so the optimistic patch evicts only the membership row there, not the
-    // whole trip. Evicting it alarmed the admin mid-session with a trip the
-    // crew still owns (it healed on the next hydrate; the patch was the lie).
-    trips: prevTrips.map(t => {
-      if (isOwnedTrip(t.id)) return null
-      if (!(t.members ?? []).some(m => m.userId === userId)) return t
-      return { ...t, members: (t.members ?? []).filter(m => m.userId !== userId) }
-    }).filter((t): t is Trip => t !== null),
-    published: prevPubs.filter(p => p.creatorId !== userId && !isOwnedTrip(p.tripId)),
-    suggestions: prevSug.filter(s => s.proposedBy !== userId && !isOwnedTrip(s.tripId)),
-    decisions: prevDec.filter(d => d.raisedBy !== userId && !isOwnedTrip(d.tripId)),
-    activity: prevAct.filter(a => a.actorId !== userId && !isOwnedTrip(a.tripId)),
-    notifications: prevNotif.filter(n => n.userId !== userId && !(n.tripId && isOwnedTrip(n.tripId))),
-  })
-  commit()
-  const { error } = await supabase.rpc('admin_delete_user', { p_user_id: userId, p_force: force })
-  if (error) {
-    console.error('[yatraflow] admin_delete_user failed', error)
-    if (deleted) restoreCatalogEntry(removed, deleted)
-    patch({
-      trips: prevTrips, published: prevPubs,
-      suggestions: prevSug, decisions: prevDec, activity: prevAct, notifications: prevNotif,
-    })
-    commit()
-    toast(rpcErrorMessage(error), 'err')
-    return false
-  }
-  finishOperation(removed)
-  toast('User deleted. Their data is gone (see the audit log).')
-  void refreshAdminAudit()
-  return true
+  return runAdminChange(`user:${userId}`,
+    async () => {
+      if (confirmed) {
+        const current = await readAdminDeleteImpact(userId)
+        if (!current || JSON.stringify(current) !== JSON.stringify(confirmed)) {
+          throw new Error('The account records changed or could not be verified. Review the counts again.')
+        }
+      }
+      return supabase.rpc('admin_delete_user', { p_user_id: userId, p_force: force })
+    },
+    () => {
+      for (const trip of cache.trips) {
+        const owners = trip.members?.filter(m => m.role === 'owner')
+        if (owners?.some(m => m.userId === userId)) ownedTripIds.add(trip.id)
+        else if (owners?.length) ownedTripIds.delete(trip.id)
+      }
+      patch({
+        trips: cache.trips.filter(t => !isOwnedTrip(t.id)).map(t =>
+          t.members?.some(m => m.userId === userId)
+            ? { ...t, members: t.members.filter(m => m.userId !== userId) }
+            : t),
+        published: cache.published.filter(p => p.creatorId !== userId && !isOwnedTrip(p.tripId)),
+        suggestions: cache.suggestions.filter(s => s.proposedBy !== userId && !isOwnedTrip(s.tripId)),
+        decisions: cache.decisions.filter(d => d.raisedBy !== userId && !isOwnedTrip(d.tripId)),
+        activity: cache.activity.filter(a => a.actorId !== userId && !isOwnedTrip(a.tripId)),
+        notifications: cache.notifications.filter(n => n.userId !== userId && !(n.tripId && isOwnedTrip(n.tripId))),
+      })
+      removeCatalogEntry(userId)
+    },
+    'User deleted. See the audit log for details.',
+  )
 }
 
 // ---------------- Trip deletion + undo ----------------
@@ -9750,7 +9842,8 @@ async function resyncTripsAfterReconnect(scope: IdentityScope): Promise<void> {
   const changed = new Set<string>()
   reconnectChanges = changed
   const session = listScope(owner)
-  const live = () => reconnectChanges === changed && isCurrentIdentity(scope) && session.live()
+  const revision = adminMutationRevision
+  const live = () => revision === adminMutationRevision && reconnectChanges === changed && isCurrentIdentity(scope) && session.live()
   const readScope = { live, bearer: session.bearer }
   // Each slice reconciles independently: one flaky read must not strand the
   // slices after it — the next resync only happens at the NEXT reconnect.

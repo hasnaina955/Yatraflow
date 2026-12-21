@@ -1,6 +1,6 @@
 {
   "generatedBy": "npm run lint:ratchet -- --update",
-  "errors": 123,
+  "errors": 119,
   "warnings": 22,
   "files": {
     "src/App.tsx": {
@@ -54,10 +54,6 @@
     },
     "src/lib/clockOverlay.ts": {
       "@typescript-eslint/no-unused-vars": 2
-    },
-    "src/pages/AdminPage.tsx": {
-      "react-hooks/set-state-in-effect": 3,
-      "react-hooks/immutability": 1
     },
     "src/pages/CreateTrip.tsx": {
       "@typescript-eslint/no-unused-vars": 10,

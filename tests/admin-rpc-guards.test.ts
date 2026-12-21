@@ -147,9 +147,9 @@ describe('admin_remove_member guards', () => {
     expect(auditBefore(body, /delete from public\.trip_members/)).toBe(true)
   })
 
-  it('the UI copy mirrors the last-owner refusal (AdminPage)', () => {
-    const page = readRaw(PAGE).replace(/\r\n/g, '\n')
-    expect(page).toMatch(/Transfer ownership first/)
+  it('the UI copy mirrors the last-owner refusal (AdminInvitesTab)', () => {
+    const invites = readRaw('../src/components/admin/AdminInvitesTab.tsx').replace(/\r\n/g, '\n')
+    expect(invites).toMatch(/Transfer ownership first/)
   })
 })
 
@@ -184,7 +184,7 @@ describe('admin_unpublish — the SOFT policy (#350, redefined by 20260925)', ()
     const body = store.slice(start, store.indexOf('/** Delete any trip.', start))
     expect(body).toContain("supabase.rpc('admin_unpublish'")
     expect(body).toMatch(/unpublishedAt: stamp/)
-    expect(body).toMatch(/patch\(\{ published: prevPubs \}\)/)
+    expect(body).toContain('published: cache.published.map')
   })
 })
 
@@ -207,7 +207,7 @@ describe('admin_delete_trip — the deliberate audit-shape', () => {
   })
 })
 
-describe('store wiring: optimistic patch + rollback + audit refresh, all six', () => {
+describe('store wiring: refusal safety and audit refresh', () => {
   const store = read(STORE)
 
   it.each([
@@ -217,7 +217,7 @@ describe('store wiring: optimistic patch + rollback + audit refresh, all six', (
     ['adminRemoveMember', 'admin_remove_member'],
     ['adminUnpublish', 'admin_unpublish'],
     ['adminDeleteTrip', 'admin_delete_trip'],
-  ])('%s calls %s and restores its slices on error', (fn, rpc) => {
+  ])('%s calls %s and protects current records on error', (fn, rpc) => {
     expect(store).toContain(`supabase.rpc('${rpc}'`)
     const start = store.indexOf(`export async function ${fn}(`)
     expect(start, `${fn} exists`).toBeGreaterThan(-1)
@@ -230,7 +230,15 @@ describe('store wiring: optimistic patch + rollback + audit refresh, all six', (
       expect(body).toContain('const applied = installCatalogEdit(owned,')
       expect(body).toMatch(/if \(error\) \{[\s\S]*?settleOwnedFields\(owned, applied, 'failed'\)/)
       expect(body).toContain("settleOwnedFields(owned, applied, 'accepted')")
-    } else expect(body.match(/patch\(\{/g)?.length).toBeGreaterThanOrEqual(2)
+    } else {
+      expect(body).toContain('return runAdminChange(')
+      expect(body).not.toMatch(/prevTrips|prevPubs|prevMembers/)
+      const run = store.slice(store.indexOf('async function runAdminChange('), store.indexOf('/** Flip any trip'))
+      expect(run).toMatch(/await send\(\)[\s\S]*?isCurrentIdentity\(scope\)[\s\S]*?if \(error\)[\s\S]*?return false[\s\S]*?accept\(\)/)
+      expect(run).toContain('void refreshAdminAudit()')
+      expect(run).toContain('toast(rpcErrorMessage(error)')
+      return
+    }
     expect(body).toContain('if (error)')
     expect(body).toContain('toast(rpcErrorMessage(error)')
     expect(body).toContain('void refreshAdminAudit()')

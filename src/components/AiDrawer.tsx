@@ -11,6 +11,7 @@ import type { Trip } from '../data/types'
 import type { LegEstimate } from '../lib/engine'
 import { runTripCheck, type TripCheckIntent } from '../lib/tripCheck'
 import { scrollBehavior } from '../lib/motion'
+import { usePresence } from '../hooks/usePresence'
 import { Chip } from './ui'
 import { Mascot } from './mascot/Mascot'
 
@@ -48,6 +49,7 @@ export function AiDrawer({ trip, open, onOpen, onClose, legCorrections, fab = tr
   legCorrections?: Record<string, LegEstimate>
 }) {
   const [state, setState] = useState<CheckState>({ kind: 'idle' })
+  const { leaving } = usePresence(open, '--motion-med')
   const scrollRef = useRef<HTMLDivElement>(null)
   const drawerRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
@@ -139,7 +141,7 @@ export function AiDrawer({ trip, open, onOpen, onClose, legCorrections, fab = tr
       {fab && !open && !running && (
         <button ref={fabRef} className="ai-fab" onClick={() => { openedFromFabRef.current = true; onOpen() }} aria-label="Open Trip Check"><Mascot pose="mark-face" size={38} /></button>
       )}
-      <div ref={drawerRef} className={`ai-drawer ${open ? 'open' : ''}`} role="dialog" aria-modal="true" aria-label="Trip Check">
+      <div ref={drawerRef} className={`ai-drawer${open ? ' open' : ''}${leaving ? ' is-closing' : ''}`} role="dialog" aria-modal="true" aria-label="Trip Check" aria-hidden={!open || undefined} inert={!open || undefined}>
         <div className="ai-head">
           <span className="ai-head-icon"><Mascot pose="mark-face" size={28} /></span>
           <div>

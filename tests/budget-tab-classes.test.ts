@@ -100,7 +100,7 @@ describe('PW-13 — one owner for the Budget family', () => {
     // Shared components this page places, sizes or configures but does not own:
     // avatar.css documents width/height as the page's sizing points, and
     // button.css documents --btn-* as the page's configuration variables.
-    const modifiers = new Set(['is-over', 'is-on', 'is-done', 'is-unread', 'soft', 'pos', 'neg', 'sm', 'card', 'avatar', 'btn'])
+    const modifiers = new Set(['is-over', 'is-on', 'is-done', 'is-unread', 'is-unticked', 'soft', 'pos', 'neg', 'sm', 'card', 'avatar', 'btn', 'yf-check'])
     const declared = new Set([...css.matchAll(/\.(-?[A-Za-z_][\w-]*)/g)].map(hit => hit[1]))
     for (const cls of declared) {
       if (modifiers.has(cls)) continue

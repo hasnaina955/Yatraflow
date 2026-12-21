@@ -99,6 +99,14 @@ _Recent release highlights, newest first. See [CHANGELOG.md](CHANGELOG.md) for t
 
 Pending notes live in [change fragments](changelog.d/README.md). The release owner assembles them into the public record.
 
+## The v0.103.0 release
+
+The repository is at v0.103.0. See the [release record](CHANGELOG.md) for the full list of changes.
+
+- **Plan days and budgets more clearly.** Map tools fit the selected day and show meal fits. Budget charts replay, and optional lines support checks or removal with Undo.
+- **Preview creator plans and review privacy notices.** `/for-creators` previews illustrated trips to Ladakh, Goa and Meghalaya. Existing accounts see a one-time privacy-policy notice.
+- **Manage admin tasks and trips more smoothly.** All eight admin tabs share one dashboard with account-deletion checks. Drawers animate out on close, and My Trips updates at local midnight.
+
 ## The v0.102.4 release
 
 The repository is at v0.102.4. See the [release record](CHANGELOG.md) for the full list of changes.

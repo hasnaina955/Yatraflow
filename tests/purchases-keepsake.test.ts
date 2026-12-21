@@ -30,7 +30,7 @@ function entitlement(overrides: Partial<Entitlement> = {}): Entitlement {
 }
 
 function creator(name: string, avatarUrl?: string): CachedUser {
-  return { id: 'creator_1', kind: 'private', email: 'c@example.com', createdAt: 0, profile: { name, avatarUrl, languages: ['en'], travelStyles: [], isCreator: true, creatorAvailable: false } }
+  return { id: 'creator_1', kind: 'private', email: 'c@example.com', createdAt: 0, profile: { name, avatarUrl, languages: ['en'], travelStyles: [], isCreator: true, creatorAvailable: false, privacyPolicyVersion: null } }
 }
 
 function rowFor(pubOverrides: Partial<PublishedItinerary> = {}, name = 'Priya Nair', avatarUrl?: string): PurchaseRow {

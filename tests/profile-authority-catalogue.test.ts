@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { rowToPrivateUser, rowToPublicUser } from '../src/store/store'
+import { needsPrivacyAcceptance, PRIVACY_POLICY_VERSION } from '../src/lib/privacyConsent'
 
 /** A synthetic JWT whose payload carries `sub` and a stable `session_id`. The
  *  signature is not verified and confers nothing; it exists so the observation
@@ -141,6 +142,11 @@ vi.mock('../src/lib/supabase', () => {
           else state.deferred.__holdProfiles = undefined
           return gate().then(() => Promise.resolve({ data: failed ? null : (single ? row : rows), error: failed })).then(res)
         }
+        const auditGate = table === 'admin_audit' ? state.deferred.__holdAudit : undefined
+        if (auditGate) {
+          state.deferred.__holdAudit = undefined
+          return auditGate().then(() => Promise.resolve({ data: failed ? null : (single ? row : rows), count: rows.length, error: failed })).then(res)
+        }
         return Promise.resolve({
           data: failed ? null : (single ? row : rows),
           count: rows.length,
@@ -217,11 +223,13 @@ const OWNER_PRIVATE = {
   id: 'u-1', email: 'a@example.invalid', name: 'Asha', avatar_url: 'https://cdn/a.png', home_city: 'Kochi',
   languages: ['en', 'ml'], travel_styles: ['balanced'], is_creator: true, creator_bio: 'Kerala',
   social_links: { youtube: 'https://y/@a', instagram: 'https://i/a' }, is_disabled: false, created_at: 111,
+  privacy_policy_version: '2026-12-14',
 }
 const OTHER_PRIVATE = {
   ...OWNER_PRIVATE, id: 'u-2', email: 'b@example.invalid', name: 'Bilal',
   social_links: { youtube: 'https://y/@b' },
 }
+const OWNER_PRIVATE_UNCONSENTED = { ...OWNER_PRIVATE, privacy_policy_version: null }
 const OWNER_CARD = { id: 'u-1', name: 'Asha', avatar_url: 'https://cdn/a.png', is_creator: true, creator_bio: 'Kerala', social_links: { youtube: 'https://y/@a', instagram: 'https://i/a' }, creator_available: true }
 const OTHER_CARD = { id: 'u-2', name: 'Bilal', avatar_url: null, is_creator: false, creator_bio: null, social_links: null, creator_available: false }
 
@@ -658,6 +666,255 @@ describe('public cards on reconnect', () => {
     await flush()
     expect(store.getSnapshot().users.some(user => user.id === 'stale')).toBe(false)
     expect(privateIds(store)).toEqual(change === 'logout' ? [] : ['u-1'])
+  })
+})
+
+describe('privacy consent on self profile reads', () => {
+  it('reads self once, records consent once, and re-reads once for a null version', async () => {
+    const store = await freshStore()
+    signIn(store, 'u-1', false)
+    state.profileRows = { 'u-1': OWNER_PRIVATE_UNCONSENTED }
+    let selfReads = 0
+    state.deferred.record_privacy_consent = async () => {
+      selfReads = state.tableReads.filter(table => table === 'profiles').length
+      state.profileRows['u-1'] = { ...OWNER_PRIVATE }
+    }
+    store.init()
+    await flush(); await flush()
+    const totalReads = state.tableReads.filter(table => table === 'profiles').length
+    expect(selfReads).toBe(1)
+    expect(totalReads - selfReads).toBe(1)
+    expect(state.rpcCalls.filter(call => call.fn === 'record_privacy_consent')).toHaveLength(1)
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe('2026-12-14')
+  })
+
+  it('returns absent when the consent re-read returns no row', async () => {
+    const store = await freshStore()
+    signIn(store, 'u-1', false)
+    state.profileRows = { 'u-1': OWNER_PRIVATE_UNCONSENTED }
+    state.deferred.record_privacy_consent = async () => { delete state.profileRows['u-1'] }
+    store.init()
+    await flush(); await flush()
+    expect(state.tableReads.filter(table => table === 'profiles')).toHaveLength(2)
+    expect(state.rpcCalls.filter(call => call.fn === 'record_privacy_consent')).toHaveLength(1)
+    expect(store.currentUser()).toBeNull()
+    expect(store.getSnapshot().users.find(user => user.id === 'u-1')?.kind).toBe('public')
+    expect(store.getSnapshot().sliceReads['self profile']).toBe('ok')
+  })
+
+  it('keeps the first row and marks consent unknown when the re-read fails', async () => {
+    const store = await freshStore()
+    signIn(store, 'u-1', false)
+    state.profileRows = { 'u-1': OWNER_PRIVATE_UNCONSENTED }
+    state.deferred.record_privacy_consent = async () => {
+      state.profileErrors['u-1'] = { message: 'offline' }
+    }
+    store.init()
+    await flush(); await flush()
+    expect(state.tableReads.filter(table => table === 'profiles')).toHaveLength(2)
+    expect(state.rpcCalls.filter(call => call.fn === 'record_privacy_consent')).toHaveLength(1)
+    const me = store.currentUser()
+    expect(me).not.toBeNull()
+    expect(me?.profile.name).toBe('Asha')
+    expect(me?.profile.privacyPolicyVersion).toBeUndefined()
+    expect(store.getSnapshot().sliceReads['self profile']).toBe('ok')
+  })
+
+  it('accepts without a follow-up profile read and keeps the route ready', async () => {
+    const store = await freshStore()
+    signIn(store, 'u-1', false)
+    state.profileRows = { 'u-1': OWNER_PRIVATE_UNCONSENTED }
+    store.init()
+    await flush(); await flush()
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBeNull()
+    state.tableReads = []
+    state.rpcCalls = []
+    const result = await store.acceptPrivacyPolicy()
+    expect(result).toEqual({ ok: true })
+    expect(state.tableReads.filter(table => table === 'profiles')).toHaveLength(0)
+    expect(state.rpcCalls.map(call => call.fn)).toEqual(['accept_privacy_policy'])
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe('2026-12-14')
+    const { profileLookupState, profileLookupBlocksRoute } = await import('../src/lib/profileLookup')
+    const lookup = profileLookupState('u-1', !!store.currentUser(), store.getSnapshot().sliceReads)
+    expect(lookup).toBe('ready')
+    expect(profileLookupBlocksRoute('u-1', !!store.currentUser(), lookup, true, false)).toBe(false)
+    expect(profileLookupBlocksRoute('u-1', !!store.currentUser(), lookup, false, false)).toBe(false)
+  })
+
+  it('keeps the confirmed version when a delayed hydrate reply carries null', async () => {
+    const store = await freshStore()
+    signIn(store, 'u-1', false)
+    state.profileRows = { 'u-1': OWNER_PRIVATE_UNCONSENTED }
+    store.init()
+    await flush(); await flush()
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBeNull()
+    let release!: () => void
+    let held = false
+    state.deferred.__holdSelf = () => {
+      held = true
+      return new Promise<void>(resolve => { release = resolve })
+    }
+    const resume = store.resumeSync()
+    await flush(); await flush()
+    expect(held).toBe(true)
+    expect(await store.acceptPrivacyPolicy()).toEqual({ ok: true })
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe('2026-12-14')
+    release()
+    await resume
+    await flush(); await flush()
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe('2026-12-14')
+  })
+
+  it('does not override a null row for a new session of the same user', async () => {
+    const store = await freshStore()
+    signIn(store, 'u-1', false)
+    state.profileRows = { 'u-1': OWNER_PRIVATE_UNCONSENTED }
+    store.init()
+    await flush(); await flush()
+    expect(await store.acceptPrivacyPolicy()).toEqual({ ok: true })
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe('2026-12-14')
+    state.sessionId = '22222222-2222-4222-8222-222222222222'
+    state.authHandler!('SIGNED_IN', signedSession('u-1', state.sessionId))
+    await flush(); await flush()
+    expect(store.currentUser()?.id).toBe('u-1')
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBeNull()
+  })
+
+  it('does not override a null row for a different user', async () => {
+    const store = await freshStore()
+    signIn(store, 'u-1', false)
+    state.profileRows = { 'u-1': OWNER_PRIVATE_UNCONSENTED }
+    store.init()
+    await flush(); await flush()
+    expect(await store.acceptPrivacyPolicy()).toEqual({ ok: true })
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe('2026-12-14')
+    state.sessionUser = 'u-2'
+    state.sessionId = '33333333-3333-4333-8333-333333333333'
+    state.profileRows = { 'u-1': OWNER_PRIVATE_UNCONSENTED, 'u-2': { ...OTHER_PRIVATE, privacy_policy_version: null } }
+    state.authHandler!('SIGNED_IN', signedSession('u-2', state.sessionId))
+    await flush(); await flush()
+    expect(store.currentUser()?.id).toBe('u-2')
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBeNull()
+  })
+
+  it('clears the confirmation on logout', async () => {
+    const store = await freshStore()
+    signIn(store, 'u-1', false)
+    state.profileRows = { 'u-1': OWNER_PRIVATE_UNCONSENTED }
+    store.init()
+    await flush(); await flush()
+    expect(await store.acceptPrivacyPolicy()).toEqual({ ok: true })
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe('2026-12-14')
+    await store.logout()
+    state.profileRows = { 'u-1': OWNER_PRIVATE_UNCONSENTED }
+    state.authHandler!('SIGNED_IN', signedSession('u-1', state.sessionId))
+    await flush(); await flush()
+    expect(store.currentUser()?.id).toBe('u-1')
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBeNull()
+  })
+
+  it.each([
+    { label: 'null', row: OWNER_PRIVATE_UNCONSENTED, staleReads: 2 },
+    { label: '2026-05-01', row: { ...OWNER_PRIVATE, privacy_policy_version: '2026-05-01' }, staleReads: 1 },
+  ])('keeps the confirmed version after a held public-card read with a $label row', async ({ row, staleReads }) => {
+    const store = await freshStore()
+    signIn(store, 'u-1', false)
+    state.profileRows = { 'u-1': OWNER_PRIVATE_UNCONSENTED }
+    store.init()
+    await flush(); await flush()
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBeNull()
+    state.profileRows = { 'u-1': row }
+    let release!: () => void
+    let held = false
+    state.deferred.get_public_profile_cards = () => {
+      held = true
+      return new Promise<void>(resolve => { release = resolve })
+    }
+    const readsBefore = state.tableReads.filter(table => table === 'profiles').length
+    const resume = store.resumeSync()
+    await flush(); await flush()
+    expect(held).toBe(true)
+    expect(state.tableReads.filter(table => table === 'profiles').length - readsBefore).toBe(staleReads)
+    expect(await store.acceptPrivacyPolicy()).toEqual({ ok: true })
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe('2026-12-14')
+    release()
+    await resume
+    await flush(); await flush()
+    const me = store.currentUser()
+    expect(me?.profile.privacyPolicyVersion).toBe('2026-12-14')
+    expect(needsPrivacyAcceptance(me?.profile.privacyPolicyVersion, PRIVACY_POLICY_VERSION)).toBe(false)
+  })
+
+  it('keeps the confirmed version after a held admin-audit read', async () => {
+    const store = await freshStore()
+    signIn(store, 'u-1', true)
+    state.profileRows = { 'u-1': OWNER_PRIVATE_UNCONSENTED }
+    state.allProfileRows = [OWNER_PRIVATE_UNCONSENTED, OTHER_PRIVATE]
+    store.init()
+    await flush(); await flush()
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBeNull()
+    let release!: () => void
+    let held = false
+    state.deferred.__holdAudit = () => {
+      held = true
+      return new Promise<void>(resolve => { release = resolve })
+    }
+    const resume = store.resumeSync()
+    await flush(); await flush()
+    expect(held).toBe(true)
+    expect(await store.acceptPrivacyPolicy()).toEqual({ ok: true })
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe('2026-12-14')
+    release()
+    await resume
+    await flush(); await flush()
+    const me = store.currentUser()
+    expect(me?.profile.privacyPolicyVersion).toBe('2026-12-14')
+    expect(needsPrivacyAcceptance(me?.profile.privacyPolicyVersion, PRIVACY_POLICY_VERSION)).toBe(false)
+  })
+
+  it('keeps a newer version installed while the accept RPC is pending', async () => {
+    const store = await freshStore()
+    signIn(store, 'u-1', false)
+    state.profileRows = { 'u-1': OWNER_PRIVATE_UNCONSENTED }
+    store.init()
+    await flush(); await flush()
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBeNull()
+    let release!: () => void
+    let held = false
+    state.deferred.accept_privacy_policy = () => {
+      held = true
+      return new Promise<void>(resolve => { release = resolve })
+    }
+    const accepting = store.acceptPrivacyPolicy()
+    await flush(); await flush()
+    expect(held).toBe(true)
+    state.profileRows['u-1'] = { ...OWNER_PRIVATE, privacy_policy_version: '2027-01-10' }
+    await store.resumeSync()
+    await flush(); await flush()
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe('2027-01-10')
+    release()
+    expect(await accepting).toEqual({ ok: true })
+    await flush(); await flush()
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe('2027-01-10')
+  })
+
+  it('does not override another user in the same admin catalogue', async () => {
+    const store = await freshStore()
+    signIn(store, 'u-1', true)
+    state.profileRows = { 'u-1': OWNER_PRIVATE_UNCONSENTED }
+    state.allProfileRows = [OWNER_PRIVATE_UNCONSENTED, { ...OTHER_PRIVATE, privacy_policy_version: null }]
+    store.init()
+    await flush(); await flush()
+    expect(await store.acceptPrivacyPolicy()).toEqual({ ok: true })
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe('2026-12-14')
+    await store.resumeSync()
+    await flush(); await flush()
+    const me = store.getSnapshot().users.find(user => user.id === 'u-1')
+    const other = store.getSnapshot().users.find(user => user.id === 'u-2')
+    expect(me?.kind).toBe('private')
+    expect(me?.kind === 'private' ? me.profile.privacyPolicyVersion : undefined).toBe('2026-12-14')
+    expect(other?.kind).toBe('private')
+    expect(other?.kind === 'private' ? other.profile.privacyPolicyVersion : undefined).toBeNull()
   })
 })
 
@@ -1232,7 +1489,7 @@ describe('every catalogue writer installs through the gate', () => {
     expect(privateIds(store).sort()).toEqual(['u-1', 'u-2'])
   })
 
-  it('adminDeleteUser removes the row through the gate and restores it on refusal', async () => {
+  it('adminDeleteUser keeps the private row until the server accepts', async () => {
     const store = await freshStore()
     signIn(store, 'u-1', true)
     state.profileRows = { 'u-1': OWNER_PRIVATE }
@@ -1246,9 +1503,9 @@ describe('every catalogue writer installs through the gate', () => {
     state.rpcFailures = ['admin_delete_user']
     const pending = store.adminDeleteUser('u-2')
     await flush()
-    expect(store.getSnapshot().users.some(u => u.id === 'u-2')).toBe(false)
+    expect(privateIds(store)).toContain('u-2')
 
-    // Refused: the row comes back, still private, and the stamp still covers it.
+    // Refusal leaves the private row and its authority stamp intact.
     release()
     expect(await pending).toBe(false)
     expect(privateIds(store).sort()).toEqual(['u-1', 'u-2'])
@@ -1447,7 +1704,7 @@ describe('a hostile nested social key never survives a public projection', () =>
   const HOSTILE = {
     id: 'u-1', kind: 'private' as const, email: 'a@example.invalid', createdAt: 1,
     profile: {
-      name: 'Asha', languages: ['en'], travelStyles: [], isCreator: true, creatorAvailable: true,
+      name: 'Asha', languages: ['en'], travelStyles: [], isCreator: true, creatorAvailable: true, privacyPolicyVersion: null,
       socialLinks: { youtube: 'https://y/@a', email: 'a@example.invalid' } as unknown as { youtube?: string },
     },
   }
@@ -1607,7 +1864,25 @@ describe('a refused edit restores only its own operation-owned data', () => {
   })
 })
 
-describe('a refused delete restores only the row it removed', () => {
+describe('a refused delete preserves the current catalogue', () => {
+  it('a public retry that began before deletion cannot restore the account', async () => {
+    const store = await freshStore()
+    signIn(store, 'u-1', true)
+    state.profileRows = { 'u-1': OWNER_PRIVATE }
+    state.allProfileRows = [OWNER_PRIVATE, OTHER_PRIVATE]
+    store.init()
+    await flush(); await flush()
+    let release!: () => void
+    state.deferred.get_public_profile_cards = () => new Promise<void>(resolve => { release = resolve })
+    const retry = store.rereadPublicSlices()
+    await flush()
+    expect(await store.adminDeleteUser('u-2')).toBe(true)
+    expect(store.getSnapshot().users.some(u => u.id === 'u-2')).toBe(false)
+    release()
+    await retry
+    expect(store.getSnapshot().users.some(u => u.id === 'u-2')).toBe(false)
+  })
+
   it('a refusal preserves an unrelated accepted rename', async () => {
     const store = await freshStore()
     signIn(store, 'u-1', true)
@@ -1622,7 +1897,7 @@ describe('a refused delete restores only the row it removed', () => {
     state.rpcFailures = ['admin_delete_user']
     const pending = store.adminDeleteUser('u-2')
     await flush()
-    expect(store.getSnapshot().users.some(u => u.id === 'u-2')).toBe(false)
+    expect(privateIds(store)).toContain('u-2')
 
     // An unrelated accepted rename lands while the delete is in flight.
     state.allProfileRows = [OWNER_PRIVATE, { ...OTHER_PRIVATE, name: 'Bilal Ahmed' }]
@@ -1635,7 +1910,7 @@ describe('a refused delete restores only the row it removed', () => {
 
     release()
     expect(await pending).toBe(false)
-    // The deleted row is back, and the rename survived.
+    // The private row and concurrent rename both survive.
     const u2 = store.getSnapshot().users.find(u => u.id === 'u-2') as { kind: string; profile: { name: string } }
     expect(u2.kind).toBe('private')
     expect(u2.profile.name).toBe('Bilal Ahmed')
@@ -1655,7 +1930,7 @@ describe('a refused delete restores only the row it removed', () => {
     state.rpcFailures = ['admin_delete_user']
     const pending = store.adminDeleteUser('u-2')
     await flush()
-    expect(store.getSnapshot().users.some(u => u.id === 'u-2')).toBe(false)
+    expect(privateIds(store)).toContain('u-2')
 
     // B signs in as admin while the delete is in flight.
     state.sessionUser = 'u-2'

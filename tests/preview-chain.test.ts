@@ -102,8 +102,9 @@ describe('the surfaces that must not race a preview (#334)', () => {
     expect(map).not.toMatch(/import \{ PREVIEW_BUSY \}/)
 
     const budget = readFileSync(new URL('../src/pages/trip/BudgetTab.tsx', import.meta.url), 'utf8')
-    // delete, mark settled, reopen, quick-add, inline edit — five direct writers
-    expect(budget.match(/if \(refuseWhileStaged\(previewOpen\)\) return/g) ?? []).toHaveLength(5)
+    // delete, mark settled, reopen, quick-add, inline edit, remove an optional
+    // line from the plan — six direct writers
+    expect(budget.match(/if \(refuseWhileStaged\(previewOpen\)\) return/g) ?? []).toHaveLength(6)
     // …and both inline writers are told, so the typed line survives the refusal
     expect(budget.match(/previewOpen=\{previewOpen\}/g) ?? []).toHaveLength(2)
   })

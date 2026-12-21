@@ -15,7 +15,7 @@ describe('creator profile write payload', () => {
     getSnapshot().sessionUserId = 'creator'
     _installUsersForTest([{
       id: 'creator', kind: 'private', email: 'creator@example.test', createdAt: 1,
-      profile: { name: 'Creator', languages: ['en'], travelStyles: [], isCreator: true, creatorAvailable: true },
+      profile: { name: 'Creator', languages: ['en'], travelStyles: [], isCreator: true, creatorAvailable: true, privacyPolicyVersion: null },
     }])
 
     expect(await updateProfile(patch)).toEqual({ ok: true })

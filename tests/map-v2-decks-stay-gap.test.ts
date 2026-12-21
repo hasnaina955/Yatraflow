@@ -24,7 +24,7 @@ function stayPick(letter: 'A' | 'B' | 'C', fitText: string | null = null): StayP
     letter,
     row: { row: { hit: { name: `Place ${letter}` } } },
     reach: { walkMin: 8, driveMin: 4, estimate: true },
-    fit: null,
+    fit: fitText == null ? null : { fits: true },
     fitText,
   } as unknown as StayPick
 }
@@ -125,18 +125,20 @@ describe('StayDeck', () => {
   })
 
   it('opens pick A in full and lists the others under "also in this window"', () => {
-    const picks = [stayPick('A'), stayPick('B'), stayPick('C'), stayPick('A')]
+    const picks = [stayPick('A'), stayPick('B', 'Fits 17:00–18:00'), stayPick('C', 'Fits 17:00–18:00'), stayPick('A')]
     const html = stayHtml({ result: readyStay(picks) })
     const open = [...html.matchAll(/mv2-lens-place-letter"[^>]*>([A-C])<\/span>/g)].map(m => m[1])
     expect(open).toEqual(['A'])
     expect((html.match(/<article/g) ?? []).length).toBe(1)
     const also = [...html.matchAll(/mv2-lens-also-letter">([A-C])<\/span>/g)].map(m => m[1])
     expect(also).toEqual(['B', 'C', 'A'])
-    expect(html).toContain('Also in this')
+    expect(html).toMatch(/Also in this window[\s\S]*Place B[\s\S]*Place C[\s\S]*More places in reach[\s\S]*Place A/)
   })
 
-  it('shows alsoCount only when greater than 0', () => {
-    expect(stayHtml({ result: readyStay([stayPick('A')], 0) })).not.toContain('Also in this')
+  it('shows an empty window separately from more picks without a known fit', () => {
+    const empty = stayHtml({ result: readyStay([stayPick('A')], 0) })
+    expect(empty).toContain('No other picks in this window.')
+    expect(empty).not.toContain('More places in reach')
     const also = stayHtml({ result: readyStay([stayPick('A')], 2) })
     expect(also).toContain('Also in this')
     expect(also).toContain('More: 2')

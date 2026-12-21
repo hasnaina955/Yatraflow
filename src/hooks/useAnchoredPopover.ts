@@ -5,16 +5,19 @@ interface PopoverSize {
   maxWidth?: number
   maxHeight?: number
   align?: 'start' | 'end'
+  /** Keep the top-layer popup positioned while its exit animation runs. */
+  leaving?: boolean
 }
 
 /** Anchor a manual popover to the first button in its wrapper. */
 export function useAnchoredPopover<T extends HTMLElement>(
   shown: boolean,
   setOpen: (open: boolean) => void,
-  { minWidth, maxWidth = Infinity, maxHeight = Infinity, align = 'start' }: PopoverSize,
+  { minWidth, maxWidth = Infinity, maxHeight = Infinity, align = 'start', leaving = false }: PopoverSize,
 ) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const popupRef = useRef<T>(null)
+  const mounted = shown || leaving
 
   useEffect(() => {
     if (!shown) return
@@ -34,8 +37,8 @@ export function useAnchoredPopover<T extends HTMLElement>(
   useLayoutEffect(() => {
     const menu = popupRef.current
     const trigger = wrapRef.current?.querySelector('button')
-    if (!shown || !menu || !trigger || typeof menu.showPopover !== 'function') return
-    menu.showPopover()
+    if (!mounted || !menu || !trigger || typeof menu.showPopover !== 'function') return
+    if (!menu.matches(':popover-open')) menu.showPopover()
     const viewport = window.visualViewport
     const place = () => {
       const box = trigger.getBoundingClientRect()
@@ -74,7 +77,7 @@ export function useAnchoredPopover<T extends HTMLElement>(
       viewport?.removeEventListener('scroll', place)
       if (menu.isConnected) menu.hidePopover()
     }
-  }, [shown, setOpen, minWidth, maxWidth, maxHeight, align])
+  }, [mounted, setOpen, minWidth, maxWidth, maxHeight, align])
 
   return { wrapRef, popupRef }
 }

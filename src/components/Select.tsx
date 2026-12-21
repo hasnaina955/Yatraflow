@@ -11,6 +11,7 @@
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
 import { useAnchoredPopover } from '../hooks/useAnchoredPopover'
+import { usePresence } from '../hooks/usePresence'
 import { moveActive, typeaheadIndex, type ListboxMove } from '../lib/listbox'
 
 export interface SelectOption {
@@ -50,7 +51,8 @@ export function Select({ value, onChange, options, disabled, compact, placeholde
   if (open && !shown) setOpen(false)
   if (shown && active >= options.length) setActive(options.length - 1)
 
-  const { wrapRef, popupRef } = useAnchoredPopover<HTMLUListElement>(shown, setOpen, { minWidth: 212, maxHeight: 280 })
+  const { mounted, leaving } = usePresence(shown, '--motion-fast')
+  const { wrapRef, popupRef } = useAnchoredPopover<HTMLUListElement>(shown, setOpen, { minWidth: 212, maxHeight: 280, leaving })
 
   useLayoutEffect(() => {
     if (!shown) return
@@ -140,8 +142,9 @@ export function Select({ value, onChange, options, disabled, compact, placeholde
         <span className="cselect-label">{label}</span>
         <ChevronDown className="cselect-chevron" size={16} aria-hidden />
       </button>
-      {shown && (
-        <ul ref={popupRef} popover="manual" className="cselect-pop popover" role="listbox" id={listId}
+      {mounted && (
+        <ul ref={popupRef} popover="manual" className={`cselect-pop popover${leaving ? ' is-closing' : ''}`} role="listbox" id={listId}
+          aria-hidden={leaving || undefined} inert={leaving || undefined}
           aria-label={ariaLabel} aria-labelledby={ariaLabel ? undefined : id ? `${id}-label` : `${listId}-button`}>
           {options.map((o, i) => (
             <li key={o.value} role="presentation">

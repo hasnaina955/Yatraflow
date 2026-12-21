@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { PrivateUserProfile } from '../src/data/types'
 import { applyLedger, beginLedger, settleLedger } from '../src/store/fieldIntents'
 
-const base: PrivateUserProfile = { name: 'A', isCreator: false, creatorAvailable: true, languages: [], travelStyles: [], homeCity: 'Base' }
+const base: PrivateUserProfile = { name: 'A', isCreator: false, creatorAvailable: true, languages: [], travelStyles: [], privacyPolicyVersion: null, homeCity: 'Base' }
 
 describe('overlapping profile intents', () => {
   for (const equal of [true, false]) for (const firstAccepted of [true, false]) for (const secondAccepted of [true, false]) {

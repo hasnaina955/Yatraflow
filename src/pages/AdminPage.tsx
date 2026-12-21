@@ -229,12 +229,14 @@ export function AdminPage({ onNavigate }: { onNavigate: (r: string) => void }) {
   const pendingClaimsCount = claimCount && claimCount.owner === sessionUserId && claimCount.seq === claimsRefreshSeq ? claimCount.count : 0
 
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return
+    function onKeyDown(event: KeyboardEvent): void {
+      if (event.defaultPrevented || event.isComposing || event.key !== '/') return
+      if (event.ctrlKey || event.metaKey || event.altKey) return
       if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"], [role="alertdialog"]')) return
-      if (event.target instanceof HTMLElement && (
-        event.target.isContentEditable || event.target.closest('input, textarea, select, [role="dialog"]')
-      )) return
+      if (event.target instanceof Element) {
+        if (event.target.closest('input, textarea, select, [role="dialog"]')) return
+        if ('isContentEditable' in event.target && event.target.isContentEditable) return
+      }
       event.preventDefault()
       searchRef.current?.focus()
     }

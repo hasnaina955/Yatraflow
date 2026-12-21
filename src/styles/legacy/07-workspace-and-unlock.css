@@ -217,8 +217,38 @@ button.day-slot-top { background: none; border: 0; cursor: pointer; font: inheri
    reusing that name silently re-lays-out every Landing card and step. See
    AGENTS §4 — check a name against the pre-existing stylesheet before taking
    a single-word class. */
+@property --unlock-sweep {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@property --unlock-sweep-glow {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+@property --unlock-sweep-teal {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 26%;
+}
 .unlock-reveal { display: flex; flex-direction: column; gap: 10px; padding: 10px 18px calc(20px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))); }
-.unlock-reveal-hero { border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); }
+.unlock-reveal-hero {
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--card), var(--card)) padding-box,
+    conic-gradient(
+      from var(--unlock-sweep),
+      color-mix(in srgb, var(--teal) 26%, var(--line)) 0deg,
+      color-mix(in srgb, var(--saffron) var(--unlock-sweep-glow), var(--line)) 36deg,
+      color-mix(in srgb, var(--teal) var(--unlock-sweep-teal), var(--line)) 78deg,
+      color-mix(in srgb, var(--teal) 26%, var(--line)) 130deg
+    ) border-box;
+  background-origin: border-box;
+  box-shadow: 0 0 18px -6px color-mix(in srgb, var(--saffron) var(--unlock-sweep-glow), transparent);
+}
 .unlock-reveal-kicker { margin: 4px 0 0; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--teal-deep); }
 .unlock-reveal-title { margin: 0; font-size: 25px; line-height: 1.15; }
 .unlock-reveal-by { margin: 0; font-size: 13px; color: var(--text-3); }
@@ -256,6 +286,11 @@ button.day-slot-top { background: none; border: 0; cursor: pointer; font: inheri
    transform leaves a compositor group behind, hence `backwards`). */
 @media (prefers-reduced-motion: no-preference) {
   .unlock-reveal > * { animation: revealRise var(--motion-slow) var(--ease-out) backwards; }
+  .unlock-reveal > .unlock-reveal-hero {
+    animation:
+      revealRise var(--motion-slow) var(--ease-out) backwards,
+      unlockBorderSweep calc(var(--motion-slower) * 3) var(--ease-glide) both;
+  }
   .unlock-reveal > *:nth-child(2) { animation-delay: calc(var(--stagger-step) * 1); }
   .unlock-reveal > *:nth-child(3) { animation-delay: calc(var(--stagger-step) * 2); }
   .unlock-reveal > *:nth-child(4) { animation-delay: calc(var(--stagger-step) * 3); }
@@ -270,6 +305,12 @@ button.day-slot-top { background: none; border: 0; cursor: pointer; font: inheri
   .purchase-list > *:nth-child(2) { animation-delay: calc(var(--stagger-step) * 1); }
   .purchase-list > *:nth-child(3) { animation-delay: calc(var(--stagger-step) * 2); }
   @keyframes revealRise { from { opacity: 0; transform: translateY(8px); } }
+  @keyframes unlockBorderSweep {
+    0% { --unlock-sweep: -40deg; --unlock-sweep-glow: 0%; --unlock-sweep-teal: 26%; }
+    18% { --unlock-sweep-glow: 95%; --unlock-sweep-teal: 92%; }
+    78% { --unlock-sweep-glow: 95%; --unlock-sweep-teal: 92%; }
+    100% { --unlock-sweep: 320deg; --unlock-sweep-glow: 0%; --unlock-sweep-teal: 26%; }
+  }
 }
 
 /* ============================================================

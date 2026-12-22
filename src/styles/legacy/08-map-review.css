@@ -195,6 +195,7 @@
    added - rows answer instantly like the rail's own list. */
 .day-slot-search { display: flex; gap: 6px; margin: 0 10px 8px; }
 .day-slot-search .input { flex: 1; min-width: 0; font-size: 13px; --input-padding: 5px 8px; }
+@media (pointer: coarse) { .day-slot-search .input { font-size: 16px; } }
 .day-slot-search-hits {
   margin: 0 10px 8px; padding: 4px; max-height: 156px; overflow-y: auto;
   border: 1px dashed var(--line); border-radius: 8px;
@@ -689,6 +690,7 @@
 /* Same iOS zoom-on-focus trap as .unit-input above: without the 16px floor at
    phone width, focusing the name field zooms Safari into the form. */
 @media (max-width: 720px) { .namebox-input { font-size: 16px; } }
+@media (pointer: coarse) { .namebox-input { font-size: 16px; } }
 
 /* --- route IQ: the mockup's tiled intelligence line + season chip --- */
 .route-iq { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 0; font-size: 11.5px; color: var(--text-2); }
@@ -800,6 +802,7 @@
   flex: 1; min-width: 180px; border: 1px solid var(--line); border-radius: 999px;
   padding: 7px 13px; font: inherit; font-size: 13px; background: var(--bg); color: var(--text);
 }
+@media (pointer: coarse) { .created-crew-add input { font-size: 16px; } }
 .created-crew-add input:focus-visible { outline: none; box-shadow: var(--ring); border-color: var(--teal-deep); }
 .created-crew-add input::placeholder { color: var(--text-3); }
 

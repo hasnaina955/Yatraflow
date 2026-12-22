@@ -58,6 +58,7 @@
   .cselect-trigger.compact { min-height: 44px; }
   .select { padding: 10px 32px 10px 13px; min-height: 44px; font-size: 16px; }
 }
+@media (pointer: coarse) { .select { font-size: 16px; } }
 
 /* Explore filter bar: a 40px trigger with 13.5px type on a wide screen. The
    phone rule above keeps its 44px target and its 16px type. */

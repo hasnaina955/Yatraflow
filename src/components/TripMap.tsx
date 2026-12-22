@@ -43,7 +43,7 @@ import { applyWorkspaceViewMode } from '../lib/mapStyles'
 import { createDayRoadSlicer, ROUTE_PAINT } from '../lib/mapStyles/routeTreatment'
 import { DayRouteLayers, routeArrows } from './map/DayRouteLayers'
 import { DayRouteDrawOverlay, type RouteDrawController } from './map/DayRouteDrawOverlay'
-import { routeDrawSeenDays } from '../lib/routeDrawMotion'
+import { isDayRoadPending, routeDrawSeenDays } from '../lib/routeDrawMotion'
 import { PlaceSubtypeMark, WarningDiamond } from './map/MapWorkspaceMarks'
 import { ghostInk, ghostLegPaint, layoutMarks, pickLetter, placeSubtype, type GhostLeg, type GhostRoad, type LayoutMark, type MarkBounds, type MarkSpot } from '../lib/mapStyles/placeMarks'
 import { BASE_TAG_GAP, CORRIDOR_PAINT, STAY_RING_CANVAS_FRACTION, NUMBER_TAG_GAP, baseTagBox, baseTagText, clampBoundsWithin, corridorEdgeGeoJson, corridorEdgeOffset, drawsCorridor, smoothCorridorLine, thinCorridorLine, pickBandClass, ringCaptionMode, ringCaptionPoint, showsHotelTag, showsStopTag, stayFrameBounds, stayRingsFillGeoJson, stayRingsGeoJson, stopTagBox } from '../lib/mapStyles/lensMarks'
@@ -1848,6 +1848,9 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   // revisiting a day chip redraws from cache instead of re-measuring (#polylines).
   // A ref, not state: cache validity never drives rendering on its own.
   const dayGeomCache = useRef<Record<string, { key: string; coords: [number, number][] }>>({})
+  // Day ride keys whose latest fetch failed so re-selecting them skips the hold.
+  const failedDayRideKeys = useRef<Set<string>>(new Set())
+  const [, setDayRoadFailTick] = useState(0)
   // ONE chain identity (#370): the workspace's own geometry-only signature
   // (`roadChainSig` — start + every stop + the drive home + the destination
   // tail + mode), not a private stops-only hash. The same trip had two cache
@@ -1967,6 +1970,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
         if (outcome.ok) {
           const coords = dedupeConsecutive(outcome.legs.flatMap(l => l.geometry))
           if (coords.length > 1) {
+            failedDayRideKeys.current.delete(rideKey)
             dayGeomCache.current[String(dayFilter)] = { key: rideKey, coords }
             setGeom({ [String(dayFilter)]: coords })
             return
@@ -1974,6 +1978,8 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
         }
         // unresolved (rate-limited both attempts): keep the straight-line
         // fallback visible rather than wiping the day's line entirely
+        failedDayRideKeys.current.add(rideKey)
+        setDayRoadFailTick(n => n + 1)
         setGeom({})
       }
     })()
@@ -2371,6 +2377,19 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
                   : ride.map(p => [p.lng, p.lat] as [number, number]))
                 : []
               const dayRough = activeDay ? routeDrawGrade(geom[String(activeDay.index)]) === 'rough' : false
+              const activeRideKey = activeDay && ride
+                ? trip.transportMode + ':' + ride.map(p => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join('>')
+                : null
+              const cachedDay = activeDay ? dayGeomCache.current[String(activeDay.index)] : undefined
+              const roadPending = isDayRoadPending({
+                canDrawRoute,
+                isAirMode: isAirMode(trip.transportMode),
+                dayFilter,
+                pointCount: ride?.length ?? 0,
+                hasMeasuredGeom: activeDay ? (geom[String(activeDay.index)]?.length ?? 0) > 1 : false,
+                hasCachedGeom: Boolean(activeRideKey && cachedDay && cachedDay.key === activeRideKey && cachedDay.coords.length > 1),
+                fetchFailed: Boolean(activeRideKey && failedDayRideKeys.current.has(activeRideKey)),
+              })
               const dayStops = activeDay
                 ? allPoints.filter(p => p.dayIndex === activeDay.index).map(p => ({ id: p.id, name: p.title, lng: p.lng, lat: p.lat }))
                 : []
@@ -2381,6 +2400,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
                   coords={dayCoords}
                   color={activeDay ? colorForDay(activeDay.index) : warnInk}
                   dashed={dayRough}
+                  roadPending={roadPending}
                   theme={theme}
                   stops={dayStops}
                   enabled={animateDayRoute}

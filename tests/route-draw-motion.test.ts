@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { haversineKm } from '../src/lib/geo'
 import { STORY_TIMING, type LngLat } from '../src/lib/routeStory'
 import {
+  ROUTE_DRAW_ROAD_HOLD_MS,
   buildDayDrawPlan,
   copyLngLatList,
   dayDrawSignature,
   dayVisitKey,
+  isDayRoadPending,
+  resolveDayDrawStart,
   sampleDayDraw,
   setDayCorridorHidden,
   shouldAnimateDayDraw,
@@ -168,5 +171,50 @@ describe('routeDrawMotion', () => {
     const d = dayDrawSignature({ tripId: 't1', dayIndex: 0, coords: SAMPLE_PATH, dashed: true, theme: 'light' })
     const e = dayDrawSignature({ tripId: 't2', dayIndex: 0, coords: SAMPLE_PATH, dashed: false, theme: 'light' })
     expect(new Set([a, b, c, d, e]).size).toBe(5)
+  })
+
+  it('detects when a selected day still has a road fetch in flight', () => {
+    const base = {
+      canDrawRoute: true,
+      isAirMode: false,
+      dayFilter: 1 as number | 'all',
+      pointCount: 2,
+      hasMeasuredGeom: false,
+      hasCachedGeom: false,
+      fetchFailed: false,
+    }
+    expect(isDayRoadPending(base)).toBe(true)
+    expect(isDayRoadPending({ ...base, canDrawRoute: false })).toBe(false)
+    expect(isDayRoadPending({ ...base, isAirMode: true })).toBe(false)
+    expect(isDayRoadPending({ ...base, dayFilter: 'all' })).toBe(false)
+    expect(isDayRoadPending({ ...base, pointCount: 1 })).toBe(false)
+    expect(isDayRoadPending({ ...base, hasMeasuredGeom: true })).toBe(false)
+    expect(isDayRoadPending({ ...base, hasCachedGeom: true })).toBe(false)
+    expect(isDayRoadPending({ ...base, fetchFailed: true })).toBe(false)
+  })
+
+  it('holds draw start up to 1500 ms for a pending road and leaves timed-out stand-ins unseen', () => {
+    expect(ROUTE_DRAW_ROAD_HOLD_MS).toBe(1500)
+    expect(resolveDayDrawStart({ roadPending: true, holdTimedOut: false })).toEqual({
+      action: 'hold',
+      holdMs: 1500,
+      markSeen: false,
+    })
+    expect(resolveDayDrawStart({ roadPending: true, holdTimedOut: true })).toEqual({
+      action: 'draw',
+      markSeen: false,
+    })
+    expect(resolveDayDrawStart({ roadPending: false, holdTimedOut: false })).toEqual({
+      action: 'draw',
+      markSeen: true,
+    })
+    expect(resolveDayDrawStart({ roadPending: false, holdTimedOut: true })).toEqual({
+      action: 'draw',
+      markSeen: true,
+    })
+    expect(resolveDayDrawStart({ roadPending: true, holdTimedOut: false, maxHoldMs: 0 })).toEqual({
+      action: 'draw',
+      markSeen: false,
+    })
   })
 })

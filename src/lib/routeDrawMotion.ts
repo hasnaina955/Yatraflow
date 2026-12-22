@@ -8,6 +8,8 @@ import { buildStory, STORY_TIMING, type LngLat, type Story, type StoryStop } fro
 export const ROUTE_STORY_DOT_SOURCE = 'yf-route-story-dot-src'
 export const ROUTE_STORY_DOT_GLOW_LAYER = 'yf-route-story-dot-glow'
 export const ROUTE_STORY_DOT_CORE_LAYER = 'yf-route-story-dot-core'
+/** Longest wait after the camera glide ends for a pending day road fetch. */
+export const ROUTE_DRAW_ROAD_HOLD_MS = 1500
 
 /** Unique per-visit key for tracking which days have already animated. */
 export function dayVisitKey(tripId: string, dayIndex: number): string {
@@ -64,6 +66,54 @@ export function shouldAnimateDayDraw(input: DayDrawGateInput): boolean {
   if (input.cameraOwnedElsewhere) return false
   if (input.coords.length < 2) return false
   return true
+}
+
+export interface DayRoadPendingInput {
+  canDrawRoute: boolean
+  isAirMode: boolean
+  dayFilter: number | 'all'
+  pointCount: number
+  hasMeasuredGeom: boolean
+  hasCachedGeom: boolean
+  fetchFailed: boolean
+}
+
+/** True when a single selected day still has a road fetch in flight to wait for. */
+export function isDayRoadPending(input: DayRoadPendingInput): boolean {
+  if (!input.canDrawRoute) return false
+  if (input.isAirMode) return false
+  if (input.dayFilter === 'all') return false
+  if (input.pointCount < 2) return false
+  if (input.hasMeasuredGeom) return false
+  if (input.hasCachedGeom) return false
+  if (input.fetchFailed) return false
+  return true
+}
+
+export interface DayDrawStartInput {
+  roadPending: boolean
+  holdTimedOut: boolean
+  maxHoldMs?: number
+}
+
+export type DayDrawStartDecision =
+  | { action: 'hold'; holdMs: number; markSeen: false }
+  | { action: 'draw'; markSeen: boolean }
+
+/**
+ * Decide whether to hold the draw start for a pending road fetch or start now.
+ * A stand-in drawn after the hold times out stays unseen so a later selection
+ * plays the real road once it arrives.
+ */
+export function resolveDayDrawStart(input: DayDrawStartInput): DayDrawStartDecision {
+  const maxHoldMs = input.maxHoldMs ?? ROUTE_DRAW_ROAD_HOLD_MS
+  if (input.roadPending && !input.holdTimedOut && maxHoldMs > 0) {
+    return { action: 'hold', holdMs: maxHoldMs, markSeen: false }
+  }
+  if (input.roadPending) {
+    return { action: 'draw', markSeen: false }
+  }
+  return { action: 'draw', markSeen: true }
 }
 
 /** Copy a coordinate array so frozen or shared engine slices are never mutated. */

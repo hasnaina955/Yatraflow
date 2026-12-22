@@ -15,6 +15,7 @@ import {
   copyLngLatList,
   dayDrawSignature,
   dayVisitKey,
+  resolveDayDrawStart,
   sampleDayDraw,
   setDayCorridorHidden,
   shouldAnimateDayDraw,
@@ -182,6 +183,7 @@ export interface DayRouteDrawOverlayProps {
   coords: [number, number][]
   color: string
   dashed: boolean
+  roadPending?: boolean
   theme: 'light' | 'dark'
   stops: StoryStop[]
   enabled: boolean
@@ -195,12 +197,14 @@ export function DayRouteDrawOverlay(props: DayRouteDrawOverlayProps) {
   const { map, isLoaded } = useMap()
   const propsRef = useRef(props)
   useEffect(() => { propsRef.current = props })
+  const resumeHoldRef = useRef<((dayIndex: number, holdTimedOut: boolean) => void) | null>(null)
 
   const stateRef = useRef<{
-    phase: 'idle' | 'waiting' | 'drawing'
+    phase: 'idle' | 'waiting' | 'holding' | 'drawing'
     dayIndex: number | null
     sig: string | null
     rafId: number | null
+    holdTimerId: number | null
     plan: DayDrawPlan | null
     startAt: number
     stopIds: string[]
@@ -210,6 +214,7 @@ export function DayRouteDrawOverlay(props: DayRouteDrawOverlayProps) {
     dayIndex: null,
     sig: null,
     rafId: null,
+    holdTimerId: null,
     plan: null,
     startAt: 0,
     stopIds: [],
@@ -242,8 +247,25 @@ export function DayRouteDrawOverlay(props: DayRouteDrawOverlayProps) {
       delete container.dataset.routeDrawing
     }
 
+    const clearHoldTimer = () => {
+      const st = stateRef.current
+      if (st.holdTimerId != null) {
+        window.clearTimeout(st.holdTimerId)
+        st.holdTimerId = null
+      }
+    }
+
+    const hideDay = (dayIndex: number, stopIds: string[]) => {
+      const emptyLine = lineFeature([])
+      setSourceData(mapInstance, `route-source-yf-day-casing-${dayIndex}`, emptyLine)
+      setSourceData(mapInstance, `route-source-yf-day-line-${dayIndex}`, emptyLine)
+      setDayCorridorHidden(mapInstance, dayIndex, true)
+      for (const id of stopIds) setPinStyle(container, id, 0)
+    }
+
     const finish = () => {
       const st = stateRef.current
+      clearHoldTimer()
       if (st.rafId != null) {
         cancelAnimationFrame(st.rafId)
         st.rafId = null
@@ -261,7 +283,10 @@ export function DayRouteDrawOverlay(props: DayRouteDrawOverlayProps) {
       if (prevPhase !== 'idle' && prevDay != null) {
         const cur = propsRef.current
         const coordsToRestore = cur.dayFilter === prevDay && cur.coords.length >= 2 ? copyLngLatList(cur.coords) : prevCoords
-        restoreDay(prevDay, coordsToRestore, prevStops)
+        const stopsToRestore = cur.dayFilter === prevDay
+          ? Array.from(new Set([...prevStops, ...cur.stops.map(s => s.id)]))
+          : prevStops
+        restoreDay(prevDay, coordsToRestore, stopsToRestore)
       } else {
         setSourceData(mapInstance, ROUTE_STORY_DOT_SOURCE, EMPTY_POINTS)
         delete container.dataset.routeDrawing
@@ -296,24 +321,22 @@ export function DayRouteDrawOverlay(props: DayRouteDrawOverlayProps) {
           theme: cur.theme,
         }),
         rafId: null,
+        holdTimerId: null,
         plan: null,
         startAt: 0,
         stopIds,
         fullCoords,
       }
       // Hide the incoming line, corridor and pins before the glide completes so nothing flashes.
-      const emptyLine = lineFeature([])
-      setSourceData(mapInstance, `route-source-yf-day-casing-${dayIndex}`, emptyLine)
-      setSourceData(mapInstance, `route-source-yf-day-line-${dayIndex}`, emptyLine)
-      setDayCorridorHidden(mapInstance, dayIndex, true)
-      for (const id of stopIds) setPinStyle(container, id, 0)
+      hideDay(dayIndex, stopIds)
       container.dataset.routeDrawing = 'waiting'
     }
 
-    const start = (dayIndex: number) => {
+    const beginDraw = (dayIndex: number, holdTimedOut: boolean) => {
       const st = stateRef.current
       const cur = propsRef.current
-      if (st.phase !== 'waiting' || st.dayIndex !== dayIndex) return
+      if ((st.phase !== 'waiting' && st.phase !== 'holding') || st.dayIndex !== dayIndex) return
+      clearHoldTimer()
       if (!isLoaded || cur.dayFilter !== dayIndex) {
         finish()
         return
@@ -332,6 +355,30 @@ export function DayRouteDrawOverlay(props: DayRouteDrawOverlayProps) {
         finish()
         return
       }
+      const decision = resolveDayDrawStart({
+        roadPending: Boolean(cur.roadPending),
+        holdTimedOut,
+      })
+      if (decision.action === 'hold') {
+        const stopIds = cur.stops.map(s => s.id)
+        st.phase = 'holding'
+        st.stopIds = stopIds
+        st.fullCoords = copyLngLatList(cur.coords)
+        st.sig = dayDrawSignature({
+          tripId: cur.tripId,
+          dayIndex: cur.dayFilter,
+          coords: cur.coords,
+          dashed: cur.dashed,
+          theme: cur.theme,
+        })
+        hideDay(dayIndex, stopIds)
+        container.dataset.routeDrawing = 'holding'
+        st.holdTimerId = window.setTimeout(() => {
+          stateRef.current.holdTimerId = null
+          beginDraw(dayIndex, true)
+        }, decision.holdMs)
+        return
+      }
       const plan = buildDayDrawPlan({
         dayIndex,
         color: cur.color,
@@ -343,7 +390,9 @@ export function DayRouteDrawOverlay(props: DayRouteDrawOverlayProps) {
         finish()
         return
       }
-      cur.seenKeysRef.current.add(dayVisitKey(cur.tripId, dayIndex))
+      if (decision.markSeen) {
+        cur.seenKeysRef.current.add(dayVisitKey(cur.tripId, dayIndex))
+      }
       try {
         ensureDotLayers(mapInstance, plan.color, cur.theme === 'dark')
       } catch {
@@ -391,6 +440,15 @@ export function DayRouteDrawOverlay(props: DayRouteDrawOverlayProps) {
       tick()
     }
 
+    const start = (dayIndex: number) => {
+      if (stateRef.current.phase !== 'waiting' || stateRef.current.dayIndex !== dayIndex) return
+      beginDraw(dayIndex, false)
+    }
+
+    resumeHoldRef.current = (dayIndex: number, holdTimedOut: boolean) => {
+      if (stateRef.current.phase !== 'holding' || stateRef.current.dayIndex !== dayIndex) return
+      beginDraw(dayIndex, holdTimedOut)
+    }
     propsRef.current.controllerRef.current = { prime, start, finish }
 
     const onUserGesture = () => {
@@ -406,13 +464,14 @@ export function DayRouteDrawOverlay(props: DayRouteDrawOverlayProps) {
       container.removeEventListener('wheel', onUserGesture, { capture: true })
       if (stateRef.current.phase !== 'idle') finish()
       removeDotLayers(mapInstance)
+      resumeHoldRef.current = null
       propsRef.current.controllerRef.current = null
     }
   }, [map, isLoaded])
 
   // Stop cleanly if day, trip data, dashed grade, theme, edit pause or camera ownership changes mid-draw.
-  // While still waiting for the camera glide to finish, if the same day's measured road simply replaces
-  // the fallback chord, keep it hidden and let start() draw the real road when the glide ends.
+  // While waiting for the camera glide or holding for a pending road, let the measured road replace
+  // the stand-in cleanly: keep hidden during the glide, or start drawing at once once the hold resolves.
   useEffect(() => {
     const st = stateRef.current
     if (st.phase === 'idle') return
@@ -420,8 +479,13 @@ export function DayRouteDrawOverlay(props: DayRouteDrawOverlayProps) {
       propsRef.current.controllerRef.current?.finish()
       return
     }
+    if (st.phase === 'holding' && !props.roadPending && st.dayIndex != null) {
+      resumeHoldRef.current?.(st.dayIndex, false)
+      return
+    }
     if (st.sig !== null && st.sig !== sig) {
-      const sameDaySameTheme = st.phase === 'waiting' && st.sig.startsWith(`${props.tripId}|${props.dayFilter}|${props.theme}|`)
+      const sameDaySameTheme = (st.phase === 'waiting' || st.phase === 'holding')
+        && st.sig.startsWith(`${props.tripId}|${props.dayFilter}|${props.theme}|`)
       const mapInstance = map as unknown as OverlayMapLike | null
       if (sameDaySameTheme && mapInstance && props.coords.length >= 2) {
         st.sig = sig
@@ -437,7 +501,7 @@ export function DayRouteDrawOverlay(props: DayRouteDrawOverlayProps) {
       }
       propsRef.current.controllerRef.current?.finish()
     }
-  }, [map, sig, props.paused, props.cameraOwnedElsewhere, props.enabled, props.dayFilter, props.tripId, props.theme, props.coords, props.stops])
+  }, [map, sig, props.paused, props.cameraOwnedElsewhere, props.enabled, props.dayFilter, props.tripId, props.theme, props.coords, props.stops, props.roadPending])
 
   return null
 }

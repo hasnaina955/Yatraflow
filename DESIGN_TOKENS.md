@@ -45,7 +45,7 @@ The adopted values are in the Papercut warmth layer below.
 | `--yf-coral` / `--yf-coral-100` | `#D6534D` / `#FFF0EC` | `#E06C6C` / `#3A2020` | critical / destructive |
 | `--yf-purple` / `--yf-purple-100` | `#897ABB` / `#F0EAFA` | `#A99BD6` / `#2A2440` | scenic discovery |
 | `--yf-cream` | `#F8F7EF` | `#0C1420` | main canvas (aliased as `--bg` in light) |
-| `--yf-mist` / `--yf-peach` | `#ECF8F4` / `#FFF2E8` | `#0F1B2B` / `#1A2030` | atmosphere gradient edges |
+| `--yf-mist` / `--yf-peach` | `#ECF8F4` / `#FFF2E8` | `--pw-sunken` `#191F23` / `--pw-card` `#1E262B` | atmosphere gradient edges |
 | `--yf-atmos-mint` / `--yf-atmos-peach` | `rgba(124,225,207,.20)` / `rgba(255,179,107,.16)` | `rgba(43,184,172,.10)` / `rgba(245,169,74,.08)` | gradient blobs |
 | `--yf-surface` | `#FFFFFF` | `#16233A` | readable cards |
 | `--yf-border` | `#DCE7E1` | `#27395A` | soft boundaries |

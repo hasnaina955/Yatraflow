@@ -292,8 +292,8 @@
   --cat-local-travel: #D0D454;
   --cat-emergency-buffer: #DFB368;
   --yf-cream: #0C1420;
-  --yf-mist: #0F1B2B;
-  --yf-peach: #1A2030;
+  --yf-mist: var(--pw-sunken);
+  --yf-peach: var(--pw-card);
   --yf-atmos-mint: rgba(43, 184, 172, 0.10);
   --yf-atmos-peach: rgba(245, 169, 74, 0.08);
   --yf-surface: #16233A;

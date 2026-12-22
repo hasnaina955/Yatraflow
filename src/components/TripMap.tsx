@@ -42,6 +42,8 @@ import { FLAT_WORKSPACE_STYLES, WORKSPACE_MAP_STYLES } from '../lib/workspaceMap
 import { applyWorkspaceViewMode } from '../lib/mapStyles'
 import { createDayRoadSlicer, ROUTE_PAINT } from '../lib/mapStyles/routeTreatment'
 import { DayRouteLayers, routeArrows } from './map/DayRouteLayers'
+import { DayRouteDrawOverlay, type RouteDrawController } from './map/DayRouteDrawOverlay'
+import { routeDrawSeenDays } from '../lib/routeDrawMotion'
 import { PlaceSubtypeMark, WarningDiamond } from './map/MapWorkspaceMarks'
 import { ghostInk, ghostLegPaint, layoutMarks, pickLetter, placeSubtype, type GhostLeg, type GhostRoad, type LayoutMark, type MarkBounds, type MarkSpot } from '../lib/mapStyles/placeMarks'
 import { BASE_TAG_GAP, CORRIDOR_PAINT, STAY_RING_CANVAS_FRACTION, NUMBER_TAG_GAP, baseTagBox, baseTagText, clampBoundsWithin, corridorEdgeGeoJson, corridorEdgeOffset, drawsCorridor, smoothCorridorLine, thinCorridorLine, pickBandClass, ringCaptionMode, ringCaptionPoint, showsHotelTag, showsStopTag, stayFrameBounds, stayRingsFillGeoJson, stayRingsGeoJson, stopTagBox } from '../lib/mapStyles/lensMarks'
@@ -526,7 +528,7 @@ const NO_MAP_ITEMS: never[] = []
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
-export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNearby, focusDay, onDayFilterChange, tripReadinessRows = [], showToolbar = true, enableMapViewModes = false, dedicated = false, activeHitId = null, onActivateHit, onOpenInTimeline, onOpenInBoard, onDeleteStop, mainRouteGeometry = null, returnRouteGeometry = null, allowSelfMeasurement = true, clockMilestones = null, clockOn = false, onClockChange, onOpenHaltDay, showReturn = false, onShowReturnChange, slotPins = NO_MAP_ITEMS, onOpenSlot, hitCosts, searchHitIds, legCorrections, mapTarget = null, returnStopId = null, onMapTargetConsumed, workspaceChrome = false, overlayInsets, instantTarget = false, journeyCursor = null, selectedDay = null, ghostRoad = null, previewRoad = null, stayRings = NO_MAP_ITEMS, frameStayRing = false, gapRings = [], onGapRing, pickBands, pickTags, routeMarks = [], pickLetters, warningMarks = [], stopWarning = null, corridorDay = null, onBlankMapClick, mapInert = false, onBeforeMapInert }: {
+export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNearby, focusDay, onDayFilterChange, tripReadinessRows = [], showToolbar = true, enableMapViewModes = false, dedicated = false, activeHitId = null, onActivateHit, onOpenInTimeline, onOpenInBoard, onDeleteStop, mainRouteGeometry = null, returnRouteGeometry = null, allowSelfMeasurement = true, clockMilestones = null, clockOn = false, onClockChange, onOpenHaltDay, showReturn = false, onShowReturnChange, slotPins = NO_MAP_ITEMS, onOpenSlot, hitCosts, searchHitIds, legCorrections, mapTarget = null, returnStopId = null, onMapTargetConsumed, workspaceChrome = false, overlayInsets, instantTarget = false, journeyCursor = null, selectedDay = null, ghostRoad = null, previewRoad = null, stayRings = NO_MAP_ITEMS, frameStayRing = false, gapRings = [], onGapRing, pickBands, pickTags, routeMarks = [], pickLetters, warningMarks = [], stopWarning = null, corridorDay = null, onBlankMapClick, mapInert = false, onBeforeMapInert, animateDayRoute = false, routeDrawPaused = false }: {
   trip: Trip
   onOpenStop?: (stopId: string) => void
   /** potential POIs to show as gold "idea" markers */
@@ -652,6 +654,10 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   mapInert?: boolean
   /** Runs before the map layer becomes inert while holding keyboard focus. */
   onBeforeMapInert?: () => void
+  /** Opt-in: draw each unseen selected day's route line and pop its pins after the camera glide. */
+  animateDayRoute?: boolean
+  /** True while a stop is being edited or dragged, suppressing route draw motion. */
+  routeDrawPaused?: boolean
 }) {
   const [dayFilter, setDayFilter] = useState<number | 'all'>('all')
   // The settled map zoom. Other days' base tags appear only at zoom 9 or more.
@@ -964,6 +970,9 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   const frameReleased = useRef(false)
   const frameKey = useRef('')
   const [frameTick, setFrameTick] = useState(0)
+  // Per-visit memory and imperative controller for single-day route drawing (opt-in from MapTab).
+  const routeDrawSeenRef = useRef(routeDrawSeenDays)
+  const routeDrawRef = useRef<RouteDrawController | null>(null)
 
   // follow the app's theme toggle
   useEffect(() => {
@@ -1548,20 +1557,37 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
     if (frameKey.current !== `${dayFilter}|${fitPointsKey}`) { frameKey.current = `${dayFilter}|${fitPointsKey}`; frameReleased.current = false }
     else if (frameReleased.current) return
     let cancelled = false
+    let pendingMoveEnd: (() => void) | null = null
+    const afterMoveEnd = (fn: () => void) => {
+      if (pendingMoveEnd) m.off('moveend', pendingMoveEnd)
+      const handler = () => {
+        if (pendingMoveEnd === handler) pendingMoveEnd = null
+        fn()
+      }
+      pendingMoveEnd = handler
+      m.once('moveend', handler)
+    }
     // Frame, then check stop boxes against the covered rect. A settle pass
     // keeps the first open area. Pills that slide or hide add no padding.
     const settle = (attempt: number, extra: FrameInsets) => {
-      if (cancelled || frameReleased.current || targetCameraActive.current) return
+      if (cancelled) return
+      if (frameReleased.current || targetCameraActive.current) {
+        routeDrawRef.current?.finish()
+        return
+      }
       const { size, insets } = measureFrame()
       const currentPadding = settlePadding(size, insets, extra)
       const { boxes } = layoutOnMap(m, safeRect(size, currentPadding))
       const grown = settleStep(size, insets, extra, boxes.filter(box => box.layer === 'stop'))
-      if (!grown || attempt >= 3) return
+      if (!grown || attempt >= 3) {
+        if (animateDayRoute && dayFilter !== 'all') routeDrawRef.current?.start(dayFilter)
+        return
+      }
       // The correction glides too. A snap at the end of the day glide read as a jerk.
       const nudge = prefersReducedMotion() ? 0 : motionTiming('--motion-med').duration
       m.fitBounds(bounds, { padding: settlePadding(size, insets, grown), maxZoom: 12, duration: nudge, easing: easeInOutCubic })
       if (nudge === 0) settle(attempt + 1, grown)
-      else m.once('moveend', () => settle(attempt + 1, grown))
+      else afterMoveEnd(() => settle(attempt + 1, grown))
     }
     const run = () => {
       m.resize()
@@ -1571,14 +1597,25 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
       framedMap.current = m
       framedRoute.current = frameKey.current
       const duration = instant || prefersReducedMotion() ? 0 : motionTiming('--motion-slower').duration
+      // Only with the workspace chrome: its settle pass below is what starts the draw.
+      if (animateDayRoute && workspaceChrome && dayFilter !== 'all' && !instant && duration > 0) {
+        routeDrawRef.current?.prime(dayFilter)
+      }
       const base = cameraPadding()
       m.fitBounds(bounds, { padding: base, maxZoom: 12, duration, easing: easeInOutCubic })
       if (!workspaceChrome) return
       if (duration === 0) settle(0, { top: 0, bottom: 0, left: 0, right: 0 })
-      else m.once('moveend', () => settle(0, { top: 0, bottom: 0, left: 0, right: 0 }))
+      else afterMoveEnd(() => settle(0, { top: 0, bottom: 0, left: 0, right: 0 }))
     }
     const frame = requestAnimationFrame(run)
-    return () => { cancelled = true; cancelAnimationFrame(frame) }
+    return () => {
+      cancelled = true
+      cancelAnimationFrame(frame)
+      if (pendingMoveEnd) {
+        m.off('moveend', pendingMoveEnd)
+        pendingMoveEnd = null
+      }
+    }
   }, [fitPointsKey, mapLoaded, mapTarget, dayFilter, frameTick, stayOwnsCamera]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // The resize observers handle late panel mounts. A sheet snap also changes
@@ -2313,6 +2350,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
                       </>
                     })()}
                     <MapRoute
+                      id={`yf-day-line-${d.index}`}
                       coordinates={coords}
                       decorate={rough ? undefined : arrows}
                       color={rough ? warnInk : colorForDay(d.index)}
@@ -2324,6 +2362,35 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
                 )
               })
             )}
+            {animateDayRoute && (() => {
+              const activeDay = dayFilter === 'all' ? null : trip.days.find(d => d.index === dayFilter && dayRoutePoints[String(d.index)])
+              const ride = activeDay ? dayRoutePoints[String(activeDay.index)]! : null
+              const dayCoords = activeDay && ride
+                ? (geom[String(activeDay.index)]?.length
+                  ? geom[String(activeDay.index)]
+                  : ride.map(p => [p.lng, p.lat] as [number, number]))
+                : []
+              const dayRough = activeDay ? routeDrawGrade(geom[String(activeDay.index)]) === 'rough' : false
+              const dayStops = activeDay
+                ? allPoints.filter(p => p.dayIndex === activeDay.index).map(p => ({ id: p.id, name: p.title, lng: p.lng, lat: p.lat }))
+                : []
+              return (
+                <DayRouteDrawOverlay
+                  tripId={trip.id}
+                  dayFilter={dayFilter}
+                  coords={dayCoords}
+                  color={activeDay ? colorForDay(activeDay.index) : warnInk}
+                  dashed={dayRough}
+                  theme={theme}
+                  stops={dayStops}
+                  enabled={animateDayRoute}
+                  paused={routeDrawPaused || ghostRoad != null || previewRoad != null}
+                  cameraOwnedElsewhere={mapTarget != null || stayOwnsCamera}
+                  seenKeysRef={routeDrawSeenRef}
+                  controllerRef={routeDrawRef}
+                />
+              )
+            })()}
             {/* Round-trip return drive home — dashed slate line so "coming back"
                 reads differently from the outbound day colours. Toggleable. */}
             {visibleReturn && (() => {
@@ -2526,7 +2593,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
                   return (
                     <MapMarker key={p.id} longitude={p.lng} latitude={p.lat}>
                       <MarkerContent>
-                        <span className="yf-pin-cluster" style={offsetStyle}>
+                        <span className="yf-pin-cluster" data-story-pin-id={p.id} style={offsetStyle}>
                           <span className="yf-map-pin yf-map-flag" title={p.title}>{label}</span>
                         </span>
                         {c && <span className="yf-pin-time">{formatHM(c.arrive, timeFormat)}{c.estimated ? ' (est.)' : ''}</span>}
@@ -2542,7 +2609,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
                   <MapMarker key={p.id} longitude={p.lng} latitude={p.lat}>
                     <MarkerContent>
                       {anchorWrap(<>
-                      <span className="yf-pin-cluster" style={offsetStyle}>
+                      <span className="yf-pin-cluster" data-story-pin-id={p.id} style={offsetStyle}>
                       <button
                         className={`yf-map-pin ${workspaceChrome ? `mv2-map-stop${p.category === 'hotel' || onLastNight ? ' is-stay' : ''}${isBase && frameStayRing ? ' is-stay-hero' : ''}${p.status === 'maybe' ? ' is-tentative' : ''}` : 'yf-map-tear'}${p.status === 'maybe' ? ' yf-map-maybe' : ''}`}
                         style={{ '--pin-color': colorForDay(p.dayIndex), ...(workspaceChrome ? { '--mv2-marker-ink': '#FFFFFF' } : {}) } as React.CSSProperties}

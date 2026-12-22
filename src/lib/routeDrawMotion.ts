@@ -1,0 +1,193 @@
+// ============ Route drawing motion (Map tab) ============
+// Pure helpers for drawing a selected day's route line and popping its stop
+// pins in sync after the real camera glide ends. Wraps the existing
+// `routeStory.ts` timeline engine so distance-based progress, easing, pin pop
+// curves and dashed-leg handling stay single-sourced.
+import { buildStory, STORY_TIMING, type LngLat, type Story, type StoryStop } from './routeStory'
+
+export const ROUTE_STORY_DOT_SOURCE = 'yf-route-story-dot-src'
+export const ROUTE_STORY_DOT_GLOW_LAYER = 'yf-route-story-dot-glow'
+export const ROUTE_STORY_DOT_CORE_LAYER = 'yf-route-story-dot-core'
+
+/** Unique per-visit key for tracking which days have already animated. */
+export function dayVisitKey(tripId: string, dayIndex: number): string {
+  return `${tripId}:${dayIndex}`
+}
+
+/**
+ * Days already drawn on this page load, keyed by `dayVisitKey`. Module scope on purpose:
+ * the Map tab unmounts on a tab switch, and a day must not replay when the user comes back.
+ */
+export const routeDrawSeenDays = new Set<string>()
+
+interface CorridorMapLike {
+  getLayer(id: string): unknown
+  setLayoutProperty(layerId: string, prop: string, value: unknown): void
+}
+
+/**
+ * Hide or show one day's Drive corridor (the wash and its two dashed edges). It uses
+ * layout `visibility`: the layer components re-apply their paint on a re-render, so a
+ * paint override would not hold for the length of the draw.
+ */
+export function setDayCorridorHidden(map: CorridorMapLike, dayIndex: number, hidden: boolean): void {
+  for (const id of [
+    `route-layer-yf-day-corridor-${dayIndex}`,
+    `geojson-line-yf-day-edge-${dayIndex}--1`,
+    `geojson-line-yf-day-edge-${dayIndex}-1`,
+  ]) {
+    try {
+      if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', hidden ? 'none' : 'visible')
+    } catch {
+      // style swapped mid-flight
+    }
+  }
+}
+
+export interface DayDrawGateInput {
+  enabled: boolean
+  dayFilter: number | 'all'
+  seen: boolean
+  reducedMotion: boolean
+  paused: boolean
+  cameraOwnedElsewhere: boolean
+  coords: readonly LngLat[]
+}
+
+/** Decide whether selecting a day may start a route-drawing animation. */
+export function shouldAnimateDayDraw(input: DayDrawGateInput): boolean {
+  if (!input.enabled) return false
+  if (input.dayFilter === 'all') return false
+  if (input.seen) return false
+  if (input.reducedMotion) return false
+  if (input.paused) return false
+  if (input.cameraOwnedElsewhere) return false
+  if (input.coords.length < 2) return false
+  return true
+}
+
+/** Copy a coordinate array so frozen or shared engine slices are never mutated. */
+export function copyLngLatList(coords: readonly LngLat[]): LngLat[] {
+  const out: LngLat[] = new Array(coords.length)
+  for (let i = 0; i < coords.length; i++) {
+    out[i] = [coords[i][0], coords[i][1]]
+  }
+  return out
+}
+
+export interface DayDrawPlan {
+  story: Story
+  /** The engine's built-in glide segment; elapsed draw time starts after it. */
+  glideMs: number
+  /** Duration of the route line drawing phase (~2 s). */
+  drawMs: number
+  /** Time from draw start until the line and the final pin pop both settle. */
+  totalMs: number
+  fullCoords: LngLat[]
+  dashed: boolean
+  color: string
+  dayIndex: number
+  stopIds: string[]
+}
+
+export interface DayDrawInput {
+  dayIndex: number
+  color: string
+  coords: readonly LngLat[]
+  dashed: boolean
+  stops: readonly StoryStop[]
+}
+
+/**
+ * Build a single-day flat story with intro/outro disabled. The caller runs
+ * its own fitBounds glide and starts the clock at `elapsedMs = 0` when that
+ * glide finishes, skipping the engine's camera-glide window.
+ */
+export function buildDayDrawPlan(input: DayDrawInput): DayDrawPlan | null {
+  if (input.coords.length < 2) return null
+  const fullCoords = copyLngLatList(input.coords)
+  const story = buildStory(
+    {
+      title: `Day ${input.dayIndex + 1}`,
+      days: [
+        {
+          dayNumber: input.dayIndex + 1,
+          color: input.color,
+          path: fullCoords,
+          pathKind: input.dashed ? 'dashed' : 'road',
+          km: null,
+          driveMinutes: null,
+          stops: input.stops.map(s => ({ id: s.id, name: s.name, lng: s.lng, lat: s.lat })),
+        },
+      ],
+    },
+    {
+      cameraStyle: 'flat',
+      fit: () => ({ center: [fullCoords[0][0], fullCoords[0][1]], zoom: 10 }),
+      intro: false,
+      outro: false,
+    },
+  )
+  if (!story) return null
+  const daySeg = story.segments[0]
+  const dayMs = daySeg ? daySeg.endMs - daySeg.startMs : STORY_TIMING.maxDayMs
+  const glideMs = Math.min(STORY_TIMING.maxGlideMs, dayMs * STORY_TIMING.glideRatio)
+  const drawMs = Math.min(STORY_TIMING.maxDrawMs, dayMs * STORY_TIMING.drawRatio)
+  return {
+    story,
+    glideMs,
+    drawMs,
+    totalMs: Math.max(0, story.durationMs - glideMs),
+    fullCoords,
+    dashed: input.dashed,
+    color: input.color,
+    dayIndex: input.dayIndex,
+    stopIds: input.stops.map(s => s.id),
+  }
+}
+
+export interface DayDrawSample {
+  coords: LngLat[]
+  tip: LngLat | null
+  pins: { id: string; scale: number }[]
+  done: boolean
+}
+
+/**
+ * Sample the route drawing state for `elapsedMs` since the real camera glide
+ * ended. Returns fresh mutable coordinate arrays safe for MapLibre `setData`.
+ */
+export function sampleDayDraw(plan: DayDrawPlan, elapsedMs: number): DayDrawSample {
+  const elapsed = Number.isFinite(elapsedMs) ? Math.max(0, elapsedMs) : 0
+  if (elapsed >= plan.totalMs) {
+    return {
+      coords: copyLngLatList(plan.fullCoords),
+      tip: null,
+      pins: plan.stopIds.map(id => ({ id, scale: 1 })),
+      done: true,
+    }
+  }
+  const frame = plan.story.frameAt(plan.glideMs + elapsed)
+  const route = frame.routes[0]
+  return {
+    coords: route ? copyLngLatList(route.coords) : [],
+    tip: route?.tip ? [route.tip[0], route.tip[1]] : null,
+    pins: frame.pins.map(p => ({ id: p.id, scale: p.scale })),
+    done: false,
+  }
+}
+
+/** Signature of the rendered geometry + theme inputs; a change cancels mid-draw. */
+export function dayDrawSignature(input: {
+  tripId: string
+  dayIndex: number | 'all'
+  coords: readonly LngLat[]
+  dashed: boolean
+  theme: 'light' | 'dark'
+}): string {
+  const first = input.coords[0]
+  const last = input.coords[input.coords.length - 1]
+  const firstKey = first ? `${first[0].toFixed(4)},${first[1].toFixed(4)}` : ''
+  const lastKey = last ? `${last[0].toFixed(4)},${last[1].toFixed(4)}` : ''
+  return `${input.tripId}|${input.dayIndex}|${input.theme}|${input.dashed ? 'd' : 'r'}|${input.coords.length}|${firstKey}|${lastKey}`
+}

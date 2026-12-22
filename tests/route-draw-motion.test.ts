@@ -1,0 +1,172 @@
+import { describe, expect, it } from 'vitest'
+import { haversineKm } from '../src/lib/geo'
+import { STORY_TIMING, type LngLat } from '../src/lib/routeStory'
+import {
+  buildDayDrawPlan,
+  copyLngLatList,
+  dayDrawSignature,
+  dayVisitKey,
+  sampleDayDraw,
+  setDayCorridorHidden,
+  shouldAnimateDayDraw,
+} from '../src/lib/routeDrawMotion'
+
+const SAMPLE_PATH: LngLat[] = [
+  [76.2673, 9.9312],
+  [76.6413, 10.1076],
+  [77.0595, 10.0889],
+]
+
+const SAMPLE_STOPS = [
+  { id: 's1', name: 'Kochi', lng: SAMPLE_PATH[0][0], lat: SAMPLE_PATH[0][1] },
+  { id: 's2', name: 'Adimali', lng: SAMPLE_PATH[1][0], lat: SAMPLE_PATH[1][1] },
+  { id: 's3', name: 'Munnar', lng: SAMPLE_PATH[2][0], lat: SAMPLE_PATH[2][1] },
+]
+
+function lengthKm(coords: readonly LngLat[]): number {
+  let sum = 0
+  for (let i = 1; i < coords.length; i++) {
+    sum += haversineKm(coords[i - 1][1], coords[i - 1][0], coords[i][1], coords[i][0])
+  }
+  return sum
+}
+
+describe('routeDrawMotion', () => {
+  it('keys per-visit memory by trip and day index', () => {
+    expect(dayVisitKey('trip-a', 0)).toBe('trip-a:0')
+    expect(dayVisitKey('trip-a', 1)).not.toBe(dayVisitKey('trip-a', 0))
+    expect(dayVisitKey('trip-b', 0)).not.toBe(dayVisitKey('trip-a', 0))
+  })
+
+  it('hides and restores only the corridor layers that exist, through layout visibility', () => {
+    const present = new Set(['route-layer-yf-day-corridor-2', 'geojson-line-yf-day-edge-2--1'])
+    const calls: unknown[][] = []
+    const map = {
+      getLayer: (id: string) => (present.has(id) ? {} : undefined),
+      setLayoutProperty: (...args: unknown[]) => { calls.push(args) },
+    }
+    setDayCorridorHidden(map, 2, true)
+    setDayCorridorHidden(map, 2, false)
+    expect(calls).toEqual([
+      ['route-layer-yf-day-corridor-2', 'visibility', 'none'],
+      ['geojson-line-yf-day-edge-2--1', 'visibility', 'none'],
+      ['route-layer-yf-day-corridor-2', 'visibility', 'visible'],
+      ['geojson-line-yf-day-edge-2--1', 'visibility', 'visible'],
+    ])
+  })
+
+  it('gates animation on opt-in, single day, unseen, motion pref, idle edit, and camera ownership', () => {
+    const base = {
+      enabled: true,
+      dayFilter: 1 as number | 'all',
+      seen: false,
+      reducedMotion: false,
+      paused: false,
+      cameraOwnedElsewhere: false,
+      coords: SAMPLE_PATH,
+    }
+    expect(shouldAnimateDayDraw(base)).toBe(true)
+    expect(shouldAnimateDayDraw({ ...base, enabled: false })).toBe(false)
+    expect(shouldAnimateDayDraw({ ...base, dayFilter: 'all' })).toBe(false)
+    expect(shouldAnimateDayDraw({ ...base, seen: true })).toBe(false)
+    expect(shouldAnimateDayDraw({ ...base, reducedMotion: true })).toBe(false)
+    expect(shouldAnimateDayDraw({ ...base, paused: true })).toBe(false)
+    expect(shouldAnimateDayDraw({ ...base, cameraOwnedElsewhere: true })).toBe(false)
+    expect(shouldAnimateDayDraw({ ...base, coords: [SAMPLE_PATH[0]] })).toBe(false)
+    expect(shouldAnimateDayDraw({ ...base, coords: [] })).toBe(false)
+  })
+
+  it('builds a single-day flat story that starts drawing right after STORY_TIMING glide', () => {
+    const plan = buildDayDrawPlan({
+      dayIndex: 1,
+      color: '#C27109',
+      coords: SAMPLE_PATH,
+      dashed: false,
+      stops: SAMPLE_STOPS,
+    })!
+    expect(plan).not.toBeNull()
+    expect(plan.glideMs).toBe(STORY_TIMING.maxGlideMs)
+    expect(plan.drawMs).toBeCloseTo(STORY_TIMING.maxDayMs * STORY_TIMING.drawRatio, 5)
+    expect(plan.totalMs).toBe(STORY_TIMING.maxDayMs - plan.glideMs)
+
+    const atStart = sampleDayDraw(plan, 0)
+    expect(atStart.done).toBe(false)
+    expect(atStart.coords).toEqual([])
+    expect(atStart.tip).toBeNull()
+    expect(atStart.pins.map(p => p.id)).toEqual(['s1'])
+
+    const early = sampleDayDraw(plan, 100)
+    expect(early.done).toBe(false)
+    expect(early.coords.length).toBeGreaterThanOrEqual(2)
+    expect(early.tip).not.toBeNull()
+
+    const mid = sampleDayDraw(plan, plan.drawMs / 2)
+    expect(mid.done).toBe(false)
+    expect(mid.tip).not.toBeNull()
+    expect(lengthKm(mid.coords) / lengthKm(SAMPLE_PATH)).toBeCloseTo(0.5, 2)
+    expect(mid.pins.some(p => p.id === 's1')).toBe(true)
+
+    const end = sampleDayDraw(plan, plan.totalMs)
+    expect(end.done).toBe(true)
+    expect(end.tip).toBeNull()
+    expect(end.coords).toEqual(SAMPLE_PATH)
+    expect(end.pins).toEqual([
+      { id: 's1', scale: 1 },
+      { id: 's2', scale: 1 },
+      { id: 's3', scale: 1 },
+    ])
+  })
+
+  it('returns mutable copies even when the underlying story frame shares frozen arrays', () => {
+    const plan = buildDayDrawPlan({
+      dayIndex: 0,
+      color: '#0D8D82',
+      coords: SAMPLE_PATH,
+      dashed: false,
+      stops: SAMPLE_STOPS,
+    })!
+    const done = sampleDayDraw(plan, plan.totalMs)
+    expect(Object.isFrozen(done.coords)).toBe(false)
+    expect(() => {
+      done.coords[0][0] = 0
+    }).not.toThrow()
+    // Mutating the sample must not alter the plan's fullCoords or later samples.
+    expect(sampleDayDraw(plan, plan.totalMs).coords[0][0]).toBe(SAMPLE_PATH[0][0])
+
+    const copied = copyLngLatList(SAMPLE_PATH)
+    copied[0][1] = 12
+    expect(SAMPLE_PATH[0][1]).toBe(9.9312)
+  })
+
+  it('preserves dashed flag and keeps line length monotonic', () => {
+    const plan = buildDayDrawPlan({
+      dayIndex: 2,
+      color: '#7D5EFC',
+      coords: SAMPLE_PATH,
+      dashed: true,
+      stops: SAMPLE_STOPS,
+    })!
+    expect(plan.dashed).toBe(true)
+    let prevKm = 0
+    for (let ms = 0; ms <= plan.totalMs; ms += 32) {
+      const sample = sampleDayDraw(plan, ms)
+      const km = lengthKm(sample.coords)
+      expect(km).toBeGreaterThanOrEqual(prevKm - 1e-9)
+      prevKm = km
+    }
+    expect(prevKm).toBeCloseTo(lengthKm(SAMPLE_PATH), 6)
+  })
+
+  it('returns null when there are fewer than two points and changes signature on key edits', () => {
+    expect(
+      buildDayDrawPlan({ dayIndex: 0, color: '#0D8D82', coords: [SAMPLE_PATH[0]], dashed: false, stops: [] }),
+    ).toBeNull()
+
+    const a = dayDrawSignature({ tripId: 't1', dayIndex: 0, coords: SAMPLE_PATH, dashed: false, theme: 'light' })
+    const b = dayDrawSignature({ tripId: 't1', dayIndex: 0, coords: SAMPLE_PATH, dashed: false, theme: 'dark' })
+    const c = dayDrawSignature({ tripId: 't1', dayIndex: 1, coords: SAMPLE_PATH, dashed: false, theme: 'light' })
+    const d = dayDrawSignature({ tripId: 't1', dayIndex: 0, coords: SAMPLE_PATH, dashed: true, theme: 'light' })
+    const e = dayDrawSignature({ tripId: 't2', dayIndex: 0, coords: SAMPLE_PATH, dashed: false, theme: 'light' })
+    expect(new Set([a, b, c, d, e]).size).toBe(5)
+  })
+})

@@ -168,6 +168,10 @@
 .ex-chip[aria-pressed='true'] .ex-chip-count { color: inherit; opacity: .8; }
 .ex-chip svg { flex: none; }
 .ex-chip[aria-pressed=false] > .ex-chip-check { visibility: hidden; }
+/* The hidden check keeps its slot on the left, so an unselected label sat off-centre.
+   A spacer the same size on the right balances it. The chip keeps one width on toggle.
+   A chip with a count keeps the count at its right edge, so it takes no spacer. */
+.ex-chip:has(> .ex-chip-check):not(:has(> .ex-chip-count))::after { content: ''; flex: 0 0 15px; width: 15px; }
 .ex-chip-saved[aria-pressed='true'] { background: var(--saffron-soft); border-color: var(--saffron); color: var(--ink-amber); }
 .ex-chip-saved[aria-pressed='true'] .ex-chip-count { color: inherit; }
 .ex-chip-divider { width: 1px; height: 24px; margin-inline: 4px; background: var(--ex-line-strong); }

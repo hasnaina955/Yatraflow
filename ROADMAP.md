@@ -15,9 +15,11 @@ user confirmation before any push. Feature work reaches `test` **via pull
 request** (never a direct push); `main` merges stay explicitly user-gated
 (AGENTS rule 1).
 
-**Snapshot (2026-12-21, v0.103.0)**
+**Snapshot (2026-12-23, v0.103.1)**
 
-Current version: **0.103.0**. Map tools fit the selected day and show meal fits and other picks. Budget charts replay and optional lines support what-if checks or removal with Undo. Existing accounts see a one-time privacy-policy notice. `/for-creators` previews illustrated trips, and all eight admin tabs share one dashboard. Drawers animate out on close, and My Trips moves completed trips to Memories at local midnight.
+Current version: **0.103.1**. Text fields on touch screens no longer make iOS Safari zoom. The Budget tab no longer shows a chart preview button.
+
+**0.103.0**. Map tools fit the selected day and show meal fits and other picks. Budget charts replay and optional lines support what-if checks or removal with Undo. Existing accounts see a one-time privacy-policy notice. `/for-creators` previews illustrated trips, and all eight admin tabs share one dashboard. Drawers animate out on close, and My Trips moves completed trips to Memories at local midnight.
 
 **0.102.4**. Creator invitations stay valid up to 180 days, show social links, and let creators switch accounts. Admin claim tools check inputs inline, search recent claims, and revoke expired invitations.
 

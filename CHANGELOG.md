@@ -16,6 +16,20 @@ All notable changes to YatraFlow. Format loosely follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.103.1] - 2026-12-23
+
+### Fixed
+
+- **Text fields on touch screens now use a 16px font, so iOS Safari should not zoom the page on focus.** This covers sign-in, sign-up, trip creation, trip settings, map search, crew and admin fields, including tablets. Desktop sizes do not change.
+
+- **The release sync now starts by itself after the Android build.** It merges `main` back into `test` once the Android APK run on `main` finishes.
+
+- **A busy build machine no longer fails the privacy-policy source-scan tests.** Those tests now have a 30-second limit.
+
+### Removed
+
+- **Budget no longer shows the Play the charts preview button, and the charts still animate when you open the tab.**
+
 ## [0.103.0] - 2026-12-21
 
 ### Added

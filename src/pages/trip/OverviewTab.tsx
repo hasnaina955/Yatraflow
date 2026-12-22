@@ -289,7 +289,9 @@ export function OverviewTab({ trip, onOpenDecisions, onOpenTimeline, onOpenMap, 
             </div>
             {onOpenTimeline && (
               <div className="ovw2-health-act">
-                <button type="button" className="ovw-btn ovw-btn--primary" onClick={() => onOpenTimeline(verdictTarget)}>
+                {/* Filled teal is the primary action. Marigold is for purchase only.
+                    A low-severity fix is a tidy-up, so it sits as the outline. */}
+                <button type="button" className={rankedWarnings.length > 0 && worstSeverity === 'low' ? 'ovw-btn' : 'ovw-btn ovw-btn--primary'} onClick={() => onOpenTimeline(verdictTarget)}>
                   {rankedWarnings.length > 0
                     ? `Fix ${rankedWarnings.length} issue${rankedWarnings.length === 1 ? '' : 's'}`
                     : 'Open Timeline'}

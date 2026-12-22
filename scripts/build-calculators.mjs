@@ -70,7 +70,7 @@ function fillFaqEstimates(dest) {
   if (!dest.faqs?.some((f) => /\{(perPerson|group|from:[a-z]+)\}/.test(f.a))) return dest
   const res = calculate(dest, defaultInputs(dest))
   const fromTown = (_, town) => {
-    if (!dest.homeLeg?.cities[town]) throw new Error(`${dest.slug}: no home town "${town}"`)
+    if (!Object.hasOwn(dest.homeLeg?.cities ?? {}, town)) throw new Error(`${dest.slug}: no home town "${town}"`)
     return formatRange(calculate(dest, { ...defaultInputs(dest), home: town }).perPerson)
   }
   const fill = (text) =>

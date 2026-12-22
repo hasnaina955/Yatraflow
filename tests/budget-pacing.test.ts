@@ -91,7 +91,11 @@ describe('#381 — the tab speaks estimate headroom, not cash', () => {
     // The lump label has no slash suffix — the per-day headline must not be
     // reachable in that branch.
     expect(src).toMatch(/<b>Budget headroom<\/b>/)
-    expect(src).toMatch(/the whole lump, not a daily rate/)
+    // The lump reads as a total, never as a daily rate: "in total" follows the
+    // figure, and the trip's end is said in plain words.
+    expect(src).toMatch(/<\/span>\{' '\}in total\. This trip has ended\./)
+    expect(src).not.toMatch(/trip over · the whole lump/)
+    expect(src).not.toMatch(/not a daily rate/)
     // Both signs of the lump have wording of their own.
     expect(src).toMatch(/left<\/>/)
     expect(src).toMatch(/over<\/>/)

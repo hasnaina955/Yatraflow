@@ -204,7 +204,9 @@ describe('the privacy policy acceptance migration', () => {
   })
 })
 
-describe('the privacy acceptance wiring', () => {
+// Each mutation test re-parses every source file with the TypeScript compiler.
+// A busy CI runner passed the 5000 ms default once, on the v0.103.0 promotion.
+describe('the privacy acceptance wiring', { timeout: 30_000 }, () => {
   const files = sourceFiles('src').map(file => ({
     file: file.replace(/\\/g, '/'),
     text: readFileSync(file, 'utf8').replace(/\r\n/g, '\n'),

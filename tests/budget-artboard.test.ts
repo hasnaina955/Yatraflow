@@ -105,10 +105,11 @@ describe('PW-13 — balances stay per line, and the optional list stays read-onl
 })
 
 describe('PW-13 — no design-tool control or mockup palette leaks in', () => {
-  it('ships the Play the charts replay button and skips fake-choice radios', () => {
-    expect(code).toContain('Play the charts')
-    expect(code).toContain('prefersReducedMotion()')
-    expect(css).toContain('.bud-replay-bar, .bud-play { display: none; }')
+  it('ships no motion-preview control and skips fake-choice radios', () => {
+    expect(code).not.toContain('Play the charts')
+    expect(code).not.toContain('chart entrance</span>')
+    expect(code).not.toContain('data-chart-replay')
+    expect(css).not.toMatch(/bud-replay-bar|bud-play|data-chart-replay/)
     expect(code).not.toContain('role="radio"')
     expect(code).not.toContain('type="radio"')
   })

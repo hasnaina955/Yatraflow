@@ -75,6 +75,8 @@
   line-height: 1.45;
 }
 
+@media (pointer: coarse) { .admaa-snapshot { font-size: 16px; } }
+
 .admaa-card .admaa-inline-action,
 .admaa-audit-card .admaa-audit-action {
   min-height: 44px;

@@ -1971,3 +1971,6 @@ body.reveal-armed .reveal-underline.io-inview::after { transform: scaleX(1); }
 .mi-ticket { color: var(--ok-500); }
 [data-theme='dark'] .mi-time { color: var(--teal-600); }
 
+/* Keep plain form fields at 16px on touch devices in landscape. */
+@media (pointer: coarse) { input, select, textarea { font-size: 16px; } }
+

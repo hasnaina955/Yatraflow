@@ -1020,3 +1020,87 @@ describe('Ladakh quick answers and packing list (#1100)', () => {
     expect(html).toBe(PAGES[ladakh.slug])
   })
 })
+
+describe('Ladakh trip from home', () => {
+  const dest = byKey.ladakh
+  const base = engine.defaultInputs(dest)
+  const plain = engine.calculate(dest, base)
+  const homeRow = (res: any) => res.rows.find((r: any) => r.key === 'home')
+
+  it('adds nothing until a town is named', () => {
+    expect(homeRow(plain)).toBeUndefined()
+    expect(engine.serializeInputs(dest, base)).toBe('')
+  })
+
+  it('adds fuel both ways, plus rooms and meals for each day on the road', () => {
+    const res = engine.calculate(dest, { ...base, home: 'kolkata' })
+    // 1,472 km to Delhi and 550 km on to Manali, at 400 km a day: 6 days each way.
+    expect(res.home).toMatchObject({ oneWay: 2022, daysEachWay: 6 })
+    const fuel = (2 * 2022 / 30) * 105 * 2
+    expect(homeRow(res).low).toBeCloseTo(fuel + 12 * 1500 + 2 * 12 * 300)
+    expect(homeRow(res).high).toBeCloseTo(fuel + 12 * 2500 + 2 * 12 * 600)
+    expect(res.group.low).toBeCloseTo(plain.group.low + homeRow(res).low)
+    // The route's own lines keep their figures.
+    expect(res.rows.filter((r: any) => r.key !== 'home')).toEqual(plain.rows)
+  })
+
+  it('counts a typed fare, not a ride, for a rented bike', () => {
+    const rented = { ...base, bike: 'rent', home: 'guwahati' }
+    const without = engine.calculate(dest, { ...rented, home: '' })
+    const noFare = engine.calculate(dest, rented)
+    expect(homeRow(noFare)).toMatchObject({ active: false, off: 'Add your fare to count it' })
+    expect(noFare.group).toEqual(without.group)
+    expect(engine.homeMeta(noFare)).toBe('')
+    const withFare = engine.calculate(dest, { ...rented, fare: 4000 })
+    expect(withFare.group.low).toBe(without.group.low + 2 * 4000)
+    expect(engine.homeMeta(withFare)).toBe('from Guwahati')
+  })
+
+  it('adds nothing on a custom route, or where the route starts in the town', () => {
+    const custom = { ...engine.inputsForRoute(dest, 'custom'), kmLow: 4000, kmHigh: 4000, home: 'kolkata' }
+    expect(engine.calculate(dest, custom).home).toBeNull()
+    const delhi = { ...engine.inputsForRoute(dest, 'delhi'), home: 'delhi' }
+    expect(engine.calculate(dest, delhi).home).toBeNull()
+    expect(engine.homeHint(dest, delhi)).toBe('This route starts in Delhi, so there is nothing to add.')
+  })
+
+  it('takes a typed distance for any other town', () => {
+    const res = engine.calculate(dest, { ...base, home: 'other', homeKm: 900, perDay: 300 })
+    expect(res.home).toMatchObject({ name: 'home', oneWay: 900, daysEachWay: 3 })
+  })
+
+  it('keeps the town, pace and fare in a shared link, and ignores junk', () => {
+    const input = { ...base, home: 'other', homeKm: 900, perDay: 300 }
+    const query = engine.serializeInputs(dest, input)
+    expect(query).toBe('from=other&fromkm=900&perday=300')
+    expect(engine.parseInputs(dest, '?' + query)).toMatchObject({ home: 'other', homeKm: 900, perDay: 300 })
+    expect(engine.parseInputs(dest, '?from=constructor&perday=1&fare=-5')).toMatchObject({ home: '', perDay: 400, fare: 0 })
+  })
+
+  it('names the town in the share text and keeps the app hand-off on the route', () => {
+    const input = { ...base, home: 'bhubaneswar' }
+    const res = engine.calculate(dest, input)
+    expect(engine.shareText(dest, input, res, 'URL')).toContain('from Bhubaneswar, plus 6 riding days each way')
+    const url = new URL(engine.prefillPath(dest, input, res), 'https://www.yatraflow.in')
+    expect(url.searchParams.get('km')).toBe('1600')
+    expect(url.searchParams.get('days')).toBe('8')
+    expect(url.searchParams.get('budget')).toBe(String(engine.midPerPerson(res)))
+  })
+
+  it('answers the eastern searches with the engine figures', () => {
+    const answers = dest.faqs.filter((f: any) => f.q.includes('Kolkata'))
+    expect(answers).toHaveLength(2)
+    for (const town of ['kolkata', 'bhubaneswar', 'guwahati']) {
+      const figure = engine.formatRange(engine.calculate(dest, { ...base, home: town }).perPerson)
+      for (const f of answers) expect(f.a, f.q).toContain(figure)
+    }
+  })
+
+  it('offers the town picker on the Ladakh page only', () => {
+    expect(PAGES[dest.slug]).toContain('<select id="home"')
+    for (const other of DESTINATIONS.filter((d) => d.key !== 'ladakh')) {
+      expect(PAGES[other.slug]).not.toContain('id="home"')
+    }
+  })
+})
+

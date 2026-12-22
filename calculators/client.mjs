@@ -11,6 +11,7 @@
 import {
   inputsForRoute, calculate, fieldMessages, serializeInputs, parseInputs, tierChange,
   formatRange, renderHeroHTML, renderBreakdownHTML, statusText, prefillPath, shareText,
+  homeTrip, homeHint, homeMeta,
 } from './core.js'
 
 import './utm.js'
@@ -97,6 +98,21 @@ function activeFor(line) {
   return true
 }
 
+/** Show the town fields that apply to this route and bike choice. */
+function syncHome() {
+  if (!cfg.homeLeg) return
+  const input = readInputs()
+  const custom = input.route === 'custom'
+  const town = custom ? '' : input.home
+  const ticket = cfg.homeLeg.ticketWhen.in.includes(input[cfg.homeLeg.ticketWhen.group])
+  $('home').disabled = custom
+  $('homeKmField').hidden = town !== 'other'
+  // A town where the route starts has no ride, so no daily distance to ask for.
+  $('perDayField').hidden = !town || ticket || !homeTrip(cfg, input)
+  $('fareField').hidden = !town || !ticket || !homeTrip(cfg, input)
+  $('homeHint').textContent = homeHint(cfg, input)
+}
+
 /** A destination's distance for the current route, before anyone types one. */
 function routeKm() {
   const r = cfg.routes[routeNow()]
@@ -119,6 +135,12 @@ function writeInputs(input) {
   }
   for (const [id, key] of Object.entries(FIELD_KEYS)) {
     if ($(id)) $(id).value = input[key]
+  }
+  if (cfg.homeLeg) {
+    $('home').value = input.home
+    $('homeKm').value = input.homeKm || ''
+    $('perDay').value = input.perDay
+    $('fare').value = input.fare || ''
   }
   for (const id of lineInputIds) $(id).value = input[id]
   state.nightsTouched = input.nights !== input.days - 1
@@ -143,6 +165,12 @@ function readInputs() {
     fuelPrice: bounded('fuel'),
   }
   if (cfg.units) input.units = val('units')
+  if (cfg.homeLeg) {
+    input.home = val('home')
+    input.homeKm = val('homeKm')
+    input.perDay = val('perDay')
+    input.fare = val('fare')
+  }
   if (hasKm()) {
     const typed = val('km')
     const km = routeKm()
@@ -234,7 +262,9 @@ function render() {
   }
 
   const hero = state.view === 'group' ? renderHeroHTML({ ...res, perPerson: res.group, group: res.perPerson }).replace('Per person', 'Group').replace('for ' + res.people + (res.people === 1 ? ' person' : ' people'), 'per person') : renderHeroHTML(res)
-  $('resultMeta').textContent = `${cfg.routes[input.route].label} · ${res.days} days · ${res.people} ${res.people === 1 ? 'person' : 'people'}`
+  const home = homeMeta(res)
+  $('resultMeta').textContent = `${cfg.routes[input.route].label} · ${res.days} days · ${res.people} ${res.people === 1 ? 'person' : 'people'}${home ? ` · ${home}` : ''}`
+  syncHome()
   document.querySelector('.result-label').textContent = state.view === 'group' ? 'Cost for group' : 'Cost per person'
   if (hero !== lastHero) {
     for (const el of document.querySelectorAll('[data-hero]')) { el.innerHTML = hero; flash(el) }

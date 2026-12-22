@@ -70,6 +70,9 @@ legend { font: 700 18px var(--display); padding: 0; margin-bottom: 10px; width: 
 label, .lbl { font-weight: 600; font-size: 14px; color: var(--ink2) }
 input[type=number] { font: 400 16px var(--body); min-height: 44px; width: 100%; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); color: var(--ink) }
 input[type=number]:focus-visible { border-color: var(--teal) }
+.home-field select { font: 400 16px var(--body); min-height: 44px; width: 100%; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); color: var(--ink) }
+.home-field select:focus-visible { border-color: var(--teal) }
+.home-field select:disabled { color: var(--ink3) }
 .adorn { position: relative }
 .adorn > span { position: absolute; top: 50%; transform: translateY(-50%); color: var(--ink3); pointer-events: none }
 .adorn.pre > span { left: 12px }

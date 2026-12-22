@@ -40,7 +40,7 @@
   "operatingSystem": "Any",
   "inLanguage": "en-IN",
   "datePublished": "2026-10-10",
-  "dateModified": "2026-12-11",
+  "dateModified": "2026-12-22",
   "offers": {
     "@type": "Offer",
     "price": "0",
@@ -82,7 +82,7 @@
       "name": "How do I work out a Ladakh bike trip cost from Kolkata, West Bengal, Odisha or Assam?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "The routes here start in Delhi, Manali or Leh, so add the ride from your home yourself. Pick Custom and type the full distance from your home and back, and the days you need. At the default 30 km per litre and ₹105 a litre, each 1,000 km adds about ₹3,500 of fuel for each bike. Extra days also add stays and food. If you send the bike by train to Delhi and ride the Delhi loop from there, add the parcel charge and your own ticket yourself, because this page does not price them."
+        "text": "Choose your city under Starting from, and the estimate adds the trip from home and back. For 2 riders on their own bikes, on the Manali–Leh loop with homestays and dhaba meals, the estimate per person is about ₹42,100 – ₹58,600 from Kolkata, ₹43,200 – ₹59,700 from Bhubaneswar and ₹47,200 – ₹65,300 from Guwahati. This counts riding about 400 km a day, with a room and meals on the road. At the default 30 km per litre and ₹105 a litre, each 1,000 km adds about ₹3,500 of fuel for each bike. If you rent a bike, type your train or flight fare instead. This page does not price tickets or bike parcel charges."
       }
     },
     {
@@ -130,7 +130,7 @@
       "name": "Kolkata, Odisha ya Assam se bike se Ladakh jane me kitna kharcha aata hai?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Is page ke routes Delhi, Manali ya Leh se shuru hote hain. Ghar se aane-jaane ki ride ke liye Custom route chunein aur poori doori km me daalein. 30 km per litre aur ₹105 per litre par har 1,000 km me har bike ka lagbhag ₹3,500 petrol lagta hai. Zyada din ka matlab zyada stay aur khana bhi. Yeh sirf estimate hai, quote nahi."
+        "text": "Starting from me apna shehar chunein, estimate me ghar se aana-jaana jud jaata hai. 2 riders, apni bike, Manali–Leh loop, homestay aur dhaba ke saath har rider ka kharcha lagbhag ₹42,100 – ₹58,600 Kolkata se, ₹43,200 – ₹59,700 Bhubaneswar se aur ₹47,200 – ₹65,300 Guwahati se aata hai. Isme din me lagbhag 400 km ride aur raaste ka stay aur khana shamil hai. 30 km per litre aur ₹105 per litre par har 1,000 km me har bike ka lagbhag ₹3,500 petrol lagta hai. Yeh sirf estimate hai, quote nahi."
       }
     }
   ]
@@ -203,6 +203,41 @@
             <label class="card-opt"><input type="radio" name="route" value="leh"><span class="body"><b>Leh rides</b><span class="meta">About 600 km, 6 days</span></span></label>
             <label class="card-opt"><input type="radio" name="route" value="custom"><span class="body"><b>Custom</b><span class="meta">Your km, your days</span></span></label>
         </div><p class="hint" id="routeHint">Manali to Leh and back, with Nubra and Pangong. About 1,600 km, an assumption. Type your own distance to override.</p>
+        </fieldset>
+        <fieldset class="home-field" id="homeField"><legend>Starting from</legend>
+            <div class="field">
+              <label for="home">Your city</label>
+              <select id="home" aria-describedby="homeHint">
+              <option value="">Not counted</option>
+              <option value="delhi">Delhi</option>
+              <option value="jaipur">Jaipur (Rajasthan)</option>
+              <option value="lucknow">Lucknow (Uttar Pradesh)</option>
+              <option value="ahmedabad">Ahmedabad (Gujarat)</option>
+              <option value="patna">Patna (Bihar)</option>
+              <option value="pune">Pune (Maharashtra)</option>
+              <option value="mumbai">Mumbai (Maharashtra)</option>
+              <option value="kolkata">Kolkata (West Bengal)</option>
+              <option value="hyderabad">Hyderabad (Telangana)</option>
+              <option value="bhubaneswar">Bhubaneswar (Odisha)</option>
+              <option value="guwahati">Guwahati (Assam)</option>
+              <option value="bengaluru">Bengaluru (Karnataka)</option>
+              <option value="chennai">Chennai (Tamil Nadu)</option>
+              <option value="other">Another town</option>
+              </select>
+            </div>
+            <div class="field" id="homeKmField" hidden>
+              <label for="homeKm">One-way distance from your town, km</label>
+              <input type="number" id="homeKm" inputmode="numeric" min="0" step="50">
+            </div>
+            <div class="field" id="perDayField" hidden>
+              <label for="perDay">Riding distance a day, km <a class="tag asm" href="#src-assume">assumption</a></label>
+              <input type="number" id="perDay" inputmode="numeric" min="50" step="50" value="400">
+            </div>
+            <div class="field" id="fareField" hidden>
+              <label for="fare">Train or flight fare per person, both ways</label>
+              <div class="adorn pre"><span aria-hidden="true">₹</span><input type="number" id="fare" inputmode="numeric" min="0" step="100"></div>
+            </div>
+            <p class="hint" id="homeHint">Pick your city to add the trip from home and back.</p>
         </fieldset>
         <div class="choices">        <fieldset>
           <legend>Bike</legend>
@@ -420,7 +455,7 @@
       </details>
       <details class="faq">
         <summary>How do I work out a Ladakh bike trip cost from Kolkata, West Bengal, Odisha or Assam?</summary>
-        <p>The routes here start in Delhi, Manali or Leh, so add the ride from your home yourself. Pick Custom and type the full distance from your home and back, and the days you need. At the default 30 km per litre and ₹105 a litre, each 1,000 km adds about ₹3,500 of fuel for each bike. Extra days also add stays and food. If you send the bike by train to Delhi and ride the Delhi loop from there, add the parcel charge and your own ticket yourself, because this page does not price them.</p>
+        <p>Choose your city under Starting from, and the estimate adds the trip from home and back. For 2 riders on their own bikes, on the Manali–Leh loop with homestays and dhaba meals, the estimate per person is about ₹42,100 – ₹58,600 from Kolkata, ₹43,200 – ₹59,700 from Bhubaneswar and ₹47,200 – ₹65,300 from Guwahati. This counts riding about 400 km a day, with a room and meals on the road. At the default 30 km per litre and ₹105 a litre, each 1,000 km adds about ₹3,500 of fuel for each bike. If you rent a bike, type your train or flight fare instead. This page does not price tickets or bike parcel charges.</p>
       </details>
       <details class="faq">
         <summary>How many days do I need for a Ladakh bike trip?</summary>
@@ -444,7 +479,7 @@
       </details>
       <details class="faq">
         <summary>Kolkata, Odisha ya Assam se bike se Ladakh jane me kitna kharcha aata hai?</summary>
-        <p>Is page ke routes Delhi, Manali ya Leh se shuru hote hain. Ghar se aane-jaane ki ride ke liye Custom route chunein aur poori doori km me daalein. 30 km per litre aur ₹105 per litre par har 1,000 km me har bike ka lagbhag ₹3,500 petrol lagta hai. Zyada din ka matlab zyada stay aur khana bhi. Yeh sirf estimate hai, quote nahi.</p>
+        <p>Starting from me apna shehar chunein, estimate me ghar se aana-jaana jud jaata hai. 2 riders, apni bike, Manali–Leh loop, homestay aur dhaba ke saath har rider ka kharcha lagbhag ₹42,100 – ₹58,600 Kolkata se, ₹43,200 – ₹59,700 Bhubaneswar se aur ₹47,200 – ₹65,300 Guwahati se aata hai. Isme din me lagbhag 400 km ride aur raaste ka stay aur khana shamil hai. 30 km per litre aur ₹105 per litre par har 1,000 km me har bike ka lagbhag ₹3,500 petrol lagta hai. Yeh sirf estimate hai, quote nahi.</p>
       </details>
     </section>
     <section class="below" aria-labelledby="packTitle">
@@ -469,7 +504,8 @@
           <li id="src-dheeraj"><b>Sourced:</b> Delhi loop distance of 3,300 to 3,600 km and 12 to 13 days, dhaba food of ₹300 to ₹600 a day (three meals at ₹100 to ₹200), café and restaurant food of ₹800 to ₹1,200 a day, permit fees (₹400 environment fee, ₹20 a day wildlife fee, optional ₹50 Red Cross contribution) and the ₹1,500 to ₹2,500 buffer per person: <a href="https://discoverwithdheeraj.com/how-to-calculate-cost-or-budget-for-leh-ladakh-trip/" rel="noopener">Discover with Dheeraj, Ladakh trip cost guide</a>.</li>
           <li id="src-tata"><b>Sourced:</b> Camp stays of ₹500 to ₹1,500 and homestays of ₹1,500 to ₹2,500 per night: <a href="https://www.tatacapital.com/blog/loan-for-travel/leh-ladakh-trip-cost/" rel="noopener">Tata Capital, Leh Ladakh trip cost guide</a>.</li>
           <li id="src-rent"><b>Sourced:</b> Bike rent of about ₹1,200 to ₹2,500 per bike per day: the Classic 350 and the Himalayan 411 in Manali and Leh shop listings, read from the same rates file as the bike rent page. These are market examples from rental shops, not an official tariff: <a href="/ladakh-bike-rent/" rel="noopener">Ladakh bike rent rates by model and town</a>, <a href="https://discoverwithdheeraj.com/how-to-hire-or-rent-a-bike-or-motorcycle-in-manali/" rel="noopener">Discover with Dheeraj, Manali rentals</a>, <a href="https://wanderon.in/blogs/bike-on-rent-in-leh" rel="noopener">WanderOn, bike on rent in Leh</a>.</li>
-          <li id="src-assume"><b>Assumption:</b> The Manali to Leh to Manali route with Nubra and Pangong at about 1,600 km over 8 days, Leh-only rides at about 600 km over 6 days, hotel rooms at ₹2,500 to ₹5,000 a night, mileage of 30 km per litre and fuel at ₹105 per litre, nights equal days minus one, and two people sharing each room.</li>
+          <li id="src-assume"><b>Assumption:</b> The Manali to Leh to Manali route with Nubra and Pangong at about 1,600 km over 8 days, Leh-only rides at about 600 km over 6 days, hotel rooms at ₹2,500 to ₹5,000 a night, mileage of 30 km per litre and fuel at ₹105 per litre, nights equal days minus one, and two people sharing each room. For the trip from home: about 400 km of riding a day, the same stay and food prices on the road as on the route, and Leh reached through Manali.</li>
+          <li id="src-home"><b>Sourced:</b> Road distances from each listed city to Delhi, then 550 km on to Manali and 428 km more to Leh, as published on these pages in December 2026. Your own road may differ: <a href="https://www.distancecalculator.net/from-kolkata-to-delhi" rel="noopener">Kolkata to Delhi</a>, <a href="https://www.distancecalculator.net/from-bhubaneshwar-to-delhi" rel="noopener">Bhubaneswar to Delhi</a>, <a href="https://www.distancecalculator.net/from-delhi-to-GUWAHATI" rel="noopener">Guwahati to Delhi</a>, <a href="https://www.distancecalculator.net/from-mumbai-to-delhi" rel="noopener">Mumbai to Delhi</a>, <a href="https://www.cleartrip.com/tourism/routes/dd/pune-to-new-delhi-route.html" rel="noopener">Pune to Delhi</a>, <a href="https://www.zingbus.com/distance/distance-from-ahmedabad-to-delhi" rel="noopener">Ahmedabad to Delhi</a>, <a href="https://www.savaari.com/blog/jaipur/jaipur-to-delhi/" rel="noopener">Jaipur to Delhi</a>, <a href="https://www.distancecalculator.net/from-delhi-to-lucknow" rel="noopener">Lucknow to Delhi</a>, <a href="https://www.distancecalculator.net/from-delhi-to-patna" rel="noopener">Patna to Delhi</a>, <a href="https://www.distancecalculator.net/from-delhi-to-hyderabad" rel="noopener">Hyderabad to Delhi</a>, <a href="https://www.distancecalculator.net/from-delhi-to-chennai" rel="noopener">Chennai to Delhi</a>, <a href="https://www.distancecalculator.net/from-bangalore-to-delhi" rel="noopener">Bengaluru to Delhi</a>, <a href="https://www.savaari.com/blog/delhi/delhi-to-manali/" rel="noopener">Delhi to Manali</a>, <a href="https://en.wikipedia.org/wiki/Leh%E2%80%93Manali_Highway" rel="noopener">Manali to Leh</a>.</li>
         </ul>
       </details>
     </section>
@@ -500,7 +536,7 @@
   </footer>
 </div>
 <div class="mini" id="mini" aria-hidden="true"><span id="miniRange"></span><a data-wa href="https://wa.me/?text=Ladakh%20trip%2C%208%20days%2C%202%20people%3A%20%E2%82%B915%2C400%20%E2%80%93%20%E2%82%B922%2C300%20per%20person%2C%20%E2%82%B930%2C700%20%E2%80%93%20%E2%82%B944%2C500%20for%20the%20group.%20Planning%20estimate%20from%20YatraFlow.%20Work%20out%20yours%3A%20https%3A%2F%2Fwww.yatraflow.in%2Fladakh-trip-cost-calculator%2F" aria-label="Share on WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 11.5a8 8 0 0 1-12 7L3 20l1.5-4.5A8 8 0 1 1 20 11.5Z"/><path d="M8.5 8.5c1 3 3 5 6.5 6l1-1.5-2-1-1 1c-1.3-.6-2.4-1.7-3-3l1-1-1-2Z"/></svg></a><button class="copy" type="button" aria-label="Copy link"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 13a4 4 0 0 0 6 .3l2-2a4 4 0 0 0-5.7-5.6l-1.1 1.1M14 11a4 4 0 0 0-6-.3l-2 2a4 4 0 1 0 5.7 5.6l1.1-1.1"/></svg></button><a data-cta href="https://www.yatraflow.in/new?ref=calculator&amp;calc=ladakh&amp;dest=Ladakh&amp;days=8&amp;people=2&amp;mode=motorcycle&amp;stay=comfort&amp;budget=19000&amp;mileage=30&amp;fuelPrice=105&amp;km=1600&amp;vehicles=2&amp;route=manali">Plan</a></div>
-<script type="application/json" id="calc-cfg">{"key":"ladakh","slug":"ladakh-trip-cost-calculator","dest":"Ladakh","defaultRoute":"manali","defaults":{"people":2,"stay":"homestay","food":"dhaba","bike":"own"},"kmFromRoute":true,"peoplePerRoom":2,"fuel":{"mileage":30,"price":105},"units":{"label":"Bikes","param":"b","default":2},"routes":{"delhi":{"label":"Delhi loop","days":12,"km":3300,"kmHigh":3600,"note":"Delhi, Srinagar, Leh, Manali and back. 3,300 to 3,600 km, from the trip-cost guide listed below. The low end feeds the low total. Type a distance to override."},"manali":{"label":"Manali–Leh loop","days":8,"km":1600,"note":"Manali to Leh and back, with Nubra and Pangong. About 1,600 km, an assumption. Type your own distance to override."},"leh":{"label":"Leh rides","days":6,"km":600,"note":"Rides out of Leh to Nubra and Pangong. About 600 km, an assumption. Type your own distance to override."},"custom":{"label":"Custom","days":8,"km":0,"note":"Enter the total distance you plan to ride."}},"groups":[{"key":"bike","options":[{"value":"own","appMode":"motorcycle"},{"value":"rent","appMode":"motorcycle","param":"rent","token":"1"}]}],"tiers":[{"key":"stay","tier":"stay","options":[{"value":"camp"},{"value":"homestay"},{"value":"hotel"}]},{"key":"food","tier":"food","options":[{"value":"dhaba"},{"value":"cafe"}]}],"stays":{"camp":{"label":"Camp","low":500,"high":1500,"style":"budget"},"homestay":{"label":"Homestay","low":1500,"high":2500,"style":"comfort"},"hotel":{"label":"Hotel","low":2500,"high":5000,"style":"luxury"}},"foods":{"dhaba":{"label":"Dhabas","low":300,"high":600},"cafe":{"label":"Restaurants and cafés","low":800,"high":1200}},"lines":[{"key":"fuel","name":"Fuel","kind":"km","units":"units","optional":false,"addOn":null},{"key":"rent","name":"Bike rent","offLabel":"Not included, you ride your own bike","kind":"unit-day","units":"units","when":{"group":"bike","in":["rent"]},"optional":false,"rate":{"low":1200,"high":2500},"addOn":null,"params":{"low":"rl","high":"rh"}},{"key":"stay","name":"Stay","kind":"room-night","optional":false,"addOn":null,"tier":"stay","tierParam":"s","params":{"low":"sl","high":"sh"}},{"key":"food","name":"Food","kind":"person-day","optional":false,"addOn":null,"tier":"food","tierParam":"f","params":{"low":"fl","high":"fh"}},{"key":"permits","name":"Permits and fees","kind":"person","optional":false,"rate":{"low":400,"high":400},"dayRate":{"low":20,"high":20},"addOn":{"amount":50,"on":true},"params":{"low":"env","high":"envh","day":"wl","dayHigh":"wlh","add":"rcf","off":"rc"}},{"key":"misc","name":"Buffer","kind":"person","optional":false,"rate":{"low":1500,"high":2500},"addOn":null,"params":{"low":"ml","high":"mh"}}]}</script>
+<script type="application/json" id="calc-cfg">{"key":"ladakh","slug":"ladakh-trip-cost-calculator","dest":"Ladakh","defaultRoute":"manali","defaults":{"people":2,"stay":"homestay","food":"dhaba","bike":"own"},"kmFromRoute":true,"peoplePerRoom":2,"fuel":{"mileage":30,"price":105},"units":{"label":"Bikes","param":"b","default":2},"homeLeg":{"perDay":400,"rideName":"Ride from home and back","ticketName":"Train or flight from home and back","ticketWhen":{"group":"bike","in":["rent"]},"toStart":{"delhi":0,"manali":550,"leh":978},"startNames":{"delhi":"Delhi","manali":"Manali","leh":"Leh"},"cities":{"delhi":{"name":"Delhi","km":0},"jaipur":{"name":"Jaipur","region":"Rajasthan","km":287},"lucknow":{"name":"Lucknow","region":"Uttar Pradesh","km":556},"ahmedabad":{"name":"Ahmedabad","region":"Gujarat","km":884},"patna":{"name":"Patna","region":"Bihar","km":1041},"pune":{"name":"Pune","region":"Maharashtra","km":1389},"mumbai":{"name":"Mumbai","region":"Maharashtra","km":1447},"kolkata":{"name":"Kolkata","region":"West Bengal","km":1472},"hyderabad":{"name":"Hyderabad","region":"Telangana","km":1552},"bhubaneswar":{"name":"Bhubaneswar","region":"Odisha","km":1633},"guwahati":{"name":"Guwahati","region":"Assam","km":1903},"bengaluru":{"name":"Bengaluru","region":"Karnataka","km":2150},"chennai":{"name":"Chennai","region":"Tamil Nadu","km":2180}}},"routes":{"delhi":{"label":"Delhi loop","days":12,"km":3300,"kmHigh":3600,"note":"Delhi, Srinagar, Leh, Manali and back. 3,300 to 3,600 km, from the trip-cost guide listed below. The low end feeds the low total. Type a distance to override."},"manali":{"label":"Manali–Leh loop","days":8,"km":1600,"note":"Manali to Leh and back, with Nubra and Pangong. About 1,600 km, an assumption. Type your own distance to override."},"leh":{"label":"Leh rides","days":6,"km":600,"note":"Rides out of Leh to Nubra and Pangong. About 600 km, an assumption. Type your own distance to override."},"custom":{"label":"Custom","days":8,"km":0,"note":"Enter the total distance you plan to ride."}},"groups":[{"key":"bike","options":[{"value":"own","appMode":"motorcycle"},{"value":"rent","appMode":"motorcycle","param":"rent","token":"1"}]}],"tiers":[{"key":"stay","tier":"stay","options":[{"value":"camp"},{"value":"homestay"},{"value":"hotel"}]},{"key":"food","tier":"food","options":[{"value":"dhaba"},{"value":"cafe"}]}],"stays":{"camp":{"label":"Camp","low":500,"high":1500,"style":"budget"},"homestay":{"label":"Homestay","low":1500,"high":2500,"style":"comfort"},"hotel":{"label":"Hotel","low":2500,"high":5000,"style":"luxury"}},"foods":{"dhaba":{"label":"Dhabas","low":300,"high":600},"cafe":{"label":"Restaurants and cafés","low":800,"high":1200}},"lines":[{"key":"fuel","name":"Fuel","kind":"km","units":"units","optional":false,"addOn":null},{"key":"rent","name":"Bike rent","offLabel":"Not included, you ride your own bike","kind":"unit-day","units":"units","when":{"group":"bike","in":["rent"]},"optional":false,"rate":{"low":1200,"high":2500},"addOn":null,"params":{"low":"rl","high":"rh"}},{"key":"stay","name":"Stay","kind":"room-night","optional":false,"addOn":null,"tier":"stay","tierParam":"s","params":{"low":"sl","high":"sh"}},{"key":"food","name":"Food","kind":"person-day","optional":false,"addOn":null,"tier":"food","tierParam":"f","params":{"low":"fl","high":"fh"}},{"key":"permits","name":"Permits and fees","kind":"person","optional":false,"rate":{"low":400,"high":400},"dayRate":{"low":20,"high":20},"addOn":{"amount":50,"on":true},"params":{"low":"env","high":"envh","day":"wl","dayHigh":"wlh","add":"rcf","off":"rc"}},{"key":"misc","name":"Buffer","kind":"person","optional":false,"rate":{"low":1500,"high":2500},"addOn":null,"params":{"low":"ml","high":"mh"}}]}</script>
 <script src="/calculators/env.js"></script>
 <script type="module" src="/calculators/client.js"></script>
 </body>

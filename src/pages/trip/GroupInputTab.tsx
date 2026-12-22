@@ -350,7 +350,7 @@ export function GroupInputTab({ trip, editable, canComment, me, previewOpen, slo
     <div className="gin-page" data-intro={intro ? 'true' : undefined}>
       <div className="gin-head">
         <div className="gin-head-text">
-          <p className="gin-eyebrow">Crew · group input</p>
+          <p className="gin-eyebrow">Crew</p>
           <h2 className="gin-title">Decide together</h2>
           {summary.length > 0 && <p className="small muted gin-summary">{summary.join(' · ')}</p>}
         </div>

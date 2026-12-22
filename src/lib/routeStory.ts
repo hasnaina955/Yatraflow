@@ -57,7 +57,14 @@ export interface StoryFrame {
 
 export interface Story {
   durationMs: number
-  segments: { phase: StoryFrame['phase']; dayIndex: number | null; startMs: number; endMs: number }[]
+  segments: {
+    phase: StoryFrame['phase']
+    dayIndex: number | null
+    startMs: number
+    endMs: number
+    glideMs?: number
+    drawMs?: number
+  }[]
   frameAt(ms: number): StoryFrame
 }
 
@@ -65,12 +72,14 @@ export interface Story {
 export const STORY_TIMING = {
   introMs: 1500,
   outroMs: 3000,
-  maxDayMs: 3000,
   maxTotalMs: 45000,
   maxGlideMs: 560,
   glideRatio: 0.25,
-  maxDrawMs: 2000,
   drawRatio: 0.65,
+  shortDrawMs: 2600,
+  longDrawMs: 2000,
+  shortPathKm: 30,
+  longPathKm: 150,
   outroGlideMs: 1000,
   pinPopMs: 360,
   pinStaggerMs: 60,
@@ -79,6 +88,15 @@ export const STORY_TIMING = {
   followZoomOffset: 1,
   followMaxZoom: 14,
 } as const
+
+/** Draw duration for a day path: 2600 ms at ≤30 km, 2000 ms at ≥150 km, linear between. */
+export function dayDrawDurationMs(pathKm: number): number {
+  const km = Number.isFinite(pathKm) ? Math.max(0, pathKm) : 0
+  if (km <= STORY_TIMING.shortPathKm) return STORY_TIMING.shortDrawMs
+  if (km >= STORY_TIMING.longPathKm) return STORY_TIMING.longDrawMs
+  const t = (km - STORY_TIMING.shortPathKm) / (STORY_TIMING.longPathKm - STORY_TIMING.shortPathKm)
+  return Math.round(STORY_TIMING.shortDrawMs + (STORY_TIMING.longDrawMs - STORY_TIMING.shortDrawMs) * t)
+}
 
 const BEARING_SAMPLES = 65
 const BEARING_SMOOTH_RADIUS = 14
@@ -430,12 +448,49 @@ export function buildStory(input: StoryInput, options: StoryOptions): Story | nu
   const introMs = useIntro ? STORY_TIMING.introMs : 0
   const outroMs = useOutro ? STORY_TIMING.outroMs : 0
   const dayCount = kept.length
-  const dayMs = Math.max(
-    0,
-    Math.min(STORY_TIMING.maxDayMs, Math.floor((STORY_TIMING.maxTotalMs - introMs - outroMs) / dayCount)),
-  )
-  const glideMs = Math.min(STORY_TIMING.maxGlideMs, dayMs * STORY_TIMING.glideRatio)
-  const drawMs = Math.min(STORY_TIMING.maxDrawMs, dayMs * STORY_TIMING.drawRatio)
+  const budgetMs = Math.max(0, STORY_TIMING.maxTotalMs - introMs - outroMs)
+  const rawGlideMs = STORY_TIMING.maxGlideMs
+  const rawDrawMsList = kept.map(e => dayDrawDurationMs(e.path.totalKm))
+  const rawFixedPerDay = rawGlideMs + STORY_TIMING.pinPopMs
+  const totalRawFixed = dayCount * rawFixedPerDay
+  const totalRawDraw = rawDrawMsList.reduce((sum, v) => sum + v, 0)
+  const totalRawDayMs = totalRawFixed + totalRawDraw
+
+  const dayTimings: { dayMs: number; glideMs: number; drawMs: number }[] = []
+  if (totalRawDayMs <= budgetMs) {
+    for (let i = 0; i < dayCount; i++) {
+      const drawMs = rawDrawMsList[i]
+      dayTimings.push({
+        glideMs: rawGlideMs,
+        drawMs,
+        dayMs: rawGlideMs + drawMs + STORY_TIMING.pinPopMs,
+      })
+    }
+  } else if (totalRawFixed < budgetMs && totalRawDraw > 0) {
+    // When the total cap binds, keep each day's glide and final pin pop and scale draws in proportion.
+    const drawBudget = budgetMs - totalRawFixed
+    const scale = drawBudget / totalRawDraw
+    const scaledDraws = rawDrawMsList.map(raw => Math.floor(raw * scale))
+    let remainder = drawBudget - scaledDraws.reduce((sum, v) => sum + v, 0)
+    for (let i = 0; i < dayCount; i++) {
+      const extra = remainder > 0 ? 1 : 0
+      if (remainder > 0) remainder--
+      const drawMs = scaledDraws[i] + extra
+      dayTimings.push({
+        glideMs: rawGlideMs,
+        drawMs,
+        dayMs: rawFixedPerDay + drawMs,
+      })
+    }
+  } else {
+    // Extreme day counts where glide + pin pop alone exceed the cap: scale whole day segments.
+    const perDay = Math.max(0, Math.floor(budgetMs / dayCount))
+    const glideMs = Math.min(rawGlideMs, perDay * STORY_TIMING.glideRatio)
+    for (let i = 0; i < dayCount; i++) {
+      const drawMs = Math.min(rawDrawMsList[i], perDay * STORY_TIMING.drawRatio)
+      dayTimings.push({ glideMs, drawMs, dayMs: perDay })
+    }
+  }
 
   const allFitPoints: LngLat[] = []
   for (const entry of kept) {
@@ -475,9 +530,10 @@ export function buildStory(input: StoryInput, options: StoryOptions): Story | nu
       bearing: 0,
     }
 
+    const { dayMs, glideMs, drawMs } = dayTimings[i]
     const startMs = cursorMs
     const endMs = cursorMs + dayMs
-    segments.push({ phase: 'day', dayIndex: i, startMs, endMs })
+    segments.push({ phase: 'day', dayIndex: i, startMs, endMs, glideMs, drawMs })
     cursorMs = endMs
 
     const drawable = hasDrawablePath(path)

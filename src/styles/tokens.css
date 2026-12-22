@@ -616,6 +616,7 @@
   --motion-med: 240ms;
   --motion-slow: 360ms;
   --motion-slower: 560ms;
+  --motion-camera: 1000ms;
   --ease-paper: cubic-bezier(.2, .8, .2, 1);
   --ease-exit: cubic-bezier(.4, 0, 1, 1);
   --ease-settle: cubic-bezier(.34, 1.32, .64, 1);
@@ -812,6 +813,7 @@
     --motion-med: 0ms;
     --motion-slow: 0ms;
     --motion-slower: 0ms;
+    --motion-camera: 0ms;
     --stagger-step: 0ms;
   }
 }

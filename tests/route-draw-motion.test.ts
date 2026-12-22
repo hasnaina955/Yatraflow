@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { haversineKm } from '../src/lib/geo'
-import { STORY_TIMING, type LngLat } from '../src/lib/routeStory'
+import { dayDrawDurationMs, STORY_TIMING, type LngLat } from '../src/lib/routeStory'
 import {
   ROUTE_DRAW_ROAD_HOLD_MS,
   buildDayDrawPlan,
@@ -79,7 +79,7 @@ describe('routeDrawMotion', () => {
     expect(shouldAnimateDayDraw({ ...base, coords: [] })).toBe(false)
   })
 
-  it('builds a single-day flat story that starts drawing right after STORY_TIMING glide', () => {
+  it('builds a single-day flat story that takes glide and distance-scaled draw times from the story', () => {
     const plan = buildDayDrawPlan({
       dayIndex: 1,
       color: '#C27109',
@@ -88,9 +88,22 @@ describe('routeDrawMotion', () => {
       stops: SAMPLE_STOPS,
     })!
     expect(plan).not.toBeNull()
+    const seg = plan.story.segments[0]
+    const expectedDrawMs = dayDrawDurationMs(lengthKm(SAMPLE_PATH))
+    expect(plan.glideMs).toBe(seg.glideMs)
+    expect(plan.drawMs).toBe(seg.drawMs)
     expect(plan.glideMs).toBe(STORY_TIMING.maxGlideMs)
-    expect(plan.drawMs).toBeCloseTo(STORY_TIMING.maxDayMs * STORY_TIMING.drawRatio, 5)
-    expect(plan.totalMs).toBe(STORY_TIMING.maxDayMs - plan.glideMs)
+    expect(plan.drawMs).toBe(expectedDrawMs)
+    expect(plan.totalMs).toBe(expectedDrawMs + STORY_TIMING.pinPopMs)
+
+    const shortCoords: LngLat[] = [[76.2673, 9.9312], [76.3573, 9.9312]] // ~10 km
+    const longCoords: LngLat[] = [[76.0, 10.0], [78.0, 10.0]] // ~219 km
+    const shortPlan = buildDayDrawPlan({ dayIndex: 0, color: '#0D8D82', coords: shortCoords, dashed: false, stops: [] })!
+    const longPlan = buildDayDrawPlan({ dayIndex: 0, color: '#0D8D82', coords: longCoords, dashed: false, stops: [] })!
+    expect(shortPlan.drawMs).toBe(STORY_TIMING.shortDrawMs)
+    expect(longPlan.drawMs).toBe(STORY_TIMING.longDrawMs)
+    expect(shortPlan.totalMs).toBe(STORY_TIMING.shortDrawMs + STORY_TIMING.pinPopMs)
+    expect(longPlan.totalMs).toBe(STORY_TIMING.longDrawMs + STORY_TIMING.pinPopMs)
 
     const atStart = sampleDayDraw(plan, 0)
     expect(atStart.done).toBe(false)

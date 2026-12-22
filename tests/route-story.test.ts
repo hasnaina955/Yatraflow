@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { haversineKm } from '../src/lib/geo'
 import {
   buildStory,
+  dayDrawDurationMs,
   STORY_TIMING,
   type LngLat,
   type StoryDay,
@@ -93,37 +94,88 @@ describe('routeStory', () => {
     )!
     expect(story).not.toBeNull()
     expect(story.segments.filter(s => s.phase === 'day').map(s => s.dayIndex)).toEqual([0, 1])
-    expect(story.frameAt(STORY_TIMING.introMs + 100).caption.dayCount).toBe(2)
-    expect(story.frameAt(STORY_TIMING.introMs + 100).caption.dayNumber).toBe(2)
-    expect(story.frameAt(STORY_TIMING.introMs + 3100).caption.dayNumber).toBe(4)
+    const seg0 = story.segments.find(s => s.dayIndex === 0)!
+    const seg1 = story.segments.find(s => s.dayIndex === 1)!
+    expect(story.frameAt(seg0.startMs + 100).caption.dayCount).toBe(2)
+    expect(story.frameAt(seg0.startMs + 100).caption.dayNumber).toBe(2)
+    expect(story.frameAt(seg1.startMs + 100).caption.dayNumber).toBe(4)
   })
 
-  it('computes durations for 1, 3, and 30 days and enforces the 45000 ms cap', () => {
-    const one = buildStory(sampleTrip(1), flatOptions())!
-    expect(one.durationMs).toBe(1500 + 3000 + 3000)
+  it('scales day draw duration by path length from 2600 ms (<=30 km) to 2000 ms (>=150 km)', () => {
+    expect(dayDrawDurationMs(0)).toBe(STORY_TIMING.shortDrawMs)
+    expect(dayDrawDurationMs(15)).toBe(2600)
+    expect(dayDrawDurationMs(30)).toBe(2600)
+    expect(dayDrawDurationMs(90)).toBe(2300)
+    expect(dayDrawDurationMs(150)).toBe(2000)
+    expect(dayDrawDurationMs(300)).toBe(2000)
+    expect(dayDrawDurationMs(Number.NaN)).toBe(2600)
+    expect(dayDrawDurationMs(60)).toBeGreaterThan(dayDrawDurationMs(120))
+  })
 
-    const three = buildStory(sampleTrip(3), flatOptions())!
-    expect(three.durationMs).toBe(1500 + 9000 + 3000)
+  it('computes durations for 1, 3, and 30 days and enforces the 45000 ms cap with proportional draw scaling', () => {
+    const sampleDayDraw = dayDrawDurationMs(polylineLengthKm(makeDay(1).path))
+    const sampleDayMs = STORY_TIMING.maxGlideMs + sampleDayDraw + STORY_TIMING.pinPopMs
+
+    const one = buildStory(sampleTrip(1), flatOptions())!
+    expect(one.durationMs).toBe(1500 + sampleDayMs + 3000)
+    const oneSeg = one.segments.find(s => s.phase === 'day')!
+    expect(oneSeg.drawMs).toBe(sampleDayDraw)
+    expect(oneSeg.endMs - oneSeg.startMs).toBe(oneSeg.glideMs! + oneSeg.drawMs! + STORY_TIMING.pinPopMs)
+
+    const threeInput = sampleTrip(3)
+    const threeExpected = 1500 + 3000 + threeInput.days.reduce(
+      (sum, d) => sum + STORY_TIMING.maxGlideMs + dayDrawDurationMs(polylineLengthKm(d.path)) + STORY_TIMING.pinPopMs,
+      0,
+    )
+    const three = buildStory(threeInput, flatOptions())!
+    expect(three.durationMs).toBe(threeExpected)
 
     const thirty = buildStory(sampleTrip(30), flatOptions())!
-    expect(thirty.durationMs).toBeLessThanOrEqual(45000)
     expect(thirty.durationMs).toBe(45000)
-    const daySeg = thirty.segments.find(s => s.phase === 'day')!
-    expect(daySeg.endMs - daySeg.startMs).toBe(1350)
+    const daySegs = thirty.segments.filter(s => s.phase === 'day')
+    const avgDayMs = daySegs.reduce((sum, s) => sum + (s.endMs - s.startMs), 0) / daySegs.length
+    expect(avgDayMs).toBe(1350)
+    for (const s of daySegs) {
+      expect(s.endMs - s.startMs).toBe(s.glideMs! + s.drawMs! + STORY_TIMING.pinPopMs)
+    }
 
-    const forty = buildStory(sampleTrip(40), flatOptions())!
-    expect(forty.durationMs).toBeLessThanOrEqual(45000)
+    // Mixed short and long days under the 45 s cap keep the short:long draw ratio.
+    const mixedDays: StoryDay[] = []
+    for (let i = 0; i < 40; i++) {
+      const lngSpan = i % 2 === 0 ? 0.15 : 2.0 // ~15 km (short) vs ~200 km (long)
+      mixedDays.push(makeDay(i + 1, {
+        path: [[75, 26], [75 + lngSpan, 26]],
+        stops: [],
+      }))
+    }
+    const mixed = buildStory({ title: 'Mixed cap', days: mixedDays }, flatOptions())!
+    expect(mixed.durationMs).toBe(45000)
+    const shortSeg = mixed.segments.find(s => s.dayIndex === 0)!
+    const longSeg = mixed.segments.find(s => s.dayIndex === 1)!
+    expect(shortSeg.drawMs!).toBeGreaterThan(longSeg.drawMs!)
+    expect(shortSeg.drawMs! / longSeg.drawMs!).toBeCloseTo(2600 / 2000, 1)
+    expect(shortSeg.endMs - shortSeg.startMs).toBe(shortSeg.glideMs! + shortSeg.drawMs! + STORY_TIMING.pinPopMs)
+    expect(longSeg.endMs - longSeg.startMs).toBe(longSeg.glideMs! + longSeg.drawMs! + STORY_TIMING.pinPopMs)
   })
 
   it('supports intro and outro disabled', () => {
     const story = buildStory(sampleTrip(1), flatOptions({ intro: false, outro: false }))!
-    expect(story.durationMs).toBe(3000)
-    expect(story.segments).toEqual([{ phase: 'day', dayIndex: 0, startMs: 0, endMs: 3000 }])
+    const daySeg = story.segments[0]
+    const expectedDayMs = STORY_TIMING.maxGlideMs + dayDrawDurationMs(polylineLengthKm(makeDay(1).path)) + STORY_TIMING.pinPopMs
+    expect(story.durationMs).toBe(expectedDayMs)
+    expect(story.segments).toEqual([{
+      phase: 'day',
+      dayIndex: 0,
+      startMs: 0,
+      endMs: expectedDayMs,
+      glideMs: STORY_TIMING.maxGlideMs,
+      drawMs: dayDrawDurationMs(polylineLengthKm(makeDay(1).path)),
+    }])
     expect(story.frameAt(0).phase).toBe('day')
-    expect(story.frameAt(3000).phase).toBe('day')
-    expect(story.frameAt(3000).routes).toHaveLength(1)
-    expect(story.frameAt(3000).routes[0].tip).toBeNull()
-    expect(story.frameAt(3000).pins.every(p => p.scale === 1)).toBe(true)
+    expect(story.frameAt(daySeg.endMs).phase).toBe('day')
+    expect(story.frameAt(daySeg.endMs).routes).toHaveLength(1)
+    expect(story.frameAt(daySeg.endMs).routes[0].tip).toBeNull()
+    expect(story.frameAt(daySeg.endMs).pins.every(p => p.scale === 1)).toBe(true)
   })
 
   it('never shrinks drawn length as time advances', () => {
@@ -162,9 +214,11 @@ describe('routeStory', () => {
       flatOptions({ intro: false, outro: false }),
     )!
 
-    // Day is 3000 ms: glide = 560, draw = 1950. At halfway through draw (ease = 0.5),
+    // Path is ~200 km (>=150 km), so drawMs = 2000, glide = 560. At halfway through draw (ease = 0.5),
     // distance drawn must be ~half of totalKm (near lng 76), not point index 5.5 (lng 75.055).
-    const midFrame = story.frameAt(560 + 1950 * 0.5)
+    const daySeg = story.segments[0]
+    expect(daySeg.drawMs).toBe(2000)
+    const midFrame = story.frameAt(daySeg.glideMs! + daySeg.drawMs! * 0.5)
     expect(midFrame.routes).toHaveLength(1)
     const drawnKm = polylineLengthKm(midFrame.routes[0].coords)
     expect(drawnKm / totalKm).toBeCloseTo(0.5, 2)
@@ -315,11 +369,11 @@ describe('routeStory', () => {
       flatOptions({ intro: false, outro: false }),
     )!
 
-    const day1End = story.frameAt(3000)
+    const day1End = story.frameAt(story.segments[0].endMs)
     expect(day1End.routes).toHaveLength(1)
     expect(day1End.routes[0].dashed).toBe(true)
 
-    const day2Start = 3000
+    const day2Start = story.segments[1].startMs
     const glideMs = STORY_TIMING.maxGlideMs
     // Before glide ends: only day 1 pins exist
     expect(story.frameAt(day2Start + glideMs - 1).pins.filter(p => p.dayIndex === 1)).toHaveLength(0)
@@ -334,8 +388,8 @@ describe('routeStory', () => {
       'c',
     ])
     // Still no route line for day 2
-    expect(story.frameAt(6000).routes).toHaveLength(1)
-    expect(story.frameAt(6000).routes[0].dayIndex).toBe(0)
+    expect(story.frameAt(story.durationMs).routes).toHaveLength(1)
+    expect(story.frameAt(story.durationMs).routes[0].dayIndex).toBe(0)
   })
 
   it('caps follow zoom at 14 and takes the shortest turn across ±180 degrees', () => {
@@ -361,10 +415,11 @@ describe('routeStory', () => {
       },
     )!
 
+    const drawMs = story.segments[0].drawMs!
     for (let ms = 0; ms <= story.durationMs; ms += 33) {
       const cam = story.frameAt(ms).camera
       expect(cam.zoom).toBeLessThanOrEqual(14)
-      if (ms >= STORY_TIMING.maxGlideMs && ms < STORY_TIMING.maxGlideMs + 1950) {
+      if (ms >= STORY_TIMING.maxGlideMs && ms < STORY_TIMING.maxGlideMs + drawMs) {
         // Must stay near south (±180°), never sweeping north through 0°.
         expect(Math.abs(cam.bearing)).toBeGreaterThan(130)
       }
@@ -372,7 +427,7 @@ describe('routeStory', () => {
     expect(story.frameAt(STORY_TIMING.maxGlideMs + 500).camera.zoom).toBe(14)
   })
 
-  const appearTimes = (path: LngLat[], stops: [string, LngLat][]): Record<string, number> => {
+  const appearTimes = (path: LngLat[], stops: [string, LngLat][]): { at: Record<string, number>; glideMs: number; drawMs: number } => {
     const story = buildStory(
       {
         title: 'Pins',
@@ -380,34 +435,36 @@ describe('routeStory', () => {
       },
       flatOptions({ intro: false, outro: false }),
     )!
-    const first: Record<string, number> = {}
+    const at: Record<string, number> = {}
     for (let ms = 0; ms <= story.durationMs; ms += 5) {
-      for (const pin of story.frameAt(ms).pins) first[pin.id] ??= ms
+      for (const pin of story.frameAt(ms).pins) at[pin.id] ??= ms
     }
-    return first
+    const seg = story.segments[0]
+    return { at, glideMs: seg.glideMs!, drawMs: seg.drawMs! }
   }
 
   it('pops a pin when the line reaches its stop, not before', () => {
-    const at = appearTimes(
+    const { at, glideMs, drawMs } = appearTimes(
       [[75, 26], [76, 26]],
       [['a', [75, 26]], ['half', [75.5, 26]], ['b', [76, 26]]],
     )
-    expect(at.a).toBeCloseTo(560, -1)
-    expect(at.half).toBeCloseTo(560 + 1950 / 2, -1)
-    expect(at.b).toBeCloseTo(560 + 1950, -1)
+    expect(at.a).toBeCloseTo(glideMs, -1)
+    expect(at.half).toBeCloseTo(glideMs + drawMs / 2, -1)
+    expect(at.b).toBeCloseTo(glideMs + drawMs, -1)
   })
 
   it('reaches the last stop of a round trip at the end, with or without a stop between', () => {
     const loop: LngLat[] = [[75, 26], [75.5, 26], [75.5, 26.5], [75, 26.5], [75, 26]]
     const three = appearTimes(loop, [['start', [75, 26]], ['mid', [75.5, 26.5]], ['end', [75, 26]]])
-    expect(three.start).toBeCloseTo(560, -1)
-    expect(three.end).toBeCloseTo(2510, -1)
-    expect(appearTimes(loop, [['start', [75, 26]], ['end', [75, 26]]]).end).toBeCloseTo(2510, -1)
+    expect(three.at.start).toBeCloseTo(three.glideMs, -1)
+    expect(three.at.end).toBeCloseTo(three.glideMs + three.drawMs, -1)
+    const two = appearTimes(loop, [['start', [75, 26]], ['end', [75, 26]]])
+    expect(two.at.end).toBeCloseTo(two.glideMs + two.drawMs, -1)
   })
 
   it('keeps stop order on an out-and-back road', () => {
     const road: LngLat[] = [[75, 26], [75, 26.2], [75, 26.5], [75, 26.2], [75, 26]]
-    const at = appearTimes(road, [
+    const { at } = appearTimes(road, [
       ['outward', [75, 26.1]],
       ['turn', [75, 26.5]],
       ['back', [75, 26.2]],
@@ -419,7 +476,7 @@ describe('routeStory', () => {
   })
 
   it('still places a stop listed out of route order where the line passes it', () => {
-    const at = appearTimes(
+    const { at } = appearTimes(
       [[75, 26], [76, 26]],
       [['far', [75.75, 26]], ['near', [75.25, 26]], ['end', [76, 26]]],
     )
@@ -428,8 +485,8 @@ describe('routeStory', () => {
 
   it('shares frozen finished geometry between frames and leaves future days out', () => {
     const story = buildStory(sampleTrip(3), flatOptions({ intro: false, outro: false }))!
-    const second = story.frameAt(5900)
-    const third = story.frameAt(6100)
+    const second = story.frameAt(story.segments[1].endMs - 100)
+    const third = story.frameAt(story.segments[2].startMs + 100)
     expect(second.routes.map(r => r.dayIndex)).toEqual([0, 1])
     expect(second.pins.every(p => p.dayIndex <= 1)).toBe(true)
     expect(third.routes[0].coords).toBe(second.routes[0].coords)
@@ -457,8 +514,9 @@ describe('routeStory', () => {
       { title: 'Ease', days: [makeDay(1, { path: [[75, 26], [76, 26]], stops: [] })] },
       flatOptions({ intro: false, outro: false }),
     )!
-    // A quarter of the way through the 1950 ms draw, cubic in-out has covered 1/16 of the road.
-    expect(story.frameAt(560 + 1950 * 0.25).routes[0].tip![0]).toBeCloseTo(75.0625, 3)
+    const seg = story.segments[0]
+    // A quarter of the way through the draw, cubic in-out has covered 1/16 of the road.
+    expect(story.frameAt(seg.glideMs! + seg.drawMs! * 0.25).routes[0].tip![0]).toBeCloseTo(75.0625, 3)
   })
 
   it('finishes the last pin pop inside a short day', () => {

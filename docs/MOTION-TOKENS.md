@@ -38,6 +38,7 @@ Do not report a deferred exit as shipped. Add its lifecycle with the owning slic
 | `--motion-med` | `240ms` | 180ms | dropdowns & popovers, toggle gliders, list rows rising, small position changes |
 | `--motion-slow` | `360ms` | 240ms | large surfaces: FLIP settle, drawers, panels, page sections entering |
 | `--motion-slower` | `560ms` | 560ms | very large travel — hundreds of px that relayout the page (a day body is ~950px), chart bars growing |
+| `--motion-camera` | `1000ms` | new | map camera day-switch and All-days framing glides (one eased move after computing final padding) |
 
 Everything up to `--motion-slow` lands at or under 360ms — the app's motion is "calm and
 settled", never showy. The slower steps are one notch calmer than before on purpose: the
@@ -109,6 +110,7 @@ No scale or border-radius morphing on drag; drag movement is translation only (c
 | Drag sibling glide | rows between slot and target translate by the carried row's height, `--motion-fast`, `--ease-glide` | Timeline `.tl`, Board `.board-row` |
 | Drag settle | FLIP translate→none, `--motion-slow`, `--ease-paper`; the carried row settles from its release point (engine `consumeCarryRect`) | same surfaces, on commit |
 | Map shell expand / collapse | `scale(.94↔1)` + fade, `--motion-slow`, `--ease-paper`; collapse uses the full 360ms on `--ease-exit`. TripMap's unmount timer reads `motionExitTiming('--motion-slow')`, so CSS and JS cannot drift. Reduced motion is immediate. | `.map-shell--expanded` / `.map-shell--closing` |
+| Map camera day glide | single continuous eased `flyTo` using `cameraForBounds` + in-memory settle padding, `--motion-camera`, cubic in-out easing (`0ms` under reduced motion); resize ticks wait for the glide to finish before adjusting | `TripMap` workspace fit effect |
 | Rail fold | `grid-template-columns` glide, `--motion-slow`, `--ease-resize`; the fold icon rides the same clock | `.map-ideas-grid` folded states |
 | Toast | Rise 8px and fade in on `--motion-med` and `--ease-paper`. The pill moves 3px past its rest position, then settles. It fades out and sinks 6px on `--motion-fast` and `--ease-exit`, then unmounts. Reduced motion skips both animations. | toast zone |
 

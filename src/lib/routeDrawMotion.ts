@@ -3,7 +3,7 @@
 // pins in sync after the real camera glide ends. Wraps the existing
 // `routeStory.ts` timeline engine so distance-based progress, easing, pin pop
 // curves and dashed-leg handling stay single-sourced.
-import { buildStory, STORY_TIMING, type LngLat, type Story, type StoryStop } from './routeStory'
+import { buildStory, type LngLat, type Story, type StoryStop } from './routeStory'
 
 export const ROUTE_STORY_DOT_SOURCE = 'yf-route-story-dot-src'
 export const ROUTE_STORY_DOT_GLOW_LAYER = 'yf-route-story-dot-glow'
@@ -180,9 +180,8 @@ export function buildDayDrawPlan(input: DayDrawInput): DayDrawPlan | null {
   )
   if (!story) return null
   const daySeg = story.segments[0]
-  const dayMs = daySeg ? daySeg.endMs - daySeg.startMs : STORY_TIMING.maxDayMs
-  const glideMs = Math.min(STORY_TIMING.maxGlideMs, dayMs * STORY_TIMING.glideRatio)
-  const drawMs = Math.min(STORY_TIMING.maxDrawMs, dayMs * STORY_TIMING.drawRatio)
+  const glideMs = daySeg?.glideMs ?? 0
+  const drawMs = daySeg?.drawMs ?? 0
   return {
     story,
     glideMs,

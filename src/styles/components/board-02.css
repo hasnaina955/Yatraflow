@@ -108,9 +108,12 @@
 
 .board-pulse .pulse-label { font-size: var(--kicker-size); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--yf-text-muted); }
 
-.board-pulse-row { display: flex; align-items: center; gap: 10px; margin-top: 3px; }
+.board-pulse-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-top: 3px; }
 
-.board-pulse-row .health-num-big { font-size: 28px; }
+/* The band word leads. The score sits beside it as a smaller fact. */
+.board-pulse-row .board-pulse-lead { font-family: var(--font-display); font-size: 22px; font-weight: 800; line-height: 1.1; }
+
+.board-pulse-score { font-size: 12px; font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; }
 
 .board-pulse-band { font-size: 12px; font-weight: 700; }
 

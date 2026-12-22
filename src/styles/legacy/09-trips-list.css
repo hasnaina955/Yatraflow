@@ -241,7 +241,14 @@
 .mt-when-copy { flex: 1; display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .mt-when-copy b { color: var(--text); font-size: 15px; font-weight: 700; }
 .mt-when-copy span { color: var(--text-2); font-size: 12.5px; }
-.mt-ring { flex: none; margin-left: auto; }
+/* The ring and its band word form one column. The column takes the row's
+   free space, so the countdown copy keeps its place at narrow widths. */
+.mt-ring-stack { display: inline-flex; flex: none; flex-direction: column; align-items: center; gap: 3px; margin-left: auto; }
+.mt-ring { flex: none; display: block; }
+.mt-ring-band { font-size: 12px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.mt-ring-band--teal { color: var(--ink-teal); }
+.mt-ring-band--marigold { color: var(--pw-marigold-ink); }
+.mt-ring-band--bloom { color: var(--pw-bloom-700); }
 .mt-ring-track { fill: none; stroke: var(--teal-soft); stroke-width: 5; }
 /* The arc carries a dasharray, so it fades in and does not draw (docs/MOTION-TOKENS.md,
    Chart entrance). The score number pops in after the arc has begun. */

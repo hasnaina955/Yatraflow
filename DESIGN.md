@@ -29,14 +29,14 @@ colors:
   ok-100: "#E2F0E8"
   risk: "#B23A2E"
   risk-100: "#FBEDEA"
-  night-paper: "#0C1420"
-  night-sunken: "#101B2B"
-  night-card: "#16233A"
-  night-raised: "#1A2A44"
-  night-line: "#27395A"
-  night-ink: "#E8EFF5"
-  night-lagoon: "#3FB8AC"
-  night-marigold: "#F5B04E"
+  night-paper: "#13181C"
+  night-sunken: "#191F23"
+  night-card: "#1E262B"
+  night-raised: "#2B353B"
+  night-line: "#39464C"
+  night-ink: "#F4F2EC"
+  night-lagoon: "#66CDBC"
+  night-marigold: "#F2B66B"
 typography:
   display-xl:
     fontFamily: "Sora, Plus Jakarta Sans, system-ui, sans-serif"
@@ -186,6 +186,9 @@ components:
 > The supplied source prose is preserved byte-for-byte in
 > [`docs/redesign/papercut-warmth/sources/DESIGN.md`](docs/redesign/papercut-warmth/sources/DESIGN.md).
 > [`REFERENCES.md`](docs/redesign/papercut-warmth/REFERENCES.md) records its hash.
+>
+> **Update (22 Dec 2026).** The accent face (DM Serif Display, italic 400), the graphite night
+> theme and the Paid Rule changed. See Typography, Dark theme and Named Rules.
 
 ## Overview
 
@@ -213,7 +216,7 @@ semantic before it is decorative.
 - Pill-first form language; named radii from 4 to 32 by what an element is, not its size.
 - Depth from four named elevations with a teal-ink shadow hue, plus two glows for the
   primary and paid buttons. Never from heavy borders.
-- Night is a navy night sky (`#0C1420`), the dark theme the app already had.
+- Night is graphite (`#13181C`), a cool charcoal with soft white ink. It is not navy.
 - Copy states consequences in plain sentences ("2 travellers still need to vote").
 
 > **Adoption note.** The landing `.landing-canvas` and Explore `.ex-hero` still use warm legacy
@@ -229,35 +232,35 @@ both themes. Each token has a night twin under the same name.
 ### Surfaces
 | Token | Light | Night | Use |
 |---|---|---|---|
-| `--pw-paper` | `#F8F5F0` | `#0C1420` | Page ground (alias `--bg`) |
-| `--pw-sunken` | `#ECE7DE` | `#101B2B` | Tracks, segmented wells, quiet chips (`--bg-soft`) |
-| `--pw-soft` | `#F2EDE4` | `#182740` | Hover fills, inline panels, collapsed rows |
-| `--pw-card` | `#FEFDFB` | `#16233A` | Cards and sheets (`--card`) |
-| `--pw-raised` | `#FFFFFF` | `#1A2A44` | Stop cards inside a day card |
-| `--pw-line` | `#DFDBD1` | `#27395A` | Control borders, dividers (`--line`) |
-| `--pw-line-soft` | `#E8E4DB` | `#1E3050` | Card borders, dashed rules |
+| `--pw-paper` | `#F8F5F0` | `#13181C` | Page ground (alias `--bg`) |
+| `--pw-sunken` | `#ECE7DE` | `#191F23` | Tracks, segmented wells, quiet chips (`--bg-soft`) |
+| `--pw-soft` | `#F2EDE4` | `#232D32` | Hover fills, inline panels, collapsed rows |
+| `--pw-card` | `#FEFDFB` | `#1E262B` | Cards and sheets (`--card`) |
+| `--pw-raised` | `#FFFFFF` | `#2B353B` | Stop cards inside a day card |
+| `--pw-line` | `#DFDBD1` | `#39464C` | Control borders, dividers (`--line`) |
+| `--pw-line-soft` | `#E8E4DB` | `#303B40` | Card borders, dashed rules |
 
 Higher means lighter at night: page, sunken, card, raised each step up in brightness,
 so a card lifts with light rather than with a border.
 
 ### Ink
-- **Ink** `#22201E` / night `#E8EFF5`: titles, body, figures (`--text`).
-- **Ink 2** `#57524C` / `#ADBCCF`: meta lines, secondary text (`--text-2`).
-- **Ink 3** `#6B645C` / `#8FA0B5`: labels, captions, axis text (`--text-3`). 5.7:1 on card light, 5.9:1 night.
-- **Ink 4** `#8C857B` / `#5F757F`: chevrons, disabled marks, dots. 3.0:1, **never text**.
-- **On sea** `#FFFFFF` / `#0A1622` and **on marigold** `#22201E` / `#1A1408`: labels on filled buttons.
+- **Ink** `#22201E` / night `#F4F2EC`: titles, body, figures (`--text`).
+- **Ink 2** `#57524C` / `#B5C1C4`: meta lines, secondary text (`--text-2`).
+- **Ink 3** `#6B645C` / `#9BAEB4`: labels, captions, axis text (`--text-3`). 5.7:1 on card light, 6.7:1 on the night card.
+- **Ink 4** `#8C857B` / `#82959B`: chevrons, disabled marks, dots. 3.0:1 on light; **never text**.
+- **On sea** `#FFFFFF` / `#0D2422` and **on marigold** `#22201E` / `#1A1408`: labels on filled buttons.
 
 ### Sea and lagoon (primary)
-- **Deep sea** `#0B5F67` (night `#3FB8AC`, with a dark label): primary buttons, selected
+- **Deep sea** `#0B5F67` (night `#66CDBC`, with a dark label): primary buttons, selected
   tabs and chips, links, the driving segment of the time bar (`--color-primary`).
-- **Lagoon** `#0D8D82` (night `#3FB8AC`): progress, focus ring, free-day marks, the brand road (`--yf-teal-600`).
+- **Lagoon** `#0D8D82` (night `#66CDBC`): progress, focus ring, free-day marks, the brand road (`--yf-teal-600`).
 - **Lagoon 400** `#2EB1A6`: chart lines and map routes on light ground.
 - **Route** `#9FD9CF`: route lines, dashed spines, tint borders.
 - **Lagoon 100** `#DDF1EE` / **50** `#F3FAF8`: selected backgrounds, teal pills, info and creator-note panels.
 - **Sea 900** `#0B3F44`: text on lagoon tints.
 
-### Marigold (paid, share, attention)
-- **Marigold** `#F2A33A` (night `#F5B04E`): paid buttons, the destination dot, attention (`--yf-saffron`).
+### Marigold (money and attention)
+- **Marigold** `#F2A33A` (night `#F2B66B`): a filled paid button (a purchase only), the brand dot, route-destination marks and attention (`--yf-saffron`). Share and other plain actions use sea, never marigold.
 - **Marigold 100** `#FBE7C6` / **50** `#FFF4E0`: paid and warning panels, the buy box, sealed paid days.
 - **Marigold ink** `#8A4F0E` (night `#F2B45C`): text on marigold tints (`--ink-amber`).
 
@@ -276,7 +279,9 @@ so a card lifts with light rather than with a border.
 ### Named Rules
 **The One Green Rule.** Every teal derives from lagoon `#0D8D82`. A second, unrelated green is a defect.
 
-**The Paid Rule.** Marigold means money: a price, a paid plan, a buy or join action, a payout.
+**The Paid Rule.** Marigold means money: a price, a paid plan, a payout. A filled marigold
+button means a purchase only (buy, unlock). Join and plan-with buttons are primary sea. The brand
+dot, attention tints and route-destination marks are not buttons, so they may stay marigold.
 Teal means free, yours, or done. A page that sells never swaps them.
 
 **The Semantic Colour Rule.** A hue never carries two meanings. Status colours never colour a
@@ -292,16 +297,26 @@ and every colour pair sits inside one CSS rule so the contrast gate can measure 
 
 ## Typography
 
-**Display Font:** Sora 600 / 700 / 800. **Body Font:** Plus Jakarta Sans 400–800.
+**Display Font:** Sora 600 / 700 / 800. **Body Font:** Plus Jakarta Sans 400–800. **Accent Font:** DM Serif Display, italic 400 only.
 
 Sora carries page titles, section and card titles, day titles, the date stamp and every
 decision-bearing figure. Plus Jakarta Sans carries prose, controls, labels and meta.
 
-**Ruling (28 Oct 2026), superseding the Phase 0 title-font note and ruling R14.** Sora stays the
-title and figure face; Plus Jakarta Sans 800 does not replace it. Playfair Display
-(`--font-serif`) and Caveat (`--font-hand`) retire from Explore and My trips. Fraunces, Young
-Serif, Instrument Serif and Bricolage Grotesque were explored and set aside, so no new font
-ships. When this lands, delete the R14 exceptions counted by `tests/page-consistency.test.ts`.
+**Ruling (22 Dec 2026), superseding the 28 Oct 2026 ruling on fonts.** Sora speaks, and Plus
+Jakarta Sans explains. DM Serif Display italic (400 only) is the one accent face. It sets at most
+one word or short phrase per page h1, in `--pw-lagoon-600` at `--accent-size` (1.14em). It never
+sets body text, buttons, numbers, cards or StateBlocks, and it never renders below 24px. Its
+swash is a marigold underline just under the baseline, behind the glyphs. An inline accent uses
+`--accent-underline-offset`; a block or inline-block accent uses `--accent-underline-offset-block`.
+The landing may set the accent once per section heading. Caveat stays only on the landing
+postcards, where it is handwriting. Playfair Display retires from every page. Fraunces, Young
+Serif, Instrument Serif and Bricolage Grotesque remain set aside.
+
+**Earlier ruling (28 Oct 2026), superseding the Phase 0 title-font note and ruling R14, in part
+superseded on 22 Dec 2026.** Sora stays the title and figure face, and Plus Jakarta Sans 800 does
+not replace it. Its retirement of Caveat from Explore and My trips stands. Playfair Display is
+replaced by the accent face above. The font-scope ratchet in `tests/page-consistency.test.ts`
+counts `--font-serif` and DM Serif Display as the accent face.
 
 ### Hierarchy
 | Style | Face | Size / line | Weight | Tracking | Use |
@@ -422,7 +437,7 @@ that contrast is what lets the scenes glow. Files, manifest and budget are in
 ### Buttons
 - **Shape:** pill. Heights 36 (sm), 44 (default), 52 (lg); 14.5px / 700 label; 8px icon gap.
 - **Primary:** deep sea fill, white label, `--glow-sea`.
-- **Paid:** marigold fill, ink label, `--glow-marigold`. Only for buy, unlock, join, plan-with.
+- **Paid:** marigold fill, ink label, `--glow-marigold`. Only for a purchase (buy, unlock). Join and plan-with use primary.
 - **Secondary:** card ground, `--pw-line` border, `--elev-press`. **Ghost:** no ground, sea label.
 - **Hover:** a 1px rise; **press:** scale .98. Durations from the motion tokens only.
 
@@ -476,14 +491,14 @@ table beneath it, and a failed read never renders as zero.
 `src/components/page/`. Rulings R15 (button skin scope), R16 (segmented tabs) and R22 (compact
 state block) still stand; R14 is superseded above.
 
-## Dark theme: night sky
+## Dark theme: graphite night
 
-Night is the navy the app already had, not a warm brown. Grounds `#0C1420` → `#101B2B` →
-`#16233A` → `#1A2A44`, line `#27395A`; ink `#E8EFF5` / `#ADBCCF` / `#8FA0B5` (15.9 / 9.6 / 6.9:1
-on the page). Deep sea becomes lagoon `#3FB8AC` with a near-black `#0A1622` label (7.5:1);
-marigold becomes `#F5B04E` with `#1A1408` (9.8:1). Status sits on dark tints: ok `#7FCF9A` on
-`#17291E`, attention `#F2B45C` on `#33240F`, risk `#F08A7A` on `#3A1C18`. Toasts flip to paper
-at night so they stand out from cards.
+Night is graphite, a cool charcoal: neither navy nor a warm brown. Grounds `#13181C` (page) →
+`#191F23` (sunken) → `#1E262B` (card) → `#2B353B` (raised), line `#39464C`; ink `#F4F2EC` /
+`#B5C1C4` / `#9BAEB4` (16.0 / 9.7 / 7.8:1 on the page). Deep sea becomes lagoon `#66CDBC` with a
+near-black `#0D2422` label (8.5:1); marigold becomes `#F2B66B` with `#1A1408` (10.2:1). Status
+sits on dark tints: ok `#7FCF9A` on `#17291E`, attention `#F2B45C` on `#33240F`, risk `#F08A7A`
+on `#3A1C18`. Toasts flip to paper at night (`#E8EFF5`) so they stand out from cards.
 
 ## Brand mark
 

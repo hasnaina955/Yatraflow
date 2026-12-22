@@ -95,8 +95,9 @@ popup stops clashing.
 **Also added:** `--radius-lg: 24px` (large bento cards) and `--shadow-soft`
 (diffuse CTI depth) in both themes.
 
-**Shared page tokens (on `:root`):** `--font-serif` aliases `--font-display`, and `--font-hand`
-aliases `--font-body`. The legacy names remain for compatibility. `--line-strong` is the border
+**Shared page tokens (on `:root`):** `--font-serif` is the one accent face, DM Serif Display
+(italic 400 only), and `--font-hand` aliases `--font-body`; Caveat is loaded by the landing only.
+The legacy names remain for compatibility. `--line-strong` is the border
 of a control (22% of `--text`).
 `--shadow-card` and `--shadow-card-hover` are the resting and hover shadows of a catalog card.
 The older `--ex-font-serif`, `--ex-font-hand`, `--ex-line-strong`, `--ex-shadow-sm` and
@@ -149,11 +150,11 @@ The contrast of `--pw-ink-3` on `--pw-card` is 5.68:1 in light mode and 6.66:1 i
 | `--pw-lagoon-100` | `#DDF1EE` | `#13302C` | Selected backgrounds, teal pills | `--yf-teal-100` |
 | `--pw-lagoon-50` | `#F3FAF8` | `#162A27` | Info panels, creator notes | — |
 
-**Marigold (paid, share, attention)**
+**Marigold (money and attention)**
 
 | Token | Light | Night | Use | Replaces or aliases |
 |------|-------|-------|-----|------|
-| `--pw-marigold-500` | `#F2A33A` | `#F2B66B` | Paid buttons, destination dot, attention | `--yf-saffron / --color-accent` |
+| `--pw-marigold-500` | `#F2A33A` | `#F2B66B` | A filled paid button (a purchase only), brand dot, route-destination marks, attention | `--yf-saffron / --color-accent` |
 | `--pw-marigold-300` | `#F6CF8E` | `#8A6526` | Borders of paid tints | — |
 | `--pw-marigold-100` | `#FBE7C6` | `#33240F` | Paid and warning panels | `--yf-saffron-100` |
 | `--pw-marigold-50` | `#FFF4E0` | `#2B2212` | Buy box, sealed day ground | — |
@@ -212,7 +213,9 @@ Duotone icon tiles for stops: tint ground, light fill, darker stroke. The glyph 
 
 ### Type styles
 
-Sora for display and figures, Plus Jakarta Sans for everything else, weights 500–800 only. This retires the catalog-page exception above: Explore and My trips stop using `--font-serif` (Playfair Display) and `--font-hand` (Caveat). The owner decided on Sora + Plus Jakarta Sans in Oct 2026.
+Sora for display and figures, Plus Jakarta Sans for everything else, weights 500–800 only. This retires the catalog-page exception above: Explore and My trips stop using Playfair Display and Caveat. The owner decided on Sora + Plus Jakarta Sans in Oct 2026.
+
+**Accent (ruling of 22 Dec 2026).** DM Serif Display italic 400 is the one accent face: `--font-serif`, at `--accent-size` (1.14em), in `--pw-lagoon-600`, with `font-synthesis: none`. It sets one word or short phrase per page h1. It never sets body text, buttons, numbers, cards or StateBlocks. It never renders below 24px. An inline accent sets `--accent-line-height` (.85, so the h1 line does not grow) and `--accent-underline-offset` (.12em). A block or inline-block accent sets `--accent-line-height-block` (1.04) and `--accent-underline-offset-block` (-.11em). Its marigold swash sits just under the baseline and paints behind the glyphs (`isolation: isolate`, `z-index: -1`).
 
 | Token | Family | Size / line | Weight | Tracking | Use |
 |------|--------|------|------|------|-----|
@@ -536,6 +539,7 @@ The current roles are Sora and Plus Jakarta Sans.
 `--font-serif` aliases `--font-display`, and `--font-hand` aliases `--font-body`.
 Keep the catalog exceptions below as pre-Papercut evidence.
 
+- **Superseded (22 Dec 2026):** the catalog hero accent is DM Serif Display italic 400 (`--font-serif`), in lagoon. The handwritten note uses the body font. Caveat is landing-only. The bullet below is the pre-Papercut record.
 - **Catalog pages:** Explore and My trips set a hero headline in Playfair Display 600
   (`--font-serif`) with one italic accent phrase. They set the handwritten note in Caveat 600
   (`--font-hand`). Their section titles are Plus Jakarta Sans 800 (28px, 24px on a phone). Their

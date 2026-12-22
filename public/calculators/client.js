@@ -106,7 +106,7 @@ function syncHome() {
   const town = custom ? '' : input.home
   const ticket = cfg.homeLeg.ticketWhen.in.includes(input[cfg.homeLeg.ticketWhen.group])
   $('home').disabled = custom
-  $('homeKmField').hidden = town !== 'other'
+  $('homeKmField').hidden = town !== 'other' || ticket
   // A town where the route starts has no ride, so no daily distance to ask for.
   $('perDayField').hidden = !town || ticket || !homeTrip(cfg, input)
   $('fareField').hidden = !town || !ticket || !homeTrip(cfg, input)

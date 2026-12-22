@@ -224,8 +224,9 @@ export function homeTrip(dest, input) {
   if (!city && input.home !== HOME_OTHER) return null
   const onward = num(cfg.toStart[input.route])
   const oneWay = city ? num(city.km) + onward : num(input.homeKm)
-  if (oneWay <= 0) return null
   const ride = !cfg.ticketWhen.in.includes(input[cfg.ticketWhen.group])
+  // A fare needs no distance, so another town counts for a ticket without one.
+  if (oneWay <= 0 && (ride || city)) return null
   const perDay = num(input.perDay) ? Math.min(1500, Math.max(50, num(input.perDay))) : num(cfg.perDay)
   return {
     name: city ? city.name : 'home',

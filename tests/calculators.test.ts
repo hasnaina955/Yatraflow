@@ -1064,6 +1064,12 @@ describe('Ladakh trip from home', () => {
     expect(engine.homeHint(dest, delhi)).toBe('This route starts in Delhi, so there is nothing to add.')
   })
 
+  it('asks a renter from another town for the fare alone', () => {
+    const res = engine.calculate(dest, { ...base, bike: 'rent', home: 'other', fare: 3000 })
+    expect(res.home).toMatchObject({ name: 'home', ride: false, daysEachWay: 0 })
+    expect(homeRow(res).low).toBe(2 * 3000)
+  })
+
   it('takes a typed distance for any other town', () => {
     const res = engine.calculate(dest, { ...base, home: 'other', homeKm: 900, perDay: 300 })
     expect(res.home).toMatchObject({ name: 'home', oneWay: 900, daysEachWay: 3 })

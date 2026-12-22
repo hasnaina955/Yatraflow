@@ -14,11 +14,17 @@
 @font-face { font-family: "Plus Jakarta Sans"; font-weight: 700; font-display: swap; src: url(fonts/plus-jakarta-sans-latin-700-normal.woff2) format("woff2") }
 
 :root {
-  --bg: #F8F7EF; --card: #FFFFFF; --soft: #FDFBF7; --line: #E4DCCC;
-  --ink: #0B2545; --ink2: #45566E; --ink3: #5A6A80;
-  --teal: #0E7A72; --teal-hover: #0B6B63; --teal-tint: #DDF1EE; --on-teal: #FFFFFF;
-  --amber-ink: #8F5B06; --warn-bg: #FCF0DC; --warn-ink: #5C3A04;
-  --focus: #0E7A72;
+  /* Colours mirror the app's --pw-* tokens (src/styles/tokens.css): the Linen
+     values here, the graphite values in the two dark blocks. --line draws
+     hairlines. --control draws the edge of a control (input, card option,
+     segment, stepper, toggle), where WCAG 1.4.11 asks for 3:1 against its
+     neighbour. tests/shell-palette-drift.test.ts and
+     tests/calculator-contrast.test.ts read these blocks. */
+  --bg: #F8F5F0; --card: #FEFDFB; --soft: #F2EDE4; --line: #DFDBD1; --control: #8C857B;
+  --ink: #22201E; --ink2: #57524C; --ink3: #6B645C;
+  --teal: #0B5F67; --teal-hover: #0B3F44; --teal-tint: #DDF1EE; --on-teal: #FFFFFF;
+  --amber-ink: #8A4F0E; --warn-bg: #FFF4E0; --warn-ink: #8A4F0E;
+  --focus: #0B5F67;
   --display: Sora, "Plus Jakarta Sans", system-ui, sans-serif;
   --body: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --motion-fast: 120ms; --motion-med: 180ms; --motion-slow: 240ms;
@@ -27,18 +33,18 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0C1420; --card: #16233A; --soft: #1A2A44; --line: #27395A;
-    --ink: #ECF1F8; --ink2: #ADBCCF; --ink3: #8FA0B5;
-    --teal: #2BB8AC; --teal-hover: #35C9BC; --teal-tint: #12353A; --on-teal: #06201D;
-    --amber-ink: #F5A94A; --warn-bg: #3A2A10; --warn-ink: #F5D9A8; --focus: #2BB8AC;
+    --bg: #13181C; --card: #1E262B; --soft: #232D32; --line: #39464C; --control: #82959B;
+    --ink: #F4F2EC; --ink2: #B5C1C4; --ink3: #9BAEB4;
+    --teal: #66CDBC; --teal-hover: #81D8C8; --teal-tint: #13302C; --on-teal: #0D2422;
+    --amber-ink: #F2B45C; --warn-bg: #2B2212; --warn-ink: #F2B45C; --focus: #66CDBC;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #0C1420; --card: #16233A; --soft: #1A2A44; --line: #27395A;
-  --ink: #ECF1F8; --ink2: #ADBCCF; --ink3: #8FA0B5;
-  --teal: #2BB8AC; --teal-hover: #35C9BC; --teal-tint: #12353A; --on-teal: #06201D;
-  --amber-ink: #F5A94A; --warn-bg: #3A2A10; --warn-ink: #F5D9A8; --focus: #2BB8AC;
+  --bg: #13181C; --card: #1E262B; --soft: #232D32; --line: #39464C; --control: #82959B;
+  --ink: #F4F2EC; --ink2: #B5C1C4; --ink3: #9BAEB4;
+  --teal: #66CDBC; --teal-hover: #81D8C8; --teal-tint: #13302C; --on-teal: #0D2422;
+  --amber-ink: #F2B45C; --warn-bg: #2B2212; --warn-ink: #F2B45C; --focus: #66CDBC;
   color-scheme: dark;
 }
 
@@ -68,9 +74,9 @@ legend { font: 700 18px var(--display); padding: 0; margin-bottom: 10px; width: 
 .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; margin-bottom: 12px }
 .field.full { grid-column: 1 / -1 }
 label, .lbl { font-weight: 600; font-size: 14px; color: var(--ink2) }
-input[type=number] { font: 400 16px var(--body); min-height: 44px; width: 100%; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); color: var(--ink) }
+input[type=number] { font: 400 16px var(--body); min-height: 44px; width: 100%; padding: 8px 12px; border: 1px solid var(--control); border-radius: 10px; background: var(--soft); color: var(--ink) }
 input[type=number]:focus-visible { border-color: var(--teal) }
-.home-field select { font: 400 16px var(--body); min-height: 44px; width: 100%; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); color: var(--ink) }
+.home-field select { font: 400 16px var(--body); min-height: 44px; width: 100%; padding: 8px 12px; border: 1px solid var(--control); border-radius: 10px; background: var(--soft); color: var(--ink) }
 .home-field select:focus-visible { border-color: var(--teal) }
 .home-field select:disabled { color: var(--ink3) }
 .adorn { position: relative }
@@ -93,14 +99,14 @@ input[type=number]:focus-visible { border-color: var(--teal) }
 .routes { display: grid; gap: 8px; grid-template-columns: 1fr 1fr }
 .card-opt { position: relative; display: block; font-weight: 400; color: var(--ink) }
 .card-opt input, .opt input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer }
-.card-opt .body { display: grid; gap: 2px; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); transition: border-color var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out) }
+.card-opt .body { display: grid; gap: 2px; min-height: 44px; padding: 10px 12px; border: 1px solid var(--control); border-radius: 12px; background: var(--soft); transition: border-color var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out) }
 .card-opt b { font: 700 16px var(--display) }
 .card-opt .meta { font-size: 14px; color: var(--ink2) }
 .card-opt input:checked + .body { border-color: var(--teal); background: var(--teal-tint); box-shadow: inset 0 0 0 1px var(--teal) }
 .card-opt input:focus-visible + .body { outline: 3px solid var(--focus); outline-offset: 2px }
 
 /* Segmented choices */
-.seg { position: relative; display: grid; grid-template-columns: repeat(var(--n), 1fr); padding: 3px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft) }
+.seg { position: relative; display: grid; grid-template-columns: repeat(var(--n), 1fr); padding: 3px; border: 1px solid var(--control); border-radius: 12px; background: var(--soft) }
 .seg .glider { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / var(--n)); border-radius: 9px; background: var(--teal); transform: translateX(calc(var(--i) * 100%)); transition: transform var(--motion-med) var(--ease-out) }
 .opt { position: relative; display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 6px; text-align: center; z-index: 1; font-weight: 400 }
 .opt span { font-weight: 600; font-size: 14px; color: var(--ink); transition: color var(--motion-fast) var(--ease-out) }
@@ -220,7 +226,7 @@ header.top nav a { font: 600 13px var(--body); color: var(--ink2) }
 .actions .cta { grid-column: 1 / -1 }
 button.share { cursor: pointer; width: 100% }
 .stepper { display: flex; align-items: stretch }
-.stepper button { min-width: 44px; min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); color: var(--ink); font-size: 20px; cursor: pointer }
+.stepper button { min-width: 44px; min-height: 44px; border: 1px solid var(--control); border-radius: 10px; background: var(--soft); color: var(--ink); font-size: 20px; cursor: pointer }
 .stepper input { text-align: center; min-width: 0; appearance: textfield }
 .stepper input::-webkit-inner-spin-button { appearance: none }
 .break-toggle { margin-top: 16px }
@@ -240,7 +246,6 @@ button.share { cursor: pointer; width: 100% }
 @media (max-width: 600px) { .row.three { grid-template-columns: 1fr 1fr } .row.three .field:first-child { grid-column: 1 / -1 } }
 @media (prefers-reduced-motion: reduce) { .mini, .mini.visible { transition: none } }
 /* Calculator layout: one result card at every viewport. */
-:root { --bg: #F8F5F0; --card: #FEFDFB; --soft: #F2EDE4; --line: #DFDBD1; --ink: #22201E; --ink2: #57524C; --ink3: #6B645C; --teal: #0B5F67; --teal-hover: #0B3F44; --teal-tint: #DDF1EE; --on-teal: #FEFDFB }
 .wrap { max-width: 1248px }
 header.top { min-height: 64px }
 header.top nav a:last-child { padding: 0 16px; border: 1px solid var(--teal); border-radius: 999px; color: var(--teal) }
@@ -291,7 +296,7 @@ header.top nav a:last-child { padding: 0 16px; border: 1px solid var(--teal); bo
   .choices { grid-template-columns: repeat(3,minmax(0,1fr)); border-top: 1px solid var(--line); padding-top: 14px }
   .choices .seg { display: flex; gap: 6px; background: none; border: 0; padding: 0; flex-wrap: wrap }
   .choices .glider { display: none }
-  .choices .opt { min-height: 44px; border: 1px solid var(--line); border-radius: 999px; padding: 0 10px }
+  .choices .opt { min-height: 44px; border: 1px solid var(--control); border-radius: 999px; padding: 0 10px }
   .choices .opt:has(input:checked) { background: var(--teal-tint); border-color: var(--teal) }
   .choices .opt input:checked + span { color: var(--ink) }
   .choices .hint { display: none }
@@ -314,7 +319,7 @@ header.top nav a:last-child { padding: 0 16px; border: 1px solid var(--teal); bo
 /* Polish pass (2 Dec 2026): equal card heights, press and hover motion, theme button. */
 :root { --motion-instant: 90ms }
 .top-actions { display: flex; align-items: center; gap: 8px }
-.theme-toggle { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), scale var(--motion-instant) var(--ease-out) }
+.theme-toggle { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--control); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), scale var(--motion-instant) var(--ease-out) }
 .theme-toggle:hover { background: var(--teal-tint); border-color: var(--teal) }
 .theme-toggle:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px }
 
@@ -355,7 +360,7 @@ header.top nav a:last-child { padding: 0 16px; border: 1px solid var(--teal); bo
 .quiz-fieldset { margin: 0; padding: 0; border: 0; min-width: 0 }
 .quiz-options { display: grid; gap: 8px; margin: 0 }
 @media (min-width: 600px) { .quiz-options { grid-template-columns: 1fr 1fr } }
-.quiz-option { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); color: var(--ink); font: 600 16px/1.3 var(--body); cursor: pointer; transition: background-color var(--motion-fast) var(--ease-paper), border-color var(--motion-fast) var(--ease-paper) }
+.quiz-option { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 10px 14px; border: 1px solid var(--control); border-radius: 12px; background: var(--soft); color: var(--ink); font: 600 16px/1.3 var(--body); cursor: pointer; transition: background-color var(--motion-fast) var(--ease-paper), border-color var(--motion-fast) var(--ease-paper) }
 .quiz-option:hover { border-color: var(--teal) }
 .quiz-option:has(input:checked) { background: var(--teal-tint); border-color: var(--teal); box-shadow: inset 0 0 0 1px var(--teal) }
 .quiz-option input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--teal) }

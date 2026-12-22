@@ -58,7 +58,7 @@ import { browserLocalStorage, storedSessionHint } from './lib/storedSession'
 import { holdLandingForSession, signedInWebHomeRedirect } from './lib/signedInHome'
 import { apkUpdateCheck, bootApkUpdates } from './lib/apkUpdateRuntime'
 import { feedbackHref } from './lib/feedback'
-import { setTheme, useTheme } from './lib/theme'
+import { paintThemeColor, setTheme, useTheme } from './lib/theme'
 import { closeOverlayLayer, hideSplash, registerAndroidBack, registerOAuthDeepLink, setNativeTheme } from './lib/appShell'
 import { closeOpenAddMenu, tripScopeOf, useAddSnapshot } from './lib/universalAddStore'
 import { tripIdOfRoute } from './lib/universalAdd'
@@ -448,8 +448,7 @@ export default function App() {
     const root = document.documentElement
     if (root.dataset.theme !== (dark ? 'dark' : 'light')) {
       root.dataset.theme = dark ? 'dark' : 'light'
-      document.querySelectorAll('meta[name="theme-color"]').forEach(m =>
-        m.setAttribute('content', dark ? '#0C1420' : '#F8F5F0'))
+      paintThemeColor(dark)
       void setNativeTheme(dark)
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps

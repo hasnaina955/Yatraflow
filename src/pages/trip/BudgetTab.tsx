@@ -14,7 +14,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
   BedDouble, Car, Check, ChevronDown, ChevronUp, Fuel, LifeBuoy, MapPin, Mountain, Pencil,
-  Play, RotateCcw, Route, Ticket, TrainFront, Trash2, User, Utensils, Wallet,
+  RotateCcw, Route, Ticket, TrainFront, Trash2, User, Utensils, Wallet,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { Trip, Expense, ExpenseCategory, ID, CachedUser } from '../../data/types'
@@ -35,7 +35,6 @@ import { titleCase as baseTitleCase } from '../../lib/labels'
 import { avatarToneFor, assignAvatarTones, type AvatarTone } from '../../lib/avatarTone'
 import { Avatar, ConfirmDialog, Field, toast, undoToast, useInView, usePageVisible } from '../../components/ui'
 import { computeOptionalWhatIf } from '../../lib/budgetOptionalWhatIf'
-import { prefersReducedMotion } from '../../lib/motion'
 import { StateBlock } from '../../components/page/StateBlock'
 import { Surface } from '../../components/page/Surface'
 import { refuseWhileStaged } from '../../lib/mutationLifecycle'
@@ -457,7 +456,6 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
   const toneFor = (user: ToneUser) => toneFrom(toneMap, user)
   const [editingId, setEditingId] = useState<ID | null>(null)
   const [adding, setAdding] = useState(false)
-  const [replayPhase, setReplayPhase] = useState<'a' | 'b'>('a')
   const [untickedOptionalIds, setUntickedOptionalIds] = useState<Set<ID>>(() => new Set())
   const [pendingOptionalRemove, setPendingOptionalRemove] = useState<Expense | null>(null)
   const ledgerRef = useRef<HTMLDivElement>(null)
@@ -638,11 +636,6 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
     removeExpenseLine(e)
   }
 
-  function replayCharts() {
-    if (prefersReducedMotion()) return
-    setReplayPhase(phase => (phase === 'a' ? 'b' : 'a'))
-  }
-
   // I-19 — the balances measure the OPEN lines: fair share = open crew-tagged
   // total ÷ accounts, credited to whoever fronted those same lines. #548: the
   // split follows the members (a family of four travellers on two accounts
@@ -742,7 +735,7 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
   const chartBarW = Math.min(MAX_BAR_W, chartColW * 0.56)
 
   return (
-    <div className="bud-page" data-chart-replay={replayPhase}>
+    <div className="bud-page">
       {/* A kept read says so once, above the cards. Reading is
           stale-while-revalidate; failed adds the retry. The panels keep their
           own rooms below, so a read with no rows still gets the failed block
@@ -760,14 +753,6 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
             body="These figures are the last read. They update when the refresh lands." />
         </div>
       )}
-
-      <div className="bud-replay-bar">
-        <span className="bud-kicker">Budget · chart entrance</span>
-        <button type="button" className="btn btn-primary bud-play" onClick={replayCharts}>
-          <span className="bud-play-icon" aria-hidden="true"><Play size={11} fill="currentColor" strokeWidth={0} /></span>
-          Play the charts
-        </button>
-      </div>
 
       <section className="bud-glance" role="group" aria-label="Budget at a glance">
         <article className="card bud-glance-main">

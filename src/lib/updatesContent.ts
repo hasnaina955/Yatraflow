@@ -45,7 +45,7 @@ export const UPDATES_ENTRIES: readonly UpdateEntry[] = [
     title: 'Clearer map days, budget tools, and smoother menus',
     bullets: [
       { kind: 'new', text: 'In Map, fit the selected day in view and see which meal a place fits, with other picks nearby.' },
-      { kind: 'new', text: 'In Budget, replay chart animations and test or remove optional lines with confirmation and Undo.' },
+      { kind: 'new', text: 'In Budget, test or remove optional lines with confirmation and Undo.' },
       { kind: 'better', text: 'Drawers and menus animate out smoothly when closed, and the creator landing page previews Ladakh, Goa and Meghalaya trips.' },
       { kind: 'fixed', text: 'My Trips moves completed trips to Memories at local midnight without a reload, and existing accounts see a one-time privacy-policy notice.' },
     ],

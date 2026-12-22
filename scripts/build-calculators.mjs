@@ -17,7 +17,7 @@ import { dirname, join } from 'node:path'
 
 import {
   defaultInputs, calculate, formatRange, renderHeroHTML, renderBreakdownHTML, statusText,
-  prefillPath, shareText, webApplicationJsonLd, faqJsonLd, renderJsonLd, rangeHTML,
+  prefillPath, shareText, webApplicationJsonLd, faqJsonLd, renderJsonLd, rangeHTML, homeHint, HOME_OTHER,
 } from '../calculators/engine.mjs'
 import { QUIZ_CALCULATORS, QUIZ_QUESTIONS } from '../calculators/quiz-core.mjs'
 import { FEATURED_GUIDES, FEATURED_CREATORS, guidesForCalculator } from '../src/lib/featuredGuides.js'
@@ -62,14 +62,22 @@ function fillRentRates(dest) {
   }
 }
 
-/** An FAQ answer can name the default estimate as {perPerson} or {group}. The
- *  build reads the figure from calculate(), so a changed rate cannot leave a
- *  stale figure in the answer, its HTML or its FAQPage schema. */
+/** An FAQ answer can name the default estimate as {perPerson} or {group}, and
+ *  the same estimate with the ride from a listed town as {from:kolkata}, per
+ *  person. The build reads each figure from calculate(), so a changed rate
+ *  cannot leave a stale figure in the answer, its HTML or its FAQPage schema. */
 function fillFaqEstimates(dest) {
-  if (!dest.faqs?.some((f) => /\{(perPerson|group)\}/.test(f.a))) return dest
+  if (!dest.faqs?.some((f) => /\{(perPerson|group|from:[a-z]+)\}/.test(f.a))) return dest
   const res = calculate(dest, defaultInputs(dest))
+  const fromTown = (_, town) => {
+    if (!Object.hasOwn(dest.homeLeg?.cities ?? {}, town)) throw new Error(`${dest.slug}: no home town "${town}"`)
+    return formatRange(calculate(dest, { ...defaultInputs(dest), home: town }).perPerson)
+  }
   const fill = (text) =>
-    text.replace(/\{perPerson\}/g, formatRange(res.perPerson)).replace(/\{group\}/g, formatRange(res.group))
+    text
+      .replace(/\{perPerson\}/g, formatRange(res.perPerson))
+      .replace(/\{group\}/g, formatRange(res.group))
+      .replace(/\{from:([a-z]+)\}/g, fromTown)
   return { ...dest, faqs: dest.faqs.map((f) => ({ ...f, a: fill(f.a) })) }
 }
 
@@ -85,6 +93,41 @@ function routesHTML(dest, input) {
       )
     })
     .join('\n')
+}
+
+/** The town picker and its three follow-up fields. The fields start hidden and
+ *  calculators/client.mjs shows the one that applies. */
+function homeHTML(dest, input) {
+  const home = dest.homeLeg
+  if (!home) return ''
+  const towns = Object.entries(home.cities)
+    .map(([key, c]) => `              <option value="${key}">${esc(c.region ? `${c.name} (${c.region})` : c.name)}</option>`)
+    .join('\n')
+  return (
+    `\n        <fieldset class="home-field" id="homeField"><legend>Starting from</legend>\n` +
+    `            <div class="field">\n` +
+    `              <label for="home">Your city</label>\n` +
+    `              <select id="home" aria-describedby="homeHint">\n` +
+    `              <option value="">Not counted</option>\n` +
+    `${towns}\n` +
+    `              <option value="${HOME_OTHER}">Another town</option>\n` +
+    `              </select>\n` +
+    `            </div>\n` +
+    `            <div class="field" id="homeKmField" hidden>\n` +
+    `              <label for="homeKm">One-way distance from your town, km</label>\n` +
+    `              <input type="number" id="homeKm" inputmode="numeric" min="0" step="50">\n` +
+    `            </div>\n` +
+    `            <div class="field" id="perDayField" hidden>\n` +
+    `              <label for="perDay">Riding distance a day, km <a class="tag asm" href="#src-assume">assumption</a></label>\n` +
+    `              <input type="number" id="perDay" inputmode="numeric" min="50" step="50" value="${input.perDay}">\n` +
+    `            </div>\n` +
+    `            <div class="field" id="fareField" hidden>\n` +
+    `              <label for="fare">Train or flight fare per person, both ways</label>\n` +
+    `              <div class="adorn pre"><span aria-hidden="true">₹</span><input type="number" id="fare" inputmode="numeric" min="0" step="100"></div>\n` +
+    `            </div>\n` +
+    `            <p class="hint" id="homeHint">${esc(homeHint(dest, input))}</p>\n` +
+    `        </fieldset>`
+  )
 }
 
 function unitsFieldHTML(dest, input) {
@@ -437,6 +480,7 @@ export function runtimeConfig(dest) {
     peoplePerRoom: dest.peoplePerRoom,
     fuel: dest.fuel,
     units: dest.units ? { label: dest.units.label, param: dest.units.param, default: dest.units.default } : null,
+    homeLeg: dest.homeLeg,
     routes: Object.fromEntries(
       Object.entries(dest.routes).map(([k, r]) => [k, { label: r.label, days: r.days, km: r.km, kmHigh: r.kmHigh, note: r.note }]),
     ),
@@ -515,6 +559,7 @@ export function renderCalculator(dest, bySlug, estimates) {
     .replace('{{jsonLd}}', renderJsonLd(webApplicationJsonLd(dest, ORIGIN), faqJsonLd(dest), breadcrumbJsonLd(calculatorBreadcrumb(dest))))
     .replace('{{routes}}', routesHTML(dest, input))
     .replace('{{unitsField}}', unitsFieldHTML(dest, input))
+    .replace('{{home}}', homeHTML(dest, input))
     .replace('{{groups}}', groupsHTML(dest, input))
     .replace('{{tiers}}', tiersHTML(dest, input))
     .replace('{{optionals}}', optionalsHTML(dest, input))

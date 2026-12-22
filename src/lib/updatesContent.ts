@@ -40,6 +40,15 @@ export const UPDATE_KIND_LABEL: Record<UpdateKind, string> = {
 /** Recent release cards, newest first. See updatesArchive for earlier releases. */
 export const UPDATES_ENTRIES: readonly UpdateEntry[] = [
   {
+    version: '0.103.1',
+    date: '2026-12-23',
+    title: 'Easier typing on phones',
+    bullets: [
+      { kind: 'fixed', text: 'On iPhone and iPad, tapping a text field no longer zooms the page.' },
+      { kind: 'fixed', text: 'Budget no longer shows the Play the charts preview button.' },
+    ],
+  },
+  {
     version: '0.103.0',
     date: '2026-12-21',
     title: 'Clearer map days, budget tools, and smoother menus',

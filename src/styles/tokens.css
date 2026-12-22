@@ -299,8 +299,8 @@
   --yf-surface: #16233A;
   --yf-border: #27395A;
   --yf-text-muted: #8FA0B5;
-  --yf-glass: rgba(16, 27, 43, 0.58);
-  --yf-nav-glass: rgba(16, 27, 43, 0.58);
+  --yf-glass: rgba(25, 31, 35, 0.58);
+  --yf-nav-glass: rgba(25, 31, 35, 0.58);
   --yf-glass-border: rgba(255, 255, 255, 0.14);
   --yf-glass-sheen: rgba(255, 255, 255, 0.08);
 

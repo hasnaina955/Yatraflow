@@ -50,7 +50,7 @@ The adopted values are in the Papercut warmth layer below.
 | `--yf-surface` | `#FFFFFF` | `#16233A` | readable cards |
 | `--yf-border` | `#DCE7E1` | `#27395A` | soft boundaries |
 | `--yf-text-muted` | `#566A6C` | `#8FA0B5` | secondary text |
-| `--yf-glass` / `--yf-glass-border` | `rgba(255,255,255,.58)` / `rgba(255,255,255,.65)` | `rgba(16,27,43,.58)` / `rgba(255,255,255,.14)` | level-2 overlays |
+| `--yf-glass` / `--yf-glass-border` | `rgba(255,255,255,.58)` / `rgba(255,255,255,.65)` | `rgba(25,31,35,.58)` / `rgba(255,255,255,.14)` | level-2 overlays |
 
 (`--yf-ink`, `--yf-mint` and `--yf-surface-muted` were removed in v0.30.0 —
 defined but never referenced by any component.)

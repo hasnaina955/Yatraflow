@@ -34,8 +34,19 @@ export function coverInsets(canvas: FrameRect, covers: FrameRect[]): FrameInsets
       if (centreX < width / 2) out.left = Math.max(out.left, right - canvas.left)
       else out.right = Math.max(out.right, canvas.right - left)
     } else if (widthShare >= 0.3) {
-      if (centreY < height / 2) out.top = Math.max(out.top, bottom - canvas.top)
-      else out.bottom = Math.max(out.bottom, canvas.bottom - top)
+      // A shorter side panel (e.g. the right suggestions deck before it fills)
+      // covers its side edge when treating it as left/right removes less of the
+      // canvas than treating it as top/bottom.
+      const sideShare = centreX < width / 2 ? (right - canvas.left) / width : (canvas.right - left) / width
+      const bandShare = centreY < height / 2 ? (bottom - canvas.top) / height : (canvas.bottom - top) / height
+      if (widthShare < 0.6 && heightShare >= 0.3 && sideShare < bandShare) {
+        if (centreX < width / 2) out.left = Math.max(out.left, right - canvas.left)
+        else out.right = Math.max(out.right, canvas.right - left)
+      } else if (centreY < height / 2) {
+        out.top = Math.max(out.top, bottom - canvas.top)
+      } else {
+        out.bottom = Math.max(out.bottom, canvas.bottom - top)
+      }
     }
   }
   return out

@@ -1871,6 +1871,21 @@
 .mv2-provider-notice > span { flex: 1; min-width: 0; }
 .mv2-provider-notice small { display: block; font-size: inherit; color: var(--text-2); }
 .mv2-workspace .mv2-provider-notice > button { min-height: 44px; flex-shrink: 0; }
+/* Keep the folded-deck notice out of layout flow so a failed or limited search
+   does not shrink the map canvas and jump the camera. */
+@media (min-width: 761px) {
+  .mv2-workspace > .mv2-provider-notice {
+    position: absolute; bottom: var(--mv2-inset);
+    right: calc(var(--mv2-inset) + 44px);
+    z-index: 6; margin: 0;
+    max-width: min(340px, calc(100% - var(--mv2-day-width) - var(--mv2-inset) * 2 - 64px));
+    box-shadow: var(--shadow-soft);
+    animation: popover-in var(--motion-med) var(--ease-paper);
+  }
+}
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+  .mv2-workspace > .mv2-provider-notice { animation: none; }
+}
 .mv2-workspace .poi-col:has(.mv2-provider-notice) .mv2-lens-phase-note:is([data-phase='quota'], [data-phase='failed']) { display: none; }
 .mv2-workspace .mv2-lens-deck-head .mv2-lens-scope-count { white-space: nowrap; }
 @media (min-width: 761px) and (max-width: 1180px) {

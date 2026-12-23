@@ -15,6 +15,26 @@ describe('map v2 camera frame', () => {
     expect(insets.bottom).toBe(0)
   })
 
+  it('reads a shorter right side panel as a right inset, not a top inset', () => {
+    const desktop = { left: 0, top: 0, right: 1223, bottom: 639 }
+    const shortDeck = coverInsets(desktop, [
+      { left: 11, top: 11, right: 391, bottom: 525 },
+      { left: 840, top: 85, right: 1212, bottom: 349 },
+    ])
+    const tallDeck = coverInsets(desktop, [
+      { left: 11, top: 11, right: 391, bottom: 525 },
+      { left: 840, top: 85, right: 1212, bottom: 629 },
+    ])
+    expect(shortDeck).toEqual({ top: 0, bottom: 0, left: 391, right: 1223 - 840 })
+    expect(tallDeck).toEqual(shortDeck)
+  })
+
+  it('still reads a centered upper overlay as a top inset', () => {
+    const desktop = { left: 0, top: 0, right: 1223, bottom: 639 }
+    expect(coverInsets(desktop, [{ left: 360, top: 11, right: 860, bottom: 250 }]))
+      .toEqual({ top: 250, bottom: 0, left: 0, right: 0 })
+  })
+
   it('reads the attribution and the journey bar as the bottom inset', () => {
     const insets = coverInsets(canvas, [
       { left: 402, top: 844, right: 892, bottom: 888 },

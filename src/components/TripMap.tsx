@@ -1666,11 +1666,13 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
     const run = () => {
       if (cancelled) return
       m.resize()
-      // Only deliberate changes of route or day glide. The first fit and
-      // layout adjustments settle without a flight from the world view.
+      // The first fit settles without a flight from the world view. Deliberate
+      // route or day switches glide over --motion-camera. Late layout reframes
+      // (panel toggles, sheet height changes, notices, window resize) ease over
+      // --motion-slow without restarting the route draw.
       const isFirstFit = framedMap.current !== m
-      const isReframe = framedRoute.current === nextKey
-      const instant = workspaceChrome && (isFirstFit || isReframe)
+      const isReframe = !isFirstFit && framedRoute.current === nextKey
+      const isDaySwitch = !isFirstFit && !isReframe
       if (!workspaceChrome) {
         framedMap.current = m
         framedRoute.current = nextKey
@@ -1680,17 +1682,20 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
       }
       const { size, padding, cam } = resolveTarget()
       const targetZoom = cam?.zoom ?? null
-      if (!isFirstFit && isReframe && sameFrameTarget(lastFrameTargetRef.current, nextKey, size, padding, targetZoom)) {
+      if (isReframe && sameFrameTarget(lastFrameTargetRef.current, nextKey, size, padding, targetZoom)) {
         return
       }
       clearActiveGlide()
       framedMap.current = m
       framedRoute.current = nextKey
       lastFrameTargetRef.current = { key: nextKey, w: size.width, h: size.height, padding, zoom: targetZoom }
-      const duration = instant || prefersReducedMotion() ? 0 : motionTiming('--motion-camera').duration
+      const duration = isFirstFit || prefersReducedMotion()
+        ? 0
+        : motionTiming(isReframe ? '--motion-slow' : '--motion-camera').duration
+      const drawDay = isDaySwitch && animateDayRoute && dayFilter !== 'all' ? dayFilter : null
       if (animateDayRoute && dayFilter !== 'all') {
-        if (!instant && duration > 0) routeDrawRef.current?.prime(dayFilter)
-        else if (keyChanged) routeDrawRef.current?.finish()
+        if (drawDay != null && duration > 0) routeDrawRef.current?.prime(drawDay)
+        else if (keyChanged && (!isDaySwitch || duration === 0)) routeDrawRef.current?.finish()
       }
       // With no target there is no move to wait for, so no `moveend` would ever fire.
       if (duration === 0 || !cam?.center || cam.zoom == null) {
@@ -1699,12 +1704,11 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
         } else {
           m.fitBounds(bounds, { padding, maxZoom: 12, duration: 0 })
         }
-        if (animateDayRoute && dayFilter !== 'all') routeDrawRef.current?.start(dayFilter)
+        if (drawDay != null) routeDrawRef.current?.start(drawDay)
         return
       }
       glidingRef.current = true
       pendingReframeRef.current = false
-      const glideDay = dayFilter
       const onEnd = () => {
         if (activeGlideEndRef.current === onEnd) {
           activeGlideEndRef.current = null
@@ -1712,10 +1716,10 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
         }
         glidingRef.current = false
         if (frameReleased.current || targetCameraActive.current) {
-          routeDrawRef.current?.finish()
+          if (drawDay != null) routeDrawRef.current?.finish()
           return
         }
-        if (animateDayRoute && glideDay !== 'all') routeDrawRef.current?.start(glideDay)
+        if (drawDay != null) routeDrawRef.current?.start(drawDay)
         if (pendingReframeRef.current) {
           pendingReframeRef.current = false
           setFrameTick(n => n + 1)
@@ -1727,10 +1731,13 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
       // End it before listening, or a second day click reads as arrival at once.
       m.stop()
       m.once('moveend', onEnd)
-      // flyTo arcs smoothly across long hops (van Wijk & Nuij curve) so zooming
-      // between distant days does not tear across zoomed-in tiles; easeInOutCubic
-      // keeps both start and stop symmetric.
-      m.flyTo({ center: cam.center, zoom: cam.zoom, bearing: cam.bearing, duration, easing: easeInOutCubic })
+      // Day switches flyTo across long hops (van Wijk & Nuij curve). Late layout
+      // reframes easeTo directly so a panel/sheet/resize change never swoops.
+      if (isReframe) {
+        m.easeTo({ center: cam.center, zoom: cam.zoom, bearing: cam.bearing, duration, easing: easeInOutCubic })
+      } else {
+        m.flyTo({ center: cam.center, zoom: cam.zoom, bearing: cam.bearing, duration, easing: easeInOutCubic })
+      }
     }
     const frame = requestAnimationFrame(run)
     return () => {
@@ -1753,7 +1760,9 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
     // never interrupt the glide to the pin.
     if (returnStopId && targetStopId.current === returnStopId && targetCameraActive.current
       && targetCameraDay.current === dayFilter && !mapTarget && !stayOwnsCamera) {
-      mapRef.current?.jumpTo({ padding: cameraPadding() })
+      const duration = prefersReducedMotion() ? 0 : motionTiming('--motion-slow').duration
+      if (duration === 0) mapRef.current?.jumpTo({ padding: cameraPadding() })
+      else mapRef.current?.easeTo({ padding: cameraPadding(), duration, easing: easeInOutCubic })
       return
     }
     const frame = window.setTimeout(() => {

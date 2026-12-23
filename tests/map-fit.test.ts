@@ -169,7 +169,8 @@ describe('allViewFitPoints — the all-days fit frames the whole line (#330)', (
     // regression pinned above).
     expect(tripMapSrc).toMatch(/allViewFitPoints\(\{/)
     expect(tripMapSrc).toMatch(/chainPoints: trip \? buildRoadChain\(trip\)\.points : null/)
-    expect(tripMapSrc).toMatch(/roadGeometry: geom\.all/)
+    expect(tripMapSrc).toMatch(/const roadGeometry = mainRouteGeometry && mainRouteGeometry\.length > 1 \? mainRouteGeometry : geom\.all/)
+    expect(tripMapSrc).toMatch(/\n\s+roadGeometry,/)
     expect(tripMapSrc).toMatch(/dayRoutePoints\[String\(dayFilter\)\]/)
   })
 })

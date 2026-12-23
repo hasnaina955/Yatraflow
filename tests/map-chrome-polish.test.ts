@@ -150,9 +150,11 @@ describe('Map interaction round two', () => {
     // The stop edit card closes on the same bare-map click, with no focus grab.
     expect(tab).toContain('onBlankMapClick={() => { if (detailId != null) closeDetails(false); if (selectedStop != null) closeSelectedStop(false) }}')
   })
-  it('glides the camera on one eased curve, with no zero-time settle jump', () => {
-    expect(tripMap).toContain('duration, easing: easeInOutCubic')
-    expect(tripMap).toContain('duration: nudge, easing: easeInOutCubic')
+  it('glides the camera once, on one eased curve, with no correction step after it', () => {
+    expect(tripMap).toContain('m.flyTo({ center: cam.center, zoom: cam.zoom, bearing: cam.bearing, duration, easing: easeInOutCubic })')
+    expect(tripMap).not.toContain('duration: nudge')
+    // A second day click mid-glide: the old move must end before the new one is heard.
+    expect(tripMap).toMatch(/m\.stop\(\)\s+m\.once\('moveend', onEnd\)/)
   })
   it('puts a fold tab on the centre of each panel edge', () => {
     expect(tab).toContain('className={`mv2-edge-tab mv2-edge-tab--day')

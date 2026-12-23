@@ -524,6 +524,10 @@ and date), per the AGENTS §6 same-edit rule. Detail lives in
 
 - [ ] **Map tab v2 acceptance for #911 stays open.** Browser, phone and signed-in checks against the six boards remain open. (#911)
 
+- [x] **The trip map glides between days and draws the chosen day's route.** Each day draws once per visit. Reduced motion skips the animation. (#1327)
+
+- [ ] **Add the Play button and follow camera.** Also check the route drawing with real road lines on a phone. (#1327)
+
 The implementation boundary and local fixture are recorded in [the Map workspace note](docs/redesign/map-v2/IMPLEMENTATION.md). Existing issue claims are unchanged.
 
 ## Planner review on 19 December 2026

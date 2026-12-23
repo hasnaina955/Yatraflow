@@ -34,8 +34,19 @@ export function coverInsets(canvas: FrameRect, covers: FrameRect[]): FrameInsets
       if (centreX < width / 2) out.left = Math.max(out.left, right - canvas.left)
       else out.right = Math.max(out.right, canvas.right - left)
     } else if (widthShare >= 0.3) {
-      if (centreY < height / 2) out.top = Math.max(out.top, bottom - canvas.top)
-      else out.bottom = Math.max(out.bottom, canvas.bottom - top)
+      // A shorter side panel (e.g. the right suggestions deck before it fills)
+      // covers its side edge when treating it as left/right removes less of the
+      // canvas than treating it as top/bottom.
+      const sideShare = centreX < width / 2 ? (right - canvas.left) / width : (canvas.right - left) / width
+      const bandShare = centreY < height / 2 ? (bottom - canvas.top) / height : (canvas.bottom - top) / height
+      if (widthShare < 0.6 && heightShare >= 0.3 && sideShare < bandShare) {
+        if (centreX < width / 2) out.left = Math.max(out.left, right - canvas.left)
+        else out.right = Math.max(out.right, canvas.right - left)
+      } else if (centreY < height / 2) {
+        out.top = Math.max(out.top, bottom - canvas.top)
+      } else {
+        out.bottom = Math.max(out.bottom, canvas.bottom - top)
+      }
     }
   }
   return out
@@ -106,6 +117,70 @@ export function openArea(size: { width: number; height: number }, insets: FrameI
 }
 
 export interface FrameBox { x: number; y: number; w: number; h: number }
+
+export interface CameraTarget {
+  center: { lng: number; lat: number }
+  zoom: number
+  bearing?: number
+  pitch?: number
+  /** Vertical field of view in degrees. It only matters when the camera is pitched. */
+  fov?: number
+}
+
+/** MapLibre's default vertical field of view, in degrees. */
+const DEFAULT_FOV_DEG = 36.87
+
+/** Normalize a MapLibre LngLatLike object or tuple into plain lng/lat numbers. */
+export function normalizeCameraCenter(center: unknown): { lng: number; lat: number } {
+  if (Array.isArray(center)) return { lng: Number(center[0]), lat: Number(center[1]) }
+  if (center && typeof center === 'object') {
+    const c = center as { lng?: number; lon?: number; lat?: number }
+    return { lng: Number(c.lng ?? c.lon ?? 0), lat: Number(c.lat ?? 0) }
+  }
+  return { lng: 0, lat: 0 }
+}
+
+/**
+ * Project a geographic point into canvas pixels for a candidate camera without
+ * moving the map. Uses MapLibre's 512px Web Mercator world size so settle
+ * padding can be calculated synchronously before the camera moves.
+ */
+export function projectAtCamera(
+  size: { width: number; height: number },
+  padding: FrameInsets,
+  cam: CameraTarget,
+  lngLat: [number, number],
+): { x: number; y: number } {
+  const worldSize = 512 * (2 ** cam.zoom)
+  const mercX = (lng: number) => ((lng + 180) / 360) * worldSize
+  const mercY = (lat: number) => {
+    const clamped = Math.max(-85.051129, Math.min(85.051129, lat))
+    const sin = Math.sin((clamped * Math.PI) / 180)
+    return (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * worldSize
+  }
+  let dx = mercX(lngLat[0]) - mercX(cam.center.lng)
+  let dy = mercY(lngLat[1]) - mercY(cam.center.lat)
+  const bearingRad = ((cam.bearing ?? 0) * Math.PI) / 180
+  if (bearingRad !== 0) {
+    const cos = Math.cos(-bearingRad)
+    const sin = Math.sin(-bearingRad)
+    const rx = dx * cos - dy * sin
+    const ry = dx * sin + dy * cos
+    dx = rx
+    dy = ry
+  }
+  const pitchRad = ((cam.pitch ?? 0) * Math.PI) / 180
+  if (pitchRad !== 0) {
+    // A tilted camera: ground toward the top is farther away and draws smaller.
+    const distance = size.height / (2 * Math.tan(((cam.fov ?? DEFAULT_FOV_DEG) * Math.PI) / 360))
+    const depth = Math.max(1, distance - dy * Math.sin(pitchRad))
+    dx = (dx * distance) / depth
+    dy = (dy * Math.cos(pitchRad) * distance) / depth
+  }
+  const cx = (size.width + padding.left - padding.right) / 2
+  const cy = (size.height + padding.top - padding.bottom) / 2
+  return { x: cx + dx, y: cy + dy }
+}
 
 /**
  * How many pixels each edge must grow so every box (centred on x and y) fits in `safe`.

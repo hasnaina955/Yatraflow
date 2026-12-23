@@ -6,8 +6,8 @@ import { isNative } from './lib/native'
 import { haptic } from './lib/haptics'
 // One variable face per script covers every weight of each brand font.
 import './brand-fonts.css'
-import '@fontsource/playfair-display/600-italic.css'
-import '@fontsource/playfair-display/700-italic.css'
+// The one accent face, loaded in italic 400 only (its token is in tokens.css).
+import '@fontsource/dm-serif-display/latin-400-italic.css'
 import './styles.css'
 
 // Native-shell class, set before the first React paint: switches CSS onto

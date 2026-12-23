@@ -105,7 +105,7 @@ export function UnlockReveal({ open, pub, trip, creator, amountPaidInr, entitlem
         </p>
 
         <div className="unlock-reveal-actions">
-          <button className="btn btn-saffron btn-lg" onClick={onFork}>
+          <button className="btn btn-primary btn-lg" onClick={onFork}>
             <InlineIcon icon={CalendarDays} size={15} gap={6} />
             Fork into my trips
           </button>

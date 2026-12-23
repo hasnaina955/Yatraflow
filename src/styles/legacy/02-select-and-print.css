@@ -1599,7 +1599,7 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
    shrinks the expanded strip. Never remove the control itself. */
 .maplibregl-ctrl-attrib { font-size: 10px; }
 .maplibregl-ctrl-attrib.maplibregl-compact-show { background: rgba(255,255,255,.8); }
-[data-theme='dark'] .maplibregl-ctrl-attrib.maplibregl-compact-show { background: rgba(22,35,58,.8); }
+[data-theme='dark'] .maplibregl-ctrl-attrib.maplibregl-compact-show { background: rgba(30, 38, 43,.8); }
 /* mapcn's MapControls and popups ship Tailwind utility classes this app doesn't
    compile (no Tailwind here). Without hand-ported rules the zoom/fullscreen
    group renders as static flow UNDER the absolutely-positioned canvas —
@@ -1652,8 +1652,8 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
 /* Map view modes (2D · Terrain · 3D) — the same glass chips, held apart from
    the day filter by a hairline so the two control families read as separate. */
 .map-mode-group { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding-left: 9px; border-left: 1px solid var(--yf-glass-border); }
-[data-theme='dark'] .map-day-chip { background: rgba(22,35,58,.72); color: var(--text); }
-[data-theme='dark'] .map-day-chip:hover { background: rgba(22,35,58,.95); }
+[data-theme='dark'] .map-day-chip { background: rgba(30, 38, 43,.72); color: var(--text); }
+[data-theme='dark'] .map-day-chip:hover { background: rgba(30, 38, 43,.95); }
 [data-theme='dark'] .map-day-chip.on { background: var(--teal); color: #06251f; border-color: var(--teal); box-shadow: 0 2px 12px rgba(13,141,130,.4); }
 /* Touch targets: the toolbar holds ~8 of these chips over a moving map — on
    coarse pointers each must reach the 40px floor (WCAG 2.5.8) without
@@ -1668,7 +1668,7 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
 /* Readable-content overlay (level 3): near-opaque surface, glass border, light frost. */
 .map-legend-body { background: var(--yf-surface); border: 1px solid var(--yf-glass-border); -webkit-backdrop-filter: blur(var(--yf-blur-chip)); backdrop-filter: blur(var(--yf-blur-chip)); border-radius: 12px; padding: 8px 12px; font-size: 11.5px; color: var(--text-2); font-weight: 600; max-width: min(440px, 78vw); animation: popover-in var(--motion-med) var(--ease-glide); }
 [data-theme='dark'] .map-legend-toggle { background: var(--yf-glass); color: var(--text); }
-[data-theme='dark'] .map-legend-body { background: rgba(22,35,58,.92); }
+[data-theme='dark'] .map-legend-body { background: rgba(30, 38, 43,.92); }
 /* "Locate me" chip — the live-location toggle. ON state reads as the blue
    location-teal pair every maps app uses; the chip itself stays in the
    legend's glass language. */
@@ -2424,7 +2424,7 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
 /* Locked premium CTA (public itinerary) — rule merged into .locked-overlay above */
 .locked-cta { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
   justify-content: center; text-align: center; gap: 6px; background: rgba(250,247,242,.55); -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); padding: 16px; }
-[data-theme='dark'] .locked-cta { background: rgba(11,20,35,.55); }
+[data-theme='dark'] .locked-cta { background: rgba(19, 24, 28,.55); }
 
 /* Consistent vertical rhythm between stacked cards & sections */
 /* The sibling margin duplicated the one above; a single margin-bottom on

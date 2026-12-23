@@ -98,7 +98,7 @@ export function StoreHero({ creator, cover, publishingSince, shareUrl, figures, 
                 </div>}
                 <div className="cr-store-actions">
                   {showBrowse && (
-                    <a className="btn btn-saffron cr-store-browse" href={libraryHref} onClick={jumpToSection}>
+                    <a className="btn btn-outline cr-store-browse" href={libraryHref} onClick={jumpToSection}>
                       Browse {countNoun(routeCount, 'route')} <ArrowDown size={15} aria-hidden />
                     </a>
                   )}

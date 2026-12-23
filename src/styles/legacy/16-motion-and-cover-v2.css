@@ -1065,21 +1065,22 @@
   align-items: center;
 }
 
+/* The primary is the Overview teal (--btn-accent). Marigold is for purchase only. */
 .ovw2-health-act .ovw-btn--primary {
   flex: none;
   min-height: 44px;
   white-space: normal;
   padding: 0 var(--space-8);
   border: 0;
-  background: var(--pw-marigold-500);
-  color: var(--pw-on-marigold);
-  box-shadow: var(--glow-marigold);
+  background: var(--btn-accent);
+  color: var(--btn-accent-fg);
+  box-shadow: var(--glow-sea);
   font-size: 14px;
   font-weight: 800;
 }
 
 .ovw2-health-act .ovw-btn--primary:hover {
-  background: var(--pw-marigold-500);
+  background: var(--btn-accent);
   filter: brightness(1.04);
   transform: translateY(-1px);
 }
@@ -1714,7 +1715,7 @@
     font-size: 20px;
   }
 
-  .ovw2-health-act .ovw-btn--primary {
+  .ovw2-health-act .ovw-btn {
     width: 100%;
   }
 

@@ -163,7 +163,7 @@ describe('P12/PW-13 — the money did not move', () => {
       'Amounts are group totals unless marked per person.',
       'The estimates above are your planning figure, not a debt.',
       'of the estimate',
-      'trip over · the whole lump, not a daily rate',
+      'in total. This trip has ended.',
     ]) {
       expect(code, caveat).toContain(caveat)
     }

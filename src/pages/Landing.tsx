@@ -115,7 +115,7 @@ function ClassicLanding({ onNavigate }: { onNavigate: (r: string) => void }) {
                 {heroCtaLabel}
                 <span className="btn-trail-icon" aria-hidden="true"><InlineIcon icon={ArrowRight} size={15} gap={0} /></span>
               </a>
-              <a className="btn btn-saffron btn-lg" {...appLink('/explore')}>Explore itineraries</a>
+              <a className="btn btn-outline btn-lg" {...appLink('/explore')}>Explore itineraries</a>
             </div>
             {/* One quiet text-link row under the two buttons. */}
             <p className="hero-links hero-rise rise-d3">

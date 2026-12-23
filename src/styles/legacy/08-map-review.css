@@ -50,7 +50,7 @@
 }
 .map-day-chip--util:hover { background: var(--yf-glass); border-color: var(--teal); color: var(--text); }
 [data-theme='dark'] .map-day-chip--util { background: transparent; border-color: transparent; }
-[data-theme='dark'] .map-day-chip--util:hover { background: rgba(22, 35, 58, .95); }
+[data-theme='dark'] .map-day-chip--util:hover { background: rgba(30, 38, 43, .95); }
 
 /* The engine-tips banner borrowed the scenic hue (--yf-purple, documented as
    "scenic / creative discovery") for something the tips are not: fatigue

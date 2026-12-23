@@ -6,11 +6,28 @@
 // reflows or the webfont swaps in, and skips its transition on first paint so
 // pages don't animate on load.
 //
-import { useLayoutEffect, useRef } from 'react'
+import { Children, isValidElement, useLayoutEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { pillScrollToReveal, railOverflow } from '../lib/railOverflow'
 import { gliderBox } from '../lib/pillGeometry'
 import { scrollBehavior } from '../lib/motion'
+
+function pillChildrenKey(children: ReactNode): string {
+  const parts: string[] = []
+  const visit = (node: ReactNode) => {
+    Children.forEach(node, child => {
+      if (!isValidElement(child)) return
+      const props = child.props as { 'data-pill-key'?: unknown; children?: ReactNode }
+      if (props['data-pill-key'] !== undefined) {
+        parts.push(`${child.key ?? ''}:${String(props['data-pill-key'])}`)
+      } else if (props.children !== undefined) {
+        visit(props.children)
+      }
+    })
+  }
+  visit(children)
+  return parts.join('|')
+}
 
 export function PillNav({ activeKey, className, role = 'presentation', 'aria-label': ariaLabel, ink, children }: {
   activeKey: string
@@ -44,6 +61,7 @@ export function PillNav({ activeKey, className, role = 'presentation', 'aria-lab
   const firstRunRef = useRef(true)
   const lastKeyRef = useRef<string | null>(null)
 
+  const childrenKey = pillChildrenKey(children)
   useLayoutEffect(() => {
     const wrap = wrapRef.current
     const glider = gliderRef.current
@@ -211,8 +229,8 @@ export function PillNav({ activeKey, className, role = 'presentation', 'aria-lab
     // re-measure snap.
     const keyChanged = lastKeyRef.current !== activeKey
     if (active && (firstRunRef.current || keyChanged)) reveal(active, !firstRunRef.current)
-    let width = measureWidth()
     layout(!firstRunRef.current && keyChanged)
+    let width = ''
     firstRunRef.current = false
     lastKeyRef.current = activeKey
 
@@ -244,10 +262,13 @@ export function PillNav({ activeKey, className, role = 'presentation', 'aria-lab
     })
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
       const nextWidth = measureWidth()
-      if (width !== nextWidth) {
+      if (width && width !== nextWidth) {
         width = nextWidth
         revealAfterResize()
-      } else remeasure()
+      } else {
+        width = nextWidth
+        remeasure()
+      }
     })
     ro?.observe(wrap)
     if (ro) wrap.querySelectorAll('[data-pill-key]').forEach(item => ro.observe(item))
@@ -269,7 +290,7 @@ export function PillNav({ activeKey, className, role = 'presentation', 'aria-lab
       wrap.removeEventListener('scroll', syncOverflow)
       wrap.removeEventListener('focusin', revealFocused)
     }
-  }, [activeKey, children])
+  }, [activeKey, childrenKey])
 
   return (
     <div ref={wrapRef} className={`pill-nav ${className ?? ''}`} role={role} aria-label={ariaLabel}>

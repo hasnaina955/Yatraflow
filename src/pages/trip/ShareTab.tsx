@@ -652,7 +652,7 @@ function PublicationForm({ trip: rawTrip, pub, draft, live = true, unpublishing,
           disables the button inside it, and the button keeps its own owner and
           write rules. */}
       <fieldset className="ts-submit-gate" disabled={!publishReady}>
-        <button className="btn btn-saffron" disabled={!isOwner || busy || unpublishing} onClick={() => void submit()}>
+        <button className="btn btn-primary" disabled={!isOwner || busy || unpublishing} onClick={() => void submit()}>
           {busy ? 'Publishing…' : pub && live ? 'Update publication' : 'Publish to Explore'}
         </button>
       </fieldset>

@@ -173,7 +173,7 @@
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   font-family: var(--font-display);
 }
-.day-badge small { font-size: 9px; text-transform: uppercase; opacity: .75; letter-spacing: .08em; }
+.day-badge small { font-size: 11px; font-weight: 600; opacity: .75; }
 .day-badge b { font-size: 18px; font-weight: 800; line-height: 1.1; }
 .stop-card {
   display: flex; gap: 12px; align-items: flex-start;
@@ -396,7 +396,7 @@
 .travel-panel-toprow { display: flex; align-items: center; gap: 10px; min-width: 0; flex-wrap: wrap; }
 .travel-panel-title { font-weight: 800; font-size: 15px; font-family: var(--font-display); color: var(--text); min-width: 0; }
 .tps-stat { display: flex; flex-direction: column; gap: 1px; }
-.tps-label { font-size: 11px; font-weight: 700; color: var(--text-3); text-transform: uppercase; letter-spacing: .03em; }
+.tps-label { font-size: 12px; font-weight: 600; color: var(--text-3); }
 .tps-stat b { font-variant-numeric: tabular-nums; font-size: 16px; font-family: var(--font-display); color: var(--text); }
 .travel-panel-fuel { margin-top: 8px; font-size: 12.5px; color: var(--text-2); }
 /* The panel's one logistics band: departure, arrival, the fuel or fare figure
@@ -413,9 +413,6 @@
 /* #1236 — the echo wraps to its own line on a narrow screen. It never
    squeezes the time input. */
 .tps-dep { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.tps-arrow { font-size: 18px; color: var(--text-3); }
-.tps-eta { display: flex; flex-direction: column; gap: 1px; }
-.tps-eta b { font-size: 16px; color: var(--teal-deep); font-family: var(--font-display); }
 .travel-panel-halts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .tp-halt-chip {
   background: var(--info-soft); color: var(--text-2);
@@ -551,19 +548,6 @@
    row's 8px chip rhythm: the label is a kicker for the title, not a sibling
    chip. Without this the two ran together as "Day 1Panaji lanes". */
 .day-title-row > .day-number + h3 { margin-inline-start: var(--space-1); }
-/* The artboard's chip is sentence case at 12px/700 with 4px 10px padding. Ours
-   was 10.5px/600 in uppercase, which shrank the label and shouted it at the
-   same time — the opposite of the quiet badge the artboard draws. The tint is
-   unchanged, so the chip still carries its kind by colour. */
-.day-kind {
-  flex: 0 0 auto; font-size: 12px; font-weight: 700; letter-spacing: normal;
-  text-transform: none; padding: 4px 10px; border-radius: 999px; white-space: nowrap;
-}
-/* teal on teal tint: 4.57:1 light / 6.64:1 dark — passes AA at 10.5px semibold */
-.day-kind.drive { background: var(--teal-soft); color: var(--teal-deep); }
-.day-kind.stay { background: var(--bg-soft); color: var(--text-2); }
-/* mixed (short hop + local time): saffron tint reads warm without crying warn */
-.day-kind.mixed { background: color-mix(in srgb, var(--yf-saffron) 14%, transparent); color: var(--ink-amber); }
 .day-route {
   display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 6px;
   min-width: 0; max-width: 100%; margin-top: 3px;
@@ -575,10 +559,6 @@
    name could not break and pushed the row instead. Separators and the "+ more"
    counter stay nowrap; a name may wrap. */
 .day-route-text { white-space: nowrap; }
-/* Mid-dot between the day-header's facts, as the artboard draws it. It is a
-   graphic, so it needs the 3:1 non-text floor rather than the text one; ink-4
-   clears both themes. */
-.stat-sep { color: var(--pw-ink-3); opacity: 1; padding: 0 6px; }
 /* The header's one stats line, set to the artboard's measure: 14px on the
    second ink. It was 12.5px muted, which read as a footnote rather than as
    the day's summary. */
@@ -662,7 +642,8 @@
    the rail: same jump, same current-day marker, richer card. */
 .tl-ribbon {
   display: flex; align-items: stretch; gap: 22px;
-  padding: 16px 20px; margin-bottom: 14px;
+  /* The day cards' own inline inset and gap, so all blocks share their edges. */
+  padding: var(--space-7) var(--space-10); margin-bottom: var(--space-7);
   background: var(--card);
   border: 1.5px solid var(--line-soft);
   border-radius: var(--radius-lg);
@@ -691,15 +672,15 @@
     opacity var(--motion-med) var(--ease-paper) var(--motion-fast),
     visibility 0s;
 }
-.tl-ribbon-eyebrow {
-  font-size: 11px; font-weight: 700; letter-spacing: .06em;
-  text-transform: uppercase; color: var(--text-3);
-}
+.tl-ribbon-eyebrow { font-size: 12px; font-weight: 600; color: var(--text-3); }
 .tl-ribbon-figure {
   font-family: var(--font-display);
   font-size: 24px; font-weight: 700; letter-spacing: -.02em; color: var(--text);
 }
-.tl-ribbon-sub { font-size: 13px; font-weight: 400; color: var(--text-2); }
+.tl-ribbon-sub {
+  display: flex; flex-wrap: wrap; column-gap: var(--space-5);
+  font-size: 13px; font-weight: 400; color: var(--text-2);
+}
 /* The ribbon's type is compact display copy, not prose. The app's 1.55 body
    leading adds 19px of air across the column and pushes the whole bar taller
    than the source, so these three carry their own leading. */
@@ -728,23 +709,18 @@
   flex: 1; min-width: 0; position: relative;
   display: flex; align-items: stretch; gap: 22px;
   overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: thin;
-  padding: 3px;
+  /* The 3px ring room sits outside the ribbon's inset, so the cards keep its edge. */
+  padding: 3px; margin-inline-end: -3px;
   scroll-snap-type: x proximity; scroll-padding-inline: 2px;
 }
 .tl-ribbon-days[data-overflow='true'] { gap: 12px; padding: 2px 2px 6px; }
-.tl-ribbon-days[data-overflow='true'] > .tl-ribbon-line,
-.tl-ribbon-days[data-overflow='true'] > .tl-ribbon-line-end { display: none; }
+.tl-ribbon-days[data-overflow='true'] > .tl-ribbon-line { display: none; }
 /* The route line is the ribbon's spine: it runs behind the cards from the
-   first day to the last, ending in the trip's destination dot. */
+   first day to the last. */
 .tl-ribbon-line {
-  position: absolute; left: 0; right: 14px; top: 50%;
+  position: absolute; inset-inline: 3px; top: 50%;
   height: 3px; transform: translateY(-50%);
   background: var(--pw-route-line, var(--pw-route)); border-radius: var(--radius-pill);
-}
-.tl-ribbon-line-end {
-  position: absolute; right: 0; top: 50%;
-  width: 12px; height: 12px; transform: translateY(-50%);
-  border-radius: var(--radius-pill); background: var(--pw-marigold-500);
 }
 .tl-ribbon-card {
   position: relative; flex: 1 0 112px; min-width: 112px;
@@ -766,10 +742,6 @@
 .tl-ribbon-card[aria-current='true'] {
   background: var(--pw-lagoon-100); border-color: var(--pw-lagoon-600);
 }
-/* The last card stops short of the edge so the route's destination dot —
-   the line's own terminus — stays visible beside it, as the mockup draws it. */
-.tl-ribbon-card:last-of-type { margin-inline-end: 28px; }
-.tl-ribbon-days[data-overflow='true'] > .tl-ribbon-card:last-of-type { margin-inline-end: 0; }
 .tl-ribbon-card-top {
   display: flex; align-items: center; justify-content: space-between;
   gap: 8px; width: 100%;
@@ -813,7 +785,7 @@
    stacked totals column cost 116px to say three numbers, so the phone (where
    the mockup is the reference) reads them across one row instead. */
 @media (max-width: 900px) {
-  .tl-ribbon { flex-direction: column; gap: 10px; padding: 12px; }
+  .tl-ribbon { flex-direction: column; gap: 10px; }
   .tl-ribbon-total {
     width: auto; padding-inline-end: 0; padding-bottom: 0;
     flex-direction: row; flex-wrap: wrap; align-items: baseline;
@@ -827,9 +799,9 @@
   /* The days scroll sideways here, so a spine pinned to the box would slide
      out of step with the cards it is meant to join. Drop it and let the cards
      carry the sequence. */
-  .tl-ribbon-line, .tl-ribbon-line-end { display: none; }
+  .tl-ribbon-line { display: none; }
   .tl-ribbon-days {
-    gap: 10px; overflow-x: auto; padding: 2px;
+    gap: 10px; overflow-x: auto; padding: 2px; margin-inline: -2px;
     scrollbar-width: thin;
     /* Cards snap to the edge so the strip never rests showing half a card. */
     scroll-snap-type: x proximity;
@@ -843,7 +815,6 @@
     flex: 1 0 0; min-width: max-content; min-height: 44px; scroll-snap-align: start;
     padding: 8px; gap: 6px; justify-content: center;
   }
-  .tl-ribbon-card:last-of-type { margin-inline-end: 0; }
   .tl-ribbon-card-top { gap: 6px; }
   .tl-ribbon-card-day { font-size: 13px; }
   .tl-ribbon-card-bar { margin-top: 0; height: 3px; }
@@ -913,7 +884,7 @@
   top: calc(12px + var(--nav-h) + 10px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
   /* above the day cards, below a carried row (.tl-row.is-carried is 6) */
   z-index: 2;
-  padding: 8px 12px;
+  padding-block: 8px;
 }
 /* A stuck ribbon would otherwise hold 160px of totals over a phone screen to
    say one word; in review the totals column is not the point, the day row is. */
@@ -1012,18 +983,6 @@
    gold 4.92 on white); dark keeps the flipping primitives (7.8/8.0 there). */
 :root:not([data-theme='dark']) .stop-card.kind-food { --kind-c: #C2410C; }
 :root:not([data-theme='dark']) .stop-card.kind-rest { --kind-c: #A16207; }
-.stop-kind-tag {
-  font-size: 10.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase;
-  border-radius: 999px; padding: 2px 9px; line-height: 1.6;
-  color: var(--text-2); background: var(--bg-soft);
-}
-.stop-kind-tag.kind-drive { background: var(--yf-coral-100); }
-.stop-kind-tag.kind-stay { background: var(--ok-soft); }
-.stop-kind-tag.kind-food { background: var(--yf-amber-100); }
-.stop-kind-tag.kind-fuel { background: var(--info-soft); }
-.stop-kind-tag.kind-rest { background: var(--saffron-soft); }
-.stop-kind-tag.kind-activity { background: var(--yf-purple-100); }
-.stop-kind-tag.kind-viewpoint { background: var(--teal-soft); }
 
 /* ---------- Board — spatial group coordination (CTI §6.4) ---------- */
 /* Pinned route map with day columns floating over it. The floats live inside
@@ -1599,7 +1558,7 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
    shrinks the expanded strip. Never remove the control itself. */
 .maplibregl-ctrl-attrib { font-size: 10px; }
 .maplibregl-ctrl-attrib.maplibregl-compact-show { background: rgba(255,255,255,.8); }
-[data-theme='dark'] .maplibregl-ctrl-attrib.maplibregl-compact-show { background: rgba(22,35,58,.8); }
+[data-theme='dark'] .maplibregl-ctrl-attrib.maplibregl-compact-show { background: rgba(30, 38, 43,.8); }
 /* mapcn's MapControls and popups ship Tailwind utility classes this app doesn't
    compile (no Tailwind here). Without hand-ported rules the zoom/fullscreen
    group renders as static flow UNDER the absolutely-positioned canvas —
@@ -1652,8 +1611,8 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
 /* Map view modes (2D · Terrain · 3D) — the same glass chips, held apart from
    the day filter by a hairline so the two control families read as separate. */
 .map-mode-group { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding-left: 9px; border-left: 1px solid var(--yf-glass-border); }
-[data-theme='dark'] .map-day-chip { background: rgba(22,35,58,.72); color: var(--text); }
-[data-theme='dark'] .map-day-chip:hover { background: rgba(22,35,58,.95); }
+[data-theme='dark'] .map-day-chip { background: rgba(30, 38, 43,.72); color: var(--text); }
+[data-theme='dark'] .map-day-chip:hover { background: rgba(30, 38, 43,.95); }
 [data-theme='dark'] .map-day-chip.on { background: var(--teal); color: #06251f; border-color: var(--teal); box-shadow: 0 2px 12px rgba(13,141,130,.4); }
 /* Touch targets: the toolbar holds ~8 of these chips over a moving map — on
    coarse pointers each must reach the 40px floor (WCAG 2.5.8) without
@@ -1668,7 +1627,7 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
 /* Readable-content overlay (level 3): near-opaque surface, glass border, light frost. */
 .map-legend-body { background: var(--yf-surface); border: 1px solid var(--yf-glass-border); -webkit-backdrop-filter: blur(var(--yf-blur-chip)); backdrop-filter: blur(var(--yf-blur-chip)); border-radius: 12px; padding: 8px 12px; font-size: 11.5px; color: var(--text-2); font-weight: 600; max-width: min(440px, 78vw); animation: popover-in var(--motion-med) var(--ease-glide); }
 [data-theme='dark'] .map-legend-toggle { background: var(--yf-glass); color: var(--text); }
-[data-theme='dark'] .map-legend-body { background: rgba(22,35,58,.92); }
+[data-theme='dark'] .map-legend-body { background: rgba(30, 38, 43,.92); }
 /* "Locate me" chip — the live-location toggle. ON state reads as the blue
    location-teal pair every maps app uses; the chip itself stays in the
    legend's glass language. */
@@ -2424,7 +2383,7 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
 /* Locked premium CTA (public itinerary) — rule merged into .locked-overlay above */
 .locked-cta { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
   justify-content: center; text-align: center; gap: 6px; background: rgba(250,247,242,.55); -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); padding: 16px; }
-[data-theme='dark'] .locked-cta { background: rgba(11,20,35,.55); }
+[data-theme='dark'] .locked-cta { background: rgba(19, 24, 28,.55); }
 
 /* Consistent vertical rhythm between stacked cards & sections */
 /* The sibling margin duplicated the one above; a single margin-bottom on
@@ -2534,24 +2493,17 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
 .day-budget {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  margin: var(--space-1) 0 var(--space-7) calc(var(--space-16) + var(--space-9));
+  gap: var(--space-4);
+  margin: 0 0 var(--space-7) calc(var(--space-16) + var(--space-9));
 }
 /* The open day's tool row starts on the title column too, not on the card's
-   padding edge. "Copy" and "+ Add here" duplicate the aside's Day tools
-   ("Copy these stops to Day N", "Add a stop to Day N") — same handler, same
-   screen — so at desktop the aside keeps them and the header drops its copy.
-   A phone has no room for the aside on screen, so the header keeps every
-   action there. The row's own display lives with the rest of its rules in
+   padding edge. The row's own display lives with the rest of its rules in
    12-pages.css; this file only sets its inset, and only where the day has a
    badge column to line up with. */
 @media (min-width: 721px) {
   .day-body-clip-inner > .tl-day-tools {
     padding-inline-start: calc(var(--space-16) + var(--space-9));
   }
-}
-@media (min-width: 1100px) {
-  .tl-day-tools .is-day-dup { display: none; }
 }
 .day-budget-bar {
   display: grid;
@@ -2595,16 +2547,16 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
    rather than stacking into the wall of buttons this replaced. */
 /* The toolbar row is the whole head: the empty copy block that used to hold the
    left column is gone, so the row is one line and its own bottom margin is the
-   toolbar-to-ribbon gap (14px, as the artboard spaces its blocks). */
-.tl-head { align-items: center; padding-top: 2px; margin-bottom: 14px; }
+   toolbar-to-ribbon gap: the 16px group gap every block on the tab keeps. */
+.tl-head { align-items: center; margin-bottom: var(--space-7); }
 .tl-toolbar {
   display: flex;
   align-items: center;
-  /* The artboard spaces the groups 16px apart and insets the pill 6px top and
-     bottom, 8px at the start. The app used one 4px gap and a flat 6px inset,
-     which crowded the separator against the switches. */
+  /* The artboard spaces the groups 16px apart. Each end's inset equals the
+     space above its own control: 6px beside the 44px track, 8px beside the
+     40px buttons, so both curves run even with the pill. */
   gap: var(--space-4);
-  padding: 6px 6px 6px 8px;
+  padding: var(--space-3) var(--space-4) var(--space-3) var(--space-3);
   background: var(--pw-card);
   border: 1px solid var(--pw-line);
   border-radius: var(--radius-pill);
@@ -2705,9 +2657,11 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
 }
 .tl-edit-switch[aria-checked="true"] .tl-edit-track { background: var(--pw-sea-700); }
 .tl-edit-switch[aria-checked="true"] .tl-edit-knob { left: 19px; }
-.tl-edit-copy { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2; }
-.tl-edit-label { font-size: 13px; font-weight: 700; }
-.tl-edit-hint { font-size: 12px; font-weight: 400; color: var(--pw-ink-3); }
+/* Both words share one grid cell. The sizer is the wider word, so it sets the
+   width, and the switch keeps its size when it flips between on and off. */
+.tl-edit-label { display: grid; font-size: 13px; font-weight: 700; line-height: 1.2; }
+.tl-edit-word { grid-area: 1 / 1; white-space: nowrap; }
+.tl-edit-sizer { visibility: hidden; }
 /* The artboard splits the primary action: "Add stop to Day N" plus a chevron
    that picks the day. The single button always added to the day you were in,
    with no way to say otherwise. */
@@ -2864,6 +2818,8 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
 .stop-more-menu > button:hover { background: var(--pw-soft); }
 .stop-more-menu > button.danger { color: var(--danger); }
 .stop-more-menu > button.danger:hover { background: var(--danger-soft); }
+.stop-more-menu > button:disabled { opacity: .5; cursor: not-allowed; }
+.stop-more-menu > button:disabled:hover { background: none; }
 @media (max-width: 900px) {
   .tl-head { flex-wrap: wrap; gap: var(--space-5); }
   .tl-toolbar { width: 100%; }
@@ -3073,13 +3029,6 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
      `margin-inline-start: auto` still pins it to the far edge. */
   .day-header { gap: var(--space-4); }
   .day-badge-lead { gap: var(--space-4); }
-  /* The artboard's phone row is the title, then ONE stats line under it. The
-     day-type chip is derived from the same journey the stats line describes, so
-     it was a second copy of the same fact, and it was what wrapped: the title
-     row's own min-content (title + pencil + heart + chip) measured 104px against
-     a 99px column, so the chip fell to a third line and the card stood 217px
-     tall where the artboard draws 114. */
-  .day-kind { display: none; }
   /* "Day 1" repeats what the date tile and the card's position already say, and
      it was the last 30px standing between the title and a single line. */
   .day-number { display: none; }
@@ -3092,21 +3041,10 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
   .day-title-row { flex-wrap: wrap; column-gap: 0; }
   .day-title-row h3 { flex: 1 1 0; min-width: 5.5em; }
   .day-title-row .tl-day-note { flex: 1 1 100%; }
-  /* The stats line wraps instead of clipping. One nowrap line cut it mid-word
-     ("road me..."), which hid the drive time and the day window. The folded
-     card's column is 158px, and the full line (stops, distance, road state,
-     drive time, window) needs three lines there at 12px and two in the open
-     card; three is the ceiling, so nothing is dropped. */
+  /* The stats line wraps between its facts (.day-stats, workspace-timeline.css).
+     Nothing is clamped, so no fact is cut off. */
   .day-header .small.muted.num,
-  .day-closed .day-header .small.muted.num {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
-    overflow: hidden;
-    font-size: 12px;
-  }
-  .day-header .stat-sep { padding-inline: var(--space-2); }
+  .day-closed .day-header .small.muted.num { font-size: 12px; }
   /* A folded phone row keeps ONE control beside the title: the save heart. The
      artboard's folded card shows the chevron and nothing else, and the pencil's
      44px would leave a 165px column only 77px for the name. The pencil is back
@@ -3132,28 +3070,23 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
    widths. The aside is supplementary, so it follows the rail when stacked. */
 .day-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-10); }
 .day-main { min-width: 0; }
-.day-brief { display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; }
+.day-brief { display: flex; flex-direction: column; gap: var(--space-7); min-width: 0; }
 .brief-card {
   background: var(--pw-card);
   border: 1px solid var(--pw-line);
   border-radius: var(--radius-lg);
   padding: var(--space-7);
   /* The artboard lifts every aside panel with --elev-1. Without it the Day
-     Brief, Needs Attention and Day Tools panels sat flat on the page while the
+     cost card, Fixed times and Needs Attention panels sat flat on the page while the
      cards beside them floated, which read as unfinished rather than calm. */
   box-shadow: var(--elev-1);
 }
-.brief-kicker {
-  font: var(--pw-kicker);
-  font-size: 12px;
-  letter-spacing: .1em;
-  text-transform: uppercase;
-  color: var(--pw-ink-3);
-  margin-bottom: var(--space-5);
+/* A heading inside the day's aside: sentence case, in the card's own ink. */
+.brief-heading {
+  font: 700 14px/1.3 var(--font-body);
+  color: var(--pw-ink);
+  margin: 0 0 var(--space-5);
 }
-.brief-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-5); }
-.brief-grid b { display: block; font: var(--pw-title); }
-.brief-grid span { display: block; font-size: 12px; color: var(--pw-ink-3); margin-top: 2px; }
 .brief-lines {
   margin: var(--space-5) 0 0;
   padding-top: var(--space-4);
@@ -3178,25 +3111,12 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
   font-size: 11px;
   letter-spacing: 0;
 }
-.brief-kicker + .brief-warn { padding-top: 0; border-top: 0; }
+.brief-heading + .brief-warn { padding-top: 0; border-top: 0; }
 .brief-warn { padding: var(--space-4) 0; border-top: 1px solid var(--pw-line); }
 .brief-warn b { font: var(--pw-ui); }
 .brief-warn p { margin: 2px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--pw-ink-2); }
 .brief-warn.sev-high b { color: var(--pw-risk); }
 .brief-warn.sev-medium b { color: var(--pw-marigold-ink); }
-.brief-tools { display: flex; flex-direction: column; gap: var(--space-3); }
-.brief-tool {
-  text-align: start;
-  font: var(--pw-ui);
-  color: var(--pw-ink);
-  background: var(--pw-sunken);
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  padding: var(--space-4) var(--space-5);
-  cursor: pointer;
-}
-.brief-tool:hover:not(:disabled) { border-color: var(--pw-route); }
-.brief-tool:disabled { opacity: .55; cursor: not-allowed; }
 @media (min-width: 1100px) {
   .day-layout { grid-template-columns: minmax(0, 1fr) 300px; gap: var(--space-8); }
 }
@@ -3206,20 +3126,10 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
      find the subject; the collapse order is the reading order. */
   .day-brief { order: 1; }
 }
-/* A brief action is a tap target on a phone. It is a full-width row there, so
-   the 44px floor costs nothing and the fine-pointer box stays compact. */
-@media (pointer: coarse) {
-  .brief-tool { min-height: 44px; }
-}
-/* Keep the compact sizing on the arrows. The menu needs its full row width. */
+/* The ⋯ control is the card's only action button, so the column keeps it
+   beside the card's top edge. The menu needs its full row width. */
 @media (min-width: 721px) {
   .tl-day-section .stop-actions { flex-direction: column; gap: var(--space-2); }
-  .tl-day-section .move-btns { gap: 2px; }
-  .tl-day-section .move-btns > .move-btn {
-    display: grid; place-items: center; width: 32px; height: 32px;
-    color: var(--pw-ink-2); background: var(--pw-soft); border-radius: var(--radius-sm);
-  }
-  .tl-day-section .move-btns > .move-btn:is(:hover, :focus-visible):enabled,
   .tl-day-section .stop-more[open] > summary {
     color: var(--ink-teal); background: var(--teal-soft);
   }
@@ -3230,7 +3140,7 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
   .stop-more-menu > button:not(.danger) > svg { color: var(--ink-teal); }
 }
 @media (min-width: 721px) and (pointer: coarse) {
-  .tl-day-section .move-btns > .move-btn, .stop-more-menu > button { min-height: 44px; min-width: 44px; }
+  .stop-more-menu > button { min-height: 44px; min-width: 44px; }
 }
 @media (min-width: 721px) and (prefers-reduced-motion: no-preference) {
   .stop-more[open] > .stop-more-menu {
@@ -3420,7 +3330,6 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
   .tl-toolbar .view-pillbar { flex: 1 1 max-content; min-width: 0; flex-wrap: nowrap; }
   .tl-toolbar .view-pillbar .tab-btn { flex: 1 0 auto; justify-content: center; padding: 0 10px; }
   .tl-edit-switch { height: 44px; padding: 0 12px 0 8px; gap: 8px; background: var(--pw-soft); }
-  .tl-edit-hint { display: none; }
   .tl-edit-label { font-size: 13px; }
   .tl-edit-track { width: 34px; height: 20px; }
   .tl-edit-knob { width: 14px; height: 14px; }

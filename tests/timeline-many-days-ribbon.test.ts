@@ -22,9 +22,9 @@ describe('many-day Timeline ribbon layout and overflow', () => {
     expect(metaRule).toMatch(/overflow:\s*hidden/)
   })
 
-  it('hides the static spine and trailing margin when the desktop ribbon overflows', () => {
-    expect(CSS).toMatch(/\.tl-ribbon-days\[data-overflow='true'\]\s*>\s*\.tl-ribbon-line,\s*\.tl-ribbon-days\[data-overflow='true'\]\s*>\s*\.tl-ribbon-line-end\s*\{\s*display:\s*none;\s*\}/)
-    expect(CSS).toMatch(/\.tl-ribbon-days\[data-overflow='true'\]\s*>\s*\.tl-ribbon-card:last-of-type\s*\{\s*margin-inline-end:\s*0;\s*\}/)
+  it('hides the static spine when the ribbon overflows, and the last card always fills to the edge', () => {
+    expect(CSS).toMatch(/\.tl-ribbon-days\[data-overflow='true'\]\s*>\s*\.tl-ribbon-line\s*\{\s*display:\s*none;\s*\}/)
+    expect(CSS).not.toMatch(/\.tl-ribbon-card:last-of-type\s*\{[^}]*margin-inline-end:\s*[1-9]/)
   })
 
   it('tracks overflow and scrolls the current day card into view horizontally in TimelineTab', () => {

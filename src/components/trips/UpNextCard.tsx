@@ -12,6 +12,7 @@ import { cardNextStep, countdownText, dateStamp, planning, statusOf, stepActionL
 import type { DayCell } from '../../lib/tripDayStrip'
 import type { HealthResult } from '../../lib/engine'
 import { countdownTiles, startsSubtitle } from '../../lib/tripCountdown'
+import { crewCountLabel } from '../../lib/crewCopy'
 import { staggerStep } from '../../lib/motion'
 import { useTimeFormat } from '../../lib/timefmt'
 import type { Trip, CachedUser } from '../../data/types'
@@ -103,7 +104,7 @@ export function UpNextCard({ trip, today, budget, distanceKm, distanceMeasured =
         <div className="mt-feat-foot">
           <div className="mt-feat-planners">
             <Planners trip={trip} users={users} meId={meId} />
-            {plannerCount > 1 && <span>{plannerCount} planners</span>}
+            {plannerCount > 1 && <span>{crewCountLabel(plannerCount)}</span>}
           </div>
           <p className="mt-feat-cost">{budget} · {kmText(distanceKm, !distanceMeasured)}</p>
         </div>

@@ -1871,6 +1871,41 @@
 .mv2-provider-notice > span { flex: 1; min-width: 0; }
 .mv2-provider-notice small { display: block; font-size: inherit; color: var(--text-2); }
 .mv2-workspace .mv2-provider-notice > button { min-height: 44px; flex-shrink: 0; }
+/* Keep the folded-deck notice out of layout flow so a failed or limited search
+   does not shrink the map canvas and jump the camera. */
+@media (min-width: 761px) {
+  .mv2-workspace > .mv2-provider-notice {
+    position: absolute; bottom: var(--mv2-inset);
+    /* 96px clears the tool rail and the credit button. An open stop or place panel
+       takes the right column, and both move left with it. */
+    right: calc(var(--mv2-deck-width) + var(--mv2-deck-gutter, var(--mv2-inset)) + var(--mv2-inset) + 96px);
+    z-index: 4; margin: 0; flex-wrap: wrap;
+    max-width: min(340px, calc(100% - var(--mv2-day-width) - var(--mv2-deck-width) - var(--mv2-inset) * 2 - 116px));
+    box-shadow: var(--shadow-soft);
+    animation: popover-in var(--motion-med) var(--ease-paper);
+  }
+  .mv2-workspace > .mv2-provider-notice > span { flex-basis: 8rem; }
+  /* The journey bar and the open credit line own the bottom edge. */
+  .mv2-workspace:has(.mv2-ribbon, .maplibregl-compact-show) > .mv2-provider-notice {
+    bottom: calc(var(--mv2-inset) + var(--mv2-ribbon-h) + var(--space-4));
+  }
+  /* A short panel lays the tools in one row along the bottom, and moves the journey bar up. */
+  .mv2-workspace[data-panel-fit='short'] > .mv2-provider-notice { bottom: calc(var(--space-5) + 58px); }
+  .mv2-workspace[data-panel-fit='short']:has(.mv2-ribbon) > .mv2-provider-notice {
+    bottom: calc(76px + var(--mv2-ribbon-h) + var(--space-3));
+  }
+}
+/* The stop popover sits bottom centre and would meet the notice. The notice returns when it closes. */
+@media (min-width: 761px) and (max-width: 1279px) {
+  .mv2-workspace:has(.yf-stop-jump) > .mv2-provider-notice { display: none; }
+}
+/* Too narrow for the day panel, a right panel and the notice. It returns when the panel closes. */
+@media (min-width: 761px) and (max-width: 899px) {
+  .mv2-workspace:has(.mv2-detail) > .mv2-provider-notice { display: none; }
+}
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+  .mv2-workspace > .mv2-provider-notice { animation: none; }
+}
 .mv2-workspace .poi-col:has(.mv2-provider-notice) .mv2-lens-phase-note:is([data-phase='quota'], [data-phase='failed']) { display: none; }
 .mv2-workspace .mv2-lens-deck-head .mv2-lens-scope-count { white-space: nowrap; }
 @media (min-width: 761px) and (max-width: 1180px) {

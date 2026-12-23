@@ -1,6 +1,6 @@
 # YatraFlow consistency work: standing rulings
 
-Owner: Claude (design lead). Updated 2026-10-11. Workers: **read this file before you ask the user a question.** If a ruling covers your question, follow it. If none does, ask the user and quote the question in full.
+Owner: Claude (design lead). Updated 2026-12-22. Workers: **read this file before you ask the user a question.** If a ruling covers your question, follow it. If none does, ask the user and quote the question in full.
 
 This file grows. Claude adds a ruling each time an agent asks something new. Re-read it at the start of each task.
 
@@ -58,6 +58,26 @@ It also has a clean `npm run verify` run and a change fragment. Send Claude that
 **R22. Tabs use a compact `StateBlock`.** Inside a workspace tab or a card, use the compact variant. It has no dashed border and small padding. It keeps the same roles, and failed stays separate from empty. A whole page uses the full block.
 
 **R23. Honesty fixes land before the visual pass.** A read that fails must not render as empty, and a write must not report success before it has a result. Fix these in small PRs before the page's consistency PR. A consistency PR stays visual.
+
+## Ruling update (2026-12-22): the accent face
+
+The user confirmed the pairing on 2026-12-22: Sora for titles and figures, Plus Jakarta Sans for
+text, and DM Serif Display italic (400 only) as the one accent face. This note updates R14 and
+R21. DESIGN.md (ruling of 22 Dec 2026) holds the full rule.
+
+**R14, updated.** The face that R14 named as Playfair Display is retired. The accent face is set by
+`--font-serif` and is used on the page h1 only (`.ex-hero h1 em`, `.yf-header-title em`,
+`.mt-hero h1 em`, `.fcr-head .yf-header-title em`). It is one word or short phrase per h1, in
+`--pw-lagoon-600`, and never below 24px. It never sets body text, buttons, numbers, cards or
+StateBlocks. The landing may set it once per section heading. Caveat (`--font-hand`) is handwriting
+for the landing postcards only. `.ex-note` and `.yf-header-note` use the body font. Component
+rules read `var(--font-serif)`; the face is named once in `:root` (`src/styles/tokens.css`) and in
+the landing's own accent rules.
+
+**R21, updated.** R21 still stands: Auth, Admin and Native home keep a Sora h1. On the content pages
+it lists, a `PageHeader` accent, where the page has one, is DM Serif Display italic 400. Native
+home's accent (`.app-home .yf-header-title em`, `src/styles/legacy/12-pages.css`) keeps the body
+font. That is outside the 2026-12-22 change, and it waits for the native home pass.
 
 ## Where decisions go
 

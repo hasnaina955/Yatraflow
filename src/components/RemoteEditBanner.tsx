@@ -35,7 +35,7 @@ export function RemoteEditBanner({ byName, noun = 'stop', onKeepMine, onTakeThei
         <button type="button" className="btn btn-outline btn-sm" onClick={onKeepMine}>
           <Check size={13} aria-hidden /> Keep mine
         </button>
-        <button type="button" className="btn btn-saffron btn-sm" onClick={onTakeTheirs}>
+        <button type="button" className="btn btn-primary btn-sm" onClick={onTakeTheirs}>
           <Undo2 size={13} aria-hidden /> Take theirs
         </button>
       </div>

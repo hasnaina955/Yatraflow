@@ -6601,6 +6601,9 @@ begin
   if v_actor is null or public.is_disabled() then
     raise exception 'Sign in with an enabled account.' using errcode = '42501';
   end if;
+  if p_approve is null then
+    raise exception 'Choose whether to approve or decline the request.' using errcode = '22023';
+  end if;
   select r.trip_id, r.user_id into v_trip_id, v_requester
     from public.trip_join_requests r where r.id = p_request;
   if v_trip_id is null then

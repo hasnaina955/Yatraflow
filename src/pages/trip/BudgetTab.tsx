@@ -813,7 +813,7 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
                   <b>Budget headroom</b>{' '}
                   <span className={pacing.perDayInr < 0 ? 'bud-delta-bad' : 'bud-delta-ok'}>
                     {pacing.perDayInr < 0 ? <>{formatInr(-pacing.perDayInr)} over</> : <>{formatInr(pacing.perDayInr)} left</>}
-                  </span>{' '}· trip over · the whole lump, not a daily rate
+                  </span>{' '}in total. This trip has ended.
                 </span>
               ) : (
                 <span>

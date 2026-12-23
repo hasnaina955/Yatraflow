@@ -241,7 +241,14 @@
 .mt-when-copy { flex: 1; display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .mt-when-copy b { color: var(--text); font-size: 15px; font-weight: 700; }
 .mt-when-copy span { color: var(--text-2); font-size: 12.5px; }
-.mt-ring { flex: none; margin-left: auto; }
+/* The ring and its band word form one column. The column takes the row's
+   free space, so the countdown copy keeps its place at narrow widths. */
+.mt-ring-stack { display: inline-flex; flex: none; flex-direction: column; align-items: center; gap: 3px; margin-left: auto; }
+.mt-ring { flex: none; display: block; }
+.mt-ring-band { font-size: 12px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.mt-ring-band--teal { color: var(--ink-teal); }
+.mt-ring-band--marigold { color: var(--pw-marigold-ink); }
+.mt-ring-band--bloom { color: var(--pw-bloom-700); }
 .mt-ring-track { fill: none; stroke: var(--teal-soft); stroke-width: 5; }
 /* The arc carries a dasharray, so it fades in and does not draw (docs/MOTION-TOKENS.md,
    Chart entrance). The score number pops in after the arc has begun. */
@@ -362,9 +369,9 @@
     animation-timeline: scroll(self inline);
   }
 }
-.mt-chips .ex-chip { flex: none; min-height: 36px; gap: 5px; padding: 0 13px 0 9px; border: 0; border-radius: 999px; background: var(--teal-soft); color: var(--text); font-size: 13.5px; font-weight: 600; white-space: nowrap; transition: background-color var(--motion-fast) var(--ease-paper), color var(--motion-fast) var(--ease-paper), transform var(--motion-instant) var(--ease-paper); }
+.mt-chips .ex-chip { flex: none; min-height: 36px; gap: 5px; padding: 0 9px; border: 0; border-radius: 999px; background: var(--teal-soft); color: var(--text); font-size: 13.5px; font-weight: 600; white-space: nowrap; transition: background-color var(--motion-fast) var(--ease-paper), color var(--motion-fast) var(--ease-paper), transform var(--motion-instant) var(--ease-paper); }
 .mt-chips .ex-chip:hover { background: color-mix(in srgb, var(--teal-deep) 14%, var(--card)); }
-.mt-chips .ex-chip[aria-pressed='true'] { background: var(--pw-sea-700); color: var(--pw-on-sea); font-weight: 700; }
+.mt-chips .ex-chip[aria-pressed='true'] { background: var(--pw-sea-700); color: var(--pw-on-sea); }
 .mt-sort { position: relative; display: inline-flex; flex: none; align-items: center; }
 .mt-listhead .mt-seg { padding: 4px; border: 0; background: var(--bg-soft); }
 .mt-listhead .mt-seg::before { top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 2); background: var(--card); box-shadow: var(--shadow-card); }

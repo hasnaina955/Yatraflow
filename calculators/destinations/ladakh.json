@@ -2,15 +2,15 @@
   "slug": "ladakh-trip-cost-calculator",
   "key": "ladakh",
   "dest": "Ladakh",
-  "title": "Ladakh Bike Trip Cost Calculator: 2 Riders, ₹15,400+ Each",
+  "title": "Ladakh Bike Trip Cost for 2: From ₹15,400 Each",
   "h1": "Ladakh bike trip cost calculator",
-  "description": "Ladakh bike trip cost for 2 people on their own bikes: about ₹30,700–₹44,500 total, ₹15,400–₹22,300 each, Manali–Leh in 8 days. Free, no signup.",
+  "description": "Bike se Ladakh ka kharcha: ₹15,400–₹22,300 each on your own bikes. See fuel, stay, food and permits, and what renting a bike adds. Free.",
   "lead": "Pick a route, set your group and see what a Ladakh bike trip can cost in rupees, per rider and for the whole group. You get a low to high range with no signup, and every number is editable and marked as sourced or an assumption.",
   "season": "Ride June–September",
   "seasonNote": "The Manali–Leh highway is shut by snow from about November to May, so plan a summer ride. This page keeps its October 2026 price check.",
   "pricesChecked": "October 2026",
   "datePublished": "2026-10-10",
-  "dateModified": "2026-12-11",
+  "dateModified": "2026-12-22",
   "ogImage": "/og/calc-ladakh.png",
   "faqTitle": "Questions about Ladakh trip costs",
   "hubBlurb": "Bike routes from Manali, Leh or a full Delhi loop, with permits and fuel counted.",
@@ -61,6 +61,29 @@
       "days": 8,
       "km": 0,
       "note": "Enter the total distance you plan to ride."
+    }
+  },
+  "homeLeg": {
+    "perDay": 400,
+    "rideName": "Ride from home and back",
+    "ticketName": "Train or flight from home and back",
+    "ticketWhen": { "group": "bike", "in": ["rent"] },
+    "toStart": { "delhi": 0, "manali": 550, "leh": 978 },
+    "startNames": { "delhi": "Delhi", "manali": "Manali", "leh": "Leh" },
+    "cities": {
+      "delhi": { "name": "Delhi", "km": 0 },
+      "jaipur": { "name": "Jaipur", "region": "Rajasthan", "km": 287 },
+      "lucknow": { "name": "Lucknow", "region": "Uttar Pradesh", "km": 556 },
+      "ahmedabad": { "name": "Ahmedabad", "region": "Gujarat", "km": 884 },
+      "patna": { "name": "Patna", "region": "Bihar", "km": 1041 },
+      "pune": { "name": "Pune", "region": "Maharashtra", "km": 1389 },
+      "mumbai": { "name": "Mumbai", "region": "Maharashtra", "km": 1447 },
+      "kolkata": { "name": "Kolkata", "region": "West Bengal", "km": 1472 },
+      "hyderabad": { "name": "Hyderabad", "region": "Telangana", "km": 1552 },
+      "bhubaneswar": { "name": "Bhubaneswar", "region": "Odisha", "km": 1633 },
+      "guwahati": { "name": "Guwahati", "region": "Assam", "km": 1903 },
+      "bengaluru": { "name": "Bengaluru", "region": "Karnataka", "km": 2150 },
+      "chennai": { "name": "Chennai", "region": "Tamil Nadu", "km": 2180 }
     }
   },
   "units": {
@@ -289,7 +312,7 @@
     },
     {
       "q": "How do I work out a Ladakh bike trip cost from Kolkata, West Bengal, Odisha or Assam?",
-      "a": "The routes here start in Delhi, Manali or Leh, so add the ride from your home yourself. Pick Custom and type the full distance from your home and back, and the days you need. At the default 30 km per litre and ₹105 a litre, each 1,000 km adds about ₹3,500 of fuel for each bike. Extra days also add stays and food. If you send the bike by train to Delhi and ride the Delhi loop from there, add the parcel charge and your own ticket yourself, because this page does not price them."
+      "a": "Choose your city under Starting from, and the estimate adds the trip from home and back. For 2 riders on their own bikes, on the Manali–Leh loop with homestays and dhaba meals, the estimate per person is about {from:kolkata} from Kolkata, {from:bhubaneswar} from Bhubaneswar and {from:guwahati} from Guwahati. This counts riding about 400 km a day, with a room and meals on the road. At the default 30 km per litre and ₹105 a litre, each 1,000 km adds about ₹3,500 of fuel for each bike. If you rent a bike, type your train or flight fare instead. This page does not price tickets or bike parcel charges."
     },
     {
       "q": "How many days do I need for a Ladakh bike trip?",
@@ -321,7 +344,7 @@
     },
     {
       "q": "Kolkata, Odisha ya Assam se bike se Ladakh jane me kitna kharcha aata hai?",
-      "a": "Is page ke routes Delhi, Manali ya Leh se shuru hote hain. Ghar se aane-jaane ki ride ke liye Custom route chunein aur poori doori km me daalein. 30 km per litre aur ₹105 per litre par har 1,000 km me har bike ka lagbhag ₹3,500 petrol lagta hai. Zyada din ka matlab zyada stay aur khana bhi. Yeh sirf estimate hai, quote nahi."
+      "a": "Starting from me apna shehar chunein, estimate me ghar se aana-jaana jud jaata hai. 2 riders, apni bike, Manali–Leh loop, homestay aur dhaba ke saath har rider ka kharcha lagbhag {from:kolkata} Kolkata se, {from:bhubaneswar} Bhubaneswar se aur {from:guwahati} Guwahati se aata hai. Isme din me lagbhag 400 km ride aur raaste ka stay aur khana shamil hai. 30 km per litre aur ₹105 per litre par har 1,000 km me har bike ka lagbhag ₹3,500 petrol lagta hai. Yeh sirf estimate hai, quote nahi."
     }
   ],
   "sources": [
@@ -369,7 +392,28 @@
     {
       "id": "src-assume",
       "kind": "Assumption",
-      "text": "The Manali to Leh to Manali route with Nubra and Pangong at about 1,600 km over 8 days, Leh-only rides at about 600 km over 6 days, hotel rooms at ₹2,500 to ₹5,000 a night, mileage of 30 km per litre and fuel at ₹105 per litre, nights equal days minus one, and two people sharing each room."
+      "text": "The Manali to Leh to Manali route with Nubra and Pangong at about 1,600 km over 8 days, Leh-only rides at about 600 km over 6 days, hotel rooms at ₹2,500 to ₹5,000 a night, mileage of 30 km per litre and fuel at ₹105 per litre, nights equal days minus one, and two people sharing each room. For the trip from home: about 400 km of riding a day, the same stay and food prices on the road as on the route, and Leh reached through Manali."
+    },
+    {
+      "id": "src-home",
+      "kind": "Sourced",
+      "text": "Road distances from each listed city to Delhi, then 550 km on to Manali and 428 km more to Leh, as published on these pages in December 2026. Your own road may differ: ",
+      "links": [
+        { "text": "Kolkata to Delhi", "href": "https://www.distancecalculator.net/from-kolkata-to-delhi" },
+        { "text": "Bhubaneswar to Delhi", "href": "https://www.distancecalculator.net/from-bhubaneshwar-to-delhi" },
+        { "text": "Guwahati to Delhi", "href": "https://www.distancecalculator.net/from-delhi-to-GUWAHATI" },
+        { "text": "Mumbai to Delhi", "href": "https://www.distancecalculator.net/from-mumbai-to-delhi" },
+        { "text": "Pune to Delhi", "href": "https://www.cleartrip.com/tourism/routes/dd/pune-to-new-delhi-route.html" },
+        { "text": "Ahmedabad to Delhi", "href": "https://www.zingbus.com/distance/distance-from-ahmedabad-to-delhi" },
+        { "text": "Jaipur to Delhi", "href": "https://www.savaari.com/blog/jaipur/jaipur-to-delhi/" },
+        { "text": "Lucknow to Delhi", "href": "https://www.distancecalculator.net/from-delhi-to-lucknow" },
+        { "text": "Patna to Delhi", "href": "https://www.distancecalculator.net/from-delhi-to-patna" },
+        { "text": "Hyderabad to Delhi", "href": "https://www.distancecalculator.net/from-delhi-to-hyderabad" },
+        { "text": "Chennai to Delhi", "href": "https://www.distancecalculator.net/from-delhi-to-chennai" },
+        { "text": "Bengaluru to Delhi", "href": "https://www.distancecalculator.net/from-bangalore-to-delhi" },
+        { "text": "Delhi to Manali", "href": "https://www.savaari.com/blog/delhi/delhi-to-manali/" },
+        { "text": "Manali to Leh", "href": "https://en.wikipedia.org/wiki/Leh%E2%80%93Manali_Highway" }
+      ]
     }
   ]
 }

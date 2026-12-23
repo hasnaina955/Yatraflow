@@ -55,6 +55,9 @@ function ordered(low, high) {
 
 const money = (obj) => ({ low: num(obj?.low), high: num(obj?.high ?? obj?.low) })
 
+/** The `home` value for a town that is not on the list. */
+export const HOME_OTHER = 'other'
+
 /** Resolve a line's multiplier. `units` is either a fixed count, the visitor's
  *  own count (a destination that asks for bikes), a headcount, or one per two
  *  travellers — a scooty between two people is the case that needs the halves —
@@ -128,6 +131,14 @@ export function inputsForRoute(dest, routeKey) {
       input[`${line.key}Add`] = num(line.addOn.amount)
     }
   }
+  // A destination with a `homeLeg` can price the trip from the visitor's own
+  // town. It starts empty, so the default estimate is the route alone.
+  if (dest.homeLeg) {
+    input.home = ''
+    input.homeKm = 0
+    input.perDay = num(dest.homeLeg.perDay)
+    input.fare = 0
+  }
   return input
 }
 
@@ -192,6 +203,101 @@ function lineAmount(dest, line, input, ctx) {
   }
 }
 
+// ---------------- The trip from home ----------------
+
+const km = (v) => Math.round(v).toLocaleString('en-IN')
+const daysText = (n) => `${n} riding ${n === 1 ? 'day' : 'days'}`
+
+/** Is `key` one of the destination's listed home towns? */
+const listedTown = (dest, key) => Object.prototype.hasOwnProperty.call(dest.homeLeg.cities, key)
+
+/** The trip from the visitor's town to the start of the route and back, or null
+ *  when there is nothing to add: no town named, a custom route (the typed
+ *  distance already holds it), or a town where the route starts.
+ *
+ *  A rider on their own bike rides it. A rented bike is picked up at the start,
+ *  so that visitor travels by train or flight and types the fare. */
+export function homeTrip(dest, input) {
+  const cfg = dest.homeLeg
+  if (!cfg || !input.home || input.route === 'custom') return null
+  const city = listedTown(dest, input.home) ? cfg.cities[input.home] : null
+  if (!city && input.home !== HOME_OTHER) return null
+  const onward = num(cfg.toStart[input.route])
+  const oneWay = city ? num(city.km) + onward : num(input.homeKm)
+  const ride = !cfg.ticketWhen.in.includes(input[cfg.ticketWhen.group])
+  // A fare needs no distance, so another town counts for a ticket without one.
+  if (oneWay <= 0 && (ride || city)) return null
+  const perDay = num(input.perDay) ? Math.min(1500, Math.max(50, num(input.perDay))) : num(cfg.perDay)
+  return {
+    name: city ? city.name : 'home',
+    cityKm: city ? num(city.km) : null,
+    onward,
+    oneWay,
+    ride,
+    daysEachWay: ride ? Math.ceil(oneWay / perDay) : 0,
+  }
+}
+
+/** The one breakdown row for that trip. A ride counts fuel both ways, plus a
+ *  room and meals for each day on the road, at the rates already chosen. Permit
+ *  fees and bike rent stay with the route. */
+function homeRow(dest, input, trip, ctx) {
+  const key = 'home'
+  const { people, rooms } = ctx
+  if (!trip.ride) {
+    const name = dest.homeLeg.ticketName
+    const fare = num(input.fare)
+    if (fare <= 0) return { key, name, active: false, off: 'Add your fare to count it' }
+    return { key, name, active: true, low: people * fare, high: people * fare }
+  }
+  const days = trip.daysEachWay * 2
+  let low = 0
+  let high = 0
+  for (const line of dest.lines) {
+    if (!lineActive(line, input)) continue
+    if (line.kind === 'km') {
+      const mileage = num(input.mileage)
+      const units = resolveUnits(line, input, people)
+      if (mileage <= 0 || units <= 0) continue
+      const fuel = ((trip.oneWay * 2) / mileage) * num(input.fuelPrice) * units
+      low += fuel
+      high += fuel
+    } else if (line.kind === 'room-night' || line.kind === 'person-day') {
+      const [rateLow, rateHigh] = ordered(input[`${line.key}Low`], input[`${line.key}High`])
+      const count = (line.kind === 'room-night' ? rooms : people) * days
+      low += count * rateLow
+      high += count * rateHigh
+    }
+  }
+  return { key, name: dest.homeLeg.rideName, active: true, low, high }
+}
+
+/** The line under the town picker: how the distance adds up, or what to do. */
+export function homeHint(dest, input) {
+  const cfg = dest.homeLeg
+  if (!cfg) return ''
+  if (input.route === 'custom') return 'On a custom route, put the trip from home and back into your own distance.'
+  if (!input.home) return 'Pick your city to add the trip from home and back.'
+  const start = cfg.startNames[input.route]
+  const trip = homeTrip(dest, input)
+  if (!trip) {
+    if (input.home === HOME_OTHER) return `Type the one-way distance from your town to ${start}.`
+    return `This route starts in ${start}, so there is nothing to add.`
+  }
+  if (!trip.ride) return 'A rented bike is picked up at the start, so this counts your train or flight. Type the fare you find.'
+  const route = trip.cityKm && trip.onward
+    ? `${km(trip.cityKm)} km to Delhi and ${km(trip.onward)} km on to ${start}: ${km(trip.oneWay)} km each way`
+    : `${km(trip.oneWay)} km each way to ${start}`
+  return `${route}, about ${daysText(trip.daysEachWay)} each way. Fuel, stays and food for that ride are counted.`
+}
+
+/** The words the result line adds for the trip from home, or an empty string. */
+export function homeMeta(res) {
+  if (!res.home) return ''
+  if (res.home.ride) return `from ${res.home.name}, plus ${daysText(res.home.daysEachWay)} each way`
+  return res.rows.some((r) => r.key === 'home' && r.active) ? `from ${res.home.name}` : ''
+}
+
 /**
  * Returns the low/high rupee totals for the group and per person, the ordered
  * breakdown rows, and the warnings that are worth saying out loud. Never
@@ -219,6 +325,16 @@ export function calculate(dest, input) {
     high += amount.high
   }
 
+  const home = homeTrip(dest, input)
+  if (home) {
+    const row = homeRow(dest, input, home, ctx)
+    rows.unshift(row)
+    if (row.active) {
+      low += row.low
+      high += row.high
+    }
+  }
+
   const fuelLine = dest.lines.find((l) => l.kind === 'km')
   const unitLine = dest.lines.find((l) => l.units === 'units')
 
@@ -228,6 +344,7 @@ export function calculate(dest, input) {
     days,
     nights,
     rows,
+    home,
     group: { low, high },
     perPerson: { low: low / people, high: high / people },
     fuelUncounted: Boolean(fuelLine) && lineActive(fuelLine, input) && num(input.mileage) <= 0,
@@ -306,7 +423,7 @@ export function fieldMessages(dest, raw) {
 
 const BOUNDS = {
   km: [0, 20000], days: [1, MAX_DAYS], nights: [0, MAX_DAYS], people: [1, MAX_PEOPLE], units: [0, MAX_PEOPLE],
-  rate: [0, 100000], mileage: [1, 200], fuel: [0, 500], money: [0, 100000],
+  rate: [0, 100000], mileage: [1, 200], fuel: [0, 500], money: [0, 100000], perDay: [50, 1500],
 }
 
 const GLOBAL_PARAMS = {
@@ -367,6 +484,12 @@ export function serializeInputs(dest, input) {
     const option = g.options.find((o) => o.value === chosen)
     if (option?.param) p.set(option.param, option.token ?? String(chosen))
     else if (g.param) p.set(g.param, String(chosen))
+  }
+  if (dest.homeLeg && input.home && input.route !== 'custom') {
+    p.set('from', input.home)
+    if (input.home === HOME_OTHER && num(input.homeKm)) p.set('fromkm', String(num(input.homeKm)))
+    if (num(input.perDay) && num(input.perDay) !== num(dest.homeLeg.perDay)) p.set('perday', String(num(input.perDay)))
+    if (num(input.fare)) p.set('fare', String(num(input.fare)))
   }
   return p.toString()
 }
@@ -453,6 +576,16 @@ export function parseInputs(dest, search) {
     if (g.param && p.get(g.param) && g.options.some((o) => o.value === p.get(g.param))) {
       input[g.key] = p.get(g.param)
     }
+  }
+  if (dest.homeLeg) {
+    const from = p.get('from') ?? ''
+    if (from === HOME_OTHER || listedTown(dest, from)) input.home = from
+    const fromKm = within(p.get('fromkm'), 'km')
+    if (fromKm !== null) input.homeKm = fromKm
+    const perDay = within(p.get('perday'), 'perDay')
+    if (perDay !== null) input.perDay = perDay
+    const fare = within(p.get('fare'), 'money')
+    if (fare !== null) input.fare = fare
   }
   return input
 }
@@ -578,7 +711,8 @@ export function prefillPath(dest, input, res) {
  *  the link that reproduces them, and no claim beyond "planning estimate". */
 export function shareText(dest, input, res, pageUrl) {
   const days = Math.round(num(input.days))
-  const head = `${dest.dest} trip${days > 0 ? `, ${days} ${days === 1 ? 'day' : 'days'}` : ''}, ${peopleText(res.people)}`
+  const home = homeMeta(res)
+  const head = `${dest.dest} trip${days > 0 ? `, ${days} ${days === 1 ? 'day' : 'days'}` : ''}, ${peopleText(res.people)}${home ? `, ${home}` : ''}`
   return (
     `${head}: ${formatRange(res.perPerson)} per person, ${formatRange(res.group)} for the group. ` +
     `Planning estimate from YatraFlow. Work out yours: ${pageUrl}`

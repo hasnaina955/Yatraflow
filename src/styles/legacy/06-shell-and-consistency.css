@@ -188,8 +188,7 @@ html:has(.bottom-nav[data-web='true']:not([data-hide='map'])) {
 .eyebrow { color: var(--yf-text-muted); }
 /* Kicker unification: one recipe for every micro-label role. */
 @media screen {
-  .pulse-bar .pulse-label, .day-badge small, .tps-label, .tl-ribbon-eyebrow,
-  .stop-kind-tag, .board-pulse .pulse-label, .share-intent, .impact-cell .k,
+  .pulse-bar .pulse-label, .board-pulse .pulse-label, .share-intent, .impact-cell .k,
   .ha-kicker, .ha-stats span, .hbc-code span, .hbc-sub, .loc-kind, .weather-day, .ride-purpose,
   .bench-eyebrow, .bench-scale-ends, .bench-receipt-kicker, .bench-total-label, .bench-badge,
   .ticker-item .t-tag, .board-stop-kicker, .pub-ledger th, .route-tag, .group-lab, .mini-lab,

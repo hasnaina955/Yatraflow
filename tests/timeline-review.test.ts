@@ -142,15 +142,20 @@ describe('a stop card carries one menu, not a row of buttons', () => {
     for (const label of ['Edit', 'Mark maybe', 'Move to another day', 'Delete']) {
       expect(actions, label).toContain(label)
     }
-    // The reorder arrows stay inline: they are the keyboard alternative to drag.
-    expect(actions).toContain('className="move-btns"')
+    // The reorder pair is the first two items of the menu, so the card shows one
+    // button. Dragging stays the other reorder path.
+    expect(actions).not.toContain('className="move-btns"')
+    expect(actions).toMatch(/Move earlier[\s\S]*Move later[\s\S]*Edit/)
     // And the seven-button row is gone — no bare icon-btn on the card.
     expect(actions).not.toMatch(/<button className="icon-btn" onClick=\{\(\) => onEdit/)
   })
 
-  it('keeps the arrow size off the menu rows and uses the same map target as the phone', () => {
+  it('keeps the menu rows at the same map target as the phone, and disables the ends of the day', () => {
     expect(css).not.toMatch(/\.day-layout \.stop-actions button\s*\{[^}]*width:/)
-    expect(css).toContain('.tl-day-section .move-btns > .move-btn')
+    // A move that cannot happen is disabled, not hidden, so the menu keeps its shape.
+    expect(day).toMatch(/disabled=\{moveState\.earlierDisabled\}/)
+    expect(day).toMatch(/disabled=\{moveState\.laterDisabled\}/)
+    expect(css).toMatch(/\.stop-more-menu > button:disabled \{/)
     const menu = day.slice(day.indexOf('<details className="stop-more"'), day.indexOf('</details>', day.indexOf('<details className="stop-more"')))
     expect(menu).toContain('onKeyDown={onStopMenuKey}')
     expect(menu).toContain('onShowOnMap(s.id)')

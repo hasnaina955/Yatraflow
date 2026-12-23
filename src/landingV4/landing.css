@@ -132,6 +132,7 @@
     italic 400 1.14em/0.82 'DM Serif Display',
     Georgia,
     serif;
+  font-synthesis: none;
   letter-spacing: -0.044em;
   color: var(--pw-lagoon-600);
   position: relative;
@@ -480,8 +481,9 @@
 .yf-v4 em {
   color: var(--pw-lagoon-600);
 }
+/* The swash sits just under the baseline: its path top is at or below it at every width. */
 .yf-v4 h1 em svg {
-  bottom: -0.11em;
+  bottom: -0.3em;
   transform-origin: left;
 }
 .yf-v4 .copy > p {
@@ -1907,6 +1909,7 @@
   font:
     italic 400 clamp(65px, 8vw, 124px)/1 'DM Serif Display',
     serif;
+  font-synthesis: none;
   letter-spacing: -0.035em;
   margin-bottom: 13px;
   color: var(--on-art-paper);

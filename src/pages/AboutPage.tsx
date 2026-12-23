@@ -313,7 +313,7 @@ export function AboutPage() {
             <a className="btn btn-outline btn-lg" href="/trip-cost-calculators/">
               <InlineIcon icon={Calculator} size={15} gap={6} />Try our trip cost calculators
             </a>
-            <a className="btn btn-saffron btn-lg" {...appLink('/explore')}>
+            <a className="btn btn-outline btn-lg" {...appLink('/explore')}>
               <InlineIcon icon={Compass} size={15} gap={6} />Explore routes and creator storefronts
             </a>
           </div>

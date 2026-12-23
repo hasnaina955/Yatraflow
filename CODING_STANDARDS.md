@@ -1261,6 +1261,10 @@ Row policies cannot protect authors or ballots inside JSON arrays. Check stored 
 
 6cf. **Wait for the account before a read that needs the private profile.** On a public page, the session ID can arrive before the profile. Use `currentUser(db)` to start the read. A cold visit to a creator page must not show Retry while the profile loads.
 
+6cg. **An accent phrase set as a block needs its own underline offset (learned 2026-12-22).** The underline of an inline accent measures from the letters. A block accent measures from the line box, so the same offset draws the line through the words. Use `--accent-underline-offset-block` for a block accent. Look at each page at 1280 and 390.
+
+6ch. **A dark overlay must use the graphite values, not the old navy (learned 2026-12-22).** A translucent navy panel tints the graphite page blue. Use the red, green and blue values of `--pw-sunken` or `--pw-card` with the opacity you need.
+
 ## 2. Conventions (`AGENTS.md` §4)
 
 - **Use braces for callbacks that call a function with a `void` result.** Write `() => { setOpen(false) }` for event handlers. Use the same form for effect cleanup.

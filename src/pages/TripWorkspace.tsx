@@ -102,6 +102,7 @@ import {
 } from '../lib/previewChain'
 import type { ApplyChange } from '../lib/mutationLifecycle'
 import type { TripPreviewObservation, TripPreviewOperation, TripPreviewPending } from '../store/tripPreviewRecovery'
+import { crewCountLabel } from '../lib/crewCopy'
 
 /** A staged change: the proposed shape, its impact against the committed trip,
  *  the detached complete base it was built on, and the completion records of
@@ -1199,15 +1200,15 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
                 {phoneWidth && <p className="yf-route-info">
                   {trip.startLocation} → {trip.destinations.join(' → ')} · {cap(trip.transportMode)} · {cap(trip.travelStyle)}
                 </p>}
-                <div className="yf-members" aria-label="Members">
+                <div className="yf-members" aria-label="Crew">
                   <span className="yf-avatars">
                     {(() => {
                       const tones = assignAvatarTones(members.map(member => member.userId))
                       return members.map((member, index) => {
                         const person = userById(member.userId)
-                        const name = person?.profile.name ?? 'Member'
+                        const name = person?.profile.name ?? 'Crew member'
                         const viewing = viewingMemberIds.has(member.userId)
-                        const state = viewing ? 'viewing now' : 'member'
+                        const state = viewing ? 'viewing now' : 'in the crew'
                         return (
                           <span key={member.userId} className="yf-member" tabIndex={0}
                             aria-label={`${name}, ${state}`}>
@@ -1220,7 +1221,7 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
                     })()}
                   </span>
                   <span className="yf-member-note">
-                    <b>{members.length} member{members.length === 1 ? '' : 's'}</b>{role ? ` · you are ${role}` : ''}
+                    <b>{crewCountLabel(members.length)}</b>{role ? ` · you are ${role}` : ''}
                   </span>
                   {presenceRow.kind === 'peers' ? (
                     <span className="yf-viewing" aria-label={`${presenceRow.peers.length} viewing now`}>

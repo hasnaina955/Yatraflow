@@ -95,16 +95,16 @@ describe('Share tab: members, invite and copy', () => {
   })
 })
 
-describe('Share tab: danger zone, record and marigold', () => {
+describe('Share tab: danger zone, record and publish', () => {
   it('member removal stays separate from the roles and never offers Delete trip', () => {
     expect(tab).toContain('<summary>Remove a member')
     expect(tab).toContain('Removal blocks private trip access and replaces the invite link.')
     expect(tab).not.toMatch(/Delete trip|removes it for everyone/)
   })
 
-  it('marigold is on Publish only: one saffron button in the whole tab', () => {
-    expect(tab.match(/btn-saffron/g)).toHaveLength(1)
-    expect(tab).toMatch(/btn btn-saffron" disabled=\{!isOwner \|\| busy \|\| unpublishing\}/)
+  it('Publish is a filled teal primary, and the tab takes no marigold (purchase only)', () => {
+    expect(tab.match(/btn-saffron/g)).toBeNull()
+    expect(tab).toMatch(/btn btn-primary" disabled=\{!isOwner \|\| busy \|\| unpublishing\}/)
   })
 
   it('the snapshot action warns that anyone with the link can read the plan', () => {

@@ -269,8 +269,8 @@ export function renderBikeRentPage(ladakh, { guides = [] } = {}) {
 <title>${esc(c.title)}</title>
 <meta name="description" content="${esc(c.description)}">
 <meta name="robots" content="index,follow">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#FAF7F2">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0C1420">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F8F5F0">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#13181C">
 <link rel="canonical" href="${pageUrl}">
 <link rel="preload" href="/calculators/fonts/sora-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/calculators/fonts/plus-jakarta-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>

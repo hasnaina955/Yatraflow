@@ -4,13 +4,14 @@
    papercut art is the My trips art (TripArt). My trips wears the same page
    skin, so the button, hero and filter rules reach both pages. Motion uses the motion tokens
    (docs/MOTION-TOKENS.md); every animated rule has a reduced-motion opt-out in
-   the last block. Type: Playfair Display for the hero line, Caveat for the
-   handwritten note, the app's body font for everything else. */
+   the last block. Type: the hero accent is DM Serif Display italic (--font-serif),
+   the handwritten note is the body font (--font-hand, the app's hand face), and
+   Sora and Plus Jakarta Sans carry the rest. Caveat is not used here. */
 
 .container:is(.ex-page, .trips-page) {
   /* One width for both catalog pages. The tokens they share (--font-serif,
      --font-hand, --line-strong, --shadow-card, --shadow-card-hover) are on
-     :root, in the shared-tokens block at the end of this file. */
+     :root, in the shared-tokens block in tokens.css. */
   --container-max: 1240px;
 }
 
@@ -43,9 +44,14 @@
   margin: 0; color: var(--text); font-family: var(--font-display); font-weight: 600;
   font-size: clamp(2.25rem, 1.15rem + 2.9vw, 3.5rem); line-height: 1.04; letter-spacing: -.015em; text-wrap: balance;
 }
-.ex-hero h1 em { position: relative; font-family: var(--font-serif); font-style: italic; color: var(--ink-teal); white-space: nowrap; }
+/* DM Serif Display has one weight (400). A 700 h1 must not make it bold. */
+/* The swash sits at z-index -1 inside the accent's own stacking context: it paints behind the glyphs. */
+.ex-hero h1 em {
+  position: relative; isolation: isolate; font-family: var(--font-serif); font-style: italic; font-weight: 400; font-synthesis: none;
+  font-size: var(--accent-size); line-height: var(--accent-line-height); color: var(--pw-lagoon-600); white-space: nowrap;
+}
 .ex-hero h1 em::after {
-  content: ''; position: absolute; left: 6%; right: 0; bottom: var(--accent-underline-offset, -.1em); height: .16em; background: var(--saffron);
+  content: ''; position: absolute; z-index: -1; left: 6%; right: 0; bottom: var(--accent-underline-offset, -.1em); height: .16em; background: var(--saffron);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 10' preserveAspectRatio='none'%3E%3Cpath d='M2 7c30-5 60-6 98-3s70 2 98-3' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 10' preserveAspectRatio='none'%3E%3Cpath d='M2 7c30-5 60-6 98-3s70 2 98-3' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
 }
@@ -162,6 +168,10 @@
 .ex-chip[aria-pressed='true'] .ex-chip-count { color: inherit; opacity: .8; }
 .ex-chip svg { flex: none; }
 .ex-chip[aria-pressed=false] > .ex-chip-check { visibility: hidden; }
+/* The hidden check keeps its slot on the left, so an unselected label sat off-centre.
+   A spacer the same size on the right balances it. The chip keeps one width on toggle.
+   A chip with a count keeps the count at its right edge, so it takes no spacer. */
+.ex-chip:has(> .ex-chip-check):not(:has(> .ex-chip-count))::after { content: ''; flex: 0 0 15px; width: 15px; }
 .ex-chip-saved[aria-pressed='true'] { background: var(--saffron-soft); border-color: var(--saffron); color: var(--ink-amber); }
 .ex-chip-saved[aria-pressed='true'] .ex-chip-count { color: inherit; }
 .ex-chip-divider { width: 1px; height: 24px; margin-inline: 4px; background: var(--ex-line-strong); }

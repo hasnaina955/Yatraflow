@@ -17,7 +17,7 @@
     btn.setAttribute('aria-pressed', String(dark))
     btn.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode')
     document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
-      m.setAttribute('content', dark ? '#0C1420' : '#FAF7F2')
+      m.setAttribute('content', dark ? '#13181C' : '#F8F5F0')
     })
   }
   document.addEventListener('DOMContentLoaded', function () {

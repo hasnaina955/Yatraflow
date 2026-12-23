@@ -138,9 +138,7 @@ describe('Timeline tab entrance: tab-owned cascade', () => {
 
   it('fades the connector line with the ribbon', () => {
     const line = findBlock(`${SCOPE} .tl-ribbon-days > .tl-ribbon-line`)
-    const end = findBlock(`${SCOPE} .tl-ribbon-days > .tl-ribbon-line-end`)
     expect(line?.body).toMatch(/animation:\s*fadeIn var\(--motion-slow\) var\(--ease-paper\) backwards/)
-    expect(end?.body).toMatch(/animation:\s*fadeIn var\(--motion-slow\) var\(--ease-paper\) backwards/)
     expect(delaySteps(`${SCOPE} .tl-ribbon-days > .tl-ribbon-line`)).toEqual([1])
   })
 

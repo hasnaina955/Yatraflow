@@ -4,6 +4,9 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 
 const day = readFileSync(new URL('../src/pages/trip/timeline/DaySection.tsx', import.meta.url), 'utf8')
+// The key's items and their words come from one helper, so the bar and the key
+// cannot name different values (dayHeaderFacts.ts).
+const header = readFileSync(new URL('../src/pages/trip/timeline/dayHeaderFacts.ts', import.meta.url), 'utf8')
 const tokens = readFileSync(new URL('../src/styles/tokens.css', import.meta.url), 'utf8')
 
 describe('the day time bar draws only measured segments', () => {
@@ -23,7 +26,8 @@ describe('the day time bar draws only measured segments', () => {
     expect(day).toMatch(/waitingMinutesFor\(fixedRows\)/)
     expect(day).not.toMatch(/reduce\(\(sum, r\) => sum \+ Math\.max\(0, r\.spareMin/)
     expect(day).toMatch(/\{ cls: 'db-wait', minutes: budgetWait \}/)
-    expect(day).toMatch(/\{budgetWait > 0 && <span><i className="db-dot db-wait"/)
+    expect(day).toMatch(/wait: budgetWait/)
+    expect(header).toMatch(/if \(input\.wait > 0\) items\.push\(\{ cls: 'db-wait'/)
   })
 
   it('gives the waiting segment its own theme token in both themes', () => {
@@ -37,7 +41,8 @@ describe('the day time bar draws only measured segments', () => {
 
   it('draws the halt segment and its key only when a halt exists', () => {
     expect(day).toMatch(/\{ cls: 'db-halt', minutes: budgetHalts \}/)
-    expect(day).toMatch(/\{budgetHalts > 0 && <span><i className="db-dot db-halt"/)
+    expect(day).toMatch(/halts: budgetHalts/)
+    expect(header).toMatch(/if \(input\.halts > 0\) items\.push\(\{ cls: 'db-halt'/)
   })
 
   it('keeps the segments summing to the day window', () => {

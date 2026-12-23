@@ -44,7 +44,7 @@ function useSavedSet(tripId: string) {
 import { InlineIcon } from '../../components/icons'
 import {
   AlignJustify,
-  ArrowDown, ChevronDown, ChevronLeft, ChevronRight,
+  ChevronDown,
   MoreHorizontal,
   Plus,
   Rows3,
@@ -130,30 +130,6 @@ function measureStickyStack(): number {
   }
   return bottom
 }
-function DayNavigation({ previous, next, dayIndex, firstStop, onDay, onStop }: {
-  previous?: number
-  next?: number
-  dayIndex: number
-  firstStop?: string
-  onDay: (index: number) => void
-  onStop: (id: string) => void
-}) {
-  if (previous == null && next == null && !firstStop) return null
-  return (
-    <nav className="tl-day-nav" aria-label={`Day ${dayIndex + 1} itinerary`}>
-      {previous != null && <button type="button" onClick={() => onDay(previous)}>
-        <ChevronLeft size={16} aria-hidden />Day {previous + 1}
-      </button>}
-      {firstStop && <button className="tl-first-stop" type="button" onClick={() => onStop(firstStop)}>
-        <ArrowDown size={15} aria-hidden />First stop
-      </button>}
-      {next != null && <button type="button" className="tl-next-day" onClick={() => onDay(next)}>
-        Day {next + 1}<ChevronRight size={16} aria-hidden />
-      </button>}
-    </nav>
-  )
-}
-
 // ================= Timeline =================
 
 export function TimelineTab({ trip, warnings, totals, editable, applyChange, previewOpen, legCorrections, roadStatus, suggestionCache, journeyDays, onOpenBoard, boardReturnStopId, onOpenMap, focusDay, focusStopId, focusBlock, onFocusConsumed, projectedWriter, identityGeneration, ownerTripId, projectedController, projectedAvailability, smartContext }: {
@@ -333,7 +309,7 @@ export function TimelineTab({ trip, warnings, totals, editable, applyChange, pre
       return next
     })
   }, [trip.id, reviewAll, alignDay, cancelJump])
-  /** Open without toggling (jump rail, + Add here) — no-op when already open. */
+  /** Open without toggling (the jump rail) — no-op when already open. */
   const openDay = useCallback((dayIndex: number) => {
     // No-op in review: the day is already on screen, and opening it would
     // write the accordion pref the mode promised not to touch.
@@ -1100,19 +1076,16 @@ export function TimelineTab({ trip, warnings, totals, editable, applyChange, pre
             {viewSwitch}
             <span className="tl-toolbar-sep" aria-hidden="true" />
             {editable && (
-              /* The artboard draws editing as ONE switch, with the hint under its
-                 label. The two-segment pill this replaces said "Editing on" and
-                 "Review" as peers, which read as two modes to choose between
-                 rather than one state to turn off. */
+              /* One switch states the one thing that changes: whether this tab
+                 can edit. The label names that state. Both words share one cell,
+                 with the wider one sizing it, so the switch keeps its width when
+                 it flips. */
               <button type="button" role="switch" aria-checked={mode === 'plan'}
-                className="tl-edit-switch" onClick={() => changeMode(mode === 'plan' ? 'inspect' : 'plan')}
-                aria-describedby="tl-edit-hint">
+                className="tl-edit-switch" onClick={() => { changeMode(mode === 'plan' ? 'inspect' : 'plan') }}>
                 <span className="tl-edit-track" aria-hidden="true"><span className="tl-edit-knob" /></span>
-                <span className="tl-edit-copy">
-                  <span className="tl-edit-label">{mode === 'plan' ? 'Editing on' : 'Reviewing'}</span>
-                  <span className="tl-edit-hint" id="tl-edit-hint">
-                    {mode === 'plan' ? 'Drag to reorder · every change previews before it saves' : 'Read-only · nothing here changes the plan'}
-                  </span>
+                <span className="tl-edit-label">
+                  <span className="tl-edit-word">{mode === 'plan' ? 'Editing on' : 'Editing off'}</span>
+                  <span className="tl-edit-word tl-edit-sizer" aria-hidden="true">Editing off</span>
                 </span>
               </button>
             )}
@@ -1170,7 +1143,10 @@ export function TimelineTab({ trip, warnings, totals, editable, applyChange, pre
           <div className="tl-ribbon-total">
             <span className="tl-ribbon-eyebrow">Trip total</span>
             <span className="tl-ribbon-figure">{Math.round(totals.totalDistanceKm).toLocaleString('en-IN')} km</span>
-            <span className="tl-ribbon-sub">{minutesToHM(totals.totalTravelMinutes)} {trip.transportMode === 'flight' ? 'in transit' : 'driving'} · {formatInr(totals.totalCostInr)} est.</span>
+            <span className="tl-ribbon-sub">
+              <span>{minutesToHM(totals.totalTravelMinutes)} {trip.transportMode === 'flight' ? 'in transit' : 'driving'}</span>
+              <span>{formatInr(totals.totalCostInr)} est.</span>
+            </span>
             {attentionDays > 0 && (
               <span className="tl-ribbon-alert"><InlineIcon icon={TriangleAlert} size={12} gap={4} />{attentionDays} day{attentionDays !== 1 ? 's' : ''} need{attentionDays === 1 ? 's' : ''} attention</span>
             )}
@@ -1201,7 +1177,6 @@ export function TimelineTab({ trip, warnings, totals, editable, applyChange, pre
           </div>
           <div ref={ribbonDaysRef} className="tl-ribbon-days" role="navigation" aria-label="Jump to day" data-overflow={ribbonOverflows ? 'true' : undefined}>
             <span className="tl-ribbon-line" aria-hidden="true" />
-            <span className="tl-ribbon-line-end" aria-hidden="true" />
             {ribbonDays.map(it => {
               const current = reviewAll ? currentDay === it.dayIndex : openDayIndex === it.dayIndex
               const route = it.changesCity && it.from && it.place ? `${it.from} → ${it.place}` : it.place
@@ -1265,11 +1240,6 @@ export function TimelineTab({ trip, warnings, totals, editable, applyChange, pre
             dayNumbers={tripDayNumbers}
             savedIds={savedIds}
             onToggleSaved={toggleSaved}
-            navigation={!reviewAll && openDayIndex === day.index ? (
-              <DayNavigation previous={days[ordinal - 1]?.index} next={days[ordinal + 1]?.index}
-                dayIndex={day.index} firstStop={cards.byDay.get(day.index)?.sim.activeStops[0]?.id}
-                onDay={jumpToDay} onStop={id => focusStopRow(id, true)} />
-            ) : undefined}
           />
         ))}
       </div>

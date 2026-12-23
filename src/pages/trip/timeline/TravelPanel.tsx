@@ -47,17 +47,10 @@ import type { JourneyDay, JourneyStatus } from '../journey/journeyDays'
 import { stopsWithBreaks } from './breakStops'
 import { journeyRowMeta, travelJourneyRows } from './travelJourneyRows'
 import { timelineAddUnavailableCopy, type TimelineAddAvailability } from './timelineAddAvailability'
-function modeLabelMode(m: string): string {
-  const map: Record<string, string> = {
-    car: 'Car', motorcycle: 'Motorcycle', 'rented-motorcycle': 'Rented motorcycle', taxi: 'Taxi', bus: 'Bus',
-    train: 'Train', flight: 'Flight', mixed: 'Mixed',
-  }
-  return map[m] ?? cap(m)
-}
 
 /**
  * The one travel panel — every day, any distance, any mode. Shows the day's
- * journey (mode, distance, drive time, fuel), the departure → arrival clocks,
+ * journey (mode, distance, drive time, fuel), the departure clock,
  * planned halts, and lets you add halts manually or from real spots along the
  * route corridor. Replaces the old split where long rides got a completely
  * different "LongRidePanel" with its own ride-style options.
@@ -252,7 +245,7 @@ export function TravelPanel({ trip, day, editable, journey, onSetDayStart, onAdd
   // `hotel` (see addHaltsToDay), so the category is the honest test here.
   const nightHalt = journey.halts.find(h => h.category === 'hotel') ?? null
 
-  // Slack reserves the visit and buffer. The arrival clock below also reroutes.
+  // Slack reserves the visit and buffer. The day's end moves with them.
   // Finite-guarded (#343): a stored halt with a missing/NaN minutes value used
   // to turn the arrival preview into `NaNh NaNm` — the same class of hole the
   // visitMinutes guard closed in the engine.
@@ -497,12 +490,10 @@ export function TravelPanel({ trip, day, editable, journey, onSetDayStart, onAdd
             </button>
           )}
         </div>
-        <div className="small muted">
-          {modeLabelMode(trip.transportMode)} · {journey.distanceKm.toFixed(0)} km · {minutesToHM(journey.driveMinutes)} {hasAirLeg ? 'in transit' : 'drive'}
-          {journey.dwellMinutes > 0 && ` · ${minutesToHM(journey.dwellMinutes)} ${hasAirLeg ? 'waiting and stops' : 'at stops'}`}
-        </div>
       </div>
 
+      {/* The departure clock and the break control share one row. The arrival
+          clock is the header's window, so the panel does not repeat it. */}
       <div className="travel-panel-eta">
         {editable ? (
           <label className="tps-dep">
@@ -513,19 +504,99 @@ export function TravelPanel({ trip, day, editable, journey, onSetDayStart, onAdd
         ) : (
           <span className="tps-label">Departure {formatHM(journey.startTime, timeFormat)}</span>
         )}
-        <span className="tps-arrow">→</span>
-        <div className="tps-eta">
-          <div className="tps-label">{isReturn ? 'Home by' : 'Arrival'}</div>
-          <b>{formatHM(journey.arrivalTime, timeFormat)}</b>
-        </div>
-        {journey.fuelLitres != null ? (
+        {editable && (
+          <div className="halt-actions">
+            <button type="button" className="halt-planner-toggle" aria-expanded={plannerOpen} aria-haspopup="dialog"
+              onClick={event => {
+                event.currentTarget.focus({ preventScroll: true })
+                setAddingBreak(false)
+                setPlannerOpen(true)
+              }}>
+              <Coffee size={16} aria-hidden />
+              {plan.length > 0 ? `Review breaks (${plan.length})` : smartPlanning ? 'Add a break' : 'Plan a break'}
+            </button>
+            {plannerOpen && createPortal(
+              <Modal open title={`Day ${day.index + 1} · ${editingBreak ? 'Plan a break' : 'Review breaks'}`}
+                onClose={closePlanner} initialFocus=".halt-planner">
+                <div className="halt-planner" ref={breakPanel} tabIndex={-1}>
+                  <div className="hp-route">{journey.startTitle} → {journey.endTitle} · {Math.round(journey.distanceKm)} km</div>
+                  {editingBreak ? (
+                    <>
+                      <div className="halt-planner-inputs">
+                        <div className="hp-types" role="group" aria-label="Halt type">
+                          {(['meal', 'stretch', 'fuel', 'overnight'] as const).map(purpose => {
+                            const { Icon, label } = HALT_PURPOSE_META[purpose]
+                            return (
+                              <button key={purpose} type="button" aria-pressed={draftPurpose === purpose}
+                                onClick={() => setDraftPurpose(purpose)}>
+                                <Icon size={16} aria-hidden />{label}
+                              </button>
+                            )
+                          })}
+                        </div>
+                        <label className="hp-field">
+                          After (km)
+                          <input type="number" inputMode="numeric" min={1} max={Math.round(journey.distanceKm)} value={kmText}
+                            className="input input--compact" onChange={e => setDraftKm(e.target.value)}
+                            aria-label="Halt after how many km" />
+                        </label>
+                        <label className="hp-field">
+                          Duration (min)
+                          <input type="number" inputMode="numeric" min={5} max={480} value={draftMin}
+                            className="input input--compact" onChange={e => setDraftMin(e.target.value)}
+                            aria-label="Halt duration in minutes" />
+                        </label>
+                        <div className="hp-preview" role="status">
+                          {draftError || <>Arrive ~<b>{arrivalWithBreaks(true)}</b></>}
+                        </div>
+                        <button type="button" className="btn btn-primary btn-sm" onClick={addPlanHalt} disabled={!!draftError}>
+                          Review break
+                        </button>
+                      </div>
+                      {plan.length > 0 && <button type="button" className="hp-another"
+                        onClick={() => setAddingBreak(false)}>Back to planned breaks</button>}
+                    </>
+                  ) : (
+                    <>
+                      <div className="halt-plan-list">
+                        {plan.map(item => (
+                          <HaltPlanRow key={item.id} item={item}
+                            onRemove={() => removePlanHalt(item.id)}
+                            onTogglePin={() => togglePin(item.id)} />
+                        ))}
+                      </div>
+                      <button type="button" className="hp-another" onClick={() => setAddingBreak(true)}>
+                        <Plus size={15} aria-hidden />Another break
+                      </button>
+                      <div className="halt-plan-summary">
+                        <span className="small muted" role="status">
+                          {plan.length} break{plan.length !== 1 ? 's' : ''} {planBuffer > 0 && ` · ${planBuffer} min buffer`} · Arrive ~<b>{arrivalWithBreaks(false)}</b>
+                        </span>
+                        <div className="halt-plan-actions">
+                          <button className="btn btn-outline btn-sm" onClick={resolveSpots} disabled={resolving}>
+                            {resolving ? 'Searching the route…'
+                              : plan.some(p => p.hit) ? <><InlineIcon icon={RotateCcw} size={13} gap={4} />Search again</>
+                              : <><InlineIcon icon={Search} size={13} gap={4} />Find places</>}
+                          </button>
+                          <button className="btn btn-primary btn-sm" onClick={addHaltsToDay}><InlineIcon icon={Plus} size={13} gap={4} />Add to Day {day.index + 1}</button>
+                        </div>
+                      </div>
+                      {searched && !plan.some(p => p.hit) && (
+                        <span className="small muted" role="status">
+                          No nearby places found. You can still add these breaks on the route.
+                        </span>
+                      )}
+                    </>
+                  )}
+                </div>
+              </Modal>, document.body,
+            )}
+          </div>
+        )}
+        {journey.fuelLitres != null && (
           <span className="travel-panel-fuel">
             ≈ {journey.fuelLitres.toFixed(1)} L × ₹{fuelPrice}/L = <b>{formatInr(Math.round(fuelCost))}</b>
             {' '}<span className="small muted">{A.fuelPriceIsUserSet ? '(your pump price)' : '(indicative national rate)'}</span>
-          </span>
-        ) : (
-          <span className="travel-panel-fuel">
-            <span className="small muted">Est. transport</span> <b>{formatInr(Math.round(fuelCost))}</b>
           </span>
         )}
         {(journey.startDayOffset ?? 0) < 0 && <div className="small muted">Your airport transfer starts on the previous day.</div>}
@@ -563,98 +634,9 @@ export function TravelPanel({ trip, day, editable, journey, onSetDayStart, onAdd
         </p>
       )}
 
-      {editable && (
-        <div className="halt-actions">
-          <button type="button" className="halt-planner-toggle" aria-expanded={plannerOpen} aria-haspopup="dialog"
-            onClick={event => {
-              event.currentTarget.focus({ preventScroll: true })
-              setAddingBreak(false)
-              setPlannerOpen(true)
-            }}>
-            <Coffee size={16} aria-hidden />
-            {plan.length > 0 ? `Review breaks (${plan.length})` : smartPlanning ? 'Add a break' : 'Plan a break'}
-          </button>
-          {haltStale && (
-            <div className="hint-text ts-warn-note">
-              <InlineIcon icon={TriangleAlert} size={12} gap={3} />Trip details changed. Review the halt distances and search again.
-            </div>
-          )}
-          {plannerOpen && createPortal(
-            <Modal open title={`Day ${day.index + 1} · ${editingBreak ? 'Plan a break' : 'Review breaks'}`}
-              onClose={closePlanner} initialFocus=".halt-planner">
-              <div className="halt-planner" ref={breakPanel} tabIndex={-1}>
-                <div className="hp-route">{journey.startTitle} → {journey.endTitle} · {Math.round(journey.distanceKm)} km</div>
-                {editingBreak ? (
-                  <>
-                    <div className="halt-planner-inputs">
-                      <div className="hp-types" role="group" aria-label="Halt type">
-                        {(['meal', 'stretch', 'fuel', 'overnight'] as const).map(purpose => {
-                          const { Icon, label } = HALT_PURPOSE_META[purpose]
-                          return (
-                            <button key={purpose} type="button" aria-pressed={draftPurpose === purpose}
-                              onClick={() => setDraftPurpose(purpose)}>
-                              <Icon size={16} aria-hidden />{label}
-                            </button>
-                          )
-                        })}
-                      </div>
-                      <label className="hp-field">
-                        After (km)
-                        <input type="number" inputMode="numeric" min={1} max={Math.round(journey.distanceKm)} value={kmText}
-                          className="input input--compact" onChange={e => setDraftKm(e.target.value)}
-                          aria-label="Halt after how many km" />
-                      </label>
-                      <label className="hp-field">
-                        Duration (min)
-                        <input type="number" inputMode="numeric" min={5} max={480} value={draftMin}
-                          className="input input--compact" onChange={e => setDraftMin(e.target.value)}
-                          aria-label="Halt duration in minutes" />
-                      </label>
-                      <div className="hp-preview" role="status">
-                        {draftError || <>Arrive ~<b>{arrivalWithBreaks(true)}</b></>}
-                      </div>
-                      <button type="button" className="btn btn-primary btn-sm" onClick={addPlanHalt} disabled={!!draftError}>
-                        Review break
-                      </button>
-                    </div>
-                    {plan.length > 0 && <button type="button" className="hp-another"
-                      onClick={() => setAddingBreak(false)}>Back to planned breaks</button>}
-                  </>
-                ) : (
-                  <>
-                    <div className="halt-plan-list">
-                      {plan.map(item => (
-                        <HaltPlanRow key={item.id} item={item}
-                          onRemove={() => removePlanHalt(item.id)}
-                          onTogglePin={() => togglePin(item.id)} />
-                      ))}
-                    </div>
-                    <button type="button" className="hp-another" onClick={() => setAddingBreak(true)}>
-                      <Plus size={15} aria-hidden />Another break
-                    </button>
-                    <div className="halt-plan-summary">
-                      <span className="small muted" role="status">
-                        {plan.length} break{plan.length !== 1 ? 's' : ''} {planBuffer > 0 && ` · ${planBuffer} min buffer`} · Arrive ~<b>{arrivalWithBreaks(false)}</b>
-                      </span>
-                      <div className="halt-plan-actions">
-                        <button className="btn btn-outline btn-sm" onClick={resolveSpots} disabled={resolving}>
-                          {resolving ? 'Searching the route…'
-                            : plan.some(p => p.hit) ? <><InlineIcon icon={RotateCcw} size={13} gap={4} />Search again</>
-                            : <><InlineIcon icon={Search} size={13} gap={4} />Find places</>}
-                        </button>
-                        <button className="btn btn-primary btn-sm" onClick={addHaltsToDay}><InlineIcon icon={Plus} size={13} gap={4} />Add to Day {day.index + 1}</button>
-                      </div>
-                    </div>
-                    {searched && !plan.some(p => p.hit) && (
-                      <span className="small muted" role="status">
-                        No nearby places found. You can still add these breaks on the route.
-                      </span>
-                    )}
-                  </>
-                )}
-              </div>
-            </Modal>, document.body,
-          )}
+      {editable && haltStale && (
+        <div className="hint-text ts-warn-note">
+          <InlineIcon icon={TriangleAlert} size={12} gap={3} />Trip details changed. Review the halt distances and search again.
         </div>
       )}
 

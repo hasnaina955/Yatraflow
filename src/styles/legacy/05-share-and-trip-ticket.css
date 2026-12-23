@@ -336,6 +336,7 @@
    kept re-triggering iOS Safari's zoom-on-focus. Restated here, after the rule
    it overrides — the media block earlier in the file cannot win on order. */
 @media (max-width: 720px) { .unit-input .input { font-size: 16px; } }
+@media (pointer: coarse) { .unit-input .input { font-size: 16px; } }
 .unit-input .unit { position: absolute; right: 10px; font-size: 11px; color: var(--yf-text-muted); pointer-events: none; }
 .crew-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .crew-btn {

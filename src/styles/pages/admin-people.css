@@ -1192,6 +1192,8 @@
   }
 }
 
+@media (pointer: coarse) { .adm-ppl-search-input, .adm-drawer-confirm-input { font-size: 16px; } }
+
 @media (max-width: 699px) {
   .adm-ppl-card {
     gap: 12px;

@@ -29,13 +29,17 @@
   text-transform: uppercase;
 }
 /* display-xl from the type roles: Sora 56/700/1.04, tracking -.025em. The
-   accent is a colour, not an italic and not a brush stroke. */
+   accent is the one serif, DM Serif Display italic 400, in the lagoon colour
+   the landing uses. It reads --accent-size, so it matches the shared header. */
 .ex-page .ex-hero h1 {
   margin: 0; color: var(--text);
   font-family: var(--font-display); font-size: clamp(2.25rem, 1.2rem + 2.6vw, 3.5rem);
   font-weight: 700; line-height: 1.04; letter-spacing: -.025em; text-wrap: balance;
 }
-.ex-page .ex-hero h1 em { font-family: var(--font-serif); font-style: italic; color: var(--pw-lagoon-600); }
+.ex-page .ex-hero h1 em {
+  font-family: var(--font-serif); font-style: italic; font-weight: 400; font-synthesis: none;
+  font-size: var(--accent-size); line-height: var(--accent-line-height); color: var(--pw-lagoon-600);
+}
 
 .ex-page .ex-hero-lede {
   margin: 14px 0 0; max-width: 560px; color: var(--text-2);
@@ -574,7 +578,12 @@ article.ex-card[data-id] .ex-card-foot { flex-wrap: nowrap; gap: 8px; }
 .ex-card .ex-card-foot .ex-byline > span { min-width: 0; overflow-wrap: anywhere; }
 .ex-card .ex-card-foot .ex-byline > .avatar, .ex-card .ex-card-foot .ex-byline > svg { flex: none; }
 .ex-card .ex-card-foot .ex-fork { flex: none; padding-inline: 12px; }
-.ex-page .ex-hero h1 > em { display: block; width: fit-content; margin-bottom: .18em; }
+/* A block accent is its own line: it takes the block leading and the one block
+   offset (tokens.css), so its swash measures from the line box below it. */
+.ex-page .ex-hero h1 > em {
+  display: block; width: fit-content; margin-bottom: .18em;
+  line-height: var(--accent-line-height-block); --accent-underline-offset: var(--accent-underline-offset-block);
+}
 
 /* A small fan of destination prints beside the headline in the single column layout. */
 @media (max-width: 959px) {
@@ -613,7 +622,6 @@ article.ex-card[data-id] .ex-card-foot { flex-wrap: nowrap; gap: 8px; }
     line-height: 1.08;
     letter-spacing: -.04em;
   }
-  .ex-page .ex-hero h1 > em { font-size: 1.16em; }
   .ex-page .ex-hero-lede { font-size: 14px; margin-top: 12px; }
   .ex-page .ex-hero-actions { margin-top: 12px; gap: 10px; }
   .ex-page .ex-hero-search { padding: 4px; gap: 4px; }

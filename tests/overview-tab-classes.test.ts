@@ -105,7 +105,7 @@ describe('Overview panel classes', () => {
   })
 
   it('wraps every navigation callback so a React event cannot become a Map target', () => {
-    expect(tab).toContain('onClick={() => onOpenTimeline(verdictTarget)}')
+    expect(tab).toContain('onClick={() => { onOpenTimeline(verdictTarget) }}')
     expect(tab).toContain('onClick={() => onOpenTimeline(target)}')
     expect(tab).toContain('onRefreshMatrix={openGenericMap}')
     expect(tab).toContain('const openGenericMap = onOpenMap ? () => onOpenMap() : undefined')

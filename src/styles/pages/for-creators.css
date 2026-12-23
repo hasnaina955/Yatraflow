@@ -147,20 +147,26 @@
   text-wrap: balance;
 }
 
+/* The accent is the shared one (DM Serif Display italic 400, --accent-size,
+   --pw-lagoon-600). Only the block layout and the wider underline are local. */
 .fcr-head .yf-header-title em {
   display: block;
   width: fit-content;
-  color: var(--fcr-sea);
-  font-size: 1.055em;
+  color: var(--pw-lagoon-600);
+  font-weight: 400;
+  font-synthesis: none;
+  font-size: var(--accent-size);
+  line-height: var(--accent-line-height-block);
   letter-spacing: -.025em;
+  /* A block accent is its own line: the one block offset (tokens.css) puts its swash under the baseline. */
+  --accent-underline-offset: var(--accent-underline-offset-block);
 }
 
 .fcr-head .yf-header-title em::after {
   left: -1%;
   right: -1%;
-  bottom: -.15em;
   height: .19em;
-  background: #ef8e32;
+  background: var(--saffron);
   transform-origin: left;
 }
 

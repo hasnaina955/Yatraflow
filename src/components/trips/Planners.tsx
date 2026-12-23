@@ -14,7 +14,7 @@ function userOf(users: CachedUser[], id: string): CachedUser | undefined {
 export function Planners({ trip, users, meId }: { trip: Trip; users: CachedUser[]; meId: string | null }) {
   const others = (trip.members ?? []).filter(member => member.userId !== meId)
   if (others.length === 0) return <span className="mt-solo">Just you so far</span>
-  const names = others.map(member => userOf(users, member.userId)?.profile.name ?? 'A planner').join(', ')
+  const names = others.map(member => userOf(users, member.userId)?.profile.name ?? 'A crew member').join(', ')
   // Tones come from the whole stack so two neighbours never share a fill; the
   // visible slice takes the first three of that assignment.
   const shown = others.slice(0, MAX_AVATARS)

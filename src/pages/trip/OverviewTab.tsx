@@ -18,6 +18,7 @@ import { computeHealth, computeTotals, formatInr, minutesToHM, countHotelNights,
 import { healthBandClass, healthBandSentence, healthBandTone } from '../../lib/healthBand'
 import { overviewRouteRows } from '../../lib/overviewTruth'
 import { rankWarnings, warningKey, maxWarningSeverity, severityLead } from '../../lib/overviewWarnings'
+import { crewCountLabel } from '../../lib/crewCopy'
 import { matrixFreshness } from '../../lib/matrixFreshness'
 import { useTimeFormat, formatHM } from '../../lib/timefmt'
 import { fetchDailyWeather, forecastAvailable, isoAddDays, todayISO, weatherAnchor, wmoInfo } from '../../lib/weather'
@@ -289,7 +290,9 @@ export function OverviewTab({ trip, onOpenDecisions, onOpenTimeline, onOpenMap, 
             </div>
             {onOpenTimeline && (
               <div className="ovw2-health-act">
-                <button type="button" className="ovw-btn ovw-btn--primary" onClick={() => onOpenTimeline(verdictTarget)}>
+                {/* Filled teal is the primary action. Marigold is for purchase only.
+                    A low-severity fix is a tidy-up, so it sits as the outline. */}
+                <button type="button" className={rankedWarnings.length > 0 && worstSeverity === 'low' ? 'ovw-btn' : 'ovw-btn ovw-btn--primary'} onClick={() => { onOpenTimeline(verdictTarget) }}>
                   {rankedWarnings.length > 0
                     ? `Fix ${rankedWarnings.length} issue${rankedWarnings.length === 1 ? '' : 's'}`
                     : 'Open Timeline'}
@@ -539,7 +542,7 @@ export function OverviewTab({ trip, onOpenDecisions, onOpenTimeline, onOpenMap, 
         </div>
         <div className="ovw2-strip-grid">
           <div className="ovw2-strip-tile is-members">
-            <span className="ovw-avatars" aria-label={`${crew.length} members`}>
+            <span className="ovw-avatars" aria-label={crewCountLabel(crew.length)}>
               {(() => {
                 const shown = crew.slice(0, 5)
                 const tones = assignAvatarTones(shown.map(member => member.userId))
@@ -549,7 +552,7 @@ export function OverviewTab({ trip, onOpenDecisions, onOpenTimeline, onOpenMap, 
               })()}
             </span>
             <span className="ovw2-strip-copy">
-              <b>{crew.length} member{crew.length === 1 ? '' : 's'}</b>
+              <b>{crewCountLabel(crew.length)}</b>
               <small>On this trip</small>
             </span>
           </div>

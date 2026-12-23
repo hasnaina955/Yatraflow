@@ -99,6 +99,12 @@ _Recent release highlights, newest first. See [CHANGELOG.md](CHANGELOG.md) for t
 
 Pending notes live in [change fragments](changelog.d/README.md). The release owner assembles them into the public record.
 
+## The v0.103.1 release
+
+The repository is at v0.103.1. See the [release record](CHANGELOG.md) for the full list of changes.
+
+- **Type on a phone without the page zooming.** Text fields on touch screens now use a 16px font. The Budget tab no longer shows a chart preview button.
+
 ## The v0.103.0 release
 
 The repository is at v0.103.0. See the [release record](CHANGELOG.md) for the full list of changes.

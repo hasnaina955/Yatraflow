@@ -34,22 +34,6 @@
 .bud-glance > .card + .card,
 .bud-grid > .card + .card { margin-top: 0; }
 
-/* ---- replay bar ---- */
-.bud-replay-bar {
-  display: flex; align-items: center; justify-content: space-between;
-  flex-wrap: wrap; gap: var(--space-3) var(--space-5);
-}
-.bud-play {
-  --btn-font-size: 12.5px;
-  --btn-padding: 0 var(--space-5) 0 var(--space-4);
-  --btn-min-height: 44px;
-}
-.bud-play-icon {
-  display: inline-flex; align-items: center; justify-content: center; flex: none;
-  width: 20px; height: 20px; border-radius: var(--radius-pill);
-  background: color-mix(in srgb, currentColor 18%, transparent);
-}
-
 /* ---- glance strip ---- */
 .bud-glance { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr; gap: var(--space-6); min-width: 0; }
 .bud-glance-main, .bud-glance-tile {
@@ -773,21 +757,7 @@
 
 /* ---- motion ---- */
 @keyframes bud-grow-x { from { transform: scaleX(0); } to { transform: none; } }
-@keyframes bud-grow-x-b { from { transform: scaleX(0); } to { transform: none; } }
 @keyframes bud-bars-in { from { transform: scaleY(0); } to { transform: none; } }
-@keyframes bud-bars-in-b { from { transform: scaleY(0); } to { transform: none; } }
-@keyframes bud-fade-in-b { from { opacity: 0; } to { opacity: 1; } }
-.bud-page[data-chart-replay='b'] .bud-track-fill,
-.bud-page[data-chart-replay='b'] .bud-share-bar,
-.bud-page[data-chart-replay='b'] .bud-essential-bar,
-.bud-page[data-chart-replay='b'] .bud-bal-bar { animation-name: bud-grow-x-b; }
-.bud-page[data-chart-replay='b'] .bud-stack { animation-name: bud-bars-in-b; }
-.bud-page[data-chart-replay='b'] .bud-target-caption,
-.bud-page[data-chart-replay='b'] .bud-chart-card .bud-bars .bud-day-group .bud-bar-total,
-.bud-page[data-chart-replay='b'] .bud-chart-card .bud-bars .bud-day-group .bud-day-name,
-.bud-page[data-chart-replay='b'] .bud-chart-card .bud-bars .bud-day-group .bud-day-date {
-  animation-name: bud-fade-in-b;
-}
 @keyframes bud-chakra-squish {
   0% { transform: scale(1); }
   33% { transform: scale(.9, 1.08); }
@@ -1091,7 +1061,6 @@ div[role="tabpanel"]:has(> .bud-page) { animation: none; }
    state banners and the edit bar carry none either. */
 
 @media (prefers-reduced-motion: reduce) {
-  .bud-replay-bar, .bud-play { display: none; }
   .bud-page > *,
   .bud-page > .bud-lines,
   .bud-glance > *,
@@ -1120,13 +1089,4 @@ div[role="tabpanel"]:has(> .bud-page) { animation: none; }
   .bud-page .bud-chart-card .bud-bars .bud-day-group:nth-of-type(n) .bud-bar-total,
   .bud-page .bud-chart-card .bud-bars .bud-day-group:nth-of-type(n) .bud-day-name,
   .bud-page .bud-chart-card .bud-bars .bud-day-group:nth-of-type(n) .bud-day-date { animation: none; }
-  .bud-page[data-chart-replay='b'] .bud-track-fill,
-  .bud-page[data-chart-replay='b'] .bud-share-bar,
-  .bud-page[data-chart-replay='b'] .bud-essential-bar,
-  .bud-page[data-chart-replay='b'] .bud-bal-bar,
-  .bud-page[data-chart-replay='b'] .bud-stack,
-  .bud-page[data-chart-replay='b'] .bud-target-caption,
-  .bud-page[data-chart-replay='b'] .bud-chart-card .bud-bars .bud-day-group .bud-bar-total,
-  .bud-page[data-chart-replay='b'] .bud-chart-card .bud-bars .bud-day-group .bud-day-name,
-  .bud-page[data-chart-replay='b'] .bud-chart-card .bud-bars .bud-day-group .bud-day-date { animation: none; }
 }

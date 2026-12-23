@@ -256,17 +256,10 @@
    The legacy base rules keep the cascade; these appends win by position.
    ========================================================================= */
 
-/* G1. The hero accent word: upright teal over a flat marigold band, as the
-   reference draws it. The hand-drawn saffron swash retires on this page only;
-   the shared .yf-header-title rules keep it everywhere else. */
-.gcf .yf-header-title em {
-  font-style: normal;
-  color: var(--pw-lagoon-600);
-  background: linear-gradient(transparent 82%, color-mix(in srgb, var(--pw-marigold-500) 55%, transparent) 82%);
-}
-.gcf .yf-header-title em::after {
-  content: none;
-}
+/* G1 retired. The create page hero accent is the shared one: DM Serif Display
+   italic 400 with the marigold swash. The old upright rule set font-style
+   normal, and no upright Playfair face was ever loaded, so the word fell back to
+   Georgia. Do not restore an upright accent. */
 
 /* G2. The ticket head takes the reference's deep-sea band. The sea/on-sea
    pair flips with the theme and holds AA in both. The legacy dark override

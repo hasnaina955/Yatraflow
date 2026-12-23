@@ -26,7 +26,7 @@ describe('the leg control offers the slot and writes nothing (#422)', () => {
     expect(legrow).toContain('className="leg-insert"')
     expect(legrow).toContain('className="tl-leg-cell"')
     // between-stop means exactly that: the control is not offered after the
-    // last row (the day's own "+ Add here" owns appending)
+    // last row (the toolbar's Add stop owns appending)
     expect(legrow).toMatch(/i < ordered\.length - 1/)
   })
 

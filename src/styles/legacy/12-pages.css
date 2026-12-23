@@ -882,6 +882,7 @@
   font: inherit;
   color: inherit;
 }
+@media (pointer: coarse) { .inp > input { font-size: 16px; } }
 .inp > input:disabled { cursor: not-allowed; }
 /* The marigold edge marks a field whose draft differs from the saved row — the
    same signal the nav rail's count gives, on the control itself. */

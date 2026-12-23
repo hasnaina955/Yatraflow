@@ -416,15 +416,16 @@ export function BoardView({ trip, editable, applyChange, health, totals, onOpenO
                 {!phone && <>
                   <span className="pulse-label">Trip pulse</span>
                   <div className="board-pulse-row">
-                    {/* Colour from the BAND the engine stated, never from score cuts
-                        re-invented here: the old `>=70 ok | >=40 mid` painted a
-                        45-point “Unrealistic” trip in reassuring blue (#369). */}
-                    <b className={`health-num-big ${healthBandClass(health.band)}`}>
-                      {health.score}
+                    {/* The band word leads. Colour comes from the BAND the engine
+                        stated, never from score cuts re-invented here: the old
+                        `>=70 ok | >=40 mid` painted a 45-point “Unrealistic” trip
+                        in reassuring blue (#369). The warning count sits on its
+                        own line below, so the band never says “needs attention”
+                        about a band that does not. */}
+                    <b className={`board-pulse-band board-pulse-lead ${healthBandClass(health.band)}`}>
+                      {health.band}
                     </b>
-                    <span className={`board-pulse-band ${healthBandClass(health.band)}`}>
-                      {health.band}{warn.total > 0 ? ' · needs attention' : ''}
-                    </span>
+                    <span className="board-pulse-score">{health.score} of 100</span>
                   </div>
                   <div className="health-bar" aria-hidden="true">
                     <i className={healthBandClass(health.band)} style={{ '--bar': Math.max(4, health.score) } as React.CSSProperties} />

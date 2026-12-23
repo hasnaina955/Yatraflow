@@ -160,7 +160,7 @@ describe('routeDrawMotion', () => {
     expect(() => {
       done.coords[0][0] = 0
     }).not.toThrow()
-    // Mutating the sample must not alter the plan's fullCoords or later samples.
+    // A change to the sample must not alter the plan's fullCoords or later samples.
     expect(sampleDayDraw(plan, plan.totalMs).coords[0][0]).toBe(SAMPLE_PATH[0][0])
 
     const copied = copyLngLatList(SAMPLE_PATH)

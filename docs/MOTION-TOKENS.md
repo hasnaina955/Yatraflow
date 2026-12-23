@@ -111,6 +111,7 @@ No scale or border-radius morphing on drag; drag movement is translation only (c
 | Drag settle | FLIP translate→none, `--motion-slow`, `--ease-paper`; the carried row settles from its release point (engine `consumeCarryRect`) | same surfaces, on commit |
 | Map shell expand / collapse | `scale(.94↔1)` + fade, `--motion-slow`, `--ease-paper`; collapse uses the full 360ms on `--ease-exit`. TripMap's unmount timer reads `motionExitTiming('--motion-slow')`, so CSS and JS cannot drift. Reduced motion is immediate. | `.map-shell--expanded` / `.map-shell--closing` |
 | Map camera day glide | single continuous eased `flyTo` using `cameraForBounds` + in-memory settle padding, `--motion-camera`, cubic in-out easing (`0ms` under reduced motion); resize ticks wait for the glide to finish before adjusting | `TripMap` workspace fit effect |
+| Interrupted route draw | the half-drawn line and its dot fade out, `--motion-med`, `--ease-exit`, when the user switches day mid-draw. Reduced motion, theme swap, unmount and stop editing remove them at once | `DayRouteDrawOverlay` fade layers |
 | Rail fold | `grid-template-columns` glide, `--motion-slow`, `--ease-resize`; the fold icon rides the same clock | `.map-ideas-grid` folded states |
 | Toast | Rise 8px and fade in on `--motion-med` and `--ease-paper`. The pill moves 3px past its rest position, then settles. It fades out and sinks 6px on `--motion-fast` and `--ease-exit`, then unmounts. Reduced motion skips both animations. | toast zone |
 

@@ -897,7 +897,8 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
     // Single geometry read pass: avoid repeated getBoundingClientRect calls on the container
     // and duplicate selector queries for elements already included in WORKSPACE_COVER_SELECTOR.
     const canvasBox = container.getBoundingClientRect()
-    const size = { width: canvasBox.width || 800, height: canvasBox.height || 600 }
+    // Layout size, not the rect: a scaled ancestor must not change the size MapLibre projects in.
+    const size = { width: container.clientWidth || 800, height: container.clientHeight || 600 }
     const root = container.closest('.mv2-workspace') ?? document
     const coverEls = Array.from(root.querySelectorAll(WORKSPACE_COVER_SELECTOR))
     const covers: DOMRect[] = []
@@ -1701,7 +1702,11 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
       if (cancelled) return
       const container = typeof m.getContainer === 'function' ? m.getContainer() : null
       const canvas = typeof m.getCanvas === 'function' ? m.getCanvas() : null
-      if (!container || !canvas || Math.abs(container.clientWidth - canvas.clientWidth) >= 1 || Math.abs(container.clientHeight - canvas.clientHeight) >= 1) {
+      // Read the inline size MapLibre wrote at its last resize. The stylesheet forces
+      // the canvas to 100%, so its client size always equals the container.
+      if (!container || !canvas
+        || !(Math.abs(container.clientWidth - parseFloat(canvas.style.width)) < 1)
+        || !(Math.abs(container.clientHeight - parseFloat(canvas.style.height)) < 1)) {
         m.resize()
       }
       // The first fit settles without a flight from the world view. Deliberate
@@ -2573,6 +2578,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
                   dayFilter={dayFilter}
                   coords={dayCoords}
                   color={activeDay ? colorForDay(activeDay.index) : warnInk}
+                  roughColor={warnInk}
                   dashed={dayRough}
                   roadPending={roadPending}
                   theme={theme}

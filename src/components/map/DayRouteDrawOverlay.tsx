@@ -38,6 +38,7 @@ interface FadeSnapshot {
   coords: [number, number][]
   tip: [number, number] | null
   color: string
+  lineColor: string
   dashed: boolean
   dark: boolean
 }
@@ -188,7 +189,7 @@ function ensureFadeLayers(map: OverlayMapLike, snap: FadeSnapshot): void {
       source: ROUTE_STORY_FADE_SOURCE,
       layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: {
-        'line-color': snap.color,
+        'line-color': snap.lineColor,
         'line-width': snap.dashed ? 3.5 : ROUTE_PAINT.selectedWidth,
         'line-opacity': snap.dashed ? 0.9 : 0.95,
         ...(snap.dashed ? { 'line-dasharray': FADE_ROUGH_DASH } : {}),
@@ -296,6 +297,8 @@ export interface DayRouteDrawOverlayProps {
   dayFilter: number | 'all'
   coords: [number, number][]
   color: string
+  /** The ink of a route with no measured road. The drawn line wears it, so the fade must too. */
+  roughColor: string
   dashed: boolean
   roadPending?: boolean
   theme: 'light' | 'dark'
@@ -457,6 +460,7 @@ export function DayRouteDrawOverlay(props: DayRouteDrawOverlayProps) {
         coords: copyLngLatList(st.lastCoords),
         tip: st.lastTip ? [st.lastTip[0], st.lastTip[1]] : null,
         color: st.plan.color,
+        lineColor: st.plan.dashed ? propsRef.current.roughColor : st.plan.color,
         dashed: st.plan.dashed,
         dark: st.theme === 'dark',
       }

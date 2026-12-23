@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { haversineKm } from '../src/lib/geo'
 import { dayDrawDurationMs, STORY_TIMING, type LngLat } from '../src/lib/routeStory'
@@ -312,5 +313,22 @@ describe('routeDrawMotion', () => {
     expect(shouldFadeDayDrawExit({ ...base, reducedMotion: true })).toBe(false)
     expect(shouldFadeDayDrawExit({ ...base, fadeDurationMs: 0 })).toBe(false)
     expect(shouldFadeDayDrawExit({ ...base, hasVisiblePartial: false })).toBe(false)
+  })
+})
+
+describe('route draw map wiring', () => {
+  const source = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
+
+  it('compares the inline canvas size before it skips a resize', () => {
+    // The stylesheet forces the canvas to 100%, so canvas.clientWidth can never be stale.
+    const tripMap = source('../src/components/TripMap.tsx')
+    expect(tripMap).toContain('parseFloat(canvas.style.width)')
+    expect(tripMap).not.toContain('canvas.clientWidth')
+  })
+
+  it('fades a rough line in the rough ink, not the day colour', () => {
+    expect(source('../src/components/TripMap.tsx')).toContain('roughColor={warnInk}')
+    const overlay = source('../src/components/map/DayRouteDrawOverlay.tsx')
+    expect(overlay).toContain("'line-color': snap.lineColor")
   })
 })

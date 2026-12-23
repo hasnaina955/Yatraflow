@@ -889,36 +889,47 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   // The camera reads their live size, so a late layout change cannot hide a mark.
   const measureFrame = useCallback((): { size: { width: number; height: number }; insets: FrameInsets } => {
     const container = mapRef.current?.getContainer()
-    const size = { width: container?.clientWidth ?? 800, height: container?.clientHeight ?? 600 }
     let insets: FrameInsets = { top, bottom, left, right }
-    if (workspaceChrome && container) {
-      const root = container.closest('.mv2-workspace') ?? document
-      const covers = Array.from(root.querySelectorAll(WORKSPACE_COVER_SELECTOR)).map(el => el.getBoundingClientRect())
-      insets = mergeInsets(insets, coverInsets(container.getBoundingClientRect(), covers))
-      // F1: a narrow bar still hides a stop that sits under it. The search bar and the lens switch
-      // reserve the map above their lower edge, and the control column reserves the map beside it.
-      const canvasBox = container.getBoundingClientRect()
-      const bars = Array.from(root.querySelectorAll('.mv2-omnibar, .mv2-lenses, .mv2-phone-day')).map(el => el.getBoundingClientRect())
-        .filter(r => r.width > 0 && r.height > 0 && r.bottom > canvasBox.top && r.top < canvasBox.top + canvasBox.height / 3)
-      const column = Array.from(root.querySelectorAll('.mv2-map-tools-card')).map(el => el.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0)
-      const reserved: FrameInsets = { top: 0, bottom: 0, left: 0, right: 0 }
-      for (const r of bars) reserved.top = Math.max(reserved.top, r.bottom - canvasBox.top)
-      if (column.length) {
-        const colLeft = Math.min(...column.map(r => r.left))
-        const colRight = Math.max(...column.map(r => r.right))
-        if ((colLeft + colRight) / 2 > canvasBox.left + canvasBox.width / 2) reserved.right = Math.max(0, canvasBox.right - colLeft)
-        else reserved.left = Math.max(0, colRight - canvasBox.left)
+    if (!workspaceChrome || !container) {
+      const size = { width: container?.clientWidth ?? 800, height: container?.clientHeight ?? 600 }
+      return { size, insets }
+    }
+    // Single geometry read pass: avoid repeated getBoundingClientRect calls on the container
+    // and duplicate selector queries for elements already included in WORKSPACE_COVER_SELECTOR.
+    const canvasBox = container.getBoundingClientRect()
+    const size = { width: canvasBox.width || 800, height: canvasBox.height || 600 }
+    const root = container.closest('.mv2-workspace') ?? document
+    const coverEls = Array.from(root.querySelectorAll(WORKSPACE_COVER_SELECTOR))
+    const covers: DOMRect[] = []
+    const bars: DOMRect[] = []
+    for (const el of coverEls) {
+      const rect = el.getBoundingClientRect()
+      covers.push(rect)
+      if (rect.width > 0 && rect.height > 0 && rect.bottom > canvasBox.top && rect.top < canvasBox.top + canvasBox.height / 3
+        && el.matches('.mv2-omnibar, .mv2-lenses, .mv2-phone-day')) {
+        bars.push(rect)
       }
-      insets = mergeInsets(insets, reserved)
-      // W14: the scope band sits in one corner, so the generic rule ignores it. A
-      // mark or a clock pill under it would be cut. Reserve the map above its top edge.
-      const band = root.querySelector('.mv2-lens-scope-band:not([data-placement="deck"])')
-      if (band) {
-        const bandRect = band.getBoundingClientRect()
-        const canvasRect = container.getBoundingClientRect()
-        if (bandRect.height > 0 && bandRect.top > canvasRect.top && bandRect.top < canvasRect.bottom) {
-          insets = mergeInsets(insets, { top: 0, left: 0, right: 0, bottom: Math.max(0, canvasRect.bottom - bandRect.top) })
-        }
+    }
+    insets = mergeInsets(insets, coverInsets(canvasBox, covers))
+    // F1: a narrow bar still hides a stop that sits under it. The search bar and the lens switch
+    // reserve the map above their lower edge, and the control column reserves the map beside it.
+    const column = Array.from(root.querySelectorAll('.mv2-map-tools-card')).map(el => el.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0)
+    const reserved: FrameInsets = { top: 0, bottom: 0, left: 0, right: 0 }
+    for (const r of bars) reserved.top = Math.max(reserved.top, r.bottom - canvasBox.top)
+    if (column.length) {
+      const colLeft = Math.min(...column.map(r => r.left))
+      const colRight = Math.max(...column.map(r => r.right))
+      if ((colLeft + colRight) / 2 > canvasBox.left + canvasBox.width / 2) reserved.right = Math.max(0, canvasBox.right - colLeft)
+      else reserved.left = Math.max(0, colRight - canvasBox.left)
+    }
+    insets = mergeInsets(insets, reserved)
+    // W14: the scope band sits in one corner, so the generic rule ignores it. A
+    // mark or a clock pill under it would be cut. Reserve the map above its top edge.
+    const band = root.querySelector('.mv2-lens-scope-band:not([data-placement="deck"])')
+    if (band) {
+      const bandRect = band.getBoundingClientRect()
+      if (bandRect.height > 0 && bandRect.top > canvasBox.top && bandRect.top < canvasBox.bottom) {
+        insets = mergeInsets(insets, { top: 0, left: 0, right: 0, bottom: Math.max(0, canvasBox.bottom - bandRect.top) })
       }
     }
     return { size, insets }
@@ -1344,6 +1355,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   // The ring dependency is CONTENT, not array identity — see lib/map/stayRings.
   const stayRingsKey = stayRingsDependencyKey(stayRings)
   const stayRingsRef = useRef(stayRings)
+  const lastSpreadDayRef = useRef<number | 'all' | null>(null)
   // Effects run top to bottom, so the ref is current before the spread effect.
   useEffect(() => { stayRingsRef.current = stayRings }, [stayRings])
   useEffect(() => {
@@ -1408,14 +1420,36 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
     }
     // A pan keeps every relative distance, so only a zoom, a turn or a tilt makes the layout stale.
     const startMove = () => setCamMoving(true)
-    spread()
+    const prevDay = lastSpreadDayRef.current
+    lastSpreadDayRef.current = dayFilter
+    let spreadRaf = 0
+    let moved = false
+    const onMoveEnd = () => { moved = true; spread() }
+    if (prevDay !== null && prevDay !== dayFilter) {
+      // On a day switch, defer pill layout so the click does not force a full style/layout
+      // against the old camera before flyTo starts; moveend runs spread once settled.
+      spreadRaf = requestAnimationFrame(() => {
+        spreadRaf = requestAnimationFrame(() => {
+          if (!moved && !map.isMoving()) spread()
+        })
+      })
+    } else {
+      spread()
+    }
     map.on('zoomstart', startMove)
     map.on('rotatestart', startMove)
     map.on('pitchstart', startMove)
-    map.on('moveend', spread)
+    map.on('moveend', onMoveEnd)
     map.on('resize', spread)
-    return () => { map.off('zoomstart', startMove); map.off('rotatestart', startMove); map.off('pitchstart', startMove); map.off('moveend', spread); map.off('resize', spread) }
-  }, [workspaceChrome, mapLoaded, spreadKey, measureFrame, layoutOnMap, stayRingsKey])
+    return () => {
+      if (spreadRaf) cancelAnimationFrame(spreadRaf)
+      map.off('zoomstart', startMove)
+      map.off('rotatestart', startMove)
+      map.off('pitchstart', startMove)
+      map.off('moveend', onMoveEnd)
+      map.off('resize', spread)
+    }
+  }, [workspaceChrome, mapLoaded, spreadKey, measureFrame, layoutOnMap, stayRingsKey, dayFilter])
 
   useEffect(() => {
     const map = mapRef.current
@@ -1665,7 +1699,11 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
     let cancelled = false
     const run = () => {
       if (cancelled) return
-      m.resize()
+      const container = typeof m.getContainer === 'function' ? m.getContainer() : null
+      const canvas = typeof m.getCanvas === 'function' ? m.getCanvas() : null
+      if (!container || !canvas || Math.abs(container.clientWidth - canvas.clientWidth) >= 1 || Math.abs(container.clientHeight - canvas.clientHeight) >= 1) {
+        m.resize()
+      }
       // The first fit settles without a flight from the world view. Deliberate
       // route or day switches glide over --motion-camera. Late layout reframes
       // (panel toggles, sheet height changes, notices, window resize) ease over

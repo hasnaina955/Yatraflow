@@ -2,16 +2,29 @@ import { describe, expect, it } from 'vitest'
 import { haversineKm } from '../src/lib/geo'
 import { dayDrawDurationMs, STORY_TIMING, type LngLat } from '../src/lib/routeStory'
 import {
+  ROUTE_DRAW_FADE_TOKEN,
   ROUTE_DRAW_ROAD_HOLD_MS,
+  ROUTE_STORY_DOT_CORE_LAYER,
+  ROUTE_STORY_DOT_GLOW_LAYER,
+  ROUTE_STORY_DOT_SOURCE,
+  ROUTE_STORY_FADE_CASING_LAYER,
+  ROUTE_STORY_FADE_DOT_CORE_LAYER,
+  ROUTE_STORY_FADE_DOT_GLOW_LAYER,
+  ROUTE_STORY_FADE_DOT_SOURCE,
+  ROUTE_STORY_FADE_LINE_LAYER,
+  ROUTE_STORY_FADE_SOURCE,
   buildDayDrawPlan,
   copyLngLatList,
   dayDrawSignature,
   dayVisitKey,
+  easeExit,
   isDayRoadPending,
   resolveDayDrawStart,
   sampleDayDraw,
+  sampleDayDrawFade,
   setDayCorridorHidden,
   shouldAnimateDayDraw,
+  shouldFadeDayDrawExit,
 } from '../src/lib/routeDrawMotion'
 
 const SAMPLE_PATH: LngLat[] = [
@@ -229,5 +242,75 @@ describe('routeDrawMotion', () => {
       action: 'draw',
       markSeen: false,
     })
+  })
+
+  it('uses distinct fade source and layer ids and a documented motion token', () => {
+    expect(ROUTE_DRAW_FADE_TOKEN).toBe('--motion-med')
+    const ids = [
+      ROUTE_STORY_DOT_SOURCE,
+      ROUTE_STORY_DOT_GLOW_LAYER,
+      ROUTE_STORY_DOT_CORE_LAYER,
+      ROUTE_STORY_FADE_SOURCE,
+      ROUTE_STORY_FADE_CASING_LAYER,
+      ROUTE_STORY_FADE_LINE_LAYER,
+      ROUTE_STORY_FADE_DOT_SOURCE,
+      ROUTE_STORY_FADE_DOT_GLOW_LAYER,
+      ROUTE_STORY_FADE_DOT_CORE_LAYER,
+    ]
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+
+  it('fades interrupted partial draws out on --ease-exit and finishes cleanly', () => {
+    expect(easeExit(-0.5)).toBe(0)
+    expect(easeExit(0)).toBe(0)
+    expect(easeExit(1)).toBe(1)
+    expect(easeExit(1.5)).toBe(1)
+    // cubic-bezier(.4, 0, 1, 1) starts slower than linear and accelerates away.
+    expect(easeExit(0.25)).toBeLessThan(0.25)
+    expect(easeExit(0.5)).toBeLessThan(0.5)
+    expect(easeExit(0.75)).toBeLessThan(0.75)
+
+    expect(sampleDayDrawFade(0, 240)).toEqual({ opacity: 1, done: false })
+    expect(sampleDayDrawFade(-10, 240)).toEqual({ opacity: 1, done: false })
+    const mid = sampleDayDrawFade(120, 240)
+    expect(mid.done).toBe(false)
+    expect(mid.opacity).toBeGreaterThan(0.5)
+    expect(mid.opacity).toBeLessThan(1)
+    expect(sampleDayDrawFade(240, 240)).toEqual({ opacity: 0, done: true })
+    expect(sampleDayDrawFade(500, 240)).toEqual({ opacity: 0, done: true })
+    expect(sampleDayDrawFade(10, 0)).toEqual({ opacity: 0, done: true })
+    expect(sampleDayDrawFade(10, Number.NaN)).toEqual({ opacity: 0, done: true })
+
+    let prev = 1
+    for (let ms = 0; ms <= 240; ms += 16) {
+      const s = sampleDayDrawFade(ms, 240)
+      expect(s.opacity).toBeLessThanOrEqual(prev + 1e-9)
+      prev = s.opacity
+    }
+    expect(prev).toBe(0)
+  })
+
+  it('fades only when an active visible draw is interrupted by switching days or to All', () => {
+    const base = {
+      phase: 'drawing' as const,
+      reason: 'day-switch' as const,
+      reducedMotion: false,
+      fadeDurationMs: 240,
+      hasVisiblePartial: true,
+    }
+    expect(shouldFadeDayDrawExit(base)).toBe(true)
+    expect(shouldFadeDayDrawExit({ ...base, phase: 'idle' })).toBe(false)
+    expect(shouldFadeDayDrawExit({ ...base, phase: 'waiting' })).toBe(false)
+    expect(shouldFadeDayDrawExit({ ...base, phase: 'holding' })).toBe(false)
+    expect(shouldFadeDayDrawExit({ ...base, reason: 'theme-swap' })).toBe(false)
+    expect(shouldFadeDayDrawExit({ ...base, reason: 'unmount' })).toBe(false)
+    expect(shouldFadeDayDrawExit({ ...base, reason: 'paused' })).toBe(false)
+    expect(shouldFadeDayDrawExit({ ...base, reason: 'disabled' })).toBe(false)
+    expect(shouldFadeDayDrawExit({ ...base, reason: 'camera-owned' })).toBe(false)
+    expect(shouldFadeDayDrawExit({ ...base, reason: 'gesture' })).toBe(false)
+    expect(shouldFadeDayDrawExit({ ...base, reason: 'data-change' })).toBe(false)
+    expect(shouldFadeDayDrawExit({ ...base, reducedMotion: true })).toBe(false)
+    expect(shouldFadeDayDrawExit({ ...base, fadeDurationMs: 0 })).toBe(false)
+    expect(shouldFadeDayDrawExit({ ...base, hasVisiblePartial: false })).toBe(false)
   })
 })

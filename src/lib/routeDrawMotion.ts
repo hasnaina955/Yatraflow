@@ -8,6 +8,14 @@ import { buildStory, type LngLat, type Story, type StoryStop } from './routeStor
 export const ROUTE_STORY_DOT_SOURCE = 'yf-route-story-dot-src'
 export const ROUTE_STORY_DOT_GLOW_LAYER = 'yf-route-story-dot-glow'
 export const ROUTE_STORY_DOT_CORE_LAYER = 'yf-route-story-dot-core'
+export const ROUTE_STORY_FADE_SOURCE = 'yf-route-story-fade-src'
+export const ROUTE_STORY_FADE_CASING_LAYER = 'yf-route-story-fade-casing'
+export const ROUTE_STORY_FADE_LINE_LAYER = 'yf-route-story-fade-line'
+export const ROUTE_STORY_FADE_DOT_SOURCE = 'yf-route-story-fade-dot-src'
+export const ROUTE_STORY_FADE_DOT_GLOW_LAYER = 'yf-route-story-fade-dot-glow'
+export const ROUTE_STORY_FADE_DOT_CORE_LAYER = 'yf-route-story-fade-dot-core'
+/** Motion token for fading out an interrupted partial route draw. */
+export const ROUTE_DRAW_FADE_TOKEN = '--motion-med'
 /** Longest wait after the camera glide ends for a pending day road fetch. */
 export const ROUTE_DRAW_ROAD_HOLD_MS = 1500
 
@@ -239,4 +247,67 @@ export function dayDrawSignature(input: {
   const firstKey = first ? `${first[0].toFixed(4)},${first[1].toFixed(4)}` : ''
   const lastKey = last ? `${last[0].toFixed(4)},${last[1].toFixed(4)}` : ''
   return `${input.tripId}|${input.dayIndex}|${input.theme}|${input.dashed ? 'd' : 'r'}|${input.coords.length}|${firstKey}|${lastKey}`
+}
+
+/** Matches CSS `--ease-exit: cubic-bezier(.4, 0, 1, 1)`. */
+export function easeExit(t: number): number {
+  if (!Number.isFinite(t) || t <= 0) return 0
+  if (t >= 1) return 1
+  // Solve B_x(u) = 1.2u + 0.6u^2 - 0.8u^3 = t with Newton-Raphson.
+  let u = t
+  for (let i = 0; i < 6; i++) {
+    const x = 1.2 * u + 0.6 * u * u - 0.8 * u * u * u - t
+    const dx = 1.2 + 1.2 * u - 2.4 * u * u
+    if (Math.abs(x) < 1e-5 || Math.abs(dx) < 1e-6) break
+    u = Math.max(0, Math.min(1, u - x / dx))
+  }
+  return 3 * u * u - 2 * u * u * u
+}
+
+export interface DayDrawFadeSample {
+  opacity: number
+  done: boolean
+}
+
+/** Opacity multiplier (1 -> 0) for fading out an interrupted partial route draw. */
+export function sampleDayDrawFade(elapsedMs: number, durationMs: number): DayDrawFadeSample {
+  if (!Number.isFinite(durationMs) || durationMs <= 0) {
+    return { opacity: 0, done: true }
+  }
+  const elapsed = Number.isFinite(elapsedMs) ? Math.max(0, elapsedMs) : 0
+  if (elapsed >= durationMs) {
+    return { opacity: 0, done: true }
+  }
+  return {
+    opacity: Math.max(0, Math.min(1, 1 - easeExit(elapsed / durationMs))),
+    done: false,
+  }
+}
+
+export type DayDrawExitReason =
+  | 'day-switch'
+  | 'theme-swap'
+  | 'unmount'
+  | 'paused'
+  | 'disabled'
+  | 'camera-owned'
+  | 'gesture'
+  | 'data-change'
+
+export interface DayDrawFadeGateInput {
+  phase: 'idle' | 'waiting' | 'holding' | 'drawing'
+  reason: DayDrawExitReason
+  reducedMotion: boolean
+  fadeDurationMs: number
+  hasVisiblePartial: boolean
+}
+
+/** Fade out only when a visible active draw is interrupted by switching day or to All. */
+export function shouldFadeDayDrawExit(input: DayDrawFadeGateInput): boolean {
+  if (input.phase !== 'drawing') return false
+  if (input.reason !== 'day-switch') return false
+  if (input.reducedMotion) return false
+  if (!Number.isFinite(input.fadeDurationMs) || input.fadeDurationMs <= 0) return false
+  if (!input.hasVisiblePartial) return false
+  return true
 }

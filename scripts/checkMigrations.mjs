@@ -148,6 +148,9 @@ export function deriveProbes(sql) {
  *  errors at call time) or covered by another live suite. A silent failure to
  *  apply is the one thing this check refuses to wave through. */
 export const NO_PROBE_SURFACE = {
+  '20261224_null_validation_guards.sql': {
+    reason: 'Replaces `decide_trip_join`, `admin_set_trip_visibility`, and `admin_delete_user` with explicit NULL guards. All three functions exist before and after, so a read-only GET probe cannot inspect their bodies. Covered by tests/null-validation-guards-db.test.ts on PGlite. Verify the function bodies in the database before release.',
+  },
   '20261223_collab_gate_null_type.sql': {
     reason: 'Replaces `submit_collab_command` and revokes access from the service role. A GET probe cannot check the function body or grants. tests/collab-commenter-gate-db.test.ts checks both on PGlite.',
   },

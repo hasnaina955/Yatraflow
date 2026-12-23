@@ -331,6 +331,9 @@
   }
   .tl-day-section.day-closed .day-header .tl-save-heart { width: 44px; height: 44px; }
 }
+/* The coarse-pointer tap area reaches 6px past each tab. Sideways that is 2px
+   past the switch, so the switch read as scrollable and faded its end. */
+.tl-toolbar .view-pillbar .tab-btn::after { inset-inline: 0; }
 /* The view switch and the editing switch share one row down to 320px. */
 @media (max-width: 400px) {
   .tl-toolbar .view-pillbar .tab-btn { padding-inline: var(--space-3); }

@@ -1177,7 +1177,6 @@ export function TimelineTab({ trip, warnings, totals, editable, applyChange, pre
           </div>
           <div ref={ribbonDaysRef} className="tl-ribbon-days" role="navigation" aria-label="Jump to day" data-overflow={ribbonOverflows ? 'true' : undefined}>
             <span className="tl-ribbon-line" aria-hidden="true" />
-            <span className="tl-ribbon-line-end" aria-hidden="true" />
             {ribbonDays.map(it => {
               const current = reviewAll ? currentDay === it.dayIndex : openDayIndex === it.dayIndex
               const route = it.changesCity && it.from && it.place ? `${it.from} → ${it.place}` : it.place

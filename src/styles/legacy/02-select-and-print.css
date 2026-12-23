@@ -642,7 +642,8 @@
    the rail: same jump, same current-day marker, richer card. */
 .tl-ribbon {
   display: flex; align-items: stretch; gap: 22px;
-  padding: 16px 20px; margin-bottom: 14px;
+  /* The day cards' own inline inset and gap, so all blocks share their edges. */
+  padding: var(--space-7) var(--space-10); margin-bottom: var(--space-7);
   background: var(--card);
   border: 1.5px solid var(--line-soft);
   border-radius: var(--radius-lg);
@@ -708,23 +709,18 @@
   flex: 1; min-width: 0; position: relative;
   display: flex; align-items: stretch; gap: 22px;
   overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: thin;
-  padding: 3px;
+  /* The 3px ring room sits outside the ribbon's inset, so the cards keep its edge. */
+  padding: 3px; margin-inline-end: -3px;
   scroll-snap-type: x proximity; scroll-padding-inline: 2px;
 }
 .tl-ribbon-days[data-overflow='true'] { gap: 12px; padding: 2px 2px 6px; }
-.tl-ribbon-days[data-overflow='true'] > .tl-ribbon-line,
-.tl-ribbon-days[data-overflow='true'] > .tl-ribbon-line-end { display: none; }
+.tl-ribbon-days[data-overflow='true'] > .tl-ribbon-line { display: none; }
 /* The route line is the ribbon's spine: it runs behind the cards from the
-   first day to the last, ending in the trip's destination dot. */
+   first day to the last. */
 .tl-ribbon-line {
-  position: absolute; left: 0; right: 14px; top: 50%;
+  position: absolute; inset-inline: 3px; top: 50%;
   height: 3px; transform: translateY(-50%);
   background: var(--pw-route-line, var(--pw-route)); border-radius: var(--radius-pill);
-}
-.tl-ribbon-line-end {
-  position: absolute; right: 0; top: 50%;
-  width: 12px; height: 12px; transform: translateY(-50%);
-  border-radius: var(--radius-pill); background: var(--pw-marigold-500);
 }
 .tl-ribbon-card {
   position: relative; flex: 1 0 112px; min-width: 112px;
@@ -746,10 +742,6 @@
 .tl-ribbon-card[aria-current='true'] {
   background: var(--pw-lagoon-100); border-color: var(--pw-lagoon-600);
 }
-/* The last card stops short of the edge so the route's destination dot —
-   the line's own terminus — stays visible beside it, as the mockup draws it. */
-.tl-ribbon-card:last-of-type { margin-inline-end: 28px; }
-.tl-ribbon-days[data-overflow='true'] > .tl-ribbon-card:last-of-type { margin-inline-end: 0; }
 .tl-ribbon-card-top {
   display: flex; align-items: center; justify-content: space-between;
   gap: 8px; width: 100%;
@@ -793,7 +785,7 @@
    stacked totals column cost 116px to say three numbers, so the phone (where
    the mockup is the reference) reads them across one row instead. */
 @media (max-width: 900px) {
-  .tl-ribbon { flex-direction: column; gap: 10px; padding: 12px; }
+  .tl-ribbon { flex-direction: column; gap: 10px; }
   .tl-ribbon-total {
     width: auto; padding-inline-end: 0; padding-bottom: 0;
     flex-direction: row; flex-wrap: wrap; align-items: baseline;
@@ -807,9 +799,9 @@
   /* The days scroll sideways here, so a spine pinned to the box would slide
      out of step with the cards it is meant to join. Drop it and let the cards
      carry the sequence. */
-  .tl-ribbon-line, .tl-ribbon-line-end { display: none; }
+  .tl-ribbon-line { display: none; }
   .tl-ribbon-days {
-    gap: 10px; overflow-x: auto; padding: 2px;
+    gap: 10px; overflow-x: auto; padding: 2px; margin-inline: -2px;
     scrollbar-width: thin;
     /* Cards snap to the edge so the strip never rests showing half a card. */
     scroll-snap-type: x proximity;
@@ -823,7 +815,6 @@
     flex: 1 0 0; min-width: max-content; min-height: 44px; scroll-snap-align: start;
     padding: 8px; gap: 6px; justify-content: center;
   }
-  .tl-ribbon-card:last-of-type { margin-inline-end: 0; }
   .tl-ribbon-card-top { gap: 6px; }
   .tl-ribbon-card-day { font-size: 13px; }
   .tl-ribbon-card-bar { margin-top: 0; height: 3px; }
@@ -893,7 +884,7 @@
   top: calc(12px + var(--nav-h) + 10px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
   /* above the day cards, below a carried row (.tl-row.is-carried is 6) */
   z-index: 2;
-  padding: 8px 12px;
+  padding-block: 8px;
 }
 /* A stuck ribbon would otherwise hold 160px of totals over a phone screen to
    say one word; in review the totals column is not the point, the day row is. */
@@ -2556,16 +2547,16 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
    rather than stacking into the wall of buttons this replaced. */
 /* The toolbar row is the whole head: the empty copy block that used to hold the
    left column is gone, so the row is one line and its own bottom margin is the
-   toolbar-to-ribbon gap (14px, as the artboard spaces its blocks). */
-.tl-head { align-items: center; padding-top: 2px; margin-bottom: 14px; }
+   toolbar-to-ribbon gap: the 16px group gap every block on the tab keeps. */
+.tl-head { align-items: center; margin-bottom: var(--space-7); }
 .tl-toolbar {
   display: flex;
   align-items: center;
-  /* The artboard spaces the groups 16px apart and insets the pill 6px top and
-     bottom, 8px at the start. The app used one 4px gap and a flat 6px inset,
-     which crowded the separator against the switches. */
+  /* The artboard spaces the groups 16px apart. Each end's inset equals the
+     space above its own control: 6px beside the 44px track, 8px beside the
+     40px buttons, so both curves run even with the pill. */
   gap: var(--space-4);
-  padding: 6px 6px 6px 8px;
+  padding: var(--space-3) var(--space-4) var(--space-3) var(--space-3);
   background: var(--pw-card);
   border: 1px solid var(--pw-line);
   border-radius: var(--radius-pill);
@@ -3079,7 +3070,7 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
    widths. The aside is supplementary, so it follows the rail when stacked. */
 .day-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-10); }
 .day-main { min-width: 0; }
-.day-brief { display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; }
+.day-brief { display: flex; flex-direction: column; gap: var(--space-7); min-width: 0; }
 .brief-card {
   background: var(--pw-card);
   border: 1px solid var(--pw-line);

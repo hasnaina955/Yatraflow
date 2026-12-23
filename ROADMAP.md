@@ -15,9 +15,11 @@ user confirmation before any push. Feature work reaches `test` **via pull
 request** (never a direct push); `main` merges stay explicitly user-gated
 (AGENTS rule 1).
 
-**Snapshot (2026-12-23, v0.103.1)**
+**Snapshot (2026-12-23, v0.104.0)**
 
-Current version: **0.103.1**. Text fields on touch screens no longer make iOS Safari zoom. The Budget tab no longer shows a chart preview button.
+Current version: **0.104.0**. The Map glides between days and draws the chosen day's route once per visit. The Timeline states each fact once with one stop menu, shared edges and buffer times. DM Serif Display italic replaces Playfair Display, dark surfaces share graphite, and filled marigold marks purchase buttons only. Trip summaries call members the crew, the health score leads with its band word, and ended-trip budgets show totals. The Ladakh bike calculator adds the trip from your own city. SQL checks reject missing inputs on join decisions, visibility updates and account deletion.
+
+**0.103.1**. Text fields on touch screens no longer make iOS Safari zoom. The Budget tab no longer shows a chart preview button.
 
 **0.103.0**. Map tools fit the selected day and show meal fits and other picks. Budget charts replay and optional lines support what-if checks or removal with Undo. Existing accounts see a one-time privacy-policy notice. `/for-creators` previews illustrated trips, and all eight admin tabs share one dashboard. Drawers animate out on close, and My Trips moves completed trips to Memories at local midnight.
 

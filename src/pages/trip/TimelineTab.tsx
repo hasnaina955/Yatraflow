@@ -1081,7 +1081,7 @@ export function TimelineTab({ trip, warnings, totals, editable, applyChange, pre
                  with the wider one sizing it, so the switch keeps its width when
                  it flips. */
               <button type="button" role="switch" aria-checked={mode === 'plan'}
-                className="tl-edit-switch" onClick={() => changeMode(mode === 'plan' ? 'inspect' : 'plan')}>
+                className="tl-edit-switch" onClick={() => { changeMode(mode === 'plan' ? 'inspect' : 'plan') }}>
                 <span className="tl-edit-track" aria-hidden="true"><span className="tl-edit-knob" /></span>
                 <span className="tl-edit-label">
                   <span className="tl-edit-word">{mode === 'plan' ? 'Editing on' : 'Editing off'}</span>

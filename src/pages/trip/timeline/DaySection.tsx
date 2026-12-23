@@ -267,7 +267,7 @@ function DayWeatherChip({ day, startDate }: { day: Trip['days'][number]; startDa
     let cancelled = false
     setSettled(false)
     fetchDailyWeather(lat, lng, date, 1, { force })
-      .then(res => { if (!cancelled) { setW(res[date] ?? null); setSettled(true) } })
+      .then(res => { if (!cancelled) { setW(new Map(Object.entries(res)).get(date) ?? null); setSettled(true) } })
       .catch(() => { if (!cancelled) setSettled(true) })
     return () => { cancelled = true }
   }, [lat, lng, date, takeRefresh])

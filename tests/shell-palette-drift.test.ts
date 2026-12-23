@@ -38,7 +38,8 @@ function declared(css: string, selector: string): Record<string, string> {
 
 /** The theme-color value for one scheme, from whichever meta tag names that scheme. */
 function themeColor(markup: string, scheme: 'light' | 'dark'): string | undefined {
-  const tag = new RegExp(`<meta[^>]*name="theme-color"[^>]*prefers-color-scheme: ${scheme}[^>]*>`, 'i').exec(markup)?.[0]
+  const tags = markup.match(/<meta[^>]*name="theme-color"[^>]*>/gi) ?? []
+  const tag = tags.find(meta => meta.includes(`prefers-color-scheme: ${scheme}`))
   return tag?.match(/content="(#[0-9A-Fa-f]{6})"/i)?.[1].toUpperCase()
 }
 

@@ -63,6 +63,12 @@ export function legModeShown(legMode: string, tripMode: string): boolean {
   return legMode !== tripMode
 }
 
+/** The mode whose glyph a travel row draws. A rental car is still a car on the
+ *  road, and its own key glyph names the booking, so the row draws the car. */
+export function legGlyphMode(mode: string): string {
+  return mode === 'rental' ? 'car' : mode
+}
+
 /** Move earlier and move later are disabled at the two ends of the day. */
 export function moveEarlierLaterState(index: number, count: number): { earlierDisabled: boolean; laterDisabled: boolean } {
   return { earlierDisabled: index <= 0, laterDisabled: index >= count - 1 }

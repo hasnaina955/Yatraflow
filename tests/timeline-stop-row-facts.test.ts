@@ -3,9 +3,10 @@
 // norm: no status chip for a confirmed stop, no "Must do" on a day where every
 // planned stop is must-do, one duration in one form, and an origin only when
 // the reader needs it.
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
-  legModeShown, legOriginShown, moveEarlierLaterState, mustDoChipShown, statusChipShown,
+  legGlyphMode, legModeShown, legOriginShown, moveEarlierLaterState, mustDoChipShown, statusChipShown,
   stopMenuNextIndex, stopTimeFact, type DayStopFact,
 } from '../src/pages/trip/timeline/stopRowFacts'
 
@@ -123,5 +124,29 @@ describe('a travel row states only the facts the reader does not already have (r
   it('names the mode only when it differs from the trip mode', () => {
     expect(legModeShown('car', 'car')).toBe(false)
     expect(legModeShown('car', 'motorcycle')).toBe(true)
+  })
+})
+
+describe('the rows keep their layout rules', () => {
+  const read = (path: string) => readFileSync(path, 'utf8').replace(/\r\n/g, '\n')
+
+  it('a rental car draws the car glyph; every other mode keeps its own', () => {
+    expect(legGlyphMode('rental')).toBe('car')
+    for (const mode of ['car', 'taxi', 'motorcycle', 'rented-motorcycle', 'train', 'bus', 'flight', 'mixed']) {
+      expect(legGlyphMode(mode)).toBe(mode)
+    }
+  })
+
+  // The tags row always holds the category for screen readers, so `:empty` never
+  // matches it. Without this rule a card with no chip keeps a blank line.
+  it('a tags row with only screen-reader text takes no space', () => {
+    expect(read('src/styles/pages/workspace-timeline.css'))
+      .toContain('.tl-day-section .stop-tags:not(:has(> :not(.sr-only))) { display: contents; }')
+  })
+
+  // Phones hide the Copy button's words, so its name must come from the label.
+  it('the Copy button keeps its accessible name when a phone draws only the icon', () => {
+    expect(read('src/pages/trip/timeline/DaySection.tsx'))
+      .toMatch(/tl-day-copy"\s+aria-label=\{facts\.hasNextDay \? `Copy to Day \$\{day\.index \+ 2\}` : 'Copy'\}/)
   })
 })

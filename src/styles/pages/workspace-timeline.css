@@ -66,7 +66,7 @@
   .tl-day-section .day-badge-lead { grid-area: 1 / 1; }
   .tl-day-section .day-header > .tl-stop-flex,
   .tl-day-section .day-title-row { display: contents; }
-  .tl-day-section .day-header > .day-collapse { grid-area: 1 / 3; }
+  .tl-day-section .day-header > .day-collapse { grid-area: 1 / 3; margin-inline: 0; }
   /* Whole trip has no collapse control. Return that column to the title. */
   .tl-day-section.day-review .day-title-row :is(h3, .tl-day-note) { grid-column-end: -1; }
   .tl-day-section .day-title-row :is(h3, .tl-day-note) {
@@ -80,12 +80,15 @@
     display: block;
     overflow: visible;
   }
-  .tl-day-section .day-rename-btn {
-    grid-area: 3 / 2 / auto / -1;
+  /* The pencil and the heart share the stats row, so no row holds only icons.
+     The heart sits under the chevron, in the same column. */
+  .tl-day-section .day-header .day-rename-btn {
+    grid-area: 2 / 2 / auto / -1;
     justify-self: end;
+    z-index: 1;
     margin-inline-end: 44px;
   }
-  .tl-day-section .day-header .tl-save-heart { grid-area: 3 / 3; justify-self: end; }
+  .tl-day-section .day-header .tl-save-heart { grid-area: 2 / 3; justify-self: end; z-index: 1; }
   .tl-day-section .day-fixed-badge,
   .tl-day-section .day-header .day-body-clip { grid-column: 2 / -1; justify-self: start; }
   .tl-day-section .day-route,
@@ -94,17 +97,13 @@
   .tl-day-section .day-cover-btn > span { display: none; }
   .tl-day-section .day-warn-pill {
     grid-area: 3 / 2 / auto / -1;
-    align-self: center;
     justify-self: start;
-    margin-inline-end: 44px;
   }
-  .tl-day-section .day-header:has(.day-rename-btn) .day-warn-pill { margin-inline-end: 88px; }
   .tl-day-section > .day-cover:not(.is-folded) + .day-header .day-badge-date { width: var(--space-14); }
 
   /* Let the date and thumbnail share the height of the title and stats. */
   .tl-day-section.day-closed > .day-header { grid-template-rows: auto 1fr; }
   .tl-day-section.day-closed .day-badge-lead { grid-row: 1 / 3; }
-  .tl-day-section.day-closed .day-header > .day-collapse { margin-inline: 0; }
   .tl-day-section.day-closed .day-title-row h3 {
     align-self: center;
     margin-inline-start: 0;
@@ -114,13 +113,8 @@
     overflow-wrap: anywhere;
     text-wrap: pretty;
   }
-  .tl-day-section.day-closed .day-header .tl-save-heart {
-    grid-row: 2;
-    align-self: center;
-  }
   .tl-day-section.day-closed .day-header .day-warn-pill {
     grid-row: auto;
-    margin-inline-end: 0;
     overflow-wrap: anywhere;
   }
   .tl-day-section :is(.tl-row, .tl-legrow, .tl-end) {
@@ -165,45 +159,47 @@
   }
   .tl-day-section .stop-main {
     display: grid;
-    grid-template-columns: 32px minmax(0, 1fr) 44px;
-    gap: 0 var(--space-2);
+    /* Tile, title, heart, menu. The menu is drawn by .stop-actions over the
+       last column; both 44px targets run 12px into the card's padding. */
+    grid-template-columns: 32px minmax(0, 1fr) 32px;
+    gap: 0;
+    align-items: start;
   }
+  .tl-day-section .stop-card:has(> .stop-actions) > .stop-main { grid-template-columns: 32px minmax(0, 1fr) 44px 32px; }
   .tl-day-section .stop-tile {
     width: 32px;
     height: 32px;
+    margin-block: var(--space-3);
     border-radius: var(--radius-sm);
   }
   .tl-day-section .stop-tile svg { width: 18px; height: 18px; }
   .tl-day-section :is(.stop-body, .stop-toprow) { display: contents; }
   .tl-day-section .stop-body > * { grid-column: 1 / -1; }
   .tl-day-section .stop-title {
-    grid-column: 2 / -1;
+    grid-column: 2;
     display: flex;
     align-items: center;
-    min-height: 36px;
-    font-size: 15px;
+    padding: 0 0 0 var(--space-4);
     overflow-wrap: anywhere;
   }
-  .tl-day-section .stop-card:has(> .stop-actions) .stop-title { padding-inline-end: 38px; }
   .tl-day-section .stop-actions {
     position: absolute;
-    inset-block-start: var(--space-1);
-    inset-inline-end: var(--space-1);
+    inset-block-start: var(--space-4);
+    inset-inline-end: 0;
     margin: 0;
     padding: 0;
     border: 0;
   }
   .tl-day-section .stop-tags {
-    grid-area: 2 / 1 / auto / 3;
-    align-self: center;
+    grid-area: 2 / 1 / auto / -1;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-1) var(--space-2);
+    margin-block: var(--space-2);
   }
   .tl-day-section .tl-save-heart--stop {
-    grid-area: 2 / 3;
-    justify-self: end;
+    grid-area: 1 / 3;
     min-width: 44px;
     min-height: 44px;
   }
@@ -235,14 +231,11 @@
     column-gap: var(--space-2);
   }
   .tl-day-section .travel-leg {
-    flex-wrap: wrap;
-    gap: var(--space-2);
     margin: 0;
     font-size: 12px;
     overflow-wrap: anywhere;
   }
   .tl-day-section .travel-leg svg { width: 14px; height: 14px; }
-  .tl-day-section .travel-leg-origin { flex-basis: 100%; }
   .tl-day-section .leg-insert {
     grid-area: 1 / 2;
     min-width: 44px;
@@ -339,7 +332,6 @@
   .tl-toolbar .tl-edit-label { font-size: 12px; }
   .tl-ribbon .tl-ribbon-figure { font-size: 20px; }
   .tl-ribbon .tl-ribbon-sub { font-size: 12px; }
-  .tl-day-section.day-closed > .day-header { padding: var(--space-4a); }
 }
 
 /* A folded day is one large target. Its other actions stay independent. */
@@ -357,19 +349,19 @@
 
 @media (max-width: 720px) {
   .tl-day-section:not(.day-closed) .day-header .small.muted.num {
-    grid-column: 1 / -1; padding-top: 6px; font-size: 13px; line-height: 1.5;
-    overflow-wrap: anywhere;
+    grid-column: 1 / -1; padding-top: var(--space-3); font-size: 13px; line-height: 1.5;
+    padding-inline-end: 44px; overflow-wrap: anywhere;
   }
+  .tl-day-section:not(.day-closed) .day-header:has(:is(.day-rename-btn, .tl-day-note)) .small.muted.num { padding-inline-end: 88px; }
   .tl-day-section:not(.day-closed) .day-stat-window { flex-basis: 100%; font-weight: 700; color: var(--ink-teal); }
   .tl-day-section:not(.day-closed) .day-fixed-badge {
-    grid-area: 3 / 1 / auto / -1; align-self: center; margin-inline-end: 90px;
+    grid-area: 3 / 1 / auto / -1;
   }
   .tl-day-section:not(.day-closed) .day-header .day-warn-pill {
-    grid-column: 1 / -1; grid-row: auto; margin-inline-end: 0; overflow-wrap: anywhere;
+    grid-column: 1 / -1; grid-row: auto; overflow-wrap: anywhere;
   }
   .tl-day-section .day-header .day-rename-btn { min-width: 44px; min-height: 44px; }
   .tl-day-section .day-header .tl-save-heart { width: 44px; height: 44px; }
-  .tl-day-section .tl-day-tools { gap: 8px; margin-bottom: 12px; }
 }
 
 /* Put both times above the stop on phones. The line continues through each leg. */
@@ -404,12 +396,11 @@
   .tl-row:is(.tl-anchor, :has(> .stop-card)) .tl-dep svg { color: var(--ink-teal); }
   .tl-day-section .tl-anchor > :is(.tl-node-body, .travel-endpoint) { grid-area: 2 / 2 / auto / -1; padding-top: 0; }
   .tl-day-section .tl-row > .stop-card { grid-area: 2 / 2 / auto / -1; padding: 8px 12px 12px; }
-  .tl-day-section .stop-main { align-items: center; }
   .tl-day-section .stop-main .stop-title {
     min-height: 44px; font: 700 16px/1.3 var(--font-display); letter-spacing: -.025em;
     text-align: start; color: var(--text); white-space: normal;
   }
-  .tl-day-section .stop-main button.stop-title { border: 0; background: none; padding-block: 0; padding-inline-start: 4px; cursor: pointer; }
+  .tl-day-section .stop-main button.stop-title { border: 0; background: none; cursor: pointer; }
   .tl-day-section .stop-main button.stop-title:active { color: var(--ink-teal); }
   .tl-day-section .stop-card .stop-meta { font-size: 13px; line-height: 1.45; }
   .tl-day-section .stop-card .stop-tags { gap: 4px 6px; }
@@ -417,7 +408,7 @@
   .tl-day-section .tl-legrow .tl-line-leg { grid-column: 1; }
   .tl-day-section .tl-legrow .tl-leg-cell { padding-block: 6px; min-height: 48px; }
   .tl-day-section .travel-leg .travel-leg-fact { color: var(--ink-teal); font-weight: 700; }
-  .tl-day-section .travel-leg .travel-leg-origin { margin-top: 2px; line-height: 1.4; color: var(--text-2); }
+  .tl-day-section .travel-leg .travel-leg-origin { color: var(--text-2); }
   .tl-day-section .tl-leg-cell .leg-insert {
     border: 1px dashed var(--ink-teal); background: var(--teal-soft); color: var(--ink-teal);
   }
@@ -472,14 +463,20 @@ body:has(.tl-drag-position[data-incoming=true]) .tl-drag-position[data-incoming=
   white-space: normal;
 }
 
-/* Keep the heart beside even a multiline title. Give the tags their own line. */
+/* The heart and the menu are 40px boxes on the title's first line, whatever the
+   card's height. The row runs 4px into the card's padding, so a card with no
+   tags stays two lines tall. Tags get their own line. */
 @media (min-width: 721px) {
+  .tl-day-section .stop-card { gap: var(--space-2); }
   .tl-day-section .stop-toprow {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: var(--space-3);
+    align-items: start;
+    gap: 0 var(--space-3);
+    margin-top: calc(-1 * var(--space-2));
   }
+  .tl-day-section .stop-actions { align-self: start; margin-top: calc(-1 * var(--space-2)); }
+  .tl-day-section .tl-save-heart--stop { width: 40px; height: 40px; }
   .tl-day-section .stop-tags {
     grid-column: 1 / -1;
     display: flex;
@@ -487,9 +484,14 @@ body:has(.tl-drag-position[data-incoming=true]) .tl-drag-position[data-incoming=
     flex-wrap: wrap;
     gap: var(--space-2) var(--space-3);
   }
-  .tl-day-section .stop-title { text-wrap: balance; }
-  .tl-day-section .stop-card .stop-meta { line-height: 1.5; }
+  .tl-day-section .stop-title { padding-block: calc((40px - 1.3em) / 2); text-wrap: balance; }
+  .tl-day-section .stop-card .stop-meta { margin-top: 0; line-height: 1.5; }
+  .tl-day-section .stop-card :is(.stop-tags:has(> :not(.sr-only)), .stop-meta) + .stop-meta { margin-top: var(--space-2); }
+  .tl-day-section .stop-toprow:has(.stop-tags > :not(.sr-only)) + .stop-meta { margin-top: var(--space-3); }
 }
+/* With no visible tag the row holds the category for screen readers only, so it
+   takes no space. */
+.tl-day-section .stop-tags:not(:has(> :not(.sr-only))) { display: contents; }
 .tl-day-section :is(.stop-title, .stop-meta, .travel-leg-origin) { overflow-wrap: anywhere; }
 .tl-day-section .stop-fixed-pill {
   border: 0;
@@ -539,15 +541,23 @@ body:has(.tl-drag-position[data-incoming=true]) .tl-drag-position[data-incoming=
   align-self: start;
   justify-content: center;
   gap: var(--space-2);
-  min-height: 44px;
+  min-height: 28px;
   border: none;
   background: transparent;
   color: var(--ink-teal);
-  padding: var(--space-2);
+  /* The hover fill keeps its inset, and the words keep the text edge above. */
+  padding: 0 var(--space-2);
+  margin-inline-start: calc(-1 * var(--space-2));
   border-radius: var(--radius-sm);
   font: 700 13px/1.4 var(--font-body);
   cursor: pointer;
   transition: background-color var(--motion-fast) var(--ease-paper);
+}
+.tl-day-section .fixed-time-row:last-child { padding-bottom: 0; }
+@media (max-width: 720px), (pointer: coarse) {
+  .tl-linked-stop { min-height: 44px; margin-block-start: calc(-1 * var(--space-3)); }
+  /* The 44px target runs into the card's padding, so the words keep one inset. */
+  .tl-day-section .tl-linked-stop:last-child { margin-block-end: calc(-1 * var(--space-5)); }
 }
 @media (min-width: 721px) and (max-width: 1099px) {
   .tl-day-section .day-brief {
@@ -568,13 +578,25 @@ body:has(.tl-drag-position[data-incoming=true]) .tl-drag-position[data-incoming=
 /* The suggestions take their gap only when they have something to show, so a
    route with no suggestions leaves no space under the departure row. */
 .tl-day-section .travel-panel-suggestions { margin-top: 0; }
+/* The title row and the departure row are two equal bands about the divider. */
+.tl-day-section .travel-panel { padding: var(--space-4) var(--space-7); margin-bottom: var(--space-7); border-radius: var(--radius-lg); }
+.tl-day-section .travel-panel-head { margin-bottom: var(--space-4); }
+.tl-day-section .travel-panel-toprow { min-height: 44px; }
+.tl-day-section .travel-panel-toprow .btn { margin-inline-end: calc(-1 * var(--space-5)); }
+.tl-day-section .travel-panel-eta { min-height: 52px; margin-top: 0; padding-top: var(--space-4); }
+.tl-day-section .travel-panel-eta:not(:has(+ .travel-panel-suggestions)) ~ .travel-panel-suggestions,
+.tl-day-section .travel-panel-suggestions:has(:is(.small, .hint-text, .halt-plan-list)) { padding-bottom: var(--space-4); }
 .tl-day-section .travel-panel-suggestions:has(:is(.small, .hint-text, .halt-plan-list)) { margin-top: 10px; }
+/* A read-only departure is one line in a 44px band, which already leaves a gap. */
+.tl-day-section .travel-panel-eta:not(:has(.tps-dep)) + .travel-panel-suggestions { margin-top: 0; }
 .tl-day-section .travel-panel-title { overflow-wrap: anywhere; }
 @media (max-width: 720px) {
   .tl-day-section .travel-panel-toprow { flex-wrap: nowrap; }
-  .tl-day-section .travel-panel-toprow button { min-width: 44px; min-height: 44px; }
+  .tl-day-section .travel-panel-toprow .btn { min-width: 44px; min-height: 44px; margin-inline-end: calc(-1 * var(--space-6)); }
   .tl-day-section .travel-panel-toprow button > span:last-child { display: none; }
+  /* The label sits above the clock, so the clock and the break share a base. */
   .tl-day-section .travel-panel-eta { gap: var(--space-4); }
+  .tl-day-section .travel-panel-eta:has(.tps-dep) { align-items: end; padding-block: var(--space-5) var(--space-2); }
   .tl-day-section .tps-dep { flex-direction: column; align-items: start; min-width: 0; gap: 3px; }
   .tl-day-section .tps-dep input { min-height: 44px; max-width: 100%; padding-inline: 5px; }
   .tl-day-section .tps-dep .time-preview { display: none; }
@@ -584,7 +606,7 @@ body:has(.tl-drag-position[data-incoming=true]) .tl-drag-position[data-incoming=
 @media (max-width: 380px) {
   /* The kind badge already names the place type. Leave the space for its name. */
   .tl-day-section .stop-main .stop-tile { display: none; }
-  .tl-day-section .stop-main .stop-title { grid-column: 1 / -1; text-wrap: balance; }
+  .tl-day-section .stop-main .stop-title { grid-column: 1 / 3; padding-inline-start: 0; text-wrap: balance; }
 }
 
 @media (min-width: 721px) {
@@ -637,14 +659,27 @@ body:has(.tl-drag-position[data-incoming=true]) .tl-drag-position[data-incoming=
 
 /* Smart day planning. The button belongs to the day tools. Only the
    requested day gets a provider search and an editable review sheet. */
-/* The day's own row keeps 44px targets on a phone. The Copy button keeps its
-   words at every width. */
+/* The tools, the bar and its key are one group: 8px inside it, and 16px to the
+   cards below. Every tool is the same height. A phone draws Copy as its icon,
+   so the forecast fits on the same row; the button's name stays. */
+.tl-day-section .tl-day-tools { gap: var(--space-4); margin-bottom: var(--space-4); }
+.tl-day-section .tl-day-tools .btn { --btn-padding: 0 12px; --btn-font-size: 14px; }
 @media (max-width: 720px) {
-  .tl-day-section .tl-day-tools > .btn,
-  .tl-day-section .tl-day-tools > .smart-day-open { min-height: 44px; }
+  .tl-day-section .tl-day-tools .tl-day-copy { --btn-padding: 0; width: 44px; }
+  .tl-day-section .tl-day-copy > span { display: none; }
+  /* Four parts do not fit one line. Two even columns leave none alone. */
+  .tl-day-section .day-budget-key:has(> :nth-child(4)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+@media (max-width: 380px) {
+  .tl-day-section .tl-day-tools { column-gap: var(--space-2); }
+  .tl-day-tools .smart-day-open { padding-inline: var(--space-4); gap: var(--space-2); }
+}
+/* The smallest phones trade two decorative glyphs for one row each. */
 @media (max-width: 359px) {
-  .tl-day-tools .smart-day-open { padding-inline: 8px; gap: 4px; }
+  .tl-day-tools .smart-day-open > svg,
+  .tl-day-section .halt-planner-toggle > svg { display: none; }
+  .tl-day-section .halt-planner-toggle { padding-inline: 0; }
+  .tl-day-section .tl-day-tools > .weather-chip { padding-inline: var(--space-3); gap: var(--space-1); }
 }
 .smart-day-open, .smart-day-more {
   display: inline-flex;
@@ -801,3 +836,36 @@ body:has(.tl-drag-position[data-incoming=true]) .tl-drag-position[data-incoming=
 .weather-chip-pending { min-width: 5.5rem; min-height: 1.5rem; border-color: transparent; background: transparent; }
 /* The cost card's heading, beside the total in the teal box. */
 .tl-brief-label { margin: 0; font: 700 14px/1.3 var(--font-body); }
+@media (min-width: 721px) {
+  /* A folded card centres its text and chevron on the thumbnail and the date. */
+  .tl-day-section.day-closed > .day-header { align-items: center; }
+  .tl-day-section .day-rename-btn + .tl-save-heart { margin-inline-start: calc(-1 * var(--space-4)); }
+}
+/* A stay day's extra line is part of the header, so it takes the header's gap
+   and not the body's lead-in. */
+.tl-day-section .day-header .day-body-clip-inner::before { content: none; }
+@media (max-width: 720px) {
+  .tl-day-section .day-header .day-body-clip.open { margin-block: calc(-1 * var(--space-4)); }
+  .tl-day-section .day-route { align-items: center; margin-top: 0; }
+}
+/* The count sits on the heading's own line. */
+.tl-day-section .fixed-times-head { margin-bottom: var(--space-5); }
+.tl-day-section .fixed-times-head .brief-heading { margin: 0; }
+
+/* One gap between a travel row's facts, clearly wider than a word space. */
+.tl-day-section .travel-leg { flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-5); }
+.tl-day-section .travel-leg svg { margin: 0 calc(-1 * var(--space-2)) 0 0; }
+/* The end row takes space only while it shows the drop line. */
+.tl-day-section .tl-end:empty { display: none; }
+.tl-day-section .tl-row:has(+ .tl-end:empty) { margin-bottom: 0; }
+@media (max-width: 1099px) {
+  .tl-day-section .day-layout { gap: var(--space-7); }
+}
+/* The clip is only for a fold in progress. An open day lets its cards keep the
+   whole of their shadow. */
+.tl-day-section > .day-body-clip.open > .day-body-clip-inner { overflow: visible; }
+@media (max-width: 720px) {
+  .tl-day-section:not(.day-closed) { padding-bottom: var(--space-6); }
+  /* The first travel row follows the route card, which already sets the gap. */
+  .tl-day-section .tl > .tl-legrow:first-child .tl-leg-cell { min-height: 0; padding-block: 0 var(--space-5); }
+}

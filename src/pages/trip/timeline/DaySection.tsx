@@ -55,7 +55,7 @@ import { warningHead } from '../../../lib/mascot'
 import { dayHeaderLabel } from './dayLabel'
 import { earlyArrivalPlacement } from './earlyArrivalPlacement'
 import { budgetBarLabel, budgetKeyItems, dayStatTokens, fixedBadgeShown, fixedTimesBadge, type DayStatToken } from './dayHeaderFacts'
-import { legModeShown, legOriginShown, moveEarlierLaterState, mustDoChipShown, statusChipShown, stopMenuNextIndex, stopTimeFact } from './stopRowFacts'
+import { legGlyphMode, legModeShown, legOriginShown, moveEarlierLaterState, mustDoChipShown, statusChipShown, stopMenuNextIndex, stopTimeFact } from './stopRowFacts'
 
 /**
  * The stop's kind, drawn as the artboard's duotone tile icon. Each kind gets a
@@ -209,7 +209,7 @@ function LegSummary({ leg, inrPerKm, mode, showOrigin }: { leg: ScheduledLeg; in
   const estimateMode = leg.inrPerKm != null ? 'car' : mode
   return (
     <>
-      <MetaIcon icon={MODE_ICONS[estimateMode] ?? Car} tone="money" />
+      <MetaIcon icon={MODE_ICONS[legGlyphMode(estimateMode)] ?? Car} tone="money" />
       <span className="travel-leg-fact">~{leg.distanceKm.toFixed(0)} km</span>
       <span className="travel-leg-fact">{durationLabel(leg.durationMinutes)}</span>
       <span className="travel-leg-fact">Est. ₹{cost}</span>
@@ -1228,7 +1228,7 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
         )}
         {editable && optResult.changed && !isStayDay && (
           <button
-            className="btn btn-outline btn-sm"
+            className="btn btn-outline"
             onClick={() => setOptPreview(optResult)}
             title={`Reorder this day's stops to cut crisscrossing. Saves ${kmLabel(optResult.beforeKm - optResult.afterKm)} of travel${roadLegs === 0 ? ' (straight-line estimate: the road has not been measured yet)' : ''}`}
           ><InlineIcon icon={RouteIcon} size={13} gap={4} />Optimise{optResult.beforeKm - optResult.afterKm > 0 ? ` (−${roadLegs === 0 ? '~' : ''}${Math.round((optResult.beforeKm - optResult.afterKm) * roadRatio)} km)` : ''}</button>
@@ -1244,14 +1244,14 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
               : 'The order is fixed by your manually placed waypoints. The optimiser only rewires the middle of a day, and one of those sits mid-day.'}
             className="tl-fixed-inline"
           >
-            <button className="btn btn-outline btn-sm" disabled aria-disabled="true">
+            <button className="btn btn-outline" disabled aria-disabled="true">
               <InlineIcon icon={RouteIcon} size={13} gap={4} />Optimise
             </button>
           </span>
         )}
         {editable && (
           <button
-            className="btn btn-outline btn-sm tl-day-copy"
+            className="btn btn-outline tl-day-copy"
             aria-label={facts.hasNextDay ? `Copy to Day ${day.index + 2}` : 'Copy'}
             disabled={ordered.length === 0 || !facts.hasNextDay}
             onClick={() => onCopyDay(day.index)}
@@ -1397,7 +1397,7 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
           const entry = hasEntryFee
             ? s.entryFeeInrPerPerson > 0
               ? `₹${s.entryFeeInrPerPerson}${phoneSheet ? ' each' : '/person'}`
-              : s.status === 'suggested' ? '' : phoneSheet ? 'Free entry' : 'free entry'
+              : s.status === 'suggested' ? '' : 'Free entry'
             : ''
           const transport = Number.isFinite(s.transportCostInrTotal) && s.transportCostInrTotal > 0
             ? `₹${s.transportCostInrTotal} transport`

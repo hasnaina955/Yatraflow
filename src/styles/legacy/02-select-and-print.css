@@ -2502,8 +2502,8 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
 .day-budget {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  margin: var(--space-1) 0 var(--space-7) calc(var(--space-16) + var(--space-9));
+  gap: var(--space-4);
+  margin: 0 0 var(--space-7) calc(var(--space-16) + var(--space-9));
 }
 /* The open day's tool row starts on the title column too, not on the card's
    padding edge. The row's own display lives with the rest of its rules in

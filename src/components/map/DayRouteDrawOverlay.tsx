@@ -736,7 +736,7 @@ export function DayRouteDrawOverlay(props: DayRouteDrawOverlayProps) {
       if (!faded) propsRef.current.controllerRef.current?.finish()
       return
     }
-    if (st.phase === 'holding' && !props.roadPending && st.dayIndex != null) {
+    if (st.phase === 'holding' && !props.roadPending) {
       resumeHoldRef.current?.(st.dayIndex, false)
       return
     }
@@ -751,7 +751,7 @@ export function DayRouteDrawOverlay(props: DayRouteDrawOverlayProps) {
         const emptyLine = lineFeature([])
         setSourceData(mapInstance, `route-source-yf-day-casing-${st.dayIndex}`, emptyLine)
         setSourceData(mapInstance, `route-source-yf-day-line-${st.dayIndex}`, emptyLine)
-        if (st.dayIndex != null) setDayCorridorHidden(mapInstance, st.dayIndex, true)
+        setDayCorridorHidden(mapInstance, st.dayIndex, true)
         const container = mapInstance.getContainer()
         for (const id of st.stopIds) setPinStyle(container, id, 0)
         return

@@ -16,6 +16,40 @@ All notable changes to YatraFlow. Format loosely follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.104.0] - 2026-12-23
+
+### Added
+
+- **The Ladakh bike trip cost calculator can add the trip from your own city and back.** Pick a city under Starting from. A rider on an own bike sees fuel, rooms and meals for the days on the road. A visitor who rents a bike types a train or flight fare.
+
+### Changed
+
+- **The trip map now glides between days, then draws the chosen day's route.** Each day draws once per visit. A switch during a draw fades the unfinished line. Day clicks respond sooner, and reduced motion skips the animation. (#1327)
+
+- **The Timeline states each fact once and drops the controls that repeat it.** The editing switch reads Editing on or Editing off. The switch keeps the same width in both states. A day header states its stops, its distance and its window. A closed day also states its drive time. An open day states its drive and its time at stops in the time bar key only. The day-type chip is gone. The day navigation bar, the Add here button and the Day brief jump are gone. The Day tools card and the arrival clock are gone. One Copy to Day button sits beside Plan my day and Optimise at every width. Phones show that button as an icon. A travel row shows a car for a rental car. The forecast shows with editing off. A confirmed stop has no status chip. A stop card no longer shows its category tag, but screen readers still hear it. Must do shows only when another planned stop is not must do. Move earlier and move later are the first items in the stop menu. A stop shows its visit and its buffer, such as 45m + 15m buffer. A travel row names its origin only when the row above is not that origin. It names the mode only when the mode differs from the trip's mode. The day cost card is headed Estimated cost for the group. Timeline labels use sentence case. The blocks of the tab share their edges and one 16px gap. The day strip fills its card and no longer ends in a dot. Each stop number lines up with its row, on one continuous line.
+
+- **The browser bar, the 404 page and the calculator pages now use the app colours.** The light page is #F8F5F0 and the dark page is #13181C, as in the app. The Android splash, the web manifest and the calculator input edges use the same palette. Each input edge reaches 3:1 contrast in both themes. The dark landing page, header, map chips, trip dock and public itinerary panels use graphite in place of navy. A test fails when any copy drifts from `--pw-paper` in `src/styles/tokens.css`.
+
+- **Filled marigold now marks purchase actions only.** Other primary actions use the filled teal button. The Overview fix action, the Share publish button, the creator hub and the storefront actions use it too. The unlock fork action and the About and Landing links follow the same rule. The six price buttons on the public itinerary keep the marigold.
+
+- **The trip health score leads with its band word.** The Board pulse shows the band first and the warning count on its own line. The score sits beside the band as a secondary figure. My trips shows the band word under the health ring.
+
+- **Trip members are called the crew in summary copy.** The trip header and the Overview tile read "3 in the crew", or "1 crew member" for one person. The access role keeps the word member. The Group input eyebrow reads Crew, and the tab keeps its name.
+
+- **Budget headroom copy states the total in plain words.** A trip that has ended reads as the total left or over, with no daily-rate wording.
+
+- **The Ladakh calculator has a new search title and description.** Both lead with the cost for each rider on an own bike.
+
+- **The one accent face is DM Serif Display italic 400, and every accent sits clear of its line and lede.** Playfair Display is removed from the app and from the lock file. Every accent uses one size token and the lagoon colour. A block accent takes its own line height. It also takes one offset token. The swash then sits just under the baseline, and the lede keeps its previous gap. The swash paints behind the letters. An underline never crosses a descender.
+
+### Fixed
+
+- **Missing inputs cannot bypass SQL checks on join requests, trip visibility, or user deletion.** `decide_trip_join` rejects a NULL decision with error `22023` before it locks any row. `admin_set_trip_visibility` rejects a NULL visibility before it writes an audit row or updates a trip. `admin_delete_user` treats a NULL force flag as false in the published-route check and in the audit record. (#1313)
+
+- **The Kerala postmark no longer covers a chat bubble on the landing hero.** It sits on the upper front photo, between two bubbles. It clears every bubble and caption through the intro and the first scroll. This holds at 1280, 768, 390 and 320 pixels, in both themes.
+
+- **Filter chip labels sit centred when unselected.** The hidden check keeps the same space on the right, so a chip keeps its width when you select it. My trips chips no longer grow bolder when pressed.
+
 ## [0.103.1] - 2026-12-23
 
 ### Fixed

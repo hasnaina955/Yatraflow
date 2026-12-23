@@ -40,6 +40,17 @@ export const UPDATE_KIND_LABEL: Record<UpdateKind, string> = {
 /** Recent release cards, newest first. See updatesArchive for earlier releases. */
 export const UPDATES_ENTRIES: readonly UpdateEntry[] = [
   {
+    version: '0.104.0',
+    date: '2026-12-23',
+    title: 'Smoother map days, clearer timeline, and one look across the app',
+    bullets: [
+      { kind: 'new', text: 'In the Ladakh bike trip cost calculator, add the ride or fare from your own city and back.' },
+      { kind: 'better', text: 'The Map glides between days in one move, then draws the chosen day route once per visit.' },
+      { kind: 'better', text: 'The Timeline states each fact once, gives each stop one menu, and shows visit and buffer times.' },
+      { kind: 'better', text: 'DM Serif Display is the one accent font, dark screens share graphite, and marigold marks purchase buttons only.' },
+    ],
+  },
+  {
     version: '0.103.1',
     date: '2026-12-23',
     title: 'Easier typing on phones',

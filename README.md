@@ -99,6 +99,15 @@ _Recent release highlights, newest first. See [CHANGELOG.md](CHANGELOG.md) for t
 
 Pending notes live in [change fragments](changelog.d/README.md). The release owner assembles them into the public record.
 
+## The v0.104.0 release
+
+The repository is at v0.104.0. See the [release record](CHANGELOG.md) for the full list of changes.
+
+- **Map days glide, then draw.** Switch between days with one camera move, then watch the day's route draw once per visit. Reduced motion skips the animation.
+- **Timeline stays shorter and clearer.** Each fact appears once, each stop uses one menu, and cards show visit and buffer times. Blocks share their edges and spacing.
+- **One accent font, one dark palette and purchase-only marigold.** DM Serif Display italic replaces Playfair Display. Dark pages, the browser bar and calculators share graphite, and filled marigold marks purchase buttons only.
+- **Ladakh calculator adds the trip from your city.** Choose a city under Starting from to add fuel, rooms and meals or a fare.
+
 ## The v0.103.1 release
 
 The repository is at v0.103.1. See the [release record](CHANGELOG.md) for the full list of changes.

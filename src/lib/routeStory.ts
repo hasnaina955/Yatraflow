@@ -457,6 +457,14 @@ export function buildStory(input: StoryInput, options: StoryOptions): Story | nu
   const totalRawDayMs = totalRawFixed + totalRawDraw
 
   const dayTimings: { dayMs: number; glideMs: number; drawMs: number }[] = []
+  const perDay = Math.max(0, Math.floor(budgetMs / dayCount))
+  // When the cap binds, the glide gives way before the line does, so that many days
+  // still leave each line about one pin pop to draw.
+  const cappedGlideMs = Math.floor(Math.min(
+    rawGlideMs,
+    Math.max(perDay * STORY_TIMING.glideRatio, perDay - 2 * STORY_TIMING.pinPopMs),
+  ))
+  const cappedDrawBudget = budgetMs - dayCount * (cappedGlideMs + STORY_TIMING.pinPopMs)
   if (totalRawDayMs <= budgetMs) {
     for (let i = 0; i < dayCount; i++) {
       const drawMs = rawDrawMsList[i]
@@ -466,25 +474,23 @@ export function buildStory(input: StoryInput, options: StoryOptions): Story | nu
         dayMs: rawGlideMs + drawMs + STORY_TIMING.pinPopMs,
       })
     }
-  } else if (totalRawFixed < budgetMs && totalRawDraw > 0) {
-    // When the total cap binds, keep each day's glide and final pin pop and scale draws in proportion.
-    const drawBudget = budgetMs - totalRawFixed
-    const scale = drawBudget / totalRawDraw
+  } else if (cappedDrawBudget >= dayCount * (STORY_TIMING.pinPopMs / 2) && totalRawDraw > 0) {
+    // Keep each day's final pin pop and scale the draws in proportion.
+    const scale = cappedDrawBudget / totalRawDraw
     const scaledDraws = rawDrawMsList.map(raw => Math.floor(raw * scale))
-    let remainder = drawBudget - scaledDraws.reduce((sum, v) => sum + v, 0)
+    let remainder = cappedDrawBudget - scaledDraws.reduce((sum, v) => sum + v, 0)
     for (let i = 0; i < dayCount; i++) {
       const extra = remainder > 0 ? 1 : 0
       if (remainder > 0) remainder--
       const drawMs = scaledDraws[i] + extra
       dayTimings.push({
-        glideMs: rawGlideMs,
+        glideMs: cappedGlideMs,
         drawMs,
-        dayMs: rawFixedPerDay + drawMs,
+        dayMs: cappedGlideMs + STORY_TIMING.pinPopMs + drawMs,
       })
     }
   } else {
-    // Extreme day counts where glide + pin pop alone exceed the cap: scale whole day segments.
-    const perDay = Math.max(0, Math.floor(budgetMs / dayCount))
+    // Extreme day counts, where a full pin pop no longer fits: scale whole day segments.
     const glideMs = Math.min(rawGlideMs, perDay * STORY_TIMING.glideRatio)
     for (let i = 0; i < dayCount; i++) {
       const drawMs = Math.min(rawDrawMsList[i], perDay * STORY_TIMING.drawRatio)

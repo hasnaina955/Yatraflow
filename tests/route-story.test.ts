@@ -158,6 +158,16 @@ describe('routeStory', () => {
     expect(longSeg.endMs - longSeg.startMs).toBe(longSeg.glideMs! + longSeg.drawMs! + STORY_TIMING.pinPopMs)
   })
 
+  it('never shrinks a day line to nothing as the day count grows under the cap', () => {
+    for (const count of [15, 30, 31, 32, 44, 45, 56, 57, 100]) {
+      const story = buildStory(sampleTrip(count), flatOptions())!
+      expect(story.durationMs).toBeLessThanOrEqual(STORY_TIMING.maxTotalMs)
+      const draws = story.segments.filter(s => s.phase === 'day').map(s => s.drawMs!)
+      expect(draws).toHaveLength(count)
+      expect(Math.min(...draws), `${count} days`).toBeGreaterThanOrEqual(STORY_TIMING.pinPopMs / 2)
+    }
+  })
+
   it('supports intro and outro disabled', () => {
     const story = buildStory(sampleTrip(1), flatOptions({ intro: false, outro: false }))!
     const daySeg = story.segments[0]

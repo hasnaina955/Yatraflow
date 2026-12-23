@@ -1511,6 +1511,12 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
     glidingRef.current = false
   }, [])
   useEffect(() => clearActiveGlide, [clearActiveGlide])
+  // True only while our glide still runs on the live map. A removed or retried map
+  // fires no `moveend`, and must not leave later re-frames blocked.
+  const isGliding = useCallback(() => {
+    const m = mapRef.current
+    return glidingRef.current && m != null && activeGlideMapRef.current === m && m.isMoving()
+  }, [])
 
   // A deliberate map gesture releases the target camera. Programmatic camera
   // moves use MapLibre events, so they do not clear this guard.
@@ -1573,6 +1579,9 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   useEffect(() => {
     if (!mapLoaded || !mapRef.current) return
     if (mapTarget || stayOwnsCamera) {
+      // Another owner moves the camera now. The last route target no longer
+      // describes it, so the route must frame again when that owner lets go.
+      lastFrameTargetRef.current = null
       clearActiveGlide()
       return
     }
@@ -1595,7 +1604,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
       return
     }
     // A resize or cover tick mid-glide must not cancel the glide or snap to the target.
-    if (!keyChanged && glidingRef.current) {
+    if (!keyChanged && framedRoute.current === nextKey && isGliding()) {
       pendingReframeRef.current = true
       return
     }
@@ -1613,6 +1622,9 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
         left: currentPad?.left ?? 0,
         right: currentPad?.right ?? 0,
       }
+      // The 3D view keeps its pitch through the move, so the settle pass must see it.
+      const pitch = m.getPitch()
+      const fov = m.getVerticalFieldOfView()
       let extra: FrameInsets = { top: 0, bottom: 0, left: 0, right: 0 }
       let padding = settlePadding(size, insets, extra)
       let cam = typeof m.cameraForBounds === 'function'
@@ -1624,7 +1636,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
         const zoom = cam.zoom
         const bearingVal = cam.bearing ?? 0
         const project = (lngLat: [number, number]) =>
-          projectAtCamera(size, mapPad, { center, zoom, bearing: bearingVal }, lngLat)
+          projectAtCamera(size, mapPad, { center, zoom, bearing: bearingVal, pitch, fov }, lngLat)
         const { boxes } = layoutOnMap(m, safeRect(size, padding), project)
         const grown = settleStep(size, insets, extra, boxes.filter(box => box.layer === 'stop'))
         if (!grown) break
@@ -1680,7 +1692,8 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
         if (!instant && duration > 0) routeDrawRef.current?.prime(dayFilter)
         else if (keyChanged) routeDrawRef.current?.finish()
       }
-      if (duration === 0) {
+      // With no target there is no move to wait for, so no `moveend` would ever fire.
+      if (duration === 0 || !cam?.center || cam.zoom == null) {
         if (cam?.center && cam.zoom != null) {
           m.jumpTo({ center: cam.center, zoom: cam.zoom, bearing: cam.bearing })
         } else {
@@ -1710,15 +1723,14 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
       }
       activeGlideEndRef.current = onEnd
       activeGlideMapRef.current = m
+      // A running movement fires its `moveend` as soon as the next one starts.
+      // End it before listening, or a second day click reads as arrival at once.
+      m.stop()
       m.once('moveend', onEnd)
-      if (cam?.center && cam.zoom != null) {
-        // flyTo arcs smoothly across long hops (van Wijk & Nuij curve) so zooming
-        // between distant days does not tear across zoomed-in tiles; easeInOutCubic
-        // keeps both start and stop symmetric.
-        m.flyTo({ center: cam.center, zoom: cam.zoom, bearing: cam.bearing, duration, easing: easeInOutCubic })
-      } else {
-        m.fitBounds(bounds, { padding, maxZoom: 12, duration, easing: easeInOutCubic })
-      }
+      // flyTo arcs smoothly across long hops (van Wijk & Nuij curve) so zooming
+      // between distant days does not tear across zoomed-in tiles; easeInOutCubic
+      // keeps both start and stop symmetric.
+      m.flyTo({ center: cam.center, zoom: cam.zoom, bearing: cam.bearing, duration, easing: easeInOutCubic })
     }
     const frame = requestAnimationFrame(run)
     return () => {
@@ -1745,11 +1757,11 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
       return
     }
     const frame = window.setTimeout(() => {
-      if (glidingRef.current) { pendingReframeRef.current = true; return }
+      if (isGliding()) { pendingReframeRef.current = true; return }
       setFrameTick(n => n + 1)
     }, 260)
     return () => window.clearTimeout(frame)
-  }, [top, bottom, left, right, workspaceChrome, mapLoaded, returnStopId, dayFilter, mapTarget, stayOwnsCamera, cameraPadding])
+  }, [top, bottom, left, right, workspaceChrome, mapLoaded, returnStopId, dayFilter, mapTarget, stayOwnsCamera, cameraPadding, isGliding])
 
   // A new container size frames the route again, unless the user moved the map.
   // The chrome covers above the map also re-frame it: the phone day strip grows
@@ -1762,7 +1774,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
     const schedule = () => {
       window.clearTimeout(timer)
       timer = window.setTimeout(() => {
-        if (glidingRef.current) { pendingReframeRef.current = true; return }
+        if (isGliding()) { pendingReframeRef.current = true; return }
         setFrameTick(n => n + 1)
       }, 200)
     }
@@ -1778,7 +1790,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
     const coverObserver = new ResizeObserver(schedule)
     covers.forEach(cover => coverObserver.observe(cover))
     return () => { observer.disconnect(); coverObserver.disconnect(); window.clearTimeout(timer) }
-  }, [workspaceChrome, mapLoaded])
+  }, [workspaceChrome, mapLoaded, isGliding])
 
   // W9c: frame the active stay reach ring when the Stay lens opens one. The
   // flag comes from the page: only the Stay lens with a stay base frames it.

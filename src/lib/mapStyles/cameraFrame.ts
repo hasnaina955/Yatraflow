@@ -111,7 +111,13 @@ export interface CameraTarget {
   center: { lng: number; lat: number }
   zoom: number
   bearing?: number
+  pitch?: number
+  /** Vertical field of view in degrees. It only matters when the camera is pitched. */
+  fov?: number
 }
+
+/** MapLibre's default vertical field of view, in degrees. */
+const DEFAULT_FOV_DEG = 36.87
 
 /** Normalize a MapLibre LngLatLike object or tuple into plain lng/lat numbers. */
 export function normalizeCameraCenter(center: unknown): { lng: number; lat: number } {
@@ -151,6 +157,14 @@ export function projectAtCamera(
     const ry = dx * sin + dy * cos
     dx = rx
     dy = ry
+  }
+  const pitchRad = ((cam.pitch ?? 0) * Math.PI) / 180
+  if (pitchRad !== 0) {
+    // A tilted camera: ground toward the top is farther away and draws smaller.
+    const distance = size.height / (2 * Math.tan(((cam.fov ?? DEFAULT_FOV_DEG) * Math.PI) / 360))
+    const depth = Math.max(1, distance - dy * Math.sin(pitchRad))
+    dx = (dx * distance) / depth
+    dy = (dy * Math.cos(pitchRad) * distance) / depth
   }
   const cx = (size.width + padding.left - padding.right) / 2
   const cy = (size.height + padding.top - padding.bottom) / 2

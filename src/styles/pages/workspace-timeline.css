@@ -23,9 +23,8 @@
 .tl-line-node { grid-row: 1; }
 .tl-node--start .tl-line-node { align-self: end; height: calc(100% - var(--space-9)); }
 .tl-node--end .tl-line-node { align-self: start; height: var(--space-9); min-height: 0; }
-.travel-leg-line { flex: none; white-space: nowrap; color: var(--pw-ink-2); font-weight: 600; font-variant-numeric: tabular-nums; }
-.travel-leg-extra { min-width: 0; color: var(--pw-ink-3); }
-.travel-leg-extra::before { content: '· '; }
+.travel-leg-fact { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.travel-leg-origin { min-width: 0; color: var(--pw-ink-3); }
 @media (max-width: 640px) {
   .tl-rail-num { width: 24px; height: 24px; }
 }
@@ -209,7 +208,9 @@
     min-height: 44px;
   }
   .tl-day-section .stop-meta {
-    display: block;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-5);
     margin-top: var(--space-1);
     font-size: 12px;
     line-height: 1.4;
@@ -234,15 +235,14 @@
     column-gap: var(--space-2);
   }
   .tl-day-section .travel-leg {
+    flex-wrap: wrap;
     gap: var(--space-2);
     margin: 0;
     font-size: 12px;
     overflow-wrap: anywhere;
   }
-  .tl-day-section .travel-leg:has(.travel-leg-origin) { display: block; }
-  .tl-day-section .travel-leg-line { white-space: normal; }
-  .tl-day-section .travel-leg-line svg { width: 14px; height: 14px; }
-  .tl-day-section .travel-leg-origin { display: block; }
+  .tl-day-section .travel-leg svg { width: 14px; height: 14px; }
+  .tl-day-section .travel-leg-origin { flex-basis: 100%; }
   .tl-day-section .leg-insert {
     grid-area: 1 / 2;
     min-width: 44px;
@@ -326,12 +326,10 @@
     align-self: start;
   }
   .tl-day-section.day-closed .day-stat-window {
-    display: block;
+    flex-basis: 100%;
     font-weight: 600;
-    margin-top: var(--space-1);
     color: var(--teal-deep);
   }
-  .tl-day-section.day-closed .day-stat-window .stat-sep { display: none; }
   .tl-day-section.day-closed .day-header .tl-save-heart { width: 44px; height: 44px; }
 }
 @media (max-width: 380px) {
@@ -353,30 +351,8 @@
 .tl-day-section.day-closed .day-header :is(.tl-save-heart, .day-route, .day-rename-btn) { position: relative; z-index: 3; }
 .tl-day-section.day-closed .day-collapse:focus-visible::after { box-shadow: var(--ring); }
 .tl-day-section:focus-visible { outline: 2px solid var(--ink-teal); outline-offset: 2px; }
-.tl-day-nav {
-  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
-  padding: 3px; gap: 2px; margin-bottom: 12px; border-radius: var(--radius);
-  background: var(--teal-soft); color: var(--ink-teal);
-}
-.tl-day-nav button {
-  display: inline-flex; justify-content: center; align-items: center; gap: 4px;
-  min-height: 44px; padding: 4px 8px; background: transparent; color: inherit; border: 0;
-  border-radius: var(--radius-sm); font: 700 13px/1.3 var(--font-body); cursor: pointer;
-  justify-self: start;
-}
-.tl-day-nav .tl-first-stop { grid-column: 2; background: var(--card); box-shadow: var(--elev-1); }
-.tl-day-nav .tl-next-day { grid-column: 3; justify-self: end; }
-.tl-day-nav button:focus-visible { box-shadow: var(--ring); }
-@media (max-width: 380px) {
-  .tl-day-nav button { padding-inline: 4px; gap: 1px; font-size: 12px; }
-}
 @media (hover: hover) {
-  .tl-day-nav button:hover { background: var(--card); }
   .tl-day-section.day-closed:has(.day-collapse:hover) { border-color: var(--ink-teal); }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .tl-day-nav button { transition: transform var(--motion-fast) var(--ease-paper), background-color var(--motion-fast); }
-  .tl-day-nav button:active { transform: scale(.96); }
 }
 
 @media (max-width: 720px) {
@@ -384,10 +360,7 @@
     grid-column: 1 / -1; padding-top: 6px; font-size: 13px; line-height: 1.5;
     overflow-wrap: anywhere;
   }
-  .tl-day-section:not(.day-closed) .day-stat-window {
-    display: block; font-weight: 700; color: var(--ink-teal);
-  }
-  .tl-day-section:not(.day-closed) .day-stat-window .stat-sep { display: none; }
+  .tl-day-section:not(.day-closed) .day-stat-window { flex-basis: 100%; font-weight: 700; color: var(--ink-teal); }
   .tl-day-section:not(.day-closed) .day-fixed-badge {
     grid-area: 3 / 1 / auto / -1; align-self: center; margin-inline-end: 90px;
   }
@@ -443,7 +416,7 @@
   .tl-day-section .tl-legrow .tl-gutter-leg { display: grid; grid-template-columns: 24px; }
   .tl-day-section .tl-legrow .tl-line-leg { grid-column: 1; }
   .tl-day-section .tl-legrow .tl-leg-cell { padding-block: 6px; min-height: 48px; }
-  .tl-day-section .travel-leg .travel-leg-line { color: var(--ink-teal); font-weight: 700; }
+  .tl-day-section .travel-leg .travel-leg-fact { color: var(--ink-teal); font-weight: 700; }
   .tl-day-section .travel-leg .travel-leg-origin { margin-top: 2px; line-height: 1.4; color: var(--text-2); }
   .tl-day-section .tl-leg-cell .leg-insert {
     border: 1px dashed var(--ink-teal); background: var(--teal-soft); color: var(--ink-teal);
@@ -517,7 +490,7 @@ body:has(.tl-drag-position[data-incoming=true]) .tl-drag-position[data-incoming=
   .tl-day-section .stop-title { text-wrap: balance; }
   .tl-day-section .stop-card .stop-meta { line-height: 1.5; }
 }
-.tl-day-section :is(.stop-title, .stop-meta, .travel-leg-extra) { overflow-wrap: anywhere; }
+.tl-day-section :is(.stop-title, .stop-meta, .travel-leg-origin) { overflow-wrap: anywhere; }
 .tl-day-section .stop-fixed-pill {
   border: 0;
   min-height: 28px;
@@ -532,7 +505,7 @@ body:has(.tl-drag-position[data-incoming=true]) .tl-drag-position[data-incoming=
 
 /* The brief and the linked time are keyboard destinations. Keep both clear
    of the workspace rail, including when following the link back up the day. */
-.tl-day-section :is(.day-brief, .tl-brief-jump) { scroll-margin-top: var(--space-6); }
+.tl-day-section .day-brief { scroll-margin-top: var(--space-6); }
 .tl-day-section .fixed-time-row { scroll-margin-top: 4rem; }
 /* The folding day clips an outline around the entire aside. Put the ring
    inside the summary so the keyboard landing stays visible on a short screen. */
@@ -541,31 +514,16 @@ body:has(.tl-drag-position[data-incoming=true]) .tl-drag-position[data-incoming=
   outline: 2px solid var(--ink-teal);
   outline-offset: -2px;
 }
-.tl-day-section :is(.fixed-time-row, .tl-brief-jump, .tl-brief-back, .tl-linked-stop, .stop-fixed-pill):focus-visible {
+.tl-day-section :is(.fixed-time-row, .tl-linked-stop, .stop-fixed-pill):focus-visible {
   outline: 2px solid var(--ink-teal);
   outline-offset: 3px;
 }
-.tl-brief-heading, .tl-brief-cost {
+.tl-brief-cost {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-}
-.tl-brief-heading .brief-kicker { margin: 0; }
-.tl-brief-summary .brief-grid {
-  margin-block: var(--space-5);
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  overflow-wrap: anywhere;
-}
-.tl-brief-summary .brief-grid > :last-child {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-4);
-}
-.tl-brief-summary .brief-grid span { color: var(--text-2); font-size: 13px; }
-.tl-brief-cost {
   padding: var(--space-4) var(--space-5);
   background: var(--teal-soft);
   color: var(--ink-teal);
@@ -575,8 +533,10 @@ body:has(.tl-drag-position[data-incoming=true]) .tl-drag-position[data-incoming=
 }
 .tl-brief-cost b { font: 700 20px/1.3 var(--font-display); font-variant-numeric: tabular-nums; }
 .tl-brief-summary .brief-lines { padding-top: 0; border: 0; overflow-wrap: anywhere; }
-.tl-brief-jump, .tl-brief-back, .tl-linked-stop {
+.tl-linked-stop {
+  display: inline-flex;
   align-items: center;
+  align-self: start;
   justify-content: center;
   gap: var(--space-2);
   min-height: 44px;
@@ -589,25 +549,6 @@ body:has(.tl-drag-position[data-incoming=true]) .tl-drag-position[data-incoming=
   cursor: pointer;
   transition: background-color var(--motion-fast) var(--ease-paper);
 }
-.tl-linked-stop { display: inline-flex; align-self: start; }
-.tl-brief-jump, .tl-brief-back { display: none; }
-@media (max-width: 1099px) {
-  .tl-brief-back { display: inline-flex; }
-  .tl-brief-jump {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    width: 100%;
-    gap: var(--space-2) var(--space-5);
-    padding: var(--space-4) var(--space-5);
-    margin-bottom: var(--space-5);
-    background: var(--teal-soft);
-    text-align: start;
-  }
-  .tl-brief-jump span { display: flex; align-items: center; gap: var(--space-3); overflow-wrap: anywhere; }
-  .tl-brief-jump svg { flex: none; }
-  .tl-brief-jump b { font-family: var(--font-display); font-size: 15px; }
-}
 @media (min-width: 721px) and (max-width: 1099px) {
   .tl-day-section .day-brief {
     display: grid;
@@ -617,28 +558,28 @@ body:has(.tl-drag-position[data-incoming=true]) .tl-drag-position[data-incoming=
   .tl-brief-summary { grid-row: span 2; }
 }
 @media (hover: hover) {
-  .tl-day-section :is(.tl-linked-stop, .tl-brief-back):hover { background: var(--teal-soft); }
-  .tl-brief-jump:hover { background: color-mix(in srgb, var(--ink-teal) 10%, var(--teal-soft)); }
+  .tl-day-section .tl-linked-stop:hover { background: var(--teal-soft); }
   .tl-day-section .stop-fixed-pill:hover { text-decoration: underline; }
 }
 
 /* Keep the two clocks on one row, with one visible departure time on phones. */
 .tl-day-section .tps-dep { min-width: 0; flex-wrap: wrap; }
 .tl-day-section .tps-dep .time-preview { white-space: nowrap; }
-.tl-day-section .travel-panel-suggestions { margin-top: 10px; }
+/* The suggestions take their gap only when they have something to show, so a
+   route with no suggestions leaves no space under the departure row. */
+.tl-day-section .travel-panel-suggestions { margin-top: 0; }
+.tl-day-section .travel-panel-suggestions:has(:is(.small, .hint-text, .halt-plan-list)) { margin-top: 10px; }
 .tl-day-section .travel-panel-title { overflow-wrap: anywhere; }
 @media (max-width: 720px) {
   .tl-day-section .travel-panel-toprow { flex-wrap: nowrap; }
   .tl-day-section .travel-panel-toprow button { min-width: 44px; min-height: 44px; }
   .tl-day-section .travel-panel-toprow button > span:last-child { display: none; }
-  .tl-day-section .travel-panel-eta { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; }
+  .tl-day-section .travel-panel-eta { gap: var(--space-4); }
   .tl-day-section .tps-dep { flex-direction: column; align-items: start; min-width: 0; gap: 3px; }
   .tl-day-section .tps-dep input { min-height: 44px; max-width: 100%; padding-inline: 5px; }
   .tl-day-section .tps-dep .time-preview { display: none; }
-  .tl-day-section .tps-eta { justify-self: end; align-items: end; gap: 3px; }
-  .tl-day-section .tps-eta b { display: flex; align-items: center; min-height: 44px; }
-  .tl-day-section .tps-arrow { margin-top: 18px; }
-  .tl-day-section .travel-panel-eta > :is(.travel-panel-fuel, div.small) { grid-column: 1 / -1; }
+  .tl-day-section .travel-panel-eta > :is(.travel-panel-fuel, div.small) { flex-basis: 100%; }
+  .tl-day-section .halt-planner-toggle { min-height: 44px; }
 }
 @media (max-width: 380px) {
   /* The kind badge already names the place type. Leave the space for its name. */
@@ -671,7 +612,6 @@ body:has(.tl-drag-position[data-incoming=true]) .tl-drag-position[data-incoming=
 /* Leave room for the day title beside the warning on small laptops. */
 @media (min-width: 721px) and (max-width: 1100px) {
   .tl-toolbar .tl-toolbar-sep { margin-inline: 0; }
-  .tl-toolbar .tl-edit-hint { display: none; }
   .tl-toolbar .view-pillbar { flex: none; }
   .tl-day-section .day-title-row .day-title-text {
     white-space: normal; overflow-wrap: anywhere; text-wrap: pretty;
@@ -697,15 +637,14 @@ body:has(.tl-drag-position[data-incoming=true]) .tl-drag-position[data-incoming=
 
 /* Smart day planning. The button belongs to the day tools. Only the
    requested day gets a provider search and an editable review sheet. */
-@media (max-width: 480px) {
-  .tl-day-tools:has(.smart-day-open) .tl-day-copy { width: 44px; min-height: 44px; padding: 0; order: 1; }
-  .tl-day-tools:has(.smart-day-open) .tl-day-copy span { display: none; }
-  .tl-day-tools:has(.smart-day-open) .is-day-dup { min-height: 44px; }
+/* The day's own row keeps 44px targets on a phone. The Copy button keeps its
+   words at every width. */
+@media (max-width: 720px) {
+  .tl-day-section .tl-day-tools > .btn,
+  .tl-day-section .tl-day-tools > .smart-day-open { min-height: 44px; }
 }
 @media (max-width: 359px) {
   .tl-day-tools .smart-day-open { padding-inline: 8px; gap: 4px; }
-  .tl-day-tools:has(.smart-day-open) .tl-day-add { width: 44px; padding: 0; }
-  .tl-day-tools:has(.smart-day-open) .tl-day-add span { display: none; }
 }
 .smart-day-open, .smart-day-more {
   display: inline-flex;
@@ -844,3 +783,21 @@ body:has(.tl-drag-position[data-incoming=true]) .tl-drag-position[data-incoming=
   .smart-day-clock { grid-column: 2; font-size: 13px; }
   .smart-day-more, .smart-day-head > span { font-size: 12px; gap: 4px; }
 }
+
+/* ==== Timeline simplify pass: each fact once ==== */
+/* The stats line. Each fact is its own item, so a screen reader hears them apart
+   and the gap, not a drawn dot, keeps them apart on screen. */
+.tl-day-section .day-stats {
+  display: flex; flex-wrap: wrap; align-items: baseline;
+  gap: var(--space-1) var(--space-7);
+  margin: 0; padding: 0; list-style: none;
+}
+.tl-day-section .day-stats > li { min-width: 0; }
+/* The day's own row. The forecast sits at its end and takes its width before it
+   arrives (.weather-chip-pending), so the row does not re-wrap when it lands. */
+.tl-day-tools:empty { display: none; }
+.tl-day-tools > .weather-chip,
+.tl-day-tools > .weather-chip-pending { margin: 0 0 0 auto; }
+.weather-chip-pending { min-width: 5.5rem; min-height: 1.5rem; border-color: transparent; background: transparent; }
+/* The cost card's heading, beside the total in the teal box. */
+.tl-brief-label { margin: 0; font: 700 14px/1.3 var(--font-body); }

@@ -19,10 +19,12 @@ describe('day kind rule', () => {
     expect(dayKindLabel(journey(20, 40))).toBe('Drive + local')
     expect(dayKindLabel(journey(900, 120, 3, true))).toBe('Flight day')
   })
-  it('is the one rule the Timeline header reads', () => {
+  it('is the one rule the Overview day card reads; the Timeline header states no day type', () => {
+    expect(read('src/pages/trip/OverviewTab.tsx')).toContain('overviewDayMetaLine(facts.journey')
+    // The Timeline header no longer repeats the day type as a chip: each fact is
+    // stated once, and the day type lives on the Overview card.
     const source = read('src/pages/trip/timeline/DaySection.tsx')
-    expect(source).toContain('dayTypeOf(journey)')
-    expect(source).toContain('{dayKindLabel(journey)}')
+    expect(source).not.toContain('dayKindLabel')
     expect(source).not.toContain("'Drive + local'")
   })
 })

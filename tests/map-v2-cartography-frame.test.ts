@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { addInsets, clampInsets, coverInsets, frameOverflow, hasOverflow, mergeInsets, projectAtCamera, safeRect, type FrameInsets } from '../src/lib/mapStyles/cameraFrame'
 
 const canvas = { left: 20, top: 175, right: 1405, bottom: 983 }
@@ -106,5 +107,18 @@ describe('projectAtCamera matches MapLibre', () => {
       expect(got.x).toBeCloseTo(expected[0], 1)
       expect(got.y).toBeCloseTo(expected[1], 1)
     }
+  })
+})
+
+describe('map v2 floating provider notice', () => {
+  const css = readFileSync(new URL('../src/styles/components/map-v2-rail.css', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
+
+  it('stays clear of the tool rail, the right panel and the journey bar', () => {
+    const rule = css.match(/\n {2}\.mv2-workspace > \.mv2-provider-notice \{[^}]*\}/)?.[0] ?? ''
+    expect(rule).toContain('right: calc(var(--mv2-deck-width)')
+    expect(rule).toContain('+ 96px)')
+    expect(css).toMatch(/:has\(\.mv2-ribbon, \.maplibregl-compact-show\) > \.mv2-provider-notice/)
+    expect(css).toMatch(/\[data-panel-fit='short'\] > \.mv2-provider-notice/)
+    expect(css).toMatch(/:has\(\.yf-stop-jump\) > \.mv2-provider-notice \{ display: none; \}/)
   })
 })

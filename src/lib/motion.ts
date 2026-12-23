@@ -50,6 +50,7 @@ const MOTION_DURATION_FALLBACK: Record<string, number> = {
   '--motion-med': 240,
   '--motion-slow': 360,
   '--motion-slower': 560,
+  '--motion-camera': 1000,
 }
 
 export function motionTiming(token: keyof typeof MOTION_DURATION_FALLBACK | string = '--motion-slow'): { duration: number; easing: string } {

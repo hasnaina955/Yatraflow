@@ -52,7 +52,8 @@ describe('A1: the Stay camera frames the ring once per lens or base change', () 
   it('lets the Stay camera own the view: the route fit yields while a ring is framed', () => {
     const source = read('src/components/TripMap.tsx')
     expect(source).toMatch(/const stayOwnsCamera = frameStayRing && stayRings\.length > 0/)
-    expect(source).toMatch(/if \(stayOwnsCamera\) return/)
+    // It also forgets the last route target, so leaving the Stay lens frames the day again.
+    expect(source).toMatch(/if \(mapTarget \|\| stayOwnsCamera\) \{[^}]*lastFrameTargetRef\.current = null[^}]*return/)
   })
 })
 

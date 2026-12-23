@@ -2691,6 +2691,17 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
               {...(fixStopWarning ? { stopWarning: fixStopWarning } : {})}
               {...(proposedRoad ? { previewRoad: proposedRoad } : {})}
               corridorDay={lens === 'drive' ? activeDayIndex : null}
+              animateDayRoute
+              routeDrawPaused={
+                edit.session.phase === 'previewing' ||
+                edit.session.phase === 'saving' ||
+                edit.confirm != null ||
+                edit.unknown != null ||
+                proposedRoad != null ||
+                activeFixPreview != null ||
+                previewOpen === true ||
+                selectedStop != null
+              }
               mapInert={mapLayerInert}
               onBeforeMapInert={moveFocusFromInertMap}
             />

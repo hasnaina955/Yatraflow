@@ -15,9 +15,11 @@ user confirmation before any push. Feature work reaches `test` **via pull
 request** (never a direct push); `main` merges stay explicitly user-gated
 (AGENTS rule 1).
 
-**Snapshot (2026-12-23, v0.104.0)**
+**Snapshot (2026-12-25, v0.105.0)**
 
-Current version: **0.104.0**. The Map glides between days and draws the chosen day's route once per visit. The Timeline states each fact once with one stop menu, shared edges and buffer times. DM Serif Display italic replaces Playfair Display, dark surfaces share graphite, and filled marigold marks purchase buttons only. Trip summaries call members the crew, the health score leads with its band word, and ended-trip budgets show totals. The Ladakh bike calculator adds the trip from your own city. SQL checks reject missing inputs on join decisions, visibility updates and account deletion.
+Current version: **0.105.0**. The public page at `/2026recap` turns a year of trips into a video, a cover and a distance quiz. It needs no sign-in.
+
+**0.104.0**. The Map glides between days and draws the chosen day's route once per visit. The Timeline states each fact once with one stop menu, shared edges and buffer times. DM Serif Display italic replaces Playfair Display, dark surfaces share graphite, and filled marigold marks purchase buttons only. Trip summaries call members the crew, the health score leads with its band word, and ended-trip budgets show totals. The Ladakh bike calculator adds the trip from your own city. SQL checks reject missing inputs on join decisions, visibility updates and account deletion.
 
 **0.103.1**. Text fields on touch screens no longer make iOS Safari zoom. The Budget tab no longer shows a chart preview button.
 

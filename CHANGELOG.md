@@ -16,6 +16,12 @@ All notable changes to YatraFlow. Format loosely follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.105.0] - 2026-12-25
+
+### Added
+
+- **Make a video of your 2026 trips.** Play nine round trips from Hyderabad or enter your own places. Choose a car, train, plane or motorbike for each trip. Pick one of nine styles or tap Shuffle. Save the map, a short video and a quiz for your friends.
+
 ## [0.104.0] - 2026-12-23
 
 ### Added

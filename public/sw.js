@@ -120,6 +120,7 @@ function isBareAppShell(html) {
  *  reach the page. */
 const OWN_HTML = new Set([
   '/', '/index.html',
+  '/2026recap', '/2026recap/', '/2026recap/index.html',
   '/faq', '/faq/', '/faq/index.html',
   '/how-it-works', '/how-it-works/', '/how-it-works/index.html',
   '/about', '/about/', '/about/index.html',

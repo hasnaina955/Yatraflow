@@ -4,6 +4,7 @@ Start here. The codebase is documented across the files below — read the ones 
 
 | Doc | What's in it |
 |---|---|
+| [2026 travel recap](2026-RECAP.md) | Public route, place data, export and release checks. |
 | [Planner checks](PLANNER-CHECKS.md) | Account changes, route pins, trip totals, late arrivals, suggestion searches and visiting hours. |
 | [`SEO-CANONICAL-REVIEW-2026-12-17.md`](SEO-CANONICAL-REVIEW-2026-12-17.md) | Reference: canonical alerts, public response evidence, local fixes, and checks after deployment. |
 | [`UI-CONTINUATION.md`](UI-CONTINUATION.md) | Trip UI progress, smart day planning, Google request limits, manual breaks, settings and verification steps. |

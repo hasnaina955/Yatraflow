@@ -2,6 +2,13 @@ import { defineConfig, loadEnv } from 'vite'
 import { configDefaults } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import { readFileSync } from 'node:fs'
+import type { Connect } from 'vite'
+
+// Serve the same public document as the Vercel rewrite, outside SPA routing.
+const serveRecap: Connect.NextHandleFunction = (req, _res, next) => {
+  req.url = req.url?.replace(/^\/2026recap\/?(?=\?|$)/, '/2026recap/index.html')
+  next()
+}
 
 /** Single source of truth for the app version (feedback mailto bodies) —
  *  read from package.json at config time, inlined via the define below. */
@@ -119,6 +126,10 @@ export default defineConfig(({ command, mode, isSsrBuild }) => {
   warnDeployFlags(env)
   return {
     plugins: [react(), {
+      name: 'yatraflow-travel-recap',
+      configureServer(server) { server.middlewares.use(serveRecap) },
+      configurePreviewServer(server) { server.middlewares.use(serveRecap) },
+    }, {
       // Keep the complete cascade for CSS checks and standalone dev fixtures.
       // Each lazy page imports its own rules, so Vite waits for the CSS before paint.
       name: 'yatraflow-route-styles',

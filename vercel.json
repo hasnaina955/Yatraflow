@@ -116,6 +116,11 @@
   ],
   "redirects": [
     {
+      "source": "/2026recap/",
+      "destination": "/2026recap",
+      "permanent": true
+    },
+    {
       "source": "/trip/:slug/",
       "destination": "/trip/:slug",
       "permanent": true
@@ -394,6 +399,10 @@
       ],
       "destination": "/api/share?_r=i&id=:slug&via=trip",
       "transforms": [{ "type": "request.path", "op": "set", "args": "/api/_dispatch/share/i" }]
+    },
+    {
+      "source": "/2026recap",
+      "destination": "/2026recap/index.html"
     },
     {
       "source": "/faq",

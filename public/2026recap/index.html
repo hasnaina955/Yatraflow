@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle fill=%27%23ed4f21%27 cx=%2716%27 cy=%2716%27 r=%2716%27/%3E%3Cpath fill=%27white%27 d=%27M4 16L27 6L17 28L14 18Z%27/%3E%3C/svg%3E"
+    />
+    <title>Triproll — Your travel year in motion · YatraFlow</title>
+    <meta
+      name="description"
+      content="Make your 2026 travel map reel for free. Enter your places, watch your routes and save a vertical video and Story quiz."
+    />
+    <link rel="canonical" href="https://www.yatraflow.in/2026recap" />
+    <meta property="og:title" content="Your year, mapped. Make your 2026 travel reel" />
+    <meta
+      property="og:description"
+      content="Turn your trips into a video and let friends guess your kilometres. No sign-in."
+    />
+    <meta property="og:url" content="https://www.yatraflow.in/2026recap" />
+    <meta property="og:image" content="https://www.yatraflow.in/2026recap/share.jpg" />
+    <link rel="stylesheet" href="/2026recap/recap.css" />
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <div class="brand">
+          <svg width="40" height="40" viewBox="0 0 44 44" aria-hidden="true">
+            <circle cx="22" cy="22" r="22" fill="var(--fire)" />
+            <g fill="none" stroke="white" stroke-width="1.65" transform="rotate(-28 22 22)">
+              <circle cx="22" cy="22" r="14" />
+              <ellipse cx="22" cy="22" rx="6" ry="14" />
+              <path d="M8 22h28M10 15q12 4 24 0M10 29q12-4 24 0" />
+            </g>
+            <path
+              fill="white"
+              stroke="var(--fire)"
+              stroke-linejoin="round"
+              stroke-width="1.45"
+              d="M17 21 38 8l-8 23-4-9-9-1Z"
+            />
+          </svg>
+          <span>Triproll</span><small>by YatraFlow</small>
+        </div>
+        <div class="actions">
+          <button id="how" class="bare"><i data-i="circle-help"></i><span>How it works</span></button
+          ><button id="export" class="primary"><i data-i="download"></i>Export reel</button>
+        </div>
+      </div>
+    </header>
+    <main>
+      <div class="intro">
+        <h1>
+          Your year,
+          <em
+            >mapped.<svg viewBox="0 0 214 16" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M4 13Q60 -1 210 6Q111 4 30 15Q39 11 60 9" fill="currentColor" /></svg
+          ></em>
+        </h1>
+        <p>Turn your trips into a short travel film.</p>
+      </div>
+      <section class="edit">
+        <nav id="tabs" aria-label="Reel settings">
+          <button data-tab="0"><i data-i="route"></i>Trips</button
+          ><button data-tab="1"><i data-i="clapperboard"></i>Story</button
+          ><button data-tab="2"><i data-i="palette"></i>Style</button>
+        </nav>
+        <section class="pane" id="trips">
+          <div class="pair">
+            <h2 id="tripTitle">Your trips</h2>
+            <button id="mine" class="sm bare">Start fresh <i data-i="arrow-right"></i></button
+            ><button class="bare sm" id="paste"><i data-i="clipboard-paste"></i>Paste list</button>
+          </div>
+          <div id="rows"></div>
+          <button id="add" class="wide outline"><i data-i="plus"></i>Add trip</button>
+          <div id="sample" class="pair">
+            <span>Exploring sample trips</span
+            ><button class="link" id="reset">Start with mine <i data-i="arrow-right"></i></button>
+          </div>
+        </section>
+        <section class="pane" id="story" hidden>
+          <div class="pair">
+            <h2>Opening shot</h2>
+            <button class="bare sm" id="watchIntro"><i data-i="play"></i>Play intro</button>
+          </div>
+          <button id="photo" class="wide outline">
+            <i data-i="image-plus"></i
+            ><span>Add your own photo<small>Optional · used for the first 2.4 seconds</small></span>
+          </button>
+          <input id="upload" type="file" accept="image/png,image/jpeg,image/webp" hidden /><button
+            class="link"
+            id="removePhoto"
+            hidden
+          >
+            Remove photo
+          </button>
+          <label>Opening line<input id="hook" maxlength="52" /></label>
+          <label>Second line<input id="kicker" maxlength="42" /></label>
+          <div class="choices" id="presets">
+            <button data-hook="0">Weekends</button><button data-hook="1">Hinglish</button
+            ><button data-hook="2">Guess the distance</button>
+          </div>
+          <div class="pair">
+            <h2>The final frame</h2>
+            <button class="bare sm" id="seeEnd"><i data-i="eye"></i>Show cover</button>
+          </div>
+          <div class="fields">
+            <label>Year<input id="year" type="number" min="1900" max="2099" /></label
+            ><label>Handwritten title<input id="script" maxlength="20" /></label>
+          </div>
+          <div class="signature"><i data-i="lock-keyhole"></i> Made with YatraFlow</div>
+        </section>
+        <section class="pane" id="style" hidden>
+          <div class="pair styleHead">
+            <h2>Map style</h2>
+            <button
+              id="undoStyle"
+              class="sm bare"
+              disabled
+              aria-label="Undo style change"
+              title="Undo style change"
+            >
+              <i data-i="undo-2"></i></button
+            ><button id="shuffle" class="sm"><i data-i="shuffle"></i>Shuffle</button>
+          </div>
+          <div id="styles" role="group" aria-label="Map style"></div>
+          <div class="sr" role="status" id="styleStatus"></div>
+          <div class="pair"><h2>Playback speed</h2></div>
+          <div id="pace" class="choices"></div>
+          <div class="pair switch">
+            <label for="labels">Place names</label><input type="checkbox" id="labels" checked />
+          </div>
+          <div class="pair switch">
+            <label for="showVehicle">Vehicle on the cover</label
+            ><input type="checkbox" id="showVehicle" checked />
+          </div>
+          <button id="getCover" class="outline wide"><i data-i="image"></i>Save cover as PNG</button>
+        </section>
+        <div class="privacy"><i data-i="lock-keyhole"></i> Your trips and photos stay on this device.</div>
+      </section>
+      <section class="studio" id="studio" aria-label="Reel preview">
+        <div class="monitor">
+          <div class="aspect">
+            <canvas width="594" height="1056" id="view" aria-label="Your animated travel map"></canvas
+            ><button id="big" title="Expand preview" aria-label="Expand preview">
+              <i data-i="maximize-2"></i>
+            </button>
+            <div id="boot">Preparing the map…</div>
+          </div>
+          <div class="transport">
+            <button class="round" id="play" title="Play reel" aria-label="Play reel">
+              <i data-i="play"></i>
+            </button>
+            <div class="seek">
+              <input
+                type="range"
+                id="seek"
+                value="0"
+                min="0"
+                max="100"
+                step=".01"
+                aria-label="Video position"
+              />
+            </div>
+            <output id="timer">0:00 / 0:00</output>
+          </div>
+          <div class="previewInfo">
+            <span id="frameLabel">Cover preview</span><span>9:16 &nbsp;·&nbsp; 1080p</span>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <button class="bare" id="kit">
+        <i data-i="ticket"></i>Creator kit <i data-i="arrow-up-right"></i>
+      </button>
+      <button class="bare" id="credits">Map data &amp; distances</button>
+    </footer>
+    <dialog id="modal"><div id="box"></div></dialog>
+    <div role="status" id="toast"></div>
+    <script defer src="/2026recap/mp4-muxer.js"></script>
+    <script defer src="/2026recap/recap.js"></script>
+  </body>
+</html>

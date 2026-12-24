@@ -99,6 +99,13 @@ _Recent release highlights, newest first. See [CHANGELOG.md](CHANGELOG.md) for t
 
 Pending notes live in [change fragments](changelog.d/README.md). The release owner assembles them into the public record.
 
+## The v0.105.0 release
+
+The repository is at v0.105.0. See the [release record](CHANGELOG.md) for the full list of changes.
+
+- **Make a video of your 2026 trips.** Open `/2026recap`, enter your places and save a vertical video. No sign-in.
+- **Ask friends to guess your distance.** Save a quiz image and a cover to post with the video.
+
 ## The v0.104.0 release
 
 The repository is at v0.104.0. See the [release record](CHANGELOG.md) for the full list of changes.

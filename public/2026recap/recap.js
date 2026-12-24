@@ -2955,7 +2955,7 @@ Dec | Andaman | Chennai > Port Blair > Havelock | fly`
       if (!file && !cancelled) {
         if (!type)
           throw Error(
-            'Video encoding is unavailable here. Open this HTML file in a recent desktop Chrome or Edge and try again.',
+            'Video encoding is unavailable here. Open this page in a recent desktop Chrome or Edge and try again.',
           )
         $('encoding').textContent = 'Recording in real time. Keep this tab visible until the video is ready.'
         file = await record(c, type)

@@ -1222,11 +1222,11 @@ path. The fingerprint covers every file in the graph.
 ---
 ## Idea bank
 
-**2026 travel recap.** The public page at `/2026recap` is in local testing.
+**2026 travel recap.** The public page is at `/2026recap`.
 It uses an offline city list and accepts coordinates for missing stops.
 It supports four vehicles, nine styles, shuffle and undo.
 The demo connects nine round trips from Hyderabad on one map.
-Before release, test video downloads in Instagram on iOS and Android.
+Before public promotion, test video downloads in Instagram on iOS and Android.
 
 Papercut deferred work needs a source and scope decision before a separate redesign.
 This covers Board, Map, Group input, Share, My trips, Purchases, Profile and Creator Hub.

@@ -117,8 +117,12 @@ describe('2026 travel recap', () => {
     const light = [...css.matchAll(/^ {2}(--pw-[a-z0-9-]+): (#[0-9a-f]{6});$/gm)]
     expect(light.length).toBeGreaterThan(15)
     // The first declaration in tokens.css is the light theme.
+    const app = new Map<string, string>()
+    for (const [, name, value] of tokens.matchAll(/(--pw-[a-z0-9-]+): (#[0-9a-fA-F]{6});/g)) {
+      if (!app.has(name!)) app.set(name!, value!.toLowerCase())
+    }
     for (const [, name, value] of light) {
-      expect([name, tokens.match(new RegExp(`${name}: (#[0-9a-fA-F]{6});`))?.[1]?.toLowerCase()]).toEqual([name, value])
+      expect([name, app.get(name!)]).toEqual([name, value])
     }
     expect(html).toContain('src="/brand/yatraflow-logo-primary.svg"')
     expect(html).toContain('href="/favicon.svg"')

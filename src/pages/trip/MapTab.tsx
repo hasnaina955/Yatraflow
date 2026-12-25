@@ -90,7 +90,7 @@ import { isRoadRetryUnderway, nextRoadLatch, type RoadLatch } from './map/roadRe
 import { isSlotSearchCurrent, slotSearchResetKey, visibleSlotSearch } from './map/slotSearchView'
 import { cardCloseFromEvent } from './map/editing/cardClose'
 import {
-  measuredRoadFacts, openSlotAnnouncement, runSlotSearchFlow, SLOT_SEARCH_FAILED_COPY, slotRowsOf, slotSearchScopeKey, slotVoteReady, stableDayIdFor,
+  placementRoadFacts, placementRoadView, openSlotAnnouncement, runSlotSearchFlow, SLOT_SEARCH_FAILED_COPY, slotRowsOf, slotSearchScopeKey, slotVoteReady, stableDayIdFor,
 } from './map/mapTabPipeline'
 import { batchSelection, planCounts } from '../../lib/dayPlan'
 import { admitTripPreview, tripById } from '../../store/store'
@@ -146,7 +146,7 @@ function SlotGlyph({ kind, label }: { kind: DaySlotKind; label: string }) {
   const G = label === 'Breakfast' ? Coffee : KIND_GLYPH[kind]
   return G ? <InlineIcon icon={G} size={12} /> : null
 }
-export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsHash, onCorridorState, journeyDays, presence, crewSeeds, dnaVector, dnaTick, setDnaTick, setAddedIds, dismissedIds, setDismissedIds, setStagedSnapshot, stagedIdsRef, slotManual, setSlotManual, road: suppliedRoad, roadBinding: suppliedRoadBinding, currentRoad: suppliedCurrentRoad, onOpenTimeline, onOpenBoard, onOpenDay, onOpenGroupInput, previewOpen, dayFocus, onDayFocusChange, mapTarget, onMapTargetConsumed, legCorrections: suppliedLegCorrections, onBackToTrip, returnName, returnStopId, backRef }: {
+export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsHash, onCorridorState, journeyDays, presence, crewSeeds, dnaVector, dnaTick, setDnaTick, setAddedIds, dismissedIds, setDismissedIds, setStagedSnapshot, stagedIdsRef, slotManual, setSlotManual, road: suppliedRoad, roadBinding, currentRoad, onOpenTimeline, onOpenBoard, onOpenDay, onOpenGroupInput, previewOpen, dayFocus, onDayFocusChange, mapTarget, onMapTargetConsumed, legCorrections: suppliedLegCorrections, onBackToTrip, returnName, returnStopId, backRef }: {
   trip: Trip
   editable: boolean
   /** #841: the workspace's shared write type. The first four arguments keep
@@ -219,8 +219,6 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   legCorrections?: Record<string, LegEstimate>
 }) {
   const road = allowedAppRoadResult(suppliedRoad)
-  const roadBinding = allowedAppRoadResult(suppliedRoadBinding)
-  const currentRoad = allowedAppRoadResult(suppliedCurrentRoad)
   const legCorrections = allowedAppRoadResult(suppliedLegCorrections)
   const [pois, setPois] = useState<SegmentHit[]>([])
   const recordDnaEvent = captureDnaRecorder()
@@ -712,6 +710,20 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     return snap?.km ?? null
   }
 
+  // The road the writers place stops along. It is the drawn road when one is
+  // measured. While measurement is off (#791) it is the trip's own straight-line
+  // legs: they order the stops, and no surface presents them as a road.
+  const placementRoad = useMemo(() => placementRoadView(trip, road), [trip, road])
+  const placementLine = useMemo(() => appRoadMeasurementEnabled()
+    ? routePolyline
+    : routePolylineFrom(mapRoadViewFromLegs(placementRoad?.chain ?? null, placementRoad?.legs ?? null, trip.days.map(d => d.index)).geometry),
+  [routePolyline, placementRoad, trip.days])
+  /** Along-route km for a write or its preview (null when no road can order it). */
+  function placementKmOf(lat: number, lng: number): number | null {
+    if (!placementLine) return null
+    return projectOntoPolyline({ latitude: lat, longitude: lng }, placementLine)?.km ?? null
+  }
+
   // #420 slice 8: the shared route-aware search lives in ./map/useMapSearch
   // now — same inputs in, same outputs out, no behavior change. Called here
   // (not at the top) because it closes over the road and scope above; the two
@@ -873,7 +885,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   // `edit.previewRoad` is the proposed road TripMap draws as a dashed ghost line.
   const keepWriterRef = useRef<((hit: PlaceHit, dayIndex: number) => Promise<void>) | null>(null)
   const edit = useMapEdit({
-    trip, editable, applyChange, legCorrections, routeKmOf,
+    trip, editable, applyChange, legCorrections, routeKmOf: placementKmOf,
     removeStop: removeStopFromMap,
     onAddKept: hit => {
       recordDnaEvent({ tripId: trip.id, action: 'accept', haltKind: hit.haltPurpose, category: hit.category, detourMin: asymmetricDetourMinutes(hit, anchors, routePolyline ?? null, MODE_SPEED[trip.transportMode] ?? 40) ?? undefined, visitMin: visitMinutesForCategory(hit.category) })
@@ -912,8 +924,8 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
       resolvePick,
       mintStopId: newStopId,
       gate: mapWriterOperationGate,
-      routeKmOf,
-      road: roadGrade.measured ? { routeKey: roadGrade.routeKey } : null,
+      routeKmOf: placementKmOf,
+      road: roadGrade.routeKey !== null ? { routeKey: roadGrade.routeKey } : null,
       currentTrip: () => tripById(trip.id),
       poiVisitMinutes,
       onCompletion: onArcCompletion,
@@ -998,10 +1010,11 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   // stale chain (a stop moved or was added since it was measured) grades as
   // unmeasured and every placement refuses with a reason, so a line that merely
   // exists on the map is never presented to the planner as a measured road.
-  const roadGrade = measuredRoadFacts({
+  // While measurement is off, the trip's own estimate grades as usable (#791).
+  const roadGrade = placementRoadFacts({
     trip,
-    road,
-    hasLine: !!routePolyline && routePolyline.length > 1,
+    road: placementRoad,
+    hasLine: !!placementLine && placementLine.length > 1,
   })
 
   // #420 slice 2: the shortlist feature lives in its own hook now — the collection,
@@ -1021,7 +1034,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     dayForKm,
     dayIdForIndex: index => stableDayIdFor(trip, index),
     poiVisitMinutes,
-    routeKmOf,
+    routeKmOf: placementKmOf,
     detourMinFor,
     roadBinding,
     currentRoad,
@@ -1030,7 +1043,8 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     // #841: the measured grade and the chain signature the planner binds to.
     // A line on the map alone never makes a write "measured".
     roadMeasured: roadGrade.measured,
-    ...(roadGrade.measured ? { routeKey: roadGrade.routeKey } : {}),
+    roadEstimated: 'estimated' in roadGrade,
+    ...(roadGrade.routeKey !== null ? { routeKey: roadGrade.routeKey } : {}),
   })
   const filterActive = chipFilter != null
   // Compare each sight with the budget left after known planned detours.
@@ -1194,7 +1208,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   // effective plan: the rows, the counts, the vote button and the batch all read
   // it, so a pair on screen is the pair the vote and the fill select from.
   const { addPoiToDay, fillSlot, fillTheDay, raiseSlotVote, dayPlan } = useMapWriters({
-    resolvePick, applyChange, trip, legCorrections, pois, routeKmOf, anchors, routePolyline,
+    resolvePick, applyChange, trip, legCorrections, pois, routeKmOf: placementKmOf, anchors, routePolyline,
     roadBinding, currentRoad,
     activeDayIndex, activeDaySlots, markStaged, addingAny, addingIdsRef,
     setAddingIds, setAddingAny, fillingDay, setFillingDay, setDnaTick,
@@ -1202,7 +1216,8 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     dayId: journeyDay?.dayId ?? activeDayId ?? null,
     presence: identity,
     roadMeasured: roadGrade.measured,
-    ...(roadGrade.measured ? { routeKey: roadGrade.routeKey } : {}),
+    roadEstimated: 'estimated' in roadGrade,
+    ...(roadGrade.routeKey !== null ? { routeKey: roadGrade.routeKey } : {}),
     detourMinFor,
     detourKmFor,
     displayDayPlan: journeyDay?.dayPlan,
@@ -1869,13 +1884,10 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   // the first engine fix for a risk the add would bring. Only for an unadded pick.
   const detailPreviewData = (() => {
     if (!selectedHit || !editable || detailDay == null || isAlreadyAdded(selectedHit, identity)) return null
-    const kmOf = (lat: number, lng: number): number | null => routePolyline
-      ? projectOntoPolyline({ latitude: lat, longitude: lng }, routePolyline)?.km ?? null
-      : null
-    const raw = detailAddPreview({ trip, dayIndex: detailDay, hit: selectedHit, routeKmOf: kmOf, legCorrections })
+    const raw = detailAddPreview({ trip, dayIndex: detailDay, hit: selectedHit, routeKmOf: placementKmOf, legCorrections })
     if (raw == null) return null
     return {
-      view: detailPreviewView(raw, hm => formatHM(hm, timeFormat)),
+      view: detailPreviewView(raw, hm => formatHM(hm, timeFormat), !appRoadMeasurementEnabled()),
       offer: addFixOffer(raw, trip, legCorrections),
       arrival: raw.kind === 'ready' && validHM(raw.newStop.arrive) ? hmToMinutes(raw.newStop.arrive) : null,
       visitMin: raw.kind === 'ready'

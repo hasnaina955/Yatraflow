@@ -89,7 +89,7 @@ import { acknowledgedStopsFrom, guardedUndo, type WriterCompletion } from './tri
 import type { WriterRoadBinding } from './trip/map/writerRoadBinding'
 import { buildTimelineRoadBinding } from './trip/timeline/timelineRoadBinding'
 import { timelineAddAvailability, type TimelineAddAvailability } from './trip/timeline/timelineAddAvailability'
-import { measuredRoadFacts } from './trip/map/mapTabPipeline'
+import { placementRoadFacts, placementRoadView } from './trip/map/mapTabPipeline'
 import { createTimelineWriterController } from './trip/timeline/timelineWriterController'
 import { applyVerifiedPlacement, undoRefusalMessage } from './trip/map/verifiedPlacementEffects'
 import { mapManualSlotStore } from './trip/map/manualSlotContexts'
@@ -719,20 +719,23 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
   // S4: the Timeline's covered Add reads the same workspace measurement as the
   // Map. It starts no routing call; a pending/failed/estimate-only/stale chain
   // grades unmeasured and the hop is absent, so Add refuses honestly.
+  // While road measurement is off (#791), the same hop runs on the trip's own
+  // straight-line legs. They order the stops and never read as measured.
+  const placementRoad = useMemo(() => trip ? placementRoadView(trip, road) : null, [road, trip])
   const timelineRoadView = useMemo(
-    () => mapRoadViewFromLegs(road.chain, road.legs, trip ? trip.days.map(d => d.index) : []),
-    [road, trip],
+    () => mapRoadViewFromLegs(placementRoad?.chain ?? null, placementRoad?.legs ?? null, trip ? trip.days.map(d => d.index) : []),
+    [placementRoad, trip],
   )
   const timelineRoute = useMemo(() => routePolylineFrom(timelineRoadView.geometry) ?? [], [timelineRoadView])
   const roadBinding = useMemo<WriterRoadBinding | null>(() => {
     const committed = tripById(tripId)
-    if (!committed) return null
+    if (!committed || !placementRoad) return null
     return buildTimelineRoadBinding({
       trip: committed,
-      road,
+      road: placementRoad,
       hasLine: timelineRoute.length > 1,
     })
-  }, [road, tripId, timelineRoute])
+  }, [placementRoad, tripId, timelineRoute])
   const roadBindingRef = useRef<WriterRoadBinding | null>(roadBinding)
   useEffect(() => { roadBindingRef.current = roadBinding }, [roadBinding])
   const currentRoadBinding = useCallback(() => roadBindingRef.current, [])
@@ -743,7 +746,8 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
    * position or a duration from an unmeasured road.
    */
   const journeyNetAddedRoad = useMemo<JourneyNetAddedRoad | null>(() => {
-    if (!roadBinding || timelineRoute.length < 2) return null
+    // An estimate must not feed the net added minutes, which read as measured.
+    if (!appRoadMeasurementEnabled() || !roadBinding || timelineRoute.length < 2) return null
     return {
       routeKey: roadBinding.routeKey,
       routeKmOf: (lat: number, lng: number) => {
@@ -771,9 +775,9 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
   const projectedAvailability = useMemo<TimelineAddAvailability>(() => {
     const committed = tripById(tripId)
     return timelineAddAvailability(
-      committed ? measuredRoadFacts({ trip: committed, road, hasLine: timelineRoute.length > 1 }) : null,
+      committed ? placementRoadFacts({ trip: committed, road: placementRoad, hasLine: timelineRoute.length > 1 }) : null,
     )
-  }, [road, tripId, timelineRoute])
+  }, [placementRoad, tripId, timelineRoute])
   // Workspace-owned so a conditional Timeline unmount cannot discard a held
   // operation's captured completion/recovery record.
   const timelineWriterController = useMemo(() => createTimelineWriterController(), [])

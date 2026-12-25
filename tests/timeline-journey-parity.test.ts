@@ -549,7 +549,7 @@ describe('S4 wiring pins', () => {
   it('threads the typed Add availability through Workspace, Timeline, Day and Panel', () => {
     const workspace = read('src/pages/TripWorkspace.tsx')
     expect(workspace).toContain('timelineAddAvailability(')
-    expect(workspace).toContain('measuredRoadFacts({')
+    expect(workspace).toContain('placementRoadFacts({')
     expect(workspace).toContain('projectedAvailability={projectedAvailability}')
     expect(timeline).toContain('projectedAvailability?: TimelineAddAvailability')
     expect(timeline).toContain('projectedAvailability={projectedAvailability}')

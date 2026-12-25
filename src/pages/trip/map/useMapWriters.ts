@@ -23,6 +23,7 @@
  * `planForDay` producer, so the page renders and counts from one list.
  */
 import { useRef } from 'react'
+import { roadRefusalCopy } from '../../../lib/appRoadPolicy'
 import type { LegCorrections } from '../../../lib/impact'
 import type { FixChangeSet } from '../../../lib/mapLensContracts'
 import { addWithFix, batchReview } from './mapScheduleReview'
@@ -135,6 +136,9 @@ export type UseMapWritersDeps = {
    *  from measured legs. An air journey's great-circle line is never road
    *  evidence. */
   roadMeasured?: boolean
+  /** True when the route key names the trip's own straight-line legs, used
+   *  while road measurement is off (#791). It orders stops. It is not measured. */
+  roadEstimated?: boolean
   /** #841: stable identity of the measured chain. Defaults to `roadChainSig`. */
   routeKey?: string
   legCorrections?: LegCorrections
@@ -163,7 +167,7 @@ export type UseMapWritersDeps = {
 const REFUSAL_MESSAGE: Record<WriterRefusal, string> = {
   'missing-day': 'Day · Not ready · Reload trip',
   'gate-busy': 'Place · Change in progress',
-  'road-evidence-unavailable': 'Road · Not measured · Add after measurement',
+  'road-evidence-unavailable': roadRefusalCopy('Road · Not measured · Add after measurement'),
   'current-trip-unavailable': 'Retry · Saved trip unavailable',
   'nothing-pinned': 'Place · Pin failed · No change',
   'no-placements': 'Place · Unavailable · Day unchanged',
@@ -192,6 +196,7 @@ export function useMapWriters({
   presence,
   slotManual,
   roadMeasured,
+  roadEstimated = false,
   routeKey: routeKeyProp,
   legCorrections,
   roadBinding,
@@ -237,12 +242,12 @@ export function useMapWriters({
     return writerContextFor(trip, activeDayIndex)
   }
 
-  /** The measured road facts for this write, or null. The driving map draws a
+  /** The road facts for this write, or null. The driving map draws a
    *  polyline only from measured legs, so a driving polyline IS measured; an
    *  air journey draws a great-circle line and never counts as road evidence. */
   function roadFacts(): { routeKey: string } | null {
     const measured = roadMeasured ?? (!isAirMode(trip.transportMode) && !!routePolyline && routePolyline.length > 1)
-    if (!measured) return null
+    if (!measured && !roadEstimated) return null
     const routeKey = routeKeyProp ?? roadChainSig(trip)
     return routeKey ? { routeKey } : null
   }

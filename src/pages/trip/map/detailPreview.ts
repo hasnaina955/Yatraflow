@@ -153,9 +153,10 @@ function fitLine(preview: ReadyAddPreview, clock: (hm: string) => string): Previ
 
 /**
  * The panel lines for one preview. `clock` renders an "HH:MM" clock in the
- * reader's 12 h or 24 h format.
+ * reader's 12 h or 24 h format. `roadEstimated` says that the drive times rest
+ * on straight-line estimates, and adds one line that says so.
  */
-export function detailPreviewView(preview: AddPreview, clock: (hm: string) => string): DetailPreviewView {
+export function detailPreviewView(preview: AddPreview, clock: (hm: string) => string, roadEstimated = false): DetailPreviewView {
   if (preview.kind === 'unknown') {
     const line: PreviewLine = { key: 'unknown', tone: 'clock', parts: [{ text: UNKNOWN_REASON[preview.reason] }] }
     return { kind: 'unknown', order: null, lines: [line], summary: line }
@@ -176,6 +177,10 @@ export function detailPreviewView(preview: AddPreview, clock: (hm: string) => st
         : `Stop ${preview.insertion.order} · ${place}`,
     }],
   })
+
+  if (roadEstimated) {
+    lines.push({ key: 'road-estimated', tone: 'clock', parts: [{ text: 'Drive times · Estimated' }] })
+  }
 
   const moved = preview.clocks.filter(entry => entry.deltaMin != null && entry.deltaMin !== 0)
   const fixedIds = fixedStopIds(preview)

@@ -288,6 +288,14 @@ function estimateRoadLeg(a: LatLng, b: LatLng, assumptions: EngineAssumptions): 
   return { ...legBetween(a, b, assumptions), source: 'estimate', geometry: [[a.lng, a.lat], [b.lng, b.lat]] }
 }
 
+/** Straight-line legs for a whole chain, with no provider call. A stay at one
+ *  pin stays an exact zero. Every leg is an estimate, never a measurement. */
+export function estimateRoadLegs(points: LatLng[], assumptions: EngineAssumptions): RoadLeg[] {
+  return points.slice(1).map((point, i) => samePin(points[i], point)
+    ? stationaryLeg(point)
+    : estimateRoadLeg(points[i], point, assumptions))
+}
+
 /** A single Google route (no intermediates) as one road leg. */
 function routeToLeg(r: RouteResult, a: LatLng, b: LatLng): RoadLeg {
   return {
@@ -466,7 +474,7 @@ async function routeDistinctPath(
   signal?: AbortSignal,
 ): Promise<RoutePathResult> {
   if (!appRoadMeasurementEnabled()) {
-    const estimates: RoutePathResult = points.slice(1).map((point, i) => estimateRoadLeg(points[i], point, assumptions))
+    const estimates: RoutePathResult = estimateRoadLegs(points, assumptions)
     estimates.transportFailed = true // No provider can answer a retry.
     return estimates
   }

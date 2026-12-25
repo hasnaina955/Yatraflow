@@ -7,3 +7,9 @@ export function appRoadMeasurementEnabled(): boolean {
 export function allowedAppRoadResult<T>(result: T): T | undefined {
   return appRoadMeasurementEnabled() ? result : undefined
 }
+
+/** The line for an add with no usable road. With measurement off, a wait for a
+ *  measurement cannot help, so the line does not ask for one. */
+export function roadRefusalCopy(measuredCopy: string): string {
+  return appRoadMeasurementEnabled() ? measuredCopy : 'Route · Changed or unavailable · Nothing added'
+}

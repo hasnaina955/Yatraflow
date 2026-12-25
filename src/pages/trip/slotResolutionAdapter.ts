@@ -16,17 +16,20 @@ import {
 } from '../../lib/slotPlacement'
 import { mapRoadViewFromLegs, type RoadStatus, type TripRoadView } from '../../lib/tripRoad'
 import { projectOntoPolyline } from '../../lib/providers/hits'
-import { measuredRoadFacts, type RoadUnmeasuredReason } from './map/mapTabPipeline'
+import { placementRoadFacts, placementRoadView, type RoadUnmeasuredReason } from './map/mapTabPipeline'
 
 // The measured road facts one slot resolution needs.
 export interface SlotResolutionRoad {
-  // The stable key of the measured chain.
+  // True when the chain holds straight-line estimates, not a measured road.
+  estimated?: boolean
+  // The stable key of the chain.
   routeKey: string
   // The km along that chain, or null off the line.
   routeKmOf: (lat: number, lng: number) => number | null
 }
 
 // The workspace road context the Group tab receives.
+// The measured field also holds an estimated road while measurement is off.
 // A null measured field keeps the grade reason and the retry action.
 export interface SlotRoadContext {
   measured: SlotResolutionRoad | null
@@ -89,9 +92,9 @@ function refused(reason: SlotResolutionRefusal, detail?: string): DecisionResolu
 }
 
 // A retry helps a pending, failed, estimate-only or stale grade.
-// Air and a trip with fewer than two chain points have no road to measure.
+// Air and a trip with fewer than two different pins have no road to measure.
 function recoverableGrade(reason: RoadUnmeasuredReason, status: RoadStatus): boolean {
-  if (reason === 'air-journey') return false
+  if (reason === 'air-journey' || reason === 'no-pins') return false
   if (reason === 'no-measurement' && status === 'ok') return false
   return true
 }
@@ -103,7 +106,8 @@ export function slotResolutionRoadFor(
   trip: Trip,
   road: TripRoadView | null | undefined,
 ): SlotRoadContext {
-  const view = mapRoadViewFromLegs(road?.chain ?? null, road?.legs ?? null, trip.days.map(d => d.index))
+  const placement = placementRoadView(trip, road)
+  const view = mapRoadViewFromLegs(placement?.chain ?? null, placement?.legs ?? null, trip.days.map(d => d.index))
   const polyline: Array<{ lat: number; lng: number }> = []
   // A transport can send a malformed pair. The type says tuple, so read each
   // entry as unknown here and check it before it reaches the polyline.
@@ -116,10 +120,10 @@ export function slotResolutionRoadFor(
       polyline.push({ lat, lng })
     }
   }
-  const grade = measuredRoadFacts({ trip, road, hasLine: polyline.length >= 2 })
-  const status: RoadStatus = road?.status ?? 'pending'
+  const grade = placementRoadFacts({ trip, road: placement, hasLine: polyline.length >= 2 })
+  const status: RoadStatus = placement?.status ?? 'pending'
   const retry = road?.retry ?? (() => {})
-  if (!grade.measured) {
+  if (grade.routeKey === null) {
     return {
       measured: null,
       reason: grade.reason,
@@ -130,6 +134,7 @@ export function slotResolutionRoadFor(
   }
   return {
     measured: {
+      ...('estimated' in grade ? { estimated: true } : {}),
       routeKey: grade.routeKey,
       routeKmOf: (lat, lng) => projectOntoPolyline({ latitude: lat, longitude: lng }, polyline)?.km ?? null,
     },

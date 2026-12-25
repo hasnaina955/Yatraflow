@@ -2,6 +2,7 @@
 // The actual orchestration the hook calls. It is a plain function over the pure
 // controller and the real stage/retry service, so a node test can drive the same
 // loop with the real workspace/store without a React mount.
+import { roadRefusalCopy } from '../../../lib/appRoadPolicy'
 import type { JourneyRow } from '../../../lib/journeyProjection'
 import {
   CURRENT_TRIP_UNAVAILABLE_COPY,
@@ -20,8 +21,8 @@ const REFUSAL_COPY: Record<string, string> = {
   'foreign-trip': 'This row belongs to another trip, so nothing was added.',
   'mismatched-day': 'This row does not match the current day or slot, so nothing was added.',
   'gate-busy': 'Another save is already in progress.',
-  'road-evidence-unavailable': 'The measured road cannot place this stop, so nothing was added.',
-  'no-placements': 'The measured road did not accept this stop.',
+  'road-evidence-unavailable': roadRefusalCopy('The measured road cannot place this stop, so nothing was added.'),
+  'no-placements': roadRefusalCopy('The measured road did not accept this stop.'),
   'nothing-pinned': 'The place could not be pinned on the map, so nothing was added.',
 }
 

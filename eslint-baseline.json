@@ -1,6 +1,6 @@
 {
   "generatedBy": "npm run lint:ratchet -- --update",
-  "errors": 119,
+  "errors": 110,
   "warnings": 22,
   "files": {
     "src/App.tsx": {
@@ -49,14 +49,11 @@
       "react-hooks/set-state-in-effect": 1,
       "react-hooks/refs": 2
     },
-    "src/lib/budgetBenchmarks.ts": {
-      "@typescript-eslint/no-unused-vars": 1
-    },
     "src/lib/clockOverlay.ts": {
       "@typescript-eslint/no-unused-vars": 2
     },
     "src/pages/CreateTrip.tsx": {
-      "@typescript-eslint/no-unused-vars": 10,
+      "@typescript-eslint/no-unused-vars": 8,
       "react-hooks/set-state-in-effect": 3,
       "react-hooks/exhaustive-deps": 2
     },
@@ -91,7 +88,7 @@
       "react-hooks/set-state-in-effect": 1
     },
     "src/pages/trip/MapTab.tsx": {
-      "@typescript-eslint/no-unused-vars": 11,
+      "@typescript-eslint/no-unused-vars": 6,
       "react-hooks/exhaustive-deps": 1
     },
     "src/pages/trip/TimelineTab.tsx": {
@@ -110,8 +107,7 @@
       "react-hooks/exhaustive-deps": 1,
       "react-hooks/refs": 5,
       "react-hooks/immutability": 4,
-      "react-hooks/purity": 1,
-      "@typescript-eslint/no-unused-vars": 1
+      "react-hooks/purity": 1
     },
     "src/store/store.ts": {
       "@typescript-eslint/no-explicit-any": 5,

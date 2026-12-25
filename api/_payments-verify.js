@@ -1,5 +1,6 @@
 // ============ POST /api/payments-verify — confirm a checkout callback (M7) ===
 import { markOrderPaid } from './_order-mark.js'
+import { json, bearerToken, authUserId, hmacHex, timingSafeEqualHex } from './_payment-helpers.js'
 // Razorpay's checkout.js returns { razorpay_order_id, razorpay_payment_id,
 // razorpay_signature } to the browser; the browser forwards them here. The
 // HMAC signature is checked against RAZORPAY_KEY_SECRET, the order row is
@@ -14,45 +15,6 @@ import { markOrderPaid } from './_order-mark.js'
 // RAZORPAY_KEY_SECRET.
 
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/
-
-function json(res, status, body) {
-  res.setHeader('content-type', 'application/json; charset=utf-8')
-  res.setHeader('cache-control', 'no-store')
-  res.status(status)
-  return res.send(JSON.stringify(body))
-}
-
-function bearerToken(req) {
-  const header = req.headers?.authorization
-  if (typeof header !== 'string') return null
-  const match = /^Bearer\s+(.+)$/i.exec(header.trim())
-  return match ? match[1] : null
-}
-
-async function authUserId(supabaseUrl, anonKey, token, signal) {
-  const response = await fetch(`${supabaseUrl.replace(/\/+$/, '')}/auth/v1/user`, {
-    headers: { apikey: anonKey, authorization: `Bearer ${token}` },
-    signal,
-  })
-  if (!response.ok) return null
-  const user = await response.json()
-  return typeof user?.id === 'string' && user.id ? user.id : null
-}
-
-async function hmacHex(payload, secret) {
-  const enc = new TextEncoder()
-  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
-  const mac = await crypto.subtle.sign('HMAC', key, enc.encode(payload))
-  return Array.from(new Uint8Array(mac)).map(b => b.toString(16).padStart(2, '0')).join('')
-}
-
-function timingSafeEqualHex(a, b) {
-  if (typeof a !== 'string' || typeof b !== 'string') return false
-  const len = Math.max(a.length, b.length)
-  let diff = a.length ^ b.length
-  for (let i = 0; i < len; i++) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0)
-  return diff === 0
-}
 
 /** Grant through the SECURITY DEFINER RPC as the BUYER (the caller's own
  *  JWT), so the RPC's `user_id <> auth.uid()` guard holds. */

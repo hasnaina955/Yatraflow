@@ -13,6 +13,7 @@
 //
 // Pure module: no react/supabase imports, node-testable.
 
+import { isoAddUtc as isoAdd } from './isoAddUtc'
 import { estimateTripStarter } from './tripStarter'
 import { TEMPLATE_COORDS } from './tripTemplates'
 import type { LatLngPoint, StayStyle } from '../data/types'
@@ -142,14 +143,4 @@ export function anchorNote(perHeadInr: number, band: { low: number; high: number
   if (perHeadInr < band.low) return "you're below that band - the bed tier is where it shows"
   if (perHeadInr > band.high) return "you're above that band - the extra buys the bed and the table"
   return "you're inside that band"
-}
-
-function inr(v: number): string {
-  return '\u20B9' + v.toLocaleString('en-IN')
-}
-
-function isoAdd(iso: string, n: number): string {
-  const d = new Date(iso + 'T00:00:00Z')
-  d.setUTCDate(d.getUTCDate() + n)
-  return d.toISOString().slice(0, 10)
 }

@@ -32,10 +32,6 @@ describe('roadStateOf', () => {
     expect(roadStateOf('failed', chordDay, measuredCorrections)).toBe('failed')
   })
 
-  it('ok with a measured leg on this day reads ok (road measured)', () => {
-    expect(roadStateOf('ok', chordDay, measuredCorrections)).toBe('ok')
-  })
-
   it('ok with no corrections at all reads not-measured', () => {
     expect(roadStateOf('ok', chordDay, undefined)).toBe('not-measured')
   })

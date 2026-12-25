@@ -223,7 +223,6 @@
     maa: 'Chennai',
   }
   for (const [key, val] of Object.entries(aliases)) byName.set(norm(key), byName.get(norm(val)))
-  const findPlace = (s) => byName.get(norm(s))
   const atlas = new Image(),
     heights = new Uint8Array(544 * 576)
   atlas.src = terrainURL

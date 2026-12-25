@@ -48,7 +48,7 @@ import {
 } from './lib/inviteLandingCopy'
 import { createFunnelOn } from './lib/featureFlags'
 import { createPanelKey } from './lib/tripTemplates'
-import { currentQuery, currentRoute, isReplacingRoute, navigate as navigateRoute, onRouteChange, replaceRoute, settleLegacyHash } from './lib/router'
+import { currentQuery, currentRoute, isReplacingRoute, navigate, onRouteChange, replaceRoute, settleLegacyHash } from './lib/router'
 import { appLink, shouldHandleAppLink } from './lib/appLink'
 import { App as CapApp } from '@capacitor/app'
 import { isNative } from './lib/native'
@@ -495,7 +495,7 @@ export default function App() {
           toast(result.error ?? 'Google sign-in failed.', 'err')
           return
         }
-        navigateRoute(result.next ?? '/trips')
+        navigate(result.next ?? '/trips')
       })
     })
   }, [])
@@ -617,10 +617,6 @@ export default function App() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [mobileNav, notifOpen, menuOpen, guestWeb])
-
-  function navigate(to: string) {
-    navigateRoute(to)
-  }
 
   // route shapes: /, /auth, /trips, /new, /trip/:id, /explore, /pub/:slug, /creator/:id, /creator-hub, /join/:code, /invite/:tripId (legacy), /admin, /share/<payload>, /profile
   // Query strings (e.g. /auth?mode=signup) ride on parts[0]; strip them so the

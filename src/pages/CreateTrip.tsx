@@ -18,7 +18,7 @@ import { STAY_STYLES, TRAVEL_STYLES, TRANSPORT_MODES } from '../data/types'
 import { useDb, currentUser, getIdentityGeneration, createTripPersisted, rebuildCreateTrip, retryCreateTrip, useTrips, tripsForUser, type NewTripInput } from '../store/store'
 import { FUEL_PRICE_INR_PER_L, defaultFuelEconomyKmL, isFuelEconomyMode, parseFuelEconomyKmL, parseFuelPricePerL, isImplausibleFuelEconomy, resolveTransportPricing, MODE_SPEED, minutesToHM } from '../lib/engine'
 import { planDriveDays, isSelfDrivenMode } from '../lib/ridePlan'
-import { CREW_CHIPS, CREW_MAX, CREW_MIN, clampCrew } from '../lib/crew'
+import { CREW_MAX, CREW_MIN, clampCrew } from '../lib/crew'
 import { InlineIcon, modeIcon } from '../components/icons'
 import { estimateTripStarter, excludedStarterLegs, savedStarterBill, starterRoomCount, buildOutlineSeedStops, vehicleProfileFor } from '../lib/tripStarter'
 import { transportPolicy } from '../lib/transportPolicy'
@@ -49,7 +49,6 @@ import { Field, Chip, toast, Odometer, RangeDial, useMedia, usePhoneWidth, FormE
 import { Select } from '../components/Select'
 import { DateRangeCalendar, fmtDay, isoDay } from '../components/DateRangeCalendar'
 import { isoAddDays } from '../lib/weather'
-import { PillNav } from '../components/PillNav'
 import { haptic, HAPTIC } from '../lib/haptics'
 import { useTimeFormat, formatHM, validHM } from '../lib/timefmt'
 import { TimeEcho } from '../components/TimeEcho'
@@ -1136,7 +1135,6 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
 
   const outbound = dests.slice(0, dests.length - returnCount)
   const returnStops = dests.slice(dests.length - returnCount)
-  const showCustomCrew = !CREW_CHIPS.includes(f.travellers)
   /** Name-first suggestion: derived from what the route already says, or
    *  the picked template's name. One pattern, no rotating list - the chip
    *  exists to unstick, not to entertain. */

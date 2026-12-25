@@ -68,43 +68,41 @@ export interface PlaceClassification {
   evidence: 'type' | 'name' | 'osm' | 'none'
 }
 
-const MINUTES = (n: number) => n
-
 /** Confirmed subtype facts. Rain is set only where the source row has it. */
 const FAMILY_FACTS: Record<PlaceFamily, Record<string, FamilyFacts>> = {
   // visit: waterfall 45, lake 45, dam/reservoir 30, river/ghat 30, beach 90, backwater/boat 120
   water: {
-    waterfall: { visitMin: MINUTES(45) },
-    lake: { visitMin: MINUTES(45) },
-    dam: { visitMin: MINUTES(30) },
-    river: { visitMin: MINUTES(30) },
-    beach: { visitMin: MINUTES(90) },
-    backwater: { visitMin: MINUTES(120) },
+    waterfall: { visitMin: 45 },
+    lake: { visitMin: 45 },
+    dam: { visitMin: 30 },
+    river: { visitMin: 30 },
+    beach: { visitMin: 90 },
+    backwater: { visitMin: 120 },
     // rain: source cell empty — no rule
   },
   // visit: forest 60, wildlife/np 180, garden/park 45, cave 60, trek 180, tea/spice 60; rain: exposed
   nature: {
-    forest: { visitMin: MINUTES(60), rain: 'exposed' },
-    wildlife: { visitMin: MINUTES(180), rain: 'exposed' },
-    garden: { visitMin: MINUTES(45), rain: 'exposed' },
-    cave: { visitMin: MINUTES(60), rain: 'exposed' },
-    trek: { visitMin: MINUTES(180), rain: 'exposed' },
-    estate: { visitMin: MINUTES(60), rain: 'exposed' },
+    forest: { visitMin: 60, rain: 'exposed' },
+    wildlife: { visitMin: 180, rain: 'exposed' },
+    garden: { visitMin: 45, rain: 'exposed' },
+    cave: { visitMin: 60, rain: 'exposed' },
+    trek: { visitMin: 180, rain: 'exposed' },
+    estate: { visitMin: 60, rain: 'exposed' },
   },
   // visit: viewpoint 20, peak/mountain 120, hill 45, sunrise/sunset 30; rain: cell empty
   views: {
-    viewpoint: { visitMin: MINUTES(20) },
-    peak: { visitMin: MINUTES(120) },
-    hill: { visitMin: MINUTES(45) },
-    'sunrise-sunset': { visitMin: MINUTES(30) },
+    viewpoint: { visitMin: 20 },
+    peak: { visitMin: 120 },
+    hill: { visitMin: 45 },
+    'sunrise-sunset': { visitMin: 30 },
   },
   // visit: temple 40, mosque/dargah 30, church 30, gurdwara 40, monastery 45; rain: sheltered
   faith: {
-    temple: { visitMin: MINUTES(40), rain: 'sheltered' },
-    mosque: { visitMin: MINUTES(30), rain: 'sheltered' },
-    church: { visitMin: MINUTES(30), rain: 'sheltered' },
-    gurdwara: { visitMin: MINUTES(40), rain: 'sheltered' },
-    monastery: { visitMin: MINUTES(45), rain: 'sheltered' },
+    temple: { visitMin: 40, rain: 'sheltered' },
+    mosque: { visitMin: 30, rain: 'sheltered' },
+    church: { visitMin: 30, rain: 'sheltered' },
+    gurdwara: { visitMin: 40, rain: 'sheltered' },
+    monastery: { visitMin: 45, rain: 'sheltered' },
   },
   // heritage: visit AND rain cells empty in the source — no facts until confirmed.
   heritage: {
@@ -116,10 +114,10 @@ const FAMILY_FACTS: Record<PlaceFamily, Record<string, FamilyFacts>> = {
   },
   // visit: market 60, show 75, adventure 120, amusement/water park 180; rain: mixed
   culture: {
-    market: { visitMin: MINUTES(60), rain: 'mixed' },
-    show: { visitMin: MINUTES(75), rain: 'mixed' },
-    adventure: { visitMin: MINUTES(120), rain: 'mixed' },
-    park: { visitMin: MINUTES(180), rain: 'mixed' },
+    market: { visitMin: 60, rain: 'mixed' },
+    show: { visitMin: 75, rain: 'mixed' },
+    adventure: { visitMin: 120, rain: 'mixed' },
+    park: { visitMin: 180, rain: 'mixed' },
   },
 }
 

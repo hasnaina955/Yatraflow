@@ -1,3 +1,4 @@
+import { makeRes } from './helpers/makeRes'
 import { existsSync, readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -14,19 +15,6 @@ const publication = {
   route_summary: ['Kochi', 'Munnar'],
   duration_days: 5,
   estimated_budget_per_person_inr: 12500,
-}
-
-function makeRes() {
-  return {
-    statusCode: 0,
-    headers: {} as Record<string, string>,
-    body: '',
-    ended: false,
-    setHeader(key: string, value: string) { this.headers[key.toLowerCase()] = value },
-    status(code: number) { this.statusCode = code; return this },
-    send(body: string) { this.body = body; return this },
-    end() { this.ended = true; return this },
-  }
 }
 
 function respond(rows: unknown, status = 200) {

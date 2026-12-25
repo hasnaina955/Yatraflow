@@ -32,7 +32,6 @@ describe('buildPrintModel', () => {
     for (const day of model.days) {
       const stopsInDay = keralaTrip.days[day.index].stops.filter(s => s.status !== 'rejected')
       const printedStops = day.rows.filter(r => r.kind === 'stop')
-      expect(printedStops.length).toBeGreaterThanOrEqual(0)
       if (stopsInDay.length > 0) {
         expect(printedStops.map(r => r.kind === 'stop' ? r.stop.title : '')).toEqual(
           expect.arrayContaining(stopsInDay.map(s => s.title)),

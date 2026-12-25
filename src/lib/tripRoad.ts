@@ -246,26 +246,7 @@ export async function measureDayRide(
   assumptions: EngineAssumptions,
   opts: MeasureOpts & { signal?: AbortSignal } = {},
 ): Promise<RoadOutcome> {
-  const signal = opts.signal
-  if (signal?.aborted) return { ok: false }
-  const measure = activeMeasure(opts, signal)
-  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>(r => setTimeout(r, ms)))
-  const retryDelayMs = opts.retryDelayMs ?? ROAD_RETRY_DELAY_MS
-  let transportFailed = false
-  const attempt = async (): Promise<RoadLeg[] | null> => {
-    const raw = (await measure(points, assumptions)) as RoutePathResult
-    if (raw?.transportFailed) transportFailed = true
-    return allStationary(raw) ? raw : resolvedLegs(raw)
-  }
-  const first = await attempt().catch(() => null)
-  if (first) return { ok: true, legs: first }
-  // #959: when both Google and OSRM failed in transport, retrying after 2 s
-  // only sends the same doomed request again — skip the retry.
-  if (signal?.aborted || transportFailed) return { ok: false }
-  await sleep(retryDelayMs)
-  if (signal?.aborted) return { ok: false }
-  const second = await attempt().catch(() => null)
-  return second ? { ok: true, legs: second } : { ok: false }
+  return measureRoadChain(points, assumptions, opts)
 }
 
 /**

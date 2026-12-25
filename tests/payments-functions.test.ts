@@ -1,3 +1,4 @@
+import { makeRes } from './helpers/makeRes'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { Readable } from 'node:stream'
@@ -8,19 +9,6 @@ import { Readable } from 'node:stream'
 // with stubbed fetch and env.
 
 const fetchMock = vi.fn<typeof fetch>()
-
-function makeRes() {
-  return {
-    statusCode: 0,
-    headers: {} as Record<string, string>,
-    body: '',
-    ended: false,
-    setHeader(key: string, value: string) { this.headers[key.toLowerCase()] = value },
-    status(code: number) { this.statusCode = code; return this },
-    send(body: string) { this.body = body; return this },
-    end() { this.ended = true; return this },
-  }
-}
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status })

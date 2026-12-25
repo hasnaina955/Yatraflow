@@ -1,5 +1,6 @@
 // ============ POST /api/checkout — create a Razorpay order (M7) ============
 import { supabaseServiceHeaders } from './_supabase-headers.js'
+import { json, bearerToken, authUserId } from './_payment-helpers.js'
 import { markOrderPaid, failOrderUnknownToGateway } from './_order-mark.js'
 // The browser sends ONLY the publication id; the price is read server-side
 // from the published_itineraries row. A tampered request body cannot change
@@ -19,32 +20,6 @@ import { markOrderPaid, failOrderUnknownToGateway } from './_order-mark.js'
 // #1095: creator selling is not open yet. Only allowlisted sellers can have a priced guide sold.
 const SELLER_NOT_OPEN = 'This plan is not for sale yet.'
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/
-
-function json(res, status, body) {
-  res.setHeader('content-type', 'application/json; charset=utf-8')
-  res.setHeader('cache-control', 'no-store')
-  res.status(status)
-  return res.send(JSON.stringify(body))
-}
-
-function bearerToken(req) {
-  const header = req.headers?.authorization
-  if (typeof header !== 'string') return null
-  const match = /^Bearer\s+(.+)$/i.exec(header.trim())
-  return match ? match[1] : null
-}
-
-/** Resolve the JWT's `sub` against Supabase auth — the token must actually
- *  belong to a live session, not merely decode. Returns the user id or null. */
-async function authUserId(supabaseUrl, anonKey, token, signal) {
-  const response = await fetch(`${supabaseUrl.replace(/\/+$/, '')}/auth/v1/user`, {
-    headers: { apikey: anonKey, authorization: `Bearer ${token}` },
-    signal,
-  })
-  if (!response.ok) return null
-  const user = await response.json()
-  return typeof user?.id === 'string' && user.id ? user.id : null
-}
 
 /** checkout_offer (spec 3.6): the facts checkout decides from. The database
  *  owns the listing rule, the buyer state and the creator check, so none of

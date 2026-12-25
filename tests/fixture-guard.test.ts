@@ -95,7 +95,7 @@ describe('the CLI asks the guard before it writes', () => {
   it('imports the guard and builds one verdict from the env and the flags', () => {
     expect(cli).toContain("from './fixtureGuard.mjs'")
     expect(cli).toContain('const GUARD = checkFixtureTarget(')
-    expect(cli).toContain("FIXTURE_ALLOW_REMOTE: env('FIXTURE_ALLOW_REMOTE')")
+    expect(cli).toContain("FIXTURE_ALLOW_REMOTE: process.env.FIXTURE_ALLOW_REMOTE")
   })
 
   it('stops --apply and --clean before either of them runs', () => {

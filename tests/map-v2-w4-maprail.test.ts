@@ -13,8 +13,6 @@ const clock = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}
 const read = (file: string) => readFileSync(new URL(file, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 
 describe('W4-B map and rail', () => {
-  it('proves the runner runs', () => { expect(1).toBe(1) })
-
   it('buckets only known scope bands', () => {
     expect(bandCounts(['inside', 'inside', 'just-past', 'outside', 'unknown', 'over-budget']))
       .toEqual({ inside: 2, justPast: 1, worthDetour: 1 })

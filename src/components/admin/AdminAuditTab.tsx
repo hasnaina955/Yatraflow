@@ -1,3 +1,4 @@
+import { twoLetterInitials as auditInitials } from './adminInitials'
 import { useEffect, useMemo, useState, type JSX } from 'react'
 import { RefreshCw, ShieldAlert } from 'lucide-react'
 import { compareAdminNames } from '../../lib/adminDirectory'
@@ -49,12 +50,7 @@ export function formatAuditTarget(row: Pick<AdminAuditEntry, 'targetType' | 'tar
   return `${row.targetType ?? 'Not available'}${row.targetId ? ` · ${row.targetId.slice(0, 8)}` : ''}`
 }
 
-export function auditInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean)
-  if (parts.length === 0) return '?'
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
-  return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
-}
+export { auditInitials }
 
 function auditTargetName(
   row: AdminAuditEntry, users: ReadonlyMap<string, string>, trips: ReadonlyMap<string, string>,

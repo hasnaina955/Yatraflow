@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "version": "0.105.1",
+  "date": "2026-12-25",
+  "source": "d040980217f2f066c0dd0537624352ec71b69fdd",
+  "fragments": [
+    {
+      "id": "11e5c047-b9a4-465c-8c52-1d68cce15f13",
+      "sha256": "e0eff3f70458b0c478577b8fffab87765b0b650d8bd48578846d0e77c1b537e1"
+    }
+  ],
+  "blockHash": "1b1ca2b55094f9accd4e1e76162fda4d00e60bb715adf042727ad7a9150976cb",
+  "changelogHash": "e230290131e0aa069922daf273fc9dc3233d24a68d82332a367a81fbc5c2224b"
+}

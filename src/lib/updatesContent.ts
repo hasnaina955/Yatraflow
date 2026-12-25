@@ -40,6 +40,15 @@ export const UPDATE_KIND_LABEL: Record<UpdateKind, string> = {
 /** Recent release cards, newest first. See updatesArchive for earlier releases. */
 export const UPDATES_ENTRIES: readonly UpdateEntry[] = [
   {
+    version: '0.105.1',
+    date: '2026-12-25',
+    title: 'The 2026 recap page has the YatraFlow look',
+    bullets: [
+      { kind: 'better', text: 'yatraflow.in/2026recap, your saved video and its link preview now carry the YatraFlow logo and colours.' },
+      { kind: 'new', text: 'A card at the foot of that page takes you to YatraFlow to plan your next trip.' },
+    ],
+  },
+  {
     version: '0.105.0',
     date: '2026-12-25',
     title: 'Make a video of your 2026 trips',

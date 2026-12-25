@@ -99,6 +99,12 @@ _Recent release highlights, newest first. See [CHANGELOG.md](CHANGELOG.md) for t
 
 Pending notes live in [change fragments](changelog.d/README.md). The release owner assembles them into the public record.
 
+## The v0.105.1 release
+
+The repository is at v0.105.1. See the [release record](CHANGELOG.md) for the full list of changes.
+
+- **The 2026 recap page looks like YatraFlow.** `/2026recap`, its video credit and its link preview use the YatraFlow logo and colours.
+
 ## The v0.105.0 release
 
 The repository is at v0.105.0. See the [release record](CHANGELOG.md) for the full list of changes.

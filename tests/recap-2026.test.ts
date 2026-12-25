@@ -89,9 +89,46 @@ describe('2026 travel recap', () => {
   it('keeps the signature in the renderer and the distance label short', () => {
     expect(html).not.toContain('id="credit"')
     expect(script).not.toMatch(/state\.credit\b|straight[- ]line/i)
-    expect(script).toContain("label('Made with YatraFlow'")
+    expect(script).toContain("fillText('Made with'")
+    expect(script).toMatch(/^\s*credit\(g, \d+,/m)
     expect(html).toContain('id="shuffle"')
     expect(html).toContain('id="undoStyle"')
+  })
+
+  it('draws the video credit with the same logo as public/brand', () => {
+    const start = script.indexOf('const brand = {')
+    const brand = runInNewContext(`(${script.slice(start + 'const brand = '.length, script.indexOf('// "Made with"', start))})`)
+    for (const [file, colours] of [['primary', brand.light], ['reversed', brand.dark]] as const) {
+      const svg = read(`public/brand/yatraflow-logo-${file}.svg`)
+      const [tx, ty, scale] = brand.mark
+      expect(svg).toContain(`viewBox="0 ${brand.top} ${brand.width.toFixed(1)} ${brand.height}"`)
+      expect(svg).toContain(`translate(${tx} ${ty}) scale(${scale})`)
+      brand.stems.forEach((d: string, i: number) => expect(svg).toContain(`d="${d}" fill="none" stroke="${colours[i]}"`))
+      expect(svg).toContain(`r="5.5" fill="${colours[2]}"`)
+      brand.words.forEach((d: string, i: number) =>
+        expect(svg).toContain(`translate(${brand.shift} 0)" fill="${colours[3 + i]}" d="${d}"`),
+      )
+    }
+  })
+
+  it('wears the YatraFlow brand with the app token values', () => {
+    const css = read(root + '/recap.css')
+    const tokens = read('src/styles/tokens.css')
+    const light = [...css.matchAll(/^ {2}(--pw-[a-z0-9-]+): (#[0-9a-f]{6});$/gm)]
+    expect(light.length).toBeGreaterThan(15)
+    // The first declaration in tokens.css is the light theme.
+    const app = new Map<string, string>()
+    for (const [, name, value] of tokens.matchAll(/(--pw-[a-z0-9-]+): (#[0-9a-fA-F]{6});/g)) {
+      if (!app.has(name!)) app.set(name!, value!.toLowerCase())
+    }
+    for (const [, name, value] of light) {
+      expect([name, app.get(name!)]).toEqual([name, value])
+    }
+    expect(html).toContain('src="/brand/yatraflow-logo-primary.svg"')
+    expect(html).toContain('href="/favicon.svg"')
+    for (const match of html.matchAll(/(?:href|src)="(\/(?:brand\/[^"]+|favicon\.svg))"/g)) {
+      expect(existsSync(path('public' + match[1]))).toBe(true)
+    }
   })
 
   it.each(['car', 'train', 'fly', 'bike'])('keeps the %s on a smooth path around a return stop', (mode) => {

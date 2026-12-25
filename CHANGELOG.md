@@ -16,6 +16,12 @@ All notable changes to YatraFlow. Format loosely follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.105.1] - 2026-12-25
+
+### Changed
+
+- **The 2026 recap page at /2026recap now looks like YatraFlow.** The page, the video credit and the link preview use the YatraFlow logo and colours. A footer card links to the home page.
+
 ## [0.105.0] - 2026-12-25
 
 ### Added

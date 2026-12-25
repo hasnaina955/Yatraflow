@@ -633,8 +633,7 @@
   async function searchOnline(text, signal) {
     const q = clean(text)
     if (q.length < 2) return []
-    const get = async (url) => {
-      const r = await fetch(url, { signal })
+    const read = (r) => {
       if (!r.ok) throw Error('Search failed')
       return r.json()
     }
@@ -648,12 +647,13 @@
       format: 'json',
       origin: '*',
     })
+    // Both hosts are fixed. The typed text is only ever an encoded query value.
     const [towns, sights] = await Promise.allSettled([
-      get(
-        'https://geocoding-api.open-meteo.com/v1/search?count=8&language=en&format=json&name=' +
-          encodeURIComponent(q),
-      ),
-      get('https://en.wikipedia.org/w/api.php?' + wiki),
+      fetch(
+        `https://geocoding-api.open-meteo.com/v1/search?count=8&language=en&format=json&name=${encodeURIComponent(q)}`,
+        { signal },
+      ).then(read),
+      fetch(`https://en.wikipedia.org/w/api.php?${wiki}`, { signal }).then(read),
     ])
     if (towns.status === 'rejected' && sights.status === 'rejected') throw towns.reason
     const list = [
@@ -728,28 +728,34 @@
     active = -1
     input.removeAttribute('aria-activedescendant')
     input.setAttribute('aria-expanded', String(!!items.length))
+    // Names come from the search services, so they only ever go in as text.
+    const el = (tag, text = '') => {
+      const node = document.createElement(tag)
+      node.textContent = text
+      return node
+    }
+    const list = el('ul')
+    list.id = 'placeList'
+    list.setAttribute('role', 'listbox')
+    list.setAttribute('aria-label', 'Places')
+    items.forEach(({ place }, k) => {
+      const row = el('li')
+      row.id = 'place' + k
+      row.dataset.place = k
+      row.setAttribute('role', 'option')
+      row.setAttribute('aria-selected', 'false')
+      const region = where(place).slice(place.n.length).replace(/^ \(|\)/g, '')
+      row.append(el('b', place.n), el('small', region || 'Popular place'))
+      row.onclick = () => pick(input, k)
+      list.append(row)
+    })
+    box.replaceChildren(list)
     const sources = [...new Set(items.map((o) => o.place.source).filter(Boolean))]
-    box.innerHTML =
-      '<ul role="listbox" id="placeList" aria-label="Places">' +
-      items
-        .map(
-          ({ place }, k) =>
-            '<li role="option" aria-selected="false" id="place' +
-            k +
-            '" data-place="' +
-            k +
-            '"><b>' +
-            esc(place.n) +
-            '</b><small>' +
-            esc(where(place).slice(place.n.length).replace(/^ \(|\)/g, '') || 'Popular place') +
-            '</small></li>',
-        )
-        .join('') +
-      '</ul>' +
-      (note || sources.length
-        ? '<p role="status">' + esc(note || 'Place search · ' + sources.join(' · ')) + '</p>'
-        : '')
-    box.querySelectorAll('[data-place]').forEach((row) => (row.onclick = () => pick(input, +row.dataset.place)))
+    if (note || sources.length) {
+      const status = el('p', note || 'Place search · ' + sources.join(' · '))
+      status.setAttribute('role', 'status')
+      box.append(status)
+    }
   }
   function pick(input, k) {
     const option = options[k]

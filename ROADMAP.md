@@ -15,9 +15,13 @@ user confirmation before any push. Feature work reaches `test` **via pull
 request** (never a direct push); `main` merges stay explicitly user-gated
 (AGENTS rule 1).
 
-**Snapshot (2026-12-25, v0.105.0)**
+**Snapshot (2026-12-25, v0.105.2)**
 
-Current version: **0.105.0**. The public page at `/2026recap` turns a year of trips into a video, a cover and a distance quiz. It needs no sign-in.
+Current version: **0.105.2**. Place search on `/2026recap` finds towns and sights beyond its built-in lists.
+
+**0.105.1**. The page at `/2026recap`, its video credit and its link preview use the YatraFlow logo and colours.
+
+**0.105.0**. The public page at `/2026recap` turns a year of trips into a video, a cover and a distance quiz. It needs no sign-in.
 
 **0.104.0**. The Map glides between days and draws the chosen day's route once per visit. The Timeline states each fact once with one stop menu, shared edges and buffer times. DM Serif Display italic replaces Playfair Display, dark surfaces share graphite, and filled marigold marks purchase buttons only. Trip summaries call members the crew, the health score leads with its band word, and ended-trip budgets show totals. The Ladakh bike calculator adds the trip from your own city. SQL checks reject missing inputs on join decisions, visibility updates and account deletion.
 

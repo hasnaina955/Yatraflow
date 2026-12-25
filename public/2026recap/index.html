@@ -3,10 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle fill=%27%23ed4f21%27 cx=%2716%27 cy=%2716%27 r=%2716%27/%3E%3Cpath fill=%27white%27 d=%27M4 16L27 6L17 28L14 18Z%27/%3E%3C/svg%3E"
-    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#f8f5f0" />
     <title>Triproll — Your travel year in motion · YatraFlow</title>
     <meta
       name="description"
@@ -19,29 +17,16 @@
       content="Turn your trips into a video and let friends guess your kilometres. No sign-in."
     />
     <meta property="og:url" content="https://www.yatraflow.in/2026recap" />
-    <meta property="og:image" content="https://www.yatraflow.in/2026recap/share.jpg" />
+    <meta property="og:image" content="https://www.yatraflow.in/2026recap/share.jpg?v=2" />
     <link rel="stylesheet" href="/2026recap/recap.css" />
   </head>
   <body>
     <header>
       <div class="bar">
         <div class="brand">
-          <svg width="40" height="40" viewBox="0 0 44 44" aria-hidden="true">
-            <circle cx="22" cy="22" r="22" fill="var(--fire)" />
-            <g fill="none" stroke="white" stroke-width="1.65" transform="rotate(-28 22 22)">
-              <circle cx="22" cy="22" r="14" />
-              <ellipse cx="22" cy="22" rx="6" ry="14" />
-              <path d="M8 22h28M10 15q12 4 24 0M10 29q12-4 24 0" />
-            </g>
-            <path
-              fill="white"
-              stroke="var(--fire)"
-              stroke-linejoin="round"
-              stroke-width="1.45"
-              d="M17 21 38 8l-8 23-4-9-9-1Z"
-            />
-          </svg>
-          <span>Triproll</span><small>by YatraFlow</small>
+          <a href="/" target="_blank" rel="noopener" aria-label="YatraFlow home"
+            ><img src="/brand/yatraflow-logo-primary.svg" width="112" height="30" alt="YatraFlow" /></a
+          ><span>Triproll</span>
         </div>
         <div class="actions">
           <button id="how" class="bare"><i data-i="circle-help"></i><span>How it works</span></button
@@ -109,7 +94,9 @@
             <label>Year<input id="year" type="number" min="1900" max="2099" /></label
             ><label>Handwritten title<input id="script" maxlength="20" /></label>
           </div>
-          <div class="signature"><i data-i="lock-keyhole"></i> Made with YatraFlow</div>
+          <div class="signature">
+            <img src="/brand/yatraflow-mark-primary.svg" width="13" height="16" alt="" /> Made with YatraFlow
+          </div>
         </section>
         <section class="pane" id="style" hidden>
           <div class="pair styleHead">
@@ -137,7 +124,7 @@
           </div>
           <button id="getCover" class="outline wide"><i data-i="image"></i>Save cover as PNG</button>
         </section>
-        <div class="privacy"><i data-i="lock-keyhole"></i> Your trips and photos stay on this device.</div>
+        <div class="privacy"><i data-i="lock-keyhole"></i> Your trips and photos stay on this device. Place searches go to Open-Meteo and Wikipedia.</div>
       </section>
       <section class="studio" id="studio" aria-label="Reel preview">
         <div class="monitor">
@@ -172,6 +159,11 @@
       </section>
     </main>
     <footer>
+      <div class="plan">
+        <img src="/brand/yatraflow-mark-primary.svg" width="24" height="30" alt="" />
+        <p><b>Next trip?</b> Plan it with your group on YatraFlow.</p>
+        <a href="/" target="_blank" rel="noopener">Plan a trip</a>
+      </div>
       <button class="bare" id="kit">
         <i data-i="ticket"></i>Creator kit <i data-i="arrow-up-right"></i>
       </button>

@@ -26,6 +26,10 @@ Oct | Hill ride | Kochi > Munnar | bike
 ```
 
 The device checks the travel list first. It then checks a local index of world cities.
+A stop also searches Open-Meteo for towns and Wikipedia for sights, as the app's own
+search box does. It needs no key. Mappls stays out, because the map is not a Mappls map.
+A typed or pasted name that the lists do not have is searched when the trip is saved.
+One exact result is used. Other results need a choice.
 For duplicate names, choose the intended region. Use `Beach @15.49:73.83` for a
 custom location. Enter latitude first, then longitude. The latitude range is −85 to 85.
 The Shirdi and Hampi roads from Hyderabad use saved driving routes and
@@ -50,6 +54,7 @@ change. The trips, photo, titles, speed and playback position stay the same.
 The video, cover and quiz include a fixed “Made with YatraFlow” credit.
 
 The page keeps input in memory. It does not send trips or photos to a server.
+The text of a searched place goes to Open-Meteo and Wikipedia.
 Do not send text to the Google proxy from this page. This map uses open terrain.
 Keep the city data and the export separate from the signed-in planner.
 

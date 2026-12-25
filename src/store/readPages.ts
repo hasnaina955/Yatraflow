@@ -24,13 +24,15 @@ interface PassResult {
 
 // The server can cap a page below the requested size. Only the exact total proves completion.
 // A second pass rejects a list that shifted between pages with equal totals.
+// The second pass reads only the key columns when the caller supplies keyQuery.
 export async function readPages(
   query: (offset: number) => PromiseLike<Reply>,
   scope: ReadScope,
   keys: readonly ['id'] | readonly ['trip_id', 'user_id'] = ['id'],
+  keyQuery?: (offset: number) => PromiseLike<Reply>,
 ): Promise<ListResult> {
   const failed = (message: string) => ({ data: null, error: new Error(message) })
-  const readPass = async (): Promise<PassResult | ListResult> => {
+  const readPass = async (keyOnly: boolean): Promise<PassResult | ListResult> => {
     const rows: Row[] = []
     const pageKeys: string[] = []
     const seen = new Set<string>()
@@ -40,7 +42,8 @@ export async function readPages(
     do {
       if (!scope.live()) return failed('Read retired')
       // Every non-final page must add unique keys toward the fixed total.
-      let request = query(rows.length) as Page
+      const source = keyOnly && keyQuery ? keyQuery : query
+      let request = source(rows.length) as Page
       if (scope.bearer && request.setHeader) request = request.setHeader('Authorization', `Bearer ${scope.bearer}`)
       paged = typeof request.range === 'function'
       if (paged) {
@@ -66,10 +69,10 @@ export async function readPages(
     } while (rows.length < total)
     return { rows, keys: pageKeys, total, pages, paged }
   }
-  const first = await readPass()
+  const first = await readPass(false)
   if (!('rows' in first)) return first
   if (!first.paged || first.pages <= 1) return { data: first.rows, error: null }
-  const second = await readPass()
+  const second = await readPass(true)
   if (!('rows' in second)) return second
   const secondKeys = second.keys.values()
   const sameKeys = first.keys.length === second.keys.length
@@ -77,5 +80,5 @@ export async function readPages(
   if (second.total !== first.total || !sameKeys) {
     return failed('Unstable list')
   }
-  return { data: second.rows, error: null }
+  return { data: first.rows, error: null }
 }

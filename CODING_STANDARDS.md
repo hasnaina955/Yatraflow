@@ -13,6 +13,8 @@ A missing authenticated user ID does not prove service authority. Check the data
 
 A caller query can replace a value added by a Vercel rewrite. Use a fixed `request.path` transform as the dispatch marker for rewritten routes. Read query values only for direct compatibility calls.
 
+A list stability pass must read keys only. Never download every full row again just to confirm that the ids stayed the same.
+
 Conventions and hard-won pitfalls. Read during **review**, and reach for a
 single rule while implementing when a change touches that area.
 

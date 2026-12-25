@@ -1646,3 +1646,4 @@ The editor primitives are the default; a script is the exception.
 - Keep account data and delayed callbacks with the session that owns them. Never adopt a device log with no owner.
 - Keep arrival minutes across midnight. Format the clock for display only. Use the same deadline in warnings and previews.
 - Preserve the original stop indexes when a route omits repeated pins. Restore a zero leg for each stationary stop.
+- Fingerprint journey memo inputs from numeric facts only. Road geometry is display data. Exclude it from cache keys that guard engine numbers.

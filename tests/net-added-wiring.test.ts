@@ -274,6 +274,20 @@ describe('the net-added seam is reused and invalidated correctly across builds',
     expect(rowFor(second, onRoute.name)?.netAddedMin).toBe(rowFor(first, onRoute.name)?.netAddedMin)
   })
 
+  it('a geometry-only road update reuses the memo', () => {
+    const key = '10,76->10.1,76.1'
+    const first = build({ legCorrections: { [key]: { distanceKm: 12, durationMinutes: 20, geometry: [[76, 10], [76.1, 10.1]] } } })
+    const moved = build({ prev: first, legCorrections: { [key]: { distanceKm: 12, durationMinutes: 20, geometry: [[76, 10], [76.2, 10.2]] } } })
+    expect(moved.netAddedMemo).toBe(first.netAddedMemo)
+  })
+
+  it('a changed road duration starts a new memo', () => {
+    const key = '10,76->10.1,76.1'
+    const first = build({ legCorrections: { [key]: { distanceKm: 12, durationMinutes: 20 } } })
+    const moved = build({ prev: first, legCorrections: { [key]: { distanceKm: 12, durationMinutes: 25 } } })
+    expect(moved.netAddedMemo).not.toBe(first.netAddedMemo)
+  })
+
   it('a changed trip starts a new memo and simulates again', () => {
     const first = build()
     const afterFirst = vi.mocked(computeImpact).mock.calls.length

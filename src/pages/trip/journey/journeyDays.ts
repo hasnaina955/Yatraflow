@@ -331,6 +331,23 @@ function netAddedSeamFor(input: {
 }
 
 /**
+ * The numeric facts of every correction, keyed by leg. Road geometry is display
+ * only: no engine number reads it, so a geometry-only change keeps the memo.
+ * Stringifying whole geometries made every build pay megabytes of JSON on a
+ * long measured trip.
+ */
+function legCorrectionsSignature(corrections: NetAddedInput['legCorrections']): string {
+  if (!corrections) return 'null'
+  const parts: string[] = []
+  for (const key of Object.keys(corrections)) {
+    const entry: Record<string, unknown> = { ...corrections[key] }
+    delete entry.geometry
+    parts.push(`${key}=${JSON.stringify(entry)}`)
+  }
+  return parts.join('\n')
+}
+
+/**
  * The net-added memo a build may reuse. Every net-added number reads the whole
  * trip, the measured route and the corrections, so a change to any of them makes
  * a new memo. The same fingerprint means the same numbers.
@@ -339,7 +356,7 @@ function netAddedMemoFor(
   prev: NetAddedMemo | null | undefined,
   facts: { trip: Trip; routeKey: string; legCorrections: NetAddedInput['legCorrections'] },
 ): NetAddedMemo {
-  const fingerprint = JSON.stringify([facts.trip, facts.routeKey, facts.legCorrections ?? null])
+  const fingerprint = `${JSON.stringify(facts.trip)}\u0000${facts.routeKey}\u0000${legCorrectionsSignature(facts.legCorrections)}`
   if (prev && prev.fingerprint === fingerprint) return prev
   return { fingerprint, producers: new Map(), planned: new Map() }
 }

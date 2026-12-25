@@ -1647,3 +1647,4 @@ The editor primitives are the default; a script is the exception.
 - Keep arrival minutes across midnight. Format the clock for display only. Use the same deadline in warnings and previews.
 - Preserve the original stop indexes when a route omits repeated pins. Restore a zero leg for each stationary stop.
 - Index a cached list once per hydrate pass. Never call a linear lookup inside a per-row map, or a warm boot of a huge account becomes quadratic.
+- Never stringify road geometry into a memo key. Use a short cached signature of each shape, because positions along the road depend on it.

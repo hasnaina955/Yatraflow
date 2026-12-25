@@ -15,9 +15,11 @@ user confirmation before any push. Feature work reaches `test` **via pull
 request** (never a direct push); `main` merges stay explicitly user-gated
 (AGENTS rule 1).
 
-**Snapshot (2026-12-25, v0.105.2)**
+**Snapshot (2026-12-25, v0.105.3)**
 
-Current version: **0.105.2**. Place search on `/2026recap` finds towns and sights beyond its built-in lists.
+Current version: **0.105.3**. Large accounts and long trips do less work, and focus rings and labels are easier to see.
+
+**0.105.2**. Place search on `/2026recap` finds towns and sights beyond its built-in lists.
 
 **0.105.1**. The page at `/2026recap`, its video credit and its link preview use the YatraFlow logo and colours.
 

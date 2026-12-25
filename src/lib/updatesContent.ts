@@ -40,6 +40,16 @@ export const UPDATE_KIND_LABEL: Record<UpdateKind, string> = {
 /** Recent release cards, newest first. See updatesArchive for earlier releases. */
 export const UPDATES_ENTRIES: readonly UpdateEntry[] = [
   {
+    version: '0.105.3',
+    date: '2026-12-25',
+    title: 'Lighter big trips and clearer labels',
+    bullets: [
+      { kind: 'better', text: 'My Trips and long trips do less work in the background when you have many trips or stops.' },
+      { kind: 'fixed', text: 'Create Trip shows one clear focus ring when you move through it with a keyboard.' },
+      { kind: 'fixed', text: 'Map day numbers, stop marks and badges are easier to read in light and dark mode.' },
+    ],
+  },
+  {
     version: '0.105.2',
     date: '2026-12-25',
     title: 'The 2026 recap page finds more places',

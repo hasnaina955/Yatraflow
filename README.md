@@ -99,6 +99,12 @@ _Recent release highlights, newest first. See [CHANGELOG.md](CHANGELOG.md) for t
 
 Pending notes live in [change fragments](changelog.d/README.md). The release owner assembles them into the public record.
 
+## The v0.105.2 release
+
+The repository is at v0.105.2. See the [release record](CHANGELOG.md) for the full list of changes.
+
+- **The 2026 recap page finds more places.** Type a village or a sight on `/2026recap` and choose it from the list.
+
 ## The v0.105.1 release
 
 The repository is at v0.105.1. See the [release record](CHANGELOG.md) for the full list of changes.

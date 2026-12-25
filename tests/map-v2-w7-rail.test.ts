@@ -54,8 +54,6 @@ function rail(props: Record<string, unknown> = {}) {
 }
 
 describe('W7 left rail', () => {
-  it('proves the runner runs', () => { expect(1).toBe(1) })
-
   it('shows the label and the budget alone when the used part is unknown', () => {
     expect(budgetBlockView(null, 35)).toEqual({ label: 'Detour budget', value: '35 min', showBar: false })
   })

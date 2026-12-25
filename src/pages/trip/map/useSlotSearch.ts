@@ -118,12 +118,8 @@ export function useSlotSearch({
     toast(`"${h.name}" · ${slot.label} candidate added`)
   }
 
-  function searchContext(slot: DaySlot): SlotSearchContext | null {
-    return manualContextForSlot(slot)
-  }
-
   return {
     addManualCandidate,
-    searchContext,
+    searchContext: manualContextForSlot,
   }
 }

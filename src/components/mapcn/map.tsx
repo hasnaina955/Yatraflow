@@ -149,7 +149,6 @@ function getDocumentTheme(): Theme | null {
   return null;
 }
 
-// Get system preference
 function getSystemTheme(): Theme {
   if (typeof window === "undefined") return "light";
   return window.matchMedia("(prefers-color-scheme: dark)").matches
@@ -2201,7 +2200,6 @@ function MapClusterLayer<
   useEffect(() => {
     if (!isLoaded || !map) return;
 
-    // Add clustered GeoJSON source
     map.addSource(sourceId, {
       type: "geojson",
       data,
@@ -2210,7 +2208,6 @@ function MapClusterLayer<
       clusterRadius,
     });
 
-    // Add cluster circles layer
     map.addLayer({
       id: clusterLayerId,
       type: "circle",
@@ -2240,7 +2237,6 @@ function MapClusterLayer<
       map.setPaintProperty(clusterLayerId, "circle-stroke-width", 0);
     }
 
-    // Add cluster count layer
     if (drawBadges) map.addLayer({
       id: clusterCountLayerId,
       type: "symbol",
@@ -2423,7 +2419,6 @@ function MapClusterLayer<
       prev.clusterColors !== clusterColors ||
       prev.clusterThresholds !== clusterThresholds;
 
-    // Update cluster layer colors and sizes
     if (map.getLayer(clusterLayerId) && colorsChanged && drawBadges) {
       map.setPaintProperty(clusterLayerId, "circle-color", [
         "step",
@@ -2437,7 +2432,6 @@ function MapClusterLayer<
       map.setPaintProperty(clusterLayerId, "circle-radius", clusterRadiusStep(DEFAULT_CLUSTER_RADII, clusterThresholds, 0));
     }
 
-    // Update unclustered point layer color
     if (map.getLayer(unclusteredLayerId) && prev.pointColor !== pointColor) {
       map.setPaintProperty(unclusteredLayerId, "circle-color", pointColor);
     }

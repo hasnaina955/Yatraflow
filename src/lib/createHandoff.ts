@@ -20,6 +20,7 @@ export interface HandoffCrew {
   label?: string
 }
 
+import { browserSessionStorage as defaultStore } from './browserStorage'
 import type { StarterBill } from './tripStarter'
 import { isMaskedLabel } from './crewInvite'
 
@@ -39,14 +40,6 @@ export interface CreateHandoff {
 }
 
 export type HandoffStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
-
-function defaultStore(): HandoffStore | null {
-  try {
-    return typeof sessionStorage !== 'undefined' ? sessionStorage : null
-  } catch {
-    return null
-  }
-}
 
 export function stashHandoff(h: CreateHandoff, opts: { store?: HandoffStore | null } = {}): boolean {
   const store = opts.store === undefined ? defaultStore() : opts.store

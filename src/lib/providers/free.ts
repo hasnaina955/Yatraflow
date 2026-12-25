@@ -341,7 +341,6 @@ function classifyOsmTags(tags: Record<string, string>): { cat: string; label: st
       : h === 'monument' ? 'Monument'
       : h === 'memorial' ? 'Memorial'
       : h === 'ruins' ? 'Ruins'
-      : h === 'archaeological_site' || h === 'stupa' ? 'Historic site'
       : 'Historic site'
     return { cat: 'sightseeing', label }
   }
@@ -398,10 +397,6 @@ const OVERPASS_NEARBY_SELECTORS = [
   'tourism~"^(hotel|guest_house|hostel|resort|motel)$"',
 ]
 
-function scanSignal(signal: AbortSignal | undefined, timeoutMs: number): AbortSignal {
-  return requestSignal(signal, timeoutMs)
-}
-
 export async function fetchOverpass(
   query: string, signal?: AbortSignal, rejectOnFailure = false, endpointMode: 'public' | 'mirrors' = 'mirrors',
 ): Promise<OverpassElement[]> {
@@ -413,7 +408,7 @@ export async function fetchOverpass(
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: 'data=' + encodeURIComponent(query),
-        signal: scanSignal(signal, 20000),
+        signal: requestSignal(signal, 20000),
       })
       if (!res.ok) continue
       const data = (await res.json()) as { elements?: OverpassElement[]; remark?: string }
@@ -547,7 +542,7 @@ async function resolveMapplsHitNear(hit: PlaceHit, anchor: { lat: number; lng: n
     const town = segs.length >= 3 ? segs[segs.length - 3] : '' // "…, Munnar, Kerala, 685565"
     const res = await fetch(
       `${PHOTON_URL}?q=${encodeURIComponent(town ? `${hit.name}, ${town}` : hit.name)}&lat=${anchor.lat}&lon=${anchor.lng}&limit=5`,
-      { signal: scanSignal(signal, 5000) },
+      { signal: requestSignal(signal, 5000) },
     )
     if (!res.ok) throw new Error(`Photon search failed: ${res.status}`)
     const data = (await res.json()) as {
@@ -576,7 +571,7 @@ async function searchNearbyMappls(anchor: { lat: number; lng: number }, radiusM:
         const r = await fetch(
           `${MAPPLS_SEARCH}/nearby/json?keywords=${encodeURIComponent(c.kw)}` +
           `&refLocation=${anchor.lat},${anchor.lng}&distance=${Math.min(radiusM, 10000)}&access_token=${MAPPLS_KEY}`,
-          { signal: scanSignal(signal, 6000) },
+          { signal: requestSignal(signal, 6000) },
         )
         if (!r.ok) throw new Error(`Mappls search failed: ${r.status}`)
         const d = await r.json()
@@ -627,7 +622,9 @@ async function searchNearbyPoisWikipedia(lat: number, lng: number, radiusM = 100
     format: 'json',
     origin: '*',
   })
-  const res = await fetch(`https://en.wikipedia.org/w/api.php?${params}`, { signal: scanSignal(signal, 8000) })
+  const url = new URL('https://en.wikipedia.org/w/api.php')
+  url.search = params.toString()
+  const res = await fetch(url.href, { signal: requestSignal(signal, 8000) })
   if (!res.ok) throw new Error(`Wikipedia search failed: ${res.status}`)
   const data = await res.json()
   if (data.error || !data.query) throw new Error('Invalid Wikipedia search response')

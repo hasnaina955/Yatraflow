@@ -20,7 +20,7 @@ import { DetourWhisk } from '../../components/DetourWhisk'
 import { useSuggestionCache } from '../../hooks/useSuggestionCache'
 import { openExternal } from '../../lib/native'
 import { googleMapsStopDirectionsUrl } from '../../lib/externalMaps'
-import { corridorAnchors, asymmetricDetourKm, asymmetricDetourMinutes, googleEnabled, reasonForSegmentHit, searchPlacesText, kmFromStartForHit, deriveDrivingPlan, effectiveDrivingDays, anchorsForCrew, rainFactorFor, directionalKm, alongRouteKmOf, DEFER_START, type NearbyOpts, type PlaceHit } from '../../lib/geocode'
+import { corridorAnchors, asymmetricDetourKm, asymmetricDetourMinutes, googleEnabled, reasonForSegmentHit, searchPlacesText, kmFromStartForHit, deriveDrivingPlan, effectiveDrivingDays, anchorsForCrew, rainFactorFor, DEFER_START, type NearbyOpts, type PlaceHit } from '../../lib/geocode'
 import { useResolvePick } from '../../components/ResolvePickDialog'
 import { clockHM, deriveClockMilestones } from '../../lib/clockOverlay'
 import { sheetHiddenClass } from '../../lib/mapSheet'
@@ -81,7 +81,6 @@ import { driveRowForHit, mapAllJourneyRowsForDays, mapCardActions, mapRailRowFor
 import type { JourneyRow } from '../../lib/journeyProjection'
 import { hoursCardText, hoursDisplayFor, intendedVisitMinutes, visitDateForDay } from '../../lib/hoursContext'
 import { LedgerRow } from './map/RailRowViews'
-import { filingOptionsFor } from './map/slotFiling'
 import { arcCompletionEffects, arcPickPlan, arcStageLine, arcUndoLine, retryArcAdd, stageArcAdd, type ArcStageOutcome } from './map/arcAdd'
 import { guardedUndo, type WriterActionDeps, type WriterCompletion } from './map/mapWriterActions'
 import { mapWriterOperationGate } from './map/writerOperationGate'
@@ -283,10 +282,6 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   // side panels or the map. Panel hover/click sets it (map flies to the pin);
   // map hover/click sets it (panel row highlights and scrolls into view).
   const [activeHitId, setActiveHitId] = useState<string | number | null>(null)
-  // Keyboard/touch parity for the cross-highlight (the critique's P1: it was
-  // mouse-only): a click or Enter pins the row — the map holds that place —
-  // hover and focus still peek, and leaving falls back to the pin.
-  const [pinnedHitId, setPinnedHitId] = useState<string | number | null>(null)
   // Shortlist: the rail collects picks before anything lands in the plan, so the
   // group can vote on them. The tray under the grid owns the actions. The whole
   // feature (collection, filter, both writers) lives in map/useShortlist.ts since
@@ -521,17 +516,6 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     transportMode: trip.transportMode,
   }), [trip, routeGeometry, dayRainPct, dayWeatherCode, crewSeeds, dnaVector, wheel])
 
-  // #143 — overnight ordinal by position: the planner keys accepted-halt pins
-  // on WHICH night (in route order), not the segment's slot, so the map here
-  // must save/clear the same key the engine reads.
-  const overnightOrdinals = useMemo(() => {
-    const map = new Map<number, number>()
-    pois
-      .filter(x => x.segment.purpose === 'overnight')
-      .sort((a, b) => a.segment.targetKm - b.segment.targetKm)
-      .forEach((x, i) => map.set(x.segment.index, i))
-    return map
-  }, [pois])
   // Pins are promises about a ROAD: their km-space lives between the trip's
   // endpoints — move A or B and every accepted halt is voided (with a toast,
   // never silently). A stop added along the way does NOT void pins: the
@@ -722,16 +706,6 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     const snap = projectOntoPolyline({ latitude: lat, longitude: lng }, routePolyline)
     return snap?.km ?? null
   }
-  /** Directional km label: honours the Return-home toggle (#polylines). With
-   *  the return hidden, a place on the way back reads its distance from home
-   *  instead of a misleading 90%+ of the loop. Null off-polyline. */
-  function kmLabelFor(km: number | null | undefined): number | null {
-    if (km == null || !Number.isFinite(km)) return null
-    if (!routePolyline) return km
-    const span = alongRouteKmOf(routePolyline[0].lat, routePolyline[0].lng, routePolyline) // total = span of the drawn road
-    const total = span?.totalKm ?? km
-    return directionalKm(km, total, showReturn)
-  }
 
   // #420 slice 8: the shared route-aware search lives in ./map/useMapSearch
   // now — same inputs in, same outputs out, no behavior change. Called here
@@ -819,15 +793,6 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
    *  original sequence without needing a separate snapshot. */
   /** P4: raise the crew's vote for this part - the candidates become the
    *  options (each carrying its place), and resolving it lands the winner. */
-  /** P5.4: routing for a search result - a place whose own category can serve a
-   *  part of the day can be filed straight into it, or added plainly as an
-   *  extra. The kinds mirror the category claims `fillStopFor` already makes
-   *  (food -> meals, transport-hub -> fuel, hotel -> stay), so the search box
-   *  covers every category-claimable part rather than meals alone.
-   *
-   *  #420 slice 5: the mapping, the no-cap rule and the copy live in
-   *  ./map/slotFiling now, with their tests; this only supplies the day's slots. */
-  const filingOptionsForPicked = (h: PlaceHit) => filingOptionsFor(h, activeDaySlots)
 
   /** The mockup's headline interaction: find inside the open part. Mirrors
    *  onSearch's guards (2-char floor, scope rank, quota class) but answers into

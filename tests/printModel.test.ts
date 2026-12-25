@@ -29,21 +29,48 @@ describe('buildPrintModel', () => {
 
   it('schedules every non-rejected stop, in route order, with clocks', () => {
     const model = buildPrintModel(structuredClone(keralaTrip))
-    for (const day of model.days) {
-      const stopsInDay = keralaTrip.days[day.index].stops.filter(s => s.status !== 'rejected')
-      const printedStops = day.rows.filter(r => r.kind === 'stop')
-      expect(printedStops.length).toBeGreaterThanOrEqual(0)
-      if (stopsInDay.length > 0) {
-        expect(printedStops.map(r => r.kind === 'stop' ? r.stop.title : '')).toEqual(
-          expect.arrayContaining(stopsInDay.map(s => s.title)),
-        )
-        // arrival clocks are raw "HH:MM" (the data-model contract); the
-        // 12h/24h preference applies only at render time in the component.
-        for (const r of printedStops) {
-          if (r.kind === 'stop' && r.stop.arrive) expect(r.stop.arrive).toMatch(/^\d{2}:\d{2}$/)
-        }
-      }
-    }
+    // Pin order and raw arrival and departure times for these scheduled stops.
+    expect(model.days.map(day => day.rows.map(row => row.kind === 'leg'
+      ? [row.leg.fromTitle, row.leg.toTitle]
+      : [row.stop.title, row.stop.arrive, row.stop.depart]))).toEqual([
+      [
+        ['Cheeyappara Waterfalls', '08:30', '09:25'],
+        ['Cheeyappara, Idukki', 'Valara, Idukki'],
+        ['Valara Waterfalls', '09:46', '10:26'],
+        ['Valara, Idukki', 'Munnar town'],
+        ['Check-in: Munnar hill resort', '11:30', '12:30'],
+        ['Munnar town', 'Munnar'],
+        ['Blossom International Park evening walk', '12:47', '14:02'],
+      ],
+      [
+        ['Munnar', 'Top Station, Munnar'],
+        ['Top Station sunrise viewpoint', '09:18', '10:48'],
+        ['Top Station, Munnar', 'Nullatanni, Munnar'],
+        ['KDHP Tea Museum', '11:31', '13:16'],
+        ['Nullatanni, Munnar', 'Munnar town'],
+        ['Lunch at Saravana Bhavan', '13:27', '14:42'],
+        ['Munnar town', 'Mattupetty'],
+        ['Mattupetty Dam & lake', '15:07', '16:32'],
+        ['Mattupetty', 'Munnar'],
+        ['Echo Point', '16:44', '17:39'],
+        ['Munnar', 'Kundala Valley'],
+        ['Kundala Lake', '17:54', '19:04'],
+      ],
+      [
+        ['Kundala Valley', 'Kumily, Thekkady'],
+        ['Spice garden guided walk', '10:24', '11:59'],
+        ['Kumily, Thekkady', 'Periyar Tiger Reserve'],
+        ['Periyar boat safari (book slots)', '12:35', '14:50'],
+        ['Periyar Tiger Reserve', 'Kumily junction'],
+        ['Kathakali & Kalaripayattu show', '15:27', '17:12'],
+      ],
+      [
+        ['Kumily junction', 'Punnamada jetty, Alleppey'],
+        ['Houseboat boarding & cruise', '11:22', '16:37'],
+        ['Punnamada jetty, Alleppey', 'Onboard houseboat'],
+        ['Farewell Kerala sadya dinner', '16:50', '18:35'],
+      ],
+    ])
   })
 
   it('rejected stops are excluded from the printed schedule', () => {
@@ -77,7 +104,9 @@ describe('buildPrintModel', () => {
     const trip = structuredClone(keralaTrip)
     const model = buildPrintModel({ ...trip, days: [{ id: 'd1', index: 0, stops: [], startTime: '09:00' }] })
     expect(model.days).toHaveLength(1)
-    expect(model.days[0].rows.filter(r => r.kind === 'stop')).toHaveLength(0)
+    expect(model.days[0].rows).toEqual([])
+    expect(model.days[0].startTime).toBe('09:00')
+    expect(model.days[0].endsAt).toBe('09:00')
     expect(Number.isFinite(model.days[0].costInr)).toBe(true)
   })
 })

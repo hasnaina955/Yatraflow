@@ -188,7 +188,6 @@ function validate(parsed) {
     if (day.stops.length < 3) warn(`${tag}.stops: only ${day.stops.length} — gallery rhythm is 3–6 per day`)
     if (day.stops.length > 6) warn(`${tag}.stops: ${day.stops.length} — gallery rhythm is 3–6 per day; six ticketed boxes make a checklist, not a day`)
 
-    let wheelMinutes = 0
     day.stops.forEach((s, si) => {
       const t = `${tag}.stops[${si}]`
       if (!s || typeof s !== 'object') { err(`${t}: not an object`); return }

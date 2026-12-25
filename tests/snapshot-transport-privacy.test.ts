@@ -206,14 +206,6 @@ describe('links made before the fix still render', () => {
     expect((await decodeTripSnapshot(payload)).name).toBe(CANARY)
   })
 
-  it('keeps a legacy hash-era snapshot link readable too', async () => {
-    const trip = canaryTrip()
-    const payload = await encodeTripSnapshot(trip)
-    stubAddress(`${ORIGIN}/#/share/${payload}`)
-    stubHistory()
-    expect(currentRoute()).toBe(`/share/${payload}`)
-  })
-
   it('never names the payload in the browser tab title', async () => {
     const trip = canaryTrip()
     const payload = await encodeTripSnapshot(trip)

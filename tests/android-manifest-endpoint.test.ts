@@ -10,25 +10,13 @@
 // rewrites in `vercel.json` (a later catch-all would answer the path with
 // index.html), the shape of the six fields, the approved host on the download
 // URL, and a fail-closed answer when the read breaks.
+import { makeRes } from './helpers/makeRes'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { createUpdateChecker, type FetchOutcome, type InstalledApp } from '../src/lib/apkUpdates'
 
 const fetchMock = vi.fn<typeof fetch>()
-
-function makeRes() {
-  return {
-    statusCode: 0,
-    headers: {} as Record<string, string>,
-    body: '',
-    ended: false,
-    setHeader(key: string, value: string) { this.headers[key.toLowerCase()] = value },
-    status(code: number) { this.statusCode = code; return this },
-    send(body: string) { this.body = body; return this },
-    end() { this.ended = true; return this },
-  }
-}
 
 const APK_ASSET = 'https://github.com/hasnaina955/Yatraflow/releases/download/v0.83.0/YatraFlow-v0.83.0-native-debug.apk'
 

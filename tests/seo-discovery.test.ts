@@ -1,3 +1,4 @@
+import { makeRes } from './helpers/makeRes'
 import { existsSync, readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -16,19 +17,6 @@ const fetchMock = vi.fn<typeof fetch>()
 // 2026-09-17T00:00:00Z — a fixed instant so the expected <lastmod> is a literal
 // rather than the handler's own formatting fed back to itself.
 const SEP_17_2026_MS = 1789603200000
-
-function makeRes() {
-  return {
-    statusCode: 0,
-    headers: {} as Record<string, string>,
-    body: '',
-    ended: false,
-    setHeader(key: string, value: string) { this.headers[key.toLowerCase()] = value },
-    status(code: number) { this.statusCode = code; return this },
-    send(body: string) { this.body = body; return this },
-    end() { this.ended = true; return this },
-  }
-}
 
 function respond(rows: unknown, status = 200) {
   fetchMock.mockResolvedValue(new Response(JSON.stringify(rows), { status }))

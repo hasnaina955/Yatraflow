@@ -148,6 +148,9 @@ export function deriveProbes(sql) {
  *  errors at call time) or covered by another live suite. A silent failure to
  *  apply is the one thing this check refuses to wave through. */
 export const NO_PROBE_SURFACE = {
+  '20261225_create_funnel_abandon_steps.sql': {
+    reason: 'The GET probe cannot read the trigger function body. The PGlite suite in tests/funnel-guard-trigger.test.ts checks each stage. Check the live function definition before release.',
+  },
   '20261224_null_validation_guards.sql': {
     reason: 'Replaces `decide_trip_join`, `admin_set_trip_visibility`, and `admin_delete_user` with explicit NULL guards. All three functions exist before and after, so a read-only GET probe cannot inspect their bodies. Covered by tests/null-validation-guards-db.test.ts on PGlite. Verify the function bodies in the database before release.',
   },

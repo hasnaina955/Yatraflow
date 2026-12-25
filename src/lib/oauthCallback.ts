@@ -1,4 +1,5 @@
 // ============ OAuth callback and redirect helpers ============
+import { browserLocalStorage as readLocalStorage } from './browserStorage'
 import { authNext } from './authNext'
 
 export const NATIVE_OAUTH_REDIRECT_URL = 'app.yatraflow.mobile://auth/callback'
@@ -10,15 +11,7 @@ export interface OAuthStorage {
   removeItem(key: string): void
 }
 
-/** Return window.localStorage when available, or null when blocked. */
-export function browserOAuthStorage(): OAuthStorage | null {
-  try {
-    if (typeof window === 'undefined') return null
-    return window.localStorage ?? null
-  } catch {
-    return null
-  }
-}
+export const browserOAuthStorage: () => OAuthStorage | null = readLocalStorage
 
 export interface ParsedOAuthCallback {
   matched: boolean

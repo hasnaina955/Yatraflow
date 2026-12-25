@@ -74,7 +74,6 @@ function normalizeMap(raw) {
   const ownedByClass = new Map()
   const configByClass = new Map()
   const ownerFiles = new Set()
-  const ownerFileList = new Set()
   const owners = raw.owners ?? []
   for (const owner of owners) {
     ownerFiles.add(owner.file)

@@ -22,6 +22,7 @@ import { supabase, isSupabaseConfigured } from './supabase'
 import { TRANSPORT_MODES, type TransportMode } from '../data/types'
 import { TRIP_TEMPLATES } from './tripTemplates'
 import { CALC_PREFILL_SLUGS } from './calcPrefill'
+import { CREATE_STEPS, type CreateStep } from './createSteps'
 
 /** The closed event vocabulary — mirrored by the table's CHECK constraint
  *  (supabase/migrations/20260929_create_funnel_events.sql). The two lists are
@@ -68,7 +69,7 @@ export interface CreateEventMeta {
   abandoned: { lastStage: string }
 }
 
-export const CREATE_STAGES = ['where', 'when', 'crew', 'name', 'route', 'dates', 'party', 'budget', 'cover', 'commitments'] as const
+export const CREATE_STAGES = [...CREATE_STEPS, 'crew', 'name', 'route', 'dates', 'party', 'cover', 'commitments'] as const
 
 /** The one gate every write passes. Takes the caller's meta (typed loosely on
  *  purpose — this is the boundary) and returns ONLY the allow-listed fields of
@@ -147,6 +148,19 @@ export function createFunnelSessionId(): string {
 
 // ---------- write path ----------
 
+type CreateEventContext = { tripId?: string; userId?: string | null }
+
+function createEventRow(event: CreateEvent, meta: object | undefined, opts?: CreateEventContext) {
+  return {
+    session_id: createFunnelSessionId(),
+    user_id: opts?.userId ?? null,
+    event,
+    phase: null,
+    trip_id: opts?.tripId ?? null,
+    meta: meta ?? null,
+  }
+}
+
 /** Record one funnel step. Fire-and-forget and silent by design: it runs
  *  AFTER the UX has reacted, never blocks the caller, and a failed insert is
  *  dropped with a console line. The meta passes the sanitizer gate — unknown
@@ -154,7 +168,7 @@ export function createFunnelSessionId(): string {
 export function recordCreateEvent<E extends CreateEvent>(
   event: E,
   meta?: Partial<CreateEventMeta[E]>,
-  opts?: { tripId?: string; userId?: string | null },
+  opts?: CreateEventContext,
 ): void {
   if (!isSupabaseConfigured) return
   if (!CREATE_EVENTS.includes(event)) {
@@ -174,14 +188,7 @@ export function recordCreateEvent<E extends CreateEvent>(
     void Promise.resolve(
       supabase
         .from('create_funnel_events')
-        .insert({
-          session_id: createFunnelSessionId(),
-          user_id: opts?.userId ?? null,
-          event,
-          phase: null,
-          trip_id: opts?.tripId ?? null,
-          meta: safeMeta ?? null,
-        })
+        .insert(createEventRow(event, safeMeta, opts))
         .then(({ error }) => {
           if (error) console.warn('[yatraflow] funnel event write failed', { message: error.message })
         }),
@@ -193,13 +200,44 @@ export function recordCreateEvent<E extends CreateEvent>(
   }
 }
 
-/** Best-effort `abandoned` beacon on pagehide. The API may kill it (mobile) —
- *  `abandoned` is directional, never a denominator. */
-export function recordAbandonedBeacon(lastStage: string): void {
-  if (typeof document === 'undefined') return
-  const send = () => recordCreateEvent('abandoned', { lastStage })
-  if (document.visibilityState === 'hidden') return // already leaving
-  window.addEventListener('pagehide', send, { once: true, capture: true })
+/** Send at most one best-effort event for a mounted create flow. */
+export function recordAbandonedBeacon(getLastStage: () => CreateStep | null, userId: string): () => void {
+  if (!isSupabaseConfigured) return () => undefined
+  const endpoint = `${import.meta.env.VITE_SUPABASE_URL.replace(/\/+$/, '')}/rest/v1/create_funnel_events`
+  // Get the current token before pagehide. The SDK waits for auth before it
+  // starts a request, and the browser can close the page during that wait.
+  let token: string | undefined
+  const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    token = session?.user.id === userId ? session.access_token : undefined
+  })
+  const cleanup = () => {
+    window.removeEventListener('pagehide', send)
+    subscription.unsubscribe()
+  }
+  const send = () => {
+    const lastStage = getLastStage()
+    if (!token || !lastStage) return
+    const meta = sanitizeCreateMeta('abandoned', { lastStage })
+    if (!meta) return
+    cleanup()
+    void fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
+        authorization: `Bearer ${token}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(createEventRow('abandoned', meta, { userId })),
+      keepalive: true,
+      redirect: 'error',
+    }).then(response => {
+      if (!response.ok) console.warn('[yatraflow] abandonment event write failed', { status: response.status })
+    }).catch(() => {
+      console.warn('[yatraflow] abandonment event write failed')
+    })
+  }
+  window.addEventListener('pagehide', send)
+  return cleanup
 }
 
 // ---------- read derivations (pure — the dashboard's answer key) ----------

@@ -1,3 +1,4 @@
+import { initialsOf } from './adminInitials'
 import { auditActionLabel } from './AdminAuditTab'
 // Overview panel: the last four audit rows. It reads the same store slice and
 // refresh path as the Audit tab and opens the full log through onOpenFull.
@@ -38,12 +39,6 @@ function formatWhen(at: number, now: number): string {
   const days = Math.floor((now - at) / DAY_MS)
   if (days >= 0 && days < 7) return date.toLocaleDateString([], { weekday: 'short' })
   return date.toLocaleDateString([], { day: 'numeric', month: 'short' })
-}
-
-function initialsOf(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean)
-  const letters = parts.slice(0, 2).map(part => part[0]).join('')
-  return (letters || '?').toUpperCase()
 }
 
 function targetLabel(row: AdminAuditEntry, users: Map<string, string>): string {

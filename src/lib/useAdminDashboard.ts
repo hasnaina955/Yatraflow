@@ -1,6 +1,7 @@
 // ============ Admin dashboard data hook ============
 // Joins the hydrated store and the existing admin RPC reads.
 
+import { messageOf } from './adminError'
 import { useEffect, useMemo, useState } from 'react'
 import { useDb, useIdentityGeneration } from '../store/store'
 import { combinedReadState, sliceState } from './readState'
@@ -38,15 +39,6 @@ function failed<T>(message: string): Loadable<T> {
 
 function ready<T>(data: T): Loadable<T> {
   return { status: 'ready', data }
-}
-
-function messageOf(err: unknown): string {
-  if (err instanceof Error && err.message) return err.message
-  if (err && typeof err === 'object' && 'message' in err) {
-    const message = (err as { message?: unknown }).message
-    if (typeof message === 'string' && message) return message
-  }
-  return String(err)
 }
 
 function currentTime(): number {

@@ -7,7 +7,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { seedData } from '../src/data/seed'
-import type { QueuedWrite, WriteQueueStore } from '../src/lib/writeQueue'
 
 const { state } = vi.hoisted(() => ({
   state: {
@@ -46,42 +45,8 @@ vi.mock('../src/lib/supabase', async () => {
   return { isSupabaseConfigured: false, supabase: tripWriteClient({ from: (t: string) => makeBuilder(t) }) }
 })
 
-// The queue normally lives in IndexedDB, which Node does not have. Swap only the
-// backend for an in-memory store; the real queue logic still runs. That lets the
-// test see whether a refused edit stayed queued for replay.
-vi.mock('../src/lib/writeQueue', async importOriginal => {
-  const actual = await importOriginal<typeof import('../src/lib/writeQueue')>()
-  const map = new Map<string, QueuedWrite>()
-  const mem: WriteQueueStore = {
-    list: async () => [...map.values()],
-    put: async entry => { map.set(actual.writeQueueKey(entry.ownerId, entry.tripId), entry) },
-    remove: async tripId => { map.delete(tripId) },
-    removeIf: async (key, capturedAt, revision) => {
-      const current = map.get(key)
-      if (!current || current.revision !== revision || (revision === undefined && current.capturedAt !== capturedAt)) return false
-      map.delete(key)
-      return true
-    },
-    putIf: async (entry, expectedCapturedAt, expectedRevision) => {
-      const key = actual.writeQueueKey(entry.ownerId, entry.tripId)
-      const current = map.get(key)
-      if (!current || current.revision !== expectedRevision || (expectedRevision === undefined && current.capturedAt !== expectedCapturedAt)) return false
-      map.set(key, entry)
-      return true
-    },
-  }
-  return {
-    ...actual,
-    queueWrite: (entry: QueuedWrite) => actual.queueWrite(entry, mem),
-    dropWrite: (tripId: string) => actual.dropWrite(tripId, mem),
-    dropQueuedWrite: (entry: QueuedWrite) => actual.dropQueuedWrite(entry, mem),
-    dropWriteIfCurrent: (tripId: string, capturedAt: number) => actual.dropWriteIfCurrent(tripId, capturedAt, mem),
-    requeueIfCurrent: (entry: QueuedWrite) => actual.requeueIfCurrent(entry, mem),
-    pendingWrites: () => actual.pendingWrites(mem),
-    pendingWriteCount: (ownerId?: string) => actual.pendingWriteCount(ownerId, mem),
-    clearWritesFor: (ownerId: string) => actual.clearWritesFor(ownerId, mem),
-  }
-})
+vi.mock('../src/lib/writeQueue', async importOriginal =>
+  (await import('./helpers/memoryWriteQueue')).memoryWriteQueue(importOriginal))
 
 import {
   duplicateTrip, updateTrip, tripById, tripWriteVerdict, getSnapshot,

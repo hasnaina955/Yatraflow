@@ -2,6 +2,7 @@
 // invitation list as AdminCreatorHandoffPanel and offers the same write action
 // (revoke, with the same confirmation). The API has no approve or decline
 // action, so this panel adds none.
+import { initialsOf } from './adminInitials'
 import { useEffect, useState, type JSX } from 'react'
 import '../../styles/pages/admin-panels.css'
 import '../../styles/pages/admin-content-claims.css'
@@ -17,12 +18,6 @@ import { Chip, ConfirmDialog } from '../ui'
 import { StateBlock } from '../page/StateBlock'
 
 const SHOWN_LIMIT = 3
-
-function initialsOf(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean)
-  const letters = parts.slice(0, 2).map(part => part[0]).join('')
-  return (letters || '?').toUpperCase()
-}
 
 function toneOf(name: string): number {
   let hash = 0

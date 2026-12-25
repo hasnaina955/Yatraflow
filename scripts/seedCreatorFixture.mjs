@@ -115,27 +115,6 @@ import { FIXTURE_DEFAULT_PASSWORD, checkFixtureTarget } from './fixtureGuard.mjs
 
 const GREEN = '\x1b[32m', RED = '\x1b[31m', YELLOW = '\x1b[33m', DIM = '\x1b[2m', OFF = '\x1b[0m'
 
-// ---------------------------------------------------------------- env loading
-// Same shape as scripts/integration/integrationHarness.mjs: `.env.local` first,
-// then process.env overrides. One Map, no dynamic property access.
-function loadEnv() {
-  const env = new Map()
-  try {
-    for (const line of readFileSync(resolve('.env.local'), 'utf8').split(/\r?\n/)) {
-      const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/)
-      if (!m) continue
-      let v = m[2].trim()
-      if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1)
-      env.set(m[1], v)
-    }
-  } catch { /* no .env.local — process.env only */ }
-  for (const [k, v] of Object.entries(process.env)) if (v !== undefined) env.set(k, v)
-  return env
-}
-
-const dotenv = loadEnv()
-const env = k => dotenv.get(k) ?? ''
-
 const args = new Set(process.argv.slice(2))
 const APPLY = args.has('--apply')
 const CLEAN = args.has('--clean')
@@ -145,17 +124,17 @@ const CLEAN = args.has('--clean')
 // promotion needs --promote-admin there. Checked below, BEFORE any write.
 const GUARD = checkFixtureTarget({
   url: URL,
-  env: { FIXTURE_ALLOW_REMOTE: env('FIXTURE_ALLOW_REMOTE'), FIXTURE_PASSWORD: env('FIXTURE_PASSWORD') },
+  env: { FIXTURE_ALLOW_REMOTE: process.env.FIXTURE_ALLOW_REMOTE, FIXTURE_PASSWORD: process.env.FIXTURE_PASSWORD },
   args,
 })
 
 // ------------------------------------------------------------------- fixture
-const PASSWORD = env('FIXTURE_PASSWORD') || FIXTURE_DEFAULT_PASSWORD
-const CREATOR = { email: env('FIXTURE_CREATOR_EMAIL') || 'creator-fixture@example.com', pass: PASSWORD }
+const PASSWORD = process.env.FIXTURE_PASSWORD || FIXTURE_DEFAULT_PASSWORD
+const CREATOR = { email: process.env.FIXTURE_CREATOR_EMAIL || 'creator-fixture@example.com', pass: PASSWORD }
 const BUYERS = [1, 2, 3].map(n => ({ email: `fixture-buyer-${n}@example.com`, pass: PASSWORD }))
 // The console's operator, and a creator too: the second payee the per-creator
 // fee rule needs to be visible at all (see WHY A SECOND CREATOR above).
-const ADMIN = { email: env('FIXTURE_ADMIN_EMAIL') || 'admin-fixture@example.com', pass: PASSWORD }
+const ADMIN = { email: process.env.FIXTURE_ADMIN_EMAIL || 'admin-fixture@example.com', pass: PASSWORD }
 
 // Publication ids are prefixed so `--clean` can find them without a lookup, and
 // the run id keeps two concurrent fixtures from colliding on the slug (the id IS
@@ -355,7 +334,7 @@ function tripRow(pub, ownerId) {
     Date.parse(FIXTURE_TRIP_START) + (pub.days.length - 1) * 86400000,
   ).toISOString().slice(0, 10)
   return {
-    id: randomUUID(),
+    id: crypto.randomUUID(),
     // OWNER IS MANDATORY. trips.owner_id is `not null` and has no default, and
     // the insert policy is `with check (auth.uid() = owner_id)` - so a row
     // without it is rejected with 42501 before a single publication, sale or
@@ -375,11 +354,6 @@ function tripRow(pub, ownerId) {
     created_at: Date.now(), updated_at: Date.now(),
   }
 }
-
-function randomUUID() {
-  return crypto.randomUUID()
-}
-
 
 // ------------------------------------------------------------------ the plan
 /** Lifetime unlocks per publication, from the sales plan above — the third stage
@@ -688,8 +662,8 @@ async function apply() {
   // sales always point at what is really there.
   const creatorPubIds = creator.pubIds
   const adminPubIds = admin.pubIds
-  const creatorOrderIds = SALES.map(() => randomUUID())
-  const adminOrderIds = ADMIN_SALES.map(() => randomUUID())
+  const creatorOrderIds = SALES.map(() => crypto.randomUUID())
+  const adminOrderIds = ADMIN_SALES.map(() => crypto.randomUUID())
   // The event log, re-pointed at those ids. `creator.pubIds` is in the order of
   // PUBLICATIONS, which is what `funnelRows` matches a slug against.
   const idsBySlug = new Map([

@@ -1,10 +1,22 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { searchNearbyPoisMultiFree } from '../src/lib/providers/free'
+import { searchNearbyPoisMultiFree, searchNearbyWikipedia } from '../src/lib/providers/free'
 
 afterEach(() => vi.unstubAllGlobals())
 const anchors = [{ lat: 12, lng: 77 }]
 
 describe('free discovery failures and cancellation', () => {
+  it('queries the fixed Wikipedia endpoint with coordinates in search parameters', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ query: { pages: {} } }))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(searchNearbyWikipedia(anchors, 35000, 10)).resolves.toEqual([])
+    expect(fetchMock).toHaveBeenCalledOnce()
+    const url = new URL(String(fetchMock.mock.calls[0]?.[0]))
+    expect(url.origin).toBe('https://en.wikipedia.org')
+    expect(url.pathname).toBe('/w/api.php')
+    expect(url.searchParams.get('ggscoord')).toBe('12|77')
+    expect(url.searchParams.get('ggsradius')).toBe('10000')
+  })
+
   it('rejects a failed scan instead of reporting successful empty rows', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
     await expect(searchNearbyPoisMultiFree(anchors, 10000, 10, { rejectOnFailure: true })).rejects.toThrow()

@@ -2,6 +2,7 @@
 // board values and the honest-data rules stay in place. Node env, no DOM.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { DAY_COLORS } from '../src/lib/mapStyles/dayColors'
 import { aroundKmText, daysCaptionText, fixProblemSubLine, picksText, railMarkerKind, railStopNumber, railStopPaid, stayRailSub, stayRailTitle, windowAtMin } from '../src/components/map/railModel'
 import { ribbonAxis, ribbonLabelLayout, ribbonPercent, ribbonTickText } from '../src/lib/mapJourneyRibbon'
 
@@ -137,10 +138,33 @@ describe('rail and strip source rules', () => {
   const chrome = read('../src/components/map/MapWorkspaceChrome.tsx')
   const mapTab = read('../src/pages/trip/MapTab.tsx')
   const css = read('../src/styles/components/map-v2-rail.css')
-  it('colours day marks through dayColor and numerals white', () => {
+  it('colours day marks through dayColor and keeps marker geometry and numeral AA contrast on every hue', () => {
     expect(chrome).toContain('dayColor(')
-    expect(css).toContain('.mv2-stop-mark { display: grid; place-items: center; flex: 0 0 auto; width: 24px; height: 24px; border-radius: var(--radius-pill); font-size: 11px; font-weight: 800; background: var(--mv2-day-tone, var(--color-primary)); color: #FFFFFF; }')
+    expect(css).toMatch(/\.mv2-stop-mark \{[^}]*width: 24px; height: 24px; border-radius: var\(--radius-pill\); font-size: 11px; font-weight: 800;/)
     expect(css).toContain('opacity: 1; }')
+    const channel = (c: number) => {
+      const x = c / 255
+      return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4
+    }
+    const lum = (hex: string) => {
+      const n = hex.replace('#', '')
+      const r = parseInt(n.slice(0, 2), 16)
+      const g = parseInt(n.slice(2, 4), 16)
+      const b = parseInt(n.slice(4, 6), 16)
+      return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+    }
+    const inkRule = css.split('\n').find(line => line.startsWith('.mv2-stop-mark.is-number {'))
+    expect(inkRule).toBeDefined()
+    expect(inkRule).toContain('background: var(--mv2-day-tone, #0D8D82)')
+    const inkHex = inkRule?.match(/color: (#[0-9A-Fa-f]{6})/)?.[1] ?? ''
+    expect(inkHex).not.toBe('')
+    expect(DAY_COLORS).toHaveLength(7)
+    for (const hue of DAY_COLORS) {
+      const a = lum(inkHex)
+      const b = lum(hue)
+      const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+      expect(ratio, `numeral ink ${inkHex} on ${hue}`).toBeGreaterThanOrEqual(4.5)
+    }
   })
   it('uses the Fix risk wash, a diamond and the window start in the rail', () => {
     expect(css).toContain(':root:where([data-theme=\'dark\']) .mv2-stop.is-fix-problem { background: #3A1C18;')

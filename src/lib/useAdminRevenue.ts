@@ -3,6 +3,7 @@
 // TopContent, UserDetails, and Analytics. Clears automatically whenever the
 // signed-in session user changes.
 
+import { messageOf } from './adminError'
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
 import type { PlatformSale } from './adminStats'
 import { ADMIN_REVENUE_LIMIT, fetchAdminRevenue } from './unlock'
@@ -37,15 +38,6 @@ function subscribe(listener: () => void): () => void {
 
 function getSnapshot(): CacheEntry {
   return cache
-}
-
-function messageOf(err: unknown): string {
-  if (err instanceof Error && err.message) return err.message
-  if (err && typeof err === 'object' && 'message' in err) {
-    const message = (err as { message?: unknown }).message
-    if (typeof message === 'string' && message) return message
-  }
-  return String(err)
 }
 
 function setCache(userId: string | null, state: AdminRevenueState): void {

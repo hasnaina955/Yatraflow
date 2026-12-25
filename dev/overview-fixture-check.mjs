@@ -83,22 +83,6 @@ async function launchChrome() {
   throw new Error(`no Chrome or Edge found: ${lastError?.message ?? 'unknown error'}`)
 }
 
-function rectScript(selector) {
-  const element = document.querySelector(selector)
-  if (!element) return null
-  const box = element.getBoundingClientRect()
-  const style = getComputedStyle(element)
-  return {
-    x: Math.round(box.x),
-    y: Math.round(box.y),
-    width: Math.round(box.width),
-    height: Math.round(box.height),
-    color: style.color,
-    background: style.backgroundColor,
-    font: style.fontFamily,
-  }
-}
-
 function contrastRatio(foreground, background) {
   const channels = value => (value.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number)
   const luminance = value => {
@@ -311,7 +295,6 @@ async function inspect(page) {
       reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
       motion: getComputedStyle(document.documentElement).getPropertyValue('--motion-med').trim(),
       head: read(selectors.head),
-      cover: read(selectors.cover),
       title: read(selectors.title),
       tabbar: read(selectors.tabbar),
       brief: read(selectors.brief),
@@ -339,7 +322,6 @@ async function inspect(page) {
     }
   }, {
     head: '.yf-trip-head',
-    cover: '.yf-cover-media',
     title: '.yf-trip-title',
     tabbar: '.yf-tabbar',
     brief: '.ovw2-brief',

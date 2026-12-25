@@ -26,6 +26,8 @@ describe('public catalogue requests', () => {
     // A multi-page read repeats the pages to confirm that the list stayed stable.
     expect(builder.range.mock.calls.map(([start]) => start)).toEqual([0, 500, 1000, 0, 500, 1000])
     expect(builder.select.mock.calls[0][0]).not.toContain('travel_tips')
+    // The stability pass reads only the key column.
+    expect(builder.select.mock.calls.some(([columns]) => columns === 'id')).toBe(true)
     expect(builder.order).toHaveBeenCalledWith('id')
     expect((await readProfileCards()).data).toEqual(records)
   })

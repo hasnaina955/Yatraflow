@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { TRANSPORT_MODES } from '../src/data/types'
 import { CALC_PREFILL_SLUGS } from '../src/lib/calcPrefillCore'
+import { CREATE_STAGES } from '../src/lib/createEvents'
 
 const owner = '11111111-1111-4111-8111-111111111111'
 const trip = '22222222-2222-4222-8222-222222222222'
@@ -38,6 +39,12 @@ beforeAll(async () => {
     create trigger create_funnel_guard before insert on public.create_funnel_events
       for each row execute function public.guard_create_funnel_event();
   `)
+  const stagesMigration = readFileSync(
+    resolve(process.cwd(), 'supabase/migrations/20261225_create_funnel_abandon_steps.sql'),
+    'utf8',
+  )
+  await db.exec(stagesMigration)
+  await db.exec(stagesMigration)
 })
 
 afterAll(async () => { await db?.close() })
@@ -98,4 +105,12 @@ describe('the SQL allow-lists match the TypeScript constants', () => {
         .toEqual({ days: 3, travellers: 2, mode: 'car', calcSlug })
     })
   }
+
+  it.each(CREATE_STAGES)('keeps abandonment stage %s and drops extra fields', async lastStage => {
+    expect(await insertEvent('abandoned', { lastStage, name: 'Asha' })).toEqual({ lastStage })
+  })
+
+  it('drops a stage that the app does not recognize', async () => {
+    expect(await insertEvent('abandoned', { lastStage: 'Asha' })).toBeNull()
+  })
 })

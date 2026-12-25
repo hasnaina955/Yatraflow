@@ -15,6 +15,7 @@
 //  - day ids, refs and the context come from the committed trip, never a preview;
 //  - `contextKey` is query/day provenance only, never a plan revision;
 //  - no provider, store, router, React or writer import.
+import { placeForHit as placeForNetAddedHit } from '../../../lib/slotPlace'
 import type { Trip, ItineraryDay, ItineraryStop, TripDecision } from '../../../data/types'
 import { buildDayCards, type DayCards } from '../../../lib/dayCards'
 import type { DayPlan } from '../../../lib/dayPlan'
@@ -222,20 +223,6 @@ function stopCategoryOfHit(hit: PlaceHit): ItineraryStop['category'] {
     : 'sightseeing'
 }
 
-/** The planner's place shape for one hit; provider keys come from the hit. */
-function placeForNetAddedHit(hit: PlaceHit): SlotPlacementItem['place'] {
-  return {
-    title: hit.name,
-    name: hit.name,
-    locationName: hit.description ?? hit.name,
-    lat: hit.latitude,
-    lng: hit.longitude,
-    ...(hit.placeId ? { placeId: hit.placeId } : {}),
-    ...(hit.eLoc ? { eLoc: hit.eLoc } : {}),
-    ...(hit.source ? { source: hit.source } : {}),
-  }
-}
-
 /**
  * One day's net-added seam (#08 AC2). The stop and its position come from the
  * SAME reviewed planner the writer calls, with the day's real measured road, so
@@ -330,6 +317,39 @@ function netAddedSeamFor(input: {
   }
 }
 
+/** One signature per geometry array. Road legs keep their array between builds,
+ *  and the mirrored leg shares it, so each array is read once. */
+const geometrySignatures = new WeakMap<[number, number][], string>()
+
+function geometrySignature(geometry: [number, number][] | undefined): string {
+  if (!geometry) return ''
+  let signature = geometrySignatures.get(geometry)
+  if (signature === undefined) {
+    let hash = 0
+    for (const [lng, lat] of geometry) {
+      hash = (Math.imul(hash, 31) + Math.round(lng * 1e6)) | 0
+      hash = (Math.imul(hash, 31) + Math.round(lat * 1e6)) | 0
+    }
+    signature = `${geometry.length}:${hash}`
+    geometrySignatures.set(geometry, signature)
+  }
+  return signature
+}
+
+/**
+ * The facts of every correction, keyed by leg. The road shape decides where a
+ * candidate sits along the route, so a new shape must start a new memo. A short
+ * signature stands in for the shape. A whole geometry in the fingerprint made
+ * every build pay megabytes of JSON on a long measured trip.
+ */
+function legCorrectionsSignature(corrections: NetAddedInput['legCorrections']): string {
+  if (!corrections) return 'null'
+  return Object.entries(corrections).map(([key, correction]) => {
+    const { geometry, ...facts } = correction
+    return `${key}=${JSON.stringify(facts)}|${geometrySignature(geometry)}`
+  }).join('\n')
+}
+
 /**
  * The net-added memo a build may reuse. Every net-added number reads the whole
  * trip, the measured route and the corrections, so a change to any of them makes
@@ -339,7 +359,7 @@ function netAddedMemoFor(
   prev: NetAddedMemo | null | undefined,
   facts: { trip: Trip; routeKey: string; legCorrections: NetAddedInput['legCorrections'] },
 ): NetAddedMemo {
-  const fingerprint = JSON.stringify([facts.trip, facts.routeKey, facts.legCorrections ?? null])
+  const fingerprint = `${JSON.stringify(facts.trip)}\u0000${facts.routeKey}\u0000${legCorrectionsSignature(facts.legCorrections)}`
   if (prev && prev.fingerprint === fingerprint) return prev
   return { fingerprint, producers: new Map(), planned: new Map() }
 }

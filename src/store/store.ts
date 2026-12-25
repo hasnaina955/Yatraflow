@@ -1780,9 +1780,15 @@ function isHeldCopy(write: QueuedWrite): boolean {
 }
 
 function overlayQueuedTrips(trips: Trip[], writes: QueuedWrite[], userId: string): Trip[] {
+  // One map per call: a huge account must not search the cache and queue once per trip.
+  const cachedById = new Map(cache.trips.map(trip => [trip.id, trip]))
+  const writeByTrip = new Map<string, QueuedWrite>()
+  for (const write of writes) {
+    if (write.ownerId === userId && !writeByTrip.has(write.tripId)) writeByTrip.set(write.tripId, write)
+  }
   return trips.map(incoming => {
-    const trip = keepCurrentInvite(incoming, tripById(incoming.id))
-    const write = writes.find(w => w.tripId === trip.id && w.ownerId === userId)
+    const trip = keepCurrentInvite(incoming, cachedById.get(incoming.id))
+    const write = writeByTrip.get(trip.id)
     if (!write) return trip
     if (!isHeldCopy(write)) {
       // A reasoned copy is held for its owner, never as the visible plan. Any
@@ -2156,18 +2162,20 @@ function cachedGroupIds(table: TripTable, filter: TripListFilter): ID[] {
 async function readTripList(table: TripTable, scope: ReadScope, filter: TripListFilter = {}) {
   const revision = tableRevisions.get(table)
   let multiPage = false
-  const request = (offset: number) => {
+  const request = (offset: number, keyOnly = false) => {
     if (offset > 0) multiPage = true
     const source = supabase.from(table)
-    let query = table === 'trip_members' && filter.userId && !filter.tripId
+    // trip_members has no id column. Its key is the trip and user pair.
+    let query = table === 'trip_members' && (keyOnly || (filter.userId && !filter.tripId))
       ? source.select('trip_id,user_id', { count: 'exact' })
-      : source.select('*', { count: 'exact' })
+      : keyOnly ? source.select('id', { count: 'exact' }) : source.select('*', { count: 'exact' })
     if (filter.ids) query = query.in(table === 'trips' ? 'id' : 'trip_id', filter.ids)
     if (filter.tripId) query = query.eq('trip_id', filter.tripId)
     if (filter.userId) query = query.eq('user_id', filter.userId)
     return query
   }
-  const result = await readPages(request, scope, table === 'trip_members' ? ['trip_id', 'user_id'] : ['id'])
+  const result = await readPages(request, scope, table === 'trip_members' ? ['trip_id', 'user_id'] : ['id'],
+    offset => request(offset, true))
   if (!multiPage || !result.data) return result
   const unstable = { data: null, error: new Error('List changed during paging') }
   if (!scope.live() || revision !== tableRevisions.get(table)) return unstable
@@ -2505,8 +2513,9 @@ async function hydrateFromSupabase(userId: string, gen: number, seedIfEmpty = tr
       group.push({ userId: member.user_id, role: member.role, joinedAt: member.joined_at })
       byTrip.set(member.trip_id, group)
     }
+    const cachedTripsById = new Map(cache.trips.map(trip => [trip.id, trip]))
     const tripList = mapOrSkip(trips, row =>
-      keepCurrentInvite(rowToTrip(row as TripRow, byTrip.get((row as TripRow).id) ?? []), tripById((row as TripRow).id))
+      keepCurrentInvite(rowToTrip(row as TripRow, byTrip.get((row as TripRow).id) ?? []), cachedTripsById.get((row as TripRow).id))
     )
 
     const pubRows = mapOrSkip((pubRes.data ?? []), rowToPublished)
@@ -2604,8 +2613,9 @@ async function hydrateFromSupabase(userId: string, gen: number, seedIfEmpty = tr
     // Trip.updatedAt).
     for (const t of tripsRead ?? []) recordServerTripTimestamp(t.id, t.updatedAt)
     // A completed local write or access change can supersede these fetched rows.
+    const currentCachedById = new Map(cache.trips.map(cached => [cached.id, cached]))
     const currentTrips = tripsRead?.flatMap(trip => {
-      const cached = tripById(trip.id)
+      const cached = currentCachedById.get(trip.id)
       if ((accessAtStart.get(trip.id) ?? 0) !== (tripAccessEpochs.get(trip.id) ?? 0)) {
         return cached ? [cached] : []
       }

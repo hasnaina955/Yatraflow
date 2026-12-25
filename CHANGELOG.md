@@ -16,6 +16,36 @@ All notable changes to YatraFlow. Format loosely follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.105.3] - 2026-12-25
+
+### Changed
+
+- **My Trips prices each trip once per list change.** A large account no longer runs the budget engine again for every sort comparison, memory row and card.
+
+- **A warm boot of a huge account uses one indexed trip lookup.**
+
+- **The test suite now shares setup code for write queues, HTTP responses and CSS rules.** Removed duplicate checks and unused app code. The trip planner now uses one retry path for day and trip routes. Payment handlers share server helpers and keep separate checks for each payment source.
+
+- **A huge account confirms its list pages with keys only.**
+
+- **A measured large trip builds its journey without serialising road geometry.** A short signature of each road shape now guards the net added numbers. A long trip no longer stringifies every road point.
+
+- **Payment auth uses the deployment Supabase URL and rejects redirects. Wikipedia discovery uses a fixed endpoint with search parameters.**
+
+### Fixed
+
+- **Keyboard focus and label contrast stay readable on Create Trip, receipts, and map day controls.** Exact budget, preset, and template buttons show one clear focus ring on the unguided form. Receipt WhatsApp links and creator and timeline badges pass AA contrast in both themes. Selected map day numbers and numbered stop marks use dark ink on the unchanged route colours. (#1354)
+
+- **Trip creation analytics now records the last open step when a traveller leaves an unfinished trip.** Apply `20261225_create_funnel_abandon_steps.sql` before deployment to keep all guided step names in the event log.
+
+- **The Android device smoke test checks the YatraFlow application ID.**
+
+- **The example print schedule checks the exact row order and times for each day.**
+
+- **The Group, Share and Expenses fixtures check both control dimensions against a 44 pixel minimum.**
+
+- **The Overview fixture keeps one cover result with the image and emoji checks.** Removed the unused cover rectangle.
+
 ## [0.105.2] - 2026-12-25
 
 ### Fixed

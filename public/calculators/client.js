@@ -48,7 +48,6 @@ const FIELD_KEYS = { days: 'days', nights: 'nights', people: 'people', mileage: 
 
 const hasKm = () => cfg.lines.some((l) => l.kind === 'km')
 /** Inputs whose id matches their key, present on this page. */
-const LINE_SUFFIXES = ['Low', 'High', 'DayLow', 'DayHigh', 'Add']
 const lineInputIds = cfg.lines.flatMap((l) => {
   const out = l.kind === 'km' ? [] : [`${l.key}Low`, `${l.key}High`]
   if (l.dayRate) out.push(`${l.key}DayLow`, `${l.key}DayHigh`)

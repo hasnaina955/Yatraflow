@@ -25,13 +25,8 @@ export { UpstreamRateLimitError }
 
 const ROUTES = 'https://routes.googleapis.com/directions/v2:computeRoutes'
 
-/** Read lazily (not at module load) so tests can stub the env. */
-function apiKey(): string {
-  return fixtureGoogleKey()
-}
-
 export function routesEnabled(): boolean {
-  return googleMapsProxyEnabled() || apiKey().length > 0
+  return googleMapsProxyEnabled() || fixtureGoogleKey().length > 0
 }
 
 /**
@@ -121,7 +116,7 @@ export async function googleRoute(
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-Goog-Api-Key': apiKey(),
+        'X-Goog-Api-Key': fixtureGoogleKey(),
         'X-Goog-FieldMask': 'routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline,routes.legs',
       },
       body: JSON.stringify(body),

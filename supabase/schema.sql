@@ -2057,7 +2057,7 @@ begin
         new.meta := jsonb_build_object('channel', m->>'channel');
       end if;
     when 'abandoned' then
-      if m->>'lastStage' in ('where', 'when', 'crew', 'name', 'route', 'dates', 'party', 'budget', 'cover', 'commitments') then
+      if m->>'lastStage' in ('where', 'how', 'when', 'who', 'budget', 'review', 'crew', 'name', 'route', 'dates', 'party', 'cover', 'commitments') then
         new.meta := jsonb_build_object('lastStage', m->>'lastStage');
       end if;
     else null;

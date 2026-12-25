@@ -44,8 +44,6 @@ function pill(extra: Record<string, unknown> = {}) {
 }
 
 describe('W10 phone full screen', () => {
-  it('proves the runner runs', () => { expect(1).toBe(1) })
-
   it('keeps one slim pill row: back, day and map, route title, then the day steps', () => {
     const html = pill()
     expect(html).toContain('Back to trip')

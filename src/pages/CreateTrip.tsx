@@ -7,7 +7,7 @@
 // timeline outline via buildOutlineSeedStops so the workspace opens with a
 // starting plan instead of empty days.
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import {
   Calendar, ChevronDown, ChevronUp, Pin, TriangleAlert, X, ArrowRight, Printer, Plus,
   Car, Bike, Bus, TrainFront, Plane, KeyRound, CarTaxiFront, Shuffle, Fuel, Wallet,
@@ -18,7 +18,7 @@ import { STAY_STYLES, TRAVEL_STYLES, TRANSPORT_MODES } from '../data/types'
 import { useDb, currentUser, getIdentityGeneration, createTripPersisted, rebuildCreateTrip, retryCreateTrip, useTrips, tripsForUser, type NewTripInput } from '../store/store'
 import { FUEL_PRICE_INR_PER_L, defaultFuelEconomyKmL, isFuelEconomyMode, parseFuelEconomyKmL, parseFuelPricePerL, isImplausibleFuelEconomy, resolveTransportPricing, MODE_SPEED, minutesToHM } from '../lib/engine'
 import { planDriveDays, isSelfDrivenMode } from '../lib/ridePlan'
-import { CREW_CHIPS, CREW_MAX, CREW_MIN, clampCrew } from '../lib/crew'
+import { CREW_MAX, CREW_MIN, clampCrew } from '../lib/crew'
 import { InlineIcon, modeIcon } from '../components/icons'
 import { estimateTripStarter, excludedStarterLegs, savedStarterBill, starterRoomCount, buildOutlineSeedStops, vehicleProfileFor } from '../lib/tripStarter'
 import { transportPolicy } from '../lib/transportPolicy'
@@ -39,7 +39,7 @@ import { CreateFlowBill, CreateFlowTicket } from '../components/CreateFlowTicket
 import { currentQuery, navigate, onRouteChange, replaceRoute } from '../lib/router'
 import { budgetTargetMessage, suggestedBudgetTarget, fuelFallbackNotice, revalidateCommitments, commitmentMoveMessage, composerRowError, ticketFuelSegments } from '../lib/createHonesty'
 import { addCrewFields, isMaskedLabel, normalizeIndianMobile, type CrewEntry } from '../lib/crewInvite'
-import { recordCreateEvent } from '../lib/createEvents'
+import { recordAbandonedBeacon, recordCreateEvent } from '../lib/createEvents'
 import { stashHandoff } from '../lib/createHandoff'
 import { routeIq, routeIqLine, type RoutePoint } from '../lib/routeIq'
 import { seasonNoteFor, monthOfIso } from '../lib/seasonality'
@@ -49,7 +49,6 @@ import { Field, Chip, toast, Odometer, RangeDial, useMedia, usePhoneWidth, FormE
 import { Select } from '../components/Select'
 import { DateRangeCalendar, fmtDay, isoDay } from '../components/DateRangeCalendar'
 import { isoAddDays } from '../lib/weather'
-import { PillNav } from '../components/PillNav'
 import { haptic, HAPTIC } from '../lib/haptics'
 import { useTimeFormat, formatHM, validHM } from '../lib/timefmt'
 import { TimeEcho } from '../components/TimeEcho'
@@ -216,6 +215,7 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
    *  two submits in one tick both read `submitting === false`, and the pair
    *  mints two trips (§6a). */
   const creatingRef = useRef(false)
+  const submittedRef = useRef(false)
   /** first-invalid focus targets (F-15) — plain inputs only register here */
   const fieldRefs = useRef<Record<string, HTMLElement | null>>({})
   /** The printed bill — scrolled into view when the dock prints it (see below). */
@@ -538,6 +538,13 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
     if (startedRef.current || !me?.id) return
     startedRef.current = true
     recordCreateEvent('started', undefined, { userId: me.id })
+  }, [me?.id])
+  const lastAbandonedStage = useEffectEvent(() =>
+    creatingRef.current || submittedRef.current ? null : step,
+  )
+  useEffect(() => {
+    if (!me?.id) return
+    return recordAbandonedBeacon(() => lastAbandonedStage(), me.id)
   }, [me?.id])
   // #428 — readiness_complete: the FIRST time the checklist goes all-green in
   // this session. One latch, so editing after ready does not re-fire it.
@@ -1082,6 +1089,7 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
    *  draft cleared, and the route in. Navigation never precedes the save — a
    *  workspace opened over a failed write is a trip that vanishes on reload. */
   function finishCreate(trip: Trip) {
+    submittedRef.current = true
     recordCreateEvent('submitted', { days: trip.days.length, travellers: trip.travellers, mode: trip.transportMode, calcSlug: calcSlugRef.current ?? undefined }, { tripId: trip.id, userId: me?.id })
     haptic(HAPTIC.success)
     clearCalcPrefill()
@@ -1136,7 +1144,6 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
 
   const outbound = dests.slice(0, dests.length - returnCount)
   const returnStops = dests.slice(dests.length - returnCount)
-  const showCustomCrew = !CREW_CHIPS.includes(f.travellers)
   /** Name-first suggestion: derived from what the route already says, or
    *  the picked template's name. One pattern, no rotating list - the chip
    *  exists to unstick, not to entertain. */

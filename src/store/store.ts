@@ -2162,18 +2162,20 @@ function cachedGroupIds(table: TripTable, filter: TripListFilter): ID[] {
 async function readTripList(table: TripTable, scope: ReadScope, filter: TripListFilter = {}) {
   const revision = tableRevisions.get(table)
   let multiPage = false
-  const request = (offset: number) => {
+  const request = (offset: number, keyOnly = false) => {
     if (offset > 0) multiPage = true
     const source = supabase.from(table)
-    let query = table === 'trip_members' && filter.userId && !filter.tripId
+    // trip_members has no id column. Its key is the trip and user pair.
+    let query = table === 'trip_members' && (keyOnly || (filter.userId && !filter.tripId))
       ? source.select('trip_id,user_id', { count: 'exact' })
-      : source.select('*', { count: 'exact' })
+      : keyOnly ? source.select('id', { count: 'exact' }) : source.select('*', { count: 'exact' })
     if (filter.ids) query = query.in(table === 'trips' ? 'id' : 'trip_id', filter.ids)
     if (filter.tripId) query = query.eq('trip_id', filter.tripId)
     if (filter.userId) query = query.eq('user_id', filter.userId)
     return query
   }
-  const result = await readPages(request, scope, table === 'trip_members' ? ['trip_id', 'user_id'] : ['id'])
+  const result = await readPages(request, scope, table === 'trip_members' ? ['trip_id', 'user_id'] : ['id'],
+    offset => request(offset, true))
   if (!multiPage || !result.data) return result
   const unstable = { data: null, error: new Error('List changed during paging') }
   if (!scope.live() || revision !== tableRevisions.get(table)) return unstable

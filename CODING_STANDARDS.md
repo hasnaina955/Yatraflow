@@ -13,6 +13,8 @@ A missing authenticated user ID does not prove service authority. Check the data
 
 A caller query can replace a value added by a Vercel rewrite. Use a fixed `request.path` transform as the dispatch marker for rewritten routes. Read query values only for direct compatibility calls.
 
+A list stability pass must read keys only. Never download every full row again just to confirm that the ids stayed the same.
+
 Conventions and hard-won pitfalls. Read during **review**, and reach for a
 single rule while implementing when a change touches that area.
 
@@ -1647,3 +1649,4 @@ The editor primitives are the default; a script is the exception.
 - Keep arrival minutes across midnight. Format the clock for display only. Use the same deadline in warnings and previews.
 - Preserve the original stop indexes when a route omits repeated pins. Restore a zero leg for each stationary stop.
 - Index a cached list once per hydrate pass. Never call a linear lookup inside a per-row map, or a warm boot of a huge account becomes quadratic.
+- Never stringify road geometry into a memo key. Use a short cached signature of each shape, because positions along the road depend on it.

@@ -278,7 +278,7 @@ export default async function handler(req, res) {
   const signal = AbortSignal.timeout(8000)
   let userId
   try {
-    userId = await authUserId(supabaseUrl, anonKey, token, signal)
+    userId = await authUserId(anonKey, token, signal)
     if (!userId) return json(res, 401, { error: 'session expired — log in again' })
   } catch {
     return json(res, 503, { error: 'could not reach the trip store' })

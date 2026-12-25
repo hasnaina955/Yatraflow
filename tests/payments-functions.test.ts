@@ -97,9 +97,19 @@ describe('POST /api/checkout', () => {
     stubHappyPath()
     await run({ pubId: 'kerala-trip_1', userId: 'spoofed-user' })
     const authCall = fetchMock.mock.calls.find(c => String(c[0]).includes('/auth/v1/user'))
-    expect((authCall![1] as RequestInit).headers).toMatchObject({ authorization: 'Bearer session-token' })
+    expect(authCall?.[1]).toMatchObject({
+      headers: { authorization: 'Bearer session-token' },
+      redirect: 'error',
+    })
     const insertCall = fetchMock.mock.calls.find(c => String(c[0]).includes('/rest/v1/rpc/create_pending_purchase_order'))
     expect(JSON.parse(String((insertCall![1] as RequestInit).body)).p_user_id).toBe('buyer-1')
+  })
+
+  it('uses the configured Supabase auth path for a local deployment', async () => {
+    vi.stubEnv('SUPABASE_URL', 'http://127.0.0.1:54321/supabase/')
+    stubHappyPath()
+    expect((await run({ pubId: 'kerala-trip_1' })).statusCode).toBe(200)
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe('http://127.0.0.1:54321/supabase/auth/v1/user')
   })
 
   it('checks the offer and access together after auth, before the live order scan', async () => {

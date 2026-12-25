@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { CREATE_EVENTS } from '../src/lib/createEvents'
 
 /** Strip comment lines so prose cannot impersonate the code (§6x). */
 function codeOf(path: string): string {
@@ -15,7 +14,6 @@ function codeOf(path: string): string {
 describe('#428 wiring — every funnel event fires at its real call site', () => {
   const create = codeOf('../src/pages/CreateTrip.tsx')
   const created = codeOf('../src/pages/TripCreated.tsx')
-  const both = create + created
 
   it.each([
     ['started', 'create'],
@@ -55,15 +53,10 @@ describe('#428 wiring — every funnel event fires at its real call site', () =>
     expect(created).toContain('{ tripId: trip?.id, userId: me?.id }')
   })
 
-  it('the vocabulary constant is the single source (call sites never hardcode a second list)', () => {
-    // the eight UI-raised words appear at their call sites; `abandoned` is the
-    // beacon in the lib itself (registered on pagehide, not in a page)
-    const beacon = codeOf('../src/lib/createEvents.ts')
-    for (const ev of CREATE_EVENTS) {
-      const occurrences = (both.match(new RegExp(`'${ev}'`, 'g')) ?? []).length
-        + (ev === 'abandoned' ? (beacon.match(new RegExp(`'${ev}'`, 'g')) ?? []).length : 0)
-      expect(occurrences).toBeGreaterThanOrEqual(1)
-    }
+  it('wires pagehide to the live step and cleans up when the flow leaves', () => {
+    expect(create).toMatch(/const lastAbandonedStage = useEffectEvent\(\(\) =>\s*creatingRef.current \|\| submittedRef.current \? null : step/)
+    expect(create).toMatch(/useEffect\(\(\) => \{\s*if \(!me\?\.id\) return\s*return recordAbandonedBeacon\(\(\) => lastAbandonedStage\(\), me.id\)\s*\}, \[me\?\.id\]\)/)
+    expect(create).toMatch(/function finishCreate\(trip: Trip\) \{\s*submittedRef.current = true\s*recordCreateEvent\('submitted'/)
   })
 
   it('the admin read surface reads the derivation, not a hand-rolled count', () => {

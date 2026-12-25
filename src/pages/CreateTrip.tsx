@@ -7,7 +7,7 @@
 // timeline outline via buildOutlineSeedStops so the workspace opens with a
 // starting plan instead of empty days.
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import {
   Calendar, ChevronDown, ChevronUp, Pin, TriangleAlert, X, ArrowRight, Printer, Plus,
   Car, Bike, Bus, TrainFront, Plane, KeyRound, CarTaxiFront, Shuffle, Fuel, Wallet,
@@ -39,7 +39,7 @@ import { CreateFlowBill, CreateFlowTicket } from '../components/CreateFlowTicket
 import { currentQuery, navigate, onRouteChange, replaceRoute } from '../lib/router'
 import { budgetTargetMessage, suggestedBudgetTarget, fuelFallbackNotice, revalidateCommitments, commitmentMoveMessage, composerRowError, ticketFuelSegments } from '../lib/createHonesty'
 import { addCrewFields, isMaskedLabel, normalizeIndianMobile, type CrewEntry } from '../lib/crewInvite'
-import { recordCreateEvent } from '../lib/createEvents'
+import { recordAbandonedBeacon, recordCreateEvent } from '../lib/createEvents'
 import { stashHandoff } from '../lib/createHandoff'
 import { routeIq, routeIqLine, type RoutePoint } from '../lib/routeIq'
 import { seasonNoteFor, monthOfIso } from '../lib/seasonality'
@@ -215,6 +215,7 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
    *  two submits in one tick both read `submitting === false`, and the pair
    *  mints two trips (§6a). */
   const creatingRef = useRef(false)
+  const submittedRef = useRef(false)
   /** first-invalid focus targets (F-15) — plain inputs only register here */
   const fieldRefs = useRef<Record<string, HTMLElement | null>>({})
   /** The printed bill — scrolled into view when the dock prints it (see below). */
@@ -537,6 +538,13 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
     if (startedRef.current || !me?.id) return
     startedRef.current = true
     recordCreateEvent('started', undefined, { userId: me.id })
+  }, [me?.id])
+  const lastAbandonedStage = useEffectEvent(() =>
+    creatingRef.current || submittedRef.current ? null : step,
+  )
+  useEffect(() => {
+    if (!me?.id) return
+    return recordAbandonedBeacon(() => lastAbandonedStage(), me.id)
   }, [me?.id])
   // #428 — readiness_complete: the FIRST time the checklist goes all-green in
   // this session. One latch, so editing after ready does not re-fire it.
@@ -1081,6 +1089,7 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
    *  draft cleared, and the route in. Navigation never precedes the save — a
    *  workspace opened over a failed write is a trip that vanishes on reload. */
   function finishCreate(trip: Trip) {
+    submittedRef.current = true
     recordCreateEvent('submitted', { days: trip.days.length, travellers: trip.travellers, mode: trip.transportMode, calcSlug: calcSlugRef.current ?? undefined }, { tripId: trip.id, userId: me?.id })
     haptic(HAPTIC.success)
     clearCalcPrefill()

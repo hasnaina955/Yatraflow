@@ -622,7 +622,9 @@ async function searchNearbyPoisWikipedia(lat: number, lng: number, radiusM = 100
     format: 'json',
     origin: '*',
   })
-  const res = await fetch(`https://en.wikipedia.org/w/api.php?${params}`, { signal: requestSignal(signal, 8000) })
+  const url = new URL('https://en.wikipedia.org/w/api.php')
+  url.search = params.toString()
+  const res = await fetch(url.href, { signal: requestSignal(signal, 8000) })
   if (!res.ok) throw new Error(`Wikipedia search failed: ${res.status}`)
   const data = await res.json()
   if (data.error || !data.query) throw new Error('Invalid Wikipedia search response')

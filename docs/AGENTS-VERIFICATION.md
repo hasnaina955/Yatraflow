@@ -46,6 +46,7 @@ It does not prove production RLS or a signed-in device journey.
 See [the replay audit](OFFLINE-REPLAY-783.md) for the remaining device checks and rollout order.
 
 Test analytics writes under anonymous and authenticated roles. An insert mock cannot prove RLS access.
+Check analytics metadata after the database trigger runs. The client allow-list alone cannot prove which values the log keeps.
 Run `node scripts/integration/creator-g1-g2-db.mjs` for the local G1 and G2 SQL contracts.
 It applies both drafts twice on PGlite and runs the G1/G2 sections from `supabase/tests/rls_contract.test.sql` with fixtures.
 The full contract checks metadata by default. The local probe also enables its fixture-only role checks.

@@ -14,9 +14,15 @@ export function bearerToken(req) {
 
 /** Resolve the JWT's `sub` against Supabase auth — the token must actually
  *  belong to a live session, not merely decode. Returns the user id or null. */
-export async function authUserId(supabaseUrl, anonKey, token, signal) {
-  const response = await fetch(`${supabaseUrl.replace(/\/+$/, '')}/auth/v1/user`, {
+export async function authUserId(anonKey, token, signal) {
+  const authUrl = new URL(process.env.SUPABASE_URL)
+  if (!['https:', 'http:'].includes(authUrl.protocol) || authUrl.username || authUrl.password || authUrl.search || authUrl.hash) {
+    throw new Error('Invalid Supabase URL')
+  }
+  authUrl.pathname = `${authUrl.pathname.replace(/\/+$/, '')}/auth/v1/user`
+  const response = await fetch(authUrl, {
     headers: { apikey: anonKey, authorization: `Bearer ${token}` },
+    redirect: 'error',
     signal,
   })
   if (!response.ok) return null

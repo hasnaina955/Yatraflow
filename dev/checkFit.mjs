@@ -20,8 +20,8 @@ export async function checkFit(section, selector) {
       const rect = el.getBoundingClientRect()
       if (!rect.width) return false
       return rect.left < bounds.left - 1 || rect.right > bounds.right + 1 ||
-        rect.left < -1 || rect.right > window.innerWidth + 1 || rect.height < 43 ||
-        rect.width < 43 || (el.tagName === 'BUTTON' && textOutside(el, rect))
+        rect.left < -1 || rect.right > window.innerWidth + 1 || rect.height < 44 ||
+        rect.width < 44 || (el.tagName === 'BUTTON' && textOutside(el, rect))
     }).map(el => [el.className, el.innerText, el.offsetWidth, el.offsetHeight, el.getBoundingClientRect().x,
       bounds.left, bounds.right])
   }, selector)

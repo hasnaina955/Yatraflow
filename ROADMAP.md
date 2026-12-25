@@ -15,9 +15,11 @@ user confirmation before any push. Feature work reaches `test` **via pull
 request** (never a direct push); `main` merges stay explicitly user-gated
 (AGENTS rule 1).
 
-**Snapshot (2026-12-25, v0.105.1)**
+**Snapshot (2026-12-25, v0.105.2)**
 
-Current version: **0.105.1**. The page at `/2026recap`, its video credit and its link preview use the YatraFlow logo and colours.
+Current version: **0.105.2**. Place search on `/2026recap` finds towns and sights beyond its built-in lists.
+
+**0.105.1**. The page at `/2026recap`, its video credit and its link preview use the YatraFlow logo and colours.
 
 **0.105.0**. The public page at `/2026recap` turns a year of trips into a video, a cover and a distance quiz. It needs no sign-in.
 

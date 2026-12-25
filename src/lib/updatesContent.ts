@@ -40,6 +40,15 @@ export const UPDATE_KIND_LABEL: Record<UpdateKind, string> = {
 /** Recent release cards, newest first. See updatesArchive for earlier releases. */
 export const UPDATES_ENTRIES: readonly UpdateEntry[] = [
   {
+    version: '0.105.2',
+    date: '2026-12-25',
+    title: 'The 2026 recap page finds more places',
+    bullets: [
+      { kind: 'better', text: 'Type a village or a sight on yatraflow.in/2026recap and choose it from the list.' },
+      { kind: 'better', text: 'Pasted routes can name places outside the built-in list. The page asks when a name is not clear.' },
+    ],
+  },
+  {
     version: '0.105.1',
     date: '2026-12-25',
     title: 'The 2026 recap page has the YatraFlow look',

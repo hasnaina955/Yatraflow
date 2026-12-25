@@ -238,8 +238,6 @@ export async function closeAuthBrowser(): Promise<void> {
   } catch { /* Browser sheet may already be closed. */ }
 }
 
-// ---------- helpers ----------
-
 /** Adapt the plugin's Position to the browser GeolocationPosition shape. */
 function toGeolocationPosition(pos: NativePosition): GeolocationPosition {
   const coords: GeolocationCoordinates = {

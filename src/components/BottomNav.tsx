@@ -1,4 +1,3 @@
-// ============ Bottom navigation (native shell and phone web) ============
 // The installed app's primary navigation. The website's floating pill
 // (.nav-links) is hidden in the shell — a phone app navigates from a fixed
 // bar at the thumb, not from a pill at the top of the screen — so these

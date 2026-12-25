@@ -75,7 +75,6 @@
    they had in 04-mobile-usability.css: the wrapper is what makes them a phone
    rule rather than a global one. */
 @media (max-width: 720px) {
-  .board-head { flex-direction: column; align-items: flex-start; gap: 8px; }
   /* Row 02.4: a phone has no map behind the columns. BoardView does not mount
      it below this width, so there is no `.board-map` rule here to maintain. */
   .board { height: auto; min-height: 0; overflow: visible; border: none; background: transparent; box-shadow: none; }

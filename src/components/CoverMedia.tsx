@@ -1,4 +1,3 @@
-// ============ Shared cover renderer ============
 // One cover, one image. Every surface that shows a trip, publication or
 // purchase cover draws it here, so the rule is stated once:
 //

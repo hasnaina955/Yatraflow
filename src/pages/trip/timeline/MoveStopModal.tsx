@@ -4,7 +4,6 @@
 // Mechanical extraction from src/pages/TripWorkspace.tsx (M3.4) — no behavior changes.
 // Includes DaySection, DayWeatherChip, TravelPanel, HaltPlanRow,
 // MoveStopModal and ClampedText — the whole timeline hot path.
-import React, {  } from 'react'
 import type { Trip, ItineraryStop } from '../../../data/types'
 import { Chip, Modal } from '../../../components/ui'
 export function MoveStopModal({ stop, trip, onClose, onMove }: {

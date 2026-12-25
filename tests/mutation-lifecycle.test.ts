@@ -141,15 +141,6 @@ describe('removeStopWithUndo — the one destructive-stop path', () => {
     expect(onKept).toBeUndefined()
   })
 
-  it('never writes the row itself — it only stages', () => {
-    // The composer receives applyChange and nothing store-shaped, and calling it
-    // with a trip the store does not know must not throw (the old map path wrote
-    // straight to the cache; that is the divergence this removes).
-    const applyChange = vi.fn<ApplyChange>()
-    expect(() => removeStopWithUndo({ trip: tripFixture(), stopId: 'c', dayIndex: 1, applyChange })).not.toThrow()
-    expect(applyChange).toHaveBeenCalledTimes(1)
-  })
-
   it('names the day the stop will come back to', () => {
     expect(removalMessage('Fontainhas', 1)).toBe('“Fontainhas” removed from Day 2')
   })

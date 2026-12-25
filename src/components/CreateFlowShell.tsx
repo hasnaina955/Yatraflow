@@ -1,4 +1,3 @@
-// ============ The guided create flow's frame ============
 // Progress, Back, Next, and the focus move that makes a step change audible.
 // The step CONTENT stays in CreateTrip.tsx: these components own only the frame,
 // so a step's own fields keep their existing refs, ids and error wiring.

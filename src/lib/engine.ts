@@ -747,25 +747,6 @@ function clockFromRoundedMinute(rounded: number): string {
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 }
 
-/**
- * The clock a flight day starts so the traveller reaches the origin airport
- * `AIRPORT_CHECKIN_MIN` before a STATED departure. Only applied when a
- * departure is stated — an estimated departure must not invent a wake-up time.
- *
- * Returns a 24h "HH:MM" string, the one clock shape the data model stores and
- * `hmToMinutes` parses. (`minutesToHM` renders "3h 28m" for humans and would
- * feed NaN straight into the day's clock walk.)
- */
-export function airDayStartHM(
-  flight: FlightLeg,
-  groundMinutesToAirport: number,
-  fallback: string,
-): string {
-  const dep = parseHM(flight.departAt)
-  if (dep == null) return fallback
-  return clockFromRoundedMinute(Math.round(dep - AIRPORT_CHECKIN_MIN - groundMinutesToAirport))
-}
-
 /** Great-circle distance of a sector, in km. */
 export function flightDistanceKm(from: { lat: number; lng: number }, to: { lat: number; lng: number }): number {
   return airDistanceKm(from, to)

@@ -45,7 +45,6 @@
   .trip-starter { padding-top: 18px; }
   .route-btn { width: 36px; height: 36px; }
   .crew-btn { min-width: 40px; height: 40px; }
-  .mode-grid { grid-template-columns: 1fr 1fr; }
   .trip-dock { left: 10px; right: 10px; }
 }
 
@@ -69,36 +68,6 @@
 .app-home { max-width: 640px; margin: 0 auto; padding: 20px 16px 32px; }
 
 .app-home-avatar-row { display: flex; align-items: center; gap: 12px; }
-.app-home-bell {
-  position: relative; display: grid; place-items: center;
-  width: 44px; height: 44px; border-radius: 50%;
-  border: 1px solid var(--line); background: var(--card); color: var(--text-2);
-}
-.app-home-bell-count {
-  position: absolute; top: -4px; right: -4px;
-  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
-  background: var(--danger-500); color: #fff;
-  font-size: 11px; font-weight: 800; line-height: 18px; text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-/* dark lightens --danger-500 to #E06C6C — white on it is 3.21:1 (5.6 with ink) */
-[data-theme='dark'] .app-home-bell-count { color: #2B0D0D; }
-
-/* Quick actions: the primary CTA is unmistakable; Explore is the quiet second. */
-.app-home-section {
-  color: var(--text-2); margin: 0 0 10px;
-}
-
-/* Trip rows: 56px-tall list rows with a 44px thumb — Material list grammar. */
-/* Semantic pair flips per theme: teal-600 + #FFF (5.19:1) in light,
-   teal-500 + #06251F (6.62:1) in dark. */
-/* The live-now marker: a steady teal dot (no pulse — motion budget). */
-.app-home-empty {
-  display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;
-  padding: 40px 20px; border-radius: var(--radius); border: 1px dashed var(--line);
-  color: var(--text-2); margin-top: 10px;
-}
-.app-home-empty p { margin: 0; }
 
 /* ============ Bottom navigation (native shell only — components/BottomNav.tsx) ============
    The installed app's primary navigation: four Material destinations in a

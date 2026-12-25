@@ -1,30 +1,3 @@
-.adm-user-identity { display: inline-flex; align-items: center; gap: 8px; }
-.adm-user-badges,
-.adm-user-actions,
-.adm-trip-actions,
-.adm-invite-members { display: inline-flex; gap: 6px; flex-wrap: wrap; }
-.adm-user-delete-warning,
-.adm-trip-delete-warning { margin-top: 0; }
-.adm-force-delete-choice { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0; }
-.adm-force-delete-checkbox { margin-top: 3px; }
-.adm-user-delete-confirm,
-.adm-trip-delete-confirm { margin-top: 10px; }
-.adm-invite-ranking-intro,
-.adm-published-content-intro { margin: 0 0 12px; }
-.adm-remove-member-button { width: 20px; height: 20px; margin-left: 4px; }
-.adm-funnel-raw-totals { margin-top: 8px; }
-.adm-signup-trip-bars { display: inline-flex; gap: 4px; align-items: end; height: 18px; }
-.adm-signup-bar { display: inline-block; width: 10px; background: var(--yf-teal-600); }
-.adm-trip-bar { display: inline-block; width: 10px; background: var(--yf-saffron); }
-.adm-signup-trip-chart-legend { margin-top: 8px; }
-.adm-attribution-retry { margin-top: 8px; }
-.adm-attribution-explanation { margin-top: 8px; }
-.adm-payout-explanation { margin-top: 8px; }
-.adm-cancellation-retry { margin-top: 8px; }
-.adm-cancellation-funnel-explanation { margin-top: 8px; }
-.adm-audit-failure-notice { margin-bottom: 12px; }
-.adm-audit-failure-copy { flex: 1; }
-
 /* ===== P15: Admin - the section surfaces and the card titles ===== */
 /* Each analytics section sits on the card skin. The card's padding sets the
    title's offset, so the title no longer carries an 18px top margin, and the
@@ -77,15 +50,6 @@
   margin: 0 0 var(--space-5);
 }
 
-.adm-section-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-.adm-section-head .adm-card-title { margin: 0; }
-
 .adm-metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -129,20 +93,6 @@
 .adm-activity-list time { color: var(--text-2); font-size: .875rem; }
 
 .adm-page .adm-copy { min-block-size: 44px; }
-.adm-trip-filter-toolbar .filter-pillbar { max-width: 100%; }
-.adm-member-tag {
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
-/* The label's coarse-pointer extension would cover its remove button. */
-.adm-member-tag::after { pointer-events: none; }
-.adm-page .adm-remove-member-button { flex: 0 0 auto; }
-.adm-page .adm-records { display: table; table-layout: auto; }
-.adm-records th { color: var(--text-2); background: var(--bg-soft); }
-.adm-records :is(th, td) { vertical-align: top; overflow-wrap: anywhere; }
-.adm-records .adm-user-identity { align-items: flex-start; min-width: 0; }
-.adm-records .adm-cell-label { display: none; }
-.adm-records .adm-cell-value { min-width: 0; }
 
 .adm-page .claim-stack { min-width: 0; }
 .adm-page .claim-list-row { padding: var(--space-4); overflow-wrap: anywhere; }
@@ -179,25 +129,7 @@
   .adm-page .claim-counter { transition: none; }
 }
 
-.adm-analytics .creator-stats {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  overflow-wrap: anywhere;
-}
-.adm-analytics .adm-funnel-raw-totals { margin-block-end: var(--space-7); }
-.adm-copy-status:not(:empty) {
-  display: block;
-  margin-block-end: var(--space-4);
-  color: var(--text-2);
-}
 .adm-snapshot { display: block; width: 100%; margin-block-end: var(--space-5); }
-.adm-table-scroll {
-  max-width: 100%;
-  overflow-x: auto;
-  border-radius: var(--radius);
-}
-.adm-table-scroll:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
-.adm-table-scroll .compare-table { display: table; min-width: max-content; }
-.adm-table-scroll .compare-table th { color: var(--text-2); background: var(--bg-soft); }
 
 @media (max-width: 760px) {
   .adm-page .adm-tabs { margin-block-end: var(--space-6); }
@@ -205,68 +137,12 @@
   .adm-analytics .creator-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .adm-metric-lead { padding: var(--space-4); }
   .adm-page .adm-section { padding: var(--space-5); }
-  .adm-page :is(.adm-records, .adm-records tbody) { display: block; }
-  .adm-records thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .adm-records tbody tr {
-    display: grid;
-    min-width: 0;
-    gap: var(--space-3);
-    padding: var(--space-4);
-    margin-block-end: var(--space-3);
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-  }
-  .adm-records tbody tr > td {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-    align-items: baseline;
-    gap: var(--space-3);
-    padding: 0;
-    border: 0;
-    text-align: start;
-  }
-  .adm-records tbody tr > td.num { text-align: start; }
-  .adm-records tbody tr > td:first-child {
-    display: block;
-    padding-block-end: var(--space-3);
-    border-block-end: 1px solid var(--line);
-  }
-  .adm-records tbody tr > td:first-child .adm-cell-label { margin-block-end: var(--space-2); }
-  .adm-records .adm-cell-label {
-    display: block;
-    color: var(--text-2);
-    font-size: .8125rem;
-    font-weight: 700;
-  }
-  .adm-records .btn { --btn-min-height: 44px; }
-  .adm-records .adm-remove-member-button { min-block-size: 44px; min-inline-size: 44px; }
-  .adm-page .claim-list-row > div { flex-basis: 100%; }
-  .adm-page .claim-submit-row { flex-direction: column; align-items: flex-start; }
 }
 
 @media (max-width: 400px) {
   .adm-copy { width: 100%; }
 }
 
-@media (max-width: 350px) {
-  .adm-records tbody tr > td { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
-}
-
-.adm-list-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: var(--space-4);
-  margin-block-end: var(--space-4);
-}
-.adm-list-search { flex: 1 1 15rem; max-width: 24rem; min-width: 0; }
 .adm-list-select {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -276,62 +152,23 @@
   font-size: .8125rem;
   font-weight: 700;
 }
-.adm-list-count { margin: 0 0 var(--space-4); color: var(--text-2); font-size: .875rem; }
-.adm-list-toolbar .adm-list-count { margin: 0 0 var(--space-3); }
-.adm-list-more { margin-block-start: var(--space-4); }
-.adm-user-link {
-  display: block;
-  max-width: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--ink-teal);
-  font: inherit;
-  font-weight: 800;
-  text-align: start;
-  text-decoration: underline;
-  text-underline-offset: .15em;
-  overflow-wrap: anywhere;
-}
-.adm-user-link:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
-
-.adm-user-detail { display: grid; gap: var(--space-4); overflow-wrap: anywhere; }
-.adm-user-detail dl { display: grid; gap: var(--space-3); margin: 0; }
-.adm-user-detail dl > div { display: grid; grid-template-columns: minmax(5.5rem, 1fr) minmax(0, 3fr); gap: var(--space-2); }
-.adm-user-detail dt { color: var(--text-2); }
-.adm-user-detail dd { margin: 0; }
-.adm-user-records { border-block-start: 1px solid var(--line); padding-block-start: var(--space-4); }
-.adm-user-records h3 { margin: 0 0 var(--space-2); font-size: 1rem; }
-.adm-user-records p { margin: 0 0 var(--space-2); }
-.adm-user-records ul { padding: 0; margin: 0; list-style: none; }
-.adm-user-records li { display: grid; gap: var(--space-1); padding-block: var(--space-2); }
-.adm-user-records li + li { border-block-start: 1px solid var(--line); }
-.adm-user-records li > .muted { font-size: .875rem; }
 
 @media (max-width: 620px) {
   .adm-list-search { flex-basis: 100%; max-width: 100%; }
   .adm-list-select { flex: 1 1 9rem; }
   .adm-list-toolbar .adm-list-count { flex-basis: 100%; }
-  .adm-user-link { min-block-size: 40px; }
 }
 
 /* ===== #1160: Campaign attribution report ===== */
 /* The window control shares the section head with the title. It keeps its own
    line when the card is narrow, and it never becomes a native select. */
-.adm-campaign .adm-section-head { align-items: flex-start; }
-.adm-campaign .adm-campaign-window { flex: 0 0 auto; max-width: 100%; }
-.adm-campaign-intro { max-width: 72ch; margin: 0 0 var(--space-5); }
 .adm-campaign-table { width: 100%; }
 /* Counts are grouped and set on tabular figures so the columns line up. */
 .adm-campaign-table .num { font-variant-numeric: tabular-nums; }
 .adm-campaign-name { display: block; font-weight: 700; overflow-wrap: anywhere; }
 .adm-campaign-sub { display: block; }
-.adm-campaign-count { margin-block-start: var(--space-4); }
-.adm-campaign-footer { margin-block-start: var(--space-5); }
 
 @media (max-width: 760px) {
-  .adm-campaign .adm-section-head { gap: var(--space-3); }
-  .adm-campaign-intro { margin-block-end: var(--space-4); }
 }
 
 /* ===== Admin master dashboard shell, hero, funnel & live feed ===== */
@@ -937,7 +774,6 @@
 }
 
 .adm-kicker--ok { color: var(--pw-ok); }
-.adm-kicker--amber { color: var(--pw-marigold-ink); }
 
 .adm-dash-title {
   margin: 0;
@@ -949,47 +785,11 @@
   color: var(--pw-ink);
 }
 
-.adm-pill-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-4a);
-  border-radius: var(--radius-pill);
-  background: var(--pw-lagoon-100);
-  color: var(--pw-sea-700);
-  font-size: 11.5px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.adm-stream-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--pw-ok);
-  white-space: nowrap;
-}
-
 .adm-state-copy {
   margin: 0;
   font-size: 13px;
   line-height: 1.5;
   color: var(--pw-ink-3);
-}
-
-.adm-state-copy--err { color: var(--pw-risk); }
-
-.adm-stub-card { min-height: 180px; }
-.adm-stub-note {
-  margin: 0;
-  font-size: 13px;
-  color: var(--pw-ink-3);
-  padding: var(--space-6);
-  border-radius: var(--radius-sm);
-  border: 1px dashed var(--pw-line);
-  background: var(--pw-soft);
 }
 
 /* Route activity totals */
@@ -1050,24 +850,6 @@
   font-size: 11.5px;
   font-weight: 600;
   color: var(--pw-ink-3);
-}
-
-.adm-funnel-callout {
-  display: flex;
-  gap: var(--space-4a);
-  align-items: flex-start;
-  padding: var(--space-5) var(--space-6);
-  border-radius: 14px;
-  background: var(--pw-marigold-50);
-  color: var(--pw-ink);
-  font-size: 12.5px;
-  line-height: 1.45;
-}
-
-.adm-funnel-callout-icon {
-  flex: 0 0 auto;
-  color: var(--pw-marigold-ink);
-  margin-block-start: var(--space-1);
 }
 
 /* Live feed card */

@@ -38,9 +38,6 @@ const PAGE_SIZE = 12
 /** The hero's "Under ₹20k" quick pick. It is one of the budget select's own values. */
 const UNDER_BUDGET = 20000
 
-// #350 — the gallery's pool lives in lib/livePubs.ts so every public catalog
-// surface shares one predicate copy. Re-exported for the test suite, which
-// pins the filter at its definition.
 export { livePubs }
 
 

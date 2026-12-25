@@ -684,8 +684,6 @@ function ViewerGuide({ slug, onNavigate, creatorBack, generation, className }: P
   }
   // Undefined when the creator published the itinerary as entirely free —
   // the Unlock buttons below are hidden rather than inventing a ₹199 fallback.
-  // Undefined when the creator published the itinerary as entirely free —
-  // the Unlock buttons below are hidden rather than inventing a ₹199 fallback.
   // #592 — zero reads as free too: a ₹0 row that slipped past the writer must
   // render as a free plan, not as an unchargeable ₹0 CTA whose every click
   // answers with the checkout's "this itinerary is free" refusal.

@@ -1,4 +1,3 @@
-// ============ Admin People · Accounts table & helpers ============
 import { twoLetterInitials as accountInitials } from './adminInitials'
 import '../../styles/pages/admin-people.css'
 import { useCallback, useMemo, useState } from 'react'

@@ -186,9 +186,6 @@ const syntheticSeeds: CrewSeed[] = [
   { name: 'Synthetic tea break', category: 'food', lat: 9.79, lng: 77.09 },
 ]
 
-// Sample place picks for the board trip. The Kitchen, Café and Garden fill the
-// 11:30–14:30 lunch window near km 57. The four stay picks sit inside the
-// 15 min walk / 30 min drive rings around Spice Village. Every row is sample.
 /** Sample place picks for the board's Day 3. The Kitchen, Café and Garden
  *  fill the 11:30–14:30 lunch window near km 57. The three Kalari, market and
  *  garden picks sit inside the 15 min walk ring around Spice Village; the boat

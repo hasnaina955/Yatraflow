@@ -224,7 +224,7 @@ html:has(.bottom-nav[data-web='true']:not([data-hide='map'])) {
 .opt-delta-cell .save { margin-top: 3px; font-size: 12px; font-weight: 700; color: var(--ok-500); }
 .opt-order-list { display: flex; flex-direction: column; gap: 4px; max-height: 240px; overflow: auto; border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; }
 .opt-order-row { display: flex; gap: 10px; align-items: baseline; font-size: 13px; padding: 2px 0; }
-.opt-order-n { display: inline-flex; width: 20px; height: 20px; border-radius: 999px; background: var(--teal-soft); color: var(--teal-600); font-size: 11px; font-weight: 800; align-items: center; justify-content: center; flex: none; }
+.opt-order-n { display: inline-flex; width: 20px; height: 20px; border-radius: 999px; background: var(--teal-soft); color: var(--ink-teal); font-size: 11px; font-weight: 800; align-items: center; justify-content: center; flex: none; }
 [data-theme='dark'] .opt-order-n { color: var(--teal); }
 @media (max-width: 720px) { .opt-delta { grid-template-columns: 1fr; } }
 

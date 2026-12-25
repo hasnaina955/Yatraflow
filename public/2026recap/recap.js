@@ -494,7 +494,15 @@
     ['Dubai (AE)', [55.3093, 25.0773]],
     ['Bangkok (TH)', [100.5014, 13.754]],
   ])
+  // A picked search result wins, then the built-in lists, then the places a
+  // search offered for this text and the traveller still has to confirm.
   function matchesFor(s) {
+    const str = s.trim()
+    if (found.has(str)) return [found.get(str)]
+    const local = localMatches(str)
+    return local.length ? local : candidates.get(str) || []
+  }
+  function localMatches(s) {
     const str = s.trim(),
       key = keyFor(str.split('(')[0])
     const manual = str.match(/^(.{1,35}?)\s*@\s*([+-]?\d+(?:\.\d+)?)\s*[:/]\s*([+-]?\d+(?:\.\d+)?)$/)
@@ -570,7 +578,12 @@
         .join('') +
       '<button type="button" class="primary wide" id="confirmCities">Use these places</button></div>'
     $('confirmCities').onclick = () => {
-      choices.forEach(([s, items], i) => chosenPlaces.set(s, items[+$('region' + i).value]))
+      choices.forEach(([s, items], i) => {
+        const item = items[+$('region' + i).value]
+        chosenPlaces.set(s, item)
+        // The editor writes the label back, so the label has to resolve too.
+        if (item.online) found.set(where(item), item)
+      })
       $('err').textContent = ''
       retry()
     }
@@ -594,15 +607,208 @@
       }
     return out.slice(0, 30)
   }
+  // Live place search with the free engines of the app's own search box
+  // (src/lib/providers/free.ts): Open-Meteo for towns, Wikipedia for sights.
+  // No key and no cost. Mappls stays out, because this is not a Mappls map.
+  // Only the text in a stop leaves the device.
+  const found = new Map(), // label or typed name -> the place it means
+    candidates = new Map() // typed name -> places the traveller must confirm
+  // A label goes back through the trip list parser, so drop its separators.
+  const clean = (s) =>
+    String(s || '')
+      .replace(/\([^)]*\)/g, ' ')
+      .replace(/[|,<>→@()]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 55)
+      .trim()
+  function onlinePlace(source, name, area, country, lat, lon) {
+    const n = clean(name),
+      ll = [Number(lon), Number(lat)]
+    if (!n || lat == null || lon == null || !(Math.abs(ll[0]) <= 180 && Math.abs(ll[1]) <= 85)) return null
+    const region =
+      [clean(area), clean(country)].filter(Boolean).join(' · ') || ll[1].toFixed(2) + ' / ' + ll[0].toFixed(2)
+    return { n, ll, p: merc(...ll), query: n + ' (' + region + ')', source, online: true }
+  }
+  async function searchOnline(text, signal) {
+    const q = clean(text)
+    if (q.length < 2) return []
+    const get = async (url) => {
+      const r = await fetch(url, { signal })
+      if (!r.ok) throw Error('Search failed')
+      return r.json()
+    }
+    const wiki = new URLSearchParams({
+      action: 'query',
+      generator: 'search',
+      gsrsearch: q,
+      gsrlimit: '5',
+      gsrnamespace: '0',
+      prop: 'coordinates|description',
+      format: 'json',
+      origin: '*',
+    })
+    const [towns, sights] = await Promise.allSettled([
+      get(
+        'https://geocoding-api.open-meteo.com/v1/search?count=8&language=en&format=json&name=' +
+          encodeURIComponent(q),
+      ),
+      get('https://en.wikipedia.org/w/api.php?' + wiki),
+    ])
+    if (towns.status === 'rejected' && sights.status === 'rejected') throw towns.reason
+    const list = [
+      ...(towns.value?.results || [])
+        // Places in India first. The order inside each group stays.
+        .sort((a, b) => Number(b.country_code === 'IN') - Number(a.country_code === 'IN'))
+        .map((r) => onlinePlace('Open-Meteo', r.name, r.admin1, r.country, r.latitude, r.longitude)),
+      ...Object.values(sights.value?.query?.pages || {})
+        .sort((a, b) => a.index - b.index)
+        .map((r) =>
+          onlinePlace('Wikipedia', r.title, r.description, '', r.coordinates?.[0]?.lat, r.coordinates?.[0]?.lon),
+        ),
+    ]
+    const out = []
+    for (const place of list) {
+      if (!place || out.some((o) => norm(o.n) === norm(place.n) && hav(o.ll, place.ll) < 25)) continue
+      if (out.some((o) => o.query === place.query))
+        place.query = place.query.slice(0, -1) + ' · ' + place.ll[1].toFixed(2) + ' / ' + place.ll[0].toFixed(2) + ')'
+      out.push(place)
+    }
+    return out.slice(0, 8)
+  }
+  // Search for typed or pasted names that the built-in lists do not have.
+  // One exact name is taken as it is. Anything else is confirmed first.
+  async function lookUp(names) {
+    const unknown = [...new Set(names.map((n) => n.trim()))].filter(
+      (n) => n && !n.includes('@') && !matchesFor(n).length,
+    )
+    for (const name of unknown.slice(0, 12)) {
+      const stop = new AbortController(),
+        timer = setTimeout(() => stop.abort(), 6000)
+      try {
+        const hits = await searchOnline(name, stop.signal),
+          exact = hits.filter((h) => norm(h.n) === norm(clean(name)))
+        if (exact.length === 1) {
+          found.set(name, exact[0])
+          found.set(exact[0].query, exact[0])
+        } else if (hits.length) candidates.set(name, exact.length ? exact : hits.slice(0, 6))
+      } catch {
+        return // resolveNames reports the name it cannot find
+      } finally {
+        clearTimeout(timer)
+      }
+    }
+  }
+  // The list under a stop. It shows built-in matches at once, then live ones.
+  let seek, seekTimer, seekRound = 0, options = [], active = -1
+  function closeSuggestions() {
+    clearTimeout(seekTimer)
+    seek?.abort()
+    seekRound++
+    options = []
+    active = -1
+    const box = $('places')
+    if (!box) return
+    const input = box.previousElementSibling?.querySelector('input')
+    input?.setAttribute('aria-expanded', 'false')
+    input?.removeAttribute('aria-activedescendant')
+    box.remove()
+  }
+  function showSuggestions(input, items, note) {
+    let box = $('places')
+    if (!box) {
+      box = document.createElement('div')
+      box.id = 'places'
+      box.className = 'places'
+      // Keep the focus, and the keyboard, on the input while a row is tapped.
+      box.onmousedown = (e) => e.preventDefault()
+      input.closest('.stop').after(box)
+    }
+    options = items
+    active = -1
+    input.removeAttribute('aria-activedescendant')
+    input.setAttribute('aria-expanded', String(!!items.length))
+    const sources = [...new Set(items.map((o) => o.place.source).filter(Boolean))]
+    box.innerHTML =
+      '<ul role="listbox" id="placeList" aria-label="Places">' +
+      items
+        .map(
+          ({ place }, k) =>
+            '<li role="option" aria-selected="false" id="place' +
+            k +
+            '" data-place="' +
+            k +
+            '"><b>' +
+            esc(place.n) +
+            '</b><small>' +
+            esc(where(place).slice(place.n.length).replace(/^ \(|\)/g, '') || 'Popular place') +
+            '</small></li>',
+        )
+        .join('') +
+      '</ul>' +
+      (note || sources.length
+        ? '<p role="status">' + esc(note || 'Place search · ' + sources.join(' · ')) + '</p>'
+        : '')
+    box.querySelectorAll('[data-place]').forEach((row) => (row.onclick = () => pick(input, +row.dataset.place)))
+  }
+  function pick(input, k) {
+    const option = options[k]
+    if (!option) return
+    input.value = option.label
+    if (option.place.online) found.set(option.label, option.place)
+    closeSuggestions()
+  }
+  function suggestKeys(e) {
+    if (!options.length || !e.target.matches('.stop input')) return
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      active = (active + (e.key === 'ArrowDown' ? 1 : active < 0 ? 0 : -1) + options.length) % options.length
+      document.querySelectorAll('[data-place]').forEach((row, k) => row.setAttribute('aria-selected', k === active))
+      e.target.setAttribute('aria-activedescendant', 'place' + active)
+      $('place' + active).scrollIntoView({ block: 'nearest' })
+    } else if (e.key === 'Enter' && active >= 0) {
+      e.preventDefault()
+      pick(e.target, active)
+    } else if (e.key === 'Escape') {
+      // Close the list only. The dialog stays open.
+      e.preventDefault()
+      closeSuggestions()
+    }
+  }
   function suggest(input) {
     if (!input.matches('.stop input')) return
-    const list = $('list')
-    list.replaceChildren()
-    for (const name of citySuggestions(input.value)) {
-      const o = document.createElement('option')
-      o.value = name
-      list.append(o)
-    }
+    closeSuggestions()
+    const text = input.value
+    if (clean(text).length < 2 || text.includes('@') || found.has(text)) return
+    const local = citySuggestions(text)
+      .slice(0, 4)
+      .map((label) => ({ label, place: localMatches(label)[0] }))
+      .filter((o) => o.place)
+    showSuggestions(input, local, 'Searching…')
+    const round = seekRound
+    seekTimer = setTimeout(async () => {
+      seek = new AbortController()
+      const stop = seek,
+        timer = setTimeout(() => stop.abort(), 6000)
+      let hits = [],
+        failed = false
+      try {
+        hits = await searchOnline(text, stop.signal)
+      } catch {
+        failed = true
+      }
+      clearTimeout(timer)
+      if (round !== seekRound || !input.isConnected) return
+      const more = hits
+        .filter((h) => !local.some((o) => norm(o.place.n) === norm(h.n) && hav(o.place.ll, h.ll) < 25))
+        .map((place) => ({ label: place.query, place }))
+      const all = local.concat(more).slice(0, 8)
+      showSuggestions(
+        input,
+        all,
+        failed ? 'Live search is unavailable right now.' : all.length ? '' : 'No place found. Check the spelling.',
+      )
+    }, 280)
   }
   const regionOnly = (ll) => ll[0] >= 65 && ll[0] <= 99 && ll[1] >= 4 && ll[1] <= 37
   function globalMerc(ll) {
@@ -2134,6 +2340,19 @@ Dec | Andaman | Chennai > Port Blair > Havelock | fly`
     if (name.trim().length > 35) throw Error('Shorten the trip name to 35 characters.')
     return { month: months[idx], name: name.trim() || stops.at(-1).n.slice(0, 35), stops, mode }
   }
+  const stopsIn = (route) => route.split(/(?:->|→|>|,)/).map((s) => s.trim())
+  // Every place named in a pasted list, for the search that runs before parse.
+  function routeNames(txt) {
+    const lines = txt
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+    if (lines.length > 12) return []
+    return lines.flatMap((line) => {
+      const cols = line.split('|').map((s) => s.trim())
+      return stopsIn((cols.length === 1 ? cols[0] : cols.length === 2 ? cols[1] : cols[2]) || '')
+    })
+  }
   function parse(txt) {
     let lines = txt
       .split(/\r?\n/)
@@ -2155,7 +2374,7 @@ Dec | Andaman | Chennai > Port Blair > Havelock | fly`
         return makeTrip(
           month,
           name,
-          route.split(/(?:->|→|>|,)/).map((s) => s.trim()),
+          stopsIn(route),
           {
             flight: 'fly',
             plane: 'fly',
@@ -2375,11 +2594,7 @@ Dec | Andaman | Chennai > Port Blair > Havelock | fly`
           )
           .join('') +
         '</div>' +
-        '<div class="fieldname">Stops in travel order</div><small>Type city names. ' +
-        (catalogueReady
-          ? fmt(cityCount) + ' worldwide entries are available offline.'
-          : 'The regional list is ready. Reopen for worldwide results after loading.') +
-        ' For a custom point, type Name @latitude:longitude.</small><div id="stops"></div><datalist id="list"></datalist>' +
+        '<div class="fieldname">Stops in travel order</div><small>Type a city, town or landmark, then choose it from the list. For a custom point, type Name @latitude:longitude.</small><div id="stops"></div>' +
         '<div class="pair"><button type="button" class="link" id="stopAdd">' +
         svg('plus') +
         'Add stop</button><button type="button" class="link" id="home">' +
@@ -2412,6 +2627,7 @@ Dec | Andaman | Chennai > Port Blair > Havelock | fly`
           document.querySelectorAll('[data-mode]').forEach((x) => x.setAttribute('aria-pressed', x === b))
         }),
     )
+    closeSuggestions()
     const saveStops = () => {
       stops = Array.from($('stops').querySelectorAll('input'), (j) => j.value)
     }
@@ -2421,7 +2637,7 @@ Dec | Andaman | Chennai > Port Blair > Havelock | fly`
           (s, j) =>
             '<div class="stop"><span>' +
             pad(j + 1) +
-            '</span><input required list="list" autocomplete="off" aria-label="Stop ' +
+            '</span><input required role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="placeList" autocomplete="off" aria-label="Stop ' +
             (j + 1) +
             '" placeholder="' +
             (j === 0 ? 'Starting place' : 'Next place') +
@@ -2466,7 +2682,8 @@ Dec | Andaman | Chennai > Port Blair > Havelock | fly`
       )
     }
     $('stops').oninput = (e) => suggest(e.target)
-    $('stops').onfocusin = (e) => suggest(e.target)
+    $('stops').onkeydown = suggestKeys
+    $('stops').onfocusout = closeSuggestions
     drawStops()
     $('stopAdd').onclick = () => {
       saveStops()
@@ -2485,9 +2702,19 @@ Dec | Andaman | Chennai > Port Blair > Havelock | fly`
         drawStops()
       }
     }
-    function save(delta) {
+    let saving = false
+    async function save(delta) {
+      if (saving) return
+      closeSuggestions()
       saveStops()
+      const form = $('tripform'),
+        submit = form.querySelector('[type="submit"]')
+      saving = true
+      submit.disabled = true
       try {
+        await lookUp(stops)
+        // The dialog can close or change while a name is searched.
+        if (!form.isConnected || !dlg.open) return
         if ($('name').value.includes('|')) throw Error('Remove the | separator from the trip name.')
         let trip = makeTrip($('month').value, $('name').value, stops, mode)
         const trips = replace ? [] : state.trips.slice()
@@ -2499,6 +2726,9 @@ Dec | Andaman | Chennai > Port Blair > Havelock | fly`
         update(trips)
       } catch (e) {
         if (!askRegions(e, () => save(delta))) error(e)
+      } finally {
+        saving = false
+        submit.disabled = false
       }
     }
     $('tripform').onsubmit = (e) => {
@@ -2521,8 +2751,8 @@ Dec | Andaman | Chennai > Port Blair > Havelock | fly`
         '<small>' +
         (catalogueReady
           ? fmt(cityCount) +
-            ' worldwide city records · No live search. Use Paris (France) for a specific country.'
-          : 'Regional list available. Worldwide names need the city data to load.') +
+            ' built-in city records. Other names are searched online. Use Paris (France) for a specific country.'
+          : 'Regional list available. Other names are searched online.') +
         '</small><details><summary>Popular places and custom points</summary><p>Enter any stop as Name @latitude:longitude, for example Beach @15.49:73.83. Use a colon between coordinates.</p><p>' +
         PLACES.map((p) => p.n)
           .sort()
@@ -2539,11 +2769,21 @@ Dec | Andaman | Chennai > Port Blair > Havelock | fly`
     $('six').onclick = () => {
       $('input').value = original
     }
-    $('import').onclick = () => {
+    $('import').onclick = async () => {
+      const button = $('import'),
+        box = $('input'),
+        text = box.value
+      button.disabled = true
+      $('err').textContent = 'Finding places…'
       try {
-        update(parse($('input').value))
+        await lookUp(routeNames(text))
+        if (!box.isConnected || !dlg.open) return
+        $('err').textContent = ''
+        update(parse(text))
       } catch (e) {
         if (!askRegions(e, () => $('import').click())) error(e)
+      } finally {
+        button.disabled = false
       }
     }
   }
@@ -2774,7 +3014,7 @@ Dec | Andaman | Chennai > Port Blair > Havelock | fly`
   $('credits').onclick = () =>
     modal(
       'About this map',
-      '<p>The Shirdi and Hampi roads from Hyderabad use simplified driving routes and estimated distances from <a href="https://routing.openstreetmap.de/" target="_blank" rel="noopener">OSRM</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors, ODbL</a>. The return uses the same path in reverse. Other roads are illustrations. Other distances use the great-circle distance between stops. These maps are for storytelling only.</p><p>Each row counts as one trip. Places count once by their coordinates. Each pair of stops in flight mode counts as one flight. Regional names use representative points.</p><p>India and nearby destinations use detailed relief. International routes use a lower-resolution world map. Use a city or enter a named point from 85°S to 85°N. Some devices use a flat map. Place matches come from a built-in travel list and a compressed, rounded subset of <a href="https://www.geonames.org/export/" rel="noopener" target="_blank">GeoNames</a> via cities.json 1.1.67, <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener" target="_blank">CC BY 4.0</a>.</p><p><a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener noreferrer">Mapzen Terrain Tiles on AWS</a> · accessed 24 December 2026. Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration. Global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.</p><p><a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Regional terrain sources and attribution</a> are included in <a href="/2026recap/credits.html" target="_blank" rel="noopener">the credits file</a>.</p><small>Fonts from Google Fonts via Fontsource. Icons by Lucide. MP4 muxer by Vanilagy. License texts are embedded in the credits file.</small>',
+      '<p>The Shirdi and Hampi roads from Hyderabad use simplified driving routes and estimated distances from <a href="https://routing.openstreetmap.de/" target="_blank" rel="noopener">OSRM</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors, ODbL</a>. The return uses the same path in reverse. Other roads are illustrations. Other distances use the great-circle distance between stops. These maps are for storytelling only.</p><p>Each row counts as one trip. Places count once by their coordinates. Each pair of stops in flight mode counts as one flight. Regional names use representative points.</p><p>India and nearby destinations use detailed relief. International routes use a lower-resolution world map. Use a city or enter a named point from 85°S to 85°N. Some devices use a flat map. Place matches come from a built-in travel list and a compressed, rounded subset of <a href="https://www.geonames.org/export/" rel="noopener" target="_blank">GeoNames</a> via cities.json 1.1.67, <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener" target="_blank">CC BY 4.0</a>. Live place search uses <a href="https://open-meteo.com/en/docs/geocoding-api" rel="noopener" target="_blank">Open-Meteo</a> (GeoNames data) and <a href="https://en.wikipedia.org/" rel="noopener" target="_blank">Wikipedia</a> (CC BY-SA 4.0). The text you search goes to those two services.</p><p><a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener noreferrer">Mapzen Terrain Tiles on AWS</a> · accessed 24 December 2026. Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration. Global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.</p><p><a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Regional terrain sources and attribution</a> are included in <a href="/2026recap/credits.html" target="_blank" rel="noopener">the credits file</a>.</p><small>Fonts from Google Fonts via Fontsource. Icons by Lucide. MP4 muxer by Vanilagy. License texts are embedded in the credits file.</small>',
     )
   function captionText() {
     const last = P.legs.at(-1).stops.at(-1).n

@@ -960,6 +960,45 @@ body:has(.expanded) {
 .stop button svg.ico {
   width: 16px;
 }
+.places {
+  margin: -2px 0 10px 27px;
+  border: 1px solid var(--line-strong);
+  border-radius: 11px;
+  background: var(--white);
+  overflow: hidden;
+}
+.places ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 232px;
+  overflow-y: auto;
+}
+.places li {
+  cursor: pointer;
+  padding: 8px 12px;
+  line-height: 1.35;
+}
+.places li + li {
+  border-top: 1px solid var(--line);
+}
+.places li:hover,
+.places li[aria-selected='true'] {
+  background: var(--pw-lagoon-50);
+}
+.places b {
+  display: block;
+  font-size: 14px;
+}
+.places small,
+#box .places p {
+  color: var(--muted);
+  font-size: 12px;
+}
+#box .places p {
+  margin: 0;
+  padding: 6px 12px;
+}
 #err .region {
   color: var(--ink);
   padding: 12px;

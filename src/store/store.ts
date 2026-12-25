@@ -2159,9 +2159,10 @@ async function readTripList(table: TripTable, scope: ReadScope, filter: TripList
   const request = (offset: number, keyOnly = false) => {
     if (offset > 0) multiPage = true
     const source = supabase.from(table)
-    let query = table === 'trip_members' && filter.userId && !filter.tripId
+    // trip_members has no id column. Its key is the trip and user pair.
+    let query = table === 'trip_members' && (keyOnly || (filter.userId && !filter.tripId))
       ? source.select('trip_id,user_id', { count: 'exact' })
-      : source.select(keyOnly ? 'id' : '*', { count: 'exact' })
+      : keyOnly ? source.select('id', { count: 'exact' }) : source.select('*', { count: 'exact' })
     if (filter.ids) query = query.in(table === 'trips' ? 'id' : 'trip_id', filter.ids)
     if (filter.tripId) query = query.eq('trip_id', filter.tripId)
     if (filter.userId) query = query.eq('user_id', filter.userId)

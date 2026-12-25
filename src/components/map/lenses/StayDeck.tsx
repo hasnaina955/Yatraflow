@@ -155,12 +155,26 @@ export function stayHoursText(
   return close == null ? null : `Open till ${formatHM(clockHM(close), format)}`
 }
 
+/** "4 min walk" inside the walk ring, else "8 min drive". Unknown gives null. */
+export function stayReachText(
+  reach: { walkMin?: number | null; driveMin?: number | null } | null | undefined,
+): string | null {
+  if (reach == null) return null
+  if (typeof reach.walkMin === 'number' && Number.isFinite(reach.walkMin) && reach.walkMin <= 15) {
+    return `${reach.walkMin} min walk`
+  }
+  if (typeof reach.driveMin === 'number' && Number.isFinite(reach.driveMin)) {
+    return `${reach.driveMin} min drive`
+  }
+  return null
+}
+
 /** One row of the "also in this window" list. A tap opens that pick in the deck. */
 function AlsoRow({ pick, timeFormat, onChoose, shortlisted }: { pick: StayPick; timeFormat: TimeFormat; onChoose: () => void; shortlisted: boolean }) {
   const hit = pick.row.row.hit
   const hours = stayHoursText(hit, timeFormat)
-  const walk = `${pick.reach.walkMin} min ${pick.reach.walkMin <= 15 ? 'walk' : 'drive'}`
-  const line = [shortlisted ? 'Shortlisted' : null, pick.reach.walkMin <= 15 ? walk : `${pick.reach.driveMin} min drive`, hours].filter(part => part != null && part !== '').join(' · ')
+  const reach = stayReachText(pick.reach)
+  const line = [shortlisted ? 'Shortlisted' : null, reach, hours].filter(part => part != null && part !== '').join(' · ')
   return <button type="button" className="mv2-lens-also-row" onClick={onChoose}>
     {pick.letter != null && <span className="mv2-lens-also-letter">{pick.letter}</span>}
     <span className="mv2-lens-also-icon"><CatIcon category={hit.category} size={13} /></span>
@@ -190,6 +204,8 @@ export function StayDeck(props: StayDeckProps) {
   const selectedAt = selectedCardIndex(readyPicks.map(pick => String(pick.row.row.hit.id)), chosen)
   const openPick = selectedAt >= 0 ? readyPicks[selectedAt] : null
   const others = readyPicks.filter((_, index) => index !== selectedAt)
+  const alsoPicks = others.filter(pick => pick.fit?.fits === true)
+  const otherPicks = others.filter(pick => pick.fit?.fits !== true)
   const alsoCount = result.kind === 'ready' ? result.alsoCount : 0
   const hiddenByRing = result.kind === 'ready' ? result.picks.length - readyPicks.length : 0
   const widen = result.kind === 'ready' && readyPicks.length === 0 && stayWidenOffer(result.picks, ringId)
@@ -257,9 +273,16 @@ export function StayDeck(props: StayDeckProps) {
           </li>
         })()}
       </ul>
-      {(others.length > 0 || (alsoCount > 0 && hiddenByRing === 0)) && <div className="mv2-lens-also-block">
+      {activeWindow != null && <div className="mv2-lens-also-block">
         <p className="mv2-section-label mv2-lens-also">Also in this window</p>
-        {others.map(pick => <AlsoRow key={pick.row.row.hit.id} pick={pick} timeFormat={timeFormat}
+        {alsoPicks.length === 0 && <p className="mv2-lens-more">No other picks in this window.</p>}
+        {alsoPicks.map(pick => <AlsoRow key={pick.row.row.hit.id} pick={pick} timeFormat={timeFormat}
+          shortlisted={shortlistedOf?.(pick.row.row.hit) ?? false}
+          onChoose={() => setChosen(String(pick.row.row.hit.id))} />)}
+      </div>}
+      {(otherPicks.length > 0 || (alsoCount > 0 && hiddenByRing === 0)) && <div className="mv2-lens-also-block">
+        <p className="mv2-section-label mv2-lens-also">More places in reach</p>
+        {otherPicks.map(pick => <AlsoRow key={pick.row.row.hit.id} pick={pick} timeFormat={timeFormat}
           shortlisted={shortlistedOf?.(pick.row.row.hit) ?? false}
           onChoose={() => setChosen(String(pick.row.row.hit.id))} />)}
         {others.length === 0 && <p className="mv2-lens-more">More: {alsoCount}</p>}

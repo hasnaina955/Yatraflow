@@ -25,7 +25,7 @@ const css = readCssSource('src/styles.css')
 
 const creator: CachedUser = {
   id: 'c1', kind: 'private', email: 'c1@example.test', createdAt: 0,
-  profile: { name: 'Arun', languages: ['en'], travelStyles: ['relaxed'], isCreator: true, creatorAvailable: false },
+  profile: { name: 'Arun', languages: ['en'], travelStyles: ['relaxed'], isCreator: true, creatorAvailable: false, privacyPolicyVersion: null },
 }
 
 const plan = (id: string): PublishedItinerary => ({

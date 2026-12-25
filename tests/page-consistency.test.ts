@@ -190,15 +190,16 @@ function cardHoverProblems(cssText: string): string[] {
 
 // Rule (e): font scope, ruling R14 --------------------------------------------
 
-// The serif face (Playfair) and the hand face (Caveat) each have a fixed set of allowed selectors.
-// An alias such as --ex-font-serif counts as a use of the same face.
+// The serif face (DM Serif Display, the one accent face) and the hand face (--font-hand,
+// which is the body font in the app and Caveat on the landing) each have a fixed set of
+// allowed selectors. An alias such as --ex-font-serif counts as a use of the same face.
 type Face = 'serif' | 'hand'
 const FACE_ALLOWED: Record<Face, string[]> = {
   serif: ['.ex-hero h1 em', '.yf-header-title em', '.ex-page .ex-hero h1 em'],
   hand: ['.ex-note', '.yf-header-note'],
 }
 const FACE_USE: Array<[Face, RegExp]> = [
-  ['serif', /var\(--(?:ex-)?font-serif\)|Playfair/],
+  ['serif', /var\(--(?:ex-)?font-serif\)|Playfair|DM Serif/],
   ['hand', /var\(--(?:ex-)?font-hand\)|Caveat/],
 ]
 // Token blocks (:root and the theme blocks) hold the definitions and always pass.
@@ -222,7 +223,7 @@ function fontScopeProblems(cssText: string): string[] {
 }
 
 // Rule (e2): no .tsx file under src/ names a face. Counted per file.
-const FACE_NAME_IN_TSX = /--(?:ex-)?font-(?:serif|hand)|Playfair/g
+const FACE_NAME_IN_TSX = /--(?:ex-)?font-(?:serif|hand)|Playfair|DM Serif/g
 const countFaceNames = (text: string): number => count(text, FACE_NAME_IN_TSX)
 
 function listSourceTsx(): string[] {
@@ -430,9 +431,9 @@ describe('each rule fails on its bad fixture and passes its good one', () => {
     expect(fontScopeProblems('.trip-card h2 { font-family: var(--font-serif); }')).toHaveLength(1)
     expect(fontScopeProblems('.card-a, .ex-hero h1 { font-family: var(--ex-font-serif); }')).toHaveLength(1)
     expect(fontScopeProblems('.ex-note { font-family: var(--font-serif); }')).toHaveLength(1)
-    expect(fontScopeProblems(".card { font-family: 'Playfair Display', serif; }")).toHaveLength(1)
+    expect(fontScopeProblems(".card { font-family: 'DM Serif Display', serif; }")).toHaveLength(1)
     const good = [
-      ':root { --font-serif: "Playfair Display", Georgia, serif; --ex-font-serif: var(--font-serif); }',
+      ':root { --font-serif: "DM Serif Display", Georgia, serif; --ex-font-serif: var(--font-serif); }',
       ':root[data-theme="dark"] { --font-hand: "Caveat", cursive; }',
       '.ex-hero h1 em { font-family: var(--font-serif); }',
       '.yf-header-title em { font-family: var(--font-serif); }',
@@ -443,7 +444,7 @@ describe('each rule fails on its bad fixture and passes its good one', () => {
   })
 
   it('rule e2: a .tsx file that names a face is counted, and a count that rises or falls is flagged', () => {
-    expect(count("const s = '--font-serif'\n// Playfair", FACE_NAME_IN_TSX)).toBe(2)
+    expect(count("const s = '--font-serif'\n// DM Serif", FACE_NAME_IN_TSX)).toBe(2)
     expect(countFaceNames("const s = { fontFamily: 'Plus Jakarta Sans' }")).toBe(0)
     expect(compareFaceNames({ 'src/x.tsx': 1 }, {})).toHaveLength(1)
     expect(compareFaceNames({}, { 'src/x.tsx': 1 })).toHaveLength(1)

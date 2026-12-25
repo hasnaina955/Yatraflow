@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest'
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8').replace(/\r\n/g, '\n')
 
 const MIGRATION = read('supabase/migrations/20261120_collab_commenter_commands.sql')
+const HARDENED = read('supabase/migrations/20261223_collab_gate_null_type.sql')
 const PREVIOUS = read('supabase/migrations/20261117_group_input_phase2.sql')
 const POLICIES = read('supabase/migrations/20261116_trip_settings_boundary.sql')
 const SCHEMA = read('supabase/schema.sql')
@@ -123,10 +124,21 @@ describe('#935 commenter command gate (migration 20261120)', () => {
   })
 })
 
-describe('#935 schema mirror matches the migration', () => {
-  it('schema.sql carries the same submit_collab_command text', () => {
-    expect(submitOf(SCHEMA)).not.toBe('')
-    expect(submitOf(SCHEMA)).toBe(submitOf(MIGRATION))
+describe('#935 schema mirror matches the migrations', () => {
+  it('only changes the role check to reject a missing command type (#1001)', () => {
+    const gate = "  if not (public.is_editor(v_trip_id) or (coalesce(v_kind in ('suggestion.comment','suggestion.ballot','decision.comment','decision.ballot'), false) and public.can_comment(v_trip_id))) then"
+    expect(gateLineOf(submitOf(HARDENED))).toBe(gate)
+    expect(gateLineOf(submitOf(SCHEMA))).toBe(gate)
+    const expected = submitOf(MIGRATION).replace(GATE_LINE, gate).replace('create function', 'create or replace function')
+    expect(submitOf(HARDENED)).toBe(expected)
+    expect(submitOf(SCHEMA)).toBe(expected)
+  })
+
+  it('keeps the same command permissions in the migration and schema', () => {
+    for (const sql of [HARDENED, SCHEMA]) {
+      expect(sql).toContain('revoke all on function public.submit_collab_command(text,text,jsonb) from public, anon, service_role;')
+      expect(sql).toContain('grant execute on function public.submit_collab_command(text,text,jsonb) to authenticated;')
+    }
   })
 
   it('schema.sql carries the same can_comment text', () => {

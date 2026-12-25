@@ -1065,21 +1065,22 @@
   align-items: center;
 }
 
+/* The primary is the Overview teal (--btn-accent). Marigold is for purchase only. */
 .ovw2-health-act .ovw-btn--primary {
   flex: none;
   min-height: 44px;
   white-space: normal;
   padding: 0 var(--space-8);
   border: 0;
-  background: var(--pw-marigold-500);
-  color: var(--pw-on-marigold);
-  box-shadow: var(--glow-marigold);
+  background: var(--btn-accent);
+  color: var(--btn-accent-fg);
+  box-shadow: var(--glow-sea);
   font-size: 14px;
   font-weight: 800;
 }
 
 .ovw2-health-act .ovw-btn--primary:hover {
-  background: var(--pw-marigold-500);
+  background: var(--btn-accent);
   filter: brightness(1.04);
   transform: translateY(-1px);
 }
@@ -1714,7 +1715,7 @@
     font-size: 20px;
   }
 
-  .ovw2-health-act .ovw-btn--primary {
+  .ovw2-health-act .ovw-btn {
     width: 100%;
   }
 
@@ -1877,14 +1878,13 @@ div[role="tabpanel"]:has(.tl-ribbon) { animation: none; }
   animation: pageRise var(--motion-slow) var(--ease-paper) backwards;
   animation-delay: calc(var(--stagger-step) * 1);
 }
-.page-enter:has(> .tl-ribbon) .tl-ribbon-days > .tl-ribbon-line,
-.page-enter:has(> .tl-ribbon) .tl-ribbon-days > .tl-ribbon-line-end {
+.page-enter:has(> .tl-ribbon) .tl-ribbon-days > .tl-ribbon-line {
   animation: fadeIn var(--motion-slow) var(--ease-paper) backwards;
   animation-delay: calc(var(--stagger-step) * 1);
 }
 
 /* Ribbon cards, left to right. `:nth-of-type` counts only the buttons beside
-   the two line spans. Past the fourth they share the last step. */
+   the line span. Past the fourth they share the last step. */
 .page-enter:has(> .tl-ribbon) .tl-ribbon-days > .tl-ribbon-card {
   animation: pageRise var(--motion-slow) var(--ease-paper) backwards;
   animation-delay: calc(var(--stagger-step) * 2);
@@ -1925,7 +1925,6 @@ div[role="tabpanel"]:has(.tl-ribbon) { animation: none; }
   .page-enter:has(> .tl-ribbon) > .tl-head,
   .page-enter:has(> .tl-ribbon) > .tl-ribbon,
   .page-enter:has(> .tl-ribbon) .tl-ribbon-days > .tl-ribbon-line,
-  .page-enter:has(> .tl-ribbon) .tl-ribbon-days > .tl-ribbon-line-end,
   .page-enter:has(> .tl-ribbon) .tl-ribbon-days > .tl-ribbon-card,
   .page-enter:has(> .tl-ribbon) .tl-ribbon-card .tl-ribbon-card-bar > span,
   .page-enter:has(> .tl-ribbon) > .day-section {

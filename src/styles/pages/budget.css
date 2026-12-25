@@ -523,17 +523,28 @@
   margin: var(--space-4) 0 0; padding: 0; list-style: none;
 }
 .bud-optional-row {
-  display: flex; align-items: center; gap: var(--space-4a);
-  padding: var(--space-4) var(--space-4a); border-radius: var(--radius-sm);
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3) var(--space-4a);
+  padding: var(--space-2) var(--space-4a); border-radius: var(--radius-sm);
   font-size: 13px;
+  transition: background-color var(--motion-fast) var(--ease-paper);
 }
-.bud-optional-check {
-  display: inline-flex; align-items: center; justify-content: center; flex: none;
-  width: 20px; height: 20px; border-radius: var(--radius-xs);
-  background: var(--pw-sea-700); color: var(--pw-on-sea);
+.bud-optional-row.is-unticked { background: var(--pw-marigold-50); }
+.bud-optional-toggle {
+  display: inline-flex; align-items: center; gap: var(--space-4a);
+  flex: 1 1 180px; min-width: 0;
 }
 .bud-optional-name { min-width: 0; overflow-wrap: anywhere; }
-.bud-optional-row b { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bud-optional-row.is-unticked .bud-optional-name {
+  color: var(--text-2); text-decoration: line-through;
+}
+.bud-optional-amount { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bud-optional-row.is-unticked .bud-optional-amount { color: var(--text-3); }
+.bud-optional-remove {
+  --btn-min-height: 44px;
+  --btn-font-size: 12px;
+  --btn-padding: 0 var(--space-4);
+  flex: none;
+}
 /* The result reads as a verdict, not a footnote: the mockup's green banner,
    its 20px check, and the same ok pair the Settled pill already uses. The
    "Remove from plan" button the mockup pairs with it needs a write path this
@@ -769,6 +780,7 @@
   }
   .bud-tip { transition: none; }
   .bud-hit, .bud-day-detail { transition: none; }
+  .bud-optional-row { transition: none; }
   .bud-chakra img,
   .bud-chakra[data-state='poked'] img,
   .bud-chakra[data-state='waking'] img,

@@ -1261,6 +1261,10 @@ Row policies cannot protect authors or ballots inside JSON arrays. Check stored 
 
 6cf. **Wait for the account before a read that needs the private profile.** On a public page, the session ID can arrive before the profile. Use `currentUser(db)` to start the read. A cold visit to a creator page must not show Retry while the profile loads.
 
+6cg. **An accent phrase set as a block needs its own underline offset (learned 2026-12-22).** The underline of an inline accent measures from the letters. A block accent measures from the line box, so the same offset draws the line through the words. Use `--accent-underline-offset-block` for a block accent. Look at each page at 1280 and 390.
+
+6ch. **A dark overlay must use the graphite values, not the old navy (learned 2026-12-22).** A translucent navy panel tints the graphite page blue. Use the red, green and blue values of `--pw-sunken` or `--pw-card` with the opacity you need.
+
 ## 2. Conventions (`AGENTS.md` §4)
 
 - **Use braces for callbacks that call a function with a `void` result.** Write `() => { setOpen(false) }` for event handlers. Use the same form for effect cleanup.
@@ -1642,3 +1646,4 @@ The editor primitives are the default; a script is the exception.
 - Keep account data and delayed callbacks with the session that owns them. Never adopt a device log with no owner.
 - Keep arrival minutes across midnight. Format the clock for display only. Use the same deadline in warnings and previews.
 - Preserve the original stop indexes when a route omits repeated pins. Restore a zero leg for each stationary stop.
+- Index a cached list once per hydrate pass. Never call a linear lookup inside a per-row map, or a warm boot of a huge account becomes quadratic.

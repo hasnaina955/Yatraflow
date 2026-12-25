@@ -464,7 +464,7 @@
 }
 
 html[data-theme='dark'] .toggle-track.is-on .toggle-thumb {
-  background: #0C1420;
+  background: var(--pw-paper);
 }
 
 .drawer-footer {

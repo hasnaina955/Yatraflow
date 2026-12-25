@@ -24,6 +24,7 @@ export const demoProfileTemplates: Record<string, PrivateUserProfile> = {
     travelStyles: ['balanced', 'food-focused'],
     isCreator: false,
     creatorAvailable: true,
+    privacyPolicyVersion: null,
   },
   'meera@yatraflow.in': {
     name: 'Meera Nair',
@@ -32,6 +33,7 @@ export const demoProfileTemplates: Record<string, PrivateUserProfile> = {
     travelStyles: ['relaxed', 'food-focused'],
     isCreator: false,
     creatorAvailable: true,
+    privacyPolicyVersion: null,
   },
   'arjun@yatraflow.in': {
     name: 'Arjun Mehta',
@@ -40,6 +42,7 @@ export const demoProfileTemplates: Record<string, PrivateUserProfile> = {
     travelStyles: ['adventure', 'budget'],
     isCreator: false,
     creatorAvailable: true,
+    privacyPolicyVersion: null,
   },
   'devika@yatraflow.in': {
     name: 'Devika Rathore',
@@ -49,6 +52,7 @@ export const demoProfileTemplates: Record<string, PrivateUserProfile> = {
     travelStyles: ['creator', 'luxury', 'spiritual'],
     isCreator: true,
     creatorAvailable: true,
+    privacyPolicyVersion: null,
     creatorBio: 'Heritage storyteller. I plan slow, deep India itineraries. Forts, havelis, food lanes and the people in between.',
     socialLinks: { youtube: 'youtube.com/@DevikaRoams', instagram: 'instagram.com/devikaroams' },
   },

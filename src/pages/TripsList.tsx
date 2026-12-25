@@ -5,6 +5,7 @@ import { isNative } from '../lib/native'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { restoreTripLink, tripListDeparture, type TripListReturn, type TripSort as SortKey } from '../lib/tripListReturn'
 import { useArrival } from '../lib/useArrival'
+import { useToday } from '../hooks/useToday'
 import { ArrowDownAZ, ArrowDownWideNarrow, ArrowUpNarrowWide, CalendarClock, CalendarDays, History, Compass, Download, Plus, Rocket, ShoppingBag, Trash2, X } from 'lucide-react'
 import { InlineIcon } from '../components/icons'
 import { useTrips, useTrashedTrips, useUsers, useSessionUserId, useSliceReads, useTrashLoaded, useTrashFailed, tripsForUser, trashTrip, restoreTrashedTrip, restoreTrashedTripById, permanentlyDeleteTrip, fetchTrashedTrips, rereadTrips, addDemoTrips, duplicateTripPersisted } from '../store/store'
@@ -21,7 +22,7 @@ import type { Trip } from '../data/types'
 import { TRAVEL_STYLES } from '../data/types'
 import { compareSoonest, countsLine, greetingCounts, greetingDateLabel, greetingHeadline, otherTripsEmptyKind, pickUpNext, splitByMemory, travelSoFar, tripBrowserLayout, tripSearch, whenBucket } from '../lib/tripsPage'
 import { dayStrip, isReadyToGo, openChecks } from '../lib/tripDayStrip'
-import { layoutFromPref, startOfLocalDay, TRIPS_LAYOUT_PREF } from '../lib/tripsCard'
+import { layoutFromPref, TRIPS_LAYOUT_PREF } from '../lib/tripsCard'
 import { loadPref, savePref } from '../lib/uiPrefs'
 import { usePresenceList, presenceAttrs } from '../lib/usePresenceList'
 import { TripArtSprite } from '../components/trips/TripArt'
@@ -122,13 +123,8 @@ export function TripsListPage({ onNavigate, initial, onOpenTrip }: {
     } else (headerTrashToggleRef.current ?? heroTrashToggleRef.current)?.focus()
   }, [view])
 
-  // The clock is read at the top of the render. Every date rule below works in
-  // whole calendar days and takes `today` as an argument. `todayStart` is the
-  // memo key for the filter: the list is filtered again when the day changes.
-  // It is a separate read because the React Compiler lint rejects a memo key
-  // that is derived from a Date which later calls receive.
-  const today = new Date()
-  const todayStart = startOfLocalDay(new Date())
+  // The hook keeps the same local midnight until the day changes.
+  const today = useToday()
 
   // Read the round trip once on arrival. A click records the next return
   // without changing the current list while the workspace loads.
@@ -148,10 +144,28 @@ export function TripsListPage({ onNavigate, initial, onOpenTrip }: {
 
   const mine = useMemo(() => tripsForUser(meId), [allTrips, meId])
 
+  // One engine pass per trip per list snapshot: the budget sort, the pinned
+  // Up next card, Memories, the travel figure and every rendered card all ask
+  // for the same totals. Without this, a budget sort re-ran the engine on
+  // every comparison and each render re-priced every past trip twice.
+  const tripCard = useMemo(() => {
+    const cache = new Map<Trip, ReturnType<typeof cardTotals>>()
+    return (t: Trip) => {
+      let card = cache.get(t)
+      if (!card) {
+        card = cardTotals(t)
+        cache.set(t, card)
+      }
+      return card
+    }
+    // `mine` is the cache lifetime: a new list snapshot must re-read the road cache.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mine])
+
   const trips = useMemo(() => {
     const matches = tripSearch(q)
     const filtered = mine.filter(t => (style === 'all' || t.travelStyle === style) && matches(t))
-    const budgetOf = (t: Trip) => cardTotals(t).totals.costPerPersonInr
+    const budgetOf = (t: Trip) => tripCard(t).totals.costPerPersonInr
     return filtered.sort((a, b) => {
       switch (sortKey) {
         case 'soonest': return compareSoonest(a, b)
@@ -162,7 +176,7 @@ export function TripsListPage({ onNavigate, initial, onOpenTrip }: {
         default: return b.updatedAt - a.updatedAt
       }
     })
-  }, [mine, q, style, sortKey])
+  }, [mine, q, style, sortKey, tripCard])
 
   // style chips carry counts of the *unfiltered-by-style* set so they stay
   // stable while toggling (same behavior as Explore's style chips).
@@ -180,7 +194,7 @@ export function TripsListPage({ onNavigate, initial, onOpenTrip }: {
   const isSearching = q.trim() !== ''
   const upNext = isSearching ? null : pickUpNext(mine, today)
   const upNextIsOutsideFilters = upNext !== null && !trips.includes(upNext)
-  const upNextCard = upNext ? cardTotals(upNext) : null
+  const upNextCard = upNext ? tripCard(upNext) : null
   const upNextTotals = upNextCard?.totals ?? null
   // Trips that ended leave the grid for Memories. The filters and the search
   // still reach both groups.
@@ -196,18 +210,17 @@ export function TripsListPage({ onNavigate, initial, onOpenTrip }: {
   // line and the "Ready to go" rule all read these warnings.
   const tripChecks = useMemo(() => {
     const checks = new Map<string, ReturnType<typeof collectWarnings>>()
-    const checkToday = new Date(todayStart)
-    for (const t of mine) if (whenBucket(t, checkToday) !== 'past') checks.set(t.id, collectWarnings(t))
+    for (const t of mine) if (whenBucket(t, today) !== 'past') checks.set(t.id, collectWarnings(t))
     return checks
-  }, [mine, todayStart])
+  }, [mine, today])
   const memoryCards = memoryTrips.map(t => {
-    const card = cardTotals(t)
+    const card = tripCard(t)
     return { trip: t, distanceKm: card.totals.totalDistanceKm, distanceMeasured: card.measured }
   })
-  const pastAll = useMemo(() => splitByMemory(mine, new Date(todayStart)).past, [mine, todayStart])
+  const pastAll = useMemo(() => splitByMemory(mine, today).past, [mine, today])
   const travel = useMemo(
-    () => travelSoFar({ trips: pastAll, meId, kmOf: t => cardTotals(t as Trip).totals.totalDistanceKm }),
-    [pastAll, meId],
+    () => travelSoFar({ trips: pastAll, meId, kmOf: t => tripCard(t as Trip).totals.totalDistanceKm }),
+    [pastAll, meId, tripCard],
   )
   const [copyingId, setCopyingId] = useState<string | null>(null)
   // A trip that a filter or the Trash takes out of the list leaves with a short
@@ -339,7 +352,7 @@ export function TripsListPage({ onNavigate, initial, onOpenTrip }: {
         phone={phone}
         onFind={phone && !isTrashView && tripsReady && mine.length > 1 ? focusTripSearch : undefined}
         dateLabel={greetingDateLabel(today)}
-        title={greetingHeadline(me?.profile.name, today)}
+        title={greetingHeadline(me?.profile.name)}
         counts={greetingCountsText}
         primary={
           <button className="btn btn-primary mt-greet-cta" onClick={() => onNavigate('/new')}><Plus size={18} aria-hidden />{phone && mine.length > 1 ? 'New trip' : 'Plan a new trip'}</button>
@@ -541,7 +554,7 @@ export function TripsListPage({ onNavigate, initial, onOpenTrip }: {
               // and they replay the staggered entrance (cardIn) instead of snapping.
               <div key={layout} ref={attachGrid} className={`mt-grid${layout === 'list' ? ' is-list' : ''}`}>
                 {tripEntries.map(({ item: t, key, exiting }, i) => {
-                  const { totals } = cardTotals(t)
+                  const { totals } = tripCard(t)
                   return (
                     <TripCard
                       key={key}

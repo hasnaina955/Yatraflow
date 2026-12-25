@@ -15,9 +15,25 @@ user confirmation before any push. Feature work reaches `test` **via pull
 request** (never a direct push); `main` merges stay explicitly user-gated
 (AGENTS rule 1).
 
-**Snapshot (2026-12-17, v0.102.2)**
+**Snapshot (2026-12-25, v0.105.2)**
 
-Current version: **0.102.2**. The Map tab opens with your day plan, so a meal gap and the next fixed time show together. Landing page text stays readable in dark mode.
+Current version: **0.105.2**. Place search on `/2026recap` finds towns and sights beyond its built-in lists.
+
+**0.105.1**. The page at `/2026recap`, its video credit and its link preview use the YatraFlow logo and colours.
+
+**0.105.0**. The public page at `/2026recap` turns a year of trips into a video, a cover and a distance quiz. It needs no sign-in.
+
+**0.104.0**. The Map glides between days and draws the chosen day's route once per visit. The Timeline states each fact once with one stop menu, shared edges and buffer times. DM Serif Display italic replaces Playfair Display, dark surfaces share graphite, and filled marigold marks purchase buttons only. Trip summaries call members the crew, the health score leads with its band word, and ended-trip budgets show totals. The Ladakh bike calculator adds the trip from your own city. SQL checks reject missing inputs on join decisions, visibility updates and account deletion.
+
+**0.103.1**. Text fields on touch screens no longer make iOS Safari zoom. The Budget tab no longer shows a chart preview button.
+
+**0.103.0**. Map tools fit the selected day and show meal fits and other picks. Budget charts replay and optional lines support what-if checks or removal with Undo. Existing accounts see a one-time privacy-policy notice. `/for-creators` previews illustrated trips, and all eight admin tabs share one dashboard. Drawers animate out on close, and My Trips moves completed trips to Memories at local midnight.
+
+**0.102.4**. Creator invitations stay valid up to 180 days, show social links, and let creators switch accounts. Admin claim tools check inputs inline, search recent claims, and revoke expired invitations.
+
+**0.102.3**. Signed-in web readers open straight to My trips. Google Routes is the only road source. Old trip links need crew access, and checkout keeps lower open orders when a price rises.
+
+**0.102.2**. The Map tab opens with your day plan, so a meal gap and the next fixed time show together. Landing page text stays readable in dark mode.
 
 **0.102.1**. A trip map no longer shows an error screen when you switch tabs. The sign-up and log-in page shows the 18+ consent line once. CI runs its checks in parallel.
 
@@ -480,6 +496,10 @@ and date), per the AGENTS §6 same-edit rule. Detail lives in
 
 ## Map V2 local UI work
 
+- [x] Fit the selected day's stops and road from the map tools (17.5).
+- [x] Show a meal fit chip when the place type and the planned window agree (17.7).
+- [x] Show other picks in the same time window and reach on the open place card (M03.2).
+- [x] Open day gaps and stay picks from the Free time lens (mapA).
 - [x] Start with Road milestones and Return home off. Skip work for hidden layers and keep the trip schedule.
 
 - [x] Show the day plan first. Group place suggestions and keep route checks separate. Show the same lunch estimate in Drive and Gaps.
@@ -511,6 +531,10 @@ and date), per the AGENTS §6 same-edit rule. Detail lives in
 - [x] **The Map tab v2 send-back pairs ship.** The rail, header and Fix titles read as the boards do. The add preview shows the engine's own risk and fix. A fixed booking keeps its own clock. Every clock follows the 12 h or 24 h setting, and one engine schedule feeds every time. The map render loop is fixed. (#911)
 
 - [ ] **Map tab v2 acceptance for #911 stays open.** Browser, phone and signed-in checks against the six boards remain open. (#911)
+
+- [x] **The trip map glides between days and draws the chosen day's route.** Each day draws once per visit. Reduced motion skips the animation. (#1327)
+
+- [ ] **Add the Play button and follow camera.** Also check the route drawing with real road lines on a phone. (#1327)
 
 The implementation boundary and local fixture are recorded in [the Map workspace note](docs/redesign/map-v2/IMPLEMENTATION.md). Existing issue claims are unchanged.
 
@@ -897,11 +921,9 @@ Neither decision touches a colour value, per [ADR 0002](docs/adr/0002-mockup-pal
     days" or "Starts tomorrow" for an upcoming trip, and "Day N of M" for a live one. It returns
     null for past and draft trips. The departure wording and its helper were removed on 2026-10-11
     with the other unused ports.
-  - **The clock moves while the page lives (2026-10-06, #648).** The page read the clock once, at
-    mount, and kept that value. One calendar-day clock now feeds the countdown and the date
-    filter. It wakes at local midnight and re-reads the day on focus or visibility. The unit is a
-    day, so nothing polls. Eleven cases in `tests/day-clock.test.ts` drive it with an injected
-    clock.
+  - [x] **My Trips updates at local midnight (2026-12-21, #648).** Up next, trip cards and Memories
+    use the same day from `useToday`. The clock checks the day when the window regains focus
+    or the tab becomes visible. `tests/trips-list-day-clock.test.ts` covers day, month and year changes.
   - **The 2026-10-10 pair left the repo (2026-10-13).** It holds `mr6-countdown-1440.png`
     and `mr6-countdown-390.png`. The pair showed the old copy. It does not show the current copy.
 - [x] **MR7. Day strip with transit markers.** `src/pages/TripWorkspace.tsx`, timeline tab. Days as
@@ -1206,6 +1228,12 @@ path. The fingerprint covers every file in the graph.
 ---
 ## Idea bank
 
+**2026 travel recap.** The public page is at `/2026recap`.
+It uses an offline city list and accepts coordinates for missing stops.
+It supports four vehicles, nine styles, shuffle and undo.
+The demo connects nine round trips from Hyderabad on one map.
+Before public promotion, test video downloads in Instagram on iOS and Android.
+
 Papercut deferred work needs a source and scope decision before a separate redesign.
 This covers Board, Map, Group input, Share, My trips, Purchases, Profile and Creator Hub.
 It also covers auth, landing, native and admin pages. PW-16 checks shared-token regressions.
@@ -1226,7 +1254,7 @@ Each row covers one mockup page. The bundles record gaps without a promise to bu
 | I-191 | 5 · Desktop, drive day with fixed times | REDESIGNED | 3 (T1 2, T2 1) | Fixed-time quick actions; halt drawn as a row |
 | I-192 | 6 · Timeline Redesign.pdf | NOT AUDITED | 1 (T1 1) | Side-by-side review of the PDF |
 | I-193 | 7 · Budget tab | PARTLY | 7 (T1 4, T2 3) | Chart playback; per-person toggle; remove from plan (see I-94) |
-| I-194 | 8 · Map tab | PARTLY | 30 (T1 15, T2 14, T3 1) | Single-day strip; per-slot inline filler; peek snap at 148 px |
+| I-194 | 8 · Map tab | PARTLY | 26 (T1 11, T2 14, T3 1) | Single-day strip; per-slot inline filler; peek snap at 148 px |
 | I-195 | 9 · Board view | PARTLY | 5 (T1 4, T3 1) | Day load word in the column head; drag lift and tilt |
 | I-196 | 10 · Explore | REDESIGNED | 1 (T2 1) | Trip-type quick picks: merged into I-121 |
 | I-197 | 11 · Public itinerary, Look inside | REDESIGNED | 3 (T1 2, T2 1) | Read-day link; fixed day time axis; photo credits |
@@ -1348,7 +1376,7 @@ unbuilt). **Before picking up a row, and before quoting one in a plan, confirm i
 | I-85 | Crew receipt for an expense | budget | 1 d | After a save, offer a WhatsApp text for the crew. The text says "noted". It never says "paid". |
 | I-86 | Per-segment pace control | Timeline | 2 d | Let a planner slow one climb and see the new arrival time. Extends the travel-style caps in `src/lib/ridePlan.ts`. |
 | I-93 | Admin delete must not erase a published trip | security | 2–3 h | `admin_delete_trip` still removes a trip that backs a publication, and the orders and entitlements go with it. #807 closed the direct table DELETE only. Apply the same guard the owner delete now uses. Keep the refusal sentence honest. Pin it beside the owner delete tests. Deferred from #799 and #807. |
-| I-94 | Remove from plan with confirm and Undo | budget | 2–3 h | The optional list is read-only today. Add a reversible removal on an optional line. Keep the staged-change refusal. |
+| I-94 | Remove from plan with confirm and Undo | budget | done | Optional lines show what-if checkboxes and a confirmed Remove from plan action with Undo and staged-change refusal. |
 | I-116 | Phone pick card head | map | 1–2 h | Add the icon tile, kicker and rating row to the phone pick card, as the phone board draws them. |
 | I-117 | Drive deck "Breaks" tab | map | 2–3 h | **Stale (2026-11-20):** The Along the drive Breaks tab is built (`src/pages/trip/map/driveLens.ts:61`). Close this row. It lists stretch breaks and kilometres. |
 | I-118 | "Leave HH:MM" start pin tag | map | 1 h | Show the start time a stop needs on its pin, for example "Leave 07:45". |
@@ -1384,7 +1412,7 @@ I-108 and I-113 are complete. Shared status chips keep their colours. Settings c
 | I-100 | Peak callout and place labels on the height plot | More places with heights, and a callout box design | The artboard labels seven places and boxes the peak with a pointer. The page labels the start and the end. It labels more places as heights arrive. |
 | I-101 | Group / Per-person toggle on the Budget glance | A per-person budget model | The artboard draws a toggle. The page shows the group estimate only. |
 | I-102 | "Ask on UPI" per transfer | A writable per-transfer request model | Relates to I-95. |
-| I-103 | "Remove from plan" on optional lines | A write path | The optional list stays read-only today. |
+| I-103 | "Remove from plan" on optional lines | done | Optional lines support confirmed removal through the store expense path with Undo. |
 | I-104 | Per-transfer "Mark settled" | A per-transfer settlement write model | The app records money per expense line. |
 | I-105 | Deposit / To-book pills on expense lines | Booking-state data per line | The expense lines need booking-state data per line. |
 | I-106 | Rounded axis ticks (5k steps) on the day chart | A tick design that keeps exact figures on the bars | The chart prints exact rupee figures today. Rounded ticks must keep the exact figures on the bars. |
@@ -1395,6 +1423,7 @@ I-108 and I-113 are complete. Shared status chips keep their colours. Settings c
 | I-112 | Settings sticky bottom save bar | Saving-state acceptance | The bar shows at 1180px and below. The panel Save stays. A synthetic saving-state check remains. |
 | I-114 | Settings states in the fixture | Workspace read-state acceptance | The form receives a loaded trip. Its fixture supports empty and filled days. Failed and retained reads belong to the workspace. |
 | I-222 | Server-side adult check at account creation | A product decision and a Gate review | Use a Supabase before-user-created hook for every signup path. Today the 18+ check runs in the client for both email and Google signup, so a direct call to the Auth API can skip it. |
+| I-223 | Creator storefront requests queue in Master admin | A SQL migration, RLS policies, and a Gate review | Add a creator-initiated storefront request flow with handle, follower count, bio-link check, and Approve / Ask for more / Decline actions. Today Master admin only issues claim links and revokes unclaimed invitations. |
 #### Creator portfolio proposals
 
 G1 and G2 have SQL migrations dated 2026-11-15. Share-source and page-view contracts pass on PGlite.

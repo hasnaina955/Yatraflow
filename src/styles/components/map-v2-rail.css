@@ -175,6 +175,9 @@
 .mv2-reason-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; }
 .mv2-reason-chips > span { padding: var(--space-1) var(--space-4); border-radius: var(--radius-pill); background: var(--pw-sunken); color: var(--pw-ink-2); font-size: 11.5px; font-weight: 700; }
 .mv2-reason-chips > .is-reason { background: var(--pw-lagoon-100); color: var(--pw-sea-700); }
+.mv2-reason-chips > .mv2-time-slot-chip { background: var(--pw-lagoon-100); color: var(--pw-sea-700); }
+.mv2-window-picks { display: grid; margin: 0; padding: 0; list-style: none; }
+.mv2-window-picks .mv2-lens-also-row:not(.has-lead) { grid-template-columns: 24px minmax(0, 1fr); }
 .mv2-place-actions { display: flex; gap: var(--space-4); margin: 0; }
 .mv2-place-cta { flex: 1; display: flex; border-radius: var(--radius-pill); box-shadow: 0 0 0 4px var(--pw-lagoon-100); }
 .mv2-place-cta:has(> :disabled) { box-shadow: none; }
@@ -272,7 +275,7 @@
   .mv2-workspace .poi-plan-list { padding-top: var(--space-2); }
   .mv2-workspace .mv2-ribbon { left: var(--space-4); right: var(--space-4); bottom: calc(var(--mv2-sheet-height) + var(--space-3)); min-height: 56px; height: 56px; padding-block: var(--space-3); gap: var(--space-3); transition: bottom var(--motion-med) var(--ease-resize); }
   .mv2-workspace.is-deck-folded .mv2-ribbon { bottom: var(--space-4); }
-  .mv2-place-art { height: 44px; flex-direction: row; justify-content: flex-start; padding-inline: var(--mv2-panel-pad); }
+  .mv2-place-art { height: 44px; flex-direction: row; justify-content: flex-start; gap: var(--space-3); padding-inline: var(--mv2-panel-pad); }
   .mv2-place-art > svg { width: 22px; height: 22px; }
   .mv2-place-art > button { top: var(--space-2); }
   .mv2-place-art > span { position: static; padding: 0; background: transparent; font-size: var(--text-xs); }
@@ -695,7 +698,7 @@
 .mv2-lens-also-row { display: grid; grid-template-columns: 24px 24px minmax(0, 1fr); align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 7px 8px; border: 0; border-radius: 12px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background var(--motion-fast) var(--ease-paper); }
 .mv2-lens-also-row:hover { background: var(--pw-sunken); }
 .mv2-lens-also-row:focus-visible { outline: 2px solid var(--pw-time-drive); outline-offset: 2px; }
-.mv2-lens-also-letter { color: var(--pw-ink-3); font: var(--pw-caption); font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.mv2-lens-also-letter { display: inline-flex; align-items: center; justify-content: flex-end; color: var(--pw-ink-3); font: var(--pw-caption); font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
 .mv2-lens-also-icon { display: grid; place-items: center; width: 24px; height: 24px; border-radius: var(--radius-pill); background: var(--pw-sunken); color: var(--pw-ink-3); }
 .mv2-lens-also-copy { display: flex; flex-direction: column; min-width: 0; }
 .mv2-lens-also-name { color: var(--pw-ink); font: var(--pw-ui); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -981,6 +984,12 @@
 .mv2-workspace .mv2-map-tools-card button.mv2-map-tools-btn.on,
 .mv2-workspace .mv2-map-tools-card button.mv2-map-tools-btn[aria-pressed='true'] { background: var(--pw-lagoon-100); color: var(--pw-sea-700); }
 .mv2-workspace .mv2-map-tools-card button.mv2-map-tools-btn:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.mv2-workspace .mv2-map-tools-card button.mv2-fit-day:disabled { opacity: .5; cursor: default; }
+@media (prefers-reduced-motion: reduce) {
+  .mv2-workspace .mv2-map-tools-card button.mv2-fit-day,
+  .mv2-window-picks .mv2-lens-also-row,
+  .mv2-workspace .mv2-free-time-tabs button { transition: none; }
+}
 .mv2-workspace .mv2-map-tools-card--mode button.mv2-map-tools-btn { height: 28px; min-height: 28px; border-radius: var(--radius-xs); color: var(--pw-ink-3); }
 .mv2-workspace .mv2-map-tools-card--mode button.mv2-map-tools-btn.on { color: var(--pw-sea-700); background: var(--pw-lagoon-100); }
 .mv2-workspace .mv2-map-tools-divider { display: block; flex: 0 0 1px; width: 32px; height: 1px; margin: var(--space-1) var(--space-3); border: 0; background: var(--pw-line-soft); }
@@ -1862,6 +1871,41 @@
 .mv2-provider-notice > span { flex: 1; min-width: 0; }
 .mv2-provider-notice small { display: block; font-size: inherit; color: var(--text-2); }
 .mv2-workspace .mv2-provider-notice > button { min-height: 44px; flex-shrink: 0; }
+/* Keep the folded-deck notice out of layout flow so a failed or limited search
+   does not shrink the map canvas and jump the camera. */
+@media (min-width: 761px) {
+  .mv2-workspace > .mv2-provider-notice {
+    position: absolute; bottom: var(--mv2-inset);
+    /* 96px clears the tool rail and the credit button. An open stop or place panel
+       takes the right column, and both move left with it. */
+    right: calc(var(--mv2-deck-width) + var(--mv2-deck-gutter, var(--mv2-inset)) + var(--mv2-inset) + 96px);
+    z-index: 4; margin: 0; flex-wrap: wrap;
+    max-width: min(340px, calc(100% - var(--mv2-day-width) - var(--mv2-deck-width) - var(--mv2-inset) * 2 - 116px));
+    box-shadow: var(--shadow-soft);
+    animation: popover-in var(--motion-med) var(--ease-paper);
+  }
+  .mv2-workspace > .mv2-provider-notice > span { flex-basis: 8rem; }
+  /* The journey bar and the open credit line own the bottom edge. */
+  .mv2-workspace:has(.mv2-ribbon, .maplibregl-compact-show) > .mv2-provider-notice {
+    bottom: calc(var(--mv2-inset) + var(--mv2-ribbon-h) + var(--space-4));
+  }
+  /* A short panel lays the tools in one row along the bottom, and moves the journey bar up. */
+  .mv2-workspace[data-panel-fit='short'] > .mv2-provider-notice { bottom: calc(var(--space-5) + 58px); }
+  .mv2-workspace[data-panel-fit='short']:has(.mv2-ribbon) > .mv2-provider-notice {
+    bottom: calc(76px + var(--mv2-ribbon-h) + var(--space-3));
+  }
+}
+/* The stop popover sits bottom centre and would meet the notice. The notice returns when it closes. */
+@media (min-width: 761px) and (max-width: 1279px) {
+  .mv2-workspace:has(.yf-stop-jump) > .mv2-provider-notice { display: none; }
+}
+/* Too narrow for the day panel, a right panel and the notice. It returns when the panel closes. */
+@media (min-width: 761px) and (max-width: 899px) {
+  .mv2-workspace:has(.mv2-detail) > .mv2-provider-notice { display: none; }
+}
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+  .mv2-workspace > .mv2-provider-notice { animation: none; }
+}
 .mv2-workspace .poi-col:has(.mv2-provider-notice) .mv2-lens-phase-note:is([data-phase='quota'], [data-phase='failed']) { display: none; }
 .mv2-workspace .mv2-lens-deck-head .mv2-lens-scope-count { white-space: nowrap; }
 @media (min-width: 761px) and (max-width: 1180px) {

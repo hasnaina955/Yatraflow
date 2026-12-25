@@ -44,7 +44,17 @@ delete.
 
 ## The crew and the wallet
 
-**Travellers** — party size. **Driver count** — licensed drivers rotating the
+**Crew** — the people who plan a trip: every trip member (`trip.members`).
+Copy says "3 in the crew", or "1 crew member" for one person. The crew is
+not the travellers. **Member** is an access role only (owner, editor,
+commenter or viewer, [`TripMember`](src/data/types.ts)). Use it in Share,
+settings, admin and store copy, never to count the people planning.
+
+**Travellers** — the people who go on the trip: the party size
+(`trip.travellers`). It drives the cost split. A crew member can plan the
+trip without going on it, so the two counts can differ.
+
+**Driver count** — licensed drivers rotating the
 wheel. **Vulnerable aboard** — infants or seniors; shortens the honest day and
 moves dinner earlier.
 

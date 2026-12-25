@@ -73,7 +73,7 @@ html.native-shell .topnav {
   background: var(--app-bar, rgba(250, 247, 242, 0.92));
 }
 html.native-shell[data-theme='dark'] .topnav {
-  background: var(--app-bar-dark, rgba(12, 20, 32, 0.92));
+  background: var(--app-bar-dark, rgba(19, 24, 28, 0.92));
 }
 
 * { box-sizing: border-box; }

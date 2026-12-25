@@ -3365,6 +3365,71 @@ p.cr-store-planning {
   align-items: center;
   flex-wrap: wrap;
 }
+.claim-identity { align-items: flex-start; }
+.claim-identity-body {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  flex: 1;
+}
+.claim-socials {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-block-start: var(--space-2);
+}
+.claim-social-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-soft);
+  color: var(--text);
+  font-size: 13.5px;
+  text-decoration: none;
+  max-width: 100%;
+  min-width: 0;
+  transition: background var(--motion-fast) var(--ease-paper), border-color var(--motion-fast) var(--ease-paper), color var(--motion-fast) var(--ease-paper);
+}
+.claim-social-link:hover {
+  background: var(--teal-soft);
+  border-color: var(--teal-deep);
+  color: var(--ink-teal);
+}
+.claim-social-link:focus-visible { outline: none; box-shadow: var(--ring); }
+.claim-social-label { font-weight: 700; flex-shrink: 0; }
+.claim-social-meta {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.claim-account-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-soft);
+}
+.claim-account-strip p { min-width: 0; overflow-wrap: anywhere; }
+.claim-error-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  padding: var(--space-4);
+  border-radius: var(--radius);
+  background: var(--color-destructive-soft);
+  color: var(--ink-coral);
+}
+.claim-error-box p { margin: 0; flex: 1 1 220px; }
 .claim-card :is(h2, h3, h4, p) { margin: 0; }
 .claim-card ul { margin: 0; padding-inline-start: var(--space-7); }
 .claim-facts > span { display: inline-flex; gap: var(--space-2); align-items: center; }
@@ -3375,5 +3440,8 @@ p.cr-store-planning {
 .claim-list-row > div { flex: 1; }
 @media (max-width: 700px) {
   .claim-days, .claim-form-grid { grid-template-columns: minmax(0, 1fr); }
-  .claim-actions > .btn { flex: 1; justify-content: center; }
+  .claim-actions > .btn, .claim-account-strip > .btn, .claim-error-box > .btn { flex: 1; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .claim-social-link { transition: none; }
 }

@@ -7,7 +7,10 @@
 .mt-catalog .ex-filterbar { margin-bottom: 16px; }
 .mt-hero .ex-kicker { margin-bottom: 12px; }
 .mt-hero h1 { overflow-wrap: anywhere; }
-.mt-hero h1 em { display: inline-block; max-width: 100%; white-space: normal; }
+.mt-hero h1 em {
+  display: inline-block; max-width: 100%; white-space: normal;
+  line-height: var(--accent-line-height-block); --accent-underline-offset: var(--accent-underline-offset-block);
+}
 .mt-hero-secondary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .mt-hero-stats { margin-top: 22px; }
 .mt-hero .ex-postcards[data-count='0'] .ex-route-line { display: none; }
@@ -578,9 +581,16 @@
   margin: 0; min-width: 0; color: var(--text); font-family: var(--font-display); font-weight: 600;
   font-size: clamp(2rem, 1.2rem + 2vw, 2.75rem); line-height: 1.08; letter-spacing: -.015em; text-wrap: balance;
 }
-.yf-header-title em { position: relative; font-family: var(--font-serif); font-style: italic; color: var(--ink-teal); white-space: nowrap; }
+/* The accent: DM Serif Display italic 400 only (no synthetic bold), at --accent-size. */
+/* The accent is its own stacking context (isolation), and its swash sits at
+   z-index -1, so the swash paints behind the glyphs: a descender (q, y, g) is
+   never inked over. */
+.yf-header-title em { position: relative; font-family: var(--font-serif); font-style: italic; font-weight: 400; font-synthesis: none;
+  font-size: var(--accent-size); line-height: var(--accent-line-height); color: var(--pw-lagoon-600); white-space: nowrap;
+  isolation: isolate;
+}
 .yf-header-title em::after {
-  content: ''; position: absolute; left: 6%; right: 0; bottom: var(--accent-underline-offset, -.1em); height: .16em; background: var(--saffron);
+  content: ''; position: absolute; z-index: -1; left: 6%; right: 0; bottom: var(--accent-underline-offset, -.1em); height: .16em; background: var(--saffron);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 10' preserveAspectRatio='none'%3E%3Cpath d='M2 7c30-5 60-6 98-3s70 2 98-3' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 10' preserveAspectRatio='none'%3E%3Cpath d='M2 7c30-5 60-6 98-3s70 2 98-3' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
 }
@@ -683,8 +693,9 @@
 .unlock-reveal-link:focus-visible { outline: none; box-shadow: var(--ring); border-radius: 4px; }
 
 /* ===== Shared page components: the handwritten header note ===== */
-/* One short aside in Caveat beside the title. The values copy the hero note:
-   font, size, rotation, the saffron highlight and the hand-drawn arrow. */
+/* One short aside beside the title, in the app's hand face (--font-hand), which
+   is the body font. Caveat is landing-only. The values copy the hero note:
+   size, rotation, the saffron highlight and the hand-drawn arrow. */
 .yf-header-note {
   display: none; align-items: flex-end; gap: 2px; margin: 0; color: var(--ink-teal);
   font-family: var(--font-hand); font-weight: 600; font-size: 29px; line-height: .95; transform: rotate(-4deg);

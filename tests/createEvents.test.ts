@@ -309,7 +309,7 @@ describe('#428 pins — table shape, prune gating, dashboards honesty', () => {
   })
 
   it('the abandoned beacon is registered once and marked directional on the read surface', () => {
-    const page = codeOf('../src/pages/AdminPage.tsx')
+    const page = codeOf('../src/components/admin/AdminAnalyticsTab.tsx')
     // the dashboard must SAY abandoned is directional, or it reads as exact
     expect(page).toMatch(/directional/i)
   })

@@ -148,6 +148,21 @@ export function deriveProbes(sql) {
  *  errors at call time) or covered by another live suite. A silent failure to
  *  apply is the one thing this check refuses to wave through. */
 export const NO_PROBE_SURFACE = {
+  '20261224_null_validation_guards.sql': {
+    reason: 'Replaces `decide_trip_join`, `admin_set_trip_visibility`, and `admin_delete_user` with explicit NULL guards. All three functions exist before and after, so a read-only GET probe cannot inspect their bodies. Covered by tests/null-validation-guards-db.test.ts on PGlite. Verify the function bodies in the database before release.',
+  },
+  '20261223_collab_gate_null_type.sql': {
+    reason: 'Replaces `submit_collab_command` and revokes access from the service role. A GET probe cannot check the function body or grants. tests/collab-commenter-gate-db.test.ts checks both on PGlite.',
+  },
+  '20261222_privacy_policy_acceptance.sql': {
+    reason: 'Function and grants only (`accept_privacy_policy`). A missing RPC fails at call time with PGRST202. Covered by tests/privacy-consent.test.ts, which pins the function body and grants.',
+  },
+  '20261221_creator_claim_admin_resilience.sql': {
+    reason: 'Redefines `admin_create_creator_claim` with a 20-trip limit. The function exists before and after, and an RPC cannot be probed read-only. tests/creator-claim-db.test.ts checks the limit on PGlite. Verify the function body in the database before release.',
+  },
+  '20261220_route_summary_array_check.sql': {
+    reason: 'Adds a CHECK constraint on `published_itineraries.route_summary` and an internal quarantine table with no API grants. A read-only GET probe cannot check the constraint or read the locked table. Covered by tests/public-route-summary-guard-db.test.ts on PGlite.',
+  },
   '20261219_private_trip_snapshot_boundary.sql': {
     reason: 'The legacy trip reader already exists. A table GET cannot verify its new access rule or execute grant. The paid access matrix checks both on PGlite. Verify the function body and grants in the database before release.',
   },

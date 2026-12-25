@@ -16,6 +16,236 @@ All notable changes to YatraFlow. Format loosely follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.105.2] - 2026-12-25
+
+### Fixed
+
+- **Place search on the 2026 recap page finds towns and sights beyond its built-in lists.** It searches Open-Meteo and Wikipedia, as the search box in the app does. The page says that place searches go to those two services.
+
+## [0.105.1] - 2026-12-25
+
+### Changed
+
+- **The 2026 recap page at /2026recap now looks like YatraFlow.** The page, the video credit and the link preview use the YatraFlow logo and colours. A footer card links to the home page.
+
+## [0.105.0] - 2026-12-25
+
+### Added
+
+- **Make a video of your 2026 trips.** Play nine round trips from Hyderabad or enter your own places. Choose a car, train, plane or motorbike for each trip. Pick one of nine styles or tap Shuffle. Save the map, a short video and a quiz for your friends.
+
+## [0.104.0] - 2026-12-23
+
+### Added
+
+- **The Ladakh bike trip cost calculator can add the trip from your own city and back.** Pick a city under Starting from. A rider on an own bike sees fuel, rooms and meals for the days on the road. A visitor who rents a bike types a train or flight fare.
+
+### Changed
+
+- **The trip map now glides between days, then draws the chosen day's route.** Each day draws once per visit. A switch during a draw fades the unfinished line. Day clicks respond sooner, and reduced motion skips the animation. (#1327)
+
+- **The Timeline states each fact once and drops the controls that repeat it.** The editing switch reads Editing on or Editing off. The switch keeps the same width in both states. A day header states its stops, its distance and its window. A closed day also states its drive time. An open day states its drive and its time at stops in the time bar key only. The day-type chip is gone. The day navigation bar, the Add here button and the Day brief jump are gone. The Day tools card and the arrival clock are gone. One Copy to Day button sits beside Plan my day and Optimise at every width. Phones show that button as an icon. A travel row shows a car for a rental car. The forecast shows with editing off. A confirmed stop has no status chip. A stop card no longer shows its category tag, but screen readers still hear it. Must do shows only when another planned stop is not must do. Move earlier and move later are the first items in the stop menu. A stop shows its visit and its buffer, such as 45m + 15m buffer. A travel row names its origin only when the row above is not that origin. It names the mode only when the mode differs from the trip's mode. The day cost card is headed Estimated cost for the group. Timeline labels use sentence case. The blocks of the tab share their edges and one 16px gap. The day strip fills its card and no longer ends in a dot. Each stop number lines up with its row, on one continuous line.
+
+- **The browser bar, the 404 page and the calculator pages now use the app colours.** The light page is #F8F5F0 and the dark page is #13181C, as in the app. The Android splash, the web manifest and the calculator input edges use the same palette. Each input edge reaches 3:1 contrast in both themes. The dark landing page, header, map chips, trip dock and public itinerary panels use graphite in place of navy. A test fails when any copy drifts from `--pw-paper` in `src/styles/tokens.css`.
+
+- **Filled marigold now marks purchase actions only.** Other primary actions use the filled teal button. The Overview fix action, the Share publish button, the creator hub and the storefront actions use it too. The unlock fork action and the About and Landing links follow the same rule. The six price buttons on the public itinerary keep the marigold.
+
+- **The trip health score leads with its band word.** The Board pulse shows the band first and the warning count on its own line. The score sits beside the band as a secondary figure. My trips shows the band word under the health ring.
+
+- **Trip members are called the crew in summary copy.** The trip header and the Overview tile read "3 in the crew", or "1 crew member" for one person. The access role keeps the word member. The Group input eyebrow reads Crew, and the tab keeps its name.
+
+- **Budget headroom copy states the total in plain words.** A trip that has ended reads as the total left or over, with no daily-rate wording.
+
+- **The Ladakh calculator has a new search title and description.** Both lead with the cost for each rider on an own bike.
+
+- **The one accent face is DM Serif Display italic 400, and every accent sits clear of its line and lede.** Playfair Display is removed from the app and from the lock file. Every accent uses one size token and the lagoon colour. A block accent takes its own line height. It also takes one offset token. The swash then sits just under the baseline, and the lede keeps its previous gap. The swash paints behind the letters. An underline never crosses a descender.
+
+### Fixed
+
+- **Missing inputs cannot bypass SQL checks on join requests, trip visibility, or user deletion.** `decide_trip_join` rejects a NULL decision with error `22023` before it locks any row. `admin_set_trip_visibility` rejects a NULL visibility before it writes an audit row or updates a trip. `admin_delete_user` treats a NULL force flag as false in the published-route check and in the audit record. (#1313)
+
+- **The Kerala postmark no longer covers a chat bubble on the landing hero.** It sits on the upper front photo, between two bubbles. It clears every bubble and caption through the intro and the first scroll. This holds at 1280, 768, 390 and 320 pixels, in both themes.
+
+- **Filter chip labels sit centred when unselected.** The hidden check keeps the same space on the right, so a chip keeps its width when you select it. My trips chips no longer grow bolder when pressed.
+
+## [0.103.1] - 2026-12-23
+
+### Fixed
+
+- **Text fields on touch screens now use a 16px font, so iOS Safari should not zoom the page on focus.** This covers sign-in, sign-up, trip creation, trip settings, map search, crew and admin fields, including tablets. Desktop sizes do not change.
+
+- **The release sync now starts by itself after the Android build.** It merges `main` back into `test` once the Android APK run on `main` finishes.
+
+- **A busy build machine no longer fails the privacy-policy source-scan tests.** Those tests now have a 30-second limit.
+
+### Removed
+
+- **Budget no longer shows the Play the charts preview button, and the charts still animate when you open the tab.**
+
+## [0.103.0] - 2026-12-21
+
+### Added
+
+- **Budget tab adds chart replay and optional line controls.** Play the charts replays chart entrances, and optional lines now test totals or remove with confirmation and Undo.
+
+- **Existing accounts see a one-time privacy-policy notice and can agree to it.** Select Later to hide it for the session. You can keep using the app.
+
+- **Repository guidelines now need a check on commands from external GitHub comments.** Contributors must verify these commands before they run them.
+
+- **Fit the selected day from the map tools.** The map frames the day's stops and road.
+
+- **See which meal a place fits and find other picks for that time.** Other picks show their letter, reach, and known closing hours.
+
+### Changed
+
+- **Travel creators can preview the plans they share with followers.** On `/for-creators`, switch between illustrated trips to Ladakh, Goa and Meghalaya. Step through each day or open the full guide. Anyone can publish a free route. Creator profiles and the creator hub need an invitation. The animations respect the motion setting on your device.
+
+- **Closing drawers and menus now animate out, and the unlock reveal cover shows one border sweep.** The AI drawer, dropdowns, date picker, notifications, and account menu close smoothly before they disappear. The unlock reveal cover plays one teal and saffron border sweep on arrival. Reduced motion shows the final state right away.
+
+- **Open day gaps and stay picks from Free time.** One Map lens gives access to both views.
+
+- **All eight admin tabs now share one dashboard.** The phone layout shows every tab and keeps weekly figures in a table. Select a date on the activity chart with a pointer or arrow keys. Press `/` to search accounts. The shortcut leaves text fields and dialogs alone. Open Creator claims to see existing invitations first. The invitation count stays hidden if the list cannot load. If the clipboard is unavailable, copy the private invitation link from the form.
+
+- **The build workflows now pin every action to a fixed commit.** The issue auto-close job runs its script from the base commit of the merged pull request.
+
+### Fixed
+
+- **The permission check now rejects commands without a type from comment-only collaborators.** It stops these commands before the app checks their fields. The migration also removes direct access to this function from the service role.
+
+- **My Trips moves completed trips to Memories at local midnight without a reload.** It also checks the date when the window regains focus or the tab becomes visible.
+
+- **The dashboard reports views, forks and sales separately.** The activity peak uses the selected period. Route counts show forks. The sales ledger refreshes when you return and has a retry button.
+
+- **A failed admin action no longer restores unrelated deleted records.** To delete an account, enter its email address and confirm removal of all its publications. The console waits for confirmation before it removes related records.
+
+## [0.102.4] - 2026-12-20
+
+### Added
+
+- **Creator invitation form checks fields inline with live character counts.** Invalid links and over-limit fields block submit with a visible reason.
+
+- **Creator invitation requests show a size summary before submit.** Requests over 3.5 MB or past trip limits stop before account creation starts.
+
+- **Recent creator invitations support name search and status filter chips.** The list shows the count loaded out of the newest 100 claims.
+
+### Changed
+
+- **The creator claim page shows reviewed social links.** The preview card lists verified YouTube and Instagram links with their host or handle. Creators with no links see no empty heading.
+
+- **Creators can switch accounts on the claim page.** The claim card shows who is signed in with a Use a different account button. Signing out keeps the invitation link ready in this tab. Wrong-account errors offer the same switch action.
+
+- **Creator invitation list separates loading, failed, empty, and no-match states.** Failed loads offer a Retry action. No-match views offer Clear filters.
+
+### Fixed
+
+- **A lost reply no longer loses a creator claim link.** The server now checks the claim list before it reports a failure. It returns the link when the claim exists. It removes the temporary account only when the claim is absent.
+
+- **A failed creator claim no longer leaves a temporary account behind.** After a lost reply, the server removes the account only if it created that unconfirmed account. It never removes an account after a refusal.
+
+- **Admins now see why a claim link failed.** The form tells you to wait after a rate limit or an outage. It tells you to check the details after a refusal.
+
+- **A claim now accepts at most 20 trips on the server.** This matches the limit in the form.
+
+- **Admins can now revoke an invitation after it expires.** The Revoke button shows for unclaimed invitations that are past their expiry date.
+
+- **The README describes road sources correctly.** It now says Google Routes is the only road source. A labelled straight-line estimate shows when Google is unavailable.
+
+- **A creator keeps a valid invitation after a slow email confirmation.** The claim page saves each invitation until it expires, up to 180 days. Before, it cleared the saved invitation after 7 days. Each invitation stays separate, so a second one does not replace the first. A tab restores only the invitation that started its sign-in. A new tab restores the only saved invitation. With two saved invitations, it asks the creator to open the link again.
+
+## [0.102.3] - 2026-12-20
+
+### Added
+
+- **How it works and creator pages link to destination trip cost calculators.** On the web, the How it works page and the For creators page show links to the trip cost calculators. The links cover all destinations, Goa, Rajasthan, Meghalaya, and Ladakh. They stay hidden in the native app (#1276).
+
+### Changed
+
+- **Creator hub compares equal periods and offers a plain publication table.** Route views, forks and unlocks each have a daily chart.
+
+- **Creator hub keeps the guide beside the creator name and fits more activity on a phone.**
+
+- **Signed-in readers on the website now open straight to My trips.** Visiting yatraflow.in while signed in skips the landing page. Signed-out visitors and search engines still see the home page, and the Android app keeps its own home.
+
+- **Google Routes is the only road source (#791).** The app no longer sends route requests to the public OSRM demo server, because its policy forbids commercial traffic. When Google is off, over its monthly cap, refused or unreachable, each leg shows the labelled straight-line estimate. The privacy page no longer lists OSRM.
+
+- **Creator pages now link to the sections that have content.** The cover comes from the most forked live route with an image. Visitors can sort featured routes first and see the next three months together.
+
+- **Creators can give each planning note a title.** The first line holds the title when a note has several lines.
+
+- **Instagram posts and Reels now load automatically as you scroll on creator pages.** Each post fits its card and keeps the link to its route.
+
+- **The creator page shows the guide price and the trip estimate separately before you copy a route.**
+
+- **Rankings compare public forks with the leader and keep travel styles in one row on phones.**
+
+- **Visitors can copy a creator link beside the name and share it on supported devices.** The Profile test page keeps device sharing off.
+
+- **The Creator hub groups actions and tabs in a smaller header and shows the report period beside Refresh.**
+
+### Fixed
+
+- **Day brief kicker labels use 12 px type.** This lifts the standalone Timeline brief kicker without changing shared micro-label tokens (#675).
+
+- **Map suggestions for a long drive now cover the middle of the route, not only the first and last stops.** A selected day searches its start, middle and end within the same search limit. The whole drive no longer spends a search on towns at the trip start. Saved suggestions from the old search are not shown again.
+
+- **Checkout logs unprobed orders, refuses mixed payable orders, and honors lower open orders.** Webhook recovery also logs possible second captures without extra gateway calls. When a price rises, checkout re-serves the open order at its lower amount with a notice (#999).
+
+- **Trip preferences stay with their account.** A change of account retires pending updates. The app leaves old device records with no owner separate.
+
+- **A repeated start pin no longer blocks a road measurement.** The route keeps the original stop order and gives each stationary leg zero distance and time.
+
+- **A missed train still triggers a warning after midnight.** The Timeline and edit preview use the same arrival and boarding deadline.
+
+- **Trip totals count each drive once.** An empty travel day carries its end position forward. A visit home during a trip no longer hides the final drive back.
+
+- **A typed destination keeps earlier map pins.** A custom return leg keeps its own stops even when a place lacks coordinates.
+
+- **Hidden Timeline suggestions no longer start nearby searches.** Days with the same search inputs can share a request in one workspace.
+
+- **Day searches keep meal, fuel, break and stay options.** The map lists them separately from sights.
+
+- **Saved suggestions keep their visiting hours.** Map and Smart Day searches skip places with explicit access restrictions. The planner checks listed hours again when the date changes. Manual clock edits take precedence.
+
+- **Old trip links need crew access.** New snapshot links hold a copy with its own ID. (#1261)
+
+- **Mappls state search trims country punctuation and avoids duplicate query names.** Search treats trailing IN and India variants as the country. Coordinate lookup avoids repeating the place name (#1041).
+
+- **The featured route now depends on the number of live routes.** The creator can still pick a route. Otherwise, three or more live routes qualify for the automatic pick.
+
+- **Follow status waits for the signed-in profile.** The page also shows separate loading and retry states for route dates.
+
+- **Keyless search collapses Mappls state hits that list only India.** State hits with only India as the address keep the state region and type (#1041).
+
+- **Checkout shows an error when a payment cannot continue, and keeps the plan locked.** The plan unlocks only when the server confirms it is already unlocked. Every other conflict shows an error message (#999).
+
+- **The Other dates button on a creator page now opens the trip calendar directly.** Choose a start date. The end date follows the length of the route.
+
+- **Fill bars move smoothly on low-cost phones.** The progress bars on the Board, trip settings, Map, votes, and creator meters now animate more smoothly. They show the same values as before (#680).
+
+- **Overnight pre-flight schedules report late commitments accurately.** On a flight day that starts the evening before, a deadline before the flight now counts against that evening. A long overnight ground leg no longer shows a false late warning. The Timeline and the edit preview give the same result. A start time that rounds to midnight now shows 00:00 on the correct day.
+
+- **Published route summaries now accept only lists of text.** Old rows that hold other data are repaired first, and a backup copy is kept. The database now blocks bad values (#1116).
+
+- **Published guide lists keep guides that share a title and have no start place.** Each guide now shows once, even when two guides have the same title (#1116).
+
+- **A static page with a trailing slash now redirects once to its canonical address.** This applies to the 13 prerendered pages, such as `/about/` and `/faq/`. Each gives one permanent 308 redirect to the address without the slash. That address is the one in the sitemap and the page canonical. Search engines now find one address for each page, not two. The calculator pages keep their slash. A test checks each page against the sitemap list. (#1281)
+
+- **Creator reports distinguish loading from failed reads in activity ratios and publication status.**
+
+- **A creator claim link works again.** A new link no longer fails with the message "The claim service is not available."
+
+- **Map and route code is cleaned up.** Behavior does not change (#1279).
+
+- **Budget daily cost bars stay spaced and readable with a fixed axis on long trips.** Long trips now scroll horizontally inside the chart card beside an 80 px fixed Y-axis. Each day keeps at least 88 px of width. Category gaps stay inside the bar height. The selected day split shows below the scroll area (#1248).
+
+- **Creator rankings fit smaller lists and wait for complete route and profile reads.**
+
+- **Private creator reports now separate page visits from route opens.** The Hub shows the sources for the selected period. Explore links identify visits from Explore.
+
+- **Edit page now opens the Profile tab in Creator hub.**
+
+- **Timeline, Board, and day-slot labels are easier to read.** Small labels use 12 px type, and stat separators have more contrast (#675).
+
 ## [0.102.2] - 2026-12-17
 
 ### Changed

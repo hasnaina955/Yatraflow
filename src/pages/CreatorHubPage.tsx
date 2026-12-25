@@ -764,7 +764,7 @@ function PublicationRow({ p, plain, status, funnel, days, windowLabel, trafficRe
   const drawerId = `hub-funnel-${p.id}`
   const actions = <>
     <button
-      className={`btn btn-sm ${status.action === 'edit' ? 'btn-outline' : 'btn-saffron'}`}
+      className={`btn btn-sm ${status.action === 'edit' ? 'btn-outline' : 'btn-primary'}`}
       aria-label={status.action === 'edit'
         ? `Edit ${p.title}`
         : status.action === 'update-page'

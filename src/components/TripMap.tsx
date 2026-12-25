@@ -43,10 +43,12 @@ import { FLAT_WORKSPACE_STYLES, WORKSPACE_MAP_STYLES } from '../lib/workspaceMap
 import { applyWorkspaceViewMode } from '../lib/mapStyles'
 import { createDayRoadSlicer, ROUTE_PAINT } from '../lib/mapStyles/routeTreatment'
 import { DayRouteLayers, routeArrows } from './map/DayRouteLayers'
+import { DayRouteDrawOverlay, type RouteDrawController } from './map/DayRouteDrawOverlay'
+import { isDayRoadPending, routeDrawSeenDays } from '../lib/routeDrawMotion'
 import { PlaceSubtypeMark, WarningDiamond } from './map/MapWorkspaceMarks'
 import { ghostInk, ghostLegPaint, layoutMarks, pickLetter, placeSubtype, type GhostLeg, type GhostRoad, type LayoutMark, type MarkBounds, type MarkSpot } from '../lib/mapStyles/placeMarks'
 import { BASE_TAG_GAP, CORRIDOR_PAINT, STAY_RING_CANVAS_FRACTION, NUMBER_TAG_GAP, baseTagBox, baseTagText, clampBoundsWithin, corridorEdgeGeoJson, corridorEdgeOffset, drawsCorridor, smoothCorridorLine, thinCorridorLine, pickBandClass, ringCaptionMode, ringCaptionPoint, showsHotelTag, showsStopTag, stayFrameBounds, stayRingsFillGeoJson, stayRingsGeoJson, stopTagBox } from '../lib/mapStyles/lensMarks'
-import { firstFitPadding, mergeInsets, coverInsets, settleStep, settlePadding, safeRect, type FrameBox, type FrameInsets } from '../lib/mapStyles/cameraFrame'
+import { firstFitPadding, mergeInsets, coverInsets, normalizeCameraCenter, projectAtCamera, settleStep, settlePadding, safeRect, type FrameBox, type FrameInsets } from '../lib/mapStyles/cameraFrame'
 import {
   applyViewModeOnMap, HERO_3D_CAMERA, MAP_VIEW_MODES, MAP_VIEW_MODE_META,
   heroBearingForRoute, heroCameraMove,
@@ -55,7 +57,7 @@ import {
 import type { MapRef } from './mapcn/map'
 import { InlineIcon, CatIcon } from './icons'
 import {
-  Box, Car, CircleDot, Clock, Compass, Crosshair, Flag, Home, Info, Layers, Lightbulb, LocateFixed, Map as MapIcon, Maximize2, Minus, MoreHorizontal, Mountain, Navigation, PersonStanding, PlaneTakeoff, Plus,
+  Box, Car, CircleDot, Clock, Compass, Crosshair, Flag, Home, Info, Layers, Lightbulb, LocateFixed, Map as MapIcon, Maximize, Maximize2, Minus, MoreHorizontal, Mountain, Navigation, PersonStanding, PlaneTakeoff, Plus,
   RotateCcw, Search, TriangleAlert, X,
 } from 'lucide-react'
 import { prefersReducedMotion, motionExitTiming, motionTiming } from '../lib/motion'
@@ -528,7 +530,7 @@ const NO_ROAD_GEOM: Record<string, [number, number][]> = {}
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
-export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNearby, focusDay, onDayFilterChange, tripReadinessRows = [], showToolbar = true, enableMapViewModes = false, dedicated = false, activeHitId = null, onActivateHit, onOpenInTimeline, onOpenInBoard, onDeleteStop, mainRouteGeometry = null, returnRouteGeometry = null, allowSelfMeasurement = true, clockMilestones = null, clockOn = false, onClockChange, onOpenHaltDay, showReturn = false, onShowReturnChange, slotPins = NO_MAP_ITEMS, onOpenSlot, hitCosts, searchHitIds, legCorrections: suppliedLegCorrections, mapTarget = null, returnStopId = null, onMapTargetConsumed, workspaceChrome = false, overlayInsets, instantTarget = false, journeyCursor = null, selectedDay = null, ghostRoad = null, previewRoad = null, stayRings = NO_MAP_ITEMS, frameStayRing = false, gapRings = [], onGapRing, pickBands, pickTags, routeMarks = [], pickLetters, warningMarks = [], stopWarning = null, corridorDay = null, onBlankMapClick, mapInert = false, onBeforeMapInert }: {
+export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNearby, focusDay, onDayFilterChange, tripReadinessRows = [], showToolbar = true, enableMapViewModes = false, dedicated = false, activeHitId = null, onActivateHit, onOpenInTimeline, onOpenInBoard, onDeleteStop, mainRouteGeometry = null, returnRouteGeometry = null, allowSelfMeasurement = true, clockMilestones = null, clockOn = false, onClockChange, onOpenHaltDay, showReturn = false, onShowReturnChange, slotPins = NO_MAP_ITEMS, onOpenSlot, hitCosts, searchHitIds, legCorrections: suppliedLegCorrections, mapTarget = null, returnStopId = null, onMapTargetConsumed, workspaceChrome = false, overlayInsets, instantTarget = false, journeyCursor = null, selectedDay = null, ghostRoad = null, previewRoad = null, stayRings = NO_MAP_ITEMS, frameStayRing = false, gapRings = [], onGapRing, pickBands, pickTags, routeMarks = [], pickLetters, warningMarks = [], stopWarning = null, corridorDay = null, onBlankMapClick, mapInert = false, onBeforeMapInert, animateDayRoute = false, routeDrawPaused = false }: {
   trip: Trip
   onOpenStop?: (stopId: string) => void
   /** potential POIs to show as gold "idea" markers */
@@ -654,6 +656,10 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   mapInert?: boolean
   /** Runs before the map layer becomes inert while holding keyboard focus. */
   onBeforeMapInert?: () => void
+  /** Opt-in: draw each unseen selected day's route line and pop its pins after the camera glide. */
+  animateDayRoute?: boolean
+  /** True while a stop is being edited or dragged, suppressing route draw motion. */
+  routeDrawPaused?: boolean
 }) {
   const legCorrections = allowedAppRoadResult(suppliedLegCorrections)
   const [dayFilter, setDayFilter] = useState<number | 'all'>('all')
@@ -886,36 +892,48 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   // The camera reads their live size, so a late layout change cannot hide a mark.
   const measureFrame = useCallback((): { size: { width: number; height: number }; insets: FrameInsets } => {
     const container = mapRef.current?.getContainer()
-    const size = { width: container?.clientWidth ?? 800, height: container?.clientHeight ?? 600 }
     let insets: FrameInsets = { top, bottom, left, right }
-    if (workspaceChrome && container) {
-      const root = container.closest('.mv2-workspace') ?? document
-      const covers = Array.from(root.querySelectorAll(WORKSPACE_COVER_SELECTOR)).map(el => el.getBoundingClientRect())
-      insets = mergeInsets(insets, coverInsets(container.getBoundingClientRect(), covers))
-      // F1: a narrow bar still hides a stop that sits under it. The search bar and the lens switch
-      // reserve the map above their lower edge, and the control column reserves the map beside it.
-      const canvasBox = container.getBoundingClientRect()
-      const bars = Array.from(root.querySelectorAll('.mv2-omnibar, .mv2-lenses, .mv2-phone-day')).map(el => el.getBoundingClientRect())
-        .filter(r => r.width > 0 && r.height > 0 && r.bottom > canvasBox.top && r.top < canvasBox.top + canvasBox.height / 3)
-      const column = Array.from(root.querySelectorAll('.mv2-map-tools-card')).map(el => el.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0)
-      const reserved: FrameInsets = { top: 0, bottom: 0, left: 0, right: 0 }
-      for (const r of bars) reserved.top = Math.max(reserved.top, r.bottom - canvasBox.top)
-      if (column.length) {
-        const colLeft = Math.min(...column.map(r => r.left))
-        const colRight = Math.max(...column.map(r => r.right))
-        if ((colLeft + colRight) / 2 > canvasBox.left + canvasBox.width / 2) reserved.right = Math.max(0, canvasBox.right - colLeft)
-        else reserved.left = Math.max(0, colRight - canvasBox.left)
+    if (!workspaceChrome || !container) {
+      const size = { width: container?.clientWidth ?? 800, height: container?.clientHeight ?? 600 }
+      return { size, insets }
+    }
+    // Single geometry read pass: avoid repeated getBoundingClientRect calls on the container
+    // and duplicate selector queries for elements already included in WORKSPACE_COVER_SELECTOR.
+    const canvasBox = container.getBoundingClientRect()
+    // Layout size, not the rect: a scaled ancestor must not change the size MapLibre projects in.
+    const size = { width: container.clientWidth || 800, height: container.clientHeight || 600 }
+    const root = container.closest('.mv2-workspace') ?? document
+    const coverEls = Array.from(root.querySelectorAll(WORKSPACE_COVER_SELECTOR))
+    const covers: DOMRect[] = []
+    const bars: DOMRect[] = []
+    for (const el of coverEls) {
+      const rect = el.getBoundingClientRect()
+      covers.push(rect)
+      if (rect.width > 0 && rect.height > 0 && rect.bottom > canvasBox.top && rect.top < canvasBox.top + canvasBox.height / 3
+        && el.matches('.mv2-omnibar, .mv2-lenses, .mv2-phone-day')) {
+        bars.push(rect)
       }
-      insets = mergeInsets(insets, reserved)
-      // W14: the scope band sits in one corner, so the generic rule ignores it. A
-      // mark or a clock pill under it would be cut. Reserve the map above its top edge.
-      const band = root.querySelector('.mv2-lens-scope-band:not([data-placement="deck"])')
-      if (band) {
-        const bandRect = band.getBoundingClientRect()
-        const canvasRect = container.getBoundingClientRect()
-        if (bandRect.height > 0 && bandRect.top > canvasRect.top && bandRect.top < canvasRect.bottom) {
-          insets = mergeInsets(insets, { top: 0, left: 0, right: 0, bottom: Math.max(0, canvasRect.bottom - bandRect.top) })
-        }
+    }
+    insets = mergeInsets(insets, coverInsets(canvasBox, covers))
+    // F1: a narrow bar still hides a stop that sits under it. The search bar and the lens switch
+    // reserve the map above their lower edge, and the control column reserves the map beside it.
+    const column = Array.from(root.querySelectorAll('.mv2-map-tools-card')).map(el => el.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0)
+    const reserved: FrameInsets = { top: 0, bottom: 0, left: 0, right: 0 }
+    for (const r of bars) reserved.top = Math.max(reserved.top, r.bottom - canvasBox.top)
+    if (column.length) {
+      const colLeft = Math.min(...column.map(r => r.left))
+      const colRight = Math.max(...column.map(r => r.right))
+      if ((colLeft + colRight) / 2 > canvasBox.left + canvasBox.width / 2) reserved.right = Math.max(0, canvasBox.right - colLeft)
+      else reserved.left = Math.max(0, colRight - canvasBox.left)
+    }
+    insets = mergeInsets(insets, reserved)
+    // W14: the scope band sits in one corner, so the generic rule ignores it. A
+    // mark or a clock pill under it would be cut. Reserve the map above its top edge.
+    const band = root.querySelector('.mv2-lens-scope-band:not([data-placement="deck"])')
+    if (band) {
+      const bandRect = band.getBoundingClientRect()
+      if (bandRect.height > 0 && bandRect.top > canvasBox.top && bandRect.top < canvasBox.bottom) {
+        insets = mergeInsets(insets, { top: 0, left: 0, right: 0, bottom: Math.max(0, canvasBox.bottom - bandRect.top) })
       }
     }
     return { size, insets }
@@ -967,6 +985,9 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   const frameReleased = useRef(false)
   const frameKey = useRef('')
   const [frameTick, setFrameTick] = useState(0)
+  // Per-visit memory and imperative controller for single-day route drawing (opt-in from MapTab).
+  const routeDrawSeenRef = useRef(routeDrawSeenDays)
+  const routeDrawRef = useRef<RouteDrawController | null>(null)
 
   // follow the app's theme toggle
   useEffect(() => {
@@ -1343,10 +1364,11 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   // Effects run top to bottom, so this one feeds the spread and camera effects below it in the same commit.
   useEffect(() => { spreadMarksRef.current = spreadMarks })
   // Lay out the marks for the camera as it is now. The boxes are where stops and pills end up.
-  const layoutOnMap = useCallback((map: MapRef, bounds?: MarkBounds) => {
+  const layoutOnMap = useCallback((map: MapRef, bounds?: MarkBounds, project?: (lngLat: [number, number]) => { x: number; y: number }) => {
     const compact = map.getContainer().clientWidth <= 760
+    const projectPoint = project ?? ((lngLat: [number, number]) => map.project(lngLat))
     const marks: LayoutMark[] = spreadMarksRef.current.map(m => {
-      const { x, y } = map.project([m.lng, m.lat])
+      const { x, y } = projectPoint([m.lng, m.lat])
       return {
         id: m.id, layer: m.layer, follows: m.follows, w: m.w, h: m.h, drawW: m.drawW, drawH: m.drawH,
         hideWhenCrowded: compact && m.id.startsWith('clock:') && m.id !== `clock:${returnStopId}`,
@@ -1356,7 +1378,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
       }
     })
     const spots = layoutMarks(marks, { bounds })
-    if (typeof window !== 'undefined') (window as unknown as { __spotDebug?: Record<string, unknown> }).__spotDebug = Object.fromEntries(spots)
+    if (!project && typeof window !== 'undefined') (window as unknown as { __spotDebug?: Record<string, unknown> }).__spotDebug = Object.fromEntries(spots)
     // The boxes carry their layer. The settle pass uses stop badges alone.
     // A pill that slid or hid adds no padding.
     const boxes: (FrameBox & { layer: string })[] = marks.filter(m => m.layer === 'stop' || (m.layer === 'clock' && m.follows?.startsWith('stop:'))).flatMap(m => {
@@ -1370,6 +1392,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   // The ring dependency is CONTENT, not array identity — see lib/map/stayRings.
   const stayRingsKey = stayRingsDependencyKey(stayRings)
   const stayRingsRef = useRef(stayRings)
+  const lastSpreadDayRef = useRef<number | 'all' | null>(null)
   // Effects run top to bottom, so the ref is current before the spread effect.
   useEffect(() => { stayRingsRef.current = stayRings }, [stayRings])
   useEffect(() => {
@@ -1434,14 +1457,36 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
     }
     // A pan keeps every relative distance, so only a zoom, a turn or a tilt makes the layout stale.
     const startMove = () => setCamMoving(true)
-    spread()
+    const prevDay = lastSpreadDayRef.current
+    lastSpreadDayRef.current = dayFilter
+    let spreadRaf = 0
+    let moved = false
+    const onMoveEnd = () => { moved = true; spread() }
+    if (prevDay !== null && prevDay !== dayFilter) {
+      // On a day switch, defer pill layout so the click does not force a full style/layout
+      // against the old camera before flyTo starts; moveend runs spread once settled.
+      spreadRaf = requestAnimationFrame(() => {
+        spreadRaf = requestAnimationFrame(() => {
+          if (!moved && !map.isMoving()) spread()
+        })
+      })
+    } else {
+      spread()
+    }
     map.on('zoomstart', startMove)
     map.on('rotatestart', startMove)
     map.on('pitchstart', startMove)
-    map.on('moveend', spread)
+    map.on('moveend', onMoveEnd)
     map.on('resize', spread)
-    return () => { map.off('zoomstart', startMove); map.off('rotatestart', startMove); map.off('pitchstart', startMove); map.off('moveend', spread); map.off('resize', spread) }
-  }, [workspaceChrome, mapLoaded, spreadKey, measureFrame, layoutOnMap, stayRingsKey])
+    return () => {
+      if (spreadRaf) cancelAnimationFrame(spreadRaf)
+      map.off('zoomstart', startMove)
+      map.off('rotatestart', startMove)
+      map.off('pitchstart', startMove)
+      map.off('moveend', onMoveEnd)
+      map.off('resize', spread)
+    }
+  }, [workspaceChrome, mapLoaded, spreadKey, measureFrame, layoutOnMap, stayRingsKey, dayFilter])
 
   useEffect(() => {
     const map = mapRef.current
@@ -1499,34 +1544,71 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   // previous day's line while this one is still measuring.
   const fitPoints = useMemo(() => {
     if (dayFilter === 'all') {
+      const roadGeometry = mainRouteGeometry && mainRouteGeometry.length > 1 ? mainRouteGeometry : geom.all
       return allViewFitPoints({
         stops: allPoints.map(p => ({ lat: p.lat, lng: p.lng })),
         chainPoints: trip ? buildRoadChain(trip).points : null,
-        roadGeometry: geom.all,
+        roadGeometry,
       })
     }
     const pts: LatLng[] = allPoints.map(p => ({ lat: p.lat, lng: p.lng }))
     for (const p of dayRoutePoints[String(dayFilter)] ?? []) pts.push(p)
     return pts
-  }, [allPoints, dayFilter, dayRoutePoints, trip, geom.all])
+  }, [allPoints, dayFilter, dayRoutePoints, trip, geom.all, mainRouteGeometry])
   const fitPointsKey = useMemo(
     () => fitPoints.map(p => `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`).join('|'),
     [fitPoints],
   )
+
+  const framedMap = useRef<MapRef | null>(null)
+  const framedRoute = useRef('')
+  const glidingRef = useRef(false)
+  const pendingReframeRef = useRef(false)
+  const activeGlideMapRef = useRef<MapRef | null>(null)
+  const activeGlideEndRef = useRef<(() => void) | null>(null)
+  const lastFrameTargetRef = useRef<{
+    key: string
+    w: number
+    h: number
+    padding: FrameInsets
+    zoom: number | null
+  } | null>(null)
+  const clearActiveGlide = useCallback(() => {
+    if (activeGlideMapRef.current && activeGlideEndRef.current) {
+      activeGlideMapRef.current.off('moveend', activeGlideEndRef.current)
+    }
+    activeGlideEndRef.current = null
+    activeGlideMapRef.current = null
+    glidingRef.current = false
+  }, [])
+  useEffect(() => clearActiveGlide, [clearActiveGlide])
+  // True only while our glide still runs on the live map. A removed or retried map
+  // fires no `moveend`, and must not leave later re-frames blocked.
+  const isGliding = useCallback(() => {
+    const m = mapRef.current
+    return glidingRef.current && m != null && activeGlideMapRef.current === m && m.isMoving()
+  }, [])
 
   // A deliberate map gesture releases the target camera. Programmatic camera
   // moves use MapLibre events, so they do not clear this guard.
   useEffect(() => {
     if (!mapLoaded || !mapRef.current) return
     const canvas = mapRef.current.getCanvas()
-    const releaseTargetCamera = () => { targetCameraActive.current = false; frameReleased.current = true }
+    const releaseTargetCamera = () => {
+      targetCameraActive.current = false
+      frameReleased.current = true
+      pendingReframeRef.current = false
+      clearActiveGlide()
+    }
     canvas.addEventListener('pointerdown', releaseTargetCamera)
     canvas.addEventListener('wheel', releaseTargetCamera, { passive: true })
+    canvas.addEventListener('touchstart', releaseTargetCamera, { passive: true })
     return () => {
       canvas.removeEventListener('pointerdown', releaseTargetCamera)
       canvas.removeEventListener('wheel', releaseTargetCamera)
+      canvas.removeEventListener('touchstart', releaseTargetCamera)
     }
-  }, [mapLoaded])
+  }, [mapLoaded, clearActiveGlide])
 
   // Light dismiss. A tap on bare map closes what floats over it: the open tool menu, the stop
   // card, the map key, the credit line, and the caller's place card. MapLibre fires no click
@@ -1565,12 +1647,15 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   const stayOwnsCamera = frameStayRing && stayRings.length > 0
   // fit the viewport to everything the view draws, whenever the map is ready
   // and that extent changes. A snap re-frame window makes those fits jump.
-  const framedMap = useRef<MapRef | null>(null)
-  const framedRoute = useRef('')
   useEffect(() => {
     if (!mapLoaded || !mapRef.current) return
-    if (mapTarget) return
-    if (stayOwnsCamera) return
+    if (mapTarget || stayOwnsCamera) {
+      // Another owner moves the camera now. The last route target no longer
+      // describes it, so the route must frame again when that owner lets go.
+      lastFrameTargetRef.current = null
+      clearActiveGlide()
+      return
+    }
     if (targetCameraActive.current) {
       if (targetCameraDay.current === dayFilter) return
       targetCameraActive.current = false
@@ -1580,41 +1665,164 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
     const bounds = boundsOf(fitPoints)
     if (!bounds) return
     const m = mapRef.current
+    const nextKey = `${dayFilter}|${fitPointsKey}`
     // A new day or a new route frames again. A resize keeps a user's own camera.
-    if (frameKey.current !== `${dayFilter}|${fitPointsKey}`) { frameKey.current = `${dayFilter}|${fitPointsKey}`; frameReleased.current = false }
-    else if (frameReleased.current) return
-    let cancelled = false
-    // Frame, then check stop boxes against the covered rect. A settle pass
-    // keeps the first open area. Pills that slide or hide add no padding.
-    const settle = (attempt: number, extra: FrameInsets) => {
-      if (cancelled || frameReleased.current || targetCameraActive.current) return
-      const { size, insets } = measureFrame()
-      const currentPadding = settlePadding(size, insets, extra)
-      const { boxes } = layoutOnMap(m, safeRect(size, currentPadding))
-      const grown = settleStep(size, insets, extra, boxes.filter(box => box.layer === 'stop'))
-      if (!grown || attempt >= 3) return
-      // The correction glides too. A snap at the end of the day glide read as a jerk.
-      const nudge = prefersReducedMotion() ? 0 : motionTiming('--motion-med').duration
-      m.fitBounds(bounds, { padding: settlePadding(size, insets, grown), maxZoom: 12, duration: nudge, easing: easeInOutCubic })
-      if (nudge === 0) settle(attempt + 1, grown)
-      else m.once('moveend', () => settle(attempt + 1, grown))
+    const keyChanged = frameKey.current !== nextKey
+    if (keyChanged) {
+      frameKey.current = nextKey
+      frameReleased.current = false
+    } else if (frameReleased.current) {
+      return
     }
+    // A resize or cover tick mid-glide must not cancel the glide or snap to the target.
+    if (!keyChanged && framedRoute.current === nextKey && isGliding()) {
+      pendingReframeRef.current = true
+      return
+    }
+    // Work out final padding in memory using cameraForBounds + up to 3 settle passes,
+    // so the camera makes ONE continuous eased movement with no corrective second fit.
+    // Match MapLibre's own fitBounds contract: cameraForBounds computes `center` relative
+    // to the map's current padding (`m.getPadding()`), so we project with that current
+    // padding and do NOT pass `padding` to easeTo/flyTo/jumpTo (passing it double-shifts).
+    const resolveTarget = () => {
+      const { size, insets } = measureFrame()
+      const currentPad = typeof m.getPadding === 'function' ? m.getPadding() : undefined
+      const mapPad: FrameInsets = {
+        top: currentPad?.top ?? 0,
+        bottom: currentPad?.bottom ?? 0,
+        left: currentPad?.left ?? 0,
+        right: currentPad?.right ?? 0,
+      }
+      // The 3D view keeps its pitch through the move, so the settle pass must see it.
+      const pitch = m.getPitch()
+      const fov = m.getVerticalFieldOfView()
+      let extra: FrameInsets = { top: 0, bottom: 0, left: 0, right: 0 }
+      let padding = settlePadding(size, insets, extra)
+      let cam = typeof m.cameraForBounds === 'function'
+        ? m.cameraForBounds(bounds, { padding, maxZoom: 12 })
+        : undefined
+      for (let attempt = 0; attempt < 3; attempt++) {
+        if (!cam?.center || cam.zoom == null) break
+        const center = normalizeCameraCenter(cam.center)
+        const zoom = cam.zoom
+        const bearingVal = cam.bearing ?? 0
+        const project = (lngLat: [number, number]) =>
+          projectAtCamera(size, mapPad, { center, zoom, bearing: bearingVal, pitch, fov }, lngLat)
+        const { boxes } = layoutOnMap(m, safeRect(size, padding), project)
+        const grown = settleStep(size, insets, extra, boxes.filter(box => box.layer === 'stop'))
+        if (!grown) break
+        extra = grown
+        padding = settlePadding(size, insets, extra)
+        cam = m.cameraForBounds(bounds, { padding, maxZoom: 12 })
+      }
+      return { size, padding, cam }
+    }
+    const sameFrameTarget = (
+      prev: typeof lastFrameTargetRef.current,
+      key: string,
+      size: { width: number; height: number },
+      padding: FrameInsets,
+      zoom: number | null,
+    ) => {
+      if (!prev || prev.key !== key) return false
+      if (Math.abs(prev.w - size.width) >= 2 || Math.abs(prev.h - size.height) >= 2) return false
+      if (Math.abs(prev.padding.top - padding.top) >= 2) return false
+      if (Math.abs(prev.padding.bottom - padding.bottom) >= 2) return false
+      if (Math.abs(prev.padding.left - padding.left) >= 2) return false
+      if (Math.abs(prev.padding.right - padding.right) >= 2) return false
+      if (prev.zoom != null && zoom != null && Math.abs(prev.zoom - zoom) >= 0.01) return false
+      return true
+    }
+    let cancelled = false
     const run = () => {
-      m.resize()
-      // Only deliberate changes of route or day glide. The first fit and
-      // layout adjustments settle without a flight from the world view.
-      const instant = workspaceChrome && (framedMap.current !== m || framedRoute.current === frameKey.current)
+      if (cancelled) return
+      const container = typeof m.getContainer === 'function' ? m.getContainer() : null
+      const canvas = typeof m.getCanvas === 'function' ? m.getCanvas() : null
+      // Read the inline size MapLibre wrote at its last resize. The stylesheet forces
+      // the canvas to 100%, so its client size always equals the container.
+      if (!container || !canvas
+        || !(Math.abs(container.clientWidth - parseFloat(canvas.style.width)) < 1)
+        || !(Math.abs(container.clientHeight - parseFloat(canvas.style.height)) < 1)) {
+        m.resize()
+      }
+      // The first fit settles without a flight from the world view. Deliberate
+      // route or day switches glide over --motion-camera. Late layout reframes
+      // (panel toggles, sheet height changes, notices, window resize) ease over
+      // --motion-slow without restarting the route draw.
+      const isFirstFit = framedMap.current !== m
+      const isReframe = !isFirstFit && framedRoute.current === nextKey
+      const isDaySwitch = !isFirstFit && !isReframe
+      if (!workspaceChrome) {
+        framedMap.current = m
+        framedRoute.current = nextKey
+        const duration = prefersReducedMotion() ? 0 : motionTiming('--motion-slower').duration
+        m.fitBounds(bounds, { padding: cameraPadding(), maxZoom: 12, duration, easing: easeInOutCubic })
+        return
+      }
+      const { size, padding, cam } = resolveTarget()
+      const targetZoom = cam?.zoom ?? null
+      if (isReframe && sameFrameTarget(lastFrameTargetRef.current, nextKey, size, padding, targetZoom)) {
+        return
+      }
+      clearActiveGlide()
       framedMap.current = m
-      framedRoute.current = frameKey.current
-      const duration = instant || prefersReducedMotion() ? 0 : motionTiming('--motion-slower').duration
-      const base = cameraPadding()
-      m.fitBounds(bounds, { padding: base, maxZoom: 12, duration, easing: easeInOutCubic })
-      if (!workspaceChrome) return
-      if (duration === 0) settle(0, { top: 0, bottom: 0, left: 0, right: 0 })
-      else m.once('moveend', () => settle(0, { top: 0, bottom: 0, left: 0, right: 0 }))
+      framedRoute.current = nextKey
+      lastFrameTargetRef.current = { key: nextKey, w: size.width, h: size.height, padding, zoom: targetZoom }
+      const duration = isFirstFit || prefersReducedMotion()
+        ? 0
+        : motionTiming(isReframe ? '--motion-slow' : '--motion-camera').duration
+      const drawDay = isDaySwitch && animateDayRoute && dayFilter !== 'all' ? dayFilter : null
+      if (animateDayRoute && dayFilter !== 'all') {
+        if (drawDay != null && duration > 0) routeDrawRef.current?.prime(drawDay)
+        else if (keyChanged && (!isDaySwitch || duration === 0)) routeDrawRef.current?.finish()
+      }
+      // With no target there is no move to wait for, so no `moveend` would ever fire.
+      if (duration === 0 || !cam?.center || cam.zoom == null) {
+        if (cam?.center && cam.zoom != null) {
+          m.jumpTo({ center: cam.center, zoom: cam.zoom, bearing: cam.bearing })
+        } else {
+          m.fitBounds(bounds, { padding, maxZoom: 12, duration: 0 })
+        }
+        if (drawDay != null) routeDrawRef.current?.start(drawDay)
+        return
+      }
+      glidingRef.current = true
+      pendingReframeRef.current = false
+      const onEnd = () => {
+        if (activeGlideEndRef.current === onEnd) {
+          activeGlideEndRef.current = null
+          activeGlideMapRef.current = null
+        }
+        glidingRef.current = false
+        if (frameReleased.current || targetCameraActive.current) {
+          if (drawDay != null) routeDrawRef.current?.finish()
+          return
+        }
+        if (drawDay != null) routeDrawRef.current?.start(drawDay)
+        if (pendingReframeRef.current) {
+          pendingReframeRef.current = false
+          setFrameTick(n => n + 1)
+        }
+      }
+      activeGlideEndRef.current = onEnd
+      activeGlideMapRef.current = m
+      // A running movement fires its `moveend` as soon as the next one starts.
+      // End it before listening, or a second day click reads as arrival at once.
+      m.stop()
+      m.once('moveend', onEnd)
+      // Day switches flyTo across long hops (van Wijk & Nuij curve). Late layout
+      // reframes easeTo directly so a panel/sheet/resize change never swoops.
+      if (isReframe) {
+        m.easeTo({ center: cam.center, zoom: cam.zoom, bearing: cam.bearing, duration, easing: easeInOutCubic })
+      } else {
+        m.flyTo({ center: cam.center, zoom: cam.zoom, bearing: cam.bearing, duration, easing: easeInOutCubic })
+      }
     }
     const frame = requestAnimationFrame(run)
-    return () => { cancelled = true; cancelAnimationFrame(frame) }
+    return () => {
+      cancelled = true
+      cancelAnimationFrame(frame)
+    }
   }, [fitPointsKey, mapLoaded, mapTarget, dayFilter, frameTick, stayOwnsCamera]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // The resize observers handle late panel mounts. A sheet snap also changes
@@ -1631,12 +1839,17 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
     // never interrupt the glide to the pin.
     if (returnStopId && targetStopId.current === returnStopId && targetCameraActive.current
       && targetCameraDay.current === dayFilter && !mapTarget && !stayOwnsCamera) {
-      mapRef.current?.jumpTo({ padding: cameraPadding() })
+      const duration = prefersReducedMotion() ? 0 : motionTiming('--motion-slow').duration
+      if (duration === 0) mapRef.current?.jumpTo({ padding: cameraPadding() })
+      else mapRef.current?.easeTo({ padding: cameraPadding(), duration, easing: easeInOutCubic })
       return
     }
-    const frame = window.setTimeout(() => setFrameTick(n => n + 1), 260)
+    const frame = window.setTimeout(() => {
+      if (isGliding()) { pendingReframeRef.current = true; return }
+      setFrameTick(n => n + 1)
+    }, 260)
     return () => window.clearTimeout(frame)
-  }, [top, bottom, left, right, workspaceChrome, mapLoaded, returnStopId, dayFilter, mapTarget, stayOwnsCamera, cameraPadding])
+  }, [top, bottom, left, right, workspaceChrome, mapLoaded, returnStopId, dayFilter, mapTarget, stayOwnsCamera, cameraPadding, isGliding])
 
   // A new container size frames the route again, unless the user moved the map.
   // The chrome covers above the map also re-frame it: the phone day strip grows
@@ -1648,7 +1861,10 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
     let timer = 0
     const schedule = () => {
       window.clearTimeout(timer)
-      timer = window.setTimeout(() => setFrameTick(n => n + 1), 200)
+      timer = window.setTimeout(() => {
+        if (isGliding()) { pendingReframeRef.current = true; return }
+        setFrameTick(n => n + 1)
+      }, 200)
     }
     const observer = new ResizeObserver(() => {
       const next = { w: container.clientWidth, h: container.clientHeight }
@@ -1662,7 +1878,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
     const coverObserver = new ResizeObserver(schedule)
     covers.forEach(cover => coverObserver.observe(cover))
     return () => { observer.disconnect(); coverObserver.disconnect(); window.clearTimeout(timer) }
-  }, [workspaceChrome, mapLoaded])
+  }, [workspaceChrome, mapLoaded, isGliding])
 
   // W9c: frame the active stay reach ring when the Stay lens opens one. The
   // flag comes from the page: only the Stay lens with a stay base frames it.
@@ -1785,14 +2001,30 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   // a theme swap. This component's `mapLoaded` is a camera latch: the watchdog
   // opens it on a stalled style, where a style write throws.
 
-  function fitToTrip() {
-    // A denied, off-trip or stale location must leave the route reachable.
-    if (liveOn && hasLiveFix) { setLiveRecenterNonce(n => n + 1); return }
+  function fitMapBounds(bounds: ReturnType<typeof boundsOf>) {
     const m = mapRef.current
-    const bounds = boundsOf(fitPoints)
     if (!m || !bounds) return
     m.resize()
     m.fitBounds(bounds, { padding: cameraPadding(), maxZoom: 12, duration: prefersReducedMotion() ? 0 : motionTiming('--motion-slow').duration })
+  }
+
+  function fitToTrip() {
+    // A denied, off-trip or stale location must leave the route reachable.
+    if (liveOn && hasLiveFix) { setLiveRecenterNonce(n => n + 1); return }
+    fitMapBounds(boundsOf(fitPoints))
+  }
+
+  const dayToFit = dayFilter === 'all' ? selectedDay ?? null : dayFilter
+  const dayFitStops = dayToFit == null ? [] : allPoints.filter(point => point.dayIndex === dayToFit)
+  const dayFitChain = dayToFit == null ? null : dayRoutePoints[String(dayToFit)]
+  function fitTheDay() {
+    const route = (dayFilter === 'all' ? focused.find(slice => slice.selected)?.coordinates : measuredDay) ?? []
+    const bounds = boundsOf([...dayFitStops, ...(dayFitChain ?? []), ...route.map(([lng, lat]) => ({ lat, lng }))])
+    if (!bounds) return
+    // Stop a pending auto-fit from taking the camera back to the trip.
+    targetCameraActive.current = false
+    frameReleased.current = true
+    fitMapBounds(bounds)
   }
 
   // A mark moved by the spread keeps its real coordinate. Only the drawing moves.
@@ -1831,6 +2063,9 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   // revisiting a day chip redraws from cache instead of re-measuring (#polylines).
   // A ref, not state: cache validity never drives rendering on its own.
   const dayGeomCache = useRef<Record<string, { key: string; coords: [number, number][] }>>({})
+  // Day ride keys whose latest fetch failed so re-selecting them skips the hold.
+  const failedDayRideKeys = useRef<Set<string>>(new Set())
+  const [, setDayRoadFailTick] = useState(0)
   // ONE chain identity (#370): the workspace's own geometry-only signature
   // (`roadChainSig` — start + every stop + the drive home + the destination
   // tail + mode), not a private stops-only hash. The same trip had two cache
@@ -1951,6 +2186,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
         if (outcome.ok) {
           const coords = dedupeConsecutive(outcome.legs.flatMap(l => l.geometry))
           if (coords.length > 1) {
+            failedDayRideKeys.current.delete(rideKey)
             dayGeomCache.current[String(dayFilter)] = { key: rideKey, coords }
             setGeom({ [String(dayFilter)]: coords })
             return
@@ -1958,6 +2194,8 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
         }
         // unresolved (rate-limited both attempts): keep the straight-line
         // fallback visible rather than wiping the day's line entirely
+        failedDayRideKeys.current.add(rideKey)
+        setDayRoadFailTick(n => n + 1)
         setGeom({})
       }
     })()
@@ -1984,9 +2222,10 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
       <div className="map-toolbar" id={toolbarId}>
         {workspaceChrome ? (
         <div className="mv2-map-tools" role="group" aria-label="Map tools">
-          <div className="mv2-map-tools-card mv2-map-tools-card--zoom" role="group" aria-label="Zoom and recentre">
+          <div className="mv2-map-tools-card mv2-map-tools-card--zoom" role="group" aria-label="Zoom and fit">
             <button type="button" className="mv2-map-tools-btn mv2-zoom" aria-label="Zoom in" title="Zoom in" onClick={() => { const m = mapRef.current; if (m) m.zoomTo(m.getZoom() + 1, { duration: motionTiming('--motion-med').duration }) }}><Plus size={17} aria-hidden /></button>
             <button type="button" className="mv2-map-tools-btn mv2-zoom" aria-label="Zoom out" title="Zoom out" onClick={() => { const m = mapRef.current; if (m) m.zoomTo(m.getZoom() - 1, { duration: motionTiming('--motion-med').duration }) }}><Minus size={17} aria-hidden /></button>
+            <button type="button" className="mv2-map-tools-btn mv2-fit-day" aria-label="Fit the day" title="Fit the day" disabled={!mapLoaded || (dayFitStops.length === 0 && dayFitChain == null)} onClick={fitTheDay}><Maximize size={17} aria-hidden /></button>
             <button type="button" className="mv2-map-tools-btn map-recenter" onClick={fitToTrip} aria-label="Recentre the map on the trip route" title="Recentre the map on the trip route"><Crosshair size={17} aria-hidden /></button>
             {bearing !== 0 && <button type="button" className="mv2-map-tools-btn map-compass" data-bearing={bearing} onClick={() => mapRef.current?.resetNorth({ duration: motionTiming('--motion-med').duration })} aria-label="Turn the map back to north" title="Turn the map back to north"><Compass size={17} aria-hidden style={{ rotate: `${-45 - bearing}deg` }} /></button>}
           </div>
@@ -2340,6 +2579,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
                       </>
                     })()}
                     <MapRoute
+                      id={`yf-day-line-${d.index}`}
                       coordinates={coords}
                       decorate={rough ? undefined : arrows}
                       color={rough ? warnInk : colorForDay(d.index)}
@@ -2351,6 +2591,50 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
                 )
               })
             )}
+            {animateDayRoute && (() => {
+              const activeDay = dayFilter === 'all' ? null : trip.days.find(d => d.index === dayFilter && dayRoutePoints[String(d.index)])
+              const ride = activeDay ? dayRoutePoints[String(activeDay.index)]! : null
+              const dayCoords = activeDay && ride
+                ? (geom[String(activeDay.index)]?.length
+                  ? geom[String(activeDay.index)]
+                  : ride.map(p => [p.lng, p.lat] as [number, number]))
+                : []
+              const dayRough = activeDay ? routeDrawGrade(geom[String(activeDay.index)]) === 'rough' : false
+              const activeRideKey = activeDay && ride
+                ? trip.transportMode + ':' + ride.map(p => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join('>')
+                : null
+              const cachedDay = activeDay ? dayGeomCache.current[String(activeDay.index)] : undefined
+              const roadPending = isDayRoadPending({
+                canDrawRoute,
+                isAirMode: isAirMode(trip.transportMode),
+                dayFilter,
+                pointCount: ride?.length ?? 0,
+                hasMeasuredGeom: activeDay ? (geom[String(activeDay.index)]?.length ?? 0) > 1 : false,
+                hasCachedGeom: Boolean(activeRideKey && cachedDay && cachedDay.key === activeRideKey && cachedDay.coords.length > 1),
+                fetchFailed: Boolean(activeRideKey && failedDayRideKeys.current.has(activeRideKey)),
+              })
+              const dayStops = activeDay
+                ? allPoints.filter(p => p.dayIndex === activeDay.index).map(p => ({ id: p.id, name: p.title, lng: p.lng, lat: p.lat }))
+                : []
+              return (
+                <DayRouteDrawOverlay
+                  tripId={trip.id}
+                  dayFilter={dayFilter}
+                  coords={dayCoords}
+                  color={activeDay ? colorForDay(activeDay.index) : warnInk}
+                  roughColor={warnInk}
+                  dashed={dayRough}
+                  roadPending={roadPending}
+                  theme={theme}
+                  stops={dayStops}
+                  enabled={animateDayRoute}
+                  paused={routeDrawPaused || ghostRoad != null || previewRoad != null}
+                  cameraOwnedElsewhere={mapTarget != null || stayOwnsCamera}
+                  seenKeysRef={routeDrawSeenRef}
+                  controllerRef={routeDrawRef}
+                />
+              )
+            })()}
             {/* Round-trip return drive home — dashed slate line so "coming back"
                 reads differently from the outbound day colours. Toggleable. */}
             {visibleReturn && (() => {
@@ -2553,7 +2837,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
                   return (
                     <MapMarker key={p.id} longitude={p.lng} latitude={p.lat}>
                       <MarkerContent>
-                        <span className="yf-pin-cluster" style={offsetStyle}>
+                        <span className="yf-pin-cluster" data-story-pin-id={p.id} style={offsetStyle}>
                           <span className="yf-map-pin yf-map-flag" title={p.title}>{label}</span>
                         </span>
                         {c && <span className="yf-pin-time">{formatHM(c.arrive, timeFormat)}{c.estimated ? ' (est.)' : ''}</span>}
@@ -2569,7 +2853,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
                   <MapMarker key={p.id} longitude={p.lng} latitude={p.lat}>
                     <MarkerContent>
                       {anchorWrap(<>
-                      <span className="yf-pin-cluster" style={offsetStyle}>
+                      <span className="yf-pin-cluster" data-story-pin-id={p.id} style={offsetStyle}>
                       <button
                         className={`yf-map-pin ${workspaceChrome ? `mv2-map-stop${p.category === 'hotel' || onLastNight ? ' is-stay' : ''}${isBase && frameStayRing ? ' is-stay-hero' : ''}${p.status === 'maybe' ? ' is-tentative' : ''}` : 'yf-map-tear'}${p.status === 'maybe' ? ' yf-map-maybe' : ''}`}
                         style={{ '--pin-color': colorForDay(p.dayIndex), ...(workspaceChrome ? { '--mv2-marker-ink': '#FFFFFF' } : {}) } as React.CSSProperties}

@@ -319,7 +319,9 @@ export async function fetchAdminShareAttribution(days = 90): Promise<ShareAttrib
   }))
 }
 
-export async function fetchAdminRevenue(limit = 1000): Promise<PlatformSale[]> {
+export const ADMIN_REVENUE_LIMIT = 1000
+
+export async function fetchAdminRevenue(limit = ADMIN_REVENUE_LIMIT): Promise<PlatformSale[]> {
   const { data, error } = await supabase
     .rpc('admin_revenue', { p_limit: limit })
   if (error) {
@@ -392,6 +394,10 @@ export async function purchaseUnlock(input: {
       const message = typeof json.error === 'string' ? json.error : 'Could not start the payment.'
       toast(message, 'err')
       return 'failed'
+    }
+    if (json.code === 'open_order_old_price') {
+      const rupees = Math.round(json.amountPaise / 100).toLocaleString('en-IN')
+      toast(`Your earlier order is still open at ₹${rupees}. You pay ₹${rupees}.`)
     }
     session = { orderId: json.orderId, keyId: json.keyId, amountPaise: json.amountPaise }
   } catch {

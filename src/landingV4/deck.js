@@ -485,7 +485,7 @@ export function mountDeck(root, sound) {
     switcher.style.left = cx + 'px'
     switcher.style.top = (small ? h - 66 : cy + s * 0.765) + 'px'
     board.style.setProperty('--photo', s + 'px')
-    board.style.setProperty('--badge', s * 0.47 + 'px')
+    board.style.setProperty('--badge', s * 0.36 + 'px')
     summary.style.top = top + 'px'
     details.style.top = titleEdge + space + 'px'
     const routes = mapRoute(w, h, cx, cy, s, small, endX, endY, n)
@@ -654,19 +654,24 @@ export function mountDeck(root, sound) {
       hearts[i].style.opacity = ramp(0.22, 0.36, p) * (1 - ramp(0.53, 0.68, p))
       tapes[i].style.opacity = front ? 1 - opacity : 0
     }
+    // The stamp sits between the Nia and Kabir bubbles, on the upper front photo.
+    // Its offset comes from the photo centre (cx, cy) in units of s.
+    // It lands from 12% larger, so its box clears both bubbles during the intro.
     const stamp = ramp(0.63, 0.96, intro) * (1 - ramp(0.04, 0.31, p))
     badge.style.transform =
       'translate(' +
-      (cx + s * 0.32 - px * 10) +
+      (cx - s * 0.13 - px * 10) +
       'px,' +
-      (cy + s * 0.24 - py * 10) +
+      (cy - s * 0.28 - py * 10) +
       'px) rotate(13deg) scale(' +
-      (1 + (1 - stamp) * 0.68) +
+      (1 + (1 - stamp) * 0.12) +
       ')'
+    // The stamp lifts before the bubbles fan out (Kabir starts moving at about 0.05),
+    // so it never sits under a bubble while it is still visible.
     badge.style.opacity =
       stamp *
       0.82 *
-      (1 - ramp(0.04, 0.27, current)) *
+      (1 - ramp(0, 0.05, current)) *
       (flying ? 1 - 0.9 * Math.sin(fling * Math.PI) : 1) *
       (pointer?.dx ? 0 : 1)
   }

@@ -8,6 +8,9 @@ name: Sync main into test
 # cannot drift behind by hand.
 #
 # - A `v*` tag is the release signal. The tag must sit on `main`.
+# - A finished Android APK run on `main` is the real release signal. That
+#   workflow creates the tag with GITHUB_TOKEN, and a push made with that
+#   token starts no other workflow, so the tag trigger alone never fires.
 # - The daily run catches a promotion whose tag was missed.
 # - A manual run covers a repair.
 #
@@ -16,6 +19,10 @@ name: Sync main into test
 on:
   push:
     tags: ['v*']
+  workflow_run:
+    workflows: ['Android APK']
+    types: [completed]
+    branches: [main]
   schedule:
     - cron: '41 2 * * *'
   workflow_dispatch:
@@ -34,10 +41,11 @@ concurrency:
 jobs:
   sync:
     name: Merge main into test
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           # Full history: the merge base decides whether the sync is needed.
           fetch-depth: 0

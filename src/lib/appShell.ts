@@ -10,19 +10,20 @@ import { SplashScreen } from '@capacitor/splash-screen'
 import { isAndroid, isNative } from './native'
 
 /**
- * Match the system bars to the app theme (same colors as the theme-color
- * metas). SystemBars styles BOTH bars at once and, unlike the StatusBar
- * plugin, doesn't fight Android 15's edge-to-edge: the WebView stays
- * full-bleed behind translucent bars and the core runtime injects correct
- * `--safe-area-inset-*` values (env() alone reads as 0 on Android WebView),
- * which the CSS consumes as a fallback chain.
+ * Match the system bars to the app theme. SystemBars has no background-colour
+ * call: the WebView stays full-bleed behind translucent bars, so the bars show
+ * the page ground (--pw-paper, the value THEME_COLOR in theme.ts repeats for
+ * the browser bar). setStyle picks only the icon colour. Unlike the StatusBar
+ * plugin, this doesn't fight Android 15's edge-to-edge, and the core runtime
+ * injects correct `--safe-area-inset-*` values (env() alone reads as 0 on
+ * Android WebView), which the CSS consumes as a fallback chain.
  */
 export async function setNativeTheme(dark: boolean): Promise<void> {
   if (!isNative) return
   try {
-    // SystemBarsStyle.Dark = light bar content for a dark background — the
-    // right choice for the dark navy app theme; Light = dark content for
-    // the cream theme. One call styles status + navigation bars together.
+    // SystemBarsStyle.Dark = light icons for a dark ground — the right choice
+    // for the graphite night theme; Light = dark icons for the paper theme.
+    // One call styles status + navigation bars together.
     await SystemBars.setStyle({ style: dark ? SystemBarsStyle.Dark : SystemBarsStyle.Light })
   } catch { /* not in the shell / plugin unavailable — nothing to do */ }
 }

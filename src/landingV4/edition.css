@@ -618,6 +618,7 @@
 .yf-v4 .travel-title em,
 .yf-v4.night .travel-title em {
   font: italic 400 1.18em/0.9 'DM Serif Display';
+  font-synthesis: none;
   letter-spacing: -0.055em;
   color: inherit;
   padding-right: 0.07em;

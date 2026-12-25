@@ -116,6 +116,20 @@ describe('Razorpay script on a purchase click', () => {
     expect(open).not.toHaveBeenCalled()
   })
 
+  it('shows a price notice before opening a re-served lower old-price order (#999 item 5)', async () => {
+    const { purchaseUnlock } = await import('../src/lib/unlock')
+    const { toast } = await import('../src/components/ui')
+    const oldOrder = { orderId: 'order_OLD', keyId: 'rzp_test', amountPaise: 30000, code: 'open_order_old_price', pricePaise: 50000 }
+    fetchMock.mockResolvedValueOnce(Response.json(oldOrder, { status: 200 }))
+    const attempt = purchaseUnlock(input)
+    await vi.waitFor(() => { expect(scripts).toHaveLength(1) })
+    installGateway()
+    scripts[0].onload!()
+    expect(await attempt).toBe('cancelled')
+    expect(toast).toHaveBeenCalledWith('Your earlier order is still open at ₹300. You pay ₹300.')
+    expect(open).toHaveBeenCalledExactlyOnceWith('order_OLD')
+  })
+
   it.each(['blocked', 'timeout', 'missing global'])('lets the buyer retry a script failure (%s)', async failure => {
     const { purchaseUnlock } = await import('../src/lib/unlock')
     fetchMock.mockResolvedValueOnce(Response.json(order)).mockResolvedValueOnce(Response.json(order))

@@ -50,7 +50,6 @@ export const ALLOWLIST: Allowed[] = [
   ...entry('src/pages/trip/timeline/DaySection.tsx', ['from', 'to'], 'MID: "from {place}" in the leg line, and the "to" range prefix before a time'),
   ...entry('src/pages/trip/TripSettingsForm.tsx', ['per litre'], 'UNIT: follows the fuel price value'),
   ...entry('src/pages/TripCreated.tsx', ['per head'], 'UNIT: follows the per-head price value'),
-  ...entry('src/pages/ForCreatorsPage.tsx', ['yatraflow.in'], 'MID: a hostname under the link-card title, written lowercase as addresses are'),
 ]
 
 export function uiLabelHits(files: string[]): string[] {

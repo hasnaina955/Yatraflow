@@ -513,9 +513,9 @@ describe('the Board draws the workspace road, graded (#370)', () => {
     // stops-only hash ("same trip, two cache keys" was the bug)
     expect(tripMap).toMatch(/roadChainSig\(trip\)/)
     expect(tripMap).not.toMatch(/allPoints\.map\(p => `\$\{p\.lat\.toFixed\(5\)\}/)
-    // all three drawn lines grade: main, the selected day, the drive home
+    // every drawn line grades: main, the selected day, its draw overlay, the drive home
     const grades = tripMap.match(/routeDrawGrade\(geom/g) ?? []
-    expect(grades.length).toBe(3)
+    expect(grades.length).toBe(4)
   })
 })
 

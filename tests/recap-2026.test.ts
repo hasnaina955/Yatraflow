@@ -89,9 +89,46 @@ describe('2026 travel recap', () => {
   it('keeps the signature in the renderer and the distance label short', () => {
     expect(html).not.toContain('id="credit"')
     expect(script).not.toMatch(/state\.credit\b|straight[- ]line/i)
-    expect(script).toContain("label('Made with YatraFlow'")
+    expect(script).toContain("fillText('Made with'")
+    expect(script).toMatch(/^\s*credit\(g, \d+,/m)
     expect(html).toContain('id="shuffle"')
     expect(html).toContain('id="undoStyle"')
+  })
+
+  it('draws the video credit with the same logo as public/brand', () => {
+    const start = script.indexOf('const brand = {')
+    const brand = runInNewContext(`(${script.slice(start + 'const brand = '.length, script.indexOf('// "Made with"', start))})`)
+    for (const [file, colours] of [['primary', brand.light], ['reversed', brand.dark]] as const) {
+      const svg = read(`public/brand/yatraflow-logo-${file}.svg`)
+      const [tx, ty, scale] = brand.mark
+      expect(svg).toContain(`viewBox="0 ${brand.top} ${brand.width.toFixed(1)} ${brand.height}"`)
+      expect(svg).toContain(`translate(${tx} ${ty}) scale(${scale})`)
+      brand.stems.forEach((d: string, i: number) => expect(svg).toContain(`d="${d}" fill="none" stroke="${colours[i]}"`))
+      expect(svg).toContain(`r="5.5" fill="${colours[2]}"`)
+      brand.words.forEach((d: string, i: number) =>
+        expect(svg).toContain(`translate(${brand.shift} 0)" fill="${colours[3 + i]}" d="${d}"`),
+      )
+    }
+  })
+
+  it('wears the YatraFlow brand with the app token values', () => {
+    const css = read(root + '/recap.css')
+    const tokens = read('src/styles/tokens.css')
+    const light = [...css.matchAll(/^ {2}(--pw-[a-z0-9-]+): (#[0-9a-f]{6});$/gm)]
+    expect(light.length).toBeGreaterThan(15)
+    // The first declaration in tokens.css is the light theme.
+    const app = new Map<string, string>()
+    for (const [, name, value] of tokens.matchAll(/(--pw-[a-z0-9-]+): (#[0-9a-fA-F]{6});/g)) {
+      if (!app.has(name!)) app.set(name!, value!.toLowerCase())
+    }
+    for (const [, name, value] of light) {
+      expect([name, app.get(name!)]).toEqual([name, value])
+    }
+    expect(html).toContain('src="/brand/yatraflow-logo-primary.svg"')
+    expect(html).toContain('href="/favicon.svg"')
+    for (const match of html.matchAll(/(?:href|src)="(\/(?:brand\/[^"]+|favicon\.svg))"/g)) {
+      expect(existsSync(path('public' + match[1]))).toBe(true)
+    }
   })
 
   it.each(['car', 'train', 'fly', 'bike'])('keeps the %s on a smooth path around a return stop', (mode) => {
@@ -138,6 +175,44 @@ describe('2026 travel recap', () => {
       }
       expect(frame[3]).toBeGreaterThanOrEqual(prior[3]!)
     }
+  })
+
+  it('finds places the built-in lists do not have, and searches nothing else', async () => {
+    const urls: string[] = []
+    const town = (name: string, admin1: string, latitude: number, longitude: number) =>
+      ({ name, admin1, country: 'India', country_code: 'IN', latitude, longitude })
+    const fetch = async (url: string) => {
+      urls.push(url)
+      const q = new URL(url).searchParams
+      const text = q.get('name') || q.get('gsrsearch')
+      const towns = text === 'Gandikota' ? [town('Gandikota', 'Andhra Pradesh', 14.81, 78.28)]
+        : text === 'Rampur' ? [town('Rampur', 'Uttar Pradesh', 28.8, 79.02), town('Rampur', 'Himachal Pradesh', 31.45, 77.63)]
+        : []
+      const pages = text === 'Gandikota'
+        ? { 7: { index: 1, title: 'Gandikota', description: 'Village in India', coordinates: [{ lat: 14.815, lon: 78.285 }] } }
+        : {}
+      return { ok: true, json: async () => (url.includes('open-meteo') ? { results: towns } : { query: { pages } }) }
+    }
+    const result = await runInNewContext(script.slice(0, script.indexOf('let demo =')) + `
+      return (async () => {
+        await lookUp(['Hyderabad', 'Gandikota', 'Rampur'])
+        const trip = makeTrip('Jan', '', ['Hyderabad', 'Gandikota'], 'car')
+        const label = where(trip.stops[1])
+        let choices = []
+        try { makeTrip('Jan', '', ['Hyderabad', 'Rampur'], 'car') }
+        catch (e) { choices = [...e.ambiguous.values()][0].map(where) }
+        return { label, again: matchesFor(label).length, choices }
+      })()
+    })()`, {
+      document: { createElement: () => ({}), querySelectorAll: () => [] },
+      Image: class {},
+      fetch, URL, URLSearchParams, AbortController, setTimeout, clearTimeout,
+    })
+    expect(result.label).toBe('Gandikota (Andhra Pradesh · India)')
+    expect(result.again).toBe(1)
+    expect(result.choices).toEqual(['Rampur (Uttar Pradesh · India)', 'Rampur (Himachal Pradesh · India)'])
+    expect(urls.length).toBe(4)
+    for (const url of urls) expect(url).toMatch(/^https:\/\/(geocoding-api\.open-meteo\.com|en\.wikipedia\.org)\//)
   })
 
   it('keeps the public document separate from the app shell', () => {

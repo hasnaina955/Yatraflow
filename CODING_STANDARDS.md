@@ -1345,8 +1345,7 @@ process.
 
 - **`git diff --check` before committing any merge** — conflict markers in
   *non-code* files (CHANGELOG.md) are invisible to the whole verify gate
-  (`tsc` + tests + `vite build` all passed with a leftover `<<<<<<< HEAD` in
-  the CHANGELOG during the PR #30 merge, Aug 2026). `git diff --check` exits
+  (`tsc` + tests + `vite build` all passed with a leftover `  the CHANGELOG during the PR #30 merge, Aug 2026). `git diff --check` exits
   non-zero on leftover markers; run it before `git commit` on every merge.
   **Markers can arrive already committed from someone else's merge** (found
   Sep 2026: merge `f83fee4` shipped `<<<<<<< HEAD` + an orphaned `=======`
@@ -1646,4 +1645,6 @@ The editor primitives are the default; a script is the exception.
 - Keep account data and delayed callbacks with the session that owns them. Never adopt a device log with no owner.
 - Keep arrival minutes across midnight. Format the clock for display only. Use the same deadline in warnings and previews.
 - Preserve the original stop indexes when a route omits repeated pins. Restore a zero leg for each stationary stop.
+<<<<<<< HEAD
 - Never stringify road geometry into a memo key. Use a short cached signature of each shape, because positions along the road depend on it.
+- Index a cached list once per hydrate pass. Never call a linear lookup inside a per-row map, or a warm boot of a huge account becomes quadratic.

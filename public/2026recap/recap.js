@@ -494,7 +494,15 @@
     ['Dubai (AE)', [55.3093, 25.0773]],
     ['Bangkok (TH)', [100.5014, 13.754]],
   ])
+  // A picked search result wins, then the built-in lists, then the places a
+  // search offered for this text and the traveller still has to confirm.
   function matchesFor(s) {
+    const str = s.trim()
+    if (found.has(str)) return [found.get(str)]
+    const local = localMatches(str)
+    return local.length ? local : candidates.get(str) || []
+  }
+  function localMatches(s) {
     const str = s.trim(),
       key = keyFor(str.split('(')[0])
     const manual = str.match(/^(.{1,35}?)\s*@\s*([+-]?\d+(?:\.\d+)?)\s*[:/]\s*([+-]?\d+(?:\.\d+)?)$/)
@@ -570,7 +578,12 @@
         .join('') +
       '<button type="button" class="primary wide" id="confirmCities">Use these places</button></div>'
     $('confirmCities').onclick = () => {
-      choices.forEach(([s, items], i) => chosenPlaces.set(s, items[+$('region' + i).value]))
+      choices.forEach(([s, items], i) => {
+        const item = items[+$('region' + i).value]
+        chosenPlaces.set(s, item)
+        // The editor writes the label back, so the label has to resolve too.
+        if (item.online) found.set(where(item), item)
+      })
       $('err').textContent = ''
       retry()
     }
@@ -594,15 +607,214 @@
       }
     return out.slice(0, 30)
   }
+  // Live place search with the free engines of the app's own search box
+  // (src/lib/providers/free.ts): Open-Meteo for towns, Wikipedia for sights.
+  // No key and no cost. Mappls stays out, because this is not a Mappls map.
+  // Only the text in a stop leaves the device.
+  const found = new Map(), // label or typed name -> the place it means
+    candidates = new Map() // typed name -> places the traveller must confirm
+  // A label goes back through the trip list parser, so drop its separators.
+  const clean = (s) =>
+    String(s || '')
+      .replace(/\([^)]*\)/g, ' ')
+      .replace(/[|,<>→@()]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 55)
+      .trim()
+  function onlinePlace(source, name, area, country, lat, lon) {
+    const n = clean(name),
+      ll = [Number(lon), Number(lat)]
+    if (!n || lat == null || lon == null || !(Math.abs(ll[0]) <= 180 && Math.abs(ll[1]) <= 85)) return null
+    const region =
+      [clean(area), clean(country)].filter(Boolean).join(' · ') || ll[1].toFixed(2) + ' / ' + ll[0].toFixed(2)
+    return { n, ll, p: merc(...ll), query: n + ' (' + region + ')', source, online: true }
+  }
+  async function searchOnline(text, signal) {
+    const q = clean(text)
+    if (q.length < 2) return []
+    const read = (r) => {
+      if (!r.ok) throw Error('Search failed')
+      return r.json()
+    }
+    const wiki = new URLSearchParams({
+      action: 'query',
+      generator: 'search',
+      gsrsearch: q,
+      gsrlimit: '5',
+      gsrnamespace: '0',
+      prop: 'coordinates|description',
+      format: 'json',
+      origin: '*',
+    })
+    // Both hosts are fixed. The typed text is only ever an encoded query value.
+    const [towns, sights] = await Promise.allSettled([
+      fetch(
+        `https://geocoding-api.open-meteo.com/v1/search?count=8&language=en&format=json&name=${encodeURIComponent(q)}`,
+        { signal },
+      ).then(read),
+      fetch(`https://en.wikipedia.org/w/api.php?${wiki}`, { signal }).then(read),
+    ])
+    if (towns.status === 'rejected' && sights.status === 'rejected') throw towns.reason
+    const list = [
+      ...(towns.value?.results || [])
+        // Places in India first. The order inside each group stays.
+        .sort((a, b) => Number(b.country_code === 'IN') - Number(a.country_code === 'IN'))
+        .map((r) => onlinePlace('Open-Meteo', r.name, r.admin1, r.country, r.latitude, r.longitude)),
+      ...Object.values(sights.value?.query?.pages || {})
+        .sort((a, b) => a.index - b.index)
+        .map((r) =>
+          onlinePlace('Wikipedia', r.title, r.description, '', r.coordinates?.[0]?.lat, r.coordinates?.[0]?.lon),
+        ),
+    ]
+    const out = []
+    for (const place of list) {
+      if (!place || out.some((o) => norm(o.n) === norm(place.n) && hav(o.ll, place.ll) < 25)) continue
+      if (out.some((o) => o.query === place.query))
+        place.query = place.query.slice(0, -1) + ' · ' + place.ll[1].toFixed(2) + ' / ' + place.ll[0].toFixed(2) + ')'
+      out.push(place)
+    }
+    return out.slice(0, 8)
+  }
+  // Search for typed or pasted names that the built-in lists do not have.
+  // One exact name is taken as it is. Anything else is confirmed first.
+  async function lookUp(names) {
+    const unknown = [...new Set(names.map((n) => n.trim()))].filter(
+      (n) => n && !n.includes('@') && !matchesFor(n).length,
+    )
+    for (const name of unknown.slice(0, 12)) {
+      const stop = new AbortController(),
+        timer = setTimeout(() => stop.abort(), 6000)
+      try {
+        const hits = await searchOnline(name, stop.signal),
+          exact = hits.filter((h) => norm(h.n) === norm(clean(name)))
+        if (exact.length === 1) {
+          found.set(name, exact[0])
+          found.set(exact[0].query, exact[0])
+        } else if (hits.length) candidates.set(name, exact.length ? exact : hits.slice(0, 6))
+      } catch {
+        return // resolveNames reports the name it cannot find
+      } finally {
+        clearTimeout(timer)
+      }
+    }
+  }
+  // The list under a stop. It shows built-in matches at once, then live ones.
+  let seek, seekTimer, seekRound = 0, options = [], active = -1
+  function closeSuggestions() {
+    clearTimeout(seekTimer)
+    seek?.abort()
+    seekRound++
+    options = []
+    active = -1
+    const box = $('places')
+    if (!box) return
+    const input = box.previousElementSibling?.querySelector('input')
+    input?.setAttribute('aria-expanded', 'false')
+    input?.removeAttribute('aria-activedescendant')
+    box.remove()
+  }
+  function showSuggestions(input, items, note) {
+    let box = $('places')
+    if (!box) {
+      box = document.createElement('div')
+      box.id = 'places'
+      box.className = 'places'
+      // Keep the focus, and the keyboard, on the input while a row is tapped.
+      box.onmousedown = (e) => e.preventDefault()
+      input.closest('.stop').after(box)
+    }
+    options = items
+    active = -1
+    input.removeAttribute('aria-activedescendant')
+    input.setAttribute('aria-expanded', String(!!items.length))
+    // Names come from the search services, so they only ever go in as text.
+    const el = (tag, text = '') => {
+      const node = document.createElement(tag)
+      node.textContent = text
+      return node
+    }
+    const list = el('ul')
+    list.id = 'placeList'
+    list.setAttribute('role', 'listbox')
+    list.setAttribute('aria-label', 'Places')
+    items.forEach(({ place }, k) => {
+      const row = el('li')
+      row.id = 'place' + k
+      row.dataset.place = k
+      row.setAttribute('role', 'option')
+      row.setAttribute('aria-selected', 'false')
+      const region = where(place).slice(place.n.length).replace(/^ \(|\)/g, '')
+      row.append(el('b', place.n), el('small', region || 'Popular place'))
+      row.onclick = () => pick(input, k)
+      list.append(row)
+    })
+    box.replaceChildren(list)
+    const sources = [...new Set(items.map((o) => o.place.source).filter(Boolean))]
+    if (note || sources.length) {
+      const status = el('p', note || 'Place search · ' + sources.join(' · '))
+      status.setAttribute('role', 'status')
+      box.append(status)
+    }
+  }
+  function pick(input, k) {
+    const option = options[k]
+    if (!option) return
+    input.value = option.label
+    if (option.place.online) found.set(option.label, option.place)
+    closeSuggestions()
+  }
+  function suggestKeys(e) {
+    if (!options.length || !e.target.matches('.stop input')) return
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      active = (active + (e.key === 'ArrowDown' ? 1 : active < 0 ? 0 : -1) + options.length) % options.length
+      document.querySelectorAll('[data-place]').forEach((row, k) => row.setAttribute('aria-selected', k === active))
+      e.target.setAttribute('aria-activedescendant', 'place' + active)
+      $('place' + active).scrollIntoView({ block: 'nearest' })
+    } else if (e.key === 'Enter' && active >= 0) {
+      e.preventDefault()
+      pick(e.target, active)
+    } else if (e.key === 'Escape') {
+      // Close the list only. The dialog stays open.
+      e.preventDefault()
+      closeSuggestions()
+    }
+  }
   function suggest(input) {
     if (!input.matches('.stop input')) return
-    const list = $('list')
-    list.replaceChildren()
-    for (const name of citySuggestions(input.value)) {
-      const o = document.createElement('option')
-      o.value = name
-      list.append(o)
-    }
+    closeSuggestions()
+    const text = input.value
+    if (clean(text).length < 2 || text.includes('@') || found.has(text)) return
+    const local = citySuggestions(text)
+      .slice(0, 4)
+      .map((label) => ({ label, place: localMatches(label)[0] }))
+      .filter((o) => o.place)
+    showSuggestions(input, local, 'Searching…')
+    const round = seekRound
+    seekTimer = setTimeout(async () => {
+      seek = new AbortController()
+      const stop = seek,
+        timer = setTimeout(() => stop.abort(), 6000)
+      let hits = [],
+        failed = false
+      try {
+        hits = await searchOnline(text, stop.signal)
+      } catch {
+        failed = true
+      }
+      clearTimeout(timer)
+      if (round !== seekRound || !input.isConnected) return
+      const more = hits
+        .filter((h) => !local.some((o) => norm(o.place.n) === norm(h.n) && hav(o.place.ll, h.ll) < 25))
+        .map((place) => ({ label: place.query, place }))
+      const all = local.concat(more).slice(0, 8)
+      showSuggestions(
+        input,
+        all,
+        failed ? 'Live search is unavailable right now.' : all.length ? '' : 'No place found. Check the spelling.',
+      )
+    }, 280)
   }
   const regionOnly = (ll) => ll[0] >= 65 && ll[0] <= 99 && ll[1] >= 4 && ll[1] <= 37
   function globalMerc(ll) {
@@ -1802,6 +2014,59 @@
     options.splice(pos, 0, answer)
     return { options, correct: 'ABC'[pos] }
   }
+  // The YatraFlow logo for the video, copied from public/brand. The canvas
+  // draws the paths itself, so no file has to load and export stays untainted.
+  const brand = {
+    width: 6522,
+    height: 1744.7,
+    top: -1014.7,
+    mark: [-222.42, -1155.18, 23.4126],
+    stems: ['M15 6C15 26 32 24 32 40', 'M49 6C49 26 32 24 32 40V46'],
+    shift: 1583.99,
+    words: [
+      'M211 -274 4 -730H194L333 -405L307 -414H379L351 -405L474 -730H654L465 -274ZM247 0V-298H429V0Z M989.984375 0V-162H959.984375V-335Q959.984375 -373 942.484375 -391.5Q924.984375 -410 884.984375 -410Q865.984375 -410 828.984375 -409.0Q791.984375 -408 750.984375 -406.0Q709.984375 -404 675.984375 -402V-554Q699.984375 -556 732.984375 -558.0Q765.984375 -560 801.484375 -561.0Q836.984375 -562 866.984375 -562Q951.984375 -562 1011.484375 -537.0Q1070.984375 -512 1102.484375 -462.0Q1133.984375 -412 1133.984375 -335V0ZM814.984375 14Q756.984375 14 711.984375 -7.0Q666.984375 -28 641.484375 -67.5Q615.984375 -107 615.984375 -162Q615.984375 -224 648.984375 -262.5Q681.984375 -301 739.984375 -319.0Q797.984375 -337 872.984375 -337H979.984375V-243H872.984375Q835.984375 -243 815.984375 -224.5Q795.984375 -206 795.984375 -175Q795.984375 -145 815.984375 -126.5Q835.984375 -108 872.984375 -108Q896.984375 -108 915.484375 -116.5Q933.984375 -125 945.984375 -146.0Q957.984375 -167 959.984375 -204L1001.984375 -164Q996.984375 -107 974.484375 -67.5Q951.984375 -28 912.484375 -7.0Q872.984375 14 814.984375 14Z M1488.984375 8Q1398.984375 8 1345.484375 -14.0Q1291.984375 -36 1267.984375 -87.0Q1243.984375 -138 1243.984375 -225L1244.984375 -696H1412.984375L1411.984375 -220Q1411.984375 -183 1431.484375 -163.5Q1450.984375 -144 1487.984375 -144H1563.984375V8ZM1163.984375 -420V-552H1563.984375V-420Z M1631.984375 0V-552H1775.984375V-312H1773.984375Q1773.984375 -428 1822.484375 -494.0Q1870.984375 -560 1961.984375 -560H1983.984375V-404H1941.984375Q1880.984375 -404 1847.484375 -371.0Q1813.984375 -338 1813.984375 -276V0Z M2355.984375 0V-162H2325.984375V-335Q2325.984375 -373 2308.484375 -391.5Q2290.984375 -410 2250.984375 -410Q2231.984375 -410 2194.984375 -409.0Q2157.984375 -408 2116.984375 -406.0Q2075.984375 -404 2041.984375 -402V-554Q2065.984375 -556 2098.984375 -558.0Q2131.984375 -560 2167.484375 -561.0Q2202.984375 -562 2232.984375 -562Q2317.984375 -562 2377.484375 -537.0Q2436.984375 -512 2468.484375 -462.0Q2499.984375 -412 2499.984375 -335V0ZM2180.984375 14Q2122.984375 14 2077.984375 -7.0Q2032.984375 -28 2007.484375 -67.5Q1981.984375 -107 1981.984375 -162Q1981.984375 -224 2014.984375 -262.5Q2047.984375 -301 2105.984375 -319.0Q2163.984375 -337 2238.984375 -337H2345.984375V-243H2238.984375Q2201.984375 -243 2181.984375 -224.5Q2161.984375 -206 2161.984375 -175Q2161.984375 -145 2181.984375 -126.5Q2201.984375 -108 2238.984375 -108Q2262.984375 -108 2281.484375 -116.5Q2299.984375 -125 2311.984375 -146.0Q2323.984375 -167 2325.984375 -204L2367.984375 -164Q2362.984375 -107 2340.484375 -67.5Q2317.984375 -28 2278.484375 -7.0Q2238.984375 14 2180.984375 14Z',
+      'M2599.984375 0V-730H2785.984375V0ZM2765.984375 -283V-435H3036.984375V-283ZM2765.984375 -578V-730H3047.984375V-578Z M3135.984375 0V-730H3317.984375V0ZM3073.984375 -598V-730H3317.984375V-598Z M3696.984375 20Q3623.984375 20 3566.984375 -2.0Q3509.984375 -24 3470.484375 -63.0Q3430.984375 -102 3410.484375 -153.0Q3389.984375 -204 3389.984375 -262V-286Q3389.984375 -346 3411.484375 -398.0Q3432.984375 -450 3472.984375 -489.0Q3512.984375 -528 3569.984375 -550.0Q3626.984375 -572 3696.984375 -572Q3767.984375 -572 3824.484375 -550.0Q3880.984375 -528 3920.984375 -489.0Q3960.984375 -450 3982.484375 -398.0Q4003.984375 -346 4003.984375 -286V-262Q4003.984375 -204 3983.484375 -153.0Q3962.984375 -102 3923.484375 -63.0Q3883.984375 -24 3826.984375 -2.0Q3769.984375 20 3696.984375 20ZM3696.984375 -132Q3738.984375 -132 3766.484375 -150.0Q3793.984375 -168 3807.984375 -200.5Q3821.984375 -233 3821.984375 -274Q3821.984375 -317 3807.484375 -349.5Q3792.984375 -382 3764.984375 -401.0Q3736.984375 -420 3696.984375 -420Q3656.984375 -420 3628.984375 -401.0Q3600.984375 -382 3586.484375 -349.5Q3571.984375 -317 3571.984375 -274Q3571.984375 -233 3585.984375 -200.5Q3599.984375 -168 3627.984375 -150.0Q3655.984375 -132 3696.984375 -132Z M4275.984375 0 4373.984375 -534H4563.984375L4675.984375 0H4537.984375L4421.984375 -530H4505.984375L4399.984375 0ZM4241.984375 0 4240.984375 -152H4350.984375L4351.984375 0ZM4152.984375 0 4007.984375 -552H4185.984375L4319.984375 0ZM4586.984375 0 4587.984375 -152H4697.984375L4696.984375 0ZM4630.984375 0 4751.984375 -552H4917.984375L4785.984375 0Z',
+    ],
+    light: ['#0B6B63', '#0D8D82', '#F59E2D', '#0B2545', '#0D8D82'],
+    dark: ['#BFE3DD', '#FFFFFF', '#F5A94A', '#FFFFFF', '#BFE3DD'],
+  }
+  // "Made with" and the logo, centred on the video at height y.
+  function credit(g, y, ink, onDark) {
+    const h = 54,
+      k = h / brand.height,
+      gap = 16,
+      colours = onDark ? brand.dark : brand.light
+    g.save()
+    g.font = '800 32px Jakarta'
+    g.textAlign = 'left'
+    g.textBaseline = 'middle'
+    g.fillStyle = ink
+    const lead = g.measureText('Made with').width,
+      x = 540 - (lead + gap + brand.width * k) / 2
+    g.fillText('Made with', x, y)
+    // The capitals are 730 units tall. Their middle sits on y.
+    g.translate(x + lead + gap, y + 365 * k)
+    g.scale(k, k)
+    g.save()
+    g.translate(brand.mark[0], brand.mark[1])
+    g.scale(brand.mark[2], brand.mark[2])
+    g.lineWidth = 11
+    brand.stems.forEach((d, i) => {
+      g.strokeStyle = colours[i]
+      g.stroke(new Path2D(d))
+    })
+    g.fillStyle = colours[2]
+    g.beginPath()
+    g.arc(32, 56, 5.5, 0, Math.PI * 2)
+    g.fill()
+    g.restore()
+    g.translate(brand.shift, 0)
+    brand.words.forEach((d, i) => {
+      g.fillStyle = colours[3 + i]
+      g.fill(new Path2D(d))
+    })
+    g.restore()
+  }
   function paint(g, P, t, state, poster = false, quiz = false, thumbnail = false) {
     const S = sceneAt(t, P, poster),
       { active, local, done } = S
@@ -2012,8 +2277,8 @@
       thin(stats.join('   /   '), 1706, 34, accent, 4, 890)
       g.restore()
     }
-    const creditInk = opener && state.image ? '#fffdf4' : fg
-    label('Made with YatraFlow', 1802, '800 32px Jakarta', creditInk, 1, 910)
+    const onPhoto = opener && !!state.image
+    credit(g, 1800, onPhoto ? '#fffdf4' : fg, onPhoto || !light)
     if (!opener || !state.image) {
       const source = P.legs.some((leg) => leg.roads?.some((road) => road.via))
         ? '  ·  © OpenStreetMap contributors'
@@ -2081,6 +2346,19 @@ Dec | Andaman | Chennai > Port Blair > Havelock | fly`
     if (name.trim().length > 35) throw Error('Shorten the trip name to 35 characters.')
     return { month: months[idx], name: name.trim() || stops.at(-1).n.slice(0, 35), stops, mode }
   }
+  const stopsIn = (route) => route.split(/(?:->|→|>|,)/).map((s) => s.trim())
+  // Every place named in a pasted list, for the search that runs before parse.
+  function routeNames(txt) {
+    const lines = txt
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+    if (lines.length > 12) return []
+    return lines.flatMap((line) => {
+      const cols = line.split('|').map((s) => s.trim())
+      return stopsIn((cols.length === 1 ? cols[0] : cols.length === 2 ? cols[1] : cols[2]) || '')
+    })
+  }
   function parse(txt) {
     let lines = txt
       .split(/\r?\n/)
@@ -2102,7 +2380,7 @@ Dec | Andaman | Chennai > Port Blair > Havelock | fly`
         return makeTrip(
           month,
           name,
-          route.split(/(?:->|→|>|,)/).map((s) => s.trim()),
+          stopsIn(route),
           {
             flight: 'fly',
             plane: 'fly',
@@ -2322,11 +2600,7 @@ Dec | Andaman | Chennai > Port Blair > Havelock | fly`
           )
           .join('') +
         '</div>' +
-        '<div class="fieldname">Stops in travel order</div><small>Type city names. ' +
-        (catalogueReady
-          ? fmt(cityCount) + ' worldwide entries are available offline.'
-          : 'The regional list is ready. Reopen for worldwide results after loading.') +
-        ' For a custom point, type Name @latitude:longitude.</small><div id="stops"></div><datalist id="list"></datalist>' +
+        '<div class="fieldname">Stops in travel order</div><small>Type a city, town or landmark, then choose it from the list. For a custom point, type Name @latitude:longitude.</small><div id="stops"></div>' +
         '<div class="pair"><button type="button" class="link" id="stopAdd">' +
         svg('plus') +
         'Add stop</button><button type="button" class="link" id="home">' +
@@ -2359,6 +2633,7 @@ Dec | Andaman | Chennai > Port Blair > Havelock | fly`
           document.querySelectorAll('[data-mode]').forEach((x) => x.setAttribute('aria-pressed', x === b))
         }),
     )
+    closeSuggestions()
     const saveStops = () => {
       stops = Array.from($('stops').querySelectorAll('input'), (j) => j.value)
     }
@@ -2368,7 +2643,7 @@ Dec | Andaman | Chennai > Port Blair > Havelock | fly`
           (s, j) =>
             '<div class="stop"><span>' +
             pad(j + 1) +
-            '</span><input required list="list" autocomplete="off" aria-label="Stop ' +
+            '</span><input required role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="placeList" autocomplete="off" aria-label="Stop ' +
             (j + 1) +
             '" placeholder="' +
             (j === 0 ? 'Starting place' : 'Next place') +
@@ -2413,7 +2688,8 @@ Dec | Andaman | Chennai > Port Blair > Havelock | fly`
       )
     }
     $('stops').oninput = (e) => suggest(e.target)
-    $('stops').onfocusin = (e) => suggest(e.target)
+    $('stops').onkeydown = suggestKeys
+    $('stops').onfocusout = closeSuggestions
     drawStops()
     $('stopAdd').onclick = () => {
       saveStops()
@@ -2432,9 +2708,19 @@ Dec | Andaman | Chennai > Port Blair > Havelock | fly`
         drawStops()
       }
     }
-    function save(delta) {
+    let saving = false
+    async function save(delta) {
+      if (saving) return
+      closeSuggestions()
       saveStops()
+      const form = $('tripform'),
+        submit = form.querySelector('[type="submit"]')
+      saving = true
+      submit.disabled = true
       try {
+        await lookUp(stops)
+        // The dialog can close or change while a name is searched.
+        if (!form.isConnected || !dlg.open) return
         if ($('name').value.includes('|')) throw Error('Remove the | separator from the trip name.')
         let trip = makeTrip($('month').value, $('name').value, stops, mode)
         const trips = replace ? [] : state.trips.slice()
@@ -2446,6 +2732,9 @@ Dec | Andaman | Chennai > Port Blair > Havelock | fly`
         update(trips)
       } catch (e) {
         if (!askRegions(e, () => save(delta))) error(e)
+      } finally {
+        saving = false
+        submit.disabled = false
       }
     }
     $('tripform').onsubmit = (e) => {
@@ -2468,8 +2757,8 @@ Dec | Andaman | Chennai > Port Blair > Havelock | fly`
         '<small>' +
         (catalogueReady
           ? fmt(cityCount) +
-            ' worldwide city records · No live search. Use Paris (France) for a specific country.'
-          : 'Regional list available. Worldwide names need the city data to load.') +
+            ' built-in city records. Other names are searched online. Use Paris (France) for a specific country.'
+          : 'Regional list available. Other names are searched online.') +
         '</small><details><summary>Popular places and custom points</summary><p>Enter any stop as Name @latitude:longitude, for example Beach @15.49:73.83. Use a colon between coordinates.</p><p>' +
         PLACES.map((p) => p.n)
           .sort()
@@ -2486,11 +2775,21 @@ Dec | Andaman | Chennai > Port Blair > Havelock | fly`
     $('six').onclick = () => {
       $('input').value = original
     }
-    $('import').onclick = () => {
+    $('import').onclick = async () => {
+      const button = $('import'),
+        box = $('input'),
+        text = box.value
+      button.disabled = true
+      $('err').textContent = 'Finding places…'
       try {
-        update(parse($('input').value))
+        await lookUp(routeNames(text))
+        if (!box.isConnected || !dlg.open) return
+        $('err').textContent = ''
+        update(parse(text))
       } catch (e) {
         if (!askRegions(e, () => $('import').click())) error(e)
+      } finally {
+        button.disabled = false
       }
     }
   }
@@ -2721,7 +3020,7 @@ Dec | Andaman | Chennai > Port Blair > Havelock | fly`
   $('credits').onclick = () =>
     modal(
       'About this map',
-      '<p>The Shirdi and Hampi roads from Hyderabad use simplified driving routes and estimated distances from <a href="https://routing.openstreetmap.de/" target="_blank" rel="noopener">OSRM</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors, ODbL</a>. The return uses the same path in reverse. Other roads are illustrations. Other distances use the great-circle distance between stops. These maps are for storytelling only.</p><p>Each row counts as one trip. Places count once by their coordinates. Each pair of stops in flight mode counts as one flight. Regional names use representative points.</p><p>India and nearby destinations use detailed relief. International routes use a lower-resolution world map. Use a city or enter a named point from 85°S to 85°N. Some devices use a flat map. Place matches come from a built-in travel list and a compressed, rounded subset of <a href="https://www.geonames.org/export/" rel="noopener" target="_blank">GeoNames</a> via cities.json 1.1.67, <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener" target="_blank">CC BY 4.0</a>.</p><p><a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener noreferrer">Mapzen Terrain Tiles on AWS</a> · accessed 24 December 2026. Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration. Global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.</p><p><a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Regional terrain sources and attribution</a> are included in <a href="/2026recap/credits.html" target="_blank" rel="noopener">the credits file</a>.</p><small>Fonts from Google Fonts via Fontsource. Icons by Lucide. MP4 muxer by Vanilagy. License texts are embedded in the credits file.</small>',
+      '<p>The Shirdi and Hampi roads from Hyderabad use simplified driving routes and estimated distances from <a href="https://routing.openstreetmap.de/" target="_blank" rel="noopener">OSRM</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors, ODbL</a>. The return uses the same path in reverse. Other roads are illustrations. Other distances use the great-circle distance between stops. These maps are for storytelling only.</p><p>Each row counts as one trip. Places count once by their coordinates. Each pair of stops in flight mode counts as one flight. Regional names use representative points.</p><p>India and nearby destinations use detailed relief. International routes use a lower-resolution world map. Use a city or enter a named point from 85°S to 85°N. Some devices use a flat map. Place matches come from a built-in travel list and a compressed, rounded subset of <a href="https://www.geonames.org/export/" rel="noopener" target="_blank">GeoNames</a> via cities.json 1.1.67, <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener" target="_blank">CC BY 4.0</a>. Live place search uses <a href="https://open-meteo.com/en/docs/geocoding-api" rel="noopener" target="_blank">Open-Meteo</a> (GeoNames data) and <a href="https://en.wikipedia.org/" rel="noopener" target="_blank">Wikipedia</a> (CC BY-SA 4.0). The text you search goes to those two services.</p><p><a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener noreferrer">Mapzen Terrain Tiles on AWS</a> · accessed 24 December 2026. Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration. Global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.</p><p><a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Regional terrain sources and attribution</a> are included in <a href="/2026recap/credits.html" target="_blank" rel="noopener">the credits file</a>.</p><small>Fonts from Google Fonts via Fontsource. Icons by Lucide. MP4 muxer by Vanilagy. License texts are embedded in the credits file.</small>',
     )
   function captionText() {
     const last = P.legs.at(-1).stops.at(-1).n

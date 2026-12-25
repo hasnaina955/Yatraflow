@@ -99,6 +99,13 @@ _Recent release highlights, newest first. See [CHANGELOG.md](CHANGELOG.md) for t
 
 Pending notes live in [change fragments](changelog.d/README.md). The release owner assembles them into the public record.
 
+## The v0.105.3 release
+
+The repository is at v0.105.3. See the [release record](CHANGELOG.md) for the full list of changes.
+
+- **Large accounts do less work.** My Trips prices each trip once, and a long measured trip builds its journey with less work.
+- **Focus and labels are easier to see.** Create Trip shows one clear focus ring, and map day numbers and badges have stronger contrast.
+
 ## The v0.105.2 release
 
 The repository is at v0.105.2. See the [release record](CHANGELOG.md) for the full list of changes.

@@ -177,6 +177,44 @@ describe('2026 travel recap', () => {
     }
   })
 
+  it('finds places the built-in lists do not have, and searches nothing else', async () => {
+    const urls: string[] = []
+    const town = (name: string, admin1: string, latitude: number, longitude: number) =>
+      ({ name, admin1, country: 'India', country_code: 'IN', latitude, longitude })
+    const fetch = async (url: string) => {
+      urls.push(url)
+      const q = new URL(url).searchParams
+      const text = q.get('name') || q.get('gsrsearch')
+      const towns = text === 'Gandikota' ? [town('Gandikota', 'Andhra Pradesh', 14.81, 78.28)]
+        : text === 'Rampur' ? [town('Rampur', 'Uttar Pradesh', 28.8, 79.02), town('Rampur', 'Himachal Pradesh', 31.45, 77.63)]
+        : []
+      const pages = text === 'Gandikota'
+        ? { 7: { index: 1, title: 'Gandikota', description: 'Village in India', coordinates: [{ lat: 14.815, lon: 78.285 }] } }
+        : {}
+      return { ok: true, json: async () => (url.includes('open-meteo') ? { results: towns } : { query: { pages } }) }
+    }
+    const result = await runInNewContext(script.slice(0, script.indexOf('let demo =')) + `
+      return (async () => {
+        await lookUp(['Hyderabad', 'Gandikota', 'Rampur'])
+        const trip = makeTrip('Jan', '', ['Hyderabad', 'Gandikota'], 'car')
+        const label = where(trip.stops[1])
+        let choices = []
+        try { makeTrip('Jan', '', ['Hyderabad', 'Rampur'], 'car') }
+        catch (e) { choices = [...e.ambiguous.values()][0].map(where) }
+        return { label, again: matchesFor(label).length, choices }
+      })()
+    })()`, {
+      document: { createElement: () => ({}), querySelectorAll: () => [] },
+      Image: class {},
+      fetch, URL, URLSearchParams, AbortController, setTimeout, clearTimeout,
+    })
+    expect(result.label).toBe('Gandikota (Andhra Pradesh · India)')
+    expect(result.again).toBe(1)
+    expect(result.choices).toEqual(['Rampur (Uttar Pradesh · India)', 'Rampur (Himachal Pradesh · India)'])
+    expect(urls.length).toBe(4)
+    for (const url of urls) expect(url).toMatch(/^https:\/\/(geocoding-api\.open-meteo\.com|en\.wikipedia\.org)\//)
+  })
+
   it('keeps the public document separate from the app shell', () => {
     expect(config.rewrites).toContainEqual({ source: address, destination: address + '/index.html' })
     expect(config.redirects).toContainEqual({ source: address + '/', destination: address, permanent: true })

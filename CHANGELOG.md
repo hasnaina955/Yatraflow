@@ -16,6 +16,12 @@ All notable changes to YatraFlow. Format loosely follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.105.2] - 2026-12-25
+
+### Fixed
+
+- **Place search on the 2026 recap page finds towns and sights beyond its built-in lists.** It searches Open-Meteo and Wikipedia, as the search box in the app does. The page says that place searches go to those two services.
+
 ## [0.105.1] - 2026-12-25
 
 ### Changed

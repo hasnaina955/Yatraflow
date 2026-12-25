@@ -129,8 +129,8 @@
 .mv2-stop:hover, .mv2-stop.is-selected { background: var(--bg-soft); }
 .mv2-stop.is-selected { box-shadow: inset 0 0 0 1px var(--ink-teal); }
 .mv2-stop time { font-size: 15px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
-.mv2-stop-mark { display: grid; place-items: center; flex: 0 0 auto; width: 24px; height: 24px; border-radius: var(--radius-pill); font-size: 11px; font-weight: 800; background: var(--mv2-day-tone, var(--color-primary)); color: #FFFFFF; }
-[data-theme='dark'] .mv2-stop-mark { color: #FFFFFF; }
+.mv2-stop-mark { display: grid; place-items: center; flex: 0 0 auto; width: 24px; height: 24px; border-radius: var(--radius-pill); font-size: 11px; font-weight: 800; }
+.mv2-stop-mark.is-number { background: var(--mv2-day-tone, #0D8D82); color: #000000; }
 .mv2-stop-mark.is-stay { background: var(--pw-card); color: var(--pw-marigold-ink); box-shadow: inset 0 0 0 2px var(--pw-marigold-500); }
 .mv2-stop-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 0; }
 .mv2-stop-copy strong { font-size: 13.5px; line-height: 1.3; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -402,7 +402,8 @@
 .mv2-workspace .lrow-deck[open] { padding-bottom: 0; }
 .mv2-workspace .lrow-deck .lrow-sum { grid-template-columns: 34px 1fr 16px; padding: var(--mv2-panel-pad) 0; border-radius: var(--radius-sm); transition: none; }
 .mv2-workspace .lrow-deck .lrow-sum:hover { background: color-mix(in srgb, var(--color-primary) 5%, transparent); }
-.mv2-workspace .lrow-deck .lrow-sum:focus-visible { outline: none; box-shadow: var(--ring); }
+.mv2-workspace .lrow-sum:focus-visible, .mv2-workspace .lrow-deck .lrow-sum:focus-visible { outline: none; box-shadow: var(--ring); }
+.mv2-workspace .day-slot:focus-within, .mv2-workspace .day-slot-fill:focus-visible { box-shadow: none; }
 .mv2-workspace .lrow-deck .lrow-tile { display: grid; place-items: center; width: 34px; height: 34px; border-radius: var(--radius-sm); background: var(--pw-sunken, var(--bg-soft)); color: var(--ink-teal, var(--color-primary)); }
 .mv2-workspace .lrow-deck .lr-name { font: var(--pw-ui); font-size: 13px; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 .mv2-workspace .lrow-deck .lr-meta { font: var(--pw-caption); font-variant-numeric: tabular-nums; color: var(--text-2); }
@@ -1430,7 +1431,7 @@
 .mv2-workspace .mv2-day-strip[data-overflow='end'] { --mv2-day-fade-start: var(--mv2-day-fade-w); --mv2-day-fade-end: 0px; }
 .mv2-day-strip > .mv2-day-pill { min-width: 36px; background: color-mix(in srgb, var(--mv2-day-tone) 14%, var(--pw-card)); color: color-mix(in srgb, var(--mv2-day-tone) 70%, var(--pw-ink)); transition: background var(--motion-fast) var(--ease-paper), color var(--motion-fast) var(--ease-paper), box-shadow var(--motion-fast) var(--ease-paper); }
 .mv2-day-strip > .mv2-day-pill:hover { background: color-mix(in srgb, var(--mv2-day-tone) 24%, var(--pw-card)); }
-.mv2-day-strip > .mv2-day-pill[aria-pressed='true'] { border-color: transparent; background: var(--mv2-day-tone); color: #fff; box-shadow: 0 1px 4px color-mix(in srgb, var(--mv2-day-tone) 45%, transparent); }
+.mv2-day-strip > .mv2-day-pill[aria-pressed='true'] { border-color: transparent; background: var(--mv2-day-tone); color: #000000; box-shadow: 0 1px 4px color-mix(in srgb, var(--mv2-day-tone) 45%, transparent); }
 .mv2-day-strip > button:first-child { transition: background var(--motion-fast) var(--ease-paper), color var(--motion-fast) var(--ease-paper); }
 /* Space round five. The day title keeps one line. The time range sits in the info line. The footer is one row. */
 .mv2-workspace .mv2-day-header h2 { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

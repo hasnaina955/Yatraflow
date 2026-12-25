@@ -1180,6 +1180,7 @@ html.native-shell .app-shell:not(:has(> .topnav)) > main {
 .gcf :is(input, textarea) { caret-color: var(--teal-deep); }
 .gcf ::selection { background: var(--teal-soft); color: var(--text); }
 .gcf :is(button, input, summary):focus-visible { outline: 2px solid var(--teal-deep); outline-offset: 3px; }
+.gcf .ct-bud-exact:focus-within { box-shadow: none; }
 .gcf .ct-progress { display: block; margin: 0; }
 .gcf .ct-progress-list { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
 .gcf .ct-progress-item { font-size: 15px; }
@@ -1439,6 +1440,8 @@ html.native-shell .app-shell:not(:has(> .topnav)) > main {
 }
 .trip-starter :is(.ct-mode, .ct-style, .ct-tier button, .crew-btn):active { transform: translateY(2px); }
 .trip-starter :is(.ct-mode, .ct-style, .ct-tier button, .crew-btn, .ct-mini):focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+.trip-starter :is(.ct-pre, .tpl-card, .tpl-blank, .tpl-helper, .tpl-sug):focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+.gcf :is(.ct-pre, .tpl-card, .tpl-blank, .tpl-helper, .tpl-sug):focus-visible { outline: 2px solid var(--teal-deep); outline-offset: 3px; }
 @media (hover: hover) {
   .trip-starter :is(.ct-mode, .ct-style, .ct-tier button, .crew-btn):hover { border-color: var(--text); background: color-mix(in srgb, var(--choice-tint) 12%, var(--card)); }
 }

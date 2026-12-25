@@ -519,7 +519,7 @@ p.cr-store-planning {
   font: 800 11px/1 var(--font-body);
 }
 .cr-store-months > span[data-best="true"] {
-  background: var(--pw-lagoon-600);
+  background: var(--pw-sea-700);
   color: var(--pw-on-sea);
 }
 .cr-store-months > span[data-current="true"] {

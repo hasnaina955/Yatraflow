@@ -183,13 +183,11 @@ describe('slotFileRefusal — a refusal always has a reason', () => {
 })
 
 describe('MapTab goes THROUGH the module (wiring is part of the contract)', () => {
-  it('imports the five rules from ./map/slotFiling', () => {
-    // #420 slice 17: the refusal moved with its caller. The page keeps the
-    // three render-side rules. The hook carries the fourth.
-    // #841: the candidate merge and the manual candidate shape left the page too;
-    // the rows come from the shared day plan, so only the filing-option rule stays.
-    expect(mapTab).toMatch(/from '\.\/map\/slotFiling'/)
-    expect(mapTab).toContain('filingOptionsFor')
+  const placement = readFileSync(new URL('../src/pages/trip/map/useOmnibarPlacement.ts', import.meta.url), 'utf8')
+
+  it('passes the active slots to the placement hook and keeps filing rules in the shared module', () => {
+    expect(mapTab).toMatch(/useOmnibarPlacement\(\{[^}]*\bactiveDaySlots\b/)
+    expect(placement).toContain("import { filingOptionsFor } from './slotFiling'")
     expect(mapTab).not.toContain('manualCandidateFor')
     expect(mapTab).not.toContain('mergeSlotCandidates')
     expect(mapTab).not.toContain('slotFileRefusal')
@@ -213,7 +211,7 @@ describe('MapTab goes THROUGH the module (wiring is part of the contract)', () =
   })
 
   it('asks the module for the offered slots rather than re-deriving them', () => {
-    expect(mapTab).toMatch(/filingOptionsFor\([^)]*activeDaySlots\)/)
+    expect(placement).toMatch(/filingOptionsFor\([^)]*activeDaySlots\)/)
   })
 })
 

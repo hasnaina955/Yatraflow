@@ -8,19 +8,10 @@
 // when it does not (node tests, native edge cases). Both paths run through
 // the same guarded helpers, so the node test exercises the real consume-once
 // logic on the memory path. A draft never survives a restart.
+import { browserSessionStorage as defaultStore } from './browserStorage'
 import type { PublicationDraft } from './itinerarySpec'
 
 const memory = new Map<string, string>()
-
-/** sessionStorage can throw at ACCESS time (some privacy modes), so the
- *  lookup itself is guarded. null means "no session storage here". */
-function defaultStore(): Storage | null {
-  try {
-    return typeof sessionStorage !== 'undefined' ? sessionStorage : null
-  } catch {
-    return null
-  }
-}
 
 function keyFor(tripId: string): string {
   return `yatraflow_publish_draft:${tripId}`

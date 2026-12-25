@@ -1,4 +1,5 @@
 // ============ Admin People · Accounts table & helpers ============
+import { twoLetterInitials as accountInitials } from './adminInitials'
 import '../../styles/pages/admin-people.css'
 import { useCallback, useMemo, useState } from 'react'
 import {
@@ -65,13 +66,7 @@ export function maskEmail(email: string): string {
   return `${clean.slice(0, at)}@…`
 }
 
-/** Deterministic two-letter initials (handles single-word names like "Has9" -> "HA"). */
-export function accountInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean)
-  if (parts.length === 0) return '?'
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
-  return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
-}
+export { accountInitials }
 
 /** Deterministic avatar color bucket (0..5) from an account ID. */
 export function avatarBucketForId(id: string): number {

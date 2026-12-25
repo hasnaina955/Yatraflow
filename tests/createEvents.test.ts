@@ -11,6 +11,8 @@ import {
   recordCreateEvent,
   type CreateFunnelRow,
 } from '../src/lib/createEvents'
+import { CREATE_STEPS, type CreateStep } from '../src/lib/createSteps'
+import type { Session } from '@supabase/supabase-js'
 
 /** Strip comment lines so prose cannot impersonate the code it describes
  *  (§6x: a source assertion judges code, never comments). */
@@ -103,6 +105,9 @@ describe('#428 PII rule — the nastiest realistic state writes nothing identifi
   })
 
   it('abandoned clamps lastStage to a stage key — no prose escapes', () => {
+    for (const lastStage of CREATE_STEPS) {
+      expect(sanitizeCreateMeta('abandoned', { lastStage })).toEqual({ lastStage })
+    }
     expect(sanitizeCreateMeta('abandoned', { lastStage: 'crew' })).toEqual({ lastStage: 'crew' })
     expect(sanitizeCreateMeta('abandoned', { lastStage: 'where? tell me call 9845012345 now' })).toBeUndefined()
     expect(sanitizeCreateMeta('abandoned', { lastStage: 'Priya' })).toBeUndefined()
@@ -125,10 +130,11 @@ describe('#428 write path — refuse, then fire-and-forget', () => {
   })
   afterEach(() => {
     vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
     vi.restoreAllMocks()
   })
 
-  it('writes a sanitized row and never throws on a failed insert', async () => {
+  async function spyOnInserts() {
     vi.resetModules()
     const supabase = await import('../src/lib/supabase')
     vi.spyOn(supabase.supabase, 'from').mockImplementation(((table: string) => ({
@@ -137,13 +143,79 @@ describe('#428 write path — refuse, then fire-and-forget', () => {
         return { then: (cb: (r: { error: null }) => void) => Promise.resolve(cb({ error: null })) }
       },
     })) as never)
-    const { recordCreateEvent: record } = await import('../src/lib/createEvents')
+    return import('../src/lib/createEvents')
+  }
+
+  it('writes a sanitized row and never throws on a failed insert', async () => {
+    const { recordCreateEvent: record } = await spyOnInserts()
     expect(() => record('submitted', { days: 2, travellers: 1, mode: 'car' }, { tripId: 't1', userId: 'u1' })).not.toThrow()
     expect(inserts).toHaveLength(1)
     expect(inserts[0].table).toBe('create_funnel_events')
     const payload = inserts[0].payload as Record<string, unknown>
     expect(payload.event).toBe('submitted')
     expect(payload.meta).toEqual({ days: 2, travellers: 1, mode: 'car' })
+  })
+
+  async function abandonmentFixture() {
+    vi.resetModules()
+    const { supabase } = await import('../src/lib/supabase')
+    const session = { user: { id: 'u1' }, access_token: 'test-token' } as Session
+    const changeAuth = vi.spyOn(supabase.auth, 'onAuthStateChange').mockImplementation(callback => {
+      void callback('INITIAL_SESSION', session)
+      return { data: { subscription: { id: 'test', callback, unsubscribe: vi.fn() } } }
+    })
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 201 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const page = new EventTarget()
+    vi.stubGlobal('window', page)
+    const { recordAbandonedBeacon } = await import('../src/lib/createEvents')
+    return { recordAbandonedBeacon, changeAuth, fetchMock, page }
+  }
+
+  it('records the current step and signed-in user once on pagehide', async () => {
+    const { recordAbandonedBeacon, changeAuth, fetchMock, page } = await abandonmentFixture()
+    let step: CreateStep = 'where'
+    // Development Strict Mode cleans up the first setup before mounting it again.
+    recordAbandonedBeacon(() => step, 'u1')()
+    const cleanup = recordAbandonedBeacon(() => step, 'u1')
+    step = 'how'
+    step = 'who'
+    page.dispatchEvent(new Event('pagehide'))
+    page.dispatchEvent(new Event('pagehide'))
+    cleanup()
+    expect(changeAuth).toHaveBeenCalledTimes(2)
+    expect(fetchMock).toHaveBeenCalledOnce()
+    const [url, options] = fetchMock.mock.calls[0]
+    expect(url).toBe('https://hqlqbfpzjmailxydjojw.supabase.co/rest/v1/create_funnel_events')
+    expect(options).toMatchObject({
+      method: 'POST', keepalive: true, redirect: 'error',
+      headers: { authorization: 'Bearer test-token', apikey: 'test-key' },
+    })
+    expect(JSON.parse(String(options?.body))).toEqual({
+      session_id: expect.any(String), user_id: 'u1', event: 'abandoned',
+      phase: null, trip_id: null, meta: { lastStage: 'who' },
+    })
+  })
+
+  it('skips pending and complete submissions and detaches when the form leaves', async () => {
+    const { recordAbandonedBeacon, fetchMock, page } = await abandonmentFixture()
+    // The page provides null while saving and after it confirms the save.
+    const cleanup = recordAbandonedBeacon(() => null, 'u1')
+    page.dispatchEvent(new Event('pagehide'))
+    page.dispatchEvent(new Event('pagehide'))
+    cleanup()
+    recordAbandonedBeacon(() => 'review', 'u1')()
+    page.dispatchEvent(new Event('pagehide'))
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('drops the token if another user signs in', async () => {
+    const { recordAbandonedBeacon, changeAuth, fetchMock, page } = await abandonmentFixture()
+    const cleanup = recordAbandonedBeacon(() => 'review', 'u1')
+    await changeAuth.mock.calls[0][0]('SIGNED_IN', { user: { id: 'u2' }, access_token: 'other-token' } as Session)
+    page.dispatchEvent(new Event('pagehide'))
+    cleanup()
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('refuses an unknown event and a meta the shape cannot accept — no insert', async () => {
@@ -308,7 +380,7 @@ describe('#428 pins — table shape, prune gating, dashboards honesty', () => {
     expect(sql).not.toMatch(/add column/i)
   })
 
-  it('the abandoned beacon is registered once and marked directional on the read surface', () => {
+  it('marks abandoned as directional on the read surface', () => {
     const page = codeOf('../src/components/admin/AdminAnalyticsTab.tsx')
     // the dashboard must SAY abandoned is directional, or it reads as exact
     expect(page).toMatch(/directional/i)

@@ -12,7 +12,7 @@ import { resolveHitCoords } from '../lib/geocode'
 import { hasCoords, mappablePois } from '../lib/providers/hits'
 import { buildRoadChain, measureDayRide, roadChainSig, routeDrawGrade } from '../lib/tripRoad'
 import { allowedAppRoadResult, appRoadMeasurementEnabled } from '../lib/appRoadPolicy'
-import { dayColor } from '../lib/mapStyles/dayColors'
+import { dayColor as colorForDay } from '../lib/mapStyles/dayColors'
 import { airLegGeometry, buildJourney, coLocates, getAssumptions, isRoundTrip, isAirMode, type LegEstimate } from '../lib/engine'
 import { buildStopClock } from '../lib/stopClock'
 import type { RouteMark } from '../lib/map/routeMarks'
@@ -2032,10 +2032,6 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
     if (!workspaceChrome) return node
     const spot = camMoving ? undefined : markSpots.get(id)
     return <span className="mv2-pin-offset" data-mark={id} style={spot && (spot.dx || spot.dy) ? { transform: `translate(${spot.dx}px, ${spot.dy}px)` } : undefined}>{node}</span>
-  }
-
-  function colorForDay(i: number): string {
-    return dayColor(i)
   }
 
   // Category-coloured idea pins: each suggestion type gets its own hue so the

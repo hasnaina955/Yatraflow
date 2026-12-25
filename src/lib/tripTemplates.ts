@@ -9,6 +9,7 @@
 // live prices, never carry availability, and never override anything the
 // user has already typed when applied (see applyTemplate's merge rules).
 
+import { isoAddUtc as isoAddDaysFixed } from './isoAddUtc'
 import { estimateTripStarter, type StarterBill } from './tripStarter'
 import { formatInrShort } from './engine'
 import type { StayStyle, TravelStyle, TransportMode } from '../data/types'
@@ -281,14 +282,6 @@ export function templateRouteCards(templates: readonly TripTemplate[] = TRIP_TEM
       href: templateHref(t.id),
     }
   })
-}
-
-/** Minimal local day-add (no imports from weather.ts - keeps this module
- *  react-free AND weather-free; the page already has isoAddDays). */
-function isoAddDaysFixed(iso: string, n: number): string {
-  const d = new Date(iso + 'T00:00:00Z')
-  d.setUTCDate(d.getUTCDate() + n)
-  return d.toISOString().slice(0, 10)
 }
 
 /** Merge a template onto the page's form state. Fields the user has already

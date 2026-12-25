@@ -1,3 +1,4 @@
+import { browserLocalStorage as readLocalStorage } from './browserStorage'
 // ============ Stored session hint ============
 // Tells the topnav whether the browser may hold a Supabase session. The client
 // keeps its session in localStorage under its own key, so a stored value means
@@ -33,15 +34,4 @@ export function storedSessionHint(storage: SessionStorageReader | null | undefin
   }
 }
 
-/**
- * The browser's localStorage, or null when reading it throws. Reading
- * `window.localStorage` itself can throw in private mode or with blocked site data.
- */
-export function browserLocalStorage(): SessionStorageReader | null {
-  try {
-    if (typeof window === 'undefined') return null
-    return window.localStorage ?? null
-  } catch {
-    return null
-  }
-}
+export const browserLocalStorage: () => SessionStorageReader | null = readLocalStorage

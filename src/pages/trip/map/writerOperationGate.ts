@@ -22,6 +22,9 @@
 // Deliberate repeats are a product action, not a gate exception: a repeat is a
 // NEW operation with `allowRepeat`, and the planner still refuses a duplicate
 // inside one operation (two slots receiving one place).
+/** One entity identity for the gate. `isSameEntity` is the app's rule, so two
+ *  providers that number a place "1" stay two places and one provider key seen
+ *  twice stays one. */
 import { isSameEntity, normalizePlaceName, placeKeysOf } from '../../../lib/placeIdentity'
 import type { PlaceHit } from '../../../lib/providers/hits'
 import { randomToken } from '../../../lib/randomId'
@@ -192,13 +195,6 @@ export interface WriterOperationGate {
   reset: () => void
 }
 
-/** One entity identity for the gate. `isSameEntity` is the app's rule, so two
- *  providers that number a place "1" stay two places and one provider key seen
- *  twice stays one. */
-function entityMatches(a: PlaceHit, b: PlaceHit): boolean {
-  return isSameEntity(a, b)
-}
-
 /** One entity's stable request identity. A provider key is decisive, exactly as
  *  `isSameEntity` says: two providers may give two places the same name at the
  *  same position, and they must not share an operation key. The raw hit id is
@@ -323,7 +319,7 @@ export function createWriterOperationGate(): WriterOperationGate {
       // The saved-stop note is content. A retry that changes it must not pass
       // the payload comparison and then write different text under the old id.
       if (item.notes !== (entry.notes ?? null)) return false
-      return entityMatches(item.hit, entry.hit)
+      return isSameEntity(item.hit, entry.hit)
     })
   }
 
@@ -384,7 +380,7 @@ export function createWriterOperationGate(): WriterOperationGate {
     const blocked: string[] = []
     for (const entry of request.entries) {
       const owned = reservations.find(reservation =>
-        reservation.tripId === request.context.tripId && entityMatches(reservation.hit, entry.hit))
+        reservation.tripId === request.context.tripId && isSameEntity(reservation.hit, entry.hit))
       if (owned) blocked.push(owned.itemId)
     }
     if (blocked.length > 0) {
@@ -553,7 +549,7 @@ export function createWriterOperationGate(): WriterOperationGate {
     retryTicketFor,
     reservations: () => reservations.map(entry => ({ operationId: entry.operationId, itemId: entry.itemId, hit: entry.hit })),
     isReserved: (hit, tripId) => reservations.some(entry =>
-      entityMatches(entry.hit, hit) && (tripId === undefined || entry.tripId === tripId)),
+      isSameEntity(entry.hit, hit) && (tripId === undefined || entry.tripId === tripId)),
     reset: () => {
       operations.clear()
       liveRequests.clear()

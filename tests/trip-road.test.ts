@@ -25,7 +25,7 @@ vi.mock('../src/lib/supabase', () => {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import {
-  buildRoadChain, measureRoadChain, correctionsFromLegs, mapRoadViewFromLegs,
+  buildRoadChain, measureDayRide, measureRoadChain, correctionsFromLegs, mapRoadViewFromLegs,
   mapReturnGeometryFromLegs, resolvedLegs, routeDrawGrade, roadChainSig,
   type RoadChain,
 } from '../src/lib/tripRoad'
@@ -196,7 +196,7 @@ describe('measureRoadChain — the one chain, one retry (#188 acceptance)', () =
     expect(sleep).not.toHaveBeenCalled()
   })
 
-  it('retries ONCE after a transient failure; the retry resolves the road', async () => {
+  it.each([measureDayRide, measureRoadChain])('%s retries once when the first route has only estimates', async (measureRoute) => {
     const sleep = vi.fn(async () => {})
     let calls = 0
     const measure = async () => {
@@ -204,7 +204,7 @@ describe('measureRoadChain — the one chain, one retry (#188 acceptance)', () =
       if (calls === 1) return [{ distanceKm: 5, durationMinutes: 6, source: 'estimate' as const, geometry: [] }]
       return [leg(100, 120)]
     }
-    const out = await measureRoadChain([P(10, 77), P(10.1, 77.1)], ASSUMPTIONS, { sleep, measure })
+    const out = await measureRoute([P(10, 77), P(10.1, 77.1)], ASSUMPTIONS, { sleep, measure })
     expect(out.ok).toBe(true)
     expect(sleep).toHaveBeenCalledTimes(1)
     expect(calls).toBe(2)
@@ -470,13 +470,8 @@ describe('routeDrawGrade / resolvedLegs (#370)', () => {
     expect(resolvedLegs([])).toBeNull()
   })
 
-  it('both measurement paths speak the one rule (no private copies)', () => {
+  it('keeps one implementation of the resolved-leg rule', () => {
     const tripRoad = readSrc('../src/lib/tripRoad.ts')
-    const uses = tripRoad.match(/resolvedLegs\(/g) ?? []
-    // the definition + measureDayRide + measureRoadChain
-    expect(uses.length).toBe(3)
-    // …and the rule itself lives in exactly one body (the two measurement
-    // paths used to carry byte-identical private copies)
     const bodies = tripRoad.match(/legs\.some\(l => l\.source !== 'estimate'\)/g) ?? []
     expect(bodies.length).toBe(1)
   })

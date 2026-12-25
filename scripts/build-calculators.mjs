@@ -287,15 +287,9 @@ function ratesHTML(dest, input) {
       continue
     }
 
-    const label =
-      line.kind === 'room-night'
-        ? `${line.rateLabel}`
-        : line.kind === 'person-day'
-          ? line.rateLabel
-          : line.rateLabel
     fieldsets.push(
       `          <fieldset>\n` +
-        `            <legend>${esc(label)}${tag}</legend>\n` +
+        `            <legend>${esc(line.rateLabel)}${tag}</legend>\n` +
         rangeFields(line, input) +
         hint +
         `\n          </fieldset>`,

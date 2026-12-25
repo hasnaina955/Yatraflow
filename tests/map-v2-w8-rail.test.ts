@@ -59,8 +59,6 @@ function rail(props: Record<string, unknown> = {}) {
 }
 
 describe('W8 rail top and stay rail', () => {
-  it('proves the runner runs', () => { expect(1).toBe(1) })
-
   it('reads the header dot from the one shared day palette', () => {
     const chrome = read('../src/components/map/MapWorkspaceChrome.tsx')
     expect(chrome).toContain("from '../../lib/mapStyles/dayColors'")

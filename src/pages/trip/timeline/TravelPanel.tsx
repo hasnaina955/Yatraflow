@@ -304,16 +304,13 @@ export function TravelPanel({ trip, day, editable, journey, onSetDayStart, onAdd
    * road polyline at call start; if the polyline re-forms mid-flight (OSRM
    * landing after the user pressed search, or an edit re-deriving the day),
    * one re-anchor pass runs against the FRESH shape instead of resolving on
-   * stale chords. The final commitPlan runs with `resolving` still true but
-   * is exempt from the supersede toast via the inFlight flag below — it IS
-   * the search's own write, not a user edit cancelling it.
+   * stale chords.
    */
   async function resolveSpots() {
     if (!editable || plan.length === 0) return
     const request = ++spotRequest.current
     const ownsRequest = () => request === spotRequest.current
     setResolving(true)
-    let inFlight = true
     const geometrySig = (pts: { lat: number; lng: number }[] | null): string =>
       (pts ?? []).map(p => `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`).join('|')
     const startSig = geometrySig(roadPolylineRef.current)
@@ -404,7 +401,6 @@ export function TravelPanel({ trip, day, editable, journey, onSetDayStart, onAdd
         setSearched(true)
       }
     } finally {
-      inFlight = false
       if (ownsRequest()) setResolving(false)
     }
   }

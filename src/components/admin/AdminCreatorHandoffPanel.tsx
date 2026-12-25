@@ -1,4 +1,5 @@
 // Master admin panel for private creator invitations. The API checks admin rights too.
+import { twoLetterInitials as claimInitials } from './adminInitials'
 import '../../styles/pages/admin-tabs.css'
 import '../../styles/pages/admin-content-claims.css'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type JSX } from 'react'
@@ -46,12 +47,7 @@ import {
 
 interface ImportedFile { name: string; parsed: ParsedTripImport }
 
-export function claimInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean)
-  if (parts.length === 0) return '?'
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
-  return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
-}
+export { claimInitials }
 
 export function claimAvatarTone(name: string): number {
   let hash = 0

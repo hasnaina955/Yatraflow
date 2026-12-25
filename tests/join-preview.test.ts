@@ -3,6 +3,7 @@
 // It shows no title, no day count and no names. The og:url carries no code.
 // These tests pin the card, the headers, the fallback, and the shared rules.
 // The server copies of the invite-code rules agree with src/lib/inviteCode.ts.
+import { makeRes } from './helpers/makeRes'
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import handler, { inviteHead, renderInvitePage } from '../api/_join.js'
@@ -53,19 +54,6 @@ function stubFetch(options: { shell?: 'ok' | 'fail' } = {}) {
     throw new Error(`unexpected fetch ${url}`)
   }))
   return calls
-}
-
-function makeRes() {
-  return {
-    statusCode: 0,
-    headers: {} as Record<string, string>,
-    body: '',
-    ended: false,
-    setHeader(key: string, value: string) { this.headers[key.toLowerCase()] = value },
-    status(code: number) { this.statusCode = code; return this },
-    send(body: string) { this.body = body; return this },
-    end() { this.ended = true; return this },
-  }
 }
 
 async function run(method: string, code: string | undefined) {

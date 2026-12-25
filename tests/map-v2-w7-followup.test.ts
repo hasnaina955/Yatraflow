@@ -87,8 +87,6 @@ const preview = (clocks: Array<{ stopId: string; to: string }>) => ({
 })
 
 describe('W7-E stay window rows', () => {
-  it('proves the runner runs', () => { expect(1).toBe(1) })
-
   it('renders one row for each stay window in time order', () => {
     const html = rail({
       windowRows: [

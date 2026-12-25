@@ -26,13 +26,8 @@ export { UpstreamRateLimitError }
 const PLACES = 'https://places.googleapis.com/v1'
 const REGION_CODE = 'IN'
 
-/** Read lazily (not at module load) so tests can stub the env. */
-function apiKey(): string {
-  return fixtureGoogleKey()
-}
-
 export function googleEnabled(): boolean {
-  return googleMapsProxyEnabled() || apiKey().length > 0
+  return googleMapsProxyEnabled() || fixtureGoogleKey().length > 0
 }
 
 /** Thrown when the Phase-B soft cap says no more events for a SKU this month. */
@@ -84,7 +79,7 @@ async function placesPost(search: PlaceSearch, body: unknown, fieldMask: string,
   }
   signal?.throwIfAborted()
   const proxy = googleMapsProxyEnabled()
-  if (!proxy && !apiKey()) throw new Error('places: no Maps transport configured')
+  if (!proxy && !fixtureGoogleKey()) throw new Error('places: no Maps transport configured')
   const reservation = proxy ? null : reserveLocalQuota(sku)
   if (!proxy && !reservation) throw new QuotaExhaustedError(sku)
   try {
@@ -97,7 +92,7 @@ async function placesPost(search: PlaceSearch, body: unknown, fieldMask: string,
         redirect: 'error',
         headers: {
           'Content-Type': 'application/json',
-          'X-Goog-Api-Key': apiKey(),
+          'X-Goog-Api-Key': fixtureGoogleKey(),
           'X-Goog-FieldMask': fieldMask,
         },
         body: JSON.stringify(body),
@@ -191,7 +186,7 @@ export async function googleResolveHitCoords(hit: PlaceHit, signal?: AbortSignal
   if (hasCoords(hit) || !placeId || !/^[A-Za-z0-9_-]{1,255}$/.test(placeId)) return hit
   signal?.throwIfAborted()
   const proxy = googleMapsProxyEnabled()
-  if (!proxy && !apiKey()) return hit
+  if (!proxy && !fixtureGoogleKey()) return hit
   const reservation = proxy ? null : reserveLocalQuota('placeDetails')
   if (!proxy && !reservation) throw new QuotaExhaustedError('placeDetails')
   try {
@@ -205,7 +200,7 @@ export async function googleResolveHitCoords(hit: PlaceHit, signal?: AbortSignal
       : await fetch(detail.href, {
         redirect: 'error',
         headers: {
-          'X-Goog-Api-Key': apiKey(),
+          'X-Goog-Api-Key': fixtureGoogleKey(),
           // Place Details masks are root-level paths (no 'places.' prefix).
           'X-Goog-FieldMask': 'id,location,formattedAddress',
         },
@@ -288,7 +283,7 @@ function photoRefsFrom(p: GooglePlace): PlacePhotoRef[] {
  * A scan never calls it. Returns null without a Google key.
  */
 export function placePhotoUrl(photo: Pick<PlacePhotoRef, 'name'>, maxWidthPx: number): string | null {
-  const key = apiKey()
+  const key = fixtureGoogleKey()
   if (!key || !photo.name.startsWith('places/')) return null
   return `${PLACES}/${photo.name}/media?maxWidthPx=${Math.max(1, Math.round(maxWidthPx))}&key=${encodeURIComponent(key)}`
 }
@@ -298,7 +293,7 @@ export function placePhotoUrl(photo: Pick<PlacePhotoRef, 'name'>, maxWidthPx: nu
  * It never reads the Wikipedia thumbnail, so no other source fills the gap.
  */
 export function cardPhotoRefs(hit: Pick<PlaceHit, 'photos'>): PlacePhotoRef[] {
-  return apiKey() ? hit.photos ?? [] : []
+  return fixtureGoogleKey() ? hit.photos ?? [] : []
 }
 
 interface GooglePeriod {

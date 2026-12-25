@@ -1,5 +1,6 @@
 // ============ POST /api/payments-webhook — Razorpay crash recovery (M7) ======
 import { supabaseServiceHeaders } from './_supabase-headers.js'
+import { json, hmacHex, timingSafeEqualHex } from './_payment-helpers.js'
 import { markOrderPaid } from './_order-mark.js'
 // Razorpay POSTs `payment.captured` here. This is the path that catches a
 // user who closes the tab between the gateway capturing the payment and the
@@ -11,28 +12,6 @@ import { markOrderPaid } from './_order-mark.js'
 // RAW body must be read for the check to hold — never a re-serialized copy.
 //
 // Env vars: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, RAZORPAY_WEBHOOK_SECRET.
-
-function json(res, status, body) {
-  res.setHeader('content-type', 'application/json; charset=utf-8')
-  res.setHeader('cache-control', 'no-store')
-  res.status(status)
-  return res.send(JSON.stringify(body))
-}
-
-async function hmacHex(payload, secret) {
-  const enc = new TextEncoder()
-  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
-  const mac = await crypto.subtle.sign('HMAC', key, enc.encode(payload))
-  return Array.from(new Uint8Array(mac)).map(b => b.toString(16).padStart(2, '0')).join('')
-}
-
-function timingSafeEqualHex(a, b) {
-  if (typeof a !== 'string' || typeof b !== 'string') return false
-  const len = Math.max(a.length, b.length)
-  let diff = a.length ^ b.length
-  for (let i = 0; i < len; i++) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0)
-  return diff === 0
-}
 
 /** Read the raw body as a string — webhook signatures cover exact bytes. */
 function readRawBody(req) {

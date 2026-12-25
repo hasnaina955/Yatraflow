@@ -15,6 +15,7 @@
 //  - day ids, refs and the context come from the committed trip, never a preview;
 //  - `contextKey` is query/day provenance only, never a plan revision;
 //  - no provider, store, router, React or writer import.
+import { placeForHit as placeForNetAddedHit } from '../../../lib/slotPlace'
 import type { Trip, ItineraryDay, ItineraryStop, TripDecision } from '../../../data/types'
 import { buildDayCards, type DayCards } from '../../../lib/dayCards'
 import type { DayPlan } from '../../../lib/dayPlan'
@@ -220,20 +221,6 @@ function stopCategoryOfHit(hit: PlaceHit): ItineraryStop['category'] {
   return typeof hit.category === 'string' && HIT_CATEGORIES.has(hit.category)
     ? (hit.category as ItineraryStop['category'])
     : 'sightseeing'
-}
-
-/** The planner's place shape for one hit; provider keys come from the hit. */
-function placeForNetAddedHit(hit: PlaceHit): SlotPlacementItem['place'] {
-  return {
-    title: hit.name,
-    name: hit.name,
-    locationName: hit.description ?? hit.name,
-    lat: hit.latitude,
-    lng: hit.longitude,
-    ...(hit.placeId ? { placeId: hit.placeId } : {}),
-    ...(hit.eLoc ? { eLoc: hit.eLoc } : {}),
-    ...(hit.source ? { source: hit.source } : {}),
-  }
 }
 
 /**

@@ -19,6 +19,15 @@ const manifest = readFileSync(new URL('../android/app/src/main/AndroidManifest.x
 
 const source = (rel: string) => readFileSync(new URL('../' + rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 
+it('the Android device smoke test expects the installed application ID', () => {
+  const build = source('android/app/build.gradle')
+  const smoke = source('android/app/src/androidTest/java/com/getcapacitor/myapp/ExampleInstrumentedTest.java')
+  const applicationId = build.match(/^\s*applicationId\s+"([^"]+)"/m)?.[1]
+  expect(applicationId).toBeTruthy()
+  expect(smoke).toContain('getTargetContext()')
+  expect(smoke).toContain(`assertEquals("${applicationId}", appContext.getPackageName())`)
+})
+
 /** Every declaration block in `cssText` whose selector is exactly `selector`. */
 function rules(cssText: string, selector: string): string[] {
   const out: string[] = []

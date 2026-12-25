@@ -1,3 +1,4 @@
+import { makeRes } from './helpers/makeRes'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The edge cache policy for the two share-card handlers. A found card may be
@@ -9,19 +10,6 @@ const CARD_CACHE = 'public, max-age=0, s-maxage=300, stale-while-revalidate=600'
 const PUB_ID = 'kerala-trip_1'
 const CREATOR_ID = '11111111-1111-4111-8111-111111111111'
 const fetchMock = vi.fn<typeof fetch>()
-
-function makeRes() {
-  return {
-    statusCode: 0,
-    headers: {} as Record<string, string>,
-    body: '',
-    ended: false,
-    setHeader(key: string, value: string) { this.headers[key.toLowerCase()] = value },
-    status(code: number) { this.statusCode = code; return this },
-    send(body: string) { this.body = body; return this },
-    end() { this.ended = true; return this },
-  }
-}
 
 async function runPublication(id: string = PUB_ID) {
   const res = makeRes()

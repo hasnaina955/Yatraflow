@@ -21,6 +21,7 @@
 //
 // No routing call, no invented road evidence, no whole-trip rollback and no
 // second acceptance writer.
+import { placeForHit } from '../../../lib/slotPlace'
 import type { ItineraryDay, ItineraryStop, StopCategory, Trip } from '../../../data/types'
 import { STOP_CATEGORIES } from '../../../data/types'
 import type { ImpactResult } from '../../../lib/impact'
@@ -309,21 +310,6 @@ function existingRoadForDay(
     out.push({ stopId: stop.id, km, routeKey, dayId: day.id })
   }
   return out
-}
-
-/** The planner's place shape for one resolved hit. Provider keys come from the
- *  pinned hit, so the planner's conflict check compares like with like. */
-function placeForHit(hit: PlaceHit): SlotPlacementItem['place'] {
-  return {
-    title: hit.name,
-    name: hit.name,
-    locationName: hit.description ?? hit.name,
-    lat: hit.latitude,
-    lng: hit.longitude,
-    ...(hit.placeId ? { placeId: hit.placeId } : {}),
-    ...(hit.eLoc ? { eLoc: hit.eLoc } : {}),
-    ...(hit.source ? { source: hit.source } : {}),
-  }
 }
 
 /** Plan one day's resolved picks with the reviewed planner. Exported because the

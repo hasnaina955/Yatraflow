@@ -44,7 +44,7 @@ export const UPDATES_ENTRIES: readonly UpdateEntry[] = [
     date: '2026-12-25',
     title: 'The 2026 recap page has the YatraFlow look',
     bullets: [
-      { kind: 'better', text: 'yatraflow.in/2026recap, your saved video and its link preview now carry the YatraFlow logo and colours.' },
+      { kind: 'better', text: 'The page at yatraflow.in/2026recap, your saved video and its link preview now carry the YatraFlow logo and colours.' },
       { kind: 'new', text: 'A card at the foot of that page takes you to YatraFlow to plan your next trip.' },
     ],
   },

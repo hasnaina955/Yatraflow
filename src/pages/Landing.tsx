@@ -223,7 +223,7 @@ function ClassicLanding({ onNavigate }: { onNavigate: (r: string) => void }) {
               <div className="fp-tip"><InlineIcon icon={Clock} size={12} gap={4} />Fort Kochi closes at 5 PM<span>Reach by 4:30, or swap with the naval museum.</span></div>
             </div>
           </FeatureCard>
-          <FeatureCard cls="reveal reveal-d1 feature-tint" icon={<Route size={20} aria-hidden />} title="Plan around real road time" body="Route days, break suggestions and arrival times designed for how journeys really work." />
+          <FeatureCard cls="reveal reveal-d1 feature-tint" icon={<Route size={20} aria-hidden />} title="Plan around travel time" body="Route days, break suggestions and arrival times designed for how journeys really work." />
           <FeatureCard cls="reveal reveal-d2" icon={<Users size={20} aria-hidden />} title="Keep the whole group aligned" body="Share the itinerary, decide together, and know what still needs an answer." />
         </div>
       </section>

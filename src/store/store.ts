@@ -413,7 +413,8 @@ function rebaseTripWrite(entry: QueuedWrite, writeVersion: number, accepted?: st
   return rebased
 }
 
-const supersededTripTimers = new WeakSet<object>()
+/** Edits the server accepted. A rollback must not queue them again. */
+const acknowledgedTripWrites = new WeakSet<QueuedWrite>()
 const retractedTripRevisions = new WeakSet<QueuedWrite>()
 function retireTripRevision(entry: QueuedWrite): void {
   retractedTripRevisions.add(entry)
@@ -3278,6 +3279,9 @@ export async function fetchPublicTrip(pubId: string, signal?: AbortSignal): Prom
   // A copy that is already cached is refreshed as before. Otherwise a guide stub
   // cached before this change would keep a paid page locked after a purchase (#349).
   if (rows[0].owner_id !== userId && !existing) return fetched
+  // The guide row has no write version. It must not replace a row that the
+  // viewer can edit, because the next save would have no base to write on.
+  if (existing && (existing.writeVersion !== undefined || queuedLocalTrips.has(existing.id))) return fetched
   // #349 — the RPC is the server truth FOR THIS VIEWER on every call, so a
   // re-fetch has to REPLACE the cached row. Insert-if-absent is what kept the
   // public page locked after a paid unlock: the re-read answered with real
@@ -4223,6 +4227,8 @@ type DisplacedTrip = {
   trip: Trip
   index: number
   pending: (CapturedTripWrite & { timer: ReturnType<typeof setTimeout> }) | undefined
+  /** The unsent edit of the replaced trip. It can be past its debounce. */
+  held: QueuedWrite | undefined
 }
 
 /** Add a built copy to the live cache (optimistic UI; the caller persists).
@@ -4235,7 +4241,7 @@ function admitTripCopy(copy: Trip): DisplacedTrip | undefined {
   const index = cache.trips.findIndex(t => t.id === copy.id)
   tripCopyLineage.set(copy, {})
   const displaced = index >= 0
-    ? { trip: cache.trips[index], index, pending: pendingTripWrites.get(copy.id) }
+    ? { trip: cache.trips[index], index, pending: pendingTripWrites.get(copy.id), held: queuedLocalTrips.get(copy.id) }
     : undefined
   cache.trips = [...cache.trips.filter(t => t.id !== copy.id), copy]
   commit()
@@ -4270,6 +4276,7 @@ function retractTripCopy(copy: Trip, displaced?: DisplacedTrip): void {
   const current = cache.trips.find(t => t.id === copy.id)
   if (!lineage) return
   const currentOwned = !!current && tripCopyLineage.get(current) === lineage
+  let removedCopyEdit = false
   const pending = pendingTripWrites.get(copy.id)
   if (pending && queuedCopyLineage.get(pending.entry) === lineage) {
     clearTimeout(pending.timer)
@@ -4282,20 +4289,7 @@ function retractTripCopy(copy: Trip, displaced?: DisplacedTrip): void {
     settleTripReceipt(pending.entry, { kind: 'unavailable', revision: pending.entry.revision ?? null })
     if (queuedLocalTrips.get(copy.id) === pending.entry) queuedLocalTrips.delete(copy.id)
     void dropQueuedWrite(pending.entry)
-    if (currentOwned && displaced?.pending && supersededTripTimers.has(displaced.pending)) {
-      const prior = displaced.pending
-      const restored = { ...prior, durable: queueWrite(prior.entry) }
-      queuedLocalTrips.set(copy.id, prior.entry)
-      const restoredVerdict = openTripVerdict()
-      pendingTripVerdicts.set(copy.id, restoredVerdict)
-      newestTripVerdicts.set(copy.id, restoredVerdict)
-      const timer = setTimeout(() => {
-        pendingTripVerdicts.delete(copy.id)
-        pendingTripWrites.delete(copy.id)
-        sendUnderVerdict(copy.id, restoredVerdict, persistTripFieldNow(copy.id, restored))
-      }, TRIP_WRITE_DEBOUNCE_MS)
-      pendingTripWrites.set(copy.id, { ...restored, timer })
-    }
+    removedCopyEdit = true
   }
   const held = queuedLocalTrips.get(copy.id)
   if (held && queuedCopyLineage.get(held) === lineage) {
@@ -4303,12 +4297,37 @@ function retractTripCopy(copy: Trip, displaced?: DisplacedTrip): void {
     retireTripRevision(held)
     settleTripReceipt(held, { kind: 'unavailable', revision: held.revision ?? null })
     void dropQueuedWrite(held)
+    removedCopyEdit = true
   }
+  // A copy edit replaced the earlier edit in the queue. Put the earlier edit
+  // back, whether or not its debounce timer still ran.
+  const prior = displaced?.held
+  if (removedCopyEdit && prior && !acknowledgedTripWrites.has(prior)) restoreDisplacedWrite(prior)
   if (!currentOwned) return
   const next = cache.trips.filter(t => t !== current)
   if (displaced) next.splice(Math.min(displaced.index, next.length), 0, displaced.trip)
   cache.trips = next
   commit()
+}
+
+/** Queue a displaced edit again, and send it if its owner is still signed in. */
+function restoreDisplacedWrite(entry: QueuedWrite): void {
+  const id = entry.tripId
+  const durable = queueWrite(entry)
+  const scope = identityScope()
+  if (!scope || scope.userId !== entry.ownerId) return
+  queuedLocalTrips.set(id, entry)
+  const captured: CapturedTripWrite = { trip: entry.trip as Trip, sessionId: scope.userId, epoch: scope.epoch,
+    accessEpoch: tripAccessEpochs.get(id) ?? 0, entry, durable }
+  const verdict = openTripVerdict()
+  pendingTripVerdicts.set(id, verdict)
+  newestTripVerdicts.set(id, verdict)
+  const timer = setTimeout(() => {
+    pendingTripVerdicts.delete(id)
+    pendingTripWrites.delete(id)
+    sendUnderVerdict(id, verdict, persistTripFieldNow(id, captured))
+  }, TRIP_WRITE_DEBOUNCE_MS)
+  pendingTripWrites.set(id, { ...captured, timer })
 }
 
 /** Duplicate any trip into the user's workspace (Copy This Trip / share
@@ -6078,6 +6097,9 @@ async function retainQueuedState(entry: QueuedWrite, scope: IdentityScope, chang
   await requeueIfCurrent(next)
   const current = (await pendingWrites()).find(w => sameQueuedWrite(w, entry))
   if (!current || !canSendTripWrite(scope, entry.tripId, accessEpoch)) return
+  // Storage returns a new object. A fork rollback finds its edits by this link.
+  const lineage = queuedCopyLineage.get(entry)
+  if (lineage) queuedCopyLineage.set(current, lineage)
   const held = queuedLocalTrips.get(entry.tripId)
   if (!held || sameQueuedWrite(held, entry)) queuedLocalTrips.set(entry.tripId, current)
 }
@@ -6548,6 +6570,7 @@ async function sendQueuedTripWrite(entry: QueuedWrite, scope: IdentityScope, acc
     }
     const row = acknowledged
     serverAcknowledged = true
+    acknowledgedTripWrites.add(entry)
     recordServerTripTimestamp(entry.tripId, row.updated_at)
     cancelTripRetry(entry.tripId)
     markLocalWrite('trips', entry.tripId)
@@ -6822,7 +6845,7 @@ function persistTripField(id: ID, t: Trip): Promise<TripWriteReceipt> | null {
     return receipt
   }
   const prev = pendingTripWrites.get(id)
-  if (prev) { clearTimeout(prev.timer); supersededTripTimers.add(prev) }
+  if (prev) clearTimeout(prev.timer)
   const v = pendingTripVerdicts.get(id) ?? openTripVerdict()
   pendingTripVerdicts.set(id, v)
   newestTripVerdicts.set(id, v)

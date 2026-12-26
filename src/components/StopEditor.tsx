@@ -12,7 +12,7 @@ import { useResolvePick } from './ResolvePickDialog'
 import { unnamedPick } from '../lib/resolvePick'
 import { fetchOpeningHours } from '../lib/geocode'
 import { roadLegBetween } from '../lib/routing'
-import { groundAssumptions, hmToMinutes, addMinutesToClock, formatInr } from '../lib/engine'
+import { groundAssumptions, hmToMinutes, addMinutesToClock, formatInr, legBetween, minutesToHM } from '../lib/engine'
 import { titleCase, statusLabel } from '../lib/labels'
 import { useTimeFormat, formatHM } from '../lib/timefmt'
 import { TimeEcho } from './TimeEcho'
@@ -125,6 +125,11 @@ export function StopEditor({ open, onClose, initial, resetKey, onSave, dayLabel,
     return `≈ ${formatInr(v.legDistanceKm * (legAssumptions.inrPerKm ?? 8))} fuel/fare at ${legAssumptions.mode} rates`
   })()
 
+  /** shown while no drive is recorded; never saved */
+  const legEstimate = legContext && v.geocoded && v.legDistanceKm <= 0
+    ? legBetween(legContext.fromPoint, { lat: v.lat, lng: v.lng }, groundAssumptions(legContext))
+    : null
+
   async function onPlacePicked(p: PlaceHit) {
     if (!open) return
     invalidatePlaceRequest()
@@ -147,10 +152,12 @@ export function StopEditor({ open, onClose, initial, resetKey, onSave, dayLabel,
         setV(prev => {
           if (!ownsRequest()) return prev
           const depart = prev.departTime || legContext.dayStart
+          // An estimate stays out of the saved drive: a saved pair reads as recorded.
+          const measured = leg.source !== 'estimate'
           return {
             ...prev,
-            legDistanceKm: Math.round(leg.distanceKm * 10) / 10,
-            legTravelMinutes: Math.max(1, Math.round(leg.durationMinutes)),
+            legDistanceKm: measured ? Math.round(leg.distanceKm * 10) / 10 : 0,
+            legTravelMinutes: measured ? Math.max(1, Math.round(leg.durationMinutes)) : 0,
             transportCostInrTotal: Math.round(leg.distanceKm * perKm),
             departTime: depart,
             arrivalTime: addMinutesToClock(hmToMinutes(depart), leg.durationMinutes),
@@ -345,6 +352,7 @@ export function StopEditor({ open, onClose, initial, resetKey, onSave, dayLabel,
               {legContext.fromName} → {v.title || v.locationName || 'this stop'}
               {legContext.nextName ? <> → {legContext.nextName}</> : null}
               {v.legFromSource && v.legFromSource !== 'estimate' ? ' · real road data' : ''}
+              {legEstimate && legEstimate.distanceKm >= 0.5 ? ` · about ${Math.round(legEstimate.distanceKm)} km, ${minutesToHM(Math.round(legEstimate.durationMinutes))} (estimate)` : ''}
             </div>
             <div className="form-row" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
               <Field label="Distance (km)">

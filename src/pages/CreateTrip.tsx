@@ -2315,7 +2315,7 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
                         <p className="bill-formula">{bill.mealFormula}</p>
                         <div className="bill-row bill-total"><span>Total</span><b className="mono"><Money v={bill.total} animate={!reduced} /></b></div>
                         <div className="bill-perhead"><span className="mono"><Money v={bill.perHead ?? 0} animate={!reduced} /></span><span className="per">/ head</span></div>
-                        <p className="bill-note">An estimate that updates when the route is measured. Excludes tolls, parking and entry fees.</p>
+                        <p className="bill-note">An estimate from straight-line distances. Excludes tolls, parking and entry fees.</p>
                       </div>
                     </div>
                   </div>

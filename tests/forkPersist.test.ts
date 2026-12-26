@@ -337,4 +337,38 @@ describe('fork stamp (#230) — the copy carries its own route in', () => {
       expect(state.savedTrips.get(requestId)).toMatchObject({ name: 'Edited before the retry', write_version: 6 })
     })
   })
+
+  it('keeps the earlier edit when a retry fails after a copy edit left the debounce', async () => {
+    const requestId = crypto.randomUUID()
+    const owner = 'late-failure-owner'
+    const saved: Trip = {
+      ...structuredClone(base), id: requestId, name: 'Saved fork', creationKind: 'forked',
+      sourcePubId: 'pub_saved', writeVersion: 5,
+      members: [{ userId: owner, role: 'owner', joinedAt: 1 }],
+    }
+    getSnapshot().sessionUserId = owner
+    getSnapshot().trips = [...getSnapshot().trips.filter(t => t.id !== requestId), saved]
+    state.sessionUserId = owner
+    state.savedTrips.set(requestId, {
+      id: requestId, owner_id: owner, name: saved.name, creation_kind: 'forked',
+      source_pub_id: 'pub_saved', write_version: 5, deleted_at: null,
+    })
+    state.savedMembers.set(`${requestId}:${owner}`, { trip_id: requestId, user_id: owner, role: 'owner' })
+    expect(updateTrip(requestId, { name: 'Edited before the retry' })).toBe(true)
+    state.readError = { message: 'connection reset' }
+    const retry = duplicateTripPublicPersisted(base, owner, [0], 'wa', { requestId, publicationId: 'pub_saved' })
+    // An edit on the rebuilt copy leaves the debounce before the retry fails.
+    expect(updateTrip(requestId, { budgetPerPersonInr: 8200 })).toBe(true)
+    _flushTripWrites()
+    expect((await retry).persisted).toBe(false)
+    await vi.waitFor(async () => {
+      expect((await pendingWrites()).find(w => w.tripId === requestId))
+        .toMatchObject({ baseVersion: 5, trip: { name: 'Edited before the retry' } })
+    })
+    state.readError = null
+    _flushTripWrites()
+    await vi.waitFor(() => {
+      expect(state.savedTrips.get(requestId)).toMatchObject({ name: 'Edited before the retry', write_version: 6 })
+    })
+  })
 })

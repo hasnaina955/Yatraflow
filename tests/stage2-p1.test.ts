@@ -129,6 +129,21 @@ describe('Stage 2 P1 regressions', () => {
     })
   })
 
+  it('keeps an automatic estimate out of the saved drive fields', async () => {
+    let values = { departTime: '', legDistanceKm: 80, legTravelMinutes: 100, transportCostInrTotal: 0 }
+    const pick = handler(editor, 'onPlacePicked', {
+      open: true, placeRequest: { current: 0 }, invalidatePlaceRequest: () => {},
+      legContext: { fromPoint: { lat: 10, lng: 77 }, transportMode: 'car', dayStart: '08:00' },
+      groundAssumptions, hmToMinutes, addMinutesToClock,
+      roadLegBetween: async () => ({ distanceKm: 10, durationMinutes: 20, source: 'estimate' }),
+      set: () => {}, setHoursState: () => {}, setLegState: () => {},
+      setV: (update: (v: typeof values) => typeof values) => { values = update(values) }, v: { openTime: '' },
+    })
+    await pick({ name: 'Visit', kind: 'place', latitude: 10.1, longitude: 77.1 })
+    // A saved pair reads as a recorded drive on the public guide.
+    expect(values).toMatchObject({ legDistanceKm: 0, legTravelMinutes: 0, transportCostInrTotal: 90 })
+  })
+
   it('discards stale opening hours after another pick', async () => {
     const hours = deferred<unknown>()
     const placeRequest = { current: 0 }

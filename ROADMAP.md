@@ -15,11 +15,9 @@ user confirmation before any push. Feature work reaches `test` **via pull
 request** (never a direct push); `main` merges stay explicitly user-gated
 (AGENTS rule 1).
 
-**Snapshot (2026-12-26, v0.106.0)**
+**Snapshot (2026-12-25, v0.105.3)**
 
-Current version: **0.106.0**. The map shows route estimates, public pages count recorded drive times, and the privacy policy covers product emails.
-
-**0.105.3**. Large accounts and long trips do less work, and focus rings and labels are easier to see.
+Current version: **0.105.3**. Large accounts and long trips do less work, and focus rings and labels are easier to see.
 
 **0.105.2**. Place search on `/2026recap` finds towns and sights beyond its built-in lists.
 

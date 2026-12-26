@@ -60,12 +60,13 @@ export function updatedIn(ms: number): string {
   return new Date(ms).toLocaleDateString('en-IN', { month: 'short', year: 'numeric', timeZone: 'UTC' })
 }
 
+const UNKNOWN_PLAN_TITLE = 'A plan you own'
+
 /** One owned publication, as the shelf needs it. */
 export interface PurchaseRow {
   pubId: string
   /** The publication's own itinerary. Empty when the publication row is gone
-   *  from the cache (unpublished), which is exactly when a copy has to be found
-   *  by title instead — see `findBuyerCopy`. */
+   *  from the cache. See `findBuyerCopy` for copies of missing publications. */
   tripId: string
   /** The entitlement itself — the buyer's title deed, and the capability that
    *  unlocks the buyer-framed share card. Owner-only RLS keeps it readable to
@@ -228,7 +229,7 @@ export function buildPurchaseShelf(
       // an unlisted row has none.
       tripId: pub?.tripId ?? '',
       entitlementId: input.entitlementId,
-      title: pub?.title || 'A plan you own',
+      title: pub?.title || UNKNOWN_PLAN_TITLE,
       coverImageUrl: pub?.coverImageUrl,
       creatorId: pub?.creatorId ?? '',
       creatorName: pub ? nameById.get(pub.creatorId) : undefined,
@@ -432,28 +433,25 @@ export function normalizeCopyTitle(name: string): string {
     .trim()
 }
 
-/** The buyer's own copy of a withdrawn plan, or null when none can be identified.
- *
- *  Unpublishing DELETES the publication row, so the shelf's only button — "Open
- *  the plan" — led to a page that can never load, on exactly the rows whose copy
- *  says their access is unaffected. The copy itself is real: forking copies the
- *  plan into the buyer's trips and that trip keeps working after the original is
- *  withdrawn. This points at it, and returns null rather than guessing when the
- *  evidence is thin — a missing button is recoverable, a wrong link is a
- *  navigation to somebody else's trip. */
-export function findBuyerCopy(row: PurchaseRow, trips: Trip[]): CopyMatch | null {
-  // The publication's own itinerary, when the buyer kept that row. This is the
-  // only exact answer available today.
+/** Find the buyer's copy by its source publication, even after a rename. */
+export function findBuyerCopy(row: PurchaseRow, trips: Trip[], buyerId: string | null): CopyMatch | null {
+  if (!buyerId) return null
+  const owned = trips.filter(trip => trip.deletedAt == null
+    && trip.members?.some(member => member.userId === buyerId && member.role === 'owner'))
   if (row.tripId) {
-    const direct = trips.find(t => t.id === row.tripId)
+    const direct = owned.find(trip => trip.id === row.tripId)
     if (direct) return { tripId: direct.id, title: direct.name, exact: true }
   }
-  // Otherwise the title. A withdrawn row has no `tripId` to compare, so this is
-  // a heuristic — reported as `exact: false` so the UI can say "we think".
+  const bySource = owned.filter(trip => trip.sourcePubId && trip.sourcePubId === row.pubId)
+  if (bySource.length > 1) return null
+  const [copy] = bySource
+  if (copy) return { tripId: copy.id, title: copy.name, exact: true }
+
+  // Copies saved before source tracking can still match a known title.
+  if (row.title === UNKNOWN_PLAN_TITLE) return null
   const wanted = normalizeCopyTitle(row.title)
   if (!wanted) return null
-  const byTitle = trips.filter(t => normalizeCopyTitle(t.name) === wanted)
-  // Ambiguous is the same as absent: two candidates means no link is honest.
+  const byTitle = owned.filter(trip => !trip.sourcePubId && normalizeCopyTitle(trip.name) === wanted)
   if (byTitle.length !== 1) return null
   return { tripId: byTitle[0]!.id, title: byTitle[0]!.name, exact: false }
 }

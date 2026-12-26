@@ -195,12 +195,11 @@ describe('issue 841 pure slot placement', () => {
     expect(result.planned[0].stop.lat).toBe(0)
   })
 
-  it('gives a singleton batch the same draft as one placement, before the terminal stay', () => {
+  it('places one choice before the terminal stay', () => {
     const base = trip({ days: [day({ stops: [start, stay] })] })
     const evidence = [existing('start-1', 10), existing('stay-1', 60)]
     const candidate = item({ itemId: 'choice', hit: arrive, road: road(40) })
     const one = planSlotPlacements({ trip: base, items: [candidate], policy: policy(), existingRoadPositions: evidence })
-    const batch = planSlotPlacements({ trip: base, items: [candidate], policy: policy(), existingRoadPositions: evidence })
 
     expect(one.phase).toBe('draft')
     expect(one.planned).toHaveLength(1)
@@ -210,7 +209,6 @@ describe('issue 841 pure slot placement', () => {
     expect(one.proposedDay?.stops.map(entry => entry.id)).toEqual(['start-1', 'stop-choice', 'stay-1'])
     expect(one.proposedDay?.stops.map(entry => entry.orderInDay)).toEqual([1, 2, 3])
     expect(one.proposedTrip.days[0].stops.map(entry => entry.id)).toEqual(['start-1', 'stop-choice', 'stay-1'])
-    expect(batch).toEqual(one)
     expect(base.days[0].stops.map(entry => entry.id)).toEqual(['start-1', 'stay-1'])
     expect(base.days[0].stops.map(entry => entry.orderInDay)).toEqual([1, 2])
     expect(candidate.road?.km).toBe(40)

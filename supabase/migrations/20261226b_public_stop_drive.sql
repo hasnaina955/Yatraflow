@@ -2,8 +2,8 @@
 -- #1385 -- A public reader receives the recorded drive into an open stop.
 --
 -- Redefines `public.get_public_trip(text)` from 20261201b with one change: the
--- open-stop list adds `drive`, projected to its three numbers. A locked day
--- still sends no stops. Mirrored in supabase/schema.sql. Safe to run again.
+-- open-stop list adds `drive`, and only when all three parts are numbers. Each
+-- is rounded to a whole number. A locked day still sends no stops. Mirrored in supabase/schema.sql. Safe to run again.
 -- Rollback: run the get_public_trip definition from 20261201b again.
 -- ============================================================================
 
@@ -231,10 +231,13 @@ begin
             'arrivalTime', v_stop -> 'arrivalTime',
             'legDistanceKm', v_stop -> 'legDistanceKm',
             'legTravelMinutes', v_stop -> 'legTravelMinutes',
-            'drive', case when jsonb_typeof(v_stop -> 'drive') = 'object' then jsonb_build_object(
-              'km', v_stop -> 'drive' -> 'km',
-              'minutes', v_stop -> 'drive' -> 'minutes',
-              'straightKm', v_stop -> 'drive' -> 'straightKm'
+            'drive', case when jsonb_typeof(v_stop -> 'drive' -> 'km') = 'number'
+              and jsonb_typeof(v_stop -> 'drive' -> 'minutes') = 'number'
+              and jsonb_typeof(v_stop -> 'drive' -> 'straightKm') = 'number'
+            then jsonb_build_object(
+              'km', round((v_stop -> 'drive' ->> 'km')::numeric),
+              'minutes', round((v_stop -> 'drive' ->> 'minutes')::numeric),
+              'straightKm', round((v_stop -> 'drive' ->> 'straightKm')::numeric)
             ) else null end
           ));
           v_open_stops := v_open_stops || jsonb_build_array(v_safe_stop);

@@ -1,6 +1,6 @@
 // #1385: a recorded road figure for the drive into a stop replaces the estimate.
 import { describe, expect, it } from 'vitest'
-import { buildJourney, simulateDay } from '../src/lib/engine'
+import { buildJourney, originOf, simulateDay } from '../src/lib/engine'
 import { haversineKm } from '../src/lib/geo'
 import { rideLeg } from '../src/components/storefront/ride/RideTimeline'
 import { seedData } from '../src/data/seed'
@@ -31,6 +31,7 @@ function makeTrip(days: ItineraryStop[][], more: Partial<Trip> = {}): Trip {
   return {
     ...structuredClone(seedData.trips[0]),
     transportMode: 'car',
+    roundTrip: false,
     startLocation: 'Shimla',
     startLocationCoords: HOME,
     destinations: ['Sangla'],
@@ -66,9 +67,31 @@ describe('recorded drive into a stop (#1385)', () => {
   })
 
   it('counts the first drive of a day that starts after a locked day', () => {
-    const trip = makeTrip([[rampur(), sangla()]], { startLocationCoords: undefined })
-    const day = trip.days[0]
-    expect(simulateDay(day, trip, RAMPUR, 0).totalTravelMinutes).toBe(375)
+    const chitkul = stop('Chitkul', CHITKUL, 0, { drive: { km: 28, minutes: 60, straightKm: straight(SANGLA, CHITKUL) } })
+    const trip = makeTrip([[rampur()], [], [chitkul]], { startLocationCoords: undefined })
+    trip.days[1].locked = true
+    expect(simulateDay(trip.days[2], trip, CHITKUL, 2).totalTravelMinutes).toBe(60)
+  })
+
+  // A signed-out reader gets no start point. Their days must match the crew's.
+  const dayTotals = (trip: Trip) => trip.days.map(d => simulateDay(d, trip, originOf(trip, d.index), d.index).totalTravelMinutes)
+  const lunch = () => stop('Lunch', RAMPUR, 0, { category: 'food' })
+  const reopen = (more: Partial<ItineraryStop>) => stop('Sangla again', SANGLA, 0, { drive: toSangla, ...more })
+
+  it.each([
+    ['an empty day sits before the recorded drive', () => [[rampur()], [], [sangla()]]],
+    ['a lunch-only day sits before the recorded drive', () => [[rampur()], [lunch()], [sangla()]]],
+    ['a day reopens where the last one ended, with a stale drive', () => [[rampur(), sangla()], [reopen({})]]],
+    ['the reopening stop is an auto anchor', () => [[rampur(), sangla()], [reopen({ auto: true, visitMinutes: 0 })]]],
+  ])('gives a public reader the crew totals when %s', (_name, days) => {
+    const crew = dayTotals(makeTrip(days()))
+    const reader = dayTotals(makeTrip(days(), { startLocationCoords: undefined }))
+    expect(reader).toEqual(crew)
+  })
+
+  it('uses the recorded drive on a departure day that only reaches the next stop', () => {
+    const trip = makeTrip([[], [rampur()]], { destinations: ['Rampur'], destinationCoords: [RAMPUR] })
+    expect(dayTotals(trip)).toEqual([240, 0])
   })
 
   it('does not add a drive when the reader has the start point and it is the stop itself', () => {
@@ -83,7 +106,7 @@ describe('recorded drive into a stop (#1385)', () => {
 
   it('ignores a malformed figure', () => {
     const plain = driveOf(makeTrip([[stop('Rampur', RAMPUR, 0)]]))
-    for (const bad of [{ ...toRampur, minutes: -1 }, { ...toRampur, km: Number.NaN }, { ...toRampur, minutes: '240' }, {}, null]) {
+    for (const bad of [{ ...toRampur, minutes: -1 }, { ...toRampur, km: Number.NaN }, { ...toRampur, minutes: '240' }, { ...toRampur, minutes: 1e308 }, { ...toRampur, km: 1e9 }, {}, null]) {
       const trip = makeTrip([[stop('Rampur', RAMPUR, 0, { drive: bad as unknown as ItineraryStop['drive'] })]])
       expect(driveOf(trip)).toBe(plain)
     }

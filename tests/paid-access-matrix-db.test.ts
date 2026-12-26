@@ -476,12 +476,16 @@ describe('the guide projection is an allowlist', () => {
     const days = JSON.stringify([{ index: 0, id: 'd0', stops: [
       { id: 's1', name: 'Hampi', category: 'temple', status: 'accepted', drive: { km: 130, minutes: 240, straightKm: 59, private: 'SECRET-DRIVE' } },
       { id: 's2', name: 'Lunch', category: 'food', status: 'accepted', drive: 'SECRET-DRIVE' },
+      { id: 's3', name: 'Fort', category: 'temple', status: 'accepted', drive: { km: { home: 'SECRET-DRIVE' }, minutes: ['x'], straightKm: 'y' } },
+      { id: 's4', name: 'Temple', category: 'temple', status: 'accepted', drive: { km: 12.4, minutes: 30.6, straightKm: 58.7312894 } },
     ] }])
     await db.query('update public.trips set days = $1::jsonb where id = $2', [days, T.listed])
     const [row] = await rowsOf(db, 'buyer', 'select row_to_json(r)::text as row from public.get_public_trip($1) r', [PUB.listed])
-    const [first, second] = (row.days as Array<{ stops: Array<Record<string, unknown>> }>)[0].stops
+    const [first, second, third, fourth] = (row.days as Array<{ stops: Array<Record<string, unknown>> }>)[0].stops
     expect(first.drive).toEqual({ km: 130, minutes: 240, straightKm: 59 })
     expect(second).not.toHaveProperty('drive')
+    expect(third).not.toHaveProperty('drive')
+    expect(fourth.drive).toEqual({ km: 12, minutes: 31, straightKm: 59 })
     expect(JSON.stringify(row)).not.toContain('SECRET-DRIVE')
   })
 

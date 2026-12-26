@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { pageMeta } from '../src/lib/pageTitle'
-import { PRIVACY_UPDATED } from '../src/lib/privacyContent'
+import { PRIVACY_POLICY, PRIVACY_UPDATED } from '../src/lib/privacyContent'
 
 const read = (rel: string) => readFileSync(new URL('../' + rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 
@@ -62,6 +62,20 @@ describe('the policy text', () => {
     expect(page).toContain('You use these to sign in. We also send product updates to this address.')
     expect(page).toContain('We collect what we need to run your account, plan your trips and send our emails.')
     expect(page).not.toContain('plan your trips. Nothing more.')
+  })
+
+  it('leaves a space between two sentences', () => {
+    const text = PRIVACY_POLICY.flatMap((block) => {
+      if (block.kind === 'p') return [...block.lines]
+      if (block.kind === 'ul') return [...block.items]
+      if (block.kind === 'table') return block.rows.flat()
+      return [block.text]
+    })
+    expect(text.filter(line => /[a-z]\.[A-Z]/.test(line))).toEqual([])
+  })
+
+  it('names the sign-up alert where it says what Google data is for', () => {
+    expect(page).toContain('sign you in, tell us that you signed up and send you the emails in this policy.')
   })
 
   it('tells an existing account what changed, before it agrees', () => {

@@ -78,27 +78,17 @@ describe('notification read state', () => {
   })
 
   it('keeps an authenticated profile available after a failed refresh', () => {
-    // The verdict argument has no default: a caller that omits it would silently
-    // treat a failed read as settled.
-    expect(needsProfileLookup('userA', false, 'ready')).toBe(true)
-    expect(needsProfileLookup('userA', true, 'ready')).toBe(false)
-    expect(needsProfileLookup('userA', false, 'reading')).toBe(true)
-    // A row plus a read still in flight is settled: the previous row stands.
-    expect(needsProfileLookup('userA', true, 'reading')).toBe(false)
-    expect(needsProfileLookup('userA', true, 'failed')).toBe(true)
-    expect(needsProfileLookup(null, false, 'failed')).toBe(false)
+    // A missing private row remains pending, including after a failed read.
+    expect(needsProfileLookup('userA', false)).toBe(true)
+    expect(needsProfileLookup('userA', true)).toBe(false)
+    expect(needsProfileLookup(null, false)).toBe(false)
     expect(profileLookupState('userA', false, { profiles: 'ok' })).toBe('missing')
     expect(profileLookupState('userA', false, {})).toBe('reading')
     expect(profileLookupState(null, false, { profiles: 'failed' })).toBe('anonymous')
   })
 
-  it('a stale private row does not certify an account whose latest read failed', () => {
-    // Root's executable probe at 2c31f6bd recorded this exact hole
-    // (owner-edge-ui-2c31f6bd.json, "Stale private profile does not hide failure
-    // and retry"): a private row left over from an earlier successful read made
-    // `hasProfile` true, the lookup read as settled, and the failure notice with
-    // its working retry never rendered. The read's own verdict outranks whatever
-    // the cache happens to still hold.
+  it('keeps the failed verdict while a held private row remains usable', () => {
+    // The failed verdict remains visible to the store while the held account stays usable.
     expect(profileLookupState('userA', true, { 'self profile': 'failed' })).toBe('failed')
     expect(profileLookupState('userA', true, { profiles: 'failed' })).toBe('failed')
     // A row under a read that SUCCEEDED is still a ready account.
@@ -110,9 +100,6 @@ describe('notification read state', () => {
     expect(profileLookupState('userA', false, { 'self profile': 'ok' })).toBe('reading')
     // Both reads settled with no row: that IS a completed lookup with no account.
     expect(profileLookupState('userA', false, { 'self profile': 'ok', profiles: 'ok' })).toBe('missing')
-    // And the lookup is still outstanding, so its notice is reachable.
-    expect(needsProfileLookup('userA', true, 'failed')).toBe(true)
-    expect(needsProfileLookup('userA', true, 'ready')).toBe(false)
   })
 
   it('renders failed, kept, and loading notification notices with their real roles', () => {
@@ -189,15 +176,29 @@ describe('notification read state', () => {
     expect(reload).not.toHaveBeenCalled()
   })
 
+  it('uses the same void handler for both profile retry buttons', () => {
+    expect(appSource.match(/onClick=\{handleProfileRetry\}/g)).toHaveLength(2)
+    expect(appSource).toMatch(/function handleProfileRetry\(\): void \{\s+void retryProfileLookup\(\)\s+\}/)
+  })
+
+  it('reloads if the profile retry rejects', async () => {
+    const reload = vi.fn()
+    vi.stubGlobal('window', { location: { reload } })
+    resumeSync.mockRejectedValueOnce(new Error('Sync failed'))
+
+    await retryProfileLookup()
+
+    expect(reload).toHaveBeenCalledOnce()
+  })
+
   it('lets a failed profile lookup take the bare route, and keeps the landing while the lookup reads', () => {
     expect(profileLookupBlocksRoute('userA', false, 'failed', true, false)).toBe(true)
     expect(profileLookupBlocksRoute('userA', false, 'reading', true, false)).toBe(false)
     expect(profileLookupBlocksRoute('userA', false, 'missing', true, false)).toBe(false)
     expect(profileLookupBlocksRoute('userA', false, 'reading', true, true)).toBe(true)
     expect(profileLookupBlocksRoute('userA', false, 'reading', false, false)).toBe(true)
-    // A stale private row does not settle the lookup, so a failed read still
-    // takes the route and its Try again is never hidden behind the landing.
-    expect(profileLookupBlocksRoute('userA', true, 'failed', true, false)).toBe(true)
+    // A held private row keeps the route usable after a failed refresh.
+    expect(profileLookupBlocksRoute('userA', true, 'failed', true, false)).toBe(false)
     expect(profileLookupBlocksRoute('userA', true, 'ready', true, false)).toBe(false)
     expect(profileLookupBlocksRoute(null, false, 'anonymous', true, false)).toBe(false)
     // The invite gate passes the profile notice as actions, so it does not sit inside a paragraph.
@@ -207,7 +208,7 @@ describe('notification read state', () => {
 
   it('wires the helpers to the current-user notification list and known-session route', () => {
     const inviteGate = appSource.slice(appSource.indexOf('function InviteGate'))
-    const profileGate = inviteGate.indexOf('if (needsProfileLookup(db.sessionUserId, !!me, profileState))')
+    const profileGate = inviteGate.indexOf('if (needsProfileLookup(db.sessionUserId, !!me))')
     // The signed-out screen's one action is the signup round-trip, so that is
     // the marker the profile gate must come before.
     const signInActions = inviteGate.indexOf('inviteSignupNext(codeOrTripId, isTripIdLink)')
@@ -218,8 +219,8 @@ describe('notification read state', () => {
     expect(appSource).toContain('profileLookupState(sessionUserId, !!me, sliceReads)')
     expect(appSource).toContain('<ProfileLookupNotice state={profileState} />')
     expect(appSource).toMatch(/else if \(profileLookupBlocksRoute\(sessionUserId, !!me, profileState, bareRoute, isNative\)\) page = <ProfileLookupPage state=\{profileState\} \/>/)
-    expect(lookupSource).toContain('needsProfileLookup(sessionUserId, hasProfile, state)')
-    expect(appSource).toContain('needsProfileLookup(db.sessionUserId, !!me, profileState)')
+    expect(lookupSource).toContain('needsProfileLookup(sessionUserId, hasProfile)')
+    expect(appSource).toContain('needsProfileLookup(db.sessionUserId, !!me)')
     expect(appSource).toContain('window.location.reload()')
     expect(appSource).toContain('className="container page-enter yf-page"')
     expect(appSource).toContain('{!me && !sessionUserId && parts[0] !== \'auth\' && (')

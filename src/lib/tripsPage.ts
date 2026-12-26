@@ -5,7 +5,7 @@
 // timestamps, so a time zone cannot move a trip to another day.
 import type { Trip, TripMember } from '../data/types'
 import { lastStop } from './tripsCard'
-import { nextTripStep, plannedDayRatio, type NextStep, type NextStepKind } from './tripNextStep'
+import { hasCover, nextTripStep, plannedDayRatio, type NextStep, type NextStepKind } from './tripNextStep'
 
 export type WhenKey = 'all' | 'upcoming' | 'past' | 'draft'
 export type TripStatus = 'live' | 'upcoming' | 'past' | 'draft'
@@ -153,6 +153,12 @@ export function planning(t: Pick<Trip, 'days'>): { planned: number; total: numbe
 export function cardNextStep(t: Trip, today: Date): NextStep | null {
   if (statusOf(t, today) === 'past') return null
   return nextTripStep(t)
+}
+
+/** Cover settings are actionable only for editors of a trip that has not ended. */
+export function cardCoverPrompt(t: Trip, today: Date, meId: string | null): boolean {
+  return statusOf(t, today) !== 'past' && !hasCover(t) &&
+    !!meId && (t.members ?? []).some(m => m.userId === meId && (m.role === 'owner' || m.role === 'editor'))
 }
 
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']

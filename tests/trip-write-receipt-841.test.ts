@@ -35,6 +35,7 @@ vi.mock('../src/lib/supabase', async () => {
     builder.then = (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) => {
       if (table === 'trip_members' && state.deny) return Promise.resolve({ data: null, error: null }).then(res, rej)
       if (method === 'update' && table === 'trips') {
+        if (state.deny) return Promise.resolve({ data: [], error: null, count: 0 }).then(res, rej)
         state.updates.push({ payload, eq: { ...eqs } })
         return (state.hold ?? Promise.resolve({ data: null, error: state.refuse, count: state.count })).then(res, rej)
       }

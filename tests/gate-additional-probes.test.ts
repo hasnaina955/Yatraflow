@@ -16,6 +16,7 @@ const { state } = vi.hoisted(() => ({ state: {
   committed: 0,
   failures: 0,
   offlineReads: false,
+  rlsReturnsEmpty: false,
   response: 'normal' as 'normal' | 'missing' | 'wrong-id' | 'same-version',
   listCount: 0, listHoldAt: 0, listGate: null as Promise<void> | null, sessionCalls: 0, removeCalls: 0,
   putGate: null as Promise<void> | null,
@@ -121,6 +122,7 @@ vi.mock('../src/lib/supabase', () => {
             const row = state.rows.get(String(filters.id))
             const member = state.members.find(m => m.trip_id === filters.id && m.user_id === actor)
             if (!member || !['owner', 'editor'].includes(String(member.role))) {
+              if (state.rlsReturnsEmpty) return { data: [], error: null, count: 0 }
               return { data: null, error: { code: '42501', message: 'permission denied' } }
             }
             if (!row || (filters.write_version !== undefined && row.write_version !== filters.write_version)) return { data: [], error: null, count: 0 }
@@ -237,6 +239,7 @@ beforeEach(() => {
   state.committed = 0
   state.failures = 0
   state.offlineReads = false
+  state.rlsReturnsEmpty = false
   state.response = 'normal'
   state.queueGate = state.memberGate = state.readGate = state.optionalGate = state.updateGate = state.tokenGate = null
   state.beforeUpdate = null
@@ -294,11 +297,15 @@ describe('round three additional real-store behavior', () => {
   it('reasoned copies remove after a real failed read and keep the shared plan', async () => {
     const store=await fresh(true); await capture(store);
     state.members=state.members.map(m=>m.user_id==='A'?{...m,role:'viewer'}:m);
+    state.rlsReturnsEmpty=true;
     vi.stubGlobal('navigator',{onLine:true}); await store.replayQueuedWrites(); await flush();
+    expect((await pending())[0]).toMatchObject({state:'failed',reason:'access-revoked'});
+    expect(state.writes).toHaveLength(1); expect(state.committed).toBe(0);
     state.offlineReads=true; vi.stubGlobal('navigator',{onLine:false});
     expect(await store.resolveQueuedTripWrite('shared','discard')).toBe(true);
     expect(await pending()).toEqual([]); expect(store.getSnapshot().trips[0].name).toBe('Original plan');
-    expect(state.writes).toEqual([]);
+    expect(state.rows.get('shared')?.name).toBe('Original plan');
+    expect(state.writes).toHaveLength(1); expect(state.committed).toBe(0);
   });
   it('held failed-read refusal preserves both queue and overlay, then a recovered read removes them', async () => {
     const store=await fresh(true); await capture(store,'HELD COPY');

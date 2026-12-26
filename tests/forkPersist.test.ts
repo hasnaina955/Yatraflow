@@ -56,13 +56,23 @@ vi.mock('../src/lib/supabase', async () => {
   }
   function write(table: string, method: string, payload: any) {
     const qb: any = {}
-    qb.eq = () => qb
+    const filters = new Map<string, unknown>()
+    qb.eq = qb.is = (key: string, value: unknown) => { filters.set(key, value); return qb }
     qb.in = () => qb
     qb.select = () => qb
     qb.setHeader = () => qb
     qb.then = (res: (v: { data: unknown; error: unknown }) => unknown) => {
       let failure = state.failures[method === 'insert' ? table : '']
       state.inserts.push({ table, payload })
+      if (method === 'update' && table === 'trips') {
+        const row = state.savedTrips.get(String(filters.get('id')))
+        if (!row || ![...filters].every(([key, value]) => row[key] === value)) {
+          return Promise.resolve({ data: [], error: null }).then(res)
+        }
+        const saved = { ...row, ...payload, write_version: row.write_version + 1, updated_at: Date.now() }
+        state.savedTrips.set(row.id, saved)
+        return Promise.resolve({ data: [saved], error: null }).then(res)
+      }
       if (!failure && method === 'insert' && table === 'trips') {
         if (state.savedTrips.has(payload.id)) failure = { code: '23505' }
         else state.savedTrips.set(payload.id, { ...payload, created_at: Date.now(), updated_at: Date.now() })
@@ -105,7 +115,11 @@ vi.mock('../src/lib/supabase', async () => {
   }
 })
 
-import { duplicateTripPersisted, duplicateTripPublicPersisted, getSnapshot, tripById, updateTrip, _flushTripWrites } from '../src/store/store'
+vi.mock('../src/lib/writeQueue', async importOriginal =>
+  (await import('./helpers/memoryWriteQueue')).memoryWriteQueue(importOriginal))
+
+import { duplicateTripPersisted, duplicateTripPublicPersisted, getSnapshot, tripById, tripWriteVerdict, updateTrip, _flushTripWrites } from '../src/store/store'
+import { pendingWrites } from '../src/lib/writeQueue'
 import { forkPublication } from '../src/lib/forkPub'
 import type { PublishedItinerary } from '../src/data/types'
 
@@ -253,6 +267,31 @@ describe('fork stamp (#230) — the copy carries its own route in', () => {
     expect(tripById(requestId)?.sourcePubId).toBe('pub_first')
   })
 
+  it('pauses edits on a rebuilt fork when the server already holds that ID', async () => {
+    const owner = 'retrying-owner'
+    const origin = { requestId: crypto.randomUUID(), publicationId: 'pub_existing' }
+    const id = origin.requestId
+    state.sessionUserId = getSnapshot().sessionUserId = owner
+    const fork = () => duplicateTripPublicPersisted(base, owner, [0], 'wa', origin)
+    expect((await fork()).persisted).toBe(true)
+    const saved = state.savedTrips.get(id)
+    Object.assign(saved, { name: 'Renamed on another device', write_version: 5, deleted_at: null })
+    const serverPlan = structuredClone(saved)
+
+    // The retry rebuilds day IDs from the publication before it reads the existing row.
+    const retry = fork()
+    expect(tripById(id)?.writeVersion).toBeUndefined()
+    expect(updateTrip(id, { budgetPerPersonInr: 8200 })).toBe(true)
+    const verdict = tripWriteVerdict(id)
+    expect((await retry).persisted).toBe(true)
+    _flushTripWrites()
+    expect(await verdict).toBe(false)
+    expect(state.savedTrips.get(id)).toEqual(serverPlan)
+    expect((await pendingWrites()).find(edit => edit.tripId === id)).toMatchObject({
+      state: 'conflict', trip: { budgetPerPersonInr: 8200 },
+    })
+  })
+
   it('a failed verification read after a lost acknowledgement keeps the saved trip', async () => {
     const requestId = crypto.randomUUID()
     const owner = 'hydration-owner'
@@ -295,7 +334,7 @@ describe('fork stamp (#230) — the copy carries its own route in', () => {
     state.inserts.length = 0
     _flushTripWrites()
     await vi.waitFor(() => {
-      expect(state.inserts.some(i => i.table === 'trips' && i.payload.name === 'Edited before the retry')).toBe(true)
+      expect(state.savedTrips.get(requestId)).toMatchObject({ name: 'Edited before the retry', write_version: 6 })
     })
   })
 })

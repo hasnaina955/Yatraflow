@@ -69,6 +69,12 @@ describe('UpNextCard labels its one meter through meterLabel', () => {
   })
 })
 
+it('keeps the cover settings link above the full-card link in grid and list views', () => {
+  const prompt = stylesSource.match(/(?:^|\})\s*\.mt-cover-prompt\s*\{([^}]*)\}/m)?.[1]
+  expect(prompt).toMatch(/position:\s*relative/)
+  expect(prompt).toMatch(/z-index:\s*var\(--z-raised\)/)
+})
+
 describe('the desktop list layout gives the next-step row a grid column', () => {
   const listRowAnchor = '.mt-grid.is-list .mt-card-main { display: grid; grid-template-columns: minmax(0, 1.6fr) 150px'
 

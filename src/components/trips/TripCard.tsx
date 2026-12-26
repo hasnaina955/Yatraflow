@@ -9,7 +9,7 @@ import { Check, ChevronRight, Flag, Trash2 } from 'lucide-react'
 import { appLink } from '../../lib/appLink'
 import { nextStepRoute, plannedDayFlags } from '../../lib/tripNextStep'
 import { daysText, lastStop } from '../../lib/tripsCard'
-import { cardNextStep, cardStatusLine, dateStamp, planning, statusOf } from '../../lib/tripsPage'
+import { cardCoverPrompt, cardNextStep, cardStatusLine, dateStamp, planning, statusOf } from '../../lib/tripsPage'
 import { staggerStep } from '../../lib/motion'
 import type { Trip, CachedUser } from '../../data/types'
 import type { PresenceAttrs } from '../../lib/usePresenceList'
@@ -88,6 +88,7 @@ export function TripCard({ trip, today, budget, readyToGo, toFix, users, meId, e
               <Flag size={15} aria-hidden /><span className="mt-task-label">{step.label}</span><ChevronRight size={15} aria-hidden className="mt-task-chev" />
             </a>
           ))}
+          {cardCoverPrompt(trip, today, meId) && <a className="mt-cover-prompt" {...appLink(`/mytrips/${trip.id}/settings`)}>Add a cover photo</a>}
           {trip.members?.some(m => m.userId === meId && m.role === 'owner') && <button type="button" className="icon-btn mt-del" aria-label={`Delete ${trip.name}`} onClick={() => onDelete(trip)}>
             <Trash2 size={16} aria-hidden />
           </button>}

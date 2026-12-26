@@ -78,7 +78,7 @@ import { useTabAdd } from '../../lib/universalAddStore'
 import { downloadTripIcs } from '../../lib/ics'
 import { PillNav } from '../../components/PillNav'
 import { DaySection } from './timeline/DaySection'
-import { reuseDayTotals, reuseWarningGroups, type DayTotals } from '../../lib/dayCards'
+import { reuseDaySavedIds, reuseDayTotals, reuseWarningGroups, type DayTotals } from '../../lib/dayCards'
 import type { WorkspaceJourneyDays } from './journey/journeyDays'
 import { insertionWhere } from '../../lib/labels'
 import { canFocusDay } from '../../lib/tripFocus'
@@ -86,9 +86,9 @@ import type { MapTarget } from '../../lib/mapTarget'
 import { QuickAddStop, type QuickAddTarget } from './timeline/QuickAddStop'
 import { MoveStopModal } from './timeline/MoveStopModal'
 
-/** Shared empty array so the memoized DaySections' `warnings` prop keeps a
- *  stable reference for days without warnings (`?? []` would defeat the memo). */
+/** Shared empty arrays keep DaySection props stable across renders. */
 const NO_WARNINGS: ScheduleWarning[] = []
+const NO_SAVED_IDS: string[] = []
 
 /** Whole trip opens its days over this many beats (one --stagger-step each): the
  *  motion budget's six entrance steps. Days past the sixth share the last beat. */
@@ -225,6 +225,13 @@ export function TimelineTab({ trip, warnings, totals, editable, applyChange, pre
   // route moves on. Pure and unit-tested in lib/dayStrip.ts.
   const dayStrip = useMemo(() => dayStripItems(days), [days])
   const { savedIds, toggleSaved } = useSavedSet(trip.id)
+  const [savedCache, setSavedCache] = useState(() => ({
+    days, savedIds, byDay: reuseDaySavedIds(null, days, savedIds),
+  }))
+  if (savedCache.days !== days || savedCache.savedIds !== savedIds) {
+    setSavedCache({ days, savedIds, byDay: reuseDaySavedIds(savedCache.byDay, days, savedIds) })
+  }
+  const savedIdsByDay = savedCache.byDay
 
   // --- Collapsed-by-default accordion (docs/TIMELINE-PLAN.md Phase 1) ---
   // ONE open day per trip, persisted per trip id (uiPrefs `yatraflow_open_day`);
@@ -1234,7 +1241,7 @@ export function TimelineTab({ trip, warnings, totals, editable, applyChange, pre
             boardReturnStopId={boardReturnStopId}
             onBackToBoard={boardReturnStopId && day.stops.some(s => s.id === boardReturnStopId) ? onOpenBoard : undefined}
             dayNumbers={tripDayNumbers}
-            savedIds={savedIds}
+            savedIds={savedIdsByDay.get(day.id) ?? NO_SAVED_IDS}
             onToggleSaved={toggleSaved}
           />
         ))}

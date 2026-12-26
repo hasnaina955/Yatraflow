@@ -164,6 +164,10 @@ export function retryProfileLookup(): Promise<void> {
     .catch(() => { window.location.reload() })
 }
 
+function handleProfileRetry(): void {
+  void retryProfileLookup()
+}
+
 export function ProfileLookupNotice({ state }: { state: ProfileLookupState }) {
   if (state === 'ready' || state === 'anonymous') return null
   if (state === 'reading') {
@@ -175,7 +179,7 @@ export function ProfileLookupNotice({ state }: { state: ProfileLookupState }) {
         kind="failed"
         title="Your profile could not load."
         titleLevel="h2"
-        actions={<button className="btn btn-primary btn-sm" onClick={retryProfileLookup}>Try again</button>}
+        actions={<button className="btn btn-primary btn-sm" onClick={handleProfileRetry}>Try again</button>}
       />
     )
   }
@@ -919,15 +923,6 @@ export default function App() {
         : lazyRouteFallback
     }
     else page = <LandingPage onNavigate={navigate} />
-  } else if (!GUEST_ROUTE_SEGMENTS.has(parts[0] ?? '')
-    && !(parts[0] === 'trip' && isPublicGuideAddress(parts[1]))
-    && profileLookupBlocksRoute(sessionUserId, !!me, profileState, bareRoute, isNative)) {
-    // A failed private read KEEPS the account's row — it is not silently
-    // downgraded to a public card — so `me` is non-null and this branch runs. The
-    // notice and its Try again must still be reachable here; a gate consulted only
-    // inside the `!me` branch above could never see this case. Guest-accessible
-    // segments stay reachable, exactly as they do for an account with no row.
-    page = <ProfileLookupPage state={profileState} />
   } else {
     const head = parts[0]
     switch (!head || ROUTED_SEGMENTS.includes(head) ? head : null) {
@@ -1274,6 +1269,13 @@ export default function App() {
 
       {/* The pack reader shows its own saved date and connection notice. */}
       {!showOfflinePack && <OfflineBanner />}
+      {!showOfflinePack && me && profileState === 'failed' && !GUEST_ROUTE_SEGMENTS.has(parts[0] ?? '')
+        && !(parts[0] === 'trip' && isPublicGuideAddress(parts[1])) && (
+          <div className="container" role="status">
+            Your profile could not refresh. You can keep working.{' '}
+            <button className="btn btn-sm" onClick={handleProfileRetry}>Try again</button>
+          </div>
+        )}
 
       {parts[0] !== 'privacy' && <PrivacyAcceptancePrompt key={`${sessionUserId ?? 'none'}:${privacyDismissScope()?.sessionId ?? ''}`} />}
 
@@ -1376,7 +1378,7 @@ function SharedTripPage({ payload, onNavigate }: { payload: string; onNavigate: 
   const db = useDb()
   const me = currentUser(db)
   const profileState = profileLookupState(db.sessionUserId, !!me, db.sliceReads)
-  const profileLookupPending = needsProfileLookup(db.sessionUserId, !!me, profileState)
+  const profileLookupPending = needsProfileLookup(db.sessionUserId, !!me)
   const [state, setState] = useState<'loading' | 'error' | 'ready'>('loading')
   const [trip, setTrip] = useState<Trip | null>(null)
   // #551 — the copy a failed import built, held for a same-object retry: its
@@ -2108,9 +2110,8 @@ function InviteGate({ codeOrTripId, onNavigate }: { codeOrTripId: string; onNavi
   }
 
   if (!me) {
-    // The state rides the gate, so a stale private row cannot settle a lookup
-    // whose latest read failed — the notice and its retry stay reachable.
-    if (needsProfileLookup(db.sessionUserId, !!me, profileState)) {
+    // With no private row, a failed lookup offers a retry here.
+    if (needsProfileLookup(db.sessionUserId, !!me)) {
       return (
         <div className="container yf-page page-enter">
           <StateBlock

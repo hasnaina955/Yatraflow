@@ -45,6 +45,7 @@ export interface TripRow {
   days: ItineraryDay[]; expenses: Expense[]; cover_emoji: string;
   /** present only after the cover-image migration (see supabase/schema.sql) */
   cover_image_url?: string | null;
+  cover_emoji_chosen?: boolean;
   /** present only after the invite-code migration (see supabase/schema.sql) */
   invite_code?: string | null; visibility: 'private' | 'public';
   /** present only on the invite-preview RPC (20261126c_invite_preview_projection.sql):
@@ -245,6 +246,7 @@ export function rowToTrip(row: TripRow, members: TripMember[]): Trip {
     // Absent column (pre-migration) stays undefined, so nothing re-plans.
     flights: flights.length ? flights : undefined,
     days, expenses, coverEmoji: row.cover_emoji,
+    ...(row.cover_emoji_chosen === true ? { coverEmojiChosen: true } : {}),
     coverImageUrl: row.cover_image_url ?? undefined, inviteCode: row.invite_code ?? undefined,
     accessVersion: typeof row.access_version === 'number' && Number.isSafeInteger(row.access_version) && row.access_version >= 0 ? row.access_version : undefined,
     ref: row.ref ?? undefined,
@@ -331,6 +333,7 @@ export function tripToRow(trip: Trip, ownerId: string, cols?: OptionalColumnsPro
   if (cols?.economy) row.fuel_economy_km_per_l = trip.fuelEconomyKmL ?? null
   if (cols?.price) row.fuel_price_per_l = trip.fuelPricePerL ?? null
   if (cols?.roundTrip) row.round_trip = trip.roundTrip ?? null
+  if (trip.coverEmojiChosen !== undefined) row.cover_emoji_chosen = trip.coverEmojiChosen
   if (cols?.cover) row.cover_image_url = trip.coverImageUrl ?? null
   if (cols?.inviteCode) row.invite_code = trip.inviteCode ?? null
   if (cols?.deleted) row.deleted_at = trip.deletedAt != null ? new Date(trip.deletedAt).toISOString() : null

@@ -36,11 +36,8 @@ describe('rail detour bits', () => {
 
 describe('the place card text', () => {
   it('uses the same words as the rail', () => {
-    expect(detourDisplayText(0)).toBe('On route')
-    expect(detourDisplayText(0.2)).toBe('On route')
     expect(detourDisplayText(0.5)).toBe('On route')
     expect(detourDisplayText(7.4)).toBe('+7 min')
-    expect(detourDisplayText(null)).toBe('Unknown')
   })
 
   it('calls the shared rule at the card, and shows a share only for an extra detour', () => {

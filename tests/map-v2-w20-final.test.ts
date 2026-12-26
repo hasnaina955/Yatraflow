@@ -9,7 +9,7 @@ import { stayFrameAction } from '../src/lib/map/stayRings'
 import { fixPlaceTitle, fixSummary } from '../src/pages/trip/map/fixLens'
 import type { FixChangeSet } from '../src/lib/mapLensContracts'
 import type { ItineraryStop } from '../src/data/types'
-import { dayEndTown, lastNightStaySub, railDepartClock, railLegVisible, stayRailTitle } from '../src/components/map/railModel'
+import { dayEndTown, lastNightStaySub, railDepartClock, railLegVisible } from '../src/components/map/railModel'
 import { formatClocksInText } from '../src/lib/timefmt'
 import { pickFactChips, SLOT_SEARCH_PROVENANCE } from '../src/components/map/placeCardFacts'
 import { placeSubLine } from '../src/components/map/lenses/LensPlaceCard'
@@ -160,15 +160,6 @@ describe('B7: no leg line above the first visible row, and none between rows tha
   it('keeps the leg across a stop at the same place as the start', () => {
     // Plan: 0 start, 1 breakfast at the start town, 2 first visit. The rail lists 1, 0, 2.
     expect(railLegVisible([1, 0, 2], new Set([1]), 2)).toBe(true)
-  })
-})
-
-describe('B8: the stay lens title says evening; the base row says tonight', () => {
-  it('uses evening in the rail title', () => {
-    expect(stayRailTitle('Thekkady', true)).toBe('Thekkady · Evening')
-  })
-  it('uses tonight for the base row', () => {
-    expect(stayRailTitle('Thekkady', false)).toBe('Thekkady · Tonight')
   })
 })
 

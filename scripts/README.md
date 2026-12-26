@@ -33,7 +33,7 @@ Add a row here when you add a new script.
 | `scripts/seedCreatorFixture.mjs` | Builds a local creator fixture with real sales. | manual | manual, not wired |
 | `scripts/validate-itinerary.mjs` | Checks an itinerary JSON against the import spec. | manual | manual, not wired |
 | `scripts/verify-google-places.mjs` | Replicates the app's three live Google Places call paths. | manual | manual, not wired |
-| `scripts/browser-motion-check.mjs` | Serves the production build and samples page blocks once per animation frame. | `npm run check:motion`; `.github/workflows/ci.yml` (motion job) | wired |
+| `scripts/browser-motion-check.mjs` | Serves the production build and samples page blocks once per animation frame. | `npm run check:motion`; `.github/workflows/ci.yml` (motion step in the build job) | wired |
 | `scripts/build-art.mjs` | Builds illustration derivatives in `src/assets/art/` from master PNGs. | `npm run art:build` | wired |
 | `scripts/checkMigrations.mjs` | Asks the live project whether every migration artifact is there. | `npm run check:migrations` | wired |
 | `scripts/changelog.mjs` | Creates and checks fragments. Prints a release patch. `--write` saves the patch only. | `npm run changelog:new`; `npm run changelog:check`; `npm run changelog:release`; `npm run verify`; `.github/workflows/ci.yml` | wired |

@@ -907,13 +907,15 @@ Neither decision touches a colour value, per [ADR 0002](docs/adr/0002-mockup-pal
     The avatars and the "Just you so far" line were already in the card foot.
     "Add a cover photo" is one of the six next-step labels, and MR1 made it reachable.
     MR1's fix to the default 🧭 emoji is what let it render at all.
-  - **Separate cover link (#646, 2026-12-26).** Owners and editors can open trip settings
-    from the cover link in the featured card, grid and list. The next planning step stays visible.
-    A photo or a chosen emoji, including the compass, hides the link.
-  - **Earlier card layout (2026-10-10).**
+  - **The cover prompt is conditional, so it is not always visible.**
+    The six labels are ranked. A higher-ranked task hides the cover prompt.
+    A coverless trip with an empty day shows "Plan day 1" instead, and a booking task hides it too.
+    Issue #646 tracks the separate prompt this row asked for.
+  - **Its own capture, and what it shows (2026-10-10).**
     [`mr5-card-foot-1440.png`](docs/screenshots/mr5-card-foot-1440.png) and
     [`mr5-card-foot-390.png`](docs/screenshots/mr5-card-foot-390.png) hold the card foot at both
-    widths. They show the traveller line before the separate cover link shipped.
+    widths: the traveller line and the cover state the row describes. The capture is the evidence
+    that the two halves render; the code check above is the evidence that no new work was needed.
 - [x] **MR6. Countdown on upcoming trips.** `src/pages/TripsList.tsx`. A countdown on upcoming
   trips only. Compute from the trip start date, never from a stored string. The shipped copy is
   "Starts in N days", not the "Departs in N days" this row first named.

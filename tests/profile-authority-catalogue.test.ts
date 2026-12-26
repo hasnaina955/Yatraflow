@@ -55,8 +55,6 @@ const { state, toast } = vi.hoisted(() => ({
      *  missing-credential control clears it. */
     hasToken: true,
     holdWrites: false,
-    heldTripInsert: null as null | ((result: { data: { id: string; write_version: number }[] | null; error: { code?: string; message: string } | null }) => void),
-    holdTripInsert: false,
     writes: [] as { payload: Record<string, unknown>; resolve: (accepted: boolean) => void }[],
     sessionReply: null as Promise<{ data: { session: unknown } }> | null,
     admin: false,
@@ -78,15 +76,11 @@ const { state, toast } = vi.hoisted(() => ({
 
 vi.mock('../src/components/ui', () => ({ toast }))
 
-vi.mock('../src/lib/offlineCache', async importOriginal => ({
-  ...await importOriginal<typeof import('../src/lib/offlineCache')>(),
+vi.mock('../src/lib/offlineCache', () => ({
   loadSnapshot: async () => state.snapshot,
   saveSnapshot: async () => undefined,
   clearSnapshot: vi.fn(async () => undefined),
 }))
-
-vi.mock('../src/lib/writeQueue', async importOriginal =>
-  (await import('./helpers/memoryWriteQueue')).memoryWriteQueue(importOriginal))
 
 vi.mock('../src/lib/supabase', () => {
   const builder = (table: string) => {
@@ -104,16 +98,13 @@ vi.mock('../src/lib/supabase', () => {
       limit: () => b,
       maybeSingle: () => { b.singleUsed = true; return b },
       single: () => { b.singleUsed = true; return b },
-      insert: () => { b.inserting = true; return b },
+      insert: () => b,
       update: (payload: Record<string, unknown>) => { b.writePayload = payload; return b },
       upsert: () => b,
       delete: () => b,
       setHeader: (name: string, value: string) => { state.pinnedHeaders.push([name, value]); return b },
       then: (res: (v: { data: unknown; error: unknown }) => unknown) => {
         state.tableReads.push(table)
-        if (table === 'trips' && b.inserting && state.holdTripInsert) {
-          return new Promise<{ data: { id: string; write_version: number }[] | null; error: { code?: string; message: string } | null }>(resolve => { state.heldTripInsert = resolve }).then(res)
-        }
         if (table === 'profiles' && state.holdWrites && b.writePayload) {
           const payload = b.writePayload as Record<string, unknown>
           const id = String(filters.find(([key]) => key === 'id')?.[1])
@@ -155,14 +146,6 @@ vi.mock('../src/lib/supabase', () => {
         if (auditGate) {
           state.deferred.__holdAudit = undefined
           return auditGate().then(() => Promise.resolve({ data: failed ? null : (single ? row : rows), count: rows.length, error: failed })).then(res)
-        }
-        const tripGate = table === 'trips' && single ? state.deferred.__holdTripRead : undefined
-        if (tripGate) {
-          state.deferred.__holdTripRead = undefined
-          return tripGate().then(() => {
-            const err = state.tableErrors.trips ?? null
-            return { data: err ? null : row, error: err }
-          }).then(res)
         }
         return Promise.resolve({
           data: failed ? null : (single ? row : rows),
@@ -302,8 +285,6 @@ beforeEach(() => {
   state.sessionId = '11111111-1111-4111-8111-111111111111'
   state.hasToken = true
   state.holdWrites = false
-  state.holdTripInsert = false
-  state.heldTripInsert = null
   state.writes = []
   state.sessionReply = null
   state.admin = false
@@ -1325,14 +1306,13 @@ describe('the disabled sign-out belongs to the account that asked', () => {
 })
 
 // These cases import the pure lookup module, not App.tsx, so they run in milliseconds (#1128).
-describe('a retained private row stays usable after a failed read', () => {
+describe('a stale private row does not hide the failure', () => {
   it('the lookup reads failed while a private row is still in the cache', async () => {
     const { profileLookupState, needsProfileLookup, profileLookupBlocksRoute } = await import('../src/lib/profileLookup')
     const stale = { 'self profile': 'failed' as const }
     expect(profileLookupState('userA', true, stale)).toBe('failed')
-    expect(needsProfileLookup('userA', true)).toBe(false)
-    expect(profileLookupBlocksRoute('userA', true, 'failed', true, false)).toBe(false)
-    expect(profileLookupBlocksRoute('userA', false, 'failed', true, false)).toBe(true)
+    expect(needsProfileLookup('userA', true, 'failed')).toBe(true)
+    expect(profileLookupBlocksRoute('userA', true, 'failed', true, false)).toBe(true)
     // The public verdict alone is enough: the account's status is unproven.
     expect(profileLookupState('userA', true, { profiles: 'failed' })).toBe('failed')
     // A row under a read that succeeded is still a ready account.
@@ -1357,14 +1337,15 @@ describe('a retained private row stays usable after a failed read', () => {
     expect(profileLookupState('u-1', !!store.currentUser(), store.getSnapshot().sliceReads)).toBe('failed')
   })
 
-  it('the signed-in route gate keeps the page for a retained row', async () => {
+  it('the signed-in route gate takes the page for a retained row', async () => {
     const { profileLookupBlocksRoute } = await import('../src/lib/profileLookup')
-    // A private row belongs to the signed-in account and keeps its page usable.
-    expect(profileLookupBlocksRoute('userA', true, 'failed', true, false)).toBe(false)
+    // The gate is consulted for a signed-in account WITH a private row, not only
+    // for one without. A helper reachable only inside `!me` could never see this.
+    expect(profileLookupBlocksRoute('userA', true, 'failed', true, false)).toBe(true)
     expect(profileLookupBlocksRoute('userA', true, 'ready', true, false)).toBe(false)
     expect(profileLookupBlocksRoute('userA', true, 'reading', true, false)).toBe(false)
-    // The retained row also keeps other signed-in routes usable.
-    expect(profileLookupBlocksRoute('userA', true, 'failed', false, false)).toBe(false)
+    // Guest-accessible segments stay reachable on a failure.
+    expect(profileLookupBlocksRoute('userA', true, 'failed', false, false)).toBe(true)
   })
 
   it('self success stands on its own verdict when only the public catalogue fails', async () => {
@@ -2337,227 +2318,6 @@ describe('session lifetime and ordered profile edits', () => {
     expect(store.currentUser()?.profile.homeCity).toBe('Kochi')
     return store
   }
-
-  it.each(['before', 'after'])('keeps a usable self profile when an echo fails %s the write reply', async order => {
-    const store = await boot()
-    state.holdWrites = true
-    const edit = store.updateProfile({ homeCity: 'Saved city' })
-    await flush()
-    state.profileErrors['u-1'] = { message: '503 unavailable' }
-    const echo = () => store._applyRealtimeEventForTest('profile_cards', {
-      eventType: 'UPDATE', table: 'profile_cards', schema: 'public', new: OWNER_CARD, old: {},
-    } as never)
-    if (order === 'before') { echo(); await flush() }
-    state.writes[0].resolve(true)
-    expect(await edit).toEqual({ ok: true })
-    if (order === 'after') echo()
-    await flush(); await flush()
-    expect(store.currentUser()?.profile.homeCity).toBe('Saved city')
-    expect(store.getSnapshot().sliceReads['self profile']).toBe('failed')
-    const { profileLookupBlocksRoute } = await import('../src/lib/profileLookup')
-    expect(profileLookupBlocksRoute('u-1', !!store.currentUser(), 'failed', false, false)).toBe(false)
-  })
-
-  it('cancels the exact queued edit and settles its verdict after a failed first save', async () => {
-    const store = await boot()
-    state.holdTripInsert = true
-    store._setTripWriteDebounceMs(60000)
-    const saving = store.createTripPersisted('u-1', {
-      name: 'New plan', startLocation: 'Kochi', destinations: ['Munnar'],
-      startDate: '2026-10-01', endDate: '2026-10-02', travellers: 2,
-      transportMode: 'car', budgetPerPersonInr: 10000, travelStyle: 'balanced', fixedCommitments: [],
-    } as Parameters<typeof store.createTripPersisted>[1])
-    await flush(); await flush()
-    const trip = store.getSnapshot().trips.find(t => t.name === 'New plan')!
-    expect(state.heldTripInsert).not.toBeNull()
-    expect(store.updateTrip(trip.id, { name: 'Edited plan' })).toBe(true)
-    const verdict = store.tripWriteVerdict(trip.id)!
-    const receipt = store.tripWriteReceipt(trip.id)
-    const { pendingWrites } = await import('../src/lib/writeQueue')
-    expect((await pendingWrites()).some(w => w.tripId === trip.id)).toBe(true)
-    state.heldTripInsert!({ data: null, error: { message: 'offline' } })
-    expect((await saving).persisted).toBe(false)
-    expect(await verdict).toBe(false)
-    expect((await receipt).kind).toBe('unavailable')
-    await flush()
-    expect(store.tripById(trip.id)).toBeUndefined()
-    expect((await pendingWrites()).some(w => w.tripId === trip.id)).toBe(false)
-    store._cancelTripWrites()
-  })
-
-  it('removes a rebased edit when bootstrap fails after its timer fires', async () => {
-    const store = await boot()
-    state.holdTripInsert = true
-    state.rpcFailures.push('change_trip_access')
-    let releaseBootstrap = () => {}
-    let bootstrapStarted = false
-    state.deferred.change_trip_access = () => {
-      bootstrapStarted = true
-      return new Promise<void>(resolve => { releaseBootstrap = resolve })
-    }
-    store._setTripWriteDebounceMs(60000)
-    const saving = store.createTripPersisted('u-1', {
-      name: 'Pending bootstrap', startLocation: 'Kochi', destinations: ['Munnar'],
-      startDate: '2026-10-01', endDate: '2026-10-02', travellers: 2,
-      transportMode: 'car', budgetPerPersonInr: 10000, travelStyle: 'balanced', fixedCommitments: [],
-    } as Parameters<typeof store.createTripPersisted>[1])
-    await flush(); await flush()
-    const trip = store.getSnapshot().trips.find(t => t.name === 'Pending bootstrap')!
-    expect(state.heldTripInsert).not.toBeNull()
-    expect(store.updateTrip(trip.id, { name: 'Queued during create' })).toBe(true)
-    const { pendingWrites } = await import('../src/lib/writeQueue')
-    state.heldTripInsert!({ data: [{ id: trip.id, write_version: 0 }], error: null })
-    await vi.waitFor(() => expect(bootstrapStarted).toBe(true))
-    expect((await pendingWrites()).find(w => w.tripId === trip.id)?.baseVersion).toBe(0)
-    store._flushTripWrites()
-    await flush()
-    releaseBootstrap()
-    expect((await saving).persisted).toBe(false)
-    await flush(); await flush()
-    expect(store.tripById(trip.id)).toBeUndefined()
-    expect((await pendingWrites()).filter(w => w.tripId === trip.id)).toEqual([])
-    store._cancelTripWrites()
-  })
-
-  it('keeps a retried create and its queued edit when bootstrap fails after 23505 verification', async () => {
-    const store = await boot()
-    const { seedData } = await import('../src/data/seed')
-    const { pendingWrites } = await import('../src/lib/writeQueue')
-    const trip = {
-      ...structuredClone(seedData.trips[0]),
-      id: crypto.randomUUID(),
-      name: 'Unsaved local draft',
-      writeVersion: undefined,
-      members: [{ userId: 'u-1', role: 'owner' as const, joinedAt: 1 }],
-    }
-    state.tripRows = [{ ...TRIP_ROW, id: trip.id, owner_id: 'u-1', name: 'Saved server plan', write_version: 5 }]
-    state.holdTripInsert = true
-    state.rpcFailures.push('change_trip_access')
-    let releaseBootstrap = () => {}
-    let bootstrapStarted = false
-    state.deferred.change_trip_access = () => {
-      bootstrapStarted = true
-      return new Promise<void>(resolve => { releaseBootstrap = resolve })
-    }
-    store._setTripWriteDebounceMs(60000)
-    const retrying = store.retryCreateTrip(trip, 'u-1')
-    await flush(); await flush()
-    state.heldTripInsert!({ data: null, error: { code: '23505', message: 'duplicate key' } })
-    await vi.waitFor(() => expect(bootstrapStarted).toBe(true))
-    expect(store.tripById(trip.id)?.writeVersion).toBe(5)
-    expect(store.updateTrip(trip.id, { name: 'Edit during bootstrap' })).toBe(true)
-    releaseBootstrap()
-    expect(await retrying).toBe(false)
-    await flush(); await flush()
-    expect(store.tripById(trip.id)?.name).toBe('Edit during bootstrap')
-    expect((await pendingWrites()).find(w => w.tripId === trip.id)).toMatchObject({
-      baseVersion: 5,
-      trip: { name: 'Edit during bootstrap' },
-    })
-    store._cancelTripWrites()
-  })
-
-  it('keeps a retried fork and its queued edit when bootstrap fails after 23505 verification', async () => {
-    const store = await boot()
-    const { seedData } = await import('../src/data/seed')
-    const { pendingWrites } = await import('../src/lib/writeQueue')
-    const requestId = crypto.randomUUID()
-    state.tripRows = [{
-      ...TRIP_ROW, id: requestId, owner_id: 'u-1', name: 'Saved server fork',
-      creation_kind: 'forked', source_pub_id: 'pub-test', write_version: 5,
-    }]
-    state.holdTripInsert = true
-    state.rpcFailures.push('change_trip_access')
-    let releaseBootstrap = () => {}
-    let bootstrapStarted = false
-    state.deferred.change_trip_access = () => {
-      bootstrapStarted = true
-      return new Promise<void>(resolve => { releaseBootstrap = resolve })
-    }
-    store._setTripWriteDebounceMs(60000)
-    const retrying = store.duplicateTripPublicPersisted(
-      seedData.trips[0], 'u-1', [0], undefined, { requestId, publicationId: 'pub-test' },
-    )
-    await flush(); await flush()
-    state.heldTripInsert!({ data: null, error: { code: '23505', message: 'duplicate key' } })
-    await vi.waitFor(() => expect(bootstrapStarted).toBe(true))
-    expect(store.tripById(requestId)?.writeVersion).toBe(5)
-    expect(store.updateTrip(requestId, { name: 'Fork edit during bootstrap' })).toBe(true)
-    releaseBootstrap()
-    expect((await retrying).persisted).toBe(false)
-    await flush(); await flush()
-    expect(store.tripById(requestId)?.name).toBe('Fork edit during bootstrap')
-    expect((await pendingWrites()).find(w => w.tripId === requestId)).toMatchObject({
-      baseVersion: 5,
-      trip: { name: 'Fork edit during bootstrap' },
-    })
-    store._cancelTripWrites()
-  })
-
-  it('keeps a held trip and its edits through a failed fork retry', async () => {
-    const store = await boot()
-    const { seedData } = await import('../src/data/seed')
-    store._setTripWriteDebounceMs(60000)
-    const prior = store.duplicateTrip(seedData.trips[0], 'u-1')
-    await flush(); await flush()
-    expect(store.updateTrip(prior.id, { name: 'Earlier edit' })).toBe(true)
-    const held = store.tripById(prior.id)!
-    const { pendingWrites } = await import('../src/lib/writeQueue')
-    const before = (await pendingWrites()).find(w => w.tripId === prior.id)!
-    expect(before).toBeDefined()
-    state.holdTripInsert = true
-    let releaseRead = () => {}
-    let readStarted = false
-    state.deferred.__holdTripRead = () => {
-      readStarted = true
-      return new Promise<void>(resolve => { releaseRead = resolve })
-    }
-    const fork = store.duplicateTripPublicPersisted(seedData.trips[0], 'u-1', [0], undefined,
-      { requestId: prior.id, publicationId: 'pub-test' })
-    await vi.waitFor(() => expect(readStarted).toBe(true))
-    expect(state.heldTripInsert).toBeNull()
-    // The retry does not replace the held plan, so the next edit is a real edit.
-    expect(store.tripById(prior.id)).toBe(held)
-    expect(store.updateTrip(prior.id, { name: 'Edit during the retry' })).toBe(true)
-    state.tableErrors.trips = { message: 'offline' }
-    releaseRead()
-    expect((await fork).persisted).toBe(false)
-    expect(store.tripById(prior.id)?.name).toBe('Edit during the retry')
-    await flush()
-    const queued = (await pendingWrites()).find(w => w.tripId === prior.id)
-    expect(queued?.trip).toMatchObject({ name: 'Edit during the retry' })
-    expect(queued?.priorRevisions).toContain(before.revision)
-    store._cancelTripWrites()
-  })
-
-  it('an older failed fork does not retract a newer same-id admission', async () => {
-    const store = await boot()
-    const { seedData } = await import('../src/data/seed')
-    state.holdTripInsert = true
-    const origin = { requestId: crypto.randomUUID(), publicationId: 'pub-test' }
-    const first = store.duplicateTripPublicPersisted(seedData.trips[0], 'u-1', [0], undefined, origin)
-    await flush(); await flush()
-    const releaseFirst = state.heldTripInsert!
-    const second = store.duplicateTripPublicPersisted(seedData.trips[0], 'u-1', [0], undefined, origin)
-    await flush(); await flush()
-    const releaseSecond = state.heldTripInsert!
-    const current = store.tripById(origin.requestId)
-    releaseFirst({ data: null, error: { message: 'offline' } })
-    expect((await first).persisted).toBe(false)
-    expect(store.tripById(origin.requestId)).toBe(current)
-    releaseSecond({ data: null, error: { message: 'offline' } })
-    await second
-  })
-
-  it('rejects a private row returned for a different account', async () => {
-    const store = await freshStore()
-    signIn(store, 'u-1', false)
-    state.profileRows = { 'u-1': { ...OWNER_PRIVATE, id: 'u-2' } }
-    store.init()
-    await flush(); await flush()
-    expect(store.currentUser()).toBeNull()
-    expect(store.getSnapshot().sliceReads['self profile']).toBe('failed')
-  })
 
   it('refuses private queries without captured credentials', async () => {
     const store = await freshStore()

@@ -21,7 +21,9 @@ Sections:
 
 ## The gate
 
-Use `--depth=1` for a fixture that reads one historical commit. This keeps its data fixed and bounds the Git work. Keep its assertions and time limits.
+For a local Git fixture, read pinned objects through a temporary Git alternate.
+Keep the fixture's own refs and index. Never write to the source object store.
+Use `--depth=1` for a fixture that needs a real shallow fetch. Keep its assertions and time limits.
 
 Change notes use `changelog.d/pending/`. `npm run changelog:check` checks format, STE prose, IDs, and PR coverage.
 `npm run verify` runs the check. A pull request run uses the event base and head SHAs. A push run checks format only.
@@ -104,9 +106,17 @@ After you merge a branch into an integration branch, run the full vitest suite. 
 `test:changed` also misses tests that read one source file as text. Some of them slice a fixed window of `src/store/store.ts`, such as `STORE.slice(at, at + 2600)`. A few added lines can push the checked code out of the window. When you edit `store.ts`, run every test that reads it. List them with `git grep -l -E "store/store|STORE_SRC|store\.ts" -- tests` and pass the list to vitest. #1207 failed CI on two such tests.
 `--extra` takes one test path for each flag. A path with a backslash is refused, and a `grep -rl` on Windows prints backslashes. Build the list with `git grep`, then put the flag in front of each path: `git grep -l -E "<pattern>" -- 'tests/*.test.ts' 'tests/*.test.tsx'`.
 
+Local Vitest runs use at most half the available CPUs, with a minimum of one worker.
+Below 2 GiB free at startup, the limit is one. From 2 to below 4 GiB, it is two.
+At 4 GiB or more, the limit is three. CI keeps the Vitest default.
 On a busy machine, set process-only `VITEST_MAX_WORKERS=1` before `npm run verify`.
-Vitest 4.1.12 resolves this value as `maxWorkers`.
-Keep the test timeouts and lint baseline unchanged.
+An explicit worker count overrides the local default. Keep the test timeouts and lint baseline unchanged.
+
+**Give one agent the full check for each push candidate.**
+Run focused checks during repairs. Wait for other full checks and browser runs on the machine to finish.
+If a provider stops at its quota, save the base, head, changed paths, last exit code and log path.
+Check the tree and those logs before you resume. Repeat the full gate if the candidate changes.
+On Windows, use `npm.cmd run test:changed -- --extra tests/lint-ste.test.ts` to pass flags through PowerShell.
 
 Hard rules (each learned the hard way — do not relearn them):
 - **After syncing a large remote update, run `npm install` before `npm run verify`.**

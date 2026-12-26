@@ -2,6 +2,8 @@ import { defineConfig, loadEnv } from 'vite'
 import { configDefaults } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import { readFileSync } from 'node:fs'
+import { availableParallelism, freemem } from 'node:os'
+import { localWorkerLimit } from './scripts/test-workers.ts'
 import type { Connect } from 'vite'
 
 // Serve the same public document as the Vercel rewrite, outside SPA routing.
@@ -201,6 +203,8 @@ export default defineConfig(({ command, mode, isSsrBuild }) => {
       },
     },
     test: {
+      // Keep the runner default in CI. Vitest applies explicit overrides itself.
+      ...(!process.env.CI && { maxWorkers: localWorkerLimit(availableParallelism(), freemem()) }),
       // The repo's tests live in exactly these two trees. Vitest 4's default
       // include is **/*.{test,spec}.* minus node_modules/.git, which swept up
       // STALE COPIES of this repo inside tool working dirs (.cache/itinerary/,      // .agents/, .impeccable/ — all git-ignored) and failed the verify gate

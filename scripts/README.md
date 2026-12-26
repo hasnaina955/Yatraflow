@@ -50,4 +50,5 @@ Add a row here when you add a new script.
 | `scripts/start.ps1` | Launches the dev server, the test suite or the production build. | `npm run start` | wired |
 | `scripts/ui-sweep.mjs` | Takes a dev-only screenshot sweep of the web app. | `npm run ui:sweep` | wired |
 | `scripts/uiAntipatterns.mjs` | Runs the mechanical subset of the UI design rules. | `npm run check:ui` | wired |
+| `scripts/test-workers.ts` | Limits local test workers by CPU count and free memory. | `vite.config.ts` | helper |
 | `scripts/verify-fast.mjs` | Runs `tsc -b` and `vitest related` on the changed files. `--base <rev>` limits the list to committed changes. | `npm run verify:fast`; `.githooks/pre-push` | wired |

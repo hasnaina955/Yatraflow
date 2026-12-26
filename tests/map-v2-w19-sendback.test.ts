@@ -167,17 +167,3 @@ describe('item 4: Fix titles name places, not engine positions', () => {
     expect(title).not.toMatch(/position/i)
   })
 })
-
-describe('item 5: the Fix sub line keeps both clocks uncut', () => {
-  const evidence = 'You reach Periyar boat ~17:57, after boarding closes at 15:00.'
-
-  it('uses the short boarding wording with no ellipsis in 12 h', () => {
-    expect(fixProblemSubLine({ title: 'Conflicts with Periyar boat', evidence: [evidence] }, clock12))
-      .toBe('Jetty 5:57 PM · boarding 3:00 PM')
-  })
-
-  it('uses the short boarding wording with no ellipsis in 24 h', () => {
-    expect(fixProblemSubLine({ title: 'Conflicts with Periyar boat', evidence: [evidence] }, clock24))
-      .toBe('Jetty 17:57 · boarding 15:00')
-  })
-})

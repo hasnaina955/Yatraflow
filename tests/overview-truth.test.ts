@@ -30,10 +30,6 @@ const tripOf = (over: Partial<Parameters<typeof buildRoadChain>[0]> = {}) => ({
 }) as never as Parameters<typeof buildRoadChain>[0]
 
 describe('#403 — the coord-validity boundary is importable, not re-implemented', () => {
-  it('coordValid is exported so callers filter through the ONE predicate', () => {
-    // The whole point: the Overview must not grow its own `isFinite` check.
-    expect(typeof coordValid).toBe('function')
-  })
 
   it('rejects the Null-Island placeholder that an isFinite check waves through', () => {
     // The exact class the repo's Null-Island lesson is about: finite, in range,

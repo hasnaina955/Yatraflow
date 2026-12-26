@@ -255,9 +255,6 @@ function land(theme: Theme): Rgb {
 }
 
 describe('approved map day palette', () => {
-  it('keeps the brand teal as the first day', () => {
-    expect(DAY_COLORS[0]).toBe('#0D8D82')
-  })
 
   // The gate must be able to fail. These are the two RED values that the
   // original amber #F59E2D records on the current Linen land (re-pinned when

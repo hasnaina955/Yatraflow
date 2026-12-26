@@ -38,12 +38,6 @@ describe('#428 vocabulary — the closed set is mirrored by the table CHECK', ()
     expect(sqlEvents.sort()).toEqual([...CREATE_EVENTS].sort())
   })
 
-  it('refuses an unknown event at the sanitizer layer too', () => {
-    // recordCreateEvent refuses before the network (asserted via the insert mock below);
-    // sanitizeCreateMeta itself is keyed by the type, so the runtime gate is recordCreateEvent's.
-    expect(CREATE_EVENTS).toHaveLength(9)
-  })
-
   it('schema.sql carries the same table and vocabulary', () => {
     const schema = codeOf('../supabase/schema.sql')
     expect(schema).toContain('create_funnel_events_event_check')

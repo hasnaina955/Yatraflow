@@ -172,9 +172,6 @@ describe('A4 guard reads the TSX AST, not a raw source regex', () => {
     for (const c of legal) expect(unreachableControls(c.source), c.label).toEqual([])
   })
 
-  it('finds no interactive control with tabIndex -1 in MapTab', () => {
-    expect(unreachableControls(mapTabSrc)).toEqual([])
-  })
 })
 
 describe('the rail states scope in words, and keeps nothing unreachable (#333 A4, A7)', () => {

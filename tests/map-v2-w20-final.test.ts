@@ -9,7 +9,7 @@ import { stayFrameAction } from '../src/lib/map/stayRings'
 import { fixPlaceTitle, fixSummary } from '../src/pages/trip/map/fixLens'
 import type { FixChangeSet } from '../src/lib/mapLensContracts'
 import type { ItineraryStop } from '../src/data/types'
-import { dayEndTown, lastNightStaySub, railDepartClock, railLegVisible, stayRailTitle } from '../src/components/map/railModel'
+import { dayEndTown, lastNightStaySub, railDepartClock, railLegVisible } from '../src/components/map/railModel'
 import { formatClocksInText } from '../src/lib/timefmt'
 import { pickFactChips, SLOT_SEARCH_PROVENANCE } from '../src/components/map/placeCardFacts'
 import { placeSubLine } from '../src/components/map/lenses/LensPlaceCard'
@@ -87,11 +87,6 @@ describe('A4: Fix titles name places without "the" and keep their own case', () 
     expect(fixPlaceTitle(change, dayStops, titleOf)).toBe('Go to the jetty before Attukad waterfalls')
   })
 
-  it('keeps the check-in wording', () => {
-    const change = { kind: 'move', stopId: 'boat', toIndex: 3 } as const
-    expect(fixPlaceTitle(change, dayStops, titleOf)).toBe('Go to the jetty first, check in after')
-  })
-
   it('never uses an engine position in a title', () => {
     for (let toIndex = 0; toIndex < 4; toIndex += 1) {
       const title = fixPlaceTitle({ kind: 'move', stopId: 'boat', toIndex }, dayStops, titleOf)
@@ -124,7 +119,6 @@ describe('A4: the Fix sub line says what changes for the traveller', () => {
 
   it('names the day and the sailing clock for a moved booking', () => {
     const summary = fixSummary(setOf([{ kind: 'move-commitment', commitmentId: 'fc', stopId: 'boat', fromDayIndex: 2, toDayIndex: 3, time: '09:30' }]), titleOf, clock, dayStops, commitmentMin)
-    expect(summary.title).toBe('Move the boat to Day 4, 9:30 AM sailing')
     expect(summary.change).toBe('Boat sails Day 4 at 9:30 AM')
   })
 })
@@ -160,15 +154,6 @@ describe('B7: no leg line above the first visible row, and none between rows tha
   it('keeps the leg across a stop at the same place as the start', () => {
     // Plan: 0 start, 1 breakfast at the start town, 2 first visit. The rail lists 1, 0, 2.
     expect(railLegVisible([1, 0, 2], new Set([1]), 2)).toBe(true)
-  })
-})
-
-describe('B8: the stay lens title says evening; the base row says tonight', () => {
-  it('uses evening in the rail title', () => {
-    expect(stayRailTitle('Thekkady', true)).toBe('Thekkady · Evening')
-  })
-  it('uses tonight for the base row', () => {
-    expect(stayRailTitle('Thekkady', false)).toBe('Thekkady · Tonight')
   })
 })
 

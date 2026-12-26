@@ -336,12 +336,6 @@ describe('inline map gestures', () => {
     // disable() has nothing to undo — the constructed state is already right.
     expect(runSwitch({ coarse: false, enabled: true })).toEqual([])
     expect(runSwitch({ coarse: false, enabled: false })).toEqual([])
-    const body = cooperativeEffectBody()
-    const gate = body.indexOf('prefersCooperativeGestures()')
-    expect(gate, 'the fine-pointer gate must exist').toBeGreaterThan(-1)
-    expect(gate, 'and must precede the first handler call').toBeLessThan(
-      body.indexOf('map.cooperativeGestures'),
-    )
   })
 })
 

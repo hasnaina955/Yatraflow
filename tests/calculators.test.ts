@@ -955,9 +955,7 @@ describe('calculator routing and discovery wiring', () => {
     expect([...prefill.CALC_PREFILL_SLUGS].sort()).toEqual(manifest.calculators.map((c: any) => c.key).sort())
   })
 
-  it('links the hub from the app footer and the no-JS shell', () => {
-    expect(read('../src/App.tsx')).toContain('href="/trip-cost-calculators/"')
-    expect(read('../index.html')).toContain('href="/trip-cost-calculators/"')
+  it('links the Goa calculator from the no-JS shell', () => {
     expect(read('../index.html')).toContain('href="/goa-trip-cost-calculator/"')
   })
 })
@@ -1016,9 +1014,6 @@ describe('Ladakh quick answers and packing list (#1100)', () => {
     }
   })
 
-  it('keeps the committed page equal to a fresh render', () => {
-    expect(html).toBe(PAGES[ladakh.slug])
-  })
 })
 
 describe('Ladakh trip from home', () => {

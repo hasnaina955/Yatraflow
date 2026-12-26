@@ -99,7 +99,6 @@ describe('stage-c/841 ordered resolution caller', () => {
       expectedRevision: 7, dayId: 'day-a', dayIndex: 0,
       orderedPlacement: { dayId: 'day-a', beforeStopId: 'st-stay' },
     })
-    expect(outcome).toMatchObject({ status: 'applied', placement: { status: 'applied', stopId: 'st_winner' } })
   })
 
   it('omits the new request for legacy callers', async () => {

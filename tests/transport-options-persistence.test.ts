@@ -72,7 +72,6 @@ describe('the policy and the planner agree on the wheel', () => {
     const yesCap = wheelCapHoursForParty({ ...withStale, drivesPart: true })
     expect(yesCap).not.toBeNull()
     // And it is genuinely the stale pair earning the longer day.
-    expect(yesCap).toBe(wheelCapHoursForParty({ ...withStale, drivesPart: true }))
     const soloCap = wheelCapHoursForParty({ ...withStale, driverCount: undefined, drivesPart: true })
     expect(yesCap).toBeGreaterThan(soloCap as number)
   })

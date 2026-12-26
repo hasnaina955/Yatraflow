@@ -181,9 +181,11 @@ describe('#418 — the omnibar files nothing on its own', () => {
   })
 
   it('names every page touch in the hook deps (#420)', () => {
-    // The slice contract: a reviewer reads the deps and knows all of it.
-    for (const dep of ['picked:', 'activeDayIndex', 'days:', 'dayForKm', 'activeDaySlots', 'shortlist', 'trayShortlist', 'identity', 'openAddModal', 'addManualCandidate', 'toggleShortlist', 'raiseShortlistVote']) {
-      expect(placementHook, `hook lost its ${dep} dep`).toContain(dep)
+    const signature = placementHook.match(/export function useOmnibarPlacement\(\{([\s\S]*?)\}: OmnibarPlacementDeps\)/)
+    expect(signature, 'hook parameter list moved').not.toBeNull()
+    const deps = signature![1].split(',').map(dep => dep.trim()).filter(Boolean)
+    for (const dep of ['picked', 'activeDayIndex', 'allDays', 'days', 'dayForKm', 'activeDaySlots', 'shortlist', 'trayShortlist', 'identity', 'openAddModal', 'addManualCandidate', 'toggleShortlist', 'raiseShortlistVote']) {
+      expect(deps, `hook lost its ${dep} dep`).toContain(dep)
     }
   })
 

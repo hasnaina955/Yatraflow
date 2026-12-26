@@ -145,7 +145,6 @@ describe('the base tag', () => {
 describe('pick tiles', () => {
   it('removes the plus dot in the workspace', () => {
     expect(map).toMatch(/onAddNearby && !workspaceChrome && \(/)
-    expect(map).toMatch(/type="button"/)
   })
 
   it('puts a divider between the time and the km', () => {

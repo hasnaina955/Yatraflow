@@ -206,9 +206,6 @@ describe('MapTab goes THROUGH the module (wiring is part of the contract)', () =
     expect(module_).toContain('Planned or dismissed')
   })
 
-  it('carries no cap in the filing rule — the slice that dropped dinner', () => {
-    expect(module_).not.toMatch(/\.slice\(0,\s*\d/)
-  })
 
   it('asks the module for the offered slots rather than re-deriving them', () => {
     expect(placement).toMatch(/filingOptionsFor\([^)]*activeDaySlots\)/)

@@ -50,10 +50,14 @@ file's index says when to read here; pitfall rules `6a`–`6ag` stay there.
   A client clock cannot prove that a shared plan has stayed unchanged.
   Trip updates compare `write_version` and return the new revision.
   A server sequence prevents revision reuse after deletion and same-ID restore.
-  Unknown or changed baselines pause for an explicit whole-plan choice.
+  An unknown baseline pauses the edit, even when a retry finds a saved trip with the same ID.
+  If the version changed, only retry when the server receipt matches an earlier edit in this draft.
+  Check the version again on that write. Ask the user to choose if the receipt differs.
   Queue entries never hold access tokens. Each request uses a captured Authorization header.
   Check account and permission generations after each await, before any cache update.
-  Removal and tombstones outrank echo suppression. Late hydration must not replace a higher acknowledged revision.
+  Use the latest server version to ignore old moves to Trash, even behind a draft.
+  Keep the original draft version for writes. Process other removals before echo suppression.
+  Late hydration must not replace a higher acknowledged revision.
   Serialize invite metadata, recovery choices, and plan sends through the same trip tail.
 
 - **Every trip-data mutation must write through — but know the real signatures before you "enforce" an order.** The store fixes (Sep 2026) revealed three bugs, and a later correction (M6 B0, Sep 19 2026) fixed the write-through paragraph itself:

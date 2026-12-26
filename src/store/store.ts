@@ -32,7 +32,7 @@ import { clearSnapshot, loadSnapshot, saveSnapshot } from '../lib/offlineCache'
 import { randomToken } from '../lib/randomId'
 import { campaignId, type CampaignId, type ForkOrigin } from '../lib/growthAttribution'
 import {
-  clearWritesFor, dropQueuedWrite, pendingWrites, queueWrite, requeueIfCurrent, shouldRetry, type QueuedWrite,
+  clearWritesFor, dropQueuedWrite, MAX_PRIOR_REVISIONS, pendingWrites, queueWrite, requeueIfCurrent, shouldRetry, type QueuedWrite,
 } from '../lib/writeQueue'
 import {
   isPreviewOperation, notifyPreviewObservation, observationOf, samePreviewGeneration, samePreviewContent,
@@ -377,8 +377,36 @@ export function adminAuditRowToEntry(r: {
 const tripCopyLineage = new WeakMap<Trip, object>()
 const queuedCopyLineage = new WeakMap<QueuedWrite, object>()
 
-function rebaseTripWrite(entry: QueuedWrite, writeVersion: number): QueuedWrite {
-  const rebased = { ...entry, baseVersion: writeVersion, trip: { ...entry.trip as Trip, writeVersion } }
+// Tabs share the queue, but each tab has its own plan in memory. Bind a
+// revision only when this tab actually takes the snapshot into its plan.
+const tripDraftRevisions = new WeakMap<Trip, string | number>()
+// A pending draft keeps its original write precondition. A newer server
+// version seen behind that draft can still rule out an old move to Trash.
+const observedTripVersions = new WeakMap<Trip, number>()
+
+function newestTripVersion(trip: Trip | undefined): number {
+  if (!trip) return -1
+  return Math.max(validWriteVersion(trip.writeVersion) ? trip.writeVersion : -1, observedTripVersions.get(trip) ?? -1)
+}
+
+function carriesDraft(trip: Trip, entry: QueuedWrite): boolean {
+  return trip.id === entry.tripId && tripDraftRevisions.get(trip) === (entry.revision ?? entry.capturedAt)
+}
+
+function inheritTripDraft(original: Trip, draft: Trip): Trip {
+  const lineage = tripCopyLineage.get(original)
+  if (lineage) tripCopyLineage.set(draft, lineage)
+  const revision = tripDraftRevisions.get(original)
+  if (revision !== undefined) tripDraftRevisions.set(draft, revision)
+  const observed = observedTripVersions.get(original)
+  if (observed !== undefined) observedTripVersions.set(draft, observed)
+  return draft
+}
+
+function rebaseTripWrite(entry: QueuedWrite, writeVersion: number, accepted?: string): QueuedWrite {
+  const index = accepted ? entry.priorRevisions?.indexOf(accepted) ?? -1 : -1
+  const priorRevisions = index < 0 ? undefined : entry.priorRevisions?.slice(index + 1)
+  const rebased = { ...entry, priorRevisions, baseVersion: writeVersion, trip: { ...entry.trip as Trip, writeVersion } }
   // The initial insert can succeed before the crew bootstrap fails.
   const lineage = queuedCopyLineage.get(entry)
   if (lineage) queuedCopyLineage.set(rebased, lineage)
@@ -402,9 +430,7 @@ function mutateTrip(tripId: ID, fn: (draft: Trip) => void, opts: { touch?: boole
   const idx = cache.trips.findIndex(t => t.id === tripId)
   if (idx < 0) return null
   const original = cache.trips[idx]
-  const draft = structuredClone(original)
-  const lineage = tripCopyLineage.get(original)
-  if (lineage) tripCopyLineage.set(draft, lineage)
+  const draft = inheritTripDraft(original, structuredClone(original))
   fn(draft)
   if (opts.touch !== false) draft.updatedAt = Date.now()
   if (opts.log) void addActivity(tripId, opts.log, opts.target)
@@ -1825,7 +1851,11 @@ function overlayQueuedTrips(trips: Trip[], writes: QueuedWrite[], userId: string
     const local = write.trip as Partial<Trip>
     if (local.id !== trip.id || !Array.isArray(local.days)) return trip
     queuedLocalTrips.set(trip.id, write)
-    return { ...trip, ...local, members: trip.members, inviteCode: trip.inviteCode, accessVersion: trip.accessVersion }
+    const draft = { ...trip, ...local, writeVersion: write.baseVersion,
+      members: trip.members, inviteCode: trip.inviteCode, accessVersion: trip.accessVersion }
+    tripDraftRevisions.set(draft, write.revision ?? write.capturedAt)
+    observedTripVersions.set(draft, Math.max(newestTripVersion(trip), newestTripVersion(cachedById.get(trip.id))))
+    return draft
   })
 }
 
@@ -4094,14 +4124,9 @@ async function persistTripRows(trip: Trip, ownerId: ID, opts: { retry?: boolean;
     if (readError || !saved) return false
     if (trip.creationKind === 'forked' && saved.creation_kind != null
       && (saved.creation_kind !== 'forked' || saved.source_pub_id !== trip.sourcePubId)) return false
+    // A retry can rebuild the copy from a template. Edits on that copy did
+    // not start from the saved plan, so they must keep their unknown base.
     Object.assign(trip, rowToTrip(saved as TripRow, trip.members ?? []))
-    const held = queuedLocalTrips.get(trip.id)
-    if (held?.ownerId === ownerId && held.baseVersion === undefined && validWriteVersion(saved.write_version)) {
-      const rebased = rebaseTripWrite(held, saved.write_version)
-      queuedLocalTrips.set(trip.id, rebased)
-      await requeueIfCurrent(rebased)
-      if (!guard()) return false
-    }
     commit()
   }
   try {
@@ -5847,6 +5872,11 @@ function sameQueuedWrite(a: QueuedWrite, b: QueuedWrite): boolean {
     && (a.revision ?? a.capturedAt) === (b.revision ?? b.capturedAt)
 }
 
+function extendsQueuedWrite(later: QueuedWrite, earlier: QueuedWrite): boolean {
+  return later.ownerId === earlier.ownerId && later.tripId === earlier.tripId
+    && !!earlier.revision && later.priorRevisions?.includes(earlier.revision) === true
+}
+
 /** A string that is present and not empty. */
 function nonEmptyString(value: unknown): boolean {
   return typeof value === 'string' && value.length > 0
@@ -6320,7 +6350,7 @@ async function persistTripMetadata(tripId: ID, payload: Record<string, unknown>,
     const version = data[0].write_version
     const advance = validWriteVersion(base) && validWriteVersion(version) && version > base
     cache.trips = cache.trips.map(t => t.id === tripId
-      ? { ...t, ...patchFields, ...(advance && t.writeVersion === base ? { writeVersion: version } : {}) } : t)
+      ? inheritTripDraft(t, { ...t, ...patchFields, ...(advance && t.writeVersion === base ? { writeVersion: version } : {}) }) : t)
     const held = queuedLocalTrips.get(tripId)
     if (held?.ownerId === scope.userId) {
       const next = { ...held, ...(advance && held.baseVersion === base ? { baseVersion: version } : {}),
@@ -6335,6 +6365,23 @@ async function persistTripMetadata(tripId: ID, payload: Record<string, unknown>,
     commit()
     return true
   })
+}
+
+/** A replay from another tab may save a plan this tab has never seen. Read
+ *  the content with its version, and leave any intervening edit alone. */
+async function refreshReplayedTrip(entry: QueuedWrite, version: number, cached: Trip, token: string, live: () => boolean): Promise<void> {
+  if (tripCopyLineage.has(cached) || tripCreates.has(entry.tripId)
+    || (validWriteVersion(cached.writeVersion) && cached.writeVersion >= version)) return
+  const { data, error } = await supabase.from('trips').select('*').eq('id', entry.tripId)
+    .setHeader('Authorization', `Bearer ${token}`).maybeSingle()
+  if (!live() || tripById(entry.tripId) !== cached || error || !data || data.id !== entry.tripId
+    || data.deleted_at || !validWriteVersion(data.write_version) || data.write_version < version) return
+  const held = queuedLocalTrips.get(entry.tripId)
+  if (held && !sameQueuedWrite(held, entry)) return
+  const shared = keepCurrentInvite(rowToTrip(data as TripRow, cached.members ?? []), cached)
+  if (!usableCachedTrip(shared, entry.tripId)) return
+  recordServerTripTimestamp(entry.tripId, data.updated_at)
+  cache.trips = cache.trips.map(t => t === cached ? shared : t)
 }
 
 /** One guarded write. RLS checks permission; the server revision prevents lost updates. */
@@ -6489,11 +6536,15 @@ async function sendQueuedTripWrite(entry: QueuedWrite, scope: IdentityScope, acc
         if (isCurrentIdentity(scope)) toast('This trip is no longer on the server. Your saved copy stays on this device.', 'err')
         return false
       }
-      // A matching revision proves that this exact generation already committed.
-      if (entry.revision && current.client_write_revision === entry.revision
-        && validWriteVersion(entry.baseVersion) && validWriteVersion(current.write_version)
-        && current.write_version > entry.baseVersion) {
+      const newer = current.id === entry.tripId && validWriteVersion(entry.baseVersion)
+        && validWriteVersion(current.write_version) && current.write_version > entry.baseVersion
+      if (newer && entry.revision && current.client_write_revision === entry.revision) {
         acknowledged = current
+      } else if (newer && !permissionDenied && current.client_write_revision
+        && entry.priorRevisions?.includes(current.client_write_revision)) {
+        // An earlier save landed without a reply. This draft includes it, but
+        // still needs its own conditional write in case another editor wins.
+        return sendQueuedTripWrite(rebaseTripWrite(entry, current.write_version, current.client_write_revision), scope, accessEpoch)
       } else if (permissionDenied && current.write_version === entry.baseVersion) {
         await retainQueuedState(entry, scope, { state: 'failed' })
         if (live()) settleTripReceipt(entry, { kind: 'forbidden', revision: entry.revision ?? null })
@@ -6509,13 +6560,26 @@ async function sendQueuedTripWrite(entry: QueuedWrite, scope: IdentityScope, acc
     recordServerTripTimestamp(entry.tripId, row.updated_at)
     cancelTripRetry(entry.tripId)
     markLocalWrite('trips', entry.tripId)
+    // A tab can load the first draft, then replay a later edit from another
+    // tab. Retire only the draft that the saved plan already includes.
+    const prior = queuedLocalTrips.get(entry.tripId)
+    if (prior && extendsQueuedWrite(entry, prior)) queuedLocalTrips.delete(entry.tripId)
     const heldAtAck = queuedLocalTrips.get(entry.tripId)
+    const cached = tripById(entry.tripId)
+    if (cached && row.write_version > newestTripVersion(cached)) observedTripVersions.set(cached, row.write_version)
+    const same = heldAtAck && sameQueuedWrite(heldAtAck, entry)
     let rebased: QueuedWrite | undefined
-    if (heldAtAck && heldAtAck.baseVersion === entry.baseVersion) {
-      rebased = rebaseTripWrite(heldAtAck, row.write_version)
+    if (heldAtAck && (same || extendsQueuedWrite(heldAtAck, entry))) {
+      rebased = rebaseTripWrite(heldAtAck, row.write_version, entry.revision)
       queuedLocalTrips.set(entry.tripId, rebased)
     }
-    cache.trips = cache.trips.map(t => t.id === entry.tripId ? { ...t, writeVersion: row.write_version } : t)
+    if (cached && (carriesDraft(cached, entry) || (rebased && carriesDraft(cached, rebased)))) {
+      cache.trips = cache.trips.map(t => t === cached ? inheritTripDraft(t, { ...t, writeVersion: row.write_version }) : t)
+    } else if (cached && (!heldAtAck || same)) {
+      // A failed refresh leaves both the old content and its old version.
+      await refreshReplayedTrip(entry, row.write_version, cached, token, live).catch(() => {})
+      if (!live()) return true
+    }
     try {
       if (rebased && !sameQueuedWrite(rebased, entry)) await requeueIfCurrent(rebased)
       if (!live()) return true
@@ -6741,11 +6805,17 @@ function persistTripField(id: ID, t: Trip): Promise<TripWriteReceipt> | null {
   if (!scope || !isCurrentIdentity(scope)) return null
   markLocalWrite('trips', id)
   const snapshot = structuredClone(t)
-  const previous = queuedLocalTrips.get(id)
+  const held = queuedLocalTrips.get(id)
+  const previous = held?.ownerId === scope.userId && carriesDraft(t, held) ? held : undefined
+  const priorRevisions = previous?.revision
+    ? [...(previous.priorRevisions ?? []), previous.revision].slice(-MAX_PRIOR_REVISIONS)
+    : undefined
+  const revision = randomToken(16)
   lastWriteCapture = Math.max(Date.now(), lastWriteCapture + 1)
   const entry: QueuedWrite = { tripId: id, ownerId: scope.userId, capturedAt: lastWriteCapture,
-    revision: randomToken(16), baseVersion: previous?.baseVersion ?? t.writeVersion,
+    revision, priorRevisions, baseVersion: previous ? previous.baseVersion : t.writeVersion,
     attempts: 0, state: previous?.state === 'conflict' ? 'conflict' : undefined, trip: snapshot }
+  tripDraftRevisions.set(t, revision)
   const lineage = tripCopyLineage.get(t)
   if (lineage) queuedCopyLineage.set(entry, lineage)
   queuedLocalTrips.set(id, entry)
@@ -9152,7 +9222,7 @@ async function writePublication(pub: Parameters<typeof publishItinerary>[0]): Pr
     if (visibility !== 'public') return { ok: false, error: PUBLISH_PAGE_NOT_OPENED }
   }
   markLocalWrite('trips', p.tripId)
-  cache.trips = cache.trips.map(t => t.id === p.tripId ? { ...t, visibility: 'public' } : t)
+  cache.trips = cache.trips.map(t => t.id === p.tripId ? inheritTripDraft(t, { ...t, visibility: 'public' }) : t)
   commit()
 
   // STAGE 3 — list the row. The page is open, so a live row now has a page.
@@ -9171,7 +9241,7 @@ async function writePublication(pub: Parameters<typeof publishItinerary>[0]): Pr
   const closed = await settledWrite(() => persistTripMetadata(p.tripId, { visibility: tripVisibilityBefore }, { visibility: tripVisibilityBefore }))
   if (closed) {
     markLocalWrite('trips', p.tripId)
-    cache.trips = cache.trips.map(t => t.id === p.tripId ? { ...t, visibility: tripVisibilityBefore } : t)
+    cache.trips = cache.trips.map(t => t.id === p.tripId ? inheritTripDraft(t, { ...t, visibility: tripVisibilityBefore }) : t)
     commit()
   }
   const visibility = closed ? tripVisibilityBefore : await readPageVisibility(p.tripId)
@@ -9191,7 +9261,7 @@ async function readPageVisibility(tripId: ID) {
     if (error || !isCurrentIdentity(scope) || data?.length !== 1 || row?.id !== tripId) return
     const visibility = row.visibility
     if (visibility !== 'private' && visibility !== 'link' && visibility !== 'public') return
-    cache.trips = cache.trips.map(t => t.id === tripId ? { ...t, visibility } : t)
+    cache.trips = cache.trips.map(t => t.id === tripId ? inheritTripDraft(t, { ...t, visibility }) : t)
     commit()
     return visibility as Trip['visibility']
   } catch { return }
@@ -10266,6 +10336,10 @@ function applyRealtimeEvent(table: string, payload: RealtimePostgresChangesPaylo
 
   switch (table) {
     case 'trips': {
+      const current = tripById(id)
+      // A delayed move to Trash can arrive after a newer restore.
+      if (event === 'UPDATE' && row?.deleted_at && validWriteVersion(row.write_version)
+        && row.write_version < newestTripVersion(current)) break
       // Removal outranks local echo suppression and saved overlays.
       if (event === 'DELETE' || row?.deleted_at) {
         // The trip is gone from the server. The trip leaves the list, but the
@@ -10280,7 +10354,6 @@ function applyRealtimeEvent(table: string, payload: RealtimePostgresChangesPaylo
         dropCrewTrip(id)
         break
       }
-      const current = tripById(id)
       const accessVersion = row?.access_version
       if (event === 'UPDATE' && current && Number.isSafeInteger(accessVersion)
         && accessVersion >= 0 && accessVersion > (current.accessVersion ?? -1)
@@ -10296,6 +10369,10 @@ function applyRealtimeEvent(table: string, payload: RealtimePostgresChangesPaylo
         && validWriteVersion(row?.write_version) && row.write_version <= current.writeVersion) break
       const held = queuedLocalTrips.get(id)
       if (held?.ownerId === cache.sessionUserId) {
+        const draft = tripById(id)
+        if (draft && validWriteVersion(row?.write_version) && row.write_version > newestTripVersion(draft)) {
+          observedTripVersions.set(draft, row.write_version)
+        }
         recordServerTripTimestamp(id, row?.updated_at)
         break
       }

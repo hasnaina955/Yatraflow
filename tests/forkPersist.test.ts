@@ -115,7 +115,11 @@ vi.mock('../src/lib/supabase', async () => {
   }
 })
 
-import { duplicateTripPersisted, duplicateTripPublicPersisted, getSnapshot, tripById, updateTrip, _flushTripWrites } from '../src/store/store'
+vi.mock('../src/lib/writeQueue', async importOriginal =>
+  (await import('./helpers/memoryWriteQueue')).memoryWriteQueue(importOriginal))
+
+import { duplicateTripPersisted, duplicateTripPublicPersisted, getSnapshot, tripById, tripWriteVerdict, updateTrip, _flushTripWrites } from '../src/store/store'
+import { pendingWrites } from '../src/lib/writeQueue'
 import { forkPublication } from '../src/lib/forkPub'
 import type { PublishedItinerary } from '../src/data/types'
 
@@ -261,6 +265,31 @@ describe('fork stamp (#230) — the copy carries its own route in', () => {
     // already-saved trip out of My Trips with it.
     expect(tripById(requestId)).toBe(first.trip)
     expect(tripById(requestId)?.sourcePubId).toBe('pub_first')
+  })
+
+  it('pauses edits on a rebuilt fork when the server already holds that ID', async () => {
+    const owner = 'retrying-owner'
+    const origin = { requestId: crypto.randomUUID(), publicationId: 'pub_existing' }
+    const id = origin.requestId
+    state.sessionUserId = getSnapshot().sessionUserId = owner
+    const fork = () => duplicateTripPublicPersisted(base, owner, [0], 'wa', origin)
+    expect((await fork()).persisted).toBe(true)
+    const saved = state.savedTrips.get(id)
+    Object.assign(saved, { name: 'Renamed on another device', write_version: 5, deleted_at: null })
+    const serverPlan = structuredClone(saved)
+
+    // The retry rebuilds day IDs from the publication before it reads the existing row.
+    const retry = fork()
+    expect(tripById(id)?.writeVersion).toBeUndefined()
+    expect(updateTrip(id, { budgetPerPersonInr: 8200 })).toBe(true)
+    const verdict = tripWriteVerdict(id)
+    expect((await retry).persisted).toBe(true)
+    _flushTripWrites()
+    expect(await verdict).toBe(false)
+    expect(state.savedTrips.get(id)).toEqual(serverPlan)
+    expect((await pendingWrites()).find(edit => edit.tripId === id)).toMatchObject({
+      state: 'conflict', trip: { budgetPerPersonInr: 8200 },
+    })
   })
 
   it('a failed verification read after a lost acknowledgement keeps the saved trip', async () => {

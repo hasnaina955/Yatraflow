@@ -527,6 +527,38 @@ describe('#783 offline replay protocol', () => {
     expect(store.getSnapshot().trips.map(t => t.id)).toEqual(['shared'])
   })
 
+  it('ignores an older soft delete after restore and keeps the new edit eligible to sync', async () => {
+    const restored = state.rows.get('shared')!
+    restored.write_version = 9
+    const store = await fresh()
+    await capture(store, 'After restore')
+    store._applyRealtimeEventForTest('trips', change({ eventType: 'UPDATE',
+      new: { ...restored, write_version: 8, deleted_at: '2026-10-17T00:00:00Z' }, old: { id: 'shared' } }))
+    expect(store.tripById('shared')).toMatchObject({ name: 'After restore', writeVersion: 9 })
+    vi.stubGlobal('navigator', { onLine: true })
+    expect(await store.replayQueuedWrites()).toBe(1)
+    expect(state.rows.get('shared')).toMatchObject({ name: 'After restore', write_version: 10 })
+  })
+
+  it.each(['hydrate', 'realtime'] as const)('remembers a restore behind a pending draft on %s', async method => {
+    const server = state.rows.get('shared')!
+    server.write_version = 7
+    const store = await fresh()
+    await capture(store, 'Offline edit')
+    Object.assign(server, { name: 'Restored by another editor', write_version: 9 })
+    if (method === 'hydrate') await store.rereadTrips()
+    else store._applyRealtimeEventForTest('trips', change({ eventType: 'UPDATE', new: { ...server }, old: { id: 'shared' } }))
+    await capture(store, 'Later offline edit')
+    store._applyRealtimeEventForTest('trips', change({ eventType: 'UPDATE',
+      new: { ...server, write_version: 8, deleted_at: '2026-10-17T00:00:00Z' }, old: { id: 'shared' } }))
+    expect(store.tripById('shared')).toMatchObject({ name: 'Later offline edit', writeVersion: 7 })
+    vi.stubGlobal('navigator', { onLine: true })
+    expect(await store.replayQueuedWrites()).toBe(0)
+    expect((await pending())[0]).toMatchObject({ baseVersion: 7, state: 'conflict' })
+    expect(server).toMatchObject({ name: 'Restored by another editor', write_version: 9 })
+    expect(state.committed).toBe(0)
+  })
+
   it.each(['DELETE', 'tombstone'] as const)('a realtime %s keeps the copy with a reason and never resurrects the trip', async removal => {
     const store = await fresh(true)
     await capture(store)
@@ -674,6 +706,148 @@ describe('#783 offline replay protocol', () => {
     expect(state.committed).toBe(1)
     expect(store.tripById('shared')?.writeVersion).toBe(1)
     expect(await pending()).toEqual([])
+  })
+
+  it.each(['lost', 'unsent'] as const)('refreshes the plan after replay from another tab (%s)', async mode => {
+    const first = await fresh()
+    const second = await fresh()
+    await capture(first, 'Name saved by the first tab')
+    vi.stubGlobal('navigator', { onLine: true })
+    if (mode === 'lost') {
+      state.response = 'lost'
+      expect(await first.replayQueuedWrites()).toBe(0)
+      state.response = 'normal'
+    }
+    expect(second.tripById('shared')?.name).toBe('Original plan')
+    expect(await second.replayQueuedWrites()).toBe(1)
+    first._cancelTripWrites()
+    expect(second.tripById('shared')).toMatchObject({ name: 'Name saved by the first tab', writeVersion: 1 })
+    second._applyRealtimeEventForTest('trips', change({ eventType: 'UPDATE',
+      new: structuredClone(state.rows.get('shared')!), old: { id: 'shared' } }))
+    second.updateTrip('shared', { budgetPerPersonInr: 8200 })
+    expect(await second.tripWriteVerdict('shared')).toBe(true)
+    expect(state.rows.get('shared')).toMatchObject({
+      name: 'Name saved by the first tab', budget_per_person_inr: 8200, write_version: 2,
+    })
+  })
+
+  it('retires a hydrated draft when the other tab extends it and this tab sends the result', async () => {
+    const first = await fresh()
+    await capture(first, 'First draft')
+    const second = await fresh(true)
+    expect(second.tripById('shared')?.name).toBe('First draft')
+    await capture(first, 'Newer draft from the first tab')
+    vi.stubGlobal('navigator', { onLine: true })
+    expect(await second.replayQueuedWrites()).toBe(1)
+    expect(second.tripById('shared')).toMatchObject({ name: 'Newer draft from the first tab', writeVersion: 1 })
+    second.updateTrip('shared', { budgetPerPersonInr: 8200 })
+    expect(await second.tripWriteVerdict('shared')).toBe(true)
+    expect(state.rows.get('shared')).toMatchObject({
+      name: 'Newer draft from the first tab', budget_per_person_inr: 8200, write_version: 2,
+    })
+    expect(await pending()).toEqual([])
+  })
+
+  it('keeps the old version when the plan cannot load after replay from another tab', async () => {
+    const first = await fresh()
+    const second = await fresh()
+    await capture(first, 'Saved by the first tab')
+    vi.stubGlobal('navigator', { onLine: true })
+    state.beforeUpdate = () => { state.offlineReads = true }
+    expect(await second.replayQueuedWrites()).toBe(1)
+    expect(second.tripById('shared')).toMatchObject({ name: 'Original plan', writeVersion: 0 })
+    state.offlineReads = false
+    second.updateTrip('shared', { budgetPerPersonInr: 8200 })
+    expect(await second.tripWriteVerdict('shared')).toBe(false)
+    expect(state.rows.get('shared')).toMatchObject({ name: 'Saved by the first tab', write_version: 1 })
+  })
+
+  it.each(['save', 'refresh'] as const)('keeps an independent edit during another tab’s %s', async stage => {
+    const first = await fresh()
+    const second = await fresh()
+    await capture(first, 'Name from the first tab')
+    vi.stubGlobal('navigator', { onLine: true })
+    const hold = gate()
+    if (stage === 'save') state.updateGate = hold.promise
+    else state.readGate = hold.promise
+    const replay = second.replayQueuedWrites()
+    await vi.waitFor(() => {
+      if (stage === 'save') expect(state.writes).toHaveLength(1)
+      else expect(state.operations.some(op => op.table === 'trips' && op.method === 'select' && op.filters.id === 'shared')).toBe(true)
+    })
+    second.updateTrip('shared', { budgetPerPersonInr: 8200 })
+    const verdict = second.tripWriteVerdict('shared')
+    hold.release()
+    expect(await replay).toBe(1)
+    expect(await verdict).toBe(false)
+    expect(state.rows.get('shared')).toMatchObject({ name: 'Name from the first tab', write_version: 1 })
+    expect((await pending())[0]).toMatchObject({ state: 'conflict', trip: { budgetPerPersonInr: 8200 } })
+  })
+
+  it('saves a new edit before the lost reply retries and acknowledges only the new revision', async () => {
+    const store = await fresh()
+    vi.stubGlobal('navigator', { onLine: true })
+    state.response = 'lost'
+    const earlier = await capture(store, 'Already saved')
+    expect(state.rows.get('shared')?.client_write_revision).toBe(earlier.revision)
+    state.response = 'normal'
+    store.updateTrip('shared', { budgetPerPersonInr: 8200 })
+    const receipt = store.tripWriteReceipt('shared')
+    expect(await store.tripWriteVerdict('shared')).toBe(true)
+    expect(state.rows.get('shared')).toMatchObject({ name: 'Already saved', budget_per_person_inr: 8200, write_version: 2 })
+    const revision = state.rows.get('shared')?.client_write_revision
+    expect(revision).not.toBe(earlier.revision)
+    expect(await receipt).toMatchObject({ kind: 'acknowledged', revision, writeVersion: 2 })
+    expect(await pending()).toEqual([])
+  })
+
+  it('keeps a lost receipt across offline edits and a restart', async () => {
+    const first = await fresh()
+    vi.stubGlobal('navigator', { onLine: true })
+    state.response = 'lost'
+    await capture(first, 'Saved before restart')
+    state.response = 'normal'
+    vi.stubGlobal('navigator', { onLine: false })
+    await capture(first, 'Updated while offline')
+    await capture(first, 'Latest offline plan')
+    const restarted = await fresh(true)
+    vi.stubGlobal('navigator', { onLine: true })
+    expect(await restarted.replayQueuedWrites()).toBe(1)
+    expect(state.rows.get('shared')).toMatchObject({ name: 'Latest offline plan', write_version: 2 })
+    expect(await pending()).toEqual([])
+  })
+
+  it('preserves a collaborator’s change between a lost reply and the next edit', async () => {
+    const store = await fresh()
+    vi.stubGlobal('navigator', { onLine: true })
+    state.response = 'lost'
+    await capture(store, 'First save')
+    state.response = 'normal'
+    Object.assign(state.rows.get('shared')!, { name: 'Collaborator', write_version: 2, client_write_revision: 'different' })
+    const next = await capture(store, 'Second save')
+    expect(next).toMatchObject({ state: 'conflict', trip: { name: 'Second save' } })
+    expect(state.rows.get('shared')?.name).toBe('Collaborator')
+    expect(state.committed).toBe(1)
+  })
+
+  it('checks the version again when a collaborator saves after the receipt read', async () => {
+    const store = await fresh()
+    vi.stubGlobal('navigator', { onLine: true })
+    state.response = 'lost'
+    await capture(store, 'First save')
+    state.response = 'normal'
+    const hold = gate()
+    state.readGate = hold.promise
+    store.updateTrip('shared', { budgetPerPersonInr: 8200 })
+    const verdict = store.tripWriteVerdict('shared')
+    await vi.waitFor(() => expect(state.operations.some(op =>
+      op.method === 'select' && op.table === 'trips' && op.filters.id === 'shared')).toBe(true))
+    Object.assign(state.rows.get('shared')!, { name: 'Collaborator', write_version: 2, client_write_revision: null })
+    hold.release()
+    expect(await verdict).toBe(false)
+    expect(state.writes.map(op => op.filters.write_version)).toEqual([0, 0, 1])
+    expect(state.rows.get('shared')).toMatchObject({ name: 'Collaborator', write_version: 2 })
+    expect((await pending())[0]).toMatchObject({ state: 'conflict', trip: { budgetPerPersonInr: 8200 } })
   })
 
   it('never updates a server trip trashed after the offline edit', async () => {

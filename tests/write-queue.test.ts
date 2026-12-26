@@ -6,6 +6,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import {
+  MAX_PRIOR_REVISIONS,
   MAX_WRITE_ATTEMPTS,
   clearWritesFor,
   dropWrite,
@@ -72,6 +73,16 @@ function entry(overrides: Partial<QueuedWrite> = {}): QueuedWrite {
 const attemptsOf = (w: QueuedWrite) => w.attempts
 
 describe('the queue holds one snapshot per trip, newest wins', () => {
+  it('accepts only a bounded list of valid prior revisions', async () => {
+    const store = memoryStore()
+    const priorRevisions = Array.from({ length: MAX_PRIOR_REVISIONS }, (_, i) => String(i))
+    expect(await queueWrite(entry({ priorRevisions }), store)).toBe(true)
+    expect(await queueWrite(entry({ priorRevisions: [...priorRevisions, 'extra'] }), store)).toBe(false)
+    expect(await queueWrite(entry({ priorRevisions: [''] }), store)).toBe(false)
+    expect(await queueWrite(entry({ priorRevisions: ['a'.repeat(129)] }), store)).toBe(false)
+    expect((await pendingWrites(store))[0].priorRevisions).toEqual(priorRevisions)
+  })
+
   it('a second edit to the same trip replaces the first', async () => {
     const store = memoryStore()
     await queueWrite(entry({ capturedAt: 1_000, trip: { id: 't1', name: 'old' } }), store)

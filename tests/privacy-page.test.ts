@@ -46,7 +46,26 @@ describe('the policy text', () => {
     expect(page).toContain('We can send you product updates and YatraFlow news at your account email.')
     expect(page).toContain('Each of these emails has an unsubscribe link.')
     expect(page).toContain('Brevo sends these emails for us.')
-    expect(page).toContain("['Brevo', 'Sends product update emails', 'Your email address; whether you open an email or click a link']")
+    expect(page).toContain("['Brevo', 'Sends product update emails and our sign-up alerts', 'Your name and email address; sign-up time, sign-in method and campaign link; whether you open an email or click a link']")
+  })
+
+  it('says that a sign-up alert goes to us through Brevo, with its fields', () => {
+    expect(page).toContain('Brevo also sends us an alert when someone signs up.')
+    expect(page).toContain('The alert holds your name, email, sign-up time, sign-in method and campaign link.')
+  })
+
+  it('keeps the promise about a sold plan in one piece', () => {
+    expect(page).toContain('so the buyer keeps what they paid for. We remove your name, picture and profile from it, and other members lose access to that trip.')
+  })
+
+  it('names product updates wherever it says what the email address is for', () => {
+    expect(page).toContain('You use these to sign in. We also send product updates to this address.')
+    expect(page).toContain('We collect what we need to run your account, plan your trips and send our emails.')
+    expect(page).not.toContain('plan your trips. Nothing more.')
+  })
+
+  it('tells an existing account what changed, before it agrees', () => {
+    expect(read('src/components/PrivacyAcceptancePrompt.tsx')).toContain('The new version covers product update emails, which you can unsubscribe from.')
   })
 
   it('covers the email use in the consent words and in the Google data words', () => {
@@ -116,6 +135,7 @@ describe('the ways to the page', () => {
 
   it('links from the consent line of the auth form', () => {
     expect(auth).toContain('You consent to the use of your personal data to create and manage your account')
+    expect(auth).toContain('send you product updates by email')
     expect(auth).toContain("{...appLink('/privacy')}>Privacy Policy</a>")
   })
 

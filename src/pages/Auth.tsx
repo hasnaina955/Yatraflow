@@ -72,8 +72,8 @@ function ConsentLine({ canCreateAccount }: { canCreateAccount: boolean }) {
       {canCreateAccount ? (
         <>
           By continuing, you confirm that you’re 18 or older and agree to our {terms}.{' '}
-          You consent to the use of your personal data to create and manage your account
-          and provide YatraFlow’s services, as explained in our {privacy}.
+          You consent to the use of your personal data to create and manage your account,
+          provide YatraFlow’s services and send you product updates by email, as explained in our {privacy}.
         </>
       ) : (
         <>By logging in, you confirm you’re 18 or older. See our {terms} and {privacy}.</>

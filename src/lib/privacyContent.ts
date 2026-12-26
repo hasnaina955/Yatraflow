@@ -32,7 +32,7 @@ export const PRIVACY_POLICY: readonly PolicyBlock[] = [
   { kind: 'p', lines: ['Privacy and grievance contact: Hasnain Ali, privacy@yatraflow.in'] },
   { kind: 'h2', text: 'The short version' },
   { kind: 'ul', items: [
-    'We collect what we need to run your account and plan your trips. Nothing more.',
+    'We collect what we need to run your account, plan your trips and send our emails.',
     'We do not sell your data. We do not show ads. We do not use ad networks or ad cookies.',
     'Your trips are private unless you share them or publish them.',
     'You can ask us to show, correct, complete or delete your data at any time.',
@@ -45,7 +45,7 @@ export const PRIVACY_POLICY: readonly PolicyBlock[] = [
   { kind: 'h2', text: 'What we collect and why' },
   { kind: 'h3', text: 'Your account' },
   { kind: 'ul', items: [
-    '**Email address and password.** You use these to sign in. Our authentication provider (Supabase) stores your password in hashed form. We cannot read it.',
+    '**Email address and password.** You use these to sign in. We also send product updates to this address.Our authentication provider (Supabase) stores your password in hashed form. We cannot read it.',
     '**Name and profile picture.** We show these to people you plan trips with. If you become a creator, we also show them on your creator page.',
     '**Optional profile details.** You can add your home city, languages, travel styles and planning notes. We use them to suggest better plans.',
     '**Creator profile.** If you become a creator, we collect your bio and social links. We show them publicly on your creator page.',
@@ -80,8 +80,9 @@ export const PRIVACY_POLICY: readonly PolicyBlock[] = [
   { kind: 'h2', text: 'Emails about YatraFlow' },
   { kind: 'p', lines: [
     'We can send you product updates and YatraFlow news at your account email. Each of these emails has an unsubscribe link.',
-    'Brevo sends these emails for us. Brevo gets your email address. It records if you open an email or click a link.',
+    'Brevo sends these emails for us. For these, Brevo gets your email address. It records if you open an email or click a link.',
     'If you unsubscribe, we stop the updates. We can still send emails that your account needs, such as a password reset.',
+    'Brevo also sends us an alert when someone signs up. The alert holds your name, email, sign-up time, sign-in method and campaign link.',
   ] },
   { kind: 'h2', text: 'Sign in with Google' },
   { kind: 'p', lines: ['"Continue with Google" is available on the website. The Android app uses email login.'] },
@@ -94,7 +95,7 @@ export const PRIVACY_POLICY: readonly PolicyBlock[] = [
   { kind: 'table', head: ['Service', 'What it does', 'What it gets'], rows: [
     ['Supabase', 'Accounts, sign-in and database', 'Your account, trips, orders and the records above'],
     ['Vercel', 'Hosts the website and app server; web analytics', 'Your IP address and browser details when you visit; page visit counts'],
-    ['Brevo', 'Sends product update emails', 'Your email address; whether you open an email or click a link'],
+    ['Brevo', 'Sends product update emails and our sign-up alerts', 'Your name and email address; sign-up time, sign-in method and campaign link; whether you open an email or click a link'],
     ['Razorpay', 'Payments in INR', 'Payment details you enter, the order amount and reference'],
     ['Google', 'Sign-in (if you choose it); places and routes (when enabled)', 'Sign-in: see above. Places and routes: the search text or map area and route points'],
     ['OpenStreetMap services (Nominatim, Overpass) and Photon (Komoot)', 'Place search and map data', 'The search text or map area'],
@@ -128,7 +129,7 @@ export const PRIVACY_POLICY: readonly PolicyBlock[] = [
     '**Purchase records:** we keep order and payment records, even after you delete your account. The records hold the amount, currency, item reference, payment status and Razorpay IDs. Indian tax and accounting law, and Razorpay refund or dispute handling, are why we keep them. When you delete your account, we set `user_id` on each order to `NULL`. Razorpay also keeps its own record of each payment, as Indian law says.',
     '**Product events:** a daily job deletes product events that are older than 90 days.',
     '**Backups:** we do not keep scheduled backups of your data. When you delete data, it leaves our live database. If our database fails, we may not be able to recover recent data.',
-    '**When you delete your account:** select Delete account in the Account section of your profile, or email privacy@yatraflow.in. [www.yatraflow.in/delete-account](https://www.yatraflow.in/delete-account) gives the steps. We delete your profile, the trips you own, your trip memberships, your activity on trips and your creator page. A trip you own is deleted for all its members too. We keep your order records in unlinked form: they hold no `user_id`, email or name. We also keep a deletion record for 8 years. It holds your account email, the date, and how many trips and plans we deleted or kept. Cover images that you already uploaded stay until we remove them by hand. Anonymous product and campaign records stay. They have no link to your account. If a buyer paid for a plan you published, we keep that plan and its trip, so the buyer keeps what they paid for. We remove your address from our email list before we send the next update. We remove your name, picture and profile from it, and other members lose access to that trip. The DPDP Act (s. 8(7)(a)) allows us to keep data when another law says we must. Tax, accounting, refund and dispute rules need these records. Copies that other people already saved, such as snapshot links, are outside our control.',
+    '**When you delete your account:** select Delete account in the Account section of your profile, or email privacy@yatraflow.in. [www.yatraflow.in/delete-account](https://www.yatraflow.in/delete-account) gives the steps. We delete your profile, the trips you own, your trip memberships, your activity on trips and your creator page. We remove your address from our email list before we send the next update.A trip you own is deleted for all its members too. We keep your order records in unlinked form: they hold no `user_id`, email or name. We also keep a deletion record for 8 years. It holds your account email, the date, and how many trips and plans we deleted or kept. Cover images that you already uploaded stay until we remove them by hand. Anonymous product and campaign records stay. They have no link to your account. If a buyer paid for a plan you published, we keep that plan and its trip, so the buyer keeps what they paid for. We remove your name, picture and profile from it, and other members lose access to that trip. The DPDP Act (s. 8(7)(a)) allows us to keep data when another law says we must. Tax, accounting, refund and dispute rules need these records. Copies that other people already saved, such as snapshot links, are outside our control.',
   ] },
   { kind: 'h2', text: 'Your rights' },
   { kind: 'p', lines: ['Under the DPDP Act, you can:'] },

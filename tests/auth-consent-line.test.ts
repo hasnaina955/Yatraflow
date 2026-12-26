@@ -52,7 +52,7 @@ describe('the standalone 18+ checkbox is gone', () => {
 })
 
 describe('the consent line', () => {
-  const signup = 'By continuing, you confirm that you’re 18 or older and agree to our Terms. You consent to the use of your personal data to create and manage your account and provide YatraFlow’s services, as explained in our Privacy Policy.'
+  const signup = 'By continuing, you confirm that you’re 18 or older and agree to our Terms. You consent to the use of your personal data to create and manage your account, provide YatraFlow’s services and send you product updates by email, as explained in our Privacy Policy.'
   const login = 'By logging in, you confirm you’re 18 or older. See our Terms and Privacy Policy.'
 
   for (const native of [false, true]) {

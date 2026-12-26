@@ -19,6 +19,7 @@ const state: {
   /** the account this transport is signed in as, or null (see getSession) */
   sessionUserId: string | null
   rpcCalls: Array<{ name: string; args: any }>
+  bootstrap?: (id: string) => unknown | Promise<unknown>
 } = {
   inserts: [], failures: {}, savedTrips: new Map(), savedMembers: new Map(),
   readError: null, sessionUserId: null, rpcCalls: [],
@@ -114,6 +115,14 @@ vi.mock('../src/lib/supabase', async () => {
   const origRpc = supabase.rpc.bind(supabase)
   supabase.rpc = (name: string, args: any) => {
     state.rpcCalls.push({ name, args })
+    if (name === 'change_trip_access' && state.bootstrap) {
+      const response = {
+        setHeader: () => response,
+        then: (resolve: (result: unknown) => unknown, reject: (error: unknown) => unknown) =>
+          Promise.resolve(state.bootstrap?.(args.p_trip_id)).then(resolve, reject),
+      }
+      return response
+    }
     return origRpc(name, args)
   }
   return {
@@ -125,7 +134,7 @@ vi.mock('../src/lib/supabase', async () => {
 vi.mock('../src/lib/writeQueue', async importOriginal =>
   (await import('./helpers/memoryWriteQueue')).memoryWriteQueue(importOriginal))
 
-import { duplicateTripPersisted, duplicateTripPublicPersisted, getSnapshot, retryCreateTrip, tripById, tripWriteVerdict, updateTrip, _flushTripWrites } from '../src/store/store'
+import { duplicateTripPersisted, duplicateTripPublicPersisted, getSnapshot, retryCreateTrip, tripById, tripsForUser, tripWriteVerdict, updateTrip, _flushTripWrites } from '../src/store/store'
 import { pendingWrites, queueWrite } from '../src/lib/writeQueue'
 import { forkPublication } from '../src/lib/forkPub'
 import type { PublishedItinerary } from '../src/data/types'
@@ -140,6 +149,8 @@ beforeEach(() => {
   state.savedMembers.clear()
   state.readError = null
   state.sessionUserId = null
+  getSnapshot().sessionUserId = null
+  state.bootstrap = undefined
   state.rpcCalls.length = 0
   toast.mockClear()
 })
@@ -496,7 +507,7 @@ describe('fork stamp (#230) — the copy carries its own route in', () => {
     expect(state.savedTrips.get(requestId)?.deleted_at).toBe(deletedAt)
   })
 
-  it('keeps a held trip untouched when a retry finds its server row in Trash', async () => {
+  it('keeps the held plan in Saved edits when a retry finds its server row in Trash', async () => {
     const requestId = crypto.randomUUID()
     const owner = 'held-trashed-owner'
     const deletedAt = new Date().toISOString()
@@ -517,16 +528,117 @@ describe('fork stamp (#230) — the copy carries its own route in', () => {
       source_pub_id: 'pub_saved', write_version: 6, deleted_at: deletedAt,
     })
     expect(updateTrip(requestId, { name: 'Local unsent edit' })).toBe(true)
-    const held = tripById(requestId)!
     const retry = await duplicateTripPublicPersisted(base, owner, [0], 'wa', { requestId, publicationId: 'pub_saved' })
     expect(retry.persisted).toBe(false)
     expect(state.inserts.filter(i => i.table === 'trips')).toEqual([])
     expect(state.rpcCalls.filter(c => c.name === 'change_trip_access')).toEqual([])
-    expect(tripById(requestId)).toBe(held)
-    expect(tripById(requestId)?.name).toBe('Local unsent edit')
-    expect(tripById(requestId)?.writeVersion).toBe(5)
-    expect(tripById(requestId)?.deletedAt).toBeUndefined()
+    expect(tripById(requestId)).toBeUndefined()
+    await vi.waitFor(async () => {
+      expect((await pendingWrites()).find(w => w.tripId === requestId)).toMatchObject({
+        reason: 'trip-unavailable', baseVersion: 5,
+        trip: { name: 'Local unsent edit', writeVersion: 5 },
+      })
+    })
     expect(toast).toHaveBeenCalledWith('That trip is in Trash. Restore it first.', 'ok')
     expect(state.savedTrips.get(requestId)).toMatchObject({ name: 'Server trashed fork', write_version: 6, deleted_at: deletedAt })
+  })
+})
+
+describe('fork recovery uses the saved trip', () => {
+  function fixture() {
+    const requestId = crypto.randomUUID()
+    const owner = 'fork-recovery-owner'
+    const origin = { requestId, publicationId: 'pub_saved', retryOnly: true }
+    getSnapshot().sessionUserId = state.sessionUserId = owner
+    const row = {
+      id: requestId, owner_id: owner, creation_kind: 'forked', source_pub_id: origin.publicationId,
+      name: 'Saved server plan', write_version: 5, deleted_at: null as string | null,
+    }
+    state.savedTrips.set(requestId, row)
+    const openFork = () => duplicateTripPublicPersisted(base, owner, [0], 'wa', origin)
+    const crew = { data: { status: 'applied', state: {
+      version: 2, inviteCode: null, removed: [],
+      members: [{ userId: owner, role: 'owner', joinedAt: 1, revision: 1 }],
+    } }, error: null }
+    return { requestId, owner, row, openFork, crew }
+  }
+
+  it('applies the crew receipt to the held plan after a lost reply', async () => {
+    const { requestId, owner, openFork, crew } = fixture()
+    getSnapshot().trips = [...getSnapshot().trips, {
+      ...structuredClone(base), id: requestId, creationKind: 'forked',
+      name: 'Held plan', writeVersion: 4, members: [],
+    }]
+    state.bootstrap = () => crew
+    expect((await openFork()).persisted).toBe(true)
+    expect(tripsForUser(owner).find(t => t.id === requestId)).toMatchObject({
+      name: 'Held plan', writeVersion: 4, accessVersion: 2,
+    })
+  })
+
+  it('keeps the request pending when crew setup returns no owner', async () => {
+    const { openFork, crew } = fixture()
+    state.bootstrap = () => ({ ...crew, data: {
+      ...crew.data, state: { ...crew.data.state, members: [] },
+    } })
+    expect((await openFork()).persisted).toBe(false)
+    expect(toast).toHaveBeenCalledExactlyOnceWith('Could not save the trip crew. Try again.', 'ok')
+  })
+
+  it('removes a verified fork from My Trips if it moved to Trash before crew setup', async () => {
+    const { requestId, owner, row, openFork } = fixture()
+    state.bootstrap = () => {
+      expect(updateTrip(requestId, { name: 'Unsent edit during crew setup' })).toBe(true)
+      row.deleted_at = new Date().toISOString()
+      return { data: null, error: { code: '42501' } }
+    }
+    expect((await openFork()).persisted).toBe(false)
+    expect(tripsForUser(owner).some(t => t.id === requestId)).toBe(false)
+    await vi.waitFor(async () => {
+      expect((await pendingWrites()).find(w => w.tripId === requestId)).toMatchObject({
+        reason: 'trip-unavailable', trip: { name: 'Unsent edit during crew setup' },
+      })
+    })
+    expect(toast).toHaveBeenCalledExactlyOnceWith('That trip is in Trash. Restore it first.', 'ok')
+  })
+
+  it('never inserts a pending fork ID that no longer exists after reload', async () => {
+    const { requestId, openFork } = fixture()
+    state.savedTrips.delete(requestId)
+    expect((await openFork()).persisted).toBe(false)
+    expect(state.inserts).toEqual([])
+    expect(tripById(requestId)).toBeUndefined()
+  })
+
+  it('shares one check and never shows the rebuilt template during two retries', async () => {
+    const { requestId, openFork, crew } = fixture()
+    let finish!: (result: unknown) => void
+    const reply = new Promise(resolve => { finish = resolve })
+    state.bootstrap = () => reply
+    const first = openFork()
+    const second = openFork()
+    const before = tripById(requestId)
+    await vi.waitFor(() => expect(state.rpcCalls.some(c => c.name === 'change_trip_access')).toBe(true))
+    finish(crew)
+    const results = await Promise.all([first, second])
+    expect(before).toBeUndefined()
+    expect(results.map(r => r.persisted)).toEqual([true, true])
+    expect(state.rpcCalls.filter(c => c.name === 'change_trip_access')).toHaveLength(1)
+    expect(tripById(requestId)?.name).toBe('Saved server plan')
+  })
+
+  it('does not apply a crew reply after the account changes', async () => {
+    const { requestId, openFork, crew } = fixture()
+    let finish!: (result: unknown) => void
+    state.bootstrap = () => new Promise(resolve => { finish = resolve })
+    const fork = openFork()
+    await vi.waitFor(() => expect(finish).toBeTypeOf('function'))
+    getSnapshot().sessionUserId = state.sessionUserId = 'another-owner'
+    const replacement = { ...structuredClone(base), id: requestId, members: [], name: 'New account plan' }
+    getSnapshot().trips = [...getSnapshot().trips.filter(t => t.id !== requestId), replacement]
+    finish(crew)
+    expect((await fork).persisted).toBe(false)
+    expect(tripById(requestId)).toBe(replacement)
+    expect(toast).not.toHaveBeenCalled()
   })
 })

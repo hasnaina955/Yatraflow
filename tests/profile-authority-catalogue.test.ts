@@ -2530,23 +2530,23 @@ describe('session lifetime and ordered profile edits', () => {
     store._cancelTripWrites()
   })
 
-  it('an older failed fork does not retract a newer same-id admission', async () => {
+  it('shares a failed same-ID fork save and removes only its optimistic copy', async () => {
     const store = await boot()
     const { seedData } = await import('../src/data/seed')
     state.holdTripInsert = true
     const origin = { requestId: crypto.randomUUID(), publicationId: 'pub-test' }
     const first = store.duplicateTripPublicPersisted(seedData.trips[0], 'u-1', [0], undefined, origin)
-    await flush(); await flush()
-    const releaseFirst = state.heldTripInsert!
-    const second = store.duplicateTripPublicPersisted(seedData.trips[0], 'u-1', [0], undefined, origin)
-    await flush(); await flush()
-    const releaseSecond = state.heldTripInsert!
+    await vi.waitFor(() => expect(state.heldTripInsert).not.toBeNull())
+    const releaseInsert = state.heldTripInsert!
     const current = store.tripById(origin.requestId)
-    releaseFirst({ data: null, error: { message: 'offline' } })
-    expect((await first).persisted).toBe(false)
+    expect(current).toBeDefined()
+    const second = store.duplicateTripPublicPersisted(seedData.trips[0], 'u-1', [0], undefined, origin)
+    await flush()
+    expect(state.heldTripInsert).toBe(releaseInsert)
     expect(store.tripById(origin.requestId)).toBe(current)
-    releaseSecond({ data: null, error: { message: 'offline' } })
-    await second
+    releaseInsert({ data: null, error: { message: 'offline' } })
+    expect((await Promise.all([first, second])).map(result => result.persisted)).toEqual([false, false])
+    expect(store.tripById(origin.requestId)).toBeUndefined()
   })
 
   it('rejects a private row returned for a different account', async () => {

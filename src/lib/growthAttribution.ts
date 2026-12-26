@@ -28,20 +28,30 @@ export function withCampaign(url: string, value: unknown): string {
 }
 
 export interface ForkAttribution { source: ShareSource | null; campaign: CampaignId | null; plan?: ForkPlan | null }
-export interface ForkOrigin { publicationId: string; campaign?: CampaignId | null; requestId: string }
+export interface ForkOrigin { publicationId: string; campaign?: CampaignId | null; requestId: string; retryOnly?: boolean }
 const PENDING_KEY = 'yf.pending-publication-fork'
 const MAX_AGE = 30 * 60 * 1000
 const pendingIds = new Map<string, string>()
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-/** A pending action keeps its ID through retries and refreshes in this tab. */
-export function pendingForkId(ownerId: string, pubId: string): string {
-  const key = `yf.pending-fork:${ownerId}:${pubId}`
+function pendingKey(ownerId: string, pubId: string): string {
+  return `yf.pending-fork:${ownerId}:${pubId}`
+}
+
+function readPendingId(key: string): string | null {
   const held = pendingIds.get(key)
   if (held) return held
-  let id: string | null = null
-  try { id = sessionStorage.getItem(key) } catch { /* Use memory when storage is denied. */ }
-  if (!id || !UUID.test(id)) {
+  try {
+    const id = sessionStorage.getItem(key)
+    return id && UUID.test(id) ? id : null
+  } catch { return null }
+}
+
+/** A pending action keeps its ID through retries and refreshes in this tab. */
+export function pendingForkId(ownerId: string, pubId: string): string {
+  const key = pendingKey(ownerId, pubId)
+  let id = readPendingId(key)
+  if (!id) {
     // The shared generator also works in browser contexts without randomUUID.
     const hex = randomToken(16)
     const variant = ((parseInt(hex[16], 16) & 3) | 8).toString(16)
@@ -52,11 +62,18 @@ export function pendingForkId(ownerId: string, pubId: string): string {
   return id
 }
 
-export function finishPendingFork(ownerId: string, pubId: string): void {
-  const key = `yf.pending-fork:${ownerId}:${pubId}`
+export function beginPendingFork(ownerId: string, pubId: string): { requestId: string; retryOnly: boolean } {
+  const retryOnly = readPendingId(pendingKey(ownerId, pubId)) !== null
+  return { retryOnly, requestId: pendingForkId(ownerId, pubId) }
+}
+
+export function finishPendingFork(ownerId: string, pubId: string, expectedId?: string): boolean {
+  const key = pendingKey(ownerId, pubId)
+  if (expectedId && readPendingId(key) !== expectedId) return false
   pendingIds.delete(key)
   try { sessionStorage.removeItem(key) } catch { /* Storage is optional. */ }
   takeForkAttribution(pubId)
+  return true
 }
 
 /** Keep only the explicit fork's public context through sign-in. No visitor identity or private trip data is stored. */

@@ -291,9 +291,11 @@ export function TripsListPage({ onNavigate, initial, onOpenTrip }: {
     if (!meId || copyingId !== null) return
     setCopyingId(source.id)
     try {
-      const { trip: copy, persisted } = await duplicateTripPersisted(source, meId)
+      const { trip: copy, persisted, failure } = await duplicateTripPersisted(source, meId)
       if (!persisted) {
-        toast('Couldn’t save the copy. Check your connection and try again.', 'err')
+        if (failure !== 'reported' && failure !== 'retired') {
+          toast('Couldn’t save the copy. Check your connection and try again.', 'err')
+        }
         return
       }
       toast(`Copied “${source.name}”. Set new dates.`)

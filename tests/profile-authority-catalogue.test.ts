@@ -232,7 +232,7 @@ const OWNER_PRIVATE = {
   id: 'u-1', email: 'a@example.invalid', name: 'Asha', avatar_url: 'https://cdn/a.png', home_city: 'Kochi',
   languages: ['en', 'ml'], travel_styles: ['balanced'], is_creator: true, creator_bio: 'Kerala',
   social_links: { youtube: 'https://y/@a', instagram: 'https://i/a' }, is_disabled: false, created_at: 111,
-  privacy_policy_version: '2026-12-14',
+  privacy_policy_version: PRIVACY_POLICY_VERSION,
 }
 const OTHER_PRIVATE = {
   ...OWNER_PRIVATE, id: 'u-2', email: 'b@example.invalid', name: 'Bilal',
@@ -696,7 +696,7 @@ describe('privacy consent on self profile reads', () => {
     expect(selfReads).toBe(1)
     expect(totalReads - selfReads).toBe(1)
     expect(state.rpcCalls.filter(call => call.fn === 'record_privacy_consent')).toHaveLength(1)
-    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe('2026-12-14')
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe(PRIVACY_POLICY_VERSION)
   })
 
   it('returns absent when the consent re-read returns no row', async () => {
@@ -744,7 +744,7 @@ describe('privacy consent on self profile reads', () => {
     expect(result).toEqual({ ok: true })
     expect(state.tableReads.filter(table => table === 'profiles')).toHaveLength(0)
     expect(state.rpcCalls.map(call => call.fn)).toEqual(['accept_privacy_policy'])
-    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe('2026-12-14')
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe(PRIVACY_POLICY_VERSION)
     const { profileLookupState, profileLookupBlocksRoute } = await import('../src/lib/profileLookup')
     const lookup = profileLookupState('u-1', !!store.currentUser(), store.getSnapshot().sliceReads)
     expect(lookup).toBe('ready')
@@ -769,11 +769,11 @@ describe('privacy consent on self profile reads', () => {
     await flush(); await flush()
     expect(held).toBe(true)
     expect(await store.acceptPrivacyPolicy()).toEqual({ ok: true })
-    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe('2026-12-14')
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe(PRIVACY_POLICY_VERSION)
     release()
     await resume
     await flush(); await flush()
-    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe('2026-12-14')
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe(PRIVACY_POLICY_VERSION)
   })
 
   it('does not override a null row for a new session of the same user', async () => {
@@ -783,7 +783,7 @@ describe('privacy consent on self profile reads', () => {
     store.init()
     await flush(); await flush()
     expect(await store.acceptPrivacyPolicy()).toEqual({ ok: true })
-    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe('2026-12-14')
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe(PRIVACY_POLICY_VERSION)
     state.sessionId = '22222222-2222-4222-8222-222222222222'
     state.authHandler!('SIGNED_IN', signedSession('u-1', state.sessionId))
     await flush(); await flush()
@@ -798,7 +798,7 @@ describe('privacy consent on self profile reads', () => {
     store.init()
     await flush(); await flush()
     expect(await store.acceptPrivacyPolicy()).toEqual({ ok: true })
-    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe('2026-12-14')
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe(PRIVACY_POLICY_VERSION)
     state.sessionUser = 'u-2'
     state.sessionId = '33333333-3333-4333-8333-333333333333'
     state.profileRows = { 'u-1': OWNER_PRIVATE_UNCONSENTED, 'u-2': { ...OTHER_PRIVATE, privacy_policy_version: null } }
@@ -815,7 +815,7 @@ describe('privacy consent on self profile reads', () => {
     store.init()
     await flush(); await flush()
     expect(await store.acceptPrivacyPolicy()).toEqual({ ok: true })
-    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe('2026-12-14')
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe(PRIVACY_POLICY_VERSION)
     await store.logout()
     state.profileRows = { 'u-1': OWNER_PRIVATE_UNCONSENTED }
     state.authHandler!('SIGNED_IN', signedSession('u-1', state.sessionId))
@@ -847,12 +847,12 @@ describe('privacy consent on self profile reads', () => {
     expect(held).toBe(true)
     expect(state.tableReads.filter(table => table === 'profiles').length - readsBefore).toBe(staleReads)
     expect(await store.acceptPrivacyPolicy()).toEqual({ ok: true })
-    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe('2026-12-14')
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe(PRIVACY_POLICY_VERSION)
     release()
     await resume
     await flush(); await flush()
     const me = store.currentUser()
-    expect(me?.profile.privacyPolicyVersion).toBe('2026-12-14')
+    expect(me?.profile.privacyPolicyVersion).toBe(PRIVACY_POLICY_VERSION)
     expect(needsPrivacyAcceptance(me?.profile.privacyPolicyVersion, PRIVACY_POLICY_VERSION)).toBe(false)
   })
 
@@ -874,12 +874,12 @@ describe('privacy consent on self profile reads', () => {
     await flush(); await flush()
     expect(held).toBe(true)
     expect(await store.acceptPrivacyPolicy()).toEqual({ ok: true })
-    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe('2026-12-14')
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe(PRIVACY_POLICY_VERSION)
     release()
     await resume
     await flush(); await flush()
     const me = store.currentUser()
-    expect(me?.profile.privacyPolicyVersion).toBe('2026-12-14')
+    expect(me?.profile.privacyPolicyVersion).toBe(PRIVACY_POLICY_VERSION)
     expect(needsPrivacyAcceptance(me?.profile.privacyPolicyVersion, PRIVACY_POLICY_VERSION)).toBe(false)
   })
 
@@ -917,13 +917,13 @@ describe('privacy consent on self profile reads', () => {
     store.init()
     await flush(); await flush()
     expect(await store.acceptPrivacyPolicy()).toEqual({ ok: true })
-    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe('2026-12-14')
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe(PRIVACY_POLICY_VERSION)
     await store.resumeSync()
     await flush(); await flush()
     const me = store.getSnapshot().users.find(user => user.id === 'u-1')
     const other = store.getSnapshot().users.find(user => user.id === 'u-2')
     expect(me?.kind).toBe('private')
-    expect(me?.kind === 'private' ? me.profile.privacyPolicyVersion : undefined).toBe('2026-12-14')
+    expect(me?.kind === 'private' ? me.profile.privacyPolicyVersion : undefined).toBe(PRIVACY_POLICY_VERSION)
     expect(other?.kind).toBe('private')
     expect(other?.kind === 'private' ? other.profile.privacyPolicyVersion : undefined).toBeNull()
   })

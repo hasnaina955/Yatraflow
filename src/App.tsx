@@ -1324,6 +1324,7 @@ export default function App() {
                   <li><a className="footer-link" {...appLink('/faq')}>FAQ</a></li>
                   <li><a className="footer-link" {...appLink('/updates')}>What’s new</a></li>
                   <li><a className="footer-link" href={feedbackHref()}>Send feedback</a></li>
+                  <li><a className="footer-link" href="https://t.me/yatraflow" target="_blank" rel="noopener noreferrer">Telegram</a></li>
                 </ul>
               </div>
               <div className="footer-group">

@@ -38,8 +38,21 @@ describe('the /privacy route', () => {
 describe('the policy text', () => {
   it('carries the contact address, the date and the Google limited-use line', () => {
     expect(page).toContain('privacy@yatraflow.in')
-    expect(PRIVACY_UPDATED).toBe('Last updated: 14 December 2026')
+    expect(PRIVACY_UPDATED).toBe('Last updated: 26 December 2026')
     expect(page).toContain('Limited Use')
+  })
+
+  it('says that Brevo sends product updates, each with an unsubscribe link', () => {
+    expect(page).toContain('We can send you product updates and YatraFlow news at your account email.')
+    expect(page).toContain('Each of these emails has an unsubscribe link.')
+    expect(page).toContain('Brevo sends these emails for us.')
+    expect(page).toContain("['Brevo', 'Sends product update emails', 'Your email address; whether you open an email or click a link']")
+  })
+
+  it('covers the email use in the consent words and in the Google data words', () => {
+    expect(page).toContain('It also includes product updates by email. You can unsubscribe from them at any time.')
+    expect(page).not.toContain('only to create your YatraFlow account and sign you in.')
+    expect(page).toContain('We remove your address from our email list before we send the next update.')
   })
 
   it('keeps order records in unlinked form after an account deletion', () => {

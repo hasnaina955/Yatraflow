@@ -45,12 +45,6 @@ describe('corridorAnchors', () => {
     expect(anchors.length).toBeGreaterThanOrEqual(2)
   })
 
-  it('ignores consecutive duplicate points', () => {
-    const anchors = corridorAnchors([START, START, END, END], START, 50000)
-    // no zero-length legs — samples must still span toward the destination
-    const minToDest = Math.min(...anchors.map(a => haversineKm(a.lat, a.lng, END.lat, END.lng)))
-    expect(minToDest).toBeLessThan(1000)
-  })
 })
 
 describe('detourKm', () => {

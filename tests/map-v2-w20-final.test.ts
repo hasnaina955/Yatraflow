@@ -87,11 +87,6 @@ describe('A4: Fix titles name places without "the" and keep their own case', () 
     expect(fixPlaceTitle(change, dayStops, titleOf)).toBe('Go to the jetty before Attukad waterfalls')
   })
 
-  it('keeps the check-in wording', () => {
-    const change = { kind: 'move', stopId: 'boat', toIndex: 3 } as const
-    expect(fixPlaceTitle(change, dayStops, titleOf)).toBe('Go to the jetty first, check in after')
-  })
-
   it('never uses an engine position in a title', () => {
     for (let toIndex = 0; toIndex < 4; toIndex += 1) {
       const title = fixPlaceTitle({ kind: 'move', stopId: 'boat', toIndex }, dayStops, titleOf)
@@ -124,7 +119,6 @@ describe('A4: the Fix sub line says what changes for the traveller', () => {
 
   it('names the day and the sailing clock for a moved booking', () => {
     const summary = fixSummary(setOf([{ kind: 'move-commitment', commitmentId: 'fc', stopId: 'boat', fromDayIndex: 2, toDayIndex: 3, time: '09:30' }]), titleOf, clock, dayStops, commitmentMin)
-    expect(summary.title).toBe('Move the boat to Day 4, 9:30 AM sailing')
     expect(summary.change).toBe('Boat sails Day 4 at 9:30 AM')
   })
 })

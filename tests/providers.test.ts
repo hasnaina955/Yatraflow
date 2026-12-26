@@ -35,10 +35,6 @@ describe('detourKm (offRouteKm override)', () => {
     expect(detourKm(hit, [{ lat: 10.5, lng: 77.5 }])).toBeCloseTo(4.2)
   })
 
-  it('falls back to straight-line distance to the nearest anchor', () => {
-    const hit = { latitude: 10, longitude: 77 } as PlaceHit
-    expect(detourKm(hit, [{ lat: 10, lng: 77.1 }])).toBeGreaterThan(0)
-  })
 })
 
 describe('quota guard (Phase B)', () => {

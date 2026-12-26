@@ -99,6 +99,13 @@ _Recent release highlights, newest first. See [CHANGELOG.md](CHANGELOG.md) for t
 
 Pending notes live in [change fragments](changelog.d/README.md). The release owner assembles them into the public record.
 
+## The v0.106.0 release
+
+The repository is at v0.106.0. See the [release record](CHANGELOG.md) for the full list of changes.
+
+- **Saves hold up on a weak connection.** The app retries a short failure and keeps your pending edit through a reconnect.
+- **The map is clear about roads.** It draws route estimates as dashed lines, and Google Maps handles navigation.
+
 ## The v0.105.3 release
 
 The repository is at v0.105.3. See the [release record](CHANGELOG.md) for the full list of changes.

@@ -8,6 +8,7 @@
 // report a provider limit from the search box or from a day slot.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Trip } from '../../../data/types'
+import { appRoadMeasurementEnabled } from '../../../lib/appRoadPolicy'
 import { MODE_SPEED } from '../../../lib/engine'
 import {
   planJourneyHalts, searchNearbyPoisMulti, routeHash,
@@ -418,9 +419,9 @@ export function useCorridorCache({
           const fetchedAt = dayContext || coverage ? Date.now() : null
           poisMetaRef.current = { hash: inputsHash, scopeKm, fetchedAt, coverage, rows: plan, dayIndex: discoveryDay?.dayIndex ?? null }
           setPoisMeta(poisMetaRef.current)
-          // An empty but complete scan is reusable; a failed fallback or an
-          // unmeasured multi-stop whole drive is not.
-          const degradedScan = !dayKey && routeGeometry == null && anchors.length >= 2
+          // Reuse a complete scan, including when road estimates are deliberate.
+          // A failed measurement still makes the whole-drive scan provisional.
+          const degradedScan = appRoadMeasurementEnabled() && !dayKey && routeGeometry == null && anchors.length >= 2
           if (!fallbackFailed && !degradedScan) {
             if (fraction !== null) suggestionCache.setFractionCache(fraction, inputsHash, scopeKm)
             const setMapCache = (rows: SegmentHit[], hash: string, scope: number, days?: ReturnType<typeof effectiveDrivingDays>) => {

@@ -1,7 +1,7 @@
 // ============ Trip workspace — Overview tab ============
 // Mechanical extraction from src/pages/TripWorkspace.tsx (M3.4) — no behavior changes.
 import { daySlots, tripDayAttribution, type DaySlot, type DaySlotsDeps } from '../../lib/daySlots'
-import { mapRoadViewFromLegs, type TripRoadView } from '../../lib/tripRoad'
+import { mapRoadViewFromLegs, roadViewMeasured, type TripRoadView } from '../../lib/tripRoad'
 import type { SegmentHit } from '../../lib/geocode'
 import type { DrivingPlanDay } from '../../lib/ridePlan'
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
@@ -350,7 +350,7 @@ export function OverviewTab({ trip, onOpenDecisions, onOpenTimeline, onOpenMap, 
       <section className="ovw-ribbon" aria-label="Trip summary">
         {hasPlan ? (
           <div className="ovw-ribbon-head">
-            <span className="ovw-ribbon-line">{overviewRibbonLine(totals, road?.status === 'ok', formatInr) || 'No distance yet'}</span>
+            <span className="ovw-ribbon-line">{overviewRibbonLine(totals, roadViewMeasured(road), formatInr) || 'No distance yet'}</span>
             {daysToCheck && <span className="ovw-ribbon-check">{daysToCheck}</span>}
           </div>
         ) : <StateBlock kind="empty" size="compact" title="Nothing planned yet" />}

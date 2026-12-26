@@ -10,6 +10,13 @@ const { transport } = vi.hoisted(() => ({
   },
 }))
 
+// These cases prove the measured-road contract, so measurement is on here. The
+// shipped estimate-only setting runs unmocked in estimate-only-placement.test.ts.
+vi.mock('../src/lib/appRoadPolicy', async original => ({
+  ...await original<typeof import('../src/lib/appRoadPolicy')>(),
+  appRoadMeasurementEnabled: () => true,
+}))
+
 vi.mock('../src/lib/supabase', () => ({
   isSupabaseConfigured: false,
   supabase: {

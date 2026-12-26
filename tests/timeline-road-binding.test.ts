@@ -2,7 +2,15 @@
 // Production-called pure builder: only a canonical measured, non-estimate road
 // yields a binding. All-estimate, pending, failed, stale, air or no-line roads
 // return null, so no Timeline hop/Add is created.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
+// These cases prove the measured-road contract, so measurement is on here. The
+// shipped estimate-only setting runs unmocked in estimate-only-placement.test.ts.
+vi.mock('../src/lib/appRoadPolicy', async original => ({
+  ...await original<typeof import('../src/lib/appRoadPolicy')>(),
+  appRoadMeasurementEnabled: () => true,
+}))
+
 import type { Trip } from '../src/data/types'
 import type { TripRoadView } from '../src/lib/tripRoad'
 import { roadChainSig } from '../src/lib/tripRoad'

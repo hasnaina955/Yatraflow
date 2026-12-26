@@ -1,3 +1,6 @@
+// Exercise the provider under mocks, independent of the app's map policy.
+vi.mock('../src/lib/appRoadPolicy', () => ({ appRoadMeasurementEnabled: () => true }))
+
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const sessionState = vi.hoisted(() => ({ accountId: '' }))

@@ -130,7 +130,7 @@ describe('the whole drive keeps Search-Along-Route requests for the corridor', (
 describe('cached Map results from the earlier scan', () => {
   it('evict with a cache version bump', () => {
     const source = readFileSync(new URL('../src/hooks/useSuggestionCache.ts', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
-    expect(source).toMatch(/const CACHE_VERSION = 11\n/)
+    expect(source).toMatch(/const CACHE_VERSION = 12\n/)
     expect(source).toMatch(/Bumped to 11 on 2026-12-19/)
   })
 })

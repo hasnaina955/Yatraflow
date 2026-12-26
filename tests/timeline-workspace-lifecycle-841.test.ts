@@ -38,6 +38,14 @@ const { transport } = vi.hoisted(() => ({
   },
 }))
 
+// The bindings in this suite are measured roads, so measurement is on. The
+// shipped estimate-only setting runs unmocked in estimate-only-placement.test.ts.
+vi.mock('../src/lib/appRoadPolicy', async original => ({
+  ...await original<typeof import('../src/lib/appRoadPolicy')>(),
+  appRoadMeasurementEnabled: () => true,
+  roadRefusalCopy: (measuredCopy: string) => measuredCopy,
+}))
+
 vi.mock('../src/lib/supabase', async () => {
   const { tripWriteClient } = await import('./helpers/tripWriteClient')
   const makeBuilder = (table: string) => {

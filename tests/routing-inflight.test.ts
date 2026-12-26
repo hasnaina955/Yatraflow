@@ -1,3 +1,6 @@
+// Exercise the provider under mocks, independent of the app's map policy.
+vi.mock('../src/lib/appRoadPolicy', () => ({ appRoadMeasurementEnabled: () => true }))
+
 // The account-wide Routes quota asks Supabase before each Google request. These
 // tests drive the Google path, so the shared counter always grants here. The
 // fail-closed cases are covered in tests/shared-routes-quota.test.ts.

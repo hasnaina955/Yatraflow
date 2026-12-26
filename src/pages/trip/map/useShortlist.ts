@@ -18,6 +18,7 @@
  *    releases the operation's reservations and nothing else.
  */
 import { useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { appRoadMeasurementEnabled, roadRefusalCopy } from '../../../lib/appRoadPolicy'
 import type { PlaceHit } from '../../../lib/geocode'
 import { isAlreadyAdded, isSameEntity, type PlaceIdentity } from '../../../lib/placeIdentity'
 import type { Trip } from '../../../data/types'
@@ -78,6 +79,8 @@ export type ShortlistDeps = {
   /** #841: explicit measured-route grade. Defaults to "measured when a driving
    *  trip has measured positions", never for an air journey. */
   roadMeasured?: boolean
+  /** The route key names straight-line legs while measurement is off (#791). */
+  roadEstimated?: boolean
   /** Strict measured-road bytes and live accessor. */
   roadBinding?: WriterRoadBinding | null
   currentRoad?: () => WriterRoadBinding | null
@@ -86,7 +89,7 @@ export type ShortlistDeps = {
 const REFUSAL_MESSAGE: Record<WriterRefusal, string> = {
   'missing-day': 'Target day · Not ready · Reload trip',
   'gate-busy': 'Places · Change in progress',
-  'road-evidence-unavailable': 'Road · Not measured · Retry after measurement',
+  'road-evidence-unavailable': roadRefusalCopy('Road · Not measured · Retry after measurement'),
   'current-trip-unavailable': 'Retry · Saved trip unavailable',
   'nothing-pinned': 'Shortlist · Position unavailable · Try another place',
   'no-placements': 'Nothing could be placed from the shortlist. Shortlist · Unchanged',
@@ -110,6 +113,7 @@ export function useShortlist({
   currentTrip: currentTripProp,
   routeKey: routeKeyProp,
   roadMeasured,
+  roadEstimated = false,
   roadBinding,
   currentRoad: currentRoadBindingProp,
 }: ShortlistDeps) {
@@ -170,14 +174,14 @@ export function useShortlist({
   function currentRoad(trip: Trip): { routeKey: string } | null {
     const measured = roadMeasured ?? (!isAirMode(trip.transportMode)
       && trip.days.some(day => day.stops.some(stop => routeKmOf(stop.lat, stop.lng) != null)))
-    if (!measured) return null
+    if (!measured && !roadEstimated) return null
     const key = routeKeyProp ?? roadChainSig(trip)
     return key ? { routeKey: key } : null
   }
 
   function offerUndo(completion: WriterCompletion) {
     undoToast(
-      `${completion.placed.length} shortlist stop${completion.placed.length === 1 ? '' : 's'} added in road order`,
+      `${completion.placed.length} shortlist stop${completion.placed.length === 1 ? '' : 's'} added in ${appRoadMeasurementEnabled() ? 'road' : 'route'} order`,
       () => {
         void guardedUndo(
           { currentTrip: () => tripById(tripId), admit: admitTripPreview },

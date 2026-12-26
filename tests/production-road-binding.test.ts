@@ -16,9 +16,11 @@ const builder = read('src/pages/trip/timeline/timelineRoadBinding.ts')
 
 describe('production road-binding forwarding', () => {
   it('captures one binding from the measured builder and exposes a live accessor', () => {
-    expect(builder).toContain('measuredRoadFacts({')
+    expect(builder).toContain('placementRoadFacts({')
     expect(builder).toContain("road.legs.some(leg => leg.source !== 'estimate')")
-    expect(builder).toContain('if (!grade.measured) return null')
+    expect(builder).toContain('if (grade.routeKey === null) return null')
+    // An all-estimate chain can never pass as measured.
+    expect(builder).toContain('if (grade.measured && !road.legs.some(')
     expect(builder).toContain('chainPoints: road.chain.points')
     expect(builder).toContain('geometry: leg.geometry.map')
     expect(ws).toContain('buildTimelineRoadBinding({')

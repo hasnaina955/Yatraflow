@@ -11,6 +11,7 @@
 //    DNA, or offered to Undo. Staging alone changes none of them;
 //  - the same arc retried resumes the same operation, so a retry cannot mint a
 //    second set of stops.
+import { roadRefusalCopy } from '../../../lib/appRoadPolicy'
 import type { PlaceHit } from '../../../lib/providers/hits'
 import {
   acknowledgedStopsFrom,
@@ -133,7 +134,7 @@ const UNRESOLVED_COPY: Record<ArcUnresolvedReason, string> = {
 const REFUSAL_COPY: Record<WriterRefusal, string> = {
   'missing-day': 'Target day · Not ready · Reload trip',
   'gate-busy': 'Place · Change pending',
-  'road-evidence-unavailable': 'Road · Not measured · Retry after measurement',
+  'road-evidence-unavailable': roadRefusalCopy('Road · Not measured · Retry after measurement'),
   'current-trip-unavailable': 'Retry · Saved trip unavailable',
   'nothing-pinned': 'Places · Position unavailable · None added',
   'no-placements': 'Arc · No places added · Picks available',

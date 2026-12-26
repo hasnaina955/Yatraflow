@@ -170,6 +170,12 @@ export interface TripRoadView {
   retry: () => void
 }
 
+/** True only when the road view holds real provider legs. A status of `ok`
+ *  with no legs, or with estimate legs only, is not a measurement (#791). */
+export function roadViewMeasured(road: Pick<TripRoadView, 'status' | 'legs'> | null | undefined): boolean {
+  return road?.status === 'ok' && !!road.legs?.some(leg => leg.source !== 'estimate')
+}
+
 export interface MeasureOpts {
   /** one retry after this delay — the OSRM demo is shared and rate-limited */
   retryDelayMs?: number

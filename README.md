@@ -46,7 +46,7 @@ A collaborative travel-planning web app, built India-first. Real multi-day itine
 - **Create trips** — start + ordered destinations (real place autocomplete), dates, crew size, transport mode (eight everyday modes incl. car rental and local trains), budget and travel style. The "Trip Ticket" starter prices your rough bill on demand and seeds the timeline with a starting outline
 - **Day-by-day timeline** — reorder / move stops between days, opening hours, priorities, route sparklines, collapsible headers
 - **One journey per day, however far you drive** — a real arrival clock, travelling strips for pure-travel legs, halts on any driving day, suggested real stop spots along the route
-- **Leg-aware insertion** — picking a place auto-fills an estimated distance, travel time and fuel cost
+- **Leg-aware insertion** — picking a place auto-fills road distance, travel time and fuel cost
 
 </td>
 <td width="50%" valign="top">
@@ -68,7 +68,7 @@ A collaborative travel-planning web app, built India-first. Real multi-day itine
 #### 🗺 Maps & routing
 
 - **Interactive MapLibre maps** — numbered stop pins per day, colour-coded routes, day filters, light and dark basemaps
-- **Road legs are estimates.** Each leg shows a labelled straight-line estimate, and the map draws it dashed. Open a day in Google Maps to navigate
+- **Road routing** uses Google Routes only. When Google is off, over its monthly limit or unreachable, each leg shows a labelled straight-line estimate
 - **Nearby POIs** along your route (verified coordinates) plus fatigue-aware stop suggestions for long drives
 - **Weather along the route** — per-day forecast from Open-Meteo with icon, minimum and maximum temperature, and rain chance
 - **Expandable map** — filter pills, marker-key chip, full-screen Expand mode
@@ -98,13 +98,6 @@ Chakra the koel is the mascot, shown here in twelve expressions. The Y logo stay
 _Recent release highlights, newest first. See [CHANGELOG.md](CHANGELOG.md) for the full release record._
 
 Pending notes live in [change fragments](changelog.d/README.md). The release owner assembles them into the public record.
-
-## The v0.106.0 release
-
-The repository is at v0.106.0. See the [release record](CHANGELOG.md) for the full list of changes.
-
-- **Saves hold up on a weak connection.** The app retries a short failure and keeps your pending edit through a reconnect.
-- **The map is clear about roads.** It draws route estimates as dashed lines, and Google Maps handles navigation.
 
 ## The v0.105.3 release
 
@@ -377,7 +370,7 @@ You need a [Supabase](https://supabase.com) project for accounts and shared data
 | State | `useSyncExternalStore` over a module store | Tiny reactive cache hydrated from Supabase; every mutation writes through |
 | Maps | [mapcn](https://github.com/AnmolSaini16/mapcn) (MapLibre GL) | OpenFreeMap basemaps |
 | Backend | [Supabase](https://supabase.com) (Postgres + Auth + RLS) | Accounts and shared trip data |
-| Routing / geo | Straight-line estimates, Open-Meteo, Wikipedia, Overpass | Optional Google and Mappls keys enable provider-specific features |
+| Routing / geo | Google Routes, Open-Meteo, Wikipedia, Overpass | Optional Google and Mappls keys enable provider-specific features |
 
 The web app routes on real paths (`/trip/<id>`, `/pub/<slug>`, `/creator/<id>`, `/join/<code>`). The creator share link `/c/<id>` redirects to `/creator/<id>`. The native shell and the file build keep the hash form. Hosts must serve `index.html` for app paths and provide equivalent serverless functions.
 
@@ -406,12 +399,12 @@ Deep dives: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (data model, engine mat
 
 ## 🗺 Data sources, basemaps & attribution
 
-Open-Meteo, Wikipedia, and Overpass run without app keys. The app does not request road routes; it estimates each leg. Provider terms and availability apply.
+Open-Meteo, Wikipedia, and Overpass run without app keys. Road routing uses Google Routes through the app's server. Provider terms and availability apply.
 
 | Concern | Provider | Licensing / terms |
 |---|---|---|
 | **Basemap tiles** | [OpenFreeMap](https://openfreemap.org) (OpenMapTiles schema) | Map data © [OSM](https://www.openstreetmap.org/copyright) contributors (ODbL) |
-| Road legs | Straight-line estimate | Each leg is labelled as an estimate |
+| Road routing | Google Routes | The app shows a labelled straight-line estimate when Google routing is unavailable |
 | Weather | [Open-Meteo](https://open-meteo.com) | Attribution: CC BY 4.0 |
 | Geocoding and POIs | Open-Meteo, Wikipedia geosearch, [Overpass (OSM)](https://overpass-api.de) | Provider terms apply |
 | Place autocomplete | [Mappls](https://about.mappls.com/api/) when `VITE_MAPPLS_KEY` is set | Key required |

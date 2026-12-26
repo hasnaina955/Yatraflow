@@ -293,3 +293,21 @@ describe('full-screen phone Map FAB', () => {
     expect(css).toContain('.mv2-workspace[data-snap=\'peek\'] .maplibregl-ctrl-bottom-right')
   })
 })
+
+describe('bottom-nav split Add button fit', () => {
+  it('collapses only the label up to 479px and caps width above so the nav pill stays roomy', () => {
+    const css = readFileSync(new URL('../src/styles/components/universal-add.css', import.meta.url), 'utf8')
+    const chrome = readFileSync(new URL('../src/styles/components/phone-chrome.css', import.meta.url), 'utf8')
+    const comp = readFileSync(new URL('../src/components/UniversalAdd.tsx', import.meta.url), 'utf8')
+    expect(css).toMatch(/\.ua-opt3\s*\{[\s\S]*?max-width:\s*calc\(100% - 250px\);/)
+    expect(css).toMatch(/\.ua-opt3-label \.ua-label-text\s*\{[\s\S]*?display:\s*block;[\s\S]*?text-overflow:\s*ellipsis;/)
+    expect(css).not.toContain('min-width: 361px')
+    const narrow = css.slice(css.indexOf('@media (max-width: 479px)'))
+    expect(narrow).toContain('max-width: none;')
+    expect(narrow).toContain('min-width: 48px;')
+    expect(narrow).toMatch(/\.ua-opt3\[data-extended='true'\] \.ua-opt3-label\s*\{\s*width:\s*0;\s*opacity:\s*0;\s*\}/)
+    expect(narrow).not.toContain('ua-opt3-more')
+    expect(chrome).toMatch(/\.bar-opt3-tab\s*\{[\s\S]*?white-space:\s*nowrap;/)
+    expect(comp).toContain('inner.scrollWidth + 1')
+  })
+})

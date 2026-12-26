@@ -71,7 +71,9 @@ function AddLabel({ text, compact, className, lines = false }: {
     const box = boxRef.current
     const inner = textRef.current
     if (!box || !inner) return
-    box.style.setProperty('--ua-label-w', `${inner.scrollWidth}px`)
+    // scrollWidth rounds to an integer and can fall up to 0.5px short of the
+    // rendered text, triggering text-overflow: ellipsis on labels that fit.
+    box.style.setProperty('--ua-label-w', `${inner.scrollWidth + 1}px`)
   }, [text, compact])
   const body = (t: string) => (lines ? t.split(' · ').map(part => <span key={part} className="ua-label-line">{part}</span>) : t)
   return (

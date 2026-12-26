@@ -11,8 +11,6 @@ import { currentQuery, replaceRoute } from '../lib/router'
 import { ACCOUNT_DELETED_NOTICE } from '../lib/accountDeletion'
 import { authNext, inviteEmailRedirect, isInviteNext } from '../lib/authNext'
 import { isNative } from '../lib/native'
-import { browserSessionStorage } from '../lib/browserStorage'
-import { clearPendingPrivacyConsent } from '../lib/privacyConsent'
 import { readWebOAuthError } from '../lib/oauthCallback'
 import { creatorClaimEmailRedirect } from '../lib/routes'
 import { appLink } from '../lib/appLink'
@@ -161,7 +159,6 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
     if (isNative) return
     const oauthErr = readWebOAuthError(window.location.search, window.location.hash)
     if (!oauthErr) return
-    clearPendingPrivacyConsent(browserSessionStorage())
     const cleanParams = new URLSearchParams(window.location.search)
     cleanParams.delete('error')
     cleanParams.delete('error_description')

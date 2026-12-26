@@ -1,7 +1,6 @@
 // ============ Google OAuth (web + Android Capacitor) ============
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { PRIVACY_POLICY_VERSION } from '../src/lib/privacyConsent'
 import {
   NATIVE_OAUTH_REDIRECT_URL,
   OAUTH_NEXT_STORAGE_KEY,
@@ -70,51 +69,7 @@ describe('store Google OAuth actions', () => {
     vi.resetModules()
   })
 
-  afterEach(() => {
-    vi.unstubAllGlobals()
-  })
-
-  it('starting Google sign-in remembers the current version on web and clears on error', async () => {
-    const session = memoryStorage()
-    vi.stubGlobal('sessionStorage', session)
-    vi.stubGlobal('window', { location: { origin: 'https://www.yatraflow.in' } })
-    let fail = false
-    const signInWithOAuth = vi.fn().mockImplementation(async () => ({
-      data: fail ? null : { url: 'https://accounts.google.com/o/oauth2/v2/auth' },
-      error: fail ? { message: 'boom' } : null,
-    }))
-    vi.doMock('../src/lib/supabase', () => ({
-      isSupabaseConfigured: true,
-      supabaseSessionKey: 'sb-test-auth-token',
-      supabase: {
-        auth: {
-          signInWithOAuth,
-          getSession: vi.fn().mockResolvedValue({ data: { session: null } }),
-          onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
-        },
-      },
-    }))
-    vi.doMock('../src/lib/native', () => ({
-      isNative: false,
-      isAndroid: false,
-      openAuthBrowser: vi.fn(),
-      closeAuthBrowser: vi.fn(),
-    }))
-
-    const store = await import('../src/store/store')
-    const ok = await store.loginWithGoogle('/trips')
-    expect(ok).toEqual({ ok: true, redirected: true })
-    expect(session.getItem('yf.pendingGooglePrivacyVersion')).toBe(PRIVACY_POLICY_VERSION)
-
-    fail = true
-    const bad = await store.loginWithGoogle('/trips')
-    expect(bad.ok).toBe(false)
-    expect(session.getItem('yf.pendingGooglePrivacyVersion')).toBeNull()
-  })
-
   it('uses browser redirect on web and Chrome Custom Tabs on native', async () => {
-    const session = memoryStorage()
-    vi.stubGlobal('sessionStorage', session)
     const signInWithOAuth = vi.fn().mockResolvedValue({
       data: { url: 'https://accounts.google.com/o/oauth2/v2/auth' },
       error: null,
@@ -158,7 +113,6 @@ describe('store Google OAuth actions', () => {
     const store = await import('../src/store/store')
     const start = await store.loginWithGoogle('/join/TRIP1')
     expect(start).toEqual({ ok: true, redirected: true })
-    expect(session.getItem('yf.pendingGooglePrivacyVersion')).toBe(PRIVACY_POLICY_VERSION)
     expect(signInWithOAuth).toHaveBeenCalledWith({
       provider: 'google',
       options: {
@@ -171,7 +125,6 @@ describe('store Google OAuth actions', () => {
     const callbackUrl = `${NATIVE_OAUTH_REDIRECT_URL}?code=native-code-42`
     const first = await store.completeNativeOAuthCallback(callbackUrl)
     expect(first).toEqual({ handled: true, ok: true, next: '/trips' })
-    expect(session.getItem('yf.pendingGooglePrivacyVersion')).toBe(PRIVACY_POLICY_VERSION)
     expect(closeAuthBrowser).toHaveBeenCalledTimes(1)
     expect(exchangeCodeForSession).toHaveBeenCalledWith('native-code-42', { flowId: 'flow-1' })
 

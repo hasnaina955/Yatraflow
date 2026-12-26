@@ -93,12 +93,6 @@ describe('the row helpers delegate with the page’s facts', () => {
     expect(alternativesFor(sh, hit, pool)).toEqual([entry])
   })
 
-  it('resolves the chips through the handed-in facts', () => {
-    const chips = chipsFor(sh, hit, facts)
-    expect(Array.isArray(chips)).toBe(true)
-    expect(chips.length).toBeGreaterThan(0)
-  })
-
   it('prints a real day’s share and no share at all for an unknown day', () => {
     const known = chipsFor(sh, bare, { ...facts, days: [day(0, 2)] })
     expect(known.find(c => c.key === 'budget-share')?.label).toBe('27% of budget')

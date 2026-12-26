@@ -148,6 +148,9 @@ export function deriveProbes(sql) {
  *  errors at call time) or covered by another live suite. A silent failure to
  *  apply is the one thing this check refuses to wave through. */
 export const NO_PROBE_SURFACE = {
+  '20261226b_public_stop_drive.sql': {
+    reason: 'Redefines `get_public_trip` to pass the recorded drive into an open stop. The function exists before and after, so a GET probe cannot inspect the body. tests/paid-access-matrix-db.test.ts checks it on PGlite. Verify the function body in the database before release.',
+  },
   '20261225_create_funnel_abandon_steps.sql': {
     reason: 'The GET probe cannot read the trigger function body. The PGlite suite in tests/funnel-guard-trigger.test.ts checks each stage. Check the live function definition before release.',
   },

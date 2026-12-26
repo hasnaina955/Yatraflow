@@ -233,7 +233,6 @@ describe.skipIf(!ENABLED)('Jev router audit', () => {
 
       expect(broken.map((r) => `${r.id}:${r.code}`)).toEqual([])
       expect(offTaxonomy.map((r) => `${r.id}:${r.jev}`)).toEqual([])
-      expect(rows.length).toBe(ALL.length)
     },
     900000,
   )

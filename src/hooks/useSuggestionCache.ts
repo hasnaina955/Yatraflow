@@ -57,8 +57,12 @@ const CACHE_TTL_MS = MAP_RESULT_TTL_MS
  * Bumped to 11 on 2026-12-19: the first Map pass now searches the start, the
  * middle and the end of a day, and the town search skips the trip start.
  * A v10 result came only from the two ends, so it evicts with the bump.
+ *
+ * Bumped to 12 on 2026-12-19 (#791): the map no longer measures roads. A v11
+ * automatic result can rest on road data, so only its manual halt drafts
+ * carry forward (see hydrateSuggestionCache).
  */
-const CACHE_VERSION = 11
+const CACHE_VERSION = 12
 
 /**
  * Build the cache key from every input the corridor search reads. Kept here
@@ -157,8 +161,8 @@ export function isMapCacheFresh(
   return !!cached && cached.scopeKm === scopeKm && cached.inputsHash === inputsHash
 }
 
-function cacheKey(tripId: string) {
-  return `yatraflow_suggestions_v${CACHE_VERSION}_${tripId}`
+function cacheKey(tripId: string, version = CACHE_VERSION) {
+  return `yatraflow_suggestions_v${version}_${tripId}`
 }
 
 /**
@@ -192,20 +196,31 @@ export function pruneHaltKeys(
   return next
 }
 
-function load(tripId: string, dayCount: number): SuggestionCache {
+/** The previous version did not mark which automatic results used provider road data.
+ * Preserve manual halt drafts. The Timeline still checks each draft's exact
+ * route and settings hash before it shows the draft. */
+export function hydrateSuggestionCache(raw: string | null, legacy: string | null, dayCount: number, now = Date.now()): SuggestionCache {
   try {
-    const raw = localStorage.getItem(cacheKey(tripId))
-    if (!raw) return { map: null, fraction: null, halts: {} }
-    const parsed = JSON.parse(raw) as Partial<SuggestionCache>
-    const now = Date.now()
+    const payload = raw ?? legacy
+    if (!payload) return { map: null, fraction: null, halts: {} }
+    const parsed = JSON.parse(payload) as Partial<SuggestionCache>
     // evict stale entries on load
     const halts: SuggestionCache['halts'] = {}
     for (const [k, v] of Object.entries(parsed.halts ?? {})) {
       if (now - v.ts < CACHE_TTL_MS) halts[Number(k)] = v
     }
-    const map = parsed.map && (now - parsed.map.ts < CACHE_TTL_MS) ? parsed.map : null
-    const fraction = parsed.fraction && (now - parsed.fraction.ts < CACHE_TTL_MS) ? parsed.fraction : null
+    const map = raw && parsed.map && (now - parsed.map.ts < CACHE_TTL_MS) ? parsed.map : null
+    const fraction = raw && parsed.fraction && (now - parsed.fraction.ts < CACHE_TTL_MS) ? parsed.fraction : null
     return { map, fraction, halts: pruneHaltKeys(halts, dayCount) }
+  } catch {
+    return { map: null, fraction: null, halts: {} }
+  }
+}
+
+function load(tripId: string, dayCount: number): SuggestionCache {
+  try {
+    const raw = localStorage.getItem(cacheKey(tripId))
+    return hydrateSuggestionCache(raw, raw ? null : localStorage.getItem(cacheKey(tripId, CACHE_VERSION - 1)), dayCount)
   } catch {
     return { map: null, fraction: null, halts: {} }
   }

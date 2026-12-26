@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { ArrowRight, Check, ChevronDown, Clock3, Compass, LoaderCircle, RefreshCw, Sparkles } from 'lucide-react'
 import { Modal } from '../../../components/ui'
 import type { ItineraryDay, Trip } from '../../../data/types'
+import { appRoadMeasurementEnabled } from '../../../lib/appRoadPolicy'
 import { addMinutesToClock, formatInr, getAssumptions, hmToMinutes, type LegEstimate } from '../../../lib/engine'
 import { DINNER_WINDOW } from '../../../lib/ridePlan'
 import { durationLabel } from '../../../lib/routeIq'
@@ -266,9 +267,9 @@ function SmartDayReview({ input, best, writer, onClose }: {
           : !fit ? <p>{reasons[current.reason ?? 'invalid']}</p>
             : <>
               <div className="smart-day-summary">
-                <span>Added time<b>{signed(fit.addedMinutes)}</b></span>
+                <span>{appRoadMeasurementEnabled() ? 'Added time' : 'Est. added time'}<b>{signed(fit.addedMinutes)}</b></span>
                 <span>Est. finish<b>{clock(fit.endMin, fmt)}</b></span>
-                <span>Time left<b>{durationLabel(fit.slackMinutes)}</b></span>
+                <span>{appRoadMeasurementEnabled() ? 'Time left' : 'Est. time left'}<b>{durationLabel(fit.slackMinutes)}</b></span>
               </div>
               <details className="smart-day-math">
                 <summary><Clock3 size={15} aria-hidden />How this fits<ChevronDown size={16} aria-hidden /></summary>
@@ -281,7 +282,7 @@ function SmartDayReview({ input, best, writer, onClose }: {
                 </dl>
                 {fit.reservedMinutes > 0 && <p>Time left excludes {durationLabel(fit.reservedMinutes)} for detours beyond the drive in the preview.</p>}
                 {dinnerNote && <p>{dinnerNote}</p>}
-                <p>Finish includes the last visit and its buffer. Drive times can change when the new route is measured. Meals and unlisted fees may cost extra.</p>
+                <p>Finish includes the last visit and its buffer. {appRoadMeasurementEnabled() ? 'Drive times can change when the new route is measured.' : 'Drive times are straight-line estimates, not road measurements.'} Meals and unlisted fees may cost extra.</p>
               </details>
             </>}
         {provider && <p>Places from {provider}</p>}

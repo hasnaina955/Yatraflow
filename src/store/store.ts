@@ -51,7 +51,7 @@ import { normalizeInterests, myCrewPreference, upsertCrewPreference, removeCrewP
 import { crewPreferenceRowToEntry, submitCrewPreferences } from './crewPreferenceWire'
 import { MISSING_BACKEND_MESSAGE, describeAuthFailure } from '../lib/authErrors'
 import { ACCOUNT_DELETE_OFFLINE, readAccountDeleteAnswer, type AccountDeleteResult } from '../lib/accountDeletion'
-import { needsPrivacyConsent, PRIVACY_POLICY_VERSION } from '../lib/privacyConsent'
+import { PRIVACY_POLICY_VERSION } from '../lib/privacyConsent'
 import { isNative, openAuthBrowser, closeAuthBrowser } from '../lib/native'
 import {
   NATIVE_OAUTH_REDIRECT_URL, browserOAuthStorage, consumeOAuthNext, parseOAuthCallbackUrl,
@@ -617,14 +617,6 @@ export function rowToPublicUser(row: unknown): PublicUser {
  *  the signed-in account as ready while it was simply unreadable. */
 type PrivateReadOutcome = SliceRead<PrivateUser>
 
-/** The credentials a private request is bound to.
- *
- *  Captured with the owner that asked, so a request issued under one session
- *  keeps that session's bearer even while the shared SDK client's own auth state
- *  moves on. RLS remains the server boundary; this binds the client side to the
- *  account that asked. Never persisted into a snapshot, a user row, a report or
- *  a toast. */
-
 /** The owner this module last published, and the credentials captured with it.
  *  `incarnation` advances only on a real session replacement, so a duplicate
  *  confirmation or a token refresh keeps every older ticket's key valid. */
@@ -669,55 +661,16 @@ async function readSelfProfile(ticket: ReadTicket): Promise<PrivateReadOutcome> 
     return { status: 'failed', reason: 'identity changed' }
   }
   try {
-    const readRow = () => pinBearer(
+    const { data, error } = await pinBearer(
       supabase.from('profiles').select('*').eq('id', ticket.owner.userId).maybeSingle(),
       credentials.bearer,
     )
-    const { data: initialData, error } = await readRow()
-    let data = initialData
-    let consentUnknown = false
     if (!sameSession(ticket.owner, sessionOwner)) return { status: 'failed', reason: 'session changed' }
     if (error) return { status: 'failed', reason: error.message ?? 'read failed' }
     if (!data) return { status: 'absent' }
-    // #1145: email signup records the accepted policy in the signup trigger.
-    // Google sign-in cannot carry metadata, so the first profile read after it
-    // records the same version once. The RPC stamps the server time and writes
-    // only for an account created in the last 15 minutes with no stored version;
-    // for every other account it does nothing. A failure here must not turn
-    // the profile read into a failure: the app still works, and the next
-    // hydrate retries.
-    if (needsPrivacyConsent((data as ProfileRow).privacy_policy_version)) {
-      let recorded = false
-      try {
-        const { error: consentError } = await pinBearer(
-          supabase.rpc('record_privacy_consent', { p_version: PRIVACY_POLICY_VERSION }),
-          credentials.bearer,
-        )
-        if (consentError) console.error('[yatraflow] privacy consent write failed', consentError)
-        else recorded = true
-      } catch (e) {
-        console.error('[yatraflow] privacy consent write rejected', e)
-      }
-      if (recorded) {
-        if (!sameSession(ticket.owner, sessionOwner)) return { status: 'failed', reason: 'session changed' }
-        consentUnknown = true
-        try {
-          const reread = await readRow()
-          if (!sameSession(ticket.owner, sessionOwner)) return { status: 'failed', reason: 'session changed' }
-          if (!reread.error && !reread.data) return { status: 'absent' }
-          if (!reread.error && reread.data) {
-            data = reread.data
-            consentUnknown = false
-          }
-        } catch {
-          // Keep the first row when the re-read fails.
-        }
-      }
-      if (!sameSession(ticket.owner, sessionOwner)) return { status: 'failed', reason: 'session changed' }
-    }
-    const user = rowToPrivateUser(data)
-    if (consentUnknown) user.profile.privacyPolicyVersion = undefined
-    return { status: 'ok', value: withConfirmedPrivacy(user) }
+    // The self-profile read records no consent.
+    // New Google accounts accept the policy in the accept prompt.
+    return { status: 'ok', value: withConfirmedPrivacy(rowToPrivateUser(data)) }
   } catch (e) {
     return { status: 'failed', reason: e instanceof Error ? e.message : 'read failed' }
   }
@@ -1805,7 +1758,6 @@ function overlayQueuedTrips(trips: Trip[], writes: QueuedWrite[], userId: string
   })
 }
 
-/** Call once on app mount. Subscribes to auth and hydrates the cache. */
 /** The one auth-observation seam.
  *
  *  Every session observation — initial getSession, INITIAL_SESSION, SIGNED_IN,
@@ -3232,6 +3184,9 @@ export async function fetchPublicTrip(pubId: string, signal?: AbortSignal): Prom
   // A copy that is already cached is refreshed as before. Otherwise a guide stub
   // cached before this change would keep a paid page locked after a purchase (#349).
   if (rows[0].owner_id !== userId && !existing) return fetched
+  // The guide row has no write version. It must not replace a row that the
+  // viewer can edit, because the next save would have no base to write on.
+  if (existing && (existing.writeVersion !== undefined || queuedLocalTrips.has(existing.id))) return fetched
   // #349 — the RPC is the server truth FOR THIS VIEWER on every call, so a
   // re-fetch has to REPLACE the cached row. Insert-if-absent is what kept the
   // public page locked after a paid unlock: the re-read answered with real
@@ -6850,10 +6805,6 @@ async function joinAfterScope(
  * exists; reporting 'joined-unloaded' would claim a membership the caller may not
  * have. Only a genuine read failure is 'joined-unloaded'.
  *
- * S3/pre-query — `freshJoin` is true only when THIS call ran the join RPC. A
- * known member passes false, so re-clicking an invite never tells the owner that
- * an existing member "joined as editor", and a reload passes false for the same
- * reason. The notice follows what this call did, not what the loaded row shows.
  */
 async function finishJoin(
   tripId: ID,

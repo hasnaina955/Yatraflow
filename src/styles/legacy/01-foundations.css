@@ -146,12 +146,6 @@ html { overflow-x: clip; }
 .link-btn:focus-visible { outline: none; box-shadow: var(--ring); border-radius: 6px; }
 
 /* Group pulse full-width strip (mockup) */
-.pulse-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 18px; grid-column: 1 / -1; }
-.pulse-bar .pulse-label { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--yf-text-muted); }
-.pulse-bar .pulse-item { font-size: 13.5px; color: var(--text-2); }
-.pulse-bar .pulse-item b { color: var(--text); }
-.pulse-bar .pulse-dot { color: var(--yf-border); }
-.pulse-bar .pulse-link { margin-left: auto; }
 html {
   -webkit-text-size-adjust: 100%;
   /* No grey UA tap-flash on touch devices. */

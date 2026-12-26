@@ -256,7 +256,3 @@ export function diffResults(before, after, props, label) {
   return { total: diffs.length, diffs, compared }
 }
 
-export function writeReport(dir, name, payload) {
-  fs.mkdirSync(dir, { recursive: true })
-  fs.writeFileSync(`${dir}/${name}`, JSON.stringify(payload, null, 1))
-}

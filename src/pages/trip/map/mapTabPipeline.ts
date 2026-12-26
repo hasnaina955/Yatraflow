@@ -18,7 +18,9 @@
 // Nothing here starts a routing call or a provider call of its own. The search
 // transport is injected.
 import type { Trip } from '../../../data/types'
-import { isAirMode } from '../../../lib/engine'
+import { appRoadMeasurementEnabled } from '../../../lib/appRoadPolicy'
+import { getAssumptions, isAirMode } from '../../../lib/engine'
+import { estimateRoadLegs } from '../../../lib/routing'
 import {
   buildRoadChain,
   resolvedLegs,
@@ -49,6 +51,8 @@ export type RoadUnmeasuredReason =
   | 'estimate-only'
   | 'stale-chain'
   | 'no-line'
+  /** Measurement is off and the trip has fewer than two different pins. */
+  | 'no-pins'
 
 export type MapRoadGrade =
   | { measured: true; routeKey: string }
@@ -83,22 +87,58 @@ export function measuredRoadFacts(input: {
     return { measured: false, routeKey: null, reason: 'no-measurement' }
   }
   if (!resolvedLegs(road.legs)) return { measured: false, routeKey: null, reason: 'estimate-only' }
+  if (!sameRoadChain(trip, road.chain)) return { measured: false, routeKey: null, reason: 'stale-chain' }
+  if (!input.hasLine) return { measured: false, routeKey: null, reason: 'no-line' }
+  const routeKey = roadChainSig(trip)
+  return routeKey ? { measured: true, routeKey } : { measured: false, routeKey: null, reason: 'no-measurement' }
+}
+
+/** True when the graded chain still holds the trip's own stops and endpoints. */
+function sameRoadChain(trip: Trip, measured: NonNullable<TripRoadView['chain']>): boolean {
   const current = buildRoadChain(trip)
-  const measured = road.chain
   // Index-keyed maps replace computed reads. A hole reads as undefined, so a
   // malformed chain cannot project a point from the wrong position.
   const measuredPoints = new Map(measured.points.entries())
   const currentStopIds = new Map(current.ptStopId.entries())
-  const sameChain = current.points.length === measured.points.length
+  return current.points.length === measured.points.length
     && current.points.every((point, index) => {
       const other = measuredPoints.get(index)
       return other !== undefined && samePoint(point, other)
     })
     && (!measured.ptStopId || measured.ptStopId.every((id, index) => id === currentStopIds.get(index)))
-  if (!sameChain) return { measured: false, routeKey: null, reason: 'stale-chain' }
-  if (!input.hasLine) return { measured: false, routeKey: null, reason: 'no-line' }
-  const routeKey = roadChainSig(trip)
-  return routeKey ? { measured: true, routeKey } : { measured: false, routeKey: null, reason: 'no-measurement' }
+}
+
+// ---- The road a writer places stops along ----
+
+/** The grade for a placement. A route key means that a writer can order stops
+ *  along this road. An estimated road carries one, but it is never measured. */
+export type PlacementRoadGrade = MapRoadGrade | { measured: false; estimated: true; routeKey: string }
+
+/**
+ * The road view for a placement. While road measurement is off (#791), it is
+ * the trip's own chain with straight-line legs, built from the trip as it
+ * stands now. Otherwise it is the workspace measurement, unchanged.
+ */
+export function placementRoadView(trip: Trip, road: TripRoadView | null | undefined): TripRoadView | null {
+  if (appRoadMeasurementEnabled()) return road ?? null
+  const chain = buildRoadChain(trip)
+  const legs = isAirMode(trip.transportMode) ? [] : estimateRoadLegs(chain.points, getAssumptions(trip))
+  return { status: 'ok', chain, legs, retry: road?.retry ?? (() => {}) }
+}
+
+/**
+ * Grade the road for a placement. A measured road must pass measuredRoadFacts.
+ * An all-estimate road counts only while measurement is off, because no
+ * measurement can follow. A failed or over-cap measurement still refuses.
+ */
+export function placementRoadFacts(input: Parameters<typeof measuredRoadFacts>[0]): PlacementRoadGrade {
+  const grade = measuredRoadFacts(input)
+  if (appRoadMeasurementEnabled() || grade.measured || grade.reason === 'air-journey') return grade
+  const { trip, road } = input
+  // No measurement can follow, so the only open cause is a missing pin.
+  if (grade.reason !== 'estimate-only' || !road?.chain || !input.hasLine) return { measured: false, routeKey: null, reason: 'no-pins' }
+  if (!sameRoadChain(trip, road.chain)) return { measured: false, routeKey: null, reason: 'stale-chain' }
+  return { measured: false, estimated: true, routeKey: roadChainSig(trip) }
 }
 
 // ---- Stable day id ----

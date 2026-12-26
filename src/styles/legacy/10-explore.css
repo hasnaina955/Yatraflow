@@ -381,10 +381,6 @@
   background: radial-gradient(circle, var(--saffron-soft) 0 60%, transparent 61%);
 }
 .ex-share > * { position: relative; }
-.ex-share-lede { margin: -6px 0 14px; color: var(--text-2); font-size: 14px; }
-.ex-ticks { display: grid; gap: 10px; margin: 0 0 18px; padding: 0; list-style: none; }
-.ex-ticks li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; color: var(--text); font-size: 14px; }
-.ex-ticks svg { margin-top: 3px; color: var(--teal); }
 .ex-share-btn { width: 100%; }
 
 /* ---------- Loading, failed and empty states ---------- */

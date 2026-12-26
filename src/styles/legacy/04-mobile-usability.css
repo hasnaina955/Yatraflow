@@ -152,7 +152,6 @@ main:focus { outline: none; }
 .poi-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* ---- Weather layer ---- */
-.weather-day { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; }
 .weather-chip {
   display: inline-flex; align-items: center; gap: 5px;
   margin-top: 5px; padding: 2.5px 9px;

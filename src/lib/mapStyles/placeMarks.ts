@@ -39,7 +39,6 @@ const NAME_RULES: [RegExp, PlaceSubtype][] = [
   [/\bruins?\b/i, { key: 'ruins', label: 'Ruins', family: 'heritage' }],
   [/\bmonument\b|\bmemorial\b/i, { key: 'monument', label: 'Monument', family: 'heritage' }],
   [/\bmuseum\b|\bgallery\b/i, { key: 'museum', label: 'Museum', family: 'heritage' }],
-  [/\bmarket\b|\bbazaar\b/i, { key: 'market', label: 'Market or bazaar', family: 'culture' }],
   [/\bamusement\b|water ?park/i, { key: 'amusement', label: 'Amusement or water park', family: 'culture' }],
   // A kalari or kathakali centre is a performance, not a generic sight.
   [/\bkalari\b|\bkathakali\b|\bmartial arts?\b/i, { key: 'show', label: 'Show or performance', family: 'culture' }],

@@ -1,4 +1,3 @@
-// ============ Creator storefront — hero (cover band + identity card) ============
 // Presentational only: every value arrives as a prop, and the props carry
 // public shapes alone. The page owns the reads, the featured pick and the
 // library; this component owns the cover band, the identity card and the

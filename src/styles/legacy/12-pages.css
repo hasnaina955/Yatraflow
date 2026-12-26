@@ -20,7 +20,6 @@
 }
 
 /* Overview: static presentation extracted from OverviewTab.tsx. */
-.stat-grid.ovw-stats { grid-template-columns: repeat(2, 1fr); margin-top: 14px; margin-bottom: 14px; }
 .ovw-route-empty { margin: 0; }
 .ovw-commitments { display: flex; flex-direction: column; gap: 10px; }
 .hint-text.ovw-rain-note { margin-top: 8px; }
@@ -32,10 +31,8 @@
 
 /* Share: static presentation extracted from ShareTab.tsx. */
 .hint-text.shr-snapshot-description, .hint-text.shr-invite-description, .hint-text.shr-publication-description { margin: 12px 0 16px; font-size: 14px; }
-.shr-snapshot-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .share-link-box.shr-snapshot-link { margin-top: 10px; }
 .shr-snapshot-url { word-break: break-all; }
-.invite-code-row.shr-invite-code-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
 .shr-members { margin-top: 10px; }
 .feed-item.shr-member-row { align-items: center; }
 .shr-member-details { flex: 1; }
@@ -169,8 +166,6 @@
 /* The profile disclosure owns the old card padding off the card skin. The
    closed row keeps its flat padding. The open panel keeps the card's padding.
    Compound selectors (R5), so they win in any order. */
-.yf-surface.hub-profile { padding: 0 var(--space-7); }
-.yf-surface.hub-profile[open] { padding: var(--space-8); }
 .hub-profile-summary:hover .hub-card-title { text-decoration: underline; text-underline-offset: 3px; }
 
 /* ===== P12: Overview panels and titles ===== */
@@ -201,19 +196,6 @@
 .share-join-row .shr-member-details { flex: 1 1 160px; min-width: 0; }
 .share-join-actions { display: inline-flex; gap: 8px; }
 .share-join-error { width: 100%; font-size: 0.9rem; }
-
-/* The small trip preview on a signed-out invite. Every value comes from the
-   trip the gate already holds, so this is a restatement, not a new read. */
-.inv-preview { display: grid; gap: 6px; margin: 14px 0 0; padding: 14px 0 0; border-top: 1px solid var(--line); text-align: left; }
-.inv-preview-row { display: flex; gap: 10px; align-items: baseline; animation: cardIn var(--motion-med) var(--ease-out) var(--stagger-step) backwards; }
-.inv-preview-row:nth-child(2) { animation-delay: calc(var(--stagger-step) * 2); }
-.inv-preview-row:nth-child(3) { animation-delay: calc(var(--stagger-step) * 3); }
-.inv-preview-row dt { flex: none; min-width: 68px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--text-2); }
-.inv-preview-row dd { margin: 0; font-size: 14px; color: var(--text); }
-
-@media (prefers-reduced-motion: reduce) {
-  .inv-preview-row { animation: none; }
-}
 
 /* ===== P12: Share tab - panel titles, surfaces and state motion ===== */
 /* Panel titles read R20: Plus Jakarta Sans 800 at 18px with a line height of
@@ -295,9 +277,6 @@
 .nh-skeletons span { height: 72px; border-radius: var(--radius-sm); background: var(--bg-soft); }
 @keyframes nh-cover-in { from { transform: scale(1.035); } to { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .nh-hero-cover > img, .nh-hero-cover > .mt-art, .nh-hero-cover > .yf-art-picture { animation: none; } }
-
-/* The section title above the rows. R20: Plus Jakarta Sans 800 at 18px. */
-.nh-section { font-family: var(--font-body); font-size: 18px; font-weight: 800; line-height: 1.3; color: var(--text); margin: 0 0 10px; }
 
 .nh-trips { display: flex; flex-direction: column; gap: 8px; }
 .nh-more { margin-top: 12px; }

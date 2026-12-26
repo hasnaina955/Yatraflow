@@ -1,4 +1,3 @@
-// ============ Trip Check drawer ============
 // Execute-only: five fixed checks a user can run against this trip. There is no
 // chat, no free text and no provider/network/provenance code in this component —
 // runTripCheck (lib/tripCheck) owns the check and returns either a ready reply

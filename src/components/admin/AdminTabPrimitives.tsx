@@ -1,4 +1,3 @@
-// ============ Shared Admin Tab Primitives (tabs 2–8) ============
 import '../../styles/pages/admin-tabs.css'
 import type { JSX, ReactNode } from 'react'
 import { Search } from 'lucide-react'

@@ -275,6 +275,15 @@ export interface ItineraryStop {
   arrivalTime?: string       // "HH:MM" — computed as departTime + legTravelMinutes
   legDistanceKm?: number     // road distance from the previous point (OSRM or estimate)
   legTravelMinutes?: number  // travel time in minutes for that leg
+  /** A road figure recorded for the drive INTO this stop. It replaces the estimate (#1385). */
+  drive?: RecordedDrive
+}
+
+export interface RecordedDrive {
+  km: number
+  minutes: number
+  /** Straight-line km from where the drive starts. It retires the figure when the stops around it change. */
+  straightKm: number
 }
 
 export interface ItineraryDay {

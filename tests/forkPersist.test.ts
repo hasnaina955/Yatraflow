@@ -18,9 +18,15 @@ const state: {
   readError: unknown
   /** the account this transport is signed in as, or null (see getSession) */
   sessionUserId: string | null
+  /** gate that holds the crew bootstrap write until released */
+  bootstrapGate: Promise<void> | null
+  onBootstrapStart: (() => void) | null
+  /** reply for change_trip_access with p_action === 'invite' */
+  inviteReply: unknown
 } = {
   inserts: [], failures: {}, savedTrips: new Map(), savedMembers: new Map(),
   readError: null, sessionUserId: null,
+  bootstrapGate: null, onBootstrapStart: null, inviteReply: null,
 }
 
 const { toast } = vi.hoisted(() => ({ toast: vi.fn() }))
@@ -67,12 +73,22 @@ vi.mock('../src/lib/supabase', async () => {
         if (state.savedTrips.has(payload.id)) failure = { code: '23505' }
         else state.savedTrips.set(payload.id, { ...payload, created_at: Date.now(), updated_at: Date.now() })
       }
-      if (!failure && method === 'insert' && table === 'trip_members') {
-        for (const member of Array.isArray(payload) ? payload : [payload]) {
-          const key = `${member.trip_id}:${member.user_id}`
-          if (state.savedMembers.has(key)) failure = { code: '23505' }
-          else state.savedMembers.set(key, member)
+      if (method === 'insert' && table === 'trip_members') {
+        const run = () => {
+          const innerFailure = state.failures[table]
+          if (innerFailure) return { data: null, error: innerFailure }
+          for (const member of Array.isArray(payload) ? payload : [payload]) {
+            const key = `${member.trip_id}:${member.user_id}`
+            if (state.savedMembers.has(key)) return { data: null, error: { code: '23505' } }
+            state.savedMembers.set(key, member)
+          }
+          return { data: null, error: null }
         }
+        if (state.bootstrapGate) {
+          state.onBootstrapStart?.()
+          return state.bootstrapGate.then(run).then(res)
+        }
+        return Promise.resolve(run()).then(res)
       }
       const out = failure ? { data: null, error: failure } : { data: null, error: null }
       return Promise.resolve(out).then(res)
@@ -100,12 +116,21 @@ vi.mock('../src/lib/supabase', async () => {
       removeChannel: () => {},
       // The public read is an RPC after the paywall moved to the wire, so an
       // empty payload is what "this trip did not load" looks like here.
-      rpc: async () => ({ data: null, error: null }),
+      rpc: (fn: string, args: Record<string, unknown>) => {
+        const reply = fn === 'change_trip_access' && args?.p_action === 'invite' && state.inviteReply
+          ? state.inviteReply
+          : { data: null, error: null }
+        const q: any = {
+          setHeader: () => q,
+          then: (res: (v: unknown) => unknown) => Promise.resolve(reply).then(res),
+        }
+        return q
+      },
     }),
   }
 })
 
-import { duplicateTripPersisted, duplicateTripPublicPersisted, getSnapshot, tripById, updateTrip, _flushTripWrites } from '../src/store/store'
+import { duplicateTripPersisted, duplicateTripPublicPersisted, ensureInviteCode, getSnapshot, tripById, updateTrip, _flushTripWrites } from '../src/store/store'
 import { forkPublication } from '../src/lib/forkPub'
 import type { PublishedItinerary } from '../src/data/types'
 
@@ -119,6 +144,9 @@ beforeEach(() => {
   state.savedMembers.clear()
   state.readError = null
   state.sessionUserId = null
+  state.bootstrapGate = null
+  state.onBootstrapStart = null
+  state.inviteReply = null
   toast.mockClear()
 })
 
@@ -297,5 +325,53 @@ describe('fork stamp (#230) — the copy carries its own route in', () => {
     await vi.waitFor(() => {
       expect(state.inserts.some(i => i.table === 'trips' && i.payload.name === 'Edited before the retry')).toBe(true)
     })
+  })
+
+  it('produces a working invite link after copying a trip with a higher access version', async () => {
+    const owner = 'invite-copy-owner'
+    state.sessionUserId = getSnapshot().sessionUserId = owner
+    const source: Trip = { ...structuredClone(base), inviteCode: 'OLD-INVITE1', accessVersion: 5 }
+    const { trip, persisted } = await duplicateTripPersisted(source, owner)
+    expect(persisted).toBe(true)
+    expect(trip.accessVersion).toBe(1)
+    state.inviteReply = {
+      data: {
+        status: 'applied',
+        state: {
+          version: 2,
+          inviteCode: 'YATRA-NEWCODE1',
+          members: [{ userId: owner, role: 'owner', joinedAt: 1, revision: 1 }],
+          removed: [],
+        },
+      },
+      error: null,
+    }
+    expect(await ensureInviteCode(trip.id)).toBe('YATRA-NEWCODE1')
+    expect(tripById(trip.id)).toMatchObject({ inviteCode: 'YATRA-NEWCODE1', accessVersion: 2 })
+  })
+
+  it('keeps an edited copy on screen when the crew step fails, matching origin/main', async () => {
+    const owner = 'crew-fail-owner'
+    state.sessionUserId = getSnapshot().sessionUserId = owner
+    let release = () => {}
+    let started = false
+    state.bootstrapGate = new Promise<void>(resolve => { release = resolve })
+    state.onBootstrapStart = () => { started = true }
+    state.failures.trip_members = { message: 'crew unavailable' }
+    const saving = duplicateTripPersisted(base, owner)
+    await vi.waitFor(() => expect(started).toBe(true))
+    const copy = getSnapshot().trips.find(t => t.members?.some(m => m.userId === owner))!
+    expect(updateTrip(copy.id, { name: 'Edited while crew fails' })).toBe(true)
+    release()
+    expect((await saving).persisted).toBe(false)
+    // The edit cloned the cached copy, so retractTripCopy leaves it in place.
+    expect(tripById(copy.id)?.name).toBe('Edited while crew fails')
+    state.inserts.length = 0
+    _flushTripWrites()
+    // Without a trip_members row, sendQueuedTripWrite removes the unowned copy and sends no update.
+    await vi.waitFor(() => {
+      expect(tripById(copy.id)).toBeUndefined()
+    })
+    expect(state.inserts.filter(i => i.table === 'trips')).toEqual([])
   })
 })

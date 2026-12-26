@@ -60,7 +60,7 @@ export function PrivacyAcceptancePrompt() {
 
   return (
     <Modal open onClose={close} title="Privacy policy" initialFocus=".confirm-actions .btn-outline">
-      <p className="muted" style={{ marginTop: 0 }}>We keep a record of the policy version you accept.</p>
+      <p className="muted" style={{ marginTop: 0 }}>The new version covers product update emails, which you can unsubscribe from. We keep a record of the version you accept.</p>
       <p>
         <a
           className="text-link"

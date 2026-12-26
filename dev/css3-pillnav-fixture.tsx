@@ -57,7 +57,6 @@ const CHIPS = [
 function chipClass(tone: string, active: boolean) {
   if (!active) return 'clickable-chip'
   if (tone === 'saffron') return 'clickable-chip on-saffron'
-  if (tone === 'teal') return 'clickable-chip on-teal'
   return 'clickable-chip on-teal'
 }
 

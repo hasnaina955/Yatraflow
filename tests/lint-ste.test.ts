@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { pathToFileURL, fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
+import { checkWholeText } from '../scripts/lint-ste.mjs'
 
 const SCRIPT = fileURLToPath(new URL('../scripts/lint-ste.mjs', import.meta.url))
 
@@ -25,40 +26,37 @@ const LONG_PLAIN = 'The share preview handler reads only the stored cover image 
 const BANNED_VOCAB = ['Uti', 'lize'].join('')
 const BANNED_SHOULD = ['sh', 'ould'].join('')
 
-function run(text: string) {
-  try {
-    const out = execFileSync(process.execPath, [SCRIPT, '--stdin'], {
-      input: text,
-      encoding: 'utf8',
-      stdio: ['pipe', 'pipe', 'pipe'],
-    })
-    return { code: 0, out }
-  } catch (err) {
-    const e = err as { status?: number; stderr?: string }
-    return { code: e.status ?? 1, out: e.stderr ?? '' }
-  }
+// Rule examples use the same scanner as the CLI, with a new result per input.
+function run(text: string, file = '<stdin>') {
+  const { problems } = checkWholeText(file, text)
+  return { code: problems.length ? 1 : 0, out: problems.map(p => p.kind).join('\n') }
 }
 
-// A SQL file's prose is its comments, and the statement lines are code, so the
-// SQL rules need a real .sql file. Each call writes a throwaway one.
 function runSql(text: string) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'lint-ste-sql-'))
-  fixtureDirs.push(dir)
-  const file = path.join(dir, 'fixture.sql')
-  writeFileSync(file, text)
-  try {
-    const out = execFileSync(process.execPath, [SCRIPT, '--file', file], {
-      encoding: 'utf8',
-      stdio: ['pipe', 'pipe', 'pipe'],
-    })
-    return { code: 0, out }
-  } catch (err) {
-    const e = err as { status?: number; stderr?: string }
-    return { code: e.status ?? 1, out: e.stderr ?? '' }
-  }
+  return run(text, 'fixture.sql')
 }
 
 describe('STE100 lint (scripts/lint-ste.mjs)', () => {
+  it('reports real stdin and SQL file violations and keeps separate inputs independent', () => {
+    const bad = 'You ' + BANNED_SHOULD + ' run the check.\n'
+    const dir = mkdtempSync(path.join(tmpdir(), 'lint-ste-sql-'))
+    fixtureDirs.push(dir)
+    const file = path.join(dir, 'fixture.sql')
+    for (const input of [bad, 'Run the check.\n']) {
+      writeFileSync(file, '-- ' + input)
+      const expected = input === bad ? 1 : 0
+      for (const args of [['--stdin'], ['--file', file]]) {
+        const cli = spawnSync(process.execPath, [SCRIPT, ...args], { input, encoding: 'utf8' })
+        expect(cli.status, cli.stderr).toBe(expected)
+        if (expected) expect(cli.stderr).toMatch(/must/)
+        else expect(cli.stdout).toMatch(/1 prose line/)
+      }
+      const scan = checkWholeText('<stdin>', input)
+      expect(scan.checkedLines).toBe(1)
+      expect(scan.problems).toHaveLength(expected)
+    }
+  }, SLOW)
+
   it('passes compliant prose', () => {
     const r = run('Check the value.\nRun the tests.\nYou must not push to main.\n')
     expect(r.code).toBe(0)
@@ -420,6 +418,14 @@ function git(cwd: string, args: string[]): string {
   })
 }
 
+// Only two fixtures need the pinned CSS commit. Borrow its objects without
+// copying the repository snapshot. Each fixture keeps its own refs and index.
+function useExtractionObjects(dir: string) {
+  const root = path.resolve(path.dirname(SCRIPT), '..')
+  const objects = git(root, ['rev-parse', '--path-format=absolute', '--git-path', 'objects']).trim()
+  writeFileSync(path.join(dir, '.git', 'objects', 'info', 'alternates'), objects + '\n')
+}
+
 // Makes a fixture repository on branch main. Its first commit holds the base
 // text. origin/test points at that commit unless originTest is false.
 function fixtureRepo(base: string, originTest = true): string {
@@ -649,8 +655,7 @@ describe('STE100 default run (fixture repositories, real git)', () => {
   it('checks edits to extracted legacy files and exempts only the historical lines', () => {
     const exempt = fixtureRepo(GOOD)
     const extraction = '6d356f84b6a6d97d327a651b8295eeee6a38a3b9'
-    const repo = path.resolve(path.dirname(SCRIPT), '..')
-    git(exempt, ['fetch', '-q', '--depth=1', repo, extraction])
+    useExtractionObjects(exempt)
     const file = 'src/styles/legacy/01-foundations.css'
     const original = git(exempt, ['show', `${extraction}:${file}`])
     commitFile(exempt, file, original)
@@ -682,11 +687,10 @@ describe('STE100 default run (fixture repositories, real git)', () => {
     // historical text written as prose rather than a comment: it is not
     // exempt in any file, and it fails STE.
     const extraction = '6d356f84b6a6d97d327a651b8295eeee6a38a3b9'
-    const repo = path.resolve(path.dirname(SCRIPT), '..')
     const source = 'src/styles/legacy/01-foundations.css'
 
     const dir = fixtureRepo(GOOD)
-    git(dir, ['fetch', '-q', '--depth=1', repo, extraction])
+    useExtractionObjects(dir)
     const original = git(dir, ['show', `${extraction}:${source}`])
     const historicalComment = (original.match(/\/\*[^\r\n]*\*\//g) ?? []).find((c) => /tap-flash/.test(c))
     expect(historicalComment).toBeTruthy()

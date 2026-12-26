@@ -37,6 +37,9 @@ file's index says when to read here; pitfall rules `6a`–`6ag` stay there.
 
 - **The offline snapshot cache has three rules, and each one fails SILENTLY (learned 2026-09-22, PWA phase 2).** (1) It is keyed by account and **cleared on sign-out** — issue #45 was the in-memory version of this bug (the previous user's rows re-patched into the cache after a logout); the on-disk version would outlive a reload, so the sign-out path clears it. (2) Only a **clean** hydrate is persisted (`partial.length === 0`) — the store's partial-failure model is the signal, and writing a partial snapshot presents half an account as the truth on the next cold boot. (3) A cache boot must never trigger the demo seed, which the existing `tripCountUnknown` guard already covers: the failed reads that made the cache necessary are exactly what sets it. `lib/offlineCache.ts` degrades to "no cache" on every path (no IndexedDB, quota, blocked upgrade) and validates the version plus EVERY slice on read, so a half-written record reads as absence rather than as a partial account.
 
+- **A public guide row never replaces an editable trip.**
+  A guide row has no write version, so the next save would lose its base.
+
 - **Save offline edits before the debounce, and acknowledge the exact edit (#783).**
   `persistTripField` captures one complete plan per account and trip.
   IndexedDB transaction completion proves durability. Request success alone does not.

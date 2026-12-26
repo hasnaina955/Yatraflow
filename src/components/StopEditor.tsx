@@ -11,12 +11,12 @@ import type { PlaceHit } from './LocationInput'
 import { useResolvePick } from './ResolvePickDialog'
 import { unnamedPick } from '../lib/resolvePick'
 import { fetchOpeningHours } from '../lib/geocode'
-import { roadLegBetween } from '../lib/routing'
-import { groundAssumptions, hmToMinutes, addMinutesToClock, formatInr } from '../lib/engine'
+import { estimateRoadLegs, roadLegBetween } from '../lib/routing'
+import { groundAssumptions, hmToMinutes, addMinutesToClock, formatInr, minutesToHM } from '../lib/engine'
 import { titleCase, statusLabel } from '../lib/labels'
 import { useTimeFormat, formatHM } from '../lib/timefmt'
 import { TimeEcho } from './TimeEcho'
-import { STOP_PRIORITY_CHOICES, stopEditorSummaries, type StopPlanFacts } from '../lib/stopForm'
+import { STOP_PRIORITY_CHOICES, arrivalForDeparture, stopEditorSummaries, type StopPlanFacts } from '../lib/stopForm'
 
 export interface StopFormValues {
   title: string
@@ -125,6 +125,11 @@ export function StopEditor({ open, onClose, initial, resetKey, onSave, dayLabel,
     return `≈ ${formatInr(v.legDistanceKm * (legAssumptions.inrPerKm ?? 8))} fuel/fare at ${legAssumptions.mode} rates`
   })()
 
+  /** Straight-line estimate; kept when only a distance is typed. */
+  const legEstimate = legContext && v.geocoded
+    ? estimateRoadLegs([legContext.fromPoint, { lat: v.lat, lng: v.lng }], groundAssumptions(legContext))[0]
+    : null
+
   async function onPlacePicked(p: PlaceHit) {
     if (!open) return
     invalidatePlaceRequest()
@@ -147,10 +152,12 @@ export function StopEditor({ open, onClose, initial, resetKey, onSave, dayLabel,
         setV(prev => {
           if (!ownsRequest()) return prev
           const depart = prev.departTime || legContext.dayStart
+          // An estimate stays out of the saved drive: a saved pair reads as recorded.
+          const measured = leg.source !== 'estimate'
           return {
             ...prev,
-            legDistanceKm: Math.round(leg.distanceKm * 10) / 10,
-            legTravelMinutes: Math.max(1, Math.round(leg.durationMinutes)),
+            legDistanceKm: measured ? Math.round(leg.distanceKm * 10) / 10 : 0,
+            legTravelMinutes: measured ? Math.max(1, Math.round(leg.durationMinutes)) : 0,
             transportCostInrTotal: Math.round(leg.distanceKm * perKm),
             departTime: depart,
             arrivalTime: addMinutesToClock(hmToMinutes(depart), leg.durationMinutes),
@@ -345,6 +352,7 @@ export function StopEditor({ open, onClose, initial, resetKey, onSave, dayLabel,
               {legContext.fromName} → {v.title || v.locationName || 'this stop'}
               {legContext.nextName ? <> → {legContext.nextName}</> : null}
               {v.legFromSource && v.legFromSource !== 'estimate' ? ' · real road data' : ''}
+              {v.legDistanceKm <= 0 && legEstimate && legEstimate.distanceKm >= 0.5 ? ` · about ${Math.round(legEstimate.distanceKm)} km, ${minutesToHM(Math.round(legEstimate.durationMinutes))} (estimate)` : ''}
             </div>
             <div className="form-row" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
               <Field label="Distance (km)">
@@ -356,7 +364,7 @@ export function StopEditor({ open, onClose, initial, resetKey, onSave, dayLabel,
               <Field label="Depart at">
                 <input type="time" className="input" value={v.departTime} onChange={e => {
                   const dep = e.target.value
-                  setV(prev => ({ ...prev, departTime: dep, arrivalTime: dep && prev.legTravelMinutes ? addMinutesToClock(hmToMinutes(dep), prev.legTravelMinutes) : prev.arrivalTime }))
+                  setV(prev => ({ ...prev, departTime: dep, arrivalTime: arrivalForDeparture(prev, dep, legEstimate?.durationMinutes) }))
                 }} />
                 <TimeEcho hm={v.departTime} className="small muted" />
               </Field>

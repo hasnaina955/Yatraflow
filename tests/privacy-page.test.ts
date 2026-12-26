@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { pageMeta } from '../src/lib/pageTitle'
-import { PRIVACY_UPDATED } from '../src/lib/privacyContent'
+import { PRIVACY_POLICY, PRIVACY_UPDATED } from '../src/lib/privacyContent'
 
 const read = (rel: string) => readFileSync(new URL('../' + rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 
@@ -38,8 +38,54 @@ describe('the /privacy route', () => {
 describe('the policy text', () => {
   it('carries the contact address, the date and the Google limited-use line', () => {
     expect(page).toContain('privacy@yatraflow.in')
-    expect(PRIVACY_UPDATED).toBe('Last updated: 14 December 2026')
+    expect(PRIVACY_UPDATED).toBe('Last updated: 26 December 2026')
     expect(page).toContain('Limited Use')
+  })
+
+  it('says that Brevo sends product updates, each with an unsubscribe link', () => {
+    expect(page).toContain('We can send you product updates and YatraFlow news at your account email.')
+    expect(page).toContain('Each of these emails has an unsubscribe link.')
+    expect(page).toContain('Brevo sends these emails for us.')
+    expect(page).toContain("['Brevo', 'Sends product update emails and our sign-up alerts', 'Your name and email address; sign-up time, sign-in method and campaign link; whether you open an email or click a link']")
+  })
+
+  it('says that a sign-up alert goes to us through Brevo, with its fields', () => {
+    expect(page).toContain('Brevo also sends us an alert when someone signs up.')
+    expect(page).toContain('The alert holds your name, email, sign-up time, sign-in method and campaign link.')
+  })
+
+  it('keeps the promise about a sold plan in one piece', () => {
+    expect(page).toContain('so the buyer keeps what they paid for. We remove your name, picture and profile from it, and other members lose access to that trip.')
+  })
+
+  it('names product updates wherever it says what the email address is for', () => {
+    expect(page).toContain('You use these to sign in. We also send product updates to this address.')
+    expect(page).toContain('We collect what we need to run your account, plan your trips and send our emails.')
+    expect(page).not.toContain('plan your trips. Nothing more.')
+  })
+
+  it('leaves a space between two sentences', () => {
+    const text = PRIVACY_POLICY.flatMap((block) => {
+      if (block.kind === 'p') return [...block.lines]
+      if (block.kind === 'ul') return [...block.items]
+      if (block.kind === 'table') return block.rows.flat()
+      return [block.text]
+    })
+    expect(text.filter(line => /[a-z]\.[A-Z]/.test(line))).toEqual([])
+  })
+
+  it('names the sign-up alert where it says what Google data is for', () => {
+    expect(page).toContain('sign you in, tell us that you signed up and send you the emails in this policy.')
+  })
+
+  it('tells an existing account what changed, before it agrees', () => {
+    expect(read('src/components/PrivacyAcceptancePrompt.tsx')).toContain('The new version covers product update emails, which you can unsubscribe from.')
+  })
+
+  it('covers the email use in the consent words and in the Google data words', () => {
+    expect(page).toContain('It also includes product updates by email. You can unsubscribe from them at any time.')
+    expect(page).not.toContain('only to create your YatraFlow account and sign you in.')
+    expect(page).toContain('We remove your address from our email list before we send the next update.')
   })
 
   it('keeps order records in unlinked form after an account deletion', () => {
@@ -103,6 +149,7 @@ describe('the ways to the page', () => {
 
   it('links from the consent line of the auth form', () => {
     expect(auth).toContain('You consent to the use of your personal data to create and manage your account')
+    expect(auth).toContain('send you product updates by email')
     expect(auth).toContain("{...appLink('/privacy')}>Privacy Policy</a>")
   })
 

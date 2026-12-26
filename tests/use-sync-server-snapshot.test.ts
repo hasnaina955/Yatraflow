@@ -6,7 +6,7 @@
 // call split over several lines is still counted, and a new hook is checked too.
 import { readdirSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import * as ts from 'typescript'
 
 const srcRoot = new URL('../src/', import.meta.url)
@@ -42,28 +42,36 @@ function hookCalls(file: string, text: string): HookCall[] {
   return found
 }
 
-/** Every hook call under src. Files are read in parallel: a sequential read of
- *  the whole tree is slow on this box. */
+// Read each file once. Retain only the calls after each batch.
 async function allSourceCalls(): Promise<HookCall[]> {
   const files = readdirSync(srcRoot, { recursive: true })
     .map(file => String(file).split('\\').join('/'))
     .filter(file => /\.(ts|tsx)$/.test(file))
-  const texts = await Promise.all(
-    files.map(async file => (await readFile(new URL(file, srcRoot), 'utf8')).replace(/\r\n/g, '\n')),
-  )
-  return files.flatMap((file, index) => hookCalls(file, texts[index]))
+  const calls: HookCall[] = []
+  const batchSize = 32
+  for (let i = 0; i < files.length; i += batchSize) {
+    const batch = await Promise.all(files.slice(i, i + batchSize).map(async file => {
+      const text = await readFile(new URL(file, srcRoot), 'utf8')
+      return hookCalls(file, text.replace(/\r\n/g, '\n'))
+    }))
+    calls.push(...batch.flat())
+  }
+  return calls
 }
 
 describe('every useSyncExternalStore under src passes a server snapshot', () => {
-  it('finds the hooks it must check, so the scan cannot pass on nothing', async () => {
-    const calls = await allSourceCalls()
+  let calls: HookCall[]
+  beforeAll(async () => {
+    calls = await allSourceCalls()
+  })
+
+  it('finds the hooks it must check, so the scan cannot pass on nothing', () => {
     // The store alone has seventeen hooks, and the theme, timefmt and join gate add more.
     expect(calls.length).toBeGreaterThanOrEqual(18)
     expect(calls.some(call => call.file === 'store/store.ts')).toBe(true)
   })
 
-  it('passes a third argument to every call', async () => {
-    const calls = await allSourceCalls()
+  it('passes a third argument to every call', () => {
     const bare = calls.filter(call => call.args < 3).map(call => `${call.file}:${call.line}`)
     expect(bare, 'useSyncExternalStore without getServerSnapshot').toEqual([])
   })

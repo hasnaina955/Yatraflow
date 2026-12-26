@@ -21,8 +21,6 @@ import {
   waitForUpstreamCooldown,
 } from './googleMapsTransport'
 
-export { UpstreamRateLimitError }
-
 const PLACES = 'https://places.googleapis.com/v1'
 const REGION_CODE = 'IN'
 

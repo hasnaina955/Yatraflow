@@ -65,9 +65,9 @@ describe('#841 slot-resolution context reaches the production caller', () => {
     )
   })
 
-  it('the road grade reuses the Map tab measuredRoadFacts', () => {
-    expect(adapter).toMatch(/import \{ measuredRoadFacts[^}]*\} from '\.\/map\/mapTabPipeline'/)
-    expect(adapter).toMatch(/measuredRoadFacts\(\{ trip, road, hasLine:/)
+  it('the road grade reuses the Map tab placementRoadFacts', () => {
+    expect(adapter).toMatch(/import \{ placementRoadFacts[^}]*\} from '\.\/map\/mapTabPipeline'/)
+    expect(adapter).toMatch(/placementRoadFacts\(\{ trip, road: placement, hasLine:/)
     expect(adapter, 'no local epsilon copy').not.toMatch(/0\.000005|function samePoint/)
   })
 

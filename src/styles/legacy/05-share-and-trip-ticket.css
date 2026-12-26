@@ -251,9 +251,6 @@
      decides where its descendants paint. At `2` the whole calendar painted
      UNDER the fixed bottom dock (--z-dock 55) and its lower rows were
      unreachable on a phone. The floating-chrome rung clears the dock. */
-.span7 { grid-column: span 7; }
-.span5 { grid-column: span 5; }
-.span12 { grid-column: span 12; }
 /* The original .form-row intent was a
    RESPONSIVE row; the flex override that won globally dropped that, so 4-field
    rows compressed instead of wrapping. flex-basis 160px mirrors the dead grid's
@@ -348,10 +345,6 @@
 .crew-custom { margin-top: 8px; max-width: 140px; }
 
 /* Quick budget chips (raw buttons — .chip base is global; state here) */
-.quick-budget { display: flex; gap: 6px; flex-wrap: wrap; padding-top: 24px; }
-.quick-budget .chip { height: 36px; border-radius: 999px; border: 1px solid var(--yf-border); background: var(--yf-surface); font-weight: 600; }
-.quick-budget .chip:hover { border-color: color-mix(in srgb, var(--yf-teal-600) 45%, transparent); background: var(--yf-teal-100); }
-.quick-budget .chip.on { background: var(--yf-teal-100); border-color: var(--yf-teal-600); color: var(--yf-teal-700); }
 [data-theme='dark'] .quick-budget .chip.on { color: var(--yf-teal-600); }
 
 /* Style carousel: all styles visible on desktop (wraps, glider tracks rows);

@@ -175,7 +175,7 @@ export function ProfileLookupNotice({ state }: { state: ProfileLookupState }) {
         kind="failed"
         title="Your profile could not load."
         titleLevel="h2"
-        actions={<button className="btn btn-primary btn-sm" onClick={retryProfileLookup}>Try again</button>}
+        actions={<button className="btn btn-primary btn-sm" onClick={() => { void retryProfileLookup() }}>Try again</button>}
       />
     )
   }
@@ -1322,6 +1322,7 @@ export default function App() {
                   <li><a className="footer-link" {...appLink('/faq')}>FAQ</a></li>
                   <li><a className="footer-link" {...appLink('/updates')}>What’s new</a></li>
                   <li><a className="footer-link" href={feedbackHref()}>Send feedback</a></li>
+                  <li><a className="footer-link" href="https://t.me/yatraflow" target="_blank" rel="noopener noreferrer">Telegram</a></li>
                 </ul>
               </div>
               <div className="footer-group">

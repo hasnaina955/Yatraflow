@@ -32,7 +32,6 @@ const CACHE = `yatraflow-${SW_VERSION}`
 const SHELL = '/app.html'
 const SHELL_MARKER = '<meta name="yatraflow-shell" content="app" />'
 const STATIC_ASSETS = ['/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png']
-const SHELL_ASSETS = [SHELL, ...STATIC_ASSETS]
 
 /** Extracts same-origin module scripts and stylesheet/modulepreload links from shell HTML. */
 function extractStartupAssets(html) {

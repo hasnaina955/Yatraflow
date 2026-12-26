@@ -684,8 +684,6 @@ function ViewerGuide({ slug, onNavigate, creatorBack, generation, className }: P
   }
   // Undefined when the creator published the itinerary as entirely free —
   // the Unlock buttons below are hidden rather than inventing a ₹199 fallback.
-  // Undefined when the creator published the itinerary as entirely free —
-  // the Unlock buttons below are hidden rather than inventing a ₹199 fallback.
   // #592 — zero reads as free too: a ₹0 row that slipped past the writer must
   // render as a free plan, not as an unchargeable ₹0 CTA whose every click
   // answers with the checkout's "this itinerary is free" refusal.
@@ -909,7 +907,7 @@ function ViewerGuide({ slug, onNavigate, creatorBack, generation, className }: P
           : <UnlockCheckState read={entitlementRead} onRetry={retryEntitlements} />
       ) : undefined
     } else {
-      const readableTrip = { ...trip, days: trip.days.map(day => cards.some(c => c.summary.index === day.index && c.state === 'locked') ? emptyLockedDay(day) : day) }
+      const readableTrip = { ...trip, days: trip.days.map(day => cards.some(c => c.summary.index === day.index && c.state === 'locked') ? { ...emptyLockedDay(day), locked: day.locked } : day) }
       const start = readableDayStart(trip.days, rideDayRow) ?? originOf(readableTrip, rideDayRow.index)
       const sim = simulateDay(rideDayRow, readableTrip, start, rideDayRow.index)
       const stops = [...rideDayRow.stops].filter(s => s.status !== 'rejected').sort((a, b) => a.orderInDay - b.orderInDay)

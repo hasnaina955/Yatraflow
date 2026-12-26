@@ -66,5 +66,3 @@
   .trips-page .itin-card:hover .trip-card-media .itin-emoji { transform: none; }
 }
 
-/* The card's hover nudge on the next-stop chevron. Kept with the deferred set
-   because no source file renders `.trip-next-chevron` inside a card. */

@@ -8,33 +8,6 @@
    Hidden is opacity plus pointer-events, never display or visibility: a dialog
    that focused the button before it opened must be able to focus it again. */
 
-.ua-caption:focus-visible { outline: 2px solid var(--teal-deep); outline-offset: 2px; }
-.ua-caption {
-  width: 100%;
-  min-width: 0;
-  height: 44px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  padding: 0 2px 4px;
-  border: 0;
-  background: none;
-  color: var(--teal-deep);
-  font: 600 var(--text-xs)/1.2 var(--font-body);
-}
-button.ua-caption { cursor: pointer; }
-.ua-caption-label {
-  position: relative;
-  display: inline-block;
-  max-width: calc(100% - 14px);
-  width: var(--ua-label-w, auto);
-  overflow: hidden;
-  white-space: nowrap;
-  transition: width var(--motion-med) var(--ease-paper);
-}
-.ua-caption-chev { flex: none; }
-
 /* ---- the phone web pill ---- */
 .ua-pill {
   position: fixed;

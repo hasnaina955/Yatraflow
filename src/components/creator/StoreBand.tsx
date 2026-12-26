@@ -1,4 +1,3 @@
-// ============ Creator storefront — "become a creator" band ============
 // Static marketing band from spec F-42. It shows to visitors only; the page
 // hides it for the creator's own session. No data, no store, one link.
 import { appLink } from '../../lib/appLink'

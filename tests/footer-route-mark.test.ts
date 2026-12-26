@@ -40,10 +40,10 @@ describe('footer route mark (P1)', () => {
     expect(footer).toContain('FAQ')
     expect(footer).toContain('appLink(\'/about\')')
     // The creator page is also an in-app route, so it renders through appLink
-    // and keeps a real path in href. Fourteen anchors: eleven internal routes (the
+    // and keeps a real path in href. Fifteen anchors: eleven internal routes (the
     // What's new link to /updates, the privacy policy, the four legal pages and
-    // the delete account page included), one feedback and two static calculator
-    // pages, the hub and Ladakh.
+    // the delete account page included), one feedback, one Telegram channel and
+    // two static calculator pages, the hub and Ladakh.
     expect(footer).toContain("appLink('/for-creators')")
     expect(footer).toContain("appLink('/privacy')")
     expect(footer).toContain("appLink('/terms')")
@@ -51,7 +51,8 @@ describe('footer route mark (P1)', () => {
     expect(footer).toContain("appLink('/shipping')")
     expect(footer).toContain("appLink('/contact')")
     expect(footer).toContain("appLink('/delete-account')")
-    expect(footer.match(/<a\s/g)?.length).toBe(14)
+    expect(footer).toContain('href="https://t.me/yatraflow" target="_blank" rel="noopener noreferrer">Telegram</a>')
+    expect(footer.match(/<a\s/g)?.length).toBe(15)
   })
 
   it('groups the links under one labelled footer nav, with a real heading on each group', () => {

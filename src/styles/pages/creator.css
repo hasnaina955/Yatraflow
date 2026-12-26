@@ -869,11 +869,6 @@ p.cr-store-planning {
   font: 600 13px/1.4 var(--font-body);
   color: var(--pw-ink-2);
 }
-.cr-activity-range {
-  margin: var(--space-4a) 0 0;
-  font: var(--pw-caption);
-  color: var(--pw-ink-3);
-}
 .cr-visit-sources {
   display: grid;
   gap: var(--space-4);
@@ -904,11 +899,6 @@ p.cr-store-planning {
   margin: 0;
   font: var(--pw-caption);
   color: var(--pw-ink-3);
-}
-.cr-own-preview {
-  display: flex;
-  justify-content: center;
-  padding: var(--space-2) 0 var(--space-12);
 }
 
 /* ============ Hub (P6) ============ */
@@ -3436,8 +3426,6 @@ p.cr-store-planning {
 .claim-days, .claim-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
 .claim-day { background: var(--bg-soft); padding: var(--space-4); border-radius: var(--radius); min-width: 0; }
 .claim-day h4 { margin-block-end: var(--space-3); }
-.claim-list-row { border: 1px solid var(--line); border-radius: var(--radius); }
-.claim-list-row > div { flex: 1; }
 @media (max-width: 700px) {
   .claim-days, .claim-form-grid { grid-template-columns: minmax(0, 1fr); }
   .claim-actions > .btn, .claim-account-strip > .btn, .claim-error-box > .btn { flex: 1; justify-content: center; }

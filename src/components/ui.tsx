@@ -1,4 +1,3 @@
-// ============ Reusable UI components ============
 import React, { useEffect, useId, useRef, useState } from 'react'
 import { InlineIcon } from './icons'
 import { Check, Map as MapIcon, Mountain, Sailboat, Tent, TriangleAlert, Trees, Users, X } from 'lucide-react'

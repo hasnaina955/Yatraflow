@@ -160,6 +160,9 @@ export const NO_PROBE_SURFACE = {
   '20261223_collab_gate_null_type.sql': {
     reason: 'Replaces `submit_collab_command` and revokes access from the service role. A GET probe cannot check the function body or grants. tests/collab-commenter-gate-db.test.ts checks both on PGlite.',
   },
+  '20261226c_privacy_policy_email.sql': {
+    reason: 'Replaces `accept_privacy_policy` to take the 26 December version. The function exists before and after, and an RPC cannot be probed read-only. tests/privacy-acceptance-db.test.ts checks it on PGlite. Verify the function body in the database before release.',
+  },
   '20261222_privacy_policy_acceptance.sql': {
     reason: 'Function and grants only (`accept_privacy_policy`). A missing RPC fails at call time with PGRST202. Covered by tests/privacy-consent.test.ts, which pins the function body and grants.',
   },

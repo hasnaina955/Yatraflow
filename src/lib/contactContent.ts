@@ -20,6 +20,11 @@ export const CONTACT_POLICY: readonly PolicyBlock[] = [
     `YatraFlow is available at [www.yatraflow.in](https://www.yatraflow.in). ${LEGAL_NAME}, operates it in India. Contact us for support, billing, refunds, privacy, or legal notices.`,
   ] },
 
+  { kind: 'h2', text: 'Updates on Telegram' },
+  { kind: 'p', lines: [
+    'For new trip plans and ideas, follow our channel at [t.me/yatraflow](https://t.me/yatraflow).',
+  ] },
+
   { kind: 'h2', text: 'Business and legal details' },
   { kind: 'ul', items: [
     `**Legal name:** ${LEGAL_NAME}`,

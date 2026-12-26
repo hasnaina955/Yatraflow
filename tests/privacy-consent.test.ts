@@ -21,8 +21,8 @@ describe('the privacy policy version', () => {
   })
 
   it('is the date the privacy page prints', () => {
-    expect(PRIVACY_POLICY_VERSION).toBe('2026-12-14')
-    expect(PRIVACY_UPDATED).toBe('Last updated: 14 December 2026')
+    expect(PRIVACY_POLICY_VERSION).toBe('2026-12-26')
+    expect(PRIVACY_UPDATED).toBe('Last updated: 26 December 2026')
   })
 })
 
@@ -114,8 +114,9 @@ describe('needsPrivacyAcceptance', () => {
   it('is true for an older date and false for the current or a newer date', () => {
     expect(needsPrivacyAcceptance('2026-12-13', PRIVACY_POLICY_VERSION)).toBe(true)
     expect(needsPrivacyAcceptance('2026-11-01', PRIVACY_POLICY_VERSION)).toBe(true)
-    expect(needsPrivacyAcceptance('2026-12-14', PRIVACY_POLICY_VERSION)).toBe(false)
-    expect(needsPrivacyAcceptance('2026-12-15', PRIVACY_POLICY_VERSION)).toBe(false)
+    expect(needsPrivacyAcceptance('2026-12-14', PRIVACY_POLICY_VERSION)).toBe(true)
+    expect(needsPrivacyAcceptance('2026-12-26', PRIVACY_POLICY_VERSION)).toBe(false)
+    expect(needsPrivacyAcceptance('2026-12-27', PRIVACY_POLICY_VERSION)).toBe(false)
   })
 })
 
@@ -171,11 +172,11 @@ describe('the privacy policy acceptance migration', () => {
     expect(sql).toMatch(/set search_path = public/)
   })
 
-  it('checks the caller, the account flag and the one published version', () => {
+  it('checks the caller, the account flag and the version it shipped with', () => {
     expect(sql).toMatch(/if auth\.uid\(\) is null then\s+raise exception 'sign in first' using errcode = 'insufficient_privilege';/)
     expect(sql).toMatch(/if coalesce\(public\.is_disabled\(\), false\) then\s+raise exception 'account disabled' using errcode = 'insufficient_privilege';/)
     const literal = /if p_version is distinct from '([^']+)' then\s+raise exception 'invalid privacy policy version' using errcode = '22023';/.exec(sql)?.[1]
-    expect(literal).toBe(PRIVACY_POLICY_VERSION)
+    expect(literal).toBe('2026-12-14')
     expect(sql).not.toMatch(/p_version !~/)
     expect(sql).not.toMatch(/Asia\/Kolkata/)
   })
@@ -201,6 +202,28 @@ describe('the privacy policy acceptance migration', () => {
     const schema = read('../supabase/schema.sql')
     expect(schema).toContain(raw)
     expect(codeOf(schema)).toContain(sql.trim())
+  })
+})
+
+describe('the 26 December policy version migration', () => {
+  const raw = read('../supabase/migrations/20261226c_privacy_policy_email.sql')
+  const sql = codeOf(raw)
+  const older = codeOf(read('../supabase/migrations/20261222_privacy_policy_acceptance.sql'))
+  const body = (source: string) => source.slice(source.indexOf('create or replace function'))
+    .replace(/if p_version is distinct from [^\n]+ then/, 'if VERSION then').replace(/\s+/g, ' ').trim()
+
+  it('accepts the published version and the one installed apps send', () => {
+    expect(sql).toContain(`if p_version is distinct from '${PRIVACY_POLICY_VERSION}' and p_version is distinct from '2026-12-14' then`)
+  })
+
+  it('changes nothing else in the function or its grants', () => {
+    expect(body(sql)).toBe(body(older))
+  })
+
+  it('is mirrored into schema.sql, after the older definition', () => {
+    const schema = read('../supabase/schema.sql')
+    expect(schema).toContain(raw)
+    expect(schema.indexOf(raw)).toBeGreaterThan(schema.indexOf(read('../supabase/migrations/20261222_privacy_policy_acceptance.sql')))
   })
 })
 

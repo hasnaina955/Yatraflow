@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import ts from 'typescript'
 import { describe, expect, it, vi } from 'vitest'
 import { groundAssumptions, hmToMinutes, addMinutesToClock, legBetween } from '../src/lib/engine'
+import { arrivalForDeparture } from '../src/lib/stopForm'
 import { readCssSource } from '../scripts/css-source-graph.mjs'
 
 const source = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8')
@@ -142,6 +143,14 @@ describe('Stage 2 P1 regressions', () => {
     await pick({ name: 'Visit', kind: 'place', latitude: 10.1, longitude: 77.1 })
     // A saved pair reads as a recorded drive on the public guide.
     expect(values).toMatchObject({ legDistanceKm: 0, legTravelMinutes: 0, transportCostInrTotal: 90 })
+  })
+
+  it('moves an estimated arrival with the departure time', () => {
+    const estimated = { legTravelMinutes: 0, legFromSource: 'estimate' as const, arrivalTime: '08:20' }
+    expect(arrivalForDeparture(estimated, '09:00', 20)).toBe('09:20')
+    expect(arrivalForDeparture({ ...estimated, legTravelMinutes: 45 }, '09:00', 20)).toBe('09:45')
+    // A typed arrival without a picked place stays as typed.
+    expect(arrivalForDeparture({ legTravelMinutes: 0, arrivalTime: '11:00' }, '09:00', 20)).toBe('11:00')
   })
 
   it('discards stale opening hours after another pick', async () => {

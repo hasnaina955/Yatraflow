@@ -119,7 +119,7 @@ vi.mock('../src/lib/writeQueue', async importOriginal =>
   (await import('./helpers/memoryWriteQueue')).memoryWriteQueue(importOriginal))
 
 import { duplicateTripPersisted, duplicateTripPublicPersisted, getSnapshot, tripById, tripWriteVerdict, updateTrip, _flushTripWrites } from '../src/store/store'
-import { pendingWrites } from '../src/lib/writeQueue'
+import { pendingWrites, queueWrite } from '../src/lib/writeQueue'
 import { forkPublication } from '../src/lib/forkPub'
 import type { PublishedItinerary } from '../src/data/types'
 
@@ -370,5 +370,50 @@ describe('fork stamp (#230) — the copy carries its own route in', () => {
     await vi.waitFor(() => {
       expect(state.savedTrips.get(requestId)).toMatchObject({ name: 'Edited before the retry', write_version: 6 })
     })
+  })
+
+  /** A saved trip with one unsent rename, which a fork retry then meets. */
+  function savedTripWithDraft() {
+    const requestId = crypto.randomUUID()
+    const owner = `draft-owner-${requestId}`
+    const saved: Trip = {
+      ...structuredClone(base), id: requestId, name: 'Saved fork', creationKind: 'forked',
+      sourcePubId: 'pub_saved', writeVersion: 5,
+      members: [{ userId: owner, role: 'owner', joinedAt: 1 }],
+    }
+    getSnapshot().sessionUserId = owner
+    getSnapshot().trips = [...getSnapshot().trips.filter(t => t.id !== requestId), saved]
+    state.sessionUserId = owner
+    state.savedTrips.set(requestId, {
+      id: requestId, owner_id: owner, name: saved.name, creation_kind: 'forked',
+      source_pub_id: 'pub_saved', write_version: 5, deleted_at: null,
+    })
+    state.savedMembers.set(`${requestId}:${owner}`, { trip_id: requestId, user_id: owner, role: 'owner' })
+    expect(updateTrip(requestId, { name: 'Unsent rename' })).toBe(true)
+    const retry = () => duplicateTripPublicPersisted(base, owner, [0], 'wa', { requestId, publicationId: 'pub_saved' })
+    return { requestId, owner, saved, retry }
+  }
+
+  it('keeps the unsent edit when a later retry succeeds', async () => {
+    const { requestId, retry } = savedTripWithDraft()
+    state.readError = { message: 'connection reset' }
+    expect((await retry()).persisted).toBe(false)
+    state.readError = null
+    expect((await retry()).persisted).toBe(true)
+    expect(tripById(requestId)?.name).toBe('Unsent rename')
+    expect((await pendingWrites()).find(w => w.tripId === requestId))
+      .toMatchObject({ baseVersion: 5, trip: { name: 'Unsent rename' } })
+  })
+
+  it('leaves a newer edit from another tab in the queue when a retry fails', async () => {
+    const { requestId, owner, saved, retry } = savedTripWithDraft()
+    state.readError = { message: 'connection reset' }
+    const running = retry()
+    expect(updateTrip(requestId, { budgetPerPersonInr: 8200 })).toBe(true)
+    await queueWrite({ tripId: requestId, ownerId: owner, capturedAt: Date.now() + 10_000,
+      revision: 'other-tab', baseVersion: 5, attempts: 0, trip: { ...saved, name: 'Renamed in another tab' } })
+    expect((await running).persisted).toBe(false)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect((await pendingWrites()).find(w => w.tripId === requestId)?.revision).toBe('other-tab')
   })
 })

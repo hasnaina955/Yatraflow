@@ -1,3 +1,4 @@
+import { addMinutesToClock, hmToMinutes } from './engine'
 // ============ Add/edit-stop form plumbing, shared by Timeline and Board ============
 // The Board and the Timeline both let you add and edit a stop; both need the
 // same two derivations — what the form should be pre-filled with, and where the
@@ -134,3 +135,15 @@ export function stopDayIndex(trip: Trip, stopId: string): number {
   for (const d of trip.days) if (d.stops.some(s => s.id === stopId)) return d.index
   return 0
 }
+
+/** The arrival after a new departure time. An estimated leg is not saved in the
+ *  travel-time field, so its arrival moves by the shown estimate. */
+export function arrivalForDeparture(
+  values: { legTravelMinutes: number; legFromSource?: 'google' | 'estimate'; arrivalTime: string },
+  departTime: string,
+  estimateMinutes: number | undefined,
+): string {
+  const minutes = values.legTravelMinutes || (values.legFromSource === 'estimate' ? estimateMinutes : 0)
+  return departTime && minutes ? addMinutesToClock(hmToMinutes(departTime), minutes) : values.arrivalTime
+}
+

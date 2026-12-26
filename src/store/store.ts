@@ -413,8 +413,6 @@ function rebaseTripWrite(entry: QueuedWrite, writeVersion: number, accepted?: st
   return rebased
 }
 
-/** Edits the server accepted. A rollback must not queue them again. */
-const acknowledgedTripWrites = new WeakSet<QueuedWrite>()
 const retractedTripRevisions = new WeakSet<QueuedWrite>()
 function retireTripRevision(entry: QueuedWrite): void {
   retractedTripRevisions.add(entry)
@@ -3794,14 +3792,14 @@ export function createTrip(ownerId: ID, input: NewTripInput, seedStops?: Itinera
  *  either way so the next try can keep its identity. */
 export async function createTripPersisted(ownerId: ID, input: NewTripInput, seedStops?: ItineraryStop[][]): Promise<{ trip: Trip; persisted: boolean }> {
   const trip = buildNewTrip(ownerId, input, seedStops)
-  const displaced = admitTripCopy(trip)
+  admitTripCopy(trip)
   // A THROW is a failed save too: supabase-js answers with an error object for
   // a refused write, but a dropped fetch can reject instead, and without this
   // the optimistic row would stay in the cache as the zombie #374 is about.
   let persisted = false
   try { persisted = await persistTrip(trip, ownerId) }
   catch (e) { console.error('[yatraflow] create failed', e) }
-  if (!persisted) retractTripCopy(trip, displaced)
+  if (!persisted) retractTripCopy(trip)
   else confirmTripCopy(trip)
   return { trip, persisted }
 }
@@ -4220,32 +4218,13 @@ function buildTripCopy(source: Trip, ownerId: ID, opts: { makePublic?: boolean; 
   return copy
 }
 
-/** The cache entry a re-admission replaced, and the debounced write that was
- *  already queued for its id. A failed retry puts the entry back and keeps the
- *  write, so neither a saved trip nor the edit pending against it is lost. */
-type DisplacedTrip = {
-  trip: Trip
-  index: number
-  pending: (CapturedTripWrite & { timer: ReturnType<typeof setTimeout> }) | undefined
-  /** The unsent edit of the replaced trip. It can be past its debounce. */
-  held: QueuedWrite | undefined
-}
-
 /** Add a built copy to the live cache (optimistic UI; the caller persists).
- *
- *  A re-admission replaces the entry with the same id: a fork retry keeps its
- *  pending action id, so the retry can build the trip again. The replaced entry
- *  is returned. It may be a trip that is already saved on the server, so only a
- *  failed retry may remove this operation's own object (see retractTripCopy). */
-function admitTripCopy(copy: Trip): DisplacedTrip | undefined {
-  const index = cache.trips.findIndex(t => t.id === copy.id)
+ *  The caller's id must not be in the cache: a rollback removes this object and
+ *  has no earlier plan to put back. */
+function admitTripCopy(copy: Trip): void {
   tripCopyLineage.set(copy, {})
-  const displaced = index >= 0
-    ? { trip: cache.trips[index], index, pending: pendingTripWrites.get(copy.id), held: queuedLocalTrips.get(copy.id) }
-    : undefined
   cache.trips = [...cache.trips.filter(t => t.id !== copy.id), copy]
   commit()
-  return displaced
 }
 
 /** A server-confirmed admission is no longer eligible for a later rollback. */
@@ -4260,23 +4239,17 @@ function confirmTripCopy(copy: Trip): void {
  *  with a zombie trip that vanishes on the next reload.
  *
  *  Only the object this operation admitted is removed. The cache entry with the
- *  id can be a newer server row, and a retry can displace a trip that is already
- *  saved; neither belongs to this failure. The displaced entry is restored in
- *  its old place, so a failed fork retry leaves the saved trip in My Trips.
+ *  id can be a newer server row, and that row does not belong to this failure.
  *
  *  A pending debounced write for the same id is cancelled only when it belongs
  *  to this optimistic object (#374): a retracted trip whose row write is still
  *  in the coalescer would land on the server seconds later with no cache row in
  *  front of it, and the trip would reappear on the next hydrate — the "it
- *  vanished, then it was there" the create path used to produce. A write that
- *  was already queued when the retry displaced a saved trip is that trip's own
- *  edit, so it stays queued. */
-function retractTripCopy(copy: Trip, displaced?: DisplacedTrip): void {
+ *  vanished, then it was there" the create path used to produce. */
+function retractTripCopy(copy: Trip): void {
   const lineage = tripCopyLineage.get(copy)
   const current = cache.trips.find(t => t.id === copy.id)
   if (!lineage) return
-  const currentOwned = !!current && tripCopyLineage.get(current) === lineage
-  let removedCopyEdit = false
   const pending = pendingTripWrites.get(copy.id)
   if (pending && queuedCopyLineage.get(pending.entry) === lineage) {
     clearTimeout(pending.timer)
@@ -4289,7 +4262,6 @@ function retractTripCopy(copy: Trip, displaced?: DisplacedTrip): void {
     settleTripReceipt(pending.entry, { kind: 'unavailable', revision: pending.entry.revision ?? null })
     if (queuedLocalTrips.get(copy.id) === pending.entry) queuedLocalTrips.delete(copy.id)
     void dropQueuedWrite(pending.entry)
-    removedCopyEdit = true
   }
   const held = queuedLocalTrips.get(copy.id)
   if (held && queuedCopyLineage.get(held) === lineage) {
@@ -4297,37 +4269,10 @@ function retractTripCopy(copy: Trip, displaced?: DisplacedTrip): void {
     retireTripRevision(held)
     settleTripReceipt(held, { kind: 'unavailable', revision: held.revision ?? null })
     void dropQueuedWrite(held)
-    removedCopyEdit = true
   }
-  // A copy edit replaced the earlier edit in the queue. Put the earlier edit
-  // back, whether or not its debounce timer still ran.
-  const prior = displaced?.held
-  if (removedCopyEdit && prior && !acknowledgedTripWrites.has(prior)) restoreDisplacedWrite(prior)
-  if (!currentOwned) return
-  const next = cache.trips.filter(t => t !== current)
-  if (displaced) next.splice(Math.min(displaced.index, next.length), 0, displaced.trip)
-  cache.trips = next
+  if (!current || tripCopyLineage.get(current) !== lineage) return
+  cache.trips = cache.trips.filter(t => t !== current)
   commit()
-}
-
-/** Queue a displaced edit again, and send it if its owner is still signed in. */
-function restoreDisplacedWrite(entry: QueuedWrite): void {
-  const id = entry.tripId
-  const durable = queueWrite(entry)
-  const scope = identityScope()
-  if (!scope || scope.userId !== entry.ownerId) return
-  queuedLocalTrips.set(id, entry)
-  const captured: CapturedTripWrite = { trip: entry.trip as Trip, sessionId: scope.userId, epoch: scope.epoch,
-    accessEpoch: tripAccessEpochs.get(id) ?? 0, entry, durable }
-  const verdict = openTripVerdict()
-  pendingTripVerdicts.set(id, verdict)
-  newestTripVerdicts.set(id, verdict)
-  const timer = setTimeout(() => {
-    pendingTripVerdicts.delete(id)
-    pendingTripWrites.delete(id)
-    sendUnderVerdict(id, verdict, persistTripFieldNow(id, captured))
-  }, TRIP_WRITE_DEBOUNCE_MS)
-  pendingTripWrites.set(id, { ...captured, timer })
 }
 
 /** Duplicate any trip into the user's workspace (Copy This Trip / share
@@ -4359,11 +4304,16 @@ export function importTrip(source: Trip, ownerId: ID): Trip {
  *  would leave the optimistic row in the cache as the zombie §6i is about
  *  (#551): the same treatment createTripPersisted gives the create path. */
 async function persistCopyOrRetract(copy: Trip, ownerId: ID, retry = false): Promise<boolean> {
-  const displaced = admitTripCopy(copy)
+  // A retry keeps its action id, so this tab can already hold that trip with
+  // unsent edits. The rebuilt copy then only checks the server and never
+  // replaces the plan, and edits to the plan do not wait for the check.
+  const known = !!tripById(copy.id)
+  if (!known) admitTripCopy(copy)
   let persisted = false
-  try { persisted = await persistTrip(copy, ownerId, { retry }) }
-  catch (e) { console.error('[yatraflow] trip copy save failed', e) }
-  if (!persisted) retractTripCopy(copy, displaced)
+  try {
+    persisted = known ? await persistTripRows(copy, ownerId, { retry }) : await persistTrip(copy, ownerId, { retry })
+  } catch (e) { console.error('[yatraflow] trip copy save failed', e) }
+  if (!persisted) retractTripCopy(copy)
   else confirmTripCopy(copy)
   return persisted
 }
@@ -6097,9 +6047,6 @@ async function retainQueuedState(entry: QueuedWrite, scope: IdentityScope, chang
   await requeueIfCurrent(next)
   const current = (await pendingWrites()).find(w => sameQueuedWrite(w, entry))
   if (!current || !canSendTripWrite(scope, entry.tripId, accessEpoch)) return
-  // Storage returns a new object. A fork rollback finds its edits by this link.
-  const lineage = queuedCopyLineage.get(entry)
-  if (lineage) queuedCopyLineage.set(current, lineage)
   const held = queuedLocalTrips.get(entry.tripId)
   if (!held || sameQueuedWrite(held, entry)) queuedLocalTrips.set(entry.tripId, current)
 }
@@ -6570,7 +6517,6 @@ async function sendQueuedTripWrite(entry: QueuedWrite, scope: IdentityScope, acc
     }
     const row = acknowledged
     serverAcknowledged = true
-    acknowledgedTripWrites.add(entry)
     recordServerTripTimestamp(entry.tripId, row.updated_at)
     cancelTripRetry(entry.tripId)
     markLocalWrite('trips', entry.tripId)

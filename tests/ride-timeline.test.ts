@@ -96,6 +96,9 @@ describe('ride presentation', () => {
   })
   it('omits missing, invalid and air legs rather than using the engine fallback', () => {
     expect(savedRideLeg({}, leg)).toBeNull()
+    // One typed field is not a drive. It must not show as an exact figure.
+    expect(savedRideLeg({ legDistanceKm: 12, legTravelMinutes: 0 }, leg)).toBeNull()
+    expect(savedRideLeg({ legDistanceKm: 0, legTravelMinutes: 20 }, leg)).toBeNull()
     expect(savedRideLeg({ legDistanceKm: NaN, legTravelMinutes: 10 }, leg)).toBeNull()
     expect(savedRideLeg(stop, { ...leg, kind: 'air' })).toBeNull()
     expect(savedRideLeg(stop, leg)).toEqual({ km: 72, minutes: 114 })

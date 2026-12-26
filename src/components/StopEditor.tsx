@@ -16,7 +16,7 @@ import { groundAssumptions, hmToMinutes, addMinutesToClock, formatInr, legBetwee
 import { titleCase, statusLabel } from '../lib/labels'
 import { useTimeFormat, formatHM } from '../lib/timefmt'
 import { TimeEcho } from './TimeEcho'
-import { STOP_PRIORITY_CHOICES, stopEditorSummaries, type StopPlanFacts } from '../lib/stopForm'
+import { STOP_PRIORITY_CHOICES, arrivalForDeparture, stopEditorSummaries, type StopPlanFacts } from '../lib/stopForm'
 
 export interface StopFormValues {
   title: string
@@ -364,7 +364,7 @@ export function StopEditor({ open, onClose, initial, resetKey, onSave, dayLabel,
               <Field label="Depart at">
                 <input type="time" className="input" value={v.departTime} onChange={e => {
                   const dep = e.target.value
-                  setV(prev => ({ ...prev, departTime: dep, arrivalTime: dep && prev.legTravelMinutes ? addMinutesToClock(hmToMinutes(dep), prev.legTravelMinutes) : prev.arrivalTime }))
+                  setV(prev => ({ ...prev, departTime: dep, arrivalTime: arrivalForDeparture(prev, dep, legEstimate?.durationMinutes) }))
                 }} />
                 <TimeEcho hm={v.departTime} className="small muted" />
               </Field>

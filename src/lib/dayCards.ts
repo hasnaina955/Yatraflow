@@ -18,7 +18,20 @@ import {
   type DaySchedule, type EngineAssumptions, type Journey, type LegAnchor, type LegEstimate,
   type ScheduleWarning,
 } from './engine'
-import type { FixedCommitment, Trip } from '../data/types'
+import type { FixedCommitment, ItineraryDay, Trip } from '../data/types'
+import { savedDayId, savedStopId } from './uiPrefs'
+
+/** Keep each day's saved-state prop stable until one of its own hearts changes. */
+export function reuseDaySavedIds(previous: Map<string, string[]> | null, days: ItineraryDay[], savedIds: string[]): Map<string, string[]> {
+  const saved = new Set(savedIds)
+  const result = new Map<string, string[]>()
+  for (const day of days) {
+    const relevant = [savedDayId(day.index), ...day.stops.map(stop => savedStopId(stop.id))].filter(id => saved.has(id))
+    const old = previous?.get(day.id)
+    result.set(day.id, old && old.length === relevant.length && old.every((id, index) => id === relevant[index]) ? old : relevant)
+  }
+  return result
+}
 
 /** computeTotals().byDay's element — this day's money slice (also its chip). */
 export type DayTotals = NonNullable<ReturnType<typeof computeTotals>['byDay']>[number]

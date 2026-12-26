@@ -82,7 +82,7 @@ import { useTabAdd } from '../../lib/universalAddStore'
 import { downloadTripIcs } from '../../lib/ics'
 import { PillNav } from '../../components/PillNav'
 import { DaySection } from './timeline/DaySection'
-import { reuseDayTotals, reuseWarningGroups, type DayTotals } from '../../lib/dayCards'
+import { reuseDaySavedIds, reuseDayTotals, reuseWarningGroups, type DayTotals } from '../../lib/dayCards'
 import type { WorkspaceJourneyDays } from './journey/journeyDays'
 import { insertionWhere } from '../../lib/labels'
 import { canFocusDay } from '../../lib/tripFocus'
@@ -229,6 +229,13 @@ export function TimelineTab({ trip, warnings, totals, editable, applyChange, pre
   // route moves on. Pure and unit-tested in lib/dayStrip.ts.
   const dayStrip = useMemo(() => dayStripItems(days), [days])
   const { savedIds, toggleSaved } = useSavedSet(trip.id)
+  const [savedCache, setSavedCache] = useState(() => ({
+    days, savedIds, byDay: reuseDaySavedIds(null, days, savedIds),
+  }))
+  if (savedCache.days !== days || savedCache.savedIds !== savedIds) {
+    setSavedCache({ days, savedIds, byDay: reuseDaySavedIds(savedCache.byDay, days, savedIds) })
+  }
+  const savedIdsByDay = savedCache.byDay
 
   // --- Collapsed-by-default accordion (docs/TIMELINE-PLAN.md Phase 1) ---
   // ONE open day per trip, persisted per trip id (uiPrefs `yatraflow_open_day`);
@@ -1238,7 +1245,7 @@ export function TimelineTab({ trip, warnings, totals, editable, applyChange, pre
             boardReturnStopId={boardReturnStopId}
             onBackToBoard={boardReturnStopId && day.stops.some(s => s.id === boardReturnStopId) ? onOpenBoard : undefined}
             dayNumbers={tripDayNumbers}
-            savedIds={savedIds}
+            savedIds={savedIdsByDay.get(day.id)!}
             onToggleSaved={toggleSaved}
           />
         ))}

@@ -44,6 +44,12 @@ describe('TimelineTab hands each day its facts (#347)', () => {
     expect(tab).toMatch(/warnings=\{dayWarnings\.get\(day\.index\) \?\? NO_WARNINGS\}/)
   })
 
+  it('passes each card its own stable saved state', () => {
+    expect(tab).toMatch(/reuseDaySavedIds\(savedCache\.byDay, days, savedIds\)/)
+    expect(tab).toMatch(/savedIds=\{savedIdsByDay\.get\(day\.id\)!\}/)
+    expect(tab).not.toMatch(/savedIds=\{savedIds\}/)
+  })
+
   it('does not rebuild a day card from a handler that flips on every edit', () => {
     // applyChange/trip are re-created per save, so the handlers that need them
     // read through a latest-value ref and keep an empty (stable) dep list.

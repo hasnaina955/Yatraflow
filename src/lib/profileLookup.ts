@@ -3,16 +3,12 @@ import { sliceState } from './readState'
 
 export type ProfileLookupState = 'anonymous' | 'reading' | 'failed' | 'missing' | 'ready'
 
-/** Whether the profile lookup is still outstanding for this render.
- *
- *  `state` has no default: a caller that omits it would silently
- *  treat a failed read as settled, which is the defect this replaces. */
+/** A lookup needs the page while no private profile is held for this session. */
 export function needsProfileLookup(
   sessionUserId: string | null,
   hasProfile: boolean,
-  state: ProfileLookupState,
 ): boolean {
-  return !!sessionUserId && (!hasProfile || state === 'failed')
+  return !!sessionUserId && !hasProfile
 }
 
 export function profileLookupState(
@@ -46,9 +42,7 @@ export function profileLookupState(
   return 'missing'
 }
 
-/** Whether the profile lookup takes the page from the route. A failed lookup takes it on the
- *  bare route too, so its Try again is never hidden behind the landing. A reading lookup does
- *  not, so the landing does not flash while hydrate runs. */
+/** A failed first lookup takes the page, but a held private row stays usable. */
 export function profileLookupBlocksRoute(
   sessionUserId: string | null,
   hasProfile: boolean,
@@ -56,6 +50,6 @@ export function profileLookupBlocksRoute(
   bareRoute: boolean,
   native: boolean,
 ): boolean {
-  if (!needsProfileLookup(sessionUserId, hasProfile, state)) return false
+  if (!needsProfileLookup(sessionUserId, hasProfile)) return false
   return !bareRoute || native || state === 'failed'
 }

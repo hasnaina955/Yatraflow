@@ -43,6 +43,7 @@ const { calls, state } = vi.hoisted(() => ({
     /** resolvers for row UPDATEs the mock deliberately holds open */
     inFlight: [] as Array<() => void>,
     holdUpdates: false,
+    failUpdates: 0,
   },
 }))
 
@@ -65,6 +66,10 @@ vi.mock('../src/lib/supabase', async () => {
     builder.single = () => builder
     builder.then = (res: (v: { data: unknown; error: unknown }) => unknown) => {
       if (method) calls.push({ table, method })
+      if (table === 'trips' && method === 'update' && state.failUpdates > 0) {
+        state.failUpdates--
+        return Promise.resolve({ data: null, error: { message: 'transient' } }).then(res)
+      }
       // Hold trip UPDATEs open so a test can deliver an echo while the write is
       // genuinely unresolved — the only way to distinguish "armed before the
       // await" from "armed after".
@@ -98,7 +103,7 @@ vi.mock('../src/lib/supabase', async () => {
   }
 })
 
-import { duplicateTrip, updateStop, tripById, connectRealtime, _flushTripWrites, _clearRecentLocalWrites, _setTripWriteDebounceMs, getSnapshot } from '../src/store/store'
+import { duplicateTrip, updateStop, tripById, connectRealtime, _flushTripWrites, _clearRecentLocalWrites, _setTripWriteDebounceMs, _cancelTripWrites, replayQueuedWrites, tripWriteVerdict, getSnapshot } from '../src/store/store'
 
 const keralaTrip = seedData.trips[0]
 
@@ -108,6 +113,9 @@ afterEach(() => {
   calls.length = 0
   state.inFlight.length = 0
   state.holdUpdates = false
+  state.failUpdates = 0
+  _cancelTripWrites()
+  vi.useRealTimers()
 })
 
 const orderOf = (tripId: string, day = 0) =>
@@ -289,5 +297,68 @@ describe('the echo window is armed at commit time (debounce-gap hole)', () => {
     state.inFlight.forEach(release => release())
     await new Promise(r => setTimeout(r, 0))
     expect(orderOf(trip.id), 'order must hold once the write resolves').toEqual(afterLocal)
+  })
+})
+
+describe('trip revision ordering', () => {
+  it('drops an older echo after the window and accepts a newer remote row', async () => {
+    const trip = duplicateTrip(keralaTrip, 'owner-test')
+    await new Promise(r => setTimeout(r, 0))
+    connectRealtime('owner-test')
+    const current = tripById(trip.id)!
+    current.writeVersion = 8
+    const stale = { ...rowOf(trip.id), name: 'Old echo', write_version: 7, updated_at: '2025-01-01T00:00:00Z' }
+    _clearRecentLocalWrites()
+    state.handlers.trips({ eventType: 'UPDATE', new: stale, old: { id: trip.id } })
+    expect(tripById(trip.id)?.name).not.toBe('Old echo')
+    state.handlers.trips({ eventType: 'UPDATE', new: { ...stale, name: 'Remote', write_version: 9 }, old: { id: trip.id } })
+    expect(tripById(trip.id)?.name).toBe('Remote')
+  })
+})
+
+
+describe('queued trip replay timing', () => {
+  it('leaves a debounced edit to its timer and settles the verdict once', async () => {
+    const trip = duplicateTrip(keralaTrip, 'owner-test')
+    await new Promise(r => setTimeout(r, 0))
+    calls.length = 0
+    _setTripWriteDebounceMs(10_000)
+    updateStop(trip.id, trip.days[0].stops[0].id, { visitMinutes: 323 })
+    const verdict = tripWriteVerdict(trip.id)!
+    expect(await replayQueuedWrites()).toBe(0)
+    expect(calls.filter(c => c.table === 'trips' && c.method === 'update')).toHaveLength(0)
+    _flushTripWrites()
+    await expect(verdict).resolves.toBe(true)
+    expect(calls.filter(c => c.table === 'trips' && c.method === 'update')).toHaveLength(1)
+  })
+
+  it('cancels a scheduled retry when trip writes are cancelled', async () => {
+    const trip = duplicateTrip(keralaTrip, 'owner-test')
+    await new Promise(r => setTimeout(r, 0))
+    calls.length = 0
+    _setTripWriteDebounceMs(0)
+    vi.useFakeTimers()
+    state.failUpdates = 1
+    updateStop(trip.id, trip.days[0].stops[0].id, { visitMinutes: 325 })
+    await vi.advanceTimersByTimeAsync(0)
+    _cancelTripWrites()
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(calls.filter(c => c.table === 'trips' && c.method === 'update')).toHaveLength(1)
+  })
+
+  it('retries a transient failure after a bounded delay', async () => {
+    const trip = duplicateTrip(keralaTrip, 'owner-test')
+    await new Promise(r => setTimeout(r, 0))
+    calls.length = 0
+    _setTripWriteDebounceMs(0)
+    vi.useFakeTimers()
+    state.failUpdates = 1
+    updateStop(trip.id, trip.days[0].stops[0].id, { visitMinutes: 324 })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(calls.filter(c => c.table === 'trips' && c.method === 'update')).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(999)
+    expect(calls.filter(c => c.table === 'trips' && c.method === 'update')).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(calls.filter(c => c.table === 'trips' && c.method === 'update')).toHaveLength(2)
   })
 })

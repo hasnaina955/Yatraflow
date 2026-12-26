@@ -34,6 +34,7 @@ const { state, toast } = vi.hoisted(() => ({
     writes: [] as Array<{ table: string; method: string; payload: any }>,
     savedTrip: null as any,
     savedOwner: null as any,
+    tripGate: null as Promise<void> | null,
   },
   toast: vi.fn(),
 }))
@@ -86,7 +87,8 @@ vi.mock('../src/lib/supabase', async () => {
       const error = table === 'trips' ? next(state.tripErrors)
         : table === 'trip_members' ? next(state.memberErrors)
           : null
-      return Promise.resolve({ data: null, error }).then(res, rej)
+      const gate = table === 'trips' && method === 'insert' ? state.tripGate : null
+      return (gate ?? Promise.resolve()).then(() => ({ data: null, error })).then(res, rej)
     }
     return qb
   }
@@ -112,7 +114,7 @@ vi.mock('../src/lib/supabase', async () => {
   }
 })
 
-import { createTripPersisted, rebuildCreateTrip, retryCreateTrip, tripById, getSnapshot } from '../src/store/store'
+import { createTripPersisted, rebuildCreateTrip, retryCreateTrip, tripById, getSnapshot, updateTrip } from '../src/store/store'
 import { createPlanKey } from '../src/lib/createSubmit'
 import { buildOutlineSeedStops, savedStarterBill } from '../src/lib/tripStarter'
 import { TEMPLATE_COORDS } from '../src/lib/tripTemplates'
@@ -143,6 +145,7 @@ beforeEach(() => {
   state.writes.length = 0
   state.savedTrip = null
   state.savedOwner = null
+  state.tripGate = null
   state.missingColumns = new Set()
   toast.mockClear()
 })
@@ -163,6 +166,21 @@ describe('#374 — a failed create leaves nothing behind', () => {
     // drives-part refusal beside it is an error. Collapsing the two would make a
     // refused save look like a confirmation.
     expect(toast).toHaveBeenCalledWith('Could not save trip.', 'ok')
+  })
+
+  it.each([false, true])('settles an edited optimistic create when the insert succeeds=%s', async success => {
+    let release = () => {}
+    state.tripGate = new Promise<void>(resolve => { release = resolve })
+    if (!success) state.tripErrors.push({ message: 'offline' })
+    const saving = createTripPersisted(OWNER, input())
+    // The trip is admitted before the insert starts.
+    const admitted = getSnapshot().trips.find(t => t.name === 'Kerala in four days')!
+    expect(updateTrip(admitted.id, { name: 'Edited while saving' })).toBe(true)
+    expect(tripById(admitted.id)?.name).toBe('Edited while saving')
+    release()
+    const result = await saving
+    expect(result.persisted).toBe(success)
+    expect(tripById(admitted.id)?.name).toBe(success ? 'Edited while saving' : undefined)
   })
 
   it('a member-row failure counts as a failed create too', async () => {

@@ -115,7 +115,7 @@ describe('P2 workspace header rules', () => {
 
   it('stores no cover emoji when the traveller leaves the picker alone', () => {
     const create = codeOf('../src/pages/CreateTrip.tsx')
-    expect(create).toContain('coverEmoji: isChosenCoverEmoji(f.coverEmoji) ? f.coverEmoji : \'\',')
+    expect(create).toContain('coverEmoji: f.coverEmojiChosen || isChosenCoverEmoji(f.coverEmoji) ? f.coverEmoji : \'\',')
   })
 })
 

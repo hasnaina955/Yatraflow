@@ -374,6 +374,26 @@ export function adminAuditRowToEntry(r: {
   }
 }
 
+const tripCopyLineage = new WeakMap<Trip, object>()
+const queuedCopyLineage = new WeakMap<QueuedWrite, object>()
+
+function rebaseTripWrite(entry: QueuedWrite, writeVersion: number): QueuedWrite {
+  const rebased = { ...entry, baseVersion: writeVersion, trip: { ...entry.trip as Trip, writeVersion } }
+  // The initial insert can succeed before the crew bootstrap fails.
+  const lineage = queuedCopyLineage.get(entry)
+  if (lineage) queuedCopyLineage.set(rebased, lineage)
+  return rebased
+}
+
+const supersededTripTimers = new WeakSet<object>()
+const retractedTripRevisions = new WeakSet<QueuedWrite>()
+function retireTripRevision(entry: QueuedWrite): void {
+  retractedTripRevisions.add(entry)
+}
+function isRetractedTripRevision(entry: QueuedWrite): boolean {
+  return retractedTripRevisions.has(entry)
+}
+
 /** Immutable trip update: the mutator edits a CLONE that replaces the cached
  *  trip (and bumps updatedAt unless opted out). In-place edits kept the trip
  *  reference stable, so every `useMemo([trip])` downstream was stale-prone and
@@ -381,7 +401,10 @@ export function adminAuditRowToEntry(r: {
 function mutateTrip(tripId: ID, fn: (draft: Trip) => void, opts: { touch?: boolean; log?: string; target?: string } = {}): Trip | null {
   const idx = cache.trips.findIndex(t => t.id === tripId)
   if (idx < 0) return null
-  const draft = structuredClone(cache.trips[idx])
+  const original = cache.trips[idx]
+  const draft = structuredClone(original)
+  const lineage = tripCopyLineage.get(original)
+  if (lineage) tripCopyLineage.set(draft, lineage)
   fn(draft)
   if (opts.touch !== false) draft.updatedAt = Date.now()
   if (opts.log) void addActivity(tripId, opts.log, opts.target)
@@ -679,6 +702,7 @@ async function readSelfProfile(ticket: ReadTicket): Promise<PrivateReadOutcome> 
     if (!sameSession(ticket.owner, sessionOwner)) return { status: 'failed', reason: 'session changed' }
     if (error) return { status: 'failed', reason: error.message ?? 'read failed' }
     if (!data) return { status: 'absent' }
+    if ((data as ProfileRow).id !== ticket.owner.userId) return { status: 'failed', reason: 'unexpected profile identity' }
     // #1145: email signup records the accepted policy in the signup trigger.
     // Google sign-in cannot carry metadata, so the first profile read after it
     // records the same version once. The RPC stamps the server time and writes
@@ -705,7 +729,7 @@ async function readSelfProfile(ticket: ReadTicket): Promise<PrivateReadOutcome> 
           const reread = await readRow()
           if (!sameSession(ticket.owner, sessionOwner)) return { status: 'failed', reason: 'session changed' }
           if (!reread.error && !reread.data) return { status: 'absent' }
-          if (!reread.error && reread.data) {
+          if (!reread.error && reread.data && (reread.data as ProfileRow).id === ticket.owner.userId) {
             data = reread.data
             consentUnknown = false
           }
@@ -3083,6 +3107,7 @@ async function reconcileProfileEdits(id: ID, scope: AccessScope): Promise<void> 
     if (!live()) return
     if (error) throw error
     const before = previousCatalog()
+    if (data && data.id !== id) return
     const row = data ? withConfirmedPrivacy(rowToPrivateUser(data)) : null
     const users = before.users.map(user => user.id !== id ? user : row ?? toPublicUser(user))
     installCatalog(ticket, {
@@ -3581,6 +3606,7 @@ export interface NewTripInput {
   stayStyle?: Trip['stayStyle'];
   fixedCommitments: (Omit<FixedCommitment, 'id'> & { destName?: string })[];
   coverEmoji?: string;
+  coverEmojiChosen?: boolean;
   /** optional owner-chosen cover image URL; when set it is the trip's canonical cover */
   coverImageUrl?: string;
   /** The create form's one departure answer, stamped onto EVERY day's
@@ -3743,14 +3769,15 @@ export function createTrip(ownerId: ID, input: NewTripInput, seedStops?: Itinera
  *  either way so the next try can keep its identity. */
 export async function createTripPersisted(ownerId: ID, input: NewTripInput, seedStops?: ItineraryStop[][]): Promise<{ trip: Trip; persisted: boolean }> {
   const trip = buildNewTrip(ownerId, input, seedStops)
-  admitTripCopy(trip)
+  const displaced = admitTripCopy(trip)
   // A THROW is a failed save too: supabase-js answers with an error object for
   // a refused write, but a dropped fetch can reject instead, and without this
   // the optimistic row would stay in the cache as the zombie #374 is about.
   let persisted = false
   try { persisted = await persistTrip(trip, ownerId) }
   catch (e) { console.error('[yatraflow] create failed', e) }
-  if (!persisted) retractTripCopy(trip)
+  if (!persisted) retractTripCopy(trip, displaced)
+  else confirmTripCopy(trip)
   return { trip, persisted }
 }
 
@@ -3783,6 +3810,7 @@ async function retryTripSave(trip: Trip, ownerId: ID, label: string): Promise<bo
   try { persisted = await persistTrip(trip, ownerId, { retry: true }) }
   catch (e) { console.error(`[yatraflow] ${label}`, e) }
   if (!persisted) retractTripCopy(trip)
+  else confirmTripCopy(trip)
   return persisted
 }
 
@@ -4037,8 +4065,7 @@ async function persistTripRows(trip: Trip, ownerId: ID, opts: { retry?: boolean;
     if (cached) cached.writeVersion = row.write_version
     const held = queuedLocalTrips.get(trip.id)
     if (held?.ownerId === ownerId && held.baseVersion === undefined) {
-      const rebased = { ...held, baseVersion: row.write_version,
-        trip: { ...held.trip as Trip, writeVersion: row.write_version } }
+      const rebased = rebaseTripWrite(held, row.write_version)
       queuedLocalTrips.set(trip.id, rebased)
       await requeueIfCurrent(rebased)
       // Re-basing the queued copy awaits, so the guard runs again here: a
@@ -4068,6 +4095,13 @@ async function persistTripRows(trip: Trip, ownerId: ID, opts: { retry?: boolean;
     if (trip.creationKind === 'forked' && saved.creation_kind != null
       && (saved.creation_kind !== 'forked' || saved.source_pub_id !== trip.sourcePubId)) return false
     Object.assign(trip, rowToTrip(saved as TripRow, trip.members ?? []))
+    const held = queuedLocalTrips.get(trip.id)
+    if (held?.ownerId === ownerId && held.baseVersion === undefined && validWriteVersion(saved.write_version)) {
+      const rebased = rebaseTripWrite(held, saved.write_version)
+      queuedLocalTrips.set(trip.id, rebased)
+      await requeueIfCurrent(rebased)
+      if (!guard()) return false
+    }
     commit()
   }
   try {
@@ -4172,7 +4206,7 @@ function buildTripCopy(source: Trip, ownerId: ID, opts: { makePublic?: boolean; 
 type DisplacedTrip = {
   trip: Trip
   index: number
-  pending: { timer: ReturnType<typeof setTimeout> } | undefined
+  pending: (CapturedTripWrite & { timer: ReturnType<typeof setTimeout> }) | undefined
 }
 
 /** Add a built copy to the live cache (optimistic UI; the caller persists).
@@ -4183,12 +4217,21 @@ type DisplacedTrip = {
  *  failed retry may remove this operation's own object (see retractTripCopy). */
 function admitTripCopy(copy: Trip): DisplacedTrip | undefined {
   const index = cache.trips.findIndex(t => t.id === copy.id)
+  tripCopyLineage.set(copy, {})
   const displaced = index >= 0
     ? { trip: cache.trips[index], index, pending: pendingTripWrites.get(copy.id) }
     : undefined
   cache.trips = [...cache.trips.filter(t => t.id !== copy.id), copy]
   commit()
   return displaced
+}
+
+/** A server-confirmed admission is no longer eligible for a later rollback. */
+function confirmTripCopy(copy: Trip): void {
+  const lineage = tripCopyLineage.get(copy)
+  const current = cache.trips.find(t => t.id === copy.id)
+  if (lineage && current && tripCopyLineage.get(current) === lineage) tripCopyLineage.delete(current)
+  tripCopyLineage.delete(copy)
 }
 
 /** Roll a failed-persist copy back out of the cache so the user is never left
@@ -4207,14 +4250,46 @@ function admitTripCopy(copy: Trip): DisplacedTrip | undefined {
  *  was already queued when the retry displaced a saved trip is that trip's own
  *  edit, so it stays queued. */
 function retractTripCopy(copy: Trip, displaced?: DisplacedTrip): void {
-  // Compare identity, never the id: a newer entry with this id is not ours.
-  if (!cache.trips.includes(copy)) return
+  const lineage = tripCopyLineage.get(copy)
+  const current = cache.trips.find(t => t.id === copy.id)
+  if (!lineage) return
+  const currentOwned = !!current && tripCopyLineage.get(current) === lineage
   const pending = pendingTripWrites.get(copy.id)
-  if (pending && pending !== displaced?.pending) {
+  if (pending && queuedCopyLineage.get(pending.entry) === lineage) {
     clearTimeout(pending.timer)
     pendingTripWrites.delete(copy.id)
+    const verdict = pendingTripVerdicts.get(copy.id)
+    pendingTripVerdicts.delete(copy.id)
+    verdict?.settle(false)
+    if (newestTripVerdicts.get(copy.id) === verdict) newestTripVerdicts.delete(copy.id)
+    retireTripRevision(pending.entry)
+    settleTripReceipt(pending.entry, { kind: 'unavailable', revision: pending.entry.revision ?? null })
+    if (queuedLocalTrips.get(copy.id) === pending.entry) queuedLocalTrips.delete(copy.id)
+    void dropQueuedWrite(pending.entry)
+    if (currentOwned && displaced?.pending && supersededTripTimers.has(displaced.pending)) {
+      const prior = displaced.pending
+      const restored = { ...prior, durable: queueWrite(prior.entry) }
+      queuedLocalTrips.set(copy.id, prior.entry)
+      const restoredVerdict = openTripVerdict()
+      pendingTripVerdicts.set(copy.id, restoredVerdict)
+      newestTripVerdicts.set(copy.id, restoredVerdict)
+      const timer = setTimeout(() => {
+        pendingTripVerdicts.delete(copy.id)
+        pendingTripWrites.delete(copy.id)
+        sendUnderVerdict(copy.id, restoredVerdict, persistTripFieldNow(copy.id, restored))
+      }, TRIP_WRITE_DEBOUNCE_MS)
+      pendingTripWrites.set(copy.id, { ...restored, timer })
+    }
   }
-  const next = cache.trips.filter(t => t !== copy)
+  const held = queuedLocalTrips.get(copy.id)
+  if (held && queuedCopyLineage.get(held) === lineage) {
+    queuedLocalTrips.delete(copy.id)
+    retireTripRevision(held)
+    settleTripReceipt(held, { kind: 'unavailable', revision: held.revision ?? null })
+    void dropQueuedWrite(held)
+  }
+  if (!currentOwned) return
+  const next = cache.trips.filter(t => t !== current)
   if (displaced) next.splice(Math.min(displaced.index, next.length), 0, displaced.trip)
   cache.trips = next
   commit()
@@ -4254,6 +4329,7 @@ async function persistCopyOrRetract(copy: Trip, ownerId: ID, retry = false): Pro
   try { persisted = await persistTrip(copy, ownerId, { retry }) }
   catch (e) { console.error('[yatraflow] trip copy save failed', e) }
   if (!persisted) retractTripCopy(copy, displaced)
+  else confirmTripCopy(copy)
   return persisted
 }
 
@@ -5308,6 +5384,15 @@ let TRIP_WRITE_DEBOUNCE_MS = 600
 // against whatever account happens to be signed in when the timer runs.
 type CapturedTripWrite = { trip: Trip; sessionId: string; epoch: number; accessEpoch: number; entry: QueuedWrite; durable: Promise<boolean> }
 const pendingTripWrites = new Map<ID, CapturedTripWrite & { timer: ReturnType<typeof setTimeout> }>()
+const tripRetryTimers = new Map<ID, ReturnType<typeof setTimeout>>()
+const tripRetryGenerations = new Map<ID, number>()
+function cancelTripRetry(id: ID): void {
+  tripRetryGenerations.set(id, (tripRetryGenerations.get(id) ?? 0) + 1)
+  const timer = tripRetryTimers.get(id)
+  if (timer) clearTimeout(timer)
+  tripRetryTimers.delete(id)
+}
+
 const tripAccessEpochs = new Map<string, number>()
 /** Why the trip was invalidated, and under which identity and generation, so
  *  an in-flight removal can restore the copy and a later account cannot
@@ -5622,6 +5707,7 @@ export function _setTripWriteDebounceMs(ms: number): void {
  *  departing account captured is theirs alone, exactly like the durable queue
  *  entry the sign-out wipe discards. Test hook mirror of _flushTripWrites. */
 export function _cancelTripWrites(): void {
+  for (const id of tripRetryTimers.keys()) cancelTripRetry(id)
   for (const observer of tripReceiptObservers.values()) {
     settleTripReceipt(observer.entry, { kind: 'unavailable', revision: observer.entry.revision ?? null })
   }
@@ -5991,6 +6077,7 @@ async function retainRevokedCopy(entry: QueuedWrite, scope: IdentityScope, reaso
 
 /** Stop pending callbacks for one trip. The saved edit stays queued until the server confirms a deletion. */
 function revokeTripWork(tripId: string, outcome: 'forbidden' | 'unavailable' = 'unavailable'): void {
+  cancelTripRetry(tripId)
   const observer = tripReceiptObservers.get(tripId)
   if (observer) settleTripReceipt(observer.entry, { kind: outcome, revision: observer.entry.revision ?? null })
   editableTripGrants.delete(tripId)
@@ -6252,166 +6339,200 @@ async function persistTripMetadata(tripId: ID, payload: Record<string, unknown>,
 
 /** One guarded write. RLS checks permission; the server revision prevents lost updates. */
 async function sendQueuedTripWrite(entry: QueuedWrite, scope: IdentityScope, accessEpoch: number): Promise<boolean> {
-  const live = () => canSendTripWrite(scope, entry.tripId, accessEpoch)
+  const live = () => canSendTripWrite(scope, entry.tripId, accessEpoch) && !isRetractedTripRevision(entry)
   // A copy with a reason lost the right to write. It never sends again, so a
   // later grant must not silently replay it.
   if (!live() || entry.ownerId !== scope.userId || entry.state || entry.reason) return false
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return false
+  const retryGeneration = tripRetryGenerations.get(entry.tripId) ?? 0
   const failed = async () => {
     if (!live()) return false
     const attempts = entry.attempts + 1
     const retryState: Partial<QueuedWrite> = { attempts, state: shouldRetry({ attempts }) ? undefined : 'failed' }
     await retainQueuedState(entry, scope, retryState)
+    const held = queuedLocalTrips.get(entry.tripId)
+    if (live() && held && sameQueuedWrite(held, entry) && held.attempts === attempts
+      && !held.state && (tripRetryGenerations.get(entry.tripId) ?? 0) === retryGeneration && shouldRetry({ attempts })) {
+      cancelTripRetry(entry.tripId)
+      const timer = setTimeout(() => {
+        if (tripRetryTimers.get(entry.tripId) !== timer) return
+        void serializeTripWrite(`${scope.epoch}:${scope.userId}:${entry.tripId}`, async () => {
+          if (tripRetryTimers.get(entry.tripId) !== timer || !live() || pendingTripWrites.has(entry.tripId)) return
+          const current = (await pendingWrites()).find(w => sameQueuedWrite(w, entry))
+          if (tripRetryTimers.get(entry.tripId) !== timer || !live() || pendingTripWrites.has(entry.tripId)
+            || !current || current.state || current.reason || !shouldRetry(current)) return
+          tripRetryTimers.delete(entry.tripId)
+          await sendQueuedTripWrite(current, scope, accessEpoch)
+        }).finally(() => {
+          if (tripRetryTimers.get(entry.tripId) === timer) tripRetryTimers.delete(entry.tripId)
+        })
+      }, 1000 * 2 ** (attempts - 1))
+      tripRetryTimers.set(entry.tripId, timer)
+    }
     if (live()) toast(shouldRetry({ attempts })
       ? 'Changes are still on this device. Retry from Saved edits.'
       : 'Changes could not sync. Retry or download your copy from Saved edits.', 'err',
     { replaceKey: `trip-sync:${scope.epoch}:${entry.tripId}` })
     return false
   }
+  let serverAcknowledged = false
   try {
     const token = await tripWriteToken(scope)
     if (!token || !live()) return false
-    const { data: member, error: memberError } = await supabase.from('trip_members')
-      .select('user_id, role, joined_at').eq('trip_id', entry.tripId).eq('user_id', scope.userId)
-      .setHeader('Authorization', `Bearer ${token}`).maybeSingle()
-    if (!live()) return false
-    if (memberError) return failed()
-    if ((!member || !canEdit(member.role)) && !isAdminCached()) {
-      // The account may still READ the trip after a demotion, so the trip
-      // leaves the list only when the account has no membership at all. The
-      // queued copy stays for its owner with the reason attached.
-      //
-      // The identity and the access generation are checked again here. The
-      // awaited read above can outlive the account that started it, and a
-      // delayed invalidation must never touch another account's trip.
-      if (!stillLive(scope, entry.tripId, accessEpoch)) return false
-      const stillMember = !!member
-      const reason = stillMember ? 'access-revoked' : 'access-removed'
-      await retainRevokedCopy(entry, scope, reason)
-      // The retention awaited storage, so the scope is checked once more. A
-      // copy that changed hands in the meantime is not this scope's work.
-      if (!stillLive(scope, entry.tripId, accessEpoch)) return false
-      // The invalidation bumps the access generation, so the refresh below
-      // must compare against the NEW generation. The captured one is stale
-      // from here on.
-      const nextEpoch = invalidateTripWork(entry.tripId, scope.userId, reason)
-      if (!stillMember) {
-        if (!stillLive(scope, entry.tripId, nextEpoch)) return false
-        cache.trips = cache.trips.filter(t => t.id !== entry.tripId)
-        commit()
-      } else {
-        // A demoted reader sees the shared plan, not the local copy. The local
-        // copy is the account's own work and stays in the recovery list.
-        //
-        // The membership is read from the server, not from the cache. The
-        // cache still says owner or editor, and publishing the shared plan
-        // with those members would leave the edit controls on screen for an
-        // account that may no longer edit.
-        const shared = await readSharedTripWithMembership(entry.tripId, token)
-        // BOTH outcomes of the read are guarded. The read awaited, so an
-        // account switch or a newer grant may have landed, and the trip must
-        // not be published or removed under a scope that no longer owns it.
-        if (!stillLive(scope, entry.tripId, nextEpoch)) return false
-        if (shared) {
-          cache.trips = cache.trips.map(t => t.id === entry.tripId ? shared.trip : t)
-          commit()
-        } else {
-          // The shared plan could not be read. The local proposal must not
-          // stay on screen, because the account may no longer edit it. The
-          // trip leaves the list until a read succeeds.
-          //
-          // The trip only leaves the list while the account still cannot
-          // edit it. A grant that landed during the read gave the edit right
-          // back, and then the local proposal is the account's own work.
-          const trip = tripById(entry.tripId)
-          if (trip && canEdit(roleOf(trip, scope.userId))) return false
-          cache.trips = cache.trips.filter(t => t.id !== entry.tripId)
-          commit()
-        }
-      }
-      if (isCurrentIdentity(scope)) {
-        toast(stillMember
-          ? 'You can no longer edit this trip. Your saved copy stays on this device.'
-          : 'You are no longer on this trip. Your saved copy stays on this device.', 'err')
-      }
-      return false
-    }
-    const { data: current, error: readError } = await supabase.from('trips')
-      .select('id, owner_id, write_version, deleted_at').eq('id', entry.tripId)
-      .setHeader('Authorization', `Bearer ${token}`).maybeSingle()
-    if (!live()) return false
-    if (readError) return failed()
-    if (!current || current.deleted_at) {
-      // The trip is gone from the server. The copy stays for its owner with the
-      // reason attached, so it can still be downloaded.
-      //
-      // The scope is checked again before the invalidation, because the
-      // retention awaited storage. Another account's trip must not be removed.
-      if (!stillLive(scope, entry.tripId, accessEpoch)) return false
-      await retainRevokedCopy(entry, scope, 'trip-unavailable')
-      if (!stillLive(scope, entry.tripId, accessEpoch)) return false
-      invalidateTripWork(entry.tripId, scope.userId, 'trip-unavailable')
-      cache.trips = cache.trips.filter(t => t.id !== entry.tripId)
-      commit()
-      if (isCurrentIdentity(scope)) toast('This trip is no longer on the server. Your saved copy stays on this device.', 'err')
-      return false
-    }
-    // Old queue entries and an old backend need review instead of an unsafe overwrite.
-    if (!validWriteVersion(entry.baseVersion) || !validWriteVersion(current.write_version)
-      || current.write_version !== entry.baseVersion) {
-      await retainQueuedState(entry, scope, { state: 'conflict' })
-      if (live()) settleTripReceipt(entry, { kind: 'conflict', revision: entry.revision ?? null })
-      return false
-    }
     const cols = await tripsHaveOptionalColumns()
     if (!live()) return false
     const trip = entry.trip as Trip
-    // Same writer guard as the insert path: the debounced UPDATE would
-    // otherwise drop an explicit Mixed answer and still report success.
     const drivesPartVerdict = drivesPartWriteVerdict(trip, cols)
     if (!drivesPartVerdict.ok) {
-      toast(drivesPartVerdict.reason, 'err')
+      await retainQueuedState(entry, scope, { state: 'failed' })
+      if (live()) toast(drivesPartVerdict.reason, 'err')
       return false
     }
-    // #799 — tripUpdateRow drops owner_id. A queued entry may have captured a
-    // stale owner id, and the trips_owner_id_immutable trigger refuses an
-    // ownership change with 42501. The column is absent from this row, so the
-    // revision check below stays intact and the server keeps its own owner.
-    const { data, error } = await supabase.from('trips')
-      .update(tripUpdateRow(trip, current.owner_id, cols), { count: 'exact' })
-      .eq('id', entry.tripId).eq('write_version', entry.baseVersion)
-      .select('id, updated_at, write_version')
-      .setHeader('Authorization', `Bearer ${token}`)
-    if (!live()) return false
-    if (error) return failed()
-    const row = Array.isArray(data) && data.length === 1 ? data[0] : null
-    if (!row || row.id !== entry.tripId || !validWriteVersion(row.write_version)
-      || row.write_version <= entry.baseVersion) {
-      await retainQueuedState(entry, scope, { state: 'conflict' })
-      if (live()) settleTripReceipt(entry, { kind: 'conflict', revision: entry.revision ?? null })
-      return false
+    let acknowledged: { id: string; updated_at: string; write_version: number } | null = null
+    let permissionDenied = false
+    if (validWriteVersion(entry.baseVersion)) {
+      const { data, error } = await supabase.from('trips')
+        .update({ ...tripUpdateRow(trip, entry.ownerId, cols), client_write_revision: entry.revision ?? null })
+        .eq('id', entry.tripId).eq('write_version', entry.baseVersion).is('deleted_at', null)
+        .select('id, updated_at, write_version')
+        .setHeader('Authorization', `Bearer ${token}`)
+      if (!live()) return false
+      if (error && error.code !== '42501') return failed()
+      permissionDenied = error?.code === '42501'
+      const row = Array.isArray(data) && data.length === 1 ? data[0] : null
+      if (row && row.id === entry.tripId && validWriteVersion(row.write_version)
+        && row.write_version > entry.baseVersion) acknowledged = row
     }
+    if (!acknowledged) {
+      const { data: member, error: memberError } = await supabase.from('trip_members')
+        .select('user_id, role, joined_at').eq('trip_id', entry.tripId).eq('user_id', scope.userId)
+        .setHeader('Authorization', `Bearer ${token}`).maybeSingle()
+      if (!live()) return false
+      if (memberError) return failed()
+      if ((!member || !canEdit(member.role)) && !isAdminCached()) {
+        // The account may still READ the trip after a demotion, so the trip
+        // leaves the list only when the account has no membership at all. The
+        // queued copy stays for its owner with the reason attached.
+        //
+        // The identity and the access generation are checked again here. The
+        // awaited read above can outlive the account that started it, and a
+        // delayed invalidation must never touch another account's trip.
+        if (!stillLive(scope, entry.tripId, accessEpoch)) return false
+        const stillMember = !!member
+        const reason = stillMember ? 'access-revoked' : 'access-removed'
+        await retainRevokedCopy(entry, scope, reason)
+        // The retention awaited storage, so the scope is checked once more. A
+        // copy that changed hands in the meantime is not this scope's work.
+        if (!stillLive(scope, entry.tripId, accessEpoch)) return false
+        // The invalidation bumps the access generation, so the refresh below
+        // must compare against the NEW generation. The captured one is stale
+        // from here on.
+        const nextEpoch = invalidateTripWork(entry.tripId, scope.userId, reason)
+        if (!stillMember) {
+          if (!stillLive(scope, entry.tripId, nextEpoch)) return false
+          cache.trips = cache.trips.filter(t => t.id !== entry.tripId)
+          commit()
+        } else {
+          // A demoted reader sees the shared plan, not the local copy. The local
+          // copy is the account's own work and stays in the recovery list.
+          //
+          // The membership is read from the server, not from the cache. The
+          // cache still says owner or editor, and publishing the shared plan
+          // with those members would leave the edit controls on screen for an
+          // account that may no longer edit.
+          const shared = await readSharedTripWithMembership(entry.tripId, token)
+          // BOTH outcomes of the read are guarded. The read awaited, so an
+          // account switch or a newer grant may have landed, and the trip must
+          // not be published or removed under a scope that no longer owns it.
+          if (!stillLive(scope, entry.tripId, nextEpoch)) return false
+          if (shared) {
+            cache.trips = cache.trips.map(t => t.id === entry.tripId ? shared.trip : t)
+            commit()
+          } else {
+            // The shared plan could not be read. The local proposal must not
+            // stay on screen, because the account may no longer edit it. The
+            // trip leaves the list until a read succeeds.
+            //
+            // The trip only leaves the list while the account still cannot
+            // edit it. A grant that landed during the read gave the edit right
+            // back, and then the local proposal is the account's own work.
+            const trip = tripById(entry.tripId)
+            if (trip && canEdit(roleOf(trip, scope.userId))) return false
+            cache.trips = cache.trips.filter(t => t.id !== entry.tripId)
+            commit()
+          }
+        }
+        if (isCurrentIdentity(scope)) {
+          toast(stillMember
+            ? 'You can no longer edit this trip. Your saved copy stays on this device.'
+            : 'You are no longer on this trip. Your saved copy stays on this device.', 'err')
+        }
+        return false
+      }
+      const { data: current, error: readError } = await supabase.from('trips')
+        .select('id, owner_id, write_version, deleted_at, updated_at, client_write_revision').eq('id', entry.tripId)
+        .setHeader('Authorization', `Bearer ${token}`).maybeSingle()
+      if (!live()) return false
+      if (readError) return failed()
+      if (!current || current.deleted_at) {
+        // The trip is gone from the server. The copy stays for its owner with the
+        // reason attached, so it can still be downloaded.
+        //
+        // The scope is checked again before the invalidation, because the
+        // retention awaited storage. Another account's trip must not be removed.
+        if (!stillLive(scope, entry.tripId, accessEpoch)) return false
+        await retainRevokedCopy(entry, scope, 'trip-unavailable')
+        if (!stillLive(scope, entry.tripId, accessEpoch)) return false
+        invalidateTripWork(entry.tripId, scope.userId, 'trip-unavailable')
+        cache.trips = cache.trips.filter(t => t.id !== entry.tripId)
+        commit()
+        if (isCurrentIdentity(scope)) toast('This trip is no longer on the server. Your saved copy stays on this device.', 'err')
+        return false
+      }
+      // A matching revision proves that this exact generation already committed.
+      if (entry.revision && current.client_write_revision === entry.revision
+        && validWriteVersion(entry.baseVersion) && validWriteVersion(current.write_version)
+        && current.write_version > entry.baseVersion) {
+        acknowledged = current
+      } else if (permissionDenied && current.write_version === entry.baseVersion) {
+        await retainQueuedState(entry, scope, { state: 'failed' })
+        if (live()) settleTripReceipt(entry, { kind: 'forbidden', revision: entry.revision ?? null })
+        return false
+      } else {
+        await retainQueuedState(entry, scope, { state: 'conflict' })
+        if (live()) settleTripReceipt(entry, { kind: 'conflict', revision: entry.revision ?? null })
+        return false
+      }
+    }
+    const row = acknowledged
+    serverAcknowledged = true
     recordServerTripTimestamp(entry.tripId, row.updated_at)
-    const newer = queuedLocalTrips.get(entry.tripId)
-    if (newer && !sameQueuedWrite(newer, entry) && newer.baseVersion === entry.baseVersion) {
-      // A later local edit includes this acknowledged snapshot. Keep its new baseline.
-      const rebased = { ...newer, baseVersion: row.write_version,
-        trip: { ...newer.trip as Trip, writeVersion: row.write_version } }
+    cancelTripRetry(entry.tripId)
+    markLocalWrite('trips', entry.tripId)
+    const heldAtAck = queuedLocalTrips.get(entry.tripId)
+    let rebased: QueuedWrite | undefined
+    if (heldAtAck && heldAtAck.baseVersion === entry.baseVersion) {
+      rebased = rebaseTripWrite(heldAtAck, row.write_version)
       queuedLocalTrips.set(entry.tripId, rebased)
-      await requeueIfCurrent(rebased)
     }
-    if (!live()) return false
-    await dropQueuedWrite(entry)
-    if (!live()) return false
-    const held = queuedLocalTrips.get(entry.tripId)
-    if (held && sameQueuedWrite(held, entry)) queuedLocalTrips.delete(entry.tripId)
-    const cached = tripById(entry.tripId)
-    if (cached) cached.writeVersion = row.write_version
+    cache.trips = cache.trips.map(t => t.id === entry.tripId ? { ...t, writeVersion: row.write_version } : t)
+    try {
+      if (rebased && !sameQueuedWrite(rebased, entry)) await requeueIfCurrent(rebased)
+      if (!live()) return true
+      await dropQueuedWrite(entry)
+      if (!live()) return true
+      const held = queuedLocalTrips.get(entry.tripId)
+      if (held && sameQueuedWrite(held, entry)) queuedLocalTrips.delete(entry.tripId)
+    } catch (error) {
+      console.error('[yatraflow] saved trip cleanup failed', error)
+    }
+    // A Keep callback can immediately start another preview. Release it only
+    // after the acknowledged generation has left the pending queue.
     if (entry.revision) settleTripReceipt(entry, { kind: 'acknowledged', revision: entry.revision, writeVersion: row.write_version })
     commit()
     return true
   } catch {
-    return failed()
+    return serverAcknowledged ? true : failed()
   }
 }
 
@@ -6425,12 +6546,12 @@ async function persistTripFieldNow(id: ID, captured: CapturedTripWrite): Promise
 
 async function persistCapturedTripField(id: ID, captured: CapturedTripWrite): Promise<boolean> {
   const scope = { userId: captured.sessionId, epoch: captured.epoch }
-  if (!canSendTripWrite(scope, id, captured.accessEpoch)) return false
+  if (!canSendTripWrite(scope, id, captured.accessEpoch) || isRetractedTripRevision(captured.entry)) return false
   const durable = await captured.durable
-  if (!canSendTripWrite(scope, id, captured.accessEpoch)) return false
+  if (!canSendTripWrite(scope, id, captured.accessEpoch) || isRetractedTripRevision(captured.entry)) return false
   const creation = tripCreates.get(id)
   if (creation && !await creation) return false
-  if (!canSendTripWrite(scope, id, captured.accessEpoch)) return false
+  if (!canSendTripWrite(scope, id, captured.accessEpoch) || isRetractedTripRevision(captured.entry)) return false
   if (!durable) toast('Device storage is unavailable. Keep this tab open until your changes sync.', 'err')
   return serializeTripWrite(`${scope.epoch}:${scope.userId}:${id}`, async () => {
     if (!canSendTripWrite(scope, id, captured.accessEpoch)) return false
@@ -6456,12 +6577,15 @@ export async function replayQueuedWrites(): Promise<number> {
     if (!isCurrentIdentity(scope)) return 0
     for (const write of writes) {
       if (!isCurrentIdentity(scope)) break
-      if (write.ownerId !== scope.userId || write.state || write.reason || !shouldRetry(write)) continue
+      if (write.ownerId !== scope.userId || write.state || write.reason || !shouldRetry(write) || pendingTripWrites.has(write.tripId)) continue
       const accessEpoch = tripAccessEpochs.get(write.tripId) ?? 0
       const saved = await serializeTripWrite(`${key}:${write.tripId}`, async () => {
-        if (!isCurrentIdentity(scope)) return false
+        if (!isCurrentIdentity(scope) || pendingTripWrites.has(write.tripId)) return false
+        const creation = tripCreates.get(write.tripId)
+        if (creation && !await creation) return false
+        if (!isCurrentIdentity(scope) || pendingTripWrites.has(write.tripId)) return false
         const current = (await pendingWrites()).find(w => sameQueuedWrite(w, write))
-        if (!current || !isCurrentIdentity(scope)) return false
+        if (!current || !isCurrentIdentity(scope) || pendingTripWrites.has(write.tripId)) return false
         return sendQueuedTripWrite(current, scope, accessEpoch)
       })
       if (!isCurrentIdentity(scope)) break
@@ -6475,6 +6599,7 @@ export async function replayQueuedWrites(): Promise<number> {
 
 /** Retry a saved edit, or explicitly choose which complete plan to keep. */
 export async function resolveQueuedTripWrite(tripId: ID, choice: 'retry' | 'replace' | 'discard'): Promise<boolean> {
+  cancelTripRetry(tripId)
   const scope = identityScope()
   if (!scope || !isCurrentIdentity(scope)) return false
   // The access generation is captured BEFORE the first await. A tombstone
@@ -6611,6 +6736,7 @@ export async function resolveQueuedTripWrite(tripId: ID, choice: 'retry' | 'repl
 }
 
 function persistTripField(id: ID, t: Trip): Promise<TripWriteReceipt> | null {
+  cancelTripRetry(id)
   const scope = identityScope()
   if (!scope || !isCurrentIdentity(scope)) return null
   markLocalWrite('trips', id)
@@ -6620,6 +6746,8 @@ function persistTripField(id: ID, t: Trip): Promise<TripWriteReceipt> | null {
   const entry: QueuedWrite = { tripId: id, ownerId: scope.userId, capturedAt: lastWriteCapture,
     revision: randomToken(16), baseVersion: previous?.baseVersion ?? t.writeVersion,
     attempts: 0, state: previous?.state === 'conflict' ? 'conflict' : undefined, trip: snapshot }
+  const lineage = tripCopyLineage.get(t)
+  if (lineage) queuedCopyLineage.set(entry, lineage)
   queuedLocalTrips.set(id, entry)
   previewAdmissionCapture?.(entry)
   openTripReceipt(entry, scope, tripAccessEpochs.get(id) ?? 0)
@@ -6633,7 +6761,7 @@ function persistTripField(id: ID, t: Trip): Promise<TripWriteReceipt> | null {
     return receipt
   }
   const prev = pendingTripWrites.get(id)
-  if (prev) clearTimeout(prev.timer)
+  if (prev) { clearTimeout(prev.timer); supersededTripTimers.add(prev) }
   const v = pendingTripVerdicts.get(id) ?? openTripVerdict()
   pendingTripVerdicts.set(id, v)
   newestTripVerdicts.set(id, v)
@@ -10164,12 +10292,15 @@ function applyRealtimeEvent(table: string, payload: RealtimePostgresChangesPaylo
           draft.accessVersion = accessVersion
         }, { touch: false })
       }
+      if (event === 'UPDATE' && current && validWriteVersion(current.writeVersion)
+        && validWriteVersion(row?.write_version) && row.write_version <= current.writeVersion) break
       const held = queuedLocalTrips.get(id)
       if (held?.ownerId === cache.sessionUserId) {
         recordServerTripTimestamp(id, row?.updated_at)
         break
       }
-      if (echoWindowEh('trips', id)) {
+      if (echoWindowEh('trips', id) && !(current && validWriteVersion(current.writeVersion)
+        && validWriteVersion(row?.write_version) && row.write_version > current.writeVersion)) {
         // Our own write's echo: suppress the row swap, but record the server's
         // updated_at in the B2 ledger so the NEXT remote row for this trip is
         // compared against the clock the DB actually wrote (M6 B2). The

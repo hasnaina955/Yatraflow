@@ -8,7 +8,7 @@ import { ArrowRight, Check, Flag, Trash2 } from 'lucide-react'
 import { appLink } from '../../lib/appLink'
 import { nextStepRoute } from '../../lib/tripNextStep'
 import { kmText, meterLabel, routeLine } from '../../lib/tripsCard'
-import { cardNextStep, countdownText, dateStamp, planning, statusOf, stepActionLabel } from '../../lib/tripsPage'
+import { cardCoverPrompt, cardNextStep, countdownText, dateStamp, planning, statusOf, stepActionLabel } from '../../lib/tripsPage'
 import type { DayCell } from '../../lib/tripDayStrip'
 import type { HealthResult } from '../../lib/engine'
 import { countdownTiles, startsSubtitle } from '../../lib/tripCountdown'
@@ -97,6 +97,7 @@ export function UpNextCard({ trip, today, budget, distanceKm, distanceMeasured =
             {actionLabel && <a className="btn btn-primary btn-sm mt-next-go" {...appLink(nextStepRoute(trip, step))}>{actionLabel}</a>}
           </div>
         ))}
+        {cardCoverPrompt(trip, today, meId) && <a className="mt-cover-prompt" {...appLink(`/mytrips/${trip.id}/settings`)}>Add a cover photo</a>}
         <div className="mt-days-wrap">
           <p className="mt-days-cap">{meterText} · Estimated checks</p>
           <DayStrip cells={dayCells} />

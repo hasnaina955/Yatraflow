@@ -522,3 +522,13 @@ describe('#799 — tripUpdateRow omits owner_id, tripToRow keeps it', () => {
   })
 })
 
+
+it('keeps an explicit compass choice across a trip save and leaves legacy rows unset', () => {
+  const trip = { ...baseTrip(), coverEmoji: '🧭' }
+  const legacy = tripToRow(trip, 'owner-1')
+  expect(legacy).not.toHaveProperty('cover_emoji_chosen')
+  expect(rowToTrip({ ...legacy, created_at: 1, updated_at: 1 }, MEMBERS).coverEmojiChosen).toBeUndefined()
+  const selected = tripToRow({ ...trip, coverEmojiChosen: true }, 'owner-1')
+  expect(selected.cover_emoji_chosen).toBe(true)
+  expect(rowToTrip({ ...selected, created_at: 1, updated_at: 1 }, MEMBERS).coverEmojiChosen).toBe(true)
+})

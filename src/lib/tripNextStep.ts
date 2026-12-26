@@ -6,7 +6,7 @@
  * The next-step order below is the finding, not a taste call. An unfilled day
  * blocks every later day, because the engine plans days in sequence. A booking
  * blocks the day that carries it. A suggestion blocks nothing, so it waits. A
- * cover photo blocks nothing at all, so it waits for last.
+ * cover photo blocks nothing at all, so it has a separate prompt.
  *
  * An automatic route anchor is not an activity (#647). `autoAnchor` in the store
  * writes one stop at the origin and one at the last destination, each with zero
@@ -36,16 +36,7 @@ export interface NextStep {
   stopId?: string
 }
 
-/**
- * The cover emoji a trip gets before anyone chooses one.
- *
- * `trips.cover_emoji` is `not null default '🧭'`, and `CoverThumb` falls back to
- * the same glyph when it is handed no emoji at all. A stored 🧭 is
- * indistinguishable from "no cover chosen" on screen and in the data — which is
- * why a live read of every publication (2026-10-05) found `coverEmoji` set on
- * all of them while `coverImageUrl` was set on one. Counting 🧭 as a cover made
- * the `add-cover` step unreachable, so MR5 could never render.
- */
+/** The placeholder used by trips made before a cover was chosen. */
 const DEFAULT_COVER_EMOJI = '🧭'
 
 /** A rejected stop is a decision already made, so it never blocks anything. */
@@ -80,13 +71,13 @@ function byIndex(days: ItineraryDay[]): ItineraryDay[] {
 }
 
 /**
- * True when the trip carries a cover somebody chose. A photo counts. So does an
- * emoji the user picked from the cover picker — but not the 🧭 every trip is
- * born with, which renders as the same generic placeholder an empty cover does.
+ * No cover means no runtime image URL and no chosen emoji. The default compass
+ * alone is not evidence of a choice; the explicit flag records that choice.
+ * Legacy non-default emojis remain chosen covers.
  */
-function hasCover(trip: Trip): boolean {
-  if (trip.coverImageUrl) return true
-  return Boolean(trip.coverEmoji) && trip.coverEmoji !== DEFAULT_COVER_EMOJI
+export function hasCover(trip: Trip): boolean {
+  if (trip.coverImageUrl?.trim()) return true
+  return Boolean(trip.coverEmoji) && (trip.coverEmojiChosen === true || trip.coverEmoji !== DEFAULT_COVER_EMOJI)
 }
 
 export function nextTripStep(trip: Trip): NextStep {
@@ -137,10 +128,6 @@ export function nextTripStep(trip: Trip): NextStep {
         stopId: stop.id,
       }
     }
-  }
-
-  if (!hasCover(trip)) {
-    return { kind: 'add-cover', label: 'Add a cover photo' }
   }
 
   return { kind: 'done', label: 'Ready to travel' }

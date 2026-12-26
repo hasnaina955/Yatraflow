@@ -56,13 +56,23 @@ vi.mock('../src/lib/supabase', async () => {
   }
   function write(table: string, method: string, payload: any) {
     const qb: any = {}
-    qb.eq = () => qb
+    const filters = new Map<string, unknown>()
+    qb.eq = qb.is = (key: string, value: unknown) => { filters.set(key, value); return qb }
     qb.in = () => qb
     qb.select = () => qb
     qb.setHeader = () => qb
     qb.then = (res: (v: { data: unknown; error: unknown }) => unknown) => {
       let failure = state.failures[method === 'insert' ? table : '']
       state.inserts.push({ table, payload })
+      if (method === 'update' && table === 'trips') {
+        const row = state.savedTrips.get(String(filters.get('id')))
+        if (!row || ![...filters].every(([key, value]) => row[key] === value)) {
+          return Promise.resolve({ data: [], error: null }).then(res)
+        }
+        const saved = { ...row, ...payload, write_version: row.write_version + 1, updated_at: Date.now() }
+        state.savedTrips.set(row.id, saved)
+        return Promise.resolve({ data: [saved], error: null }).then(res)
+      }
       if (!failure && method === 'insert' && table === 'trips') {
         if (state.savedTrips.has(payload.id)) failure = { code: '23505' }
         else state.savedTrips.set(payload.id, { ...payload, created_at: Date.now(), updated_at: Date.now() })
@@ -295,7 +305,7 @@ describe('fork stamp (#230) — the copy carries its own route in', () => {
     state.inserts.length = 0
     _flushTripWrites()
     await vi.waitFor(() => {
-      expect(state.inserts.some(i => i.table === 'trips' && i.payload.name === 'Edited before the retry')).toBe(true)
+      expect(state.savedTrips.get(requestId)).toMatchObject({ name: 'Edited before the retry', write_version: 6 })
     })
   })
 })

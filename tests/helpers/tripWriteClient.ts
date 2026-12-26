@@ -40,7 +40,7 @@ export function tripWriteClient(client: any, fixture?: () => { trips: any[]; mem
               && query.maybeSingleHasRow !== true) {
               return { data: members.get(`${filters.trip_id}:${filters.user_id}`) ?? null, error: null }
             }
-            if (method === 'select' && selection === 'id, owner_id, write_version, deleted_at' && table === 'trips') {
+            if (method === 'select' && selection === 'id, owner_id, write_version, deleted_at, updated_at, client_write_revision' && table === 'trips') {
               return { data: rows.get(filters.id) ?? null, error: null }
             }
             const result = await query

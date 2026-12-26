@@ -588,7 +588,6 @@ function cssLineKinds(lines) {
 
 function proseOf(kind) {
   if (!kind || typeof kind !== 'object') return undefined
-  if (kind.message !== undefined) return kind.message || undefined
   return kind.prose
 }
 

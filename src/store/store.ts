@@ -617,14 +617,6 @@ export function rowToPublicUser(row: unknown): PublicUser {
  *  the signed-in account as ready while it was simply unreadable. */
 type PrivateReadOutcome = SliceRead<PrivateUser>
 
-/** The credentials a private request is bound to.
- *
- *  Captured with the owner that asked, so a request issued under one session
- *  keeps that session's bearer even while the shared SDK client's own auth state
- *  moves on. RLS remains the server boundary; this binds the client side to the
- *  account that asked. Never persisted into a snapshot, a user row, a report or
- *  a toast. */
-
 /** The owner this module last published, and the credentials captured with it.
  *  `incarnation` advances only on a real session replacement, so a duplicate
  *  confirmation or a token refresh keeps every older ticket's key valid. */
@@ -1805,7 +1797,6 @@ function overlayQueuedTrips(trips: Trip[], writes: QueuedWrite[], userId: string
   })
 }
 
-/** Call once on app mount. Subscribes to auth and hydrates the cache. */
 /** The one auth-observation seam.
  *
  *  Every session observation — initial getSession, INITIAL_SESSION, SIGNED_IN,
@@ -6850,10 +6841,6 @@ async function joinAfterScope(
  * exists; reporting 'joined-unloaded' would claim a membership the caller may not
  * have. Only a genuine read failure is 'joined-unloaded'.
  *
- * S3/pre-query — `freshJoin` is true only when THIS call ran the join RPC. A
- * known member passes false, so re-clicking an invite never tells the owner that
- * an existing member "joined as editor", and a reload passes false for the same
- * reason. The notice follows what this call did, not what the loaded row shows.
  */
 async function finishJoin(
   tripId: ID,

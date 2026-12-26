@@ -93,13 +93,10 @@
 /* The pill nav focus ring is owned by components/pill-nav-02.css. The note
    above still explains why the ring has to be restated wherever selection wins. */
 /* ---------- Stat tiles ---------- */
-.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .stat-tile { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 15px 17px; box-shadow: var(--shadow-sm); }
 .stat-label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--text-3); }
 .stat-value { font-family: var(--font-display); font-size: 23px; font-weight: 800; margin-top: 3px; font-variant-numeric: tabular-nums; }
 .stat-sub { font-size: 12px; color: var(--text-3); margin-top: 2px; }
-
-/* ---------- Health score ring ---------- */
 
 /* ---------- Warnings ---------- */
 .warn-item { display: flex; gap: 11px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--warn-soft); align-items: flex-start; }
@@ -186,8 +183,6 @@
 /* A card whose ⋯ menu is open must paint above the card below it: the menu
    hangs past the card's own box, and both sit in the same stacking context. */
 .stop-card:has(.stop-more[open]) { position: relative; z-index: var(--z-strip); }
-/* (dead: the HTML5-drag ghost slot styling this served is retired — the
-   pointer engine carries the real row instead) */
 .stop-card.status-rejected { border-style: dashed; }
 .stop-card.status-maybe { background: var(--card-soft); }
 /* The artboard gives a stop that a fixed clock governs a 1.5px deep-teal border,
@@ -507,7 +502,6 @@
 .tl-line { grid-column: 2; grid-row: 1 / span 3; justify-self: center; height: 100%; width: 2px; min-height: 12px; border-radius: 2px; background: repeating-linear-gradient(var(--pw-route) 0 5px, transparent 5px 9px); }
 .tl-gutter-leg { padding: 0; min-height: 26px; }
 .tl-line-leg { grid-column: 2; justify-self: center; flex: none; width: 2px; height: 100%; min-height: 26px; background: repeating-linear-gradient(var(--pw-route) 0 5px, transparent 5px 9px); }
-.tl-end { min-height: 12px; margin-bottom: 4px; }
 .tl-drop-line {
   grid-column: 2; color: var(--ink-amber); background: var(--warn-soft);
   border: 1.5px dashed var(--saffron); border-radius: var(--radius-sm);
@@ -571,7 +565,6 @@
    gap and left the stats 8px low. Scoped to the header so `.tl-stop-flex` keeps
    the exact declarations the P12 test pins. */
 .day-header .tl-stop-flex { display: flex; flex-direction: column; gap: 6px; }
-/* Stay days retain full text contrast; their kind chip carries the distinction. */
 
 
 
@@ -2053,8 +2046,6 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
    Sits inside .member-stack after the count line. Tooltip shows on hover AND
    keyboard focus (tabIndex=0 on the peer chip), so the name is reachable
    without a pointer. Entrance rides the motion tokens (dropdown pattern). */
-/* Empty presence room: inherits the head card's text colour at the same opacity
-   as the member count beside it, so it needs no token of its own. */
 .presence-peer { position: relative; display: inline-flex; align-items: center; margin-left: -8px; }
 .presence-peer:first-child { margin-left: 0; }
 .presence-peer .avatar { border: 2px solid var(--card); }
@@ -2373,7 +2364,6 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
   .cover-art-tile:hover:not(:disabled) .cover-art-thumb-img { transform: none; }
 }
 
-/* ---- Workspace header cover badge ---- */
 /* ---- Public itinerary hero photo ---- */
 .pub-hero-photo {
   position: absolute; inset: 0; width: 100%; height: 100%;

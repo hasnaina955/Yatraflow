@@ -57,7 +57,6 @@ export function stagedChange(committed: Trip, staged: Trip | null, mutator: (dra
  *  study-and-commit surface, not a second place for the crew to vote. */
 export const PREVIEW_BUSY = 'Keep or remove your staged change first.'
 
-// ---- Operation-owned lifecycle records (#841) ----
 //
 // A staged preview can carry several operations. Each ApplyChange caller may
 // hand over a Keep callback and an operation with a stable id and a discard

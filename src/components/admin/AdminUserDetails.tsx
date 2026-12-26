@@ -1,4 +1,3 @@
-// ============ Admin profile slide-in drawer ============
 import '../../styles/pages/admin-people.css'
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, Lock, Sparkles, Trash2, Unlock, X } from 'lucide-react'

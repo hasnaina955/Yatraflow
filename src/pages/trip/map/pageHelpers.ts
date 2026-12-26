@@ -7,8 +7,6 @@
  * 2,700-line page. Moving them here is what makes them testable, and the tests are
  * the point of the move.
  *
- * `clockHM` deliberately did NOT move: it already exists in `lib/clockOverlay.ts`
- * with the same body and its own tests, so the page's copy was deleted and the lib
  * one imported instead — parallel logic with two homes is the thing this file is
  * supposed to end, not add to.
  */

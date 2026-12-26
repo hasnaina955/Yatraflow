@@ -230,19 +230,6 @@ describe('#841 a pick from a search of another context is refused at filing time
 })
 
 describe('#841 known-bad controls for the rules this wiring replaced', () => {
-  it('a sequence-only guard, reset only when the part changes, files Day A rows into Day B', async () => {
-    // The old rule: bump a counter when the open part changes. A day switch keeps
-    // the same part key, so nothing moved and the late answer was filed.
-    let seq = 0
-    let rowsOnScreen: string[] = []
-    const mySeq = ++seq
-    const answer = deferred<string[]>()
-    const oldRunner = answer.promise.then(rows => { if (mySeq === seq) rowsOnScreen = rows })
-    // Day switch with the same open part: the counter is not bumped.
-    answer.resolve(['Day A cafe'])
-    await oldRunner
-    expect(rowsOnScreen).toEqual(['Day A cafe'])
-  })
 
   it('the scope check alone would bring the old query back on return, which is why the cell is also dropped', () => {
     const cell: SlotSearchState = { key: 'lunch', q: 'cafe', busy: false, hits: FOUND, err: null }

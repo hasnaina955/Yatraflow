@@ -25,18 +25,6 @@ describe('Null Island guard — placeholder coords never enter a trip', () => {
     expect(hasCoords(hit({ latitude: NaN, longitude: 12 }))).toBe(false)
   })
 
-  it('the placeholder is only legal INSIDE the provider, resolved before any write', () => {
-    // Both provider modules declare the placeholder with the same comment;
-    // this test is the tripwire that the comment stays TRUE — the moment a
-    // write path skips resolution, an integration test on the component
-    // would fail. Here we pin the shared predicate contract instead:
-    // requireHitCoords resolves through resolveHitCoords and returns null
-    // when the provider could not (node env: no fetch — the free resolver
-    // would fail, the Google one needs a key, so the resolution falls
-    // through to a null, never to a raw placeholder).
-    expect(hasCoords({ ...hit({}), latitude: 0, longitude: 0 })).toBe(false)
-  })
-
   it('LocationInput routes every unplaceable pick through the guard (any zero, not only (0,0))', () => {
     // #326's mixed-zero case, generalized: the gate is `!hasCoords(hit)` — a
     // zero on EITHER coordinate (or a NaN) triggers resolve-or-prompt, and the

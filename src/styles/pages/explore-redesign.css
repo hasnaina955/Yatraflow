@@ -47,14 +47,6 @@
 }
 /* The search field, then the quick picks, one under the other. */
 .ex-page .ex-hero-actions { display: flex; flex-direction: column; align-items: stretch; gap: 14px; margin-top: 22px; }
-/* The primary action reads the shared button variables instead of the old
-   52px and 14px page literals. The button owner keeps the recipe. */
-.ex-page .ex-cta {
-  min-height: var(--btn-min-height, 44px);
-  padding: var(--btn-padding, 0 18px);
-  border-radius: var(--btn-radius, 999px);
-  font-size: var(--btn-font-size, 14.5px);
-}
 
 /* The counts: a figure over a label, one row, no dividers. */
 .ex-page .ex-hero .ex-stats { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 18px 0 0; }
@@ -540,7 +532,6 @@ article.ex-card[data-id]:hover { transform: translateY(-3px); }
   .ex-seg button, .ex-page .ex-place, .ex-page .ex-share-btn { transition: none; }
 }
 
-/* ==== PR914 fix: Explore ==== */
 /* The hero visual follows the mockup: a 520 by 400 stage, three tilted
    postcards of 40, 38 and 42 percent of its width, the dotted route and the
    fork note. The entrance timing stays with the page cascade in 10-explore.css

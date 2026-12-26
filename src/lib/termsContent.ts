@@ -10,7 +10,6 @@ import {
   SUPPORT_EMAIL,
 } from './policyContact'
 
-export { TERMS_TITLE, TERMS_DESCRIPTION } from './pageMetadata'
 export const TERMS_HEADING = 'Terms and Conditions'
 export const TERMS_UPDATED = 'Effective date: 14 December 2026'
 

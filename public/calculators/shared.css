@@ -125,7 +125,6 @@ details.rates legend { font: 700 16px var(--display) }
 
 /* Result */
 .summary { padding: 16px 18px }
-.summary .jump { display: inline-block; margin-top: 4px; font-size: 14px; font-weight: 600 }
 .result { container-type: inline-size }
 .who { font-size: 14px; font-weight: 600; color: var(--ink2); margin: 0 }
 .big { font: 800 clamp(26px, 10cqw, 44px)/1.1 var(--display); letter-spacing: -.02em; margin: 2px 0 4px; font-variant-numeric: tabular-nums; text-wrap: balance }

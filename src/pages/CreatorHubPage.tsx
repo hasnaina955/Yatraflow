@@ -664,8 +664,6 @@ function FunnelLine({ f, funnelRead, unlockRead = 'ready', windowLabel }: { f: P
       {/* The drop-off, as two separated marks on an empty track: the track is
           the traffic you had, the marks are what survived each step, and the
           gap between them keeps them from reading as one stripe. (The earlier
-          version overlaid all three at the same origin, which looked like a
-          three-colour bar and said nothing the figures hadn't.)
           #358 — BOTH marks are laid out against ONE scale, `funnelBarScale`. The
           bar used to be `min(100, …)`, so a 140% fork rate drew a full-width bar
           identical to a 100% one and put the unlock mark at `calc(100% + 3px)` —
@@ -1476,11 +1474,6 @@ export function EarningsTab({ myPubs, sales, salesError, salesAt, salesReading, 
         </Surface>
       )}
 
-      {/* The read stamp and its Refresh used to sit here. They now render one
-          level up, in `CreatorHubPage`, so the sales read has ONE status and ONE
-          control on both tabs — Overview's unlock column reads the same ledger
-          and had neither. */}
-
       {ledgerKeptAt !== null && (actual?.rows.length ?? 0) > 0 && (
         <StateBlock kind="kept" size="compact"
           title={`Couldn’t refresh. Showing what loaded at ${formatHM(readAtHM(ledgerKeptAt), timeFmt)}.`}
@@ -1633,9 +1626,6 @@ export function EarningsTab({ myPubs, sales, salesError, salesAt, salesReading, 
                   <td className="num col-opt">{formatInr(r.priceInr)}</td>
                   <td className="num">{r.forks}</td>
                   <td className="num">{formatInr(r.grossInr)}</td>
-                  {/* The row was FIVE cells under SIX heads, so `netInr` rendered
-                      under Fee and Net sat empty — while the Total row below it
-                      filled both. The fee was computed and never shown. */}
                   <td className="num col-opt">{formatInr(r.feeInr)}</td>
                   <td className="num">{formatInr(r.netInr)}</td>
                 </tr>

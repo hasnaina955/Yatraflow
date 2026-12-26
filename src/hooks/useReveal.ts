@@ -4,8 +4,6 @@
 // is deliberate - the hidden state is only applied once this hook has armed the
 // body, so content stays visible if JS is off or has not run yet.
 //
-// Extracted from Landing (where it was a page-local hook) so TripCreated can
-// share one arming path instead of a second copy.
 import { useEffect } from 'react'
 
 /** One IntersectionObserver flips every `.reveal` into `.io-inview` as it

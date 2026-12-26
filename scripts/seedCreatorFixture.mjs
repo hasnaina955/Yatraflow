@@ -430,11 +430,6 @@ function funnelRows(idsBySlug) {
 }
 
 /**
- * Write rows in batches. The event log is the fixture's largest write (~700
- * rows), and one request carrying all of them is both a bigger failure surface
- * and a slower thing to diagnose than three bounded ones.
- */
-/**
  * The order + entitlement ROWS for one owner's sale plan.
  *
  * ONE builder, consumed by both transports — the elevated REST/pg writer and the

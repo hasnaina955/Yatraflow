@@ -1,4 +1,3 @@
-// ============ Creator hub: referral links ============
 // One tab for the creator's tracked links. A link is saved on the server with
 // an opaque id; the client builds the shared address from that id and the
 // returned tags. The report reads visits, unique browsers and first-touch

@@ -1068,9 +1068,6 @@ progress {
   padding: 24px 0;
   font-size: 14px;
 }
-.subtle {
-  color: var(--muted);
-}
 @media (min-width: 1500px) {
   main {
     padding-top: 50px;
@@ -1098,9 +1095,6 @@ progress {
   }
   nav {
     gap: 19px;
-  }
-  .studio {
-    position: sticky;
   }
 }
 @media (max-width: 760px) {
@@ -1159,7 +1153,6 @@ progress {
     display: none;
   }
   .studio {
-    min-height: 0;
     padding: 15px 0 10px;
     border-radius: 19px;
     position: relative;

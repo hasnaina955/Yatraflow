@@ -58,7 +58,6 @@ interface GeoJSONSourceLike {
 
 interface OverlayMapLike {
   getContainer(): HTMLElement
-  getCanvas(): HTMLCanvasElement
   getSource(id: string): unknown
   addSource(id: string, spec: unknown): void
   removeSource(id: string): void

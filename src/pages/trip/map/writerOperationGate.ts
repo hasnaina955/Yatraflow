@@ -420,7 +420,6 @@ export function createWriterOperationGate(): WriterOperationGate {
     if (!operation) return
     operation.phase = 'staged'
     settle(operationId, input.skippedItemIds)
-    if (input.plannedItemIds.length === 0) operation.phase = 'staged'
   }
 
   function retryStage(operationId: string, input: { skippedItemIds: readonly string[] }): void {

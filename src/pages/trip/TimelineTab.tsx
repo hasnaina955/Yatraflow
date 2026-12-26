@@ -90,9 +90,9 @@ import type { MapTarget } from '../../lib/mapTarget'
 import { QuickAddStop, type QuickAddTarget } from './timeline/QuickAddStop'
 import { MoveStopModal } from './timeline/MoveStopModal'
 
-/** Shared empty array so the memoized DaySections' `warnings` prop keeps a
- *  stable reference for days without warnings (`?? []` would defeat the memo). */
+/** Shared empty arrays keep DaySection props stable across renders. */
 const NO_WARNINGS: ScheduleWarning[] = []
+const NO_SAVED_IDS: string[] = []
 
 /** Whole trip opens its days over this many beats (one --stagger-step each): the
  *  motion budget's six entrance steps. Days past the sixth share the last beat. */
@@ -1245,7 +1245,7 @@ export function TimelineTab({ trip, warnings, totals, editable, applyChange, pre
             boardReturnStopId={boardReturnStopId}
             onBackToBoard={boardReturnStopId && day.stops.some(s => s.id === boardReturnStopId) ? onOpenBoard : undefined}
             dayNumbers={tripDayNumbers}
-            savedIds={savedIdsByDay.get(day.id)!}
+            savedIds={savedIdsByDay.get(day.id) ?? NO_SAVED_IDS}
             onToggleSaved={toggleSaved}
           />
         ))}

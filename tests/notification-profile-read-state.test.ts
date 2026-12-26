@@ -176,6 +176,21 @@ describe('notification read state', () => {
     expect(reload).not.toHaveBeenCalled()
   })
 
+  it('uses the same void handler for both profile retry buttons', () => {
+    expect(appSource.match(/onClick=\{handleProfileRetry\}/g)).toHaveLength(2)
+    expect(appSource).toMatch(/function handleProfileRetry\(\): void \{\s+void retryProfileLookup\(\)\s+\}/)
+  })
+
+  it('reloads if the profile retry rejects', async () => {
+    const reload = vi.fn()
+    vi.stubGlobal('window', { location: { reload } })
+    resumeSync.mockRejectedValueOnce(new Error('Sync failed'))
+
+    await retryProfileLookup()
+
+    expect(reload).toHaveBeenCalledOnce()
+  })
+
   it('lets a failed profile lookup take the bare route, and keeps the landing while the lookup reads', () => {
     expect(profileLookupBlocksRoute('userA', false, 'failed', true, false)).toBe(true)
     expect(profileLookupBlocksRoute('userA', false, 'reading', true, false)).toBe(false)

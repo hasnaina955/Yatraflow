@@ -10,7 +10,7 @@ import { seedData } from '../src/data/seed'
 import { collectWarnings, computeHealth, groupWarnings, legKey } from '../src/lib/engine'
 import { timelineAddAvailability } from '../src/pages/trip/timeline/timelineAddAvailability'
 
-const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8')
+const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 const tab = read('src/pages/trip/TimelineTab.tsx')
 const day = read('src/pages/trip/timeline/DaySection.tsx')
 const producer = read('src/pages/trip/journey/journeyDays.ts')
@@ -46,7 +46,8 @@ describe('TimelineTab hands each day its facts (#347)', () => {
 
   it('passes each card its own stable saved state', () => {
     expect(tab).toMatch(/reuseDaySavedIds\(savedCache\.byDay, days, savedIds\)/)
-    expect(tab).toMatch(/savedIds=\{savedIdsByDay\.get\(day\.id\)!\}/)
+    expect(tab).toMatch(/^const NO_SAVED_IDS: string\[\] = \[\]$/m)
+    expect(tab).toContain('savedIds={savedIdsByDay.get(day.id) ?? NO_SAVED_IDS}')
     expect(tab).not.toMatch(/savedIds=\{savedIds\}/)
   })
 

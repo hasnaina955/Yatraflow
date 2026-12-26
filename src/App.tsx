@@ -164,6 +164,10 @@ export function retryProfileLookup(): Promise<void> {
     .catch(() => { window.location.reload() })
 }
 
+function handleProfileRetry(): void {
+  void retryProfileLookup()
+}
+
 export function ProfileLookupNotice({ state }: { state: ProfileLookupState }) {
   if (state === 'ready' || state === 'anonymous') return null
   if (state === 'reading') {
@@ -175,7 +179,7 @@ export function ProfileLookupNotice({ state }: { state: ProfileLookupState }) {
         kind="failed"
         title="Your profile could not load."
         titleLevel="h2"
-        actions={<button className="btn btn-primary btn-sm" onClick={retryProfileLookup}>Try again</button>}
+        actions={<button className="btn btn-primary btn-sm" onClick={handleProfileRetry}>Try again</button>}
       />
     )
   }
@@ -1269,7 +1273,7 @@ export default function App() {
         && !(parts[0] === 'trip' && isPublicGuideAddress(parts[1])) && (
           <div className="container" role="status">
             Your profile could not refresh. You can keep working.{' '}
-            <button className="btn btn-sm" onClick={retryProfileLookup}>Try again</button>
+            <button className="btn btn-sm" onClick={handleProfileRetry}>Try again</button>
           </div>
         )}
 

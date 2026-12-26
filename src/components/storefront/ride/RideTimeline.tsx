@@ -19,6 +19,7 @@ export function savedRideLeg(stop: { legDistanceKm?: number; legTravelMinutes?: 
 /** A drive between stops: the saved pair when there is one, else the engine's
  *  road estimate, marked approximate. Air legs and empty legs show nothing. */
 export function rideLeg(stop: { legDistanceKm?: number; legTravelMinutes?: number }, leg: ScheduledLeg | null) {
+  if (leg?.recorded) return { km: leg.distanceKm, minutes: leg.durationMinutes, approx: false }
   const saved = savedRideLeg(stop, leg)
   if (saved) return { ...saved, approx: false }
   if (!leg || leg.kind === 'air' || !Number.isFinite(leg.distanceKm) || !Number.isFinite(leg.durationMinutes)

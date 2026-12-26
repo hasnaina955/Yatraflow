@@ -1,6 +1,6 @@
 // ============ Scheduling & impact engine ============
 // All outputs are transparent estimates. Nothing here claims live data.
-import type { Trip, ItineraryStop, ItineraryDay, ID, TravelStyle, FixedCommitment, FlightLeg } from '../data/types'
+import type { Trip, ItineraryStop, RecordedDrive, ItineraryDay, ID, TravelStyle, FixedCommitment, FlightLeg } from '../data/types'
 import { haversineKm } from './geo'
 import { corridorMultiplier } from './corridors'
 import { STAY_RATE_PER_NIGHT } from './rates'
@@ -365,6 +365,27 @@ export function legBetween(
   return { distanceKm: dist, durationMinutes: dur }
 }
 
+/** The recorded drive into a stop, while it still describes this leg.
+ *
+ *  `startHidden` is for the one opening leg whose start the reader was not sent.
+ *  That leg starts on the stop itself, so the distance cannot be checked there.
+ *  A figure that the crew's reorder made stale stays visible to such a reader. */
+function recordedDrive(
+  stop: ItineraryStop,
+  from: { lat: number; lng: number },
+  startHidden: boolean,
+): RecordedDrive | null {
+  const d = stop.drive
+  if (!d || ![d.km, d.minutes, d.straightKm].every(n => Number.isFinite(n) && n >= 0)) return null
+  // A day of road travel has a ceiling. Larger numbers are broken data.
+  if (d.km > 2000 || d.minutes > 2880) return null
+  const straight = haversineKm(from.lat, from.lng, stop.lat, stop.lng)
+  // Two points this close are not a drive. Only a hidden start looks like that.
+  if (!startHidden && straight < 0.5) return null
+  if (Math.abs(straight - d.straightKm) <= 1) return d
+  return startHidden && straight < 0.5 ? d : null
+}
+
 // ---------------- Day schedule simulation ----------------
 
 export interface ScheduledLeg {
@@ -386,6 +407,8 @@ export interface ScheduledLeg {
   costInr?: number
   /** Ground price basis for this leg, including transfers on a flight trip. */
   inrPerKm?: number
+  /** True when the figures are a recorded road figure, not an estimate. */
+  recorded?: true
 }
 
 export interface DaySchedule {
@@ -799,6 +822,11 @@ export function buildJourney(
     ? trip.destinationCoords[trip.destinationCoords.length - 1]
     : undefined
   const origin = startOriginOverride ?? originOf(trip, day.index)
+  // A public reader gets no start point. Only the plan's first day, and a day
+  // that follows a locked day, then open on their own first stop.
+  const startHidden = !trip.startLocationCoords && (
+    trip.days.some(d => d.index === day.index - 1 && d.locked === true)
+    || !trip.days.some(d => d.index < day.index && d.stops.some(s => s.status !== 'rejected')))
   const GA = groundAssumptions(trip)
   let startHM = day.startTime ?? A.dayStart
   let startMin = hmToMinutes(startHM)
@@ -840,7 +868,7 @@ export function buildJourney(
     startTitle = cleanPlaceName(anchorAtFinalDest.locationName || anchorAtFinalDest.title)
     startPoint = { lat: anchorAtFinalDest.lat, lng: anchorAtFinalDest.lng }
     startStop = anchorAtFinalDest
-  } else if (active.length > 0 && active[0].auto && coLocates(active[0], origin)) {
+  } else if (active.length > 0 && active[0].auto && coLocates(active[0], origin) && !(active[0].drive && startHidden)) {
     // the day opens with its own start anchor at the resolved origin — it IS the start
     startTitle = cleanPlaceName(active[0].locationName || active[0].title)
     startPoint = { lat: active[0].lat, lng: active[0].lng }
@@ -929,7 +957,11 @@ export function buildJourney(
     const isHalt = !isWaypoint && (s.category === 'food' || s.category === 'rest') && visitMin > 0
     const title = cleanPlaceName(s.locationName || s.title)
     const p = { lat: s.lat, lng: s.lng }
-    const lg = leg(prev.point, p, prev.title, title)
+    const estimate = leg(prev.point, p, prev.title, title)
+    const drive = recordedDrive(s, prev.point, startHidden && points.length === 1)
+    const lg: ScheduledLeg = drive
+      ? { ...estimate, distanceKm: drive.km, durationMinutes: drive.minutes, recorded: true }
+      : estimate
     cursor += lg.durationMinutes
     const arriveMin = cursor
     const arrive = addMinutesToClock(startMin, cursor - startMin)
@@ -999,7 +1031,17 @@ export function buildJourney(
   }
   afterFlight.forEach(visitStop)
   if (synthDest) {
-    const lg = leg(prev.point, synthDest.point, prev.title, synthDest.title)
+    const target = synthDest.point
+    const estimate = leg(prev.point, target, prev.title, synthDest.title)
+    // The drive to the next stop is recorded on that stop, as nextAfter picks it.
+    const next = [...trip.days].sort((a, b) => a.index - b.index)
+      .filter(d => d.index > day.index)
+      .map(d => d.stops.filter(s => s.status !== 'rejected').sort((a, b) => a.orderInDay - b.orderInDay)[0])
+      .find(Boolean)
+    const drive = next && coLocates(next, target) ? recordedDrive(next, prev.point, false) : null
+    const lg: ScheduledLeg = drive
+      ? { ...estimate, distanceKm: drive.km, durationMinutes: drive.minutes, recorded: true }
+      : estimate
     cursor += lg.durationMinutes
     const arrive = addMinutesToClock(startMin, cursor - startMin)
     points.push({

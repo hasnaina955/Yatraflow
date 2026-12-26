@@ -151,7 +151,7 @@
   position: relative;
   flex: 0 1 auto;
   min-width: 56px;
-  max-width: calc(100% - 194px);
+  max-width: calc(100% - 250px);
   height: 56px;
   border-radius: var(--radius-pill);
   background: var(--pw-sea-700);
@@ -222,6 +222,13 @@
   transition: width var(--motion-med) var(--ease-paper), opacity var(--motion-med) var(--ease-paper);
 }
 
+.ua-opt3-label .ua-label-text {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .ua-opt3[data-extended='true'] .ua-opt3-label {
   width: var(--ua-label-w, auto);
   opacity: 1;
@@ -269,22 +276,20 @@
   outline-offset: -4px;
 }
 
-/* A second line keeps the target day visible beside the four phone tabs.
-   Recalculate intrinsic width on rotation and when the display font loads. */
-@media (min-width: 361px) {
-  .ua-opt3[data-extended='true'] .ua-opt3-label:has(.ua-label-line + .ua-label-line) {
-    width: max-content; line-height: 1.22;
+.ua-opt3-label .ua-label-line { display: inline; }
+.ua-opt3-label .ua-label-line + .ua-label-line::before { content: ' · '; }
+@media (max-width: 479px) {
+  /* Phones (479px and under): drop the label only so the split Add button
+     does not squeeze the four-tab nav pill or truncate long day labels. The
+     label stays in the DOM at zero width, so the button keeps its accessible
+     name. The "+" keeps the primary action and the chevron keeps the menu, so
+     no action is lost. */
+  .ua-opt3[data-extended='true'] {
+    max-width: none;
   }
-}
-@media (min-width: 431px) {
-  .ua-opt3-label .ua-label-line { display: inline; }
-  .ua-opt3-label .ua-label-line + .ua-label-line::before { content: ' · '; }
-}
-@media (max-width: 360px) {
-  /* Narrow phones (360px and under): drop the label only. It stays in the DOM
-     at zero width, so the button keeps its accessible name. The "+" keeps the primary action and
-     the chevron keeps the menu, so no action is lost. */
   .ua-opt3[data-extended='true'] .ua-opt3-main {
+    min-width: 48px;
+    padding: 0 10px 0 14px;
     gap: 0;
   }
   .ua-opt3[data-extended='true'] .ua-opt3-label {

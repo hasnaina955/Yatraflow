@@ -704,6 +704,7 @@ html[data-theme='dark'] .toggle-track.is-on .toggle-thumb {
   font-family: var(--font-body);
   font-size: 11px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   padding: 0;
   transition: color var(--motion-fast) var(--ease-paper), transform var(--motion-instant) var(--ease-paper);

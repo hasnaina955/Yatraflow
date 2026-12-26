@@ -4121,6 +4121,8 @@ async function persistTripRows(trip: Trip, ownerId: ID, opts: { retry?: boolean;
     if (readError || !saved) return false
     if (trip.creationKind === 'forked' && saved.creation_kind != null
       && (saved.creation_kind !== 'forked' || saved.source_pub_id !== trip.sourcePubId)) return false
+    // Reject a trashed server row before any change or confirmation.
+    if (saved.deleted_at) return refuse('That trip is in Trash. Restore it first.')
     // A retry can rebuild the copy from a template. Edits on that copy did
     // not start from the saved plan, so they must keep their unknown base.
     Object.assign(trip, rowToTrip(saved as TripRow, trip.members ?? []))

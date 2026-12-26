@@ -18,9 +18,10 @@ const state: {
   readError: unknown
   /** the account this transport is signed in as, or null (see getSession) */
   sessionUserId: string | null
+  rpcCalls: Array<{ name: string; args: any }>
 } = {
   inserts: [], failures: {}, savedTrips: new Map(), savedMembers: new Map(),
-  readError: null, sessionUserId: null,
+  readError: null, sessionUserId: null, rpcCalls: [],
 }
 
 const { toast } = vi.hoisted(() => ({ toast: vi.fn() }))
@@ -89,9 +90,7 @@ vi.mock('../src/lib/supabase', async () => {
     }
     return qb
   }
-  return {
-    isSupabaseConfigured: () => true,
-    supabase: memberBootstrapClient({
+  const supabase = memberBootstrapClient({
       from: (table: string) => {
         const qb = query(table)
         qb.insert = (p: any) => write(table, 'insert', p)
@@ -111,14 +110,22 @@ vi.mock('../src/lib/supabase', async () => {
       // The public read is an RPC after the paywall moved to the wire, so an
       // empty payload is what "this trip did not load" looks like here.
       rpc: async () => ({ data: null, error: null }),
-    }),
+    })
+  const origRpc = supabase.rpc.bind(supabase)
+  supabase.rpc = (name: string, args: any) => {
+    state.rpcCalls.push({ name, args })
+    return origRpc(name, args)
+  }
+  return {
+    isSupabaseConfigured: () => true,
+    supabase,
   }
 })
 
 vi.mock('../src/lib/writeQueue', async importOriginal =>
   (await import('./helpers/memoryWriteQueue')).memoryWriteQueue(importOriginal))
 
-import { duplicateTripPersisted, duplicateTripPublicPersisted, getSnapshot, tripById, tripWriteVerdict, updateTrip, _flushTripWrites } from '../src/store/store'
+import { duplicateTripPersisted, duplicateTripPublicPersisted, getSnapshot, retryCreateTrip, tripById, tripWriteVerdict, updateTrip, _flushTripWrites } from '../src/store/store'
 import { pendingWrites, queueWrite } from '../src/lib/writeQueue'
 import { forkPublication } from '../src/lib/forkPub'
 import type { PublishedItinerary } from '../src/data/types'
@@ -133,6 +140,7 @@ beforeEach(() => {
   state.savedMembers.clear()
   state.readError = null
   state.sessionUserId = null
+  state.rpcCalls.length = 0
   toast.mockClear()
 })
 
@@ -440,5 +448,85 @@ describe('fork stamp (#230) — the copy carries its own route in', () => {
     expect(state.savedTrips.has(requestId)).toBe(false)
     expect(tripById(requestId)?.writeVersion).toBe(5)
     expect(tripById(requestId)?.name).toBe('Old cached fork')
+  })
+
+  it('rejects a fork retry when no row is cached and the server row is in Trash', async () => {
+    const requestId = crypto.randomUUID()
+    const owner = 'trashed-fork-owner'
+    const deletedAt = new Date().toISOString()
+    getSnapshot().sessionUserId = owner
+    state.sessionUserId = owner
+    state.savedTrips.set(requestId, {
+      id: requestId, owner_id: owner, name: 'Trashed fork', creation_kind: 'forked',
+      source_pub_id: 'pub_trashed', write_version: 3, deleted_at: deletedAt,
+    })
+    expect(tripById(requestId)).toBeUndefined()
+    const retry = await duplicateTripPublicPersisted(base, owner, [0], 'wa', { requestId, publicationId: 'pub_trashed' })
+    expect(retry.persisted).toBe(false)
+    expect(tripById(requestId)).toBeUndefined()
+    expect(state.rpcCalls.filter(c => c.name === 'change_trip_access')).toEqual([])
+    expect(toast).toHaveBeenCalledWith('That trip is in Trash. Restore it first.', 'ok')
+    expect(state.savedTrips.get(requestId)?.deleted_at).toBe(deletedAt)
+  })
+
+  it('rejects a create retry when no row is cached and the server row is in Trash', async () => {
+    const requestId = crypto.randomUUID()
+    const owner = 'trashed-create-owner'
+    const deletedAt = new Date().toISOString()
+    const pendingTrip: Trip = {
+      ...structuredClone(base),
+      id: requestId,
+      name: 'Trashed create',
+      creationKind: 'created',
+      writeVersion: undefined,
+      members: [{ userId: owner, role: 'owner', joinedAt: 1 }],
+    }
+    getSnapshot().sessionUserId = owner
+    state.sessionUserId = owner
+    state.savedTrips.set(requestId, {
+      id: requestId, owner_id: owner, name: pendingTrip.name, creation_kind: 'created',
+      write_version: 2, deleted_at: deletedAt,
+    })
+    expect(tripById(requestId)).toBeUndefined()
+    const persisted = await retryCreateTrip(pendingTrip, owner)
+    expect(persisted).toBe(false)
+    expect(tripById(requestId)).toBeUndefined()
+    expect(state.rpcCalls.filter(c => c.name === 'change_trip_access')).toEqual([])
+    expect(toast).toHaveBeenCalledWith('That trip is in Trash. Restore it first.', 'ok')
+    expect(state.savedTrips.get(requestId)?.deleted_at).toBe(deletedAt)
+  })
+
+  it('keeps a held trip untouched when a retry finds its server row in Trash', async () => {
+    const requestId = crypto.randomUUID()
+    const owner = 'held-trashed-owner'
+    const deletedAt = new Date().toISOString()
+    const saved: Trip = {
+      ...structuredClone(base),
+      id: requestId,
+      name: 'Held fork',
+      creationKind: 'forked',
+      sourcePubId: 'pub_saved',
+      writeVersion: 5,
+      members: [{ userId: owner, role: 'owner', joinedAt: 1 }],
+    }
+    getSnapshot().sessionUserId = owner
+    getSnapshot().trips = [...getSnapshot().trips.filter(t => t.id !== requestId), saved]
+    state.sessionUserId = owner
+    state.savedTrips.set(requestId, {
+      id: requestId, owner_id: owner, name: 'Server trashed fork', creation_kind: 'forked',
+      source_pub_id: 'pub_saved', write_version: 6, deleted_at: deletedAt,
+    })
+    expect(updateTrip(requestId, { name: 'Local unsent edit' })).toBe(true)
+    const held = tripById(requestId)!
+    const retry = await duplicateTripPublicPersisted(base, owner, [0], 'wa', { requestId, publicationId: 'pub_saved' })
+    expect(retry.persisted).toBe(false)
+    expect(state.inserts.filter(i => i.table === 'trips')).toEqual([])
+    expect(state.rpcCalls.filter(c => c.name === 'change_trip_access')).toEqual([])
+    expect(tripById(requestId)).toBe(held)
+    expect(tripById(requestId)?.name).toBe('Local unsent edit')
+    expect(tripById(requestId)?.writeVersion).toBe(5)
+    expect(tripById(requestId)?.deletedAt).toBeUndefined()
+    expect(toast).toHaveBeenCalledWith('That trip is in Trash. Restore it first.', 'ok')
+    expect(state.savedTrips.get(requestId)).toMatchObject({ name: 'Server trashed fork', write_version: 6, deleted_at: deletedAt })
   })
 })

@@ -16,6 +16,60 @@ All notable changes to YatraFlow. Format loosely follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.106.0] - 2026-12-26
+
+### Added
+
+- **The website footer and the Contact page now link to the YatraFlow Telegram channel.**
+
+### Changed
+
+- **The fix that retries temporary save failures is not in this release.** It needs more review. (#934)
+
+- **CI checks page motion on the build that passed static rendering.** The build job checks UI paths before installation. The type check fetches one commit.
+
+- **The full gate runs ESLint on the app once.** The same pass checks the exact baseline. Tests run the CLI on a small source tree.
+
+- **The map fixture checks both prop cases in one TypeScript run.** The test keeps its broken copy in memory.
+
+- **The fix for edits after a lost save reply is not in this release.** It needs more review. (#933)
+
+- **Local tests limit worker count and reuse the prose checker.** The limit follows free memory and CPU count. Git fixtures read pinned objects in place. The store hook tests share one source scan.
+
+- **The fix for a save during a reconnect is not in this release.** It needs more review. (#930)
+
+- **The privacy policy now says that YatraFlow can send product updates by email.** Brevo sends them, and each email has an unsubscribe link. The policy is dated 26 December 2026, so signed-in people are asked to accept it. The sign-up form and the accept prompt name the emails.
+
+- **The fix for a failed profile refresh after a save is not in this release.** It needs more review. (#1312)
+
+- **The trip map shows route estimates.** It draws dashed lines between stops without asking Google Routes or the public OSRM demo for a road. A flight sector still draws as an arc. A stay at one pin counts as 0 km, and the Overview keeps the ~ mark on estimates. Open a day's directions in Google Maps for navigation. (#791)
+
+- **You can still add places while the road is an estimate.** The Map, the Timeline and Plan my day put a place in route order from the straight-line estimate. The shortlist and a slot vote do the same. A new time from an estimate says so. A saved stop never holds a measured road claim. (#791)
+
+- **The change that updates only the affected day card is not in this release.** It needs more review. (#649)
+
+- **The new cover link and compass count in My Trips are not in this release.** It needs more review. (#646)
+
+- **The fix that keeps your saved plan on a retried copy is not in this release.** It needs more review. (#822)
+
+### Fixed
+
+- **Estimated drives are no longer saved as recorded ones.** The stop editor shows the estimate and leaves the drive fields empty.
+
+- **A public guide shows an exact drive only with both distance and time.** One typed figure shows as an estimate.
+
+- **Google sign-in records only the privacy policy version that the sign-in page showed.** The app saves that version for the current tab when Google sign-in starts. If no version is saved on return, the app writes nothing and shows the accept prompt.
+
+- **A recorded road time into a stop now counts in day totals, pace labels and fuel costs.** Creators cannot type this figure in the app yet. (#1385)
+
+- **The new trip and home pages no longer promise measured road times.** Their wording now says travel time and estimate.
+
+- **Your trip stays intact when you open its public guide.** An unsaved change stays, and the next save works.
+
+### Removed
+
+- **Unused styles and dead code are gone, and the app looks and works the same.** About 1,000 lines less.
+
 ## [0.105.3] - 2026-12-25
 
 ### Changed

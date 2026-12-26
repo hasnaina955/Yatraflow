@@ -104,6 +104,21 @@ describe('recorded drive into a stop (#1385)', () => {
     expect(driveOf(trip)).toBe(375)
   })
 
+  it('takes a departure drive only from the next stop, not from a later visit', () => {
+    const far = { km: 300, minutes: 600, straightKm: straight(SANGLA, RAMPUR) }
+    const again = () => stop('Rampur again', RAMPUR, 0, { drive: far })
+    const more = { destinations: ['Rampur'], destinationCoords: [RAMPUR] }
+    const trip = makeTrip([[], [stop('Rampur', RAMPUR, 0)], [sangla()], [again()]], more)
+    const plain = makeTrip([[], [stop('Rampur', RAMPUR, 0)]], more)
+    expect(driveOf(trip)).toBe(driveOf(plain))
+  })
+
+  it('does not repeat a very short drive when the next day reopens at that stop', () => {
+    const short = { km: 14, minutes: 45, straightKm: 0 }
+    const trip = makeTrip([[stop('Rampur', RAMPUR, 0)], [stop('Rampur again', RAMPUR, 0, { drive: short })]])
+    expect(driveOf(trip, 1)).toBe(0)
+  })
+
   it('ignores a malformed figure', () => {
     const plain = driveOf(makeTrip([[stop('Rampur', RAMPUR, 0)]]))
     for (const bad of [{ ...toRampur, minutes: -1 }, { ...toRampur, km: Number.NaN }, { ...toRampur, minutes: '240' }, { ...toRampur, minutes: 1e308 }, { ...toRampur, km: 1e9 }, {}, null]) {

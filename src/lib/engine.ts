@@ -380,6 +380,8 @@ function recordedDrive(
   // A day of road travel has a ceiling. Larger numbers are broken data.
   if (d.km > 2000 || d.minutes > 2880) return null
   const straight = haversineKm(from.lat, from.lng, stop.lat, stop.lng)
+  // Two points this close are not a drive. Only a hidden start looks like that.
+  if (!startHidden && straight < 0.5) return null
   if (Math.abs(straight - d.straightKm) <= 1) return d
   return startHidden && straight < 0.5 ? d : null
 }
@@ -1031,13 +1033,12 @@ export function buildJourney(
   if (synthDest) {
     const target = synthDest.point
     const estimate = leg(prev.point, target, prev.title, synthDest.title)
-    // The drive to a later day's stop is recorded on that stop.
-    const drive = [...trip.days].sort((a, b) => a.index - b.index)
+    // The drive to the next stop is recorded on that stop, as nextAfter picks it.
+    const next = [...trip.days].sort((a, b) => a.index - b.index)
       .filter(d => d.index > day.index)
-      .flatMap(d => d.stops)
-      .filter(s => s.status !== 'rejected' && coLocates(s, target))
-      .map(s => recordedDrive(s, prev.point, false))
-      .find(found => found !== null)
+      .map(d => d.stops.filter(s => s.status !== 'rejected').sort((a, b) => a.orderInDay - b.orderInDay)[0])
+      .find(Boolean)
+    const drive = next && coLocates(next, target) ? recordedDrive(next, prev.point, false) : null
     const lg: ScheduledLeg = drive
       ? { ...estimate, distanceKm: drive.km, durationMinutes: drive.minutes, recorded: true }
       : estimate

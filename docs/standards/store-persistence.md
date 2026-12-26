@@ -37,16 +37,11 @@ file's index says when to read here; pitfall rules `6a`–`6ag` stay there.
 
 - **The offline snapshot cache has three rules, and each one fails SILENTLY (learned 2026-09-22, PWA phase 2).** (1) It is keyed by account and **cleared on sign-out** — issue #45 was the in-memory version of this bug (the previous user's rows re-patched into the cache after a logout); the on-disk version would outlive a reload, so the sign-out path clears it. (2) Only a **clean** hydrate is persisted (`partial.length === 0`) — the store's partial-failure model is the signal, and writing a partial snapshot presents half an account as the truth on the next cold boot. (3) A cache boot must never trigger the demo seed, which the existing `tripCountUnknown` guard already covers: the failed reads that made the cache necessary are exactly what sets it. `lib/offlineCache.ts` degrades to "no cache" on every path (no IndexedDB, quota, blocked upgrade) and validates the version plus EVERY slice on read, so a half-written record reads as absence rather than as a partial account.
 
-- **Keep a held trip and its unsent edits when you retry a copy.**
-  A pending fork can read its trip row and finish crew setup.
-  Only a new request can insert a trip.
-  If the row is missing, the user can start a new copy with a new ID.
-  One save owns each copy ID in the tab. A retry shows only a verified plan.
-  Apply the crew receipt to the held trip. Keep its plan and write version.
-  Check a verified row again if crew setup fails.
-  If a server read confirms Trash, remove the trip from My Trips and keep its saved edits.
-  Keep saved edits if a follow-up read confirms deletion.
-  A lost reply leaves the request pending. An account change retires the reply.
+- **Never replace a cached trip that can hold unsent edits (v0.106.0 release gate).**
+  A rollback of a replaced trip cannot be correct across tabs, storage clones and retries.
+  A retry of a held trip only reads the server row. It never inserts one.
+  Once the server row is verified, a later failure does not remove it.
+  Check the Trash marker before you confirm a row, and refuse it before any change.
   A public guide row has no write version, so it never replaces an editable row.
 
 - **Save offline edits before the debounce, and acknowledge the exact edit (#783).**
@@ -107,7 +102,4 @@ file's index says when to read here; pitfall rules `6a`–`6ag` stay there.
 
 - **Saved-state updaters must derive from their previous state.** You must not read, toggle, and write storage inside an updater. React can repeat it. Persist the resulting set with an idempotent write. Keep session state usable when storage fails.
 
-- **A failed copy save can retract only its own new plan.**
-  Use the copy's lineage to remove its optimistic plan and pending edits.
-  A server read can confirm that plan. A later crew error alone cannot retract it.
-  Keep the old base on edits that started from a template.
+- **A retry that reuses an id must retract only its own object (learned 2026-10-21).** A fork retry keeps the pending action id. A saved trip can already sit in the cache under it. The retry then rebuilds an optimistic copy and replaces that entry. When the retry fails, a retraction by id also deletes the saved trip. My Trips then goes empty until the next hydrate. Keep the entry that admission replaced. On failure, compare object identity and remove only the optimistic copy. Put the saved entry back, and leave its queued edit alone. Cover this path with a synthetic 23505 insert and a failed verification read.

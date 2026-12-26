@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
 }))
 vi.mock('../src/store/store', () => ({
   duplicateTripPersisted: mocks.duplicate, duplicateTripPublicPersisted: mocks.publicDuplicate,
-  getIdentityGeneration: () => 0, registerPubCopy: mocks.register, fetchPublicTrip: mocks.fetch, tripById: mocks.cache,
+  registerPubCopy: mocks.register, fetchPublicTrip: mocks.fetch, tripById: mocks.cache,
 }))
 vi.mock('../src/lib/unlock', () => ({ fetchMyEntitlements: async () => [] }))
 vi.mock('../src/components/ui', () => ({ toast: mocks.toast }))
@@ -50,34 +50,8 @@ describe('persisted fork activation', () => {
     const firstOrigin = mocks.publicDuplicate.mock.calls[0][4]
     const retryOrigin = mocks.publicDuplicate.mock.calls[1][4]
     expect(retryOrigin.requestId).toBe(firstOrigin.requestId)
-    expect(firstOrigin.retryOnly).toBe(false)
-    expect(retryOrigin.retryOnly).toBe(true)
     expect(retryOrigin.publicationId).toBe(pub.id)
     expect(mocks.register).toHaveBeenCalledTimes(1)
-  })
-
-  it('does not repeat a refusal that the store already reported', async () => {
-    mocks.publicDuplicate.mockResolvedValueOnce({ trip: source, persisted: false, failure: 'reported' })
-    const navigate = vi.fn()
-    expect(await forkPublication(pub, 'growth-owner', navigate)).toBe(false)
-    expect(mocks.toast).not.toHaveBeenCalled()
-    expect(navigate).not.toHaveBeenCalled()
-  })
-
-  it('requires an explicit new copy when the previous request has no server row', async () => {
-    mocks.publicDuplicate.mockResolvedValueOnce({ trip: source, persisted: false, failure: 'missing' })
-    const navigate = vi.fn()
-    expect(await forkPublication(pub, 'growth-owner', navigate)).toBe(false)
-    expect(mocks.publicDuplicate).toHaveBeenCalledTimes(1)
-    expect(mocks.register).not.toHaveBeenCalled()
-    const action = mocks.toast.mock.calls[0]?.[2]
-    expect(action?.label).toBe('Start a new copy')
-    action.run()
-    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/trips'))
-    const first = mocks.publicDuplicate.mock.calls[0][4]
-    const second = mocks.publicDuplicate.mock.calls[1][4]
-    expect(second.requestId).not.toBe(first.requestId)
-    expect(second.retryOnly).toBe(false)
   })
 
   it('does not count failed reads and does not let analytics undo a saved trip', async () => {

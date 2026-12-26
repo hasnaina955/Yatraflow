@@ -1,13 +1,13 @@
 // ============ Fork a published itinerary (shared by Explore, the public page
 // and the creator page — one login gate, one premium rule, one toast) ============
 import type { PublishedItinerary, Trip } from '../data/types'
-import { tripById, duplicateTripPersisted, duplicateTripPublicPersisted, registerPubCopy, fetchPublicTrip, getIdentityGeneration } from '../store/store'
+import { tripById, duplicateTripPersisted, duplicateTripPublicPersisted, registerPubCopy, fetchPublicTrip } from '../store/store'
 import type { ShareSource } from './shareUrl'
 import { fetchMyEntitlements } from './unlock'
 import { hasUnlock } from './payments'
 import { emptyLockedDay, isWireLocked } from './lockedDay'
 import { toast } from '../components/ui'
-import { beginPendingFork, finishPendingFork, rememberFork, type CampaignId } from './growthAttribution'
+import { finishPendingFork, pendingForkId, rememberFork, type CampaignId } from './growthAttribution'
 import { applyForkPlan, type ForkPlan } from './weekendPlan'
 import { guidePath } from './guideAddress'
 
@@ -90,15 +90,13 @@ export async function forkPublication(pub: PublishedItinerary, meId: string | nu
     onNavigate(`/auth?next=${encodeURIComponent(plan ? `/creator/${pub.creatorId}` : guidePath(pub.id, pub.title, pub.slug))}`)
     return false
   }
-  const epoch = getIdentityGeneration()
-  const live = () => epoch === getIdentityGeneration()
-  const key = `${epoch}:${meId}:${pub.id}`
+  const key = `${meId}:${pub.id}`
   const held = inFlight.get(key)
   if (held) return held
   rememberFork(pub.id, { source: source ?? null, campaign: campaign ?? null, ...(plan ? { plan } : {}) })
-  const operation = performFork(pub, meId, onNavigate, live, key, unlockedPresentationOnly, source, campaign, plan)
+  const operation = performFork(pub, meId, onNavigate, unlockedPresentationOnly, source, campaign, plan)
     .catch(() => {
-      if (live()) toast('Could not save the forked trip. Check your connection and try again.', 'err')
+      toast('Could not save the forked trip. Check your connection and try again.', 'err')
       return false
     })
     .finally(() => inFlight.delete(key))
@@ -106,12 +104,11 @@ export async function forkPublication(pub: PublishedItinerary, meId: string | nu
   return operation
 }
 
-async function performFork(pub: PublishedItinerary, meId: string, onNavigate: (r: string) => void, live: () => boolean, key: string, unlockedPresentationOnly?: boolean, source?: ShareSource | null, campaign?: CampaignId | null, plan?: ForkPlan | null): Promise<boolean> {
+async function performFork(pub: PublishedItinerary, meId: string, onNavigate: (r: string) => void, unlockedPresentationOnly?: boolean, source?: ShareSource | null, campaign?: CampaignId | null, plan?: ForkPlan | null): Promise<boolean> {
   // Read through the paywall RPC, not the raw table. A creator/buyer session
   // gets the real trip back from the same call a visitor makes — the server
   // compared auth.uid() against the entitlement rows, not this client.
   const wireRow = await fetchPublicTrip(pub.id)
-  if (!live()) return false
   // The cache is only a fallback for a FAILED read (the RPC returns null for a
   // deleted row and for a dropped connection alike), and whatever comes from it
   // is re-stubbed below: a row that did not come off the wire is not evidence
@@ -156,28 +153,15 @@ async function performFork(pub: PublishedItinerary, meId: string, onNavigate: (r
   // #230 — the same `source` stamps two places: the funnel event (through the
   // counter RPC's p_source) and the forked trip's own `ref`, so a later
   // conversion on that trip can still name the surface that brought its owner.
-  if (!live()) return false
-  const origin = { publicationId: pub.id, campaign, ...beginPendingFork(meId, pub.id) }
-  const { persisted, failure } = unlockedFork
+  const origin = { publicationId: pub.id, campaign, requestId: pendingForkId(meId, pub.id) }
+  const { persisted } = unlockedFork
     ? await duplicateTripPersisted(safe, meId, undefined, source, origin)
     : await duplicateTripPublicPersisted(safe, meId, pub.freeDayIndexes, source, origin)
-  if (!live() || failure === 'retired') return false
   if (!persisted) {
-    if (failure === 'missing') {
-      toast('We found no saved trip for this request.', 'err', {
-        label: 'Start a new copy',
-        run: () => {
-          if (live() && !inFlight.has(key) && finishPendingFork(meId, pub.id, origin.requestId)) {
-            void forkPublication(pub, meId, onNavigate, unlockedPresentationOnly, source, campaign, plan)
-          }
-        },
-      })
-    } else if (failure !== 'reported') {
-      toast('Could not save the forked trip. Check your connection and try again.', 'err')
-    }
+    toast('Could not save the forked trip. Check your connection and try again.', 'err')
     return false
   }
-  if (!finishPendingFork(meId, pub.id, origin.requestId)) return false
+  finishPendingFork(meId, pub.id)
   try { registerPubCopy(pub.id, source, campaign) }
   catch { console.warn('[yatraflow] fork analytics unavailable') }
   toast(`“${pub.title}” forked to My trips ✈️`)

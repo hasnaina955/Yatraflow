@@ -4041,59 +4041,20 @@ function pinBearer<T extends { setHeader(name: string, value: string): T }>(quer
   return token ? query.setHeader('Authorization', `Bearer ${token}`) : query
 }
 
-type CopyFailure = 'missing' | 'reported' | 'retired'
-type CopySave = { failure?: CopyFailure }
-type PersistTripOptions = { retry?: boolean; recovery?: RecoveryWriteGuard; verifyOnly?: boolean; copy?: CopySave }
-
-function readOwnedTrip(id: ID, ownerId: ID, token?: string) {
-  return pinBearer(supabase.from('trips').select('*').eq('id', id).eq('owner_id', ownerId).maybeSingle(), token)
-}
-
-function applyBootstrap(trip: Trip, state: MemberAccessState): void {
-  trip.members = state.members
-  trip.inviteCode = state.inviteCode ?? undefined
-  trip.inviteRole = state.inviteRole
-  trip.accessVersion = state.version
-}
-
-async function bootstrapTripCrew(id: ID, token?: string) {
-  try {
-    return await pinBearer(supabase.rpc('change_trip_access', { p_trip_id: id, p_action: 'bootstrap' }), token)
-  } catch { return null }
-}
-
-/** Remove an unavailable trip from My Trips and retain its saved edits. */
-function removeUnavailableCopy(id: ID, ownerId: ID, serverVersion: number): void {
-  const current = tripById(id)
-  if (!current || newestTripVersion(current) > serverVersion) return
-  invalidateTripWork(id, ownerId, 'trip-unavailable')
-  cache.trips = cache.trips.filter(t => t.id !== id)
-  commit()
-}
-
-async function persistTrip(trip: Trip, ownerId: ID, opts: PersistTripOptions = {}): Promise<boolean> {
+async function persistTrip(trip: Trip, ownerId: ID, opts: { retry?: boolean; recovery?: RecoveryWriteGuard } = {}): Promise<boolean> {
   const operation = persistTripRows(trip, ownerId, opts)
   tripCreates.set(trip.id, operation)
   try { return await operation } finally { if (tripCreates.get(trip.id) === operation) tripCreates.delete(trip.id) }
 }
 
-async function persistTripRows(trip: Trip, ownerId: ID, opts: PersistTripOptions): Promise<boolean> {
+async function persistTripRows(trip: Trip, ownerId: ID, opts: { retry?: boolean; recovery?: RecoveryWriteGuard; verifyOnly?: boolean }): Promise<boolean> {
   const recovery = opts.recovery
   const epoch = identityEpoch
   const sessionId = cache.sessionUserId
-  // Check the active account and access after each server call.
-  const copySave = opts.copy
-  const accessEpoch = tripAccessEpochs.get(trip.id) ?? 0
-  const guard = (): boolean => {
-    if (recovery && !recovery.live()) return false
-    if (!copySave) return true
-    const removal = tripInvalidationReasons.get(trip.id)
-    if (epoch === identityEpoch && cache.sessionUserId === sessionId
-      && (!sessionId || sessionId === ownerId)
-      && !(removal?.userId === ownerId && removal.generation > accessEpoch)) return true
-    copySave.failure = 'retired'
-    return false
-  }
+  // A retired recovery must perform no later write or cache mutation, so this
+  // gate runs before and after every awaited phase below. Ordinary callers pass
+  // no guard and keep their existing behaviour unchanged.
+  const guard = (): boolean => !recovery || recovery.live()
   // A recovery reports its own failure through the guarded toast that carries the
   // retry action, so the generic create message must not fire underneath it. The
   // severity is the caller's and must not change with it: the drives-part refusal
@@ -4101,16 +4062,10 @@ async function persistTripRows(trip: Trip, ownerId: ID, opts: PersistTripOptions
   // were for ordinary callers.
   const refuse = (reason: string, kind: 'ok' | 'err' = 'ok'): false => {
     if (!recovery) toast(reason, kind)
-    if (copySave) copySave.failure = 'reported'
-    return false
-  }
-  const missing = (): false => {
-    if (copySave) copySave.failure = 'missing'
     return false
   }
   if (!guard()) return false
   let error: unknown = null
-  let verified = false
   if (!opts.verifyOnly) {
     // Claim the echo window before the await — see persistTripFieldNow.
     markLocalWrite('trips', trip.id)
@@ -4125,7 +4080,7 @@ async function persistTripRows(trip: Trip, ownerId: ID, opts: PersistTripOptions
     const { data: inserted, error: insertError } = await pinBearer(
       supabase.from('trips').insert(tripToRow(trip, ownerId, cols)).select('id, write_version'),
       recovery?.token,
-    ).then(result => result, (error: unknown) => ({ data: null, error }))
+    )
     if (!guard()) return false
     error = insertError
     const row = Array.isArray(inserted) && inserted.length === 1 ? inserted[0] : null
@@ -4153,71 +4108,48 @@ async function persistTripRows(trip: Trip, ownerId: ID, opts: PersistTripOptions
     // policy is `is_editor`, which reads the member row that the same first
     // try may not have written yet, so it is refused.)
     const duplicateMyOwnRow = (e: unknown) => (e as { code?: string } | null)?.code === '23505'
-    const checkFork = copySave && trip.creationKind === 'forked'
-    if (error && !checkFork && !(opts.retry && duplicateMyOwnRow(error))) return refuse('Could not save trip.')
+    if (error && !(opts.retry && duplicateMyOwnRow(error))) return refuse('Could not save trip.')
   }
   if (opts.verifyOnly || error) {
     if (!guard()) return false
     // A conflict proves only that some row exists. Verify this owner's row before accepting a retry.
-    const { data: saved, error: readError } = await readOwnedTrip(trip.id, ownerId, recovery?.token)
+    const { data: saved, error: readError } = await pinBearer(
+      supabase.from('trips').select('*').eq('id', trip.id).eq('owner_id', ownerId).maybeSingle(),
+      recovery?.token,
+    )
     if (!guard()) return false
-    if (readError) return false
-    if (!saved) return missing()
-    if (saved.id !== trip.id || saved.owner_id !== ownerId) return false
+    if (readError || !saved) return false
     if (trip.creationKind === 'forked' && saved.creation_kind != null
       && (saved.creation_kind !== 'forked' || saved.source_pub_id !== trip.sourcePubId)) return false
-    if (saved.deleted_at) {
-      if (copySave && validWriteVersion(saved.write_version)) {
-        removeUnavailableCopy(trip.id, ownerId, saved.write_version)
-      }
-      return refuse('That trip is in Trash. Restore it first.')
+    // Reject a trashed server row before any change or confirmation.
+    if (saved.deleted_at) return refuse('That trip is in Trash. Restore it first.')
+    // A retry can rebuild the copy from a template. Edits on that copy did
+    // not start from the saved plan, so they must keep their unknown base.
+    Object.assign(trip, rowToTrip(saved as TripRow, trip.members ?? []))
+    // Once the owner row is verified, do not roll back what is on screen.
+    if (!opts.verifyOnly) {
+      confirmTripCopy(trip)
+      const current = tripById(trip.id)
+      if (current && current !== trip) confirmTripCopy(current)
     }
-    verified = true
-    const current = tripById(trip.id)
-    if (!copySave || !current || current === trip) {
-      Object.assign(trip, rowToTrip(saved as TripRow, trip.members ?? []))
-    }
-    if (copySave && !current) {
-      cache.trips = [...cache.trips, trip]
-    }
-    if (!opts.verifyOnly) confirmTripCopy(trip)
     commit()
   }
-  // A copy may move to Trash between the row read and the crew write.
-  if (!guard()) return false
-  const response = await bootstrapTripCrew(trip.id, recovery?.token)
-  if (!guard()) return false
-  const memberResult = response && !response.error ? memberChangeReceipt(response.data) : null
-  const crew = memberResult?.state
-  if (!crew || memberResult?.status !== 'applied'
-    || (copySave && !crew.members.some(m => m.userId === ownerId && m.role === 'owner'))) {
-    if (copySave && (verified || response?.error?.code === '42501')) {
-      const beforeRead = newestTripVersion(tripById(trip.id))
-      const { data: current, error: readError } = await readOwnedTrip(trip.id, ownerId)
-      if (!guard()) return false
-      if (!readError && (!current || current.deleted_at)) {
-        const version = validWriteVersion(current?.write_version) ? current.write_version : beforeRead
-        removeUnavailableCopy(trip.id, ownerId, version)
-        if (!current) return missing()
-        return refuse('That trip is in Trash. Restore it first.')
-      }
-    }
-    return refuse('Could not save the trip crew. Try again.')
+  try {
+    const { data: memberData, error: mErr } = await pinBearer(
+      supabase.rpc('change_trip_access', { p_trip_id: trip.id, p_action: 'bootstrap' }),
+      recovery?.token,
+    )
+    if (!guard()) return false
+    const memberResult = !mErr ? memberChangeReceipt(memberData) : null
+    if (!memberResult?.state || memberResult.status !== 'applied') return refuse('Could not save the trip crew. Try again.')
+    trip.members = memberResult.state.members
+    trip.inviteCode = memberResult.state.inviteCode ?? undefined
+    trip.accessVersion = memberResult.state.version
+    commit()
+    return true
+  } catch {
+    return guard() ? refuse('Could not save the trip crew. Try again.') : false
   }
-  const held = copySave ? tripById(trip.id) : trip
-  if (!held || held.deletedAt) return false
-  if ((held.accessVersion ?? -1) <= crew.version) {
-    if (held === trip) {
-      applyBootstrap(held, crew)
-      commit()
-    } else {
-      mutateTrip(trip.id, draft => applyBootstrap(draft, crew), { touch: false })
-    }
-  }
-  if (copySave && roleOf(tripById(trip.id) ?? held, ownerId) !== 'owner') {
-    return refuse('Could not save the trip crew. Try again.')
-  }
-  return true
 }
 
 /** Shared body for every trip copy (fork / copy-this-trip / share import).
@@ -4297,6 +4229,9 @@ function buildTripCopy(source: Trip, ownerId: ID, opts: { makePublic?: boolean; 
   copy.coverImageUrl = source.coverImageUrl
   return copy
 }
+
+/** Copies that are on screen while a save runs. */
+const copyAdmissions = new Map<ID, { copy: Trip; running: number }>()
 
 /** Add a built copy to the live cache (optimistic UI; the caller persists).
  *  The caller's id must not be in the cache: a rollback removes this object and
@@ -4378,58 +4313,54 @@ export function importTrip(source: Trip, ownerId: ID): Trip {
   return copy
 }
 
-type CopyResult = { trip: Trip; persisted: boolean; failure?: CopyFailure }
-
-const copySaves = new Map<ID, {
-  ownerId: ID
-  epoch: number
-  sessionId: ID | null
-  publicationId?: ID
-  result: Promise<CopyResult>
-}>()
-
-/** Share one save for this copy and account. A retry reads the saved plan first. */
-function persistCopyOrRetract(copy: Trip, ownerId: ID, origin?: ForkOrigin): Promise<CopyResult> {
-  const old = copySaves.get(copy.id)
-  const epoch = identityEpoch
-  const sessionId = cache.sessionUserId
-  const live = () => epoch === identityEpoch && cache.sessionUserId === sessionId && (!sessionId || sessionId === ownerId)
-  if (old && old.epoch === epoch && old.sessionId === sessionId) {
-    if (old.ownerId === ownerId && old.publicationId === origin?.publicationId) return old.result
-    return Promise.resolve({ trip: copy, persisted: false })
+/** Shared tail of every persisted copy: persist, then roll the cache copy back
+ *  out on ANY failure — including a THROW. supabase-js answers a refused write
+ *  with an error object, but a dropped fetch rejects, and an uncaught rejection
+ *  would leave the optimistic row in the cache as the zombie §6i is about
+ *  (#551): the same treatment createTripPersisted gives the create path. */
+async function persistCopyOrRetract(copy: Trip, ownerId: ID, retry = false): Promise<boolean> {
+  // A retry keeps its action id, so this tab can already hold that trip with
+  // unsent edits. The rebuilt copy then only checks the server and never
+  // replaces the plan, and edits to the plan do not wait for the check.
+  const known = !!tripById(copy.id)
+  let admission = copyAdmissions.get(copy.id)
+  if (!known) {
+    admitTripCopy(copy)
+    admission = { copy, running: 0 }
+    copyAdmissions.set(copy.id, admission)
   }
-  const save: CopySave = {}
-  const result = Promise.resolve().then(async (): Promise<CopyResult> => {
-    if (!live()) return { trip: copy, persisted: false, failure: 'retired' }
-    const verifyOnly = !!tripById(copy.id) || origin?.retryOnly === true
-    if (!verifyOnly) admitTripCopy(copy)
-    let persisted = false
-    try {
-      const opts = { retry: !!origin, copy: save, verifyOnly }
-      persisted = verifyOnly ? await persistTripRows(copy, ownerId, opts) : await persistTrip(copy, ownerId, opts)
-    } catch (e) { console.error('[yatraflow] trip copy save failed', e) }
-    if (!live()) return { trip: copy, persisted: false, failure: 'retired' }
-    if (persisted) confirmTripCopy(copy)
-    else retractTripCopy(copy)
-    return { trip: persisted ? tripById(copy.id) ?? copy : copy, persisted, failure: save.failure }
-  }).finally(() => {
-    if (copySaves.get(copy.id)?.result === result) copySaves.delete(copy.id)
-  })
-  copySaves.set(copy.id, { ownerId, epoch, sessionId, publicationId: origin?.publicationId, result })
-  return result
+  if (admission) admission.running += 1
+  let persisted = false
+  try {
+    // A held trip that is not still saving only checks the server row.
+    persisted = known
+      ? await persistTripRows(copy, ownerId, { retry, verifyOnly: !admission })
+      : await persistTrip(copy, ownerId, { retry })
+  } catch (e) { console.error('[yatraflow] trip copy save failed', e) }
+  if (!admission) return persisted
+  admission.running -= 1
+  // The last failed save removes the copy. Any success keeps it.
+  if (persisted) confirmTripCopy(admission.copy)
+  else if (admission.running === 0) retractTripCopy(admission.copy)
+  if ((persisted || admission.running === 0) && copyAdmissions.get(copy.id) === admission) copyAdmissions.delete(copy.id)
+  return persisted
 }
 
-/** Save a copy and report its result. Keep any plan that the server confirmed. */
-export async function duplicateTripPersisted(source: Trip, ownerId: ID, makePublic?: boolean, ref?: ShareSource | null, origin?: ForkOrigin): Promise<CopyResult> {
+/** Duplicate that reports whether the rows actually landed, so the caller can
+ *  toast the truth instead of a success the next reload will disprove. On
+ *  failure the cache copy is retracted. */
+export async function duplicateTripPersisted(source: Trip, ownerId: ID, makePublic?: boolean, ref?: ShareSource | null, origin?: ForkOrigin): Promise<{ trip: Trip; persisted: boolean }> {
   const copy = buildTripCopy(source, ownerId, { makePublic, ref, origin })
-  return persistCopyOrRetract(copy, ownerId, origin)
+  const persisted = await persistCopyOrRetract(copy, ownerId, Boolean(origin))
+  return { trip: copy, persisted }
 }
 
 /** Fork a PUBLISHED itinerary while respecting its premium gate — the
  *  `freeDayIndexes` variant of `duplicateTripPersisted`. */
-export async function duplicateTripPublicPersisted(source: Trip, ownerId: ID, freeDayIndexes: number[], ref?: ShareSource | null, origin?: ForkOrigin): Promise<CopyResult> {
+export async function duplicateTripPublicPersisted(source: Trip, ownerId: ID, freeDayIndexes: number[], ref?: ShareSource | null, origin?: ForkOrigin): Promise<{ trip: Trip; persisted: boolean }> {
   const copy = buildTripCopy(source, ownerId, { freeDayIndexes, ref, origin })
-  return persistCopyOrRetract(copy, ownerId, origin)
+  const persisted = await persistCopyOrRetract(copy, ownerId, Boolean(origin))
+  return { trip: copy, persisted }
 }
 
 /** Import that reports whether the rows actually landed (#551) — the awaited
@@ -4438,7 +4369,8 @@ export async function duplicateTripPublicPersisted(source: Trip, ownerId: ID, fr
  *  SAME trip object through `retryImportTrip` (its id is the idempotency key). */
 export async function importTripPersisted(source: Trip, ownerId: ID): Promise<{ trip: Trip; persisted: boolean }> {
   const copy = buildTripCopy(source, ownerId, { keepName: true })
-  return persistCopyOrRetract(copy, ownerId)
+  const persisted = await persistCopyOrRetract(copy, ownerId)
+  return { trip: copy, persisted }
 }
 
 // ============ Masteradmin console actions ============

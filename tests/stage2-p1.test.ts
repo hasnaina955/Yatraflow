@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import ts from 'typescript'
 import { describe, expect, it, vi } from 'vitest'
 import { groundAssumptions, hmToMinutes, addMinutesToClock, legBetween } from '../src/lib/engine'
+import { estimateRoadLegs } from '../src/lib/routing'
 import { arrivalForDeparture } from '../src/lib/stopForm'
 import { readCssSource } from '../scripts/css-source-graph.mjs'
 
@@ -151,6 +152,36 @@ describe('Stage 2 P1 regressions', () => {
     expect(arrivalForDeparture({ ...estimated, legTravelMinutes: 45 }, '09:00', 20)).toBe('09:45')
     // A typed arrival without a picked place stays as typed.
     expect(arrivalForDeparture({ legTravelMinutes: 0, arrivalTime: '11:00' }, '09:00', 20)).toBe('11:00')
+    // A stationary estimated leg (0 minutes) moves arrival to match departure.
+    expect(arrivalForDeparture({ ...estimated, arrivalTime: '08:00' }, '09:00', 0)).toBe('09:00')
+    expect(arrivalForDeparture({ ...estimated, legTravelMinutes: 45, arrivalTime: '08:00' }, '09:00', 0)).toBe('09:45')
+    expect(arrivalForDeparture({ legTravelMinutes: 0, arrivalTime: '11:00' }, '09:00', 0)).toBe('11:00')
+  })
+
+  it('keeps an estimated arrival moving after typing a distance and uses 0 min for same pin', () => {
+    const match = editor.match(/const legEstimate = [\s\S]*?:\s*null/)
+    expect(match).not.toBeNull()
+    const evalLegEstimate = (v: Record<string, unknown>, fromPoint: { lat: number; lng: number }) =>
+      evaluate(match![0], {
+        legContext: { fromPoint, transportMode: 'car', dayStart: '08:00' },
+        v, groundAssumptions, legBetween, estimateRoadLegs,
+      }, 'legEstimate')
+    const typedDistance = {
+      geocoded: true, lat: 10.1, lng: 77.1, legDistanceKm: 15, legTravelMinutes: 0,
+      legFromSource: 'estimate' as const, arrivalTime: '08:25',
+    }
+    const est = evalLegEstimate(typedDistance, { lat: 10, lng: 77 })
+    expect(est).not.toBeNull()
+    expect(arrivalForDeparture(typedDistance, '10:00', est?.durationMinutes)).toBe(
+      addMinutesToClock(hmToMinutes('10:00'), est!.durationMinutes),
+    )
+    const stationary = {
+      geocoded: true, lat: 10, lng: 77, legDistanceKm: 0, legTravelMinutes: 0,
+      legFromSource: 'estimate' as const, arrivalTime: '08:00',
+    }
+    const zeroEst = evalLegEstimate(stationary, { lat: 10, lng: 77 })
+    expect(zeroEst?.durationMinutes).toBe(0)
+    expect(arrivalForDeparture(stationary, '10:00', zeroEst?.durationMinutes)).toBe('10:00')
   })
 
   it('discards stale opening hours after another pick', async () => {

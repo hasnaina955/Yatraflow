@@ -416,4 +416,29 @@ describe('fork stamp (#230) — the copy carries its own route in', () => {
     await new Promise(resolve => setTimeout(resolve, 0))
     expect((await pendingWrites()).find(w => w.tripId === requestId)?.revision).toBe('other-tab')
   })
+
+  it('does not insert over a deleted fork when this tab already holds that trip', async () => {
+    const requestId = crypto.randomUUID()
+    const owner = 'deleted-elsewhere-owner'
+    const saved: Trip = {
+      ...structuredClone(base),
+      id: requestId,
+      name: 'Old cached fork',
+      creationKind: 'forked',
+      sourcePubId: 'pub_saved',
+      writeVersion: 5,
+      members: [{ userId: owner, role: 'owner', joinedAt: 1 }],
+    }
+    getSnapshot().sessionUserId = owner
+    getSnapshot().trips = [...getSnapshot().trips.filter(t => t.id !== requestId), saved]
+    state.sessionUserId = owner
+    // Another device deleted the row forever; it is no longer in savedTrips.
+    state.savedTrips.delete(requestId)
+    const retry = await duplicateTripPublicPersisted(base, owner, [0], 'wa', { requestId, publicationId: 'pub_saved' })
+    expect(retry.persisted).toBe(false)
+    expect(state.inserts.filter(i => i.table === 'trips')).toEqual([])
+    expect(state.savedTrips.has(requestId)).toBe(false)
+    expect(tripById(requestId)?.writeVersion).toBe(5)
+    expect(tripById(requestId)?.name).toBe('Old cached fork')
+  })
 })

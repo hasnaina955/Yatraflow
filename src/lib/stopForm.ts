@@ -143,7 +143,7 @@ export function arrivalForDeparture(
   departTime: string,
   estimateMinutes: number | undefined,
 ): string {
-  const minutes = values.legTravelMinutes || (values.legFromSource === 'estimate' ? estimateMinutes : 0)
-  return departTime && minutes ? addMinutesToClock(hmToMinutes(departTime), minutes) : values.arrivalTime
+  const minutes = values.legTravelMinutes || (values.legFromSource === 'estimate' ? estimateMinutes : undefined)
+  return departTime && minutes != null ? addMinutesToClock(hmToMinutes(departTime), minutes) : values.arrivalTime
 }
 

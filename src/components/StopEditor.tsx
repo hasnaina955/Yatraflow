@@ -11,8 +11,8 @@ import type { PlaceHit } from './LocationInput'
 import { useResolvePick } from './ResolvePickDialog'
 import { unnamedPick } from '../lib/resolvePick'
 import { fetchOpeningHours } from '../lib/geocode'
-import { roadLegBetween } from '../lib/routing'
-import { groundAssumptions, hmToMinutes, addMinutesToClock, formatInr, legBetween, minutesToHM } from '../lib/engine'
+import { estimateRoadLegs, roadLegBetween } from '../lib/routing'
+import { groundAssumptions, hmToMinutes, addMinutesToClock, formatInr, minutesToHM } from '../lib/engine'
 import { titleCase, statusLabel } from '../lib/labels'
 import { useTimeFormat, formatHM } from '../lib/timefmt'
 import { TimeEcho } from './TimeEcho'
@@ -125,9 +125,9 @@ export function StopEditor({ open, onClose, initial, resetKey, onSave, dayLabel,
     return `≈ ${formatInr(v.legDistanceKm * (legAssumptions.inrPerKm ?? 8))} fuel/fare at ${legAssumptions.mode} rates`
   })()
 
-  /** shown while no drive is recorded; never saved */
-  const legEstimate = legContext && v.geocoded && v.legDistanceKm <= 0
-    ? legBetween(legContext.fromPoint, { lat: v.lat, lng: v.lng }, groundAssumptions(legContext))
+  /** Straight-line estimate; kept when only a distance is typed. */
+  const legEstimate = legContext && v.geocoded
+    ? estimateRoadLegs([legContext.fromPoint, { lat: v.lat, lng: v.lng }], groundAssumptions(legContext))[0]
     : null
 
   async function onPlacePicked(p: PlaceHit) {
@@ -352,7 +352,7 @@ export function StopEditor({ open, onClose, initial, resetKey, onSave, dayLabel,
               {legContext.fromName} → {v.title || v.locationName || 'this stop'}
               {legContext.nextName ? <> → {legContext.nextName}</> : null}
               {v.legFromSource && v.legFromSource !== 'estimate' ? ' · real road data' : ''}
-              {legEstimate && legEstimate.distanceKm >= 0.5 ? ` · about ${Math.round(legEstimate.distanceKm)} km, ${minutesToHM(Math.round(legEstimate.durationMinutes))} (estimate)` : ''}
+              {v.legDistanceKm <= 0 && legEstimate && legEstimate.distanceKm >= 0.5 ? ` · about ${Math.round(legEstimate.distanceKm)} km, ${minutesToHM(Math.round(legEstimate.durationMinutes))} (estimate)` : ''}
             </div>
             <div className="form-row" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
               <Field label="Distance (km)">

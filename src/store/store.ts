@@ -4047,7 +4047,7 @@ async function persistTrip(trip: Trip, ownerId: ID, opts: { retry?: boolean; rec
   try { return await operation } finally { if (tripCreates.get(trip.id) === operation) tripCreates.delete(trip.id) }
 }
 
-async function persistTripRows(trip: Trip, ownerId: ID, opts: { retry?: boolean; recovery?: RecoveryWriteGuard }): Promise<boolean> {
+async function persistTripRows(trip: Trip, ownerId: ID, opts: { retry?: boolean; recovery?: RecoveryWriteGuard; verifyOnly?: boolean }): Promise<boolean> {
   const recovery = opts.recovery
   const epoch = identityEpoch
   const sessionId = cache.sessionUserId
@@ -4065,48 +4065,52 @@ async function persistTripRows(trip: Trip, ownerId: ID, opts: { retry?: boolean;
     return false
   }
   if (!guard()) return false
-  // Claim the echo window before the await — see persistTripFieldNow.
-  markLocalWrite('trips', trip.id)
-  const cols = await tripsHaveOptionalColumns()
-  if (!guard()) return false
-  // Guard AFTER the awaited probe, at the writer, not at the caller (2026-10-19).
-  // Every `tripToRow` below silently omits a column the probe says is missing,
-  // so an explicit Mixed answer would be dropped here and the save would still
-  // report success. This is the seam where that has to stop.
-  const drivesPartVerdict = drivesPartWriteVerdict(trip, cols)
-  if (!drivesPartVerdict.ok) return refuse(drivesPartVerdict.reason, 'err')
-  const { data: inserted, error } = await pinBearer(
-    supabase.from('trips').insert(tripToRow(trip, ownerId, cols)).select('id, write_version'),
-    recovery?.token,
-  )
-  if (!guard()) return false
-  const row = Array.isArray(inserted) && inserted.length === 1 ? inserted[0] : null
-  if (!error && row?.id === trip.id && validWriteVersion(row.write_version)
-    && epoch === identityEpoch && cache.sessionUserId === sessionId) {
-    trip.writeVersion = row.write_version
-    const cached = tripById(trip.id)
-    if (cached) cached.writeVersion = row.write_version
-    const held = queuedLocalTrips.get(trip.id)
-    if (held?.ownerId === ownerId && held.baseVersion === undefined) {
-      const rebased = rebaseTripWrite(held, row.write_version)
-      queuedLocalTrips.set(trip.id, rebased)
-      await requeueIfCurrent(rebased)
-      // Re-basing the queued copy awaits, so the guard runs again here: a
-      // recovery retired while this awaited must not reach the membership writes
-      // below. This closes the last unguarded await in the stated contract.
-      if (!guard()) return false
+  let error: unknown = null
+  if (!opts.verifyOnly) {
+    // Claim the echo window before the await — see persistTripFieldNow.
+    markLocalWrite('trips', trip.id)
+    const cols = await tripsHaveOptionalColumns()
+    if (!guard()) return false
+    // Guard AFTER the awaited probe, at the writer, not at the caller (2026-10-19).
+    // Every `tripToRow` below silently omits a column the probe says is missing,
+    // so an explicit Mixed answer would be dropped here and the save would still
+    // report success. This is the seam where that has to stop.
+    const drivesPartVerdict = drivesPartWriteVerdict(trip, cols)
+    if (!drivesPartVerdict.ok) return refuse(drivesPartVerdict.reason, 'err')
+    const { data: inserted, error: insertError } = await pinBearer(
+      supabase.from('trips').insert(tripToRow(trip, ownerId, cols)).select('id, write_version'),
+      recovery?.token,
+    )
+    if (!guard()) return false
+    error = insertError
+    const row = Array.isArray(inserted) && inserted.length === 1 ? inserted[0] : null
+    if (!error && row?.id === trip.id && validWriteVersion(row.write_version)
+      && epoch === identityEpoch && cache.sessionUserId === sessionId) {
+      trip.writeVersion = row.write_version
+      const cached = tripById(trip.id)
+      if (cached) cached.writeVersion = row.write_version
+      const held = queuedLocalTrips.get(trip.id)
+      if (held?.ownerId === ownerId && held.baseVersion === undefined) {
+        const rebased = rebaseTripWrite(held, row.write_version)
+        queuedLocalTrips.set(trip.id, rebased)
+        await requeueIfCurrent(rebased)
+        // Re-basing the queued copy awaits, so the guard runs again here: a
+        // recovery retired while this awaited must not reach the membership writes
+        // below. This closes the last unguarded await in the stated contract.
+        if (!guard()) return false
+      }
     }
+    // A RETRY can meet the row its own first try wrote (#374): the insert
+    // then fails on the primary key while the trip exists and the create has in
+    // fact landed. This case is the whole point of retrying with the
+    // same id — the alternative is telling the user a trip failed to save while
+    // it sits in their list. (An upsert cannot express this: the `trips update`
+    // policy is `is_editor`, which reads the member row that the same first
+    // try may not have written yet, so it is refused.)
+    const duplicateMyOwnRow = (e: unknown) => (e as { code?: string } | null)?.code === '23505'
+    if (error && !(opts.retry && duplicateMyOwnRow(error))) return refuse('Could not save trip.')
   }
-  // A RETRY can meet the row its own first attempt wrote (#374): the insert
-  // then fails on the primary key while the trip exists and the create has in
-  // fact landed. Tolerating that case is the whole point of retrying with the
-  // same id — the alternative is telling the user a trip failed to save while
-  // it sits in their list. (An upsert cannot express this: the `trips update`
-  // policy is `is_editor`, which reads the member row that the same first
-  // attempt may not have written yet, so it is refused.)
-  const duplicateMyOwnRow = (e: unknown) => (e as { code?: string } | null)?.code === '23505'
-  if (error && !(opts.retry && duplicateMyOwnRow(error))) return refuse('Could not save trip.')
-  if (error) {
+  if (opts.verifyOnly || error) {
     if (!guard()) return false
     // A conflict proves only that some row exists. Verify this owner's row before accepting a retry.
     const { data: saved, error: readError } = await pinBearer(
@@ -4120,6 +4124,12 @@ async function persistTripRows(trip: Trip, ownerId: ID, opts: { retry?: boolean;
     // A retry can rebuild the copy from a template. Edits on that copy did
     // not start from the saved plan, so they must keep their unknown base.
     Object.assign(trip, rowToTrip(saved as TripRow, trip.members ?? []))
+    // Once the owner row is verified, do not roll back what is on screen.
+    if (!opts.verifyOnly) {
+      confirmTripCopy(trip)
+      const current = tripById(trip.id)
+      if (current && current !== trip) confirmTripCopy(current)
+    }
     commit()
   }
   try {
@@ -4320,7 +4330,10 @@ async function persistCopyOrRetract(copy: Trip, ownerId: ID, retry = false): Pro
   if (admission) admission.running += 1
   let persisted = false
   try {
-    persisted = known ? await persistTripRows(copy, ownerId, { retry }) : await persistTrip(copy, ownerId, { retry })
+    // A held trip that is not still saving only checks the server row.
+    persisted = known
+      ? await persistTripRows(copy, ownerId, { retry, verifyOnly: !admission })
+      : await persistTrip(copy, ownerId, { retry })
   } catch (e) { console.error('[yatraflow] trip copy save failed', e) }
   if (!admission) return persisted
   admission.running -= 1

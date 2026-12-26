@@ -55,7 +55,7 @@ const { state, toast } = vi.hoisted(() => ({
      *  missing-credential control clears it. */
     hasToken: true,
     holdWrites: false,
-    heldTripInsert: null as null | ((result: { data: { id: string; write_version: number }[] | null; error: { message: string } | null }) => void),
+    heldTripInsert: null as null | ((result: { data: { id: string; write_version: number }[] | null; error: { code?: string; message: string } | null }) => void),
     holdTripInsert: false,
     writes: [] as { payload: Record<string, unknown>; resolve: (accepted: boolean) => void }[],
     sessionReply: null as Promise<{ data: { session: unknown } }> | null,
@@ -112,7 +112,7 @@ vi.mock('../src/lib/supabase', () => {
       then: (res: (v: { data: unknown; error: unknown }) => unknown) => {
         state.tableReads.push(table)
         if (table === 'trips' && b.inserting && state.holdTripInsert) {
-          return new Promise<{ data: { id: string; write_version: number }[] | null; error: { message: string } | null }>(resolve => { state.heldTripInsert = resolve }).then(res)
+          return new Promise<{ data: { id: string; write_version: number }[] | null; error: { code?: string; message: string } | null }>(resolve => { state.heldTripInsert = resolve }).then(res)
         }
         if (table === 'profiles' && state.holdWrites && b.writePayload) {
           const payload = b.writePayload as Record<string, unknown>
@@ -155,6 +155,14 @@ vi.mock('../src/lib/supabase', () => {
         if (auditGate) {
           state.deferred.__holdAudit = undefined
           return auditGate().then(() => Promise.resolve({ data: failed ? null : (single ? row : rows), count: rows.length, error: failed })).then(res)
+        }
+        const tripGate = table === 'trips' && single ? state.deferred.__holdTripRead : undefined
+        if (tripGate) {
+          state.deferred.__holdTripRead = undefined
+          return tripGate().then(() => {
+            const err = state.tableErrors.trips ?? null
+            return { data: err ? null : row, error: err }
+          }).then(res)
         }
         return Promise.resolve({
           data: failed ? null : (single ? row : rows),
@@ -2411,6 +2419,81 @@ describe('session lifetime and ordered profile edits', () => {
     store._cancelTripWrites()
   })
 
+  it('keeps a retried create and its queued edit when bootstrap fails after 23505 verification', async () => {
+    const store = await boot()
+    const { seedData } = await import('../src/data/seed')
+    const { pendingWrites } = await import('../src/lib/writeQueue')
+    const trip = {
+      ...structuredClone(seedData.trips[0]),
+      id: crypto.randomUUID(),
+      name: 'Unsaved local draft',
+      writeVersion: undefined,
+      members: [{ userId: 'u-1', role: 'owner' as const, joinedAt: 1 }],
+    }
+    state.tripRows = [{ ...TRIP_ROW, id: trip.id, owner_id: 'u-1', name: 'Saved server plan', write_version: 5 }]
+    state.holdTripInsert = true
+    state.rpcFailures.push('change_trip_access')
+    let releaseBootstrap = () => {}
+    let bootstrapStarted = false
+    state.deferred.change_trip_access = () => {
+      bootstrapStarted = true
+      return new Promise<void>(resolve => { releaseBootstrap = resolve })
+    }
+    store._setTripWriteDebounceMs(60000)
+    const retrying = store.retryCreateTrip(trip, 'u-1')
+    await flush(); await flush()
+    state.heldTripInsert!({ data: null, error: { code: '23505', message: 'duplicate key' } })
+    await vi.waitFor(() => expect(bootstrapStarted).toBe(true))
+    expect(store.tripById(trip.id)?.writeVersion).toBe(5)
+    expect(store.updateTrip(trip.id, { name: 'Edit during bootstrap' })).toBe(true)
+    releaseBootstrap()
+    expect(await retrying).toBe(false)
+    await flush(); await flush()
+    expect(store.tripById(trip.id)?.name).toBe('Edit during bootstrap')
+    expect((await pendingWrites()).find(w => w.tripId === trip.id)).toMatchObject({
+      baseVersion: 5,
+      trip: { name: 'Edit during bootstrap' },
+    })
+    store._cancelTripWrites()
+  })
+
+  it('keeps a retried fork and its queued edit when bootstrap fails after 23505 verification', async () => {
+    const store = await boot()
+    const { seedData } = await import('../src/data/seed')
+    const { pendingWrites } = await import('../src/lib/writeQueue')
+    const requestId = crypto.randomUUID()
+    state.tripRows = [{
+      ...TRIP_ROW, id: requestId, owner_id: 'u-1', name: 'Saved server fork',
+      creation_kind: 'forked', source_pub_id: 'pub-test', write_version: 5,
+    }]
+    state.holdTripInsert = true
+    state.rpcFailures.push('change_trip_access')
+    let releaseBootstrap = () => {}
+    let bootstrapStarted = false
+    state.deferred.change_trip_access = () => {
+      bootstrapStarted = true
+      return new Promise<void>(resolve => { releaseBootstrap = resolve })
+    }
+    store._setTripWriteDebounceMs(60000)
+    const retrying = store.duplicateTripPublicPersisted(
+      seedData.trips[0], 'u-1', [0], undefined, { requestId, publicationId: 'pub-test' },
+    )
+    await flush(); await flush()
+    state.heldTripInsert!({ data: null, error: { code: '23505', message: 'duplicate key' } })
+    await vi.waitFor(() => expect(bootstrapStarted).toBe(true))
+    expect(store.tripById(requestId)?.writeVersion).toBe(5)
+    expect(store.updateTrip(requestId, { name: 'Fork edit during bootstrap' })).toBe(true)
+    releaseBootstrap()
+    expect((await retrying).persisted).toBe(false)
+    await flush(); await flush()
+    expect(store.tripById(requestId)?.name).toBe('Fork edit during bootstrap')
+    expect((await pendingWrites()).find(w => w.tripId === requestId)).toMatchObject({
+      baseVersion: 5,
+      trip: { name: 'Fork edit during bootstrap' },
+    })
+    store._cancelTripWrites()
+  })
+
   it('keeps a held trip and its edits through a failed fork retry', async () => {
     const store = await boot()
     const { seedData } = await import('../src/data/seed')
@@ -2423,13 +2506,21 @@ describe('session lifetime and ordered profile edits', () => {
     const before = (await pendingWrites()).find(w => w.tripId === prior.id)!
     expect(before).toBeDefined()
     state.holdTripInsert = true
+    let releaseRead = () => {}
+    let readStarted = false
+    state.deferred.__holdTripRead = () => {
+      readStarted = true
+      return new Promise<void>(resolve => { releaseRead = resolve })
+    }
     const fork = store.duplicateTripPublicPersisted(seedData.trips[0], 'u-1', [0], undefined,
       { requestId: prior.id, publicationId: 'pub-test' })
-    await flush(); await flush()
+    await vi.waitFor(() => expect(readStarted).toBe(true))
+    expect(state.heldTripInsert).toBeNull()
     // The retry does not replace the held plan, so the next edit is a real edit.
     expect(store.tripById(prior.id)).toBe(held)
     expect(store.updateTrip(prior.id, { name: 'Edit during the retry' })).toBe(true)
-    state.heldTripInsert!({ data: null, error: { message: 'offline' } })
+    state.tableErrors.trips = { message: 'offline' }
+    releaseRead()
     expect((await fork).persisted).toBe(false)
     expect(store.tripById(prior.id)?.name).toBe('Edit during the retry')
     await flush()

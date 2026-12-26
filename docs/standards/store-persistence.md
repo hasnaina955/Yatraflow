@@ -39,7 +39,8 @@ file's index says when to read here; pitfall rules `6a`–`6ag` stay there.
 
 - **Never replace a cached trip that can hold unsent edits (v0.106.0 release gate).**
   A rollback of a replaced trip cannot be correct across tabs, storage clones and retries.
-  A retry with a known id checks the server and leaves the cached plan alone.
+  A retry of a held trip only reads the server row. It never inserts one.
+  Once the server row is verified, a later failure does not remove it.
   A public guide row has no write version, so it never replaces an editable row.
 
 - **Save offline edits before the debounce, and acknowledge the exact edit (#783).**

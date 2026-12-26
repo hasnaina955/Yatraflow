@@ -60,7 +60,7 @@ describe('fragment format', () => {
     put(root, first, note.replace('The update keeps the saved day.', ['Uti', 'lize the helper.'].join('')))
     const ste = fileURLToPath(new URL('../scripts/lint-ste.mjs', import.meta.url))
     expect(spawnSync(process.execPath, [ste], { cwd: root, encoding: 'utf8', env: { ...process.env, CI: '' } }).status).toBe(1)
-    expect(() => check(root)).toThrow()
+    expect(() => check(root)).toThrow(/\.md:3 .*use "use"/)
     put(root, first, note)
     expect(spawnSync(process.execPath, [ste], { cwd: root, encoding: 'utf8', env: { ...process.env, CI: '' } }).status).toBe(0)
     expect(check(root).fragments).toBe(1)

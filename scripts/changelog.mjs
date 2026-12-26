@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
+import { checkWholeText } from './lint-ste.mjs'
 
 export const categories = ['Added', 'Changed', 'Fixed', 'Removed']
 const pendingRoot = 'changelog.d/pending/'
@@ -147,6 +148,16 @@ export function planRelease(text, fragments, receipts, version, date, source) {
   return { before: text, after, insertions, receipt, fragments }
 }
 
+// Check the exact text read from the working tree or the frozen commit.
+function checkProse(fragments) {
+  for (const { file, text } of fragments) {
+    const { problems } = checkWholeText(file, text)
+    if (problems.length) {
+      throw new Error(problems.map(p => p.file + ':' + p.lineno + ' ' + p.kind + ' — ' + p.text).join('\n'))
+    }
+  }
+}
+
 export function releaseAt(root, source, version, date) {
   const resolved = git(root, ['rev-parse', '--verify', `${source}^{commit}`]).trim()
   const inputs = readInputs(root, resolved)
@@ -154,9 +165,7 @@ export function releaseAt(root, source, version, date) {
   const parts = splitChangelog(text)
   const latest = /^## \[([^\]]+)\]/.exec(parts.history)?.[1]
   if (parts.pending.trim() && latest !== inputs.transition?.untilRelease) throw new Error('Unexplained prose remains under Unreleased')
-  for (const fragment of inputs.fragments) {
-    execFileSync(process.execPath, [fileURLToPath(new URL('./lint-ste.mjs', import.meta.url)), '--stdin'], { cwd: root, input: fragment.text, stdio: 'pipe' })
-  }
+  checkProse(inputs.fragments)
   return { ...planRelease(text, inputs.fragments, inputs.receipts, version, date, resolved), transitionText: inputs.transitionText }
 }
 
@@ -195,7 +204,7 @@ export function renderPatch(plan) {
 export function check(root, options = {}) {
   const { fragments, receipts } = readInputs(root)
   splitChangelog(read(root, 'CHANGELOG.md'))
-  for (const fragment of fragments) execFileSync(process.execPath, [fileURLToPath(new URL('./lint-ste.mjs', import.meta.url)), '--file', path.join(root, fragment.file)], { cwd: root, stdio: 'pipe' })
+  checkProse(fragments)
   if (options.base) checkDelta(root, options.base, options.head)
   return { fragments: fragments.length, receipts: receipts.length }
 }

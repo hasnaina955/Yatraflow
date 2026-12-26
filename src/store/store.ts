@@ -4218,7 +4218,7 @@ function buildTripCopy(source: Trip, ownerId: ID, opts: { makePublic?: boolean; 
   return copy
 }
 
-/** Copies that are on screen while their save attempts run. */
+/** Copies that are on screen while a save runs. */
 const copyAdmissions = new Map<ID, { copy: Trip; running: number }>()
 
 /** Add a built copy to the live cache (optimistic UI; the caller persists).
@@ -4324,7 +4324,7 @@ async function persistCopyOrRetract(copy: Trip, ownerId: ID, retry = false): Pro
   } catch (e) { console.error('[yatraflow] trip copy save failed', e) }
   if (!admission) return persisted
   admission.running -= 1
-  // The last attempt that fails removes the copy. Any success keeps it.
+  // The last failed save removes the copy. Any success keeps it.
   if (persisted) confirmTripCopy(admission.copy)
   else if (admission.running === 0) retractTripCopy(admission.copy)
   if ((persisted || admission.running === 0) && copyAdmissions.get(copy.id) === admission) copyAdmissions.delete(copy.id)

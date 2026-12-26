@@ -87,8 +87,10 @@ describe('the row helpers delegate with the page’s facts', () => {
   })
 
   it('hands the pool to the ranking rule untouched', () => {
-    const pool = { all: [], byPurpose: new Map(), byCategory: new Map() }
-    expect(alternativesFor(sh, hit, pool)).toEqual([])
+    const alternative = { id: 'alternative', cumKm: 105 } as never
+    const entry = { h: alternative, dKm: 2 }
+    const pool = { all: [entry], byPurpose: new Map([['meal', [entry]]]), byCategory: new Map() }
+    expect(alternativesFor(sh, hit, pool)).toEqual([entry])
   })
 
   it('resolves the chips through the handed-in facts', () => {

@@ -4218,6 +4218,9 @@ function buildTripCopy(source: Trip, ownerId: ID, opts: { makePublic?: boolean; 
   return copy
 }
 
+/** Copies that are on screen while their save attempts run. */
+const copyAdmissions = new Map<ID, { copy: Trip; running: number }>()
+
 /** Add a built copy to the live cache (optimistic UI; the caller persists).
  *  The caller's id must not be in the cache: a rollback removes this object and
  *  has no earlier plan to put back. */
@@ -4308,13 +4311,23 @@ async function persistCopyOrRetract(copy: Trip, ownerId: ID, retry = false): Pro
   // unsent edits. The rebuilt copy then only checks the server and never
   // replaces the plan, and edits to the plan do not wait for the check.
   const known = !!tripById(copy.id)
-  if (!known) admitTripCopy(copy)
+  let admission = copyAdmissions.get(copy.id)
+  if (!known) {
+    admitTripCopy(copy)
+    admission = { copy, running: 0 }
+    copyAdmissions.set(copy.id, admission)
+  }
+  if (admission) admission.running += 1
   let persisted = false
   try {
     persisted = known ? await persistTripRows(copy, ownerId, { retry }) : await persistTrip(copy, ownerId, { retry })
   } catch (e) { console.error('[yatraflow] trip copy save failed', e) }
-  if (!persisted) retractTripCopy(copy)
-  else confirmTripCopy(copy)
+  if (!admission) return persisted
+  admission.running -= 1
+  // The last attempt that fails removes the copy. Any success keeps it.
+  if (persisted) confirmTripCopy(admission.copy)
+  else if (admission.running === 0) retractTripCopy(admission.copy)
+  if ((persisted || admission.running === 0) && copyAdmissions.get(copy.id) === admission) copyAdmissions.delete(copy.id)
   return persisted
 }
 

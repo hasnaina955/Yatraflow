@@ -2411,14 +2411,14 @@ describe('session lifetime and ordered profile edits', () => {
     store._cancelTripWrites()
   })
 
-  it('restores a displaced trip and its older queued edit after a failed fork retry', async () => {
+  it('keeps a held trip and its edits through a failed fork retry', async () => {
     const store = await boot()
     const { seedData } = await import('../src/data/seed')
     store._setTripWriteDebounceMs(60000)
     const prior = store.duplicateTrip(seedData.trips[0], 'u-1')
     await flush(); await flush()
     expect(store.updateTrip(prior.id, { name: 'Earlier edit' })).toBe(true)
-    const displaced = store.tripById(prior.id)!
+    const held = store.tripById(prior.id)!
     const { pendingWrites } = await import('../src/lib/writeQueue')
     const before = (await pendingWrites()).find(w => w.tripId === prior.id)!
     expect(before).toBeDefined()
@@ -2426,14 +2426,16 @@ describe('session lifetime and ordered profile edits', () => {
     const fork = store.duplicateTripPublicPersisted(seedData.trips[0], 'u-1', [0], undefined,
       { requestId: prior.id, publicationId: 'pub-test' })
     await flush(); await flush()
-    expect(store.updateTrip(prior.id, { name: 'Failed fork edit' })).toBe(true)
-    const rejected = store.tripWriteVerdict(prior.id)!
+    // The retry does not replace the held plan, so the next edit is a real edit.
+    expect(store.tripById(prior.id)).toBe(held)
+    expect(store.updateTrip(prior.id, { name: 'Edit during the retry' })).toBe(true)
     state.heldTripInsert!({ data: null, error: { message: 'offline' } })
     expect((await fork).persisted).toBe(false)
-    expect(await rejected).toBe(false)
-    expect(store.tripById(prior.id)).toBe(displaced)
+    expect(store.tripById(prior.id)?.name).toBe('Edit during the retry')
     await flush()
-    expect((await pendingWrites()).find(w => w.tripId === prior.id)?.revision).toBe(before.revision)
+    const queued = (await pendingWrites()).find(w => w.tripId === prior.id)
+    expect(queued?.trip).toMatchObject({ name: 'Edit during the retry' })
+    expect(queued?.priorRevisions).toContain(before.revision)
     store._cancelTripWrites()
   })
 

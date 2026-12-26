@@ -1,6 +1,6 @@
 // ============ Scheduling & impact engine ============
 // All outputs are transparent estimates. Nothing here claims live data.
-import type { Trip, ItineraryStop, ItineraryDay, ID, TravelStyle, FixedCommitment, FlightLeg } from '../data/types'
+import type { Trip, ItineraryStop, RecordedDrive, ItineraryDay, ID, TravelStyle, FixedCommitment, FlightLeg } from '../data/types'
 import { haversineKm } from './geo'
 import { corridorMultiplier } from './corridors'
 import { STAY_RATE_PER_NIGHT } from './rates'
@@ -365,6 +365,21 @@ export function legBetween(
   return { distanceKm: dist, durationMinutes: dur }
 }
 
+/** The recorded drive into a stop, while it still describes this leg. A public
+ *  reader gets no start point, so their opening leg starts on the stop itself. */
+function recordedDrive(
+  stop: ItineraryStop,
+  from: { lat: number; lng: number },
+  startUnknown: boolean,
+): RecordedDrive | null {
+  const d = stop.drive
+  if (!d || ![d.km, d.minutes, d.straightKm].every(n => Number.isFinite(n) && n >= 0)) return null
+  const straight = haversineKm(from.lat, from.lng, stop.lat, stop.lng)
+  // straightKm is stored in whole km, which keeps a start point out of reach.
+  if (Math.abs(straight - d.straightKm) <= 1) return d
+  return startUnknown && straight < 0.5 ? d : null
+}
+
 // ---------------- Day schedule simulation ----------------
 
 export interface ScheduledLeg {
@@ -386,6 +401,8 @@ export interface ScheduledLeg {
   costInr?: number
   /** Ground price basis for this leg, including transfers on a flight trip. */
   inrPerKm?: number
+  /** True when the figures are a recorded road figure, not an estimate. */
+  recorded?: true
 }
 
 export interface DaySchedule {
@@ -840,7 +857,7 @@ export function buildJourney(
     startTitle = cleanPlaceName(anchorAtFinalDest.locationName || anchorAtFinalDest.title)
     startPoint = { lat: anchorAtFinalDest.lat, lng: anchorAtFinalDest.lng }
     startStop = anchorAtFinalDest
-  } else if (active.length > 0 && active[0].auto && coLocates(active[0], origin)) {
+  } else if (active.length > 0 && active[0].auto && coLocates(active[0], origin) && !(active[0].drive && !trip.startLocationCoords)) {
     // the day opens with its own start anchor at the resolved origin — it IS the start
     startTitle = cleanPlaceName(active[0].locationName || active[0].title)
     startPoint = { lat: active[0].lat, lng: active[0].lng }
@@ -929,7 +946,11 @@ export function buildJourney(
     const isHalt = !isWaypoint && (s.category === 'food' || s.category === 'rest') && visitMin > 0
     const title = cleanPlaceName(s.locationName || s.title)
     const p = { lat: s.lat, lng: s.lng }
-    const lg = leg(prev.point, p, prev.title, title)
+    const estimate = leg(prev.point, p, prev.title, title)
+    const drive = recordedDrive(s, prev.point, points.length === 1 && !trip.startLocationCoords)
+    const lg: ScheduledLeg = drive
+      ? { ...estimate, distanceKm: drive.km, durationMinutes: drive.minutes, recorded: true }
+      : estimate
     cursor += lg.durationMinutes
     const arriveMin = cursor
     const arrive = addMinutesToClock(startMin, cursor - startMin)

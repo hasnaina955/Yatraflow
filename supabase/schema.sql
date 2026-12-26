@@ -1696,7 +1696,12 @@ begin
             'departTime', v_stop -> 'departTime',
             'arrivalTime', v_stop -> 'arrivalTime',
             'legDistanceKm', v_stop -> 'legDistanceKm',
-            'legTravelMinutes', v_stop -> 'legTravelMinutes'
+            'legTravelMinutes', v_stop -> 'legTravelMinutes',
+            'drive', case when jsonb_typeof(v_stop -> 'drive') = 'object' then jsonb_build_object(
+              'km', v_stop -> 'drive' -> 'km',
+              'minutes', v_stop -> 'drive' -> 'minutes',
+              'straightKm', v_stop -> 'drive' -> 'straightKm'
+            ) else null end
           ));
           v_open_stops := v_open_stops || jsonb_build_array(v_safe_stop);
         end loop;

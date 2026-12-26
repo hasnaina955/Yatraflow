@@ -464,7 +464,7 @@ A rule with no row is a judgment call, and that is where repeats come from. Rule
 | §2.8 build locally, confirm the target branch, then push | Judgment (the user confirms). Opt-in `.githooks/pre-push`, set up by `npm run hooks:install`, runs `npm run verify:fast -- --base <base>` before each branch push. It is not the full gate, so `npm run verify` must still pass. |
 | §2.9 edit `CHANGELOG.md` with editor primitives only | `npm run changelog:check`; editor patch; unchanged-history checks; release receipt. |
 | §2.10 motion tokens on every new interactive surface | `tests/design-system.test.ts`, *a surface that appears carries motion*: page roots are discovered from `src/App.tsx`, so a new page fails until its root carries `page-enter`. `.page-enter > *` must give each child a token-duration entrance with a `--stagger-step` delay and a reduced-motion opt-out. An unreadable binding fails the test. The same file pins duration, type, spacing and contrast. `npm run check:ui` adds a partial check (`transition: all`, raw z-index ≥ 999, blocked pinch-zoom). It is manual: not in `verify` or CI. |
-| §2.10 page blocks move in the real app, not only in CSS text | CI job `motion` runs `npm run check:motion` (`scripts/browser-motion-check.mjs`). It serves the build, samples each page root's blocks once per animation frame from before navigation, and fails a block that appears between two frames. `npm run verify` stays browser-free. |
+| §2.10 page blocks move in the real app, not only in CSS text | The build job in `.github/workflows/ci.yml` runs `scripts/browser-motion-check.mjs` on UI changes. It samples the built pages on each frame. It fails if a block appears between two frames. `npm run verify` stays browser-free. |
 | §2.11 work stays local until the batch is done | Judgment. The user says when to push. |
 | §2.12 close the issues a `test` merge leaves open | `.github/workflows/issue-autoclose.yml` and `scripts/pr-auto-close.mjs`, pinned by `tests/pr-auto-close.test.ts`. Fall back to `gh issue view` after every merge. |
 | §2.13 new prose in Simplified Technical English | `npm run lint:ste`, on changed lines only. It runs inside `verify`. |
@@ -484,7 +484,7 @@ A rule with no row is a judgment call, and that is where repeats come from. Rule
 | §6 the roadmap's version and date track the release | `tests/roadmap-status.test.ts`, against `package.json` and the newest `CHANGELOG.md` heading. |
 | §6 docs must not promise a surface the code does not have | `tests/doc-drift.test.ts`, through its `LIVE` list. |
 
-Local runs use `npm run verify`. CI runs the same steps as parallel jobs and reports `CI complete`. The CI `motion` job runs `npm run check:motion`.
+Local runs use `npm run verify`. CI runs the same steps as parallel jobs and reports `CI complete`. The CI motion step samples the output of the build job.
 
 ## 3. Verification, CI and the migration check
 

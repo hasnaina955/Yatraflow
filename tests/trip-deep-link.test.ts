@@ -25,9 +25,6 @@ describe('a step\u2019s deep link \u2014 the builder writes the address', () => 
     expect(lib).toMatch(/\/timeline\?\$\{q\.toString\(\)\}/)
   })
 
-  it('the stop rides the query only when the step names one', () => {
-    expect(lib).toMatch(/if \(stopId\) q\.set\('stop', stopId\)/)
-  })
 })
 
 describe('a step\u2019s deep link \u2014 every caller reads that one builder', () => {

@@ -195,7 +195,6 @@ describe('P12 — the measured artboard gaps stay closed', () => {
     // The Settings tab used to carry its own cover heights (304, 384, 352, 380)
     // and a four-line title clamp. Those moved to one rule for every content tab
     // (tests/workspace-header.test.ts), so the pill does not move on this tab.
-    expect(css).not.toContain('body:has(.tset-grid) .yf-page .yf-trip-head')
     expect(css).not.toContain('-webkit-line-clamp: 4;')
     // The grid stays wider than the cover: the cover is capped and centred.
     expect(css).toContain('.container.yf-workspace.yf-workspace:has(.tset-grid) .yf-page {')

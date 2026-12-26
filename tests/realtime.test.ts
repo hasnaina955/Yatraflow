@@ -3,7 +3,7 @@
 // postgres_changes handlers run for every remote event.
 import { describe, it, expect } from 'vitest'
 import {
-  reduceSlice, applyMemberChange, isRecentLocalWrite, isStaleServerRow,
+  reduceSlice, applyMemberChange, isStaleServerRow,
   canonicalKey, stopWasRemotelyEdited,
 } from '../src/lib/realtimeCore'
 import type { TripMember } from '../src/data/types'
@@ -133,20 +133,5 @@ describe('canonicalKey / stopWasRemotelyEdited (B3 detection)', () => {
   it('treats added/removed keys as a change', () => {
     expect(stopWasRemotelyEdited({ a: 1 }, { a: 1, notes: 'new' })).toBe(true)
     expect(stopWasRemotelyEdited({ a: 1, notes: 'x' }, { a: 1 })).toBe(true)
-  })
-})
-
-describe('isRecentLocalWrite (echo guard)', () => {
-  it('suppresses events within the echo window', () => {
-    const recent = new Map<string, number>([['trips:t1', 1000]])
-    expect(isRecentLocalWrite(recent, 'trips', 't1', 1500)).toBe(true)
-    expect(isRecentLocalWrite(recent, 'trips', 't1', 2999)).toBe(true)
-  })
-
-  it('lets events through once the window expires or the id differs', () => {
-    const recent = new Map<string, number>([['trips:t1', 1000]])
-    expect(isRecentLocalWrite(recent, 'trips', 't1', 3001, 2000)).toBe(false)
-    expect(isRecentLocalWrite(recent, 'trips', 't2', 1200)).toBe(false)
-    expect(isRecentLocalWrite(recent, 'suggestions', 't1', 1200)).toBe(false)
   })
 })

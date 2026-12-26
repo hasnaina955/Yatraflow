@@ -564,8 +564,7 @@ describe('free search with Mappls enabled', () => {
       [/wikipedia/, EMPTY],
     ]))
     const hits = await search.searchPlacesFree('delhi')
-    expect(hits.find(h => h.id === 'mappls_DEL_CITY')?.placeType).toBeUndefined()
-    expect(hits.find(h => h.id === 'mappls_DEL_CITY')?.admin1).toBeUndefined()
+    expect(hits.find(h => h.id === 'mappls_DEL_CITY')).toMatchObject({ placeType: undefined, admin1: undefined })
   })
 
   it.each(['IN', 'India.'])('handles Mappls state address %s without mis-setting admin1 (#1041)', async placeAddress => {

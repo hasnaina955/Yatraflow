@@ -40,6 +40,17 @@ export const UPDATE_KIND_LABEL: Record<UpdateKind, string> = {
 /** Recent release cards, newest first. See updatesArchive for earlier releases. */
 export const UPDATES_ENTRIES: readonly UpdateEntry[] = [
   {
+    version: '0.106.0',
+    date: '2026-12-26',
+    title: 'Safer saves and honest road estimates',
+    bullets: [
+      { kind: 'new', text: 'The page footer and the Contact page link to our Telegram channel.' },
+      { kind: 'better', text: 'The trip map shows route estimates as dashed lines. Open a day in Google Maps to navigate.' },
+      { kind: 'better', text: 'Our privacy policy covers product update emails, and signed-in travellers are asked to accept it.' },
+      { kind: 'fixed', text: 'Your edits are safer when a connection drops, a save reply is lost or you open your own guide.' },
+    ],
+  },
+  {
     version: '0.105.3',
     date: '2026-12-25',
     title: 'Lighter big trips and clearer labels',

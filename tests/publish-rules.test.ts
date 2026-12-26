@@ -115,6 +115,8 @@ describe('#354 — the publish rules refuse, and they are ONE set of rules', () 
     // unconditionally would refuse a plan nobody is charging for.
     expect(publishValidation(ok({ entirelyFree: true, priceNum: 0, freeDayCount: 5, totalDays: 5, cta: '', hasPremiumDay: false })))
       .toEqual({})
+    expect(publishValidation(ok({ entirelyFree: true, priceNum: 0, freeDayCount: 0, totalDays: 5, cta: '', hasPremiumDay: false })))
+      .toEqual({})
   })
 
   it('the WRITER enforces them, and the form calls the same function', () => {

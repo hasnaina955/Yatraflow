@@ -41,7 +41,6 @@ describe('detourDisplay', () => {
     expect(detourDisplay(26.4)).toEqual({ kind: 'extra', minutes: 26 })
   })
 
-
 })
 
 describe('the Timeline meta follows the same rule', () => {

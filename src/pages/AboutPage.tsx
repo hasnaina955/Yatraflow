@@ -139,7 +139,7 @@ export function AboutPage() {
         </p>
         <div className="about-card-grid about-feature-grid">
           <AboutCard icon={Route} title="One shared plan for road, train, flight and bus trips.">
-            Build day-by-day timelines with real stop order, estimated road legs and honest drive-hour pacing.
+            Build day-by-day timelines with real stop order, measured road legs and honest drive-hour pacing.
             Night-halt towns, weather forecasts and elevation awareness are part of the plan, not fantasy schedules.
           </AboutCard>
           <AboutCard icon={Gauge} title="See the impact before you change the plan.">

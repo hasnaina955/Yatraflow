@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hasCover, nextTripStep, nextStepRoute, plannedDayRatio } from '../src/lib/tripNextStep'
+import { nextTripStep, nextStepRoute, plannedDayRatio } from '../src/lib/tripNextStep'
 import type { ItineraryDay, ItineraryStop, Trip } from '../src/data/types'
 
 /* The trip card's next-step line (MR1) and planning bar (MR2) read this
@@ -126,21 +126,31 @@ describe('nextTripStep', () => {
     })
   })
 
-  it('keeps cover independent of the primary next step', () => {
+  it('offers a cover photo only once nothing blocks the trip', () => {
     const t = trip({ days: [day(0, [stop()])] })
+    expect(nextTripStep(t)).toEqual({ kind: 'add-cover', label: 'Add a cover photo' })
+  })
+
+  it('counts a cover emoji as a cover', () => {
+    const t = trip({ days: [day(0, [stop()])], coverEmoji: '🏔' })
     expect(nextTripStep(t).kind).toBe('done')
-    expect(hasCover(t)).toBe(false)
   })
 
-  it('recognizes runtime photos and chosen emojis including the compass', () => {
-    expect(hasCover(trip({ coverEmoji: '🧭' }))).toBe(false)
-    expect(hasCover(trip({ coverEmoji: '🧭', coverEmojiChosen: true }))).toBe(true)
-    expect(hasCover(trip({ coverEmoji: '🏔' }))).toBe(true)
-    expect(hasCover(trip({ coverEmoji: '🧭', coverImageUrl: 'x.jpg' }))).toBe(true)
-    expect(hasCover(trip({ coverImageUrl: '  ' }))).toBe(false)
+  it('does not count the default compass emoji as a cover, because every trip is born with it', () => {
+    // `trips.cover_emoji` is `not null default '🧭'` and CoverThumb falls back to
+    // the same glyph, so a stored 🧭 draws exactly like an empty cover. A live
+    // read of every publication found the emoji set on all of them, which made
+    // the add-cover step unreachable until this case was fixed.
+    const t = trip({ days: [day(0, [stop()])], coverEmoji: '🧭' })
+    expect(nextTripStep(t)).toEqual({ kind: 'add-cover', label: 'Add a cover photo' })
   })
 
-  it('reads done when all planning tasks are complete', () => {
+  it('prefers a photo over any emoji, because the default emoji cannot be the only cover', () => {
+    const t = trip({ days: [day(0, [stop()])], coverEmoji: '🧭', coverImageUrl: 'x.jpg' })
+    expect(nextTripStep(t).kind).toBe('done')
+  })
+
+  it('reads done only when days are full and a cover exists', () => {
     const t = trip({ days: [day(0, [stop()])], coverImageUrl: 'x.jpg' })
     expect(nextTripStep(t)).toEqual({ kind: 'done', label: 'Ready to travel' })
   })
@@ -223,7 +233,7 @@ describe('nextStepRoute', () => {
     expect(nextStepRoute(undated, nextTripStep(undated))).toBe('/mytrips/t1/settings')
     // The cover picker is in Settings, not on the timeline.
     const coverless = trip({ days: [day(0, [stop()])] })
-    expect(nextStepRoute(coverless, { kind: 'add-cover', label: 'Add a cover photo' })).toBe('/mytrips/t1/settings')
+    expect(nextStepRoute(coverless, nextTripStep(coverless))).toBe('/mytrips/t1/settings')
   })
 
   it('falls back to the trip when the step names no day', () => {

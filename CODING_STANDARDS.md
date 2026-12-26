@@ -1269,7 +1269,6 @@ Row policies cannot protect authors or ballots inside JSON arrays. Check stored 
 
 ## 2. Conventions (`AGENTS.md` §4)
 
-- **Keep a trip and its write version together.** Only advance the version on a draft that includes the saved edit. When another tab sends the edit, read the saved plan with its version before the next save. See [store persistence](docs/standards/store-persistence.md).
 - **Use braces for callbacks that call a function with a `void` result.** Write `() => { setOpen(false) }` for event handlers. Use the same form for effect cleanup.
 - **Compare a draft with the version that opened the form.** Keep untouched fields from the latest saved version. Treat a place and its pin as one edit. Ask for a choice if both versions change the same field.
 - **A new stop field needs the public read list.** `get_public_trip` rebuilds each open stop from named keys. A field that is not named never reaches a buyer or a visitor. Add it in a migration and in `schema.sql`, and name each nested key. (#1385)

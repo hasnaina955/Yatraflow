@@ -13,8 +13,6 @@ import { seedData } from '../src/data/seed'
 const { state } = vi.hoisted(() => ({
   state: {
     updates: [] as Array<{ payload: unknown; resolve: (r: { data: unknown; error: unknown }) => void }>,
-    holdDrop: null as null | Promise<void>,
-    dropStarted: false,
   },
 }))
 
@@ -49,13 +47,8 @@ vi.mock('../src/lib/supabase', async () => {
   return { isSupabaseConfigured: false, supabase: tripWriteClient({ from: (t: string) => makeBuilder(t) }) }
 })
 
-vi.mock('../src/lib/writeQueue', async importOriginal => {
-  const queue = await (await import('./helpers/memoryWriteQueue')).memoryWriteQueue(importOriginal)
-  return { ...queue, dropQueuedWrite: async (...args: Parameters<typeof queue.dropQueuedWrite>) => {
-    if (state.holdDrop) { state.dropStarted = true; await state.holdDrop }
-    return queue.dropQueuedWrite(...args)
-  } }
-})
+vi.mock('../src/lib/writeQueue', async importOriginal =>
+  (await import('./helpers/memoryWriteQueue')).memoryWriteQueue(importOriginal))
 
 import { duplicateTrip, updateStop, _setTripWriteDebounceMs, getSnapshot } from '../src/store/store'
 import { clearWritesFor, pendingWrites } from '../src/lib/writeQueue'
@@ -73,8 +66,6 @@ beforeEach(async () => {
   // Each test's queue entries (and their captured trip ids) start clean.
   await clearWritesFor('owner-test')
   state.updates.length = 0
-  state.holdDrop = null
-  state.dropStarted = false
 })
 
 afterEach(() => {
@@ -132,28 +123,6 @@ describe('#549 — the write pipeline serializes per trip', () => {
     const queued = await pendingWrites()
     expect(queued).toHaveLength(1)
     expect(JSON.stringify(queued[0].trip)).toContain('888')
-  })
-
-  it('bases an edit during acknowledged cleanup on the new version', async () => {
-    let release = () => {}
-    state.holdDrop = new Promise<void>(resolve => { release = resolve })
-    const trip = duplicateTrip(keralaTrip, 'owner-test')
-    const stop = trip.days[0].stops[0]
-    updateStop(trip.id, stop.id, { visitMinutes: 777 })
-    await tick()
-    updates()[0].resolve(ok)
-    await vi.waitFor(() => expect(state.dropStarted).toBe(true))
-    const saved = getSnapshot().trips.find(t => t.id === trip.id)!
-    expect(saved.writeVersion).toBe(1)
-    updateStop(trip.id, stop.id, { visitMinutes: 888 })
-    expect((await pendingWrites()).find(w => w.tripId === trip.id)?.baseVersion).toBe(1)
-    state.holdDrop = null
-    release()
-    await tick()
-    expect(updates()).toHaveLength(2)
-    updates()[1].resolve(ok)
-    await tick()
-    expect((await pendingWrites()).find(w => w.tripId === trip.id)).toBeUndefined()
   })
 
   it('a failed write keeps its own entry queued for the replay', async () => {

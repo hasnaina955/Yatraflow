@@ -395,3 +395,15 @@ it('#349 — the client notice matches every migration that writes it, byte for 
   const notices = new Set(readdirSync(dir).flatMap(name => [...readFileSync(new URL(name, dir), 'utf8').matchAll(/to_jsonb\('(Locked[^']*)'::text\)/g)].map(m => m[1])))
   expect([...notices]).toEqual([LOCKED])
 })
+
+describe('a guide read does not replace an editable trip', () => {
+  it('keeps the write version that the next save needs', async () => {
+    const editable: Trip = { ...base(), id: 'trip-editable', name: 'My unsaved rename', writeVersion: 7 }
+    _seedServedCopyForTest(editable, 1000)
+    state.rpcRows = [row({ ...editable, name: 'Published name', writeVersion: undefined }, 2000)]
+    const fetched = await fetchPublicTrip(pubRow.id)
+    expect(fetched?.name).toBe('Published name')
+    expect(tripById(editable.id)).toMatchObject({ name: 'My unsaved rename', writeVersion: 7 })
+  })
+})
+

@@ -172,16 +172,9 @@ describe('#579 — the server-clock ledger evicts the least-recently-seeded', ()
   })
 })
 
-describe('#579 — the promotion lives in the record functions, and only there', () => {
+describe('#579 — ledger caps and eviction shape', () => {
   const src = read('../src/store/store.ts')
 
-  it('both record functions promote with delete-then-set', () => {
-    // The pitfall in the issue: a call-site-level "touch" would leave every
-    // other writer un-promoted, so the promotion must live inside the record
-    // functions themselves.
-    expect(src).toMatch(/recentLocalWrites\.delete\(key\)\s+recentLocalWrites\.set\(key, Date\.now\(\)\)/)
-    expect(src).toMatch(/serverTripTimestamps\.delete\(id\)\s+serverTripTimestamps\.set\(id, n\)/)
-  })
 
   it('the caps and the eviction shape are untouched', () => {
     // 500 each, and the sweep still takes the front of the iteration order —

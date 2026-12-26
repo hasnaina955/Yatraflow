@@ -33,7 +33,7 @@ Add a row here when you add a new script.
 | `scripts/seedCreatorFixture.mjs` | Builds a local creator fixture with real sales. | manual | manual, not wired |
 | `scripts/validate-itinerary.mjs` | Checks an itinerary JSON against the import spec. | manual | manual, not wired |
 | `scripts/verify-google-places.mjs` | Replicates the app's three live Google Places call paths. | manual | manual, not wired |
-| `scripts/browser-motion-check.mjs` | Serves the production build and samples page blocks once per animation frame. | `npm run check:motion`; `.github/workflows/ci.yml` (motion job) | wired |
+| `scripts/browser-motion-check.mjs` | Serves the production build and samples page blocks once per animation frame. | `npm run check:motion`; `.github/workflows/ci.yml` (motion step in the build job) | wired |
 | `scripts/build-art.mjs` | Builds illustration derivatives in `src/assets/art/` from master PNGs. | `npm run art:build` | wired |
 | `scripts/checkMigrations.mjs` | Asks the live project whether every migration artifact is there. | `npm run check:migrations` | wired |
 | `scripts/changelog.mjs` | Creates and checks fragments. Prints a release patch. `--write` saves the patch only. | `npm run changelog:new`; `npm run changelog:check`; `npm run changelog:release`; `npm run verify`; `.github/workflows/ci.yml` | wired |
@@ -50,4 +50,5 @@ Add a row here when you add a new script.
 | `scripts/start.ps1` | Launches the dev server, the test suite or the production build. | `npm run start` | wired |
 | `scripts/ui-sweep.mjs` | Takes a dev-only screenshot sweep of the web app. | `npm run ui:sweep` | wired |
 | `scripts/uiAntipatterns.mjs` | Runs the mechanical subset of the UI design rules. | `npm run check:ui` | wired |
+| `scripts/test-workers.ts` | Limits local test workers by CPU count and free memory. | `vite.config.ts` | helper |
 | `scripts/verify-fast.mjs` | Runs `tsc -b` and `vitest related` on the changed files. `--base <rev>` limits the list to committed changes. | `npm run verify:fast`; `.githooks/pre-push` | wired |

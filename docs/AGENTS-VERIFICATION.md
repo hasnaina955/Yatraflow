@@ -21,7 +21,9 @@ Sections:
 
 ## The gate
 
-Use `--depth=1` for a fixture that reads one historical commit. This keeps its data fixed and bounds the Git work. Keep its assertions and time limits.
+For a local Git fixture, read pinned objects through a temporary Git alternate.
+Keep the fixture's own refs and index. Never write to the source object store.
+Use `--depth=1` for a fixture that needs a real shallow fetch. Keep its assertions and time limits.
 
 Change notes use `changelog.d/pending/`. `npm run changelog:check` checks format, STE prose, IDs, and PR coverage.
 `npm run verify` runs the check. A pull request run uses the event base and head SHAs. A push run checks format only.
@@ -76,6 +78,9 @@ UI work on signed-in pages must be proven on the signed-in dev server, with `ver
 
 **The Profile fixture reads the real Profile page without a session.** Its native mock must export each function of the real module. When it did not, the fixture stopped at a module error and no Profile check could run. `tests/profile-fixture-native-mock.test.ts` pins that.
 
+**The map fixture uses one TypeScript program.** It includes the configured files and one in-memory copy without the `crewSeeds` prop.
+The real files must pass. Only the copy can report the missing prop.
+
 **The device clock in a headless browser follows the regional format of the machine.** The `locale` option of Playwright does not change it. On 2026-12-13 the dev machine read `en-IN` and a 12-hour clock for each Playwright `locale`. A browser started with `--lang=de-DE` read a 24-hour clock. Use that flag to check a time echo in both directions.
 
 **Run browser sampling after the test suite finishes.** Parallel test workers can cause test timeouts and missed animation frames. You must keep these checks separate on a busy machine.
@@ -90,7 +95,7 @@ Browser checks must accept this floor instead of requiring an exact zero.
 The check once read only unstaged edits, so a commit made it inspect zero lines and always pass. If the checked count is zero, read the base named in the verdict before you trust the pass.
 
 Use `npm run verify` — it runs the full gate:
-`tsc -b --clean` → `tsc -b` → `npm run typecheck:tests` → `npm run lint:ratchet` → `npm run lint:ste` → `npm run changelog:check` → `npm run check:css` → `npm test` → `vite build` → `node scripts/prerender-static-pages.mjs` (the 14 static pages, #1042).
+`tsc -b --clean` → `tsc -b` → `npm run typecheck:tests` → `npm run lint:ratchet -- --check-baseline` → `npm run lint:ste` → `npm run changelog:check` → `npm run check:css` → `npm test` → `vite build` → `node scripts/prerender-static-pages.mjs` (the 14 static pages, #1042).
 
 **Between full gate runs, a focused run selects with git, not memory.**
 `npm run test:changed` unions the test files changed vs the batch base with the
@@ -104,9 +109,17 @@ After you merge a branch into an integration branch, run the full vitest suite. 
 `test:changed` also misses tests that read one source file as text. Some of them slice a fixed window of `src/store/store.ts`, such as `STORE.slice(at, at + 2600)`. A few added lines can push the checked code out of the window. When you edit `store.ts`, run every test that reads it. List them with `git grep -l -E "store/store|STORE_SRC|store\.ts" -- tests` and pass the list to vitest. #1207 failed CI on two such tests.
 `--extra` takes one test path for each flag. A path with a backslash is refused, and a `grep -rl` on Windows prints backslashes. Build the list with `git grep`, then put the flag in front of each path: `git grep -l -E "<pattern>" -- 'tests/*.test.ts' 'tests/*.test.tsx'`.
 
+Local Vitest runs use at most half the available CPUs, with a minimum of one worker.
+Below 2 GiB free at startup, the limit is one. From 2 to below 4 GiB, it is two.
+At 4 GiB or more, the limit is three. CI keeps the Vitest default.
 On a busy machine, set process-only `VITEST_MAX_WORKERS=1` before `npm run verify`.
-Vitest 4.1.12 resolves this value as `maxWorkers`.
-Keep the test timeouts and lint baseline unchanged.
+An explicit worker count overrides the local default. Keep the test timeouts and lint baseline unchanged.
+
+**Give one agent the full check for each push candidate.**
+Run focused checks during repairs. Wait for other full checks and browser runs on the machine to finish.
+If a provider stops at its quota, save the base, head, changed paths, last exit code and log path.
+Check the tree and those logs before you resume. Repeat the full gate if the candidate changes.
+On Windows, use `npm.cmd run test:changed -- --extra tests/lint-ste.test.ts` to pass flags through PowerShell.
 
 Hard rules (each learned the hard way — do not relearn them):
 - **After syncing a large remote update, run `npm install` before `npm run verify`.**
@@ -430,9 +443,11 @@ discriminates a migration-gated table in one call — **`200 []` means the table
 
 - **A release bullet can name the wrong tag, and nothing in the gate reads tag names — so grep the tag you quote.** Writing the v0.68.0 cut turned up the v0.67.0 promotion bullet asserting the tag `v0.66.0` on its merge commit (the tag itself was right; only the prose was wrong). Compare `git tag -l -n1 vX.Y.Z` against the sentence in the same session you touch the release's status lines, and treat every `vX.Y.Z` in prose as a claim about `refs/tags` — the same rule as §2.6c for "done"/"missing" claims, applied to version strings.
 
-- **A test that compares a file byte-for-byte needs pinned line endings (learned 2026-10-02).** `tests/lint-ratchet.test.ts` rewrites `eslint-baseline.json` and demands the rewrite be identical. A Windows checkout converts LF to CRLF, so the rewrite always differed and the test failed on every Windows machine while CI on Linux stayed green. Pin such files with a `.gitattributes` rule (`eslint-baseline.json text eol=lf`). A byte-identity assertion and platform line-ending conversion cannot coexist without one.
-
-- **A killed gate run leaves the eslint ratchet probe behind, and the next run fails (learned 2026-11-03).** `tests/lint-ratchet.test.ts` writes `src/__ratchet_probe_tmp.ts` and deletes it. Stop the run in the middle and the file stays. `lint:ratchet` then reports two regressions in that file, and `verify` stops before the suite starts. Delete the file and re-run. Read the regression path before you trust a red ratchet.
+- **Run ESLint on the full source tree once per gate.** The lint step compares the current report with `eslint-baseline.json`.
+  It uses the exact bytes that `--update` would write. Keep the LF rule in `.gitattributes`.
+  The standalone ratchet still reports reductions. The full gate rejects a stale baseline, including a reduction.
+  `npm test` checks the ratchet CLI on a small temporary tree. It no longer lints the entire app.
+  Use `npm run lint:ratchet -- --check-baseline` for that check alone.
 
 ### 3.1 What CI actually runs, per destination
 
@@ -445,26 +460,25 @@ settlement balances (#548), the clock helpers (#136) and the day optimizer
 test.
 
 **CI runs the gate as four parallel jobs.** The jobs are `types`, `lint`,
-`tests` and `build`. Each job starts with full history and Node 24. Each job
-runs `npm ci`.
+`tests` and `build`. Each job uses Node 24 and runs `npm ci` once.
+Only `types` uses a one-commit checkout. The other jobs need Git ranges or a pinned historical commit.
 `types` runs `tsc -b --clean`, `tsc -b` and `npm run typecheck:tests`.
 `lint` runs the ratchet, STE, changelog and CSS checks as four steps.
 `tests` runs `npm test`.
-`build` runs `vite build` and the static prerender.
+`build` checks the UI paths before installation. It runs `vite build` and the static prerender once.
+For UI changes, the same job runs `node scripts/browser-motion-check.mjs` against that output.
+For a standalone local run, `npm run check:motion` still builds first.
 `npm run verify` stays the one-command local gate and runs the same steps.
 
-**`CI complete` is the planned check name for branch protection.** Branch
-protection is not active yet. Add `CI complete` on `main` after this PR merges.
-Add it on `test` only after the sync publisher changes. The sync bot pushes a
-fresh merge to `test` with no prior check. A direct push cannot satisfy a
-needed check without a bypass.
+**Keep `CI complete` as the aggregate check.** Branch protection on `main` needs that name.
+Check live branch rules before you rename or remove a job.
 The job runs with `if: always()` and reads every needed result.
 It fails a cancelled run in a first step.
 It fails when a needed job fails, is cancelled, or is missing.
-It accepts a skipped `motion` job only when `changes` reports `ui=false`.
-A skipped job from a failed dependency fails the check.
+It checks both step outcomes from `build` and rejects missing or invalid UI flags.
+It accepts a skipped motion step only when the filter succeeds and reports `ui=false`.
 
-**The `motion` job runs only when UI files change.** The `changes` job compares
+**The motion step runs only when UI files change.** The filter compares
 the PR base or push range with plain git. Manual runs and missing bases force
 Motion with `ui=true`. All paths under `src/**` trigger Motion.
 UI paths also cover `public/**`, `tsconfig*.json`, `docs/MOTION-TOKENS.md`,
@@ -473,7 +487,7 @@ motion scripts, `tests/motion*`, package files, Vite config, `ci.yml` and
 The filter does not cover `tests/browser-motion-sampler.test.ts`.
 
 **The workflow has no `paths` filter.** Docs-only changes still run the four
-gate jobs. The `motion` job skips when no UI file changes.
+gate jobs. The motion step skips when no UI file changes.
 What runs depends on *where* you push, and the two destinations are not the same
 job:
 
@@ -548,7 +562,7 @@ rather than replacing it; that duplication is deliberate. Verify with
 `gh pr checks <n>` rather than reasoning from the YAML; the check list names the
 workflow that actually fired.
 
-**The `motion` job's teardown exit is invisible on Windows, so only CI can catch
+**The motion step's teardown exit is invisible on Windows, so only CI can catch
 it (learned 2026-10-10).** `npm run check:motion` serves the build, and then it
 kills the preview server in its own `finally` block. On Linux the preview
 catches SIGTERM and exits 143. On Windows the same kill reports
@@ -558,13 +572,13 @@ already passed. The handler now ignores an exit that follows the teardown, and
 it still fails an exit that happens while the check runs. A local Windows run
 cannot reproduce the teardown failure, so read the CI job for that path.
 
-**The `motion` job samples a Supabase-blind build, so it sees less than your
+**The motion step samples a Supabase-blind build, so it sees less than your
 tree does (learned 2026-10-10).** CI holds no credentials, so `vite.config.ts`
 warns in place of aborting, and the app compiles without a project ref. The
 job's first run sampled one block on `/explore` and one on `/trips`, where a
 local run with `.env.local` sampled three and two. The job still proves the
 public shell's block entrance. It cannot see the blocks that need catalog data.
-A green `motion` job is not coverage of those surfaces; the idea bank's I-47
+A green motion step is not coverage of those surfaces; the idea bank's I-47
 names the fix.
 
 **Codacy's `action_required` state hides REAL findings too — read the

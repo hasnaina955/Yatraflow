@@ -10,6 +10,7 @@
 //
 // Usage:
 //   npm run lint:ratchet          check (fails if the count rose)
+//   npm run lint:ratchet -- --check-baseline   check for an exact match in verify and CI
 //   npm run lint:ratchet -- --update   rewrite the baseline to current counts
 //
 // Test seams, read by tests/lint-ratchet.test.ts. A normal run sets none of them.
@@ -29,6 +30,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const BASELINE = process.env.LINT_RATCHET_BASELINE || path.join(ROOT, 'eslint-baseline.json')
 
 const update = process.argv.includes('--update')
+const exact = process.argv.includes('--check-baseline')
 
 // The parsed eslint report. main() sets it; tally and totals read it.
 let report
@@ -68,6 +70,11 @@ function totals(counts) {
 }
 
 function main() {
+  // The full gate must compare a live scan with the committed baseline.
+  if (exact && (update || process.env.LINT_RATCHET_REPORT || process.env.LINT_RATCHET_BASELINE || process.env.LINT_RATCHET_SAVE_REPORT)) {
+    console.error('--check-baseline requires a live scan and the repository baseline. It cannot update files.')
+    return 2
+  }
   let raw = ''
   let stderr = ''
   if (process.env.LINT_RATCHET_REPORT) {
@@ -88,6 +95,10 @@ function main() {
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,
     })
+    if (run.status !== 0 && run.status !== 1) {
+      console.error('ESLint did not complete.', run.error?.message ?? run.stderr ?? run.signal)
+      return 2
+    }
     raw = run.stdout ?? ''
     stderr = run.stderr ?? ''
     if (process.env.LINT_RATCHET_SAVE_REPORT) writeFileSync(process.env.LINT_RATCHET_SAVE_REPORT, raw, 'utf8')
@@ -110,19 +121,21 @@ function main() {
   const current = tally()
   const t = totals(current)
 
+  const baselineText = () => JSON.stringify({
+    generatedBy: 'npm run lint:ratchet -- --update', errors: t.errors, warnings: t.warnings, files: current,
+  }, null, 2) + '\n'
+
   if (update) {
-    writeFileSync(
-      BASELINE,
-      JSON.stringify({ generatedBy: 'npm run lint:ratchet -- --update', errors: t.errors, warnings: t.warnings, files: current }, null, 2) + '\n',
-      'utf8',
-    )
+    writeFileSync(BASELINE, baselineText(), 'utf8')
     console.log(`baseline updated: ${t.errors} errors, ${t.warnings} warnings, ${t.files} files`)
     return 0
   }
 
   let base
+  let committed
   try {
-    base = JSON.parse(readFileSync(BASELINE, 'utf8'))
+    committed = readFileSync(BASELINE, 'utf8')
+    base = JSON.parse(committed)
   } catch {
     console.error('No eslint-baseline.json. Create one with:')
     console.error('  npm run lint:ratchet -- --update')
@@ -152,6 +165,11 @@ function main() {
     }
     console.error('\nFix these, or add an eslint-disable with a reason.')
     console.error('Do not raise the baseline to make a gate green.')
+    return 1
+  }
+
+  if (exact && committed !== baselineText()) {
+    console.error('The ESLint baseline differs from the current report. Review the changes before you update it.')
     return 1
   }
 

@@ -24,7 +24,6 @@ const packageJson = JSON.parse(
 ) as { scripts?: Record<string, string> }
 
 const GATE_JOBS = ['types', 'lint', 'tests', 'build']
-const GATED_JOBS = [...GATE_JOBS, 'motion']
 
 /** The body of one trigger under `on:`. Triggers are indented two spaces and
  *  their own keys four, so the block ends at the next line indented two spaces
@@ -102,14 +101,18 @@ describe('ci.yml — the gate reaches the branches work integrates through', () 
     // 148 unlinted errors (AGENTS.md §2 rule 14). A ratchet nobody runs is the
     // same defect as an unrun check, so this pins the script name inside
     // `verify` itself.
-    expect(packageJson.scripts?.verify).toMatch(/lint:ratchet/)
+    expect(verifySteps()).toContain('npm run lint:ratchet -- --check-baseline')
+    expect(runCommandsInJob('lint')).toContain('npm run lint:ratchet -- --check-baseline')
   })
 
   it('gives each gate job its timeout budget', () => {
     expect(timeoutMinutes('types')).toBe(10)
     expect(timeoutMinutes('lint')).toBe(10)
     expect(timeoutMinutes('tests')).toBe(20)
-    expect(timeoutMinutes('build')).toBe(10)
+    expect(timeoutMinutes('build')).toBe(30)
+    expect(stepBlock('build', 'Detect UI changes')).toContain('timeout-minutes: 5')
+    expect(stepBlock('build', 'Build and prerender')).toContain('timeout-minutes: 10')
+    expect(stepBlock('build', 'Sample page motion in Chrome')).toContain('timeout-minutes: 15')
     expect(workflow).toMatch(/Lint ratchet/)
   })
 })
@@ -139,7 +142,13 @@ function normalizeCommand(command: string): string {
 }
 
 function runCommandsInJob(job: string): string[] {
-  const lines = jobBlock(job).split(/\r?\n/)
+  // The filter and browser run have their own contracts below.
+  const block = job === 'build'
+    ? jobBlock(job)
+      .replace(stepBlock(job, 'Detect UI changes'), '')
+      .replace(stepBlock(job, 'Sample page motion in Chrome'), '')
+    : jobBlock(job)
+  const lines = block.split(/\r?\n/)
   const commands: string[] = []
   for (let i = 0; i < lines.length; i += 1) {
     const match = /^\s+run:\s*(.*)$/.exec(lines[i])
@@ -184,7 +193,7 @@ function gateCommands(): string[] {
 }
 
 function uiPaths(): string[] {
-  const changes = jobBlock('changes')
+  const changes = stepBlock('build', 'Detect UI changes')
   const start = changes.indexOf('UI_PATHS=(')
   if (start === -1) return []
   const end = changes.indexOf(')', start)
@@ -220,25 +229,25 @@ function shellScript(job: string, stepName?: string): string {
   return body.join('\n')
 }
 
-describe('ci.yml — the gate jobs read the full history the lint:ste base needs', () => {
-  it.each(GATE_JOBS)('%s checks out with fetch-depth 0 before it runs the gate', (job) => {
-    // lint:ste diffs against the merge base with origin/test. A shallow checkout
-    // has no such base, so the gate would stop or check nothing.
+describe('ci.yml — only the type check can use a shallow checkout', () => {
+  it.each(GATE_JOBS)('%s checks out the history its checks use', (job) => {
     const block = jobBlock(job)
-    expect(block).not.toBe('')
     const from = block.indexOf('- uses: actions/checkout')
     expect(from).toBeGreaterThanOrEqual(0)
-    // The checkout step ends where the next step starts, six spaces in.
-    const checkoutStep = block.slice(from).split(/\n {6}- /)[0]
-    expect(checkoutStep).toMatch(/fetch-depth:\s*0\b/)
+    const checkout = block.slice(from).split(/\n {6}- /)[0]
+    // Lint and the UI filter read ranges. The STE fixtures need a pinned commit.
+    expect(checkout).toMatch(job === 'types' ? /fetch-depth:\s*1\b/ : /fetch-depth:\s*0\b/)
   })
 
-  it('the changes job checks out full history for git ranges', () => {
-    const changes = jobBlock('changes')
-    const from = changes.indexOf('- uses: actions/checkout')
-    expect(from).toBeGreaterThanOrEqual(0)
-    const checkoutStep = changes.slice(from).split(/\n {6}- /)[0]
-    expect(checkoutStep).toMatch(/fetch-depth:\s*0\b/)
+  it('installs once per gate job and builds the application once', () => {
+    expect([...workflow.matchAll(/^\s+run: npm ci\s*$/gm)]).toHaveLength(4)
+    for (const job of GATE_JOBS) {
+      expect(runCommandsInJob(job).filter(cmd => cmd === 'npm ci')).toHaveLength(1)
+    }
+    expect(workflow.match(/\bvite build\b/g)).toHaveLength(1)
+    expect(workflow.match(/\btsc -b(?! --clean)/g)).toHaveLength(1)
+    expect(workflow).not.toMatch(/npm run (build|check:motion)\b/)
+    expect(workflow).not.toMatch(/^  (changes|motion):/m)
   })
 })
 
@@ -258,7 +267,7 @@ describe('ci.yml — the parallel jobs match the verify script', () => {
   })
 })
 
-describe('ci.yml — the motion job runs only when UI files change', () => {
+describe('ci.yml — the motion step runs only when UI files change', () => {
   it('selects motion-relevant paths with real git pathspecs', () => {
     const paths = uiPaths()
     expect(paths.length).toBeGreaterThan(0)
@@ -322,15 +331,23 @@ describe('ci.yml — the motion job runs only when UI files change', () => {
     }
   }, 30_000)
 
-  it('gates the motion job on the changes output', () => {
-    const motion = jobBlock('motion')
-    expect(motion).toMatch(/needs:\s*changes\b/)
-    expect(motion).toMatch(/if:\s*needs\.changes\.outputs\.ui == 'true'/)
-    expect(jobBlock('changes')).toContain('ui: ${{ steps.filter.outputs.ui }}')
+  it('samples the finished build and exports both step outcomes', () => {
+    const build = jobBlock('build')
+    const sample = stepBlock('build', 'Sample page motion in Chrome')
+    expect(sample).toContain('id: motion')
+    expect(sample).toContain("if: steps.filter.outputs.ui == 'true'")
+    expect(sample).toContain('run: node scripts/browser-motion-check.mjs')
+    expect(build).toContain('filter: ${{ steps.filter.outcome }}')
+    expect(build).toContain('ui: ${{ steps.filter.outputs.ui }}')
+    expect(build).toContain('motion: ${{ steps.motion.outcome }}')
+    expect(build.indexOf('id: filter')).toBeGreaterThan(-1)
+    expect(build.indexOf('id: filter')).toBeLessThan(build.indexOf('run: npm ci'))
+    expect(build.indexOf('Build and prerender')).toBeLessThan(build.indexOf('id: motion'))
+    expect(build.match(/^\s+if:/gm)).toHaveLength(1)
   })
 
   it('compares PR bases, push ranges and falls back to ui=true', () => {
-    const script = shellScript('changes', 'Detect UI changes')
+    const script = shellScript('build', 'Detect UI changes')
     expect(script).toContain('origin/$BASE_REF...HEAD')
     expect(script).toContain('$BEFORE..$HEAD_SHA')
     expect(script).toContain('workflow_dispatch')
@@ -339,7 +356,7 @@ describe('ci.yml — the motion job runs only when UI files change', () => {
 })
 
 describe('ci.yml — gate steps cannot be skipped or softened', () => {
-  it.each(GATED_JOBS)('%s has no disabled or nonblocking steps', (job) => {
+  it.each(GATE_JOBS)('%s has no disabled or nonblocking steps', (job) => {
     const block = jobBlock(job)
     expect(block).not.toBe('')
     expect(block).not.toMatch(/continue-on-error\s*:/)
@@ -360,8 +377,7 @@ describe('ci.yml — CI complete aggregates every needed job', () => {
     expect(complete).toMatch(/^\s+if:\s*always\(\)\s*$/m)
     const needs = /needs:\s*\[([^\]]*)\]/.exec(complete)?.[1] ?? ''
     const list = needs.split(',').map((item) => item.trim())
-    expect(list).toEqual(expect.arrayContaining(['changes', 'types', 'lint', 'tests', 'build', 'motion']))
-    expect(list).toHaveLength(6)
+    expect(list).toEqual(GATE_JOBS)
   })
 
   it('binds each needed result to the right job', () => {
@@ -370,13 +386,13 @@ describe('ci.yml — CI complete aggregates every needed job', () => {
       [...complete.matchAll(/^\s{10}([A-Z]+):\s*(.+?)\s*$/gm)].map((match) => [match[1], match[2]]),
     )
     expect(env).toEqual({
-      CHANGES: '${{ needs.changes.result }}',
-      UI: '${{ needs.changes.outputs.ui }}',
+      FILTER: '${{ needs.build.outputs.filter }}',
+      UI: '${{ needs.build.outputs.ui }}',
       TYPES: '${{ needs.types.result }}',
       LINT: '${{ needs.lint.result }}',
       TESTS: '${{ needs.tests.result }}',
       BUILD: '${{ needs.build.result }}',
-      MOTION: '${{ needs.motion.result }}',
+      MOTION: '${{ needs.build.outputs.motion }}',
     })
   })
 
@@ -393,9 +409,9 @@ describe('ci.yml — CI complete aggregates every needed job', () => {
     )
   })
 
-  it('accepts a skipped motion job only when ui is false', () => {
+  it('accepts a skipped motion step only when ui is false', () => {
     const script = shellScript('complete', 'Check every needed job result')
-    expect(script).toContain(`if [ "$CHANGES" != 'success' ]; then`)
+    expect(script).toContain(`if [ "$FILTER" != 'success' ]`)
     expect(script).toContain(`if [ "$TYPES" != 'success' ]; then`)
     expect(script).toContain(`if [ "$LINT" != 'success' ]; then`)
     expect(script).toContain(`if [ "$TESTS" != 'success' ]; then`)
@@ -404,9 +420,9 @@ describe('ci.yml — CI complete aggregates every needed job', () => {
     const skipped = script.split(/\r?\n/).filter((line) => line.includes("'skipped'"))
     expect(skipped).toHaveLength(1)
     expect(skipped[0]).toContain(`[ "$UI" = 'false' ]`)
-    expect(skipped[0]).toContain(`[ "$CHANGES" = 'success' ]`)
+    expect(skipped[0]).toContain(`[ "$FILTER" = 'success' ]`)
     expect(script).toMatch(
-      /if \[ "\$MOTION" = 'skipped' \] && \[ "\$UI" = 'false' \] && \[ "\$CHANGES" = 'success' \]; then[\s\S]*?else[\s\S]*?fail=1/,
+      /if \[ "\$MOTION" = 'skipped' \] && \[ "\$UI" = 'false' \] && \[ "\$FILTER" = 'success' \]; then[\s\S]*?else[\s\S]*?fail=1/,
     )
     expect(script).toContain('exit "$fail"')
   })
@@ -423,7 +439,7 @@ describe('ci.yml — CI complete aggregates every needed job', () => {
         encoding: 'utf8',
         env: {
           ...process.env,
-          CHANGES: 'success',
+          FILTER: 'success',
           UI: 'true',
           TYPES: 'success',
           LINT: 'success',
@@ -435,8 +451,8 @@ describe('ci.yml — CI complete aggregates every needed job', () => {
       })
     const cases: Array<[string, Record<string, string>, number]> = [
       ['all success', {}, 0],
-      ['changes failure', { CHANGES: 'failure', UI: 'false' }, 1],
-      ['changes failure with skipped motion', { CHANGES: 'failure', UI: 'false', MOTION: 'skipped' }, 1],
+      ['filter failure', { FILTER: 'failure', UI: 'false' }, 1],
+      ['filter failure with skipped motion', { FILTER: 'failure', UI: 'false', MOTION: 'skipped' }, 1],
       ['types failure', { TYPES: 'failure' }, 1],
       ['lint failure', { LINT: 'failure' }, 1],
       ['tests failure', { TESTS: 'failure' }, 1],
@@ -444,6 +460,11 @@ describe('ci.yml — CI complete aggregates every needed job', () => {
       ['motion failure', { MOTION: 'failure' }, 1],
       ['cancelled job', { TESTS: 'cancelled' }, 1],
       ['missing result', { TYPES: '' }, 1],
+      ['missing filter outcome', { FILTER: '' }, 1],
+      ['missing motion outcome', { MOTION: '' }, 1],
+      ['missing UI flag', { UI: '' }, 1],
+      ['wrong UI flag', { UI: 'maybe', MOTION: 'skipped' }, 1],
+      ['cancelled motion', { MOTION: 'cancelled', UI: 'false' }, 1],
       ['motion skipped with ui=false', { MOTION: 'skipped', UI: 'false' }, 0],
       ['motion skipped with ui=true', { MOTION: 'skipped', UI: 'true' }, 1],
     ]

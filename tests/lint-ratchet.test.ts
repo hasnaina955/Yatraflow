@@ -5,12 +5,10 @@
 // These tests run the real script. They do not re-implement its comparison,
 // because a copy of that logic here could pass while the script fails.
 //
-// The suite pays for one real `eslint src` run, in beforeAll. Every other case
-// replays a saved report through the script's LINT_RATCHET_REPORT seam and
-// writes to a fixture baseline through LINT_RATCHET_BASELINE. Both seams are
-// documented in the header of scripts/lint-ratchet.mjs.
+// The full gate checks the real tree and the exact baseline in one pass.
+// Exercise the CLI on a small source tree here. The other cases replay reports.
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
@@ -19,24 +17,19 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const SCRIPT = path.join(ROOT, 'scripts', 'lint-ratchet.mjs')
 const BASELINE = path.join(ROOT, 'eslint-baseline.json')
-const PROBE_REL = 'src/__ratchet_probe_tmp.ts'
-
-// One full `eslint src` run took about two minutes on this tree. The default
-// 5s timeout would fail on the work, not the assertion.
-const REAL_RUN_MS = 300_000
 // A replayed case is one node process, far under this budget.
 const CASE_MS = 20_000
 
 type Seam = 'LINT_RATCHET_REPORT' | 'LINT_RATCHET_SAVE_REPORT' | 'LINT_RATCHET_BASELINE'
 
-function ratchet(args: string[] = [], seams: Partial<Record<Seam, string>> = {}): SpawnSyncReturns<string> {
+function ratchet(args: string[] = [], seams: Partial<Record<Seam, string>> = {}, script = SCRIPT): SpawnSyncReturns<string> {
   const env: NodeJS.ProcessEnv = { ...process.env }
   // An inherited seam would replace the real ESLint run, so drop them all first.
   for (const key of Object.keys(env)) {
     if (key.startsWith('LINT_RATCHET_')) delete env[key]
   }
-  return spawnSync(process.execPath, [SCRIPT, ...args], {
-    cwd: ROOT,
+  return spawnSync(process.execPath, [script, ...args], {
+    cwd: path.dirname(path.dirname(script)),
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
     env: { ...env, ...seams },
@@ -87,43 +80,68 @@ function check(report: unknown[], baselinePath: string, args: string[] = []): Sp
 
 const output = (r: SpawnSyncReturns<string>) => r.stdout + r.stderr
 
-describe('lint ratchet, one real eslint run (scripts/lint-ratchet.mjs)', () => {
-  const savedReport = path.join(workDir, 'real-report.json')
-  let real!: SpawnSyncReturns<string>
+describe('lint ratchet with real ESLint on a small tree', () => {
+  const script = path.join(workDir, 'scripts', 'lint-ratchet.mjs')
+  const baseline = path.join(workDir, 'eslint-baseline.json')
+  const file = path.join(workDir, 'src', 'probe.js')
+  const exact = () => ratchet(['--check-baseline'], {}, script)
+  const expected = readFileSync(baselineFile({ 'src/probe.js': { 'no-unused-vars': 1 } }), 'utf8')
 
   beforeAll(() => {
-    real = ratchet([], { LINT_RATCHET_SAVE_REPORT: savedReport })
-  }, REAL_RUN_MS)
-
-  it('passes against the committed baseline', () => {
-    expect(real.stdout).toContain('eslint:')
-    expect(real.status, output(real)).toBe(0)
+    mkdirSync(path.dirname(script))
+    copyFileSync(SCRIPT, script)
+    const bin = path.join(workDir, 'node_modules', 'eslint', 'bin')
+    mkdirSync(bin, { recursive: true })
+    const eslint = path.join(ROOT, 'node_modules', 'eslint', 'bin', 'eslint.js')
+    writeFileSync(path.join(bin, 'eslint.js'), 'require(' + JSON.stringify(eslint) + ')\n')
+    writeFileSync(path.join(workDir, 'eslint.config.mjs'), "export default [{ rules: { 'no-unused-vars': 'error' } }]\n")
+    mkdirSync(path.dirname(file))
+    writeFileSync(baseline, expected)
   })
 
-  it('fails when a file adds errors', () => {
-    // The real report, plus one probe file that adds a new error of each rule.
-    // The probe is never written to src/, so the tree is left as it was.
-    const report = JSON.parse(readFileSync(savedReport, 'utf8')) as unknown[]
-    report.push(lintFile(PROBE_REL, ['no-explicit-any', 'no-unused-vars']))
-    const r = check(report, BASELINE)
-    expect(r.status).toBe(1)
-    // It must name the file and each rule, not just report a higher total.
-    expect(output(r)).toContain(PROBE_REL)
-    expect(output(r)).toContain('no-explicit-any')
-    expect(output(r)).toContain('no-unused-vars')
-  })
+  it('accepts the exact baseline and never rewrites it', () => {
+    writeFileSync(file, 'const unused = 1\n')
+    const result = exact()
+    expect(result.status, output(result)).toBe(0)
+    expect(result.stdout).toContain('eslint: 1 errors')
+    expect(readFileSync(baseline, 'utf8')).toBe(expected)
+  }, CASE_MS)
 
-  it('reports what --update wrote, so a raise shows in the diff', () => {
-    // A stale baseline forces the rewrite. The result must be the committed
-    // file, byte for byte, because the real tree has not changed.
-    const committed = readFileSync(BASELINE, 'utf8')
-    const stale = baselineFile({ 'src/stale.ts': { 'no-unused-vars': 9 } })
-    const r = ratchet(['--update'], { LINT_RATCHET_REPORT: savedReport, LINT_RATCHET_BASELINE: stale })
-    expect(r.status, output(r)).toBe(0)
-    expect(r.stdout).toContain('baseline updated:')
-    expect(readFileSync(stale, 'utf8')).toBe(committed)
-    expect(readFileSync(BASELINE, 'utf8')).toBe(committed)
-  })
+  it('still reports the file and rule when a count grows', () => {
+    writeFileSync(file, 'const one = 1, two = 2\n')
+    const result = exact()
+    expect(result.status, output(result)).toBe(1)
+    expect(result.stderr).toContain('src/probe.js  no-unused-vars  1 -> 2')
+  }, CASE_MS)
+
+  it('rejects a stale baseline even when counts fall', () => {
+    writeFileSync(file, 'export const one = 1\n')
+    const result = exact()
+    expect(result.status, output(result)).toBe(1)
+    expect(result.stderr).toContain('baseline differs')
+  }, CASE_MS)
+
+  it('checks formatting as well as counts and shares the update format', () => {
+    writeFileSync(file, 'const unused = 1\n')
+    writeFileSync(baseline, expected.trimEnd())
+    try {
+      expect(exact().status).toBe(1)
+      const result = ratchet(['--update'], {}, script)
+      expect(result.status, output(result)).toBe(0)
+      expect(readFileSync(baseline, 'utf8')).toBe(expected)
+    } finally {
+      writeFileSync(baseline, expected)
+    }
+  }, CASE_MS)
+
+  it('refuses a replay, substitute baseline or update during the full gate', () => {
+    const args = ['--check-baseline']
+    expect(ratchet(args, { LINT_RATCHET_REPORT: scratch('[]') }, script).status).toBe(2)
+    expect(ratchet(args, { LINT_RATCHET_BASELINE: baseline }, script).status).toBe(2)
+    expect(ratchet(args, { LINT_RATCHET_SAVE_REPORT: baseline }, script).status).toBe(2)
+    expect(ratchet([...args, '--update'], {}, script).status).toBe(2)
+    expect(readFileSync(baseline, 'utf8')).toBe(expected)
+  }, CASE_MS)
 })
 
 describe('lint ratchet comparison, on replayed reports (no eslint run)', () => {

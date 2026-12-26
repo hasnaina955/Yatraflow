@@ -7,15 +7,15 @@ name: CI
 # `npm run verify` stays the one-command local gate and runs the same steps.
 # The lint job runs its four checks as separate steps for clear failure logs.
 # `types` runs `tsc -b --clean` first because `--clean` deletes the cache only.
-# `lint:ratchet` (AGENTS.md §2 rule 14) fails only when a count rises.
+# `lint:ratchet` (AGENTS.md §2 rule 14) also checks the exact baseline here.
 # `lint:ste` (AGENTS.md §2 rule 13) checks prose on changed lines.
 #
-# The `motion` job samples page blocks in a real browser.
-# It runs only when UI files change, as decided by the `changes` job.
+# Build detects UI changes before installation. Its browser step samples
+# that same production build only when a UI file changes.
 #
 # `CI complete` is the one required check name for branch protection.
 # It fails when any needed job fails, is cancelled, or is missing.
-# It accepts a skipped `motion` job only when no UI files changed.
+# It accepts a skipped motion step only when the filter reports no UI changes.
 #
 # `test` is in the PR trigger because feature work integrates there.
 # Before 2026-09-14 a PR into test showed no gate at all.
@@ -41,12 +41,85 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  changes:
-    name: Changes
+  types:
+    name: Types
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # TypeScript reads only the checked out files.
+          fetch-depth: 1
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          # Vercel builds use Node 24. Pin every CI job to that version.
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck app and tests
+        run: npx tsc -b --clean && npx tsc -b && npm run typecheck:tests
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint ratchet
+        run: npm run lint:ratchet -- --check-baseline
+
+      - name: Simplified Technical English
+        run: npm run lint:ste
+
+      - name: Changelog
+        run: npm run changelog:check
+
+      - name: CSS ownership
+        run: npm run check:css
+
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     outputs:
+      filter: ${{ steps.filter.outcome }}
       ui: ${{ steps.filter.outputs.ui }}
+      motion: ${{ steps.motion.outcome }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -54,6 +127,7 @@ jobs:
 
       - name: Detect UI changes
         id: filter
+        timeout-minutes: 5
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -107,86 +181,6 @@ jobs:
           fi
           echo "ui=$ui" >> "$GITHUB_OUTPUT"
 
-  types:
-    name: Types
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          # lint:ste and changelog:check compare against origin/test and the PR SHAs, so the gate needs full history.
-          fetch-depth: 0
-
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          # Vercel builds use Node 24. Pin every CI job to that version.
-          node-version: 24
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Typecheck app and tests
-        run: npx tsc -b --clean && npx tsc -b && npm run typecheck:tests
-
-  lint:
-    name: Lint
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          fetch-depth: 0
-
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 24
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Lint ratchet
-        run: npm run lint:ratchet
-
-      - name: Simplified Technical English
-        run: npm run lint:ste
-
-      - name: Changelog
-        run: npm run changelog:check
-
-      - name: CSS ownership
-        run: npm run check:css
-
-  tests:
-    name: Tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          fetch-depth: 0
-
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 24
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Run tests
-        run: npm test
-
-  build:
-    name: Build
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          fetch-depth: 0
-
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
@@ -196,38 +190,19 @@ jobs:
         run: npm ci
 
       - name: Build and prerender
+        timeout-minutes: 10
         run: npx vite build && node scripts/prerender-static-pages.mjs
 
-  # The verify jobs read CSS as TEXT: they can prove a page root carries an
-  # entrance, and they cannot prove anything moves. This job serves the built app
-  # and samples each page block once per animation frame, so a block that pops
-  # into place between two frames fails the PR. It is a separate job because it
-  # needs a browser; `npm run verify` stays runnable without one.
-  # Routes are public only — a clean browser holds no Supabase session, and the
-  # static gate (tests/design-system.test.ts) covers every page root anyway.
-  motion:
-    name: Motion check (blocks animate in, in a real browser)
-    needs: changes
-    if: needs.changes.outputs.ui == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 24
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build and sample every page block in Chrome
-        run: npm run check:motion
+      # Sample the same dist that passed the build and prerender step.
+      - name: Sample page motion in Chrome
+        id: motion
+        if: steps.filter.outputs.ui == 'true'
+        timeout-minutes: 15
+        run: node scripts/browser-motion-check.mjs
 
   complete:
     name: CI complete
-    needs: [changes, types, lint, tests, build, motion]
+    needs: [types, lint, tests, build]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -242,18 +217,18 @@ jobs:
       - name: Check every needed job result
         shell: bash
         env:
-          CHANGES: ${{ needs.changes.result }}
-          UI: ${{ needs.changes.outputs.ui }}
+          FILTER: ${{ needs.build.outputs.filter }}
+          UI: ${{ needs.build.outputs.ui }}
           TYPES: ${{ needs.types.result }}
           LINT: ${{ needs.lint.result }}
           TESTS: ${{ needs.tests.result }}
           BUILD: ${{ needs.build.result }}
-          MOTION: ${{ needs.motion.result }}
+          MOTION: ${{ needs.build.outputs.motion }}
         run: |
           set -euo pipefail
           fail=0
-          if [ "$CHANGES" != 'success' ]; then
-            echo "::error::changes result is '$CHANGES', expected success."
+          if [ "$FILTER" != 'success' ] || [[ "$UI" != 'true' && "$UI" != 'false' ]]; then
+            echo "::error::Invalid UI filter result '$FILTER' or flag '$UI'."
             fail=1
           fi
           if [ "$TYPES" != 'success' ]; then
@@ -273,7 +248,7 @@ jobs:
             fail=1
           fi
           if [ "$MOTION" != 'success' ]; then
-            if [ "$MOTION" = 'skipped' ] && [ "$UI" = 'false' ] && [ "$CHANGES" = 'success' ]; then
+            if [ "$MOTION" = 'skipped' ] && [ "$UI" = 'false' ] && [ "$FILTER" = 'success' ]; then
               echo "Motion skipped: no UI files changed."
             else
               echo "::error::motion result is '$MOTION' with ui '$UI', expected success."

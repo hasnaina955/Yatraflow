@@ -81,8 +81,10 @@ const VOCAB = [
   [/\basynchronous\b/gi, 'async'],
 ]
 
-const problems = []
-let checkedLines = 0
+/** @returns {{ problems: { file: string, lineno: number, kind: string, text: string }[], checkedLines: number }} */
+function newResult() {
+  return { problems: [], checkedLines: 0 }
+}
 
 // A CODE line is not prose, even when its tokens read as English. Without
 // these exclusions the checker fired on real code and forced working code to
@@ -208,7 +210,7 @@ function usesShould(sentence) {
   return !quoting
 }
 
-function checkLine(file, lineno, raw) {
+function checkLine(problems, file, lineno, raw) {
   const body = stripListMarker(raw.trim())
     .replace(/^>\s*/, '')                     // quote marker
     .replace(/\*+/g, '')                      // emphasis marks
@@ -453,20 +455,20 @@ function isExcludedPath(file) {
 // Checks one line. A list item in a fence is code, and an indented block is
 // code, so both are skipped. A plain line in a fence is still checked. A SQL
 // file supplies its own kinds, and the prose its scanner found.
-function checkIfProse(file, lineno, text, kind = 'text', prose) {
+function checkIfProse(result, file, lineno, text, kind = 'text', prose) {
   const name = kind && typeof kind === 'object' ? kind.kind : kind
   if (name === 'indented') return
   if (name === 'code') return
   if (name === 'fenced' && LIST_MARKER.test(text)) return
   if (name === 'comment' || name === 'statement') {
     if (!prose) return
-    checkedLines += 1
-    checkLine(file, lineno, prose)
+    result.checkedLines += 1
+    checkLine(result.problems, file, lineno, prose)
     return
   }
   if (!isProse(text, file)) return
-  checkedLines += 1
-  checkLine(file, lineno, text)
+  result.checkedLines += 1
+  checkLine(result.problems, file, lineno, text)
 }
 
 // The kinds a file uses for its lines. A SQL file is read as comments and
@@ -653,13 +655,13 @@ function newText(file, staged) {
 
 // Checks each added line. The file's own text gives its code kinds, so a
 // fence or an indented block is read in its context.
-function checkAdded(added, staged) {
+function checkAdded(result, added, staged) {
   const kinds = new Map()
   for (const a of added) {
     if (isExcludedPath(a.file)) continue
     if (!kinds.has(a.file)) kinds.set(a.file, kindsFor(a.file, newText(a.file, staged).split(/\r?\n/)))
     const kind = kinds.get(a.file)[a.lineno - 1]
-    checkIfProse(a.file, a.lineno, a.text, kind, proseOf(kind))
+    checkIfProse(result, a.file, a.lineno, a.text, kind, proseOf(kind))
   }
 }
 
@@ -691,11 +693,14 @@ function migrationDestinations() {
 
 function excludeExtractedLines(added) {
   const extraction = '6d356f84b6a6d97d327a651b8295eeee6a38a3b9'
-  const sha = commitOf(extraction)
-  if (!sha) return added
   const prefix = 'src/styles/legacy/'
   const destinations = migrationDestinations()
-  const changed = new Set(addedLines([sha, '--', prefix]).map(a => `${a.file}:${a.lineno}:${a.text}`))
+  const hasLegacy = added.some(a => a.file.startsWith(prefix))
+  if (!hasLegacy && !added.some(a => destinations.has(a.file))) return added
+  const sha = commitOf(extraction)
+  if (!sha) return added
+  const legacyLines = hasLegacy ? addedLines([sha, '--', prefix]) : []
+  const changed = new Set(legacyLines.map(a => `${a.file}:${a.lineno}:${a.text}`))
 
   let extractionComments = null
   const loadExtractionComments = () => {
@@ -752,7 +757,7 @@ const argValue = (name) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] :
 
 // Prints the verdict and returns the exit code. Each problem line lists every
 // rule it breaks.
-function report(label, note = '') {
+function report({ problems, checkedLines }, label, note = '') {
   if (!problems.length) {
     if (note) console.log(note)
     console.log(`STE100: OK. ${checkedLines} prose line(s) checked: ${label}.`)
@@ -795,39 +800,39 @@ function rangeNote(base, added) {
 }
 
 // Checks every line of a whole text, such as a file or stdin.
-function checkWholeText(file, text) {
+export function checkWholeText(file, text, result = newResult()) {
   const lines = text.split(/\r?\n/)
   const kinds = kindsFor(file, lines)
-  lines.forEach((line, i) => checkIfProse(file, i + 1, line, kinds[i], proseOf(kinds[i])))
+  lines.forEach((line, i) => checkIfProse(result, file, i + 1, line, kinds[i], proseOf(kinds[i])))
+  return result
 }
 
 function main() {
+  const result = newResult()
   if (argv.includes('--stdin')) {
-    checkWholeText('<stdin>', readFileSync(0, 'utf8'))
-    return report('stdin')
+    return report(checkWholeText('<stdin>', readFileSync(0, 'utf8')), 'stdin')
   }
   if (argv.includes('--file')) {
     const f = argValue('--file')
     if (!f) fail('--file needs a path.')
     const abs = path.resolve(f)
-    checkWholeText(abs, readFileSync(abs, 'utf8'))
-    return report(`file ${f}`)
+    return report(checkWholeText(abs, readFileSync(abs, 'utf8')), `file ${f}`)
   }
   if (argv.includes('--staged')) {
-    checkAdded(addedLines(['--cached']), true)
-    return report('staged lines')
+    checkAdded(result, addedLines(['--cached']), true)
+    return report(result, 'staged lines')
   }
   const base = chooseBase()
   if (base.warning) console.error(base.warning)
   const added = addedLines([base.sha])
-  checkAdded(excludeExtractedLines(added), false)
+  checkAdded(result, excludeExtractedLines(added), false)
   const pending = path.resolve('changelog.d/pending')
   if (existsSync(pending)) {
     for (const name of readdirSync(pending)) {
-      if (name.endsWith('.md')) checkWholeText(path.join(pending, name), readFileSync(path.join(pending, name), 'utf8'))
+      if (name.endsWith('.md')) checkWholeText(path.join(pending, name), readFileSync(path.join(pending, name), 'utf8'), result)
     }
   }
-  return report(base.label, rangeNote(base, added))
+  return report(result, base.label, rangeNote(base, added))
 }
 
 // The gate runs only when this file is the entry point. Importing it from a test

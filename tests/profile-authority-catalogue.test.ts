@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { rowToPrivateUser, rowToPublicUser } from '../src/store/store'
 import { needsPrivacyAcceptance, PRIVACY_POLICY_VERSION } from '../src/lib/privacyConsent'
 
@@ -262,7 +262,17 @@ function signIn(store: Awaited<ReturnType<typeof freshStore>>, userId: 'u-1' | '
 const privateIds = (store: Awaited<ReturnType<typeof freshStore>>) =>
   store.getSnapshot().users.filter(u => u.kind === 'private').map(u => u.id)
 
+const PENDING_GOOGLE_PRIVACY_KEY = 'yf.pendingGooglePrivacyVersion'
+let sessionMap = new Map<string, string>()
+const fakeSessionStorage = {
+  getItem: (key: string) => sessionMap.get(key) ?? null,
+  setItem: (key: string, value: string) => { sessionMap.set(key, value) },
+  removeItem: (key: string) => { sessionMap.delete(key) },
+}
+
 beforeEach(() => {
+  sessionMap = new Map()
+  vi.stubGlobal('sessionStorage', fakeSessionStorage)
   state.tableReads = []
   state.rpcCalls = []
   state.cards = [OWNER_CARD, OTHER_CARD]
@@ -295,6 +305,10 @@ beforeEach(() => {
   state.signOutGate = null
   state.snapshot = null
   toast.mockClear()
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
 })
 
 describe('catalogue retry ownership', () => {
@@ -670,9 +684,49 @@ describe('public cards on reconnect', () => {
 })
 
 describe('privacy consent on self profile reads', () => {
+  it('writes no consent on Google return when nothing is remembered', async () => {
+    const store = await freshStore()
+    signIn(store, 'u-1', false)
+    state.profileRows = { 'u-1': OWNER_PRIVATE_UNCONSENTED }
+    store.init()
+    await flush(); await flush()
+    expect(state.tableReads.filter(table => table === 'profiles')).toHaveLength(1)
+    expect(state.rpcCalls.filter(call => call.fn === 'record_privacy_consent')).toHaveLength(0)
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBeNull()
+  })
+
+  it('records the remembered older version and clears it once used', async () => {
+    const store = await freshStore()
+    signIn(store, 'u-1', false)
+    fakeSessionStorage.setItem(PENDING_GOOGLE_PRIVACY_KEY, '2026-12-14')
+    state.profileRows = { 'u-1': OWNER_PRIVATE_UNCONSENTED }
+    state.deferred.record_privacy_consent = async () => {
+      state.profileRows['u-1'] = { ...OWNER_PRIVATE, privacy_policy_version: '2026-12-14' }
+    }
+    store.init()
+    await flush(); await flush()
+    expect(state.rpcCalls.filter(call => call.fn === 'record_privacy_consent')).toEqual([
+      { fn: 'record_privacy_consent', args: { p_version: '2026-12-14' } },
+    ])
+    expect(fakeSessionStorage.getItem(PENDING_GOOGLE_PRIVACY_KEY)).toBeNull()
+    expect(store.currentUser()?.profile.privacyPolicyVersion).toBe('2026-12-14')
+  })
+
+  it('clears a remembered version when the profile already has one', async () => {
+    const store = await freshStore()
+    signIn(store, 'u-1', false)
+    fakeSessionStorage.setItem(PENDING_GOOGLE_PRIVACY_KEY, '2026-12-14')
+    state.profileRows = { 'u-1': OWNER_PRIVATE }
+    store.init()
+    await flush(); await flush()
+    expect(state.rpcCalls.filter(call => call.fn === 'record_privacy_consent')).toHaveLength(0)
+    expect(fakeSessionStorage.getItem(PENDING_GOOGLE_PRIVACY_KEY)).toBeNull()
+  })
+
   it('reads self once, records consent once, and re-reads once for a null version', async () => {
     const store = await freshStore()
     signIn(store, 'u-1', false)
+    fakeSessionStorage.setItem(PENDING_GOOGLE_PRIVACY_KEY, PRIVACY_POLICY_VERSION)
     state.profileRows = { 'u-1': OWNER_PRIVATE_UNCONSENTED }
     let selfReads = 0
     state.deferred.record_privacy_consent = async () => {
@@ -691,6 +745,7 @@ describe('privacy consent on self profile reads', () => {
   it('returns absent when the consent re-read returns no row', async () => {
     const store = await freshStore()
     signIn(store, 'u-1', false)
+    fakeSessionStorage.setItem(PENDING_GOOGLE_PRIVACY_KEY, PRIVACY_POLICY_VERSION)
     state.profileRows = { 'u-1': OWNER_PRIVATE_UNCONSENTED }
     state.deferred.record_privacy_consent = async () => { delete state.profileRows['u-1'] }
     store.init()
@@ -705,6 +760,7 @@ describe('privacy consent on self profile reads', () => {
   it('keeps the first row and marks consent unknown when the re-read fails', async () => {
     const store = await freshStore()
     signIn(store, 'u-1', false)
+    fakeSessionStorage.setItem(PENDING_GOOGLE_PRIVACY_KEY, PRIVACY_POLICY_VERSION)
     state.profileRows = { 'u-1': OWNER_PRIVATE_UNCONSENTED }
     state.deferred.record_privacy_consent = async () => {
       state.profileErrors['u-1'] = { message: 'offline' }
@@ -814,7 +870,7 @@ describe('privacy consent on self profile reads', () => {
   })
 
   it.each([
-    { label: 'null', row: OWNER_PRIVATE_UNCONSENTED, staleReads: 2 },
+    { label: 'null', row: OWNER_PRIVATE_UNCONSENTED, staleReads: 1 },
     { label: '2026-05-01', row: { ...OWNER_PRIVATE, privacy_policy_version: '2026-05-01' }, staleReads: 1 },
   ])('keeps the confirmed version after a held public-card read with a $label row', async ({ row, staleReads }) => {
     const store = await freshStore()

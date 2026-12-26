@@ -175,7 +175,7 @@ export function ProfileLookupNotice({ state }: { state: ProfileLookupState }) {
         kind="failed"
         title="Your profile could not load."
         titleLevel="h2"
-        actions={<button className="btn btn-primary btn-sm" onClick={retryProfileLookup}>Try again</button>}
+        actions={<button className="btn btn-primary btn-sm" onClick={() => { void retryProfileLookup() }}>Try again</button>}
       />
     )
   }

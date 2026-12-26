@@ -51,7 +51,11 @@ import { normalizeInterests, myCrewPreference, upsertCrewPreference, removeCrewP
 import { crewPreferenceRowToEntry, submitCrewPreferences } from './crewPreferenceWire'
 import { MISSING_BACKEND_MESSAGE, describeAuthFailure } from '../lib/authErrors'
 import { ACCOUNT_DELETE_OFFLINE, readAccountDeleteAnswer, type AccountDeleteResult } from '../lib/accountDeletion'
-import { needsPrivacyConsent, PRIVACY_POLICY_VERSION } from '../lib/privacyConsent'
+import { browserSessionStorage } from '../lib/browserStorage'
+import {
+  clearPendingPrivacyConsent, needsPrivacyConsent, PRIVACY_POLICY_VERSION,
+  rememberPendingPrivacyConsent, takePendingPrivacyConsent,
+} from '../lib/privacyConsent'
 import { isNative, openAuthBrowser, closeAuthBrowser } from '../lib/native'
 import {
   NATIVE_OAUTH_REDIRECT_URL, browserOAuthStorage, consumeOAuthNext, parseOAuthCallbackUrl,
@@ -670,25 +674,29 @@ async function readSelfProfile(ticket: ReadTicket): Promise<PrivateReadOutcome> 
     let consentUnknown = false
     if (!sameSession(ticket.owner, sessionOwner)) return { status: 'failed', reason: 'session changed' }
     if (error) return { status: 'failed', reason: error.message ?? 'read failed' }
-    if (!data) return { status: 'absent' }
+    if (!data) {
+      clearPendingPrivacyConsent(browserSessionStorage())
+      return { status: 'absent' }
+    }
     // #1145: email signup records the accepted policy in the signup trigger.
-    // Google sign-in cannot carry metadata, so the first profile read after it
-    // records the same version once. The RPC stamps the server time and writes
-    // only for an account created in the last 15 minutes with no stored version;
-    // for every other account it does nothing. A failure here must not turn
-    // the profile read into a failure: the app still works, and the next
-    // hydrate retries.
+    // Google sign-in cannot carry metadata. Record only the version that the
+    // sign-in page saved for this tab. Clear it once read or when a stored
+    // version already exists. If nothing was saved, write nothing so the
+    // explicit accept prompt appears.
     if (needsPrivacyConsent((data as ProfileRow).privacy_policy_version)) {
+      const pendingVersion = takePendingPrivacyConsent(browserSessionStorage())
       let recorded = false
-      try {
-        const { error: consentError } = await pinBearer(
-          supabase.rpc('record_privacy_consent', { p_version: PRIVACY_POLICY_VERSION }),
-          credentials.bearer,
-        )
-        if (consentError) console.error('[yatraflow] privacy consent write failed', consentError)
-        else recorded = true
-      } catch (e) {
-        console.error('[yatraflow] privacy consent write rejected', e)
+      if (pendingVersion) {
+        try {
+          const { error: consentError } = await pinBearer(
+            supabase.rpc('record_privacy_consent', { p_version: pendingVersion }),
+            credentials.bearer,
+          )
+          if (consentError) console.error('[yatraflow] privacy consent write failed', consentError)
+          else recorded = true
+        } catch (e) {
+          console.error('[yatraflow] privacy consent write rejected', e)
+        }
       }
       if (recorded) {
         if (!sameSession(ticket.owner, sessionOwner)) return { status: 'failed', reason: 'session changed' }
@@ -706,6 +714,8 @@ async function readSelfProfile(ticket: ReadTicket): Promise<PrivateReadOutcome> 
         }
       }
       if (!sameSession(ticket.owner, sessionOwner)) return { status: 'failed', reason: 'session changed' }
+    } else {
+      clearPendingPrivacyConsent(browserSessionStorage())
     }
     const user = rowToPrivateUser(data)
     if (consentUnknown) user.profile.privacyPolicyVersion = undefined
@@ -925,6 +935,7 @@ export async function login(email: string, password: string): Promise<{ ok: bool
   // Fail with the *cause* instead of letting the placeholder client produce a
   // confusing "Failed to fetch" that reads like a wrong password.
   if (!isSupabaseConfigured) return { ok: false, error: MISSING_BACKEND_MESSAGE }
+  clearPendingPrivacyConsent(browserSessionStorage())
   try {
     // Lowercased to match signup(): Supabase stores the address it was given,
     // so "Me@X.com" at signup and "me@x.com" at login are different users.
@@ -947,6 +958,7 @@ export async function signup(name: string, email: string, password: string, emai
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) return { ok: false, error: 'Enter a valid email address.' }
   if (password.length < 8) return { ok: false, error: 'Password must be at least 8 characters.' }
   if (!isSupabaseConfigured) return { ok: false, error: MISSING_BACKEND_MESSAGE }
+  clearPendingPrivacyConsent(browserSessionStorage())
   try {
     const { data, error } = await supabase.auth.signUp({
       email: cleanEmail, password,
@@ -974,6 +986,7 @@ export async function loginWithGoogle(nextPath?: string): Promise<{ ok: boolean;
       : webOAuthRedirectUrl(window.location.origin, nextPath)
     if (isNative) stashOAuthNext(browserOAuthStorage(), nextPath)
     if (isNative) clearNativeOAuthStorage() // drop any abandoned sign-in before a new verifier is written
+    rememberPendingPrivacyConsent(browserSessionStorage(), PRIVACY_POLICY_VERSION)
     const authClient = isNative ? nativeOAuthClient().auth : supabase.auth
     const { data, error } = await authClient.signInWithOAuth({
       provider: 'google',
@@ -983,11 +996,13 @@ export async function loginWithGoogle(nextPath?: string): Promise<{ ok: boolean;
       },
     })
     if (error) {
+      clearPendingPrivacyConsent(browserSessionStorage())
       if (isNative) { consumeOAuthNext(browserOAuthStorage()); clearNativeOAuthStorage() }
       return { ok: false, error: describeAuthFailure(error, { configured: true }) }
     }
     if (isNative) {
       if (!data?.url) {
+        clearPendingPrivacyConsent(browserSessionStorage())
         consumeOAuthNext(browserOAuthStorage())
         clearNativeOAuthStorage()
         return { ok: false, error: 'Could not start Google sign-in.' }
@@ -995,6 +1010,7 @@ export async function loginWithGoogle(nextPath?: string): Promise<{ ok: boolean;
       stashNativeOAuthFlow((data as { flowId?: string | null }).flowId)
       const opened = await openAuthBrowser(data.url)
       if (!opened) {
+        clearPendingPrivacyConsent(browserSessionStorage())
         consumeOAuthNext(browserOAuthStorage())
         clearNativeOAuthStorage()
         return { ok: false, error: 'Could not open browser for Google sign-in.' }
@@ -1002,6 +1018,7 @@ export async function loginWithGoogle(nextPath?: string): Promise<{ ok: boolean;
     }
     return { ok: true, redirected: true }
   } catch (e) {
+    clearPendingPrivacyConsent(browserSessionStorage())
     if (isNative) { consumeOAuthNext(browserOAuthStorage()); clearNativeOAuthStorage() }
     return { ok: false, error: describeAuthFailure(e, { configured: true }) }
   }
@@ -1019,12 +1036,13 @@ export async function completeNativeOAuthCallback(rawUrl: string): Promise<{ han
   handledNativeOAuthUrls.add(rawUrl)
   await closeAuthBrowser()
   const next = consumeOAuthNext(browserOAuthStorage())
-  if (parsed.error) { clearNativeOAuthStorage(); return { handled: true, ok: false, error: parsed.error } }
-  if (!isSupabaseConfigured) return { handled: true, ok: false, error: MISSING_BACKEND_MESSAGE }
+  if (parsed.error) { clearPendingPrivacyConsent(browserSessionStorage()); clearNativeOAuthStorage(); return { handled: true, ok: false, error: parsed.error } }
+  if (!isSupabaseConfigured) { clearPendingPrivacyConsent(browserSessionStorage()); return { handled: true, ok: false, error: MISSING_BACKEND_MESSAGE } }
   try {
-    if (!parsed.code) { clearNativeOAuthStorage(); return { handled: true, ok: false, error: 'Google sign-in did not return a session.' } }
+    if (!parsed.code) { clearPendingPrivacyConsent(browserSessionStorage()); clearNativeOAuthStorage(); return { handled: true, ok: false, error: 'Google sign-in did not return a session.' } }
     const { data, error } = await nativeOAuthClient().auth.exchangeCodeForSession(parsed.code, pending.flowId ? { flowId: pending.flowId } : undefined)
     if (error || !data.session) {
+      clearPendingPrivacyConsent(browserSessionStorage())
       clearNativeOAuthStorage()
       return { handled: true, ok: false, error: error ? describeAuthFailure(error, { configured: true }) : 'Google sign-in did not return a session.' }
     }
@@ -1033,15 +1051,20 @@ export async function completeNativeOAuthCallback(rawUrl: string): Promise<{ han
       refresh_token: data.session.refresh_token,
     })
     clearNativeOAuthStorage()
-    if (setError) return { handled: true, ok: false, error: describeAuthFailure(setError, { configured: true }) }
+    if (setError) {
+      clearPendingPrivacyConsent(browserSessionStorage())
+      return { handled: true, ok: false, error: describeAuthFailure(setError, { configured: true }) }
+    }
     return { handled: true, ok: true, next }
   } catch (e) {
+    clearPendingPrivacyConsent(browserSessionStorage())
     clearNativeOAuthStorage()
     return { handled: true, ok: false, error: describeAuthFailure(e, { configured: true }) }
   }
 }
 
 export async function logout(options: { localOnly?: boolean } = {}): Promise<void> {
+  clearPendingPrivacyConsent(browserSessionStorage())
   try { if (typeof window !== 'undefined') window.localStorage.removeItem(CLAIM_TOKEN_KEY) } catch { /* Storage may be unavailable. */ }
   // #393: the sign-out INSTANT used to render the departing account's rows
   // until the async auth event's hydrate(null) landed — Account A's trips (and

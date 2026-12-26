@@ -7,8 +7,9 @@ import { readFileSync } from 'node:fs'
 import ts from 'typescript'
 import { PRIVACY_UPDATED } from '../src/lib/privacyContent'
 import {
-  PRIVACY_POLICY_VERSION, needsPrivacyConsent, needsPrivacyAcceptance, privacyPromptDismissKey,
-  isPrivacyPromptDismissed, dismissPrivacyPrompt,
+  PRIVACY_POLICY_VERSION, PENDING_GOOGLE_PRIVACY_KEY, needsPrivacyConsent, needsPrivacyAcceptance,
+  privacyPromptDismissKey, isPrivacyPromptDismissed, dismissPrivacyPrompt,
+  rememberPendingPrivacyConsent, takePendingPrivacyConsent, clearPendingPrivacyConsent,
 } from '../src/lib/privacyConsent'
 import { sourceFiles } from './uiSourceScan'
 
@@ -158,6 +159,57 @@ describe('the session dismissal helpers', () => {
     }
     expect(isPrivacyPromptDismissed(throwing, '2026-12-14', 'user-a', 'session-1')).toBe(false)
     expect(() => dismissPrivacyPrompt(throwing, '2026-12-14', 'user-a', 'session-1')).not.toThrow()
+  })
+})
+
+describe('the pending Google privacy consent helpers', () => {
+  function memoryStorage() {
+    const values = new Map<string, string>()
+    return {
+      values,
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => { values.set(key, value) },
+      removeItem: (key: string) => { values.delete(key) },
+    }
+  }
+
+  it('saves, reads once, and clears a valid ISO date version', () => {
+    const storage = memoryStorage()
+    rememberPendingPrivacyConsent(storage, '2026-12-14')
+    expect(storage.values.get(PENDING_GOOGLE_PRIVACY_KEY)).toBe('2026-12-14')
+    expect(takePendingPrivacyConsent(storage)).toBe('2026-12-14')
+    expect(storage.values.has(PENDING_GOOGLE_PRIVACY_KEY)).toBe(false)
+    expect(takePendingPrivacyConsent(storage)).toBeNull()
+  })
+
+  it('ignores invalid versions and removes a corrupt stored value', () => {
+    const storage = memoryStorage()
+    rememberPendingPrivacyConsent(storage, 'not-a-date')
+    expect(storage.values.size).toBe(0)
+    storage.values.set(PENDING_GOOGLE_PRIVACY_KEY, 'bad')
+    expect(takePendingPrivacyConsent(storage)).toBeNull()
+    expect(storage.values.has(PENDING_GOOGLE_PRIVACY_KEY)).toBe(false)
+  })
+
+  it('clears the saved value when requested', () => {
+    const storage = memoryStorage()
+    rememberPendingPrivacyConsent(storage, '2026-12-26')
+    clearPendingPrivacyConsent(storage)
+    expect(storage.values.size).toBe(0)
+  })
+
+  it('handles missing or throwing storage without throwing', () => {
+    expect(() => rememberPendingPrivacyConsent(null, '2026-12-26')).not.toThrow()
+    expect(takePendingPrivacyConsent(undefined)).toBeNull()
+    expect(() => clearPendingPrivacyConsent(null)).not.toThrow()
+    const throwing = {
+      getItem: () => { throw new Error('blocked') },
+      setItem: () => { throw new Error('blocked') },
+      removeItem: () => { throw new Error('blocked') },
+    }
+    expect(() => rememberPendingPrivacyConsent(throwing, '2026-12-26')).not.toThrow()
+    expect(takePendingPrivacyConsent(throwing)).toBeNull()
+    expect(() => clearPendingPrivacyConsent(throwing)).not.toThrow()
   })
 })
 

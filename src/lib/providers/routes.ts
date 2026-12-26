@@ -59,6 +59,7 @@ interface RoutesResponse {
     legs?: Array<{
       distanceMeters?: number
       duration?: string
+      polyline?: { encodedPolyline?: string }
     }>
   }>
 }
@@ -140,7 +141,9 @@ export async function googleRoute(
         const retryAfterMs = parseRetryAfterMs(details.retryAfterMs, res.headers?.get?.('retry-after'))
         throw new UpstreamRateLimitError(sku, retryAfterMs)
       }
-      throw new QuotaExhaustedError(sku)
+      const code = typeof details?.code === 'string' ? details.code : undefined
+      const resetAt = typeof details?.resetAt === 'number' && Number.isFinite(details.resetAt) ? details.resetAt : undefined
+      throw new QuotaExhaustedError(sku, { code, resetAt })
     }
     if (!res.ok) throw new RoutesHttpError(res.status)
     if (signal?.aborted) throw new DOMException('routes: caller aborted', 'AbortError')
@@ -153,45 +156,37 @@ export async function googleRoute(
   }
   const seconds = parseIsoDuration(r.duration)
   const coords = r.polyline?.encodedPolyline ? decodePolyline(r.polyline.encodedPolyline) : []
-  // Corridor shape: split the response into per-leg results aligned with the
-  // requested legs. Google returns route.legs[i] per consecutive waypoint pair
-  // (when intermediates are set); each leg carries its own distance/duration
-  // and its polyline is the SLICE of the route polyline between the leg's
-  // waypoints, which we cut by projecting the waypoints onto the polyline.
+  // Corridor shape: prefer validated per-leg polylines when every leg carries
+  // one; otherwise project waypoints monotonically onto overview polyline
+  // segments (#187, #1381).
   if (via.length) {
     const points = [a, ...via, b]
     const legs = r.legs ?? []
     const ok = legs.length === points.length - 1 && legs.every(l => typeof l.distanceMeters === 'number' && typeof l.duration === 'string')
-    if (!ok || coords.length < 2) {
+    if (!ok) {
       throw new RoutesRefusalError('routes: corridor response missing per-leg data')
     }
-    // #187 rule: assert the geometry before trusting it — each requested
-    // waypoint must sit ON the returned polyline (within ~150 m). A response
-    // that silently re-routed or dropped an intermediate would otherwise be
-    // drawn as a road it never measured.
-    for (const w of points) {
-      const d = minDistanceMeters(coords, w)
-      if (d > 150) throw new RoutesRefusalError(`routes: waypoint ${d.toFixed(0)}m off the returned polyline`)
+    const perLeg = tryPerLegPolylines(legs, points)
+    if (perLeg) {
+      return {
+        legs: legs.map((leg, i) => ({
+          km: leg.distanceMeters! / 1000,
+          min: parseIsoDuration(leg.duration!) / 60,
+          coords: perLeg[i],
+        })),
+      }
     }
-    const out: RoadLegResult[] = []
-    let cursor = 0
-    for (let i = 0; i < legs.length; i++) {
-      const legKm = legs[i].distanceMeters! / 1000
-      const legMin = parseIsoDuration(legs[i].duration!) / 60
-      const start = nearestIndexOnPolyline(coords, cursor, points[i])
-      const end = nearestIndexOnPolyline(coords, start, points[i + 1])
-      if (end <= start) throw new RoutesRefusalError('routes: corridor leg split is degenerate')
-      const seg = coords.slice(start, end + 1)
-      out.push({
-        km: legKm,
-        min: legMin,
-        coords: seg.length >= 2 ? seg : [coords[start], coords[end]],
-        // Google leg totals already exclude the intra-leg dwell; keep the
-        // segment honest even when the polyline slice is coarse.
-      })
-      cursor = end
+    if (coords.length < 2) {
+      throw new RoutesRefusalError('routes: corridor response missing per-leg data')
     }
-    return { legs: out }
+    const sliced = sliceOverviewBySegments(coords, points, legs)
+    return {
+      legs: legs.map((leg, i) => ({
+        km: leg.distanceMeters! / 1000,
+        min: parseIsoDuration(leg.duration!) / 60,
+        coords: sliced[i],
+      })),
+    }
   }
   return { km: r.distanceMeters / 1000, min: seconds / 60, coords }
   } finally {
@@ -236,11 +231,15 @@ export function routeFailureIsSplittable(err: unknown): boolean {
   return err instanceof RoutesHttpError && err.status === 400
 }
 
-/** Thrown when the Phase-B soft cap says no more Routes events this month. */
+/** Thrown when the Phase-B soft cap or proxy quota says no more Routes events. */
 export class QuotaExhaustedError extends Error {
-  constructor(sku: QuotaSku) {
+  readonly code?: string
+  readonly resetAt?: number
+  constructor(sku: QuotaSku, meta?: { code?: string; resetAt?: number }) {
     super(`Google Routes quota soft-cap reached for ${sku}. Falling back to estimates`)
     this.name = 'QuotaExhaustedError'
+    this.code = meta?.code
+    this.resetAt = meta?.resetAt
   }
 }
 
@@ -256,36 +255,137 @@ function parseIsoDuration(s: string): number {
   return (d * 86400 + h * 3600 + min * 60 + sec)
 }
 
-/**
- * Distance in METERS from a point to the closest vertex of a polyline —
- * the waypoint-on-polyline assertion for corridor responses (#187's rule:
- * assert the geometry before trusting it). Vertex-level (not segment-level)
- * is deliberate: Google's own route polylines pass through their waypoints,
- * so a waypoint landing >150 m from every VERTEX means the response is not
- * the road we asked for.
- */
-function minDistanceMeters(coords: [number, number][], p: { lat: number; lng: number }): number {
-  let best = Infinity
-  for (const [lng, lat] of coords) {
-    const d = haversineMeters(lat, lng, p.lat, p.lng)
-    if (d < best) best = d
-    if (best === 0) break
-  }
-  return best
+const WAYPOINT_TOLERANCE_M = 150
+const M_PER_DEG = 111_320
+
+function sameCoord(a: [number, number], b: [number, number]): boolean {
+  return Math.abs(a[0] - b[0]) < 1e-11 && Math.abs(a[1] - b[1]) < 1e-11
 }
 
 /**
- * Index of the polyline vertex closest to `p`, searching from `from` onward —
- * the monotonic cut point for slicing one route polyline into per-leg geometry.
+ * Use Google's per-leg polylines when every leg carries one and both ends sit
+ * within 150 m of its requested waypoint pair. Returns null to fall back to
+ * slicing the overview polyline when any leg omits or fails its polyline.
  */
-function nearestIndexOnPolyline(coords: [number, number][], from: number, p: { lat: number; lng: number }): number {
-  let bestIdx = from
-  let best = Infinity
-  for (let i = from; i < coords.length; i++) {
-    const d = haversineMeters(coords[i][1], coords[i][0], p.lat, p.lng)
-    if (d < best) { best = d; bestIdx = i }
+function tryPerLegPolylines(
+  legs: NonNullable<NonNullable<RoutesResponse['routes']>[number]['legs']>,
+  points: { lat: number; lng: number }[],
+): [number, number][][] | null {
+  if (legs.some(l => !l.polyline?.encodedPolyline)) return null
+  const out: [number, number][][] = []
+  for (let i = 0; i < legs.length; i++) {
+    const seg = decodePolyline(legs[i].polyline!.encodedPolyline!)
+    if (seg.length < 2) return null
+    const startDist = haversineMeters(seg[0][1], seg[0][0], points[i].lat, points[i].lng)
+    const endDist = haversineMeters(seg[seg.length - 1][1], seg[seg.length - 1][0], points[i + 1].lat, points[i + 1].lng)
+    if (startDist > WAYPOINT_TOLERANCE_M || endDist > WAYPOINT_TOLERANCE_M) return null
+    out.push(seg)
   }
-  return bestIdx
+  return out
+}
+
+interface SegmentProjection {
+  segIndex: number
+  t: number
+  point: [number, number]
+  distM: number
+}
+
+/** Closest point on segment [a, b] with parameter t >= minT (clamped to [minT, 1]). */
+function projectOntoSegment(
+  a: [number, number],
+  b: [number, number],
+  p: { lat: number; lng: number },
+  segIndex: number,
+  minT: number,
+): SegmentProjection {
+  const scaleLng = Math.cos(p.lat * Math.PI / 180) * M_PER_DEG
+  const ax = (a[0] - p.lng) * scaleLng
+  const ay = (a[1] - p.lat) * M_PER_DEG
+  const bx = (b[0] - p.lng) * scaleLng
+  const by = (b[1] - p.lat) * M_PER_DEG
+  const dx = bx - ax
+  const dy = by - ay
+  const lenSq = dx * dx + dy * dy
+  const rawT = lenSq > 0 ? -(ax * dx + ay * dy) / lenSq : minT
+  const t = Math.min(1, Math.max(minT, rawT))
+  const point: [number, number] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+  return { segIndex, t, point, distM: haversineMeters(point[1], point[0], p.lat, p.lng) }
+}
+
+/**
+ * Monotonic match for waypoint `p` along the polyline starting at (cursorSeg, cursorT).
+ * Uses a basin stop: once a pass within 150 m is found, searching stops as soon
+ * as the line leaves that band, so loops and out-and-backs match the current
+ * visit instead of jumping ahead to a later pass.
+ */
+function findMonotonicMatch(
+  coords: [number, number][],
+  cursorSeg: number,
+  cursorT: number,
+  p: { lat: number; lng: number },
+): SegmentProjection {
+  let best: SegmentProjection | null = null
+  for (let seg = cursorSeg; seg < coords.length - 1; seg++) {
+    const minT = seg === cursorSeg ? cursorT : 0
+    const cand = projectOntoSegment(coords[seg], coords[seg + 1], p, seg, minT)
+    if (!best || cand.distM < best.distM) best = cand
+    if (best.distM <= WAYPOINT_TOLERANCE_M && cand.distM > WAYPOINT_TOLERANCE_M) break
+  }
+  return best ?? projectOntoSegment(coords[coords.length - 2], coords[coords.length - 1], p, coords.length - 2, 1)
+}
+
+function sliceBetweenProjections(
+  coords: [number, number][],
+  start: SegmentProjection,
+  end: SegmentProjection,
+): [number, number][] {
+  const out: [number, number][] = [start.point]
+  const push = (pt: [number, number]) => {
+    if (!sameCoord(out[out.length - 1], pt)) out.push(pt)
+  }
+  for (let idx = start.segIndex + 1; idx <= end.segIndex; idx++) {
+    push(coords[idx])
+  }
+  push(end.point)
+  return out
+}
+
+/**
+ * Check and slice an overview polyline into per-leg geometry using monotonic
+ * segment projection (#187, #1381). Handles sparse polylines where a waypoint
+ * lies on a segment without its own vertex, as well as loops and out-and-backs.
+ */
+function sliceOverviewBySegments(
+  coords: [number, number][],
+  points: { lat: number; lng: number }[],
+  legs: NonNullable<NonNullable<RoutesResponse['routes']>[number]['legs']>,
+): [number, number][][] {
+  const matches: SegmentProjection[] = []
+  let cursorSeg = 0
+  let cursorT = 0
+  for (const w of points) {
+    const m = findMonotonicMatch(coords, cursorSeg, cursorT, w)
+    if (m.distM > WAYPOINT_TOLERANCE_M) {
+      throw new RoutesRefusalError(`routes: waypoint ${m.distM.toFixed(0)}m off the returned polyline`)
+    }
+    matches.push(m)
+    cursorSeg = m.segIndex
+    cursorT = m.t
+  }
+  const out: [number, number][][] = []
+  for (let i = 0; i < legs.length; i++) {
+    const seg = sliceBetweenProjections(coords, matches[i], matches[i + 1])
+    if (seg.length < 2) {
+      if ((legs[i].distanceMeters ?? 0) > WAYPOINT_TOLERANCE_M) {
+        throw new RoutesRefusalError('routes: corridor leg split is degenerate')
+      }
+      out.push([matches[i].point, matches[i + 1].point])
+    } else {
+      out.push(seg)
+    }
+  }
+  return out
 }
 
 /** Haversine in meters (local, avoids importing the engine into the provider). */

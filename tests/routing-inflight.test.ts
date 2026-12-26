@@ -233,7 +233,10 @@ describe('#791: no road provider without Google', () => {
       measureRoadChain(points, asm, { sleep }),
       measureDayRide(points, asm, { sleep }),
     ])
-    expect(results).toEqual([{ ok: false }, { ok: false }])
+    expect(results).toEqual([
+      { ok: false, failure: { reason: 'disabled' } },
+      { ok: false, failure: { reason: 'disabled' } },
+    ])
     expect(calls.osrm).toHaveLength(0)
     expect(calls.google).toHaveLength(0)
     expect(sleep).not.toHaveBeenCalled()
@@ -406,7 +409,7 @@ describe('failures that splitting can fix still split', () => {
     // the chain's polyline skips the middle stop, so the geometry assertion refuses it
     const offRoad: GoogleHandler = body => (
       (body.intermediates ?? []).length
-        ? googleBody(body, undefined, [KERALA[0], { lat: 10.6, lng: 77.5 }, KERALA[2]])
+        ? googleBody(body, undefined, [KERALA[0], { lat: 10.6, lng: 77.0 }, KERALA[2]])
         : googleBody(body)
     )
     stubFetch({ google: offRoad })

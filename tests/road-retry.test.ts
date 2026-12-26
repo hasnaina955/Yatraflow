@@ -40,8 +40,8 @@ describe('BoardView — the failed note carries its retry', () => {
     expect(board).toMatch(/Measuring the road…/)
   })
 
-  it('offers the button only while not already measuring', () => {
-    expect(board).toMatch(/roadUnmeasured && !roadRetrying && road && \(/)
+  it('offers the button only while enabled and not already measuring', () => {
+    expect(board).toMatch(/appRoadMeasurementEnabled\(\) && roadUnmeasured && !roadRetrying && road && \(/)
     expect(board).toMatch(/onClick=\{road\.retry\}/)
     expect(board).toMatch(/Retry road measurement/)
     // the reason a retry can help is stated, not implied

@@ -6,8 +6,9 @@ import { InlineIcon } from '../../components/icons'
 import { BedDouble, ChevronDown, ChevronLeft, ChevronRight, Coffee, Fuel, Pause, RefreshCw, RotateCcw, Sparkles, Utensils, Route, PanelLeftOpen, Clock } from 'lucide-react'
 import type { Trip } from '../../data/types'
 import { removeStopWithUndo, type ApplyChange } from '../../lib/mutationLifecycle'
-import { mapRoadViewFromLegs, mapReturnGeometryFromLegs, outboundLegs, type TripRoadView } from '../../lib/tripRoad'
+import { mapRoadSegmentsFromLegs, mapRoadViewFromLegs, mapReturnGeometryFromLegs, outboundLegs, roadFailureLabel, type TripRoadView } from '../../lib/tripRoad'
 import { allowedAppRoadResult, appRoadMeasurementEnabled } from '../../lib/appRoadPolicy'
+import { useRoadRetryBlocked } from '../../hooks/useRoadRetryBlocked'
 import type { WriterRoadBinding } from './map/writerRoadBinding'
 import { buildJourney, commitmentDeadline, type JourneyPoint, minutesToHM, hmToMinutes, fmtDur, computeCategoryBias, MODE_SPEED, isRoundTrip, isAirMode, tripJourneyGeometry, legBetween, getAssumptions, originOf, type LegEstimate } from '../../lib/engine'
 import { useTimeFormat, formatClocksInText, formatHM, formatHMRange, validHM } from '../../lib/timefmt'
@@ -335,6 +336,11 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     () => mapRoadViewFromLegs(road?.chain ?? null, road?.legs ?? null, trip.days.map(d => d.index)),
     [road, trip.days],
   )
+  const roadSegments = useMemo(
+    () => mapRoadSegmentsFromLegs(road?.chain ?? null, road?.legs ?? null),
+    [road],
+  )
+  const roadQuotaWaiting = useRoadRetryBlocked(road?.failure)
   // A flight trip draws its JOURNEY, not the road chain: the ground legs either
   // side of the sector take the measured road shape where one exists, and the
   // sector takes a great-circle arc. The road chain is never even measured for
@@ -2658,6 +2664,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
               overlayInsets={{ left: itineraryOpen && !phoneSheet ? (compactMap ? 298 : 404) : 0, right: rightPanelOpen && !phoneSheet ? (compactMap ? 306 : 396) : 0, top: 0, bottom: phoneSheet ? phoneSheetHeight : 0 }}
               enableMapViewModes
               mainRouteGeometry={routeGeometry}
+              mainRouteSegments={roadSegments}
               returnRouteGeometry={returnRouteGeometry}
               allowSelfMeasurement={false}
               showReturn={showReturn}
@@ -2702,6 +2709,26 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
             </> : <>
             {lens !== 'fix' && <>{placeTabs}{deckStatus}</>}
             {activeLens === 'free-time' && freeTimeTabs}
+            {appRoadMeasurementEnabled() && (roadNeedsRetry || (roadSegments != null && roadSegments.estimatedLegCount > 0 && road?.failure != null)) && (() => {
+              const partialCount = roadSegments?.estimatedLegCount ?? 0
+              return (
+                <div className="dayplanner-banner" role="status">
+                  <b>
+                    {roadRetryUnderway
+                      ? 'Road · Measuring again…'
+                      : partialCount > 0
+                        ? `Road · ${partialCount} leg${partialCount === 1 ? '' : 's'} estimated`
+                        : 'Road not measured'}
+                  </b>
+                  <span className="small muted">{roadFailureLabel(road?.failure)}</span>
+                  {road?.retry && !roadRetryUnderway && !roadQuotaWaiting && (
+                    <button type="button" className="btn btn-outline btn-sm" onClick={road.retry}>
+                      <InlineIcon icon={RefreshCw} size={12} gap={3} />Retry road measurement
+                    </button>
+                  )}
+                </div>
+              )
+            })()}
             <MapLensPanel
               lens={lens}
               routeAdvice={routeAdvice}

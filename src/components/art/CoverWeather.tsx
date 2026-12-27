@@ -25,7 +25,7 @@ function openCanvas(canvas: HTMLCanvasElement, width: number, height: number): C
 
 function pictureOf(image: HTMLImageElement): Picture {
   const [x, y] = getComputedStyle(image).objectPosition.split(' ').map(part => (part.endsWith('%') ? parseFloat(part) / 100 : 0.5))
-  return { source: image, width: image.naturalWidth, height: image.naturalHeight, focusX: x ?? 0.5, focusY: y ?? 0.5 }
+  return { source: image, width: image.naturalWidth, height: image.naturalHeight, focusX: x, focusY: y }
 }
 
 /** Draws the cover beside it again, wet. It waits for the cover, and follows a change of picture. */
@@ -47,8 +47,9 @@ function RainGlass() {
       const context = openCanvas(pane, width, height)
       if (!context) return
       paintRain(context, picture, width, height, document.createElement('canvas'))
-      RUNNERS.forEach(([at, radius], index) => {
-        const drop = openCanvas(runners[index], radius * 2 + 2, radius * 2.4 + 2)
+      RUNNERS.forEach(([at, radius]) => {
+        const canvas = runners.shift()
+        const drop = canvas ? openCanvas(canvas, radius * 2 + 2, radius * 2.4 + 2) : null
         if (drop) paintRunner(drop, picture, width, height, at * width, radius)
       })
       setReady(true)

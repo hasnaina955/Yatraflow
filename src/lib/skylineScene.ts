@@ -3,6 +3,7 @@
 // the road's own land. The land follows the plotted curve exactly. The ranges
 // are scenery and carry no height of their own.
 import { clamp01, grainRamp, hexToRgb, parseGrainStops, type GrainLayer, type Rgb } from './art/grain'
+import { ridge, settle } from './art/ridge'
 import { smoothRouteHeightAt, type RouteHeightPlot } from './elevationPlot'
 
 /** The sky follows the trip's own highest place, so a coast never looks alpine. */
@@ -43,25 +44,6 @@ function skylineLean(plot: SkylinePlot): (x: number) => number {
     const part = (x - before.x) / Math.max(1, after.x - before.x)
     return before.y + (after.y - before.y) * part * part * (3 - 2 * part)
   }
-}
-
-/** Rounds a summit off near the plot's top edge, so no peak is cut flat. */
-const settle = (value: number) => value <= 0.75 ? value : 0.75 + 0.22 * Math.tanh((value - 0.75) / 0.22)
-
-const fold = (value: number) => 1 - Math.abs(((value % 2) + 2) % 2 - 1)
-
-/** Four folded waves. Sharp for a mountain trip, round for a low one. */
-function ridge(at: number, seed: number, sharp: boolean): number {
-  let sum = 0
-  let size = 0.56
-  let step = 3.1
-  for (let octave = 0; octave < 4; octave++) {
-    const wave = fold(at * step + seed * (octave + 1) + 0.35 * Math.sin(at * 5.3 + seed))
-    sum += size * (sharp ? wave : wave * wave * (3 - 2 * wave))
-    size *= sharp ? 0.46 : 0.3
-    step *= 2.07
-  }
-  return sum
 }
 
 /** A far range. It leans on the road's height, so it never hides a low trip in peaks. */

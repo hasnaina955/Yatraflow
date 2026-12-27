@@ -46,7 +46,7 @@ export function DayClimbCard({ climb, dayNumber }: { climb: DayClimb; dayNumber:
     if (!fromAbove) return
     const controller = new AbortController()
     const tiles = patchTiles(view)
-    loadElevationTiles(tiles, activeElevationTileLoader(), controller.signal).then(loaded => {
+    void loadElevationTiles(tiles, activeElevationTileLoader(), controller.signal).then(loaded => {
       if (controller.signal.aborted) return
       setGround({ key, patch: loaded && terrainPatch(view, loaded, tiles[0].z) })
     })
@@ -74,7 +74,7 @@ export function DayClimbCard({ climb, dayNumber }: { climb: DayClimb; dayNumber:
 
   const seen = climb.places.map(place => {
     const at = patchPosition(view, place)
-    return { x: at.x * size.width, y: at.y * size.height }
+    return { key: place.distanceKm, x: at.x * size.width, y: at.y * size.height }
   })
   const top = plot.marks.find(mark => mark.place === climb.top) ?? plot.marks[0]
   // The name sits over the highest place, and never leaves the picture.
@@ -108,7 +108,7 @@ export function DayClimbCard({ climb, dayNumber }: { climb: DayClimb; dayNumber:
           {patch && (
             <g className="day-climb-road">
               <polyline points={seen.map(point => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(' ')} />
-              {seen.map((point, index) => <circle key={climb.places[index].distanceKm} className="day-climb-dot" cx={point.x} cy={point.y} r="4.5" />)}
+              {seen.map(point => <circle key={point.key} className="day-climb-dot" cx={point.x} cy={point.y} r="4.5" />)}
             </g>
           )}
         </svg>

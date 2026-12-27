@@ -10,6 +10,8 @@ import { paintGrain, type GrainLayer } from '../../lib/art/grain'
 import { skylineLandTop, skylineLayers, skylineSky } from '../../lib/skylineScene'
 import { ArtCanvas, type ArtBox } from '../art/ArtCanvas'
 
+/** The end labels of the distance strip keep this far from the card's edge. */
+const STRIP_INSET = 12
 const PEAK_BOX_H = 34
 const PEAK_BOX_Y = 8
 
@@ -293,7 +295,7 @@ export function OverviewElevationProfile({
             <text
               key={`x-${tick.label}`}
               className="ovw-elev-axis is-x"
-              x={tick.x}
+              x={Math.max(STRIP_INSET, Math.min(width - STRIP_INSET, tick.x))}
               y={plot.baseY + 18}
               textAnchor={index === 0 ? 'start' : index === plot.ticksX.length - 1 ? 'end' : 'middle'}
             >

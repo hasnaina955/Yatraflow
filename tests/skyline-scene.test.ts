@@ -72,4 +72,27 @@ describe('the route skyline', () => {
       }
     }
   })
+
+  it('keeps the distance strip dark at night, with light labels', () => {
+    const light = (name: string, theme: string) => {
+      const start = CSS.indexOf(`\n${theme}.ovw-elev {`)
+      const rule = CSS.slice(start, CSS.indexOf('\n}', start))
+      const hex = rule.slice(rule.indexOf(`${name}: #`) + name.length + 3).slice(0, 6)
+      const [r, g, b] = [0, 2, 4].map(at => {
+        const part = parseInt(hex.slice(at, at + 2), 16) / 255
+        return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4
+      })
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+    for (const theme of ['', ":root[data-theme='dark'] "]) {
+      const strip = light('--ovw-strip', theme)
+      expect(strip).toBeLessThan(0.12)
+      expect((light('--ovw-strip-ink', theme) + 0.05) / (strip + 0.05)).toBeGreaterThan(4.5)
+    }
+  })
+
+  it('keeps the first and last distance off the edges', () => {
+    const chart = readFileSync('src/components/trips/OverviewElevationProfile.tsx', 'utf8')
+    expect(chart).toMatch(/x=\{Math\.max\(STRIP_INSET, Math\.min\(width - STRIP_INSET, tick\.x\)\)\}/)
+  })
 })

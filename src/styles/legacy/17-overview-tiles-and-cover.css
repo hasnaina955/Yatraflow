@@ -63,6 +63,9 @@
   --ovw-art-gap: var(--pw-card) 0%, var(--pw-card) 100%;
   --ovw-art-sun: #FFF4E0;
   --ovw-crest: #FEFDFB;
+  /* The distance strip stays dark in both themes. --pw-sea-700 turns light at night. */
+  --ovw-strip: #0B5F67;
+  --ovw-strip-ink: #FFFFFF;
   position: relative;
   /* The art and the plot share one grid cell. The plot sets its height. */
   display: grid;
@@ -92,6 +95,8 @@
   --ovw-art-land: #0B5F67 0%, #13302C 100%;
   --ovw-art-sun: #F4F2EC;
   --ovw-crest: #F4F2EC;
+  --ovw-strip: #0B3F44;
+  --ovw-strip-ink: #F4F2EC;
 }
 :root[data-theme='dark'] .ovw-elev[data-sky='high'] {
   --ovw-art-sky: #13181C 0%, #0B3F44 35%, #0D8D82 65%, #8A6526 85%, #F2B66B 100%;
@@ -376,10 +381,10 @@
 
 /* The profile keeps the source teal base band, with the distance labels on it. */
 .ovw-elev-band {
-  fill: var(--pw-sea-700);
+  fill: var(--ovw-strip);
 }
 
-.ovw-elev-axis.is-x { fill: var(--pw-on-sea); }
+.ovw-elev-axis.is-x { fill: var(--ovw-strip-ink); }
 
 /* The credit stays out of the way: one small disclosure at the card foot. */
 .ovw-elev-foot {

@@ -858,6 +858,37 @@ body:has(.tl-drag-position[data-incoming=true]) .tl-drag-position[data-incoming=
   .smart-day-more, .smart-day-head > span { font-size: 12px; gap: 4px; }
 }
 
+/* Weather over the open day's cover: rain on glass, or mist while the day is
+   empty. ArtCanvas reads --mist, so it needs plain hex. */
+.cover-rain, .cover-mist { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.cover-rain { opacity: 0; transition: opacity var(--motion-slower) var(--ease-paper); }
+.cover-rain.is-ready { opacity: 1; }
+.cover-rain-pane { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* A loose drop holds, slips and runs. Its place matches RUNNERS in CoverWeather. */
+.cover-rain-drop { position: absolute; top: 0; left: 17%; width: 12px; height: 14px; animation: cover-drop 5s var(--ease-exit) infinite paused; }
+.cover-rain-drop-2 { left: 42%; width: 10px; height: 11.6px; animation: cover-drop 6.4s var(--ease-exit) -2.6s infinite paused; }
+.cover-rain-drop-3 { left: 63%; width: 14px; height: 16.4px; animation: cover-drop 4.4s var(--ease-exit) -1.4s infinite paused; }
+.cover-rain-drop-4 { left: 86%; width: 11px; height: 12.8px; animation: cover-drop 7.2s var(--ease-exit) -4.1s infinite paused; }
+@keyframes cover-drop {
+  from { transform: translate3d(-50%, -20px, 0); }
+  26% { transform: translate3d(-50%, 16px, 0); }
+  36% { transform: translate3d(-50%, 20px, 0); }
+  to { transform: translate3d(-50%, 144px, 0); }
+}
+.cover-mist { --mist: #FEFDFB; transition: opacity calc(var(--motion-slower) * 2) var(--ease-paper); }
+:root[data-theme='dark'] .cover-mist { --mist: #B5C1C4; }
+.cover-mist.is-clear { opacity: 0; }
+.cover-mist-drift { position: absolute; top: 0; left: 0; width: 140%; height: 100%; animation: cover-drift 15s ease-in-out infinite alternate paused; }
+.cover-mist-far { animation: cover-drift 23s ease-in-out infinite alternate-reverse paused; }
+@keyframes cover-drift { to { transform: translate3d(-27%, 0, 0); } }
+.is-moving > :is(.cover-rain-drop, .cover-mist-drift) { animation-play-state: running; }
+[data-motion-paused='true'] :is(.cover-rain-drop, .cover-mist-drift) { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .cover-rain, .cover-mist { transition: none; }
+  .cover-mist-drift, .cover-rain-drop { animation: none; }
+  .cover-rain-drop { display: none; }
+}
+
 /* ==== Timeline simplify pass: each fact once ==== */
 /* The stats line. Each fact is its own item, so a screen reader hears them apart
    and the gap, not a drawn dot, keeps them apart on screen. */

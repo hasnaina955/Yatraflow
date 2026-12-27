@@ -95,11 +95,11 @@ export function OverviewElevationProfile({
   // The skyline behind the line: a sky with two far ranges, then the road's own
   // land. Two pictures, so the land can rise after the sky is there.
   const paintBackdrop = useCallback(
-    (context: CanvasRenderingContext2D, box: ArtBox) => paintLayers(context, box, skylineLayers(plot, stats.maxM, box.read).backdrop),
+    (context: CanvasRenderingContext2D, box: ArtBox) => { paintLayers(context, box, skylineLayers(plot, stats.maxM, box.read).backdrop) },
     [plot, stats.maxM],
   )
   const paintLand = useCallback(
-    (context: CanvasRenderingContext2D, box: ArtBox) => paintLayers(context, box, skylineLayers(plot, stats.maxM, box.read).land),
+    (context: CanvasRenderingContext2D, box: ArtBox) => { paintLayers(context, box, skylineLayers(plot, stats.maxM, box.read).land) },
     [plot, stats.maxM],
   )
   const headY = plot.runs[0]?.points[0]?.y ?? null

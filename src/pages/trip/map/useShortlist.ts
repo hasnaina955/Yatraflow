@@ -169,9 +169,9 @@ export function useShortlist({
     [shortlist, identity],
   )
 
-  const firstPlace = trayShortlist[0]
-  const canVote = firstPlace !== undefined
-    && trayShortlist.some((hit, index) => index > 0 && !isSameEntity(firstPlace, hit))
+  const canVote = trayShortlist.some((hit, index) =>
+    index > 0 && !isSameEntity(trayShortlist[0], hit),
+  )
 
   const isShortlisted = (hit: PlaceHit) => trayShortlist.some(h => h.id === hit.id)
 

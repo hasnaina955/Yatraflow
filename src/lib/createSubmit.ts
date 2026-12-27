@@ -20,7 +20,7 @@ export function createPlanKey(t: Trip): string {
     t.destinations, t.destinationCoords?.map(coords), t.startDate, t.endDate,
     t.travellers, t.driverCount ?? 1, !!t.hasVulnerable, t.driveAfterDinnerMin, t.drivesPart,
     t.transportMode, t.fuelEconomyKmL, t.fuelPricePerL, t.tankL, t.rentPerDayInr, !!t.localTrain,
-    t.roundTrip, t.budgetPerPersonInr, t.travelStyle, t.stayStyle, t.coverEmoji, !!t.coverEmojiChosen, t.coverImageUrl,
+    t.roundTrip, t.budgetPerPersonInr, t.travelStyle, t.stayStyle, t.coverEmoji, t.coverImageUrl,
     t.days.map(d => [d.index, d.startTime, d.stops.map(s => [s.title, s.lat, s.lng, s.autoRole])]),
     t.fixedCommitments.map(c => [
       c.title, c.type, c.dayIndex, c.time,

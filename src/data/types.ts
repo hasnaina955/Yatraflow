@@ -405,8 +405,6 @@ export interface Trip {
   expenses: Expense[]
   members?: TripMember[]
   coverEmoji: string
-  /** The picker can explicitly select the default compass. Older trips omit this flag. */
-  coverEmojiChosen?: boolean
   /**
    * Optional owner-chosen cover image (URL). When set it is the trip's
    * canonical cover and is carried over when the trip is forked or published.

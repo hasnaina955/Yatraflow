@@ -10,7 +10,7 @@ import { seedData } from '../src/data/seed'
 import { collectWarnings, computeHealth, groupWarnings, legKey } from '../src/lib/engine'
 import { timelineAddAvailability } from '../src/pages/trip/timeline/timelineAddAvailability'
 
-const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
+const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8')
 const tab = read('src/pages/trip/TimelineTab.tsx')
 const day = read('src/pages/trip/timeline/DaySection.tsx')
 const producer = read('src/pages/trip/journey/journeyDays.ts')
@@ -42,13 +42,6 @@ describe('TimelineTab hands each day its facts (#347)', () => {
     expect(tab).toMatch(/reuseDayTotals\(totalsCache\.current, totals\.byDay \?\? \[\]\)/)
     expect(tab).toMatch(/reuseWarningGroups\(warningsCache\.current, byDay\)/)
     expect(tab).toMatch(/warnings=\{dayWarnings\.get\(day\.index\) \?\? NO_WARNINGS\}/)
-  })
-
-  it('passes each card its own stable saved state', () => {
-    expect(tab).toMatch(/reuseDaySavedIds\(savedCache\.byDay, days, savedIds\)/)
-    expect(tab).toMatch(/^const NO_SAVED_IDS: string\[\] = \[\]$/m)
-    expect(tab).toContain('savedIds={savedIdsByDay.get(day.id) ?? NO_SAVED_IDS}')
-    expect(tab).not.toMatch(/savedIds=\{savedIds\}/)
   })
 
   it('does not rebuild a day card from a handler that flips on every edit', () => {

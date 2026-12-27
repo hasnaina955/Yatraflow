@@ -1,10 +1,9 @@
 // ============ My trips page — pure logic ============
 import { describe, expect, it } from 'vitest'
-import { cardCoverPrompt, cardNextStep, countdownText, heroHeadline, heroNote, heroPostcards, heroStats, otherTripsEmptyKind, pickUpNext, planning, rangeText, regionFor, statusOf, tripBrowserLayout, tripSearch, whenBucket, type HeroTrip } from '../src/lib/tripsPage'
+import { cardNextStep, countdownText, heroHeadline, heroNote, heroPostcards, heroStats, otherTripsEmptyKind, pickUpNext, planning, rangeText, regionFor, statusOf, tripBrowserLayout, tripSearch, whenBucket, type HeroTrip } from '../src/lib/tripsPage'
 import { routeLine } from '../src/lib/tripsCard'
 import { coverFor, coverPlanFor } from '../src/lib/regionArt'
-import { seedData } from '../src/data/seed'
-import type { ItineraryDay, StopStatus, Trip } from '../src/data/types'
+import type { ItineraryDay, StopStatus } from '../src/data/types'
 
 // Local noon on 2026-10-10: far from any day boundary.
 const TODAY = new Date(2026, 9, 10, 12, 0, 0)
@@ -214,31 +213,6 @@ describe('cardNextStep', () => {
     const finished = { ...trip('2026-10-20', '2026-10-22', indexed(day(['Beach', 'confirmed']))), coverImageUrl: 'https://example.test/c.jpg' }
     expect(cardNextStep(finished as never, TODAY)).toEqual({ kind: 'done', label: 'Ready to travel' })
     expect(cardNextStep({ ...finished, startDate: '2026-10-01', endDate: '2026-10-05' } as never, TODAY)).toBeNull()
-  })
-})
-
-describe('card cover prompt', () => {
-  const owner = { userId: 'me', role: 'owner' as const, joinedAt: 1 }
-  const make = (days: ItineraryDay[]): Trip => ({ ...seedData.trips[0], coverImageUrl: undefined, ...trip('2026-10-20', '2026-10-22', days), members: [owner], coverEmoji: '🧭' })
-  it.each([
-    [day(), 'plan-day'],
-    [day(['Hotel', 'needs-booking']), 'book-stop'],
-    [day(['Museum', 'suggested']), 'confirm-stop'],
-    [day(['Museum', 'confirmed']), 'done'],
-  ])('shows a secondary prompt alongside %s', (dayValue, expected) => {
-    const t = make([dayValue])
-    expect(cardNextStep(t, TODAY)?.kind).toBe(expected)
-    expect(cardCoverPrompt(t, TODAY, 'me')).toBe(true)
-  })
-  it('respects cover, trip status and edit access', () => {
-    const t = make([day()])
-    expect(cardCoverPrompt({ ...t, coverImageUrl: 'photo.jpg' }, TODAY, 'me')).toBe(false)
-    expect(cardCoverPrompt({ ...t, coverEmojiChosen: true }, TODAY, 'me')).toBe(false)
-    expect(cardCoverPrompt({ ...t, coverEmoji: '🏔' }, TODAY, 'me')).toBe(false)
-    expect(cardCoverPrompt({ ...t, startDate: '2026-10-01', endDate: '2026-10-05' }, TODAY, 'me')).toBe(false)
-    expect(cardCoverPrompt({ ...t, members: [{ ...owner, role: 'viewer' }] }, TODAY, 'me')).toBe(false)
-    expect(cardCoverPrompt({ ...t, members: [{ ...owner, role: 'editor' }] }, TODAY, 'me')).toBe(true)
-    expect(cardCoverPrompt(t, TODAY, null)).toBe(false)
   })
 })
 

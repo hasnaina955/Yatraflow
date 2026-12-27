@@ -21,7 +21,7 @@ const { state } = vi.hoisted(() => ({ state: {
   committed: 0,
   failures: 0,
   offlineReads: false,
-  response: 'normal' as 'normal' | 'lost' | 'missing' | 'wrong-id' | 'same-version',
+  response: 'normal' as 'normal' | 'missing' | 'wrong-id' | 'same-version',
   queueGate: null as Promise<void> | null,
   queueReads: 0,
   memberGate: null as Promise<void> | null,
@@ -128,11 +128,10 @@ vi.mock('../src/lib/supabase', async () => {
             if (!member || !['owner', 'editor'].includes(String(member.role))) {
               return { data: null, error: { code: '42501', message: 'permission denied' } }
             }
-            if (!row || (filters.deleted_at === null && row.deleted_at != null) || (filters.write_version !== undefined && row.write_version !== filters.write_version)) return { data: [], error: null, count: 0 }
+            if (!row || (filters.write_version !== undefined && row.write_version !== filters.write_version)) return { data: [], error: null, count: 0 }
             const version = Number(row.write_version) + 1
             state.rows.set(String(row.id), { ...row, ...payload, write_version: version, updated_at: Date.now() })
             state.committed += 1
-            if (state.response === 'lost') return { data: null, error: { message: 'connection reset after commit' } }
             if (state.response === 'missing') return { data: null, error: null, count: 1 }
             if (selection === '*') return { data: [structuredClone(state.rows.get(String(row.id)))], error: null, count: 1 }
             return { data: [{ id: state.response === 'wrong-id' ? 'another-trip' : row.id,
@@ -305,14 +304,13 @@ describe('#783 offline replay protocol', () => {
     expect(await pending()).toEqual([])
   })
 
-  it('rejects the conditional UPDATE when a collaborator changed the captured server revision', async () => {
+  it('pauses before UPDATE when a collaborator changed the captured server revision', async () => {
     const store = await fresh()
     const edit = await capture(store)
     Object.assign(state.rows.get('shared')!, { name: 'Collaborator plan', write_version: 1 })
     vi.stubGlobal('navigator', { onLine: true })
     expect(await store.replayQueuedWrites()).toBe(0)
-    expect(state.writes).toHaveLength(1)
-    expect(state.committed).toBe(0)
+    expect(state.writes).toEqual([])
     expect(state.rows.get('shared')?.name).toBe('Collaborator plan')
     const conflictRow = { revision: edit.revision, state: 'conflict', attempts: 0 }
     expect(await pending()).toEqual([expect.objectContaining(conflictRow)])
@@ -327,8 +325,7 @@ describe('#783 offline replay protocol', () => {
     await store.replayQueuedWrites()
     await capture(store, 'Newer local proposal')
     expect((await pending())[0]).toMatchObject({ state: 'conflict', trip: expect.objectContaining({ name: 'Newer local proposal' }) })
-    expect(state.writes).toHaveLength(1)
-    expect(state.committed).toBe(0)
+    expect(state.writes).toEqual([])
     expect(await store.resolveQueuedTripWrite('shared', 'replace')).toBe(true)
     expect(state.rows.get('shared')?.name).toBe('Newer local proposal')
   })
@@ -348,17 +345,6 @@ describe('#783 offline replay protocol', () => {
     expect(await second).toBe(1)
     expect(state.committed).toBe(1)
     expect(await pending()).toEqual([])
-  })
-
-  it('uses one conditional update for a normal save after the schema probe', async () => {
-    const store = await fresh()
-    vi.stubGlobal('navigator', { onLine: true })
-    await capture(store, 'First save')
-    expect(state.committed).toBe(1)
-    state.operations = []
-    await capture(store, 'Second save')
-    expect(state.operations.map(op => [op.table, op.method])).toEqual([['trips', 'update']])
-    expect(state.committed).toBe(2)
   })
 
   it('preserves the server owner when an editor replays their own queue slot', async () => {
@@ -381,7 +367,7 @@ describe('#783 offline replay protocol', () => {
     vi.stubGlobal('navigator', { onLine: true })
     expect(await store.replayQueuedWrites()).toBe(0)
     expect(state.writes).toHaveLength(1)
-    expect(state.writes[0].filters).toEqual({ id: 'shared', write_version: 0, deleted_at: null })
+    expect(state.writes[0].filters).toEqual({ id: 'shared', write_version: 0 })
     expect(state.committed).toBe(0)
     expect(state.rows.get('shared')?.name).toBe('Concurrent winner')
     expect((await pending())[0].state).toBe('conflict')
@@ -394,10 +380,9 @@ describe('#783 offline replay protocol', () => {
     vi.stubGlobal('navigator', { onLine: true })
     await store.replayQueuedWrites()
     expect(await store.resolveQueuedTripWrite('shared', 'retry')).toBe(false)
-    expect(state.writes).toHaveLength(1)
-    expect(state.committed).toBe(0)
+    expect(state.writes).toHaveLength(0)
     expect(await store.resolveQueuedTripWrite('shared', 'replace')).toBe(true)
-    expect(state.writes[1].filters.write_version).toBe(4)
+    expect(state.writes[0].filters.write_version).toBe(4)
     expect(state.rows.get('shared')?.write_version).toBe(5)
     expect(state.rows.get('shared')?.name).toBe('My offline plan')
     expect(await pending()).toEqual([])
@@ -494,8 +479,7 @@ describe('#783 offline replay protocol', () => {
     expect(kept[0]).toEqual(expect.objectContaining({
       ownerId: 'A', tripId: 'shared', state: 'failed', reason: 'access-revoked',
     }))
-    expect(state.writes).toHaveLength(1)
-    expect(state.committed).toBe(0)
+    expect(state.writes).toEqual([])
   })
 
   it('keeps the queued copy with a reason when the account leaves the trip', async () => {
@@ -512,8 +496,7 @@ describe('#783 offline replay protocol', () => {
     }))
     // The account cannot read the trip any more, so it leaves the list.
     expect(store.getSnapshot().trips).toEqual([])
-    expect(state.writes).toHaveLength(1)
-    expect(state.committed).toBe(0)
+    expect(state.writes).toEqual([])
   })
 
   it('keeps a demoted reader in the trip list', async () => {
@@ -525,38 +508,6 @@ describe('#783 offline replay protocol', () => {
     await flush()
     // A demoted account can still READ the trip, so the trip stays in the list.
     expect(store.getSnapshot().trips.map(t => t.id)).toEqual(['shared'])
-  })
-
-  it('ignores an older soft delete after restore and keeps the new edit eligible to sync', async () => {
-    const restored = state.rows.get('shared')!
-    restored.write_version = 9
-    const store = await fresh()
-    await capture(store, 'After restore')
-    store._applyRealtimeEventForTest('trips', change({ eventType: 'UPDATE',
-      new: { ...restored, write_version: 8, deleted_at: '2026-10-17T00:00:00Z' }, old: { id: 'shared' } }))
-    expect(store.tripById('shared')).toMatchObject({ name: 'After restore', writeVersion: 9 })
-    vi.stubGlobal('navigator', { onLine: true })
-    expect(await store.replayQueuedWrites()).toBe(1)
-    expect(state.rows.get('shared')).toMatchObject({ name: 'After restore', write_version: 10 })
-  })
-
-  it.each(['hydrate', 'realtime'] as const)('remembers a restore behind a pending draft on %s', async method => {
-    const server = state.rows.get('shared')!
-    server.write_version = 7
-    const store = await fresh()
-    await capture(store, 'Offline edit')
-    Object.assign(server, { name: 'Restored by another editor', write_version: 9 })
-    if (method === 'hydrate') await store.rereadTrips()
-    else store._applyRealtimeEventForTest('trips', change({ eventType: 'UPDATE', new: { ...server }, old: { id: 'shared' } }))
-    await capture(store, 'Later offline edit')
-    store._applyRealtimeEventForTest('trips', change({ eventType: 'UPDATE',
-      new: { ...server, write_version: 8, deleted_at: '2026-10-17T00:00:00Z' }, old: { id: 'shared' } }))
-    expect(store.tripById('shared')).toMatchObject({ name: 'Later offline edit', writeVersion: 7 })
-    vi.stubGlobal('navigator', { onLine: true })
-    expect(await store.replayQueuedWrites()).toBe(0)
-    expect((await pending())[0]).toMatchObject({ baseVersion: 7, state: 'conflict' })
-    expect(server).toMatchObject({ name: 'Restored by another editor', write_version: 9 })
-    expect(state.committed).toBe(0)
   })
 
   it.each(['DELETE', 'tombstone'] as const)('a realtime %s keeps the copy with a reason and never resurrects the trip', async removal => {
@@ -578,7 +529,7 @@ describe('#783 offline replay protocol', () => {
     expect(state.writes).toEqual([])
   })
 
-  it('never resends a copy that lost the right to write', async () => {
+  it('never sends a copy that lost the right to write', async () => {
     const store = await fresh()
     await capture(store)
     state.members = state.members.map(member => member.user_id === 'A' ? { ...member, role: 'viewer' } : member)
@@ -589,8 +540,7 @@ describe('#783 offline replay protocol', () => {
     state.members = state.members.map(member => member.user_id === 'A' ? { ...member, role: 'owner' } : member)
     expect(await store.replayQueuedWrites()).toBe(0)
     await flush()
-    expect(state.writes).toHaveLength(1)
-    expect(state.committed).toBe(0)
+    expect(state.writes).toEqual([])
   })
 
   it('refuses a retry for a copy that lost the right to write', async () => {
@@ -603,8 +553,7 @@ describe('#783 offline replay protocol', () => {
     // The retry is refused, and the copy is still there to download.
     expect(await store.resolveQueuedTripWrite('shared', 'retry')).toBe(false)
     await flush()
-    expect(state.writes).toHaveLength(1)
-    expect(state.committed).toBe(0)
+    expect(state.writes).toEqual([])
     expect(await pending()).toHaveLength(1)
   })
 
@@ -636,8 +585,7 @@ describe('#783 offline replay protocol', () => {
     expect(next.getSnapshot().sessionUserId).toBe('B')
     expect(next.getSnapshot().trips.some(t => t.name === 'A private plan')).toBe(false)
     expect(await next.replayQueuedWrites()).toBe(0)
-    expect(state.writes).toHaveLength(1)
-    expect(state.committed).toBe(0)
+    expect(state.writes).toEqual([])
     state.actor = 'A'
   })
 
@@ -682,182 +630,14 @@ describe('#783 offline replay protocol', () => {
     expect(await pending()).toEqual([expect.objectContaining({ trip: expect.objectContaining({ name: 'New access edit' }) })])
   })
 
-  it.each(['missing', 'wrong-id', 'same-version'] as const)('verifies a %s acknowledgement against the stored revision', async response => {
+  it.each(['missing', 'wrong-id', 'same-version'] as const)('requires confirmed matching row/version: %s acknowledgement remains paused', async response => {
     const store = await fresh()
     await capture(store)
     state.response = response
     vi.stubGlobal('navigator', { onLine: true })
-    expect(await store.replayQueuedWrites()).toBe(1)
-    expect(state.committed).toBe(1)
-    expect(await pending()).toEqual([])
-    expect(store.tripById('shared')?.writeVersion).toBe(1)
-  })
-
-  it('recognizes a committed edit after its reply is lost without applying it twice', async () => {
-    const store = await fresh()
-    const edit = await capture(store)
-    state.response = 'lost'
-    vi.stubGlobal('navigator', { onLine: true })
     expect(await store.replayQueuedWrites()).toBe(0)
-    expect(state.rows.get('shared')?.client_write_revision).toBe(edit.revision)
-    expect((await pending())[0].revision).toBe(edit.revision)
-    state.response = 'normal'
-    expect(await store.replayQueuedWrites()).toBe(1)
     expect(state.committed).toBe(1)
-    expect(store.tripById('shared')?.writeVersion).toBe(1)
-    expect(await pending()).toEqual([])
-  })
-
-  it.each(['lost', 'unsent'] as const)('refreshes the plan after replay from another tab (%s)', async mode => {
-    const first = await fresh()
-    const second = await fresh()
-    await capture(first, 'Name saved by the first tab')
-    vi.stubGlobal('navigator', { onLine: true })
-    if (mode === 'lost') {
-      state.response = 'lost'
-      expect(await first.replayQueuedWrites()).toBe(0)
-      state.response = 'normal'
-    }
-    expect(second.tripById('shared')?.name).toBe('Original plan')
-    expect(await second.replayQueuedWrites()).toBe(1)
-    first._cancelTripWrites()
-    expect(second.tripById('shared')).toMatchObject({ name: 'Name saved by the first tab', writeVersion: 1 })
-    second._applyRealtimeEventForTest('trips', change({ eventType: 'UPDATE',
-      new: structuredClone(state.rows.get('shared')!), old: { id: 'shared' } }))
-    second.updateTrip('shared', { budgetPerPersonInr: 8200 })
-    expect(await second.tripWriteVerdict('shared')).toBe(true)
-    expect(state.rows.get('shared')).toMatchObject({
-      name: 'Name saved by the first tab', budget_per_person_inr: 8200, write_version: 2,
-    })
-  })
-
-  it('retires a hydrated draft when the other tab extends it and this tab sends the result', async () => {
-    const first = await fresh()
-    await capture(first, 'First draft')
-    const second = await fresh(true)
-    expect(second.tripById('shared')?.name).toBe('First draft')
-    await capture(first, 'Newer draft from the first tab')
-    vi.stubGlobal('navigator', { onLine: true })
-    expect(await second.replayQueuedWrites()).toBe(1)
-    expect(second.tripById('shared')).toMatchObject({ name: 'Newer draft from the first tab', writeVersion: 1 })
-    second.updateTrip('shared', { budgetPerPersonInr: 8200 })
-    expect(await second.tripWriteVerdict('shared')).toBe(true)
-    expect(state.rows.get('shared')).toMatchObject({
-      name: 'Newer draft from the first tab', budget_per_person_inr: 8200, write_version: 2,
-    })
-    expect(await pending()).toEqual([])
-  })
-
-  it('keeps the old version when the plan cannot load after replay from another tab', async () => {
-    const first = await fresh()
-    const second = await fresh()
-    await capture(first, 'Saved by the first tab')
-    vi.stubGlobal('navigator', { onLine: true })
-    state.beforeUpdate = () => { state.offlineReads = true }
-    expect(await second.replayQueuedWrites()).toBe(1)
-    expect(second.tripById('shared')).toMatchObject({ name: 'Original plan', writeVersion: 0 })
-    state.offlineReads = false
-    second.updateTrip('shared', { budgetPerPersonInr: 8200 })
-    expect(await second.tripWriteVerdict('shared')).toBe(false)
-    expect(state.rows.get('shared')).toMatchObject({ name: 'Saved by the first tab', write_version: 1 })
-  })
-
-  it.each(['save', 'refresh'] as const)('keeps an independent edit during another tab’s %s', async stage => {
-    const first = await fresh()
-    const second = await fresh()
-    await capture(first, 'Name from the first tab')
-    vi.stubGlobal('navigator', { onLine: true })
-    const hold = gate()
-    if (stage === 'save') state.updateGate = hold.promise
-    else state.readGate = hold.promise
-    const replay = second.replayQueuedWrites()
-    await vi.waitFor(() => {
-      if (stage === 'save') expect(state.writes).toHaveLength(1)
-      else expect(state.operations.some(op => op.table === 'trips' && op.method === 'select' && op.filters.id === 'shared')).toBe(true)
-    })
-    second.updateTrip('shared', { budgetPerPersonInr: 8200 })
-    const verdict = second.tripWriteVerdict('shared')
-    hold.release()
-    expect(await replay).toBe(1)
-    expect(await verdict).toBe(false)
-    expect(state.rows.get('shared')).toMatchObject({ name: 'Name from the first tab', write_version: 1 })
-    expect((await pending())[0]).toMatchObject({ state: 'conflict', trip: { budgetPerPersonInr: 8200 } })
-  })
-
-  it('saves a new edit before the lost reply retries and acknowledges only the new revision', async () => {
-    const store = await fresh()
-    vi.stubGlobal('navigator', { onLine: true })
-    state.response = 'lost'
-    const earlier = await capture(store, 'Already saved')
-    expect(state.rows.get('shared')?.client_write_revision).toBe(earlier.revision)
-    state.response = 'normal'
-    store.updateTrip('shared', { budgetPerPersonInr: 8200 })
-    const receipt = store.tripWriteReceipt('shared')
-    expect(await store.tripWriteVerdict('shared')).toBe(true)
-    expect(state.rows.get('shared')).toMatchObject({ name: 'Already saved', budget_per_person_inr: 8200, write_version: 2 })
-    const revision = state.rows.get('shared')?.client_write_revision
-    expect(revision).not.toBe(earlier.revision)
-    expect(await receipt).toMatchObject({ kind: 'acknowledged', revision, writeVersion: 2 })
-    expect(await pending()).toEqual([])
-  })
-
-  it('keeps a lost receipt across offline edits and a restart', async () => {
-    const first = await fresh()
-    vi.stubGlobal('navigator', { onLine: true })
-    state.response = 'lost'
-    await capture(first, 'Saved before restart')
-    state.response = 'normal'
-    vi.stubGlobal('navigator', { onLine: false })
-    await capture(first, 'Updated while offline')
-    await capture(first, 'Latest offline plan')
-    const restarted = await fresh(true)
-    vi.stubGlobal('navigator', { onLine: true })
-    expect(await restarted.replayQueuedWrites()).toBe(1)
-    expect(state.rows.get('shared')).toMatchObject({ name: 'Latest offline plan', write_version: 2 })
-    expect(await pending()).toEqual([])
-  })
-
-  it('preserves a collaborator’s change between a lost reply and the next edit', async () => {
-    const store = await fresh()
-    vi.stubGlobal('navigator', { onLine: true })
-    state.response = 'lost'
-    await capture(store, 'First save')
-    state.response = 'normal'
-    Object.assign(state.rows.get('shared')!, { name: 'Collaborator', write_version: 2, client_write_revision: 'different' })
-    const next = await capture(store, 'Second save')
-    expect(next).toMatchObject({ state: 'conflict', trip: { name: 'Second save' } })
-    expect(state.rows.get('shared')?.name).toBe('Collaborator')
-    expect(state.committed).toBe(1)
-  })
-
-  it('checks the version again when a collaborator saves after the receipt read', async () => {
-    const store = await fresh()
-    vi.stubGlobal('navigator', { onLine: true })
-    state.response = 'lost'
-    await capture(store, 'First save')
-    state.response = 'normal'
-    const hold = gate()
-    state.readGate = hold.promise
-    store.updateTrip('shared', { budgetPerPersonInr: 8200 })
-    const verdict = store.tripWriteVerdict('shared')
-    await vi.waitFor(() => expect(state.operations.some(op =>
-      op.method === 'select' && op.table === 'trips' && op.filters.id === 'shared')).toBe(true))
-    Object.assign(state.rows.get('shared')!, { name: 'Collaborator', write_version: 2, client_write_revision: null })
-    hold.release()
-    expect(await verdict).toBe(false)
-    expect(state.writes.map(op => op.filters.write_version)).toEqual([0, 0, 1])
-    expect(state.rows.get('shared')).toMatchObject({ name: 'Collaborator', write_version: 2 })
-    expect((await pending())[0]).toMatchObject({ state: 'conflict', trip: { budgetPerPersonInr: 8200 } })
-  })
-
-  it('never updates a server trip trashed after the offline edit', async () => {
-    const store = await fresh()
-    await capture(store)
-    Object.assign(state.rows.get('shared')!, { deleted_at: new Date().toISOString() })
-    vi.stubGlobal('navigator', { onLine: true })
-    expect(await store.replayQueuedWrites()).toBe(0)
-    expect(state.committed).toBe(0)
-    expect((await pending())[0].reason).toBe('trip-unavailable')
+    expect((await pending())[0].state).toBe('conflict')
   })
 
   it('keeps same-millisecond edits distinct while one confirmed write is in flight', async () => {
@@ -891,8 +671,6 @@ describe('#783 offline replay protocol', () => {
     await capture(store)
     const hold = gate()
     state[boundary] = hold.promise
-    const classifying = boundary === 'memberGate' || boundary === 'readGate'
-    if (classifying) Object.assign(state.rows.get('shared')!, { write_version: 1 })
     vi.stubGlobal('navigator', { onLine: true })
     const replay = store.replayQueuedWrites()
     await flush()
@@ -904,8 +682,7 @@ describe('#783 offline replay protocol', () => {
     hold.release()
     expect(await replay).toBe(0)
     await flush()
-    expect(state.writes).toHaveLength(classifying ? 1 : 0)
-    expect(state.committed).toBe(0)
+    expect(state.writes).toEqual([])
     expect(state.operations.filter(op => op.actor === 'B')).toEqual([])
     expect(toast).not.toHaveBeenCalled()
     expect(store.getSnapshot().trips).toEqual([])

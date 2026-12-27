@@ -7,7 +7,7 @@
 // The second half is the load-bearing one: a key that is too coarse is a stale
 // render, and a key that is too fine just loses the optimisation.
 import { describe, it, expect } from 'vitest'
-import { buildDayCards, dayCardKey, reuseDaySavedIds, reuseDayTotals, reuseWarningGroups, sameDayContent, sameDaySectionProps, type DayCards } from '../src/lib/dayCards'
+import { buildDayCards, dayCardKey, reuseDayTotals, reuseWarningGroups, sameDayContent, sameDaySectionProps, type DayCards } from '../src/lib/dayCards'
 import { buildJourney, computeTotals, originOf, simulateDay, type ScheduleWarning } from '../src/lib/engine'
 import { seedData } from '../src/data/seed'
 import type { ItineraryStop, Trip } from '../src/data/types'
@@ -18,33 +18,6 @@ const baseTrip = (): Trip => {
   return t
 }
 const daysOf = (t: Trip) => [...t.days].sort((a, b) => a.index - b.index)
-
-describe('per-day saved state', () => {
-  it('changes only affected day props for day and stop toggles and removals', () => {
-    const days = daysOf(baseTrip())
-    const [first, second] = days
-    if (!first?.stops[0] || !second) throw new Error('fixture needs two days and a stop')
-    const dayId = `day:${first.index}`
-    const stopId = `stop:${first.stops[0].id}`
-    const empty = reuseDaySavedIds(null, days, [])
-    const withDay = reuseDaySavedIds(empty, days, [dayId])
-    expect(withDay.get(first.id)).not.toBe(empty.get(first.id))
-    expect(withDay.get(second.id)).toBe(empty.get(second.id))
-    const withStop = reuseDaySavedIds(withDay, days, [dayId, stopId])
-    expect(withStop.get(first.id)).toEqual([dayId, stopId])
-    expect(withStop.get(first.id)).not.toBe(withDay.get(first.id))
-    expect(withStop.get(second.id)).toBe(withDay.get(second.id))
-    const removed = reuseDaySavedIds(withStop, days, [])
-    expect(removed.get(first.id)).toEqual([])
-    expect(removed.get(first.id)).not.toBe(withStop.get(first.id))
-    expect(removed.get(second.id)).toBe(withStop.get(second.id))
-    const withoutStop = days.map(d => d.id === first.id ? { ...d, stops: d.stops.slice(1) } : d)
-    const afterRemoval = reuseDaySavedIds(withStop, withoutStop.slice(0, -1), [dayId, stopId])
-    expect(afterRemoval.get(first.id)).toEqual([dayId])
-    expect(afterRemoval.has(days[days.length - 1].id)).toBe(false)
-    expect(sameDaySectionProps({ day: first, savedIds: withStop.get(first.id), other: 1 }, { day: first, savedIds: withStop.get(first.id), other: 2 })).toBe(false)
-  })
-})
 const build = (t: Trip, corrections?: Record<string, never>, prev?: DayCards | null) =>
   buildDayCards(t, daysOf(t), corrections as never, prev)
 /** The last active stop of a day — the one the NEXT day wakes up from. */

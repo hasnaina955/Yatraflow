@@ -7,8 +7,8 @@ import { readFileSync } from 'node:fs'
 import ts from 'typescript'
 import { PRIVACY_UPDATED } from '../src/lib/privacyContent'
 import {
-  PRIVACY_POLICY_VERSION, needsPrivacyConsent, needsPrivacyAcceptance, privacyPromptDismissKey,
-  isPrivacyPromptDismissed, dismissPrivacyPrompt,
+  PRIVACY_POLICY_VERSION, needsPrivacyConsent, needsPrivacyAcceptance,
+  privacyPromptDismissKey, isPrivacyPromptDismissed, dismissPrivacyPrompt,
 } from '../src/lib/privacyConsent'
 import { sourceFiles } from './uiSourceScan'
 

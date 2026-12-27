@@ -104,6 +104,7 @@ import {
 import type { ApplyChange } from '../lib/mutationLifecycle'
 import type { TripPreviewObservation, TripPreviewOperation, TripPreviewPending } from '../store/tripPreviewRecovery'
 import { crewCountLabel } from '../lib/crewCopy'
+import { formatCalendarDate } from '../lib/visitDate'
 
 /** A staged change: the proposed shape, its impact against the committed trip,
  *  the detached complete base it was built on, and the completion records of
@@ -1424,10 +1425,8 @@ function useTripRoad(trip: Trip | null | undefined): {
 }
 
 function fmtDateRange(a: string, b: string): string {
-  if (!a || !b) return 'No dates yet'
-  const sa = new Date(a)
-  const sb = new Date(b)
-  if (Number.isNaN(sa.getTime()) || Number.isNaN(sb.getTime())) return 'No dates yet'
-  const opt: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }
-  return `${sa.toLocaleDateString('en-IN', opt)} – ${sb.toLocaleDateString('en-IN', { ...opt, year: 'numeric' })}`
+  const options = { day: 'numeric', month: 'short' } as const
+  const start = formatCalendarDate(a, options, 'en-IN')
+  const end = formatCalendarDate(b, { ...options, year: 'numeric' }, 'en-IN')
+  return start && end ? `${start} – ${end}` : 'No dates yet'
 }

@@ -405,15 +405,18 @@ export function useShortlist({
     /** F2: retry one genuinely uncertain shortlist operation by its exact
      *  operation id, reusing the captured ticket. Consumed once. */
     retryUncertain,
-    /** Emptying the tray throws away places the user collected one at a time, so
-     *  it leaves the same way back the rest of the app's destructive actions do:
-     *  an Undo that puts the collection back whole (#424 — a destructive action
-     *  with no recovery is the gap this closes, however small the collection). */
+    /** Clear the tray and let Undo restore its places without losing new picks. */
     clearShortlist: () => {
       if (shortlist.length === 0) return
-      const previous = shortlist
+      const cleared = shortlist
       setShortlist([])
-      undoToast(`Cleared ${previous.length} shortlisted place${previous.length === 1 ? '' : 's'}`, () => setShortlist(previous))
+      undoToast(`Cleared ${cleared.length} shortlisted place${cleared.length === 1 ? '' : 's'}`, () => {
+        setShortlist(current => {
+          const currentIds = new Set(current.map(hit => hit.id))
+          const restored = cleared.filter(hit => !currentIds.has(hit.id))
+          return restored.length > 0 ? [...restored, ...current] : current
+        })
+      })
     },
   }
 }

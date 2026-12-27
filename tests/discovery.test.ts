@@ -21,6 +21,7 @@ import {
 } from '../src/lib/discovery'
 import type { CreatorTile } from '../src/lib/explorePage'
 import { CreatorsPanel } from '../src/components/explore/CreatorsPanel'
+import { PubCard } from '../src/components/PubCard'
 import { TrendingShelf } from '../src/components/explore/TrendingShelf'
 
 // #800: a discovery/Explore fixture is a PUBLIC identity card, so it carries the
@@ -286,6 +287,20 @@ describe('the discovery copy', () => {
 
   it('draws nothing for an empty trending list', () => {
     expect(renderToStaticMarkup(createElement(TrendingShelf, { pubs: [], users: [], isSaved: () => false, needsLogin: false, onFork: () => {}, onToggleSave: () => {} }))).toBe('')
+  })
+
+  it('opens existing creator links outside the app and omits invalid channels', () => {
+    const card = (youtube: string, instagram: string) => renderToStaticMarkup(createElement(PubCard, {
+      pub: pub('p1', 'c1'), creator: user('c1', 'Arun', { socialLinks: { youtube, instagram } }),
+      saved: false, onFork: () => {}, onToggleSave: () => {},
+    }))
+    const html = card('youtube.com/@Arun', 'instagram.com/arun')
+    expect(html).toContain('href="https://youtube.com/@Arun"')
+    expect(html).toContain('href="https://instagram.com/arun"')
+    const mixed = card('mailto:a@example.org', 'https://instagram.com/arun')
+    expect(mixed).not.toContain('Arun on YouTube')
+    expect(mixed).toContain('href="https://instagram.com/arun"')
+    expect(card('/watch', 'bad link')).not.toContain('ex-card-creator')
   })
 
   it('links each trending card to its plan', () => {

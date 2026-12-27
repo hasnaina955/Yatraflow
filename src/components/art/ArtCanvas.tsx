@@ -28,7 +28,7 @@ export function useNearScreen(ref: React.RefObject<Element | null>): boolean {
       if (entries.some(entry => entry.isIntersecting)) setNear(true)
     }, { rootMargin: NEAR_SCREEN })
     observer.observe(element)
-    return () => observer.disconnect()
+    return () => { observer.disconnect() }
   }, [near, ref])
   return near
 }
@@ -37,9 +37,9 @@ export function useNearScreen(ref: React.RefObject<Element | null>): boolean {
 function useThemeTick(): number {
   const [tick, setTick] = useState(0)
   useEffect(() => {
-    const observer = new MutationObserver(() => setTick(value => value + 1))
+    const observer = new MutationObserver(() => { setTick(value => value + 1) })
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
-    return () => observer.disconnect()
+    return () => { observer.disconnect() }
   }, [])
   return tick
 }
@@ -60,16 +60,16 @@ export function ArtCanvas({ paint, className }: {
   useEffect(() => {
     const canvas = ref.current
     if (!canvas) return
-    const read = () => setSize(old => (
+    const read = () => { setSize(old => (
       old.width === canvas.clientWidth && old.height === canvas.clientHeight
         ? old
         : { width: canvas.clientWidth, height: canvas.clientHeight }
-    ))
+    )) }
     read()
     if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(read)
     observer.observe(canvas)
-    return () => observer.disconnect()
+    return () => { observer.disconnect() }
   }, [])
 
   useEffect(() => {

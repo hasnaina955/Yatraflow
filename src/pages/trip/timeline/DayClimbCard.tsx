@@ -32,7 +32,7 @@ export function DayClimbCard({ climb, dayNumber }: { climb: DayClimb; dayNumber:
     if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(read)
     observer.observe(element)
-    return () => observer.disconnect()
+    return () => { observer.disconnect() }
   }, [])
 
   const plot = useMemo(() => climbPlot(climb, size.width, size.height), [climb, size])
@@ -50,7 +50,7 @@ export function DayClimbCard({ climb, dayNumber }: { climb: DayClimb; dayNumber:
       if (controller.signal.aborted) return
       setGround({ key, patch: loaded && terrainPatch(view, loaded, tiles[0].z) })
     })
-    return () => controller.abort()
+    return () => { controller.abort() }
   }, [fromAbove, key, view])
   const settled = ground?.key === key ? ground : null
   const patch = settled?.patch ?? null
@@ -94,7 +94,7 @@ export function DayClimbCard({ climb, dayNumber }: { climb: DayClimb; dayNumber:
         className={`day-climb-view${showMap ? ' is-above' : ''}`}
         aria-pressed={fromAbove}
         aria-label="Contour lines from above"
-        onClick={() => setFromAbove(value => !value)}
+        onClick={() => { setFromAbove(value => !value) }}
       >
         <ArtCanvas className="day-climb-art" paint={paintSide} />
         {patch && <ArtCanvas className="day-climb-art day-climb-map" paint={paintMap} />}

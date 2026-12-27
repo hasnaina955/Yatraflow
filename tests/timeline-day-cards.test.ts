@@ -97,16 +97,17 @@ describe('DaySection reads its facts, never the trip on a closed path (#347)', (
 })
 
 describe('the weather chip asks about its own day (#340)', () => {
+  const dayWeather = read('src/hooks/useDayWeather.ts')
   it('resolves the anchor from the day, with no trip and no guess-city fallback', () => {
     expect(day).toMatch(/<DayWeatherChip day=\{day\} startDate=\{facts\.startDate\} \/>/)
-    expect(day).toMatch(/const anchor = useMemo\(\(\) => weatherAnchor\(day\), \[day\]\)/)
+    expect(dayWeather).toMatch(/const anchor = useMemo\(\(\) => weatherAnchor\(day\), \[day\]\)/)
     expect(day).not.toMatch(/10\.5\b/)
     expect(day).not.toMatch(/76\.5\b/)
     expect(day).not.toMatch(/flatMap\(d => d\.stops\)\[0\]/)
   })
 
   it('depends on the resolved coordinates instead of suppressing exhaustive-deps', () => {
-    const chip = day.slice(day.indexOf('function DayWeatherChip'), day.indexOf('function ClampedText'))
+    const chip = dayWeather
     expect(chip).toContain('}, [lat, lng, date, takeRefresh])')
     // and it gates on its OWN day's date, not the trip's start (#340)
     expect(chip).toContain('!forecastAvailable(date)')

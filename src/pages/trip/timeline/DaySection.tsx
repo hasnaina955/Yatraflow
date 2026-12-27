@@ -108,7 +108,7 @@ function DayThumb({ day, trip }: {
  * pulls up 34px into it, which is why the cover is a sibling of the header
  * rather than its background.
  */
-function DayCover({ day, trip, editable, onSetCover, folded = false, nodeRef }: {
+function DayCover({ day, trip, editable, onSetCover, folded = false, nodeRef, weather }: {
   day: ItineraryDay
   trip: Pick<Trip, 'id' | 'coverEmoji' | 'destinations' | 'startLocation'> | undefined
   editable: boolean
@@ -117,6 +117,8 @@ function DayCover({ day, trip, editable, onSetCover, folded = false, nodeRef }: 
    *  open/close gesture so the photo never pops out on the first frame. */
   folded?: boolean
   nodeRef?: React.Ref<HTMLDivElement>
+  /** Rain or mist over the photo, under the veil that carries the header. */
+  weather?: React.ReactNode
 }) {
   const fileRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
@@ -153,6 +155,7 @@ function DayCover({ day, trip, editable, onSetCover, folded = false, nodeRef }: 
         emojiClassName="day-cover-img day-cover-emoji"
         alt=""
       />
+      {weather}
       <span aria-hidden="true" className="day-cover-veil" />
       {editable && (
         <>
@@ -251,9 +254,9 @@ import { searchNearbyPois } from '../../../lib/geocode'
 import type { PlaceHit } from '../../../lib/geocode'
 import { nearbyHitKey } from '../../../lib/providers/hits'
 import { InlineIcon, MetaIcon, MODE_ICONS } from '../../../components/icons'
-import { fetchDailyWeather, forecastAvailable, isoAddDays, weatherAnchor, wmoInfo } from '../../../lib/weather'
-import type { DayWeather } from '../../../lib/weather'
-import { useWeatherRefresh } from '../../../hooks/useWeatherRefresh'
+import { wmoInfo } from '../../../lib/weather'
+import { useDayWeather } from '../../../hooks/useDayWeather'
+import { CoverWeather } from '../../../components/art/CoverWeather'
 import { TravelPanel } from './TravelPanel'
 import { DayClimbCard } from './DayClimbCard'
 import { dayClimbOf } from '../../../lib/dayClimb'
@@ -265,40 +268,10 @@ import { isCommitEnter } from '../../../lib/imeEnter'
 
 /** Compact forecast chip for a single trip day (Timeline day headers). */
 function DayWeatherChip({ day, startDate }: { day: Trip['days'][number]; startDate: string }) {
-  const [w, setW] = useState<DayWeather | null>(null)
-  // The forecast request has settled, with or without a forecast. Until then
-  // the row keeps the chip's width, so the forecast lands in the space it
-  // reserved and the buttons beside it do not move.
-  const [settled, setSettled] = useState(false)
-  const date = isoAddDays(startDate, day.index)
-  // #340: the chip asks about THIS day's own anchor, and the effect depends on
-  // the resolved coordinates instead of suppressing exhaustive-deps — a moved
-  // stop or a new city re-fetches, and a day with no anchor has no chip at all
-  // rather than another city's weather.
-  const anchor = useMemo(() => weatherAnchor(day), [day])
-  const lat = anchor?.lat
-  const lng = anchor?.lng
-  // Re-pull on the refresh cadence and whenever the tab regains focus, so the
-  // chip never shows a forecast that is hours stale.
-  const takeRefresh = useWeatherRefresh()
-  useEffect(() => {
-    const force = takeRefresh()
-    // Gate on THIS day's date, not the trip's start: a 15-day window that opens
-    // on day 1 still leaves day 12 beyond the forecast, and Open-Meteo answers
-    // that with a 400 rather than a forecast (#340). No chip is the honest
-    // answer — the same rule as "no anchor, no chip".
-    if (lat == null || lng == null || !forecastAvailable(date)) { setW(null); setSettled(true); return }
-    let cancelled = false
-    setSettled(false)
-    fetchDailyWeather(lat, lng, date, 1, { force })
-      .then(res => { if (!cancelled) { setW(new Map(Object.entries(res)).get(date) ?? null); setSettled(true) } })
-      .catch(() => { if (!cancelled) setSettled(true) })
-    return () => { cancelled = true }
-  }, [lat, lng, date, takeRefresh])
-  if (!w) {
-    const pending = lat != null && lng != null && forecastAvailable(date) && !settled
-    return pending ? <span className="weather-chip weather-chip-pending" aria-hidden="true" /> : null
-  }
+  const { weather: w, pending } = useDayWeather(day, startDate)
+  // Until the request settles the row keeps the chip's width, so the forecast
+  // lands in the space it reserved and the buttons beside it do not move.
+  if (!w) return pending ? <span className="weather-chip weather-chip-pending" aria-hidden="true" /> : null
   const info = wmoInfo(w.code)
   return (
     <span className="weather-chip" title={`${info.label} · ${Math.round(w.tempMinC)}–${Math.round(w.tempMaxC)}°C · ${w.rainChancePct}% rain chance`}>
@@ -1083,7 +1056,8 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
           the header, not its background: a background image could not be
           overlapped by its own child. */}
       {fold.mounted && (
-        <DayCover day={day} trip={trip ?? dayCover} editable={editable} onSetCover={onSetCover} folded={!fold.expanded} />
+        <DayCover day={day} trip={trip ?? dayCover} editable={editable} onSetCover={onSetCover} folded={!fold.expanded}
+          weather={(!reviewMode || inView) && <CoverWeather day={day} startDate={facts.startDate} empty={emptyDay} />} />
       )}
       <div className={`day-header${foreignOver === ordered.length && dragging === null ? ' foreign-over' : ''}`} {...(editable ? dayDropHandlers(ordered.length) : {})}>
         {/* Stable name + state attribute (UI audit F-09); the collapsible body

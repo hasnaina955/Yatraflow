@@ -44,6 +44,8 @@
 // "paywall seen" event to read, so this funnel begins at a visit and ends at a
 // sale; nothing here guesses at the drop-off in between.
 
+import { formatCalendarDate } from './visitDate'
+
 /** A recorded day, as `get_creator_funnel` returns it. */
 export interface FunnelDailyRow {
   pubId: string
@@ -270,9 +272,8 @@ export function describePreLog(f: Pick<PubFunnel, 'preLogViews' | 'preLogForks' 
   // looking like a contradiction — but they answer different questions (has any
   // of my plans been recorded since X / has THIS one). The clause names which,
   // so a reader can hold both at once. The pinned per-pub date is unchanged.
-  const since = f.recordingSinceDay
-    ? `. This plan's recording began ${new Date(`${f.recordingSinceDay}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`
-    : ''
+  const day = formatCalendarDate(f.recordingSinceDay, { day: 'numeric', month: 'short', year: 'numeric' }, 'en-IN')
+  const since = day ? `. This plan's recording began ${day}` : ''
   return `${counts} of the all-time counts predate the event log${since}.`
 }
 

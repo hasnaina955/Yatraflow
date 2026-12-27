@@ -1,5 +1,17 @@
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/
 
+/** Format an ISO calendar date in the reader's locale. */
+export function formatCalendarDate(
+  day: string | null | undefined,
+  options: Omit<Intl.DateTimeFormatOptions, 'timeZone'>,
+  locale?: string,
+): string | null {
+  if (!day || !ISO_DAY.test(day)) return null
+  const date = new Date(`${day}T00:00:00Z`)
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== day) return null
+  return date.toLocaleDateString(locale, { ...options, timeZone: 'UTC' })
+}
+
 /** True when the string is a real local calendar date. */
 export function isISODate(value: string | null | undefined): value is string {
   if (!value) return false

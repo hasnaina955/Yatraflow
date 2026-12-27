@@ -361,7 +361,7 @@ export function BoardView({ trip, editable, applyChange, health, totals, onOpenO
             <React.Suspense fallback={null}>
               <MemoTripMap trip={trip} focusDay={focusedDay} showToolbar={false}
                 mainRouteGeometry={airGeometry ?? roadView.geometry} returnRouteGeometry={mapReturnGeometry}
-                showReturn allowSelfMeasurement={false} />
+                showReturn allowSelfMeasurement={false} legCorrections={legCorrections} />
             </React.Suspense>
           </div>
         )}

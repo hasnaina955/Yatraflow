@@ -512,8 +512,9 @@ describe('#409 — the shelf stops overclaiming', () => {
 // buyers through the withdrawal — see the #570 pins below for what that means
 // for the buttons.)
 describe('#405 — the copy resolver finds the buyer\'s own trip, or admits it cannot', () => {
+  const buyerId = 'buyer_1'
   const trip = (overrides: Partial<Trip> = {}): Trip =>
-    ({ ...structuredClone(seedData.trips[0]!), ...overrides }) as Trip
+    ({ ...structuredClone(seedData.trips[0]!), members: [{ userId: buyerId, role: 'owner', joinedAt: 1 }], ...overrides }) as Trip
 
   function withdrawnRow(overrides: Partial<ReturnType<typeof buildPurchaseShelf>['rows'][0]> = {}) {
     // No publication in the cache — that is what "withdrawn" means here.
@@ -524,17 +525,49 @@ describe('#405 — the copy resolver finds the buyer\'s own trip, or admits it c
   it('finds the copy exactly when the publication still names its itinerary', () => {
     const listed = buildPurchaseShelf([entitlement()], [pub()], []).rows[0]!
     const mine = trip({ id: listed.tripId, name: 'Spiti Valley Circuit' })
-    const found = findBuyerCopy(listed, [mine, trip({ id: 'other', name: 'Something else' })])
+    const found = findBuyerCopy(listed, [mine, trip({ id: 'other', name: 'Something else' })], buyerId)
     expect(found).toEqual({ tripId: listed.tripId, title: 'Spiti Valley Circuit', exact: true })
   })
 
   it('falls back to the title for a withdrawn row, and says the match is a guess', () => {
-    // A withdrawn row has no tripId at all, so the title is the only evidence —
-    // and the UI must not present a heuristic as a fact.
+    // An older copy may lack a source publication ID.
     const row = withdrawnRow({ title: 'Spiti Valley Circuit' })
     expect(row.tripId).toBe('')
-    const found = findBuyerCopy(row, [trip({ id: 'copy_1', name: 'Spiti Valley Circuit (copy)' })])
+    const found = findBuyerCopy(row, [trip({ id: 'copy_1', name: 'Spiti Valley Circuit (copy)' })], buyerId)
     expect(found).toEqual({ tripId: 'copy_1', title: 'Spiti Valley Circuit (copy)', exact: false })
+  })
+
+  it('finds the renamed copy of a withdrawn plan even without a saved title', () => {
+    const row = withdrawnRow()
+    const copy = trip({ id: 'my_copy', name: 'Autumn road trip', creationKind: 'forked', sourcePubId: row.pubId })
+    const sameTitle = trip({ id: 'title_only', name: row.title })
+
+    expect(findBuyerCopy(row, [sameTitle], buyerId)).toBeNull()
+    expect(findBuyerCopy(row, [sameTitle, copy], buyerId))
+      .toEqual({ tripId: copy.id, title: copy.name, exact: true })
+  })
+
+  it('excludes shared copies, trashed copies, and copies of a different publication', () => {
+    const row = withdrawnRow({ title: 'Spiti Valley Circuit' })
+    const source = { name: row.title, creationKind: 'forked' as const, sourcePubId: row.pubId }
+    const shared = trip({ ...source, id: 'shared', members: [
+      { userId: 'other', role: 'owner', joinedAt: 1 },
+      { userId: buyerId, role: 'editor', joinedAt: 1 },
+    ] })
+    const trashed = trip({ ...source, id: 'trashed', deletedAt: 2 })
+    const different = trip({ ...source, id: 'different', sourcePubId: 'pub_b' })
+
+    expect(findBuyerCopy(row, [shared, trashed, different], buyerId)).toBeNull()
+  })
+
+  it('does not guess when the buyer has two copies with the same source', () => {
+    const row = withdrawnRow({ title: 'Spiti Valley Circuit' })
+    const source = { creationKind: 'forked' as const, sourcePubId: row.pubId }
+    const trips = [
+      trip({ ...source, id: 'first', name: row.title }),
+      trip({ ...source, id: 'second', name: 'Renamed copy' }),
+    ]
+    expect(findBuyerCopy(row, trips, buyerId)).toBeNull()
   })
 
   it('ignores case, punctuation and a trailing copy marker', () => {
@@ -551,20 +584,20 @@ describe('#405 — the copy resolver finds the buyer\'s own trip, or admits it c
       trip({ id: 'copy_a', name: 'Spiti Valley Circuit (copy)' }),
       trip({ id: 'copy_b', name: 'Spiti Valley Circuit' }),
     ]
-    expect(findBuyerCopy(row, trips)).toBeNull()
+    expect(findBuyerCopy(row, trips, buyerId)).toBeNull()
   })
 
   it('returns nothing when the buyer has no matching trip at all', () => {
     const row = withdrawnRow({ title: 'Spiti Valley Circuit' })
-    expect(findBuyerCopy(row, [trip({ id: 'x', name: 'Ladakh' })])).toBeNull()
-    expect(findBuyerCopy(row, [])).toBeNull()
+    expect(findBuyerCopy(row, [trip({ id: 'x', name: 'Ladakh' })], buyerId)).toBeNull()
+    expect(findBuyerCopy(row, [], buyerId)).toBeNull()
   })
 
   it('never matches an unrelated plan on a shared word', () => {
     // Substring matching is how a resolver starts sending buyers to the wrong
     // trip; only the whole normalised title counts.
     const row = withdrawnRow({ title: 'Spiti Valley Circuit' })
-    expect(findBuyerCopy(row, [trip({ id: 'y', name: 'Spiti Valley Circuit Extra Days' })])).toBeNull()
+    expect(findBuyerCopy(row, [trip({ id: 'y', name: 'Spiti Valley Circuit Extra Days' })], buyerId)).toBeNull()
   })
 
   it('prefers the exact itinerary over a same-titled fork', () => {
@@ -572,7 +605,7 @@ describe('#405 — the copy resolver finds the buyer\'s own trip, or admits it c
     const found = findBuyerCopy(listed, [
       trip({ id: 'trip_old', name: 'Spiti Valley Circuit' }),
       trip({ id: 'trip_real', name: 'Spiti Valley Circuit' }),
-    ])
+    ], buyerId)
     expect(found!.tripId).toBe('trip_real')
     expect(found!.exact).toBe(true)
   })
@@ -785,7 +818,7 @@ describe('#407 — the shelf page renders the refund, and reads both sources', (
     expect(pageSrc).toContain('{row.rowExists && !row.refunded && !row.pendingGrant && <button')
     // The copy resolver is skipped for a refunded row rather than offering a
     // link to access the buyer no longer has.
-    expect(pageSrc).toContain('const copy = row.rowExists || row.refunded ? null : findBuyerCopy(row, trips)')
+    expect(pageSrc).toContain('const copy = row.rowExists || row.refunded || row.pendingGrant ? null : findBuyerCopy(row, trips, meId)')
   })
 
   it('names the refunded count, because the total excludes it', () => {

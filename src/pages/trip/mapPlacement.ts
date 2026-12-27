@@ -54,8 +54,8 @@ export type PlacementInput = {
   alreadyAdded: boolean
   /** the hit is already on the shortlist */
   shortlisted: boolean
-  /** how many OTHER hits the shortlist tray holds */
-  shortlistCount: number
+  /** The shortlist contains at least two distinct places. */
+  shortlistCanVote: boolean
 }
 
 /** The one place that decides a hit is placeable at all. */
@@ -76,7 +76,7 @@ export const VOTE_MIN_PLACES = 2
  * every option disabled (with its reason) when the hit cannot be placed.
  */
 export function placementOptions(input: PlacementInput): PlacementOption[] {
-  const { hit, dayIndex, placeDayIndex, filingOptions, alreadyAdded, shortlisted, shortlistCount } = input
+  const { hit, dayIndex, placeDayIndex, filingOptions, alreadyAdded, shortlisted, shortlistCanVote } = input
   if (hit == null) return []
 
   const dayName = `Day ${dayIndex + 1}`
@@ -97,8 +97,7 @@ export function placementOptions(input: PlacementInput): PlacementOption[] {
   // crew" for a place that is not on the shortlist would either promise a poll
   // that cannot be posted or quietly shortlist it for you — the implicit write
   // this surface exists to avoid.
-  const trayAfterThis = shortlisted ? shortlistCount + 1 : shortlistCount
-  const voteBlocked = !shortlisted || trayAfterThis < VOTE_MIN_PLACES
+  const voteBlocked = !shortlisted || !shortlistCanVote
 
   const options: PlacementOption[] = [
     {

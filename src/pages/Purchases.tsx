@@ -46,8 +46,6 @@ export function PurchasesPage({ onNavigate }: { onNavigate: (r: string) => void 
   const pubs = usePublished()
   const users = useUsers()
   const meId = useSessionUserId()
-  // The buyer's own trips, so a withdrawn plan can point at the copy they
-  // forked instead of at a page that no longer exists (#405).
   const trips = useTrips()
   const [entitlements, setEntitlements] = useState<Entitlement[] | null>(null)
   /** #407 — the buyer's ORDERS: the money state, and the only row that survives
@@ -236,7 +234,7 @@ export function PurchasesPage({ onNavigate }: { onNavigate: (r: string) => void 
               // #407 — and a REFUNDED row resolves nothing at all: there is no
               // access to point at, so offering "Open your copy" would advertise
               // a plan the buyer's money was returned for.
-              const copy = row.rowExists || row.refunded ? null : findBuyerCopy(row, trips)
+              const copy = row.rowExists || row.refunded || row.pendingGrant ? null : findBuyerCopy(row, trips, meId)
               // Only a held plan gets the "kept for you" card: the creator's
               // face, the "Yours" seal and the creator's own facts. A refunded,
               // pending or off-sale row keeps the plain card, so its money

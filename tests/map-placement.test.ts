@@ -27,7 +27,7 @@ const base = {
   filingOptions: [] as Array<{ key: string; label: string; noun: string }>,
   alreadyAdded: false,
   shortlisted: false,
-  shortlistCount: 0,
+  shortlistCanVote: false,
 }
 
 describe('#418 — placement choices', () => {
@@ -109,7 +109,7 @@ describe('#418 — placement choices', () => {
     expect(alone.disabled).toBe(true)
     expect(alone.reason).toContain(`needs ${VOTE_MIN_PLACES} places`)
 
-    const ready = placementOptions({ ...base, hit: hit(), shortlisted: true, shortlistCount: 1 }).find(o => o.kind === 'vote')!
+    const ready = placementOptions({ ...base, hit: hit(), shortlisted: true, shortlistCanVote: true }).find(o => o.kind === 'vote')!
     expect(ready.disabled).toBe(false)
     expect(ready.label).toBe('Ask the crew to vote')
   })
@@ -184,7 +184,7 @@ describe('#418 — the omnibar files nothing on its own', () => {
     const signature = placementHook.match(/export function useOmnibarPlacement\(\{([\s\S]*?)\}: OmnibarPlacementDeps\)/)
     expect(signature, 'hook parameter list moved').not.toBeNull()
     const deps = signature![1].split(',').map(dep => dep.trim()).filter(Boolean)
-    for (const dep of ['picked', 'activeDayIndex', 'allDays', 'days', 'dayForKm', 'activeDaySlots', 'shortlist', 'trayShortlist', 'identity', 'openAddModal', 'addManualCandidate', 'toggleShortlist', 'raiseShortlistVote']) {
+    for (const dep of ['picked', 'activeDayIndex', 'allDays', 'days', 'dayForKm', 'activeDaySlots', 'shortlist', 'shortlistCanVote', 'identity', 'openAddModal', 'addManualCandidate', 'toggleShortlist', 'raiseShortlistVote']) {
       expect(deps, `hook lost its ${dep} dep`).toContain(dep)
     }
   })

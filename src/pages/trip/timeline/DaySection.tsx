@@ -16,7 +16,7 @@ import { suggestedHours } from '../../../lib/hours'
 import { showsNearbyIdeas } from '../../../lib/nearbyIdeas'
 import {
   ArrowLeft, ArrowRight, Armchair, GripVertical, BedDouble, Car, ChevronDown, ChevronUp, CircleCheck, CircleHelp, Clock, CloudRain, CloudSun,
-  Copy, Droplets, ExternalLink, Flag, Fuel, Landmark, Lock, MapPin, Mountain,
+  Copy, Droplets, ExternalLink, Flag, Fuel, Landmark, Lock, MapPin, Mountain, TrainFront,
   MoveHorizontal, MoreHorizontal, Moon, PenLine, Pencil, Pin, PlaneTakeoff, Plus, Route as RouteIcon, Sparkles, Trash2, TriangleAlert, Utensils,
 } from 'lucide-react'
 import type { ChangeEvent } from 'react'
@@ -36,6 +36,8 @@ import { insertionSlotBetween } from '../../../lib/stopOrder'
 import { insertionWhere, modeLabel } from '../../../lib/labels'
 import { hasAirLeg as journeyHasAirLeg, isStayJourney } from '../../../lib/dayKind'
 import { fixedRowsFor, fixedStopIdsOf, waitingMinutesFor, worstFixedTone } from '../../../lib/fixedTimes'
+import { railRides, type RailRide } from '../../../lib/railWindow'
+import { RailWindow } from '../../../components/art/RailWindow'
 import { openExternal } from '../../../lib/native'
 import { useTimeFormat, formatHM, formatHMRange } from '../../../lib/timefmt'
 import { motionTiming, prefersReducedMotion, scrollBehavior } from '../../../lib/motion'
@@ -216,6 +218,25 @@ function LegSummary({ leg, inrPerKm, mode, showOrigin }: { leg: ScheduledLeg; in
       {showOrigin && <span className="travel-leg-origin">from {from}</span>}
       {legModeShown(estimateMode, mode) && <span className="travel-leg-fact">{modeLabel(estimateMode)}</span>}
     </>
+  )
+}
+
+/** A saved train departure: its window, and the facts the trip holds about it.
+ *  The app does not know when a train arrives, so the row does not say. */
+function RailRow({ ride, clock }: { ride: RailRide; clock: string }) {
+  return (
+    <div className="tl-legrow tl-railrow">
+      <div className="tl-gutter tl-gutter-leg"><span className="tl-line tl-line-leg" /></div>
+      <div className="rail-ride">
+        <RailWindow sky={ride.sky} />
+        <p className="rail-facts">
+          <TrainFront size={16} aria-hidden />
+          <b>{ride.title}</b>
+          <span>Leaves {ride.from ? `${ride.from} ` : ''}at {clock}</span>
+          {ride.next && <span>Next stop: {ride.next}</span>}
+        </p>
+      </div>
+    </div>
   )
 }
 
@@ -637,6 +658,7 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
   // check-in stays an anchor (the engine skips it for conflicts); it still
   // shows its clock. A missing link stays unlinked — never another stop's time.
   const fixedRows = useMemo(() => fixedRowsFor(sim, commitmentsToday), [commitmentsToday, sim])
+  const rides = useMemo(() => railRides(ordered, commitmentsToday), [ordered, commitmentsToday])
   // The optimiser may not rewire a stop that carries a fixed clock. Passing
   // these ids is what turns the engine's guard on; a day with none keeps the
   // existing anti-crisscross behaviour unchanged.
@@ -1574,6 +1596,7 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
               )}
               </div>
             </div>
+            {rides.get(String(s.id))?.map(ride => <RailRow key={ride.id} ride={ride} clock={formatHM(ride.time, timeFormat)} />)}
 
             {i < ordered.length - 1 && !(ordered[i + 1].auto === true) && (() => {
                 // #555: the gap under this row is the drive INTO the row BELOW
@@ -1647,6 +1670,8 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
             </>
           )
         })()}
+        {/* A departure with no stop on this day still belongs to the day. */}
+        {rides.get(null)?.map(ride => <RailRow key={ride.id} ride={ride} clock={formatHM(ride.time, timeFormat)} />)}
         {ordered.length > 0 && (
           <div className="tl-end">
             {foreignOver === ordered.length && dragging === null && <div className="tl-drop-line">Drop to add here</div>}

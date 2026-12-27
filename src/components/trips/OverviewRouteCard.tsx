@@ -146,7 +146,7 @@ export function OverviewRouteCard({
       ) : summary.state === 'estimated' && road?.failure ? (
         <div className={`ovw-road-note is-${summary.state}`}>
           <span>{summary.note} {roadFailureLabel(road.failure)}</span>
-          {road?.retry && road.failure.reason !== 'disabled' && !roadQuotaWaiting && (
+          {road.failure.reason !== 'disabled' && !roadQuotaWaiting && (
             <button type="button" className="ovw-btn ovw-btn--quiet" onClick={road.retry}>Try again</button>
           )}
         </div>

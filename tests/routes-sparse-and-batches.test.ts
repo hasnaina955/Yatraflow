@@ -28,8 +28,8 @@ import { getAssumptions } from '../src/lib/engine'
 import { encodePolyline } from '../src/lib/providers/polyline'
 import { resetGoogleMapsTransportForTests } from '../src/lib/providers/googleMapsTransport'
 import { quotaResetForTests } from '../src/lib/providers/quota'
-import { googleRoute } from '../src/lib/providers/routes'
-import { clearRouteCacheForTests, peekMeasuredLegs, routeCacheSizeForTests, routePath } from '../src/lib/routing'
+import { googleRoute, QuotaExhaustedError } from '../src/lib/providers/routes'
+import { classifyRoadFailure, clearRouteCacheForTests, peekMeasuredLegs, routeCacheSizeForTests, routePath } from '../src/lib/routing'
 import {
   mapRoadSegmentsFromLegs,
   measureRoadChain,
@@ -243,6 +243,32 @@ describe('#1381 partial batch retention and failure classification', () => {
     expect(segs?.estimated).toHaveLength(1)
     expect(segs?.measured[0].length).toBe(12)
     expect(segs?.estimated[0].length).toBe(11)
+  })
+
+  it('reports no failure once a split measures every leg', async () => {
+    vi.stubEnv('VITE_GOOGLE_MAPS_API_KEY', 'test-key')
+    vi.stubGlobal('fetch', vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      // The corridor request has no per-leg data. Each single leg is good.
+      const body = JSON.parse(String(init?.body ?? '{}')) as { intermediates?: unknown[]; origin: { location: { latLng: { latitude: number; longitude: number } } }; destination: { location: { latLng: { latitude: number; longitude: number } } } }
+      const ends = [body.origin, body.destination].map(p => [p.location.latLng.longitude, p.location.latLng.latitude] as [number, number])
+      return Response.json({ routes: [{ distanceMeters: 334, duration: '60s', polyline: { encodedPolyline: encodePolyline(ends) } }] })
+    }))
+    const legs = await routePath([A, B, C], asm)
+    expect(legs.every(l => l.source === 'google')).toBe(true)
+    expect(legs.failure).toBeUndefined()
+  })
+
+  it('drops the first failure after a good second try', async () => {
+    const good = [{ source: 'google' as const, distanceKm: 1, durationMinutes: 2, geometry: [[A.lng, A.lat], [B.lng, B.lat]] as [number, number][] }]
+    const bad = Object.assign([{ ...good[0], source: 'estimate' as const }], { failure: { reason: 'validation' as const } })
+    const measure = vi.fn().mockResolvedValueOnce(bad).mockResolvedValueOnce(good)
+    expect(await measureRoadChain([A, B], asm, { measure, sleep: async () => {} })).toEqual({ ok: true, legs: good })
+  })
+
+  it('calls only the per-user limit a daily limit', () => {
+    expect(classifyRoadFailure(new QuotaExhaustedError('routes')).reason).toBe('shared_quota')
+    expect(classifyRoadFailure(new QuotaExhaustedError('routes', { code: 'MAPS_SHARED_QUOTA_LIMIT' })).reason).toBe('shared_quota')
+    expect(classifyRoadFailure(new QuotaExhaustedError('routes', { code: 'MAPS_USER_DAILY_LIMIT', resetAt: 5 }))).toEqual({ reason: 'daily_quota', status: 429, resetAt: 5 })
   })
 
   it('formats daily quota reset time and other failure labels safely', () => {

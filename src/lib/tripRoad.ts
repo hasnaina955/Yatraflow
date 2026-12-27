@@ -321,7 +321,7 @@ export async function measureRoadChain(
   const attempt = async (): Promise<RoadLeg[] | null> => {
     const raw = (await measure(points, assumptions)) as RoutePathResult
     if (raw?.transportFailed) transportFailed = true
-    if (raw?.failure) lastFailure = raw.failure
+    lastFailure = raw?.failure // A good second try clears the first failure.
     return allStationary(raw) ? raw : resolvedLegs(raw)
   }
   const first = await attempt().catch(() => null)

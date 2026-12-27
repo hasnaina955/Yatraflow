@@ -110,7 +110,8 @@ export interface RoadFailureInfo {
 
 export function classifyRoadFailure(err: unknown): RoadFailureInfo {
   if (err instanceof QuotaExhaustedError) {
-    if (err.code === 'MAPS_SHARED_QUOTA_LIMIT') return { reason: 'shared_quota', status: 429 }
+    // Only the proxy's per-user limit is daily. The local and shared caps carry no code.
+    if (err.code !== 'MAPS_USER_DAILY_LIMIT') return { reason: 'shared_quota', status: 429 }
     return {
       reason: 'daily_quota',
       status: 429,
@@ -607,6 +608,7 @@ async function routeDistinctPath(
   }
   const result = legs as RoutePathResult
   if (transportFailed) result.transportFailed = true
-  if (failure) result.failure = failure
+  // A split that measured every leg leaves no failure to report.
+  if (failure && legs.some(leg => leg.source === 'estimate' && !leg.stationary)) result.failure = failure
   return result
 }

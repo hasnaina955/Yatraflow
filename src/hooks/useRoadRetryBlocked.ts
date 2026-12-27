@@ -14,10 +14,10 @@ export function useRoadRetryBlocked(failure: RoadFailureInfo | undefined): boole
     if (resetAt == null) return
     const remaining = resetAt - Date.now()
     const timer = window.setTimeout(
-      () => setExpiredAt(resetAt),
+      () => { setExpiredAt(resetAt) },
       remaining > 0 ? Math.min(remaining, 2_147_483_647) : 0,
     )
-    return () => window.clearTimeout(timer)
+    return () => { window.clearTimeout(timer) }
   }, [resetAt])
   return resetAt != null && expiredAt !== resetAt
 }

@@ -177,7 +177,10 @@ describe('adjacent pins through the Google Routes proxy', () => {
     const points = [A, A, B, B]
     const sleep = vi.fn(async () => {})
     proxy.mockResolvedValueOnce(new Response(null, { status: 503 }))
-    expect(await measureRoadChain(points, asm, { sleep })).toEqual({ ok: false })
+    expect(await measureRoadChain(points, asm, { sleep })).toEqual({
+      ok: false,
+      failure: { reason: 'unavailable', status: 503 },
+    })
     expect(sleep).not.toHaveBeenCalled()
     expect(proxy).toHaveBeenCalledOnce()
     expect(routeCacheSizeForTests()).toBe(0)

@@ -10,7 +10,7 @@ import type { Trip } from '../data/types'
 import type { PlaceHit } from '../lib/geocode'
 import { resolveHitCoords } from '../lib/geocode'
 import { hasCoords, mappablePois } from '../lib/providers/hits'
-import { buildRoadChain, measureDayRide, roadChainSig, routeDrawGrade } from '../lib/tripRoad'
+import { buildRoadChain, measureDayRide, roadChainSig, routeDrawGrade, type MapRoadSegments } from '../lib/tripRoad'
 import { allowedAppRoadResult, appRoadMeasurementEnabled } from '../lib/appRoadPolicy'
 import { dayColor as colorForDay } from '../lib/mapStyles/dayColors'
 import { airLegGeometry, buildJourney, coLocates, getAssumptions, isRoundTrip, isAirMode, type LegEstimate } from '../lib/engine'
@@ -530,7 +530,7 @@ const NO_ROAD_GEOM: Record<string, [number, number][]> = {}
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
-export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNearby, focusDay, onDayFilterChange, tripReadinessRows = [], showToolbar = true, enableMapViewModes = false, dedicated = false, activeHitId = null, onActivateHit, onOpenInTimeline, onOpenInBoard, onDeleteStop, mainRouteGeometry = null, returnRouteGeometry = null, allowSelfMeasurement = true, clockMilestones = null, clockOn = false, onClockChange, onOpenHaltDay, showReturn = false, onShowReturnChange, slotPins = NO_MAP_ITEMS, onOpenSlot, hitCosts, searchHitIds, legCorrections: suppliedLegCorrections, mapTarget = null, returnStopId = null, onMapTargetConsumed, workspaceChrome = false, overlayInsets, instantTarget = false, journeyCursor = null, selectedDay = null, ghostRoad = null, previewRoad = null, stayRings = NO_MAP_ITEMS, frameStayRing = false, gapRings = [], onGapRing, pickBands, pickTags, routeMarks = [], pickLetters, warningMarks = [], stopWarning = null, corridorDay = null, onBlankMapClick, mapInert = false, onBeforeMapInert, animateDayRoute = false, routeDrawPaused = false }: {
+export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNearby, focusDay, onDayFilterChange, tripReadinessRows = [], showToolbar = true, enableMapViewModes = false, dedicated = false, activeHitId = null, onActivateHit, onOpenInTimeline, onOpenInBoard, onDeleteStop, mainRouteGeometry = null, mainRouteSegments = null, returnRouteGeometry = null, allowSelfMeasurement = true, clockMilestones = null, clockOn = false, onClockChange, onOpenHaltDay, showReturn = false, onShowReturnChange, slotPins = NO_MAP_ITEMS, onOpenSlot, hitCosts, searchHitIds, legCorrections: suppliedLegCorrections, mapTarget = null, returnStopId = null, onMapTargetConsumed, workspaceChrome = false, overlayInsets, instantTarget = false, journeyCursor = null, selectedDay = null, ghostRoad = null, previewRoad = null, stayRings = NO_MAP_ITEMS, frameStayRing = false, gapRings = [], onGapRing, pickBands, pickTags, routeMarks = [], pickLetters, warningMarks = [], stopWarning = null, corridorDay = null, onBlankMapClick, mapInert = false, onBeforeMapInert, animateDayRoute = false, routeDrawPaused = false }: {
   trip: Trip
   onOpenStop?: (stopId: string) => void
   /** potential POIs to show as gold "idea" markers */
@@ -604,6 +604,8 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   /** #184 shared road measurement — MapTab's already-measured whole-trip
       outbound geometry. When present, all-days reuses it. */
   mainRouteGeometry?: [number, number][] | null
+  /** Measured vs estimated runs from a partial chain so failed batch chords draw dashed (#1381). */
+  mainRouteSegments?: MapRoadSegments | null
   /** The measured drive-home geometry, when the workspace chain contains it. */
   returnRouteGeometry?: [number, number][] | null
   /** Board owns its fallback; the workspace-backed Map tab sets this false so
@@ -2518,7 +2520,20 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
                       {flightPaint.arcs.map((arc, i) => (
                         <MapRoute key={`yf-flight-arc-${i}`} id={`yf-flight-arc-${i}`} coordinates={arc} decorate={arrows} color={dark ? '#2A6FDB' : '#0B2545'} width={ROUTE_PAINT.selectedWidth} opacity={0.95} />
                       ))}
-                    </> : <MapRoute coordinates={coords} decorate={rough ? undefined : arrows} color={rough ? warnInk : dark ? '#2A6FDB' : '#0B2545'} width={rough ? 3.5 : ROUTE_PAINT.selectedWidth} opacity={rough ? 0.9 : 0.95} dashArray={rough ? ROUGH_DASH : undefined} />}
+                    </> : (() => {
+                      const partial = allowedAppRoadResult(mainRouteSegments)
+                      if (partial && partial.estimatedLegCount > 0 && !rough) {
+                        return <>
+                          {partial.measured.map((seg, i) => (
+                            <MapRoute key={`yf-main-measured-${i}`} id={`yf-main-measured-${i}`} coordinates={seg} decorate={arrows} color={dark ? '#2A6FDB' : '#0B2545'} width={ROUTE_PAINT.selectedWidth} opacity={0.95} />
+                          ))}
+                          {partial.estimated.map((seg, i) => (
+                            <MapRoute key={`yf-main-estimated-${i}`} id={`yf-main-estimated-${i}`} coordinates={seg} color={warnInk} width={3.5} opacity={0.9} dashArray={ROUGH_DASH} />
+                          ))}
+                        </>
+                      }
+                      return <MapRoute coordinates={coords} decorate={rough ? undefined : arrows} color={rough ? warnInk : dark ? '#2A6FDB' : '#0B2545'} width={rough ? 3.5 : ROUTE_PAINT.selectedWidth} opacity={rough ? 0.9 : 0.95} dashArray={rough ? ROUGH_DASH : undefined} />
+                    })()}
                   </>}
                 </>
               )

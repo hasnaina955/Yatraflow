@@ -8,12 +8,14 @@
  */
 export function ShortlistTray({
   count,
+  canVote,
   busy,
   onAddAll,
   onVote,
   onClear,
 }: {
   count: number
+  canVote: boolean
   /** a batch action is in flight; both writers disable together */
   busy: boolean
   onAddAll: () => void
@@ -26,7 +28,7 @@ export function ShortlistTray({
       <span className="poi-tray-n">Shortlisted: {count}</span>
       <span className="poi-tray-actions">
         <button className="btn btn-primary btn-sm" type="button" disabled={busy} onClick={onAddAll}>Add all</button>
-        <button className="btn btn-ghost btn-sm" type="button" disabled={busy} onClick={onVote}>Send to a vote</button>
+        <button className="btn btn-ghost btn-sm" type="button" disabled={busy || !canVote} onClick={onVote}>Send to a vote</button>
         {/* Clear stays live while a batch runs: it only empties the collection,
             and the writers re-validate what they were handed. */}
         <button className="btn btn-ghost btn-sm" type="button" onClick={onClear}>Clear</button>

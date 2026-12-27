@@ -6,8 +6,6 @@ export { writeQueueKey } from './offlineCache'
 
 /** Automatic sends stop at this cap. Recovery keeps the pending payload. */
 export const MAX_WRITE_ATTEMPTS = 3
-// Keep the queue bounded even if a long offline session edits the same trip.
-export const MAX_PRIOR_REVISIONS = 64
 
 export interface QueuedWrite {
   /** The trip and editor together identify one queue slot. */
@@ -18,8 +16,6 @@ export interface QueuedWrite {
   /** How many replay attempts have already failed. */
   attempts: number
   revision?: string
-  /** Earlier local snapshots included in this plan since its last confirmed save. */
-  priorRevisions?: string[]
   /** The authoritative server revision used by the conditional write. */
   baseVersion?: number
   state?: 'conflict' | 'failed'
@@ -120,10 +116,6 @@ function idbWriteStore(): WriteQueueStore {
   }
 }
 
-function validRevision(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= 128
-}
-
 function isValidEntry(raw: unknown): raw is QueuedWrite {
   if (raw === null || typeof raw !== 'object') return false
   const entry = raw as Partial<QueuedWrite>
@@ -131,9 +123,7 @@ function isValidEntry(raw: unknown): raw is QueuedWrite {
   if (typeof entry.ownerId !== 'string' || !entry.ownerId) return false
   if (typeof entry.capturedAt !== 'number' || !Number.isFinite(entry.capturedAt)) return false
   if (typeof entry.attempts !== 'number' || !Number.isSafeInteger(entry.attempts) || entry.attempts < 0) return false
-  if (entry.revision !== undefined && !validRevision(entry.revision)) return false
-  if (entry.priorRevisions !== undefined && (!Array.isArray(entry.priorRevisions)
-    || entry.priorRevisions.length > MAX_PRIOR_REVISIONS || !entry.priorRevisions.every(validRevision))) return false
+  if (entry.revision !== undefined && (typeof entry.revision !== 'string' || !entry.revision || entry.revision.length > 128)) return false
   if (entry.baseVersion !== undefined && (!Number.isSafeInteger(entry.baseVersion) || entry.baseVersion < 0)) return false
   if (entry.state !== undefined && entry.state !== 'conflict' && entry.state !== 'failed') return false
   if (entry.reason !== undefined && entry.reason !== 'access-revoked'

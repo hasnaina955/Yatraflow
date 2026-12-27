@@ -840,9 +840,7 @@ export type Database = {
         Row: {
           budget_per_person_inr: number
           campaign_id: string | null
-          client_write_revision: string | null
           cover_emoji: string
-          cover_emoji_chosen: boolean
           cover_image_url: string | null
           created_at: number
           creation_kind: string | null
@@ -885,9 +883,7 @@ export type Database = {
         Insert: {
           budget_per_person_inr?: number
           campaign_id?: string | null
-          client_write_revision?: string | null
           cover_emoji?: string
-          cover_emoji_chosen?: boolean
           cover_image_url?: string | null
           created_at?: number
           creation_kind?: string | null
@@ -930,9 +926,7 @@ export type Database = {
         Update: {
           budget_per_person_inr?: number
           campaign_id?: string | null
-          client_write_revision?: string | null
           cover_emoji?: string
-          cover_emoji_chosen?: boolean
           cover_image_url?: string | null
           created_at?: number
           creation_kind?: string | null
@@ -1129,9 +1123,7 @@ export type Database = {
         Returns: {
           budget_per_person_inr: number
           campaign_id: string | null
-          client_write_revision: string | null
           cover_emoji: string
-          cover_emoji_chosen: boolean
           cover_image_url: string | null
           created_at: number
           creation_kind: string | null
@@ -1219,9 +1211,7 @@ export type Database = {
         Returns: {
           budget_per_person_inr: number
           campaign_id: string | null
-          client_write_revision: string | null
           cover_emoji: string
-          cover_emoji_chosen: boolean
           cover_image_url: string | null
           created_at: number
           creation_kind: string | null
@@ -1273,9 +1263,7 @@ export type Database = {
         Returns: {
           budget_per_person_inr: number
           campaign_id: string | null
-          client_write_revision: string | null
           cover_emoji: string
-          cover_emoji_chosen: boolean
           cover_image_url: string | null
           created_at: number
           creation_kind: string | null

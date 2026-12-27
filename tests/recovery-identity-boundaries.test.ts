@@ -139,9 +139,7 @@ vi.mock('../src/lib/supabase', () => {
             if (!member || !['owner', 'editor'].includes(String(member.role))) {
               return { data: null, error: { code: '42501', message: 'permission denied' } }
             }
-            if (!row || state.hiddenTrips.has(String(filters.id))
-              || (filters.deleted_at === null && row.deleted_at != null)
-              || (filters.write_version !== undefined && row.write_version !== filters.write_version)) return { data: [], error: null, count: 0 }
+            if (!row || (filters.write_version !== undefined && row.write_version !== filters.write_version)) return { data: [], error: null, count: 0 }
             const version = Number(row.write_version) + 1
             state.rows.set(String(row.id), { ...row, ...payload, write_version: version, updated_at: Date.now() })
             state.committed += 1
@@ -290,8 +288,7 @@ describe('independent exact-SHA recovery probes', () => {
     state.members = state.members.map(m => m.user_id === 'A' ? { ...m, role: 'owner' } : m);
     await store.resumeSync();
     await flush();
-    expect(state.writes).toHaveLength(1);
-    expect(state.committed).toBe(0);
+    expect(state.writes).toEqual([]);
     expect(store.getSnapshot().trips[0].name).toBe('Original plan');
   });
   it('a tombstone during discard read must not resurrect the trip', async () => {
@@ -381,8 +378,7 @@ describe('recovery identity regressions', () => {
     await store.resumeSync();
     await flush();
     expect(store.getSnapshot().trips[0].name).toBe('Original plan');
-    expect(state.writes).toHaveLength(1);
-    expect(state.committed).toBe(0);
+    expect(state.writes).toEqual([]);
   });
 
   it('a replay demotion shows the shared plan, not the local proposal', async () => {
@@ -535,8 +531,7 @@ describe('recovery identity regressions', () => {
     // A retry is refused, so a revocation is never papered over.
     expect(await store.resolveQueuedTripWrite('shared', 'retry')).toBe(false);
     await flush();
-    expect(state.writes).toHaveLength(1);
-    expect(state.committed).toBe(0);
+    expect(state.writes).toEqual([]);
     // An explicit discard removes it.
     expect(await store.resolveQueuedTripWrite('shared', 'discard')).toBe(true);
     await flush();
@@ -560,8 +555,7 @@ describe('recovery identity regressions', () => {
     await flush();
     expect(await pending()).toEqual([]);
     // No server write happened either way.
-    expect(state.writes).toHaveLength(1);
-    expect(state.committed).toBe(0);
+    expect(state.writes).toEqual([]);
   });
 
   it('a held overlay is refused without a connection, and removed after it', async () => {
@@ -601,8 +595,7 @@ describe('recovery identity regressions', () => {
     expect((await pending())[0]).toMatchObject({ reason: 'trip-unavailable' });
     // The trip is gone from the list.
     expect(store.getSnapshot().trips).toEqual([]);
-    expect(state.writes).toHaveLength(1);
-    expect(state.committed).toBe(0);
+    expect(state.writes).toEqual([]);
   });
 
   it('a missing trip must not remove B shared trip after switching identity', async () => {

@@ -191,7 +191,6 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
     // style, which tunes cadence and suggestions and never touches pricing.
     stayStyle: 'comfort' as 'budget' | 'comfort' | 'luxury',
     coverEmoji: '🧭',
-    coverEmojiChosen: false,
     coverImageUrl: '',
   })
   const [dests, setDests] = useState<DestDraft[]>([])
@@ -1040,9 +1039,9 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
         travelStyle: f.travelStyle,
         stayStyle: f.stayStyle,
         fixedCommitments: commitments.filter(x => x.title.trim()),
-        // Older saved drafts have no choice flag, but a non-default emoji was chosen.
-        coverEmoji: f.coverEmojiChosen || isChosenCoverEmoji(f.coverEmoji) ? f.coverEmoji : '',
-        coverEmojiChosen: f.coverEmojiChosen || isChosenCoverEmoji(f.coverEmoji),
+        // The compass is the form's default marker, not a cover. Store it only when
+        // the traveller picked another emoji, so a plain trip keeps the artwork.
+        coverEmoji: isChosenCoverEmoji(f.coverEmoji) ? f.coverEmoji : '',
         coverImageUrl: f.coverImageUrl.trim() || undefined,
         // One departure answer for the whole trip; empty keeps the engine default.
         dayStartTime: validHM(f.dayStartTime),
@@ -2093,7 +2092,7 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
                 {EMOJIS.map(em => (
                   <Chip key={em} active={f.coverEmoji === em} aria-pressed={f.coverEmoji === em}
                     aria-label={`Trip emoji ${em}`}
-                    onClick={() => { haptic(HAPTIC.select); patchFields({ coverEmoji: em, coverEmojiChosen: true }) }}>
+                    onClick={() => { haptic(HAPTIC.select); patchFields({ coverEmoji: em }) }}>
                     <span style={{ fontSize: 18 }}>{em}</span>
                   </Chip>
                 ))}
@@ -2315,7 +2314,7 @@ export function CreateTripPage({ onNavigate }: { onNavigate: (r: string) => void
                         <p className="bill-formula">{bill.mealFormula}</p>
                         <div className="bill-row bill-total"><span>Total</span><b className="mono"><Money v={bill.total} animate={!reduced} /></b></div>
                         <div className="bill-perhead"><span className="mono"><Money v={bill.perHead ?? 0} animate={!reduced} /></span><span className="per">/ head</span></div>
-                        <p className="bill-note">An estimate that updates when the route is measured. Excludes tolls, parking and entry fees.</p>
+                        <p className="bill-note">An estimate from straight-line distances. Excludes tolls, parking and entry fees.</p>
                       </div>
                     </div>
                   </div>

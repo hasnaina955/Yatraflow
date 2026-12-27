@@ -51,10 +51,7 @@ Transport fixtures model permission checks; they do not replace production RLS v
 - A send needs current owner/editor access, or the existing administrator exception.
 - The server update filters both trip ID and `write_version`.
 - Exactly one returned row, with a higher valid revision, proves acceptance.
-- If the reply is missing or returns no matching row, read the server receipt.
-- A matching revision confirms that save. A receipt for an earlier edit in the same draft permits a new conditional write.
-- The queue keeps up to 64 prior revisions per draft. A changed version without a matching receipt pauses the edit for review.
-- When one tab sends another tab's edit, it reads the saved trip with its version. A failed read leaves the old plan and version together.
+- A zero-row or malformed acknowledgement pauses as a conflict.
 - Transport or policy errors increment the failure count.
 - Three failed sends pause automatic retries. A manual retry resets that count.
 - A later local edit can receive a fresh retry budget. Conflict state stays paused.

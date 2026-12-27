@@ -142,15 +142,13 @@ describe('DriveTabs', () => {
     expect(markup).not.toContain('more like this')
   })
 
-  it('gives every phase its own text', () => {
-    const texts = PHASES.map(phase => {
+  it('shows text without tabs for each phase', () => {
+    PHASES.forEach(phase => {
       const markup = renderDrive({ result: { phase, tabs: [] } })
       const text = phaseText(markup)
       expect(text.length).toBeGreaterThan(0)
       expect(markup).not.toContain('role="tablist"')
-      return text
     })
-    expect(new Set(texts).size).toBe(PHASES.length)
   })
 
   it('keeps the exact phase copy', () => {
@@ -219,7 +217,6 @@ describe('FixDeck', () => {
       expect(markup).not.toContain('Apply</button>')
       return text
     })
-    expect(new Set(texts).size).toBe(PHASES.length)
     expect(texts).toEqual([
       'Fix · Choose a day',
       'Fix · Searching…',

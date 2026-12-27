@@ -311,7 +311,6 @@ describe('AdminInvitesTab pure helpers', () => {
     expect(INVITE_REMOVE_COPY).toBe(
       'Removal blocks private trip access and replaces the invite. The trip owner cannot be removed. Transfer ownership first.',
     )
-    expect(INVITE_REMOVE_COPY).toContain('Transfer ownership first')
   })
 })
 

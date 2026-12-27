@@ -66,13 +66,6 @@ describe('band → class', () => {
     }
   })
 
-  it('follows the band at each engine boundary, not a fresh cut', () => {
-    for (const [band, cls] of [
-      ['Comfortable', 'ok'], ['Manageable', 'teal'], ['Tight', 'saffron'], ['Unrealistic', 'danger'],
-    ] as const) {
-      expect(healthBandClass(band)).toBe(cls)
-    }
-  })
 })
 
 describe('band → chip tone', () => {

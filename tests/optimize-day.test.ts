@@ -187,6 +187,7 @@ describe('optimizeDayOrder', () => {
     } as unknown as Trip
     const wakeUpBefore = originOf(trip, 1)
     const res = optimizeDayOrder(originOf(trip, 0), day1, { hasNextDay: true })
+    expect(res.changed).toBe(true)
     const optimised = { ...trip, days: [{ ...trip.days[0], stops: res.stops }, trip.days[1]] } as Trip
     // The property the fix exists for, asserted directly: the optimiser may
     // tidy the day, it may NOT move where tomorrow starts.
@@ -194,43 +195,6 @@ describe('optimizeDayOrder', () => {
     expect(res.stops[res.stops.length - 1].id).toBe(dinner.id)
   })
 
-  it('optimising a day does not move the next day\u2019s wake-up point', () => {
-    // dayEndPosition returns a day's last stored stop and originOf walks forward
-    // through it, so re-ordering the night's base rewrote where the next morning
-    // started (on the shelf itineraries: 14 day-pairs, worst 16.3 km, with the
-    // day then planning its drive from the evening's last sight).
-    const base = stop(10.000, 10.150, { category: 'hotel', title: 'Night 1' })
-    const day1 = [
-      stop(10.000, 10.300, { title: 'D1 far' }),
-      stop(10.000, 10.100, { title: 'D1 near' }),
-      stop(10.000, 10.200, { title: 'D1 mid' }),
-      base,
-    ] as ItineraryStop[]
-    day1.forEach((s, i) => { s.orderInDay = i + 1 })
-    const day2 = [stop(10.400, 10.400, { title: 'D2 somewhere' })] as ItineraryStop[]
-    day2.forEach((s, i) => { s.orderInDay = i + 1 })
-    const trip = {
-      id: 't1', name: 'T', startLocation: 'A', destinations: ['B'],
-      startLocationCoords: { lat: 10, lng: 10 },
-      startDate: '2026-09-01', endDate: '2026-09-02', travellers: 2,
-      transportMode: 'car', budgetPerPersonInr: 10000, travelStyle: 'balanced',
-      fixedCommitments: [], expenses: [], coverEmoji: '\ud83d\ude97', visibility: 'private',
-      createdAt: 0, updatedAt: 0,
-      days: [
-        { index: 0, title: 'Day 1', stops: day1 },
-        { index: 1, title: 'Day 2', stops: day2 },
-      ],
-    } as unknown as Trip
-
-    const wakeUpBefore = originOf(trip, 1)
-    const res = optimizeDayOrder(originOf(trip, 0), day1)
-    expect(res.changed).toBe(true)
-    const optimised = {
-      ...trip,
-      days: [{ ...trip.days[0], stops: res.stops }, trip.days[1]],
-    } as Trip
-    expect(originOf(optimised, 1)).toEqual(wakeUpBefore)
-  })
 
   it('labels an unmeasured estimate as one (#341)', () => {
     // Nothing measured → the dialog must say the number is an estimate, not

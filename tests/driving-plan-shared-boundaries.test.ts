@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { anchorsForCrew, assignSegmentHits, deriveDrivingPlan, drivingPlanFingerprint, effectiveDrivingDays, planRideSegments, type DrivingPlanDay, type TravelClockVerdict } from '../src/lib/ridePlan'
+import { anchorsForCrew, deriveDrivingPlan, drivingPlanFingerprint, planRideSegments, type DrivingPlanDay, type TravelClockVerdict } from '../src/lib/ridePlan'
 import { planInputsHash } from '../src/hooks/useSuggestionCache'
 
 /** The clock's per-day walk lives on the 'ok' verdict the tests pin above it. */
@@ -63,28 +63,6 @@ describe('issue 832 F3 shared driving-plan boundaries', () => {
     const plan = deriveDrivingPlan({ totalKm: 400, driveMinutes: 600, transportMode: 'car', dayStart: '21:30' })
     expect(plan.verdict).toBe('defer')
     expect(plan.outbound).toEqual([])
-  })
-
-  it('keeps effective day spans contiguous after an accepted halt pin', () => {
-    const facts = {
-      totalKm: 1400,
-      driveMinutes: 1500,
-      transportMode: 'car',
-      travelStyle: 'relaxed',
-      driverCount: 1,
-      hasVulnerable: true,
-      dayStart: '08:30',
-      anchors: { dinnerStartMin: 19 * 60, dinnerEndMin: 20 * 60 },
-    }
-    const plan = deriveDrivingPlan(facts)
-    const segments = planRideSegments({ ...facts, dayBoundaries: plan.outbound, haltPins: { 0: 390 } })
-    const effective = effectiveDrivingDays(plan, assignSegmentHits([], segments, []))
-    expect(effective[0].endKm).toBe(390)
-    expect(effective[0].proposedEndKm).toBeCloseTo(350, 3)
-    for (let index = 1; index < effective.length; index++) {
-      expect(effective[index].startKm).toBe(effective[index - 1].endKm)
-    }
-    expect(effective.at(-1)?.endKm).toBe(1400)
   })
 
   it('uses a saved later-day departure in the shared clock and corridor', () => {

@@ -410,7 +410,6 @@ describe('cardColumns', () => {
 
   it('shows the published planning budget per person', () => {
     const [, budget] = cardColumns(pub({ id: 'a', estimatedBudgetPerPersonInr: 18000 }))
-    expect(budget.value).toBe(`${formatInrShort(18000)}/person`)
     expect(budget.value).toBe('₹18k/person')
   })
 

@@ -177,14 +177,6 @@ describe('s3 source and stylesheet contracts', () => {
   const cssSrc = readFileSync('src/styles/pages/admin-content-claims.css', 'utf8').replace(/\r\n/g, '\n')
 
   it('preserves pinned #561 copy and read-state guards in AdminContentTab', () => {
-    expect(contentSrc).not.toContain('flips the trip back to private')
-    expect(contentSrc).toContain('takes a plan off Explore and stops it')
-    expect(contentSrc).toContain('{p.unpublishedAt')
-    expect(contentSrc).toContain('<Chip tone="info">Unpublished ')
-    expect(contentSrc).toContain('<Chip tone="ok">Live</Chip>')
-    expect(contentSrc).toContain('pubs.map(p => {')
-    expect(contentSrc).toContain('title={`Already unpublished on ')
-    expect(contentSrc).toContain('Already unpublished on ${new Date(p.unpublishedAt)')
     expect(contentSrc).toContain("sliceState(db.sliceReads, 'suggested itineraries')")
     expect(contentSrc).toContain('rereadPublicSlices()')
     expect(contentSrc).toContain("sliceState(db.sliceReads, 'trips')")

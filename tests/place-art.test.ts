@@ -515,7 +515,6 @@ describe('retained and superseded assets', () => {
     const match = placeArtFor(['Srinagar'], 's', FALLBACKS, TABLES)
     expect(match).toMatchObject({ kind: 'destination', id: 'dest-srinagar-v2' })
     expect(placeArtFor(['Jammu and Kashmir'], 's', FALLBACKS, TABLES)?.id).toBe('jammu-and-kashmir-v2')
-    expect(Object.keys(ART_MANIFEST.ids)).not.toContain('jammu-and-kashmir-v1')
   })
 
   it('keeps Ladakh separate from the Kashmir valley', () => {

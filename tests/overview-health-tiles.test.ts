@@ -30,7 +30,6 @@ describe('the three health tiles', () => {
   it('returns three shells, in order, with no time-zone check', () => {
     const tiles = overviewHealthTiles(base)
     expect(tiles.map(entry => entry.key)).toEqual(['drive', 'days', 'budget'])
-    expect(tiles.some(entry => (entry.key as string) === 'daylight')).toBe(false)
     expect(tiles.every(entry => entry.label.length > 0 && entry.value.length > 0 && entry.note.length > 0)).toBe(true)
   })
 

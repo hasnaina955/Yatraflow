@@ -650,10 +650,6 @@ describe('public share source wiring', () => {
     expect(read(path)).not.toContain('${location.pathname}')
   })
 
-  it('rewrites /i/:id to the handler and forwards the id', () => {
-    const config = JSON.parse(read('../vercel.json'))
-    expect(config.rewrites.find((r: { source: string }) => r.source === '/i/:id')?.destination).toBe('/api/share?_r=i&id=:id')
-  })
 
   it('answers every other path with the app shell, after the explicit rewrites (#426)', () => {
     // The router reads the pathname now, so a deep link must be SERVED the

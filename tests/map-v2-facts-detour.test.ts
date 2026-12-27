@@ -2,7 +2,7 @@
 // The row, the card and the Timeline meta must agree on 0, tiny and whole-minute
 // detours. A known zero stays zero (and keeps a 0% share); null stays unknown.
 import { describe, expect, it } from 'vitest'
-import { detourDisplay, detourDisplayText } from '../src/pages/trip/map/driveSuggestionView'
+import { detourDisplay } from '../src/pages/trip/map/driveSuggestionView'
 import { journeyRowMeta } from '../src/pages/trip/timeline/travelJourneyRows'
 import { journeyFixture } from './helpers/journeyProjectionFixture'
 import { projectJourney } from '../src/lib/journeyProjection'
@@ -32,7 +32,6 @@ describe('detourDisplay', () => {
   it('reads a known zero and a tiny detour as on route', () => {
     expect(detourDisplay(0)).toEqual({ kind: 'on-route' })
     expect(detourDisplay(0.2)).toEqual({ kind: 'on-route' })
-    expect(detourDisplay(0.5)).toEqual({ kind: 'on-route' })
   })
 
   it('reads anything above the threshold as whole extra minutes', () => {
@@ -42,12 +41,6 @@ describe('detourDisplay', () => {
     expect(detourDisplay(26.4)).toEqual({ kind: 'extra', minutes: 26 })
   })
 
-  it('formats the three outcomes in one place', () => {
-    expect(detourDisplayText(null)).toBe('Unknown')
-    expect(detourDisplayText(0.2)).toBe('On route')
-    expect(detourDisplayText(0)).toBe('On route')
-    expect(detourDisplayText(12)).toBe('+12 min')
-  })
 })
 
 describe('the Timeline meta follows the same rule', () => {

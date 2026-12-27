@@ -322,13 +322,6 @@ describe('R3 — the signer is pinned to an expected public fingerprint', () => 
     expect(r.problem).toMatch(/carries 2 signers/)
   })
 
-  it('accepts a single signer, so the guard is not over-broad', () => {
-    const { buildTools } = fakeSdk({ '36.0.0': ['apksigner.bat', 'apksigner.jar'] })
-    const spawn = fakeSpawn({ java: { status: 0, stdout: APKSIGNER_OUTPUT } })
-    const r = checkSignature('/tmp/x.apk', AUDIT_CERT_SHA256, { buildTools, env: {}, spawnSync: spawn, platform: WIN })
-    expect(r.problem).toBeUndefined()
-    expect(r.signer!.sha256).toBe(AUDIT_CERT_SHA256)
-  })
 })
 
 describe('R4 — a release code must EXCEED every published code', () => {

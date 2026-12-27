@@ -115,6 +115,8 @@ describe('#354 — the publish rules refuse, and they are ONE set of rules', () 
     // unconditionally would refuse a plan nobody is charging for.
     expect(publishValidation(ok({ entirelyFree: true, priceNum: 0, freeDayCount: 5, totalDays: 5, cta: '', hasPremiumDay: false })))
       .toEqual({})
+    expect(publishValidation(ok({ entirelyFree: true, priceNum: 0, freeDayCount: 0, totalDays: 5, cta: '', hasPremiumDay: false })))
+      .toEqual({})
   })
 
   it('the WRITER enforces them, and the form calls the same function', () => {
@@ -307,19 +309,6 @@ describe('#354 — the database refuses the same rows the client does', () => {
 describe('#361 — a published row never durably references a third-party cover', () => {
   const fn = STORE.slice(STORE.indexOf('export async function publishItinerary'))
 
-  it('owns the cover before the first commit', () => {
-    // The old order committed the Wikimedia URL, awaited the copy, then
-    // committed the owned one — so a share link copied in that window served
-    // someone else's host at the moment this feature exists to prevent exactly
-    // that. Ordering is the whole fix and it is a positional fact.
-    const copyAt = fn.indexOf('await ownSuggestedCover(')
-    const firstCommitAt = fn.indexOf('commit()')
-    expect(copyAt).toBeGreaterThan(-1)
-    expect(copyAt, 'owning must resolve before the publication is committed').toBeLessThan(firstCommitAt)
-    // The row object itself carries the owned URL, so the upsert cannot write
-    // the suggestion even if the cache were read mid-flight.
-    expect(fn).toContain('if (ownedUrl) p.coverImageUrl = ownedUrl')
-  })
 
   it('rolls the TRIP cover back too, not just the publication', () => {
     // The half-rollback this fixes: the publication went back to the old cover

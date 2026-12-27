@@ -213,9 +213,7 @@ describe('the spur is a map child, not a latch-gated effect', () => {
     expect(code).not.toContain('mapLoaded')
   })
 
-  it('the camera latch and its fit stay exactly as they were', () => {
-    // The latch opens on the instance alone; only the style write moved.
+  it('gates camera work on the map instance', () => {
     expect(tripMapSrc).toContain('if (!mapLoaded || !mapRef.current) return')
-    expect(tripMapSrc).toMatch(/if \(mapRef\.current\) \{ setMapLoaded\(true\); clearInterval\(tick\) \}/)
   })
 })

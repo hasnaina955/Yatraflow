@@ -619,14 +619,17 @@ describe('the delayed disabled-account check', () => {
 })
 
 describe('the public retry reports each slice from its own response', () => {
-  it('a fully successful retry clears both failure verdicts', async () => {
+  it('a failed profile read recovers on a successful retry', async () => {
     const store = await freshStore()
+    state.rpcError = true
     await store.rereadPublicSlices()
     await flush(); await flush()
+    expect(store.getSnapshot().sliceReads.profiles).toBe('failed')
 
-    const { sliceReads } = store.getSnapshot()
-    expect(sliceReads.profiles).not.toBe('failed')
-    expect(sliceReads['suggested itineraries']).not.toBe('failed')
+    state.rpcError = false
+    await store.rereadPublicSlices()
+    await flush(); await flush()
+    expect(store.getSnapshot().sliceReads.profiles).toBe('ok')
   })
 
   it('a profiles-only failure leaves publications ready', async () => {

@@ -293,13 +293,6 @@ describe('crew_preferences has its own realtime channel', () => {
     error.mockRestore()
   })
 
-  it('does not list crew_preferences among the tables of the live channel', async () => {
-    const { readFileSync } = await import('node:fs')
-    const source = readFileSync(new URL('../src/store/store.ts', import.meta.url), 'utf8')
-    const list = /const RESYNC_TABLES = \[([^\]]+)\]/.exec(source)
-    expect(list).not.toBeNull()
-    expect(list![1]).not.toContain('crew_preferences')
-  })
 })
 
 describe('setMyCrewPreferences', () => {

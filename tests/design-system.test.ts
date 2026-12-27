@@ -828,6 +828,7 @@ describe('the day collapse moves as one gesture', () => {
     // that control one animation later and dropped focus to <body> — the next Tab
     // restarted at the top of the document. Both clips can unmount the focused
     // element (the chain on open, the body on collapse), so both must hand it back.
+    // The day's hill is the third clip: its picture is a button.
     const src = source('src/pages/trip/timeline/DaySection.tsx')
     expect(src).toMatch(/clipRef\.current\?\.contains\(document\.activeElement\)\) fallbackFocus\?\.current\?\.focus\(\)/)
     // And it must run BEFORE the unmount timer's line: the clip's inner wrapper
@@ -839,7 +840,7 @@ describe('the day collapse moves as one gesture', () => {
     expect(unmount, 'no token-derived unmount timer found').toBeGreaterThan(-1)
     expect(handoff).toBeLessThan(unmount)
     const callSites = [...src.matchAll(/<SmoothCollapse open=\{[^}]+\}([^>]*)>/g)].map((m) => m[1])
-    expect(callSites.length, 'expected exactly two anchored clips').toBe(2)
+    expect(callSites.length, 'expected exactly three anchored clips').toBe(3)
     expect(callSites.every((s) => s.includes('fallbackFocus={collapseRef}'))).toBe(true)
   })
 

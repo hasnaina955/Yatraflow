@@ -234,6 +234,9 @@ import { fetchDailyWeather, forecastAvailable, isoAddDays, weatherAnchor, wmoInf
 import type { DayWeather } from '../../../lib/weather'
 import { useWeatherRefresh } from '../../../hooks/useWeatherRefresh'
 import { TravelPanel } from './TravelPanel'
+import { DayClimbCard } from './DayClimbCard'
+import { dayClimbOf } from '../../../lib/dayClimb'
+import type { RouteHeightPoint } from '../../../lib/elevation'
 import type { TimelineAddAvailability } from './timelineAddAvailability'
 import type { JourneyDay, JourneyStatus } from '../journey/journeyDays'
 import type { JourneyRow } from '../../../lib/journeyProjection'
@@ -500,7 +503,7 @@ function onStopMenuToggle(event: React.SyntheticEvent<HTMLDetailsElement>) {
 // (whose travel panel searches against the whole itinerary). A closed card
 // therefore cannot read the trip at all: `trip` is optional, so a `trip.x` on
 // the collapsed path is a compile error rather than a stale render.
-export const DaySection = React.memo(function DaySection({ day, trip, dayCover, onFocusStop, facts, savedIds, onToggleSaved, editable, open, reviewMode, deferDetails, inView, onToggleOpen, onInsertHere, onAdd, onEdit, onDelete, onMoveWithinDay, onReorderDay, onMoveBetweenDays, onMoveStopIn, onRenameDay, onSetCover, onCopyDay, onPlanDay, onAddQuickStop, onSetDayStart, onSuggestDayStart, onAddPlannedHalts, onLinkCommitment, warnings, onStatus, onStatusPreview, onShowOnMap, boardReturnStopId, onBackToBoard, dayNumbers, legCorrections, roadStatus, suggestionCache, dayTotals, journeyDay, journeyStatus, onAddProjectedRow, projectedAddBusy, previewOpen, projectedAddError, onRetryProjectedRow, projectedRetryAvailable, projectedTerminal, projectedUnresolved, projectedRetryBlockedReason, projectedAvailability }: {
+export const DaySection = React.memo(function DaySection({ day, trip, dayCover, onFocusStop, facts, savedIds, onToggleSaved, editable, open, reviewMode, deferDetails, inView, onToggleOpen, onInsertHere, onAdd, onEdit, onDelete, onMoveWithinDay, onReorderDay, onMoveBetweenDays, onMoveStopIn, onRenameDay, onSetCover, onCopyDay, onPlanDay, onAddQuickStop, onSetDayStart, onSuggestDayStart, onAddPlannedHalts, onLinkCommitment, warnings, onStatus, onStatusPreview, onShowOnMap, boardReturnStopId, onBackToBoard, dayNumbers, legCorrections, roadStatus, routeHeights, suggestionCache, dayTotals, journeyDay, journeyStatus, onAddProjectedRow, projectedAddBusy, previewOpen, projectedAddError, onRetryProjectedRow, projectedRetryAvailable, projectedTerminal, projectedUnresolved, projectedRetryBlockedReason, projectedAvailability }: {
   day: Trip['days'][number]
   /** MR8: this trip's saved ids, and the one toggle every heart on the page uses. */
   savedIds: string[]
@@ -536,6 +539,8 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
    *  say (#671). Undefined from a caller that does not plumb it reads as an
    *  unmeasured day — the helper can only ever see a real correction with it. */
   roadStatus?: RoadStatus
+  /** The trip's height reading, for the open day's hill. Absent until it loads. */
+  routeHeights?: readonly RouteHeightPoint[]
   suggestionCache: ReturnType<typeof useSuggestionCache>
   /** this day's slice of computeTotals().byDay — transport + expenses + entry fees */
   dayTotals?: DayTotals
@@ -607,6 +612,7 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
   // The travelling card belongs to the departure day, the return day, real
   // transfers, and any day where the user adds travel manually.
   const isStayDay = isStayJourney(journey)
+  const climb = useMemo(() => open && routeHeights ? dayClimbOf(journey.points, routeHeights) : null, [open, journey, routeHeights])
   const A = facts.assumptions
   const ordered = useMemo(() => [...day.stops].sort((a, b) => a.orderInDay - b.orderInDay), [day.stops])
   // A waypoint takes no time at its place, so the engine gives it no buffer. The
@@ -1278,6 +1284,9 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
 
       <div className="day-layout">
       <div className="day-main">
+      <SmoothCollapse open={!!climb} fallbackFocus={collapseRef}>
+        {climb && <DayClimbCard climb={climb} dayNumber={day.index + 1} />}
+      </SmoothCollapse>
       {bodyTrip && <TravelPanel trip={bodyTrip} day={day} editable={editable} journey={journey} suggestionCache={suggestionCache} legCorrections={legCorrections}
         journeyDay={journeyDay} journeyStatus={journeyStatus} smartPlanning={editable && !!onPlanDay}
         onAddProjectedRow={onAddProjectedRow} projectedAddBusy={projectedAddBusy} previewOpen={previewOpen}

@@ -696,6 +696,90 @@ body:has(.tl-drag-position[data-incoming=true]) .tl-drag-position[data-incoming=
   .tl-day-section .day-collapse-icon { transition-duration: var(--motion-fast); }
 }
 
+/* The open day's hill. The picture is one button: the day from the side, then
+   contour lines from above. ArtCanvas reads the --climb-* values as gradient
+   stops, so they need plain hex. */
+.day-climb {
+  --climb-sky: #9C2347 0%, #C9475E 28%, #F2A33A 55%, #FBE7C6 80%, #FFF4E0 100%;
+  --climb-far: #F6CF8E 0%, #F2A33A 100%;
+  --climb-near: #F2A33A 0%, #C9475E 100%;
+  --climb-land: #0D8D82 0%, #0B3F44 100%;
+  --climb-sun: #FFF4E0;
+  /* 0% is the sea and 100% is 6,600 m. */
+  --climb-heights: #0D8D82 0%, #6CCAB3 11%, #DDF1EE 27%, #FFF4E0 45%, #F6CF8E 58%, #F2A33A 71%, #C9475E 85%, #9C2347 100%;
+  --climb-ink: #0B3F44;
+  --climb-pale: #FFF4E0;
+  margin-bottom: var(--space-7);
+}
+.day-climb[data-high] {
+  --climb-sky: #0B5F67 0%, #2EB1A6 30%, #DDF1EE 52%, #FFF4E0 68%, #F2A33A 100%;
+  --climb-far: #F6CF8E 0%, #C9475E 100%;
+  --climb-near: #C9475E 0%, #9C2347 100%;
+}
+:root[data-theme='dark'] .day-climb {
+  --climb-sky: #13181C 0%, #3A1E26 30%, #9C2347 60%, #F2B66B 100%;
+  --climb-far: #F2B66B 0%, #C9475E 100%;
+  --climb-near: #C9475E 0%, #3A1E26 100%;
+  --climb-land: #0B5F67 0%, #13302C 100%;
+  --climb-sun: #F4F2EC;
+  --climb-heights: #13302C 0%, #0B5F67 11%, #0D8D82 27%, #33240F 45%, #8A6526 58%, #F2B66B 71%, #C9475E 85%, #9C2347 100%;
+}
+:root[data-theme='dark'] .day-climb[data-high] {
+  --climb-sky: #13181C 0%, #0B3F44 35%, #0D8D82 65%, #8A6526 85%, #F2B66B 100%;
+  --climb-far: #8A6526 0%, #9C2347 100%;
+  --climb-near: #9C2347 0%, #3A1E26 100%;
+}
+.day-climb-view {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 148px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--pw-line-soft);
+  border-radius: var(--radius);
+  background: var(--pw-paper);
+  cursor: pointer;
+}
+.day-climb-view:focus-visible { outline: 3px solid var(--pw-lagoon-600); outline-offset: 2px; }
+.day-climb-art, .day-climb-marks { position: absolute; inset: 0; width: 100%; height: 100%; }
+.day-climb-map, .day-climb-road { opacity: 0; }
+.day-climb-art, .day-climb-side, .day-climb-road { transition: opacity var(--motion-med) var(--ease-paper); }
+.is-above > .day-climb-map, .is-above .day-climb-road { opacity: 1; }
+.is-above .day-climb-side { opacity: 0; }
+.day-climb-crest { fill: none; stroke: #FEFDFB; stroke-width: 3; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.day-climb-road polyline { fill: none; stroke: var(--pw-ink); stroke-width: 2.5; stroke-linejoin: round; stroke-dasharray: 5 4; }
+:root[data-theme='dark'] .day-climb-road polyline { stroke: #F4F2EC; }
+.day-climb-dot { fill: var(--pw-card); stroke: var(--pw-marigold-500); stroke-width: 2.5; }
+.day-climb-chip {
+  position: absolute;
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--pw-card);
+  color: var(--pw-ink);
+  font: 700 12px/1.3 var(--font-body);
+  white-space: nowrap;
+}
+.day-climb-side rect { fill: var(--pw-card); }
+.day-climb-side text { fill: var(--pw-ink); font: 700 12px/1.3 var(--font-body); }
+.day-climb-switch { inset-inline-end: var(--space-4); bottom: var(--space-4); color: var(--pw-sea-700); }
+.day-climb-facts { margin: var(--space-4) 0 0; font: 400 14px/1.5 var(--font-body); color: var(--pw-ink-2); }
+.day-climb-facts b { color: var(--pw-ink); }
+.day-climb-note { margin: var(--space-2) 0 0; font-size: 13px; color: var(--pw-ink-2); }
+.day-climb-sources { font-size: 12px; line-height: 1.5; color: var(--pw-ink-2); }
+.day-climb-sources > summary { display: flex; align-items: center; min-height: 44px; font-weight: 700; cursor: pointer; }
+.day-climb-sources p { margin: 0 0 var(--space-3); }
+.day-climb-sources a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; color: var(--pw-sea-700); }
+@media (min-width: 721px) {
+  .day-climb-view { height: 176px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .day-climb-art, .day-climb-side, .day-climb-road { transition: none; }
+}
+
 /* Smart day planning. The button belongs to the day tools. Only the
    requested day gets a provider search and an editable review sheet. */
 /* The tools, the bar and its key are one group: 8px inside it, and 16px to the

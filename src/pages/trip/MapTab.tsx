@@ -1023,7 +1023,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   // `identity`), and a hook below an early return is the crash AGENTS §6e names —
   // this component has none, so the position is safe and the order is stable.
   const {
-    shortlist, trayShortlist, isShortlisted, toggleShortlist, addShortlisted, raiseShortlistVote, clearShortlist,
+    shortlist, trayShortlist, canVote: shortlistCanVote, isShortlisted, toggleShortlist, addShortlisted, raiseShortlistVote, clearShortlist,
   } = useShortlist({
     tripId: trip.id,
     identity,
@@ -1167,7 +1167,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     dayForKm,
     activeDaySlots,
     shortlist,
-    trayShortlist,
+    shortlistCanVote,
     identity,
     openAddModal,
     addManualCandidate: (slot, h) => addManualCandidate(slot, h),
@@ -2852,6 +2852,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
       {/* This sibling reserves space below the map, including wrapped actions. */}
       {editable && <ShortlistTray
         count={trayShortlist.length}
+        canVote={shortlistCanVote}
         busy={addingAny}
         onAddAll={() => void addShortlisted()}
         onVote={() => void raiseShortlistVote()}

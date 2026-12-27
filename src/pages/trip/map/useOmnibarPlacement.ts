@@ -46,8 +46,8 @@ export type OmnibarPlacementDeps = {
   activeDaySlots: DaySlot[]
   /** every shortlisted hit, for the shortlist toggle label */
   shortlist: PlaceHit[]
-  /** the shortlist minus what is already in the plan, for the vote count */
-  trayShortlist: PlaceHit[]
+  /** The shortlist contains at least two distinct places. */
+  shortlistCanVote: boolean
   /** the shared presence identity — one answer to "is this already mine?" */
   identity: PlaceIdentity
   /** a day opens the stop editor (which asks for the day and owns the write) */
@@ -68,7 +68,7 @@ export function useOmnibarPlacement({
   dayForKm,
   activeDaySlots,
   shortlist,
-  trayShortlist,
+  shortlistCanVote,
   identity,
   openAddModal,
   addManualCandidate,
@@ -103,9 +103,9 @@ export function useOmnibarPlacement({
       filingOptions: picked ? filingOptionsFor(picked.h, activeDaySlots) : [],
       alreadyAdded: picked ? isAlreadyAdded(picked.h, identity) : false,
       shortlisted: picked ? shortlist.some(h => h.id === picked.h.id) : false,
-      shortlistCount: trayShortlist.length,
+      shortlistCanVote,
     }),
-    [picked, activeDayIndex, allDays, omniPlaceDay, omniPlaceKm, days, activeDaySlots, shortlist, trayShortlist, identity],
+    [picked, activeDayIndex, allDays, omniPlaceDay, omniPlaceKm, days, activeDaySlots, shortlist, shortlistCanVote, identity],
   )
 
   /** #418: every placement routes into a path that already existed and nothing is
@@ -114,7 +114,7 @@ export function useOmnibarPlacement({
    *  uses, the shortlist collects without touching the plan, and the vote is the
    *  tray's own decision. Nothing happens until the user clicks one. */
   function placeOmnibarHit(option: PlacementOption) {
-    if (!picked) return
+    if (!picked || option.disabled) return
     if (option.kind === 'day') { openAddModal(picked.h, picked.km, omniPlaceDay); return }
     if (option.kind === 'slot') {
       const slot = activeDaySlots.find(s => s.key === option.slotKey)

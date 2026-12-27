@@ -169,6 +169,10 @@ export function useShortlist({
     [shortlist, identity],
   )
 
+  const canVote = trayShortlist.some((hit, index) =>
+    index > 0 && !isSameEntity(trayShortlist[0], hit),
+  )
+
   const isShortlisted = (hit: PlaceHit) => trayShortlist.some(h => h.id === hit.id)
 
   function currentRoad(trip: Trip): { routeKey: string } | null {
@@ -336,7 +340,7 @@ export function useShortlist({
    *  resolveDecision reads the payload) — shortlist → vote → resolved →
    *  on the board, timeline and map, with the rail's row dropping out. */
   async function raiseShortlistVote() {
-    if (trayShortlist.length === 0 || busy) return
+    if (!canVote || busy) return
     setBusy(true)
     try {
       const resolved = await Promise.all(trayShortlist.map(async h => ({ h, pinned: await resolvePick(h) })))
@@ -398,6 +402,7 @@ export function useShortlist({
     shortlist,
     /** the collection with everything already mine filtered out */
     trayShortlist,
+    canVote,
     isShortlisted,
     toggleShortlist,
     addShortlisted,

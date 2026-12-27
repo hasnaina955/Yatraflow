@@ -315,6 +315,31 @@ async function runBatched<T, R>(
 }
 
 /**
+ * Load a set of tiles, through the same memory cache the route heights use.
+ * Null when any of them fails, so a caller never draws ground with a hole.
+ */
+export async function loadElevationTiles(
+  keys: readonly ElevationTileKey[],
+  loadTile: ElevationTileLoader,
+  signal?: AbortSignal,
+): Promise<Map<string, ElevationTile> | null> {
+  const settled = await runBatched(keys, ELEVATION_CONCURRENCY, async key => {
+    const cached = cacheGet(key)
+    if (cached) return { key, tile: cached }
+    if (signal?.aborted) throw new Error('aborted')
+    const tile = await loadTile(key, signal)
+    cacheSet(key, tile)
+    return { key, tile }
+  })
+  const tiles = new Map<string, ElevationTile>()
+  for (const result of settled) {
+    if (result.status === 'rejected') return null
+    tiles.set(`${result.value.key.z}/${result.value.key.x}/${result.value.key.y}`, result.value.tile)
+  }
+  return tiles
+}
+
+/**
  * Read one public height per place. Tiles are fetched once and cached. A place
  * whose tile fails keeps a null height and breaks the curve there — the card
  * never fills the gap with a made-up number.

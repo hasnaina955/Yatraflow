@@ -10,6 +10,7 @@
 // Every control still arrives as a callback, so fork, save and the creator link
 // keep the behaviour of their page. Nothing here claims a statistic, a follower
 // count, a payout or a date: the row prints only what the profile holds.
+import { creatorSocialLinks } from '../lib/creatorSocialLinks'
 import type { CSSProperties, ReactNode } from 'react'
 import type { PublishedItinerary, CachedUser } from '../data/types'
 import { staggerDelay } from '../lib/motion'
@@ -34,8 +35,7 @@ export function PubCard({ pub, creator, saved, onFork, onToggleSave, enterIndex,
 }) {
   const creatorName = creator?.profile.name ?? 'Creator'
   const bio = creator?.profile.creatorBio
-  const youtube = creator?.profile.socialLinks?.youtube
-  const instagram = creator?.profile.socialLinks?.instagram
+  const { youtube, instagram } = creatorSocialLinks(creator?.profile.socialLinks)
   const hasCreatorRow = Boolean(creator?.profile.isCreator && (bio || youtube || instagram))
   const creatorRow = hasCreatorRow ? (
     <div className="row-between itin-foot ex-card-creator">

@@ -2,6 +2,7 @@
 // public shapes alone. The page owns the reads, the featured pick and the
 // library; this component owns the cover band, the identity card and the
 // track-record tiles. Styling lives with the page CSS owner (`cr-store-*`).
+import { creatorSocialLinks } from '../../lib/creatorSocialLinks'
 import type { StorefrontFigures, coverLinks } from '../../lib/creatorStorefront'
 import { countNoun } from '../../lib/creatorCopy'
 import type { ReactNode } from 'react'
@@ -59,12 +60,13 @@ export function StoreHero({ creator, cover, publishingSince, shareUrl, figures, 
   heading: ReactNode
 }) {
   const name = creator.profile.name
+  const { youtube, instagram } = creatorSocialLinks(creator.profile.socialLinks)
   const channels: { key: 'youtube' | 'instagram'; href: string; label: string }[] = []
-  if (creator.profile.socialLinks?.youtube) {
-    channels.push({ key: 'youtube', href: creator.profile.socialLinks.youtube, label: `${name} on YouTube` })
+  if (youtube) {
+    channels.push({ key: 'youtube', href: youtube, label: `${name} on YouTube` })
   }
-  if (creator.profile.socialLinks?.instagram) {
-    channels.push({ key: 'instagram', href: creator.profile.socialLinks.instagram, label: `${name} on Instagram` })
+  if (instagram) {
+    channels.push({ key: 'instagram', href: instagram, label: `${name} on Instagram` })
   }
   const libraryHref = `${appLinkHref(creatorPath(creator))}#creator-library`
   return (

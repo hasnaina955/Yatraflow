@@ -1,4 +1,5 @@
 // ============ Profile & settings ============
+import { creatorSocialLinks } from '../lib/creatorSocialLinks'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { InlineIcon } from '../components/icons'
 import {
@@ -457,7 +458,7 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
   }
 
   const [, currentLabel, CurrentIcon] = shownSections.find(([key]) => key === activeSection) ?? SECTIONS[0]
-  const socialLinks = me.profile.socialLinks ?? {}
+  const socialLinks = creatorSocialLinks(me.profile.socialLinks)
   const socialRows = ([
     ['YouTube', socialLinks.youtube],
     ['Instagram', socialLinks.instagram],

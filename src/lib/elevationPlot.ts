@@ -73,23 +73,16 @@ const STROKE_SPACING_PX = 40
 const MIN_ANCHOR_GAP = 1
 
 /**
- * One calm cubic through the stroke's own anchors.
- *
- * The tangents come from Fritsch and Carlson's monotone rule: a tangent never
- * points far enough to overshoot the two heights it joins. The curve
+ * The slope at each anchor, from Fritsch and Carlson's monotone rule: a tangent
+ * never points far enough to overshoot the two heights it joins. The curve
  * stays between them, so a gentle hill reads gentle and no peak appears where
  * the data has none.
  */
-export function smoothRouteHeightPath(points: ReadonlyArray<{ x: number; y: number }>): string {
+function monotoneTangents(points: ReadonlyArray<{ x: number; y: number }>): number[] {
   const count = points.length
-  if (count === 0) return ''
-  const first = points[0]
-  if (count === 1) return `M ${first.x.toFixed(2)} ${first.y.toFixed(2)}`
-  const spans: number[] = []
   const slopes: number[] = []
   for (let index = 0; index < count - 1; index++) {
     const span = points[index + 1].x - points[index].x
-    spans.push(span)
     slopes.push(span > 0 ? (points[index + 1].y - points[index].y) / span : 0)
   }
   const tangents: number[] = new Array(count)
@@ -122,11 +115,21 @@ export function smoothRouteHeightPath(points: ReadonlyArray<{ x: number; y: numb
     tangents[index] = before * slope
     tangents[index + 1] = after * slope
   }
+  return tangents
+}
+
+/** One calm cubic through the stroke's own anchors, as an SVG path. */
+export function smoothRouteHeightPath(points: ReadonlyArray<{ x: number; y: number }>): string {
+  const count = points.length
+  if (count === 0) return ''
+  const first = points[0]
+  if (count === 1) return `M ${first.x.toFixed(2)} ${first.y.toFixed(2)}`
+  const tangents = monotoneTangents(points)
   let path = `M ${first.x.toFixed(2)} ${first.y.toFixed(2)}`
   for (let index = 0; index < count - 1; index++) {
     const from = points[index]
     const to = points[index + 1]
-    const span = spans[index]
+    const span = to.x - from.x
     // Two places at one distance give no room for a curve. Draw the step.
     if (span <= 0) {
       if (to.y !== from.y) path += ` L ${to.x.toFixed(2)} ${to.y.toFixed(2)}`
@@ -137,6 +140,28 @@ export function smoothRouteHeightPath(points: ReadonlyArray<{ x: number; y: numb
     path += ` C ${controlStart}, ${controlEnd}, ${to.x.toFixed(2)} ${to.y.toFixed(2)}`
   }
   return path
+}
+
+/** The same cubic as `smoothRouteHeightPath`, read as a height at any x. The
+ *  control points sit at equal thirds, so x is linear in the curve's own t. */
+export function smoothRouteHeightAt(points: ReadonlyArray<{ x: number; y: number }>): (x: number) => number {
+  const last = points.length - 1
+  const tangents = monotoneTangents(points)
+  return x => {
+    if (x <= points[0].x) return points[0].y
+    if (x >= points[last].x) return points[last].y
+    let index = 0
+    while (index < last - 1 && x > points[index + 1].x) index++
+    const from = points[index]
+    const to = points[index + 1]
+    const span = to.x - from.x
+    if (span <= 0) return to.y
+    const t = (x - from.x) / span
+    const u = 1 - t
+    const startY = from.y + (tangents[index] * span) / 3
+    const endY = to.y - (tangents[index + 1] * span) / 3
+    return u * u * u * from.y + 3 * u * u * t * startY + 3 * u * t * t * endY + t * t * t * to.y
+  }
 }
 
 export function buildRouteHeightPlot(

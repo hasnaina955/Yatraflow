@@ -55,14 +55,12 @@ const HOME_SLIM = [[0.83, 0.16], [0.87, 0.575], [0.5, 0.605], [0.13, 0.575], [0.
 const FIELD_MAX = 1180
 /** Room for a whole friend, with sway, at the edge of a small window. */
 const EDGE = 40
-const EDGE_WIDE = 50
 
 export function crewHomes(width: number, height: number, slim: boolean): Point[] {
   const field = Math.min(width, FIELD_MAX)
   const left = (width - field) / 2
-  const edge = slim ? EDGE : EDGE_WIDE
   return (slim ? HOME_SLIM : HOME_WIDE).map(([x, y]) => ({
-    x: Math.min(width - edge, Math.max(edge, left + x * field)),
+    x: Math.min(width - EDGE, Math.max(EDGE, left + x * field)),
     y: y * height,
   }))
 }
@@ -153,6 +151,17 @@ export class FooterCrewMotion {
     else if (!this.hop) this.dot = { ...(this.rollTo ? layout.dotEnd : layout.dotStart) }
   }
 
+  /** True once the friends stand in their places, so the button may call them in. */
+  get gathered(): boolean { return this.time > 0.5 }
+
+  /** Someone tapped a friend. The friend gives a little, then sits down. */
+  tap(index: number): boolean {
+    if (!this.join(index)) return false
+    this.friends[index].squashV = -5
+    if (this.rollTo === 0 && !this.hop && this.joinedCount === CREW_SIZE) this.jumpOn()
+    return true
+  }
+
   join(index: number): boolean {
     const friend = this.friends[index]
     if (!friend || friend.joined) return false
@@ -160,7 +169,6 @@ export class FooterCrewMotion {
     friend.seated = false
     friend.joinedAt = this.time
     friend.from = { x: friend.x, y: friend.y, scale: friend.scale }
-    friend.squashV = -5
     this.lastJoined = index
     return true
   }
@@ -284,7 +292,7 @@ export class FooterCrewMotion {
     if (friend?.joined) { this.jumpOn(); return } // someone tapped them first
     if (v < 1) return
     this.hop = null
-    if (friend) { this.join(hop.to); this.jumpOn(); return }
+    if (friend) { this.tap(hop.to); if (!this.hop) this.jumpOn(); return }
     const bounce = this.bounces.shift()
     if (bounce) this.jump(TO_END, bounce.lift, bounce.duration)
   }
@@ -295,6 +303,6 @@ export function threadPath(friends: Friend[], index: number): string {
   const at = (i: number) => { const friend = friends[(i + CREW_SIZE) % CREW_SIZE]; return friend.joined ? friend.from : friend }
   const [a, p, q, z] = [at(index - 1), at(index), at(index + 1), at(index + 2)]
   const k = 0.19
-  const n = (value: number) => value.toFixed(1)
+  const n = (value: number) => value.toFixed(2)
   return `M${n(p.x)} ${n(p.y)}C${n(p.x + (q.x - a.x) * k)} ${n(p.y + (q.y - a.y) * k)} ${n(q.x - (z.x - p.x) * k)} ${n(q.y - (z.y - p.y) * k)} ${n(q.x)} ${n(q.y)}`
 }

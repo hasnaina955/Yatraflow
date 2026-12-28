@@ -40,7 +40,8 @@ describe('footer route mark (P1)', () => {
     expect(footer).toContain('FAQ')
     expect(footer).toContain('appLink(\'/about\')')
     // The creator page is also an in-app route, so it renders through appLink
-    // and keeps a real path in href. Fifteen anchors: eleven internal routes (the
+    // and keeps a real path in href. Sixteen anchors: the logo to the home page,
+    // eleven internal routes (the
     // What's new link to /updates, the privacy policy, the four legal pages and
     // the delete account page included), one feedback, one Telegram channel and
     // two static calculator pages, the hub and Ladakh.
@@ -52,7 +53,8 @@ describe('footer route mark (P1)', () => {
     expect(footer).toContain("appLink('/contact')")
     expect(footer).toContain("appLink('/delete-account')")
     expect(footer).toContain('href="https://t.me/yatraflow" target="_blank" rel="noopener noreferrer">Telegram</a>')
-    expect(footer.match(/<a\s/g)?.length).toBe(15)
+    expect(footer).toContain('<a className="footer-logo" {...appLink(\'/\')}>')
+    expect(footer.match(/<a\s/g)?.length).toBe(16)
   })
 
   it('groups the links under one labelled footer nav, with a real heading on each group', () => {
@@ -75,7 +77,7 @@ describe('footer route mark (P1)', () => {
   })
 
   it('keeps the disclaimer without advertising paid itinerary unlocks', () => {
-    expect(footer).toContain('<span className="small muted">All costs are transparent estimates. No bookings.</span>')
+    expect(footer).toContain('<p>All costs are transparent estimates. No bookings.</p>')
     expect(footer).not.toMatch(/paid itinerary unlocks/i)
   })
 
@@ -90,7 +92,7 @@ describe('footer route mark (P1)', () => {
     expect(siteFooterCss).toMatch(/@media \(min-width: 721px\) \{\s*\.footer-groups \{\s*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/)
     expect(css).toMatch(/@media \(min-width: 721px\) \{\s*\.footer-groups \{\s*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/)
     // Each phone link keeps a 44px tap row: 12px of padding above and below the line.
-    expect(siteFooterCss).toMatch(/\.footer-link \{\s*display: block;\s*padding-block: var\(--space-5\);/)
+    expect(siteFooterCss).toMatch(/\.footer-link \{\s*display: inline-block;\s*padding-block: var\(--space-5\);/)
   })
 
   it('paints the footer groups with tokens only, so both themes follow the token blocks', () => {

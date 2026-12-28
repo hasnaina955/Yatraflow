@@ -11,18 +11,15 @@
   --crew-seat: 46px;
   --crew-gap: 38px;
   --crew-ring: 4px;
+  --crew-ring-in: 3.5px;
   --crew-top: 112px;
   --crew-under-count: 34px;
-  /* The footer's own top padding. The scene starts at the border instead. */
-  --crew-lift: -26px;
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   overflow-x: clip;
-  margin: var(--crew-lift) 0 var(--space-13);
   padding: var(--crew-top) var(--space-8) var(--space-16);
-  border-bottom: 1px solid var(--line);
   touch-action: pan-y;
   -webkit-tap-highlight-color: transparent;
 }
@@ -41,6 +38,7 @@
   stroke: var(--pw-route);
   stroke-width: 2;
   stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 /* ---------- The words ---------- */
@@ -125,8 +123,11 @@
   letter-spacing: -.01em;
   white-space: nowrap;
   text-decoration: none;
-  box-shadow: var(--elev-press);
+  box-shadow: var(--glow-sea);
+  transition: box-shadow var(--motion-slow) var(--ease-paper);
 }
+
+.footer-crew[data-live]:not([data-full]) .footer-crew-button { box-shadow: var(--elev-press); }
 
 .footer-crew-button:focus-visible {
   outline: 3px solid var(--yf-teal-600);
@@ -165,7 +166,17 @@
   transition: clip-path var(--motion-slower) var(--ease-paper);
 }
 
-.footer-crew-face .lucide { flex: none; transition: transform var(--motion-med) var(--ease-paper); }
+.footer-crew-arrow {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform var(--motion-med) var(--ease-paper);
+}
 
 .footer-crew-seats {
   display: flex;
@@ -188,20 +199,21 @@
 .footer-crew-again {
   position: relative;
   z-index: var(--z-content);
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
   min-height: 44px;
   margin-top: var(--space-4);
   padding: 0 var(--space-7);
   border: 0;
   background: none;
-  font: 700 14px/1.4 var(--font-body);
+  font: 700 14px var(--font-body);
   color: var(--pw-sea-700);
   cursor: pointer;
 }
 
-.footer-crew-again .lucide { transition: transform var(--motion-slower) var(--ease-paper); }
+.footer-crew-again span {
+  display: inline-block;
+  margin-right: 5px;
+  transition: transform var(--motion-slower) var(--ease-paper);
+}
 
 /* ---------- The friends and the dot ---------- */
 .footer-crew-people { display: none; }
@@ -231,7 +243,7 @@
 }
 
 .footer-crew-friend[data-in] {
-  box-shadow: 0 0 0 var(--crew-ring) var(--pw-card);
+  box-shadow: 0 0 0 var(--crew-ring-in) var(--pw-card);
   pointer-events: none;
 }
 
@@ -244,22 +256,24 @@
 
 .footer-crew-dot {
   z-index: var(--z-topbar);
-  background: var(--pw-marigold-500);
+  /* The dot of the logo. */
+  background: var(--saffron-500);
   pointer-events: none;
 }
 
 @media (hover: hover) {
-  .footer-crew-button:hover .lucide { transform: translateX(5px); }
-  .footer-crew-again:hover .lucide { transform: rotate(300deg); }
+  .footer-crew-button:hover .footer-crew-arrow { transform: translateX(5px); }
+  .footer-crew-again:hover span { transform: rotate(300deg); }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 640px) {
   .footer-crew {
     --crew-slim: 1;
     --crew-friend: 46px;
     --crew-seat: 36px;
     --crew-gap: 28px;
     --crew-ring: 3px;
+    --crew-ring-in: 3px;
     --crew-top: 102px;
     --crew-under-count: 88px;
     padding: var(--crew-top) var(--space-7) var(--space-8);
@@ -267,21 +281,22 @@
 
   .footer-crew-count { margin-top: var(--space-1); font-size: 15px; }
   .footer-crew-button { font-size: 17px; }
-  .footer-crew-face { gap: var(--space-5); height: 58px; padding-right: var(--space-9); }
-  .footer-crew-face .lucide { display: none; }
+  .footer-crew-face { gap: 11px; height: 58px; padding-right: var(--space-9); }
+  .footer-crew-arrow { display: none; }
   .footer-crew-friend { font-size: 18px; }
   .footer-crew-again { margin-top: var(--space-2); }
 }
 
-@media (max-width: 350px) {
-  .footer-crew { --crew-gap: 20px; }
-  .footer-crew-face { gap: var(--space-4); padding-right: var(--space-7); }
+@media (max-width: 339px) {
+  .footer-crew { --crew-gap: 20.5px; }
+  .footer-crew-face { gap: 9px; padding-right: 15px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .footer-crew-news { animation: none; }
-  .footer-crew-face .lucide,
-  .footer-crew-again .lucide,
+  .footer-crew-arrow,
+  .footer-crew-again span,
+  .footer-crew-button,
   .footer-crew[data-live] .footer-crew-face.is-filled,
   .footer-crew[data-live][data-full] .footer-crew-face.is-filled { transition: none; }
   /* There is nothing to play again. The space stays, so the layout does not change. */

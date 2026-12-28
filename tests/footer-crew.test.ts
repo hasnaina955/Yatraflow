@@ -8,11 +8,11 @@ import { crewHomes, CREW_SIZE, CREW_STEP, FooterCrewMotion, threadPath, type Cre
 const read = (rel: string) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 
 function layout(width: number): CrewLayout {
-  const slim = width <= 720
-  const height = slim ? 393 : 489
+  const slim = width <= 640
+  const height = slim ? 397 : 489
   const avatar = slim ? 46 : 60
-  const gap = width <= 350 ? 20 : slim ? 28 : 38
-  const firstSeat = width <= 350 ? 42 : slim ? width / 2 - 132 : width / 2 - 187
+  const gap = width < 340 ? 20.5 : slim ? 28 : 38
+  const firstSeat = width < 340 ? 42 : slim ? width / 2 - 132 : width / 2 - 187
   return {
     slim, avatar, seatScale: slim ? 36 / 46 : 46 / 60, dotRadius: 6,
     home: crewHomes(width, height, slim),
@@ -47,7 +47,7 @@ describe('the crew takes its seats', () => {
   })
 
   it('keeps every friend inside the page on the way', () => {
-    for (const width of [320, 360, 768, 1280]) {
+    for (const width of [320, 360, 680, 768, 1280]) {
       const plan = layout(width)
       const crew = new FooterCrewMotion(plan)
       for (let step = 0; step < 6 / CREW_STEP; step++) {
@@ -65,9 +65,9 @@ describe('the crew takes its seats', () => {
     const plan = layout(360)
     const crew = new FooterCrewMotion(plan)
     play(crew, at)
-    crew.join(5)
-    crew.join(2)
-    expect(crew.join(5)).toBe(false)
+    crew.tap(5)
+    crew.tap(2)
+    expect(crew.tap(5)).toBe(false)
     play(crew, 7)
     expectFinished(crew, plan)
   })

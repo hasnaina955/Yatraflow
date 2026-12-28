@@ -126,10 +126,12 @@ export function attachFooterCrew(root: HTMLElement): () => void {
     place(word.who, tail - layout.who, -layout.rise * roll)
     place(word.everyone, tail - layout.everyone, layout.rise * (1 - roll))
     const gone = Math.min(1, Math.max(0, roll * 2.2))
-    place(word.hook, tail + layout.hook, 0, ` rotate(${px(26 * gone)}deg) scale(${px(1 - gone)})`)
+    place(word.hook, tail + layout.hook, 0, ` rotate(${px(26 * Math.min(1, Math.max(0, roll * 2)))}deg) scale(${px(1 - gone)})`)
 
-    const rest = crew.roll > 0.5 ? layout.dotEnd : layout.dotStart
-    const away = Math.min(1, Math.hypot(crew.dot.x - rest.x, crew.dot.y - rest.y) / 40)
+    // The dot is as big as type at both of its rests, and smaller while it travels.
+    const fromRest = (rest: { x: number; y: number }, hidden: number) =>
+      Math.hypot(crew.dot.x - rest.x, crew.dot.y - rest.y) + 99 * hidden
+    const away = Math.min(1, Math.max(0, Math.min(fromRest(layout.dotStart, roll), fromRest(layout.dotEnd, 1 - roll)) / 40))
     dot.style.width = dot.style.height = `${px(2 * dotRest)}px`
     place(dot, crew.dot.x - dotRest, crew.dot.y - dotRest, ` scale(${px(between(1, layout.dotRadius / dotRest, away))})`)
 
@@ -184,7 +186,7 @@ export function attachFooterCrew(root: HTMLElement): () => void {
   // A pointer or the keyboard on the button: whoever is still out hurries in.
   function hurry(): void {
     crew.hover(true)
-    if (!crew.done) {
+    if (!crew.done && crew.gathered) {
       crew.friends.forEach((friend, index) => {
         if (friend.joined) return
         const timer = window.setTimeout(() => { timers.delete(timer); crew.join(index); run() }, RUSH_GAP * index)
@@ -208,7 +210,7 @@ export function attachFooterCrew(root: HTMLElement): () => void {
   root.addEventListener('click', event => {
     const target = event.target as Element
     const friend = people.findIndex(person => person.contains(target))
-    if (friend >= 0) { if (!calm.matches && crew.join(friend)) run() }
+    if (friend >= 0) { if (!calm.matches && crew.tap(friend)) run() }
     else if (target.closest('.footer-crew-again') || (crew.done && !target.closest('a, button'))) replay()
   }, on)
   button.addEventListener('pointerenter', event => { if (event.pointerType === 'mouse') hurry() }, on)

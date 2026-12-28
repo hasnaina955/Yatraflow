@@ -1308,13 +1308,16 @@ export default function App() {
               <circle cx="117" cy="5.5" r="3" fill="currentColor" />
             </svg>
           )}
-          <div className="container footer-inner footer-layout">
-            <div className="footer-brand">
-              <span className="footer-logo"><BrandMark size={28} /><span>Yatra<b>Flow</b></span></span>
-              <span>Plan together, travel better. Built for Indian travellers.</span>
-              <span className="small muted">All costs are transparent estimates. No bookings.</span>
-            </div>
+          <div className={`container footer-inner footer-layout${showFooterCrew ? ' is-under-crew' : ''}`}>
             <nav className="footer-groups" aria-label="Footer">
+              <div className="footer-brand">
+                <a className="footer-logo" {...appLink('/')}>
+                  <img className="is-light" src="/brand/yatraflow-logo-primary.svg" alt="YatraFlow" width="142" height="38" loading="lazy" />
+                  <img className="is-dark" src="/brand/yatraflow-logo-dark.svg" alt="YatraFlow" width="142" height="38" loading="lazy" />
+                </a>
+                <p>Plan together, travel better. Built for Indian travellers.</p>
+                <p>All costs are transparent estimates. No bookings.</p>
+              </div>
               <div className="footer-group">
                 <h2 className="footer-group-title">Plan</h2>
                 <ul className="footer-group-list">

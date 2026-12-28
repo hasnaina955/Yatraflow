@@ -3,7 +3,6 @@
 // plain link from the first moment, and the words read the same without the
 // motion. The friends are decoration, so assistive tech gets one line instead.
 import { useEffect, useRef } from 'react'
-import { ArrowRight, RotateCw } from 'lucide-react'
 import { appLink } from '../lib/appLink'
 import { signupThenCreatePath } from '../lib/routes'
 import { attachFooterCrew } from './footerCrewStage'
@@ -26,7 +25,7 @@ function Face({ filled = false }: { filled?: boolean }) {
     <span className={filled ? 'footer-crew-face is-filled' : 'footer-crew-face'} aria-hidden={filled || undefined}>
       <span className="footer-crew-seats">{FRIENDS.map(({ name }) => <i key={name} />)}</span>
       <span>Start a trip</span>
-      <ArrowRight size={20} aria-hidden />
+      <svg className="footer-crew-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h16m-6-6 6 6-6 6" /></svg>
     </span>
   )
 }
@@ -70,7 +69,7 @@ export function FooterCrew() {
         <Face filled />
       </a>
       <button type="button" className="footer-crew-again">
-        <RotateCw size={14} aria-hidden />Ask again
+        <span aria-hidden="true">↻</span>Ask again
       </button>
       <div className="footer-crew-people" aria-hidden="true">
         {FRIENDS.map(({ name, tone }) => (

@@ -1,5 +1,5 @@
 // Source pins for the footer route mark (consistency P1), and for the footer's
-// four labelled link groups. The mark is a decorative svg. It is hidden from
+// four labelled link groups and policy row. The mark is a decorative svg. It is hidden from
 // assistive tech, it is not a link, and it does not move.
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -61,6 +61,17 @@ describe('footer route mark (P1)', () => {
     const titles = [...footer.matchAll(/<div className="footer-group">\s*<h2 className="footer-group-title">([^<]+)<\/h2>/g)].map(match => match[1])
     expect(titles).toEqual(['Plan', 'Help', 'Creators', 'Company'])
     expect(footer.match(/<h2 className="footer-group-title">/g)?.length).toBe(4)
+  })
+
+  it('keeps the five policy links in one labelled row under the groups', () => {
+    const row = /<ul className="footer-legal" aria-label="Policies">([\s\S]*?)<\/ul>/.exec(footer)?.[1] ?? ''
+    const paths = [...row.matchAll(/appLink\('([^']+)'\)/g)].map(match => match[1])
+    expect(paths).toEqual(['/terms', '/refund', '/shipping', '/privacy', '/delete-account'])
+  })
+
+  it('shows the scene to signed-out visitors only, and never in place of a link', () => {
+    expect(footer).toMatch(/\{showFooterCrew \? <FooterCrew \/> : \(\s*<svg className="footer-route-mark"/)
+    expect(app).toContain("const showFooterCrew = guestWeb && !['auth', CREATE_SEGMENT, 'join', 'delete-account'].includes(segment)")
   })
 
   it('keeps the disclaimer without advertising paid itinerary unlocks', () => {

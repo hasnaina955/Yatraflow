@@ -1,4 +1,6 @@
-/* Site footer navigation: four labelled groups under the disclaimer.
+/* Site footer navigation: the brand beside four labelled groups, and the
+   policies in a row of their own at the bottom. Signed-out visitors also get
+   the "Everyone's in" scene above it, which footer-crew.css owns.
    On a phone the groups sit in two columns: Plan and Help, then Creators and
    Company. From 721px up they sit in four columns.
    The base .footer, .footer-inner and .footer-route-mark rules stay in their
@@ -9,13 +11,29 @@
   display: grid;
   justify-content: stretch;
   align-items: start;
-  gap: var(--space-10);
+  gap: var(--space-11) var(--space-13);
 }
 
 .footer-brand {
   display: grid;
   gap: var(--space-4);
+  font-size: 14px;
+  color: var(--pw-ink-2);
 }
+
+.footer-logo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4a);
+  margin-bottom: var(--space-3);
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  color: var(--pw-ink);
+}
+
+.footer-logo b { font-weight: inherit; color: var(--teal); }
 
 .footer-groups {
   display: grid;
@@ -31,7 +49,7 @@
 .footer-group-title {
   margin: 0 0 var(--space-4);
   font-family: var(--font-body);
-  font-size: inherit;
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: 0;
   line-height: 1.4;
@@ -51,9 +69,45 @@
   padding-block: var(--space-5);
 }
 
-.footer-link:hover {
+.footer-group-list .footer-link {
+  position: relative;
+  font-size: 14px;
+  color: var(--pw-ink-2);
+  transition: color var(--motion-fast) var(--ease-paper), transform var(--motion-med) var(--ease-paper);
+}
+
+/* The logo's dot points at the link. */
+.footer-group-list .footer-link::before {
+  content: '';
+  position: absolute;
+  top: calc(50% - 3px);
+  left: -13px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pw-marigold-500);
+  transform: scale(0);
+  transition: transform var(--motion-med) var(--ease-paper);
+}
+
+.footer-legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-10);
+  margin: 0;
+  padding: var(--space-4) 0 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.footer-legal .footer-link:hover {
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .footer-group-list .footer-link:hover { color: var(--text); transform: translateX(13px); }
+  .footer-group-list .footer-link:hover::before { transform: scale(1); }
 }
 
 @media (min-width: 721px) {
@@ -65,4 +119,14 @@
   .footer-link {
     padding-block: var(--space-2);
   }
+}
+
+@media (min-width: 981px) {
+  .footer-inner.footer-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); }
+  .footer-legal { grid-column: span 2; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .footer-group-list .footer-link,
+  .footer-group-list .footer-link::before { transition: none; }
 }

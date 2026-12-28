@@ -82,7 +82,7 @@ describe('rendered navigation', () => {
     expect(hubRow).toBeGreaterThan(-1)
     expect(hubRow).toBeLessThan(firstSection)
     expect(main.slice(hubRow, firstSection)).toContain("onNavigate('/creator-hub')")
-    expect(main.slice(hubRow, firstSection)).toContain('<Sparkles')
+    expect(main.slice(hubRow, firstSection)).toContain('<BadgeCheck')
     expect(main.slice(hubRow, firstSection)).toContain('<ChevronRight')
     const account = main.slice(main.indexOf('<Section id="account"'))
     expect(account).not.toContain("'/creator-hub'")

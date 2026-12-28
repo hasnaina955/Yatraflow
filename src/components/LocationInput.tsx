@@ -2,6 +2,7 @@
 // Searches cities AND points of interest (via src/lib/geocode.ts — free, no key).
 // Keyboard navigable: ↑/↓ to move, Enter to pick, Esc to dismiss.
 import { useEffect, useId, useRef, useState } from 'react'
+import { Landmark, MapPin } from 'lucide-react'
 import { DEBOUNCE_MS, searchPlaces } from '../lib/geocode'
 import type { PlaceHit } from '../lib/geocode'
 import { createLatestRequest } from '../lib/latestRequest'
@@ -212,7 +213,7 @@ export function LocationInput({ value, onChange, onPick, placeholder, error, err
                 <span className="loc-ico" aria-hidden="true">
                   {hit.thumb
                     ? <img className="loc-thumb" src={hit.thumb} alt="" loading="lazy" />
-                    : <span className="loc-pin">{placeDisplayKind(hit) === 'poi' ? '🏞️' : '📍'}</span>}
+                    : <span className="loc-pin">{placeDisplayKind(hit) === 'poi' ? <Landmark size={13} aria-hidden /> : <MapPin size={13} aria-hidden />}</span>}
                 </span>
                 <span className="loc-texts">
                   <span className="loc-name">{hit.name}</span>

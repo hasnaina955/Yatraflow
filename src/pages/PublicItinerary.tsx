@@ -9,7 +9,7 @@ import '../styles/pages/public-itinerary.css'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   Car, Clock, Flag, GitFork, Heart, Link2, Lock, MapPin,
-  MessageCircle, Sparkles, Ticket, TriangleAlert,
+  BadgeCheck, MessageCircle, Ticket, TriangleAlert,
 } from 'lucide-react'
 import { InlineIcon, MetaIcon, modeIcon } from '../components/icons'
 import { SocialIcon } from '../components/creator/SocialIcon'
@@ -1219,7 +1219,7 @@ function ViewerGuide({ slug, onNavigate, creatorBack, generation, className }: P
                     <Avatar user={creator} size="lg" />
                     <div>
                       <span className="pi-kicker">The creator</span>
-                      <p className="pi-creator-name"><b>{creator?.profile.name ?? 'Creator'}</b>{creator?.profile.isCreator && <span className="chip chip-saffron"><InlineIcon icon={Sparkles} size={12} gap={3} />Creator</span>}</p>
+                      <p className="pi-creator-name"><b>{creator?.profile.name ?? 'Creator'}</b>{creator?.profile.isCreator && <span className="chip chip-saffron"><InlineIcon icon={BadgeCheck} size={12} gap={3} />Creator</span>}</p>
                       {creator?.profile.creatorBio && <p className="small muted">{creator.profile.creatorBio}</p>}
                       {isMyPub && (
                         <div className="pub-funnel-glance" role="note" aria-label="How this plan converts, last 7 days">
@@ -1238,7 +1238,7 @@ function ViewerGuide({ slug, onNavigate, creatorBack, generation, className }: P
                               the anchor-count pin in tests/app-link.test.ts exists so
                               new route anchors get reviewed, and this one is internal. */}
                           <button className="btn btn-outline btn-sm pi-glance-btn" onClick={() => onNavigate('/creator-hub')}>
-                            Open the creator hub →
+                            Open the creator hub
                           </button>
                         </div>
                       )}

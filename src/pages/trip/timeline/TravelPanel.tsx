@@ -6,7 +6,7 @@ import {
 
   BedDouble, Coffee, Eye, ExternalLink, Fuel,
   Plus, RotateCcw, Route as RouteIcon, Search,
-  TriangleAlert, Utensils, X,
+  Sun, TriangleAlert, Utensils, X,
 } from 'lucide-react'
 import type { Trip, ItineraryStop } from '../../../data/types'
 import {
@@ -732,7 +732,7 @@ export function TravelPanel({ trip, day, editable, journey, onSetDayStart, onAdd
       </div>
       {editable && slackText && slackPickHit && (
         <div className="poi-desc small" style={{ marginTop: 6 }}>
-          ☀ {slackText}
+          <InlineIcon icon={Sun} size={13} gap={4} />{slackText}
           {' '}
           <button
             className="btn btn-outline btn-sm"

@@ -3,8 +3,8 @@ import { creatorSocialLinks } from '../lib/creatorSocialLinks'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { InlineIcon } from '../components/icons'
 import {
-  Bell, Bot, Check, ChevronDown, ChevronRight, CreditCard, Download, Link2, LogOut, Mail, Moon, ShieldCheck,
-  SlidersHorizontal, Sparkles, Sun, UserRound,
+  BadgeCheck, Bell, Bot, Check, ChevronDown, ChevronRight, Compass, CreditCard, Download, Link2, LogOut, Mail, Moon, ShieldCheck,
+  SlidersHorizontal, Sun, UserRound,
 } from 'lucide-react'
 import type { PrivateUser, TravelStyle } from '../data/types'
 import { TRAVEL_STYLES } from '../data/types'
@@ -55,7 +55,7 @@ import { DeleteAccountCard } from '../components/profile/DeleteAccountCard'
  *  offers a jump link to a card that is not on the page. */
 const SECTIONS = [
   ['details', 'Your details', UserRound],
-  ['styles', 'Travel styles', Sparkles],
+  ['styles', 'Travel styles', Compass],
   ['display', 'Appearance', SlidersHorizontal],
   ['notify', 'Notifications', Bell],
   ['accounts', 'Connected accounts', Link2],
@@ -548,7 +548,7 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
               className="yf-surface prof-hub-row"
               onClick={() => onNavigate('/creator-hub')}
             >
-              <span className="prof-tile prof-hub-tile" aria-hidden="true"><Sparkles size={18} /></span>
+              <span className="prof-tile prof-hub-tile" aria-hidden="true"><BadgeCheck size={18} /></span>
               <span className="prof-hub-copy">
                 <strong className="prof-hub-title">Creator hub</strong>
                 {!phone && <span className="prof-hub-sub">Manage your creator profile, links and itineraries</span>}
@@ -575,7 +575,7 @@ export function ProfilePage({ onNavigate }: { onNavigate: (r: string) => void })
 
           <Section id="styles" label="Travel styles" accent="teal">
             <Surface className="prof-panel">
-              <PanelHead icon={Sparkles} title="Travel styles"
+              <PanelHead icon={Compass} title="Travel styles"
                 note="Choose how you like to travel. Changes save automatically."
                 mark={<Chip tone="teal">{me.profile.travelStyles.length} picked</Chip>} />
               <div className="prof-style-grid">

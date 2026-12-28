@@ -449,7 +449,7 @@ export function BoardView({ trip, editable, applyChange, health, totals, onOpenO
                   {openDecisions > 0 && <span>{openDecisions} open decision{openDecisions === 1 ? '' : 's'}</span>}
                   <span>{formatInr(totals.totalCostInr)} est. budget{optionalExpenses > 0 ? ` · ${optionalExpenses} optional item${optionalExpenses === 1 ? '' : 's'}` : ''}</span>
                 </div>
-                <button type="button" className="board-pulse-link" onClick={onOpenOverview}>Open health advice →</button>
+                <button type="button" className="board-pulse-link" onClick={onOpenOverview}>Open health advice</button>
               </div>
             </div>
           </div>

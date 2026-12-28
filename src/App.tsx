@@ -5,8 +5,8 @@ import { InlineIcon } from './components/icons'
 import { useInstallAction } from './components/useInstallAction'
 import { createPortal } from 'react-dom'
 import {
-  Bell, Calculator, CircleHelp, Compass, Download, Import, Inbox, Link2, Mail, Menu, Moon, Plus,
-  Settings, Sparkles, Sun, Tent, X,
+  BadgeCheck, Bell, Calculator, CircleHelp, Compass, Download, Import, Inbox, Link2, Mail, Menu, Moon, Plus,
+  Settings, Sun, Tent, X,
 } from 'lucide-react'
 import { Analytics } from '@vercel/analytics/react'
 import {
@@ -267,7 +267,7 @@ export function NotificationPanelContent({
         return (
           <div key={notification.id} className={`notif-item ${notification.read ? '' : 'unread'}`}>
             <span>{notification.text}</span>
-            {tripId && <button className="btn btn-ghost btn-sm" onClick={() => onOpenTrip(tripId)}>View →</button>}
+            {tripId && <button className="btn btn-ghost btn-sm" onClick={() => onOpenTrip(tripId)}>View</button>}
           </div>
         )
       })}
@@ -1163,7 +1163,7 @@ export default function App() {
                   <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--line)' }}>
                     <b>{me.profile.name}</b>
                     <div className="small muted">{me.email}</div>
-                    {me.profile.isCreator && <span className="chip chip-saffron" style={{ marginTop: 6, display: 'inline-block' }}><Sparkles size={14} aria-hidden /> Creator</span>}
+                    {me.profile.isCreator && <span className="chip chip-saffron" style={{ marginTop: 6, display: 'inline-block' }}><BadgeCheck size={14} aria-hidden /> Creator</span>}
                   </div>
                   <button className="user-menu-item" onClick={() => { setMenuOpen(false); navigate('/profile') }}>Profile & settings</button>
                   <button className="user-menu-item" onClick={() => { setMenuOpen(false); navigate('/explore') }}>Explore itineraries</button>
@@ -1242,7 +1242,7 @@ export default function App() {
             <a className={`nav-link ${route === '/how-it-works' ? 'active' : ''}`} {...appLink('/how-it-works')}><InlineIcon icon={CircleHelp} size={15} gap={6} />How it works</a>
             <a className="nav-link" href="/trip-cost-calculators/"><InlineIcon icon={Calculator} size={15} gap={6} />Calculators</a>
           </>}
-          {me?.profile.isCreator && <a className={`nav-link ${route === '/creator-hub' ? 'active' : ''}`} {...appLink('/creator-hub')}><InlineIcon icon={Sparkles} size={15} gap={6} />Creator hub</a>}
+          {me?.profile.isCreator && <a className={`nav-link ${route === '/creator-hub' ? 'active' : ''}`} {...appLink('/creator-hub')}><InlineIcon icon={BadgeCheck} size={15} gap={6} />Creator hub</a>}
           {me && !tabBar && <a className={`nav-link ${route === '/profile' ? 'active' : ''}`} {...appLink('/profile')}><InlineIcon icon={Settings} size={15} gap={6} />Profile & settings</a>}
           {guestWeb && <>
             {guestPhone && (
@@ -1894,7 +1894,7 @@ function InviteGate({ codeOrTripId, onNavigate }: { codeOrTripId: string; onNavi
             <button className="btn btn-primary" type="submit">{expired.codeAction}</button>
           </div>
         </form>
-        <a className="inv-quiet-link" {...appLink(expired.helpHref)}>{expired.helpLabel} →</a>
+        <a className="inv-quiet-link" {...appLink(expired.helpHref)}>{expired.helpLabel}</a>
       </div>
     )
   }
@@ -2143,7 +2143,7 @@ function InviteGate({ codeOrTripId, onNavigate }: { codeOrTripId: string; onNavi
           <p id="inv-role-line" className="inv-role">{copy.roleLine}</p>
           {copy.paidGuideNote ? <p className="small muted inv-paid-guide">{copy.paidGuideNote}</p> : null}
           <details className="inv-look">
-            <summary className="inv-quiet-link">{copy.lookFirst} →</summary>
+            <summary className="inv-quiet-link">{copy.lookFirst}</summary>
             <dl className="inv-look-facts">
               {lookRows.map(row => (
                 <div key={row.label} className="inv-look-row">
@@ -2158,7 +2158,7 @@ function InviteGate({ codeOrTripId, onNavigate }: { codeOrTripId: string; onNavi
             {copy.nextSteps.map(step => <li key={step}>{step}</li>)}
           </ol>
           {/* A query, not a fragment, so the native shell routes it like any other page. */}
-          <a className="inv-quiet-link" {...appLink(copy.faqHref)}>{copy.faqLabel} →</a>
+          <a className="inv-quiet-link" {...appLink(copy.faqHref)}>{copy.faqLabel}</a>
         </section>
       </div>
     )

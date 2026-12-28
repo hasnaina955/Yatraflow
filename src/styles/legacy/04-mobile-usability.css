@@ -31,7 +31,7 @@
 /* (The old drag-start wiggle and dashed ghost slot are retired: the carried
    row itself follows the finger now — a wiggle on every other row and a
    hollow slot behind it only fought the carry for attention.) */
-.loc-pin { flex: none; font-size: 13px; }
+.loc-pin { flex: none; display: inline-flex; align-items: center; color: var(--text-2); }
 .loc-thumb { width: 100%; height: 100%; object-fit: cover; }
 .loc-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .loc-region { font-size: 12px; opacity: .65; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

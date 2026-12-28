@@ -162,7 +162,7 @@ export function Calculator({ inputs, set, preset, calculate, startPath, play }: 
             />
           </label>
         </details>
-        <a href="/trip-cost-calculators/">Destination calculators →</a>
+        <a href="/trip-cost-calculators/">Destination calculators</a>
       </div>
       <div className="receipt">
         <div className="estimate">
@@ -235,7 +235,7 @@ export function Calculator({ inputs, set, preset, calculate, startPath, play }: 
               start.onClick(e)
             }}
           >
-            Start planning free →
+            Start planning free
           </a>
         </div>
         <Tear key={text} text={text} play={play} />

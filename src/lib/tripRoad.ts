@@ -183,7 +183,7 @@ export function roadFailureLabel(failure?: RoadFailureInfo): string {
       return 'Daily Maps limit reached.'
     }
     case 'shared_quota':
-      return 'Shared Maps quota reached. Try again later.'
+      return 'Shared Maps quota reached. Saved estimates stay available until it resets.'
     case 'rate_limit':
       return 'Routing service is rate-limiting requests. Try again shortly.'
     case 'auth':

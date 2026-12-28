@@ -123,7 +123,7 @@ export function DayCard(p: DayCardProps): JSX.Element {
           </ul>
         )}
         {p.onOpen ? (
-          <button type="button" className="sf-day-open" onClick={p.onOpen}>Read day {s.index + 1} →</button>
+          <button type="button" className="sf-day-open" onClick={p.onOpen}>Read day {s.index + 1}</button>
         ) : null}
       </div>
     </article>

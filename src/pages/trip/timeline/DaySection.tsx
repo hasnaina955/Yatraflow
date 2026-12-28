@@ -16,8 +16,8 @@ import { suggestedHours } from '../../../lib/hours'
 import { showsNearbyIdeas } from '../../../lib/nearbyIdeas'
 import {
   ArrowLeft, ArrowRight, Armchair, GripVertical, BedDouble, Car, ChevronDown, ChevronUp, CircleCheck, CircleHelp, Clock, CloudRain, CloudSun,
-  Copy, Droplets, ExternalLink, Flag, Fuel, Landmark, Lock, MapPin, Mountain, TrainFront,
-  MoveHorizontal, MoreHorizontal, Moon, PenLine, Pencil, Pin, PlaneTakeoff, Plus, Route as RouteIcon, Sparkles, Trash2, TriangleAlert, Utensils,
+  Compass, Copy, Droplets, ExternalLink, Flag, Fuel, Landmark, Lock, MapPin, Mountain, TrainFront,
+  MoveHorizontal, MoreHorizontal, Moon, PenLine, Pencil, Pin, PlaneTakeoff, Plus, Route as RouteIcon, Trash2, TriangleAlert, Utensils,
 } from 'lucide-react'
 import type { ChangeEvent } from 'react'
 import type { Trip, ItineraryStop, ItineraryDay } from '../../../data/types'
@@ -1225,7 +1225,7 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
               event.currentTarget.focus({ preventScroll: true })
               onPlanDay(day)
             }}>
-            <Sparkles size={16} aria-hidden />Plan my day
+            <Compass size={16} aria-hidden />Plan my day
           </button>
         )}
         {editable && optResult.changed && !isStayDay && (

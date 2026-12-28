@@ -125,7 +125,7 @@ export function Suitcase({ play, href }: { play: Play; href: `/${string}` }) {
             <Headline>Where are we going next?</Headline>
           </h2>
           <a className="btn primary" {...appLink(href)}>
-            Start planning free →
+            Start planning free
           </a>
           <button className="repack" onClick={() => replay.current()}>
             ↻ Pack again

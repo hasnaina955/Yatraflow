@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowRight, Check, ChevronDown, Clock3, Compass, LoaderCircle, RefreshCw, Sparkles } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown, Clock3, Compass, LoaderCircle, RefreshCw } from 'lucide-react'
 import { Modal } from '../../../components/ui'
 import type { ItineraryDay, Trip } from '../../../data/types'
 import { appRoadMeasurementEnabled } from '../../../lib/appRoadPolicy'
@@ -139,7 +139,7 @@ export function SmartDayPlanner({ trip, day, context, session, legCorrections, w
     if (status === 'scanning' || !requested) return <Notice busy title="Finding places" text="Checking the route, visit times and detours." />
     if (status === 'idle') return <Notice title="Checking your day" text="Use the latest route to look for places." retry={retry} />
     if (status === 'failed') return <Notice title="Search unavailable" text="We could not reach the place providers. Check your connection." retry={retry} />
-    if (status === 'quota') return <Notice title="Search paused" text="The place provider has reached its limit. Try again later." />
+    if (status === 'quota') return <Notice title="Search paused" text="The place provider reached its daily limit. Add a known stop or reopen after the limit resets." />
     if (status === 'needs-anchor') return <Notice title="Where does the day start?" text="Pin a starting location or a stop on the map, then try again." />
     if (status === 'empty') return <Notice title="No places found nearby" text="Try another day or add a stop you already know." retry={retry} />
     if (!model) return (
@@ -234,7 +234,7 @@ function SmartDayReview({ input, best, writer, onClose }: {
   return (
     <>
       <div className="smart-day-head">
-        <span><Sparkles size={16} aria-hidden />Suggested stops</span>
+        <span><Compass size={16} aria-hidden />Suggested stops</span>
         {more && <button className="smart-day-more" type="button" disabled={writer.busy}
           onClick={() => { setOther(!other); setRefused(false) }}>
           <RefreshCw size={14} aria-hidden />{other ? 'First picks' : 'Other ideas'}

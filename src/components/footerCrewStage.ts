@@ -35,7 +35,11 @@ const place = (element: HTMLElement | SVGElement, x: number, y: number, more = '
 }
 
 export function attachFooterCrew(root: HTMLElement): () => void {
-  const one = <T extends Element = HTMLElement>(name: string) => root.querySelector<T>(`.footer-crew-${name}`)!
+  const one = <T extends Element = HTMLElement>(name: string): T => {
+    const element = root.querySelector<T>(`.footer-crew-${name}`)
+    if (!element) throw new Error(`The footer crew has no ${name}`)
+    return element
+  }
   const all = <T extends Element = HTMLElement>(selector: string) => [...root.querySelectorAll<T>(selector)]
   const line = one('line')
   const dot = one('dot')
@@ -44,8 +48,9 @@ export function attachFooterCrew(root: HTMLElement): () => void {
   const number = one('number')
   const news = one('news')
   const word = { who: one('who'), everyone: one('everyone'), tail: one('tail'), hook: one<SVGSVGElement>('hook') }
-  const threads = all<SVGPathElement>('.footer-crew-thread path')
+  const threads = new Map(all<SVGPathElement>('.footer-crew-thread path').entries())
   const people = all('.footer-crew-friend')
+  const byIndex = new Map(people.entries())
   const seats = all('.footer-crew-face:first-child .footer-crew-seats i')
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)')
   const off = new AbortController()
@@ -98,12 +103,14 @@ export function attachFooterCrew(root: HTMLElement): () => void {
   function draw(): void {
     const { avatar, left, dotRest } = layout
     crew.friends.forEach((friend, index) => {
+      const person = byIndex.get(index)
+      const thread = threads.get(index)
+      if (!person || !thread) return
       const wide = Math.max(0, friend.scale * (1 - friend.squash * 0.9))
       const tall = Math.max(0, friend.scale * (1 + friend.squash))
-      place(people[index], friend.x - avatar / 2, friend.y - avatar / 2 + (friend.seated ? crew.dip : 0), ` scale(${px(wide)},${px(tall)})`)
-      people[index].toggleAttribute('data-in', friend.joined)
+      place(person, friend.x - avatar / 2, friend.y - avatar / 2 + (friend.seated ? crew.dip : 0), ` scale(${px(wide)},${px(tall)})`)
+      person.toggleAttribute('data-in', friend.joined)
       const shows = smooth(friend.thread)
-      const thread = threads[index]
       thread.setAttribute('d', threadPath(crew.friends, index))
       thread.style.strokeDasharray = `${px(shows)} 2`
       thread.style.strokeDashoffset = friend.joined ? px(shows - 1) : '0'
@@ -131,8 +138,8 @@ export function attachFooterCrew(root: HTMLElement): () => void {
     const latest = crew.full ? null : crew.lastJoined
     if (shownNews !== latest) {
       shownNews = latest
-      news.textContent = latest === null ? '' : ` · ${people[latest].dataset.name}’s in`
-      news.getAnimations?.().forEach(animation => { animation.cancel(); animation.play() })
+      news.textContent = latest === null ? '' : ` · ${byIndex.get(latest)?.dataset.name ?? ''}’s in`
+      if ('getAnimations' in news) news.getAnimations().forEach(animation => { animation.cancel(); animation.play() })
     }
   }
 

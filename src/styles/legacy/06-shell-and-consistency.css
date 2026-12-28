@@ -216,16 +216,8 @@ html:has(.bottom-nav[data-web='true']:not([data-hide='map'])) {
 .poi-actions .btn-sm { padding: 4px 10px; font-size: 12px; }
 .poi-actions .btn-ghost.btn-sm { border-color: transparent; color: var(--text-3); }
 .poi-actions .btn-ghost.btn-sm:hover { border-color: var(--line); color: var(--text-2); }
-/* Kind spine: the rail's own colour on the card edge, so a card and its rail
-   read as one system without repeating the purpose tag on every row. */
-.poi-col--needs .poi-plan-list > .poi-plan-row:not(.poi-plan-gap),
-.poi-col--needs .poi-plan-list > div > .poi-plan-row:not(.poi-plan-gap) {
-  border-left: 3px solid color-mix(in srgb, var(--teal) 45%, var(--line));
-}
-.poi-col--see .poi-plan-list > .poi-plan-row:not(.poi-plan-gap),
-.poi-col--see .poi-plan-list > div > .poi-plan-row:not(.poi-plan-gap) {
-  border-left: 3px solid color-mix(in srgb, var(--yf-poi-see) 45%, var(--line));
-}
+/* Parent rails already carry each lane's colour and heading, so individual
+   suggestion rows stay on a neutral edge. */
 
 /* ---- Map rail stage two: best-fit badge, reason chips, candidate rows ---- */
 .poi-rchip {

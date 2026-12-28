@@ -904,7 +904,19 @@
       "file": "src/styles/components/site-footer.css",
       "owned": [
         "footer-layout", "footer-brand", "footer-groups", "footer-group",
-        "footer-group-title", "footer-group-list", "footer-link"
+        "footer-group-title", "footer-group-list", "footer-link", "footer-logo", "footer-legal"
+      ],
+      "configClasses": [],
+      "variables": []
+    },
+    {
+      "id": "footer-crew",
+      "file": "src/styles/components/footer-crew.css",
+      "owned": [
+        "footer-crew", "footer-crew-thread", "footer-crew-line", "footer-crew-plain", "footer-crew-words",
+        "footer-crew-mask", "footer-crew-who", "footer-crew-everyone", "footer-crew-tail", "footer-crew-hook",
+        "footer-crew-count", "footer-crew-number", "footer-crew-news", "footer-crew-button", "footer-crew-face",
+        "footer-crew-seats", "footer-crew-again", "footer-crew-people", "footer-crew-friend", "footer-crew-dot"
       ],
       "configClasses": [],
       "variables": []

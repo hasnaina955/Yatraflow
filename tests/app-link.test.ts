@@ -107,7 +107,8 @@ describe('publication-reachable anchor wiring', () => {
   // The footer Terms, Refund and Contact links raised App.tsx from 24 to 27.
   // The footer Shipping Policy link raised App.tsx from 27 to 28.
   // The footer Delete your account link (J6) raised App.tsx from 28 to 29.
-  it.each([['../src/App.tsx', 29],['../src/pages/PublicItinerary.tsx', 2]] as const)('uses the shared pattern on every route anchor in %s', (path, count) => {
+  // The footer logo link to the home page raised App.tsx from 29 to 30.
+  it.each([['../src/App.tsx', 30],['../src/pages/PublicItinerary.tsx', 2]] as const)('uses the shared pattern on every route anchor in %s', (path, count) => {
     // CRLF folds to LF first, so a Windows checkout reads the same source.
     const source = readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
     expect(source.match(/\{\.\.\.appLink\(/g)).toHaveLength(count)

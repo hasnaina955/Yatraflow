@@ -58,6 +58,7 @@ import { browserLocalStorage, storedSessionHint } from './lib/storedSession'
 import { holdLandingForSession, signedInWebHomeRedirect } from './lib/signedInHome'
 import { apkUpdateCheck, bootApkUpdates } from './lib/apkUpdateRuntime'
 import { feedbackHref } from './lib/feedback'
+import { FooterCrew } from './components/FooterCrew'
 import { paintThemeColor, setTheme, useTheme } from './lib/theme'
 import { closeOverlayLayer, hideSplash, registerAndroidBack, registerOAuthDeepLink, setNativeTheme } from './lib/appShell'
 import { closeOpenAddMenu, tripScopeOf, useAddSnapshot } from './lib/universalAddStore'
@@ -377,6 +378,9 @@ export default function App() {
   const showPhoneChrome = phoneWeb && signedInShell
   const guestWeb = showSignedOutNav && !me && !sessionUserId && !isNative
   const guestPhone = guestWeb && phoneWeb
+  // The footer's Start a trip scene is for signed-out visitors. It stays off pages
+  // that already ask for one step: sign in, create, join and account deletion.
+  const showFooterCrew = guestWeb && !['auth', CREATE_SEGMENT, 'join', 'delete-account'].includes(segment)
   const appInstall = useInstallAction()
   const guestMenuRef = useRef<HTMLDivElement>(null)
   const [phoneScrolled, setPhoneScrolled] = useState(false)
@@ -1296,17 +1300,24 @@ export default function App() {
           footer, so the native Day view ends at the page. */}
       {!isNative && !showOfflinePack && (
         <footer className="footer">
-          <svg className="footer-route-mark" viewBox="0 0 120 14" aria-hidden="true" focusable="false">
-            <path d="M3 5.5C9 2 16 2 22 5.5S35 9 41 5.5S54 2 60 5.5S73 9 79 5.5S92 2 98 5.5S111 9 117 5.5" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeDasharray="3 3" />
-            <circle cx="3" cy="5.5" r="3" fill="currentColor" />
-            <circle cx="117" cy="5.5" r="3" fill="currentColor" />
-          </svg>
-          <div className="container footer-inner footer-layout">
-            <div className="footer-brand">
-              <span><b>YatraFlow</b>: plan together, travel better. Built for Indian travellers</span>
-              <span className="small muted">All costs are transparent estimates. No bookings.</span>
-            </div>
+          {/* Signed-in visitors already have trips, so they get the links alone. */}
+          {showFooterCrew ? <FooterCrew /> : (
+            <svg className="footer-route-mark" viewBox="0 0 120 14" aria-hidden="true" focusable="false">
+              <path d="M3 5.5C9 2 16 2 22 5.5S35 9 41 5.5S54 2 60 5.5S73 9 79 5.5S92 2 98 5.5S111 9 117 5.5" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeDasharray="3 3" />
+              <circle cx="3" cy="5.5" r="3" fill="currentColor" />
+              <circle cx="117" cy="5.5" r="3" fill="currentColor" />
+            </svg>
+          )}
+          <div className={`container footer-inner footer-layout${showFooterCrew ? ' is-under-crew' : ''}`}>
             <nav className="footer-groups" aria-label="Footer">
+              <div className="footer-brand">
+                <a className="footer-logo" {...appLink('/')}>
+                  <img className="is-light" src="/brand/yatraflow-logo-primary.svg" alt="YatraFlow" width="142" height="38" loading="lazy" />
+                  <img className="is-dark" src="/brand/yatraflow-logo-dark.svg" alt="YatraFlow" width="142" height="38" loading="lazy" />
+                </a>
+                <p>Plan together, travel better. Built for Indian travellers.</p>
+                <p>All costs are transparent estimates. No bookings.</p>
+              </div>
               <div className="footer-group">
                 <h2 className="footer-group-title">Plan</h2>
                 <ul className="footer-group-list">
@@ -1335,15 +1346,17 @@ export default function App() {
                 <h2 className="footer-group-title">Company</h2>
                 <ul className="footer-group-list">
                   <li><a className="footer-link" {...appLink('/about')}>About YatraFlow</a></li>
-                  <li><a className="footer-link" {...appLink('/terms')}>Terms and Conditions</a></li>
-                  <li><a className="footer-link" {...appLink('/refund')}>Refund Policy</a></li>
-                  <li><a className="footer-link" {...appLink('/shipping')}>Shipping Policy</a></li>
                   <li><a className="footer-link" {...appLink('/contact')}>Contact</a></li>
-                  <li><a className="footer-link" {...appLink('/privacy')}>Privacy Policy</a></li>
-                  <li><a className="footer-link" {...appLink('/delete-account')}>Delete your account</a></li>
                 </ul>
               </div>
             </nav>
+            <ul className="footer-legal" aria-label="Policies">
+              <li><a className="footer-link" {...appLink('/terms')}>Terms and Conditions</a></li>
+              <li><a className="footer-link" {...appLink('/refund')}>Refund Policy</a></li>
+              <li><a className="footer-link" {...appLink('/shipping')}>Shipping Policy</a></li>
+              <li><a className="footer-link" {...appLink('/privacy')}>Privacy Policy</a></li>
+              <li><a className="footer-link" {...appLink('/delete-account')}>Delete your account</a></li>
+            </ul>
           </div>
         </footer>
       )}

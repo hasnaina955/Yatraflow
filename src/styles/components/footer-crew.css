@@ -1,0 +1,304 @@
+/* The "Everyone's in" part of the website footer.
+   Six friends take their seats in the Start a trip button. The motion lives in
+   footerCrewStage.ts and lib/footerCrew.ts. This file owns the still picture,
+   which is also the picture without JavaScript and the reduced-motion picture.
+   Every colour comes from a token, so both themes follow the token blocks. */
+
+.footer-crew {
+  --crew-slim: 0;
+  --crew-type: min(11vw, 104px);
+  --crew-friend: 60px;
+  --crew-seat: 46px;
+  --crew-gap: 38px;
+  --crew-ring: 4px;
+  --crew-ring-in: 3.5px;
+  --crew-top: 112px;
+  --crew-under-count: 34px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-x: clip;
+  padding: var(--crew-top) var(--space-8) var(--space-16);
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.footer-crew-thread {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.footer-crew-thread path {
+  fill: none;
+  stroke: var(--pw-route);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---------- The words ---------- */
+.footer-crew-line {
+  position: relative;
+  width: 100%;
+  height: 1.24em;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--crew-type);
+  font-weight: 700;
+  line-height: 1.24;
+  letter-spacing: -.04em;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--pw-ink);
+  pointer-events: none;
+}
+
+.footer-crew-words { display: none; }
+.footer-crew[data-live] .footer-crew-words { display: block; }
+.footer-crew[data-live] .footer-crew-plain { display: none; }
+
+.footer-crew-mask {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.footer-crew-who,
+.footer-crew-everyone,
+.footer-crew-tail,
+.footer-crew-hook {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+}
+
+.footer-crew-hook {
+  width: .563em;
+  height: 1.24em;
+  overflow: visible;
+  fill: currentColor;
+  transform-origin: 50% 88%;
+}
+
+.footer-crew-count {
+  height: 26px;
+  margin: var(--space-3) 0 0;
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 26px;
+  font-variant-numeric: tabular-nums;
+  color: var(--pw-ink-2);
+  pointer-events: none;
+}
+
+.footer-crew-count b { font-weight: 700; color: var(--pw-ink); }
+
+.footer-crew-news {
+  display: inline-block;
+  white-space: pre;
+  animation: footer-crew-news var(--motion-slow) var(--ease-paper) backwards;
+}
+
+@keyframes footer-crew-news {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+/* ---------- The button ---------- */
+.footer-crew-button {
+  position: relative;
+  z-index: var(--z-content);
+  display: block;
+  margin-top: var(--crew-under-count);
+  border-radius: var(--radius-pill);
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -.01em;
+  white-space: nowrap;
+  text-decoration: none;
+  box-shadow: var(--glow-sea);
+  transition: box-shadow var(--motion-slow) var(--ease-paper);
+}
+
+.footer-crew[data-live]:not([data-full]) .footer-crew-button { box-shadow: var(--elev-press); }
+
+.footer-crew-button:focus-visible {
+  outline: 3px solid var(--yf-teal-600);
+  outline-offset: 4px;
+}
+
+.footer-crew-face {
+  --crew-last-seat: calc(var(--space-4a) + var(--crew-gap) * 5 + var(--crew-seat) / 2);
+  display: flex;
+  align-items: center;
+  gap: var(--space-7);
+  height: 66px;
+  padding: 0 var(--space-11) 0 var(--space-4a);
+  border-radius: inherit;
+  background: var(--pw-card);
+  color: var(--pw-sea-700);
+  box-shadow: inset 0 0 0 2px var(--pw-sea-700);
+}
+
+/* The filled face opens from the last seat when the last friend sits down. */
+.footer-crew-face.is-filled {
+  position: absolute;
+  inset: 0;
+  background: var(--pw-sea-700);
+  color: var(--pw-on-sea);
+  box-shadow: none;
+}
+
+.footer-crew[data-live] .footer-crew-face.is-filled {
+  clip-path: circle(0 at var(--crew-last-seat) 50%);
+  transition: clip-path var(--motion-med) var(--ease-exit);
+}
+
+.footer-crew[data-live][data-full] .footer-crew-face.is-filled {
+  clip-path: circle(105% at var(--crew-last-seat) 50%);
+  transition: clip-path var(--motion-slower) var(--ease-paper);
+}
+
+.footer-crew-arrow {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform var(--motion-med) var(--ease-paper);
+}
+
+.footer-crew-seats {
+  display: flex;
+  flex: none;
+  width: calc(var(--crew-gap) * 5 + var(--crew-seat));
+}
+
+.footer-crew-seats i {
+  flex: none;
+  width: var(--crew-seat);
+  height: var(--crew-seat);
+  margin-right: calc(var(--crew-gap) - var(--crew-seat));
+  border-radius: 50%;
+  background: var(--pw-card);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--pw-sea-700) 42%, var(--pw-card));
+}
+
+.footer-crew-face.is-filled .footer-crew-seats i { visibility: hidden; }
+
+.footer-crew-again {
+  position: relative;
+  z-index: var(--z-content);
+  min-height: 44px;
+  margin-top: var(--space-4);
+  padding: 0 var(--space-7);
+  border: 0;
+  background: none;
+  font: 700 14px var(--font-body);
+  color: var(--pw-sea-700);
+  cursor: pointer;
+}
+
+.footer-crew-again span {
+  display: inline-block;
+  margin-right: 5px;
+  transition: transform var(--motion-slower) var(--ease-paper);
+}
+
+/* ---------- The friends and the dot ---------- */
+.footer-crew-people { display: none; }
+.footer-crew[data-live] .footer-crew-people { display: block; }
+
+.footer-crew-friend,
+.footer-crew-dot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 50%;
+  will-change: transform;
+}
+
+.footer-crew-friend {
+  z-index: var(--z-raised);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--crew-friend);
+  height: var(--crew-friend);
+  font: 700 23px/1 var(--font-display);
+  box-shadow: 0 0 0 var(--crew-ring) var(--pw-paper);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.footer-crew-friend[data-in] {
+  box-shadow: 0 0 0 var(--crew-ring-in) var(--pw-card);
+  pointer-events: none;
+}
+
+.footer-crew-friend.is-sea { background: var(--pw-sea-700); color: var(--pw-on-sea); }
+.footer-crew-friend.is-marigold { background: var(--pw-marigold-500); color: var(--pw-on-marigold); }
+.footer-crew-friend.is-plum { background: var(--pw-bloom-700); color: var(--pw-on-bloom); }
+.footer-crew-friend.is-lagoon { background: var(--pw-lagoon-600); color: var(--pw-on-lagoon); }
+.footer-crew-friend.is-bloom { background: var(--pw-bloom-500); color: var(--pw-on-bloom); }
+.footer-crew-friend.is-deep { background: var(--pw-sea-900); color: var(--pw-on-sea); }
+
+.footer-crew-dot {
+  z-index: var(--z-topbar);
+  /* The dot of the logo. */
+  background: var(--saffron-500);
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  .footer-crew-button:hover .footer-crew-arrow { transform: translateX(5px); }
+  .footer-crew-again:hover span { transform: rotate(300deg); }
+}
+
+@media (max-width: 640px) {
+  .footer-crew {
+    --crew-slim: 1;
+    --crew-friend: 46px;
+    --crew-seat: 36px;
+    --crew-gap: 28px;
+    --crew-ring: 3px;
+    --crew-ring-in: 3px;
+    --crew-top: 102px;
+    --crew-under-count: 88px;
+    padding: var(--crew-top) var(--space-7) var(--space-8);
+  }
+
+  .footer-crew-count { margin-top: var(--space-1); font-size: 15px; }
+  .footer-crew-button { font-size: 17px; }
+  .footer-crew-face { gap: 11px; height: 58px; padding-right: var(--space-9); }
+  .footer-crew-arrow { display: none; }
+  .footer-crew-friend { font-size: 18px; }
+  .footer-crew-again { margin-top: var(--space-2); }
+}
+
+@media (max-width: 339px) {
+  .footer-crew { --crew-gap: 20.5px; }
+  .footer-crew-face { gap: 9px; padding-right: 15px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .footer-crew-news { animation: none; }
+  .footer-crew-arrow,
+  .footer-crew-again span,
+  .footer-crew-button,
+  .footer-crew[data-live] .footer-crew-face.is-filled,
+  .footer-crew[data-live][data-full] .footer-crew-face.is-filled { transition: none; }
+  /* There is nothing to play again. The space stays, so the layout does not change. */
+  .footer-crew-again { visibility: hidden; }
+}

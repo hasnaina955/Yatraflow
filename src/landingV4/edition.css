@@ -883,17 +883,9 @@
 .yf-v4 #road {
   scroll-margin-top: var(--offset);
 }
-/* Continue the postcard into the shared footer only while this route is mounted. */
+/* The shared footer starts right under the postcards. Its colours are its own. */
 main:has(.yf-story) + .footer {
-  --text: var(--pw-paper);
-  --text-3: var(--pw-sunken);
-  --line: color-mix(in srgb,var(--pw-raised) 25%,transparent);
   margin-top: 0;
-  background: var(--pw-sea-900);
-  color: var(--text-3);
-}
-main:has(.yf-story) + .footer a {
-  color: inherit;
 }
 @media (max-width: 780px) {
   .yf-v4 input,

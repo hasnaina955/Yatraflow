@@ -1,45 +1,63 @@
-/* Site footer navigation: four labelled groups under the disclaimer.
+/* Site footer navigation: the brand beside four labelled groups, and the
+   policies in a row of their own at the bottom. Signed-out visitors also get
+   the "Everyone's in" scene above it, which footer-crew.css owns.
    On a phone the groups sit in two columns: Plan and Help, then Creators and
-   Company. From 721px up they sit in four columns.
+   Company. From 721px up they sit in four columns, and from 981px the brand
+   stands beside them.
    The base .footer, .footer-inner and .footer-route-mark rules stay in their
-   legacy files. This owner answers for the group classes only. Every colour
+   legacy files. No page may recolour the footer (tests/footer-colours.test.ts).
+   This owner answers for the group classes only. Every colour
    comes from a token, so both themes follow the token blocks. */
 
 .footer-inner.footer-layout {
-  display: grid;
-  justify-content: stretch;
-  align-items: start;
-  gap: var(--space-10);
+  display: block;
+  width: min(88%, 1180px);
+  max-width: none;
+  padding: 0;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.5;
 }
 
-.footer-brand {
-  display: grid;
-  gap: var(--space-4);
-}
+/* Under the scene, the links start with a line of their own width. */
+.footer-layout.is-under-crew { border-top: 1px solid var(--line); }
 
 .footer-groups {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-7) var(--space-6);
+  gap: calc(var(--space-10) + var(--space-1)) var(--space-10);
+  padding-block: var(--space-12) var(--space-10);
 }
 
-.footer-group {
-  min-width: 0;
+.footer-brand {
+  grid-column: span 2;
+  font-size: 14px;
+  color: var(--pw-ink-2);
 }
+
+.footer-logo { display: block; width: 142px; }
+.footer-logo img { display: block; width: 142px; height: 38px; }
+.footer-logo .is-dark,
+[data-theme='dark'] .footer-logo .is-light { display: none; }
+[data-theme='dark'] .footer-logo .is-dark { display: block; }
+
+.footer-brand p { margin: var(--space-6) 0 0; }
+.footer-brand p + p { margin-top: var(--space-4); font-size: 13px; color: var(--pw-ink-3); }
+
+.footer-group { min-width: 0; }
 
 /* The global h2 rule sets a display face and 21px. A group title is a label. */
 .footer-group-title {
-  margin: 0 0 var(--space-4);
+  margin: 0;
   font-family: var(--font-body);
-  font-size: inherit;
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: 0;
   line-height: 1.4;
-  color: var(--text);
+  color: var(--pw-ink);
 }
 
 .footer-group-list {
-  display: grid;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -47,22 +65,86 @@
 
 /* On a phone, 12px of padding above and below each link gives a tap target near 44px. */
 .footer-link {
-  display: block;
+  display: inline-block;
   padding-block: var(--space-5);
 }
 
-.footer-link:hover {
-  text-decoration: underline;
-  text-underline-offset: 2px;
+.footer-group-list .footer-link {
+  position: relative;
+  font-size: 14px;
+  color: var(--pw-ink-2);
+  transition: color var(--motion-fast) var(--ease-paper), transform var(--motion-med) var(--ease-paper);
+}
+
+/* The logo's dot points at the link. */
+.footer-group-list .footer-link::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -13px;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-radius: 50%;
+  background: var(--saffron-500);
+  transform: scale(0);
+  transition: transform var(--motion-med) var(--ease-paper);
+}
+
+.footer-legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-9);
+  margin: 0;
+  padding: var(--space-4) 0 var(--space-8);
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.footer-legal .footer-link {
+  font-size: 13px;
+  color: var(--pw-ink-3);
+}
+
+@media (hover: hover) {
+  .footer-group-list .footer-link:hover { color: var(--pw-ink); transform: translateX(13px); }
+  .footer-group-list .footer-link:hover::before { transform: scale(1); }
+
+  .footer-legal .footer-link:hover {
+    color: var(--pw-ink);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
 }
 
 @media (min-width: 721px) {
   .footer-groups {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--space-9);
+    gap: var(--space-9) var(--space-12);
+    padding-block: calc(var(--space-13) + var(--space-2)) calc(var(--space-14) + var(--space-2));
   }
 
+  .footer-brand { grid-column: span 4; }
+  .footer-group-title { margin-bottom: var(--space-3); }
+
   .footer-link {
-    padding-block: var(--space-2);
+    padding-block: var(--space-3);
   }
+
+  .footer-legal {
+    column-gap: calc(var(--space-10) + var(--space-1));
+    padding-block: var(--space-7) calc(var(--space-10) + var(--space-1));
+  }
+}
+
+/* Room for the brand and the four groups side by side. */
+@media (min-width: 981px) {
+  .footer-groups { grid-template-columns: 1.5fr 1.25fr 1fr 1fr .9fr; }
+  .footer-brand { grid-column: auto; }
+  .footer-brand p { max-width: 30ch; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .footer-group-list .footer-link,
+  .footer-group-list .footer-link::before { transition: none; }
 }

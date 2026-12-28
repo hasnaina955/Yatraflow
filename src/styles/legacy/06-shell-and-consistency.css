@@ -135,7 +135,7 @@ html:has(.bottom-nav[data-web='true']:not([data-hide='map'])) {
   -webkit-backdrop-filter: blur(var(--yf-blur-nav)) saturate(1.2);
   backdrop-filter: blur(var(--yf-blur-nav)) saturate(1.2);
   border-radius: 12px;
-  box-shadow: var(--shadow-soft);
+  box-shadow: var(--lagoon-shadow);
   animation: popover-in var(--motion-med) var(--ease-glide);
 }
 .popover.is-closing {
@@ -365,11 +365,12 @@ html:has(.bottom-nav[data-web='true']:not([data-hide='map'])) {
 @media (forced-colors: none) {
   .yf-check input[type=checkbox] {
     appearance: none; display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px;
-    border: 1.5px solid var(--text-2); border-radius: 6px; background: var(--card); cursor: pointer;
+    border: 1.5px solid var(--lagoon-sub); border-radius: 6px; background: var(--lagoon-paper); cursor: pointer;
+    transition: background-color var(--motion-fast) var(--ease-paper), border-color var(--motion-fast) var(--ease-paper);
   }
-  .yf-check input:checked { background: var(--pw-sea-700); border-color: var(--pw-sea-700); }
+  .yf-check input:checked { background: var(--lagoon-brand); border-color: var(--lagoon-brand); }
   .yf-check input::after {
-    content: ''; width: 6px; height: 11px; border: solid var(--pw-on-sea); border-width: 0 2px 2px 0;
+    content: ''; width: 6px; height: 11px; border: solid var(--lagoon-on); border-width: 0 2px 2px 0;
     transform: translateY(-1px) rotate(45deg) scale(0);
   }
   .yf-check input:checked::after { transform: translateY(-1px) rotate(45deg) scale(1); }

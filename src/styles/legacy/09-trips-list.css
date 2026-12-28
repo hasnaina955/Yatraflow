@@ -369,15 +369,15 @@
     animation-timeline: scroll(self inline);
   }
 }
-.mt-chips .ex-chip { flex: none; min-height: 36px; gap: 5px; padding: 0 9px; border: 0; border-radius: 999px; background: var(--teal-soft); color: var(--text); font-size: 13.5px; font-weight: 600; white-space: nowrap; transition: background-color var(--motion-fast) var(--ease-paper), color var(--motion-fast) var(--ease-paper), transform var(--motion-instant) var(--ease-paper); }
-.mt-chips .ex-chip:hover { background: color-mix(in srgb, var(--teal-deep) 14%, var(--card)); }
-.mt-chips .ex-chip[aria-pressed='true'] { background: var(--pw-sea-700); color: var(--pw-on-sea); }
+.mt-chips .ex-chip { flex: none; min-height: 36px; gap: 5px; padding: 0 9px; border: 0; border-radius: 999px; background: var(--lagoon-well); color: var(--lagoon-sub); font-size: 13.5px; font-weight: 600; white-space: nowrap; transition: background-color var(--motion-fast) var(--ease-paper), color var(--motion-fast) var(--ease-paper), transform var(--motion-instant) var(--ease-paper); }
+.mt-chips .ex-chip:hover { background: var(--lagoon-soft); }
+.mt-chips .ex-chip[aria-pressed='true'] { background: var(--lagoon-brand); color: var(--lagoon-on); }
 .mt-sort { position: relative; display: inline-flex; flex: none; align-items: center; }
-.mt-listhead .mt-seg { padding: 4px; border: 0; background: var(--bg-soft); }
+.mt-listhead .mt-seg { padding: 4px; border: 0; background: var(--lagoon-well); }
 .mt-listhead .mt-seg::before { top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 2); background: var(--card); box-shadow: var(--shadow-card); }
 .mt-listhead .mt-seg[data-layout='list']::before { left: 50%; }
 .mt-listhead .mt-seg button { min-height: 34px; padding: 0 12px; }
-.mt-listhead .mt-seg button[aria-pressed='true'] { color: var(--text); }
+.mt-listhead .mt-seg button[aria-pressed='true'] { color: var(--lagoon-brand); }
 .mt-clear, .mt-trash { flex: none; white-space: nowrap; }
 .mt-filter-summary { display: contents; }
 .mt-first-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }

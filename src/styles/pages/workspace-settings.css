@@ -58,12 +58,12 @@
   flex: none;
   width: 36px;
   height: 36px;
-  background: var(--pw-lagoon-100);
+  background: var(--lagoon-soft);
   border-radius: var(--radius-sm);
 }
-.tset-grid .tset-menu-icon svg { color: var(--pw-sea-700); }
-.tset-grid .is-danger .tset-menu-icon { background: var(--pw-risk-100); }
-.tset-grid .is-danger .tset-menu-icon svg { color: var(--pw-risk); }
+.tset-grid .tset-menu-icon svg { color: var(--lagoon-brand); }
+.tset-grid .is-danger .tset-menu-icon { background: var(--lagoon-err-bg); }
+.tset-grid .is-danger .tset-menu-icon svg { color: var(--lagoon-error); }
 .tset-grid .tset-nav-item .tset-menu-arrow { color: var(--pw-ink-3); }
 .tset-menu-copy { display: grid; flex: 1; min-width: 0; gap: 3px; }
 .tset-menu-copy b { font: 750 15px/1.35 var(--font-body); letter-spacing: -.015em; }

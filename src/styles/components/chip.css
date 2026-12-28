@@ -1,11 +1,4 @@
-/* Shared chip.
-   Owns the chip surface and its colour variants: the pill shape, the padding,
-   the type and the fill/ink pairs. A page places a chip and sets the documented
-   variables. A page does not restyle the surface from here.
-
-   The chip's focus ring, its transition and its coarse-pointer hit area are
-   declared in shared selector lists that span several controls. Those lists
-   stay where they are until the shared-control batch moves them. */
+/* Shared badges and standalone chip controls. PillNav paints its own selection. */
 
 /* ---------- Chips & badges ---------- */
 /* Padding, weight and height are the artboard's: `padding: 4px 10px` with
@@ -15,19 +8,48 @@
   display: inline-flex; align-items: center; gap: 5px;
   padding: 4px 10px; border-radius: 999px;
   font-size: 12px; font-weight: 700;
-  background: var(--bg-soft); color: var(--text-2);
+  background: var(--lagoon-well); color: var(--lagoon-sub);
   border: 1px solid transparent;
 }
 
-.chip-teal { background: var(--teal-soft); color: var(--teal-deep); }
+.chip-teal, .chip.chip-ok { background: var(--lagoon-soft); color: var(--lagoon-brand); }
+.chip-outline, .clickable-chip:where(:not(.on-teal, .on-saffron, .pill-nav *)) {
+  background: var(--lagoon-paper); color: var(--lagoon-ink); border-color: var(--lagoon-stroke);
+}
+.chip-saffron { background: var(--lagoon-sand); color: var(--lagoon-warn); }
+.chip.chip-danger { background: var(--lagoon-err-bg); color: var(--lagoon-error); }
+.chip.chip-info { background: var(--lagoon-hint); color: var(--lagoon-info); }
 
-.chip-outline { background: var(--card); color: var(--text-2); border-color: var(--line); }
-
-.chip-saffron { background: var(--saffron-soft); color: var(--ink-amber); }
-
-.chip.chip-ok { background: var(--pw-ok-100); color: var(--pw-ok); }
-.chip.chip-danger { background: var(--danger-soft); color: var(--ink-coral); }
-.chip.chip-info { background: var(--info-soft); color: var(--text-2); }
+@media (hover: hover) {
+  :is(.clickable-chip, button.chip-outline, a.chip-outline):hover:where(:not(
+    :disabled, [aria-disabled='true'], [aria-pressed='true'], .on-teal, .on-saffron, .pill-nav *
+  )) {
+    background: var(--lagoon-panel); border-color: var(--lagoon-edge);
+  }
+}
+.clickable-chip[aria-pressed='true']:where(:not(.on-saffron, .pill-nav *)),
+.chip-outline[aria-pressed='true'] {
+  background: var(--lagoon-soft); border-color: var(--lagoon-edge); color: var(--lagoon-brand);
+  box-shadow: none;
+}
+:is(.clickable-chip, button.chip, a.chip):not(.pill-nav *) {
+  transition: background-color var(--motion-fast) var(--ease-paper), color var(--motion-fast) var(--ease-paper),
+    border-color var(--motion-fast) var(--ease-paper), box-shadow var(--motion-fast) var(--ease-paper),
+    transform var(--motion-fast) var(--ease-paper);
+}
+:is(.clickable-chip, button.chip, a.chip):not(.pill-nav *):focus-visible {
+  outline: 3px solid var(--lagoon-focus); outline-offset: 3px; box-shadow: none;
+}
+:is(.clickable-chip, button.chip, a.chip):not(.pill-nav *):active:where(:not(:disabled, [aria-disabled='true'])) {
+  transform: scale(.965);
+}
+:is(.clickable-chip, button.chip, a.chip):not(.pill-nav *):is(:disabled, [aria-disabled='true']) {
+  color: var(--lagoon-sub); opacity: .65; cursor: not-allowed; transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.clickable-chip, button.chip, a.chip):not(.pill-nav *) { transition: none; }
+  :is(.clickable-chip, button.chip, a.chip):not(.pill-nav *):is(:hover, :active) { transform: none; }
+}
 
 @media (max-width: 720px) {
   .tl-day-section .stop-tags .chip { padding: var(--space-1) var(--space-3); }

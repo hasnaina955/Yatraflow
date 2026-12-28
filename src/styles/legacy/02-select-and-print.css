@@ -33,21 +33,17 @@
 .chip-danger { background: var(--danger-soft); color: var(--ink-coral); }
 .chip-ok { background: var(--ok-soft); color: var(--ink-ok); }
 .chip-info { background: var(--info-soft); color: var(--text-2); }
-.clickable-chip { cursor: pointer; border: 1.5px solid var(--line); background: var(--card); user-select: none;
+.clickable-chip { cursor: pointer; border: 1.5px solid var(--lagoon-stroke); background: var(--lagoon-paper); color: var(--lagoon-sub); user-select: none;
   border-radius: 999px; padding: 5px 13px; font-size: 12.5px; font-weight: 600;
   /* ONE declaration: the old pair fought — the survivor dropped colour and
      box-shadow, so the selected chip's text/glow popped while its fill eased. */
   transition: transform var(--t-fast) var(--ease-out), background var(--t-fast) var(--ease-out), border-color var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out), box-shadow var(--t-fast) var(--ease-out); }
-.clickable-chip.on-teal { border-color: var(--teal); background: var(--teal-soft); color: var(--teal-deep); }
-/* AA: the base rules below used raw --warn on a light tint (3.48–3.69:1 as
-   the design-system ratchet reads them — and 3.48:1 rendered on
-   .clickable-chip.on-saffron OUTSIDE a pill-nav, where the glider's own
-   #5C3600 ink does not reach). SYS-3a's --ink-amber is the text ink for this
-   exact hue: 5.08–5.38:1 light; dark re-declares it to --warn, so dark is
-   byte-identical. Fixed at the SOURCE rule — the ratchet computes each
-   selector's own declaration pair. */
-.clickable-chip.on-saffron { border-color: var(--saffron); background: var(--saffron-soft); color: var(--ink-amber); }
-.clickable-chip:hover { transform: translateY(-1px); }
+.clickable-chip.on-teal { border-color: var(--lagoon-edge); background: var(--lagoon-soft); color: var(--lagoon-brand); }
+/* Pair the standalone chip's ink and fill here so the contrast check reads both. */
+.clickable-chip.on-saffron { border-color: var(--saffron); background: var(--lagoon-sand); color: var(--lagoon-warn); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .clickable-chip:hover { transform: translateY(-1px); }
+}
 .chip-row { display: flex; flex-wrap: wrap; gap: 7px; }
 /* Segmented pill bars — ONE recipe for every pill-style toggle/filter rail
    (Group Input filters, composer mode, Timeline Plan/Inspect): the workspace
@@ -57,9 +53,9 @@
 .mode-pillbar,
 .view-pillbar {
   display: inline-flex; gap: 2px; padding: 4px; flex-wrap: nowrap;
-  background: var(--yf-nav-glass); border: 1px solid var(--yf-glass-border);
+  background: var(--lagoon-panel); border: 1px solid var(--lagoon-line);
   -webkit-backdrop-filter: blur(var(--yf-blur-nav)) saturate(1.2); backdrop-filter: blur(var(--yf-blur-nav)) saturate(1.2);
-  border-radius: 999px; box-shadow: var(--shadow-soft);
+  border-radius: 999px; box-shadow: var(--lagoon-lift);
 }
 .filter-pillbar .clickable-chip,
 .mode-pillbar .clickable-chip { border: none; background: transparent; }
@@ -70,10 +66,6 @@
 .tab-count--muted { background: var(--bg-soft); color: var(--text-2); }
 /* Decision guide box (context line + the offline recommender's pick) */
 .gi-guide { background: var(--bg-soft); border: 1px solid var(--line); border-radius: 10px; padding: 8px 11px; }
-/* one selected-state pattern for every clickable chip, pillbar or not.
-   Inside a PillNav the glider owns the paint entirely (see .pill-nav rules). */
-.clickable-chip.on-teal { background: var(--teal-deep); color: #fff; box-shadow: var(--shadow-glow-teal); }
-[data-theme='dark'] .clickable-chip.on-teal { background: var(--teal); color: #06251f; }
 /* SYS-7a: these change background/border/colour on hover and selection but
    declared no transition at all — they snapped while every chip eased. */
 .route-btn, .mode-btn, .crew-btn, .cal-day, .quick-budget .chip,
@@ -621,11 +613,11 @@
 /* #842 F17: a failed chips search says so — silence read as "nothing nearby". */
 .day-suggest-note { margin: 0; font-size: 12px; color: var(--text-2); }
 .chip-btn {
-  border: 1px dashed var(--line); background: var(--card-soft); color: var(--text-2);
+  border: 1px dashed var(--lagoon-stroke); background: var(--lagoon-panel); color: var(--lagoon-sub);
   border-radius: 999px; padding: 5px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer;
-  transition: border-color var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out), background var(--t-fast) var(--ease-out);
+  transition: transform var(--motion-instant) var(--ease-paper), border-color var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out), background var(--t-fast) var(--ease-out);
 }
-.chip-btn:hover { border-color: var(--teal); color: var(--teal-deep); background: var(--teal-soft); }
+.chip-btn:hover { border-color: var(--lagoon-edge); color: var(--lagoon-brand); background: var(--lagoon-soft); }
 
 /* ---------- PW-08: the trip ribbon (totals + day rail, one card) ---------- */
 /* The strip and the jump rail were two stacked bars answering one question:
@@ -1163,22 +1155,21 @@
 /* Same floating glass pill as the top nav — the workspace's own section nav. */
 .tabbar {
   padding: 4px; border-radius: 999px; overflow-x: auto; scrollbar-width: none;
-  background: var(--yf-nav-glass); border: 1px solid var(--yf-glass-border);
+  background: var(--lagoon-panel); border: 1px solid var(--lagoon-line);
   -webkit-backdrop-filter: blur(var(--yf-blur-nav)) saturate(1.2); backdrop-filter: blur(var(--yf-blur-nav)) saturate(1.2);
-  box-shadow: var(--shadow-soft); margin-bottom: 20px;
+  box-shadow: var(--lagoon-lift); margin-bottom: 20px;
   transition: margin var(--t-med) var(--ease-out);
 }
 .tabbar::-webkit-scrollbar { display: none; }
 .tab-btn {
   border: none; background: none; padding: 9px 15px; font-size: 14px; font-weight: 600;
-  color: var(--text-3); border-radius: 999px; white-space: nowrap;
+  color: var(--lagoon-sub); border-radius: 999px; white-space: nowrap;
   display: inline-flex; align-items: center; gap: 6px;
 }
-.tab-btn:hover { color: var(--text); background: var(--bg-soft); }
-[data-theme='dark'] .tab-btn:hover { background: rgba(255, 255, 255, .06); }
-.tab-btn.active { color: var(--teal-deep); }
+.tab-btn:hover { color: var(--lagoon-brand); background: var(--lagoon-soft); }
+.tab-btn.active { color: var(--lagoon-brand); }
 
-.tab-count { background: var(--teal-soft); color: var(--teal-deep); font-size: 12px; font-weight: 700; border-radius: 999px; padding: 1px 7px; }
+.tab-count { background: var(--lagoon-soft); color: var(--lagoon-brand); font-size: 12px; font-weight: 700; border-radius: 999px; padding: 1px 7px; }
 /* The pill nav's count-badge fill is owned by components/pill-nav-02.css. */
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 .modal-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; gap: 10px; }
@@ -2077,8 +2068,8 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
    inside one soft pill, echoing the nav pill itself. */
 .nav-pill-group {
   display: flex; align-items: center; gap: 2px; padding: 4px;
-  background: var(--yf-cream);
-  border: 1px solid var(--line);
+  background: var(--lagoon-panel);
+  border: 1px solid var(--lagoon-line);
   border-radius: 999px;
 }
 .nav-pill-group .theme-toggle,
@@ -2086,12 +2077,9 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
 .nav-pill-group .mobile-nav-btn { background: transparent; border-color: transparent; }
 .nav-pill-group .theme-toggle:hover,
 .nav-pill-group .icon-btn:hover,
-.nav-pill-group .mobile-nav-btn:hover { background: rgba(15, 40, 35, .06); }
-[data-theme='dark'] .nav-pill-group .theme-toggle:hover,
-[data-theme='dark'] .nav-pill-group .icon-btn:hover,
-[data-theme='dark'] .nav-pill-group .mobile-nav-btn:hover { background: rgba(255, 255, 255, .08); }
-.theme-toggle { background: var(--bg-soft); border: 1.5px solid var(--line); border-radius: 50%;
-  width: 40px; height: 40px; cursor: pointer; font-size: 17px; flex: 0 0 auto; }
+.nav-pill-group .mobile-nav-btn:hover { background: var(--lagoon-soft); color: var(--lagoon-brand); }
+.theme-toggle { background: var(--lagoon-well); border: 1.5px solid var(--lagoon-stroke); border-radius: 50%;
+  width: 40px; height: 40px; cursor: pointer; transition: background-color var(--motion-fast) var(--ease-paper), color var(--motion-fast) var(--ease-paper); font-size: 17px; flex: 0 0 auto; }
 .avatar-btn { background: none; border: none; cursor: pointer; padding: 0; border-radius: 50%; flex: 0 0 auto;
   min-width: 40px; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; }
 .user-menu { position: fixed; color: var(--text);
@@ -2100,10 +2088,11 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
    muddy here — lift panel text one step (email/empty-state use .muted). */
 .user-menu .muted, .notif-pop .muted { color: var(--text-2); }
 .user-menu-item { display: block; width: 100%; text-align: left; background: none; border: none;
-  cursor: pointer; padding: 11px 15px; font-size: 13.5px; font-weight: 600; color: var(--text); }
-.user-menu-item:hover { background: var(--bg-soft); color: var(--text); }
-.user-menu-item.danger { color: var(--danger-600); }
-[data-theme='dark'] .user-menu-item.danger { color: var(--danger-500); }
+  cursor: pointer; padding: 11px 15px; font-size: 13.5px; font-weight: 600; color: var(--lagoon-ink);
+  transition: background-color var(--motion-fast) var(--ease-paper), color var(--motion-fast) var(--ease-paper); }
+.user-menu-item:hover { background: var(--lagoon-soft); color: var(--lagoon-brand); }
+.user-menu-item.danger { color: var(--lagoon-error); }
+.user-menu-item.danger:hover { background: var(--lagoon-err-bg); }
 /* #90: white on saffron measured 2.14:1 (light) / 1.97:1 (dark) — both fail.
    Dark ink on the same bright fill (5.5:1+) fixes both themes in one rule;
    same lightness-not-hue move as .clickable-chip.on-teal. */
@@ -2568,7 +2557,7 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
    pill sitting inside the toolbar rather than a track cut into it. */
 .tl-toolbar .view-pillbar {
   padding: 4px;
-  background: var(--pw-sunken);
+  background: var(--lagoon-well);
   border: 0;
   box-shadow: none;
   -webkit-backdrop-filter: none;
@@ -2582,8 +2571,8 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
 /* The selected segment is card white with a 700-weight label, as the artboard
    draws it. The glider's paint lives in pill-nav.css, which owns that element.
    The unselected label carries the mockup's #57524C, which is our ink-2. */
-.tl-toolbar .view-pillbar .tab-btn.active { color: var(--pw-ink); }
-.tl-toolbar .view-pillbar .tab-btn:not(.active) { color: var(--pw-ink-2); }
+.tl-toolbar .view-pillbar .tab-btn.active { color: var(--lagoon-brand); }
+.tl-toolbar .view-pillbar .tab-btn:not(.active) { color: var(--lagoon-sub); }
 /* The two labels share one weight. A static font cannot tween 600 to 700, so
    the old swap snapped the glyphs and moved the label by a pixel under the
    glider; ink and the glider now carry the selection alone. */
@@ -2631,8 +2620,9 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
   height: 24px;
   flex: none;
   border-radius: var(--radius-pill);
-  background: var(--pw-line);
-  transition: background var(--t-fast) var(--ease-out);
+  background: var(--lagoon-track);
+  box-shadow: var(--lagoon-track-shadow);
+  transition: background-color var(--motion-med) var(--ease-paper);
 }
 .tl-edit-knob {
   position: absolute;
@@ -2641,12 +2631,12 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
   width: 18px;
   height: 18px;
   border-radius: var(--radius-pill);
-  background: var(--pw-card);
-  box-shadow: var(--elev-press);
-  transition: left var(--t-fast) var(--ease-out);
+  background: var(--lagoon-knob);
+  box-shadow: var(--lagoon-lift);
+  transition: transform var(--motion-med) var(--ease-paper);
 }
-.tl-edit-switch[aria-checked="true"] .tl-edit-track { background: var(--pw-sea-700); }
-.tl-edit-switch[aria-checked="true"] .tl-edit-knob { left: 19px; }
+.tl-edit-switch[aria-checked="true"] .tl-edit-track { background: var(--lagoon-brand); }
+.tl-edit-switch[aria-checked="true"] .tl-edit-knob { transform: translateX(16px); }
 /* Both words share one grid cell. The sizer is the wider word, so it sets the
    width, and the switch keeps its size when it flips between on and off. */
 .tl-edit-label { display: grid; font-size: 13px; font-weight: 700; line-height: 1.2; }
@@ -3323,7 +3313,7 @@ a.creator-line:focus-visible { outline: 2px solid var(--teal); outline-offset: 2
   .tl-edit-label { font-size: 13px; }
   .tl-edit-track { width: 34px; height: 20px; }
   .tl-edit-knob { width: 14px; height: 14px; }
-  .tl-edit-switch[aria-checked="true"] .tl-edit-knob { left: 17px; }
+  .tl-edit-switch[aria-checked="true"] .tl-edit-knob { transform: translateX(14px); }
   .tl-toolbar-end { display: none; }
 }
 /* On a touch phone the two segments are the only way to switch the whole view,

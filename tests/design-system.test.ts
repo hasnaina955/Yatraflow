@@ -153,9 +153,28 @@ describe('one green (#0D8D82)', () => {
     }
   })
 
-  it('paints the primary button through the semantic chain', () => {
-    expect(css).toContain('.btn-primary { background: var(--color-primary);')
-    expect(css).toContain('--color-primary: var(--teal-500);')
+  it('keeps primary and purchase labels readable at each gradient stop', () => {
+    expect(css).toMatch(/\.btn-primary\s*\{[^}]*background: var\(--lagoon-primary-fill\); color: var\(--lagoon-on\)/)
+    expect(css).toMatch(/\.btn-saffron\s*\{[^}]*background: var\(--lagoon-accent-fill\); color: var\(--lagoon-accent-ink\)/)
+    for (const tokens of [rootTokens, darkTokens]) {
+      for (const [fill, ink] of [['--lagoon-primary-fill', '--lagoon-on'], ['--lagoon-accent-fill', '--lagoon-accent-ink']]) {
+        const fg = parseColor(tokens.get(ink) ?? '')
+        const stops = tokens.get(fill)?.match(/#[0-9a-f]{6}\b/gi) ?? []
+        expect(fg, ink).not.toBeNull()
+        expect(stops.length, fill).toBeGreaterThanOrEqual(2)
+        for (const hex of stops) expect(contrast(fg!, parseColor(hex)!), fill + ' ' + hex).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+  })
+
+  it('keeps saffron chip text readable in both themes', () => {
+    for (const tokens of [rootTokens, darkTokens]) {
+      const ink = parseColor(tokens.get('--lagoon-warn') ?? '')
+      const fill = parseColor(tokens.get('--lagoon-sand') ?? '')
+      expect(ink).not.toBeNull()
+      expect(fill).not.toBeNull()
+      expect(contrast(ink!, fill!)).toBeGreaterThanOrEqual(4.5)
+    }
   })
 
   it('retires the old teal everywhere', () => {

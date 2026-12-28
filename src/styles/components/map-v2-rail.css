@@ -90,10 +90,10 @@
 .mv2-omnibar .btn { --btn-min-height: 44px; --btn-padding: 0 var(--space-5); }
 .mv2-workspace .mv2-lenses { position: absolute; top: var(--mv2-inset); right: var(--mv2-inset); z-index: 5; display: flex; flex-wrap: nowrap; gap: var(--space-2); padding: var(--space-2); border-radius: var(--radius-pill); background: var(--card); color: var(--text); box-shadow: var(--shadow-soft); }
 .mv2-lenses > button { display: inline-flex; align-items: center; justify-content: center; flex: none; white-space: nowrap; min-height: 44px; padding: var(--space-2) var(--space-5); gap: var(--space-3); border-radius: var(--radius-pill); border: 0; background: transparent; color: var(--text-2); font-size: 13px; font-weight: 700; cursor: pointer; transition: background var(--motion-fast) var(--ease-paper), color var(--motion-fast) var(--ease-paper); }
-.mv2-lenses > button[aria-pressed='true'] { background: var(--color-primary); color: var(--color-primary-foreground); }
+.mv2-lenses > button[aria-pressed='true'] { background: var(--lagoon-brand); color: var(--lagoon-on); }
 .mv2-lenses b { display: grid; place-items: center; min-width: 16px; height: 16px; padding-inline: 4px; border-radius: var(--radius-pill); background: var(--bg-soft); color: var(--text-3); font-size: 11px; font-weight: 800; }
-.mv2-icon-btn { display: inline-grid; place-items: center; flex: 0 0 auto; width: 44px; height: 44px; padding: var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--card); color: var(--text); cursor: pointer; transition: background var(--motion-fast) var(--ease-paper), color var(--motion-fast) var(--ease-paper); }
-.mv2-icon-btn:hover:not(:disabled) { background: var(--bg-soft); }
+.mv2-icon-btn { display: inline-grid; place-items: center; flex: 0 0 auto; width: 44px; height: 44px; padding: var(--space-2); border: 1px solid var(--lagoon-stroke); border-radius: var(--radius-pill); background: var(--lagoon-paper); color: var(--lagoon-ink); cursor: pointer; transition: background var(--motion-fast) var(--ease-paper), color var(--motion-fast) var(--ease-paper); }
+.mv2-icon-btn:hover:not(:disabled) { background: var(--lagoon-soft); }
 .mv2-icon-btn:disabled { color: var(--text-3); cursor: default; }
 .mv2-workspace :focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
 .mv2-itinerary { --mv2-rail-time-w: 42px; position: absolute; left: var(--mv2-inset); top: var(--mv2-inset); bottom: var(--mv2-inset); z-index: 4; width: var(--mv2-day-width); display: flex; flex-direction: column; overflow: visible; border-radius: 22px; background: var(--card); color: var(--text); box-shadow: var(--shadow-soft); }

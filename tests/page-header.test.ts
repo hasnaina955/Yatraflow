@@ -113,7 +113,7 @@ describe('Surface component contract', () => {
     const start = css.indexOf('/* ===== Shared page components: surface ===== */')
     expect(start).toBeGreaterThan(-1)
     const block = css.slice(start, css.indexOf('/* ===== My purchases (page rules) ===== */'))
-    expect(block).toContain('box-shadow: var(--shadow-card)')
+    expect(block).toContain('box-shadow: var(--lagoon-surface)')
     // The hover shadow and edge are the ::before layer (it fades on opacity), so the hover rule only lifts.
     expect(block).toContain('.yf-surface.is-interactive:hover { transform: translateY(-2px); }')
     expect(block).toContain('.yf-surface.is-interactive:hover::before { opacity: 1; }')

@@ -1731,11 +1731,6 @@ p.cr-store-planning {
   min-height: 44px;
 }
 
-.cr-rk-filter__chips .ex-chip[aria-pressed="true"] {
-  color: var(--pw-on-sea);
-  background: var(--pw-sea-700);
-  border-color: var(--pw-sea-700);
-}
 .cr-rk-filter__chips .ex-chip[aria-pressed="true"] .ex-chip-count { color: inherit; }
 
 /* ---- Podium and your rank ---- */

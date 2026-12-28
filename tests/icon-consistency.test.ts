@@ -99,21 +99,19 @@ describe('#1 — warn-ink on light tints (the ratchet-baseline entries)', () => 
   // The design-system ratchet reads each selector's OWN declaration pair, so
   // the fix has to live in the base rule — a :root override alone leaves the
   // finding in tests/design-system-baseline.json forever.
-  it('the base rules ink with --ink-amber, not raw --warn', () => {
+  it('pairs each warning tint with its readable text colour in the base rule', () => {
     const pill = /\.day-warn-pill\s*\{([^}]*)\}/.exec(stylesSrc)
     expect(pill, '.day-warn-pill rule missing').not.toBeNull()
     expect(pill![1]).toContain('var(--ink-amber)')
 
+    const chip = /^\.clickable-chip\.on-saffron \{([^}]*)\}/m.exec(stylesSrc)
+    expect(chip?.[1]).toContain('background: var(--lagoon-sand)')
+    expect(chip?.[1]).toContain('color: var(--lagoon-warn)')
+
     // PW-08 retired `.day-rail-chip.warn` with the rail it skinned; the ribbon's
     // attention pill is that role's heir and must carry the same deeper ink.
-    for (const sel of [
-      /^\.clickable-chip\.on-saffron \{[^}]*\}/m,
-      /^\.tl-ribbon-alert \{[^}]*\}/m,
-    ]) {
-      const line = sel.exec(stylesSrc)
-      expect(line, `rule ${sel} missing`).not.toBeNull()
-      expect(line![0]).toContain('var(--ink-amber)')
-    }
+    const alert = /^\.tl-ribbon-alert \{([^}]*)\}/m.exec(stylesSrc)
+    expect(alert?.[1]).toContain('color: var(--ink-amber)')
   })
 
   it('none of them is still a ratcheted (accepted) violation', () => {

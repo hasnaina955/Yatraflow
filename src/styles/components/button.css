@@ -21,46 +21,80 @@
     transform var(--motion-fast) var(--ease-out), filter var(--motion-fast) var(--ease-out));
   white-space: nowrap;
 }
-.btn:hover:not(:disabled) { transform: translateY(-1px); }
-.btn:active:not(:disabled) { transform: var(--btn-active-transform, scale(.98)); }
-.btn:disabled { opacity: .55; cursor: not-allowed; }
-.btn[aria-disabled='true'] { opacity: .55; cursor: not-allowed; }
+.btn:active:where(:not(:disabled, [aria-disabled='true'])) {
+  transition-duration: var(--motion-instant);
+  transform: var(--btn-active-transform, scale(.965));
+}
+.btn:disabled, .btn[aria-disabled='true'] { opacity: .65; cursor: not-allowed; }
 a.btn { text-decoration: none; }
-.btn:focus-visible { outline: none; box-shadow: var(--ring); }
+.btn:focus-visible { outline: 3px solid var(--lagoon-focus); outline-offset: 3px; }
 
-/* Button variants: colour, border and ink. These are the control. */
-.btn-primary { background: var(--color-primary); color: var(--color-primary-foreground); box-shadow: var(--glow-sea); }
-.btn-primary:hover:not(:disabled) { background: var(--color-primary-hover); }
-.btn-primary:active:not(:disabled) { background: var(--color-primary-active); }
-/* No dark-mode colour rule here. `[data-theme='dark'] .btn-primary` is an
-   attribute selector plus a class, so it is 0,2,0 — the same as
-   `.hero .btn-primary` — and it only ever wins on order. It set exactly what
-   `.btn-primary` already sets, so it was a redundant rule that beat the hero
-   override once this module loaded after section 04. */
-.btn-saffron { background: var(--color-accent); color: var(--color-accent-foreground); box-shadow: var(--glow-marigold); }
-.btn-saffron:hover:not(:disabled) { background: var(--color-accent-hover); }
-.btn-navy { background: var(--text); color: var(--bg); }
-.btn-outline, .btn-secondary { background: var(--card); border-color: var(--line); color: var(--text); box-shadow: var(--elev-press); }
-.btn-outline:hover:not(:disabled), .btn-secondary:hover:not(:disabled) { background: var(--bg-soft); border-color: var(--teal-deep); }
+.btn-primary {
+  background: var(--lagoon-primary-fill); color: var(--lagoon-on);
+  box-shadow: var(--lagoon-rise);
+}
+.btn-saffron {
+  background: var(--lagoon-accent-fill); color: var(--lagoon-accent-ink);
+  box-shadow: var(--lagoon-accent-shadow);
+}
+.btn-navy { background: var(--lagoon-ink); color: var(--lagoon-paper); }
+.btn-outline, .btn-secondary {
+  background: var(--lagoon-paper); border-color: var(--lagoon-stroke); color: var(--lagoon-ink);
+  box-shadow: var(--lagoon-lift);
+}
 
 /* Ghost uses the page scale when one is set. Size rules follow the variant. */
 .btn-ghost, .btn-quiet {
-  background: transparent; border-color: transparent; color: var(--teal-deep);
+  background: transparent; border-color: transparent; color: var(--lagoon-brand);
   padding: var(--btn-padding, 8px 10px);
   border-radius: var(--btn-radius, 999px);
 }
-.btn-ghost:hover:not(:disabled), .btn-quiet:hover:not(:disabled) { background: var(--bg-soft); }
-.btn-quiet[aria-pressed='true'], .btn-quiet[aria-pressed='true']:hover:not(:disabled) {
-  background: var(--teal-soft); color: var(--ink-teal); box-shadow: inset 0 0 0 1px var(--teal-deep);
+.btn-danger {
+  background: transparent; color: var(--lagoon-error);
+  border-color: color-mix(in srgb, var(--lagoon-error) 38%, var(--lagoon-paper));
 }
-.btn-quiet[aria-pressed='true']:focus-visible,
-.btn-quiet[aria-pressed='true']:hover:not(:disabled):focus-visible { box-shadow: var(--ring), inset 0 0 0 1px var(--teal-deep); }
+
+@media (hover: hover) {
+  .btn:hover:where(:not(:active, :disabled, [aria-disabled='true'])) { transform: translateY(-1px); }
+  /* Keep the light edge of the gradient readable under the white label. */
+  :is(.btn-primary, .btn-saffron):hover:where(:not(:disabled, [aria-disabled='true'])) { filter: contrast(1.08); }
+  :is(.btn-outline, .btn-secondary):hover:where(:not(:disabled, [aria-disabled='true'])) {
+    background: var(--lagoon-panel); border-color: var(--lagoon-edge);
+  }
+  :is(.btn-ghost, .btn-quiet):hover:where(:not(:disabled, [aria-disabled='true'])) { background: var(--lagoon-soft); }
+  .btn-danger:hover:where(:not(:disabled, [aria-disabled='true'])) { background: var(--lagoon-err-bg); }
+}
+.btn-quiet[aria-pressed='true'], .btn-ghost[aria-pressed='true'],
+.btn-outline[aria-pressed='true'], .btn-secondary[aria-pressed='true'] {
+  background: var(--lagoon-soft); border-color: var(--lagoon-edge); color: var(--lagoon-brand);
+}
+:is(.btn-outline, .btn-secondary, .btn-ghost, .btn-quiet, .btn-danger):is(:disabled, [aria-disabled='true']) {
+  color: var(--lagoon-sub);
+}
+
+/* The landing uses the short variant names on its links and buttons.
+   Keep its own scale and the same press as the shared action. */
+.yf-v4 .btn.primary, .yf-v4 .btn.outline {
+  transition: transform var(--motion-fast) var(--ease-paper), filter var(--motion-fast) var(--ease-paper),
+    background-color var(--motion-fast) var(--ease-paper), border-color var(--motion-fast) var(--ease-paper);
+}
+.yf-v4 .btn.primary {
+  background: var(--lagoon-primary-fill); color: var(--lagoon-on); box-shadow: var(--lagoon-rise);
+}
+.yf-v4 .btn.outline {
+  background: var(--lagoon-paper); border-color: var(--lagoon-stroke); color: var(--lagoon-ink);
+  box-shadow: var(--lagoon-lift);
+}
+.yf-v4 .btn:is(.primary, .outline):active { transform: scale(.965); }
+@media (hover: hover) {
+  .yf-v4 .btn.primary:hover { filter: contrast(1.08); }
+  .yf-v4 .btn.outline:hover { background: var(--lagoon-panel); border-color: var(--lagoon-edge); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .yf-v4 .btn:is(.primary, .outline):is(:active, :hover) { transform: none; }
+}
 
 /* ---------- Button size scale ---------- */
-/* anchors styled as buttons (hero CTAs, auth links) drop the underline (F-06) */
-.btn-danger { background: var(--color-destructive-soft); color: var(--ink-coral); }
-/* Button state matrix (sizes + variants + states): see DESIGN_TOKENS.md */
-.btn-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--color-destructive) 14%, transparent); }
 .btn-sm { padding: 0 12px; font-size: 13px; min-height: 36px; }
 /* The LARGE size is the one that carries a sentence, so it is the one that may
    wrap. `.btn`'s global `white-space: nowrap` keeps pill labels single-line,
@@ -83,8 +117,12 @@ a.btn { text-decoration: none; }
    change. Declared after .btn-lg so it owns the right padding at equal
    specificity rather than needing !important. */
 .btn-trail { padding-right: 6px; }
-.btn-trail-icon { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; background: rgba(255, 255, 255, .18); transition: transform var(--motion-med) var(--ease-out), background var(--motion-fast) var(--ease-out); }
-.btn-trail:hover .btn-trail-icon { transform: translate3d(2px, -2px, 0) scale(1.06); background: rgba(255, 255, 255, .28); }
+.btn-trail-icon { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; background: color-mix(in srgb, currentColor 18%, transparent); transition: transform var(--motion-med) var(--ease-out), background var(--motion-fast) var(--ease-out); }
+@media (hover: hover) {
+  .btn-trail:hover:where(:not(:disabled, [aria-disabled='true'])) .btn-trail-icon {
+    transform: translate3d(2px, -2px, 0) scale(1.06); background: color-mix(in srgb, currentColor 28%, transparent);
+  }
+}
 
 /* Phone: the control keeps a 44px touch target. */
 @media (max-width: 720px), (pointer: coarse) {
@@ -92,6 +130,6 @@ a.btn { text-decoration: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .btn { --btn-transition: none; }
-  .btn:hover:not(:disabled) { transform: none; }
-  .btn:active:not(:disabled) { transform: none; }
+  .btn:hover, .btn:active, .btn-trail:hover .btn-trail-icon { transform: none; }
+  .btn-trail-icon { transition: none; }
 }

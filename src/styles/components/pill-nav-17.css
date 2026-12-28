@@ -21,3 +21,16 @@
 .yf-page .yf-tabbar .pill-ink-row .tab-btn,
 .pill-nav .pill-ink-row .nav-link { color: var(--pw-on-sea); }
 .pill-nav .pill-ink-row .tab-btn { background: none; }
+
+/* The window follows the glider on the same clock. Paint the same gradient
+   over the real labels and give the visible pill one shadow. */
+.yf-page .yf-tabbar:where(:not(.adm-tabs)) .pill-ink {
+  background: var(--lagoon-primary-fill);
+  box-shadow: var(--lagoon-rise);
+}
+.yf-page .yf-tabbar:where(:not(.adm-tabs)) .pill-ink-row .tab-btn {
+  color: var(--lagoon-on);
+}
+.yf-page .yf-tabbar:where(:not(.adm-tabs)):has(> [aria-selected='true']:active) .pill-ink {
+  filter: brightness(.94);
+}

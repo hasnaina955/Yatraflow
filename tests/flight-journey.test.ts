@@ -9,6 +9,7 @@ import {
   buildJourney, computeTotals, journeyGeometry, flightForDay, resolveAirports,
   flightBlockMinutes, flightFareInrPerPerson, isAirMode, isRoadMeasuredMode,
 } from '../src/lib/engine'
+import { flightRoutePaint } from '../src/lib/map/routeGeometry'
 import { nearestAirport, airportByIata } from '../src/lib/air'
 import type { Trip, FlightLeg } from '../src/data/types'
 
@@ -110,6 +111,24 @@ describe('buildJourney on a flight-mode day', () => {
     expect(j.points[airIdx - 1].title).toContain('DEL')
     // the journey ends at the trip's destination, past the airport
     expect(j.endTitle).toContain('Mumbai')
+  })
+
+  it('draws only the selected flight and keeps the airport transfers off its arc', () => {
+    const trip = flightTrip([flight()])
+    trip.days = [{ id: 'd0', index: 0, stops: [] }]
+    const points = buildJourney(trip, trip.days[0]).points
+    const landing = points.findIndex(p => p.legIn?.kind === 'air')
+    const dep = points[landing - 1], arr = points[landing]
+    const routes = { 0: points, 1: points.slice(0, landing), 2: points }
+    const day = flightRoutePaint(routes, 0)!
+    expect(day.arcs).toHaveLength(1)
+    expect(day.arcs[0].length).toBeGreaterThan(2)
+    expect(day.arcs[0][0]).toEqual([dep.lng, dep.lat])
+    expect(day.arcs[0].at(-1)).toEqual([arr.lng, arr.lat])
+    expect(day.ground[0].at(-1)).toEqual([dep.lng, dep.lat])
+    expect(day.ground[1][0]).toEqual([arr.lng, arr.lat])
+    expect(flightRoutePaint(routes, 1)).toBeNull()
+    expect(flightRoutePaint(routes, 'all')?.arcs).toHaveLength(2)
   })
 
   it('times the ground legs with the road model and the sector with block time', () => {

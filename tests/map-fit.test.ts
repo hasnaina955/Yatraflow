@@ -83,7 +83,7 @@ describe('TripMap fits through the one helper', () => {
     // The gate used to wait for the style 'load' event, with a 4 s watchdog
     // for a stalled style. Every effect behind the gate is camera work that
     // needs only the instance, so the gate now opens on the ref alone.
-    const gate = /const tick = setInterval[\s\S]*?\}, \[pointsKey\]/.exec(tripMapSrc)
+    const gate = /const tick = setInterval[\s\S]*?\}, \[canDrawRoute, mapAttempt\]/.exec(tripMapSrc)
     expect(gate, 'mapLoaded gate effect missing or reshaped').not.toBeNull()
     expect(gate![0]).toContain('if (mapRef.current) { setMapLoaded(true); clearInterval(tick) }')
     expect(gate![0]).not.toContain("'load'")

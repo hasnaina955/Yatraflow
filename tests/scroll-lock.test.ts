@@ -197,6 +197,7 @@ describe('scroll lock source contracts (#1401)', () => {
     'src/components/PhoneChrome.tsx',
     'src/components/StopActionsSheet.tsx',
     'src/components/admin/AdminUserDetails.tsx',
+    'src/landingV4/TravelLanding.tsx',
   ] as const
 
   it('has no direct body.style.overflow reads or writes anywhere in src/', () => {
@@ -227,5 +228,16 @@ describe('scroll lock source contracts (#1401)', () => {
   it('documents the root scroll-lock rule in CODING_STANDARDS.md', () => {
     const standards = readSource('CODING_STANDARDS.md')
     expect(standards).toMatch(/scroll lock on `body` does not reach the viewport/i)
+  })
+
+  it('guards open and releases on close, Escape, submit, and unmount in TravelLanding.tsx', () => {
+    const code = stripComments(readSource('src/landingV4/TravelLanding.tsx'))
+    expect(code).toMatch(/<dialog\b[^>]*id="join"[^>]*onClose=\{/)
+    expect(code).toMatch(/if \(!dialog\.open\)\s*dialog\.showModal\(\)/)
+    expect(code).toMatch(/if \(!releaseJoinLock\.current\)\s*\{\s*releaseJoinLock\.current = lockPageScroll\(\)/)
+    expect(code).toMatch(/useEffect\(\(\) => unlockJoin, \[unlockJoin\]\)/)
+    expect(code).toMatch(/closeJoin\(\)\s*onNavigate\(path\)/)
+    expect(code).toMatch(/onClick=\{closeJoin\}/)
+    expect(code).toMatch(/onClick=\{openJoin\}/)
   })
 })

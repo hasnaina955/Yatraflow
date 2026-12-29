@@ -121,7 +121,11 @@ export default async function handler(req, res) {
   try {
     event = JSON.parse(raw)
   } catch {
-    return json(res, 400, { error: 'invalid JSON' })
+    // #1359, #1421 — Razorpay retries every non-2xx for 24 hours, then disables
+    // the webhook. Bad signatures already returned 400 above.
+    // Return 200 and log no body text.
+    console.error('[yatraflow] webhook: invalid JSON on signed delivery — manual reconciliation needed')
+    return json(res, 200, { ok: true, outcome: 'invalid-json' })
   }
   // Captured payments grant; refunds revoke (M2 — the entitlement must not
   // outlive the money). Every other event is 200-acknowledged so Razorpay
@@ -163,13 +167,13 @@ export default async function handler(req, res) {
     return json(res, 200, { ok: true, outcome: 'refund-pending' })
   }
 
-  const payment = event.payload?.payment?.entity
-  const orderId = payment?.order_id
-  const paymentId = payment?.id
-  if (typeof orderId !== 'string' || !orderId || typeof paymentId !== 'string' || !paymentId) {
+  const payment = event?.payload?.payment?.entity
+  const orderId = typeof payment?.order_id === 'string' ? payment.order_id.trim() : ''
+  const paymentId = typeof payment?.id === 'string' ? payment.id.trim() : ''
+  if (!orderId || !paymentId) {
     // #1421 — Razorpay retries every non-2xx for 24 hours, then disables the webhook.
     // Return 200 without calling an RPC, and log for manual reconciliation.
-    const loggedPaymentId = typeof paymentId === 'string' && paymentId ? paymentId : 'unknown'
+    const loggedPaymentId = paymentId || 'unknown'
     console.error(`[yatraflow] webhook: missing order/payment id: event ${event.event} payment ${loggedPaymentId} — manual reconciliation needed`)
     return json(res, 200, { ok: true, outcome: 'missing-ids' })
   }
@@ -186,11 +190,11 @@ export default async function handler(req, res) {
     // Razorpay retries every non-2xx for 24 hours, then disables the webhook.
     // A retry carries the same payload, so return 200 to stop retries.
     // Do not call the RPC; log the event and payment id for manual reconciliation.
-    const parsePositivePaise = (value) => {
-      if (typeof value === 'boolean' || value === null || value === undefined || value === '') return NaN
-      const n = Number(value)
-      return Number.isFinite(n) && n > 0 ? n : NaN
-    }
+    const parsePositivePaise = (value) => (
+      typeof value === 'number' && Number.isSafeInteger(value) && value > 0
+        ? value
+        : NaN
+    )
     const capturedPaise = parsePositivePaise(payment?.amount)
     const parsedRefunded = parsePositivePaise(payment?.amount_refunded)
     const isDisputeLost = event.event === 'payment.dispute.lost'

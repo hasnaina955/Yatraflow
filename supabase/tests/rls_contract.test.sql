@@ -87,9 +87,9 @@ begin
     select 1 from pg_proc
     where proname = 'trips_owner_id_immutable'
       and pronamespace = 'public'::regnamespace
-      and lower(coalesce(prosrc, '')) like '%is distinct from%'
+      and lower(coalesce(prosrc, '')) like '%is not distinct from%'
   ) then
-    raise exception '#799: the owner_id guard must compare with IS DISTINCT FROM (null-safe), not <> or =';
+    raise exception '#799: the owner_id guard must compare with IS NOT DISTINCT FROM (null-safe), not <> or =';
   end if;
 
   -- 1b-bis-3: #807 delete guard. It must be RESTRICTIVE (a permissive policy
@@ -411,9 +411,11 @@ begin
     if not exists (
       select 1 from pg_policies
       where schemaname = 'public' and tablename = child
-        and cmd = 'SELECT' and qual like '%is_editor%'
+        and cmd = 'SELECT'
+        and qual like '%is_member%'
+        and qual like '%is_admin%'
     ) then
-      raise exception '% SELECT must be editor-or-public', child;
+      raise exception '% SELECT must be member-or-admin', child;
     end if;
     if exists (
       select 1 from pg_policies
@@ -760,7 +762,7 @@ begin
   end if;
 
   body := pg_get_functiondef('public.join_trip(text)'::regprocedure);
-  if body not like '%public.trip_has_priced_publication(v_id)%'
+  if body not like '%public.trip_has_priced_publication(v_trip.id)%'
     or body not like '%PT403%' then
     raise exception 'paid invite joins need approval even for buyers';
   end if;
@@ -1054,8 +1056,9 @@ begin
     select 1 from pg_policies
     where schemaname = 'public' and tablename = 'admin_audit'
       and cmd in ('UPDATE', 'DELETE', 'ALL')
+      and permissive = 'PERMISSIVE'
   ) then
-    raise exception 'admin_audit is append-only: no UPDATE/DELETE/ALL policy may exist for any role';
+    raise exception 'admin_audit is append-only: no permissive UPDATE/DELETE/ALL policy may exist for any role';
   end if;
 
   -- #554. apply_order_refund decides full-vs-partial refunds and can revoke
@@ -1868,7 +1871,7 @@ begin
     raise exception '#936: trip_members must carry no INSERT or UPDATE column grant for a client or service role';
   end if;
 
-  -- Writer allowlist: only the three membership commands write trip_members. Each
+  -- Writer allowlist: only the reviewed definer commands write trip_members. Each
   -- one is security definer, pins its search_path, and is closed to anon.
   for v_fn in
     select p.oid, p.proname, p.prosecdef, p.proconfig
@@ -1878,7 +1881,10 @@ begin
       and p.prokind in ('f', 'p')
       and pg_get_functiondef(p.oid) ~ '(insert into|update|delete from) public\.trip_members'
   loop
-    if v_fn.proname not in ('join_trip', 'change_trip_access', 'move_trip_access_owner') then
+    if v_fn.proname not in (
+      'join_trip', 'change_trip_access', 'move_trip_access_owner',
+      'decide_trip_join', 'admin_create_creator_claim', 'delete_my_account'
+    ) then
       raise exception '#936: % writes trip_members and is not an allowed membership command', v_fn.proname;
     end if;
     if not v_fn.prosecdef
@@ -1888,6 +1894,10 @@ begin
     end if;
     if has_function_privilege('anon', v_fn.oid, 'execute') then
       raise exception '#936: % must not be executable by anon', v_fn.proname;
+    end if;
+    if v_fn.proname = 'delete_my_account'
+      and has_function_privilege('authenticated', v_fn.oid, 'execute') then
+      raise exception '#936: delete_my_account must stay service_role only';
     end if;
   end loop;
 

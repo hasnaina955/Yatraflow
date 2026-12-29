@@ -101,6 +101,7 @@
 }
 .nav-links .pill-glider, .shr-seg .pill-glider, .mt-seg .pill-glider, .ex-seg .pill-glider,
 .tabbar .pill-glider { background: var(--lagoon-paper); box-shadow: var(--lagoon-lift); }
+.shr-seg .pill-glider { border: 2px solid var(--lagoon-brand); }
 .ex-seg .pill-glider { border-radius: var(--radius-sm); }
 .adm-tabs .pill-glider { box-shadow: var(--glow-sea); }
 /* The timeline toolbar's day-scope switch is a SUNKEN TRACK, not the nav glass:

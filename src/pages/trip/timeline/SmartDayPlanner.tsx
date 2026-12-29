@@ -139,7 +139,7 @@ export function SmartDayPlanner({ trip, day, context, session, legCorrections, w
     if (status === 'scanning' || !requested) return <Notice busy title="Finding places" text="Checking the route, visit times and detours." />
     if (status === 'idle') return <Notice title="Checking your day" text="Use the latest route to look for places." retry={retry} />
     if (status === 'failed') return <Notice title="Search unavailable" text="We could not reach the place providers. Check your connection." retry={retry} />
-    if (status === 'quota') return <Notice title="Search paused" text="The place provider reached its daily limit. Add a known stop or reopen after the limit resets." />
+    if (status === 'quota') return <Notice title="Search paused" text="Place search limit reached. Add a stop you know or try again later." />
     if (status === 'needs-anchor') return <Notice title="Where does the day start?" text="Pin a starting location or a stop on the map, then try again." />
     if (status === 'empty') return <Notice title="No places found nearby" text="Try another day or add a stop you already know." retry={retry} />
     if (!model) return (

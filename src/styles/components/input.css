@@ -89,8 +89,8 @@
 .input[aria-invalid='true'], .textarea[aria-invalid='true'] {
   border-color: var(--lagoon-error); box-shadow: inset 0 0 0 .5px var(--lagoon-error);
 }
-.input[aria-invalid='true']:focus, .textarea[aria-invalid='true']:focus {
-  box-shadow: 0 0 0 3px var(--lagoon-err-bg);
+.input[aria-invalid='true']:focus-visible, .textarea[aria-invalid='true']:focus-visible {
+  outline: 3px solid var(--lagoon-focus); outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) { .input, .textarea { transition: none; } }

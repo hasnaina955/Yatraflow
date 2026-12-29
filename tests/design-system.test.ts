@@ -1199,6 +1199,56 @@ function ringColor(shadow: string | undefined, tokens: Map<string, string>): Rgb
   return solid ? parseColor(resolveVar(solid[1], tokens)) : null
 }
 
+describe('Lagoon control states and map labels', () => {
+  const declaration = (selector: string, property: string) => {
+    const rule = cssRules.find(r => r.selector.split(',').some(s => s.trim() === selector) && declMap(r.body).has(property))
+    const value = declMap(rule?.body ?? '').get(property)
+    if (!value) throw new Error('Missing ' + property + ' on ' + selector)
+    return value
+  }
+
+  for (const theme of ['light', 'dark']) {
+    // The later Papercut blocks reassign --text and --card in both themes.
+    const selectors = new Set([':root', ":root, [data-theme='dark']"])
+    if (theme === 'dark') {
+      selectors.add("[data-theme='dark']")
+      selectors.add(":root:where([data-theme='dark'])")
+    }
+    const tokens = new Map(cssRules.filter(r => selectors.has(r.selector)).flatMap(r => [...declMap(r.body)]))
+
+    it('keeps keyboard focus distinct from the error border in ' + theme, () => {
+      const panel = parseColor(tokens.get('--lagoon-paper')!)!
+      for (const field of ['.input', '.textarea', '.select']) {
+        const invalid = field + "[aria-invalid='true']"
+        expect(declaration(invalid, 'border-color')).toBe('var(--lagoon-error)')
+        const outline = declaration(invalid + ':focus-visible', 'outline')
+        expect(outline, field).toMatch(/^[2-9]px solid /)
+        expect(contrast(ringColor(outline, tokens)!, panel), field).toBeGreaterThanOrEqual(3)
+      }
+    })
+
+    it('distinguishes the selected Share option from the track in ' + theme, () => {
+      const border = declaration('.shr-seg .pill-glider', 'border')
+      expect(border).toMatch(/^[1-9]px solid /)
+      const edge = ringColor(border, tokens)!
+      for (const surface of ['--lagoon-paper', '--lagoon-well']) {
+        expect(contrast(edge, parseColor(tokens.get(surface)!)!)).toBeGreaterThanOrEqual(3)
+      }
+    })
+
+    it('keeps overnight names readable over the map in ' + theme, () => {
+      const ink = parseColor(resolveVar(declaration('.yf-milestone-halt', 'color'), tokens))!
+      const card = parseColor(resolveVar('var(--card)', tokens))!
+      const fill = declaration('.yf-milestone-when', 'background')
+      const opacity = Number(/var\(--card\) (\d+)%/.exec(fill)?.[1]) / 100
+      // Check the least favourable basemap behind the translucent chip.
+      const back = theme === 'light' ? 0 : 255
+      const blend = (c: number) => c * opacity + back * (1 - opacity)
+      expect(contrast(ink, { r: blend(card.r), g: blend(card.g), b: blend(card.b), a: 1 })).toBeGreaterThanOrEqual(4.5)
+    })
+  }
+})
+
 describe('a focus indicator you can actually see', () => {
   const FLOOR = 3 // 1.4.11: non-text contrast, and a focus ring is the state it names.
 

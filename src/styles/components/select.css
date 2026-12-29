@@ -20,7 +20,7 @@
 .select option { background: var(--lagoon-paper); color: var(--lagoon-ink); }
 .select option:checked { background: var(--lagoon-soft); color: var(--lagoon-brand); }
 .select[aria-invalid='true'] { border-color: var(--lagoon-error); box-shadow: inset 0 0 0 .5px var(--lagoon-error); }
-.select[aria-invalid='true']:focus { box-shadow: 0 0 0 3px var(--lagoon-err-bg); }
+.select[aria-invalid='true']:focus-visible { outline: 3px solid var(--lagoon-focus); outline-offset: 2px; }
 .cselect { position: relative; min-width: 0; max-width: 100%; }
 .cselect.compact { min-width: 0; max-width: 100%; }
 .cselect-trigger {

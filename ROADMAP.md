@@ -137,6 +137,8 @@ Hosted SQL, publication, and deployment remain separate approval steps.
 - [x] Apply the Lagoon control styles in both themes. Keep page layouts and
   touch targets intact. Shared controls use the palette in `src/styles/tokens.css`.
   The page ground, illustrations and trip category colours stay as they are.
+- [x] Keep keyboard focus visible on fields with errors. Mark the selected Share
+  option and increase the contrast of overnight stop names on the map.
 
 ## Papercut warmth execution track
 

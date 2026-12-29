@@ -209,6 +209,55 @@ describe('#554 — the refund webhook carries the amounts, never the verdict', (
     expect(r.body).toEqual({ ok: true, outcome: 'revoked' })
   })
 
+  it('a payment.dispute.lost event with amount_refunded null still revokes using the captured amount (#1359)', async () => {
+    const event = {
+      event: 'payment.dispute.lost',
+      payload: { payment: { entity: { id: 'pay_1', order_id: 'order_1', amount: 50000, amount_refunded: null } } },
+    }
+    const r = await post(event)
+    expect(r.statusCode).toBe(200)
+    expect(fetchCalls).toHaveLength(1)
+    expect(fetchCalls[0]!.body).toEqual({
+      p_razorpay_order_id: 'order_1',
+      p_amount_refunded_paise: 50000,
+      p_amount_captured_paise: 50000,
+    })
+    expect(r.body).toEqual({ ok: true, outcome: 'revoked' })
+  })
+
+  it.each([
+    ['empty string', ''],
+    ['string zero', '0'],
+    ['numeric string', '50000'],
+    ['non-numeric string', 'abc'],
+    ['boolean', true],
+    ['negative number', -100],
+    ['fraction', 500.5],
+    ['unsafe integer', 1e22],
+    ['array', [50000]],
+    ['object', {}],
+    ['object with non-callable toString', { toString: 0 }],
+  ])('a payment.dispute.lost event with %s amount_refunded answers 200 without revoking and logs (#1359)', async (_label, badRefunded) => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const event = {
+        event: 'payment.dispute.lost',
+        payload: { payment: { entity: { id: 'pay_1', order_id: 'order_1', amount: 50000, amount_refunded: badRefunded } } },
+      }
+      const r = await post(event)
+      expect(r.statusCode).toBe(200)
+      expect(r.body).toEqual({ ok: true, outcome: 'invalid-amount' })
+      expect(fetchCalls).toHaveLength(0)
+      expect(log).toHaveBeenCalledTimes(1)
+      const msg = String(log.mock.calls[0]?.[0] ?? '')
+      expect(msg).toContain('[yatraflow] webhook:')
+      expect(msg).toContain('payment.dispute.lost')
+      expect(msg).toContain('pay_1')
+    } finally {
+      log.mockRestore()
+    }
+  })
+
   it('a payment.dispute.lost event without captured amount answers 200 without revoking and logs the error (#1359)', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {

@@ -161,7 +161,14 @@ export default function TravelLanding({ onNavigate }: { onNavigate: (path: strin
       <div className={style}>
         <Suitcase play={play} href={href} />
         <Postcard play={play} />
-        <dialog id="join" ref={join} aria-labelledby="joinTitle" onClose={unlockJoin}>
+        <dialog
+          id="join"
+          ref={join}
+          aria-labelledby="joinTitle"
+          onClose={(event) => {
+            if (!event.currentTarget.open) unlockJoin()
+          }}
+        >
           <div className="row">
             <h2 id="joinTitle">Join a trip</h2>
             <button className="close" aria-label="Close" onClick={closeJoin}>

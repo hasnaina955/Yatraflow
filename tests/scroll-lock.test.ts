@@ -233,6 +233,8 @@ describe('scroll lock source contracts (#1401)', () => {
   it('guards open and releases on close, Escape, submit, and unmount in TravelLanding.tsx', () => {
     const code = stripComments(readSource('src/landingV4/TravelLanding.tsx'))
     expect(code).toMatch(/<dialog\b[^>]*id="join"[^>]*onClose=\{/)
+    expect(code).not.toMatch(/<dialog\b[^>]*id="join"[^>]*onClose=\{unlockJoin\}/)
+    expect(code).toMatch(/onClose=\{\(?event\)?\s*=>\s*\{\s*if \(!event\.currentTarget\.open\)\s*unlockJoin\(\)\s*\}\}/)
     expect(code).toMatch(/if \(!dialog\.open\)\s*dialog\.showModal\(\)/)
     expect(code).toMatch(/if \(!releaseJoinLock\.current\)\s*\{\s*releaseJoinLock\.current = lockPageScroll\(\)/)
     expect(code).toMatch(/useEffect\(\(\) => unlockJoin, \[unlockJoin\]\)/)

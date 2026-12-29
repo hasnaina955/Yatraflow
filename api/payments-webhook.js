@@ -184,7 +184,8 @@ export default async function handler(req, res) {
     // We use it instead of `refund.entity.amount` because webhook deliveries
     // can be missed.
     //
-    // #1359 — Only `payment.dispute.lost` may fall back to `payment.amount`.
+    // #1359 — Only `payment.dispute.lost` may fall back to `payment.amount`,
+    // and only when `amount_refunded` is absent (undefined or null) or 0.
     // Razorpay omits or zeroes `amount_refunded` on dispute-lost payloads,
     // because a lost chargeback deducts the payment through the dispute entity.
     // Razorpay retries every non-2xx for 24 hours, then disables the webhook.
@@ -196,11 +197,14 @@ export default async function handler(req, res) {
         : NaN
     )
     const capturedPaise = parsePositivePaise(payment?.amount)
-    const parsedRefunded = parsePositivePaise(payment?.amount_refunded)
+    const rawRefunded = payment?.amount_refunded
+    const parsedRefunded = parsePositivePaise(rawRefunded)
     const isDisputeLost = event.event === 'payment.dispute.lost'
+    const canUseDisputeFallback = isDisputeLost
+      && (rawRefunded === undefined || rawRefunded === null || rawRefunded === 0)
     const refundedPaise = Number.isFinite(parsedRefunded)
       ? parsedRefunded
-      : isDisputeLost
+      : canUseDisputeFallback
         ? capturedPaise
         : NaN
     if (!Number.isFinite(refundedPaise) || !Number.isFinite(capturedPaise)) {

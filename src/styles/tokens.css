@@ -826,8 +826,8 @@
   --text-2: var(--pw-ink-2);
   --text-3: var(--pw-ink-3);
   --color-primary: var(--pw-sea-700);
-  --color-primary-hover: var(--pw-sea-700);
-  --color-primary-active: var(--pw-sea-700);
+  --color-primary-hover: var(--pw-sea-900);
+  --color-primary-active: color-mix(in srgb, var(--pw-sea-900) 82%, #000);
   --color-primary-foreground: var(--pw-on-sea);
   --color-accent: var(--pw-marigold-500);
   --color-accent-foreground: var(--pw-on-marigold);

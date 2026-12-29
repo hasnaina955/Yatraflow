@@ -19,10 +19,9 @@
      pick up the brand accent. --teal-500 re-resolves per theme below. */
   color-scheme: light;
   accent-color: var(--yf-teal-600);
-  /* The scrollbar's gutter is always reserved, so a page that grows past the
-     fold (the budget block, the advanced drawer) no longer shifts every
-     centred layout sideways when the vertical scrollbar appears. */
-  scrollbar-gutter: stable;
+  /* Keep scrollbar gutters dynamic so fixed overlays and centered mobile sheets
+     reach the viewport edge without a 15px un-dimmed strip on classic scrollbars. */
+  background: var(--bg);
 
   /* ---- 1. PRIMITIVES: brand ---- */
   --teal-500: #0D8D82;

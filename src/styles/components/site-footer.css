@@ -11,12 +11,21 @@
 
 .footer-inner.footer-layout {
   display: block;
-  width: min(88%, 1180px);
+  width: min(1140px, calc(100% - 2 * var(--space-8)));
   max-width: none;
   padding: 0;
   font-size: 15px;
   font-weight: 500;
   line-height: 1.5;
+}
+main:has(.yf-page, .ex-page, .trips-page) + .footer .footer-inner.footer-layout {
+  width: min(1200px, calc(100% - 2 * var(--space-8)));
+}
+@media (max-width: 640px) {
+  .footer-inner.footer-layout,
+  main:has(.yf-page, .ex-page, .trips-page) + .footer .footer-inner.footer-layout {
+    width: calc(100% - 2 * var(--space-6));
+  }
 }
 
 /* Under the scene, the links start with a line of their own width. */

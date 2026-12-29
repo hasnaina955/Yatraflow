@@ -101,7 +101,7 @@
 }
 .about-timeline > li { position: relative; min-height: 44px; margin-bottom: 12px; }
 .about-timeline > li:last-child { margin-bottom: 0; }
-.about-timeline > li > p { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.55; }
+.about-timeline > li > p { margin: 0; max-width: 34rem; color: var(--text-2); font-size: 14px; line-height: 1.55; }
 .about-step {
   position: absolute; left: -40px; top: 0; display: grid; place-items: center;
   width: 32px; height: 32px; border: 2px solid var(--teal-deep); border-radius: 50%;

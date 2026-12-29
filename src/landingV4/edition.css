@@ -565,6 +565,7 @@
   align-items: end;
   isolation: isolate;
   overflow: hidden;
+  color: var(--pw-paper);
   touch-action: pan-y pinch-zoom;
   user-select: none;
 }
@@ -886,6 +887,9 @@
 /* The shared footer starts right under the postcards. Its colours are its own. */
 main:has(.yf-story) + .footer {
   margin-top: 0;
+}
+main:has(.yf-story) + .footer .footer-route-mark {
+  display: none;
 }
 @media (max-width: 780px) {
   .yf-v4 input,

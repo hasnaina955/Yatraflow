@@ -268,7 +268,7 @@ export function NotificationPanelContent({
         return (
           <div key={notification.id} className={`notif-item ${notification.read ? '' : 'unread'}`}>
             <span>{notification.text}</span>
-            {tripId && <button className="btn btn-ghost btn-sm" onClick={() => onOpenTrip(tripId)}>View</button>}
+            {tripId && <button className="btn btn-ghost btn-sm" onClick={() => { onOpenTrip(tripId) }}>View</button>}
           </div>
         )
       })}

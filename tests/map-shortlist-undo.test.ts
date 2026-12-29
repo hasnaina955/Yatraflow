@@ -1,4 +1,4 @@
-import { createElement, useRef } from 'react'
+import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import type { PlaceHit } from '../src/lib/geocode'
@@ -36,13 +36,14 @@ function runShortlist(...steps: Array<(shortlist: Shortlist) => void>): PlaceHit
   }
   let result: PlaceHit[] = []
   function Probe() {
-    const index = useRef(0)
     const shortlist = useShortlist(deps)
     result = shortlist.trayShortlist
-    steps[index.current++]?.(shortlist)
+    const step = steps.shift()
+    step?.(shortlist)
     return null
   }
   renderToStaticMarkup(createElement(Probe))
+  expect(steps).toHaveLength(0)
   return result
 }
 

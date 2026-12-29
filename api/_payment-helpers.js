@@ -25,7 +25,8 @@ export async function authUserId(anonKey, token, signal) {
     redirect: 'error',
     signal,
   })
-  if (!response.ok) return null
+  if (response.status === 401 || response.status === 403) return null
+  if (!response.ok) throw new Error(`Auth service answered ${response.status}`)
   const user = await response.json()
   return typeof user?.id === 'string' && user.id ? user.id : null
 }

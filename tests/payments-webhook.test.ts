@@ -122,4 +122,66 @@ describe('#554 — the refund webhook carries the amounts, never the verdict', (
     expect(r.statusCode).toBe(400)
     expect(fetchCalls).toHaveLength(0)
   })
+
+  it.each([
+    ['missing amount_refunded', { id: 'pay_1', order_id: 'order_1', amount: 50000 }],
+    ['null amount_refunded', { id: 'pay_1', order_id: 'order_1', amount: 50000, amount_refunded: null }],
+    ['empty amount_refunded', { id: 'pay_1', order_id: 'order_1', amount: 50000, amount_refunded: '' }],
+    ['zero amount_refunded', { id: 'pay_1', order_id: 'order_1', amount: 50000, amount_refunded: 0 }],
+    ['negative amount_refunded', { id: 'pay_1', order_id: 'order_1', amount: 50000, amount_refunded: -100 }],
+    ['non-numeric amount_refunded', { id: 'pay_1', order_id: 'order_1', amount: 50000, amount_refunded: 'abc' }],
+    ['boolean amount_refunded', { id: 'pay_1', order_id: 'order_1', amount: 50000, amount_refunded: true }],
+    ['missing amount with valid amount_refunded', { id: 'pay_1', order_id: 'order_1', amount_refunded: 5000 }],
+    ['zero amount with valid amount_refunded', { id: 'pay_1', order_id: 'order_1', amount: 0, amount_refunded: 5000 }],
+  ])('a refund.processed event with %s is 400-acked without revoking (#1359)', async (_label, paymentEntity) => {
+    const event = {
+      event: 'refund.processed',
+      payload: { payment: { entity: paymentEntity } },
+    }
+    const r = await post(event)
+    expect(r.statusCode).toBe(400)
+    expect(fetchCalls).toHaveLength(0)
+  })
+
+  it('a payment.dispute.lost event without amount_refunded still revokes using the captured amount (#593, #1359)', async () => {
+    const event = {
+      event: 'payment.dispute.lost',
+      payload: { payment: { entity: { id: 'pay_1', order_id: 'order_1', amount: 50000 } } },
+    }
+    const r = await post(event)
+    expect(r.statusCode).toBe(200)
+    expect(fetchCalls).toHaveLength(1)
+    expect(fetchCalls[0]!.body).toEqual({
+      p_razorpay_order_id: 'order_1',
+      p_amount_refunded_paise: 50000,
+      p_amount_captured_paise: 50000,
+    })
+    expect(r.body).toEqual({ ok: true, outcome: 'revoked' })
+  })
+
+  it('a payment.dispute.lost event with amount_refunded 0 still revokes using the captured amount (#1359)', async () => {
+    const event = {
+      event: 'payment.dispute.lost',
+      payload: { payment: { entity: { id: 'pay_1', order_id: 'order_1', amount: 50000, amount_refunded: 0 } } },
+    }
+    const r = await post(event)
+    expect(r.statusCode).toBe(200)
+    expect(fetchCalls).toHaveLength(1)
+    expect(fetchCalls[0]!.body).toEqual({
+      p_razorpay_order_id: 'order_1',
+      p_amount_refunded_paise: 50000,
+      p_amount_captured_paise: 50000,
+    })
+    expect(r.body).toEqual({ ok: true, outcome: 'revoked' })
+  })
+
+  it('a payment.dispute.lost event without captured amount is 400-acked (#1359)', async () => {
+    const event = {
+      event: 'payment.dispute.lost',
+      payload: { payment: { entity: { id: 'pay_1', order_id: 'order_1' } } },
+    }
+    const r = await post(event)
+    expect(r.statusCode).toBe(400)
+    expect(fetchCalls).toHaveLength(0)
+  })
 })

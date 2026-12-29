@@ -1290,7 +1290,7 @@ begin
   if (select array_agg(column_name::text order by ordinal_position) from information_schema.columns
     where table_schema = 'public' and table_name = 'profile_cards') is distinct from
     array['id', 'name', 'avatar_url', 'is_creator', 'creator_bio', 'social_links',
-      'creator_available', 'featured_pub_id', 'planning_notes']::text[] then
+      'creator_available', 'featured_pub_id', 'planning_notes', 'creator_handle']::text[] then
     raise exception 'G3: public projection allowlist changed';
   end if;
   if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'profile_cards'

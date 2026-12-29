@@ -219,3 +219,33 @@ describe('#554 — the refund webhook carries the amounts, never the verdict', (
     }
   })
 })
+
+describe('#1421 — missing order/payment ids answer 200 and log for reconciliation', () => {
+  it.each([
+    ['payment.captured', 'missing order_id', { payment: { entity: { id: 'pay_1', amount: 50000 } } }, 'pay_1'],
+    ['payment.captured', 'missing payment id', { payment: { entity: { order_id: 'order_1', amount: 50000 } } }, 'unknown'],
+    ['payment.captured', 'missing payment entity', {}, 'unknown'],
+    ['refund.processed', 'missing order_id', { payment: { entity: { id: 'pay_1', amount: 50000, amount_refunded: 50000 } } }, 'pay_1'],
+    ['refund.processed', 'missing payment id', { payment: { entity: { order_id: 'order_1', amount: 50000, amount_refunded: 50000 } } }, 'unknown'],
+    ['refund.processed', 'missing payment entity', {}, 'unknown'],
+    ['payment.dispute.lost', 'missing order_id', { payment: { entity: { id: 'pay_1', amount: 50000 } } }, 'pay_1'],
+    ['payment.dispute.lost', 'missing payment id', { payment: { entity: { order_id: 'order_1', amount: 50000 } } }, 'unknown'],
+    ['payment.dispute.lost', 'missing payment entity', {}, 'unknown'],
+  ])('%s with %s answers 200, calls no RPC, and logs the error', async (eventName, _case, payload, expectedPaymentId) => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const r = await post({ event: eventName, payload })
+      expect(r.statusCode).toBe(200)
+      expect(r.body).toEqual({ ok: true, outcome: 'missing-ids' })
+      expect(fetchCalls).toHaveLength(0)
+      expect(log).toHaveBeenCalledTimes(1)
+      const msg = String(log.mock.calls[0]?.[0] ?? '')
+      expect(msg).toContain('[yatraflow] webhook:')
+      expect(msg).toContain(eventName)
+      expect(msg).toContain(expectedPaymentId)
+      expect(msg).toContain('manual reconciliation')
+    } finally {
+      log.mockRestore()
+    }
+  })
+})

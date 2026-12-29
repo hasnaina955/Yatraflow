@@ -167,7 +167,11 @@ export default async function handler(req, res) {
   const orderId = payment?.order_id
   const paymentId = payment?.id
   if (typeof orderId !== 'string' || !orderId || typeof paymentId !== 'string' || !paymentId) {
-    return json(res, 400, { error: 'event payload missing order/payment id' })
+    // #1421 — Razorpay retries every non-2xx for 24 hours, then disables the webhook.
+    // Return 200 without calling an RPC, and log for manual reconciliation.
+    const loggedPaymentId = typeof paymentId === 'string' && paymentId ? paymentId : 'unknown'
+    console.error(`[yatraflow] webhook: missing order/payment id: event ${event.event} payment ${loggedPaymentId} — manual reconciliation needed`)
+    return json(res, 200, { ok: true, outcome: 'missing-ids' })
   }
 
   const signal = AbortSignal.timeout(8000)

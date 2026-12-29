@@ -16,6 +16,68 @@ All notable changes to YatraFlow. Format loosely follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.107.0] - 2026-12-29
+
+### Added
+
+- **An open Timeline day shows rain on its cover when rain is likely, and mist while the day is empty.**
+
+- **An open Timeline day with a climb shows its hill.** Tap the hill to see contour lines from above.
+
+- **A saved train departure shows on its Timeline day as a moving train window.**
+
+### Changed
+
+- **The website footer asks who's in, and six friends take their seats in the Start a trip button.** Signed-out visitors see the scene above the links on every website page except sign in, create, join and account deletion. Signed-in visitors keep a short footer with the links only. A tap seats a friend early, and Ask again replays it. Reduced motion shows the finished picture. All 15 links stay, and the logo opens the home page. The five policy links sit in one row at the bottom. The footer keeps the same paper background on every page, the home page included.
+
+- **Buttons, filters and tabs now share the Lagoon style.** In Share, a border marks the selected option. Fields with errors keep a separate keyboard focus outline. Switches and check marks respect reduced motion.
+
+- **The route height chart on the trip Overview is now a grain skyline, drawn from the trip's own heights.**
+
+- **Overnight stops on the map use the same text colour as their times.** A purple line marks the stop. About callouts use a flat tinted surface. The admin status dot stays still when checks pass. Trip Created cards appear without blur.
+
+- **Shared controls use consistent icons and plain action labels.** Plan my day explains what to do when place searches reach a limit. It makes no claim about when the limit resets. The cover picker, live GPS dot and route separators stay unchanged.
+
+### Fixed
+
+- **Undo after Clear restores the map shortlist and keeps places you added since.** (#1366)
+
+- **My Purchases can open your renamed copy of a withdrawn plan.** (#1368)
+
+- **Phone bottom navigation keeps its four tabs readable beside the Add button.** Up to 479px wide, the Add button hides its text label. It keeps the plus icon and menu chevron. The label stays in the DOM at zero width for screen readers. Above 479px, the Add button caps its width to leave 240px for the tabs. Long labels use an ellipsis. Label measurement adds one pixel to prevent false truncation. Tab labels stay on one line.
+
+- **npm audit reports no known vulnerabilities.** The lockfile now resolves patched versions of cross-spawn, tar, minimatch and semver. The Capacitor packages move from 8.6.2 to 8.7.2. The Android app needs a rebuild to get Capacitor 8.7.2.
+
+- **The map clears old routes when you remove stops.** Select a day to see its flights and the full journey, even if you have not saved any stops. (#1370)
+
+- **Centered layouts, dialogs and mobile sheets now reach the viewport edge.** `:root` drops `scrollbar-gutter: stable` and sets `background: var(--bg)`. That removes the 15px gutter seam.
+
+- **Page rails align across landing, marketing, catalog, policy and workspace screens.** Landing, For creators, Auth, DMCA, Share, the footer and the top bar match their container widths.
+
+- **Landing postcard captions read clearly over the dark ocean scrim.** The backdrop sets `color: var(--pw-paper)`. The sliced footer route mark hides under the story footer.
+
+- **Overview popovers, matrix rows and hero controls stay aligned and readable.** The `Data sources` popover opens inside the Route card with bounded height. Matrix stagger caps at 240ms. The hero bar aligns horizontally.
+
+- **Board controls clear map chrome and mobile targets hit 44px.** Right and bottom padding clears `Locate me`, `Key` and attribution. Trip Settings stop tools hit 44px on narrow screens.
+
+- **Group tabs scroll on phones.** A fade at the edge shows that more tabs are available. Text on `/about`, `/dmca` and `/contact` fits a column up to `34rem` wide. Calculator pages keep three count columns on desktop and 44px targets for footer links after a rebuild.
+
+- **Budget `Settle up` rows, chart scroll cues and Explore facts align cleanly.** A three-column grid locks settlement amounts. Budget plot and privacy tables show right-edge fade masks on phones.
+
+- **Dialog corners stay consistent from 640px to 720px.** The bottom-sheet override now stops at `639px`. That removes flat bottom corners on centered tablets.
+
+- **Creator links now open the correct site.** YouTube and Instagram links work even when you leave out `https://`. (#1367)
+
+- **The route parser keeps valid sections when a later request fails.** It can also match stops between points on a route line. The app still shows road estimates. The Board hides the retry button while road measurement is off. (#1381)
+
+- **Trip dates and Creator Hub chart dates stay on the correct day in every time zone.** (#1369)
+
+- **Map voting needs two different places on the shortlist.** (#1365)
+
+### Removed
+
+- **The test suite drops about 400 lines of repeated or weak tests.** The app does not change. (#1382)
+
 ## [0.106.0] - 2026-12-26
 
 ### Added

@@ -99,9 +99,13 @@ _Recent release highlights, newest first. See [CHANGELOG.md](CHANGELOG.md) for t
 
 Pending notes live in [change fragments](changelog.d/README.md). The release owner assembles them into the public record.
 
-## The v0.106.0 release
+## The v0.107.0 release
 
-The repository is at v0.106.0. See the [release record](CHANGELOG.md) for the full list of changes.
+- **See where your route climbs.** The Overview shows the elevation along your route. On a Timeline day with a hill, tap the hill to see contour lines.
+- **See rain and train journeys in the Timeline.** The cover shows rain when the forecast says it is likely. A saved train departure adds a moving view from the train window.
+- **Follow the selected day on the map.** The map shows flights even on days without saved stops and clears old routes when you remove stops.
+
+## The v0.106.0 release
 
 - **Saves hold up on a weak connection.** The app retries a short failure and keeps your pending edit through a reconnect.
 - **The map is clear about roads.** It draws route estimates as dashed lines, and Google Maps handles navigation.

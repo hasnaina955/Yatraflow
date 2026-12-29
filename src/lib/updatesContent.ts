@@ -40,6 +40,17 @@ export const UPDATE_KIND_LABEL: Record<UpdateKind, string> = {
 /** Recent release cards, newest first. See updatesArchive for earlier releases. */
 export const UPDATES_ENTRIES: readonly UpdateEntry[] = [
   {
+    version: '0.107.0',
+    date: '2026-12-29',
+    title: 'Rain, climbs and train journeys on your timeline',
+    bullets: [
+      { kind: 'new', text: 'When a hill appears on a Timeline day, tap it to see contour lines for the climb.' },
+      { kind: 'new', text: 'When rain is likely, it appears on the day cover. A saved train departure adds a view from the train window.' },
+      { kind: 'fixed', text: 'Select a day on the map to see its flights, even before you add any stops.' },
+      { kind: 'fixed', text: 'If you clear your map shortlist and add more places, Undo now keeps both the old and the new picks.' },
+    ],
+  },
+  {
     version: '0.106.0',
     date: '2026-12-26',
     title: 'Honest road estimates and drive times',

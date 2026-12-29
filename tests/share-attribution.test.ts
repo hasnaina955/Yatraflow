@@ -327,6 +327,30 @@ describe('the migration shape', () => {
     expect(contract).toMatch(/array\['trips', 'trip_members', 'suggestions', 'decisions', 'activity', 'notifications', 'published_itineraries', 'profile_cards', 'admin_audit', 'crew_preferences'\]/)
     expect(contract).toMatch(/p\.proname = 'prune_pub_events'[\s\S]{0,200}p\.proconfig @> array\['search_path=public'\]/)
   })
+
+  it('rls_contract.test.sql checks TG_ROW (bit 1) on trips_touch_updated_at and pins exact writer regprocedures (#1362)', () => {
+    const contract = codeOf(read('../supabase/tests/rls_contract.test.sql'))
+    const touchAt = contract.indexOf("t.tgname = 'trips_touch_updated_at'")
+    expect(touchAt).toBeGreaterThanOrEqual(0)
+    const touchBlock = contract.slice(touchAt, contract.indexOf('end $$;', touchAt))
+    expect(touchBlock).toContain('(t.tgtype & 1) <> 0')
+    expect(touchBlock).toContain('(t.tgtype & 2) <> 0')
+    expect(touchBlock).toContain('(t.tgtype & 16) <> 0')
+    expect(touchBlock).not.toContain('(t.tgtype & 8) <> 0')
+
+    const allowAt = contract.indexOf("pg_get_functiondef(p.oid) ~ '(insert into|update|delete from) public\\.trip_members'")
+    expect(allowAt).toBeGreaterThanOrEqual(0)
+    const allowBlock = contract.slice(allowAt, contract.indexOf('end loop;', allowAt))
+    expect(allowBlock).toContain('v_fn.oid not in (')
+    expect(allowBlock).not.toContain('v_fn.proname not in')
+    expect(allowBlock).toContain("'public.join_trip(text)'::regprocedure")
+    expect(allowBlock).toContain("'public.change_trip_access(uuid,text,uuid,text,bigint)'::regprocedure")
+    expect(allowBlock).toContain("'public.move_trip_access_owner()'::regprocedure")
+    expect(allowBlock).toContain("'public.decide_trip_join(uuid,boolean)'::regprocedure")
+    expect(allowBlock).toContain("'public.admin_create_creator_claim(uuid,text,text,text,text,text,jsonb,text,integer,jsonb)'::regprocedure")
+    expect(allowBlock).toContain("'public.delete_my_account(uuid)'::regprocedure")
+    expect(allowBlock).toContain("v_fn.oid = 'public.delete_my_account(uuid)'::regprocedure")
+  })
 })
 
 describe('trips.ref — the fork’s own stamp', () => {

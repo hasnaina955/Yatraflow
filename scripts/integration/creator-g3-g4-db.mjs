@@ -86,8 +86,23 @@ try {
     insert into public.creator_follows(follower, creator) values
       ('${owner}', '${other}'), ('${other}', '${owner}'), ('${disabled}', '${owner}');`)
   for (const migration of migrations) await db.exec(sql(migration))
+  // Match the 10-column projection (adds creator_handle after G3).
+  await db.exec(`alter table public.profile_cards add column if not exists creator_handle text;
+    create or replace function public.get_public_profile_cards(p_ids uuid[] default null)
+    returns setof public.profile_cards language plpgsql security definer set search_path = public stable
+    as $$
+    begin
+      if coalesce(public.is_disabled(), false) then return; end if;
+      return query select c.id, c.name, c.avatar_url, c.is_creator, c.creator_bio, c.social_links,
+        c.creator_available, c.featured_pub_id, c.planning_notes, c.creator_handle
+        from public.profile_cards c where p_ids is null or c.id = any(p_ids);
+    end;
+    $$;
+    revoke all on function public.get_public_profile_cards(uuid[]) from public, anon, authenticated;
+    grant execute on function public.get_public_profile_cards(uuid[]) to anon, authenticated;`)
   assert.equal((await card()).featured_pub_id, 'g3-owner')
   assert.deepEqual((await card()).planning_notes, ['Start early'])
+  assert.ok('creator_handle' in (await card()))
   assert.equal(await value('select count(*)::int as v from public.creator_follows'), 3)
   const contract = sql('supabase/tests/rls_contract.test.sql')
   const start = contract.indexOf('-- ============================================================ G3. publication facts and creator picks')

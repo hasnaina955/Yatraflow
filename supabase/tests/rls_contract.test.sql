@@ -809,7 +809,7 @@ begin
       and t.tgname = 'trips_touch_updated_at'
       and not t.tgisinternal
       and (t.tgtype & 2) <> 0   -- TG_BEFORE
-      and (t.tgtype & 8) <> 0   -- TG_ROW
+      and (t.tgtype & 1) <> 0   -- TG_ROW
       and (t.tgtype & 16) <> 0  -- TG_UPDATE
       and t.tgfoid::regproc::text = 'touch_trip_updated_at'
   ) then
@@ -1881,11 +1881,15 @@ begin
       and p.prokind in ('f', 'p')
       and pg_get_functiondef(p.oid) ~ '(insert into|update|delete from) public\.trip_members'
   loop
-    if v_fn.proname not in (
-      'join_trip', 'change_trip_access', 'move_trip_access_owner',
-      'decide_trip_join', 'admin_create_creator_claim', 'delete_my_account'
+    if v_fn.oid not in (
+      'public.join_trip(text)'::regprocedure,
+      'public.change_trip_access(uuid,text,uuid,text,bigint)'::regprocedure,
+      'public.move_trip_access_owner()'::regprocedure,
+      'public.decide_trip_join(uuid,boolean)'::regprocedure,
+      'public.admin_create_creator_claim(uuid,text,text,text,text,text,jsonb,text,integer,jsonb)'::regprocedure,
+      'public.delete_my_account(uuid)'::regprocedure
     ) then
-      raise exception '#936: % writes trip_members and is not an allowed membership command', v_fn.proname;
+      raise exception '#936: % writes trip_members and is not an allowed membership command', v_fn.oid::regprocedure;
     end if;
     if not v_fn.prosecdef
       or v_fn.proconfig is null
@@ -1895,7 +1899,7 @@ begin
     if has_function_privilege('anon', v_fn.oid, 'execute') then
       raise exception '#936: % must not be executable by anon', v_fn.proname;
     end if;
-    if v_fn.proname = 'delete_my_account'
+    if v_fn.oid = 'public.delete_my_account(uuid)'::regprocedure
       and has_function_privilege('authenticated', v_fn.oid, 'execute') then
       raise exception '#936: delete_my_account must stay service_role only';
     end if;

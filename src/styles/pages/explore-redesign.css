@@ -413,7 +413,7 @@
 /* On wider cards the three short facts keep their size. The planning budget
    uses the remaining width between days and places. */
 .ex-card[data-id] .ex-facts > div,
-.ex-page .ex-feature .ex-facts > div { flex: none; }
+.ex-page .ex-feature .ex-facts > div { flex: none; display: flex; flex-direction: column; justify-content: space-between; }
 .ex-card[data-id] .ex-facts > div:nth-child(2),
 .ex-page .ex-feature .ex-facts > div:nth-child(2) { flex: 0 1 auto; }
 .ex-card[data-id] .ex-facts dt,

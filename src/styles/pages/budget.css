@@ -488,10 +488,11 @@
 .settled-strip { border-top: 1px dashed var(--pw-line); padding-top: var(--space-3); }
 .settled-list { display: flex; flex-direction: column; }
 .settled-row {
-  display: flex; align-items: center; justify-content: space-between;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center;
   gap: var(--space-4a); padding: var(--space-3) 0;
   border-bottom: 1px dashed var(--pw-line-soft); font-size: 13.5px;
 }
+.settled-row > span:nth-child(2) { text-align: right; font-variant-numeric: tabular-nums; }
 .settled-row:last-child { border-bottom: none; }
 .settled-row.is-done .settled-label { color: var(--text-3); text-decoration: line-through; text-decoration-thickness: 1px; }
 .settled-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
@@ -816,7 +817,10 @@
   .bud-bal-who { grid-area: who; }
   .bud-bal-track { grid-area: bar; }
   .bud-bal-amount { grid-area: amount; }
-  .bud-plot-scroll { padding-bottom: var(--space-4); }
+  .bud-plot-scroll {
+    padding-bottom: var(--space-4); -webkit-overflow-scrolling: touch;
+    mask-image: linear-gradient(to right, rgb(0 0 0 / 1) calc(100% - 28px), rgb(0 0 0 / 0) 100%);
+  }
   .bud-day-detail-total { margin-left: 0; }
   .bud-tip { display: none; }
   .bud-chart-hint-wide { display: none; }

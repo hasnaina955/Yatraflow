@@ -6,7 +6,7 @@
   --fcr-edge: #dcd9cd;
   --fcr-wash: 255 242 219;
   --fcr-plane-fold: #a65822;
-  --fcr-gutter: clamp(var(--space-8), 6vw, var(--space-17));
+  --fcr-gutter: var(--space-8);
   --fcr-block: clamp(var(--space-16), 8vw, calc(var(--space-15) * 2));
   background: var(--fcr-paper);
   color: var(--fcr-ink);
@@ -583,7 +583,7 @@
 }
 
 @media (max-width: 760px) {
-  .fcr-page { --fcr-gutter: clamp(var(--space-8), 6vw, var(--space-12)); }
+  .fcr-page { --fcr-gutter: var(--space-6); }
   .fcr-hero { --scene-height: clamp(270px, 72vw, 420px); background: rgb(var(--fcr-wash)); }
   .fcr-hero > .fcr-inner {
     display: block;

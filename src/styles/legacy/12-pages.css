@@ -97,7 +97,7 @@
 /* The reading text uses the base body size and ink. */
 /* Blocks sit 12px apart, list items 6px apart, and the rule has 16px above it. */
 .dmca-page { padding-top: 22px; padding-bottom: 24px; }
-.dmca-body { max-width: 68ch; padding: 24px; font-size: 15px; line-height: 1.6; color: var(--text); }
+.dmca-body { max-width: 34rem; padding: 24px; font-size: 15px; line-height: 1.6; color: var(--text); }
 .dmca-body > p, .dmca-body > ul { font-size: inherit; line-height: inherit; color: inherit; }
 .dmca-body > p + p, .dmca-body > p + ul, .dmca-body > ul + p { margin-top: 12px; }
 .dmca-body > ul > li + li { margin-top: 6px; }
@@ -137,7 +137,7 @@
    other page. Match the auth page exactly: the same bare 18px its own .auth-wrap
    rule carries. */
 @media (max-width: 640px) {
-  .container.dmca-page { padding-left: 18px; padding-right: 18px; }
+  .container.dmca-page { padding-left: var(--space-6); padding-right: var(--space-6); }
 }
 /* ===== P5: Trip created - the page scope and the card titles ===== */
 /* The page root carries yf-page, which sets the catalog container width. This

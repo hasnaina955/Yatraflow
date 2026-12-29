@@ -237,6 +237,7 @@ input, select, textarea { font-family: var(--font-body); font-size: 14.5px; colo
   box-shadow: var(--shadow-soft);
 }
 .topnav .container.topnav-inner { max-width: none; padding: 0 10px 0 22px; }
+body:has(.yf-page, .ex-page, .trips-page) .topnav { width: min(1240px, calc(100% - 28px)); }
 .topnav-inner { display: flex; align-items: center; gap: 14px; height: var(--nav-h); }
 .brand { display: flex; align-items: center; gap: 9px; font-family: var(--font-display); font-weight: 800; font-size: 19px; color: var(--text); cursor: pointer; background:none;border:none;padding:0; }
 .brand svg { flex: 0 0 auto; }

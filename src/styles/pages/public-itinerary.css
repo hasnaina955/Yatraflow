@@ -633,6 +633,10 @@
   }
   .pi-page .sf-sticky-thumb { display: none; }
 }
+@media (max-width: 420px) {
+  .pi-page .sf-sticky { grid-template-columns: minmax(0, 1fr) max-content; }
+  .pi-page .sf-sticky-name { display: none; }
+}
 
 /* Before you go: the route and the notes, two even cards. */
 .pi-before { display: flex; flex-direction: column; gap: var(--space-5); }
@@ -842,6 +846,7 @@
   .pi-navigation .pi-sections {
     width: 100%; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
     scroll-snap-type: x proximity; margin-inline-start: 0;
+    mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 28px), transparent);
   }
   .pi-navigation .pi-sections::-webkit-scrollbar { display: none; }
   .pi-navigation .pi-section-tab { padding-inline: var(--space-5); scroll-snap-align: start; }

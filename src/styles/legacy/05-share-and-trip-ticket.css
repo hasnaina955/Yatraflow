@@ -5,7 +5,8 @@
 
 /* #1012 — Share tab, three columns from 1100px. The same width is SHARE_WIDE_QUERY
    in ShareTab.tsx. The wider container is the Share tab's only (data-share-wide). */
-.container.yf-workspace[data-share-wide='true'] { max-width: var(--share-wide-max, 1240px); }
+.container.yf-workspace[data-share-wide='true'],
+.container.yf-workspace.yf-workspace[data-share-wide='true'] { max-width: var(--share-wide-max, 1240px); }
 /* The workspace tab names the page. Each panel starts with its own action. */
 .shr-heading { display: flex; align-items: center; gap: 10px; }
 .shr-heading > svg { flex: none; width: 40px; height: 40px; padding: 10px; color: var(--ink-teal); background: var(--teal-soft); border-radius: 14px; }

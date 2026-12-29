@@ -67,7 +67,7 @@
   stroke-linejoin: round;
 }
 .yf-v4 .shell {
-  width: min(88%, 1280px);
+  width: min(1140px, calc(100% - 2 * var(--space-8)));
   margin: auto;
 }
 .yf-v4 .flex,
@@ -1093,7 +1093,7 @@
     --travelspace: 142svh;
   }
   .yf-v4 .shell {
-    width: 90%;
+    width: calc(100% - 2 * var(--space-6));
   }
   .yf-v4 .copy {
     top: calc(78px + 1.6%);
@@ -2283,7 +2283,9 @@
     margin: 14px 0 0;
   }
   .yf-v4 .regions {
-    gap: 19px;
+    gap: var(--space-6);
+    padding-inline: var(--space-6);
+    mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 28px), transparent);
   }
   .yf-v4 .panorama {
     height: 360px;

@@ -227,6 +227,7 @@ a.cr-rank:focus-visible {
 .cr-band {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-12);
   padding: var(--space-12);
   border-radius: var(--radius-xl);

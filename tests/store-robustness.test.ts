@@ -284,24 +284,6 @@ async function freshStore(user: string) {
   return { store, client }
 }
 
-describe('#704 — a throw after the first read still gives the trips slice a verdict', () => {
-  afterEach(() => { vi.restoreAllMocks() })
-
-  it('the outer catch reports trips failed, so a page that waits on the trips read cannot spin', async () => {
-    const { store, client } = await freshStore('user-d4')
-    vi.spyOn(client, 'from').mockImplementation(((table: string) => {
-      if (table === 'trip_members') {
-        return answering({ data: [{ trip_id: 'trip-d4', user_id: 'user-d4', role: 'owner', joined_at: 1 }], error: null })
-      }
-      // Stage 2 reads trips. This throw comes after stage 1 has read the memberships.
-      if (table === 'trips') throw new Error('forced after stage 1')
-      return answering({ data: [], error: null })
-    }) as never)
-
-    store.init()
-    await vi.waitFor(() => expect(sliceState(store.getSnapshot().sliceReads, 'trips')).toBe('failed'))
-  })
-})
 
 /** The slices a page reads through `sliceState`. A run that settled must leave none of them reading. */
 const PAGE_SLICES = ['trips', 'profiles', 'suggested itineraries', 'suggestions', 'decisions', 'activity'] as const

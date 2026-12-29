@@ -31,7 +31,7 @@
 /* (The old drag-start wiggle and dashed ghost slot are retired: the carried
    row itself follows the finger now — a wiggle on every other row and a
    hollow slot behind it only fought the carry for attention.) */
-.loc-pin { flex: none; font-size: 13px; }
+.loc-pin { flex: none; display: inline-flex; align-items: center; color: var(--text-2); }
 .loc-thumb { width: 100%; height: 100%; object-fit: cover; }
 .loc-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .loc-region { font-size: 12px; opacity: .65; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -688,14 +688,14 @@ html.vt-active :where(*) {
 /* save heart on grid cards */
 .save-heart {
   position: absolute; top: 12px; right: 12px; z-index: var(--z-raised); cursor: pointer;
-  background: rgba(255, 255, 255, .9); color: #c25b4a; border: 1px solid rgba(194, 91, 74, .25);
+  background: var(--lagoon-paper); color: var(--lagoon-save); border: 1px solid var(--lagoon-petal);
   border-radius: 999px; width: 34px; height: 34px; font-size: 16px; line-height: 1;
   /* The save heart lifts on hover and presses like every other control, but it
      was the one clickable that declared no transition, so both snapped while
      .btn and .clickable-chip eased. Same token and curve they use. */
   transition: transform var(--t-fast) var(--ease-out);
 }
-[data-theme='dark'] .save-heart { background: rgba(30, 38, 43, .85); color: #e58875; }
+.save-heart[aria-pressed="true"] { background: var(--lagoon-petal); }
 /* `.itin-card`'s relative positioning is owned by components/itin-card.css. */
 
 /* ---------- Plan Bench (issue #37) — homepage cost calculator ---------- */
@@ -746,11 +746,11 @@ html.vt-active :where(*) {
 }
 .yf-range::-webkit-slider-runnable-track {
   height: 8px; border-radius: 999px;
-  background: linear-gradient(90deg, var(--yf-teal-600) var(--fill, 50%), var(--line) var(--fill, 50%));
+  background: linear-gradient(90deg, var(--lagoon-brand) var(--fill, 50%), var(--lagoon-stroke) var(--fill, 50%));
 }
 .yf-range::-webkit-slider-thumb {
   -webkit-appearance: none; width: 22px; height: 22px; margin-top: -7px; border-radius: 50%;
-  background: var(--card); border: 3.5px solid var(--yf-teal-600);
+  background: var(--lagoon-paper); border: 3.5px solid var(--lagoon-brand);
   box-shadow: 0 3px 10px rgba(14, 33, 30, .28);
   transition: transform var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out);
 }
@@ -759,11 +759,11 @@ html.vt-active :where(*) {
   transform: scale(1.1); border-color: var(--ink-teal);
   box-shadow: 0 0 0 8px color-mix(in srgb, var(--yf-teal-600) 18%, transparent);
 }
-.yf-range::-moz-range-track { height: 8px; border-radius: 999px; background: var(--line); }
-.yf-range::-moz-range-progress { height: 8px; border-radius: 999px; background: var(--yf-teal-600); }
+.yf-range::-moz-range-track { height: 8px; border-radius: 999px; background: var(--lagoon-stroke); }
+.yf-range::-moz-range-progress { height: 8px; border-radius: 999px; background: var(--lagoon-brand); }
 .yf-range::-moz-range-thumb {
   width: 16px; height: 16px; border-radius: 50%;
-  background: var(--card); border: 3.5px solid var(--yf-teal-600);
+  background: var(--lagoon-paper); border: 3.5px solid var(--lagoon-brand);
   transition: transform var(--motion-fast) var(--ease-out);
 }
 .yf-range:hover::-moz-range-thumb { transform: scale(1.05); }

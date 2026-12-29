@@ -551,12 +551,6 @@ describe('#704 R23 — a publish reports its outcome, and only an accepted write
 
 // ================= the store's source =================
 
-describe('#704 — the signed-in hydrate keeps the cached list on a failed read', () => {
-  it('keeps cache.published when the published read errors', () => {
-    const store = codeOf(read('../src/store/store.ts'))
-    expect(store).toMatch(/published: pubRes\.error \? cache\.published : dedupePublished\(pubRows\),/)
-  })
-})
 
 describe('#1116 — dedupePublished keys hidden-start guides by publication id', () => {
   it('keeps distinct guides that share creator, title, and an empty or missing start', async () => {

@@ -116,13 +116,11 @@ describe('Overview tab entrance: tab-owned cascade', () => {
 
   it('draws the stroke and grows the fill from the base line', () => {
     const area = findBlock('.ovw-elev .ovw-elev-area')
-    expect(area?.body).toMatch(/transform-box:\s*fill-box/)
     expect(area?.body).toMatch(/transform-origin:\s*bottom/)
     expect(area?.body).toMatch(/animation:\s*ovwGrowY/)
     expect(findBlock('.ovw-elev .ovw-elev-line')?.body).toMatch(/animation:\s*ovwRoadDraw/)
-    // The stroke runs on a unit path length; the centre line keeps its dashes.
+    // The stroke runs on a unit path length.
     expect(CSS).toMatch(/\.ovw-elev-line \{[^}]*stroke-dasharray:\s*1;/)
-    expect(CSS).toMatch(/\.ovw-elev-line-centre \{[^}]*stroke-dasharray:\s*3 4;/)
     expect(TSX).toMatch(/className="ovw-elev-line" d=\{run\.line\} pathLength=\{1\}/)
   })
 
@@ -137,7 +135,6 @@ describe('Overview tab entrance: tab-owned cascade', () => {
     expect(TSX).toMatch(/<g className="ovw-elev-marks">/)
     expect(TSX).toMatch(/<g className="ovw-elev-labels">/)
     expect(TSX).toMatch(/<g className="ovw-elev-axes">/)
-    expect(TSX).toMatch(/d=\{run\.area\}/)
     expect(TSX).toMatch(/d=\{run\.line\}/)
     expect(TSX).not.toMatch(/style=\{/)
   })

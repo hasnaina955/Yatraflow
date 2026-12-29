@@ -83,7 +83,7 @@ describe('flight arcs on the estimate-only map', () => {
   })
 
   it('draws air sectors as arcs and ground legs in the dashed estimate paint', () => {
-    expect(map).toMatch(/b\.legIn\?\.kind === 'air'/)
+    expect(map).toContain('flightRoutePaint(dayRoutePoints, dayFilter)')
     expect(map).toMatch(/flightPaint\.ground\.map\([\s\S]*?dashArray=\{ROUGH_DASH\}/)
     expect(map).toMatch(/flightPaint\.arcs\.map\(/)
   })

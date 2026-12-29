@@ -1,6 +1,6 @@
 import '../../styles/pages/admin-people.css'
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, Lock, Sparkles, Trash2, Unlock, X } from 'lucide-react'
+import { BadgeCheck, ChevronDown, Lock, Trash2, Unlock, X } from 'lucide-react'
 import { auditActionLabel } from './AdminAuditTab'
 import { RegionArt } from '../RegionArt'
 import { ConfirmDialog } from '../ui'
@@ -393,7 +393,7 @@ export function AdminUserDetails({
 
           <div className="adm-drawer-chips">
             {isMe && <span className="adm-ppl-pill adm-ppl-pill--admin">Admin</span>}
-            {user.profile.isCreator && <span className="adm-ppl-pill adm-ppl-pill--creator"><Sparkles size={12} aria-hidden />Creator</span>}
+            {user.profile.isCreator && <span className="adm-ppl-pill adm-ppl-pill--creator"><BadgeCheck size={12} aria-hidden />Creator</span>}
             <span className={`adm-ppl-pill ${isDisabled ? 'adm-ppl-pill--disabled' : 'adm-ppl-pill--active'}`}>
               <span className="adm-ppl-dot" aria-hidden="true" />
               {isDisabled ? 'Disabled' : 'Active'}
@@ -452,7 +452,7 @@ export function AdminUserDetails({
               disabled={busy || !accountCurrent}
               onClick={() => void runOperation('creator', () => adminSetCreator(user.id, !user.profile.isCreator))}
             >
-              <Sparkles size={15} aria-hidden />
+              <BadgeCheck size={15} aria-hidden />
               {operation === 'creator' ? 'Saving…' : user.profile.isCreator ? 'Remove creator role' : 'Make creator'}
             </button>
             {!isMe && (

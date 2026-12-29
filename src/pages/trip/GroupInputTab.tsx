@@ -9,7 +9,7 @@ import { CatIcon, InlineIcon } from '../../components/icons'
 import { motionTiming, scrollBehavior } from '../../lib/motion'
 import { presenceAttrs, usePresenceList } from '../../lib/usePresenceList'
 import type { CSSProperties, FormEvent } from 'react'
-import { CalendarDays, Car, Check, ChevronDown, ChevronUp, ClipboardList, Clock, Heart, Lightbulb, MapPin, MessageSquare, Plus, Scale, Sparkles, Ticket, X } from 'lucide-react'
+import { CalendarDays, Car, Check, ChevronDown, ChevronUp, ClipboardList, Clock, Heart, Lightbulb, MapPin, MessageSquare, Plus, Scale, Ticket, X } from 'lucide-react'
 import { PillNav } from '../../components/PillNav'
 import type { CrewInterest, StopCategory, StopSuggestion, Trip, TripDecision } from '../../data/types'
 import type { AcceptanceOutcome, CollabOutcome } from '../../store/collabCommand'
@@ -1176,7 +1176,7 @@ function DecisionCard({ d, me, editable, canComment, needsMe, memberCount, now, 
                 </p>
                 {rec && (
                   <p className="small gin-guide-rec">
-                    <InlineIcon icon={Sparkles} size={12} gap={4} />
+                    <InlineIcon icon={Lightbulb} size={12} gap={4} />
                     <b>{rec.label}</b>: {rec.reason} <Chip tone="info">Offline</Chip>
                   </p>
                 )}

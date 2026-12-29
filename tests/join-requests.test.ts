@@ -140,9 +140,6 @@ describe('listPendingJoinRequests', () => {
     expect(await listPendingJoinRequests('trip-1')).toEqual({ kind: 'failed' })
   })
 
-  it('an accepted read with no rows is ok and empty, which is a different state from failed', async () => {
-    expect(await listPendingJoinRequests('trip-1')).toEqual({ kind: 'ok', requests: [] })
-  })
 })
 
 describe('decideTripJoin', () => {

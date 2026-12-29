@@ -27,7 +27,7 @@ export const ACCOUNT_DELETE_RESULTS: Record<AccountDeleteCode, { kind: AccountDe
   signed_out: { kind: 'failed', message: 'Your session ended. Log in again, then try again.' },
   email_mismatch: { kind: 'failed', message: 'This email does not match your account.' },
   bad_request: { kind: 'failed', message: 'Type your account email to confirm.' },
-  method_not_allowed: { kind: 'failed', message: 'Something went wrong. Nothing changed. Try again.' },
+  method_not_allowed: { kind: 'failed', message: 'That request was not accepted. Nothing changed. Reload the page and try again.' },
   refused_admin: { kind: 'refused', message: 'You cannot delete an admin account here.' },
   refused_approved_seller: { kind: 'refused', message: 'An approved seller account needs a manual review.' },
   not_found: { kind: 'refused', message: 'We cannot find this account.' },

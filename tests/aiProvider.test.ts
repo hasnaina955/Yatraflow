@@ -6,7 +6,7 @@ import { describe, it, expect, beforeAll, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import {
   buildTripContext, buildMessages, extractContent, SYSTEM_PROMPT,
-  askCompanion, loadAiProviderConfig, saveAiProviderConfig, clearAiProviderConfig, testAiProviderConnection,
+  askCompanion, loadAiProviderConfig, saveAiProviderConfig, clearAiProviderConfig,
   extractJevIntent, loadJevConfig, saveJevConfig, clearJevConfig, testJevConnection,
 } from '../src/lib/aiProvider'
 import { INTENTS, INTENT_KEYS, INTENT_CRITERIA, INTENT_NONE, type CompanionIntent } from '../src/lib/jevTaxonomy'
@@ -196,15 +196,6 @@ describe('wiring tripwires (source-level, CRLF-tolerant)', () => {
     expect(profile).toContain('testJevConnection(loadJevConfig()!, testAbort.current.signal)')
     // Abort on unmount/cleanup
     expect(profile).toMatch(/testAbort\.current\?\.abort\(\)/)
-  })
-})
-
-describe('testAiProviderConnection maps failures to honest messages', () => {
-  it('rejects before any network when the config is unusable', async () => {
-    // saveAiProviderConfig already rejects these shapes; the probe simply
-    // surfaces the resulting fetch failure. Here we pin the abort message path.
-    const out = await testAiProviderConnection({ baseUrl: 'https://127.0.0.1:9/v1', apiKey: 'k', model: 'm' })
-    expect(typeof out === 'string' || out === null).toBe(true)
   })
 })
 

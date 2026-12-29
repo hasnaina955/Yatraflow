@@ -1,6 +1,6 @@
 {
   "generatedBy": "npm run lint:ratchet -- --update",
-  "errors": 110,
+  "errors": 109,
   "warnings": 22,
   "files": {
     "src/App.tsx": {
@@ -98,7 +98,7 @@
       "react-hooks/set-state-in-effect": 3
     },
     "src/pages/trip/timeline/DaySection.tsx": {
-      "react-hooks/set-state-in-effect": 4,
+      "react-hooks/set-state-in-effect": 3,
       "react-hooks/refs": 6,
       "react-hooks/immutability": 1
     },

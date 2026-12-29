@@ -904,7 +904,19 @@
       "file": "src/styles/components/site-footer.css",
       "owned": [
         "footer-layout", "footer-brand", "footer-groups", "footer-group",
-        "footer-group-title", "footer-group-list", "footer-link"
+        "footer-group-title", "footer-group-list", "footer-link", "footer-logo", "footer-legal"
+      ],
+      "configClasses": [],
+      "variables": []
+    },
+    {
+      "id": "footer-crew",
+      "file": "src/styles/components/footer-crew.css",
+      "owned": [
+        "footer-crew", "footer-crew-thread", "footer-crew-line", "footer-crew-plain", "footer-crew-words",
+        "footer-crew-mask", "footer-crew-who", "footer-crew-everyone", "footer-crew-tail", "footer-crew-hook",
+        "footer-crew-count", "footer-crew-number", "footer-crew-news", "footer-crew-button", "footer-crew-face",
+        "footer-crew-seats", "footer-crew-again", "footer-crew-people", "footer-crew-friend", "footer-crew-dot"
       ],
       "configClasses": [],
       "variables": []
@@ -1047,9 +1059,6 @@
       "src/styles/legacy/14-art-and-workspace-header.css::.container.yf-workspace::transition",
       "src/styles/legacy/14-art-and-workspace-header.css::.yf-member .avatar::border",
       "src/styles/legacy/14-art-and-workspace-header.css::.yf-member .avatar::font-size",
-      "src/styles/legacy/15-overview.css::.btn.btn-primary::box-shadow",
-      "src/styles/legacy/15-overview.css::.btn.btn-primary:focus-visible, .btn.btn-saffron:focus-visible::box-shadow",
-      "src/styles/legacy/15-overview.css::.btn.btn-saffron::box-shadow",
       "src/styles/legacy/16-motion-and-cover-v2.css::.container.yf-workspace.yf-workspace::padding-top",
       "src/styles/legacy/16-motion-and-cover-v2.css::.yf-page .yf-member .avatar::border",
       "src/styles/legacy/16-motion-and-cover-v2.css::.yf-page .yf-member .avatar::font-size",

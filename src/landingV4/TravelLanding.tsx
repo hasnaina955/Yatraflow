@@ -166,7 +166,7 @@ export default function TravelLanding({ onNavigate }: { onNavigate: (path: strin
                 autoComplete="off"
               />
             </label>
-            <button className="btn primary">Preview on YatraFlow →</button>
+            <button className="btn primary">Preview on YatraFlow</button>
           </form>
         </dialog>
       </div>

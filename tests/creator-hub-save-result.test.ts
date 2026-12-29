@@ -33,9 +33,9 @@ describe('#704 — the creator profile save waits for its write and says so on t
     expect(hub).toMatch(/\}\}>Save creator profile<\/button>/)
   })
 
-  it('the save awaits the write, clears the pending state, and toasts success only on r.ok', () => {
+  it('the save updates the links and reports success only after the server accepts the write', () => {
     expect(hub).toMatch(
-      /setSavingCreator\(true\)\s*const r = await updateProfile\(\{[\s\S]*?\}\)\s*setSavingCreator\(false\)\s*if \(r\.ok\) toast\('Creator profile saved'\)\s*else toast\(r\.error \?\? PROFILE_NOT_SAVED, 'err'\)/,
+      /setSavingCreator\(true\)\s*const r = await updateProfile\(\{[\s\S]*?\}\)\s*setSavingCreator\(false\)\s*if \(r\.ok\) \{\s*setYoutube\(yt \?\? ''\)\s*setInstagram\(ig \?\? ''\)\s*toast\('Creator profile saved'\)\s*\} else toast\(r\.error \?\? PROFILE_NOT_SAVED, 'err'\)/,
     )
   })
 })

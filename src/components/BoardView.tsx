@@ -361,7 +361,7 @@ export function BoardView({ trip, editable, applyChange, health, totals, onOpenO
             <React.Suspense fallback={null}>
               <MemoTripMap trip={trip} focusDay={focusedDay} showToolbar={false}
                 mainRouteGeometry={airGeometry ?? roadView.geometry} returnRouteGeometry={mapReturnGeometry}
-                showReturn allowSelfMeasurement={false} />
+                showReturn allowSelfMeasurement={false} legCorrections={legCorrections} />
             </React.Suspense>
           </div>
         )}
@@ -384,7 +384,7 @@ export function BoardView({ trip, editable, applyChange, health, totals, onOpenO
               </span>
             )}
             <div className="board-info-actions">
-              {roadUnmeasured && !roadRetrying && road && (
+              {appRoadMeasurementEnabled() && roadUnmeasured && !roadRetrying && road && (
                 <button type="button" className="btn btn-outline btn-sm"
                   onClick={road.retry}
                   title="Ask the routing provider again. The first tries may have been rate-limited">
@@ -449,7 +449,7 @@ export function BoardView({ trip, editable, applyChange, health, totals, onOpenO
                   {openDecisions > 0 && <span>{openDecisions} open decision{openDecisions === 1 ? '' : 's'}</span>}
                   <span>{formatInr(totals.totalCostInr)} est. budget{optionalExpenses > 0 ? ` · ${optionalExpenses} optional item${optionalExpenses === 1 ? '' : 's'}` : ''}</span>
                 </div>
-                <button type="button" className="board-pulse-link" onClick={onOpenOverview}>Open health advice →</button>
+                <button type="button" className="board-pulse-link" onClick={onOpenOverview}>Open health advice</button>
               </div>
             </div>
           </div>

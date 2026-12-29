@@ -562,7 +562,7 @@ export function TripCreatedPage({ tripId, onNavigate }: { tripId: string; onNavi
       {/* The card renders when any read on this page failed, even with no rows.
           A failure that rendered nowhere would read as "nothing to report". */}
       {(items.length > 0 || conflictView === 'failed' || weatherView === 'failed' || haltsView === 'failed') && (
-        <div className="bezel glass reveal reveal-d1">
+        <div className="bezel glass">
           <section className="created-card" aria-label="What the engine already knows">
             <h2 className="created-card-title">Watch for these - the engine already knows</h2>
             {items.length > 0 && (
@@ -614,7 +614,7 @@ export function TripCreatedPage({ tripId, onNavigate }: { tripId: string; onNavi
         </div>
       )}
 
-      <div className="bezel glass reveal reveal-d2">
+      <div className="bezel glass">
         <section className="created-card" aria-label="Bring the crew">
           <h2 className="created-card-title">The crew <span className="created-role">{PLANNER_ROLE_LINE}</span></h2>
           {crew.length === 0 && (
@@ -709,7 +709,7 @@ export function TripCreatedPage({ tripId, onNavigate }: { tripId: string; onNavi
           with its own language (zero padding, a .tk-head band), not one of the
           generic cards - wrapping a receipt in a glass tray muddies it. */}
       {bill && bill.perHead != null && (
-        <section className="created-card created-billcard reveal reveal-d3" aria-label="The rough bill">
+        <section className="created-card created-billcard" aria-label="The rough bill">
           <div className="tk-head"><span className="tk-brand">YatraFlow</span><span className="tk-kind">Rough bill</span></div>
           <div className="created-bill-body">
           <h2 className="created-card-title">{trip.name}</h2>

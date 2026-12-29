@@ -28,6 +28,7 @@ import { appRoadMeasurementEnabled } from './appRoadPolicy'
 import type { EngineAssumptions, LegEstimate } from './engine'
 import {
   googleRoute, routesEnabled, routeFailureIsSplittable, RoutesRefusalError, RoutesHttpError,
+  QuotaExhaustedError, UpstreamRateLimitError,
   type RouteResult, type CorridorResult, type RoadLegResult,
 } from './providers/routes'
 import type { RoadProfilePoint } from './ridePlan'
@@ -87,13 +88,59 @@ export interface RoadLeg extends LegEstimate {
   segments?: RoadProfilePoint[]
 }
 
+export type RoadFailureReason =
+  | 'disabled'
+  | 'daily_quota'
+  | 'shared_quota'
+  | 'rate_limit'
+  | 'auth'
+  | 'validation'
+  | 'unavailable'
+  | 'network'
+  | 'aborted'
+  | 'unknown'
+
+/** Safe, coordinate-free, token-free failure metadata for road measurement UI. */
+export interface RoadFailureInfo {
+  reason: RoadFailureReason
+  status?: number
+  resetAt?: number
+  retryAfterMs?: number
+}
+
+export function classifyRoadFailure(err: unknown): RoadFailureInfo {
+  if (err instanceof QuotaExhaustedError) {
+    // Only the proxy's per-user limit is daily. The local and shared caps carry no code.
+    if (err.code !== 'MAPS_USER_DAILY_LIMIT') return { reason: 'shared_quota', status: 429 }
+    return {
+      reason: 'daily_quota',
+      status: 429,
+      ...(err.resetAt != null ? { resetAt: err.resetAt } : {}),
+    }
+  }
+  if (err instanceof UpstreamRateLimitError) {
+    return { reason: 'rate_limit', status: 429, retryAfterMs: err.retryAfterMs }
+  }
+  if (err instanceof RoutesHttpError) {
+    if (err.status === 401 || err.status === 403) return { reason: 'auth', status: err.status }
+    if (err.status === 429) return { reason: 'rate_limit', status: err.status }
+    if (err.status === 400) return { reason: 'validation', status: err.status }
+    if (err.status >= 500) return { reason: 'unavailable', status: err.status }
+    return { reason: 'unknown', status: err.status }
+  }
+  if (err instanceof RoutesRefusalError) return { reason: 'validation' }
+  if (err instanceof Error && err.name === 'AbortError') return { reason: 'aborted' }
+  if (err instanceof TypeError) return { reason: 'network' }
+  return { reason: 'unknown' }
+}
+
 /** `routePath` returns a plain `RoadLeg[]` that may carry a `transportFailed`
- *  flag. When true, Google was unreachable or not configured (rejected fetch,
- *  401/403/429, quota refusal, no provider) — retrying after a backoff would only send the same doomed
- *  request again (#959). The flag is on the ARRAY, not on each leg, because a
- *  single transport outage affects every leg at once. Callers that treat the
- *  value as a plain `RoadLeg[]` lose only the flag. */
-export type RoutePathResult = RoadLeg[] & { transportFailed?: boolean }
+ *  flag and safe `failure` metadata. When true, Google was unreachable,
+ *  rate-limited, refused, or not configured (#959, #1381). */
+export type RoutePathResult = RoadLeg[] & {
+  transportFailed?: boolean
+  failure?: RoadFailureInfo
+}
 
 // Compare before rounding cache keys. Nearby pins can still need a road.
 function samePin(a: LatLng, b: LatLng): boolean {
@@ -203,7 +250,7 @@ interface InFlight<T> {
 
 const ABANDON_GRACE_MS = 0
 const pendingChains = new Map<string, InFlight<ChainOutcome>>()
-const pendingLegs = new Map<string, InFlight<RoadLeg | 'no-route' | null>>()
+const pendingLegs = new Map<string, InFlight<LegOutcome>>()
 
 /**
  * Run `start` once per `key` while it is pending; every caller gets its result.
@@ -264,13 +311,20 @@ function shareInFlight<T>(
   })
 }
 
-/** What one chain measurement came to. */
-type ChainOutcome =
-  | { legs: RoadLeg[] }
-  /** A shorter span can resolve a route refusal or an unusable shape. */
-  | { legs: null; perLeg: boolean }
+/** What one single-leg measurement came to. */
+type LegOutcome =
+  | { kind: 'ok'; leg: RoadLeg }
+  | { kind: 'no-route'; failure: RoadFailureInfo }
+  | { kind: 'failed'; failure: RoadFailureInfo }
 
-const CHAIN_REFUSED: ChainOutcome = { legs: null, perLeg: false }
+/** What one chain measurement came to. Valid earlier batches are kept in `legs`. */
+type ChainOutcome =
+  | { legs: RoadLeg[]; failure?: RoadFailureInfo; perLeg?: boolean }
+  /** A shorter span can resolve a route refusal or an unusable shape. */
+  | { legs: null; perLeg: boolean; failure?: RoadFailureInfo }
+
+const CHAIN_ABORTED: ChainOutcome = { legs: null, perLeg: false, failure: { reason: 'aborted' } }
+const CHAIN_DISABLED: ChainOutcome = { legs: null, perLeg: false, failure: { reason: 'disabled' } }
 
 /** Chain key: mode plus the ordered rounded coordinates; null if any is invalid. */
 function chainKey(span: LatLng[], mode: string): string | null {
@@ -313,21 +367,27 @@ function routeToLeg(r: RouteResult, a: LatLng, b: LatLng): RoadLeg {
  * share turns that into null, which the chain reports as `transportFailed`.
  * There is no second provider to try (#791).
  */
-async function bestRoute(a: LatLng, b: LatLng, mode: string, signal?: AbortSignal): Promise<RoadLeg | 'no-route'> {
-  if (!routesEnabled()) throw new Error('routing: no road provider configured')
+async function bestRoute(a: LatLng, b: LatLng, mode: string, signal?: AbortSignal): Promise<LegOutcome> {
+  if (!routesEnabled()) return { kind: 'failed', failure: { reason: 'disabled' } }
   try {
     const r = await googleRoute(a, b, mode, [], signal) as RouteResult | CorridorResult
-    if (!('legs' in r)) return routeToLeg(r, a, b)
+    if (!('legs' in r)) return { kind: 'ok', leg: routeToLeg(r, a, b) }
     // a corridor-shaped response cannot come back without `via` — treat as refusal
     return {
-      distanceKm: r.legs.reduce((s, l) => s + l.km, 0),
-      durationMinutes: Math.round(r.legs.reduce((s, l) => s + l.min, 0)),
-      source: 'google',
-      geometry: r.legs.flatMap(l => l.coords),
+      kind: 'ok',
+      leg: {
+        distanceKm: r.legs.reduce((s, l) => s + l.km, 0),
+        durationMinutes: Math.round(r.legs.reduce((s, l) => s + l.min, 0)),
+        source: 'google',
+        geometry: r.legs.flatMap(l => l.coords),
+      },
     }
   } catch (err) {
-    if (err instanceof RoutesRefusalError || (err instanceof RoutesHttpError && err.status === 400)) return 'no-route'
-    throw err
+    const failure = classifyRoadFailure(err)
+    if (err instanceof RoutesRefusalError || (err instanceof RoutesHttpError && err.status === 400)) {
+      return { kind: 'no-route', failure }
+    }
+    return { kind: 'failed', failure }
   }
 }
 
@@ -344,56 +404,78 @@ export async function roadLegBetween(
   // A stay at one pin is an exact zero, never an estimate (#791).
   if (samePin(a, b)) return stationaryLeg(a)
   if (!appRoadMeasurementEnabled()) return estimateRoadLeg(a, b, assumptions)
-  return (await measureLeg(a, b, assumptions, signal)) ?? estimateRoadLeg(a, b, assumptions)
+  const outcome = await measureLeg(a, b, assumptions, signal)
+  return outcome.leg ?? estimateRoadLeg(a, b, assumptions)
 }
 
-/** Null means the request failed in transport or the caller cancelled it. */
+/** `leg: null` means the request failed in transport or the caller cancelled it. */
 async function measureLeg(
   a: LatLng,
   b: LatLng,
   assumptions: EngineAssumptions,
   signal?: AbortSignal,
-): Promise<RoadLeg | null> {
-  if (samePin(a, b)) return stationaryLeg(a)
+): Promise<{ leg: RoadLeg | null; failure?: RoadFailureInfo }> {
+  if (samePin(a, b)) return { leg: stationaryLeg(a) }
   const key = legCacheKey(a, b, assumptions.mode)
-  if (key === UNCACHEABLE_SENTINEL) return estimateRoadLeg(a, b, assumptions)
+  if (key === UNCACHEABLE_SENTINEL) return { leg: estimateRoadLeg(a, b, assumptions) }
   const cached = cacheGet(key)
-  if (cached) return cached
-  const leg = await shareInFlight(pendingLegs, key, s => bestRoute(a, b, assumptions.mode, s), signal, null)
-  if (!leg) return null
-  if (leg === 'no-route') return estimateRoadLeg(a, b, assumptions)
-  cacheSet(key, leg)
-  return leg
+  if (cached) return { leg: cached }
+  const outcome = await shareInFlight<LegOutcome>(
+    pendingLegs,
+    key,
+    s => bestRoute(a, b, assumptions.mode, s),
+    signal,
+    { kind: 'failed', failure: { reason: 'aborted' } },
+  )
+  if (outcome.kind === 'failed') return { leg: null, failure: outcome.failure }
+  if (outcome.kind === 'no-route') return { leg: estimateRoadLeg(a, b, assumptions), failure: outcome.failure }
+  cacheSet(key, outcome.leg)
+  return { leg: outcome.leg }
 }
 
 /**
  * Google Routes chain for a span: one request per chunk of up to 12 waypoints.
- * Throws on any failure; the caller classifies it. A chunk of exactly two points
- * (a short span, or the tail of a long one) has no intermediates, so Google
- * answers with ONE route and no `legs` — that is the whole answer, one leg.
+ * Keeps valid earlier chunks when a later chunk fails (#1381).
  */
-async function googleChainLegs(span: LatLng[], mode: string, signal: AbortSignal): Promise<RoadLeg[]> {
-  const chunked: RoadLeg[][] = []
+async function googleChainLegs(span: LatLng[], mode: string, signal: AbortSignal): Promise<ChainOutcome> {
+  const collected: RoadLeg[] = []
   for (let i = 0; i < span.length - 1; i += GOOGLE_CHAIN_WAYPOINTS - 1) {
     const chunk = span.slice(i, i + GOOGLE_CHAIN_WAYPOINTS)
     const a = chunk[0]
     const b = chunk[chunk.length - 1]
     const via = chunk.slice(1, -1)
-    const r: Awaited<ReturnType<typeof googleRoute>> = await googleRoute(a, b, mode, via, signal)
-    if (!('legs' in r)) {
-      if (via.length > 0) throw new RoutesRefusalError('routes: chain response carried no per-leg data')
-      chunked.push([routeToLeg(r, a, b)])
-      continue
+    try {
+      const r: Awaited<ReturnType<typeof googleRoute>> = await googleRoute(a, b, mode, via, signal)
+      if (!('legs' in r)) {
+        if (via.length > 0) throw new RoutesRefusalError('routes: chain response carried no per-leg data')
+        collected.push(routeToLeg(r, a, b))
+        continue
+      }
+      if (r.legs.length !== chunk.length - 1) throw new RoutesRefusalError('routes: chain leg count mismatch')
+      r.legs.forEach((l: RoadLegResult, j: number) => {
+        const legStart = chunk[j]
+        const legEnd = chunk[j + 1]
+        collected.push({
+          distanceKm: l.km,
+          durationMinutes: Math.round(l.min),
+          source: 'google' as const,
+          geometry: l.coords.length ? l.coords : [[legStart.lng, legStart.lat], [legEnd.lng, legEnd.lat]],
+        })
+      })
+    } catch (err) {
+      if (signal.aborted) {
+        return collected.length > 0
+          ? { legs: collected, perLeg: false, failure: { reason: 'aborted' } }
+          : CHAIN_ABORTED
+      }
+      const failure = classifyRoadFailure(err)
+      const perLeg = routeFailureIsSplittable(err)
+      return collected.length > 0
+        ? { legs: collected, perLeg, failure }
+        : { legs: null, perLeg, failure }
     }
-    if (r.legs.length !== chunk.length - 1) throw new RoutesRefusalError('routes: chain leg count mismatch')
-    chunked.push(r.legs.map((l: RoadLegResult) => ({
-      distanceKm: l.km,
-      durationMinutes: Math.round(l.min),
-      source: 'google' as const,
-      geometry: l.coords.length ? l.coords : [[a.lng, a.lat], [b.lng, b.lat]],
-    })))
   }
-  return chunked.flat()
+  return { legs: collected }
 }
 
 /**
@@ -401,30 +483,23 @@ async function googleChainLegs(span: LatLng[], mode: string, signal: AbortSignal
  *
  * Failure ladder: a refusal that SPLITTING CAN FIX (leg-count mismatch,
  * geometry assertion) reports `perLeg: true`. Any other failure — a rejected
- * fetch, 401/403/429, a quota refusal, or no provider configured — means
- * Google is unreachable or disallowed, so per-leg calls would only fail again.
- * It reports `perLeg: false`, and the legs degrade to estimates (#791: no
- * public demo fallback).
+ * fetch, 401/403/429, a quota refusal, or no provider configured — reports
+ * `perLeg: false` and preserves any earlier valid chunks (#791, #1381).
  */
 async function measureSpanChainOnce(span: LatLng[], mode: string, signal: AbortSignal): Promise<ChainOutcome> {
-  if (!routesEnabled()) return CHAIN_REFUSED
+  if (!routesEnabled()) return CHAIN_DISABLED
   // A malformed or out-of-range stop never reaches a request body. The per-leg
   // path then measures the valid pairs and gives the others an estimate.
   const valid = span.map(coordValid)
-  if (valid.some(p => p === null)) return { legs: null, perLeg: true }
-  try {
-    return { legs: await googleChainLegs(valid as LatLng[], mode, signal) }
-  } catch (err) {
-    if (signal.aborted) return CHAIN_REFUSED
-    return routeFailureIsSplittable(err) ? { legs: null, perLeg: true } : CHAIN_REFUSED
-  }
+  if (valid.some(p => p === null)) return { legs: null, perLeg: true, failure: { reason: 'validation' } }
+  return googleChainLegs(valid as LatLng[], mode, signal)
 }
 
 /** `measureSpanChainOnce`, shared while pending (same span + mode = one fetch). */
 async function measureSpanChain(span: LatLng[], mode: string, signal?: AbortSignal): Promise<ChainOutcome> {
   const key = chainKey(span, mode)
   if (!key) return measureSpanChainOnce(span, mode, signal ?? new AbortController().signal)
-  return shareInFlight(pendingChains, key, s => measureSpanChainOnce(span, mode, s), signal, CHAIN_REFUSED)
+  return shareInFlight(pendingChains, key, s => measureSpanChainOnce(span, mode, s), signal, CHAIN_ABORTED)
 }
 
 /**
@@ -436,11 +511,8 @@ const GOOGLE_CHAIN_WAYPOINTS = 12
 /**
  * Route every consecutive pair of points — the corridor as one Google chain
  * request per 12 waypoints, with legs the cache already knows skipped from
- * the measured span. A chain refusal that splitting can fix falls back to parallel per-leg measurement:
- * the sequential loop this used to be was the reason a day's road line took
- * half a minute to finish drawing (#polylines). A chain that failed in
- * transport does NOT split (see measureSpanChainOnce). Unmeasured legs degrade
- * to the engine's haversine estimate, as always — planning never blocks.
+ * the measured span. Valid earlier batches are kept and cached if a later
+ * batch fails (#1381). Unmeasured legs degrade to labelled estimates.
  */
 export async function routePath(
   points: LatLng[],
@@ -465,6 +537,7 @@ export async function routePath(
     aligned[i] ??= routed[next++]
   }
   if (routed.transportFailed) aligned.transportFailed = true
+  if (routed.failure) aligned.failure = routed.failure
   return aligned
 }
 
@@ -476,6 +549,7 @@ async function routeDistinctPath(
   if (!appRoadMeasurementEnabled()) {
     const estimates: RoutePathResult = estimateRoadLegs(points, assumptions)
     estimates.transportFailed = true // No provider can answer a retry.
+    estimates.failure = { reason: 'disabled' }
     return estimates
   }
   const legs: RoadLeg[] = new Array(points.length - 1)
@@ -489,41 +563,52 @@ async function routeDistinctPath(
 
   // Measure the missing span. ONE request covers first→last missing leg
   // through Google Routes intermediates — a single quota event per chunk of
-  // the corridor (#polylines; the old keyed path spent one Google event PER LEG, 19× the quota for the
-  // same corridor). Per-leg fallback runs in parallel when the chain refuses.
+  // the corridor (#polylines). Valid earlier batches stay cached even when a
+  // later batch fails (#1381).
   const first = missing[0]
   const last = missing[missing.length - 1]
   const span = points.slice(first, last + 2)
   const outcome = await measureSpanChain(span, assumptions.mode, signal)
   const chainLegs = outcome.legs
-  if (chainLegs && chainLegs.length === span.length - 1) {
-    missing.forEach(legIndex => {
-      // Cached legs inside the span shift missing's index; use the span offset.
-      const leg = chainLegs[legIndex - first]
+  if (chainLegs && chainLegs.length > 0) {
+    for (let offset = 0; offset < chainLegs.length; offset++) {
+      const legIndex = first + offset
+      if (legs[legIndex] || legIndex >= points.length - 1) continue
+      const leg = chainLegs[offset]
       legs[legIndex] = leg
       cacheSet(legCacheKey(points[legIndex], points[legIndex + 1], assumptions.mode), leg)
-    })
-    return legs
+    }
   }
+  const remaining = missing.filter(i => !legs[i])
+  if (remaining.length === 0 && !outcome.failure) return legs
 
   // Per-leg measurement after a shape refusal. A transport failure during the
   // split stops the remaining requests.
-  let transportFailed = 'perLeg' in outcome && !outcome.perLeg
-  if (!transportFailed && !signal?.aborted) {
-    const limit = missing.length
+  let failure: RoadFailureInfo | undefined = outcome.failure
+  let transportFailed = outcome.perLeg === false || (failure != null && failure.reason !== 'validation')
+  if (outcome.perLeg === true && !signal?.aborted) {
+    transportFailed = false
+    const limit = remaining.length
     let next = 0
     await Promise.all(Array.from({ length: limit }, async () => {
-      while (next < missing.length && !signal?.aborted && !transportFailed) {
-        const i = missing[next++]
-        const leg = await measureLeg(points[i], points[i + 1], assumptions, signal)
-        if (leg) legs[i] = leg
-        else transportFailed = true
+      while (next < remaining.length && !signal?.aborted && !transportFailed) {
+        const i = remaining[next++]
+        const res = await measureLeg(points[i], points[i + 1], assumptions, signal)
+        if (res.leg) {
+          legs[i] = res.leg
+        } else {
+          transportFailed = true
+          if (res.failure) failure = res.failure
+        }
       }
     }))
   }
-  for (const i of missing) {
+  for (const i of remaining) {
     legs[i] ??= estimateRoadLeg(points[i], points[i + 1], assumptions)
   }
-  if (transportFailed) (legs as RoutePathResult).transportFailed = true
-  return legs
+  const result = legs as RoutePathResult
+  if (transportFailed) result.transportFailed = true
+  // A split that measured every leg leaves no failure to report.
+  if (failure && legs.some(leg => leg.source === 'estimate' && !leg.stationary)) result.failure = failure
+  return result
 }

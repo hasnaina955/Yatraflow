@@ -44,7 +44,8 @@
 }
 
 .topnav[data-guest] .mobile-nav-btn[aria-expanded="true"] {
-  background: var(--bg-soft);
+  background: var(--lagoon-soft);
+  color: var(--lagoon-brand);
 }
 
 .guest-login {
@@ -55,13 +56,14 @@
   white-space: nowrap;
   font-weight: 700;
   font-size: 14px;
-  color: var(--text);
+  color: var(--lagoon-ink);
   background: transparent;
   border-radius: 999px;
 }
 
 .guest-login:hover {
-  background: var(--bg-soft);
+  background: var(--lagoon-soft);
+  color: var(--lagoon-brand);
 }
 
 /* On phones the public header has three targets. The page owns its primary
@@ -85,8 +87,8 @@
 
   .guest-login {
     padding-inline: 16px;
-    color: var(--teal-deep);
-    background: var(--teal-soft);
+    color: var(--lagoon-brand);
+    background: var(--lagoon-soft);
   }
 }
 
@@ -95,19 +97,30 @@
   right: 12px;
   width: min(310px, calc(100% - 24px));
   padding: 10px;
-  border: 1px solid var(--line);
+  background: var(--lagoon-paper);
+  border: 1px solid var(--lagoon-line);
   border-radius: 24px;
+  box-shadow: var(--lagoon-shadow);
 }
 
 .mobile-menu[data-guest] .nav-link {
   min-height: 46px;
-  color: var(--text);
+  color: var(--lagoon-ink);
   white-space: normal;
 }
 
 .mobile-menu[data-guest] .nav-link svg {
-  color: var(--teal-deep);
+  color: var(--lagoon-sub);
   margin-inline-end: 6px;
+}
+
+.mobile-menu[data-guest] .nav-link:is(:hover, .active) {
+  background: var(--lagoon-soft);
+  color: var(--lagoon-brand);
+}
+
+.mobile-menu[data-guest] .nav-link:is(:hover, .active) svg {
+  color: inherit;
 }
 
 .guest-install {
@@ -121,8 +134,8 @@
   font-weight: 700;
   border: 0;
   border-radius: 15px;
-  background: var(--teal-soft);
-  color: var(--teal-deep);
+  background: var(--lagoon-soft);
+  color: var(--lagoon-brand);
 }
 
 .guest-install img {
@@ -135,4 +148,28 @@
 
 .guest-signup {
   margin-top: 8px;
+}
+
+.guest-login,
+.guest-install {
+  transition: background-color var(--motion-fast) var(--ease-paper),
+    color var(--motion-fast) var(--ease-paper), filter var(--motion-instant) var(--ease-paper);
+}
+
+.guest-login:active,
+.guest-install:active {
+  filter: brightness(.94);
+}
+
+.guest-login:focus-visible,
+.guest-install:focus-visible {
+  outline: 3px solid var(--lagoon-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guest-login,
+  .guest-install {
+    transition: none;
+  }
 }

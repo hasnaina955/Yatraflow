@@ -16,7 +16,7 @@
 // a strict prefix — `outboundCount` marks the split. Nothing here is React or
 // I/O beyond the injected measure; it is all pure and node-testable.
 import { computeTotals, getAssumptions, isRoadMeasuredMode, isRoundTrip, legKey, type EngineAssumptions, type LegEstimate, type TripTotals } from './engine'
-import { peekMeasuredLegs, routePath, type RoadLeg } from './routing'
+import { peekMeasuredLegs, routePath, type RoadFailureInfo, type RoadLeg } from './routing'
 import type { RoutePathResult } from './routing'
 import type { Trip } from '../data/types'
 
@@ -155,8 +155,8 @@ function roundCoord(lat: number, lng: number): string {
 }
 
 export type RoadOutcome =
-  | { ok: true; legs: RoadLeg[] }
-  | { ok: false }
+  | { ok: true; legs: RoadLeg[]; failure?: RoadFailureInfo }
+  | { ok: false; failure?: RoadFailureInfo }
 
 /** Measurement lifecycle: pending while in flight, failed only after the retry. */
 export type RoadStatus = 'pending' | 'ok' | 'failed'
@@ -166,8 +166,39 @@ export interface TripRoadView {
   chain: RoadChain | null
   legs: RoadLeg[] | null
   status: RoadStatus
+  /** safe, token-free failure reason when a full or partial measurement failed */
+  failure?: RoadFailureInfo
   /** re-run the measurement (after a transient failure) */
   retry: () => void
+}
+
+/** Plain-language explanation for a road measurement failure (never leaks tokens or coordinates). */
+export function roadFailureLabel(failure?: RoadFailureInfo): string {
+  switch (failure?.reason) {
+    case 'daily_quota': {
+      if (failure.resetAt && Number.isFinite(failure.resetAt)) {
+        const at = new Date(failure.resetAt).toISOString().slice(11, 16)
+        return `Daily Maps limit reached. Resets at ${at} UTC.`
+      }
+      return 'Daily Maps limit reached.'
+    }
+    case 'shared_quota':
+      return 'Shared Maps quota reached. Saved estimates stay available until it resets.'
+    case 'rate_limit':
+      return 'Routing service is rate-limiting requests. Try again shortly.'
+    case 'auth':
+      return 'Maps access was refused. Check your sign-in and try again.'
+    case 'validation':
+      return 'The route response could not be verified.'
+    case 'unavailable':
+      return 'Routing service is temporarily unavailable.'
+    case 'network':
+      return 'Could not reach the routing service.'
+    case 'disabled':
+      return 'Road measurement is paused on this map.'
+    default:
+      return 'Distance and drive time will appear after a retry.'
+  }
 }
 
 /** True only when the road view holds real provider legs. A status of `ok`
@@ -286,20 +317,25 @@ export async function measureRoadChain(
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>(r => setTimeout(r, ms)))
   const retryDelayMs = opts.retryDelayMs ?? ROAD_RETRY_DELAY_MS
   let transportFailed = false
+  let lastFailure: RoadFailureInfo | undefined
   const attempt = async (): Promise<RoadLeg[] | null> => {
     const raw = (await measure(points, assumptions)) as RoutePathResult
     if (raw?.transportFailed) transportFailed = true
+    lastFailure = raw?.failure // A good second try clears the first failure.
     return allStationary(raw) ? raw : resolvedLegs(raw)
   }
   const first = await attempt().catch(() => null)
-  if (first) return { ok: true, legs: first }
-  // #959: when both Google and OSRM failed in transport, retrying after 2 s
+  if (first) return lastFailure ? { ok: true, legs: first, failure: lastFailure } : { ok: true, legs: first }
+  // #959: when the provider failed in transport, retrying after 2 s
   // only sends the same doomed request again — skip the retry.
-  if (signal?.aborted || transportFailed) return { ok: false }
+  if (signal?.aborted || transportFailed) {
+    return lastFailure ? { ok: false, failure: lastFailure } : { ok: false }
+  }
   await sleep(retryDelayMs)
-  if (signal?.aborted) return { ok: false }
+  if (signal?.aborted) return { ok: false, failure: { reason: 'aborted' } }
   const second = await attempt().catch(() => null)
-  return second ? { ok: true, legs: second } : { ok: false }
+  if (second) return lastFailure ? { ok: true, legs: second, failure: lastFailure } : { ok: true, legs: second }
+  return lastFailure ? { ok: false, failure: lastFailure } : { ok: false }
 }
 
 /**
@@ -434,6 +470,69 @@ export function mapRoadViewFromLegs(
     totalMin: legsView.reduce((sum, l) => sum + l.durationMinutes, 0),
     dayRoadKm: dayIndexes.map(idx => perDay.get(idx) ?? 0),
   }
+}
+
+export interface MapRoadSegments {
+  measured: [number, number][][]
+  estimated: [number, number][][]
+  estimatedLegCount: number
+}
+
+/** Count non-stationary estimate legs inside the outbound road view. */
+export function mapRoadEstimatedCount(chain: RoadChain | null, legs: RoadLeg[] | null): number {
+  return outboundLegs(chain, legs).filter(l => l.source === 'estimate' && !l.stationary).length
+}
+
+/**
+ * Split the drawn legs into contiguous measured vs. estimated runs so a partial
+ * chain (e.g. batch 1 succeeded, batch 2 failed) never paints estimated straight
+ * chords as solid measured road (#1381).
+ */
+export function mapRoadSegmentsFromLegs(
+  chain: RoadChain | null,
+  legs: RoadLeg[] | null,
+): MapRoadSegments | null {
+  if (!chain || !legs || legs.length === 0 || chain.outboundCount <= 1) return null
+  const outbound = Math.min(legs.length, chain.outboundCount - 1)
+  if (outbound <= 0) return null
+  const legsView = legs.slice(0, outbound)
+  const tail = chain.hasDestTail && chain.points.length === chain.outboundCount + 1
+    ? legs[outbound]
+    : undefined
+  const drawnLegs = tail && startsWhereLineEnds(legsView, tail) ? [...legsView, tail] : legsView
+  const measured: [number, number][][] = []
+  const estimated: [number, number][][] = []
+  let active: [number, number][] = []
+  let activeKind: 'measured' | 'estimated' | null = null
+  const flush = () => {
+    if (active.length > 1 && activeKind) {
+      (activeKind === 'measured' ? measured : estimated).push(active)
+    }
+    active = []
+    activeKind = null
+  }
+  for (const leg of drawnLegs) {
+    if (leg.stationary || leg.geometry.length < 2) continue
+    const kind: 'measured' | 'estimated' = leg.source === 'estimate' ? 'estimated' : 'measured'
+    if (activeKind !== kind) {
+      flush()
+      activeKind = kind
+      active.push(...leg.geometry)
+    } else {
+      const prev = active[active.length - 1]
+      const first = leg.geometry[0]
+      if (prev && first && prev[0] === first[0] && prev[1] === first[1]) {
+        active.push(...leg.geometry.slice(1))
+      } else {
+        flush()
+        activeKind = kind
+        active.push(...leg.geometry)
+      }
+    }
+  }
+  flush()
+  const estimatedLegCount = legsView.filter(l => l.source === 'estimate' && !l.stationary).length
+  return { measured, estimated, estimatedLegCount }
 }
 
 /**

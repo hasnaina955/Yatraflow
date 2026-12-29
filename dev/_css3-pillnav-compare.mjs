@@ -33,7 +33,8 @@ const [beforePath, afterPath] = files
 const beforeCss = fs.readFileSync(beforePath, 'utf8')
 const afterCss = fs.readFileSync(afterPath, 'utf8') + (seedCss ?? '')
 
-const FIXTURE = 'http://127.0.0.1:5178/dev/css3-pillnav-fixture.html'
+const origin = process.env.VERIFY_APP_PORT ? `http://localhost:${process.env.VERIFY_APP_PORT}` : 'http://127.0.0.1:5178'
+const FIXTURE = `${origin}/dev/css3-pillnav-fixture.html`
 const THEMES = ['light', 'dark']
 const WIDTHS = [390, 768, 1440]
 const REDUCED = ['no-preference', 'reduce']
@@ -265,14 +266,23 @@ async function behaviourPass(browser, theme, width, reducedMotion) {
       findings.push(`${label}: the active tab has no visible focus indicator`)
     }
 
-    // 7. The overflowing rail publishes its scroll state, then changes it.
+    // 7. Seven arrow presses return focus to Overview. The keyboard scroll
+    // must finish before the manual scroll can start at the opposite edge.
     if (width <= 768) {
+      await page.waitForFunction(() => {
+        const rail = document.querySelector('.pill-nav')
+        return rail.scrollWidth <= rail.clientWidth ||
+          (rail.scrollLeft <= 1 && rail.dataset.overflow === 'start')
+      }, null, { timeout: 3000 })
       const before = await gliderOf(page)
       facts.overflowBefore = before.overflowState
       facts.scrollable = before.scrollable
       if (before.scrollable) {
         await page.evaluate(() => { const n = document.querySelectorAll('.pill-nav')[0]; n.scrollLeft = n.scrollWidth })
-        await page.waitForTimeout(200)
+        await page.waitForFunction(() => {
+          const rail = document.querySelector('.pill-nav')
+          return rail.scrollWidth - rail.clientWidth - rail.scrollLeft <= 1 && rail.dataset.overflow === 'end'
+        }, null, { timeout: 3000 })
         const after = await gliderOf(page)
         facts.overflowAfter = after.overflowState
         if (before.overflowState === after.overflowState) {

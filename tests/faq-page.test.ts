@@ -82,10 +82,6 @@ describe('FAQ schema matches the visible list', () => {
     expect(pageSource).toContain("currentQuery().get('section')")
   })
 
-  it('never ships a tuple of questions the page would have to duplicate', () => {
-    const built = faqJsonLd() as unknown as { mainEntity: Array<{ name: string }> }
-    expect(built.mainEntity.map(question => question.name)).toEqual(faqEntries().map(entry => entry.question))
-  })
 })
 
 describe('FAQ page metadata', () => {

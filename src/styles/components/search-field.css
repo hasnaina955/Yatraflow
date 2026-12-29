@@ -1,23 +1,24 @@
 .ex-search { position: relative; flex: var(--search-field-flex, 1 1 100%); min-width: 0; }
-.ex-search-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--text-2); pointer-events: none; }
+.ex-search-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--lagoon-sub); pointer-events: none; }
 .ex-search-input {
   width: 100%; min-height: 44px; padding: 0 3rem 0 2.75rem;
-  border: 1px solid var(--ex-line-strong); border-radius: 12px; background: var(--card-soft); color: var(--text);
+  border: 1px solid var(--lagoon-stroke); border-radius: 12px; background: var(--lagoon-paper); color: var(--lagoon-ink);
+  box-shadow: inset 0 1px 3px #18312d08; caret-color: var(--lagoon-brand);
   font-size: 15px; -webkit-appearance: none; appearance: none;
-  transition: border-color var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out);
+  transition: border-color var(--motion-fast) var(--ease-paper), background-color var(--motion-fast) var(--ease-paper), box-shadow var(--motion-fast) var(--ease-paper);
 }
-.ex-search-input::placeholder { color: var(--text-2); opacity: 1; }
-.ex-search-input:hover { border-color: color-mix(in srgb, var(--text) 40%, transparent); }
-.ex-search-input:focus-visible { outline: none; border-color: var(--teal-deep); box-shadow: var(--ring); }
+.ex-search-input::placeholder { color: var(--lagoon-sub); opacity: 1; }
+.ex-search-input:hover { border-color: var(--lagoon-edge); }
+.ex-search-input:focus { outline: none; border-color: var(--lagoon-bright); box-shadow: 0 0 0 3px var(--lagoon-soft); }
 .ex-search-input::-webkit-search-cancel-button { display: none; }
 .ex-search-clear {
   position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
   width: 40px; height: 40px; display: grid; place-items: center; padding: 0;
-  border: 0; border-radius: 50%; background: none; color: var(--text-2); cursor: pointer;
-  transition: background-color var(--motion-fast) var(--ease-out);
+  border: 0; border-radius: 50%; background: none; color: var(--lagoon-sub); cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-paper), color var(--motion-fast) var(--ease-paper);
 }
-.ex-search-clear:hover { background: var(--bg-soft); }
-.ex-search-clear:focus-visible { outline: none; box-shadow: var(--ring); }
+.ex-search-clear:hover { background: var(--lagoon-soft); color: var(--lagoon-brand); }
+.ex-search-clear:focus-visible { outline: 3px solid var(--lagoon-focus); outline-offset: 3px; }
 
 @media (max-width: 720px), (pointer: coarse) {
   .ex-search-clear { width: 44px; height: 44px; }
@@ -40,7 +41,7 @@
 
 /* The pill variant: a 250px white pill, 40px high, for a one-row toolbar. */
 .ex-search--pill { --search-field-flex: 0 1 250px; }
-.ex-search--pill .ex-search-input { min-height: 40px; border-width: 1.5px; border-radius: 999px; background: var(--card); font-size: 13.5px; font-weight: 500; }
+.ex-search--pill .ex-search-input { min-height: 40px; border-width: 1.5px; border-radius: 999px; font-size: 13.5px; font-weight: 500; }
 @media (max-width: 720px), (pointer: coarse) {
   .ex-search--pill .ex-search-input { min-height: 44px; font-size: 16px; }
   /* The clear button only takes space once there is a query. */

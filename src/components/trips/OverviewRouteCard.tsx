@@ -4,9 +4,10 @@ import type { MapTarget } from '../../lib/mapTarget'
 import { minutesToHM } from '../../lib/engine'
 import type { OverviewRouteRow } from '../../lib/overviewTruth'
 import { overviewRoadSummary, overviewRouteRowMeta } from '../../lib/overviewRouteMap'
-import type { TripRoadView } from '../../lib/tripRoad'
+import { roadFailureLabel, type TripRoadView } from '../../lib/tripRoad'
 import { ELEVATION_ATTRIBUTION, ELEVATION_CREDIT_URL } from '../../lib/elevation'
 import type { TripElevation } from '../../hooks/useTripElevation'
+import { useRoadRetryBlocked } from '../../hooks/useRoadRetryBlocked'
 import { OverviewElevationProfile } from './OverviewElevationProfile'
 import { StateBlock } from '../page/StateBlock'
 
@@ -56,6 +57,7 @@ export function OverviewRouteCard({
     () => overviewRoadSummary(rows, road, transportMode),
     [rows, road, transportMode],
   )
+  const roadQuotaWaiting = useRoadRetryBlocked(road?.failure)
   if (rows.length === 0) {
     return (
       <>
@@ -136,8 +138,17 @@ export function OverviewRouteCard({
       )}
       {summary.state === 'failed' ? (
         <div className="ovw-road-note">
-          <span><b>Road not measured.</b> Distance and drive time will appear after a retry.</span>
-          {road?.retry && <button type="button" className="ovw-btn ovw-btn--quiet" onClick={road.retry}>Try again</button>}
+          <span><b>Road not measured.</b> {roadFailureLabel(road?.failure)}</span>
+          {road?.retry && road.failure?.reason !== 'disabled' && !roadQuotaWaiting && (
+            <button type="button" className="ovw-btn ovw-btn--quiet" onClick={road.retry}>Try again</button>
+          )}
+        </div>
+      ) : summary.state === 'estimated' && road?.failure ? (
+        <div className={`ovw-road-note is-${summary.state}`}>
+          <span>{summary.note} {roadFailureLabel(road.failure)}</span>
+          {road.failure.reason !== 'disabled' && !roadQuotaWaiting && (
+            <button type="button" className="ovw-btn ovw-btn--quiet" onClick={road.retry}>Try again</button>
+          )}
         </div>
       ) : summary.note ? (
         <p className={`ovw-road-note is-${summary.state}`}>{summary.note}</p>

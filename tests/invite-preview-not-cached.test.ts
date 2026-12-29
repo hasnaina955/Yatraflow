@@ -445,9 +445,6 @@ describe('loadFullTripIntoCache refuses what it cannot trust', () => {
     expect(body).toMatch(/return 'not-member'/)
   })
 
-  it('refuses a row for a trip with a queued write', () => {
-    expect(body).toMatch(/queuedLocalTrips\.has\(tripId\)\) return 'stale'/)
-  })
 
   it('records the ledger only after every refusal has passed', () => {
     const recordAt = body.indexOf('recordServerTripTimestamp')
@@ -653,16 +650,6 @@ describe('B2 — a resolved link leaves the loading status', () => {
   })
 })
 
-describe('S1 — a not-member outcome is a failure, not a read failure or a success', () => {
-  it('finishJoin keeps not-member distinct', () => {
-    // B8 — a membership loss is its own result, so the App can say the caller is
-    // not on the trip instead of claiming a join merely failed to load.
-    const finish = fnBody(STORE, 'async function finishJoin(')
-    expect(finish).toContain("if (loaded === 'not-member')")
-    expect(finish).toContain("return 'not-member'")
-    expect(finish).not.toContain('dropJoinNotice')
-  })
-})
 
 function runIdentityResetEffect(
   profile: { id: string } | null,

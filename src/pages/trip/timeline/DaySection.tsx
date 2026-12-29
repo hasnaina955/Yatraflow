@@ -16,8 +16,8 @@ import { suggestedHours } from '../../../lib/hours'
 import { showsNearbyIdeas } from '../../../lib/nearbyIdeas'
 import {
   ArrowLeft, ArrowRight, Armchair, GripVertical, BedDouble, Car, ChevronDown, ChevronUp, CircleCheck, CircleHelp, Clock, CloudRain, CloudSun,
-  Copy, Droplets, ExternalLink, Flag, Fuel, Landmark, Lock, MapPin, Mountain,
-  MoveHorizontal, MoreHorizontal, Moon, PenLine, Pencil, Pin, PlaneTakeoff, Plus, Route as RouteIcon, Sparkles, Trash2, TriangleAlert, Utensils,
+  Compass, Copy, Droplets, ExternalLink, Flag, Fuel, Landmark, Lock, MapPin, Mountain, TrainFront,
+  MoveHorizontal, MoreHorizontal, Moon, PenLine, Pencil, Pin, PlaneTakeoff, Plus, Route as RouteIcon, Trash2, TriangleAlert, Utensils,
 } from 'lucide-react'
 import type { ChangeEvent } from 'react'
 import type { Trip, ItineraryStop, ItineraryDay } from '../../../data/types'
@@ -36,6 +36,8 @@ import { insertionSlotBetween } from '../../../lib/stopOrder'
 import { insertionWhere, modeLabel } from '../../../lib/labels'
 import { hasAirLeg as journeyHasAirLeg, isStayJourney } from '../../../lib/dayKind'
 import { fixedRowsFor, fixedStopIdsOf, waitingMinutesFor, worstFixedTone } from '../../../lib/fixedTimes'
+import { railRides, type RailRide } from '../../../lib/railWindow'
+import { RailWindow } from '../../../components/art/RailWindow'
 import { openExternal } from '../../../lib/native'
 import { useTimeFormat, formatHM, formatHMRange } from '../../../lib/timefmt'
 import { motionTiming, prefersReducedMotion, scrollBehavior } from '../../../lib/motion'
@@ -106,7 +108,7 @@ function DayThumb({ day, trip }: {
  * pulls up 34px into it, which is why the cover is a sibling of the header
  * rather than its background.
  */
-function DayCover({ day, trip, editable, onSetCover, folded = false, nodeRef }: {
+function DayCover({ day, trip, editable, onSetCover, folded = false, nodeRef, weather }: {
   day: ItineraryDay
   trip: Pick<Trip, 'id' | 'coverEmoji' | 'destinations' | 'startLocation'> | undefined
   editable: boolean
@@ -115,6 +117,8 @@ function DayCover({ day, trip, editable, onSetCover, folded = false, nodeRef }: 
    *  open/close gesture so the photo never pops out on the first frame. */
   folded?: boolean
   nodeRef?: React.Ref<HTMLDivElement>
+  /** Rain or mist over the photo, under the veil that carries the header. */
+  weather?: React.ReactNode
 }) {
   const fileRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
@@ -151,6 +155,7 @@ function DayCover({ day, trip, editable, onSetCover, folded = false, nodeRef }: 
         emojiClassName="day-cover-img day-cover-emoji"
         alt=""
       />
+      {weather}
       <span aria-hidden="true" className="day-cover-veil" />
       {editable && (
         <>
@@ -219,6 +224,25 @@ function LegSummary({ leg, inrPerKm, mode, showOrigin }: { leg: ScheduledLeg; in
   )
 }
 
+/** A saved train departure: its window, and the facts the trip holds about it.
+ *  The app does not know when a train arrives, so the row does not say. */
+function RailRow({ ride, clock }: { ride: RailRide; clock: string }) {
+  return (
+    <div className="tl-legrow tl-railrow">
+      <div className="tl-gutter tl-gutter-leg"><span className="tl-line tl-line-leg" /></div>
+      <div className="rail-ride">
+        <RailWindow sky={ride.sky} />
+        <p className="rail-facts">
+          <TrainFront size={16} aria-hidden />
+          <b>{ride.title}</b>
+          <span>Leaves {ride.from ? `${ride.from} ` : ''}at {clock}</span>
+          {ride.next && <span>Next stop: {ride.next}</span>}
+        </p>
+      </div>
+    </div>
+  )
+}
+
 /** Stop options for a commitment link: live stops only, plus the unlink row. */
 function linkStopOptions(stops: ItineraryStop[]): { value: string; label: string }[] {
   return [{ value: '', label: 'No linked stop' }, ...stops.filter(s => s.status !== 'rejected').map(s => ({ value: String(s.id), label: s.title }))]
@@ -230,10 +254,13 @@ import { searchNearbyPois } from '../../../lib/geocode'
 import type { PlaceHit } from '../../../lib/geocode'
 import { nearbyHitKey } from '../../../lib/providers/hits'
 import { InlineIcon, MetaIcon, MODE_ICONS } from '../../../components/icons'
-import { fetchDailyWeather, forecastAvailable, isoAddDays, weatherAnchor, wmoInfo } from '../../../lib/weather'
-import type { DayWeather } from '../../../lib/weather'
-import { useWeatherRefresh } from '../../../hooks/useWeatherRefresh'
+import { wmoInfo } from '../../../lib/weather'
+import { useDayWeather } from '../../../hooks/useDayWeather'
+import { CoverWeather } from '../../../components/art/CoverWeather'
 import { TravelPanel } from './TravelPanel'
+import { DayClimbCard } from './DayClimbCard'
+import { dayClimbOf } from '../../../lib/dayClimb'
+import type { RouteHeightPoint } from '../../../lib/elevation'
 import type { TimelineAddAvailability } from './timelineAddAvailability'
 import type { JourneyDay, JourneyStatus } from '../journey/journeyDays'
 import type { JourneyRow } from '../../../lib/journeyProjection'
@@ -241,40 +268,10 @@ import { isCommitEnter } from '../../../lib/imeEnter'
 
 /** Compact forecast chip for a single trip day (Timeline day headers). */
 function DayWeatherChip({ day, startDate }: { day: Trip['days'][number]; startDate: string }) {
-  const [w, setW] = useState<DayWeather | null>(null)
-  // The forecast request has settled, with or without a forecast. Until then
-  // the row keeps the chip's width, so the forecast lands in the space it
-  // reserved and the buttons beside it do not move.
-  const [settled, setSettled] = useState(false)
-  const date = isoAddDays(startDate, day.index)
-  // #340: the chip asks about THIS day's own anchor, and the effect depends on
-  // the resolved coordinates instead of suppressing exhaustive-deps — a moved
-  // stop or a new city re-fetches, and a day with no anchor has no chip at all
-  // rather than another city's weather.
-  const anchor = useMemo(() => weatherAnchor(day), [day])
-  const lat = anchor?.lat
-  const lng = anchor?.lng
-  // Re-pull on the refresh cadence and whenever the tab regains focus, so the
-  // chip never shows a forecast that is hours stale.
-  const takeRefresh = useWeatherRefresh()
-  useEffect(() => {
-    const force = takeRefresh()
-    // Gate on THIS day's date, not the trip's start: a 15-day window that opens
-    // on day 1 still leaves day 12 beyond the forecast, and Open-Meteo answers
-    // that with a 400 rather than a forecast (#340). No chip is the honest
-    // answer — the same rule as "no anchor, no chip".
-    if (lat == null || lng == null || !forecastAvailable(date)) { setW(null); setSettled(true); return }
-    let cancelled = false
-    setSettled(false)
-    fetchDailyWeather(lat, lng, date, 1, { force })
-      .then(res => { if (!cancelled) { setW(new Map(Object.entries(res)).get(date) ?? null); setSettled(true) } })
-      .catch(() => { if (!cancelled) setSettled(true) })
-    return () => { cancelled = true }
-  }, [lat, lng, date, takeRefresh])
-  if (!w) {
-    const pending = lat != null && lng != null && forecastAvailable(date) && !settled
-    return pending ? <span className="weather-chip weather-chip-pending" aria-hidden="true" /> : null
-  }
+  const { weather: w, pending } = useDayWeather(day, startDate)
+  // Until the request settles the row keeps the chip's width, so the forecast
+  // lands in the space it reserved and the buttons beside it do not move.
+  if (!w) return pending ? <span className="weather-chip weather-chip-pending" aria-hidden="true" /> : null
   const info = wmoInfo(w.code)
   return (
     <span className="weather-chip" title={`${info.label} · ${Math.round(w.tempMinC)}–${Math.round(w.tempMaxC)}°C · ${w.rainChancePct}% rain chance`}>
@@ -500,7 +497,7 @@ function onStopMenuToggle(event: React.SyntheticEvent<HTMLDetailsElement>) {
 // (whose travel panel searches against the whole itinerary). A closed card
 // therefore cannot read the trip at all: `trip` is optional, so a `trip.x` on
 // the collapsed path is a compile error rather than a stale render.
-export const DaySection = React.memo(function DaySection({ day, trip, dayCover, onFocusStop, facts, savedIds, onToggleSaved, editable, open, reviewMode, deferDetails, inView, onToggleOpen, onInsertHere, onAdd, onEdit, onDelete, onMoveWithinDay, onReorderDay, onMoveBetweenDays, onMoveStopIn, onRenameDay, onSetCover, onCopyDay, onPlanDay, onAddQuickStop, onSetDayStart, onSuggestDayStart, onAddPlannedHalts, onLinkCommitment, warnings, onStatus, onStatusPreview, onShowOnMap, boardReturnStopId, onBackToBoard, dayNumbers, legCorrections, roadStatus, suggestionCache, dayTotals, journeyDay, journeyStatus, onAddProjectedRow, projectedAddBusy, previewOpen, projectedAddError, onRetryProjectedRow, projectedRetryAvailable, projectedTerminal, projectedUnresolved, projectedRetryBlockedReason, projectedAvailability }: {
+export const DaySection = React.memo(function DaySection({ day, trip, dayCover, onFocusStop, facts, savedIds, onToggleSaved, editable, open, reviewMode, deferDetails, inView, onToggleOpen, onInsertHere, onAdd, onEdit, onDelete, onMoveWithinDay, onReorderDay, onMoveBetweenDays, onMoveStopIn, onRenameDay, onSetCover, onCopyDay, onPlanDay, onAddQuickStop, onSetDayStart, onSuggestDayStart, onAddPlannedHalts, onLinkCommitment, warnings, onStatus, onStatusPreview, onShowOnMap, boardReturnStopId, onBackToBoard, dayNumbers, legCorrections, roadStatus, routeHeights, suggestionCache, dayTotals, journeyDay, journeyStatus, onAddProjectedRow, projectedAddBusy, previewOpen, projectedAddError, onRetryProjectedRow, projectedRetryAvailable, projectedTerminal, projectedUnresolved, projectedRetryBlockedReason, projectedAvailability }: {
   day: Trip['days'][number]
   /** MR8: this trip's saved ids, and the one toggle every heart on the page uses. */
   savedIds: string[]
@@ -536,6 +533,8 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
    *  say (#671). Undefined from a caller that does not plumb it reads as an
    *  unmeasured day — the helper can only ever see a real correction with it. */
   roadStatus?: RoadStatus
+  /** The trip's height reading, for the open day's hill. Absent until it loads. */
+  routeHeights?: readonly RouteHeightPoint[]
   suggestionCache: ReturnType<typeof useSuggestionCache>
   /** this day's slice of computeTotals().byDay — transport + expenses + entry fees */
   dayTotals?: DayTotals
@@ -607,6 +606,7 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
   // The travelling card belongs to the departure day, the return day, real
   // transfers, and any day where the user adds travel manually.
   const isStayDay = isStayJourney(journey)
+  const climb = useMemo(() => open && routeHeights ? dayClimbOf(journey.points, routeHeights) : null, [open, journey, routeHeights])
   const A = facts.assumptions
   const ordered = useMemo(() => [...day.stops].sort((a, b) => a.orderInDay - b.orderInDay), [day.stops])
   // A waypoint takes no time at its place, so the engine gives it no buffer. The
@@ -631,6 +631,7 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
   // check-in stays an anchor (the engine skips it for conflicts); it still
   // shows its clock. A missing link stays unlinked — never another stop's time.
   const fixedRows = useMemo(() => fixedRowsFor(sim, commitmentsToday), [commitmentsToday, sim])
+  const rides = useMemo(() => railRides(ordered, commitmentsToday), [ordered, commitmentsToday])
   // The optimiser may not rewire a stop that carries a fixed clock. Passing
   // these ids is what turns the engine's guard on; a day with none keeps the
   // existing anti-crisscross behaviour unchanged.
@@ -1055,7 +1056,8 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
           the header, not its background: a background image could not be
           overlapped by its own child. */}
       {fold.mounted && (
-        <DayCover day={day} trip={trip ?? dayCover} editable={editable} onSetCover={onSetCover} folded={!fold.expanded} />
+        <DayCover day={day} trip={trip ?? dayCover} editable={editable} onSetCover={onSetCover} folded={!fold.expanded}
+          weather={(!reviewMode || inView) && <CoverWeather day={day} startDate={facts.startDate} empty={emptyDay} />} />
       )}
       <div className={`day-header${foreignOver === ordered.length && dragging === null ? ' foreign-over' : ''}`} {...(editable ? dayDropHandlers(ordered.length) : {})}>
         {/* Stable name + state attribute (UI audit F-09); the collapsible body
@@ -1223,7 +1225,7 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
               event.currentTarget.focus({ preventScroll: true })
               onPlanDay(day)
             }}>
-            <Sparkles size={16} aria-hidden />Plan my day
+            <Compass size={16} aria-hidden />Plan my day
           </button>
         )}
         {editable && optResult.changed && !isStayDay && (
@@ -1278,6 +1280,9 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
 
       <div className="day-layout">
       <div className="day-main">
+      <SmoothCollapse open={!!climb} fallbackFocus={collapseRef}>
+        {climb && <DayClimbCard climb={climb} dayNumber={day.index + 1} />}
+      </SmoothCollapse>
       {bodyTrip && <TravelPanel trip={bodyTrip} day={day} editable={editable} journey={journey} suggestionCache={suggestionCache} legCorrections={legCorrections}
         journeyDay={journeyDay} journeyStatus={journeyStatus} smartPlanning={editable && !!onPlanDay}
         onAddProjectedRow={onAddProjectedRow} projectedAddBusy={projectedAddBusy} previewOpen={previewOpen}
@@ -1565,6 +1570,7 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
               )}
               </div>
             </div>
+            {rides.get(String(s.id))?.map(ride => <RailRow key={ride.id} ride={ride} clock={formatHM(ride.time, timeFormat)} />)}
 
             {i < ordered.length - 1 && !(ordered[i + 1].auto === true) && (() => {
                 // #555: the gap under this row is the drive INTO the row BELOW
@@ -1638,6 +1644,8 @@ export const DaySection = React.memo(function DaySection({ day, trip, dayCover, 
             </>
           )
         })()}
+        {/* A departure with no stop on this day still belongs to the day. */}
+        {rides.get(null)?.map(ride => <RailRow key={ride.id} ride={ride} clock={formatHM(ride.time, timeFormat)} />)}
         {ordered.length > 0 && (
           <div className="tl-end">
             {foreignOver === ordered.length && dragging === null && <div className="tl-drop-line">Drop to add here</div>}

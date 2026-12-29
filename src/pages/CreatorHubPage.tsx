@@ -13,6 +13,7 @@
 // The trend and the per-publication rows are ONE derivation over ONE clock
 // (`now` is computed once and handed to both builders), so the chart can never
 // describe a different window from the numbers beneath it.
+import { creatorSocialLinks } from '../lib/creatorSocialLinks'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CreatorPicksEditor } from '../components/creator/CreatorPicksEditor'
 import { CreatorPostsEditor } from '../components/creator/CreatorPostsEditor'
@@ -47,6 +48,7 @@ import {
 } from '../lib/pubFunnel'
 import { formatInr } from '../lib/engine'
 import { formatHM, useTimeFormat } from '../lib/timefmt'
+import { formatCalendarDate } from '../lib/visitDate'
 import { Avatar, Chip, ConfirmDialog, Field, toast } from '../components/ui'
 import { activityFeed, grossByMonth, kpiWindows, readiness } from '../lib/creatorHub'
 import { CrDelta } from '../components/creator/CrDelta'
@@ -70,19 +72,6 @@ import { currentCreatorShareUrl, currentPublicShareUrl } from '../lib/shareUrl'
 import { nativeCopyText } from '../lib/native'
 import { appLink } from '../lib/appLink'
 import { sliceState, rowsView, pubsPanel, type RowsView } from '../lib/readState'
-
-/** Social links are stored raw and later emitted as an `href`, so a non-URL
- *  value becomes a live broken link. The inputs are `type="url"` but sit
- *  outside a form, so the browser never validates them — do it here. Accept an
- *  empty value (clearing is fine) or anything that parses as http/https. */
-function isValidSocialUrl(v: string): boolean {
-  try {
-    const u = new URL(v)
-    return u.protocol === 'http:' || u.protocol === 'https:'
-  } catch {
-    return false
-  }
-}
 
 /** "26 Sep" — a run date, not a timestamp. */
 function shortDate(ms: number): string {
@@ -211,8 +200,8 @@ export function CreatorHubPage({ onNavigate, followsApi, postsApi = creatorPosts
   const [creatorHandleDraft, setCreatorHandleDraft] = useState(me?.profile.creatorHandle ?? '')
   const [handleError, setHandleError] = useState<string | undefined>(undefined)
   const [creatorBio, setCreatorBio] = useState(me?.profile.creatorBio ?? '')
-  const [youtube, setYoutube] = useState(me?.profile.socialLinks?.youtube ?? '')
-  const [instagram, setInstagram] = useState(me?.profile.socialLinks?.instagram ?? '')
+  const [youtube, setYoutube] = useState(typeof me?.profile.socialLinks?.youtube === 'string' ? me.profile.socialLinks.youtube : '')
+  const [instagram, setInstagram] = useState(typeof me?.profile.socialLinks?.instagram === 'string' ? me.profile.socialLinks.instagram : '')
   const [socialErrors, setSocialErrors] = useState<{ youtube?: string; instagram?: string }>({})
   const [unpubTarget, setUnpubTarget] = useState<PublishedItinerary | null>(null)
   // QA F5: the publications whose unpublish write is in flight. Each row stays
@@ -499,7 +488,7 @@ export function CreatorHubPage({ onNavigate, followsApi, postsApi = creatorPosts
             </Field>
             <div className="form-row">
               <Field label="YouTube link" error={socialErrors.youtube}>
-                <input className="input" type="url" inputMode="url" ref={youtubeField} disabled={savingCreator}
+                <input className="input" type="text" inputMode="url" ref={youtubeField} disabled={savingCreator}
                   value={youtube} placeholder="https://youtube.com/@…" onChange={e => {
                     setYoutube(e.target.value)
                     setProfileResult(undefined)
@@ -507,7 +496,7 @@ export function CreatorHubPage({ onNavigate, followsApi, postsApi = creatorPosts
                   }} />
               </Field>
               <Field label="Instagram link" error={socialErrors.instagram}>
-                <input className="input" type="url" inputMode="url" ref={instagramField} disabled={savingCreator}
+                <input className="input" type="text" inputMode="url" ref={instagramField} disabled={savingCreator}
                   value={instagram} placeholder="https://instagram.com/…" onChange={e => {
                     setInstagram(e.target.value)
                     setProfileResult(undefined)
@@ -517,11 +506,10 @@ export function CreatorHubPage({ onNavigate, followsApi, postsApi = creatorPosts
             </div>
             <div className="hub-profile-actions">
               <button className="btn btn-primary btn-sm" disabled={savingCreator} onClick={async () => {
-                const yt = youtube.trim()
-                const ig = instagram.trim()
+                const { youtube: yt, instagram: ig } = creatorSocialLinks({ youtube, instagram })
                 const nextErrors = {
-                  youtube: yt && !isValidSocialUrl(yt) ? 'Enter a full link starting with http:// or https://' : undefined,
-                  instagram: ig && !isValidSocialUrl(ig) ? 'Enter a full link starting with http:// or https://' : undefined,
+                  youtube: youtube.trim() && !yt ? 'Enter a valid web link.' : undefined,
+                  instagram: instagram.trim() && !ig ? 'Enter a valid web link.' : undefined,
                 }
                 setSocialErrors(nextErrors)
                 if (nextErrors.youtube || nextErrors.instagram) {
@@ -532,7 +520,7 @@ export function CreatorHubPage({ onNavigate, followsApi, postsApi = creatorPosts
                 const bio = creatorBio.trim()
                 const links = me.profile.socialLinks
                 const bioChanged = bio !== (me.profile.creatorBio ?? '')
-                const linksChanged = yt !== (links?.youtube ?? '') || ig !== (links?.instagram ?? '')
+                const linksChanged = yt !== links?.youtube || ig !== links?.instagram
                 if (!bioChanged && !linksChanged) {
                   setProfileResult('No changes to save')
                   return
@@ -545,8 +533,11 @@ export function CreatorHubPage({ onNavigate, followsApi, postsApi = creatorPosts
                   ...(linksChanged && { socialLinks: { ...(yt && { youtube: yt }), ...(ig && { instagram: ig }) } }),
                 })
                 setSavingCreator(false)
-                if (r.ok) toast('Creator profile saved')
-                else toast(r.error ?? PROFILE_NOT_SAVED, 'err')
+                if (r.ok) {
+                  setYoutube(yt ?? '')
+                  setInstagram(ig ?? '')
+                  toast('Creator profile saved')
+                } else toast(r.error ?? PROFILE_NOT_SAVED, 'err')
                 setProfileResult(r.ok ? 'Saved to your public page' : r.error ?? PROFILE_NOT_SAVED)
               }}>Save creator profile</button>
               <span role="status">{savingCreator ? 'Saving…' : profileResult}</span>
@@ -948,9 +939,10 @@ export function HubOverview({ readStatus, followerCount = { kind: 'reading' }, o
   // When the log's own history starts, page-wide. The tiles above are all-time
   // and most of their number PREDATES the first recorded event, which is
   // exactly the pair a reader would otherwise compare and conclude wrongly from.
-  const recordingSince = daily && daily.length > 0
+  const firstRecordedDay = daily && daily.length > 0
     ? daily.reduce((min, r) => (r.day < min ? r.day : min), daily[0].day)
     : null
+  const recordingSince = formatCalendarDate(firstRecordedDay, { day: 'numeric', month: 'short', year: 'numeric' }, 'en-IN')
   // #350 — the strip answers "how much of my work is up?", so a soft-unpublished
   // publication is neither live nor out of date: it cannot be live (that is what
   // the marker means) and it cannot need an update either, because a page
@@ -1139,7 +1131,7 @@ export function HubOverview({ readStatus, followerCount = { kind: 'reading' }, o
                       // dates ITS plan — and the two sat side by side looking
                       // like a contradiction. Naming the scope is enough; the
                       // dates themselves are both true.
-                      ? `Chart shows recorded days only; your log begins ${new Date(`${recordingSince}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}. The earliest of your plans.`
+                      ? `Chart shows recorded days only; your log begins ${recordingSince}. The earliest of your plans.`
                       : 'Nothing recorded yet. The trend starts with the first visit.'}
               </span>
               {funnelError && <button className="btn btn-outline btn-sm" onClick={handleRetryFunnel} disabled={funnelReading}>{funnelReading ? 'Trying…' : 'Try again'}</button>}

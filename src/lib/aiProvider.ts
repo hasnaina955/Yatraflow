@@ -380,7 +380,7 @@ export async function askCompanion(
     const reply = answerQuestion(trip, question, legCorrections)
     return { ...reply, source: 'offline' }
   } catch {
-    return { text: 'Something went wrong analysing the plan. Try rephrasing that.', source: 'offline' }
+    return { text: 'Could not analyse this question against your plan. Rephrase it and send again.', source: 'offline' }
   }
 }
 

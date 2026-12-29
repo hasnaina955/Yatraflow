@@ -50,44 +50,74 @@
   }
 }
 
-/* The height profile. The SVG fills the content box, and its geometry comes
-   from elevationPlot.ts, so every pixel here is a real sample. */
-/* Route-card colour tokens, scoped to the card: the Linen artboard values in
-   light and a dark pair in the same order of light and shade. They stay out of
+/* The height profile. The SVG and the art fill the content box, and the line comes
+   from elevationPlot.ts. The land under it follows the same curve. */
+/* Route-card colour tokens, scoped to the card: Papercut values as gradient stops, in
+   light and in dark. ArtCanvas reads them, so they need plain hex. They stay out of
    tokens.css, which the shared token owners edit. */
 .ovw-elev {
-  --ovw-sky-top: #FBE3D2;
-  --ovw-hill-far: #F2D3D9;
-  --ovw-hill-near: #CFE6DE;
-  --ovw-land-top: #6CCAB3;
-  --ovw-land-bottom: #2EB1A6;
-  --ovw-centre: #FEE0B2;
+  --ovw-art-sky: #9C2347 0%, #C9475E 28%, #F2A33A 55%, #FBE7C6 80%, #FFF4E0 100%;
+  --ovw-art-far: #F6CF8E 0%, #F2A33A 100%;
+  --ovw-art-near: #F2A33A 0%, #C9475E 100%;
+  --ovw-art-land: #0D8D82 0%, #0B3F44 100%;
+  --ovw-art-gap: var(--pw-card) 0%, var(--pw-card) 100%;
+  --ovw-art-sun: #FFF4E0;
+  --ovw-crest: #FEFDFB;
+  /* The distance strip stays dark in both themes. --pw-sea-700 turns light at night. */
+  --ovw-strip: #0B5F67;
+  --ovw-strip-ink: #FFFFFF;
   position: relative;
+  /* The art and the plot share one grid cell. The plot sets its height. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   overflow: hidden;
   border: 1px solid var(--pw-line-soft);
   border-radius: var(--radius);
   background: var(--pw-paper);
 }
 
-:root[data-theme='dark'] .ovw-elev {
-  --ovw-sky-top: color-mix(in srgb, var(--pw-marigold-500) 16%, var(--pw-paper));
-  --ovw-hill-far: color-mix(in srgb, var(--yf-purple) 22%, var(--pw-paper));
-  --ovw-hill-near: color-mix(in srgb, var(--pw-lagoon-600) 20%, var(--pw-paper));
-  --ovw-land-top: color-mix(in srgb, var(--pw-lagoon-600) 55%, var(--pw-paper));
-  --ovw-land-bottom: color-mix(in srgb, var(--pw-lagoon-600) 80%, var(--pw-paper));
-  --ovw-centre: var(--pw-paper);
+/* The sky follows the trip's highest place: a high pass, green hills or a low road. */
+.ovw-elev[data-sky='high'] {
+  --ovw-art-sky: #0B5F67 0%, #2EB1A6 30%, #DDF1EE 52%, #FFF4E0 68%, #F2A33A 100%;
+  --ovw-art-far: #F6CF8E 0%, #C9475E 100%;
+  --ovw-art-near: #C9475E 0%, #9C2347 100%;
+}
+.ovw-elev[data-sky='hills'] {
+  --ovw-art-sky: #0D8D82 0%, #9FD9CF 40%, #F3FAF8 70%, #FBE7C6 100%;
+  --ovw-art-far: #9FD9CF 0%, #6CCAB3 100%;
+  --ovw-art-near: #6CCAB3 0%, #0D8D82 100%;
 }
 
-.ovw-elev-svg { display: block; width: 100%; }
+:root[data-theme='dark'] .ovw-elev {
+  --ovw-art-sky: #13181C 0%, #3A1E26 30%, #9C2347 60%, #F2B66B 100%;
+  --ovw-art-far: #F2B66B 0%, #C9475E 100%;
+  --ovw-art-near: #C9475E 0%, #3A1E26 100%;
+  --ovw-art-land: #0B5F67 0%, #13302C 100%;
+  --ovw-art-sun: #F4F2EC;
+  --ovw-crest: #F4F2EC;
+  --ovw-strip: #0B3F44;
+  --ovw-strip-ink: #F4F2EC;
+}
+:root[data-theme='dark'] .ovw-elev[data-sky='high'] {
+  --ovw-art-sky: #13181C 0%, #0B3F44 35%, #0D8D82 65%, #8A6526 85%, #F2B66B 100%;
+  --ovw-art-far: #8A6526 0%, #9C2347 100%;
+  --ovw-art-near: #9C2347 0%, #3A1E26 100%;
+}
+:root[data-theme='dark'] .ovw-elev[data-sky='hills'] {
+  --ovw-art-sky: #13181C 0%, #13302C 45%, #2D5E58 80%, #6CCAB3 100%;
+  --ovw-art-far: #2D5E58 0%, #13302C 100%;
+  --ovw-art-near: #0D8D82 0%, #13302C 100%;
+}
 
-.ovw-elev-sky-top { stop-color: var(--ovw-sky-top); }
-.ovw-elev-sky-bottom { stop-color: var(--pw-paper); }
-.ovw-elev-land-top { stop-color: var(--ovw-land-top); }
-.ovw-elev-land-bottom { stop-color: var(--ovw-land-bottom); }
-
-.ovw-elev-sun { fill: var(--pw-marigold-500); opacity: .85; }
-.ovw-elev-sky-halo { fill: var(--pw-marigold-500); opacity: .12; }
-.ovw-elev-moon { display: none; fill: var(--pw-ink); }
+.ovw-elev-art,
+.ovw-elev-svg {
+  grid-area: 1 / 1;
+  display: block;
+  width: 100%;
+}
+.ovw-elev-svg { position: relative; }
+/* The canvas fills the plot's box and never adds height of its own. */
+.ovw-elev-art { height: 0; min-height: 100%; }
 
 /* Paid days: a gold fill under the same height curve, so the road stays one
    continuous stroke and the paid stretch reads as a highlight, not a cut. */
@@ -99,35 +129,14 @@
 :root[data-theme='dark'] .ovw-elev-paid-bottom { stop-color: var(--pw-marigold-500); }
 :root[data-theme='dark'] .ovw-elev-paid-area { opacity: .7; }
 
-:root:where([data-theme='dark']) .ovw-elev-sun { display: none; }
-:root:where([data-theme='dark']) .ovw-elev-sky-halo { fill: var(--pw-ink); }
-:root:where([data-theme='dark']) .ovw-elev-moon { display: block; }
-/* The ranges carry a `transform` ATTRIBUTE that lifts each one off the base
-   line, and a CSS `transform` would replace that attribute outright and drop
-   the lift. They fade instead, behind the fill that does the growing. */
-.ovw-elev-hill-far { fill: var(--ovw-hill-far); opacity: .75; }
-.ovw-elev-hill-near { fill: var(--ovw-hill-near); }
-
-.ovw-elev-area { opacity: 1; }
-
 .ovw-elev-line {
   fill: none;
-  stroke: var(--pw-ink);
+  stroke: var(--ovw-crest);
   stroke-width: 3px;
   /* The line is clipped to the plot, so its ends sit flush on the edge. */
   stroke-linecap: butt;
   stroke-linejoin: round;
   stroke-dasharray: 1;
-}
-
-/* The dashed centre runs over the ink line, as on the Linen artboard. */
-.ovw-elev-line-centre {
-  fill: none;
-  stroke: var(--ovw-centre);
-  stroke-width: 1.2px;
-  stroke-dasharray: 3 4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 /* Stops: a cream fill with a saffron ring. The start is a filled sea dot and
@@ -149,6 +158,8 @@
   stroke: var(--pw-card);
   stroke-width: 2px;
 }
+
+.ovw-elev-chip { fill: var(--pw-card); }
 
 .ovw-elev-name {
   fill: var(--pw-ink);
@@ -243,7 +254,7 @@
 
 
 .ovw-elev-leader {
-  stroke: var(--pw-ink-3);
+  stroke: var(--ovw-crest);
   stroke-width: 1;
   stroke-dasharray: 3 3;
   opacity: .7;
@@ -370,11 +381,10 @@
 
 /* The profile keeps the source teal base band, with the distance labels on it. */
 .ovw-elev-band {
-  fill: var(--pw-sea-700);
-  opacity: .92;
+  fill: var(--ovw-strip);
 }
 
-.ovw-elev-axis.is-x { fill: var(--pw-on-sea); }
+.ovw-elev-axis.is-x { fill: var(--ovw-strip-ink); }
 
 /* The credit stays out of the way: one small disclosure at the card foot. */
 .ovw-elev-foot {
@@ -424,11 +434,15 @@
 
 .ovw-sources-body {
   position: absolute;
-  right: 0;
+  left: 0;
+  right: auto;
   z-index: var(--z-frost);
-  display: grid;
+  display: none;
   gap: var(--space-3);
   width: min(320px, calc(100vw - 48px));
+  max-height: min(320px, 55vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   margin-top: var(--space-2);
   padding: var(--space-5);
   border: 1px solid var(--pw-line);
@@ -439,6 +453,7 @@
   font-size: 11px;
   line-height: 1.45;
 }
+.ovw-sources[open] > .ovw-sources-body { display: grid; }
 
 .ovw-sources-body p { margin: 0; }
 
@@ -1168,31 +1183,22 @@ div[role="tabpanel"]:has(> .ovw2) { animation: none; }
 .ovw2-issues .ovw-need-list > .ovw-need:nth-child(2) { animation-delay: calc(var(--stagger-step) * 7); }
 .ovw2-issues .ovw-need-list > .ovw-need:nth-child(3) { animation-delay: calc(var(--stagger-step) * 8); }
 
-/* Height plot: the fill grows, the range behind it fades, the stroke draws
+/* Height plot: the land grows, the sky behind it fades, the stroke draws
    left to right (the path carries a unit path length, so one dash covers the
    whole curve), then the marks, then their labels. */
 .ovw-elev .ovw-elev-area {
-  transform-box: fill-box;
   transform-origin: bottom;
   animation: ovwGrowY calc(var(--motion-slower) * 1.5) var(--ease-paper) backwards;
   animation-delay: calc(var(--stagger-step) * 8);
 }
-.ovw-elev .ovw-elev-hill-far {
+.ovw-elev .ovw-elev-hills {
   animation: fadeIn var(--motion-slower) var(--ease-paper) backwards;
   animation-delay: calc(var(--stagger-step) * 8);
 }
-/* Two starts to a step. The plot mounts when its heights arrive, so it can land
-   late, and it must not stack onto the stop rows when it does. */
-.ovw-elev .ovw-elev-hill-near {
-  animation: fadeIn var(--motion-slower) var(--ease-paper) backwards;
-  animation-delay: calc(var(--stagger-step) * 10);
-}
+/* The plot mounts when its heights arrive, so it can land late, and it must not
+   stack onto the stop rows when it does. */
 .ovw-elev .ovw-elev-line {
   animation: ovwRoadDraw var(--motion-slower) var(--ease-paper) backwards;
-  animation-delay: calc(var(--stagger-step) * 9);
-}
-.ovw-elev .ovw-elev-line-centre {
-  animation: fadeIn var(--motion-med) var(--ease-paper) backwards;
   animation-delay: calc(var(--stagger-step) * 9);
 }
 .ovw-elev .ovw-elev-marks {
@@ -1244,25 +1250,25 @@ div[role="tabpanel"]:has(> .ovw2) { animation: none; }
    the cascade plays on mount and not on every forecast read. */
 .ovw-weather .ovw-wx-cell {
   animation: pageRise var(--motion-slow) var(--ease-paper) backwards;
-  animation-delay: calc(var(--stagger-step) * 15);
+  animation-delay: calc(var(--stagger-step) * 2);
 }
-.ovw-weather .ovw-wx-cell:nth-child(2) { animation-delay: calc(var(--stagger-step) * 16); }
-.ovw-weather .ovw-wx-cell:nth-child(3) { animation-delay: calc(var(--stagger-step) * 17); }
-.ovw-weather .ovw-wx-cell:nth-child(n+4) { animation-delay: calc(var(--stagger-step) * 18); }
+.ovw-weather .ovw-wx-cell:nth-child(2) { animation-delay: calc(var(--stagger-step) * 3); }
+.ovw-weather .ovw-wx-cell:nth-child(3) { animation-delay: calc(var(--stagger-step) * 4); }
+.ovw-weather .ovw-wx-cell:nth-child(n+4) { animation-delay: calc(var(--stagger-step) * 5); }
 
-/* Day matrix: last. Its header row is child one, so day one is child two. */
+/* Day matrix: capped stagger so rows never stay invisible for >1s. */
 .ovw-matrix .mx .mx-row:not(.is-head) {
   animation: pageRise var(--motion-slow) var(--ease-paper) backwards;
-  animation-delay: calc(var(--stagger-step) * 18);
+  animation-delay: calc(var(--stagger-step) * 2);
 }
-.ovw-matrix .mx .mx-row:not(.is-head):nth-child(n+4) { animation-delay: calc(var(--stagger-step) * 19); }
-.ovw-matrix .mx .mx-row:not(.is-head):nth-child(n+6) { animation-delay: calc(var(--stagger-step) * 20); }
+.ovw-matrix .mx .mx-row:not(.is-head):nth-child(n+4) { animation-delay: calc(var(--stagger-step) * 3); }
+.ovw-matrix .mx .mx-row:not(.is-head):nth-child(n+6) { animation-delay: calc(var(--stagger-step) * 4); }
 .ovw-matrix .mx-compact > .mx-crow {
   animation: pageRise var(--motion-slow) var(--ease-paper) backwards;
-  animation-delay: calc(var(--stagger-step) * 18);
+  animation-delay: calc(var(--stagger-step) * 2);
 }
-.ovw-matrix .mx-compact > .mx-crow:nth-child(n+3) { animation-delay: calc(var(--stagger-step) * 19); }
-.ovw-matrix .mx-compact > .mx-crow:nth-child(n+5) { animation-delay: calc(var(--stagger-step) * 20); }
+.ovw-matrix .mx-compact > .mx-crow:nth-child(n+3) { animation-delay: calc(var(--stagger-step) * 3); }
+.ovw-matrix .mx-compact > .mx-crow:nth-child(n+5) { animation-delay: calc(var(--stagger-step) * 4); }
 
 /* Day cards and status bars enter in sequence, with a capped stagger. The
    summary tile rises with them (its animation sits in the phone block). */
@@ -1297,10 +1303,8 @@ div[role="tabpanel"]:has(> .ovw2) { animation: none; }
   .ovw-day-status i,
   .ovw2-issues .ovw-need-list > .ovw-need:nth-child(-n+3),
   .ovw-elev .ovw-elev-area,
-  .ovw-elev .ovw-elev-hill-far,
-  .ovw-elev .ovw-elev-hill-near,
+  .ovw-elev .ovw-elev-hills,
   .ovw-elev .ovw-elev-line,
-  .ovw-elev .ovw-elev-line-centre,
   .ovw-elev .ovw-elev-marks,
   .ovw-elev .ovw-elev-axes,
   .ovw-elev .ovw-elev-labels,

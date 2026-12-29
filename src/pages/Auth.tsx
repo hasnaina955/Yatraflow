@@ -318,7 +318,7 @@ export function AuthPage({ onNavigate }: { onNavigate: (r: string) => void }) {
         </div>
         <div className="card auth-card" data-mode={mode}>
           <h1 className="auth-crossfade">
-            <span aria-hidden={mode !== 'login'} className="auth-login-copy">Welcome back</span>
+            <span aria-hidden={mode !== 'login'} className="auth-login-copy">Log in</span>
             <span aria-hidden={mode !== 'signup'} className="auth-signup-copy">Create your account</span>
           </h1>
           <p className="muted small auth-description auth-crossfade">

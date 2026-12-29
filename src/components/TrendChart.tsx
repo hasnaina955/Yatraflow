@@ -24,6 +24,7 @@
 //     theme like every other surface.
 import { useId, useState } from 'react'
 import type { FunnelDayPoint } from '../lib/pubFunnel'
+import { formatCalendarDate } from '../lib/visitDate'
 
 const W = 600
 const H = 150
@@ -122,7 +123,7 @@ function seriesPoints(points: FunnelDayPoint[], peak: number, pick: (p: FunnelDa
 
 /** "23 Sep" — the axis wants a date, not a timestamp. */
 function axisDay(day: string): string {
-  return new Date(`${day}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+  return formatCalendarDate(day, { day: 'numeric', month: 'short' }, 'en-IN') ?? day
 }
 
 /** How the unlock stage's only source — the sales ledger — is doing. Unlocks

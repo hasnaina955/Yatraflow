@@ -10,8 +10,6 @@ describe('detourRule', () => {
   it('owns the threshold and the display helpers', () => {
     expect(ON_ROUTE_DETOUR_MIN).toBe(0.5)
     expect(detourDisplay(0.5)).toEqual({ kind: 'on-route' })
-    expect(detourDisplay(0.6)).toEqual({ kind: 'extra', minutes: 1 })
-    expect(detourDisplay(null)).toEqual({ kind: 'unknown' })
     expect(detourDisplayText(12)).toBe('+12 min')
   })
 

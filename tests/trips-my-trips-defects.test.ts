@@ -149,7 +149,7 @@ describe('My trips Trash toggle and hero wiring (source)', () => {
   it('styles a pressed quiet button in the shared recipe', () => {
     const c = css()
     expect(c).toContain(".btn-quiet[aria-pressed='true']")
-    expect(c).toContain('background: var(--teal-soft); color: var(--ink-teal)')
+    expect(c).toMatch(/\.btn-quiet\[aria-pressed='true'\][^{]*\{[^}]*background: var\(--lagoon-soft\)[^}]*color: var\(--lagoon-brand\)/)
     expect(c).not.toMatch(/:is\(\.ex-page, \.trips-page\) \.btn \{\s*min-height/)
     expect(c).not.toContain('.btn.on-teal')
   })

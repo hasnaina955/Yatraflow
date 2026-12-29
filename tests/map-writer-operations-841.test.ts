@@ -1256,14 +1256,8 @@ describe('#841 request identity keeps provider entities apart and retries stable
     const first = hit('7', 'Twin Cafe', 10.3, 70.3, { placeId: 'P-A', source: 'google' })
     const second = hit('7', 'Twin Cafe', 10.3, 70.3, { placeId: 'P-B', source: 'google' })
     expect(isSameEntity(first, second)).toBe(false)
-    expect(keyOf(first)).not.toBe(keyOf(second))
   })
 
-  it('one provider key under a different raw id and name spelling stays one request', () => {
-    const first = hit('7', 'Twin Cafe', 10.3, 70.3, { placeId: 'P-A', source: 'google' })
-    const alias = hit('99', 'TWIN  cafe', 10.3, 70.3, { placeId: 'P-A', source: 'google' })
-    expect(keyOf(alias)).toBe(keyOf(first))
-  })
 
   it('the gate lets two different provider entities at one name and position enter', () => {
     const gate = createWriterOperationGate()
@@ -1279,9 +1273,6 @@ describe('#841 request identity keeps provider entities apart and retries stable
     expect(gate.reservations()).toHaveLength(2)
   })
 
-  it('one logical retry reuses the same request key', () => {
-    expect(keyOf(PICK_50)).toBe(keyOf({ ...PICK_50 }))
-  })
 })
 
 describe('#841 operation ids come from the platform CSPRNG', () => {

@@ -3,11 +3,12 @@
 import '../../styles/components/map-v2-rail.css'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { InlineIcon } from '../../components/icons'
-import { BedDouble, ChevronDown, ChevronLeft, ChevronRight, Coffee, Fuel, Pause, RefreshCw, RotateCcw, Sparkles, Utensils, Route, PanelLeftOpen, Clock } from 'lucide-react'
+import { BedDouble, ChevronDown, ChevronLeft, ChevronRight, CloudRain, Coffee, Fuel, Pause, RefreshCw, RotateCcw, Utensils, Route, PanelLeftOpen, Clock } from 'lucide-react'
 import type { Trip } from '../../data/types'
 import { removeStopWithUndo, type ApplyChange } from '../../lib/mutationLifecycle'
-import { mapRoadViewFromLegs, mapReturnGeometryFromLegs, outboundLegs, type TripRoadView } from '../../lib/tripRoad'
+import { mapRoadSegmentsFromLegs, mapRoadViewFromLegs, mapReturnGeometryFromLegs, outboundLegs, roadFailureLabel, type TripRoadView } from '../../lib/tripRoad'
 import { allowedAppRoadResult, appRoadMeasurementEnabled } from '../../lib/appRoadPolicy'
+import { useRoadRetryBlocked } from '../../hooks/useRoadRetryBlocked'
 import type { WriterRoadBinding } from './map/writerRoadBinding'
 import { buildJourney, commitmentDeadline, type JourneyPoint, minutesToHM, hmToMinutes, fmtDur, computeCategoryBias, MODE_SPEED, isRoundTrip, isAirMode, tripJourneyGeometry, legBetween, getAssumptions, originOf, type LegEstimate } from '../../lib/engine'
 import { useTimeFormat, formatClocksInText, formatHM, formatHMRange, validHM } from '../../lib/timefmt'
@@ -335,6 +336,11 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     () => mapRoadViewFromLegs(road?.chain ?? null, road?.legs ?? null, trip.days.map(d => d.index)),
     [road, trip.days],
   )
+  const roadSegments = useMemo(
+    () => mapRoadSegmentsFromLegs(road?.chain ?? null, road?.legs ?? null),
+    [road],
+  )
+  const roadQuotaWaiting = useRoadRetryBlocked(road?.failure)
   // A flight trip draws its JOURNEY, not the road chain: the ground legs either
   // side of the sector take the measured road shape where one exists, and the
   // sector takes a great-circle arc. The road chain is never even measured for
@@ -1023,7 +1029,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   // `identity`), and a hook below an early return is the crash AGENTS §6e names —
   // this component has none, so the position is safe and the order is stable.
   const {
-    shortlist, trayShortlist, isShortlisted, toggleShortlist, addShortlisted, raiseShortlistVote, clearShortlist,
+    shortlist, trayShortlist, canVote: shortlistCanVote, isShortlisted, toggleShortlist, addShortlisted, raiseShortlistVote, clearShortlist,
   } = useShortlist({
     tripId: trip.id,
     identity,
@@ -1167,7 +1173,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     dayForKm,
     activeDaySlots,
     shortlist,
-    trayShortlist,
+    shortlistCanVote,
     identity,
     openAddModal,
     addManualCandidate: (slot, h) => addManualCandidate(slot, h),
@@ -2116,7 +2122,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
               </button>
             )}
             {drizzleDay >= 0 && dayRainPct && (
-              <span className="small muted">☁ {Math.round(dayRainPct[drizzleDay]!)}% rain chance on day {drizzleDay + 1} - {travelDayNeed} day{travelDayNeed !== 1 ? 's' : ''} planned · Extra day buffer</span>
+              <span className="small muted"><InlineIcon icon={CloudRain} size={13} gap={4} />{Math.round(dayRainPct[drizzleDay]!)}% rain chance on day {drizzleDay + 1} - {travelDayNeed} day{travelDayNeed !== 1 ? 's' : ''} planned · Extra day buffer</span>
             )}
           </div>
         )}
@@ -2150,7 +2156,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
         {/* #141 standalone: drizzle-grade rain never flips the verdict, so it
             says itself when no split banner is up. */}
         {drizzleDay >= 0 && dayRainPct && !(splitVerdict && clockVerdict.verdict === 'ok' && travelDayNeed > trip.days.length) && clockVerdict.verdict === 'ok' && (
-          <p className="hint-text" role="status">☁ {Math.round(dayRainPct[drizzleDay]!)}% rain chance on day {drizzleDay + 1} · Slower pace · Day split unchanged</p>
+          <p className="hint-text" role="status"><InlineIcon icon={CloudRain} size={13} gap={4} />{Math.round(dayRainPct[drizzleDay]!)}% rain chance on day {drizzleDay + 1} · Slower pace · Day split unchanged</p>
         )}
         {!loadingPois && !providerNotice && pois.length === 0 && (
           fractionPois && fractionPois.length > 0 ? (
@@ -2221,7 +2227,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     onIssues={() => openPanel('fix')} />
   const placeTabs = <PillNav className="mv2-place-tabs" role="group" aria-label="Find places" activeKey={activeLens}>
     <button type="button" aria-label={phoneLensAriaLabel('Along the drive', lenses.counts.drive)} aria-controls="rail-see" data-pill-key="drive" aria-pressed={lens === 'drive'} onClick={() => openPanel('drive')}><Route size={16} aria-hidden />Drive</button>
-    <button type="button" aria-controls="rail-see" data-pill-key="free-time" aria-pressed={activeLens === 'free-time'} onClick={() => openPanel('free-time')}><Sparkles size={16} aria-hidden />Free time</button>
+    <button type="button" aria-controls="rail-see" data-pill-key="free-time" aria-pressed={activeLens === 'free-time'} onClick={() => openPanel('free-time')}><Clock size={16} aria-hidden />Free time</button>
   </PillNav>
   const freeTimeTabs = <PillNav className="mv2-place-tabs mv2-free-time-tabs" role="group" aria-label="Free time options" activeKey={freeTimeView}>
     <button type="button" aria-label={phoneLensAriaLabel('Day gaps', lenses.counts.gap)} data-pill-key="gap" aria-pressed={freeTimeView === 'gap'} onClick={() => { setGapFocusKey(null); setFreeTimeView('gap') }}>Day gaps</button>
@@ -2658,6 +2664,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
               overlayInsets={{ left: itineraryOpen && !phoneSheet ? (compactMap ? 298 : 404) : 0, right: rightPanelOpen && !phoneSheet ? (compactMap ? 306 : 396) : 0, top: 0, bottom: phoneSheet ? phoneSheetHeight : 0 }}
               enableMapViewModes
               mainRouteGeometry={routeGeometry}
+              mainRouteSegments={roadSegments}
               returnRouteGeometry={returnRouteGeometry}
               allowSelfMeasurement={false}
               showReturn={showReturn}
@@ -2702,6 +2709,26 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
             </> : <>
             {lens !== 'fix' && <>{placeTabs}{deckStatus}</>}
             {activeLens === 'free-time' && freeTimeTabs}
+            {appRoadMeasurementEnabled() && (roadNeedsRetry || (roadSegments != null && roadSegments.estimatedLegCount > 0 && road?.failure != null)) && (() => {
+              const partialCount = roadSegments?.estimatedLegCount ?? 0
+              return (
+                <div className="dayplanner-banner" role="status">
+                  <b>
+                    {roadRetryUnderway
+                      ? 'Road · Measuring again…'
+                      : partialCount > 0
+                        ? `Road · ${partialCount} leg${partialCount === 1 ? '' : 's'} estimated`
+                        : 'Road not measured'}
+                  </b>
+                  <span className="small muted">{roadFailureLabel(road?.failure)}</span>
+                  {road?.retry && !roadRetryUnderway && !roadQuotaWaiting && (
+                    <button type="button" className="btn btn-outline btn-sm" onClick={road.retry}>
+                      <InlineIcon icon={RefreshCw} size={12} gap={3} />Retry road measurement
+                    </button>
+                  )}
+                </div>
+              )
+            })()}
             <MapLensPanel
               lens={lens}
               routeAdvice={routeAdvice}
@@ -2852,6 +2879,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
       {/* This sibling reserves space below the map, including wrapped actions. */}
       {editable && <ShortlistTray
         count={trayShortlist.length}
+        canVote={shortlistCanVote}
         busy={addingAny}
         onAddAll={() => void addShortlisted()}
         onVote={() => void raiseShortlistVote()}

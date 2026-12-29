@@ -15,9 +15,11 @@ user confirmation before any push. Feature work reaches `test` **via pull
 request** (never a direct push); `main` merges stay explicitly user-gated
 (AGENTS rule 1).
 
-**Snapshot (2026-12-26, v0.106.0)**
+**Snapshot (2026-12-29, v0.107.0)**
 
-Current version: **0.106.0**. The map shows route estimates, public pages count recorded drive times, and the privacy policy covers product emails.
+Current version: **0.107.0**. The Timeline shows climbs, rain and train departures. The map shows flights for the selected day and clears old routes when you remove stops.
+
+**0.106.0**. The map shows route estimates, public pages count recorded drive times, and the privacy policy covers product emails.
 
 **0.105.3**. Large accounts and long trips do less work, and focus rings and labels are easier to see.
 
@@ -131,6 +133,14 @@ Historical removed identities cannot be blocked by identity without a prior remo
 Removal restricts the private workspace, not public pages or paid entitlements.
 Root Codex implements the approved specification. Existing agents will review the fixed candidate.
 Hosted SQL, publication, and deployment remain separate approval steps.
+
+## Lagoon components
+
+- [x] Apply the Lagoon control styles in both themes. Keep page layouts and
+  touch targets intact. Shared controls use the palette in `src/styles/tokens.css`.
+  The page ground, illustrations and trip category colours stay as they are.
+- [x] Keep keyboard focus visible on fields with errors. Mark the selected Share
+  option and increase the contrast of overnight stop names on the map.
 
 ## Papercut warmth execution track
 

@@ -1,27 +1,11 @@
 // W17: the four last polish items. Pure rules plus a source check, node env.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { stayHoursText } from '../src/components/map/lenses/StayDeck'
-import { stayRailTitle } from '../src/components/map/railModel'
 import { layoutMarks } from '../src/lib/mapStyles/placeMarks'
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 
-describe('W17 opening hours', () => {
-  it('keeps AM/PM in 12 h and the padded clock in 24 h', () => {
-    expect(stayHoursText({ closeTime: '19:30' }, '12h')).toBe('Open till 7:30 PM')
-    expect(stayHoursText({ closeTime: '19:30' }, '24h')).toBe('Open till 19:30')
-    expect(stayHoursText({ closeTime: '21:00' }, '12h')).toBe('Open till 9:00 PM')
-    expect(stayHoursText({ closeTime: '21:00' }, '24h')).toBe('Open till 21:00')
-  })
-})
-
 describe('W17 stay rail row', () => {
-  it('names the town and tonight', () => {
-    expect(stayRailTitle('Thekkady', false)).toBe('Thekkady · Tonight')
-    expect(stayRailTitle('Thekkady', true)).toBe('Thekkady · Evening')
-  })
-
   it('feeds the same text to the base row', () => {
     const mapTab = read('../src/pages/trip/MapTab.tsx')
     expect(mapTab).toContain('baseSub: stayTownSub')

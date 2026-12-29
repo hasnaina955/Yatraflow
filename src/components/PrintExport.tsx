@@ -9,9 +9,8 @@
 // modal shows the same markup scaled down, so what you see is what prints.
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { InlineIcon } from './icons'
-import { ChevronRight } from 'lucide-react'
 import { createPortal } from 'react-dom'
-import { Printer } from 'lucide-react'
+import { ChevronRight, Printer, TriangleAlert } from 'lucide-react'
 import type { Trip } from '../data/types'
 import { buildPrintModel } from '../lib/printModel'
 import { collectWarnings, type LegEstimate } from '../lib/engine'
@@ -154,7 +153,7 @@ function PrintSheet({ model, timeFormat }: { model: ReturnType<typeof buildPrint
             </span>
             {d.warnings.length > 0 && (
               <ul className="pr-warns">
-                {d.warnings.map((w, i) => <li key={i}>⚠ {w}</li>)}
+                {d.warnings.map((w, i) => <li key={i}><InlineIcon icon={TriangleAlert} size={11} gap={3} />{w}</li>)}
               </ul>
             )}
           </div>

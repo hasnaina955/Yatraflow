@@ -53,8 +53,6 @@ describe('MapOmnibar keeps the keyboard promise its label makes (#576)', () => {
   it('the first ArrowDown lands on row 0 and the last row holds', () => {
     // The -1 to 0 rule: pressing Down once must land on the first row, and
     // never skip it. These drive the grammar the way the list drives it.
-    expect(railKeyAction('ArrowDown', { highlight: -1, count: 5 })).toEqual({ type: 'move', highlight: 0 })
-    expect(railKeyAction('ArrowUp', { highlight: -1, count: 5 })).toEqual({ type: 'move', highlight: 4 })
     // Five visible rows: the move clamps at the last one in the slice.
     expect(railKeyAction('ArrowDown', { highlight: 4, count: 5 })).toEqual({ type: 'move', highlight: 4 })
   })

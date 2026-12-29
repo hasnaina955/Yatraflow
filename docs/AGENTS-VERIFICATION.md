@@ -115,6 +115,11 @@ At 4 GiB or more, the limit is three. CI keeps the Vitest default.
 On a busy machine, set process-only `VITEST_MAX_WORKERS=1` before `npm run verify`.
 An explicit worker count overrides the local default. Keep the test timeouts and lint baseline unchanged.
 
+On Windows, check `(Get-Command bash).Source` if the CI workflow test reports
+`exit: : numeric argument required`. The WindowsApps launcher can lose the
+job variables. Put Git Bash first for the current process with
+`$env:Path = "C:\Program Files\Git\bin;$env:Path"` and run the check again.
+
 **Give one agent the full check for each push candidate.**
 Run focused checks during repairs. Wait for other full checks and browser runs on the machine to finish.
 If a provider stops at its quota, save the base, head, changed paths, last exit code and log path.

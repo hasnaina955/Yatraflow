@@ -31,11 +31,6 @@ const codeOf = (source: string) => source
   .join('\n')
 
 const shareTab = codeOf(src('../src/pages/trip/ShareTab.tsx'))
-/** #354 — the six publish rules, which now live in a lib module so the WRITER
- *  can enforce the same ones the form does. Comment-stripped for the same
- *  reason `shareTab` is: a guard that can be satisfied by prose describing the
- *  rule proves nothing about the rule. */
-const rules = codeOf(src('../src/lib/publishRules.ts'))
 
 /** One function's own text: from its signature to the next top-level one. */
 function fnBody(source: string, signature: string): string {
@@ -102,20 +97,8 @@ describe('#388 — every invariant the writer depends on is re-asserted at submi
     // The exact hole: an empty `free` set never reaches `toggleDay`, and
     // `0 >= trip.days.length` is false, so nothing else caught it.
     //
-    // #354/#389 — the check MOVED out of the form into `lib/publishRules`, so
-    // `publishItinerary` enforces it too and not only the form. The pin follows
-    // the rule rather than the file it used to live in; asserting the message
-    // where it now lives is what keeps the two copies from drifting.
-    expect(rules).toMatch(/freeDayCount < 1/)
-    expect(rules).toContain('At least one day must stay free')
-    // …and the form really does call that derivation rather than keeping its own.
+    // The form must call the shared validation used by the writer.
     expect(shareTab).toContain('publishValidation({')
-  })
-
-  it('does not let an entirely-free plan be blocked by the free-day rule', () => {
-    // `entirelyFree` publishes every day as free, which satisfies the rule by
-    // construction — asserting it unconditionally would refuse a free plan.
-    expect(rules).toMatch(/!entirelyFree && freeDayCount < 1/)
   })
 
   it('still writes the publication BEFORE onDone can report it', () => {

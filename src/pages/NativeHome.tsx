@@ -12,7 +12,7 @@
 
 import { useState, type ReactNode } from 'react'
 import { InlineIcon } from '../components/icons'
-import { ChevronRight, Clock, Compass, Plus, Sparkles, TriangleAlert, Users, Wallet } from 'lucide-react'
+import { ChevronRight, Clock, Compass, Plus, TriangleAlert, Users, Wallet } from 'lucide-react'
 import type { Trip } from '../data/types'
 import { useUsers, useSessionUserId, useSliceReads, tripsForUser, rereadTrips } from '../store/store'
 import { collectWarnings, fmtDur, formatInrShort } from '../lib/engine'
@@ -28,6 +28,7 @@ import { RegionArt } from '../components/RegionArt'
 import { homeCoverFor } from '../lib/homeCover'
 import { countdownText, heroPlace, regionFor, statusOf } from '../lib/tripsPage'
 import { dayStrip } from '../lib/tripDayStrip'
+import { formatCalendarDate } from '../lib/visitDate'
 import { DayStrip } from '../components/trips/DayStrip'
 import { JoinInviteCard } from '../components/home/JoinInviteCard'
 import { StartFromRoute } from '../components/home/StartFromRoute'
@@ -90,7 +91,7 @@ function HomeTripRow({ trip, onNavigate, boughtFrom }: { trip: Trip; onNavigate:
           {phase === 'live'
             ? <><span className="nh-live-dot" />Live now</>
             : phase === 'upcoming'
-              ? <>Starts {new Date(Date.parse(trip.startDate!)).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</>
+              ? <>Starts {formatCalendarDate(trip.startDate, { day: 'numeric', month: 'short' })}</>
               : <>{trip.days.length} days</>}
           <span aria-hidden>·</span>
           <span><InlineIcon icon={Wallet} size={12} gap={2} />~{formatInrShort(totals.costPerPersonInr)}/person</span>
@@ -246,7 +247,7 @@ export function NativeHomePage({ me, onNavigate, bell }: {
       {trips.length === 0 && tripsRead === 'ready' && !retrying && !createFunnelOn('templates') && (
         <StateBlock
           kind="empty"
-          icon={<Sparkles size={26} aria-hidden />}
+          icon={<Compass size={26} aria-hidden />}
           title="No trips yet."
           body="Start from scratch, or browse what other travellers have published in Explore."
           actions={<button className="btn btn-primary" onClick={() => onNavigate('/new')}>Plan a trip</button>}

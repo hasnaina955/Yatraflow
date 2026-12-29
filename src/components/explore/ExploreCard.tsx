@@ -11,7 +11,7 @@
 //
 // The price label is ExplorePriceTag: the storefront's exact figure, or Free.
 import type { CSSProperties, ReactNode } from 'react'
-import { GitFork, Sparkles } from 'lucide-react'
+import { GitFork, BadgeCheck } from 'lucide-react'
 import type { PublishedItinerary, CachedUser } from '../../data/types'
 import { guidePath } from '../../lib/guideAddress'
 import { creatorPath } from '../../lib/creatorHandle'
@@ -78,7 +78,7 @@ export function ExploreCard({
           <a className="ex-byline" {...appLink(`${creatorPath(creator ?? pub.creatorId)}${fromExplore ? '?src=explore' : ''}`)} aria-label={`View ${creatorName}’s page`}>
             <Avatar user={creator} />
             <span>{creatorName}</span>
-            {creator?.profile.isCreator && <Sparkles size={13} aria-hidden />}
+            {creator?.profile.isCreator && <BadgeCheck size={13} aria-hidden />}
           </a>
           {/* The visible label leads the accessible name, so voice control can
               still act on what the reader sees (WCAG 2.5.3). */}

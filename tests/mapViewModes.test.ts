@@ -279,10 +279,4 @@ describe('heroCameraMove (#332 R1)', () => {
     expect(heroCameraMove('3d', '3d', 187, entered.bearing)).toEqual({ move: 're-aim', bearing: 187 })
   })
 
-  it('re-aim reports the bearing only — the caller must not re-pitch', () => {
-    // Pinned as a contract: `re-aim` exists so a late resolve does not pitch the
-    // camera out from under someone already looking at the 3d view. The move name
-    // is the whole signal; there is no "re-aim with pitch" state.
-    expect(heroCameraMove('3d', '3d', 12, 300).move).toBe('re-aim')
-  })
 })

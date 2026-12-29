@@ -29,7 +29,7 @@ export function HowItWorksPage() {
             <h2 className="hiw-step-title">{step.title}</h2>
             <p className="hiw-step-body">{step.body}</p>
             {step.link && (!step.link.webCalculator || showCalculator) ? (
-              <a className="hiw-step-link text-link" {...(step.link.webCalculator ? { href: step.link.href } : appLink(step.link.href as `/${string}`))}>{step.link.label} →</a>
+              <a className="hiw-step-link text-link" {...(step.link.webCalculator ? { href: step.link.href } : appLink(step.link.href as `/${string}`))}>{step.link.label}</a>
             ) : null}
           </li>
         ))}

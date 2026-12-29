@@ -44,6 +44,15 @@ export function wmoInfo(code: number): { icon: string; label: string } {
   return WMO[code] ?? { icon: '🌡️', label: 'Not available' }
 }
 
+/** The rain chance, in percent, that the app calls a wet day. */
+export const RAIN_LIKELY_PCT = 60
+const SNOW_CODES = new Set([71, 73, 75, 77, 85, 86])
+
+/** Rain is likely. A chance of snow is not rain. */
+export function rainLikely(weather: Pick<DayWeather, 'code' | 'rainChancePct'> | null): boolean {
+  return !!weather && weather.rainChancePct >= RAIN_LIKELY_PCT && !SNOW_CODES.has(weather.code)
+}
+
 /** A real, finite number from the API — the honest guard against `?? 0`. */
 function isNum(v: unknown): v is number {
   return typeof v === 'number' && Number.isFinite(v)

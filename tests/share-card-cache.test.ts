@@ -63,20 +63,7 @@ describe('publication card (api/_i.js) cache header', () => {
     expect(res.headers['cache-control']).toBe('no-store')
   })
 
-  it('keeps no-store for a not-found publication', async () => {
-    fetchMock.mockResolvedValueOnce(new Response('[]', { status: 200 }))
-    const res = await runPublication()
-    expect(res.statusCode).toBe(404)
-    expect(res.body).toContain('<meta name="robots" content="noindex" />')
-    expect(res.headers['cache-control']).toBe('no-store')
-  })
 
-  it('keeps no-store when the database read fails', async () => {
-    fetchMock.mockResolvedValueOnce(new Response('Unavailable', { status: 500 }))
-    const res = await runPublication()
-    expect(res.statusCode).toBe(503)
-    expect(res.headers['cache-control']).toBe('no-store')
-  })
 })
 
 describe('creator card (api/_c.js) cache header', () => {

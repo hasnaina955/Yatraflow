@@ -252,7 +252,7 @@
    The pressed button keeps no fill, because the glider paints it. */
 .ex-seg {
   position: relative; display: flex;
-  flex: none; padding: 4px; border-radius: var(--radius-sm); background: var(--pw-sunken);
+  flex: none; padding: 4px; border-radius: var(--radius-sm); background: var(--lagoon-well);
 }
 .ex-seg:not(.pill-nav)::before {
   content: ''; position: absolute; z-index: 0; top: 4px; bottom: 4px; left: 4px;
@@ -271,7 +271,7 @@
   transition: color var(--motion-fast) var(--ease-out);
 }
 .ex-seg button:hover { color: var(--text); }
-.ex-seg button[aria-pressed='true'] { color: var(--ink-teal); }
+.ex-seg button[aria-pressed='true'] { color: var(--lagoon-brand); }
 .ex-seg button[aria-pressed=false] > svg { visibility: hidden; }
 .ex-page .ex-filterbar button:focus-visible { outline: 2px solid var(--ink-teal); outline-offset: 2px; }
 .ex-page .ex-seg button:focus-visible { outline-offset: -2px; }
@@ -282,17 +282,17 @@
 }
 /* The select trigger's 40px, 13.5px look is the `.ex-select` variant in the
    select's own file (select.css). */
-.ex-page .ex-chip { min-height: 44px; border-color: var(--line); background: var(--card); font-size: 13.5px; }
-.ex-page .ex-chip:hover { background: var(--pw-lagoon-50); }
+.ex-page .ex-chip { min-height: 44px; border-color: var(--lagoon-stroke); background: var(--lagoon-paper); font-size: 13.5px; }
+.ex-page .ex-chip:hover { background: var(--lagoon-panel); }
 .ex-page .ex-chip[aria-pressed='true'] {
-  background: var(--color-primary); border-color: var(--color-primary); color: var(--color-primary-foreground);
+  background: var(--lagoon-soft); border-color: var(--lagoon-edge); color: var(--lagoon-brand);
 }
 .ex-page .ex-chip-count {
-  padding: 1px 8px; border-radius: var(--radius-pill); background: var(--pw-sunken); color: var(--text-2);
+  padding: 1px 8px; border-radius: var(--radius-pill); background: var(--lagoon-well); color: var(--lagoon-sub);
   font-size: 11.5px;
 }
 .ex-page .ex-chip[aria-pressed='true'] .ex-chip-count { background: color-mix(in srgb, currentColor 12%, transparent); color: inherit; opacity: 1; }
-.ex-page .ex-chip-saved svg { color: var(--danger); }
+.ex-page .ex-chip-saved svg { color: var(--lagoon-save); }
 .ex-page .ex-chip-saved[aria-pressed='true'] svg { color: inherit; }
 .ex-page .ex-chip-divider { display: none; }
 .ex-page .ex-filterbar .ex-clear { min-height: 44px; }
@@ -413,7 +413,7 @@
 /* On wider cards the three short facts keep their size. The planning budget
    uses the remaining width between days and places. */
 .ex-card[data-id] .ex-facts > div,
-.ex-page .ex-feature .ex-facts > div { flex: none; }
+.ex-page .ex-feature .ex-facts > div { flex: none; display: flex; flex-direction: column; justify-content: space-between; }
 .ex-card[data-id] .ex-facts > div:nth-child(2),
 .ex-page .ex-feature .ex-facts > div:nth-child(2) { flex: 0 1 auto; }
 .ex-card[data-id] .ex-facts dt,

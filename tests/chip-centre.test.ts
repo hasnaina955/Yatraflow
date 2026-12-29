@@ -17,7 +17,7 @@ describe('filter chip centring', () => {
   const TRIPS = read('src/styles/legacy/09-trips-list.css')
 
   it('keeps the hidden check slot and balances it with a same-size spacer on the right', () => {
-    expect(EXPLORE).toContain(".ex-chip[aria-pressed=false] > .ex-chip-check { visibility: hidden; }")
+    expect(EXPLORE).toContain(".ex-chip[aria-pressed=false] > .ex-chip-check { opacity: 0; transform: scale(.65); }")
     expect(EXPLORE).toMatch(/\.ex-chip:has\(> \.ex-chip-check\):not\(:has\(> \.ex-chip-count\)\)::after \{[^}]*width: 15px;/)
   })
 

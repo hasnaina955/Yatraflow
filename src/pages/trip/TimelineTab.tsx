@@ -65,6 +65,9 @@ import { RemoteEditBanner } from '../../components/RemoteEditBanner'
 import { useStopConflict } from '../../components/useStopConflict'
 import { stopInitialValues, stopLegContext, stopEditorKey, stopDayIndex, stopPlanFacts, type StopEditorTarget } from '../../lib/stopForm'
 import { useSuggestionCache } from '../../hooks/useSuggestionCache'
+import { useTripElevation } from '../../hooks/useTripElevation'
+import { overviewRouteRows, type OverviewRouteRow } from '../../lib/overviewTruth'
+import type { RouteHeightPoint } from '../../lib/elevation'
 import { refuseWhileStaged, removeStopWithUndo, type ApplyChange } from '../../lib/mutationLifecycle'
 import { useResolvePick } from '../../components/ResolvePickDialog'
 import { useTimelineProjectedWriter } from './timeline/useTimelineProjectedWriter'
@@ -85,6 +88,9 @@ import { canFocusDay } from '../../lib/tripFocus'
 import type { MapTarget } from '../../lib/mapTarget'
 import { QuickAddStop, type QuickAddTarget } from './timeline/QuickAddStop'
 import { MoveStopModal } from './timeline/MoveStopModal'
+
+/** No places, so no height request. */
+const NO_ROUTE_ROWS: OverviewRouteRow[] = []
 
 /** Shared empty array so the memoized DaySections' `warnings` prop keeps a
  *  stable reference for days without warnings (`?? []` would defeat the memo). */
@@ -1004,6 +1010,16 @@ export function TimelineTab({ trip, warnings, totals, editable, applyChange, pre
     } : {},
   })
 
+  // The hill on an open day. The reading is the Overview's own, with the same
+  // places, so both show one set of heights and share one set of tiles. It waits
+  // for an open day. The last reading stays while a new one loads, because each
+  // day matches it by place and not by position.
+  const anyDayOpen = reviewAll || days.some(day => day.index === openDayIndex)
+  const routeRows = useMemo(() => anyDayOpen ? overviewRouteRows(trip) : NO_ROUTE_ROWS, [anyDayOpen, trip])
+  const elevation = useTripElevation(trip, routeRows)
+  const [routeHeights, setRouteHeights] = useState<RouteHeightPoint[] | undefined>()
+  if (elevation.result && elevation.result.points !== routeHeights) setRouteHeights(elevation.result.points)
+
   // Stable props for the memoized DaySection: the day numbers come from the
   // trip's days, and the map bridge reads the latest callback through a ref so
   // a workspace re-render never re-renders every day card.
@@ -1208,6 +1224,7 @@ export function TimelineTab({ trip, warnings, totals, editable, applyChange, pre
         {days.map((day, ordinal) => (
           <DaySection key={day.id} day={day} trip={openDayIndex === day.index || (reviewAll && visibleDays.has(day.index)) ? trip : undefined} dayCover={dayCoverHint} facts={cards.byDay.get(day.index)!} journeyDay={journeyDays.byDay.get(day.index)} journeyStatus={journeyDays.status} editable={planEditable} open={openDayIndex === day.index || (reviewAll && revealStep > Math.min(ordinal, REVEAL_STEPS - 1))} reviewMode={reviewAll} inView={!reviewAll || visibleDays.has(day.index)} onToggleOpen={toggleDay} onInsertHere={handleInsertHere} legCorrections={legCorrections} roadStatus={roadStatus} suggestionCache={suggestionCache} dayTotals={totalsByDay.get(day.index)}
             deferDetails={deferDetails && ordinal > 0 && day.index !== openDayIndex}
+            routeHeights={routeHeights}
             onAddProjectedRow={projectedAdd.add} projectedAddBusy={projectedAdd.busy} previewOpen={previewOpen}
             projectedAddError={projectedAdd.error} onRetryProjectedRow={projectedAdd.retry} projectedRetryAvailable={projectedAdd.retryAvailable} projectedTerminal={projectedAdd.terminal} projectedUnresolved={projectedAdd.unresolved} projectedRetryBlockedReason={projectedAdd.retryBlockedReason} projectedAvailability={projectedAvailability}
             onAdd={handleAdd}

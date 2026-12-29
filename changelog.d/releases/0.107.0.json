@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "version": "0.107.0",
+  "date": "2026-12-29",
+  "source": "056806115fa85bd14c9a88730ad1ab4f7ccf18e2",
+  "fragments": [
+    {
+      "id": "0aad1d80-0c2e-44ff-86bb-e9b169534d8b",
+      "sha256": "dcbb6726e695b97dfb4fa67fa7a5f96566dd5084e1a49b002e21395f39a935c5"
+    },
+    {
+      "id": "0c852a30-8d6c-4080-aec2-09bf0b7784f1",
+      "sha256": "ecd1231bfe03ad40de2ddddea4bdfce8cd4fa5886f887d1fe5560a5f7010716a"
+    },
+    {
+      "id": "16ccba16-4cef-4128-a2a4-15fe8ea53d6d",
+      "sha256": "de218facfce348953cf9f0a6d2336678405a0ca25908ff2769e56375d7efd787"
+    },
+    {
+      "id": "1dc74bf2-98b9-4d38-bcf7-a99e4667a254",
+      "sha256": "fafd17a1ecbf935d6b47ef19f19782ca4cf21d83520e71b232534db8a99b13ec"
+    },
+    {
+      "id": "38a64321-f4cf-4dd2-b607-517a79780a8b",
+      "sha256": "a7df6bcf705fc82e8e3632ff0ef84bfd498d23ba996caa7500d40f23d0f3fde4"
+    },
+    {
+      "id": "4d2ed375-07a3-4c88-aadc-566939929620",
+      "sha256": "804a41bc1789351c5bb14a7e38ab808340a2f754d48d6bfbd7efaf49e98b1e1d"
+    },
+    {
+      "id": "50f22060-1df9-4471-80a5-a935f8cd68b6",
+      "sha256": "b9b1a6033938eb1068c9ba14207c1a698726b7b47b7f9ef58f031702f8a1eb05"
+    },
+    {
+      "id": "618f42cf-02e4-4042-a921-76a4fc55b762",
+      "sha256": "186eca4b9bcc1905eafe83ba1e6e57017260faef03f81258d7d53c83c1b53692"
+    },
+    {
+      "id": "63462bb7-3bbe-4a01-b94d-eca43d340d6f",
+      "sha256": "1c2dac1010ed9d48c77d15424dff44f50a30f328d84d4a57594034484ae070f1"
+    },
+    {
+      "id": "6d257185-a259-4cc7-bc25-9df8ea4c3e9c",
+      "sha256": "49072ea18d580857fc1f508676d80dca823def3876252f4d8d90bdacf41230de"
+    },
+    {
+      "id": "7f76d14f-5fd0-4162-a733-20f43d38d16a",
+      "sha256": "e1a784f3fd8e3243ee1a1f15a2198a13af467c23cf51a249215b9c09e27c6760"
+    },
+    {
+      "id": "9b41d0f2-7c88-4e6a-a1d5-3f7e8c20b941",
+      "sha256": "893813cb8e9848e2c2bdbe607becc131be4e777044550fe1f95550d8c38efe28"
+    },
+    {
+      "id": "a7c4e91f-3b28-4d62-9f0a-5e3c1d7b8a42",
+      "sha256": "655ba489c127974b3c33fdf9cd550288a312c7a09839a1221b7e3ccaf4f4fddd"
+    },
+    {
+      "id": "b585544b-902e-4b4a-b81f-19f8a10c1b18",
+      "sha256": "df381c27671e777594af9a6c27502f32246deb65af955ffbc4d47b6e939d66b4"
+    },
+    {
+      "id": "b770afc9-b620-43fe-ba46-19a3f3a6ae98",
+      "sha256": "085c803d7db146e2d77b9b21a8876525fbf71b47b35b03f3c83e91179b144a05"
+    },
+    {
+      "id": "c7f3e21b-6a14-4d89-9b30-2f81d4e05a12",
+      "sha256": "6a55d859328717ba359017ec50e6e95670e47b6d9be82c0abb06c9025942bba7"
+    },
+    {
+      "id": "e9d28a54-eb4e-462d-90e9-8b5f8b9cd136",
+      "sha256": "f3096d623cd342595dcfec5443346b77f7ba487f18cb5b48e480e9c644be3030"
+    },
+    {
+      "id": "f61618c5-3b37-4f74-9cfe-36500cd0ea81",
+      "sha256": "6d0526622319f73bcc9c5b8d87a5fd36f163a0fa33f2bb2a3862fb5b4b4d33e8"
+    },
+    {
+      "id": "f7250bd0-4f8c-4fbf-87d7-2a386b741d28",
+      "sha256": "f2cb0e5ecf46571463ffc5d706d5909f6f7c081ae6e1504d56e264b42298b977"
+    }
+  ],
+  "blockHash": "758a8ba586514eb68951b9505f468ece70201dcc02a71f49b9f5c79bfb9a619b",
+  "changelogHash": "daceedebe3968d5a1dedc009e1cec475492506140a03f59144ed120ec4c2edc7"
+}

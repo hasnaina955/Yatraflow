@@ -60,12 +60,6 @@ describe('W8-card place card', () => {
     expect(card({ reasons })).not.toContain('mv2-lens-reasons')
   })
 
-  it('adds only the buttons whose handlers exist', () => {
-    expect(card()).not.toContain('mv2-lens-round')
-    const both = card({ selected: true, onShortlist: noop, onSwap: noop })
-    expect((both.match(/mv2-lens-round/g) ?? []).length).toBe(2)
-    expect(card({ onShortlist: noop, onSwap: noop })).not.toContain('mv2-lens-place-actions')
-  })
 
   it('puts a plus icon inside the add pill', () => {
     const html = card({ selected: true })

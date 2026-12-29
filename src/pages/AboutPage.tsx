@@ -160,7 +160,7 @@ export function AboutPage() {
             Vote on the options and set a closing deadline on each decision.
             Nobody reopens the hotel debate the night before departure.
           </AboutCard>
-          <AboutCard icon={IndianRupee} title="Transparent rupee budgets and effortless settle-up.">
+          <AboutCard icon={IndianRupee} title="Transparent rupee budgets and simple settle-up.">
             Model Indian fuel economy, rentals, stays, meals and regional cost benchmarks upfront.
             Track real expenses on the road, then settle who owes whom in the fewest payments.
           </AboutCard>

@@ -18,9 +18,9 @@
   align-items: stretch;
   height: 52px;
   border-radius: var(--radius-pill);
-  background: var(--pw-sea-700);
-  color: var(--pw-on-sea);
-  box-shadow: var(--glow-sea);
+  background: var(--lagoon-primary-fill);
+  color: var(--lagoon-on);
+  box-shadow: var(--lagoon-rise);
   transition: opacity var(--motion-fast) var(--ease-paper), transform var(--motion-fast) var(--ease-paper);
 }
 .ua-pill[data-state='hidden'] { opacity: 0; transform: translateY(8px); pointer-events: none; }
@@ -114,10 +114,10 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  background: var(--pw-card);
+  background: var(--lagoon-paper);
   border: 1px solid var(--pw-line);
   border-radius: var(--radius);
-  box-shadow: var(--elev-2);
+  box-shadow: var(--lagoon-shadow);
   animation: ua-menu-in var(--motion-med) var(--ease-paper) both;
 }
 @keyframes ua-menu-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
@@ -130,15 +130,15 @@
   border: 0;
   border-radius: var(--radius-sm);
   background: none;
-  color: var(--pw-ink);
+  color: var(--lagoon-ink);
   font: 600 14px/1.2 var(--font-body);
   text-align: start;
   cursor: pointer;
   transition: background-color var(--motion-instant) var(--ease-paper);
 }
-.ua-menu-item:hover, .ua-menu-item:focus-visible { background: var(--pw-soft); }
+.ua-menu-item:hover, .ua-menu-item:focus-visible { background: var(--lagoon-soft); }
 .ua-menu-item:focus-visible { outline: 2px solid var(--teal-deep); outline-offset: -2px; }
-.ua-menu-icon { flex: none; display: inline-grid; place-items: center; width: 22px; color: var(--pw-sea-700); }
+.ua-menu-icon { flex: none; display: inline-grid; place-items: center; width: 22px; color: var(--lagoon-brand); }
 
 @media (prefers-reduced-motion: reduce) {
   .ua-menu, .ua-label-in, .ua-label-out { animation: none; }
@@ -151,12 +151,12 @@
   position: relative;
   flex: 0 1 auto;
   min-width: 56px;
-  max-width: calc(100% - 194px);
+  max-width: calc(100% - 250px);
   height: 56px;
   border-radius: var(--radius-pill);
-  background: var(--pw-sea-700);
-  color: var(--pw-on-sea);
-  box-shadow: var(--shadow-phone-fab);
+  background: var(--lagoon-primary-fill);
+  color: var(--lagoon-on);
+  box-shadow: var(--lagoon-rise);
   display: inline-flex;
   align-items: stretch;
   overflow: hidden;
@@ -222,6 +222,13 @@
   transition: width var(--motion-med) var(--ease-paper), opacity var(--motion-med) var(--ease-paper);
 }
 
+.ua-opt3-label .ua-label-text {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .ua-opt3[data-extended='true'] .ua-opt3-label {
   width: var(--ua-label-w, auto);
   opacity: 1;
@@ -269,22 +276,20 @@
   outline-offset: -4px;
 }
 
-/* A second line keeps the target day visible beside the four phone tabs.
-   Recalculate intrinsic width on rotation and when the display font loads. */
-@media (min-width: 361px) {
-  .ua-opt3[data-extended='true'] .ua-opt3-label:has(.ua-label-line + .ua-label-line) {
-    width: max-content; line-height: 1.22;
+.ua-opt3-label .ua-label-line { display: inline; }
+.ua-opt3-label .ua-label-line + .ua-label-line::before { content: ' · '; }
+@media (max-width: 479px) {
+  /* Phones (479px and under): drop the label only so the split Add button
+     does not squeeze the four-tab nav pill or truncate long day labels. The
+     label stays in the DOM at zero width, so the button keeps its accessible
+     name. The "+" keeps the primary action and the chevron keeps the menu, so
+     no action is lost. */
+  .ua-opt3[data-extended='true'] {
+    max-width: none;
   }
-}
-@media (min-width: 431px) {
-  .ua-opt3-label .ua-label-line { display: inline; }
-  .ua-opt3-label .ua-label-line + .ua-label-line::before { content: ' · '; }
-}
-@media (max-width: 360px) {
-  /* Narrow phones (360px and under): drop the label only. It stays in the DOM
-     at zero width, so the button keeps its accessible name. The "+" keeps the primary action and
-     the chevron keeps the menu, so no action is lost. */
   .ua-opt3[data-extended='true'] .ua-opt3-main {
+    min-width: 48px;
+    padding: 0 10px 0 14px;
     gap: 0;
   }
   .ua-opt3[data-extended='true'] .ua-opt3-label {

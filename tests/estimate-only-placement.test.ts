@@ -362,6 +362,13 @@ describe('Group vote', () => {
 })
 
 describe('Plan my day labels', () => {
+  it('does not promise a reset period for an unspecified search limit', () => {
+    const source = readFileSync(new URL('../src/pages/trip/timeline/SmartDayPlanner.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
+    const notice = /status === 'quota'\) return <Notice[^>]*text="([^"]+)"/.exec(source)?.[1]
+    expect(notice).toMatch(/limit/i)
+    expect(notice).not.toMatch(/daily|monthly|tomorrow|midnight/i)
+  })
+
   it('marks its times as estimates while measurement is off', () => {
     const source = readFileSync(new URL('../src/pages/trip/timeline/SmartDayPlanner.tsx', import.meta.url), 'utf8')
     expect(source).toContain("{appRoadMeasurementEnabled() ? 'Added time' : 'Est. added time'}")

@@ -2,10 +2,24 @@
 // Paints the geometry `elevationPlot.ts` returns. The curve is illustrative:
 // it joins the public terrain estimates at the trip's own places and never
 // claims the ground between them.
-import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { RouteHeightCurveRun, RouteHeightPoint, RouteHeightStats } from '../../lib/elevation'
 import { buildRouteHeightPlot, heightLabelY, paidEdgeWidths, paidHeightBands } from '../../lib/elevationPlot'
 import { overviewPinText } from '../../lib/overviewRouteMap'
+import { paintGrain, type GrainLayer } from '../../lib/art/grain'
+import { skylineLandTop, skylineLayers, skylineSky } from '../../lib/skylineScene'
+import { ArtCanvas, type ArtBox } from '../art/ArtCanvas'
+
+/** The end labels of the distance strip keep this far from the card's edge. */
+const STRIP_INSET = 12
+const PEAK_BOX_H = 34
+const PEAK_BOX_Y = 8
+
+function paintLayers(context: CanvasRenderingContext2D, box: ArtBox, layers: readonly GrainLayer[]) {
+  const image = context.createImageData(box.width, box.height)
+  paintGrain(image.data, box.width, box.height, box.scale, layers)
+  context.putImageData(image, 0, 0)
+}
 
 /** The SVG fills the CONTENT box of its frame, so measure that box only. */
 function useDrawableWidth() {
@@ -80,12 +94,20 @@ export function OverviewElevationProfile({
       }]
     })
   }, [paidIndexes, bands, plot])
+  // The skyline behind the line: a sky with two far ranges, then the road's own
+  // land. Two pictures, so the land can rise after the sky is there.
+  const paintBackdrop = useCallback(
+    (context: CanvasRenderingContext2D, box: ArtBox) => { paintLayers(context, box, skylineLayers(plot, stats.maxM, box.read).backdrop) },
+    [plot, stats.maxM],
+  )
+  const paintLand = useCallback(
+    (context: CanvasRenderingContext2D, box: ArtBox) => { paintLayers(context, box, skylineLayers(plot, stats.maxM, box.read).land) },
+    [plot, stats.maxM],
+  )
   const headY = plot.runs[0]?.points[0]?.y ?? null
   const tailRun = plot.runs[plot.runs.length - 1]
   const tailY = tailRun?.points[tailRun.points.length - 1]?.y ?? null
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
-  const skyId = `ovw-sky-${uid}`
-  const landId = `ovw-land-${uid}`
   const paidId = `ovw-paid-${uid}`
   const plotId = `ovw-plot-${uid}`
 
@@ -115,21 +137,36 @@ export function OverviewElevationProfile({
       padTop: plot.pad.top,
       baseY: plot.baseY,
     })
-    return { mark, anchor, dx, name, heightText, nameY }
+    // The words sit on a paper chip, because grain behind small text is hard to read.
+    const chipX = anchor === 'end' ? mark.x + dx - labelWidth - 6 : mark.x + dx - 6
+    return { mark, anchor, dx, name, heightText, nameY, chipX, chipW: labelWidth + 12 }
   }), [labelled, width, compact, plot])
 
   const peak = plot.peak
-  const peakBoxH = 34
   const peakLabel = peak ? overviewPinText(peak.title, compact ? 18 : 24) : ''
   const peakBoxW = Math.min(
     Math.max(80, width - 20),
     Math.max(compact ? 132 : 156, Math.round(peakLabel.length * 6.4) + 24),
   )
-  const peakBoxX = Math.max(6, width - peakBoxW - 10)
-  const peakBoxY = 8
+  // The box stays at the right unless the road or an end label is there. The
+  // middle takes it then, if the middle leaves more room.
+  const peakBoxX = useMemo(() => {
+    const land = skylineLandTop(plot)
+    const room = (x: number) => Math.min(
+      ...[0, 0.25, 0.5, 0.75, 1].map(part => land(x + peakBoxW * part) ?? plot.baseY),
+      ...endLabels
+        .filter(label => label.chipX < x + peakBoxW + 6 && label.chipX + label.chipW > x - 6)
+        .map(label => label.nameY - 12),
+    )
+    const right = Math.max(6, width - peakBoxW - 10)
+    const middle = (width - peakBoxW) / 2
+    return room(right) < PEAK_BOX_Y + PEAK_BOX_H + 6 && room(middle) > room(right) ? middle : right
+  }, [plot, width, peakBoxW, endLabels])
 
   return (
-    <div ref={ref} className="ovw-elev">
+    <div ref={ref} className="ovw-elev" data-sky={skylineSky(stats.maxM)}>
+      <ArtCanvas className="ovw-elev-art ovw-elev-hills" paint={paintBackdrop} />
+      <ArtCanvas className="ovw-elev-art ovw-elev-area" paint={paintLand} />
       <svg
         className="ovw-elev-svg"
         viewBox={`0 0 ${width} ${height}`}
@@ -142,14 +179,6 @@ export function OverviewElevationProfile({
         ].filter(Boolean).join(' ')}
       >
         <defs>
-          <linearGradient id={skyId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" className="ovw-elev-sky-top" />
-            <stop offset="0.6" className="ovw-elev-sky-bottom" />
-          </linearGradient>
-          <linearGradient id={landId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" className="ovw-elev-land-top" />
-            <stop offset="1" className="ovw-elev-land-bottom" />
-          </linearGradient>
           <linearGradient id={paidId} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" className="ovw-elev-paid-top" />
             <stop offset="1" className="ovw-elev-paid-bottom" />
@@ -161,25 +190,11 @@ export function OverviewElevationProfile({
           </clipPath>
         </defs>
 
-        <rect x="0" y="0" width={width} height={height} fill={`url(#${skyId})`} />
-        <circle className="ovw-elev-sky-halo" cx={width * 0.141} cy={height * 0.207} r={21} aria-hidden="true" />
-        <circle className="ovw-elev-sun" cx={width * 0.141} cy={height * 0.207} r={13} aria-hidden="true" />
-        <path className="ovw-elev-moon" d="M 5 -14 A 15 15 0 1 0 14 5 A 12 12 0 0 1 5 -14 Z"
-          transform={`translate(${width * 0.141} ${height * 0.207}) scale(0.87)`} aria-hidden="true" />
         <rect className="ovw-elev-band" x="0" y={plot.baseY} width={width} height={height - plot.baseY} aria-hidden="true" />
 
-        {/* Two far ranges are the same plotted curve scaled up from the baseline.
-            They add depth behind the route and carry no height of their own. */}
         <g clipPath={`url(#${plotId})`}>
-          {plot.runs.map((run, index) => (
-            <g key={`hills-${index}`}>
-              <path className="ovw-elev-hill-far" d={run.area} transform={`translate(0 ${plot.baseY}) scale(1 1.12) translate(0 ${-plot.baseY})`} aria-hidden="true" />
-              <path className="ovw-elev-hill-near" d={run.area} transform={`translate(0 ${plot.baseY}) scale(1 1.04) translate(0 ${-plot.baseY})`} aria-hidden="true" />
-              <path className="ovw-elev-area" d={run.area} fill={`url(#${landId})`} />
-            </g>
-          ))}
           {/* A paid head or tail keeps the road going flat to the chart edge.
-              The fill is gold, and the line below stays the same ink stroke. */}
+              The fill is gold, and the line below stays the same stroke. */}
           {paidEdges.head > 0 && headY != null && (
             <path
               className="ovw-elev-paid-area"
@@ -198,18 +213,12 @@ export function OverviewElevationProfile({
             />
           )}
           {plot.runs.map((run, index) => (
-            <g key={`line-${index}`}>
-              {/* `pathLength={1}` lets the CSS dash draw run the whole curve once,
-                  instead of leaving it dotted at its real length. */}
-              <path className="ovw-elev-line" d={run.line} pathLength={1} />
-              <path className="ovw-elev-line-centre" d={run.line} aria-hidden="true" />
-            </g>
+            // `pathLength={1}` lets the CSS dash draw run the whole curve once,
+            // instead of leaving it dotted at its real length.
+            <path key={`line-${index}`} className="ovw-elev-line" d={run.line} pathLength={1} />
           ))}
           {bridges.map(bridge => (
-            <g key={`line-${bridge.key}`}>
-              <path className="ovw-elev-line" d={bridge.line} pathLength={1} />
-              <path className="ovw-elev-line-centre" d={bridge.line} aria-hidden="true" />
-            </g>
+            <path key={`line-${bridge.key}`} className="ovw-elev-line" d={bridge.line} pathLength={1} />
           ))}
         </g>
 
@@ -227,8 +236,9 @@ export function OverviewElevationProfile({
         </g>
 
         <g className="ovw-elev-labels">
-          {endLabels.map(({ mark, anchor, dx, name, heightText, nameY }) => (
+          {endLabels.map(({ mark, anchor, dx, name, heightText, nameY, chipX, chipW }) => (
             <g key={`label-${mark.title}-${mark.distanceKm}`}>
+              <rect className="ovw-elev-chip" x={chipX} y={nameY - 12} width={chipW} height={30} rx="8" />
               <text className="ovw-elev-name" x={mark.x + dx} y={nameY} textAnchor={anchor}>
                 {name}
               </text>
@@ -266,14 +276,14 @@ export function OverviewElevationProfile({
               className="ovw-elev-leader"
               x1={peak.x}
               y1={peak.y}
-              x2={peakBoxX + 16}
-              y2={peakBoxY + peakBoxH}
+              x2={peak.x < peakBoxX + peakBoxW / 2 ? peakBoxX + 16 : peakBoxX + peakBoxW - 16}
+              y2={PEAK_BOX_Y + PEAK_BOX_H}
             />
-            <rect x={peakBoxX} y={peakBoxY} width={peakBoxW} height={peakBoxH} rx="8" />
-            <text className="ovw-elev-peak-title" x={peakBoxX + 10} y={peakBoxY + 14}>
+            <rect x={peakBoxX} y={PEAK_BOX_Y} width={peakBoxW} height={PEAK_BOX_H} rx="8" />
+            <text className="ovw-elev-peak-title" x={peakBoxX + 10} y={PEAK_BOX_Y + 14}>
               {peakLabel}
             </text>
-            <text className="ovw-elev-peak-value" x={peakBoxX + 10} y={peakBoxY + 27}>
+            <text className="ovw-elev-peak-value" x={peakBoxX + 10} y={PEAK_BOX_Y + 27}>
               {Math.round(peak.elevationM).toLocaleString('en-IN')} m
               {peak.dayIndex != null ? ` · Day ${peak.dayIndex + 1}` : ''}
             </text>
@@ -285,7 +295,7 @@ export function OverviewElevationProfile({
             <text
               key={`x-${tick.label}`}
               className="ovw-elev-axis is-x"
-              x={tick.x}
+              x={Math.max(STRIP_INSET, Math.min(width - STRIP_INSET, tick.x))}
               y={plot.baseY + 18}
               textAnchor={index === 0 ? 'start' : index === plot.ticksX.length - 1 ? 'end' : 'middle'}
             >

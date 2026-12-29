@@ -135,7 +135,7 @@ html:has(.bottom-nav[data-web='true']:not([data-hide='map'])) {
   -webkit-backdrop-filter: blur(var(--yf-blur-nav)) saturate(1.2);
   backdrop-filter: blur(var(--yf-blur-nav)) saturate(1.2);
   border-radius: 12px;
-  box-shadow: var(--shadow-soft);
+  box-shadow: var(--lagoon-shadow);
   animation: popover-in var(--motion-med) var(--ease-glide);
 }
 .popover.is-closing {
@@ -216,16 +216,8 @@ html:has(.bottom-nav[data-web='true']:not([data-hide='map'])) {
 .poi-actions .btn-sm { padding: 4px 10px; font-size: 12px; }
 .poi-actions .btn-ghost.btn-sm { border-color: transparent; color: var(--text-3); }
 .poi-actions .btn-ghost.btn-sm:hover { border-color: var(--line); color: var(--text-2); }
-/* Kind spine: the rail's own colour on the card edge, so a card and its rail
-   read as one system without repeating the purpose tag on every row. */
-.poi-col--needs .poi-plan-list > .poi-plan-row:not(.poi-plan-gap),
-.poi-col--needs .poi-plan-list > div > .poi-plan-row:not(.poi-plan-gap) {
-  border-left: 3px solid color-mix(in srgb, var(--teal) 45%, var(--line));
-}
-.poi-col--see .poi-plan-list > .poi-plan-row:not(.poi-plan-gap),
-.poi-col--see .poi-plan-list > div > .poi-plan-row:not(.poi-plan-gap) {
-  border-left: 3px solid color-mix(in srgb, var(--yf-poi-see) 45%, var(--line));
-}
+/* Parent rails already carry each lane's colour and heading, so individual
+   suggestion rows stay on a neutral edge. */
 
 /* ---- Map rail stage two: best-fit badge, reason chips, candidate rows ---- */
 .poi-rchip {
@@ -365,11 +357,12 @@ html:has(.bottom-nav[data-web='true']:not([data-hide='map'])) {
 @media (forced-colors: none) {
   .yf-check input[type=checkbox] {
     appearance: none; display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px;
-    border: 1.5px solid var(--text-2); border-radius: 6px; background: var(--card); cursor: pointer;
+    border: 1.5px solid var(--lagoon-sub); border-radius: 6px; background: var(--lagoon-paper); cursor: pointer;
+    transition: background-color var(--motion-fast) var(--ease-paper), border-color var(--motion-fast) var(--ease-paper);
   }
-  .yf-check input:checked { background: var(--pw-sea-700); border-color: var(--pw-sea-700); }
+  .yf-check input:checked { background: var(--lagoon-brand); border-color: var(--lagoon-brand); }
   .yf-check input::after {
-    content: ''; width: 6px; height: 11px; border: solid var(--pw-on-sea); border-width: 0 2px 2px 0;
+    content: ''; width: 6px; height: 11px; border: solid var(--lagoon-on); border-width: 0 2px 2px 0;
     transform: translateY(-1px) rotate(45deg) scale(0);
   }
   .yf-check input:checked::after { transform: translateY(-1px) rotate(45deg) scale(1); }

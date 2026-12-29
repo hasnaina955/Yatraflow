@@ -1,11 +1,9 @@
 // ============ Google encoded polyline codec ============
 // It checks the shared codec in polyline.ts. The cases cover the official
 // Google vector, round trips, zero and negative deltas, skipped points,
-// cut-off strings, and the re-exports in routes.ts and google.ts.
+// cut-off strings.
 import { describe, expect, it } from 'vitest'
-import * as google from '../src/lib/providers/google'
 import * as polyline from '../src/lib/providers/polyline'
-import * as routes from '../src/lib/providers/routes'
 
 /** The official example from Google's polyline documentation. */
 const EXAMPLE_ENCODED = '_p~iF~ps|U_ulLnnqC_mqNvxq`@'
@@ -112,12 +110,5 @@ describe('decodePolyline on cut-off strings', () => {
 
   it('stops inside a multi-character value', () => {
     expect(polyline.decodePolyline('_p~iF~ps|U_ul')).toEqual(full.slice(0, 1))
-  })
-})
-
-describe('shared module', () => {
-  it('routes.ts and google.ts export the same function objects', () => {
-    expect(routes.decodePolyline).toBe(polyline.decodePolyline)
-    expect(google.encodePolyline).toBe(polyline.encodePolyline)
   })
 })

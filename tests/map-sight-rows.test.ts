@@ -107,11 +107,12 @@ describe('#420 — a row\'s reason chips', () => {
   const segment = { purpose: 'sightseeing', etaMinutes: 600, minutesFromPrev: 30, index: 2 }
   const rated = { rating: 4.5, ratingCount: 200 }
 
-  it('passes the segment through and asks for no arrival on the first halt', () => {
-    const chips = sightRowChips({ segment, hit: rated, detourMin: 20, dayBudget: 60 })
-    expect(Array.isArray(chips)).toBe(true)
-    const first = sightRowChips({ segment: { ...segment, index: 0 }, hit: rated, detourMin: 20, dayBudget: 60 })
-    expect(Array.isArray(first)).toBe(true)
+  it('passes segment timing and first-stop status to the chips', () => {
+    const meal = { ...segment, purpose: 'meal', etaMinutes: 720 }
+    const later = sightRowChips({ segment: meal, hit: {}, detourMin: 0, dayBudget: null })
+    const first = sightRowChips({ segment: { ...meal, index: 0 }, hit: {}, detourMin: 0, dayBudget: null })
+    expect(later.map(chip => chip.key)).toEqual(['lunch-window'])
+    expect(first.map(chip => chip.key)).toEqual(['lunch-window', 'first-stop'])
   })
 
   it('treats a budget-exact detour as inside the budget (#163)', () => {
@@ -119,7 +120,8 @@ describe('#420 — a row\'s reason chips', () => {
     // strip: 45.4 rounds to 45 and is not over a 45-minute budget; 45.6 rounds to 46.
     const exact = sightRowChips({ segment, hit: rated, detourMin: 45.4, dayBudget: 45 })
     const over = sightRowChips({ segment, hit: rated, detourMin: 45.6, dayBudget: 45 })
-    expect(JSON.stringify(exact)).not.toBe(JSON.stringify(over))
+    expect(exact.some(chip => chip.key === 'over-budget')).toBe(false)
+    expect(over.some(chip => chip.key === 'over-budget')).toBe(true)
   })
 
   it('reads an unknown detour against the whole known budget, never a free ride', () => {

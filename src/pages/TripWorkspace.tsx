@@ -104,6 +104,7 @@ import {
 import type { ApplyChange } from '../lib/mutationLifecycle'
 import type { TripPreviewObservation, TripPreviewOperation, TripPreviewPending } from '../store/tripPreviewRecovery'
 import { crewCountLabel } from '../lib/crewCopy'
+import { formatCalendarDate } from '../lib/visitDate'
 
 /** A staged change: the proposed shape, its impact against the committed trip,
  *  the detached complete base it was built on, and the completion records of
@@ -1361,7 +1362,7 @@ function useTripRoad(trip: Trip | null | undefined): {
   const chainSig = trip ? roadChainSig(trip) : ''
   const chain = useMemo(() => (trip ? buildRoadChain(trip) : null), [chainSig])
   const enabled = appRoadMeasurementEnabled()
-  const [stored, setState] = useState<{ status: RoadStatus; legs: TripRoadView['legs'] }>({ status: 'pending', legs: null })
+  const [stored, setState] = useState<{ status: RoadStatus; legs: TripRoadView['legs']; failure?: TripRoadView['failure'] }>({ status: 'pending', legs: null })
   const state = allowedAppRoadResult(stored) ?? ESTIMATE_ONLY_ROAD_STATE
   const [attempt, setAttempt] = useState(0)
 
@@ -1393,7 +1394,9 @@ function useTripRoad(trip: Trip | null | undefined): {
     setState({ status: 'pending', legs: null })
     measureRoadChain(chain.points, getAssumptions(trip), { signal: controller.signal }).then(outcome => {
       if (cancelled) return
-      setState(outcome.ok ? { status: 'ok', legs: outcome.legs } : { status: 'failed', legs: null })
+      setState(outcome.ok
+        ? { status: 'ok', legs: outcome.legs, ...(outcome.failure ? { failure: outcome.failure } : {}) }
+        : { status: 'failed', legs: null, ...(outcome.failure ? { failure: outcome.failure } : {}) })
     })
     return () => { cancelled = true; controller.abort() }
     // chain reflects chainSig; trip is read for assumptions only.
@@ -1414,7 +1417,7 @@ function useTripRoad(trip: Trip | null | undefined): {
   }, [chain, roadMode, state])
 
   const road = useMemo<TripRoadView>(
-    () => ({ chain, legs: state.legs, status: state.status, retry }),
+    () => ({ chain, legs: state.legs, ...('failure' in state && state.failure ? { failure: state.failure } : {}), status: state.status, retry }),
     [chain, state, retry],
   )
 
@@ -1422,10 +1425,8 @@ function useTripRoad(trip: Trip | null | undefined): {
 }
 
 function fmtDateRange(a: string, b: string): string {
-  if (!a || !b) return 'No dates yet'
-  const sa = new Date(a)
-  const sb = new Date(b)
-  if (Number.isNaN(sa.getTime()) || Number.isNaN(sb.getTime())) return 'No dates yet'
-  const opt: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }
-  return `${sa.toLocaleDateString('en-IN', opt)} – ${sb.toLocaleDateString('en-IN', { ...opt, year: 'numeric' })}`
+  const options = { day: 'numeric', month: 'short' } as const
+  const start = formatCalendarDate(a, options, 'en-IN')
+  const end = formatCalendarDate(b, { ...options, year: 'numeric' }, 'en-IN')
+  return start && end ? `${start} – ${end}` : 'No dates yet'
 }

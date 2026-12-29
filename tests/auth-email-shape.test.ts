@@ -91,7 +91,7 @@ describe('the Auth form refuses a reserved example address before any request (#
 
   it('styles the placeholder as muted text, through the input component', () => {
     const inputCss = readFileSync(new URL('../src/styles/components/input.css', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
-    expect(inputCss).toContain('.input--placeholder-muted::placeholder { color: var(--text-3); opacity: 1; }')
+    expect(inputCss).toContain('.input--placeholder-muted::placeholder { color: var(--lagoon-sub); opacity: 1; }')
     expect(auth).toContain('<input className="input input--placeholder-muted" type="email"')
   })
 })

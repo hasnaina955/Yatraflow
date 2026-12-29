@@ -10,10 +10,11 @@ import type { Trip } from '../data/types'
 import type { PlaceHit } from '../lib/geocode'
 import { resolveHitCoords } from '../lib/geocode'
 import { hasCoords, mappablePois } from '../lib/providers/hits'
-import { buildRoadChain, measureDayRide, roadChainSig, routeDrawGrade } from '../lib/tripRoad'
+import { buildRoadChain, measureDayRide, roadChainSig, routeDrawGrade, type MapRoadSegments } from '../lib/tripRoad'
 import { allowedAppRoadResult, appRoadMeasurementEnabled } from '../lib/appRoadPolicy'
 import { dayColor as colorForDay } from '../lib/mapStyles/dayColors'
-import { airLegGeometry, buildJourney, coLocates, getAssumptions, isRoundTrip, isAirMode, type LegEstimate } from '../lib/engine'
+import { flightRoutePaint, sharedDayRoad } from '../lib/map/routeGeometry'
+import { type JourneyPoint, buildJourney, coLocates, getAssumptions, isRoundTrip, isAirMode, type LegEstimate } from '../lib/engine'
 import { buildStopClock } from '../lib/stopClock'
 import type { RouteMark } from '../lib/map/routeMarks'
 import { cardCloseFromEventWithin } from '../pages/trip/map/editing/cardClose'
@@ -530,7 +531,7 @@ const NO_ROAD_GEOM: Record<string, [number, number][]> = {}
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
-export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNearby, focusDay, onDayFilterChange, tripReadinessRows = [], showToolbar = true, enableMapViewModes = false, dedicated = false, activeHitId = null, onActivateHit, onOpenInTimeline, onOpenInBoard, onDeleteStop, mainRouteGeometry = null, returnRouteGeometry = null, allowSelfMeasurement = true, clockMilestones = null, clockOn = false, onClockChange, onOpenHaltDay, showReturn = false, onShowReturnChange, slotPins = NO_MAP_ITEMS, onOpenSlot, hitCosts, searchHitIds, legCorrections: suppliedLegCorrections, mapTarget = null, returnStopId = null, onMapTargetConsumed, workspaceChrome = false, overlayInsets, instantTarget = false, journeyCursor = null, selectedDay = null, ghostRoad = null, previewRoad = null, stayRings = NO_MAP_ITEMS, frameStayRing = false, gapRings = [], onGapRing, pickBands, pickTags, routeMarks = [], pickLetters, warningMarks = [], stopWarning = null, corridorDay = null, onBlankMapClick, mapInert = false, onBeforeMapInert, animateDayRoute = false, routeDrawPaused = false }: {
+export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNearby, focusDay, onDayFilterChange, tripReadinessRows = [], showToolbar = true, enableMapViewModes = false, dedicated = false, activeHitId = null, onActivateHit, onOpenInTimeline, onOpenInBoard, onDeleteStop, mainRouteGeometry = null, mainRouteSegments = null, returnRouteGeometry = null, allowSelfMeasurement = true, clockMilestones = null, clockOn = false, onClockChange, onOpenHaltDay, showReturn = false, onShowReturnChange, slotPins = NO_MAP_ITEMS, onOpenSlot, hitCosts, searchHitIds, legCorrections: suppliedLegCorrections, mapTarget = null, returnStopId = null, onMapTargetConsumed, workspaceChrome = false, overlayInsets, instantTarget = false, journeyCursor = null, selectedDay = null, ghostRoad = null, previewRoad = null, stayRings = NO_MAP_ITEMS, frameStayRing = false, gapRings = [], onGapRing, pickBands, pickTags, routeMarks = [], pickLetters, warningMarks = [], stopWarning = null, corridorDay = null, onBlankMapClick, mapInert = false, onBeforeMapInert, animateDayRoute = false, routeDrawPaused = false }: {
   trip: Trip
   onOpenStop?: (stopId: string) => void
   /** potential POIs to show as gold "idea" markers */
@@ -604,10 +605,11 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   /** #184 shared road measurement — MapTab's already-measured whole-trip
       outbound geometry. When present, all-days reuses it. */
   mainRouteGeometry?: [number, number][] | null
+  /** Measured vs estimated runs from a partial chain so failed batch chords draw dashed (#1381). */
+  mainRouteSegments?: MapRoadSegments | null
   /** The measured drive-home geometry, when the workspace chain contains it. */
   returnRouteGeometry?: [number, number][] | null
-  /** Board owns its fallback; the workspace-backed Map tab sets this false so
-      it never races a pending shared measurement. */
+  /** The workspace and Board supply their own roads and disable independent requests. */
   allowSelfMeasurement?: boolean
   onOpenInBoard?: (stopId: string) => void
   /** the travel clock projected onto the route as road milestones — one pin per
@@ -1080,13 +1082,11 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   // pin can say when the PLAN says you get there — the engine's clock zones
   // say when the ROUTE demands it; the two never claim to be one source.
   const dayRoutePoints = useMemo(() => {
-    const out: Record<string, { lat: number; lng: number }[] | null> = {}
+    const out: Record<string, JourneyPoint[] | null> = {}
     for (const d of trip.days) {
       const j = buildJourney(trip, d, legCorrections)
       if (!(j.distanceKm >= 0.5 || j.driveMinutes > 0)) { out[String(d.index)] = null; continue }
-      const pts = j.points
-        .map(p => ({ lat: p.lat, lng: p.lng }))
-        .filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng))
+      const pts = j.points.filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng))
       out[String(d.index)] = pts.length >= 2 ? pts : null
     }
     return out
@@ -1182,39 +1182,18 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   const [camMoving, setCamMoving] = useState(false)
   // The drawn road per day. The road labels read it, so it is declared before the layout below.
   const [measuredGeom, setGeom] = useState<Record<string, [number, number][]>>({})
-  const geom = useMemo(
-    () => allowedAppRoadResult(measuredGeom) ?? NO_ROAD_GEOM,
-    [measuredGeom],
-  )
-  // #791: while road measurement is off, a flight trip draws each air sector
-  // as its own arc. The ground legs between stops and airports stay chords in
-  // the estimate paint, so no chord wears measured road paint.
+  const geom = useMemo<typeof NO_ROAD_GEOM>(() => {
+    if (dayFilter === 'all' || allowSelfMeasurement) return allowedAppRoadResult(measuredGeom) ?? NO_ROAD_GEOM
+    const ride = dayRoutePoints[dayFilter]
+    if (!ride || !appRoadMeasurementEnabled() || isAirMode(trip.transportMode)) return NO_ROAD_GEOM
+    const shared = sharedDayRoad(ride, legCorrections, mainRouteGeometry, mainRouteSegments)
+    return shared ? { [dayFilter]: shared } : NO_ROAD_GEOM
+  }, [dayFilter, allowSelfMeasurement, measuredGeom, dayRoutePoints, trip.transportMode, legCorrections, mainRouteGeometry, mainRouteSegments])
+  // The shared flight line spans the whole trip. A day needs its own sectors.
   const flightPaint = useMemo(() => {
-    if (appRoadMeasurementEnabled() || !isAirMode(trip.transportMode)) return null
-    const arcs: [number, number][][] = []
-    const ground: [number, number][][] = []
-    for (const day of [...trip.days].sort((a, b) => a.index - b.index)) {
-      const points = buildJourney(trip, day).points
-      let run: [number, number][] = []
-      const flush = () => {
-        if (run.length > 1) ground.push(run)
-        run = []
-      }
-      for (let i = 0; i < points.length - 1; i++) {
-        const a = points[i]
-        const b = points[i + 1]
-        if (b.legIn?.kind === 'air') {
-          flush()
-          arcs.push(airLegGeometry(a, b).map(p => [p.lng, p.lat] as [number, number]))
-        } else {
-          if (run.length === 0) run.push([a.lng, a.lat])
-          run.push([b.lng, b.lat])
-        }
-      }
-      flush()
-    }
-    return arcs.length > 0 ? { arcs, ground } : null
-  }, [trip])
+    if (!isAirMode(trip.transportMode) || (dayFilter === 'all' && appRoadMeasurementEnabled())) return null
+    return flightRoutePaint(dayRoutePoints, dayFilter)
+  }, [trip.transportMode, dayRoutePoints, dayFilter])
   // Geometry depends on the road, day endpoints and travel mode. A turn of
   // the camera changes none of these. Flights allow long arc segments.
   const allRouteGrade = routeDrawGrade(geom.all)
@@ -1502,10 +1481,6 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   // latch. The fit is a camera operation: it needs the instance and its
   // container, not a resolved style. The style-sensitive layers gate on
   // mapcn's isLoaded, so a stalled style cannot leave the camera dead.
-  const pointsKey = useMemo(
-    () => [mapAttempt, ...allPoints.map(p => `${p.dayIndex}:${p.lat.toFixed(4)},${p.lng.toFixed(4)}`)].join('|'),
-    [allPoints, mapAttempt],
-  )
   useEffect(() => {
     if (!canDrawRoute) { setMapLoaded(false); return }
     let cancelled = false
@@ -1514,7 +1489,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
       if (mapRef.current) { setMapLoaded(true); clearInterval(tick) }
     }, 60)
     return () => { cancelled = true; clearInterval(tick) }
-  }, [pointsKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [canDrawRoute, mapAttempt])
 
   // Real road geometry from OSRM. In "all days" mode a single connected chain —
   // the stops in timeline order — is drawn as one main line. In single-day mode
@@ -2109,6 +2084,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   useEffect(() => {
     if (!appRoadMeasurementEnabled()) return
     if (!canDrawRoute) { setGeom({}); return }
+    if (dayFilter !== 'all' && !allowSelfMeasurement) return
     // AbortSignal, not just a flag: a cancelled effect must STOP the in-flight
     // fetches (they eat the shared OSRM rate-limit budget and their results
     // were being thrown away anyway) — #polylines.
@@ -2132,12 +2108,9 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
       }
       if (dayFilter === 'all') {
         const pts: { lat: number; lng: number }[] = allPoints.map(p => ({ lat: p.lat, lng: p.lng }))
-        if (pts.length < 2) return
+        if (pts.length < 2) { setGeom({}); return }
         const next: Record<string, [number, number][]> = {}
-        // #323: the workspace-backed Map tab never measures here. Board has no
-        // shared chain, so it alone may use the same tripRoad measurement helper
-        // for its fallback. The return line is also supplied by the workspace
-        // chain when available, avoiding a second round-trip fetch.
+        // The Map tab and Board share the workspace measurement in both directions.
         if (mainRouteGeometry && mainRouteGeometry.length > 1) {
           const shared = dedupeConsecutive(mainRouteGeometry)
           if (shared.length > 1) next.all = shared
@@ -2148,7 +2121,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
             if (coords.length > 1) next.all = dedupeConsecutive(coords)
           }
         }
-        if (visibleReturn) {
+        if (!cancelled && visibleReturn) {
           if (returnRouteGeometry && returnRouteGeometry.length > 1) {
             const coords = dedupeConsecutive(returnRouteGeometry)
             if (coords.length > 1) next.return = coords
@@ -2177,7 +2150,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
           setGeom({ [String(dayFilter)]: cached.coords })
           return
         }
-        const outcome = await measureDayRide(ride, asm, { signal })
+        const outcome = await measureDayRide(ride.map(({ lat, lng }) => ({ lat, lng })), asm, { signal })
         if (cancelled || signal.aborted) return
         if (outcome.ok) {
           const coords = dedupeConsecutive(outcome.legs.flatMap(l => l.geometry))
@@ -2196,7 +2169,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
       }
     })()
     return () => { cancelled = true; ac.abort() }
-  }, [chainKey, dayRoutesKey, dayFilter, visibleReturn, mainRouteGeometry, returnRouteGeometry, allowSelfMeasurement]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [chainKey, dayRoutesKey, dayFilter, visibleReturn, mainRouteGeometry, returnRouteGeometry, allowSelfMeasurement, canDrawRoute]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Turn-by-turn directions for the selected day's ride in the traveller's own
   // Google Maps — the in-app map plots the route but doesn't navigate. Hidden
@@ -2488,7 +2461,14 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
                 through every stop to the end; in single-day view, coloured lines.
                 Both get a contrasting casing underneath (road-map halo) and
                 direction chevrons on top so travel order reads at a glance. */}
-            {dayFilter === 'all' ? (() => {
+            {flightPaint ? <>
+              {flightPaint.ground.map((leg, i) => (
+                <MapRoute key={`yf-flight-ground-${i}`} id={`yf-flight-ground-${i}`} coordinates={leg} color={warnInk} width={3.5} opacity={0.9} dashArray={ROUGH_DASH} />
+              ))}
+              {flightPaint.arcs.map((arc, i) => (
+                <MapRoute key={`yf-flight-arc-${i}`} id={`yf-flight-arc-${i}`} coordinates={arc} decorate={arrows} color={theme === 'dark' ? '#2A6FDB' : '#0B2545'} width={ROUTE_PAINT.selectedWidth} opacity={0.95} />
+              ))}
+            </> : dayFilter === 'all' ? (() => {
               const coords = geom.all?.length ? geom.all : allStraight
               const dark = theme === 'dark'
               // #370: grade what is DRAWN. The chord fallback wears the rough
@@ -2503,22 +2483,28 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
                     ))}
                     <DayRouteLayers slices={focused} dark={dark} colorFor={colorForDay} />
                   </> : <>
-                    {!flightPaint && <MapRoute
+                    <MapRoute
                       id="yf-main-casing"
                       coordinates={coords}
                       color={dark ? '#0B2545' : '#FFFFFF'}
                       width={ROUTE_PAINT.selectedCasingWidth}
                       opacity={dark ? 0.6 : 0.75}
                       interactive={false}
-                    />}
-                    {flightPaint ? <>
-                      {flightPaint.ground.map((leg, i) => (
-                        <MapRoute key={`yf-flight-ground-${i}`} id={`yf-flight-ground-${i}`} coordinates={leg} color={warnInk} width={3.5} opacity={0.9} dashArray={ROUGH_DASH} />
-                      ))}
-                      {flightPaint.arcs.map((arc, i) => (
-                        <MapRoute key={`yf-flight-arc-${i}`} id={`yf-flight-arc-${i}`} coordinates={arc} decorate={arrows} color={dark ? '#2A6FDB' : '#0B2545'} width={ROUTE_PAINT.selectedWidth} opacity={0.95} />
-                      ))}
-                    </> : <MapRoute coordinates={coords} decorate={rough ? undefined : arrows} color={rough ? warnInk : dark ? '#2A6FDB' : '#0B2545'} width={rough ? 3.5 : ROUTE_PAINT.selectedWidth} opacity={rough ? 0.9 : 0.95} dashArray={rough ? ROUGH_DASH : undefined} />}
+                    />
+                    {(() => {
+                      const partial = allowedAppRoadResult(mainRouteSegments)
+                      if (partial && partial.estimatedLegCount > 0 && !rough) {
+                        return <>
+                          {partial.measured.map((seg, i) => (
+                            <MapRoute key={`yf-main-measured-${i}`} id={`yf-main-measured-${i}`} coordinates={seg} decorate={arrows} color={dark ? '#2A6FDB' : '#0B2545'} width={ROUTE_PAINT.selectedWidth} opacity={0.95} />
+                          ))}
+                          {partial.estimated.map((seg, i) => (
+                            <MapRoute key={`yf-main-estimated-${i}`} id={`yf-main-estimated-${i}`} coordinates={seg} color={warnInk} width={3.5} opacity={0.9} dashArray={ROUGH_DASH} />
+                          ))}
+                        </>
+                      }
+                      return <MapRoute coordinates={coords} decorate={rough ? undefined : arrows} color={rough ? warnInk : dark ? '#2A6FDB' : '#0B2545'} width={rough ? 3.5 : ROUTE_PAINT.selectedWidth} opacity={rough ? 0.9 : 0.95} dashArray={rough ? ROUGH_DASH : undefined} />
+                    })()}
                   </>}
                 </>
               )
@@ -2587,7 +2573,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
                 )
               })
             )}
-            {animateDayRoute && (() => {
+            {animateDayRoute && !flightPaint && (() => {
               const activeDay = dayFilter === 'all' ? null : trip.days.find(d => d.index === dayFilter && dayRoutePoints[String(d.index)])
               const ride = activeDay ? dayRoutePoints[String(activeDay.index)]! : null
               const dayCoords = activeDay && ride
@@ -2600,7 +2586,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
                 ? trip.transportMode + ':' + ride.map(p => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join('>')
                 : null
               const cachedDay = activeDay ? dayGeomCache.current[String(activeDay.index)] : undefined
-              const roadPending = isDayRoadPending({
+              const roadPending = allowSelfMeasurement && appRoadMeasurementEnabled() && isDayRoadPending({
                 canDrawRoute,
                 isAirMode: isAirMode(trip.transportMode),
                 dayFilter,

@@ -220,7 +220,7 @@ describe('the styles of the button', () => {
   })
 
   it('shows the focus ring to a keyboard', () => {
-    expect(toggle).toContain('.input-secret-toggle:focus-visible { outline: none; box-shadow: var(--ring); }')
+    expect(toggle).toContain('.input-secret-toggle:focus-visible { outline: 3px solid var(--lagoon-focus); outline-offset: 3px; }')
   })
 
   it('moves with the shared tokens only, and stops on a reduced motion setting', () => {

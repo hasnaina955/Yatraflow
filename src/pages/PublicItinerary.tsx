@@ -4,11 +4,12 @@
 // counts and day cards) and Ride along (one day at a time, with its clock).
 // The views are presentation. Every gate below — who may read a day, which
 // price shows, which notice shows — is computed once and handed down.
+import { creatorSocialLinks } from '../lib/creatorSocialLinks'
 import '../styles/pages/public-itinerary.css'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   Car, Clock, Flag, GitFork, Heart, Link2, Lock, MapPin,
-  MessageCircle, Sparkles, Ticket, TriangleAlert,
+  BadgeCheck, MessageCircle, Ticket, TriangleAlert,
 } from 'lucide-react'
 import { InlineIcon, MetaIcon, modeIcon } from '../components/icons'
 import { SocialIcon } from '../components/creator/SocialIcon'
@@ -660,6 +661,7 @@ function ViewerGuide({ slug, onNavigate, creatorBack, generation, className }: P
   const stopsInPlan = hasLockedDays ? planStopCount(trip.days) : totalsN.stopCount
 
   const creator = userById(pub.creatorId)
+  const { youtube, instagram } = creatorSocialLinks(creator?.profile.socialLinks)
   const { cover, route } = publicationIdentity(pub)
   const hasPhoto = cover.candidates[0]?.kind === 'user'
   const heroMedia = (
@@ -1217,7 +1219,7 @@ function ViewerGuide({ slug, onNavigate, creatorBack, generation, className }: P
                     <Avatar user={creator} size="lg" />
                     <div>
                       <span className="pi-kicker">The creator</span>
-                      <p className="pi-creator-name"><b>{creator?.profile.name ?? 'Creator'}</b>{creator?.profile.isCreator && <span className="chip chip-saffron"><InlineIcon icon={Sparkles} size={12} gap={3} />Creator</span>}</p>
+                      <p className="pi-creator-name"><b>{creator?.profile.name ?? 'Creator'}</b>{creator?.profile.isCreator && <span className="chip chip-saffron"><InlineIcon icon={BadgeCheck} size={12} gap={3} />Creator</span>}</p>
                       {creator?.profile.creatorBio && <p className="small muted">{creator.profile.creatorBio}</p>}
                       {isMyPub && (
                         <div className="pub-funnel-glance" role="note" aria-label="How this plan converts, last 7 days">
@@ -1236,16 +1238,16 @@ function ViewerGuide({ slug, onNavigate, creatorBack, generation, className }: P
                               the anchor-count pin in tests/app-link.test.ts exists so
                               new route anchors get reviewed, and this one is internal. */}
                           <button className="btn btn-outline btn-sm pi-glance-btn" onClick={() => onNavigate('/creator-hub')}>
-                            Open the creator hub →
+                            Open the creator hub
                           </button>
                         </div>
                       )}
                     </div>
                   </div>
-                  {creator?.profile.socialLinks && (
+                  {(youtube || instagram) && (
                     <div className="pi-socials">
-                      {creator.profile.socialLinks.youtube && <a className="chip chip-info" href={creator.profile.socialLinks.youtube} target="_blank" rel="noreferrer" onClick={e => { e.preventDefault(); openExternal(creator.profile.socialLinks!.youtube!) }}><SocialIcon kind="youtube" size={12} />YouTube</a>}
-                      {creator.profile.socialLinks.instagram && <a className="chip chip-info" href={creator.profile.socialLinks.instagram} target="_blank" rel="noreferrer" onClick={e => { e.preventDefault(); openExternal(creator.profile.socialLinks!.instagram!) }}><SocialIcon kind="instagram" size={12} />Instagram</a>}
+                      {youtube && <a className="chip chip-info" href={youtube} target="_blank" rel="noreferrer" onClick={e => { e.preventDefault(); openExternal(youtube) }}><SocialIcon kind="youtube" size={12} />YouTube</a>}
+                      {instagram && <a className="chip chip-info" href={instagram} target="_blank" rel="noreferrer" onClick={e => { e.preventDefault(); openExternal(instagram) }}><SocialIcon kind="instagram" size={12} />Instagram</a>}
                     </div>
                   )}
                   {creator && (

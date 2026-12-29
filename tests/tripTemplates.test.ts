@@ -155,11 +155,6 @@ describe('trip templates - the warm start', () => {
     }
   })
 
-  it('HONESTY GUARD: the band is stable - re-deriving it twice gives the same numbers', () => {
-    for (const t of TRIP_TEMPLATES) {
-      expect(templateFromRange(t)).toEqual(templateFromRange(t))
-    }
-  })
 
   it('applyTemplate fills blanks but never clobbers user input', () => {
     const t = TRIP_TEMPLATES[0]

@@ -10,7 +10,6 @@ import type { DaySlot, DaySlotKind } from '../src/lib/daySlots'
 import type { JourneyStatus } from '../src/pages/trip/journey/journeyDays'
 import {
   driveTabOf, driveTabs, scopeBandOf, driveCardStrip, driveDeckIntro,
-  type DriveTab,
 } from '../src/pages/trip/map/driveLens'
 
 const clock = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
@@ -52,13 +51,6 @@ const slots = [mealSlot, breakfastSlot, fuelSlot, stretchSlot, staySlot]
 
 const lunch = (k: string, n: number) => row(k, { slotKey: 'lunch', detourMin: n })
 const sight = (k: string) => row(k, { slotKey: null })
-
-describe('DriveTab', () => {
-  it('exports the three tab names', () => {
-    const names: DriveTab[] = ['meal', 'sights', 'breaks']
-    expect(names).toHaveLength(3)
-  })
-})
 
 describe('driveTabOf', () => {
   it('maps every DaySlotKind to a tab', () => {

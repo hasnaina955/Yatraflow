@@ -1189,7 +1189,7 @@ function SlotMatrix({
           </p>
           {onRefreshMatrix && (
             <button type="button" className="link-btn teal ovw-matrix-refresh" onClick={onRefreshMatrix}>
-              Refresh on the Map tab →
+              Refresh on the Map tab
             </button>
           )}
         </>

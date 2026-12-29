@@ -52,8 +52,8 @@
   background: transparent; color: var(--text-3); cursor: pointer;
   transition: color var(--motion-fast) var(--ease-out), background var(--motion-fast) var(--ease-out);
 }
-.tl-save-heart:hover { background: var(--bg-soft); color: var(--teal-700); }
-.tl-save-heart.on { color: var(--danger); }
+.tl-save-heart:hover { background: var(--lagoon-petal); color: var(--lagoon-rose); }
+.tl-save-heart.on { color: var(--lagoon-save); }
 .tl-save-heart:focus-visible { outline: none; box-shadow: var(--ring); }
 .tl-save-heart--stop { min-width: 28px; min-height: 28px; }
 
@@ -431,7 +431,7 @@
    padding. A surface that is one whole link or button lifts on hover. */
 .yf-surface {
   position: relative; min-width: 0;
-  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-card);
+  background: var(--lagoon-paper); border: 1px solid var(--lagoon-line); border-radius: var(--radius); box-shadow: var(--lagoon-surface);
 }
 .yf-surface.is-interactive {
   isolation: isolate;

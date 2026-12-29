@@ -2,8 +2,9 @@
 // These tests drive the real handler with signed payloads: a PARTIAL refund
 // must reach apply_order_refund with the cumulative figures (the RPC decides
 // full-vs-partial against the order's own amount), a malformed event without
-// amounts must be 400-acked rather than guessed, and the outcome string maps
-// through to the response verbatim.
+// amounts must answer 200 with no RPC call and an error log (non-2xx makes
+// Razorpay retry for 24 hours and disable the webhook), and the outcome string
+// maps through to the response verbatim.
 import { describe, it, expect, beforeAll, vi } from 'vitest'
 import { EventEmitter } from 'node:events'
 import crypto from 'node:crypto'
@@ -113,14 +114,25 @@ describe('#554 — the refund webhook carries the amounts, never the verdict', (
     expect(r.body).toEqual({ ok: true, outcome: 'revoked' })
   })
 
-  it('a refund event without readable amounts is 400-acked, never guessed', async () => {
-    const event = {
-      event: 'refund.processed',
-      payload: { payment: { entity: { id: 'pay_1', order_id: 'order_1' } } },
+  it('a refund event without readable amounts answers 200, skips the RPC, and logs for reconciliation', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const event = {
+        event: 'refund.processed',
+        payload: { payment: { entity: { id: 'pay_1', order_id: 'order_1' } } },
+      }
+      const r = await post(event)
+      expect(r.statusCode).toBe(200)
+      expect(r.body).toEqual({ ok: true, outcome: 'invalid-amount' })
+      expect(fetchCalls).toHaveLength(0)
+      expect(log).toHaveBeenCalledTimes(1)
+      const msg = String(log.mock.calls[0]?.[0] ?? '')
+      expect(msg).toContain('[yatraflow] webhook:')
+      expect(msg).toContain('refund.processed')
+      expect(msg).toContain('pay_1')
+    } finally {
+      log.mockRestore()
     }
-    const r = await post(event)
-    expect(r.statusCode).toBe(400)
-    expect(fetchCalls).toHaveLength(0)
   })
 
   it.each([
@@ -133,14 +145,25 @@ describe('#554 — the refund webhook carries the amounts, never the verdict', (
     ['boolean amount_refunded', { id: 'pay_1', order_id: 'order_1', amount: 50000, amount_refunded: true }],
     ['missing amount with valid amount_refunded', { id: 'pay_1', order_id: 'order_1', amount_refunded: 5000 }],
     ['zero amount with valid amount_refunded', { id: 'pay_1', order_id: 'order_1', amount: 0, amount_refunded: 5000 }],
-  ])('a refund.processed event with %s is 400-acked without revoking (#1359)', async (_label, paymentEntity) => {
-    const event = {
-      event: 'refund.processed',
-      payload: { payment: { entity: paymentEntity } },
+  ])('a refund.processed event with %s answers 200 without revoking and logs the error (#1359)', async (_label, paymentEntity) => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const event = {
+        event: 'refund.processed',
+        payload: { payment: { entity: paymentEntity } },
+      }
+      const r = await post(event)
+      expect(r.statusCode).toBe(200)
+      expect(r.body).toEqual({ ok: true, outcome: 'invalid-amount' })
+      expect(fetchCalls).toHaveLength(0)
+      expect(log).toHaveBeenCalledTimes(1)
+      const msg = String(log.mock.calls[0]?.[0] ?? '')
+      expect(msg).toContain('[yatraflow] webhook:')
+      expect(msg).toContain('refund.processed')
+      expect(msg).toContain('pay_1')
+    } finally {
+      log.mockRestore()
     }
-    const r = await post(event)
-    expect(r.statusCode).toBe(400)
-    expect(fetchCalls).toHaveLength(0)
   })
 
   it('a payment.dispute.lost event without amount_refunded still revokes using the captured amount (#593, #1359)', async () => {
@@ -175,13 +198,24 @@ describe('#554 — the refund webhook carries the amounts, never the verdict', (
     expect(r.body).toEqual({ ok: true, outcome: 'revoked' })
   })
 
-  it('a payment.dispute.lost event without captured amount is 400-acked (#1359)', async () => {
-    const event = {
-      event: 'payment.dispute.lost',
-      payload: { payment: { entity: { id: 'pay_1', order_id: 'order_1' } } },
+  it('a payment.dispute.lost event without captured amount answers 200 without revoking and logs the error (#1359)', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const event = {
+        event: 'payment.dispute.lost',
+        payload: { payment: { entity: { id: 'pay_1', order_id: 'order_1' } } },
+      }
+      const r = await post(event)
+      expect(r.statusCode).toBe(200)
+      expect(r.body).toEqual({ ok: true, outcome: 'invalid-amount' })
+      expect(fetchCalls).toHaveLength(0)
+      expect(log).toHaveBeenCalledTimes(1)
+      const msg = String(log.mock.calls[0]?.[0] ?? '')
+      expect(msg).toContain('[yatraflow] webhook:')
+      expect(msg).toContain('payment.dispute.lost')
+      expect(msg).toContain('pay_1')
+    } finally {
+      log.mockRestore()
     }
-    const r = await post(event)
-    expect(r.statusCode).toBe(400)
-    expect(fetchCalls).toHaveLength(0)
   })
 })

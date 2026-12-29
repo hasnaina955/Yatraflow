@@ -179,8 +179,9 @@ export default async function handler(req, res) {
     // #1359 — Only `payment.dispute.lost` may fall back to `payment.amount`.
     // Razorpay omits or zeroes `amount_refunded` on dispute-lost payloads,
     // because a lost chargeback deducts the payment through the dispute entity.
-    // A `refund.processed` event without a positive `amount_refunded` is
-    // malformed. Return 400 so we never revoke a purchase on an unknown amount.
+    // Razorpay retries every non-2xx for 24 hours, then disables the webhook.
+    // A retry carries the same payload, so return 200 to stop retries.
+    // Do not call the RPC; log the event and payment id for manual reconciliation.
     const parsePositivePaise = (value) => {
       if (typeof value === 'boolean' || value === null || value === undefined || value === '') return NaN
       const n = Number(value)
@@ -195,7 +196,8 @@ export default async function handler(req, res) {
         ? capturedPaise
         : NaN
     if (!Number.isFinite(refundedPaise) || !Number.isFinite(capturedPaise)) {
-      return json(res, 400, { error: 'refund event missing amount_refunded/amount' })
+      console.error(`[yatraflow] webhook: invalid refund amount: event ${event.event} payment ${paymentId} — manual reconciliation needed`)
+      return json(res, 200, { ok: true, outcome: 'invalid-amount' })
     }
     try {
       const outcome = await applyRefund(supabaseUrl, serviceKey, orderId, refundedPaise, capturedPaise, signal)

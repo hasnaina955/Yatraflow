@@ -9,6 +9,7 @@ import { BrandMark } from './ui'
 import { appLink } from '../lib/appLink'
 import { feedbackHref } from '../lib/feedback'
 import { CREATE_PATH } from '../lib/routes'
+import { lockPageScroll } from '../lib/scrollLock'
 
 function PhoneAvatarCircle({ me, size }: { me: PrivateUser | null; size: number }) {
   if (!me) {
@@ -123,8 +124,7 @@ export function PhoneDrawer({
       return
     }
     wasOpen.current = true
-    const prevOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    const releaseScrollLock = lockPageScroll()
     closeRef.current?.focus({ preventScroll: true })
 
     const onKey = (e: KeyboardEvent) => {
@@ -154,7 +154,7 @@ export function PhoneDrawer({
     window.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('keydown', onKey)
-      document.body.style.overflow = prevOverflow
+      releaseScrollLock()
     }
   }, [open, onClose, returnFocusRef])
 

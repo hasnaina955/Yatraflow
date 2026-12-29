@@ -7,6 +7,7 @@ import { Check, ChevronDown, ChevronUp, ChevronsUpDown, MapPin, MoveHorizontal, 
 import type { StopStatus } from '../data/types'
 import { statusLabel } from '../lib/labels'
 import { motionExitTiming, prefersReducedMotion } from '../lib/motion'
+import { lockPageScroll } from '../lib/scrollLock'
 
 export type StopActionsSheetProps = {
   open: boolean
@@ -102,14 +103,13 @@ export function StopActionsSheet(props: StopActionsSheetProps) {
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
     }
     window.addEventListener('keydown', onKey)
-    const prevOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    const releaseScrollLock = lockPageScroll()
     const t = window.setTimeout(() => {
       dialogRef.current?.querySelector<HTMLElement>('.stop-sheet-close')?.focus()
     }, 30)
     return () => {
       window.removeEventListener('keydown', onKey)
-      document.body.style.overflow = prevOverflow
+      releaseScrollLock()
       window.clearTimeout(t)
       if (previouslyFocused?.isConnected) previouslyFocused.focus()
     }

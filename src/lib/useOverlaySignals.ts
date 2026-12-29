@@ -3,17 +3,18 @@
 // (row 27a) share, so both hide for the same reasons at the same time.
 
 import { useEffect, useState } from 'react'
+import { isPageScrollLocked } from './scrollLock'
 import { raisesKeyboard } from './universalAdd'
 
-/** A modal surface is open. Modal, the Chakra drawer and the stop sheet all
- *  lock the page with an inline `overflow: hidden` on <body>: one signal. */
+/** True while an open overlay holds the viewport lock on `<html>`. */
 export function useBodyLocked(): boolean {
   const [locked, setLocked] = useState(false)
   useEffect(() => {
-    const read = () => { setLocked(document.body.style.overflow === 'hidden') }
+    const root = document.documentElement
+    const read = () => { setLocked(isPageScrollLocked()) }
     read()
     const mo = new MutationObserver(read)
-    mo.observe(document.body, { attributes: true, attributeFilter: ['style'] })
+    mo.observe(root, { attributes: true, attributeFilter: ['style'] })
     return () => { mo.disconnect() }
   }, [])
   return locked

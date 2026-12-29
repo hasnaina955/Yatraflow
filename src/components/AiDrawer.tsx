@@ -10,6 +10,7 @@ import type { Trip } from '../data/types'
 import type { LegEstimate } from '../lib/engine'
 import { runTripCheck, type TripCheckIntent } from '../lib/tripCheck'
 import { scrollBehavior } from '../lib/motion'
+import { lockPageScroll } from '../lib/scrollLock'
 import { usePresence } from '../hooks/usePresence'
 import { Chip } from './ui'
 import { Mascot } from './mascot/Mascot'
@@ -102,14 +103,12 @@ export function AiDrawer({ trip, open, onOpen, onClose, legCorrections, fab = tr
       else if (!e.shiftKey && focused === last) { e.preventDefault(); first.focus() }
     }
     window.addEventListener('keydown', onKey, true)
-    // aria-modal tells assistive tech the rest of the page is inert, so the page
-    // behind must not stay scrollable — same lock (and restore) as Modal in ui.tsx.
-    const prevOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    // Lock viewport scroll while the drawer is open.
+    const releaseScrollLock = lockPageScroll()
     return () => {
       window.removeEventListener('keydown', onKey, true)
       window.clearTimeout(focusTimer)
-      document.body.style.overflow = prevOverflow
+      releaseScrollLock()
       if (!openedFromFab && prev?.isConnected) prev.focus()
     }
   }, [open])

@@ -8,6 +8,7 @@ import { haptic } from '../lib/haptics'
 import { registerTouchDnd, touchPressAbort, touchPressStart, encodeDropKey, isInteractiveTarget, consumeCarryRect } from '../lib/touchDnd'
 import { type AvatarTone } from '../lib/avatarTone'
 import { PHONE_QUERY } from '../lib/phoneChrome'
+import { lockPageScroll } from '../lib/scrollLock'
 
 export function Avatar({ user, size = 'sm', tone }: {
   user?: { id?: string; profile: { name: string; avatarUrl?: string } }
@@ -81,9 +82,8 @@ export function Modal({ open, onClose, title, children, initialFocus, variant = 
       }
     }
     window.addEventListener('keydown', onKey)
-    // lock page scroll while the dialog is up
-    const prevOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    // Lock viewport scroll while the dialog is open.
+    const releaseScrollLock = lockPageScroll()
     // focus the first sensible control so keyboard users can start typing
     // immediately - callers can override via `initialFocus` (ConfirmDialog
     // aims at Cancel so a stray Enter can't confirm a destructive action)
@@ -94,7 +94,7 @@ export function Modal({ open, onClose, title, children, initialFocus, variant = 
     el?.focus({ preventScroll: true })
     return () => {
       window.removeEventListener('keydown', onKey)
-      document.body.style.overflow = prevOverflow
+      releaseScrollLock()
       if (previouslyFocused?.isConnected) previouslyFocused.focus({ preventScroll: true })
     }
   }, [open, initialFocus])

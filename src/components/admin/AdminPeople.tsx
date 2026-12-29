@@ -2,7 +2,7 @@ import { twoLetterInitials as accountInitials } from './adminInitials'
 import '../../styles/pages/admin-people.css'
 import { useCallback, useMemo, useState } from 'react'
 import {
-  ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Download, MoreHorizontal, Search, Sparkles, Users,
+  ArrowDown, ArrowUp, BadgeCheck, ChevronLeft, ChevronRight, Download, MoreHorizontal, Search, Users,
 } from 'lucide-react'
 import type { ActivityEntry, PrivateUser, Trip } from '../../data/types'
 import { compareAdminNames, countOwnedTrips } from '../../lib/adminDirectory'
@@ -647,7 +647,7 @@ export function AdminPeople({ variant, initialQuery = '' }: { variant: 'overview
                     <span className="adm-ppl-cell-label">Flags</span>
                     <span className="adm-ppl-flags">
                       {isMe && <span className="adm-ppl-pill adm-ppl-pill--admin">Admin · You</span>}
-                      {u.profile.isCreator && <span className="adm-ppl-pill adm-ppl-pill--creator"><Sparkles size={12} aria-hidden />Creator</span>}
+                      {u.profile.isCreator && <span className="adm-ppl-pill adm-ppl-pill--creator"><BadgeCheck size={12} aria-hidden />Creator</span>}
                     </span>
                   </div>
 

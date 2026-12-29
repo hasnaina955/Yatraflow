@@ -199,7 +199,7 @@ export function RouteLab({ play, calculate, choose }: Props) {
           </div>
           <p className="micro">Example route · 4 friends · 3 nights · estimated costs</p>
           <button className="textlink" onClick={() => choose('Kerala', km, 3)}>
-            Use this route in the calculator →
+            Use this route in the calculator
           </button>
         </div>
       </div>
@@ -304,7 +304,7 @@ export function Destinations({ play, calculate, choose }: Props) {
           </p>
         </div>
         <button className="btn primary" onClick={() => choose(dest.name, dest.km, dest.nights)}>
-          Adjust {money(bill.perHead)} / person →
+          Adjust {money(bill.perHead)} / person
         </button>
       </div>
       <p className="shell micro">

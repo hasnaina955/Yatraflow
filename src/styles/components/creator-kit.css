@@ -33,10 +33,10 @@
 
 .cr-card {
   padding: var(--space-9);
-  border: 1px solid var(--pw-line);
+  border: 1px solid var(--lagoon-line);
   border-radius: var(--radius-lg);
-  background: var(--pw-card);
-  box-shadow: var(--elev-1);
+  background: var(--lagoon-paper);
+  box-shadow: var(--lagoon-surface);
 }
 .cr-card__title {
   margin: 0;
@@ -53,13 +53,13 @@
   grid-template-columns: 1fr;
   gap: var(--space-5);
   padding: var(--space-6);
-  border: 1px solid var(--pw-line-soft);
+  border: 1px solid var(--lagoon-line);
   border-radius: var(--radius);
-  background: var(--pw-card);
+  background: var(--lagoon-paper);
 }
 .cr-tile--soft {
   border: 0;
-  background: var(--pw-lagoon-50);
+  background: var(--lagoon-panel);
 }
 @media (min-width: 700px) {
   .cr-tile:has(.cr-tile__icon) {
@@ -75,8 +75,8 @@
   display: grid;
   place-items: center;
   border-radius: var(--radius-sm);
-  background: var(--pw-lagoon-100);
-  color: var(--pw-sea-700);
+  background: var(--lagoon-soft);
+  color: var(--lagoon-brand);
 }
 .cr-tile__icon svg {
   width: 20px;

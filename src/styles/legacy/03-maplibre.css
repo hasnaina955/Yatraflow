@@ -152,10 +152,9 @@
 }
 .yf-milestone-halt {
   font-size: 10.5px; font-weight: 800; line-height: 1.25;
-  color: #6366F1;
+  color: var(--text);
   font-family: var(--font-display);
 }
-[data-theme='dark'] .yf-milestone-halt { color: #A5B4FC; }
 .yf-milestone-time {
   font-size: 10.5px; font-weight: 700; line-height: 1.25;
   color: var(--text);
@@ -181,7 +180,7 @@
   font-variant-numeric: tabular-nums;
 }
 /* Kind accents on the time chip's leading edge — a whisper, not a dot. */
-.yf-milestone--overnight .yf-milestone-when { border-left: 2px solid #6366F1; }
+.yf-milestone--overnight .yf-milestone-when { border-left: 2px solid var(--yf-purple); }
 .yf-milestone--destination .yf-milestone-when { border-left: 2px solid var(--teal); }
 .yf-milestone--mealtime .yf-milestone-when { border-left: 2px solid var(--yf-poi-see); }
 /* The drive home reads softer — same labels, dialed back, toggled with the

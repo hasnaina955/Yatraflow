@@ -24,7 +24,7 @@ describe('Settings phone route rows', () => {
     expect(name).toBeGreaterThan(ord)
     expect(tsx.slice(line, name)).toContain('tsx-node-ord')
     // The pin stays paired with the name inside that line.
-    expect(tsx).toContain('{d.lat != null && d.lng != null && <span className="dest-pin" aria-hidden>📍</span>}')
+    expect(tsx).toContain('{d.lat != null && d.lng != null && <span className="dest-pin" aria-hidden><MapPin size={12} /></span>}')
   })
 
   it('gives the name a full line and the tools a second row at phone width', () => {

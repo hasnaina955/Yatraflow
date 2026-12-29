@@ -70,7 +70,7 @@
   border-radius: 999px;
   border: 0;
   background: transparent;
-  color: var(--pw-ink);
+  color: var(--lagoon-ink);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -80,8 +80,10 @@
   transition: background-color var(--motion-fast) var(--ease-paper), transform var(--motion-instant) var(--ease-paper);
 }
 
-.slim-icon-btn:hover {
-  background: var(--pw-soft);
+.slim-icon-btn:hover,
+.slim-icon-btn[aria-expanded='true'] {
+  background: var(--lagoon-soft);
+  color: var(--lagoon-brand);
 }
 
 .slim-icon-btn:active {
@@ -92,7 +94,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: var(--pw-sea-900);
+  color: var(--lagoon-brand);
   font-family: var(--font-display);
   font-size: 15px;
   font-weight: 600;
@@ -126,8 +128,8 @@
   width: 100%;
   height: 100%;
   border-radius: 999px;
-  background: var(--pw-sea-700);
-  color: var(--pw-on-sea);
+  background: var(--lagoon-primary-fill);
+  color: var(--lagoon-on);
   font-family: var(--font-display);
   font-size: 12.5px;
   font-weight: 700;
@@ -136,11 +138,11 @@
   align-items: center;
   justify-content: center;
   object-fit: cover;
-  box-shadow: 0 0 0 1.5px var(--pw-line-soft);
+  box-shadow: 0 0 0 1.5px var(--lagoon-line);
 }
 
 .slim-avatar-btn.is-active .avatar-circle {
-  box-shadow: 0 0 0 2px var(--pw-paper), 0 0 0 4px var(--pw-sea-700);
+  box-shadow: 0 0 0 2px var(--lagoon-paper), 0 0 0 4px var(--lagoon-brand);
 }
 
 .unread-dot {
@@ -295,7 +297,7 @@
   border-radius: 999px;
   border: 0;
   background: transparent;
-  color: var(--pw-ink-2);
+  color: var(--lagoon-sub);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -304,8 +306,8 @@
 }
 
 .drawer-close:hover {
-  background: var(--pw-sunken);
-  color: var(--pw-ink);
+  background: var(--lagoon-soft);
+  color: var(--lagoon-brand);
 }
 
 .drawer-close:active {
@@ -346,7 +348,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  color: var(--pw-ink);
+  color: var(--lagoon-ink);
   font-family: var(--font-body);
   font-size: 14px;
   font-weight: 500;
@@ -358,7 +360,8 @@
 }
 
 .drawer-item:hover {
-  background: var(--pw-soft);
+  background: var(--lagoon-soft);
+  color: var(--lagoon-brand);
 }
 
 .drawer-item:active {
@@ -366,13 +369,13 @@
 }
 
 .drawer-item svg {
-  color: var(--pw-ink-2);
+  color: var(--lagoon-sub);
   flex: none;
 }
 
 .drawer-item.is-active {
-  background: var(--pw-lagoon-100);
-  color: var(--pw-sea-900);
+  background: var(--lagoon-soft);
+  color: var(--lagoon-brand);
   font-weight: 600;
 }
 
@@ -384,11 +387,12 @@
   bottom: 10px;
   width: 3.5px;
   border-radius: 0 4px 4px 0;
-  background: var(--pw-sea-700);
+  background: var(--lagoon-brand);
 }
 
+.drawer-item:hover svg,
 .drawer-item.is-active svg {
-  color: var(--pw-sea-700);
+  color: var(--lagoon-brand);
 }
 
 .drawer-item-trail {
@@ -410,7 +414,7 @@
 }
 
 .drawer-utility .drawer-item:hover {
-  background: var(--pw-sunken);
+  background: var(--lagoon-soft);
 }
 
 .drawer-utility-sep {
@@ -424,8 +428,8 @@
   height: 22px;
   padding: 0 8px;
   border-radius: 999px;
-  background: var(--pw-risk);
-  color: var(--pw-on-risk);
+  background: var(--lagoon-err-bg);
+  color: var(--lagoon-error);
   font-size: 11.5px;
   font-weight: 700;
   display: inline-flex;
@@ -438,7 +442,8 @@
   width: 44px;
   height: 26px;
   border-radius: 999px;
-  background: var(--pw-line);
+  background: var(--lagoon-track);
+  box-shadow: var(--lagoon-track-shadow);
   padding: 2px;
   display: inline-flex;
   align-items: center;
@@ -446,14 +451,14 @@
 }
 
 .toggle-track.is-on {
-  background: var(--pw-sea-700);
+  background: var(--lagoon-bright);
 }
 
 .toggle-thumb {
   width: 22px;
   height: 22px;
   border-radius: 999px;
-  background: #FEFDFB;
+  background: #fff;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
   transform: translateX(0);
   transition: transform var(--motion-med) var(--ease-glide);
@@ -464,7 +469,7 @@
 }
 
 html[data-theme='dark'] .toggle-track.is-on .toggle-thumb {
-  background: var(--pw-paper);
+  background: var(--lagoon-on);
 }
 
 .drawer-footer {
@@ -483,7 +488,7 @@ html[data-theme='dark'] .toggle-track.is-on .toggle-thumb {
   border-radius: 14px;
   border: 0;
   background: transparent;
-  color: var(--pw-risk);
+  color: var(--lagoon-error);
   font-family: var(--font-body);
   font-size: 14px;
   font-weight: 600;
@@ -495,7 +500,7 @@ html[data-theme='dark'] .toggle-track.is-on .toggle-thumb {
 }
 
 .logout-btn:hover {
-  background: var(--pw-risk-100);
+  background: var(--lagoon-err-bg);
 }
 
 .logout-btn:active {
@@ -529,11 +534,11 @@ html[data-theme='dark'] .toggle-track.is-on .toggle-thumb {
   top: calc(54px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
   right: 16px;
   width: 236px;
-  background: var(--pw-card);
-  color: var(--pw-ink);
-  border: 1px solid var(--pw-line);
+  background: var(--lagoon-paper);
+  color: var(--lagoon-ink);
+  border: 1px solid var(--lagoon-line);
   border-radius: 20px;
-  box-shadow: var(--shadow-phone-popover);
+  box-shadow: var(--lagoon-shadow);
   padding: 6px;
   z-index: calc(var(--z-drawer) + 1);
   opacity: 0;
@@ -551,7 +556,7 @@ html[data-theme='dark'] .toggle-track.is-on .toggle-thumb {
 
 .popover-head {
   padding: 10px 12px;
-  border-bottom: 1px solid var(--pw-line-soft);
+  border-bottom: 1px solid var(--lagoon-line);
   margin-bottom: 4px;
 }
 
@@ -559,7 +564,7 @@ html[data-theme='dark'] .toggle-track.is-on .toggle-thumb {
   font-family: var(--font-display);
   font-size: 13.5px;
   font-weight: 600;
-  color: var(--pw-ink);
+  color: var(--lagoon-ink);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -570,7 +575,7 @@ html[data-theme='dark'] .toggle-track.is-on .toggle-thumb {
 
 .popover-email {
   font-size: 11.5px;
-  color: var(--pw-ink-3);
+  color: var(--lagoon-sub);
   margin-top: 2px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -587,7 +592,7 @@ html[data-theme='dark'] .toggle-track.is-on .toggle-thumb {
   display: flex;
   align-items: center;
   gap: 12px;
-  color: var(--pw-ink);
+  color: var(--lagoon-ink);
   font-family: var(--font-body);
   font-size: 13.5px;
   font-weight: 500;
@@ -598,7 +603,8 @@ html[data-theme='dark'] .toggle-track.is-on .toggle-thumb {
 }
 
 .popover-item:hover {
-  background: var(--pw-soft);
+  background: var(--lagoon-soft);
+  color: var(--lagoon-brand);
 }
 
 .popover-item:active {
@@ -606,27 +612,32 @@ html[data-theme='dark'] .toggle-track.is-on .toggle-thumb {
 }
 
 .popover-item svg {
-  color: var(--pw-ink-2);
+  color: var(--lagoon-sub);
   flex: none;
+}
+
+.popover-item:hover svg {
+  color: inherit;
 }
 
 .popover-sep {
   height: 1px;
-  background: var(--pw-line-soft);
+  background: var(--lagoon-line);
   margin: 4px 10px;
 }
 
 .popover-item--risk {
-  color: var(--pw-risk);
+  color: var(--lagoon-error);
   font-weight: 600;
 }
 
 .popover-item--risk svg {
-  color: var(--pw-risk);
+  color: inherit;
 }
 
 .popover-item--risk:hover {
-  background: var(--pw-risk-100);
+  background: var(--lagoon-err-bg);
+  color: var(--lagoon-error);
 }
 
 @media (max-width: 720px) {
@@ -665,10 +676,10 @@ html[data-theme='dark'] .toggle-track.is-on .toggle-thumb {
   height: 60px;
   padding: 4px;
   border-radius: 999px;
-  background: var(--yf-phone-glass-pill);
+  background: color-mix(in srgb, var(--lagoon-well) 94%, transparent);
   -webkit-backdrop-filter: blur(var(--yf-blur-nav)) saturate(1.5);
   backdrop-filter: blur(var(--yf-blur-nav)) saturate(1.5);
-  border: 1px solid var(--pw-line);
+  border: 1px solid var(--lagoon-line);
   box-shadow: var(--shadow-phone-float);
   display: grid;
   grid-template-columns: repeat(4, minmax(44px, 1fr));
@@ -683,7 +694,8 @@ html[data-theme='dark'] .toggle-track.is-on .toggle-thumb {
   left: 4px;
   width: calc((100% - 8px) / 4);
   border-radius: 999px;
-  background: var(--pw-lagoon-100);
+  background: var(--lagoon-paper);
+  box-shadow: var(--lagoon-lift);
   transition: transform var(--motion-med) var(--ease-resize), opacity var(--motion-fast) var(--ease-paper);
   pointer-events: none;
 }
@@ -695,7 +707,8 @@ html[data-theme='dark'] .toggle-track.is-on .toggle-thumb {
   height: 50px;
   border: 0;
   background: transparent;
-  color: var(--pw-ink-3);
+  border-radius: 999px;
+  color: var(--lagoon-sub);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -715,11 +728,11 @@ html[data-theme='dark'] .toggle-track.is-on .toggle-thumb {
 }
 
 .bar-opt3-tab.is-active {
-  color: var(--pw-sea-900);
+  color: var(--lagoon-brand);
 }
 
 .bar-opt3-tab.is-active svg {
-  color: var(--pw-sea-700);
+  color: inherit;
   animation: phoneChromeIconSettle var(--motion-fast) var(--ease-paper);
 }
 
@@ -728,7 +741,7 @@ html[data-theme='dark'] .toggle-track.is-on .toggle-thumb {
   100% { transform: scale(1); }
 }
 
-/* Focus rings matching the single shared token. */
+/* An inset ring stays visible at the edge of the scrolling drawer. */
 .slim-icon-btn:focus-visible,
 .slim-brand:focus-visible,
 .slim-avatar-btn:focus-visible,
@@ -737,14 +750,15 @@ html[data-theme='dark'] .toggle-track.is-on .toggle-thumb {
 .logout-btn:focus-visible,
 .popover-item:focus-visible,
 .bar-opt3-tab:focus-visible {
-  outline: none;
-  box-shadow: var(--ring);
+  outline: 3px solid var(--lagoon-focus);
+  outline-offset: -3px;
+  box-shadow: none;
 }
 
 /* F4: solid surface fallbacks for no blur support, reduced transparency, and WebView. */
 @supports not ((backdrop-filter: blur(var(--yf-blur-nav))) or (-webkit-backdrop-filter: blur(var(--yf-blur-nav)))) {
   .bar-opt3-pill {
-    background: var(--pw-card);
+    background: var(--lagoon-well);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
@@ -758,7 +772,7 @@ html[data-theme='dark'] .toggle-track.is-on .toggle-thumb {
 
 @media (prefers-reduced-transparency: reduce) {
   .bar-opt3-pill {
-    background: var(--pw-card);
+    background: var(--lagoon-well);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
@@ -771,7 +785,7 @@ html[data-theme='dark'] .toggle-track.is-on .toggle-thumb {
 }
 
 html.native-shell .bar-opt3-pill {
-  background: var(--pw-card);
+  background: var(--lagoon-well);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }

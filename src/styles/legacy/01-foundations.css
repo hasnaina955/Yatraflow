@@ -244,17 +244,19 @@ input, select, textarea { font-family: var(--font-body); font-size: 14.5px; colo
 /* The pill nav family is owned by components/pill-nav-01.css. */
 .nav-link {
   border: none; background: none; padding: 8px 13px; border-radius: 999px;
-  font-size: 14px; font-weight: 600; color: var(--text-2);
+  font-size: 14px; font-weight: 600; color: var(--lagoon-sub);
+  transition: background-color var(--motion-fast) var(--ease-paper), color var(--motion-fast) var(--ease-paper);
   text-decoration: none; /* real <a> since F-06 */
 }
-.nav-link:hover { background: var(--bg-soft); color: var(--text); }
-.nav-link.active { background: var(--teal-soft); color: var(--teal-deep); }
+.nav-link:hover { background: var(--lagoon-soft); color: var(--lagoon-brand); }
+.nav-link.active { background: var(--lagoon-soft); color: var(--lagoon-brand); }
 .icon-btn {
   display:inline-flex; align-items:center; justify-content:center;
   width: 40px; height: 40px; border-radius: 50%;
-  border: none; background: none; color: var(--text-2); font-size: 17px;
+  border: none; background: none; color: var(--lagoon-sub);
+  transition: background-color var(--motion-fast) var(--ease-paper), color var(--motion-fast) var(--ease-paper), transform var(--motion-instant) var(--ease-paper); font-size: 17px;
 }
-.icon-btn:hover { background: var(--bg-soft); color: var(--text); }
+.icon-btn:hover { background: var(--lagoon-soft); color: var(--lagoon-brand); }
 
 /* ---------- Android touch-target budget (48dp) ----------
    Material requires a 48dp minimum hit area; our compact controls (.btn-sm

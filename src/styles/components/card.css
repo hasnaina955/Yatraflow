@@ -32,12 +32,18 @@
 /* from src/styles/legacy/01-foundations.css */
 /* ---------- Cards ---------- */
 .card {
-  background: var(--card);
-  border: 1px solid var(--card-border-color, var(--line));
+  background: var(--lagoon-paper);
+  color: var(--lagoon-ink);
+  border: 1px solid var(--card-border-color, var(--lagoon-line));
   border-radius: var(--card-radius, var(--radius));
-  box-shadow: var(--shadow);
+  box-shadow: var(--lagoon-surface);
   padding: var(--space-8);
+  transition: background-color var(--motion-med) var(--ease-paper), color var(--motion-med) var(--ease-paper), border-color var(--motion-med) var(--ease-paper);
 }
 
 /* from src/styles/legacy/01-foundations.css */
 .card + .card { margin-top: 14px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .card { transition: none; }
+}

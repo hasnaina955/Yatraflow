@@ -3,7 +3,7 @@
 import '../../styles/components/map-v2-rail.css'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { InlineIcon } from '../../components/icons'
-import { BedDouble, ChevronDown, ChevronLeft, ChevronRight, Coffee, Fuel, Pause, RefreshCw, RotateCcw, Sparkles, Utensils, Route, PanelLeftOpen, Clock } from 'lucide-react'
+import { BedDouble, ChevronDown, ChevronLeft, ChevronRight, CloudRain, Coffee, Fuel, Pause, RefreshCw, RotateCcw, Utensils, Route, PanelLeftOpen, Clock } from 'lucide-react'
 import type { Trip } from '../../data/types'
 import { removeStopWithUndo, type ApplyChange } from '../../lib/mutationLifecycle'
 import { mapRoadSegmentsFromLegs, mapRoadViewFromLegs, mapReturnGeometryFromLegs, outboundLegs, roadFailureLabel, type TripRoadView } from '../../lib/tripRoad'
@@ -2122,7 +2122,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
               </button>
             )}
             {drizzleDay >= 0 && dayRainPct && (
-              <span className="small muted">☁ {Math.round(dayRainPct[drizzleDay]!)}% rain chance on day {drizzleDay + 1} - {travelDayNeed} day{travelDayNeed !== 1 ? 's' : ''} planned · Extra day buffer</span>
+              <span className="small muted"><InlineIcon icon={CloudRain} size={13} gap={4} />{Math.round(dayRainPct[drizzleDay]!)}% rain chance on day {drizzleDay + 1} - {travelDayNeed} day{travelDayNeed !== 1 ? 's' : ''} planned · Extra day buffer</span>
             )}
           </div>
         )}
@@ -2156,7 +2156,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
         {/* #141 standalone: drizzle-grade rain never flips the verdict, so it
             says itself when no split banner is up. */}
         {drizzleDay >= 0 && dayRainPct && !(splitVerdict && clockVerdict.verdict === 'ok' && travelDayNeed > trip.days.length) && clockVerdict.verdict === 'ok' && (
-          <p className="hint-text" role="status">☁ {Math.round(dayRainPct[drizzleDay]!)}% rain chance on day {drizzleDay + 1} · Slower pace · Day split unchanged</p>
+          <p className="hint-text" role="status"><InlineIcon icon={CloudRain} size={13} gap={4} />{Math.round(dayRainPct[drizzleDay]!)}% rain chance on day {drizzleDay + 1} · Slower pace · Day split unchanged</p>
         )}
         {!loadingPois && !providerNotice && pois.length === 0 && (
           fractionPois && fractionPois.length > 0 ? (
@@ -2227,7 +2227,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     onIssues={() => openPanel('fix')} />
   const placeTabs = <PillNav className="mv2-place-tabs" role="group" aria-label="Find places" activeKey={activeLens}>
     <button type="button" aria-label={phoneLensAriaLabel('Along the drive', lenses.counts.drive)} aria-controls="rail-see" data-pill-key="drive" aria-pressed={lens === 'drive'} onClick={() => openPanel('drive')}><Route size={16} aria-hidden />Drive</button>
-    <button type="button" aria-controls="rail-see" data-pill-key="free-time" aria-pressed={activeLens === 'free-time'} onClick={() => openPanel('free-time')}><Sparkles size={16} aria-hidden />Free time</button>
+    <button type="button" aria-controls="rail-see" data-pill-key="free-time" aria-pressed={activeLens === 'free-time'} onClick={() => openPanel('free-time')}><Clock size={16} aria-hidden />Free time</button>
   </PillNav>
   const freeTimeTabs = <PillNav className="mv2-place-tabs mv2-free-time-tabs" role="group" aria-label="Free time options" activeKey={freeTimeView}>
     <button type="button" aria-label={phoneLensAriaLabel('Day gaps', lenses.counts.gap)} data-pill-key="gap" aria-pressed={freeTimeView === 'gap'} onClick={() => { setGapFocusKey(null); setFreeTimeView('gap') }}>Day gaps</button>

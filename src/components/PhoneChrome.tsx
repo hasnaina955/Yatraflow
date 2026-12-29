@@ -1,8 +1,8 @@
 // ============ Phone chrome: Variant B header, card drawer, account popover ============
 import { useEffect, useRef, type MouseEvent, type RefObject } from 'react'
 import {
-  Bell, ChevronRight, CircleHelp, Compass, LogOut, Menu, MessageSquare, Moon,
-  Plus, Settings, Sparkles, Sun, Tent, User, X,
+  BadgeCheck, Bell, ChevronRight, CircleHelp, Compass, LogOut, Menu, MessageSquare, Moon,
+  Plus, Settings, Sun, Tent, User, X,
 } from 'lucide-react'
 import type { PrivateUser } from '../data/types'
 import { BrandMark } from './ui'
@@ -191,7 +191,7 @@ export function PhoneDrawer({
             <div className="drawer-user-email">{me ? me.email : 'Loading profile…'}</div>
             {me?.profile.isCreator && (
               <span className="creator-chip">
-                <Sparkles size={12} aria-hidden="true" />
+                <BadgeCheck size={12} aria-hidden="true" />
                 Creator
               </span>
             )}
@@ -248,7 +248,7 @@ export function PhoneDrawer({
                 aria-current={path === '/creator-hub' ? 'page' : undefined}
                 onClick={() => go('/creator-hub')}
               >
-                <Sparkles size={20} aria-hidden="true" />
+                <BadgeCheck size={20} aria-hidden="true" />
                 <span>Creator hub</span>
                 <span className="drawer-item-trail">
                   <ChevronRight size={16} aria-hidden="true" />

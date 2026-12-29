@@ -529,9 +529,9 @@ export function PlanBench() {
           </div>
           <div className="bench-cta-row">
             <button type="button" className="btn btn-primary btn-lg bench-cta" onClick={handleCta}>
-              Turn these numbers into a real trip →
+              Turn these numbers into a real trip
             </button>
-            <a className="bench-alt-link" {...appLink('/explore')}>Or browse ready itineraries →</a>
+            <a className="bench-alt-link" {...appLink('/explore')}>Or browse ready itineraries</a>
           </div>
           {/* The calculator hub is a static page, so it is a plain href. The installed shell has no calculator surface. */}
           {!isNative && (
@@ -578,7 +578,7 @@ export function PlanBench() {
           <span>{formatInr(shown.perHead)}/head · {input.crew} travelling</span>
         </div>
         <button type="button" className="btn btn-primary bench-dock-cta" onClick={handleCta}>
-          Use these numbers →
+          Use these numbers
         </button>
       </div>
     </section>

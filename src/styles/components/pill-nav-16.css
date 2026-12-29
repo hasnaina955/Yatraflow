@@ -4,8 +4,14 @@
    imported at that position. `.yf-tabbar` is the workspace rail, whose glider
    tint and reduced-motion reset are its own. */
 
-.yf-page .yf-tabbar .pill-glider {
+.yf-page .yf-tabbar:where(.adm-tabs) .pill-glider {
   background: var(--pw-sea-700);
+}
+
+.yf-page .yf-tabbar:where(:not(.adm-tabs)) .pill-glider {
+  background: var(--lagoon-primary-fill);
+  /* The opaque label window above the glider carries its shadow. */
+  box-shadow: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

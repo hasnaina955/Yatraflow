@@ -121,15 +121,15 @@ describe('Profile: page-owned styling reaches no shared component default', () =
   it('gives the pressed chip its own class and leaves the shared chip alone', () => {
     expect(PAGES).toContain(".prof-chip[aria-pressed='true'] {")
     expect(TSX).toContain('className="prof-chip"')
-    // The shared rule is untouched: it still fills with ink.
+    // The shared chip keeps the same selected colours outside Profile.
     const explore = read('src/styles/legacy/10-explore.css')
-    expect(explore).toContain(".ex-chip[aria-pressed='true'] { background: var(--text);")
+    expect(explore).toContain(".ex-chip[aria-pressed='true'] { background: var(--lagoon-soft);")
   })
 
   it('scopes the 24px card corners to this page', () => {
     expect(PAGES).toContain('.prof-page .yf-surface.prof-panel { border-radius: var(--radius-lg); padding: var(--space-10); }')
     // The shared surface keeps its own radius.
-    expect(read('src/styles/legacy/11-shared-page.css')).toContain('border-radius: var(--radius); box-shadow: var(--shadow-card);')
+    expect(read('src/styles/legacy/11-shared-page.css')).toContain('border-radius: var(--radius); box-shadow: var(--lagoon-surface);')
   })
 })
 

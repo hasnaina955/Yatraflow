@@ -156,18 +156,22 @@
 .ex-chips { display: contents; } /* Saved shares the style chips' wrapping row. */
 .ex-chip {
   display: inline-flex; align-items: center; gap: 7px; flex: none; min-height: 38px; padding: 0 14px;
-  border: 1px solid var(--ex-line-strong); border-radius: 999px; background: transparent; color: var(--text);
+  border: 1px solid var(--lagoon-stroke); border-radius: 999px; background: var(--lagoon-paper); color: var(--lagoon-ink);
   font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer;
   transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out);
 }
-.ex-chip:hover { background: var(--bg-soft); }
+.ex-chip:hover { background: var(--lagoon-panel); }
 .ex-chip:active { transform: translateY(1px); }
 .ex-chip:focus-visible { outline: none; box-shadow: var(--ring); }
-.ex-chip[aria-pressed='true'] { background: var(--text); border-color: var(--text); color: var(--bg); }
+.ex-chip[aria-pressed='true'] { background: var(--lagoon-soft); border-color: var(--lagoon-edge); color: var(--lagoon-brand); }
 .ex-chip-count { font-size: 12px; font-weight: 700; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .ex-chip[aria-pressed='true'] .ex-chip-count { color: inherit; opacity: .8; }
 .ex-chip svg { flex: none; }
-.ex-chip[aria-pressed=false] > .ex-chip-check { visibility: hidden; }
+.ex-chip-check { transition: opacity var(--motion-fast) var(--ease-paper), transform var(--motion-med) var(--ease-paper); }
+.ex-chip[aria-pressed=false] > .ex-chip-check { opacity: 0; transform: scale(.65); }
+@media (prefers-reduced-motion: reduce) {
+  .ex-chip:active, .ex-chip[aria-pressed=false] > .ex-chip-check { transform: none; }
+}
 /* The hidden check keeps its slot on the left, so an unselected label sat off-centre.
    A spacer the same size on the right balances it. The chip keeps one width on toggle.
    A chip with a count keeps the count at its right edge, so it takes no spacer. */

@@ -117,7 +117,7 @@ export class ErrorBoundary extends Component<Props, State> {
             kind="failed"
             titleLevel="h2"
             art={<Mascot pose="sad" size={140} />}
-            title={staleChunk ? 'YatraFlow was just updated' : 'Something went wrong'}
+            title={staleChunk ? 'YatraFlow was just updated' : 'This screen stopped unexpectedly'}
             body={body}
             actions={actions}
           />

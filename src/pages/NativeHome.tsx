@@ -12,7 +12,7 @@
 
 import { useState, type ReactNode } from 'react'
 import { InlineIcon } from '../components/icons'
-import { ChevronRight, Clock, Compass, Plus, Sparkles, TriangleAlert, Users, Wallet } from 'lucide-react'
+import { ChevronRight, Clock, Compass, Plus, TriangleAlert, Users, Wallet } from 'lucide-react'
 import type { Trip } from '../data/types'
 import { useUsers, useSessionUserId, useSliceReads, tripsForUser, rereadTrips } from '../store/store'
 import { collectWarnings, fmtDur, formatInrShort } from '../lib/engine'
@@ -247,7 +247,7 @@ export function NativeHomePage({ me, onNavigate, bell }: {
       {trips.length === 0 && tripsRead === 'ready' && !retrying && !createFunnelOn('templates') && (
         <StateBlock
           kind="empty"
-          icon={<Sparkles size={26} aria-hidden />}
+          icon={<Compass size={26} aria-hidden />}
           title="No trips yet."
           body="Start from scratch, or browse what other travellers have published in Explore."
           actions={<button className="btn btn-primary" onClick={() => onNavigate('/new')}>Plan a trip</button>}

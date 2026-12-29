@@ -568,7 +568,7 @@ function BlockedDayLinks({ blocked, onOpenDay }: { blocked?: number[]; onOpenDay
       {(onOpenDay
         ? blocked.map(i => (
             <button key={i} type="button" className="link-btn teal btn-sm"
-              onClick={() => onOpenDay(i)}>Day {i + 1} →</button>
+              onClick={() => onOpenDay(i)}>Day {i + 1}</button>
           ))
         : blocked.map(i => <span key={i} className="muted small">Day {i + 1}</span>)
       )}
@@ -1302,7 +1302,7 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
                         ) : (
                           <>
                             {d.name}
-                            {d.lat != null && d.lng != null && <span className="dest-pin" aria-hidden>📍</span>}
+                            {d.lat != null && d.lng != null && <span className="dest-pin" aria-hidden><MapPin size={12} /></span>}
                           </>
                         )}
                       </span>
@@ -1330,7 +1330,7 @@ export function TripSettingsForm({ trip, editable, onOpenDay, legCorrections, on
                   <span className="tsx-node tsx-node--return" aria-label={`Return: ${routeSummary.returnPlace}`}>
                     <span className="tsx-node-ord" aria-hidden="true">{dests.length + 1}</span>
                     <span className="tsx-node-name">{routeSummary.returnPlace}</span>
-                    <span className="dest-pin" aria-hidden>📍</span>
+                    <span className="dest-pin" aria-hidden><MapPin size={12} /></span>
                     <span className="tsx-return-marker">Return</span>
                   </span>
                 </>

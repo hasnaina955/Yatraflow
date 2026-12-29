@@ -13,24 +13,36 @@
 
 .itin-card {
   overflow: hidden; padding: 0; display: flex; flex-direction: column;
-  /* No box-shadow in the transition: it repaints every frame. overflow: hidden would clip
-     a shadow layer, so the hover shadow below changes without a fade. */
-  transition: transform var(--motion-slow) var(--ease-out);
+  background: var(--lagoon-paper); color: var(--lagoon-ink);
+  border-color: var(--lagoon-line);
+  box-shadow: var(--lagoon-surface);
+  /* No box-shadow or border-color in the transition: it repaints every frame.
+     overflow: hidden would clip a shadow layer, so the hover shadow and edge
+     tint below change without a fade. */
+  transition: transform var(--motion-slow) var(--ease-paper), background-color var(--motion-med) var(--ease-paper), color var(--motion-med) var(--ease-paper);
 }
 /* Kept as its own rule. It arrived from a different file, so folding it into the
    recipe above would be a consolidation inside an extraction checkpoint. */
 .itin-card { position: relative; }
 /* Lift convention: card/hero surfaces rise -2px, control-sized things -1px. */
-.itin-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 8px rgba(var(--shadow-navy-rgb),.06), 0 16px 40px rgba(var(--shadow-navy-rgb),.12);
+@media (hover: hover) {
+  .itin-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--lagoon-edge);
+    box-shadow: var(--lagoon-shadow);
+  }
 }
+.itin-card:active {
+  transform: scale(.99);
+  transition-duration: var(--motion-instant);
+}
+.itin-card:focus-visible { outline: none; box-shadow: var(--ring); }
 /* Explore card footer: full-width divider to the card edges, content inset to
    align with .itin-body's 16px side padding. */
 .itin-card > .itin-meta { position: relative; padding: 12px 16px 16px; margin-top: 4px; }
 .itin-card > .itin-meta::before {
   content: ''; position: absolute; top: 0; left: 0; right: 0;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--lagoon-line);
 }
 
 /* Touch has no hover: a phone gets a softer radius and no lift. The media query
@@ -40,4 +52,9 @@
 @media (max-width: 720px) {
   .itin-card { border-radius: var(--radius-sm); }
   .itin-card:hover { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .itin-card { transition: none; }
+  .itin-card:hover, .itin-card:active { transform: none; }
 }

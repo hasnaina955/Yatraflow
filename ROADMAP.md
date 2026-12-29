@@ -132,6 +132,14 @@ Removal restricts the private workspace, not public pages or paid entitlements.
 Root Codex implements the approved specification. Existing agents will review the fixed candidate.
 Hosted SQL, publication, and deployment remain separate approval steps.
 
+## Lagoon components
+
+- [x] Apply the Lagoon control styles in both themes. Keep page layouts and
+  touch targets intact. Shared controls use the palette in `src/styles/tokens.css`.
+  The page ground, illustrations and trip category colours stay as they are.
+- [x] Keep keyboard focus visible on fields with errors. Mark the selected Share
+  option and increase the contrast of overnight stop names on the map.
+
 ## Papercut warmth execution track
 
 This track is the plan of record for the 28 October design sources.

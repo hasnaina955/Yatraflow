@@ -71,7 +71,7 @@
 .pill-nav > * { position: relative; z-index: 1; }
 .pill-glider {
   position: absolute; left: 0; top: 0; width: 0; z-index: 0;
-  border-radius: 999px; background: var(--teal-soft);
+  border-radius: 999px; background: var(--lagoon-soft);
   /* The glide animates this element's own BOX, and deliberately NOT a transform.
      A `scaleX` FLIP cannot resize a rounded pill without stretching its ends into
      ellipses - at a 76px -> 146px tab change that is scaleX 1.93 - which reads as
@@ -87,29 +87,34 @@
     opacity var(--motion-fast) var(--ease-glide), background var(--motion-fast) var(--ease-glide);
   pointer-events: none;
 }
-[data-theme='dark'] .pill-glider { background: var(--teal); }
-.shr-seg .pill-glider, .mt-seg .pill-glider { background: var(--text); }
-.mt-listhead .mt-seg .pill-glider { background: var(--card); box-shadow: var(--shadow-card); }
-.ex-seg .pill-glider { background: var(--card); border-radius: var(--radius-sm); box-shadow: var(--elev-press); }
-/* The workspace trip tabs carry the artboard's `--glow-sea` on the active pill:
-   an inner top highlight plus a short drop shadow, so the selected tab reads as
-   a raised capsule rather than a flat fill. */
-.tabbar .pill-glider { box-shadow: var(--glow-sea); }
+/* A rail with one set of labels needs ink that reads on both the track
+   and the thumb while the thumb moves. */
+.pill-nav.nav-links { background: var(--lagoon-well); border-radius: 999px; }
+.pill-nav:is(.shr-seg, .mt-seg, .ex-seg) {
+  background: var(--lagoon-well); border-color: var(--lagoon-line);
+}
+.pill-nav:is(.shr-seg, .mt-seg, .ex-seg) > [aria-pressed] {
+  color: var(--lagoon-sub);
+}
+.pill-nav:is(.shr-seg, .mt-seg, .ex-seg) > button[aria-pressed='true'] {
+  color: var(--lagoon-brand);
+}
+.nav-links .pill-glider, .shr-seg .pill-glider, .mt-seg .pill-glider, .ex-seg .pill-glider,
+.tabbar .pill-glider { background: var(--lagoon-paper); box-shadow: var(--lagoon-lift); }
+.shr-seg .pill-glider { border: 2px solid var(--lagoon-brand); }
+.ex-seg .pill-glider { border-radius: var(--radius-sm); }
+.adm-tabs .pill-glider { box-shadow: var(--glow-sea); }
 /* The timeline toolbar's day-scope switch is a SUNKEN TRACK, not the nav glass:
    the artboard draws a 4px inset on the sunken track with the selected
    segment in card white on top. */
 .tl-toolbar .view-pillbar .pill-glider {
-  background: var(--pw-card); box-shadow: var(--elev-press);
+  background: var(--lagoon-paper); box-shadow: var(--lagoon-lift);
   /* The day-scope switch slides on the paper ease (no overshoot) and morphs its
      width on the same beat, since the two labels are not the same length. */
   transition: left var(--motion-med) var(--ease-paper), top var(--motion-med) var(--ease-paper),
     width var(--motion-med) var(--ease-paper), height var(--motion-med) var(--ease-paper),
     opacity var(--motion-fast) var(--ease-paper), background var(--motion-fast) var(--ease-paper);
 }
-/* A sunken-track rail (the /auth mode switch): a raised paper pill on a sunken
-   track. Only the fill changes; the glide above is unchanged. */
-.tabbar-sunken .pill-glider { background: var(--pw-card); box-shadow: var(--elev-press); }
-[data-theme='dark'] .tabbar-sunken .pill-glider { background: var(--pw-raised); }
 /* inside a pill nav the glider paints the active background — the items don't
    (no background AND no glow on the item itself: a shadow that pops on/off on
    the chip while the glider glides is exactly the two-step switch feel the
@@ -118,13 +123,7 @@
 .pill-nav .clickable-chip.on-teal,
 .pill-nav .nav-link.active:hover, .pill-nav .tab-btn.active:hover,
 .pill-nav .clickable-chip.on-teal:hover { background: transparent; box-shadow: none; }
-/* Ink on the glider: light mode paints a PALE teal glider, so the active chip
-   keeps deep-teal ink — it would otherwise inherit #fff from .on-teal and
-   vanish against the pale background (1.2:1). Dark mode paints a saturated
-   glider and wants dark ink (kept from the original fix). */
-.pill-nav .clickable-chip.on-teal { color: var(--yf-teal-700); }
-[data-theme='dark'] .pill-nav .nav-link.active, [data-theme='dark'] .pill-nav .tab-btn.active,
-[data-theme='dark'] .pill-nav .clickable-chip.on-teal { color: #06251f; }
+.pill-nav .clickable-chip.on-teal { color: var(--lagoon-brand); }
 /* Saffron active state, for any pillbar chip that wants it: same rule — the
    glider paints the highlight, the chip only supplies ink (dark amber: 4.8:1
    on solid saffron, where white ink was 2:1). The glider recolours while it

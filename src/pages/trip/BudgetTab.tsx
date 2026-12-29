@@ -803,7 +803,7 @@ export function BudgetTab({ trip, totals, editable, previewOpen, stagedRef, onOp
             </div>
           ) : (
             <div className="bud-target-wrap">
-              <p className="bud-glance-sub">Set a per-person target to measure this estimate{onOpenSettings && <> · <button className="link-btn teal" onClick={onOpenSettings}>Open Trip settings →</button></>}</p>
+              <p className="bud-glance-sub">Set a per-person target to measure this estimate{onOpenSettings && <> · <button className="link-btn teal" onClick={onOpenSettings}>Open Trip settings</button></>}</p>
             </div>
           )}
           <div className="bud-glance-foot">

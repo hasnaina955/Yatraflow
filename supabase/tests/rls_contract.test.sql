@@ -777,7 +777,7 @@ declare
   table_name text;
 begin
   -- The collaboration layer broadcasts live (multi-editor sync).
-  foreach table_name in array array['trips', 'trip_members', 'suggestions', 'decisions', 'activity', 'notifications', 'published_itineraries', 'profiles', 'admin_audit', 'crew_preferences'] loop
+  foreach table_name in array array['trips', 'trip_members', 'suggestions', 'decisions', 'activity', 'notifications', 'published_itineraries', 'profile_cards', 'admin_audit', 'crew_preferences'] loop
     if not exists (
       select 1
       from pg_publication_tables
@@ -938,15 +938,14 @@ begin
     raise exception 'prune_pub_events must stay executable by service_role — that is the operator and cron path, and locking it out entirely would leave the log unprunable';
   end if;
 
-  -- The horizon pairing: the pruner's own clamp must equal the reader's. Both
-  -- are 730 today; change them together or not at all.
-  if coalesce(
-    (select p.proconfig -> 'search_path' is not null from pg_proc p
-      join pg_namespace n on n.oid = p.pronamespace
-      where n.nspname = 'public' and p.proname = 'prune_pub_events' limit 1),
-    false
-  ) is null then
-    raise exception 'prune_pub_events disappeared between checks';
+  -- The pruner is SECURITY DEFINER, so its search_path must stay pinned.
+  if not exists (
+    select 1 from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'prune_pub_events'
+      and p.proconfig @> array['search_path=public']
+  ) then
+    raise exception 'prune_pub_events must pin search_path=public';
   end if;
 end $$;
 
@@ -1015,7 +1014,7 @@ begin
     select 1
     from pg_proc p
     join pg_namespace n on n.oid = p.pronamespace
-    cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.pronowner))) e
+    cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) e
     where n.nspname = 'public'
       and p.proname = 'admin_share_attribution'
       and (e.grantee = 0 or e.grantee = (select oid from pg_roles where rolname = 'anon'))
@@ -1026,7 +1025,7 @@ begin
     select 1
     from pg_proc p
     join pg_namespace n on n.oid = p.pronamespace
-    cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.pronowner))) e
+    cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) e
     join pg_roles r on r.oid = e.grantee
     where n.nspname = 'public'
       and p.proname = 'admin_share_attribution'

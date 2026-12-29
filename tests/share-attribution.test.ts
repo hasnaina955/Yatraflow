@@ -312,10 +312,20 @@ describe('the migration shape', () => {
     const contract = codeOf(read('../supabase/tests/rls_contract.test.sql'))
     const at = contract.indexOf("p.proname = 'admin_share_attribution'")
     expect(at, 'the contract suite names the new RPC').toBeGreaterThanOrEqual(0)
-    const block = contract.slice(at, at + 2200)
-    expect(block).toMatch(/aclexplode\(coalesce\(p\.proacl, acldefault\('f', p\.pronowner\)\)\)/)
+    const start = contract.lastIndexOf('do $$', at)
+    const end = contract.indexOf('end $$;', at)
+    const block = contract.slice(start, end)
+    expect(block).toMatch(/aclexplode\(coalesce\(p\.proacl, acldefault\('f', p\.proowner\)\)\)/)
     expect(block).toMatch(/rolname = 'authenticated'/)
     expect(block).toMatch(/must stay granted to authenticated/)
+  })
+
+  it('rls_contract.test.sql avoids the broken realtime, proconfig, and proowner checks (#1362)', () => {
+    const contract = codeOf(read('../supabase/tests/rls_contract.test.sql'))
+    expect(contract).not.toContain('p.pronowner')
+    expect(contract).not.toContain("p.proconfig -> 'search_path'")
+    expect(contract).toMatch(/array\['trips', 'trip_members', 'suggestions', 'decisions', 'activity', 'notifications', 'published_itineraries', 'profile_cards', 'admin_audit', 'crew_preferences'\]/)
+    expect(contract).toMatch(/p\.proname = 'prune_pub_events'[\s\S]{0,200}p\.proconfig @> array\['search_path=public'\]/)
   })
 })
 

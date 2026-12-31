@@ -1,7 +1,14 @@
 import { EventEmitter } from 'node:events'
+import { createServer } from 'node:http'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { encodePolyline } from '../src/lib/providers/polyline'
 import handler, { buildOlaRequest, splitOlaOverviewPolyline } from '../api/ola-routes.js'
+import { olaRoute } from '../src/lib/providers/olaRoutes'
+
+vi.mock('../src/lib/supabase', () => ({
+  isSupabaseConfigured: true,
+  supabase: { auth: { getSession: async () => ({ data: { session: { access_token: 'user-token' } } }) } },
+}))
 
 const user = { id: '8914303d-004d-47a3-86f3-bcbc2c3d11cf', email_confirmed_at: '2026-01-01T00:00:00Z' }
 const unverifiedUser = { id: '8914303d-004d-47a3-86f3-bcbc2c3d11cf', email_confirmed_at: null, phone_confirmed_at: null }
@@ -15,10 +22,11 @@ const C = { lat: 18.7544, lng: 73.4063 }
 const D = { lat: 18.5204, lng: 73.8568 }
 
 function makeReq(overrides: Record<string, unknown> = {}) {
+  const body = { origin: A, destination: C, waypoints: [B] }
   return {
     method: 'POST',
-    headers: { authorization: 'Bearer user-token' },
-    body: { origin: A, destination: C, waypoints: [B] },
+    headers: { authorization: 'Bearer user-token', 'content-length': String(Buffer.byteLength(JSON.stringify(body))) },
+    body,
     ...overrides,
   }
 }
@@ -181,6 +189,51 @@ describe('splitOlaOverviewPolyline', () => {
 })
 
 describe('api/ola-routes handler', () => {
+  it('rejects a parsed body without a trustworthy byte count before auth', async () => {
+    stubEnv()
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+    const body = JSON.parse(' '.repeat(60000) + JSON.stringify(makeReq().body))
+    for (const length of [undefined, 'NaN', '0', '1e3']) {
+      const res = makeRes()
+      await handler(makeReq({ body, headers: { authorization: 'Bearer user-token', 'content-length': length } }), res)
+      expect(res.status).toHaveBeenCalledWith(400)
+    }
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('accepts the app JSON POST with the byte count supplied by Fetch over HTTP', async () => {
+    stubEnv()
+    vi.stubEnv('VITE_OLA_ROUTES', 'on')
+    vi.stubGlobal('location', { protocol: 'http:' })
+    const send = globalThis.fetch
+    const upstream = vi.fn()
+      .mockResolvedValueOnce(Response.json(user))
+      .mockResolvedValueOnce(Response.json({ status: 'granted', day: '2026-12-31', month: '2026-12-01' }))
+      .mockResolvedValueOnce(Response.json(olaResponse([[A.lng, A.lat], [B.lng, B.lat]], [
+        { distance: 36580, duration: 3021, end: B },
+      ])))
+    const server = createServer(async (req, res) => {
+      let raw = ''
+      for await (const chunk of req) raw += chunk
+      const reply = makeRes()
+      await handler(Object.assign(req, { body: JSON.parse(raw) }), reply)
+      res.writeHead(reply.status.mock.calls[0][0], { Connection: 'close' })
+      res.end(JSON.stringify(reply.json.mock.calls[0][0]))
+    })
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+    try {
+      const address = server.address()
+      if (!address || typeof address === 'string') throw new Error('Missing test port')
+      vi.stubGlobal('fetch', (url: string, init: RequestInit) => url === '/api/ola-routes'
+        ? send(`http://127.0.0.1:${address.port}${url}`, init) : upstream(url, init))
+      expect((await olaRoute(A, B)).legs[0].km).toBeCloseTo(36.58)
+    } finally {
+      server.close()
+      server.closeAllConnections()
+    }
+  })
+
   it('rejects non-POST requests and unauthenticated or unverified callers', async () => {
     stubEnv()
     const fetch = vi.fn()

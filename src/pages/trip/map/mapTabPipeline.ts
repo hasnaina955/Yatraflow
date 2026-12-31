@@ -19,7 +19,7 @@
 // transport is injected.
 import type { Trip } from '../../../data/types'
 import { appRoadMeasurementEnabled } from '../../../lib/appRoadPolicy'
-import { getAssumptions, isAirMode } from '../../../lib/engine'
+import { getAssumptions, isAirMode, isRoadMeasuredMode } from '../../../lib/engine'
 import { estimateRoadLegs } from '../../../lib/routing'
 import {
   buildRoadChain,
@@ -115,12 +115,12 @@ function sameRoadChain(trip: Trip, measured: NonNullable<TripRoadView['chain']>)
 export type PlacementRoadGrade = MapRoadGrade | { measured: false; estimated: true; routeKey: string }
 
 /**
- * The road view for a placement. While road measurement is off (#791), it is
+ * The road view for a placement. When the trip cannot use road measurement (#791), it is
  * the trip's own chain with straight-line legs, built from the trip as it
  * stands now. Otherwise it is the workspace measurement, unchanged.
  */
 export function placementRoadView(trip: Trip, road: TripRoadView | null | undefined): TripRoadView | null {
-  if (appRoadMeasurementEnabled()) return road ?? null
+  if (appRoadMeasurementEnabled() && isRoadMeasuredMode(trip.transportMode)) return road ?? null
   const chain = buildRoadChain(trip)
   const legs = isAirMode(trip.transportMode) ? [] : estimateRoadLegs(chain.points, getAssumptions(trip))
   return { status: 'ok', chain, legs, retry: road?.retry ?? (() => {}) }
@@ -128,12 +128,12 @@ export function placementRoadView(trip: Trip, road: TripRoadView | null | undefi
 
 /**
  * Grade the road for a placement. A measured road must pass measuredRoadFacts.
- * An all-estimate road counts only while measurement is off, because no
+ * An all-estimate road counts only when the trip cannot use road measurement. No
  * measurement can follow. A failed or over-cap measurement still refuses.
  */
 export function placementRoadFacts(input: Parameters<typeof measuredRoadFacts>[0]): PlacementRoadGrade {
   const grade = measuredRoadFacts(input)
-  if (appRoadMeasurementEnabled() || grade.measured || grade.reason === 'air-journey') return grade
+  if ((appRoadMeasurementEnabled() && isRoadMeasuredMode(input.trip.transportMode)) || grade.measured || grade.reason === 'air-journey') return grade
   const { trip, road } = input
   // No measurement can follow, so the only open cause is a missing pin.
   if (grade.reason !== 'estimate-only' || !road?.chain || !input.hasLine) return { measured: false, routeKey: null, reason: 'no-pins' }

@@ -25,6 +25,11 @@ const mapTab = read('../src/pages/trip/MapTab.tsx')
 const dayPlan = read('../src/lib/dayPlan.ts')
 
 describe('#841 writer hooks use the exported action factories', () => {
+  it('confirms the saved stop without promising an overnight pin survives reloads', () => {
+    expect(writers).toContain('“${hit.name}” added to Day ${dayIndex + 1}')
+    expect(writers).not.toContain('It moves only if the road changes.')
+  })
+
   it('the writers hook stages through the shared factory, not a local placement path', () => {
     expect(writers).toContain("from './mapWriterActions'")
     expect(writers).toContain('stageWriterPicks(')

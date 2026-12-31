@@ -83,6 +83,15 @@ afterEach(() => {
 })
 
 describe('adjacent pins through the Ola routes proxy', () => {
+  it('uses no road quota for a train trip or a single train stop preview', async () => {
+    const train = getAssumptions({ transportMode: 'train' })
+    const preview = await roadLegBetween(A, B, train)
+    const legs = await routePath([A, B, C], train)
+    expect(proxy).not.toHaveBeenCalled()
+    expect(preview.source).toBe('estimate')
+    expect(legs.map(leg => leg.source)).toEqual(['estimate', 'estimate'])
+  })
+
   it.each([false, true])('keeps the automatic stops and reuses the road on reopen (round trip %s)', async roundTrip => {
     const trip = await newTrip(roundTrip)
     const chain = buildRoadChain(trip)

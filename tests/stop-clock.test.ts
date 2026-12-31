@@ -24,6 +24,15 @@ function makeTrip(): Trip {
 }
 
 describe('pin clocks read the measured schedule (#611)', () => {
+  it('labels the fallback pin in a partly measured chain', () => {
+    const clock = buildStopClock(makeTrip(), {
+      [legKey(ORIGIN, NEAR)]: { distanceKm: 6, durationMinutes: 10 },
+      [legKey(NEAR, FAR)]: { distanceKm: 150, durationMinutes: 200, estimated: true },
+    })
+    expect(clock.get('near')?.estimated).toBe(false)
+    expect(clock.get('far')?.estimated).toBe(true)
+  })
+
   it('every pin arrival matches the Timeline row for the same stop', () => {
     const trip = makeTrip()
     const corrections = { [legKey(NEAR, FAR)]: { distanceKm: 150, durationMinutes: 200 } }

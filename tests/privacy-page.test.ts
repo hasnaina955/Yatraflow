@@ -79,7 +79,7 @@ describe('the policy text', () => {
   })
 
   it('tells an existing account what changed, before it agrees', () => {
-    expect(read('src/components/PrivacyAcceptancePrompt.tsx')).toContain('We send stop coordinates to Ola Maps through our server for road routes.')
+    expect(read('src/components/PrivacyAcceptancePrompt.tsx')).toContain('The new version covers Ola Maps for road routes and product update emails, which you can unsubscribe from. We keep a record of the version you accept.')
   })
 
   it('covers the email use in the consent words and in the Google data words', () => {

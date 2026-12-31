@@ -493,12 +493,7 @@ export function useMapWriters({
           ? registeredRetry(completion, handleCompletion, stagedMessage, review)
           : undefined
         afterPlacement(completion, {
-          undoMessage: placed => {
-            const added = `“${hit.name}” added to Day ${dayIndex + 1}`
-            return placed === 1 && hit.haltPurpose === 'overnight'
-              ? `${added}. Night halt pinned. It moves only if the road changes.`
-              : added
-          },
+          undoMessage: () => `“${hit.name}” added to Day ${dayIndex + 1}`,
           onPlaced: () => pinOvernightHalt(hit),
           ...(retry ? { retry } : {}),
         })

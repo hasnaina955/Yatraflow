@@ -1,5 +1,7 @@
 # CODING_STANDARDS.md — YatraFlow
 
+Use the same line for all distances in a stop order. A bend can put a road distance and a straight-line distance on opposite sides of a break. (#791)
+
 - A scroll lock on `body` does not reach the viewport when `html` is not `visible` on both axes.
   `html { overflow-x: clip; }` stops `body` overflow from reaching the viewport.
   Lock `document.documentElement` through `lockPageScroll` in `src/lib/scrollLock.ts`. (#1401)

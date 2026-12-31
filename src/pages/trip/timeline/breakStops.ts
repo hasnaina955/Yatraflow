@@ -1,5 +1,5 @@
 import type { ItineraryStop, Trip } from '../../../data/types'
-import { buildJourney, dayRoadPolyline, type LegEstimate } from '../../../lib/engine'
+import { buildJourney, type LegEstimate } from '../../../lib/engine'
 import { kmFromStartForHit } from '../../../lib/providers/hits'
 
 type BreakStop = { km: number; stop: Omit<ItineraryStop, 'id' | 'orderInDay'> }
@@ -12,11 +12,11 @@ export function stopsWithBreaks(
   corrections?: Record<string, LegEstimate>,
   makeId: (index: number) => string = index => `break-preview-${index}`,
 ): ItineraryStop[] {
-  const journey = buildJourney(trip, day, corrections)
-  const road = dayRoadPolyline(journey.points, corrections) ?? journey.points
+  // Halt distances use the trip pins. Project existing stops onto the same line.
+  const pins = buildJourney(trip, day, corrections).points
   const merged = [
     ...day.stops.map(stop => ({
-      km: kmFromStartForHit({ latitude: stop.lat, longitude: stop.lng }, road) ?? 0,
+      km: kmFromStartForHit({ latitude: stop.lat, longitude: stop.lng }, pins) ?? 0,
       stop,
     })),
     ...halts.map(({ km, stop }, index) => ({ km, stop: { ...stop, id: makeId(index) } })),

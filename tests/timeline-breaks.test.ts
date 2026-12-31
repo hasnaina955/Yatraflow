@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { seedData } from '../src/data/seed'
-import { buildJourney, getAssumptions, hmToMinutes } from '../src/lib/engine'
+import { buildJourney, getAssumptions, hmToMinutes, legKey, type LegEstimate } from '../src/lib/engine'
 import { pointAtKm } from '../src/lib/geo'
 import { stopsWithBreaks } from '../src/pages/trip/timeline/breakStops'
 
@@ -25,6 +25,20 @@ describe('Timeline break preview', () => {
     const added = hmToMinutes(result.arrivalTime) - hmToMinutes(original.arrivalTime)
     expect(added).toBeGreaterThan(20 + getAssumptions(trip).bufferMinutesPerStop)
     expect(day).toEqual(before)
+  })
+
+  it('keeps an 80 km break after the 52 km pin even when the road to it bends for 130 km', () => {
+    const a = { lat: 20, lng: 75 }
+    const b = { ...day.stops[0], lat: 20, lng: 75.5, id: 'B', orderInDay: 1, auto: false }
+    const c = { ...b, lng: 76, id: 'C', orderInDay: 2 }
+    const ride = { ...day, stops: [b, c] }
+    const plan = { ...trip, days: [ride], startLocationCoords: a, roundTrip: false }
+    const corrections: Record<string, LegEstimate> = {
+      [legKey(a, b)]: { distanceKm: 130, durationMinutes: 160, geometry: [[75, 20], [75.25, 20.55], [75.5, 20]] },
+      [legKey(b, c)]: { distanceKm: 52, durationMinutes: 60, geometry: [[75.5, 20], [76, 20]] },
+    }
+    const halt = { km: 80, stop: { ...b, ...pointAtKm([a, b, c], 80)! } }
+    expect(stopsWithBreaks(plan, ride, [halt], corrections).map(s => s.id)).toEqual(['B', 'break-preview-0', 'C'])
   })
 
   it('keeps breaks in distance order with contiguous positions and distinct IDs', () => {

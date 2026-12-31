@@ -1103,6 +1103,7 @@ export function dayRoadPolyline(
   for (let i = 0; i < points.length - 1; i++) {
     const a = points[i]
     const b = points[i + 1]
+    if (a.lat === b.lat && a.lng === b.lng) continue
     const geo = corrections[legKey(a, b)]?.geometry
     if (!geo || geo.length < 2) return null
     let seg = geo.map(([lng, lat]) => ({ lat, lng }))

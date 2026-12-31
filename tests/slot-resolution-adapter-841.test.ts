@@ -156,6 +156,15 @@ describe('#841 resolved slot vote uses one ordered atomic production caller', ()
     return { plan, outcome }
   }
 
+  it('orders a train trip vote on the pins with road measurement enabled', () => {
+    const trip = makeTrip({ transportMode: 'train' })
+    const road = slotResolutionRoadFor(trip, null)
+    expect(road.measured?.estimated).toBe(true)
+    expect(planDecisionResolution({ trip, decision: slotDecision(), optionId, road })).toMatchObject({
+      kind: 'ordered', target: { orderedPlacement: { beforeStopId: 'st-stay' } },
+    })
+  })
+
   it('sends one ordered atomic RPC with the captured revision for a winner before the stay', async () => {
     const { liveTrip, decision } = await setup()
     const { plan, outcome } = await callProduction({ trip: liveTrip, decision, optionId, road: measuredContext(liveTrip) })

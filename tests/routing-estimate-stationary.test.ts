@@ -82,6 +82,12 @@ describe('flight arcs on the estimate-only map', () => {
     expect(map).toMatch(/allowedAppRoadResult\(measuredGeom\) \?\? NO_ROAD_GEOM/)
   })
 
+  it('keeps all-days flight paint independent of the road switch', () => {
+    const paint = map.slice(map.indexOf('const flightPaint ='), map.indexOf('const allRouteGrade ='))
+    expect(paint).toContain('flightRoutePaint(dayRoutePoints, dayFilter)')
+    expect(paint).not.toContain('appRoadMeasurementEnabled')
+  })
+
   it('draws air sectors as arcs and ground legs in the dashed estimate paint', () => {
     expect(map).toContain('flightRoutePaint(dayRoutePoints, dayFilter)')
     expect(map).toMatch(/flightPaint\.ground\.map\([\s\S]*?dashArray=\{ROUGH_DASH\}/)

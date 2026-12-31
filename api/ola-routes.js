@@ -374,8 +374,11 @@ export default async function handler(req, res) {
   if (!key || !SUPABASE_URL || !SUPABASE_ANON_KEY || !SUPABASE_SERVICE_ROLE_KEY) return send(503, { error: 'Routes unavailable' })
   let input
   try {
-    // A parsed body loses whitespace. Check the wire length too when available.
-    if (Number(req.headers?.['content-length']) > MAX_BODY_BYTES) return send(400, { error: 'Invalid request' })
+    // Parsing can discard padding. Check the original byte count from the HTTP runtime.
+    const length = req.headers?.['content-length']
+    if (typeof length !== 'string' || !/^[1-9]\d*$/.test(length) || Number(length) > MAX_BODY_BYTES) {
+      return send(400, { error: 'Invalid request' })
+    }
     const raw = typeof req.body === 'string' ? req.body : JSON.stringify(req.body)
     if (!raw || Buffer.byteLength(raw, 'utf8') > MAX_BODY_BYTES) return send(400, { error: 'Invalid request' })
     input = typeof req.body === 'string' ? JSON.parse(raw) : req.body

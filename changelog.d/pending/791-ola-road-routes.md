@@ -6,5 +6,10 @@
 ### Changed
 
 - **Road measurements stay in the live app.** Saved stops, arrival times, fares, shared plans and downloads use manual values or estimates. Place searches use trip coordinates. The app keeps Ola Maps results out of AI requests and no longer draws Google routes.
-- **The 31 December privacy notice explains which coordinates Ola Maps receives.** People who accepted an earlier version see the updated notice.
-- **The stop editor previews the leg from the stop before the chosen position.** It keeps manual entries when a road preview arrives.
+- **The 31 December privacy notice covers road routes and product update emails.** People who accepted an earlier version see the updated notice.
+- **The stop editor previews the leg from the stop before the chosen position.** It updates estimated fares and arrival times as soon as you pick a place. It keeps manual entries.
+
+### Fixed
+
+- **Breaks and train stops follow the order of the trip pins.** Train trips use no road quota. A missing pin no longer causes a separate request for every valid leg.
+- **The map keeps measured roads at repeated pins.** Clocks mark estimated legs. Airport transfers use dashed lines in the whole trip view.

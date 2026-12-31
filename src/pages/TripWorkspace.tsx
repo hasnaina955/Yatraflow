@@ -748,7 +748,7 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
    */
   const journeyNetAddedRoad = useMemo<JourneyNetAddedRoad | null>(() => {
     // An estimate must not feed the net added minutes, which read as measured.
-    if (!appRoadMeasurementEnabled() || !roadBinding || timelineRoute.length < 2) return null
+    if (!appRoadMeasurementEnabled() || !trip || !isRoadMeasuredMode(trip.transportMode) || !roadBinding || timelineRoute.length < 2) return null
     return {
       routeKey: roadBinding.routeKey,
       routeKmOf: (lat: number, lng: number) => {
@@ -756,7 +756,7 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
         return snap?.km ?? null
       },
     }
-  }, [roadBinding, timelineRoute])
+  }, [roadBinding, timelineRoute, trip])
   const journeyDays: WorkspaceJourneyDays = useJourneyDays({
     trip: effectiveTrip ?? null,
     committedTrip: trip ?? null,

@@ -146,32 +146,31 @@ export function StopEditor({ open, onClose, initial, resetKey, onSave, dayLabel,
     if (p.kind === 'place') { set('openTime', ''); set('closeTime', ''); setHoursState('idle') }
     // leg-aware flow: once we know where this stop is, auto-fill the travel leg
     if (legContext) {
+      const assumptions = groundAssumptions(legContext)
+      const to = { lat: p.latitude, lng: p.longitude }
+      const leg = estimateRoadLegs([legContext.fromPoint, to], assumptions)[0]
+      const perKm = assumptions.inrPerKm ?? 8
+      setV(prev => {
+        if (!ownsRequest()) return prev
+        const depart = prev.departTime || legContext.dayStart
+        // Never copy a provider result into the form. Keep manual values even when the traveller typed zero.
+        return {
+          ...prev,
+          legDistanceKm: manualLegFields.current.has('legDistanceKm') ? prev.legDistanceKm : 0,
+          legTravelMinutes: manualLegFields.current.has('legTravelMinutes') ? prev.legTravelMinutes : 0,
+          transportCostInrTotal: manualLegFields.current.has('transportCostInrTotal')
+            ? prev.transportCostInrTotal : Math.round(leg.distanceKm * perKm),
+          departTime: depart,
+          arrivalTime: manualLegFields.current.has('arrivalTime')
+            ? prev.arrivalTime : addMinutesToClock(hmToMinutes(depart), leg.durationMinutes),
+          legFromSource: 'estimate',
+        }
+      })
       setLegState('loading')
       try {
-        const result = await roadLegBetween(legContext.fromPoint, { lat: p.latitude, lng: p.longitude }, groundAssumptions(legContext))
+        const result = await roadLegBetween(legContext.fromPoint, to, assumptions)
         if (!ownsRequest()) return
-        const assumptions = groundAssumptions(legContext)
-        const leg = result.source === 'ola'
-          ? estimateRoadLegs([legContext.fromPoint, { lat: p.latitude, lng: p.longitude }], assumptions)[0]
-          : result
         setLegState(result.source === 'ola' ? { km: result.distanceKm, minutes: result.durationMinutes } : 'idle')
-        const perKm = assumptions.inrPerKm ?? 8
-        setV(prev => {
-          if (!ownsRequest()) return prev
-          const depart = prev.departTime || legContext.dayStart
-          // Never copy a provider result into the form. Keep manual values even when the traveller typed zero.
-          return {
-            ...prev,
-            legDistanceKm: manualLegFields.current.has('legDistanceKm') ? prev.legDistanceKm : 0,
-            legTravelMinutes: manualLegFields.current.has('legTravelMinutes') ? prev.legTravelMinutes : 0,
-            transportCostInrTotal: manualLegFields.current.has('transportCostInrTotal')
-              ? prev.transportCostInrTotal : Math.round(leg.distanceKm * perKm),
-            departTime: depart,
-            arrivalTime: manualLegFields.current.has('arrivalTime')
-              ? prev.arrivalTime : addMinutesToClock(hmToMinutes(depart), leg.durationMinutes),
-            legFromSource: 'estimate',
-          }
-        })
       } catch {
         // A failed preview leaves the manual fields usable.
         if (ownsRequest()) setLegState('idle')

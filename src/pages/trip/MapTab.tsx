@@ -10,7 +10,7 @@ import { mapRoadSegmentsFromLegs, mapRoadViewFromLegs, mapReturnGeometryFromLegs
 import { allowedAppRoadResult, appRoadMeasurementEnabled } from '../../lib/appRoadPolicy'
 import { useRoadRetryBlocked } from '../../hooks/useRoadRetryBlocked'
 import type { WriterRoadBinding } from './map/writerRoadBinding'
-import { buildJourney, commitmentDeadline, type JourneyPoint, minutesToHM, hmToMinutes, fmtDur, computeCategoryBias, MODE_SPEED, isRoundTrip, isAirMode, tripJourneyGeometry, legBetween, getAssumptions, originOf, type LegEstimate } from '../../lib/engine'
+import { buildJourney, commitmentDeadline, type JourneyPoint, minutesToHM, hmToMinutes, fmtDur, computeCategoryBias, MODE_SPEED, isRoundTrip, isAirMode, isRoadMeasuredMode, tripJourneyGeometry, legBetween, getAssumptions, originOf, type LegEstimate } from '../../lib/engine'
 import { useTimeFormat, formatClocksInText, formatHM, formatHMRange, validHM } from '../../lib/timefmt'
 import type { MapTarget } from '../../lib/mapTarget'
 import { loadFlag, saveFlag, loadPref, savePref, loadHaltPinsForTrip, saveHaltPin, clearHaltPin, clearHaltPinsForTrip } from '../../lib/uiPrefs'
@@ -719,10 +719,10 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   // measured. While measurement is off (#791) it is the trip's own straight-line
   // legs: they order the stops, and no surface presents them as a road.
   const placementRoad = useMemo(() => placementRoadView(trip, road), [trip, road])
-  const placementLine = useMemo(() => appRoadMeasurementEnabled()
+  const placementLine = useMemo(() => appRoadMeasurementEnabled() && isRoadMeasuredMode(trip.transportMode)
     ? routePolyline
     : routePolylineFrom(mapRoadViewFromLegs(placementRoad?.chain ?? null, placementRoad?.legs ?? null, trip.days.map(d => d.index)).geometry),
-  [routePolyline, placementRoad, trip.days])
+  [routePolyline, placementRoad, trip.days, trip.transportMode])
   /** Along-route km for a write or its preview (null when no road can order it). */
   function placementKmOf(lat: number, lng: number): number | null {
     if (!placementLine) return null

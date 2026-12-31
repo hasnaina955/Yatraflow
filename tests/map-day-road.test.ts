@@ -25,6 +25,11 @@ describe('a selected day on the workspace road', () => {
 
   const joined = [...first, second[1]]
 
+  it('keeps the measured bend across a repeated pin without inventing a stationary road', () => {
+    expect(sharedDayRoad([a, b, b, c], corrections, null, null)).toEqual(joined)
+    expect(sharedDayRoad([b, b], corrections, null, null)).toBeNull()
+  })
+
   it('uses the measured bend, including in reverse, with one copy of the junction', () => {
     expect(sharedDayRoad(ride, corrections, null, null)).toEqual(joined)
     expect(sharedDayRoad([...ride].reverse(), corrections, null, null)).toEqual([...joined].reverse())

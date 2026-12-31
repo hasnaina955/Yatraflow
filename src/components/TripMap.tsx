@@ -14,7 +14,7 @@ import { buildRoadChain, measureDayRide, roadChainSig, routeDrawGrade, type MapR
 import { allowedAppRoadResult, appRoadMeasurementEnabled } from '../lib/appRoadPolicy'
 import { dayColor as colorForDay } from '../lib/mapStyles/dayColors'
 import { flightRoutePaint, partialDaySegments, sharedDayRoad } from '../lib/map/routeGeometry'
-import { type JourneyPoint, buildJourney, coLocates, getAssumptions, isRoundTrip, isAirMode, type LegEstimate } from '../lib/engine'
+import { type JourneyPoint, buildJourney, coLocates, getAssumptions, isRoundTrip, isAirMode, isRoadMeasuredMode, type LegEstimate } from '../lib/engine'
 import { buildStopClock } from '../lib/stopClock'
 import type { RouteMark } from '../lib/map/routeMarks'
 import { cardCloseFromEventWithin } from '../pages/trip/map/editing/cardClose'
@@ -1189,9 +1189,9 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
     const shared = sharedDayRoad(ride, legCorrections, mainRouteGeometry, mainRouteSegments)
     return shared ? { [dayFilter]: shared } : NO_ROAD_GEOM
   }, [dayFilter, allowSelfMeasurement, measuredGeom, dayRoutePoints, trip.transportMode, legCorrections, mainRouteGeometry, mainRouteSegments])
-  // The shared flight line spans the whole trip. A day needs its own sectors.
+  // Keep airport transfers dashed in both the day and whole-trip views.
   const flightPaint = useMemo(() => {
-    if (!isAirMode(trip.transportMode) || (dayFilter === 'all' && appRoadMeasurementEnabled())) return null
+    if (!isAirMode(trip.transportMode)) return null
     return flightRoutePaint(dayRoutePoints, dayFilter)
   }, [trip.transportMode, dayRoutePoints, dayFilter])
   // Geometry depends on the road, day endpoints and travel mode. A turn of
@@ -2087,6 +2087,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   useEffect(() => {
     if (!appRoadMeasurementEnabled()) return
     if (!canDrawRoute) { setGeom({}); return }
+    if (!isRoadMeasuredMode(trip.transportMode)) { setGeom({}); return }
     if (dayFilter !== 'all' && !allowSelfMeasurement) return
     // AbortSignal, not just a flag: a cancelled effect must STOP the in-flight
     // fetches (they eat the shared OSRM rate-limit budget and their results
@@ -2096,19 +2097,6 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
     let cancelled = false
     ;(async () => {
       const asm = getAssumptions(trip)
-      // A flight trip's line is the great-circle arc the workspace's journey
-      // supplies, never a road measurement. Google Routes has no FLYING
-      // travelMode and OSRM's endpoint is hardcoded to `/driving/`, so asking
-      // either for a flight trip answers with ROAD directions — which is
-      // exactly the defect this branch replaces.
-      if (isAirMode(trip.transportMode)) {
-        if (!cancelled) {
-          setGeom(mainRouteGeometry && mainRouteGeometry.length > 1
-            ? { all: dedupeConsecutive(mainRouteGeometry) }
-            : {})
-        }
-        return
-      }
       if (dayFilter === 'all') {
         const pts: { lat: number; lng: number }[] = allPoints.map(p => ({ lat: p.lat, lng: p.lng }))
         if (pts.length < 2) { setGeom({}); return }

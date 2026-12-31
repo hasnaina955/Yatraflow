@@ -22,7 +22,7 @@
 //      It degrades to estimates and flags `transportFailed` (#959).
 // Estimate legs are deliberately NOT cached: a leg that failed must stay free
 // to succeed on the next open, never pinned as a chord for the session.
-import { legBetween } from './engine'
+import { isRoadMeasuredMode, legBetween } from './engine'
 import { appRoadMeasurementEnabled } from './appRoadPolicy'
 import type { EngineAssumptions, LegEstimate } from './engine'
 import {
@@ -393,7 +393,7 @@ export async function roadLegBetween(
 ): Promise<RoadLeg> {
   // A stay at one pin is an exact zero, never an estimate (#791).
   if (samePin(a, b)) return stationaryLeg(a)
-  if (!appRoadMeasurementEnabled()) return estimateRoadLeg(a, b, assumptions)
+  if (!appRoadMeasurementEnabled() || !isRoadMeasuredMode(assumptions.mode)) return estimateRoadLeg(a, b, assumptions)
   const outcome = await measureLeg(a, b, assumptions, signal)
   return outcome.leg ?? estimateRoadLeg(a, b, assumptions)
 }
@@ -465,8 +465,8 @@ async function olaChainLegs(span: LatLng[], signal: AbortSignal): Promise<ChainO
  */
 async function measureSpanChainOnce(span: LatLng[], _mode: string, signal: AbortSignal): Promise<ChainOutcome> {
   if (!olaRoutesEnabled()) return CHAIN_DISABLED
-  // A malformed or out-of-range stop never reaches a request body. The per-leg
-  // path then measures the valid pairs and gives the others an estimate.
+  // A malformed or out-of-range stop never reaches a request body. Batch the valid
+  // spans separately and estimate the legs touching each invalid pin.
   const valid = span.map(coordValid)
   if (valid.some(p => p === null)) return { legs: null, perLeg: true, failure: { reason: 'validation' } }
   return olaChainLegs(valid as LatLng[], signal)
@@ -524,7 +524,7 @@ async function routeDistinctPath(
   assumptions: EngineAssumptions,
   signal?: AbortSignal,
 ): Promise<RoutePathResult> {
-  if (!appRoadMeasurementEnabled()) {
+  if (!appRoadMeasurementEnabled() || !isRoadMeasuredMode(assumptions.mode)) {
     const estimates: RoutePathResult = estimateRoadLegs(points, assumptions)
     estimates.transportFailed = true // No provider can answer a retry.
     estimates.failure = { reason: 'disabled' }
@@ -540,7 +540,7 @@ async function routeDistinctPath(
   if (missing.length === 0) return legs
 
   // Measure the missing span. ONE request covers first→last missing leg
-  // through Google Routes intermediates — a single quota event per chunk of
+  // through Ola waypoints — a single quota event per chunk of
   // the corridor (#polylines). Valid earlier batches stay cached even when a
   // later batch fails (#1381).
   const first = missing[0]
@@ -560,26 +560,25 @@ async function routeDistinctPath(
   const remaining = missing.filter(i => !legs[i])
   if (remaining.length === 0 && !outcome.failure) return legs
 
-  // Per-leg measurement after a shape refusal. A transport failure during the
-  // split stops the remaining requests.
-  let failure: RoadFailureInfo | undefined = outcome.failure
+  let failure = outcome.failure
   let transportFailed = outcome.perLeg === false || (failure != null && failure.reason !== 'validation')
-  if (outcome.perLeg === true && !signal?.aborted) {
-    transportFailed = false
-    const limit = remaining.length
-    let next = 0
-    await Promise.all(Array.from({ length: limit }, async () => {
-      while (next < remaining.length && !signal?.aborted && !transportFailed) {
-        const i = remaining[next++]
-        const res = await measureLeg(points[i], points[i + 1], assumptions, signal)
-        if (res.leg) {
-          legs[i] = res.leg
-        } else {
+  if (outcome.perLeg && !signal?.aborted && span.some(p => !coordValid(p))) {
+    // Only local validation can split a span. Keep the cache and chunk limits
+    // for each valid run, and stop at the first provider failure.
+    let start = first
+    for (let end = first; end <= last + 2; end++) {
+      if (end <= last + 1 && coordValid(points[end])) continue
+      if (end - start >= 2) {
+        const run = await routeDistinctPath(points.slice(start, end), assumptions, signal)
+        run.forEach((leg, offset) => { legs[start + offset] = leg })
+        if (run.transportFailed) {
           transportFailed = true
-          if (res.failure) failure = res.failure
+          failure = run.failure
+          break
         }
       }
-    }))
+      start = end + 1
+    }
   }
   for (const i of remaining) {
     legs[i] ??= estimateRoadLeg(points[i], points[i + 1], assumptions)

@@ -201,6 +201,18 @@ describe('abort propagation', () => {
 })
 
 describe('coordinate boundary guard (untyped Supabase rows)', () => {
+  it('batches the valid spans on both sides of one invalid pin and reuses them', async () => {
+    stubOla()
+    const points = Array.from({ length: 26 }, (_, i) => ({ lat: 20, lng: 75 + i / 100 }))
+    points[12] = { lat: 0, lng: 0 }
+    const legs = await routePath(points, asm)
+    expect(requests.map(req => pointsOf(req).length)).toEqual([12, 12, 2])
+    expect(legs.map((leg, i) => leg.source === 'estimate' ? i : -1).filter(i => i >= 0)).toEqual([11, 12])
+    expect(legs.failure?.reason).toBe('validation')
+    await routePath(points, asm)
+    expect(requests).toHaveLength(3)
+  })
+
   it('a non-numeric coordinate never reaches a request', async () => {
     stubOla()
     const bad = { lat: '12.9', lng: '77.6' } as unknown as { lat: number; lng: number }

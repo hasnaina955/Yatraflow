@@ -28,7 +28,7 @@ function formatPoint(p) {
   return `${p.lat},${p.lng}`
 }
 
-/** Validate client input and build the Ola /routing/v1/directions POST target. */
+/** Check client input and build the Ola /routing/v1/directions POST target. */
 export function buildOlaRequest(input, apiKey) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return null
   const origin = validPoint(input.origin)

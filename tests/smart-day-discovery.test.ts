@@ -70,7 +70,8 @@ describe('smart day discovery', () => {
     }
     request.legCorrections = { [key]: leg }
     const query = prepareSmartDay(request)
-    expect(query?.opts.routeCoords).toEqual([[76, 10], [76.2, 10.08], [76.5, 10]])
+    expect(query?.routePolyline).toEqual([{ lat: 10, lng: 76 }, { lat: 10.08, lng: 76.2 }, { lat: 10, lng: 76.5 }])
+    expect(query?.opts.routeCoords).toEqual([[76, 10], [76.5, 10]])
     expect(prepareSmartDay({ ...request, identityGeneration: 8 })?.key).not.toBe(query?.key)
     leg.geometry![1][1] += 0.01
     expect(prepareSmartDay(request)?.key).not.toBe(query?.key)
@@ -83,7 +84,7 @@ describe('smart day discovery', () => {
     })
   })
 
-  it('spreads at most six anchors across a dense road instead of searching only near the start', async () => {
+  it('uses both trip endpoints without sending any of the 499 interior road points', async () => {
     const request = input()
     const key = legKey(request.trip.startLocationCoords!, request.trip.days[0].stops[0])
     const geometry: [number, number][] = Array.from({ length: 501 }, (_, i) => [76 + i / 1000, 10])
@@ -92,9 +93,8 @@ describe('smart day discovery', () => {
     const search = vi.fn(async () => [museum])
     await discoverSmartDay(query, signal, search)
     expect(search).toHaveBeenCalledWith([
-      { lat: 10, lng: 76 }, expect.anything(), expect.anything(),
-      expect.anything(), expect.anything(), { lat: 10, lng: 76.5 },
-    ], 10000, 16, expect.objectContaining({ routeCoords: geometry }))
+      { lat: 10, lng: 76 }, { lat: 10, lng: 76.5 },
+    ], 10000, 16, expect.objectContaining({ routeCoords: [[76, 10], [76.5, 10]] }))
   })
 
   it('keeps meals out of the sight rail and charges extra driving once in each direction', async () => {
@@ -145,4 +145,15 @@ describe('smart day discovery', () => {
     })
     await expect(late).rejects.toMatchObject({ name: 'AbortError' })
   })
+})
+
+it('uses the insertion slot in sorted order and ignores rejected predecessors', async () => {
+  const { stopLegContext } = await import('../src/lib/stopForm')
+  const { trip } = input()
+  const base = trip.days[0].stops[0]
+  trip.days[0].stops = [3, 1, 2].map(orderInDay => ({ ...base, id: String(orderInDay), orderInDay,
+    lng: 76 + orderInDay, status: orderInDay === 2 ? 'rejected' : 'confirmed' }))
+  const at = (position: number) => stopLegContext({ mode: 'add', dayIndex: 0, position }, trip)?.fromPoint.lng
+  expect([at(0), at(1), at(2), at(3)]).toEqual([76, 77, 77, 79])
+  expect(stopLegContext({ mode: 'add', dayIndex: 0 }, trip)?.fromPoint.lng).toBe(79)
 })

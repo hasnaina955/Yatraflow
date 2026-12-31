@@ -1,9 +1,10 @@
 ### Added
 
-- **Road routes can use Ola Maps behind the `VITE_OLA_ROUTES` switch.** When `VITE_OLA_ROUTES=on`, the `/api/ola-routes` proxy fetches Ola Maps routes for verified accounts. It reserves quota under `ola_routes`. It splits `overview_polyline` per leg and returns only km, minutes, and coordinates.
-- **Every map that draws an Ola Maps line shows Ola Maps and Open Database License credit.** The credit stays visible on desktop and phone maps in light and dark themes.
+- **Verified travellers can preview roads with Ola Maps when `VITE_OLA_ROUTES=on`.** Maps credit Ola Maps and the Open Database License. Dashed lines mark estimated sections, including on the Board and a selected day. With the switch off, the app uses estimates.
+- **The route proxy checks each request and reserves quota before it calls Ola Maps.** It accepts up to 12 points and 60,000 bytes. If it cannot reserve quota or split the road into valid legs, the app uses estimates.
 
 ### Changed
 
-- **The routing layer now uses Ola Maps instead of Google Routes.** Dead Google route client code is removed. Remote AI companion requests no longer receive road-derived `legCorrections`.
-- **The privacy policy table now lists Ola Maps.** The row states that stop coordinates go through our server proxy for road routes.
+- **Road measurements stay in the live app.** Saved stops, arrival times, fares, shared plans and downloads use manual values or estimates. Place searches use trip coordinates. The app keeps Ola Maps results out of AI requests and no longer draws Google routes.
+- **The 31 December privacy notice explains which coordinates Ola Maps receives.** People who accepted an earlier version see the updated notice.
+- **The stop editor previews the leg from the stop before the chosen position.** It keeps manual entries when a road preview arrives.

@@ -88,11 +88,9 @@ export function TravelPanel({ trip, day, editable, journey, onSetDayStart, onAdd
   const journeyRows = journeyDay ? travelJourneyRows(journeyDay) : []
   const journeyStatusNow: JourneyStatus = journeyStatus ?? { kind: 'unscanned' }
 
-  // The day's ride as one continuous ROAD polyline (assembled from the routing
-  // provider's per-leg geometry). Planned halts are placed along it, so a halt
-  // "after N km" lands N road-km in — on the road the map draws. Null while
-  // the routing layer hasn't resolved (offline estimate) — placement then
-  // falls back to the straight-line stop chain.
+  // Draft distances can become stop notes. Derive them from the saved trip.
+  const haltJourney = useMemo(() => legCorrections ? buildJourney(trip, day) : journey, [trip, day, journey, legCorrections])
+  // Use the detailed road only for local ranking and the live preview.
   const roadPolyline = useMemo(
     () => dayRoadPolyline(journey.points, legCorrections),
     [journey, legCorrections],
@@ -247,8 +245,8 @@ export function TravelPanel({ trip, day, editable, journey, onSetDayStart, onAdd
   // visitMinutes guard closed in the engine.
   const planMinutes = plan.reduce((a, p) => a + (Number.isFinite(p.minutes) ? p.minutes : 0), 0)
   const planBuffer = plan.length * A.bufferMinutesPerStop
-  const kmText = draftKm ?? String(suggestedHaltKm(journey.distanceKm, plan))
-  const draftError = haltDraftError(Number(kmText), Number(draftMin), journey.distanceKm)
+  const kmText = draftKm ?? String(suggestedHaltKm(haltJourney.distanceKm, plan))
+  const draftError = haltDraftError(Number(kmText), Number(draftMin), haltJourney.distanceKm)
 
 
   /** Persist the plan (and its best spots) so it survives tab switches.
@@ -313,10 +311,8 @@ export function TravelPanel({ trip, day, editable, journey, onSetDayStart, onAdd
     const runPass = async (): Promise<void> => {
       const roadNow = roadPolylineRef.current
       const routePts = journeyRef.current.points.map(p => ({ lat: p.lat, lng: p.lng }))
-      // Sample the search anchors along the ROAD polyline when routing has
-      // resolved — chord anchors sit off the highway on curvy rides and bias
-      // which POIs the scan finds. Home-zone exclusion still applies inside.
-      const anchors = corridorAnchors(roadNow ?? routePts, trip.startLocationCoords, 35000, 8)
+      // Search from the trip pins. Use the detailed line only for local ranking.
+      const anchors = corridorAnchors(routePts, trip.startLocationCoords, 35000, 8)
       const planNow = planRef.current
       const journeyNow = journeyRef.current
       const purposes = [...new Set(planNow.map(p => p.purpose))]
@@ -325,10 +321,7 @@ export function TravelPanel({ trip, day, editable, journey, onSetDayStart, onAdd
           purposes,
           includeFuel: trip.transportMode === 'car' || trip.transportMode === 'motorcycle' || trip.transportMode === 'rented-motorcycle',
           homeCenter: trip.startLocationCoords ?? null,
-          // Google mode: scan as one road-true Search-Along-Route request;
-          // detours are measured geometrically against this polyline. Free
-          // mode ignores it.
-          routeCoords: roadNow ? roadNow.map(p => [p.lng, p.lat] as [number, number]) : null,
+          routeCoords: roadNow ? routePts.map(p => [p.lng, p.lat] as [number, number]) : null,
         }),
         (googleEnabled()
           ? googleCitiesAlong(anchors, 35000, 8).catch(err => {
@@ -407,12 +400,10 @@ export function TravelPanel({ trip, day, editable, journey, onSetDayStart, onAdd
       purpose === 'meal' ? 'Meal break' : purpose === 'fuel' ? 'Fuel stop' : purpose === 'overnight' ? 'Overnight stay' : 'Break: tea & stretch'
     return items.map(item => {
       const useSpot = item.pin && item.hit
-      // Unpinned halts sit ON the road at the requested road-km: interpolate
-      // along the routing provider's geometry when it has resolved, so the
-      // point rides the actual highway rather than the stop-to-stop chord.
+      // A saved generic halt must use the trip pins, never provider geometry.
       const pt = useSpot
         ? { lat: item.hit!.latitude, lng: item.hit!.longitude }
-        : (pointAtKm(roadPolyline ?? journey.points, item.km) ?? journey.points[0])
+        : (pointAtKm(haltJourney.points, item.km) ?? haltJourney.points[0])
       const cat: ItineraryStop['category'] =
         item.purpose === 'meal' ? 'food' : item.purpose === 'fuel' ? 'transport-hub' : item.purpose === 'overnight' ? 'hotel' : 'rest'
       return {
@@ -511,7 +502,7 @@ export function TravelPanel({ trip, day, editable, journey, onSetDayStart, onAdd
               <Modal open title={`Day ${day.index + 1} · ${editingBreak ? 'Plan a break' : 'Review breaks'}`}
                 onClose={closePlanner} initialFocus=".halt-planner">
                 <div className="halt-planner" ref={breakPanel} tabIndex={-1}>
-                  <div className="hp-route">{journey.startTitle} → {journey.endTitle} · {Math.round(journey.distanceKm)} km</div>
+                  <div className="hp-route">{journey.startTitle} → {journey.endTitle} · {Math.round(haltJourney.distanceKm)} km</div>
                   {editingBreak ? (
                     <>
                       <div className="halt-planner-inputs">
@@ -528,7 +519,7 @@ export function TravelPanel({ trip, day, editable, journey, onSetDayStart, onAdd
                         </div>
                         <label className="hp-field">
                           After (km)
-                          <input type="number" inputMode="numeric" min={1} max={Math.round(journey.distanceKm)} value={kmText}
+                          <input type="number" inputMode="numeric" min={1} max={Math.round(haltJourney.distanceKm)} value={kmText}
                             className="input input--compact" onChange={e => setDraftKm(e.target.value)}
                             aria-label="Halt after how many km" />
                         </label>
@@ -738,7 +729,7 @@ export function TravelPanel({ trip, day, editable, journey, onSetDayStart, onAdd
             className="btn btn-outline btn-sm"
             onClick={() => {
               const h = slackPickHit
-              const km = kmFromStartForHit({ latitude: h.latitude, longitude: h.longitude }, roadPolyline ?? journey.points) ?? 0
+              const km = kmFromStartForHit({ latitude: h.latitude, longitude: h.longitude }, haltJourney.points) ?? 0
               onAddPlannedHalts(day.index, [{
                 km,
                 stop: {

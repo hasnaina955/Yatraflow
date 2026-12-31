@@ -47,3 +47,23 @@ export function sharedDayRoad(
   }
   return dayRoadPolyline(ride, corrections)?.map(p => [p.lng, p.lat] as LngLat) ?? null
 }
+
+/** Keep a failed section dashed even when the rest of the day has a road. */
+export function partialDaySegments(
+  ride: JourneyPoint[] | null | undefined,
+  corrections: Record<string, LegEstimate> | undefined,
+): MapRoadSegments | null {
+  if (!ride || !corrections) return null
+  const measured: LngLat[][] = []
+  const estimated: LngLat[][] = []
+  for (let i = 1; i < ride.length; i++) {
+    const a = ride[i - 1]
+    const b = ride[i]
+    if (a.lat === b.lat && a.lng === b.lng) continue
+    const leg = corrections[legKey(a, b)]
+    const line = leg && !leg.estimated ? dayRoadPolyline([a, b], corrections) : null
+    if (line) measured.push(line.map(p => [p.lng, p.lat]))
+    else estimated.push([[a.lng, a.lat], [b.lng, b.lat]])
+  }
+  return measured.length && estimated.length ? { measured, estimated, estimatedLegCount: estimated.length } : null
+}

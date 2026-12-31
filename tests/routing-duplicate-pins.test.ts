@@ -50,7 +50,10 @@ function answer(points: LatLngPoint[]) {
   const legs = points.slice(1).map((end, i) => ({
     km: (i + 1) * 10,
     min: (i + 1) * 15,
-    coords: round5(echoShape([points[i], end])),
+    // A small loop still has a bend when adjacent pins round to the same vertex.
+    coords: Math.abs(points[i].lat - end.lat) < 0.000005 && points[i].lng === end.lng
+      ? [[end.lng, points[i].lat], [end.lng + 0.001, end.lat], [end.lng, end.lat]]
+      : round5(echoShape([points[i], end])),
   }))
   return Response.json({ legs })
 }

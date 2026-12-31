@@ -274,3 +274,68 @@ describe('api/ola-routes handler', () => {
     expect(fetch.mock.calls.map(([u]) => u)).not.toContain(atomicRelease)
   })
 })
+
+describe('route integrity and admission', () => {
+  const points = [A, B, C, D].map(p => [p.lng, p.lat] as [number, number])
+  const [a, b, c, d] = points
+  const end = (p: typeof A) => ({ end_location: p, distance: 1000 })
+
+  it('keeps the final loop and refuses a tail that misses the destination', () => {
+    const line = [a, b, c, b]
+    expect(splitOlaOverviewPolyline(line, [end(B)])).toEqual([line])
+    expect(splitOlaOverviewPolyline([a, b, c], [end(B)])).toBeNull()
+  })
+
+  it('prefers the exact waypoint over an earlier pass 11 metres away', () => {
+    const near = [B.lng, B.lat + 0.0001]
+    expect(splitOlaOverviewPolyline([a, near, c, b, d], [end(B), end(D)]))
+      .toEqual([[a, near, c, b], [b, d]])
+  })
+
+  it('refuses a collapsed positive leg and a missing intermediate snap', () => {
+    expect(splitOlaOverviewPolyline([a, b], [end(B), end(B)])).toBeNull()
+    expect(splitOlaOverviewPolyline([a, b, b], [end(B), end(B)])).toBeNull()
+    expect(splitOlaOverviewPolyline([a, c, d], [end(B), end(D)])).toBeNull()
+  })
+
+  it('cuts sparse straight sections at the projected waypoint', () => {
+    const line = [[77, 10], [77.02, 10]]
+    expect(splitOlaOverviewPolyline(line, [end({ lat: 10, lng: 77.01 }), end({ lat: 10, lng: 77.02 })]))
+      .toEqual([[[77, 10], [77.01, 10]], [[77.01, 10], [77.02, 10]]])
+  })
+
+  it('requires the atomic reservation before dispatch', async () => {
+    stubEnv()
+    const fetch = vi.fn().mockResolvedValueOnce(Response.json(user))
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValue(Response.json(true))
+    vi.stubGlobal('fetch', fetch)
+    const res = makeRes()
+    await handler(makeReq(), res)
+    expect(res.status).toHaveBeenCalledWith(503)
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('rejects extra keys and over-limit UTF-8 payloads before auth in both forms', async () => {
+    stubEnv()
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+    const body = makeReq().body
+    const oversized = makeRes()
+    await handler(makeReq({ headers: { ...makeReq().headers, 'content-length': '60001' } }), oversized)
+    expect(oversized.status).toHaveBeenCalledWith(400)
+    const padded = makeRes()
+    await handler(makeReq({ body: ' '.repeat(60000) + JSON.stringify(body) }), padded)
+    expect(padded.status).toHaveBeenCalledWith(400)
+    for (const value of [{ ...body, unknown: true }, { ...body, origin: { ...A, extra: true } },
+      { ...body, waypoints: null }, { ...body, padding: 'x'.repeat(60001) },
+      { ...body, padding: '₹'.repeat(21000) }]) {
+      for (const payload of [value, JSON.stringify(value)]) {
+        const res = makeRes()
+        await handler(makeReq({ body: payload }), res)
+        expect(res.status).toHaveBeenCalledWith(400)
+      }
+    }
+    expect(fetch).not.toHaveBeenCalled()
+  })
+})

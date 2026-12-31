@@ -132,13 +132,19 @@ All client config is read from `VITE_`-prefixed variables (see `.env.example`). 
 
 The Android APK is built by `.github/workflows/yatraflow-apk.yml`, so a Vercel variable never reaches it. That workflow reads `VITE_APK_UPDATE_FEED_URL` and `VITE_APK_UPDATE_HOSTS` from **repository variables** (Settings → Secrets and variables → Actions → Variables). Both stay empty until the feed passes approval.
 
+### Enable Ola Maps road previews
+
+1. Apply `supabase/migrations/20261231_privacy_policy_ola.sql` before you deploy the client that sends the 31 December policy version. Publish the notice before you enable route requests.
+2. Check that the shared atomic quota functions are available. Apply `supabase/migrations/20261231_ola_routes_cap.sql`. If the reservation fails, the proxy returns HTTP 503 and the app uses estimates.
+3. Set `OLA_MAPS_API_KEY` on the server only. Set `VITE_OLA_ROUTES=on` in the web build when you are ready to enable previews. Leave it unset for estimates.
+
 ### Set up the Google Maps proxy
 
 1. Review the [India pricing](https://developers.google.com/maps/billing-and-pricing/pricing-india) and [billing report](https://console.cloud.google.com/billing). Confirm India rates and the usage already billed this month. Account for requests from other keys and projects on this billing account.
 2. Apply `supabase/migrations/20261207_google_maps_free_tier.sql` in staging first. Its monthly caps are 56,000 each for Autocomplete and Place Details Essentials. The caps are 28,000 each for Text Search Pro and Nearby Search Pro, and 56,000 for Routes. The counters reset at midnight Pacific time, as Google does.
 3. Seed the current month's usage for each new SKU before enabling the proxy mid-month. Leave a buffer for delayed usage reports. Start with a lower cap if the real usage is unknown. Use a daily Google Cloud quota as a second limit where available.
-4. Set `GOOGLE_MAPS_SERVER_KEY`, `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` on the server. Restrict the Google key to Places API (New) and Routes API. Never put it in a `VITE_` variable.
-5. Set `VITE_GOOGLE_MAPS_PROXY=on` in the web build. Check a signed-in search and drive route. Check that failed reservations use the other providers without a Google call.
+4. Set `GOOGLE_MAPS_SERVER_KEY`, `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` on the server. Restrict the Google key to Places API (New). Never put it in a `VITE_` variable.
+5. Set `VITE_GOOGLE_MAPS_PROXY=on` in the web build. Check a signed-in place search. Check that failed reservations use the other providers without a Google call.
 6. At cutover, retire the old browser key in Google Cloud. Remove `VITE_GOOGLE_MAPS_API_KEY` from Vercel. Old app builds and other integrations can still use that key until it is retired.
 
 The default per-account limit is 60 proxy requests per UTC day. Set the server variable `GOOGLE_MAPS_DAILY_USER_LIMIT` to `80` for the pilot after you check current billing usage and pricing eligibility. Leave it unset to use 60. The shared monthly limits stay in place. The Map tab starts searches with up to four Places calls. It can use up to four more for sparse results or when the user asks for more results.

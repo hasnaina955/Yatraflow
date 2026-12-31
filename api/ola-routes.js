@@ -6,17 +6,17 @@ const mapsDailyUserLimit = () => process.env.GOOGLE_MAPS_DAILY_USER_LIMIT === '8
 const OLA_SKU = 'ola_routes'
 const OLA_DIRECTIONS_URL = 'https://api.olamaps.io/routing/v1/directions'
 const MAX_WAYPOINTS = 10
-const MAX_BODY_CHARS = 60_000
+const MAX_BODY_BYTES = 60_000
 const MIN_UPSTREAM_RETRY_MS = 250
 const MAX_UPSTREAM_RETRY_MS = 5000
 const DEFAULT_UPSTREAM_RETRY_MS = 1000
-const BASIN_TOLERANCE_M = 25
 const MAX_SNAP_M = 150
 
 const inFlightCalls = new Map()
 
 function validPoint(p) {
   if (!p || typeof p !== 'object' || Array.isArray(p)) return null
+  if (Object.keys(p).length !== 2 || !Object.hasOwn(p, 'lat') || !Object.hasOwn(p, 'lng')) return null
   if (typeof p.lat !== 'number' || typeof p.lng !== 'number') return null
   if (!Number.isFinite(p.lat) || !Number.isFinite(p.lng)) return null
   if (Math.abs(p.lat) > 90 || Math.abs(p.lng) > 180) return null
@@ -31,9 +31,10 @@ function formatPoint(p) {
 /** Check client input and build the Ola /routing/v1/directions POST target. */
 export function buildOlaRequest(input, apiKey) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return null
+  if (Object.keys(input).some(k => !['origin', 'destination', 'waypoints'].includes(k))) return null
   const origin = validPoint(input.origin)
   const destination = validPoint(input.destination)
-  const rawWaypoints = input.waypoints ?? []
+  const { waypoints: rawWaypoints = [] } = input
   if (!origin || !destination || !Array.isArray(rawWaypoints) || rawWaypoints.length > MAX_WAYPOINTS) return null
   const waypoints = rawWaypoints.map(validPoint)
   if (waypoints.some(p => !p)) return null
@@ -98,35 +99,66 @@ function haversineMeters(lat1, lng1, lat2, lng2) {
   return 2 * R * Math.asin(Math.sqrt(s))
 }
 
-/**
- * Split Ola's route-level overview_polyline into one slice per leg by finding
- * the closest vertex to each leg's end_location, searching strictly forward.
- * Uses a 25 m basin stop so loops and repeated waypoints pick the current visit
- * instead of jumping ahead to a later pass or stopping at a nearby overpass.
- */
+// The first equally close vertex wins on a repeated visit. Prefer an exact
+// vertex over a nearby crossing. For sparse sections also check the segment.
+function waypointCut(line, cursor, end) {
+  const scale = Math.cos(end.lat * Math.PI / 180)
+  let best = null
+  let gap = MAX_SNAP_M
+  for (let j = cursor + 1; j < line.length - 1; j++) {
+    const [lng, lat] = line[j]
+    const distance = haversineMeters(lat, lng, end.lat, end.lng)
+    if (distance < gap || (!best && distance === gap)) {
+      best = { index: j }
+      gap = distance
+      if (gap === 0) return best
+    }
+  }
+  // The overview rounds each axis to five decimal places.
+  if (gap < 1) return best
+  for (let j = cursor + 1; j < line.length; j++) {
+    const [x, y] = line[j - 1]
+    const dx = line[j][0] - x
+    const dy = line[j][1] - y
+    const t = ((end.lng - x) * dx * scale ** 2 + (end.lat - y) * dy) / ((dx * scale) ** 2 + dy ** 2)
+    if (!(t > 0 && t < 1)) continue
+    const point = [x + dx * t, y + dy * t]
+    const distance = haversineMeters(point[1], point[0], end.lat, end.lng)
+    if (distance < gap) {
+      best = { index: j, point }
+      gap = distance
+    }
+  }
+  return best
+}
+
+/** Split in travel order. Every successful split consumes the full overview. */
 export function splitOlaOverviewPolyline(coords, legs) {
-  if (!Array.isArray(coords) || coords.length < 2 || !Array.isArray(legs) || legs.length === 0) return null
+  if (!Array.isArray(coords) || coords.length < 2 || !Array.isArray(legs) || !legs.length) return null
+  if (coords.some(p => !Array.isArray(p) || p.length !== 2 || !p.every(Number.isFinite) ||
+      Math.abs(p[0]) > 180 || Math.abs(p[1]) > 90)) return null
+  const line = coords.slice()
   const slices = []
   let cursor = 0
   for (let i = 0; i < legs.length; i++) {
     const end = legs[i]?.end_location
-    if (!end || typeof end.lat !== 'number' || typeof end.lng !== 'number' ||
-        !Number.isFinite(end.lat) || !Number.isFinite(end.lng)) return null
-    const startSearch = Math.min(cursor + 1, coords.length - 1)
-    let bestIdx = startSearch
-    let bestDist = Infinity
-    for (let j = startSearch; j < coords.length; j++) {
-      const dist = haversineMeters(coords[j][1], coords[j][0], end.lat, end.lng)
-      if (dist < bestDist) {
-        bestDist = dist
-        bestIdx = j
-      }
-      if (bestDist <= BASIN_TOLERANCE_M && dist > BASIN_TOLERANCE_M) break
+    if (!Number.isFinite(end?.lat) || !Number.isFinite(end?.lng) ||
+        Math.abs(end.lat) > 90 || Math.abs(end.lng) > 180) return null
+    const last = line.length - 1
+    let next = last
+    if (i === legs.length - 1) {
+      if (haversineMeters(line[last][1], line[last][0], end.lat, end.lng) > MAX_SNAP_M) return null
+    } else {
+      const cut = waypointCut(line, cursor, end)
+      if (!cut) return null
+      next = cut.index
+      if (cut.point) line.splice(next, 0, cut.point)
     }
-    if (bestDist > MAX_SNAP_M) return null
-    const slice = coords.slice(cursor, bestIdx + 1)
-    slices.push(slice.length >= 2 ? slice : [coords[cursor], coords[bestIdx]])
-    cursor = bestIdx
+    const slice = line.slice(cursor, next + 1)
+    if (slice.length < 2 || (legs[i].distance > 0 &&
+        slice.every(([x, y]) => x === slice[0][0] && y === slice[0][1]))) return null
+    slices.push(slice)
+    cursor = next
   }
   return slices
 }
@@ -227,8 +259,6 @@ function mapsBackend() {
 
   const reserve = new URL('/rest/v1/rpc/reserve_google_maps_quota', url).href
   const release = new URL('/rest/v1/rpc/release_google_maps_quota', url).href
-  const daily = new URL('/rest/v1/rpc/consume_google_maps_user_quota', url).href
-  const shared = new URL('/rest/v1/rpc/consume_provider_quota', url).href
   const headers = supabaseServiceHeaders(process.env.SUPABASE_SERVICE_ROLE_KEY, { 'Content-Type': 'application/json' })
   const post = (args, signal) => ({
     method: 'POST', redirect: 'error', headers, signal, body: JSON.stringify(args),
@@ -237,8 +267,6 @@ function mapsBackend() {
     origin: url.origin,
     reserve: (args, signal) => fetch(reserve, post(args, signal)),
     release: (args, signal) => fetch(release, post(args, signal)),
-    consumeDaily: (args, signal) => fetch(daily, post(args, signal)),
-    consumeShared: (args, signal) => fetch(shared, post(args, signal)),
   }
 }
 
@@ -272,29 +300,11 @@ async function reserveQuota(backend, userId, sku, entry) {
     if (verdict === 'shared_limit') {
       return { status: 429, body: { code: 'MAPS_SHARED_QUOTA_LIMIT', error: 'Maps quota reached' }, atomicReserved: false, day: null, month: null }
     }
-    if (verdict === 'granted') return { status: 200, body: null, atomicReserved: true, day, month }
+    if (verdict === 'granted' && day && month) return { status: 200, body: null, atomicReserved: true, day, month }
     return { status: 503, body: { error: 'Maps quota unavailable' }, atomicReserved: false, day: null, month: null }
   }
-  if (atomic.status !== 404) {
-    return { status: 503, body: { error: 'Maps quota unavailable' }, atomicReserved: false, day: null, month: null }
-  }
-  if (entry.controller.signal.aborted || entry.subscribers === 0) {
-    return { status: 499, body: { error: 'Request cancelled' }, atomicReserved: false, day: null, month: null }
-  }
-  const daily = await backend.consumeDaily({
-    p_user_id: userId, p_limit: mapsDailyUserLimit(),
-  }, combineSignals(entry.controller.signal, 2500))
-  if (!daily.ok) return { status: 503, body: { error: 'Maps quota unavailable' }, atomicReserved: false, day: null, month: null }
-  if ((await daily.json()) !== true) return { ...dailyLimitResult(), atomicReserved: false, day: null, month: null }
-  if (entry.controller.signal.aborted || entry.subscribers === 0) {
-    return { status: 499, body: { error: 'Request cancelled' }, atomicReserved: false, day: null, month: null }
-  }
-  const quota = await backend.consumeShared({
-    p_sku: sku,
-  }, combineSignals(entry.controller.signal, 2500))
-  if (!quota.ok) return { status: 503, body: { error: 'Maps quota unavailable' }, atomicReserved: false, day: null, month: null }
-  if ((await quota.json()) !== true) return { status: 429, body: { error: 'Maps quota reached' }, atomicReserved: false, day: null, month: null }
-  return { status: 200, body: null, atomicReserved: false, day: null, month: null }
+  // Only the atomic RPC can return the exact buckets for a pre-dispatch refund.
+  return { status: 503, body: { error: 'Maps quota unavailable' }, atomicReserved: false }
 }
 
 async function runSharedCall(inflightKey, backend, user, call, entry) {
@@ -362,11 +372,14 @@ export default async function handler(req, res) {
   if (!token) return send(401, { error: 'Sign-in required' })
   const { OLA_MAPS_API_KEY: key, SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY } = process.env
   if (!key || !SUPABASE_URL || !SUPABASE_ANON_KEY || !SUPABASE_SERVICE_ROLE_KEY) return send(503, { error: 'Routes unavailable' })
-  let input = req.body
-  if (typeof input === 'string') {
-    if (input.length > MAX_BODY_CHARS) return send(400, { error: 'Invalid request' })
-    try { input = JSON.parse(input) } catch { return send(400, { error: 'Invalid request' }) }
-  }
+  let input
+  try {
+    // A parsed body loses whitespace. Check the wire length too when available.
+    if (Number(req.headers?.['content-length']) > MAX_BODY_BYTES) return send(400, { error: 'Invalid request' })
+    const raw = typeof req.body === 'string' ? req.body : JSON.stringify(req.body)
+    if (!raw || Buffer.byteLength(raw, 'utf8') > MAX_BODY_BYTES) return send(400, { error: 'Invalid request' })
+    input = typeof req.body === 'string' ? JSON.parse(raw) : req.body
+  } catch { return send(400, { error: 'Invalid request' }) }
   const call = buildOlaRequest(input, key)
   if (!call) return send(400, { error: 'Invalid request' })
   const disconnect = createDisconnectController(req, res)

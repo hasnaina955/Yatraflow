@@ -154,7 +154,9 @@ export async function olaRoute(
     if (typeof min !== 'number' || !Number.isFinite(min) || min < 0) {
       throw new OlaRoutesRefusalError('ola-routes: malformed leg duration')
     }
-    if (!Array.isArray(coords) || !coords.every(validCoordPair)) {
+    if (!Array.isArray(coords) || coords.length < 2 || !coords.every(validCoordPair) ||
+        coords.some(([lng, lat]) => Math.abs(lng) > 180 || Math.abs(lat) > 90) ||
+        (km > 0 && coords.every(([lng, lat]) => lng === coords[0][0] && lat === coords[0][1]))) {
       throw new OlaRoutesRefusalError('ola-routes: malformed leg geometry')
     }
     legs.push({ km, min, coords })

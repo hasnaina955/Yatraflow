@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { seedData } from '../src/data/seed'
 import { buildJourney, legKey } from '../src/lib/engine'
-import { sharedDayRoad } from '../src/lib/map/routeGeometry'
+import { partialDaySegments, sharedDayRoad } from '../src/lib/map/routeGeometry'
 import { correctionsFromLegs } from '../src/lib/tripRoad'
 
 describe('a selected day on the workspace road', () => {
@@ -11,9 +11,18 @@ describe('a selected day on the workspace road', () => {
   const first: [number, number][] = [[a.lng, a.lat], [75, 26], [b.lng, b.lat]]
   const second: [number, number][] = [[b.lng, b.lat], [c.lng, c.lat]]
   const corrections = correctionsFromLegs({ points: ride }, [
-    { geometry: first, distanceKm: 280, durationMinutes: 300, source: 'google' },
-    { geometry: second, distanceKm: 1, durationMinutes: 4, source: 'google' },
+    { geometry: first, distanceKm: 280, durationMinutes: 300, source: 'ola' },
+    { geometry: second, distanceKm: 1, durationMinutes: 4, source: 'ola' },
   ])
+  it('splits a partial day and retains measured geometry in either direction', () => {
+    const partial = correctionsFromLegs({ points: ride }, [
+      { geometry: first, distanceKm: 280, durationMinutes: 300, source: 'ola' },
+      { geometry: second, distanceKm: 1, durationMinutes: 4, source: 'estimate' },
+    ])
+    expect(partialDaySegments(ride, partial)).toEqual({ measured: [first], estimated: [second], estimatedLegCount: 1 })
+    expect(partialDaySegments([...ride].reverse(), partial)?.measured).toEqual([[...first].reverse()])
+  })
+
   const joined = [...first, second[1]]
 
   it('uses the measured bend, including in reverse, with one copy of the junction', () => {

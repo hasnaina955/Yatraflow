@@ -1251,7 +1251,7 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
       {tabsDocked && <div className="yf-page yf-tabdock">{tabRail}</div>}
 
       {!isNative && me && role === 'owner' && !db.cachedAt && !pending && tab === 'overview' &&
-        <SaveTripPack key={me.id + ':' + trip.id} trip={trip} ownerId={me.id} corrections={legCorrections} />}
+        <SaveTripPack key={me.id + ':' + trip.id} trip={trip} ownerId={me.id} />}
       {TABS.map(([key]) => <div className="tab-panel" key={key} role="tabpanel" id={workspacePanelId(key)} aria-labelledby={workspaceTabId(key)} hidden={tab !== key}>
       {tab === key && <>
       {/* The Overview matrix reads the SAME corridor halts and the SAME road
@@ -1297,7 +1297,7 @@ export function TripWorkspace({ tripId, initialTab, route, onNavigate }: { tripI
       )}
       {tab === 'group' && <GroupInputTab trip={effective} editable={editable} canComment={commentable} me={me} previewOpen={!!pending} slotResolution={groupInputResolution} />}
       {tab === 'budget' && <BudgetTab key={editable ? 'budget-edit' : 'budget-view'} trip={effective} totals={totals} editable={editable} previewOpen={!!pending} stagedRef={pendingRef} onOpenSettings={() => setTab('settings')} />}
-      {tab === 'share' && <ShareTab trip={trip} me={me} editable={editable} onNavigate={onNavigate} legCorrections={legCorrections} />}
+      {tab === 'share' && <ShareTab trip={trip} me={me} editable={editable} onNavigate={onNavigate} />}
       </>}
       {key === 'settings' && (tab === key || hasSettingsDraft) && (
         <React.Activity key={settingsKey} mode={tab === key ? 'visible' : 'hidden'}>

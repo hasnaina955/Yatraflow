@@ -21,8 +21,8 @@ describe('the privacy policy version', () => {
   })
 
   it('is the date the privacy page prints', () => {
-    expect(PRIVACY_POLICY_VERSION).toBe('2026-12-26')
-    expect(PRIVACY_UPDATED).toBe('Last updated: 26 December 2026')
+    expect(PRIVACY_POLICY_VERSION).toBe('2026-12-31')
+    expect(PRIVACY_UPDATED).toBe('Last updated: 31 December 2026')
   })
 })
 
@@ -115,8 +115,8 @@ describe('needsPrivacyAcceptance', () => {
     expect(needsPrivacyAcceptance('2026-12-13', PRIVACY_POLICY_VERSION)).toBe(true)
     expect(needsPrivacyAcceptance('2026-11-01', PRIVACY_POLICY_VERSION)).toBe(true)
     expect(needsPrivacyAcceptance('2026-12-14', PRIVACY_POLICY_VERSION)).toBe(true)
-    expect(needsPrivacyAcceptance('2026-12-26', PRIVACY_POLICY_VERSION)).toBe(false)
-    expect(needsPrivacyAcceptance('2026-12-27', PRIVACY_POLICY_VERSION)).toBe(false)
+    expect(needsPrivacyAcceptance('2026-12-26', PRIVACY_POLICY_VERSION)).toBe(true)
+    expect(needsPrivacyAcceptance('2026-12-31', PRIVACY_POLICY_VERSION)).toBe(false)
   })
 })
 
@@ -205,15 +205,15 @@ describe('the privacy policy acceptance migration', () => {
   })
 })
 
-describe('the 26 December policy version migration', () => {
-  const raw = read('../supabase/migrations/20261226c_privacy_policy_email.sql')
+describe('the 31 December policy version migration', () => {
+  const raw = read('../supabase/migrations/20261231_privacy_policy_ola.sql')
   const sql = codeOf(raw)
-  const older = codeOf(read('../supabase/migrations/20261222_privacy_policy_acceptance.sql'))
+  const older = codeOf(read('../supabase/migrations/20261226c_privacy_policy_email.sql'))
   const body = (source: string) => source.slice(source.indexOf('create or replace function'))
     .replace(/if p_version is distinct from [^\n]+ then/, 'if VERSION then').replace(/\s+/g, ' ').trim()
 
-  it('accepts the published version and the one installed apps send', () => {
-    expect(sql).toContain(`if p_version is distinct from '${PRIVACY_POLICY_VERSION}' and p_version is distinct from '2026-12-14' then`)
+  it('accepts the published version and both older versions installed apps send', () => {
+    expect(sql).toContain(`if p_version is distinct from '${PRIVACY_POLICY_VERSION}' and p_version is distinct from '2026-12-26' and p_version is distinct from '2026-12-14' then`)
   })
 
   it('changes nothing else in the function or its grants', () => {
@@ -223,7 +223,10 @@ describe('the 26 December policy version migration', () => {
   it('is mirrored into schema.sql, after the older definition', () => {
     const schema = read('../supabase/schema.sql')
     expect(schema).toContain(raw)
-    expect(schema.indexOf(raw)).toBeGreaterThan(schema.indexOf(read('../supabase/migrations/20261222_privacy_policy_acceptance.sql')))
+    const previous = read('../supabase/migrations/20261226c_privacy_policy_email.sql')
+    expect(schema).toContain(previous)
+    expect(schema.indexOf(raw)).toBeGreaterThan(schema.indexOf(previous))
+    expect(read('../scripts/checkMigrations.mjs')).toContain("'20261231_privacy_policy_ola.sql':")
   })
 })
 

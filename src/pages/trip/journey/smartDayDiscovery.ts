@@ -11,7 +11,7 @@ import { isWireLocked } from '../../../lib/lockedDay'
 import { isAlreadyAdded, isSameEntity, normalizePlaceName, placeIdentity } from '../../../lib/placeIdentity'
 import { googleSmartPlaces, googleEnabled, QuotaExhaustedError } from '../../../lib/providers/google'
 import {
-  anchorHash, asymmetricDetourKm, asymmetricDetourMinutes, corridorAnchors,
+  anchorHash, asymmetricDetourKm, asymmetricDetourMinutes,
   corridorPickCount, hasCoords, polylineKm, routeHash, ROUTE_STRETCH_KM,
   type DiscoveryCoverage, type PlaceHit,
 } from '../../../lib/providers/hits'
@@ -53,19 +53,6 @@ function pointSearchAnchors(points: Point[]): Point[] {
   return Array.from({ length: 6 }, (_, i) => distinct[Math.round((distinct.length - 1) * i / 5)])
 }
 
-// corridorAnchors drops adjacent points within 500 m. A routing provider
-// can return a vertex every few metres, which would leave just the origin.
-// Compare each vertex to the last one kept, preserving the full road for
-// route bias, projection and detour calculations.
-function roadSearchAnchors(road: Point[], radiusM: number): Point[] {
-  const spaced: Point[] = []
-  for (const p of road) {
-    const previous = spaced[spaced.length - 1]
-    if (!previous || haversineKm(previous.lat, previous.lng, p.lat, p.lng) > 0.5) spaced.push(p)
-  }
-  return corridorAnchors(spaced, null, radiusM, 6)
-}
-
 /** Capture the same route, schedule inputs and preferences the preview will see.
  * A route with no real pin must never use firstFixedPoint's display fallback. */
 export function prepareSmartDay(input: SmartDayInput) {
@@ -104,7 +91,8 @@ export function prepareSmartDay(input: SmartDayInput) {
   const opts: FamilyScanOpts = {
     families: ['nature', 'faith', 'culture'],
     purposes: context.purposes, categoryBias, plannedStops: context.plannedStops,
-    homeCenter: null, routeCoords: routeGeometry, spreadKm: ROUTE_STRETCH_KM,
+    // Only the trip pins can leave the app. The detailed road stays in routePolyline.
+    homeCenter: null, routeCoords: routePolyline ? anchors.map(({ lng, lat }) => [lng, lat]) : null, spreadKm: ROUTE_STRETCH_KM,
     transportMode: trip.transportMode, travelStyle: trip.travelStyle, travellers: trip.travellers,
     speedKmph, rejectOnFailure: true, ...(dnaVector ? { dnaVector } : {}),
   }
@@ -165,7 +153,7 @@ export async function discoverSmartDay(
   if (!query) return { status: 'needs-anchor', snapshot: null, hits: [] }
   const { routePolyline, anchors, opts, scopeKm, providerMode } = query
   const radiusM = scopeKm * 1000
-  const locations = routePolyline ? roadSearchAnchors(routePolyline, radiusM) : pointSearchAnchors(anchors)
+  const locations = pointSearchAnchors(anchors)
   const count = corridorPickCount(polylineKm(opts.routeCoords))
   const assess = options.assess ?? gapsWithoutSchedule
   const pool = reusableMapHits(query, options.mapSnapshot)

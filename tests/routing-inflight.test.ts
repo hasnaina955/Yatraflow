@@ -177,6 +177,9 @@ describe('in-flight sharing', () => {
     await new Promise(r => setTimeout(r, 5))
     expect(calls.ola).toHaveLength(1)
     expect(calls.signals[0]?.aborted).toBe(true)
+    stubFetch()
+    expect((await routePath(KERALA, asm)).every(l => l.source === 'ola')).toBe(true)
+    expect(calls.ola).toHaveLength(2)
   })
 })
 
@@ -198,4 +201,28 @@ describe('olaRoute honours the caller signal', () => {
     await expect(olaRoute(A, B, [], ac.signal)).rejects.toThrow()
     expect(calls.ola).toHaveLength(0)
   })
+})
+
+it('shares concurrent failures but retries a fresh request', async () => {
+  stubFetch(() => { throw new TypeError('offline') })
+  const results = await Promise.all([routePath(KERALA, asm), routePath(KERALA, asm)])
+  expect(calls.ola).toHaveLength(1)
+  for (const result of results) expect(result.failure?.reason).toBe('network')
+  stubFetch()
+  expect((await routePath(KERALA, asm)).every(l => l.source === 'ola')).toBe(true)
+})
+
+it('rejects collapsed legs and keeps a valid two-point shape on retry', async () => {
+  const start = [A.lng, A.lat]
+  const end = [B.lng, B.lat]
+  for (const coords of [[start], [start, start]]) {
+    stubFetch(() => Response.json({ legs: [{ km: 10, min: 10, coords }] }))
+    const rejected = await routePath([A, B], asm)
+    expect(rejected.failure?.reason).toBe('validation')
+    expect(rejected[0].source).toBe('estimate')
+  }
+  stubFetch()
+  const measured = await routePath([A, B], asm)
+  expect(measured[0]).toMatchObject({ geometry: [start, end], distanceKm: 10, durationMinutes: 10 })
+  expect(measured.failure).toBeUndefined()
 })

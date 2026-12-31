@@ -326,12 +326,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
   // S3: one shared identity owner. The workspace builds it; the Map reads it.
   const identity = presence
 
-  // OSRM road geometry of the whole route — feeds Google Search-Along-Route
-  // (the report's killer feature); the free stack ignores it. #188: the
-  // WORKSPACE owns this measurement now (one routePath chain per trip, one
-  // retry) and hands the result down — the Map tab used to measure the same
-  // chain a second time, doubling the load on the shared OSRM demo server and
-  // letting the drawn line disagree with the detour math.
+  // The workspace owns the live route. Searches use only the trip pins.
   const roadView = useMemo(
     () => mapRoadViewFromLegs(road?.chain ?? null, road?.legs ?? null, trip.days.map(d => d.index)),
     [road, trip.days],
@@ -351,7 +346,11 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     () => (isAirMode(trip.transportMode) ? tripJourneyGeometry(trip, legCorrections) : null),
     [trip, legCorrections],
   )
-  const routeGeometry = airPlan?.geometry ?? roadView.geometry
+  const drawingGeometry = airPlan?.geometry ?? roadView.geometry
+  const routeGeometry = useMemo<[number, number][] | null>(() => {
+    if (!roadView.geometry || !road?.chain) return null
+    return road.chain.points.slice(0, road.chain.outboundCount).map(p => [p.lng, p.lat])
+  }, [roadView.geometry, road])
   const returnRouteGeometry = useMemo(
     () => showReturnRoad ? mapReturnGeometryFromLegs(road?.chain ?? null, road?.legs ?? null) : null,
     [road, showReturnRoad],
@@ -463,7 +462,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
 
   // Route polyline in {lat,lng} form (from the OSRM route geometry) — feeds the
   // asymmetric detour measure so on-the-way hits cost ~0 and spurs pay round trip.
-  const routePolyline = useMemo(() => routePolylineFrom(routeGeometry), [routeGeometry])
+  const routePolyline = useMemo(() => routePolylineFrom(drawingGeometry), [drawingGeometry])
 
 
 
@@ -499,7 +498,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
     homeCenter: trip.startLocationCoords ?? null,
     // fill what the itinerary lacks, demote what it already covers
     categoryBias: computeCategoryBias(trip),
-    // Google mode: bias the search along the real road polyline; free mode ignores it
+    // Search only along independently supplied trip coordinates.
     routeCoords: routeGeometry,
     // NOTE (#335): this is the corridor CADENCE crew, not the vote quorum —
     // cadenceForCrew reads how many people are riding, so `travellers` stays.
@@ -1687,7 +1686,8 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
       toast('Pick · Outside free time · No change')
       return
     }
-    addLensHit({ ...hit, plannedStartMin: startMin }, dayIndex)
+    // A window on a measured day is a live preview, not a saved arrival.
+    addLensHit(legCorrections ? hit : { ...hit, plannedStartMin: startMin }, dayIndex)
   }
   function applyLensFix(set: FixChangeSet) {
     if (!editable || previewOpen || addingAny || fillingDay || set.dayIndex !== activeDayIndex) return
@@ -2663,7 +2663,7 @@ export function MapTab({ trip, editable, applyChange, suggestionCache, onInputsH
               journeyCursor={scrubCursor?.contextKey === scrubContext ? { coordinate: scrubCursor.coordinate, label: formatHM(clockHM(scrubCursor.minute), timeFormat) } : null}
               overlayInsets={{ left: itineraryOpen && !phoneSheet ? (compactMap ? 298 : 404) : 0, right: rightPanelOpen && !phoneSheet ? (compactMap ? 306 : 396) : 0, top: 0, bottom: phoneSheet ? phoneSheetHeight : 0 }}
               enableMapViewModes
-              mainRouteGeometry={routeGeometry}
+              mainRouteGeometry={drawingGeometry}
               mainRouteSegments={roadSegments}
               returnRouteGeometry={returnRouteGeometry}
               allowSelfMeasurement={false}

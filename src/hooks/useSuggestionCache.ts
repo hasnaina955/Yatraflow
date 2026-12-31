@@ -3,6 +3,7 @@
 // Hydration never refetches — only explicit user actions (↻ Refresh, the
 // detour-scope slider, 📍 Suggest) re-run the expensive corridor searches.
 
+import { appRoadMeasurementEnabled } from '../lib/appRoadPolicy'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { SegmentHit, HaltPlanItem, DrivingPlanDay } from '../lib/ridePlan'
 import type { PlaceHit } from '../lib/providers/hits'
@@ -227,6 +228,8 @@ function load(tripId: string, dayCount: number): SuggestionCache {
 }
 
 function save(tripId: string, cache: SuggestionCache) {
+  // Plans and ranked hits can contain live distances and durations.
+  if (appRoadMeasurementEnabled()) return
   try {
     localStorage.setItem(cacheKey(tripId), JSON.stringify(cache))
   } catch { /* quota or private mode — silently drop */ }

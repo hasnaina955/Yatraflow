@@ -13,7 +13,7 @@ import { hasCoords, mappablePois } from '../lib/providers/hits'
 import { buildRoadChain, measureDayRide, roadChainSig, routeDrawGrade, type MapRoadSegments } from '../lib/tripRoad'
 import { allowedAppRoadResult, appRoadMeasurementEnabled } from '../lib/appRoadPolicy'
 import { dayColor as colorForDay } from '../lib/mapStyles/dayColors'
-import { flightRoutePaint, sharedDayRoad } from '../lib/map/routeGeometry'
+import { flightRoutePaint, partialDaySegments, sharedDayRoad } from '../lib/map/routeGeometry'
 import { type JourneyPoint, buildJourney, coLocates, getAssumptions, isRoundTrip, isAirMode, type LegEstimate } from '../lib/engine'
 import { buildStopClock } from '../lib/stopClock'
 import type { RouteMark } from '../lib/map/routeMarks'
@@ -1197,14 +1197,17 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
   // Geometry depends on the road, day endpoints and travel mode. A turn of
   // the camera changes none of these. Flights allow long arc segments.
   const allRouteGrade = routeDrawGrade(geom.all)
+  const partialDay = useMemo(() => dayFilter === 'all' || allowSelfMeasurement || isAirMode(trip.transportMode)
+    ? null : partialDaySegments(dayRoutePoints[dayFilter], legCorrections),
+  [dayFilter, allowSelfMeasurement, trip.transportMode, dayRoutePoints, legCorrections])
   const sliceRoad = useMemo(
     () => createDayRoadSlicer(geom.all, isAirMode(trip.transportMode) ? Infinity : undefined),
     [geom.all, trip.transportMode],
   )
   const focused = useMemo(
-    () => dayFilter === 'all' && selectedDay != null && allRouteGrade === 'measured'
+    () => dayFilter === 'all' && selectedDay != null && allRouteGrade === 'measured' && !mainRouteSegments?.estimatedLegCount
       ? sliceRoad(dayRoutePoints, selectedDay) : [],
-    [dayFilter, selectedDay, allRouteGrade, sliceRoad, dayRoutePoints],
+    [dayFilter, selectedDay, allRouteGrade, sliceRoad, dayRoutePoints, mainRouteSegments],
   )
   const measuredDay = dayFilter === 'all' ? undefined : geom[String(dayFilter)]
   const corridor = useMemo(() => {
@@ -2519,6 +2522,14 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
                 .filter(d => d.index === dayFilter && dayRoutePoints[String(d.index)])
                 .map(d => {
                   const ride = dayRoutePoints[String(d.index)]!
+                  if (partialDay) return <Fragment key={`day-${d.index}`}>
+                    {partialDay.measured.map((seg, i) => (
+                      <MapRoute key={`road-${i}`} id={`yf-day-measured-${i}`} coordinates={seg} decorate={arrows} color={colorForDay(d.index)} width={ROUTE_PAINT.selectedWidth} opacity={0.95} />
+                    ))}
+                    {partialDay.estimated.map((seg, i) => (
+                      <MapRoute key={`estimate-${i}`} id={`yf-day-estimated-${i}`} coordinates={seg} color={warnInk} width={3.5} opacity={0.9} dashArray={ROUGH_DASH} />
+                    ))}
+                  </Fragment>
                   const coords = geom[String(d.index)]?.length
                     ? geom[String(d.index)]
                     : ride.map(p => [p.lng, p.lat] as [number, number])
@@ -2573,7 +2584,7 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
                 )
               })
             )}
-            {animateDayRoute && !flightPaint && (() => {
+            {animateDayRoute && !flightPaint && !partialDay && (() => {
               const activeDay = dayFilter === 'all' ? null : trip.days.find(d => d.index === dayFilter && dayRoutePoints[String(d.index)])
               const ride = activeDay ? dayRoutePoints[String(activeDay.index)]! : null
               const dayCoords = activeDay && ride
@@ -2958,7 +2969,8 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
           </MapLibreMap>
         )}
         {appRoadMeasurementEnabled() && !flightPaint && !isAirMode(trip.transportMode) && (
-          (dayFilter === 'all' && allRouteGrade === 'measured')
+          (dayFilter === 'all' && allRouteGrade === 'measured' && (!mainRouteSegments || mainRouteSegments.measured.length > 0))
+          || partialDay != null
           || (dayFilter !== 'all' && measuredDay != null && measuredDay.length > 1)
           || (visibleReturn != null && geom.return != null && geom.return.length > 1)
           || (previewRoad != null && (previewRoad.legInMeasured === true || previewRoad.legOutMeasured === true))

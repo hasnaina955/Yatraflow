@@ -56,7 +56,12 @@ describe('OpenFreeMap app roads (#791)', () => {
     expect(map.match(/dashArray=\{rough \? ROUGH_DASH/g)).toHaveLength(3)
     expect(map).toContain('Dashed lines show estimates, not road directions.')
     expect(read('../src/pages/trip/MapTab.tsx')).toContain('allowedAppRoadResult(suppliedRoad)')
-    expect(read('../src/components/BoardView.tsx')).toContain('allowedAppRoadResult(suppliedRoad)')
+    const board = read('../src/components/BoardView.tsx')
+    expect(board).toContain('allowedAppRoadResult(suppliedRoad)')
+    expect(board).toContain('mainRouteSegments={roadSegments}')
+    expect(map).toContain('!mainRouteSegments?.estimatedLegCount')
+    expect(map).toContain('partialDay.estimated.map')
+    expect(map).toContain('!partialDay &&')
     expect(read('../src/hooks/useSuggestionCache.ts')).toContain('const CACHE_VERSION = 12')
   })
 
@@ -84,4 +89,39 @@ describe('OpenFreeMap app roads (#791)', () => {
     expect(link.searchParams.has('key')).toBe(false)
     expect(googleMapsDirectionsUrl([a])).toBeNull()
   })
+})
+
+it('keeps live halt distances and detours out of device and account storage', async () => {
+  vi.stubEnv('VITE_OLA_ROUTES', 'on')
+  const writes = new Map<string, string>()
+  vi.stubGlobal('localStorage', { getItem: (k: string) => writes.get(k) ?? null,
+    setItem: (k: string, v: string) => writes.set(k, v) })
+  const { saveHaltPin, loadHaltPinsForTrip, clearHaltPinsForTrip } = await import('../src/lib/uiPrefs')
+  const { detachDnaAccount, recordDnaEvent } = await import('../src/lib/tripDna')
+  detachDnaAccount('test')
+  try {
+    saveHaltPin('test', 0, 987.65)
+    expect(loadHaltPinsForTrip('test')).toEqual({ 0: 987.65 })
+    recordDnaEvent({ tripId: 'test', action: 'accept', category: 'meal', detourMin: 432.12 })
+    const saved = [...writes.values()].join(' ')
+    expect(saved).toContain('meal')
+    expect(saved).not.toMatch(/987\.65|432\.12/)
+    expect(read('../src/hooks/useSuggestionCache.ts')).toMatch(/function save\([^}]+if \(appRoadMeasurementEnabled\(\)\) return/)
+  } finally {
+    clearHaltPinsForTrip('test')
+    detachDnaAccount()
+  }
+})
+
+it('omits measured detours from saved crew vote options', async () => {
+  const { buildSlotVoteOption } = await import('../src/pages/trip/map/slotVoteOptions')
+  const option = () => buildSlotVoteOption({
+    slotKey: 'lunch', hit: { id: 'lunch', name: 'Cafe', kind: 'poi', latitude: 15, longitude: 73 },
+    place: { title: 'Cafe', locationName: 'Cafe', category: 'food', lat: 15, lng: 73, visitMinutes: 30 },
+    detourMin: 432.12, taken: new Set(),
+  })
+  vi.stubEnv('VITE_OLA_ROUTES', 'on')
+  expect(option()).not.toHaveProperty('timeImpactMin')
+  vi.stubEnv('VITE_OLA_ROUTES', '')
+  expect(option().timeImpactMin).toBe(432)
 })

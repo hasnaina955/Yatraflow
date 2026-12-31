@@ -22,8 +22,7 @@ vi.mock('../src/lib/providers/free', async importOriginal => {
 })
 
 import { searchPlacesText, searchNearbyPoisMulti, planJourneyHalts, deriveDrivingPlan } from '../src/lib/geocode'
-import { roadLegBetween, clearRouteCacheForTests } from '../src/lib/routing'
-import { olaRouteFailureIsSplittable } from '../src/lib/providers/olaRoutes'
+import { routePath, roadLegBetween, clearRouteCacheForTests } from '../src/lib/routing'
 import { getAssumptions } from '../src/lib/engine'
 import { pointAtKm } from '../src/lib/geo'
 import { quotaResetForTests } from '../src/lib/providers/quota'
@@ -35,6 +34,17 @@ import { searchNearbyPoisMultiFree } from '../src/lib/providers/free'
 afterEach(() => { sessionState.accountId = ''; vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.clearAllMocks(); quotaResetForTests(); resetGoogleMapsTransportForTests(); clearRouteCacheForTests() })
 
 describe('proxy failure fallback', () => {
+  it.each([400, 200])('does not split a refusal with HTTP %i', async status => {
+    vi.stubEnv('VITE_OLA_ROUTES', 'on')
+    vi.stubGlobal('location', { protocol: 'https:' })
+    const fetch = vi.fn(async () => Response.json({ legs: [] }, { status }))
+    vi.stubGlobal('fetch', fetch)
+    const result = await routePath([10, 11, 12].map(lat => ({ lat, lng: 77 })), getAssumptions({ transportMode: 'car' }))
+    expect(fetch).toHaveBeenCalledExactlyOnceWith('/api/ola-routes', expect.anything())
+    expect(result.failure?.reason).toBe('validation')
+    expect(result.map(l => l.source)).toEqual(['estimate', 'estimate'])
+  })
+
   it.each([429, 401, 403, 503])('uses free search and a labelled road estimate (no demo server) after HTTP %i', async status => {
     vi.stubEnv('VITE_GOOGLE_MAPS_PROXY', 'on')
     vi.stubGlobal('location', { protocol: 'https:' })
@@ -51,8 +61,6 @@ describe('proxy failure fallback', () => {
     const route = await roadLegBetween({ lat: 10, lng: 77 }, { lat: 10.1, lng: 77.1 }, getAssumptions({ transportMode: 'car' }))
     // #791: no public OSRM demo fallback. The leg is the engine's estimate.
     expect(route.source).toBe('estimate')
-    expect(olaRouteFailureIsSplittable()).toBe(false)
-    expect(olaRouteFailureIsSplittable()).toBe(false)
   })
 })
 
@@ -360,4 +368,41 @@ describe('client transport deduplication and upstream 429 retry backoff', () => 
     await vi.advanceTimersByTimeAsync(5000)
     expect(fetch).toHaveBeenCalledTimes(1)
   })
+})
+
+it('keeps the synthetic Ola bend out of real Places transport', async () => {
+  vi.stubGlobal('location', { protocol: 'https:' })
+  vi.stubEnv('VITE_GOOGLE_MAPS_PROXY', 'on')
+  vi.stubEnv('VITE_OLA_ROUTES', 'on')
+  const { prepareSmartDay, discoverSmartDay } = await import('../src/pages/trip/journey/smartDayDiscovery')
+  const { legKey } = await import('../src/lib/engine')
+  const { encodePolyline } = await import('../src/lib/providers/polyline')
+  const { seedData } = await import('../src/data/seed')
+  const trip = structuredClone(seedData.trips[0])
+  const start = { lat: 10, lng: 76 }
+  const end = { lat: 10, lng: 76.5 }
+  trip.startLocationCoords = start
+  trip.transportMode = 'car'
+  trip.roundTrip = false
+  trip.destinationCoords = [end]
+  trip.days = [{ ...trip.days[0], index: 0, stops: [{ ...trip.days[0].stops[0], ...end, status: 'confirmed' }] }]
+  const geometry: [number, number][] = [[76, 10], [76.12345, 10.54321], [76.5, 10]]
+  const query = prepareSmartDay({ trip, dayIndex: 0, identityGeneration: 1,
+    legCorrections: { [legKey(start, end)]: { geometry, distanceKm: 123, durationMinutes: 456 } } })
+  expect(query?.routePolyline).toContainEqual({ lat: 10.54321, lng: 76.12345 })
+  const bodies: string[] = []
+  vi.stubGlobal('fetch', vi.fn(async (_url, init) => {
+    bodies.push(String(init.body))
+    return Response.json({ places: [] })
+  }))
+  await discoverSmartDay(query, new AbortController().signal, searchNearbyPoisMulti, { assess: () => [] })
+  expect(bodies.length).toBeGreaterThan(0)
+  expect(bodies.some(raw => JSON.parse(raw).request?.searchAlongRouteParameters?.polyline?.encodedPolyline)).toBe(true)
+  for (const raw of bodies) {
+    const request = JSON.parse(raw).request
+    const encoded = request?.searchAlongRouteParameters?.polyline?.encodedPolyline
+    if (encoded) expect(encoded).toBe(encodePolyline([[76, 10], [76.5, 10]]))
+    expect(raw).not.toContain(JSON.stringify(encodePolyline(geometry)))
+    expect(raw).not.toContain('10.54321')
+  }
 })

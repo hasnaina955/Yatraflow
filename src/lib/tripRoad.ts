@@ -423,6 +423,7 @@ export function mapReturnGeometryFromLegs(
   if (!first || !afterOutbound || first.lat !== afterOutbound.lat || first.lng !== afterOutbound.lng) return null
   const returnIndex = chain.outboundCount - 1
   if (returnIndex < 0 || returnIndex >= legs.length) return null
+  if (legs[returnIndex].source === 'estimate') return null
   const coords = legs[returnIndex].geometry
   return coords.length > 1 ? coords : null
 }
@@ -531,7 +532,7 @@ export function mapRoadSegmentsFromLegs(
     }
   }
   flush()
-  const estimatedLegCount = legsView.filter(l => l.source === 'estimate' && !l.stationary).length
+  const estimatedLegCount = drawnLegs.filter(l => l.source === 'estimate' && !l.stationary).length
   return { measured, estimated, estimatedLegCount }
 }
 

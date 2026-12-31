@@ -11,5 +11,6 @@
 
 ### Fixed
 
-- **Breaks and train stops follow the order of the trip pins.** Train trips use no road quota. The app groups valid legs on each side of a missing pin into requests of up to 12 points.
+- **Breaks preserve the stop order, even on a return visit.** The planner uses the same distances to check a break, show its position and add it before the destination.
+- **Train stops follow the order of the trip pins.** Train trips use no road quota. The app groups valid legs on each side of a missing pin into requests of up to 12 points.
 - **The map keeps measured roads at repeated pins.** Clocks mark estimated legs. Airport transfers use dashed lines in the whole trip view.

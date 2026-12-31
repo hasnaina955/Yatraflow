@@ -26,10 +26,9 @@ import { searchNearbyPoisMulti, searchCitiesAlong, corridorAnchors, reasonForHit
 import { intendedVisitMinutes, visitDatesForPlan } from '../../../lib/hoursContext'
 import { googleMapsProxyEnabled } from '../../../lib/providers/googleMapsTransport'
 import type { PlaceHit, SegmentHit } from '../../../lib/geocode'
-import { hasCoords, kmFromStartForHit, type HaltPurpose } from '../../../lib/providers/hits'
+import { hasCoords, type HaltPurpose } from '../../../lib/providers/hits'
 import { haltDraftError, suggestedHaltKm, segmentsFromPlan, assignSegmentHits, annotateSegmentHits, type HaltPlanItem } from '../../../lib/ridePlan'
 import { daySlackMin, slackPrompt, pickSlackHit } from '../../../lib/slackPrompts'
-import { pointAtKm } from '../../../lib/geo'
 import { loadHaltPinsForTrip } from '../../../lib/uiPrefs'
 import { planInputsHash, isHaltCacheFresh } from '../../../hooks/useSuggestionCache'
 import type { LucideIcon } from 'lucide-react'
@@ -40,7 +39,7 @@ import { cap } from '../shared'
 import type { TimeFormat } from '../../../lib/timefmt'
 import type { JourneyRow } from '../../../lib/journeyProjection'
 import type { JourneyDay, JourneyStatus } from '../journey/journeyDays'
-import { stopsWithBreaks } from './breakStops'
+import { breakPointAtKm, slackBreakKm, stopsWithBreaks } from './breakStops'
 import { journeyRowMeta, travelJourneyRows } from './travelJourneyRows'
 import { timelineAddUnavailableCopy, type TimelineAddAvailability } from './timelineAddAvailability'
 
@@ -403,7 +402,7 @@ export function TravelPanel({ trip, day, editable, journey, onSetDayStart, onAdd
       // A saved generic halt must use the trip pins, never provider geometry.
       const pt = useSpot
         ? { lat: item.hit!.latitude, lng: item.hit!.longitude }
-        : (pointAtKm(haltJourney.points, item.km) ?? haltJourney.points[0])
+        : breakPointAtKm(haltJourney, item.km)
       const cat: ItineraryStop['category'] =
         item.purpose === 'meal' ? 'food' : item.purpose === 'fuel' ? 'transport-hub' : item.purpose === 'overnight' ? 'hotel' : 'rest'
       return {
@@ -427,7 +426,7 @@ export function TravelPanel({ trip, day, editable, journey, onSetDayStart, onAdd
     const items = includeDraft
       ? [...plan, { id: 'draft', km: Number(kmText), minutes: Number(draftMin), purpose: draftPurpose, hit: null, pin: false }]
       : plan
-    const stops = stopsWithBreaks(trip, day, breakStops(items), legCorrections)
+    const stops = stopsWithBreaks(trip, day, breakStops(items))
     const projected = buildJourney(trip, { ...day, stops }, legCorrections)
     return formatHM(projected.arrivalTime, timeFormat)
   }
@@ -729,7 +728,7 @@ export function TravelPanel({ trip, day, editable, journey, onSetDayStart, onAdd
             className="btn btn-outline btn-sm"
             onClick={() => {
               const h = slackPickHit
-              const km = kmFromStartForHit({ latitude: h.latitude, longitude: h.longitude }, haltJourney.points) ?? 0
+              const km = slackBreakKm(haltJourney, h)
               onAddPlannedHalts(day.index, [{
                 km,
                 stop: {

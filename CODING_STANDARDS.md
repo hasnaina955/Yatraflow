@@ -1,6 +1,6 @@
 # CODING_STANDARDS.md — YatraFlow
 
-Use the same line for all distances in a stop order. A bend can put a road distance and a straight-line distance on opposite sides of a break. (#791)
+Use the same leg distances to check and place breaks. Keep each stop in trip order by ID. Two visits can share a pin. (#791)
 
 - A scroll lock on `body` does not reach the viewport when `html` is not `visible` on both axes.
   `html { overflow-x: clip; }` stops `body` overflow from reaching the viewport.

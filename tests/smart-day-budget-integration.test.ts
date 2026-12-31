@@ -255,7 +255,8 @@ describe('Smart day search cost and itinerary quality', () => {
       [legKey(trip.startLocationCoords!, end)]: { distanceKm: 180, durationMinutes: 210, geometry },
     }
     const query = prepareSmartDay({ trip, dayIndex: 0, legCorrections, identityGeneration: 1 })
-    expect(query?.opts.routeCoords).toEqual(geometry)
+    // The measured line stays local. Only the trip's own points leave the app.
+    expect(query?.opts.routeCoords).toEqual([geometry[0], geometry[3]])
     const { fetchMock } = proxy()
     const result = await discoverSmartDay(query, new AbortController().signal, async () => [])
     expect(result.status).toBe('empty')

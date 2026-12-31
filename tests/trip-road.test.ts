@@ -1,22 +1,16 @@
 // Exercise the provider under mocks, independent of the app's map policy.
 vi.mock('../src/lib/appRoadPolicy', () => ({ appRoadMeasurementEnabled: () => true }))
 
-// The account-wide Routes quota asks Supabase before each Google request. These
-// tests drive the Google path, so the shared counter always grants here. The
-// fail-closed cases are covered in tests/shared-routes-quota.test.ts.
-vi.mock('../src/lib/supabase', () => {
-  const granted = () => {
-    const b: {
-      abortSignal: () => unknown
-      then: (ok: (v: unknown) => unknown, fail?: (e: unknown) => unknown) => Promise<unknown>
-    } = {
-      abortSignal: () => b,
-      then: (ok, fail) => Promise.resolve({ data: true, error: null }).then(ok, fail),
-    }
-    return b
-  }
-  return { isSupabaseConfigured: true, supabase: { rpc: () => granted() } }
-})
+vi.mock('../src/lib/supabase', () => ({
+  isSupabaseConfigured: true,
+  supabase: {
+    auth: {
+      getSession: async () => ({
+        data: { session: { access_token: 'ola-test-token', user: { id: 'ola-user' } } },
+      }),
+    },
+  },
+}))
 
 // ============ One road measurement per trip (#188) ============
 // The #184 acceptance: the whole-trip road chain is measured ONCE, with one
@@ -30,8 +24,7 @@ import {
   type RoadChain,
 } from '../src/lib/tripRoad'
 import { clearRouteCacheForTests } from '../src/lib/routing'
-import { quotaResetForTests } from '../src/lib/providers/quota'
-import { googleAnswer, routesBodyOf, waypointsOf } from './helpers/googleRoutesEcho'
+import { resetOlaRoutesTransportForTests } from '../src/lib/providers/olaRoutes'
 import type { RoadLeg } from '../src/lib/routing'
 import { getAssumptions } from '../src/lib/engine'
 import { dayRoadSlices } from '../src/lib/mapStyles/routeTreatment'
@@ -66,13 +59,24 @@ function tripOf(opts: {
 /** The engine assumptions the measurement runs against (car, defaults). */
 const ASSUMPTIONS = getAssumptions({ transportMode: 'car' } as never as Parameters<typeof getAssumptions>[0])
 
-/** A computeRoutes answer that echoes the requested waypoints (#791: Google is the only road source). */
-async function googleEcho(_input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-  return googleAnswer(waypointsOf(routesBodyOf(init)))
+/** An Ola proxy answer that echoes the requested waypoints. */
+async function olaEcho(_input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const body = JSON.parse(String(init?.body ?? '{}')) as {
+    origin: { lat: number; lng: number }
+    waypoints?: { lat: number; lng: number }[]
+    destination: { lat: number; lng: number }
+  }
+  const points = [body.origin, ...(body.waypoints ?? []), body.destination]
+  const legs = points.slice(1).map((end, i) => ({
+    km: 10,
+    min: 15,
+    coords: [[points[i].lng, points[i].lat], [end.lng, end.lat]],
+  }))
+  return Response.json({ legs })
 }
 
 function leg(km: number, min: number): RoadLeg {
-  return { distanceKm: km, durationMinutes: min, source: 'google', geometry: [[77, 10], [77.1, 10.1]] }
+  return { distanceKm: km, durationMinutes: min, source: 'ola', geometry: [[77, 10], [77.1, 10.1]] }
 }
 
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs() })
@@ -161,14 +165,14 @@ describe('measureRoadChain — the one chain, one retry (#188 acceptance)', () =
   // fetches" became "1 chain fetch" — the no-duplicate intent held. #791:
   // Google Routes is the only road source, so the tests stub a key.
   beforeEach(() => {
-    vi.stubEnv('VITE_GOOGLE_MAPS_API_KEY', 'test-key')
-    vi.stubEnv('VITE_GOOGLE_MAPS_PROXY', 'off')
+    vi.stubEnv('VITE_OLA_ROUTES', 'on')
+    vi.stubGlobal('location', { protocol: 'https:' })
     clearRouteCacheForTests()
-    quotaResetForTests()
+    resetOlaRoutesTransportForTests()
   })
 
   it('measures a 4-point chain as exactly ONE chain fetch (no duplicate legs)', async () => {
-    const f = vi.fn(googleEcho)
+    const f = vi.fn(olaEcho)
     vi.stubGlobal('fetch', f)
     const out = await measureRoadChain([P(10, 77), P(10.1, 77.1), P(10.2, 77.2), P(10.3, 77.3)], ASSUMPTIONS)
     expect(out.ok).toBe(true)
@@ -178,7 +182,7 @@ describe('measureRoadChain — the one chain, one retry (#188 acceptance)', () =
   })
 
   it('does NOT retry when the first measurement resolves real roads', async () => {
-    const f = vi.fn(googleEcho)
+    const f = vi.fn(olaEcho)
     vi.stubGlobal('fetch', f)
     const sleep = vi.fn(async () => {})
     await measureRoadChain([P(10, 77), P(10.1, 77.1)], ASSUMPTIONS, { sleep })

@@ -12,7 +12,7 @@ import type { ViaMeasurement } from '../src/lib/providers/roadMeasure'
 
 // A live provider or the live quota store must never load through this module.
 vi.mock('../src/lib/providers/google', () => { throw new Error('live Google provider imported') })
-vi.mock('../src/lib/providers/routes', () => { throw new Error('live route provider imported') })
+vi.mock('../src/lib/providers/olaRoutes', () => { throw new Error('live route provider imported') })
 vi.mock('../src/lib/providers/quota', () => { throw new Error('live quota store imported') })
 
 const ORIGIN = { lat: 10, lng: 10 }
@@ -434,7 +434,7 @@ describe('isolation', () => {
 
     const source = readFileSync(new URL('../src/lib/roadMeasurementPlan.ts', import.meta.url), 'utf8')
     expect(source).not.toMatch(/\bfetch\s*\(/)
-    expect(source).not.toMatch(/\bgoogleRoute\b/)
+    expect(source).not.toMatch(/\bgoogleRoute\b|\bolaRoute\b/)
     expect(source).not.toMatch(/\bgetQuota\b|\bconsumeQuota\b|localStorage/)
   })
 })

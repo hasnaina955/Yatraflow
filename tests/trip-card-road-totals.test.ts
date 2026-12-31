@@ -1,22 +1,14 @@
-// Exercise the provider under mocks, independent of the app's map policy.
-vi.mock('../src/lib/appRoadPolicy', () => ({ appRoadMeasurementEnabled: () => true }))
-
-// The account-wide Routes quota asks Supabase before each Google request. These
-// tests drive the Google path, so the shared counter always grants here. The
-// fail-closed cases are covered in tests/shared-routes-quota.test.ts.
-vi.mock('../src/lib/supabase', () => {
-  const granted = () => {
-    const b: {
-      abortSignal: () => unknown
-      then: (ok: (v: unknown) => unknown, fail?: (e: unknown) => unknown) => Promise<unknown>
-    } = {
-      abortSignal: () => b,
-      then: (ok, fail) => Promise.resolve({ data: true, error: null }).then(ok, fail),
-    }
-    return b
-  }
-  return { isSupabaseConfigured: true, supabase: { rpc: () => granted() } }
-})
+// Exercise the Ola provider under mocks, independent of the app's map policy.
+vi.mock('../src/lib/supabase', () => ({
+  isSupabaseConfigured: true,
+  supabase: {
+    auth: {
+      getSession: async () => ({
+        data: { session: { access_token: 'ola-test-token', user: { id: 'ola-user' } } },
+      }),
+    },
+  },
+}))
 
 // ============ Trip cards read the same road as the workspace ============
 // My Trips (cards, Up next, Memories) and the Home rows called computeTotals(trip)
@@ -31,19 +23,24 @@ import { clearRouteCacheForTests, peekMeasuredLegs } from '../src/lib/routing'
 import { computeTotals, getAssumptions } from '../src/lib/engine'
 import { seedData } from '../src/data/seed'
 import type { Trip } from '../src/data/types'
-import { encodePolyline } from '../src/lib/providers/polyline'
-import { quotaResetForTests } from '../src/lib/providers/quota'
-import { routesBodyOf, waypointsOf } from './helpers/googleRoutesEcho'
+import { resetOlaRoutesTransportForTests } from '../src/lib/providers/olaRoutes'
 
 const readSrc = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 
-/** computeRoutes answer for the asked waypoints: 50 km and 90 min per leg. Google is the only road source (#791). */
-function echoGoogle(_input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-  const points = waypointsOf(routesBodyOf(init))
-  const polyline = { encodedPolyline: encodePolyline(points.map(p => [p.lng, p.lat] as [number, number])) }
-  const legs = points.slice(1).map(() => ({ distanceMeters: 50_000, duration: '5400s' }))
-  const route = { distanceMeters: 50_000 * legs.length, duration: `${5_400 * legs.length}s`, polyline }
-  return Promise.resolve(new Response(JSON.stringify({ routes: [points.length > 2 ? { ...route, legs } : route] }), { status: 200 }))
+/** Ola proxy answer for the asked waypoints: 50 km and 90 min per leg. */
+function echoOla(_input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const body = JSON.parse(String(init?.body ?? '{}')) as {
+    origin: { lat: number; lng: number }
+    waypoints?: { lat: number; lng: number }[]
+    destination: { lat: number; lng: number }
+  }
+  const points = [body.origin, ...(body.waypoints ?? []), body.destination]
+  const legs = points.slice(1).map((end, i) => ({
+    km: 50,
+    min: 90,
+    coords: [[points[i].lng, points[i].lat], [end.lng, end.lat]],
+  }))
+  return Promise.resolve(Response.json({ legs }))
 }
 
 function roadTrip(): Trip {
@@ -57,14 +54,15 @@ function roadTrip(): Trip {
 
 beforeEach(() => {
   clearRouteCacheForTests()
-  quotaResetForTests()
-  vi.stubEnv('VITE_GOOGLE_MAPS_API_KEY', 'test-key')
-  vi.stubEnv('VITE_GOOGLE_MAPS_PROXY', 'off')
+  resetOlaRoutesTransportForTests()
+  vi.stubEnv('VITE_OLA_ROUTES', 'on')
+  vi.stubGlobal('location', { protocol: 'https:' })
 })
 
 afterEach(() => {
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
+  resetOlaRoutesTransportForTests()
   clearRouteCacheForTests()
 })
 
@@ -78,7 +76,7 @@ describe('cardTotals', () => {
   })
 
   it('gives the workspace numbers once the workspace has measured the road', async () => {
-    vi.stubGlobal('fetch', vi.fn(echoGoogle))
+    vi.stubGlobal('fetch', vi.fn(echoOla))
     const trip = roadTrip()
     const chain = buildRoadChain(trip)
     const outcome = await measureRoadChain(chain.points, getAssumptions(trip), { retryDelayMs: 0 })
@@ -105,7 +103,7 @@ describe('cardTotals', () => {
 
 describe('peekMeasuredLegs', () => {
   it('never fetches', () => {
-    const fetchSpy = vi.fn(echoGoogle)
+    const fetchSpy = vi.fn(echoOla)
     vi.stubGlobal('fetch', fetchSpy)
     const legs = peekMeasuredLegs([{ lat: 10, lng: 77 }, { lat: 10.5, lng: 77.5 }], 'car')
     expect(legs).toEqual([undefined])

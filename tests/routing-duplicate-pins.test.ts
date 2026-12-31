@@ -1,12 +1,8 @@
-// Exercise the provider under mocks, independent of the app's map policy.
-vi.mock('../src/lib/appRoadPolicy', () => ({ appRoadMeasurementEnabled: () => true }))
-
+// Exercise Ola duplicate-pin handling through /api/ola-routes.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createTripPersisted } from '../src/store/store'
 import { getAssumptions, legKey } from '../src/lib/engine'
-import { encodePolyline } from '../src/lib/providers/polyline'
-import { resetGoogleMapsTransportForTests } from '../src/lib/providers/googleMapsTransport'
-import { quotaResetForTests } from '../src/lib/providers/quota'
+import { resetOlaRoutesTransportForTests } from '../src/lib/providers/olaRoutes'
 import {
   clearRouteCacheForTests, peekMeasuredLegs, roadLegBetween, routeCacheSizeForTests, routePath,
 } from '../src/lib/routing'
@@ -14,9 +10,8 @@ import {
   buildRoadChain, cardTotals, correctionsFromLegs, mapReturnGeometryFromLegs,
   mapRoadViewFromLegs, measureDayRide, measureRoadChain, resolvedLegs,
 } from '../src/lib/tripRoad'
-import { echoShape, round5, waypointsOf, type LatLngPoint, type RoutesBody } from './helpers/googleRoutesEcho'
+import { echoShape, round5, type LatLngPoint } from './helpers/googleRoutesEcho'
 
-// Use the real trip creator and Maps transport. Keep storage and auth in memory.
 vi.mock('../src/lib/supabase', async () => {
   const { memberBootstrapClient } = await import('./helpers/memberBootstrapClient')
   const success = { data: [], error: null }
@@ -51,24 +46,20 @@ async function newTrip(roundTrip: boolean) {
   return trip
 }
 
-// Different costs in each direction expose a misplaced leg even on a loop.
 function answer(points: LatLngPoint[]) {
-  const legs = points.slice(1).map((_, i) => ({
-    distanceMeters: (i + 1) * 10_000, duration: String((i + 1) * 900) + 's',
+  const legs = points.slice(1).map((end, i) => ({
+    km: (i + 1) * 10,
+    min: (i + 1) * 15,
+    coords: round5(echoShape([points[i], end])),
   }))
-  const units = legs.length * (legs.length + 1) / 2
-  return Response.json({ routes: [{
-    distanceMeters: units * 10_000, duration: String(units * 900) + 's',
-    polyline: { encodedPolyline: encodePolyline(echoShape(points)) },
-    ...(legs.length > 1 ? { legs } : {}),
-  }] })
+  return Response.json({ legs })
 }
 
 const requests: LatLngPoint[][] = []
 const proxy = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
-  const body = JSON.parse(String(init?.body)) as { op: string; request: RoutesBody }
-  if (url !== '/api/google-maps' || body.op !== 'route') throw new Error('Unexpected request')
-  const points = waypointsOf(body.request)
+  const body = JSON.parse(String(init?.body)) as { origin: LatLngPoint; destination: LatLngPoint; waypoints?: LatLngPoint[] }
+  if (url !== '/api/ola-routes') throw new Error('Unexpected request')
+  const points = [body.origin, ...(body.waypoints ?? []), body.destination]
   requests.push(points)
   return answer(points)
 })
@@ -76,20 +67,19 @@ const proxy = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
 beforeEach(() => {
   requests.length = 0
   proxy.mockClear()
-  vi.stubEnv('VITE_GOOGLE_MAPS_PROXY', 'on')
+  vi.stubEnv('VITE_OLA_ROUTES', 'on')
   vi.stubGlobal('location', { protocol: 'https:' })
   vi.stubGlobal('fetch', proxy)
 })
 
 afterEach(() => {
   clearRouteCacheForTests()
-  resetGoogleMapsTransportForTests()
-  quotaResetForTests()
+  resetOlaRoutesTransportForTests()
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
 })
 
-describe('adjacent pins through the Google Routes proxy', () => {
+describe('adjacent pins through the Ola routes proxy', () => {
   it.each([false, true])('keeps the automatic stops and reuses the road on reopen (round trip %s)', async roundTrip => {
     const trip = await newTrip(roundTrip)
     const chain = buildRoadChain(trip)
@@ -103,7 +93,7 @@ describe('adjacent pins through the Google Routes proxy', () => {
     const { legs } = result
     expect(legs).toHaveLength(chain.points.length - 1)
     expect(legs[0]).toMatchObject(zero)
-    expect(legs[1]).toMatchObject({ distanceKm: 10, durationMinutes: 15, source: 'google', geometry: shape(A, B) })
+    expect(legs[1]).toMatchObject({ distanceKm: 10, durationMinutes: 15, source: 'ola', geometry: shape(A, B) })
     const costs = correctionsFromLegs(chain, legs)
     expect(costs[legKey(A, A)]).toMatchObject({ distanceKm: 0, durationMinutes: 0 })
     expect(costs[legKey(A, B)].distanceKm).toBe(10)
@@ -166,9 +156,9 @@ describe('adjacent pins through the Google Routes proxy', () => {
   it('distinguishes exact repeats from nearby pins and invalid coordinates', async () => {
     const near = { ...A, lat: A.lat + 0.000001 }
     const invalid = { lat: 0, lng: 0 }
-    expect(await roadLegBetween(A, near, asm)).toMatchObject({ source: 'google' })
+    expect(await roadLegBetween(A, near, asm)).toMatchObject({ source: 'ola' })
     expect(await roadLegBetween(A, A, asm)).toMatchObject(zero)
-    expect(peekMeasuredLegs([A, A, near], asm.mode)).toMatchObject([zero, { source: 'google' }])
+    expect(peekMeasuredLegs([A, A, near], asm.mode)).toMatchObject([zero, { source: 'ola' }])
     expect((await roadLegBetween(invalid, invalid, asm)).stationary).toBeUndefined()
     expect(requests).toEqual([[A, near]])
   })
@@ -185,7 +175,7 @@ describe('adjacent pins through the Google Routes proxy', () => {
     expect(proxy).toHaveBeenCalledOnce()
     expect(routeCacheSizeForTests()).toBe(0)
     expect(await measureRoadChain(points, asm)).toMatchObject({
-      ok: true, legs: [zero, { source: 'google', geometry: shape(A, B) }, zero],
+      ok: true, legs: [zero, { source: 'ola', geometry: shape(A, B) }, zero],
     })
     expect(proxy).toHaveBeenCalledTimes(2)
   })

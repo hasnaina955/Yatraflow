@@ -408,7 +408,7 @@ describe('trips with no road to follow', () => {
     expect(placementRoadFacts({ trip, road: other, hasLine: true })).toMatchObject({ routeKey: null, reason: 'stale-chain' })
     const old = placementRoadView(trip, {
       status: 'ok', chain: other!.chain, retry: () => {},
-      legs: [{ source: 'google', distanceKm: 1, durationMinutes: 1, geometry: [[76, 10], [78, 10]] }],
+      legs: [{ source: 'ola', distanceKm: 1, durationMinutes: 1, geometry: [[76, 10], [78, 10]] }],
     })
     expect(old!.legs!.every(leg => leg.source === 'estimate')).toBe(true)
     expect(old!.chain!.points).toHaveLength(6)

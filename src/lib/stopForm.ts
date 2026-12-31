@@ -139,7 +139,7 @@ export function stopDayIndex(trip: Trip, stopId: string): number {
 /** The arrival after a new departure time. An estimated leg is not saved in the
  *  travel-time field, so its arrival moves by the shown estimate. */
 export function arrivalForDeparture(
-  values: { legTravelMinutes: number; legFromSource?: 'google' | 'estimate'; arrivalTime: string },
+  values: { legTravelMinutes: number; legFromSource?: 'ola' | 'estimate'; arrivalTime: string },
   departTime: string,
   estimateMinutes: number | undefined,
 ): string {

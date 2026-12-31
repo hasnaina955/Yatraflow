@@ -169,6 +169,9 @@ export const NO_PROBE_SURFACE = {
   '20261221_creator_claim_admin_resilience.sql': {
     reason: 'Redefines `admin_create_creator_claim` with a 20-trip limit. The function exists before and after, and an RPC cannot be probed read-only. tests/creator-claim-db.test.ts checks the limit on PGlite. Verify the function body in the database before release.',
   },
+  '20261231_ola_routes_cap.sql': {
+    reason: 'Inserts the `ola_routes` monthly quota cap row into `public.provider_quota_caps` (table already probed and withheld via RLS). Missing row denies `/api/ola-routes` calls. Covered by tests/ola-routes-cap-migration.test.ts on PGlite.',
+  },
   '20261220_route_summary_array_check.sql': {
     reason: 'Adds a CHECK constraint on `published_itineraries.route_summary` and an internal quarantine table with no API grants. A read-only GET probe cannot check the constraint or read the locked table. Covered by tests/public-route-summary-guard-db.test.ts on PGlite.',
   },

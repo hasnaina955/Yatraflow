@@ -5523,6 +5523,12 @@ $$;
 revoke all on function public.consume_google_maps_user_quota(uuid, integer) from public, anon, authenticated;
 grant execute on function public.consume_google_maps_user_quota(uuid, integer) to service_role;
 
+-- Ola Maps routes SKU cap for /api/ola-routes (#791).
+insert into public.provider_quota_caps (sku, monthly_cap)
+values ('ola_routes', 90000)
+on conflict (sku) do update
+set monthly_cap = least(provider_quota_caps.monthly_cap, excluded.monthly_cap);
+
 -- #1175, #1177: a creator handle stays with its owner after a rename or a
 -- claim. A released handle is reserved to the profile that released it.
 --

@@ -344,9 +344,9 @@ export async function testJevConnection(cfg: JevConfig, signal?: AbortSignal): P
  * falls back to the keyword router, so the drawer always answers and the badge
  * always tells the truth about which brain spoke.
  *
- * `legCorrections` is the workspace's measured road snapshot. One value reaches
- * all three routes — Jev's handler, the remote context and the offline fallback —
- * so the badge changes which model answered, never which schedule it read.
+ * `legCorrections` is the workspace's measured road snapshot. It reaches the
+ * local Jev and offline handlers so the plan matches the map. Remote LLM
+ * messages never receive `legCorrections`, so provider road data stays local.
  */
 export async function askCompanion(
   trip: Trip,
@@ -369,7 +369,7 @@ export async function askCompanion(
   if (cfg) {
     const merged = mergeSignal(signal, LLM_TIMEOUT_MS)
     try {
-      const text = await chatCompletion(cfg, buildMessages(trip, question, legCorrections), merged)
+      const text = await chatCompletion(cfg, buildMessages(trip, question), merged)
       return { text, source: 'llm' }
     } catch {
       // fall through to the deterministic router — deliberately silent: the

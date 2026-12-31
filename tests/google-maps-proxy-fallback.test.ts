@@ -23,7 +23,7 @@ vi.mock('../src/lib/providers/free', async importOriginal => {
 
 import { searchPlacesText, searchNearbyPoisMulti, planJourneyHalts, deriveDrivingPlan } from '../src/lib/geocode'
 import { roadLegBetween, clearRouteCacheForTests } from '../src/lib/routing'
-import { routeFailureIsSplittable, RoutesHttpError, RoutesRefusalError } from '../src/lib/providers/routes'
+import { olaRouteFailureIsSplittable } from '../src/lib/providers/olaRoutes'
 import { getAssumptions } from '../src/lib/engine'
 import { pointAtKm } from '../src/lib/geo'
 import { quotaResetForTests } from '../src/lib/providers/quota'
@@ -51,8 +51,8 @@ describe('proxy failure fallback', () => {
     const route = await roadLegBetween({ lat: 10, lng: 77 }, { lat: 10.1, lng: 77.1 }, getAssumptions({ transportMode: 'car' }))
     // #791: no public OSRM demo fallback. The leg is the engine's estimate.
     expect(route.source).toBe('estimate')
-    expect(routeFailureIsSplittable(new RoutesHttpError(400))).toBe(false)
-    expect(routeFailureIsSplittable(new RoutesRefusalError('invalid route'))).toBe(false)
+    expect(olaRouteFailureIsSplittable()).toBe(false)
+    expect(olaRouteFailureIsSplittable()).toBe(false)
   })
 })
 

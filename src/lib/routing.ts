@@ -1,16 +1,15 @@
 // ============ Real road routing ============
-// One source: Google Routes API (computeRoutes) for India-tuned road
-// distance/time + geometry (issue #6). #791 removed the public OSRM demo
-// server: its policy forbids commercial traffic, so the app has no free road
-// fallback. When Google is off, over its quota, refused or unreachable, a leg
-// degrades to the engine's haversine estimate. Estimate legs carry
-// `source: 'estimate'` and the straight chord, so no surface paints them as a
-// measured road (#188, #370). Planning never blocks on routing.
+// One source: Ola Maps Directions API through /api/ola-routes (#791).
+// When the VITE_OLA_ROUTES switch is off, or Ola is over its quota, refused or
+// unreachable, a leg degrades to the engine's haversine estimate. Estimate legs
+// carry `source: 'estimate'` and the straight chord, so no surface paints them
+// as a measured road (#188, #370). Planning never blocks on routing.
 //
 // #polylines (Sep 2026) and the cold-load work still hold:
-//   1. one Google request carries a whole span (origin, up to 10
-//      intermediates, destination), so a 20-stop trip is two requests, not 19;
-//   2. only route and geometry refusals can split a chain into per-leg calls;
+//   1. one Ola request carries a whole span (origin, up to 10 waypoints,
+//      destination), so a 20-stop trip is two requests, not 19;
+//   2. proxy failures are not split into per-leg calls, because splitting
+//      multiplies quota spend without fixing transport or refusal errors;
 //   3. every fetch takes the caller's AbortSignal, so a cancelled effect stops
 //      spending the quota instead of discarding results;
 //   4. a small session cache remembers measured legs (rounded pair + mode),
@@ -27,10 +26,10 @@ import { legBetween } from './engine'
 import { appRoadMeasurementEnabled } from './appRoadPolicy'
 import type { EngineAssumptions, LegEstimate } from './engine'
 import {
-  googleRoute, routesEnabled, routeFailureIsSplittable, RoutesRefusalError, RoutesHttpError,
-  QuotaExhaustedError, UpstreamRateLimitError,
-  type RouteResult, type CorridorResult, type RoadLegResult,
-} from './providers/routes'
+  olaRoute, olaRoutesEnabled, olaRouteFailureIsSplittable, OlaRoutesRefusalError, OlaRoutesHttpError,
+  OlaQuotaExhaustedError, UpstreamRateLimitError,
+  type RoadLegResult,
+} from './providers/olaRoutes'
 import type { RoadProfilePoint } from './ridePlan'
 
 /**
@@ -77,13 +76,13 @@ export interface LatLng { lat: number; lng: number }
 
 export interface RoadLeg extends LegEstimate {
   /** which provider produced this leg */
-  source: 'google' | 'estimate'
+  source: 'ola' | 'estimate'
   /** Exact local zero. There is no road to measure between these two stops. */
   stationary?: true
   /** Road shape, estimate chord or one stationary pin in [lng, lat] order. */
   geometry: [number, number][]
   /** Per-coordinate (km, min) profile of THIS leg (#204), when a provider
-   *  returns annotations. Google Routes and the estimate path do not, so the
+   *  returns annotations. Ola Maps and the estimate path do not, so the
    *  profile builder falls back to the leg's totals. */
   segments?: RoadProfilePoint[]
 }
@@ -109,8 +108,8 @@ export interface RoadFailureInfo {
 }
 
 export function classifyRoadFailure(err: unknown): RoadFailureInfo {
-  if (err instanceof QuotaExhaustedError) {
-    // Only the proxy's per-user limit is daily. The local and shared caps carry no code.
+  if (err instanceof OlaQuotaExhaustedError) {
+    // Only the proxy's per-user limit is daily. The shared cap carries a different code.
     if (err.code !== 'MAPS_USER_DAILY_LIMIT') return { reason: 'shared_quota', status: 429 }
     return {
       reason: 'daily_quota',
@@ -121,22 +120,22 @@ export function classifyRoadFailure(err: unknown): RoadFailureInfo {
   if (err instanceof UpstreamRateLimitError) {
     return { reason: 'rate_limit', status: 429, retryAfterMs: err.retryAfterMs }
   }
-  if (err instanceof RoutesHttpError) {
+  if (err instanceof OlaRoutesHttpError) {
     if (err.status === 401 || err.status === 403) return { reason: 'auth', status: err.status }
     if (err.status === 429) return { reason: 'rate_limit', status: err.status }
     if (err.status === 400) return { reason: 'validation', status: err.status }
     if (err.status >= 500) return { reason: 'unavailable', status: err.status }
     return { reason: 'unknown', status: err.status }
   }
-  if (err instanceof RoutesRefusalError) return { reason: 'validation' }
+  if (err instanceof OlaRoutesRefusalError) return { reason: 'validation' }
   if (err instanceof Error && err.name === 'AbortError') return { reason: 'aborted' }
   if (err instanceof TypeError) return { reason: 'network' }
   return { reason: 'unknown' }
 }
 
 /** `routePath` returns a plain `RoadLeg[]` that may carry a `transportFailed`
- *  flag and safe `failure` metadata. When true, Google was unreachable,
- *  rate-limited, refused, or not configured (#959, #1381). */
+ *  flag and safe `failure` metadata. When true, Ola Maps was unreachable,
+ *  rate-limited, refused, or not configured (#791, #959, #1381). */
 export type RoutePathResult = RoadLeg[] & {
   transportFailed?: boolean
   failure?: RoadFailureInfo
@@ -350,41 +349,32 @@ export function estimateRoadLegs(points: LatLng[], assumptions: EngineAssumption
     : estimateRoadLeg(points[i], point, assumptions))
 }
 
-/** A single Google route (no intermediates) as one road leg. */
-function routeToLeg(r: RouteResult, a: LatLng, b: LatLng): RoadLeg {
+/** One Ola route leg as a RoadLeg. */
+function legResultToRoadLeg(l: RoadLegResult, a: LatLng, b: LatLng): RoadLeg {
   return {
-    distanceKm: r.km,
-    durationMinutes: Math.round(r.min),
-    source: 'google',
-    geometry: r.coords.length ? r.coords : [[a.lng, a.lat], [b.lng, b.lat]],
+    distanceKm: l.km,
+    durationMinutes: Math.round(l.min),
+    source: 'ola',
+    geometry: l.coords.length ? l.coords : [[a.lng, a.lat], [b.lng, b.lat]],
   }
 }
 
 /**
- * One leg from Google, shared while pending. 'no-route' means Google answered
- * but cannot route this pair (a refusal or HTTP 400): the caller uses the
- * estimate. Any other failure, or no provider at all, throws. The in-flight
- * share turns that into null, which the chain reports as `transportFailed`.
- * There is no second provider to try (#791).
+ * One leg from Ola Maps through /api/ola-routes, shared while pending.
+ * 'no-route' means Ola answered but cannot route this pair (a refusal or
+ * HTTP 400): the caller uses the estimate. Any other failure, or no provider
+ * at all, reports `failed`, which the chain exposes as `transportFailed`.
  */
-async function bestRoute(a: LatLng, b: LatLng, mode: string, signal?: AbortSignal): Promise<LegOutcome> {
-  if (!routesEnabled()) return { kind: 'failed', failure: { reason: 'disabled' } }
+async function bestRoute(a: LatLng, b: LatLng, signal?: AbortSignal): Promise<LegOutcome> {
+  if (!olaRoutesEnabled()) return { kind: 'failed', failure: { reason: 'disabled' } }
   try {
-    const r = await googleRoute(a, b, mode, [], signal) as RouteResult | CorridorResult
-    if (!('legs' in r)) return { kind: 'ok', leg: routeToLeg(r, a, b) }
-    // a corridor-shaped response cannot come back without `via` — treat as refusal
-    return {
-      kind: 'ok',
-      leg: {
-        distanceKm: r.legs.reduce((s, l) => s + l.km, 0),
-        durationMinutes: Math.round(r.legs.reduce((s, l) => s + l.min, 0)),
-        source: 'google',
-        geometry: r.legs.flatMap(l => l.coords),
-      },
-    }
+    const r = await olaRoute(a, b, [], signal)
+    const leg = r.legs[0]
+    if (!leg) return { kind: 'no-route', failure: { reason: 'validation' } }
+    return { kind: 'ok', leg: legResultToRoadLeg(leg, a, b) }
   } catch (err) {
     const failure = classifyRoadFailure(err)
-    if (err instanceof RoutesRefusalError || (err instanceof RoutesHttpError && err.status === 400)) {
+    if (err instanceof OlaRoutesRefusalError || (err instanceof OlaRoutesHttpError && err.status === 400)) {
       return { kind: 'no-route', failure }
     }
     return { kind: 'failed', failure }
@@ -392,7 +382,7 @@ async function bestRoute(a: LatLng, b: LatLng, mode: string, signal?: AbortSigna
 }
 
 /**
- * Road leg between two points: Google Routes, else the haversine estimate.
+ * Road leg between two points: Ola Maps, else the haversine estimate.
  * `assumptions` only matters in the estimate fallback.
  */
 export async function roadLegBetween(
@@ -423,7 +413,7 @@ async function measureLeg(
   const outcome = await shareInFlight<LegOutcome>(
     pendingLegs,
     key,
-    s => bestRoute(a, b, assumptions.mode, s),
+    s => bestRoute(a, b, s),
     signal,
     { kind: 'failed', failure: { reason: 'aborted' } },
   )
@@ -434,33 +424,23 @@ async function measureLeg(
 }
 
 /**
- * Google Routes chain for a span: one request per chunk of up to 12 waypoints.
+ * Ola Maps chain for a span: one request per chunk of up to 12 waypoints.
  * Keeps valid earlier chunks when a later chunk fails (#1381).
  */
-async function googleChainLegs(span: LatLng[], mode: string, signal: AbortSignal): Promise<ChainOutcome> {
+async function olaChainLegs(span: LatLng[], signal: AbortSignal): Promise<ChainOutcome> {
   const collected: RoadLeg[] = []
-  for (let i = 0; i < span.length - 1; i += GOOGLE_CHAIN_WAYPOINTS - 1) {
-    const chunk = span.slice(i, i + GOOGLE_CHAIN_WAYPOINTS)
+  for (let i = 0; i < span.length - 1; i += OLA_CHAIN_WAYPOINTS - 1) {
+    const chunk = span.slice(i, i + OLA_CHAIN_WAYPOINTS)
     const a = chunk[0]
     const b = chunk[chunk.length - 1]
     const via = chunk.slice(1, -1)
     try {
-      const r: Awaited<ReturnType<typeof googleRoute>> = await googleRoute(a, b, mode, via, signal)
-      if (!('legs' in r)) {
-        if (via.length > 0) throw new RoutesRefusalError('routes: chain response carried no per-leg data')
-        collected.push(routeToLeg(r, a, b))
-        continue
-      }
-      if (r.legs.length !== chunk.length - 1) throw new RoutesRefusalError('routes: chain leg count mismatch')
+      const r = await olaRoute(a, b, via, signal)
+      if (r.legs.length !== chunk.length - 1) throw new OlaRoutesRefusalError('ola-routes: chain leg count mismatch')
       r.legs.forEach((l: RoadLegResult, j: number) => {
         const legStart = chunk[j]
         const legEnd = chunk[j + 1]
-        collected.push({
-          distanceKm: l.km,
-          durationMinutes: Math.round(l.min),
-          source: 'google' as const,
-          geometry: l.coords.length ? l.coords : [[legStart.lng, legStart.lat], [legEnd.lng, legEnd.lat]],
-        })
+        collected.push(legResultToRoadLeg(l, legStart, legEnd))
       })
     } catch (err) {
       if (signal.aborted) {
@@ -469,7 +449,7 @@ async function googleChainLegs(span: LatLng[], mode: string, signal: AbortSignal
           : CHAIN_ABORTED
       }
       const failure = classifyRoadFailure(err)
-      const perLeg = routeFailureIsSplittable(err)
+      const perLeg = olaRouteFailureIsSplittable()
       return collected.length > 0
         ? { legs: collected, perLeg, failure }
         : { legs: null, perLeg, failure }
@@ -479,20 +459,17 @@ async function googleChainLegs(span: LatLng[], mode: string, signal: AbortSignal
 }
 
 /**
- * One measurement of a waypoint span through Google Routes `intermediates`.
- *
- * Failure ladder: a refusal that SPLITTING CAN FIX (leg-count mismatch,
- * geometry assertion) reports `perLeg: true`. Any other failure — a rejected
- * fetch, 401/403/429, a quota refusal, or no provider configured — reports
- * `perLeg: false` and preserves any earlier valid chunks (#791, #1381).
+ * One measurement of a waypoint span through /api/ola-routes.
+ * Proxy failures do not split into per-leg calls, preserving any earlier
+ * valid chunks (#791, #1381).
  */
-async function measureSpanChainOnce(span: LatLng[], mode: string, signal: AbortSignal): Promise<ChainOutcome> {
-  if (!routesEnabled()) return CHAIN_DISABLED
+async function measureSpanChainOnce(span: LatLng[], _mode: string, signal: AbortSignal): Promise<ChainOutcome> {
+  if (!olaRoutesEnabled()) return CHAIN_DISABLED
   // A malformed or out-of-range stop never reaches a request body. The per-leg
   // path then measures the valid pairs and gives the others an estimate.
   const valid = span.map(coordValid)
   if (valid.some(p => p === null)) return { legs: null, perLeg: true, failure: { reason: 'validation' } }
-  return googleChainLegs(valid as LatLng[], mode, signal)
+  return olaChainLegs(valid as LatLng[], signal)
 }
 
 /** `measureSpanChainOnce`, shared while pending (same span + mode = one fetch). */
@@ -503,13 +480,14 @@ async function measureSpanChain(span: LatLng[], mode: string, signal?: AbortSign
 }
 
 /**
- * Points per Google Routes chain request: origin, up to 10 intermediates, destination.
- * Essentials covers up to 10 intermediates, so 12 points keeps each request in that tier.
+ * Points per Ola Maps chain request: origin, up to 10 waypoints, destination.
+ * Standard Ola /routing/v1/directions allows up to 25 waypoints; 12 total points
+ * matches the proxy cap and keeps each request fast and bounded.
  */
-const GOOGLE_CHAIN_WAYPOINTS = 12
+const OLA_CHAIN_WAYPOINTS = 12
 
 /**
- * Route every consecutive pair of points — the corridor as one Google chain
+ * Route every consecutive pair of points — the corridor as one Ola chain
  * request per 12 waypoints, with legs the cache already knows skipped from
  * the measured span. Valid earlier batches are kept and cached if a later
  * batch fails (#1381). Unmeasured legs degrade to labelled estimates.

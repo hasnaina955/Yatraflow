@@ -124,6 +124,8 @@ All client config is read from `VITE_`-prefixed variables (see `.env.example`). 
 | `VITE_SUPABASE_ANON_KEY` | ✅ | Supabase **anon** key (public by design). Never put the `service_role` key in a `VITE_` var. |
 | `VITE_MAPPLS_KEY` | optional | Mappls REST key — powers India-best place autocomplete when set; falls back to the free stack when absent. |
 | `VITE_GOOGLE_MAPS_PROXY` | optional | Set to `on` for the quota-guarded web proxy. See the setup below. |
+| `VITE_OLA_ROUTES` | optional | Set to `on` to turn on Ola Maps road routing through `/api/ola-routes`. Unset keeps straight-line estimates only. |
+| `OLA_MAPS_API_KEY` | server only | Ola Maps API key read by `api/ola-routes.js`. Never put it in a `VITE_` variable. |
 | `VITE_AI_COMPANION` | optional | `=on` mounts the Trip Check drawer and the Profile → Advanced AI provider settings (endpoint and Jev). Without it neither appears. The value is exact: lowercase `on` only. |
 | `VITE_APK_UPDATE_FEED_URL` | optional | The APK update manifest URL. Keep it empty until a real feed exists. See `docs/APK-UPDATE-FEED.md`. |
 | `VITE_APK_UPDATE_HOSTS` | optional | The approved manifest and download hosts, comma separated. An empty list approves nothing. |

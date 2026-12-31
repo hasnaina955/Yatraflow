@@ -2957,6 +2957,17 @@ export function TripMap({ trip, onOpenStop, nearbyPois = NO_MAP_ITEMS, onAddNear
             })}
           </MapLibreMap>
         )}
+        {appRoadMeasurementEnabled() && !flightPaint && !isAirMode(trip.transportMode) && (
+          (dayFilter === 'all' && allRouteGrade === 'measured')
+          || (dayFilter !== 'all' && measuredDay != null && measuredDay.length > 1)
+          || (visibleReturn != null && geom.return != null && geom.return.length > 1)
+          || (previewRoad != null && (previewRoad.legInMeasured === true || previewRoad.legOutMeasured === true))
+          || (ghostRoad != null && Boolean(ghostRoad.replaced || ghostRoad.legIn || ghostRoad.legOut))
+        ) && (
+          <div className="tm-ola-attrib" role="note">
+            Routes: Ola Maps (Open Database License)
+          </div>
+        )}
 
         {overlappingStops.length > 1 && <Modal open title="Choose a stop" onClose={() => setOverlap(null)}>
           <div className="mv2-overlapping-stops">

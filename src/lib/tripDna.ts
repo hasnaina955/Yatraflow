@@ -6,6 +6,7 @@
 // the bottom is the only impure part — a device copy in localStorage and,
 // since I-16, an account copy in `user_dna` (both best-effort, capped, and
 // never throwing).
+import { appRoadMeasurementEnabled } from './appRoadPolicy'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { SLOT_KIND_CATEGORIES, SLOT_KIND_PURPOSES, type SlotKind } from './haltFit'
 export interface DnaEvent {
@@ -358,6 +359,11 @@ async function pushLog(current: DnaSync): Promise<void> {
 
 export function recordDnaEvent(event: DnaEvent): void {
   if (!scope.key) return
+  // The pending account queue and device log must both exclude live detours.
+  if (appRoadMeasurementEnabled() && event.detourMin !== undefined) {
+    event = { ...event }
+    delete event.detourMin
+  }
   if (scope.pendingKey) storePending(mergeDnaLogs([event], pendingEvents()))
   scope.log = mergeDnaLogs([event], sync?.ready ? scope.log : loadDnaLog())
   writeDeviceLog(scope.key, scope.log)

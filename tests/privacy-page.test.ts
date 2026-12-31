@@ -38,7 +38,7 @@ describe('the /privacy route', () => {
 describe('the policy text', () => {
   it('carries the contact address, the date and the Google limited-use line', () => {
     expect(page).toContain('privacy@yatraflow.in')
-    expect(PRIVACY_UPDATED).toBe('Last updated: 26 December 2026')
+    expect(PRIVACY_UPDATED).toBe('Last updated: 31 December 2026')
     expect(page).toContain('Limited Use')
   })
 
@@ -79,7 +79,7 @@ describe('the policy text', () => {
   })
 
   it('tells an existing account what changed, before it agrees', () => {
-    expect(read('src/components/PrivacyAcceptancePrompt.tsx')).toContain('The new version covers product update emails, which you can unsubscribe from.')
+    expect(read('src/components/PrivacyAcceptancePrompt.tsx')).toContain('The new version covers Ola Maps for road routes and product update emails, which you can unsubscribe from. We keep a record of the version you accept.')
   })
 
   it('covers the email use in the consent words and in the Google data words', () => {

@@ -1,6 +1,6 @@
-// The app uses OpenFreeMap. Do not send Google Routes content to this map.
+// The app uses OpenFreeMap. Only Ola Maps routes may draw on this map (#791).
 export function appRoadMeasurementEnabled(): boolean {
-  return false
+  return import.meta.env.VITE_OLA_ROUTES === 'on'
 }
 
 /** Reject old road results before a map, plan or cache reader can use them. */

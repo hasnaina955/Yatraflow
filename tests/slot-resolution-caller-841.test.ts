@@ -119,7 +119,7 @@ function makeContext(trip: Trip, road: SlotRoadContext | null): SlotResolutionCo
 function measuredRoadView(trip: Trip): TripRoadView {
   const chain = buildRoadChain(trip)
   const geometry: [number, number][] = [[76, 10], [76.5, 10.5]]
-  const legs: RoadLeg[] = [{ source: 'google', distanceKm: 100, durationMinutes: 90, geometry }]
+  const legs: RoadLeg[] = [{ source: 'ola', distanceKm: 100, durationMinutes: 90, geometry }]
   return { status: 'ok', chain, legs, retry: () => {} }
 }
 

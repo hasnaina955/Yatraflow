@@ -136,11 +136,10 @@ export function waitForUpstreamCooldown(signal?: AbortSignal): Promise<void> | u
   if (cooldownMs > 0) return sleepWithSignal(cooldownMs, signal).then(() => signal?.throwIfAborted())
 }
 
-type ProxyOperation = 'route' | 'text' | 'nearby' | 'autocomplete' | 'detail'
+type ProxyOperation = 'text' | 'nearby' | 'autocomplete' | 'detail'
 
 function proxySku(op: ProxyOperation): QuotaSku {
   switch (op) {
-    case 'route': return 'routes'
     case 'text': return 'textSearchPro'
     case 'nearby': return 'nearbySearch'
     case 'autocomplete': return 'autocomplete'

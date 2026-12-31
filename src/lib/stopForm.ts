@@ -6,6 +6,7 @@ import { addMinutesToClock, hmToMinutes } from './engine'
 // privately inside TimelineTab, which meant the Board either duplicated them or
 // (as it did) simply couldn't offer the action at all. One implementation here
 // keeps the two views from drifting the way their rejected-stop handling did.
+import { stopsInOrder } from './stopOrder'
 import type { Trip } from '../data/types'
 import { predecessorOf, nextAfter, coLocates, getAssumptions, scheduleRowsById } from './engine'
 import type { DayCardFacts } from './dayCards'
@@ -104,9 +105,14 @@ export function stopInitialValues(
  */
 export function stopLegContext(state: StopEditorTarget, trip: Trip): LegContext | undefined {
   if (!state || state.mode !== 'add') return undefined
-  const pred = predecessorOf(trip, state.dayIndex)
+  const day = trip.days.find(d => d.index === state.dayIndex)
+  const ordered = day ? stopsInOrder(day) : []
+  const slot = Math.max(0, Math.trunc(state.position ?? ordered.length))
+  const before = ordered.slice(0, slot)
+  const pred = predecessorOf({ ...trip, days: trip.days.map(d => d === day ? { ...d, stops: before } : d) }, state.dayIndex)
   if (!pred) return undefined
-  const nxt = nextAfter(trip, state.dayIndex)
+  const following = ordered.slice(slot).find(s => s.status !== 'rejected')
+  const nxt = following ? { name: following.locationName || following.title, point: following } : nextAfter(trip, state.dayIndex)
   // Don't advertise "headed next to X" when you're already standing in X.
   const next = nxt && !coLocates(pred.point, nxt.point) ? nxt : undefined
   const A = getAssumptions(trip)
@@ -139,7 +145,7 @@ export function stopDayIndex(trip: Trip, stopId: string): number {
 /** The arrival after a new departure time. An estimated leg is not saved in the
  *  travel-time field, so its arrival moves by the shown estimate. */
 export function arrivalForDeparture(
-  values: { legTravelMinutes: number; legFromSource?: 'google' | 'estimate'; arrivalTime: string },
+  values: { legTravelMinutes: number; legFromSource?: 'ola' | 'estimate'; arrivalTime: string },
   departTime: string,
   estimateMinutes: number | undefined,
 ): string {

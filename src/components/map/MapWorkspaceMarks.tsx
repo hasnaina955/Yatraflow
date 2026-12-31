@@ -54,7 +54,7 @@ export function MapWorkspaceKey({ id, onClose }: { id: string; onClose: () => vo
       <div><span className="mv2-key-mark"><span className="mv2-warn-diamond"><b aria-hidden="true">!</b></span></span><div><dt>Problem</dt><dd>Diamond · Fix available</dd></div></div>
       <div><span className="mv2-key-mark mv2-key-search"><Search size={16} /></span><div><dt>Search result</dt><dd>Magnifier · Search result</dd></div></div>
       <div><span className="mv2-key-mark mv2-key-cluster">7</span><div><dt>Grouped suggestions</dt><dd>Count · Nearby suggestions</dd></div></div>
-      {appRoadMeasurementEnabled() && <div><span className="mv2-key-mark mv2-key-route" /><div><dt>Road geometry</dt><dd>Arrows · Road direction</dd></div></div>}
+      {appRoadMeasurementEnabled() && <div><span className="mv2-key-mark mv2-key-route" /><div><dt>Road geometry</dt><dd>Arrows · Ola Maps (Open Database License)</dd></div></div>}
       <div><span className="mv2-key-mark mv2-key-route is-estimated" /><div><dt>Estimated geometry</dt><dd>Dashed lines show estimates, not road directions.</dd></div></div>
       <div><span className="mv2-key-mark mv2-key-endpoint"><Flag size={16} /></span><div><dt>Journey anchor</dt><dd>Flag · Journey endpoint</dd></div></div>
     </dl>

@@ -26,7 +26,7 @@ function handler(text: string, name: string, bindings: Record<string, unknown>) 
   }
   visit(file)
   expect(code).not.toBe('')
-  return evaluate(code, bindings, name)
+  return evaluate(code, { estimateRoadLegs, ...bindings }, name)
 }
 function deferred<T>() {
   let resolve!: (value: T) => void
@@ -93,12 +93,15 @@ describe('Stage 2 P1 regressions', () => {
     const hours = vi.fn()
     const setLegState = vi.fn()
     const pick = handler(editor, 'onPlacePicked', {
+      manualLegFields: { current: new Set() },
       open: true, placeRequest, invalidatePlaceRequest: () => { ++placeRequest.current },
       set: vi.fn(), setV, setLegState, setHoursState: vi.fn(), v: { openTime: '' },
       legContext: { fromPoint: {}, transportMode: 'car', dayStart: '08:00' },
       roadLegBetween: () => road.promise, groundAssumptions, fetchOpeningHours: hours,
     })
     const work = pick({ name: 'Old place', kind: 'poi', latitude: 10, longitude: 76 })
+    expect(setV).toHaveBeenCalledTimes(1) // The local estimate is ready before the preview.
+    setV.mockClear()
     ++placeRequest.current // stop/reset/close ownership invalidation
     road.resolve({ distanceKm: 10, durationMinutes: 20 })
     await work
@@ -113,8 +116,9 @@ describe('Stage 2 P1 regressions', () => {
     let values = { departTime: '', legDistanceKm: 0, transportCostInrTotal: 0 }
     const fromPoint = { lat: 19.09, lng: 72.87 }
     const destination = { lat: 18.93, lng: 72.83 }
-    const roadLegBetween = vi.fn(async (from, to, assumptions) => legBetween(from, to, assumptions))
+    const roadLegBetween = vi.fn(async (from, to, assumptions) => ({ ...legBetween(from, to, assumptions), source: 'estimate' }))
     const pick = handler(editor, 'onPlacePicked', {
+      manualLegFields: { current: new Set() },
       open: true, placeRequest: { current: 0 }, invalidatePlaceRequest: () => {},
       legContext: { fromPoint, transportMode: 'flight', dayStart: '08:00' },
       groundAssumptions, hmToMinutes, addMinutesToClock, roadLegBetween,
@@ -125,7 +129,7 @@ describe('Stage 2 P1 regressions', () => {
     const expected = legBetween(fromPoint, destination, groundAssumptions({ transportMode: 'flight' }))
     expect(roadLegBetween.mock.calls[0][2].mode).toBe('car')
     expect(values).toMatchObject({
-      legTravelMinutes: Math.max(1, Math.round(expected.durationMinutes)),
+      legTravelMinutes: 0, legDistanceKm: 0,
       transportCostInrTotal: Math.round(expected.distanceKm * 9),
       arrivalTime: addMinutesToClock(480, expected.durationMinutes),
     })
@@ -134,6 +138,7 @@ describe('Stage 2 P1 regressions', () => {
   it('keeps an automatic estimate out of the saved drive fields', async () => {
     let values = { departTime: '', legDistanceKm: 80, legTravelMinutes: 100, transportCostInrTotal: 0 }
     const pick = handler(editor, 'onPlacePicked', {
+      manualLegFields: { current: new Set() },
       open: true, placeRequest: { current: 0 }, invalidatePlaceRequest: () => {},
       legContext: { fromPoint: { lat: 10, lng: 77 }, transportMode: 'car', dayStart: '08:00' },
       groundAssumptions, hmToMinutes, addMinutesToClock,
@@ -143,7 +148,7 @@ describe('Stage 2 P1 regressions', () => {
     })
     await pick({ name: 'Visit', kind: 'place', latitude: 10.1, longitude: 77.1 })
     // A saved pair reads as a recorded drive on the public guide.
-    expect(values).toMatchObject({ legDistanceKm: 0, legTravelMinutes: 0, transportCostInrTotal: 90 })
+    expect(values).toMatchObject({ legDistanceKm: 0, legTravelMinutes: 0, transportCostInrTotal: 176 })
   })
 
   it('moves an estimated arrival with the departure time', () => {
@@ -190,6 +195,7 @@ describe('Stage 2 P1 regressions', () => {
     const set = vi.fn()
     const setHoursState = vi.fn()
     const pick = handler(editor, 'onPlacePicked', {
+      manualLegFields: { current: new Set() },
       open: true, placeRequest, invalidatePlaceRequest: () => { ++placeRequest.current },
       set, setHoursState, legContext: undefined, v: { openTime: '' },
       fetchOpeningHours: () => hours.promise,
@@ -254,4 +260,70 @@ describe('Stage 2 P1 regressions', () => {
     expect(setResolving.mock.calls).toEqual([[true], [false]])
     expect(travel).toContain('return () => { ++spotRequest.current }')
   })
+})
+
+it('saves the new fare and arrival while the second preview is pending', async () => {
+  const fromPoint = { lat: 10, lng: 77 }
+  const road = deferred<unknown>()
+  let v = { title: 'Visit', locationName: 'B', departTime: '08:00', visitMinutes: 30, geocoded: true,
+    transportCostInrTotal: 588, arrivalTime: '10:13' }
+  const pick = handler(editor, 'onPlacePicked', {
+    open: true, placeRequest: { current: 0 }, invalidatePlaceRequest: () => {},
+    manualLegFields: { current: new Set() }, legContext: { fromPoint, transportMode: 'car', dayStart: '08:00' },
+    groundAssumptions, hmToMinutes, addMinutesToClock, estimateRoadLegs, roadLegBetween: () => road.promise,
+    set: (k: string, value: unknown) => { v = { ...v, [k]: value } }, setHoursState: vi.fn(), setLegState: vi.fn(),
+    setV: (update: (prev: typeof v) => typeof v) => { v = update(v) }, v,
+  })
+  const pending = pick({ name: 'C', kind: 'place', latitude: 11, longitude: 77 })
+  const onSave = vi.fn()
+  await handler(editor, 'submit', { v, setErrs: vi.fn(), onSave })({ preventDefault: vi.fn() })
+  road.resolve({ source: 'ola', distanceKm: 987, durationMinutes: 456 })
+  await pending
+  expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ locationName: 'C',
+    transportCostInrTotal: 1251, arrivalTime: '11:29' }))
+})
+
+it('keeps Ola measurements out of stop fields, cost and arrival', async () => {
+  const fromPoint = { lat: 10, lng: 77 }
+  const to = { lat: 10.1, lng: 77.1 }
+  const estimate = estimateRoadLegs([fromPoint, to], groundAssumptions({ transportMode: 'car' }))[0]
+  let values = { departTime: '', legDistanceKm: 0, legTravelMinutes: 0, transportCostInrTotal: 0 }
+  const pick = handler(editor, 'onPlacePicked', {
+      manualLegFields: { current: new Set() },
+    open: true, placeRequest: { current: 0 }, invalidatePlaceRequest: () => {},
+    legContext: { fromPoint, transportMode: 'car', dayStart: '08:00' },
+    groundAssumptions, hmToMinutes, addMinutesToClock, estimateRoadLegs,
+    roadLegBetween: async () => ({ distanceKm: 987, durationMinutes: 456, source: 'ola' }),
+    set: () => {}, setHoursState: () => {}, setLegState: () => {},
+    setV: (update: (v: typeof values) => typeof values) => { values = update(values) }, v: { openTime: '' },
+  })
+  await pick({ name: 'Visit', kind: 'place', latitude: to.lat, longitude: to.lng })
+  expect(values).toMatchObject({ legDistanceKm: 0, legTravelMinutes: 0,
+    transportCostInrTotal: Math.round(estimate.distanceKm * 9), arrivalTime: addMinutesToClock(480, estimate.durationMinutes) })
+})
+
+it('does not send live measurements to sharing or offline packs', () => {
+  const workspace = source('pages/TripWorkspace.tsx')
+  expect(workspace).not.toMatch(/<(SaveTripPack|ShareTab)[^>]*=\{legCorrections\}/)
+  const share = source('pages/trip/ShareTab.tsx')
+  expect(share).not.toContain('legCorrections')
+  expect(share).toContain('publishablePlannedKm(computeTotals(trip).totalDistanceKm)')
+  expect(share).toContain('downloadTripIcs(trip)')
+  expect(share).toContain('<PrintExport trip={trip} variant="row" />')
+})
+
+it('preserves typed leg values, including a zero fare, through a new road preview', async () => {
+  const manual = { legDistanceKm: 42, legTravelMinutes: 25, transportCostInrTotal: 0, arrivalTime: '09:13' }
+  let values = { ...manual, departTime: '08:00' }
+  const pick = handler(editor, 'onPlacePicked', {
+    open: true, placeRequest: { current: 0 }, invalidatePlaceRequest: () => {},
+    manualLegFields: { current: new Set(Object.keys(manual)) },
+    legContext: { fromPoint: { lat: 10, lng: 77 }, transportMode: 'car', dayStart: '08:00' },
+    groundAssumptions, hmToMinutes, addMinutesToClock, estimateRoadLegs,
+    roadLegBetween: async () => ({ distanceKm: 987, durationMinutes: 456, source: 'ola' }),
+    set: () => {}, setHoursState: () => {}, setLegState: () => {},
+    setV: (update: (v: typeof values) => typeof values) => { values = update(values) }, v: { ...values, openTime: '' },
+  })
+  await pick({ name: 'Visit', kind: 'place', latitude: 10.2, longitude: 77.2 })
+  expect(values).toMatchObject(manual)
 })

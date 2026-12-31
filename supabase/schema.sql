@@ -5523,6 +5523,12 @@ $$;
 revoke all on function public.consume_google_maps_user_quota(uuid, integer) from public, anon, authenticated;
 grant execute on function public.consume_google_maps_user_quota(uuid, integer) to service_role;
 
+-- Ola Maps routes SKU cap for /api/ola-routes (#791).
+insert into public.provider_quota_caps (sku, monthly_cap)
+values ('ola_routes', 90000)
+on conflict (sku) do update
+set monthly_cap = least(provider_quota_caps.monthly_cap, excluded.monthly_cap);
+
 -- #1175, #1177: a creator handle stays with its owner after a rename or a
 -- claim. A released handle is reserved to the profile that released it.
 --
@@ -5964,6 +5970,44 @@ begin
   -- a new migration that replaces this function. A test pins the two together.
   -- "is distinct from" also refuses null, which "not in" would let through.
   if p_version is distinct from '2026-12-26' and p_version is distinct from '2026-12-14' then
+    raise exception 'invalid privacy policy version' using errcode = '22023';
+  end if;
+  perform set_config('yatraflow.privacy_consent_write', 'on', true);
+  update public.profiles
+     set privacy_policy_version = p_version,
+         privacy_consented_at = now()
+   where id = auth.uid()
+     and not is_disabled
+     and (privacy_policy_version is null or privacy_policy_version < p_version);
+  perform set_config('yatraflow.privacy_consent_write', 'off', true);
+  if not exists (select 1 from public.profiles where id = auth.uid() and privacy_policy_version >= p_version) then
+    raise exception 'privacy consent not recorded' using errcode = 'insufficient_privilege';
+  end if;
+end;
+$$;
+revoke all on function public.accept_privacy_policy(text) from public, anon, authenticated, service_role;
+grant execute on function public.accept_privacy_policy(text) to authenticated;
+
+-- Apply before the app sends the 31 December 2026 policy version.
+-- Older clients can still accept their version. Never move a record back.
+create or replace function public.accept_privacy_policy(p_version text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'sign in first' using errcode = 'insufficient_privilege';
+  end if;
+  if coalesce(public.is_disabled(), false) then
+    raise exception 'account disabled' using errcode = 'insufficient_privilege';
+  end if;
+  -- The first literal is the published policy version. It must equal
+  -- PRIVACY_POLICY_VERSION in src/lib/privacyConsent.ts. A policy change ships
+  -- a new migration that replaces this function. A test pins the two together.
+  -- "is distinct from" also refuses null, which "not in" would let through.
+  if p_version is distinct from '2026-12-31' and p_version is distinct from '2026-12-26' and p_version is distinct from '2026-12-14' then
     raise exception 'invalid privacy policy version' using errcode = '22023';
   end if;
   perform set_config('yatraflow.privacy_consent_write', 'on', true);

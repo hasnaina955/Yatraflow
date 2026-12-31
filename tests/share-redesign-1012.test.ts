@@ -111,7 +111,7 @@ describe('Share tab: danger zone, record and publish', () => {
     expect(tab).toMatch(/<button type="button" className="shr-take-row" onClick=\{makeLink\}/)
     expect(tab).toContain('Anyone with this link can read the plan. You cannot revoke it.')
     expect(tab.match(/className="shr-take-row"/g)).toHaveLength(3)
-    expect(tab).toContain('<PrintExport trip={trip} legCorrections={legCorrections} variant="row" />')
+    expect(tab).toContain('<PrintExport trip={trip} variant="row" />')
   })
 
   it('the calendar row advertises times and directions', () => {

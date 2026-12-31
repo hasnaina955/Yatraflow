@@ -10,7 +10,8 @@ import {
   extractJevIntent, loadJevConfig, saveJevConfig, clearJevConfig, testJevConnection,
 } from '../src/lib/aiProvider'
 import { INTENTS, INTENT_KEYS, INTENT_CRITERIA, INTENT_NONE, type CompanionIntent } from '../src/lib/jevTaxonomy'
-import { answerForIntent, answerQuestion } from '../src/lib/ai'
+import { answerForIntent, answerQuestion, buildAdviceFacts } from '../src/lib/ai'
+import { legKey, originOf } from '../src/lib/engine'
 
 const trip = {
   id: 't1', name: 'Kerala loop', startLocation: 'Kochi', destinations: ['Munnar', 'Alleppey'],
@@ -93,6 +94,57 @@ describe('the fallback contract (no config → deterministic router)', () => {
     const a = await askCompanion(trip, 'biggest risks in this plan')
     expect(a.source).toBe('offline')
     expect(a.text.length).toBeGreaterThan(10)
+  })
+
+  it('never sends road-derived legCorrections numbers to a remote LLM endpoint', async () => {
+    const routedTrip = {
+      id: 't-ola', name: 'Ola check', startLocation: 'Kochi', destinations: ['Munnar'],
+      startLocationCoords: { lat: 9.9312, lng: 76.2673 },
+      startDate: '2026-12-01', endDate: '2026-12-01',
+      travellers: 2, transportMode: 'car', travelStyle: 'balanced',
+      budgetPerPersonInr: 5000, dayStart: '08:00', dayEnd: '20:00',
+      expenses: [], fixedCommitments: [], members: [],
+      coverEmoji: '🧭', visibility: 'private', createdAt: 1, updatedAt: 1,
+      days: [{
+        id: 'd0', index: 0, title: 'Drive',
+        stops: [{
+          id: 's1', title: 'Tea museum', locationName: 'Tea museum', category: 'sight',
+          priority: 'must-do', visitMinutes: 60, entryFeeInrPerPerson: 0, transportCostInrTotal: 0,
+          lat: 10.0889, lng: 77.0595, orderInDay: 0, status: 'confirmed',
+        }],
+      }],
+    } as never
+    const origin = originOf(routedTrip, 0)
+    const corrections = {
+      [legKey(origin, { lat: 10.0889, lng: 77.0595 })]: {
+        distanceKm: 137.4,
+        durationMinutes: 437,
+      },
+    }
+    const measuredArrival = buildAdviceFacts(routedTrip, corrections)[0].stops[0].arrival
+    const estimatedArrival = buildAdviceFacts(routedTrip)[0].stops[0].arrival
+    if (!measuredArrival || !estimatedArrival || measuredArrival === estimatedArrival) {
+      throw new Error('Fixture must separate measured and estimated arrivals')
+    }
+
+    let sentBody = ''
+    const prevFetch = globalThis.fetch
+    globalThis.fetch = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      sentBody = String(init?.body ?? '')
+      return Response.json({ choices: [{ message: { content: 'Looks good.' } }] })
+    }) as typeof fetch
+    clearJevConfig()
+    saveAiProviderConfig({ baseUrl: 'https://llm.example/v1', apiKey: 'test-key', model: 'm' })
+    try {
+      const answer = await askCompanion(routedTrip, 'When do we arrive?', undefined, corrections)
+      expect(answer.source).toBe('llm')
+      expect(sentBody).not.toContain('437min')
+      expect(sentBody).not.toContain(`arrive ${measuredArrival}`)
+      expect(sentBody).toContain(`arrive ${estimatedArrival}`)
+    } finally {
+      clearAiProviderConfig()
+      globalThis.fetch = prevFetch
+    }
   })
 })
 

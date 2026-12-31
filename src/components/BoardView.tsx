@@ -22,7 +22,7 @@ import { computeTotals, computeHealth, collectWarnings, minutesToHM, formatInr, 
 import type { ScheduleWarning, LegEstimate, Journey } from '../lib/engine'
 import { AIR_TIME_ASSUMPTION_TEXT } from '../lib/air'
 import { allowedAppRoadResult, appRoadMeasurementEnabled } from '../lib/appRoadPolicy'
-import { mapReturnGeometryFromLegs, mapRoadViewFromLegs, type TripRoadView } from '../lib/tripRoad'
+import { mapRoadSegmentsFromLegs, mapReturnGeometryFromLegs, mapRoadViewFromLegs, type TripRoadView } from '../lib/tripRoad'
 import type { ImpactResult } from '../lib/impact'
 import { useTimeFormat, formatHM } from '../lib/timefmt'
 import { stopPresentation } from '../lib/stopKind'
@@ -157,6 +157,10 @@ export function BoardView({ trip, editable, applyChange, health, totals, onOpenO
   const roadView = useMemo(
     () => mapRoadViewFromLegs(road?.chain ?? null, road?.legs ?? null, trip.days.map(d => d.index)),
     [road, trip.days],
+  )
+  const roadSegments = useMemo(
+    () => mapRoadSegmentsFromLegs(road?.chain ?? null, road?.legs ?? null),
+    [road],
   )
   const mapReturnGeometry = useMemo(
     () => mapReturnGeometryFromLegs(road?.chain ?? null, road?.legs ?? null),
@@ -361,7 +365,7 @@ export function BoardView({ trip, editable, applyChange, health, totals, onOpenO
             <React.Suspense fallback={null}>
               <MemoTripMap trip={trip} focusDay={focusedDay} showToolbar={false}
                 mainRouteGeometry={airGeometry ?? roadView.geometry} returnRouteGeometry={mapReturnGeometry}
-                showReturn allowSelfMeasurement={false} legCorrections={legCorrections} />
+                showReturn allowSelfMeasurement={false} mainRouteSegments={roadSegments} legCorrections={legCorrections} />
             </React.Suspense>
           </div>
         )}

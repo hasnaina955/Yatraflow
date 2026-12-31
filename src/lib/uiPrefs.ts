@@ -8,6 +8,7 @@
 // (No map-view-mode prefs here: the always-2D decision made view mode
 // session-only in TripMap — the previously exported load/saveMapViewMode pair
 // is deleted (#172); import from lib/mapViewModes for parse helpers.)
+import { appRoadMeasurementEnabled } from './appRoadPolicy'
 
 const DAY_COLLAPSE_KEY = 'yatraflow_day_collapsed'
 
@@ -282,8 +283,11 @@ export function saveFlag(name: string, value: boolean): void {
 const HALT_PIN_KEY = 'yatraflow_halt_pins'
 
 type HaltPinMap = Record<string, number>
+// Road-km pins belong to the live route. Keep them across tab changes only.
+let liveHaltPins: HaltPinMap = {}
 
 function readHaltPins(): HaltPinMap {
+  if (appRoadMeasurementEnabled()) return { ...liveHaltPins }
   if (typeof localStorage === 'undefined') return {}
   try {
     const raw = localStorage.getItem(HALT_PIN_KEY)
@@ -295,6 +299,7 @@ function readHaltPins(): HaltPinMap {
 }
 
 function writeHaltPins(map: HaltPinMap): void {
+  if (appRoadMeasurementEnabled()) { liveHaltPins = map; return }
   if (typeof localStorage === 'undefined') return
   try { localStorage.setItem(HALT_PIN_KEY, JSON.stringify(map)) } catch { /* best-effort */ }
 }

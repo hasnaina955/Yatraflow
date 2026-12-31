@@ -16,6 +16,7 @@
 // no resolution path is touched.
 import type { DecisionOption, DecisionPlacePayload, NewDecisionOption, PlaceProvider } from '../../../data/types'
 import type { PlaceHit } from '../../../lib/providers/hits'
+import { appRoadMeasurementEnabled } from '../../../lib/appRoadPolicy'
 import { isSameEntity } from '../../../lib/placeIdentity'
 import type { SlotKey } from '../../../lib/daySlots'
 
@@ -56,7 +57,7 @@ export function buildSlotVoteOption(input: {
   return {
     id,
     label: input.hit.name,
-    ...(input.detourMin == null ? {} : { timeImpactMin: Math.round(input.detourMin) || undefined }),
+    ...(appRoadMeasurementEnabled() || input.detourMin == null ? {} : { timeImpactMin: Math.round(input.detourMin) || undefined }),
     place: input.place,
   }
 }

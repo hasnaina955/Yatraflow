@@ -46,7 +46,7 @@ export interface StopFormValues {
   legDistanceKm: number
   legTravelMinutes: number
   /** which provider produced the auto-filled leg ('estimate' = haversine fallback) */
-  legFromSource?: 'google' | 'estimate'
+  legFromSource?: 'ola' | 'estimate'
 }
 
 /** Where the user is travelling FROM (and optionally the next destination after). */
@@ -92,9 +92,11 @@ export function StopEditor({ open, onClose, initial, resetKey, onSave, dayLabel,
   /** "idle" | "loading" | "found" | "none" — OSM hours lookup after picking a place */
   const [hoursState, setHoursState] = useState<'idle' | 'loading' | 'found' | 'none'>('idle')
   /** "idle" | "loading" — road-leg lookup after picking a place */
-  const [legState, setLegState] = useState<'idle' | 'loading'>('idle')
+  const [legState, setLegState] = useState<'idle' | 'loading' | { km: number; minutes: number }>('idle')
+  const manualLegFields = useRef(new Set<keyof StopFormValues>())
   const placeRequest = useRef(0)
   useLayoutEffect(() => {
+    manualLegFields.current.clear()
     ++placeRequest.current
     setHoursState('idle')
     setLegState('idle')
@@ -144,29 +146,33 @@ export function StopEditor({ open, onClose, initial, resetKey, onSave, dayLabel,
     if (p.kind === 'place') { set('openTime', ''); set('closeTime', ''); setHoursState('idle') }
     // leg-aware flow: once we know where this stop is, auto-fill the travel leg
     if (legContext) {
+      const assumptions = groundAssumptions(legContext)
+      const to = { lat: p.latitude, lng: p.longitude }
+      const leg = estimateRoadLegs([legContext.fromPoint, to], assumptions)[0]
+      const perKm = assumptions.inrPerKm ?? 8
+      setV(prev => {
+        if (!ownsRequest()) return prev
+        const depart = prev.departTime || legContext.dayStart
+        // Never copy a provider result into the form. Keep manual values even when the traveller typed zero.
+        return {
+          ...prev,
+          legDistanceKm: manualLegFields.current.has('legDistanceKm') ? prev.legDistanceKm : 0,
+          legTravelMinutes: manualLegFields.current.has('legTravelMinutes') ? prev.legTravelMinutes : 0,
+          transportCostInrTotal: manualLegFields.current.has('transportCostInrTotal')
+            ? prev.transportCostInrTotal : Math.round(leg.distanceKm * perKm),
+          departTime: depart,
+          arrivalTime: manualLegFields.current.has('arrivalTime')
+            ? prev.arrivalTime : addMinutesToClock(hmToMinutes(depart), leg.durationMinutes),
+          legFromSource: 'estimate',
+        }
+      })
       setLegState('loading')
       try {
-        const leg = await roadLegBetween(legContext.fromPoint, { lat: p.latitude, lng: p.longitude }, groundAssumptions(legContext))
+        const result = await roadLegBetween(legContext.fromPoint, to, assumptions)
         if (!ownsRequest()) return
-        const perKm = groundAssumptions(legContext).inrPerKm ?? 8
-        setV(prev => {
-          if (!ownsRequest()) return prev
-          const depart = prev.departTime || legContext.dayStart
-          // An estimate stays out of the saved drive: a saved pair reads as recorded.
-          const measured = leg.source !== 'estimate'
-          return {
-            ...prev,
-            legDistanceKm: measured ? Math.round(leg.distanceKm * 10) / 10 : 0,
-            legTravelMinutes: measured ? Math.max(1, Math.round(leg.durationMinutes)) : 0,
-            transportCostInrTotal: Math.round(leg.distanceKm * perKm),
-            departTime: depart,
-            arrivalTime: addMinutesToClock(hmToMinutes(depart), leg.durationMinutes),
-            legFromSource: leg.source,
-          }
-        })
+        setLegState(result.source === 'ola' ? { km: result.distanceKm, minutes: result.durationMinutes } : 'idle')
       } catch {
-        /* leg fill is best-effort — the manual fields still work */
-      } finally {
+        // A failed preview leaves the manual fields usable.
         if (ownsRequest()) setLegState('idle')
       }
     }
@@ -190,6 +196,9 @@ export function StopEditor({ open, onClose, initial, resetKey, onSave, dayLabel,
   }
 
   function set<K extends keyof StopFormValues>(k: K, val: StopFormValues[K]) {
+    if (k === 'legDistanceKm' || k === 'legTravelMinutes' || k === 'transportCostInrTotal' || k === 'arrivalTime') {
+      manualLegFields.current.add(k)
+    }
     setV(prev => ({ ...prev, [k]: val }))
   }
 
@@ -351,7 +360,7 @@ export function StopEditor({ open, onClose, initial, resetKey, onSave, dayLabel,
             <div className="small muted" style={{ marginBottom: 10 }}>
               {legContext.fromName} → {v.title || v.locationName || 'this stop'}
               {legContext.nextName ? <> → {legContext.nextName}</> : null}
-              {v.legFromSource && v.legFromSource !== 'estimate' ? ' · real road data' : ''}
+              {typeof legState === 'object' && <div>Ola Maps · {legState.km.toFixed(1)} km · {minutesToHM(legState.minutes)} · Live only</div>}
               {v.legDistanceKm <= 0 && legEstimate && legEstimate.distanceKm >= 0.5 ? ` · about ${Math.round(legEstimate.distanceKm)} km, ${minutesToHM(Math.round(legEstimate.durationMinutes))} (estimate)` : ''}
             </div>
             <div className="form-row" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
@@ -364,7 +373,7 @@ export function StopEditor({ open, onClose, initial, resetKey, onSave, dayLabel,
               <Field label="Depart at">
                 <input type="time" className="input" value={v.departTime} onChange={e => {
                   const dep = e.target.value
-                  setV(prev => ({ ...prev, departTime: dep, arrivalTime: arrivalForDeparture(prev, dep, legEstimate?.durationMinutes) }))
+                  setV(prev => ({ ...prev, departTime: dep, arrivalTime: manualLegFields.current.has('arrivalTime') ? prev.arrivalTime : arrivalForDeparture(prev, dep, legEstimate?.durationMinutes) }))
                 }} />
                 <TimeEcho hm={v.departTime} className="small muted" />
               </Field>

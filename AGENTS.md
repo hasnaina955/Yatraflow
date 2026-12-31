@@ -95,9 +95,9 @@ Moved to `CODING_STANDARDS.md`. Read the rule for your area. Full text: docs/age
 
 ## 5. External services
 
-Supabase (auth and data), Vercel (deploys from `main`), Google Places and Routes (opt-in key), Open-Meteo, Mappls, and OpenFreeMap (basemap tiles).
+Supabase (auth and data), Vercel (deploys from `main`), and OpenFreeMap (tiles). Google Places (opt-in), Ola Maps (route proxy), Open-Meteo, and Mappls.
 
-Places fall back to free providers and roads to estimates if the Maps proxy fails.
+Places fall back to free providers and roads to estimates if the Maps or Ola routes proxy fails.
 
 Supabase DDL can fail read-only, so manage realtime publications in the Dashboard. Probe before you prune data. Full text: docs/agents/AGENTS-FULL.md §5.
 

@@ -89,7 +89,7 @@ function tripWith(days: ItineraryDay[], over: Partial<Trip> = {}): Trip {
 function hit(id: string, name: string, lat: number, lng: number, over: Partial<PlaceHit> = {}): PlaceHit {
   return { id, name, latitude: lat, longitude: lng, kind: 'poi', category: 'food', ...over }
 }
-const measuredLeg = (): RoadLeg => ({ distanceKm: 10, durationMinutes: 12, source: 'google', geometry: [[70, 10], [70.1, 10.1]] })
+const measuredLeg = (): RoadLeg => ({ distanceKm: 10, durationMinutes: 12, source: 'ola', geometry: [[70, 10], [70.1, 10.1]] })
 const estimateLeg = (): RoadLeg => ({ distanceKm: 10, durationMinutes: 12, source: 'estimate', geometry: [] })
 
 // ---------------------------------------------------------------- road grade

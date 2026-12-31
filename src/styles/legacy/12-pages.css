@@ -347,6 +347,32 @@
 /* The map's two notes keep their own step, so the cluster note stays a polite
    status rather than a state block: it is information, not an empty room. */
 .tm-note { margin-top: 8px; }
+/* Always-visible route credit when an Ola Maps line is drawn (#791). */
+.tm-ola-attrib {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 4;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  color: var(--text-2);
+  font-size: 11px;
+  line-height: 1.4;
+  box-shadow: var(--shadow-soft);
+  pointer-events: none;
+}
+.mv2-workspace .tm-ola-attrib {
+  left: calc(var(--mv2-rail-width, 0px) + var(--mv2-inset, 12px) + 8px);
+  bottom: var(--mv2-inset, 12px);
+}
+@media (max-width: 760px) {
+  .mv2-workspace .tm-ola-attrib {
+    left: 60px;
+    bottom: max(calc(var(--mv2-sheet-height, 0px) + 20px), calc(var(--phone-fab-clearance, 8px) + 12px));
+  }
+}
 /* A state block inside a day or the map frame keeps the entrance the tab
    already had: fade and a 4px rise on the motion tokens. */
 .tl-state, .tm-state { animation: errIn var(--motion-med) var(--ease-out); }

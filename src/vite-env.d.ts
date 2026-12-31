@@ -6,6 +6,8 @@ interface ImportMetaEnv {
   /** Optional — Google Places API (New). Absent ⇒ 100% free stack everywhere. */
   readonly VITE_GOOGLE_MAPS_API_KEY: string
   readonly VITE_GOOGLE_MAPS_PROXY?: string
+  /** Optional — set to "on" to enable Ola Maps road routing via /api/ola-routes. */
+  readonly VITE_OLA_ROUTES?: string
   /** Optional — Mappls place search key. */
   readonly VITE_MAPPLS_KEY: string
   /** Optional — set to "on" to mount the AI travel companion (locked for the premium milestone). */

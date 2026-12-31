@@ -39,12 +39,12 @@ export function buildStopClock(
       legKm += p.legIn?.distanceKm ?? 0
       if (p.synthesized) return
       const prev = j.points[i - 1]
-      const measured = !!p.legIn && !!prev && legCorrections?.[legKey(prev, p)] != null
+      const correction = p.legIn && prev ? legCorrections?.[legKey(prev, p)] : undefined
       const booked = fixed.get(`${d.index}:${String(p.stop.id)}`) ?? null
       clock.set(p.stop.id, {
         arrive: booked ?? p.arrive,
         cumKm: Math.round(cum + legKm),
-        estimated: !measured,
+        estimated: !correction || correction.estimated === true,
         ...(booked == null ? {} : { fixed: true }),
       })
     })

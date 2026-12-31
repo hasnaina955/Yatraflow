@@ -160,6 +160,9 @@ export const NO_PROBE_SURFACE = {
   '20261223_collab_gate_null_type.sql': {
     reason: 'Replaces `submit_collab_command` and revokes access from the service role. A GET probe cannot check the function body or grants. tests/collab-commenter-gate-db.test.ts checks both on PGlite.',
   },
+  '20261231_privacy_policy_ola.sql': {
+    reason: 'Replaces accept_privacy_policy. A read-only GET cannot check the function body. Compare the deployed definition with the migration before release. Tests in tests/privacy-consent.test.ts check the version and grants.',
+  },
   '20261226c_privacy_policy_email.sql': {
     reason: 'Replaces `accept_privacy_policy` to take the 26 December version. The function exists before and after, and an RPC cannot be probed read-only. tests/privacy-acceptance-db.test.ts checks it on PGlite. Verify the function body in the database before release.',
   },
@@ -168,6 +171,9 @@ export const NO_PROBE_SURFACE = {
   },
   '20261221_creator_claim_admin_resilience.sql': {
     reason: 'Redefines `admin_create_creator_claim` with a 20-trip limit. The function exists before and after, and an RPC cannot be probed read-only. tests/creator-claim-db.test.ts checks the limit on PGlite. Verify the function body in the database before release.',
+  },
+  '20261231_ola_routes_cap.sql': {
+    reason: 'Inserts the `ola_routes` monthly quota cap row into `public.provider_quota_caps` (table already probed and withheld via RLS). Missing row denies `/api/ola-routes` calls. Covered by tests/ola-routes-cap-migration.test.ts on PGlite.',
   },
   '20261220_route_summary_array_check.sql': {
     reason: 'Adds a CHECK constraint on `published_itineraries.route_summary` and an internal quarantine table with no API grants. A read-only GET probe cannot check the constraint or read the locked table. Covered by tests/public-route-summary-guard-db.test.ts on PGlite.',

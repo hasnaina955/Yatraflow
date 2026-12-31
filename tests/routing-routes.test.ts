@@ -1,32 +1,18 @@
-// Exercise the provider under mocks, independent of the app's map policy.
-vi.mock('../src/lib/appRoadPolicy', () => ({ appRoadMeasurementEnabled: () => true }))
+// ============ Routing facade: Ola Maps + polyline codec (#6, #791) ============
+vi.mock('../src/lib/supabase', () => ({
+  isSupabaseConfigured: true,
+  supabase: {
+    auth: {
+      getSession: async () => ({
+        data: { session: { access_token: 'ola-test-token', user: { id: 'ola-user' } } },
+      }),
+    },
+  },
+}))
 
-// The account-wide Routes quota asks Supabase before each Google request. These
-// tests drive the Google path, so the shared counter always grants here. The
-// fail-closed cases are covered in tests/shared-routes-quota.test.ts.
-vi.mock('../src/lib/supabase', () => {
-  const granted = () => {
-    const b: {
-      abortSignal: () => unknown
-      then: (ok: (v: unknown) => unknown, fail?: (e: unknown) => unknown) => Promise<unknown>
-    } = {
-      abortSignal: () => b,
-      then: (ok, fail) => Promise.resolve({ data: true, error: null }).then(ok, fail),
-    }
-    return b
-  }
-  return { isSupabaseConfigured: true, supabase: { rpc: () => granted() } }
-})
-
-// ============ Routing facade: Google-first, OSRM fallback (issue #6) ============
-// Verified without any real network: the polyline codec against Google's own
-// test vector, the Google→OSRM→estimate fallback chain with a stubbed fetch,
-// and the quota guard gating Routes API calls.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  decodePolyline, travelModeFor, googleRoute, routesEnabled, QuotaExhaustedError,
-} from '../src/lib/providers/routes'
-import { quotaAllows, quotaResetForTests, quotaUsed, type QuotaSku } from '../src/lib/providers/quota'
+import { decodePolyline } from '../src/lib/providers/polyline'
+import { olaRoute, olaRoutesEnabled, resetOlaRoutesTransportForTests } from '../src/lib/providers/olaRoutes'
 import { roadLegBetween, clearRouteCacheForTests } from '../src/lib/routing'
 import { getAssumptions } from '../src/lib/engine'
 
@@ -35,7 +21,6 @@ const B = { lat: 10.1, lng: 77.1 }
 
 describe('decodePolyline', () => {
   it('decodes the canonical Google example vector', () => {
-    // official docs example - points (-179.98321, 0) then (38.5, -120.2)
     const pts = decodePolyline('_p~iF~ps|U_ulLnnqC_mqNvxq`@')
     expect(pts.length).toBe(3)
     expect(pts[0]).toEqual([-120.2, 38.5])
@@ -48,85 +33,38 @@ describe('decodePolyline', () => {
   })
 })
 
-describe('travelModeFor', () => {
-  it('maps every engine mode to DRIVE', () => {
-    for (const mode of ['car', 'taxi', 'motorcycle', 'bus', 'train', 'flight', undefined]) {
-      expect(travelModeFor(mode)).toBe('DRIVE')
-    }
+describe('routing facade with Ola Maps', () => {
+  beforeEach(() => {
+    clearRouteCacheForTests()
+    resetOlaRoutesTransportForTests()
+    vi.stubGlobal('location', { protocol: 'https:' })
   })
-})
-
-describe('googleRoute', () => {
-  beforeEach(() => quotaResetForTests())
-  afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); quotaResetForTests() })
-
-  it('parses distance/duration/geometry from a computeRoutes response', async () => {
-    vi.stubEnv('VITE_GOOGLE_MAPS_API_KEY', 'test-key')
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
-      routes: [{
-        distanceMeters: 14200,
-        duration: '1245s',
-        polyline: { encodedPolyline: '_p~iF~ps|U_ulLnnqC_mqNvxq`@' },
-      }],
-    }), { status: 200 })))
-    const r = await googleRoute(A, B, 'car')
-    if (!('km' in r)) throw new Error('expected a single-leg route result')
-    expect(r.km).toBeCloseTo(14.2)
-    expect(r.min).toBeCloseTo(1245 / 60)
-    expect(r.coords.length).toBe(3)
-    expect(quotaUsed('routes')).toBe(1)
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+    resetOlaRoutesTransportForTests()
+    clearRouteCacheForTests()
   })
 
-  it('throws without a Google key (facade falls back to OSRM)', async () => {
-    vi.stubEnv('VITE_GOOGLE_MAPS_API_KEY', '')
-    expect(routesEnabled()).toBe(false)
-    await expect(googleRoute(A, B, 'car')).rejects.toThrow()
-  })
-
-  it('throws (and counts nothing) when the quota soft cap is hit', async () => {
-    vi.stubEnv('VITE_GOOGLE_MAPS_API_KEY', 'test-key')
-    const sku: QuotaSku = 'routes'
-    const prev = (await import('../src/lib/providers/quota')).SOFT_CAPS[sku]
-    const caps = (await import('../src/lib/providers/quota')).SOFT_CAPS
-    caps[sku] = 0
-    try {
-      await expect(googleRoute(A, B, 'car')).rejects.toBeInstanceOf(QuotaExhaustedError)
-      expect(quotaUsed('routes')).toBe(0)
-    } finally {
-      caps[sku] = prev
-    }
-  })
-})
-
-describe('routing facade fallback chain', () => {
-  beforeEach(() => { quotaResetForTests(); clearRouteCacheForTests() })
-  afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); quotaResetForTests(); clearRouteCacheForTests() })
-
-  it('uses Google when a key is present and the API answers', async () => {
-    vi.stubEnv('VITE_GOOGLE_MAPS_API_KEY', 'test-key')
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
-      routes: [{ distanceMeters: 8000, duration: '600s', polyline: { encodedPolyline: '' } }],
-    }), { status: 200 })))
+  it('uses /api/ola-routes when VITE_OLA_ROUTES=on', async () => {
+    vi.stubEnv('VITE_OLA_ROUTES', 'on')
+    expect(olaRoutesEnabled()).toBe(true)
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({
+      legs: [{ km: 8, min: 10, coords: [[A.lng, A.lat], [B.lng, B.lat]] }],
+    })))
     const leg = await roadLegBetween(A, B, getAssumptions({ transportMode: 'car' }))
-    expect(leg.source).toBe('google')
+    expect(leg.source).toBe('ola')
     expect(leg.distanceKm).toBeCloseTo(8)
   })
 
-  it('#791: without a key there is no road fetch at all, only the estimate', async () => {
-    vi.stubEnv('VITE_GOOGLE_MAPS_API_KEY', '')
-    vi.stubEnv('VITE_GOOGLE_MAPS_PROXY', 'off')
+  it('stays off with no fetch when VITE_OLA_ROUTES is unset', async () => {
+    vi.stubEnv('VITE_OLA_ROUTES', undefined)
+    expect(olaRoutesEnabled()).toBe(false)
+    await expect(olaRoute(A, B)).rejects.toThrow()
     const f = vi.fn(async (input: RequestInfo | URL) => { throw new Error('unexpected fetch: ' + String(input)) })
     vi.stubGlobal('fetch', f)
     const leg = await roadLegBetween(A, B, getAssumptions({ transportMode: 'car' }))
     expect(leg.source).toBe('estimate')
     expect(f).not.toHaveBeenCalled()
-  })
-
-  it('falls back to the haversine estimate when Google fails', async () => {
-    vi.stubEnv('VITE_GOOGLE_MAPS_API_KEY', '')
-    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('network down') }))
-    const leg = await roadLegBetween(A, B, getAssumptions({ transportMode: 'car' }))
-    expect(leg.source).toBe('estimate')
-    expect(leg.geometry).toEqual([[A.lng, A.lat], [B.lng, B.lat]])
   })
 })

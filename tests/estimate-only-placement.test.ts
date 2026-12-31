@@ -201,6 +201,21 @@ describe('the shipped road setting', () => {
 })
 
 describe('Map', () => {
+  it('orders train stops by the pins even when Ola is on for road trips', async () => {
+    vi.stubEnv('VITE_OLA_ROUTES', 'on')
+    try {
+      seed(makeTrip({ transportMode: 'train' }))
+      const map = await openMap()
+      expect(map.shortlistDeps.roadEstimated).toBe(true)
+      expect(map.shortlistDeps.roadMeasured).toBe(false)
+      await map.writers.addPoiToDay(CAFE, 0)
+      expect(titles(map.staged[0].proposed, 0)).toEqual(['First', 'Between Cafe', 'Second'])
+      expectNoRoadClaim(map.staged[0].proposed)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('adds a suggested place between its neighbours, not at the end of the day', async () => {
     const map = await openMap()
     await map.writers.addPoiToDay(CAFE, 0)
@@ -408,7 +423,7 @@ describe('trips with no road to follow', () => {
     expect(placementRoadFacts({ trip, road: other, hasLine: true })).toMatchObject({ routeKey: null, reason: 'stale-chain' })
     const old = placementRoadView(trip, {
       status: 'ok', chain: other!.chain, retry: () => {},
-      legs: [{ source: 'google', distanceKm: 1, durationMinutes: 1, geometry: [[76, 10], [78, 10]] }],
+      legs: [{ source: 'ola', distanceKm: 1, durationMinutes: 1, geometry: [[76, 10], [78, 10]] }],
     })
     expect(old!.legs!.every(leg => leg.source === 'estimate')).toBe(true)
     expect(old!.chain!.points).toHaveLength(6)

@@ -34,7 +34,7 @@ function trip(): Trip {
   }
 }
 
-function road(source: 'google' | 'estimate'): TripRoadView {
+function road(source: 'ola' | 'estimate'): TripRoadView {
   return {
     status: 'ok',
     chain: {
@@ -57,13 +57,13 @@ describe('buildTimelineRoadBinding', () => {
 
   it('returns a binding whose route key is the committed chain signature', () => {
     const t = trip()
-    const binding = buildTimelineRoadBinding({ trip: t, road: road('google'), hasLine: true })
+    const binding = buildTimelineRoadBinding({ trip: t, road: road('ola'), hasLine: true })
     expect(binding?.tripId).toBe(t.id)
     expect(binding?.routeKey).toBe(roadChainSig(t))
     expect(binding?.generation.length).toBeGreaterThan(0)
   })
 
   it('returns null when no drawn line exists', () => {
-    expect(buildTimelineRoadBinding({ trip: trip(), road: road('google'), hasLine: false })).toBeNull()
+    expect(buildTimelineRoadBinding({ trip: trip(), road: road('ola'), hasLine: false })).toBeNull()
   })
 })

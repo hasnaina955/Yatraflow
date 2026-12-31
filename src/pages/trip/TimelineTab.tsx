@@ -947,9 +947,9 @@ export function TimelineTab({ trip, warnings, totals, editable, applyChange, pre
       // #563 — refuse a stale dayIndex, never crash (same as the reorder guard).
       const day = draft.days.find(d => d.index === dayIndex)
       if (!day) { toast('That day is no longer on this trip.', 'err'); return }
-      day.stops = stopsWithBreaks(draft, day, halts, legCorrections, pendingStopId)
+      day.stops = stopsWithBreaks(draft, day, halts, pendingStopId)
     }, 'add', dayIndex)
-  }, [legCorrections])
+  }, [])
 
   const handleStatus = useCallback((stop: ItineraryStop, status: ItineraryStop['status']) => {
     // Status flips are lightweight group signals — applied directly to the

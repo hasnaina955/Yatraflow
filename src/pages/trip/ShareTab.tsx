@@ -19,7 +19,7 @@ import { nativeCopyText, openExternal } from '../../lib/native'
 import { whatsAppSendUrl } from '../../lib/whatsAppShare'
 import { isVoteOpen } from '../../lib/decisionClock'
 import { tripInviteMessage } from '../../lib/inviteShareText'
-import { computeTotals, formatInr, type LegEstimate } from '../../lib/engine'
+import { computeTotals, formatInr } from '../../lib/engine'
 import { publishablePlannedKm } from '../../lib/creatorFacts'
 import { publishableStateCodes } from '../../lib/routeStates'
 import { coarsenPublicPlace } from '../../lib/publicPlace'
@@ -118,11 +118,10 @@ function mailtoUrl(subject: string, body: string): string {
 
 // ================= Snapshot (export / import / URL share) =================
 
-function SnapshotCard({ trip, me, onNavigate, legCorrections, publication, postcard }: {
+function SnapshotCard({ trip, me, onNavigate, publication, postcard }: {
   trip: Trip
   me: { id: string }
   onNavigate: (r: string) => void
-  legCorrections?: Record<string, LegEstimate>
   /** The trip's publication row, when it has one — carried in the exported
    *  file's `publication` block so a shared file keeps its shelf metadata. */
   publication?: Record<string, unknown>
@@ -169,12 +168,12 @@ function SnapshotCard({ trip, me, onNavigate, legCorrections, publication, postc
       <div className="shr-take-list">
         {postcard}
         <button type="button" className="shr-take-row" title="Stop events use India time and include directions for mapped stops. The file also includes flights and standalone commitments."
-          onClick={() => downloadTripIcs(trip, legCorrections)}>
+          onClick={() => downloadTripIcs(trip)}>
           <span className="shr-take-icon"><InlineIcon icon={CalendarDays} size={16} gap={0} /></span>
           <span className="shr-take-text"><b className="small">Add to calendar</b><span className="small muted">Timed stops with travel time and directions</span></span>
           <InlineIcon icon={ChevronRight} size={16} gap={0} />
         </button>
-        <PrintExport trip={trip} legCorrections={legCorrections} variant="row" />
+        <PrintExport trip={trip} variant="row" />
         <button type="button" className="shr-take-row" onClick={() => downloadTripJson(trip, publication)}>
           <span className="shr-take-icon"><InlineIcon icon={Download} size={16} gap={0} /></span>
           <span className="shr-take-text"><b className="small">Download JSON</b><span className="small muted">Everything, to keep or import later</span></span>
@@ -214,8 +213,7 @@ const DEFAULT_WARNINGS = ['All costs are estimates based on typical prices. Veri
  *  now chooses which days are the free preview, whether the itinerary is
  *  premium at all (empty/₹0 price = entirely free), and the reader-facing
  *  copy — pre-filled from the live publication when updating. */
-function PublicationForm({ trip: rawTrip, pub, draft, live = true, unpublishing, isOwner, creatorId, isCreator, onDone, onWriting, saveErr, setSaveErr, publishRead, legCorrections, hiddenCard }: {
-  legCorrections?: Record<string, LegEstimate>
+function PublicationForm({ trip: rawTrip, pub, draft, live = true, unpublishing, isOwner, creatorId, isCreator, onDone, onWriting, saveErr, setSaveErr, publishRead, hiddenCard }: {
   trip: Trip
   pub: PublishedItinerary | undefined
   /** An imported file's publish block, taken once from the stash. The draft
@@ -478,7 +476,7 @@ function PublicationForm({ trip: rawTrip, pub, draft, live = true, unpublishing,
         // start by position, so a dropped slot turns a destination into a start.
         routeSummary: [coarsenPublicPlace(trip.startLocation), ...trip.destinations],
         durationDays: trip.days.length,
-        plannedKm: publishablePlannedKm(computeTotals(trip, legCorrections).totalDistanceKm),
+        plannedKm: publishablePlannedKm(computeTotals(trip).totalDistanceKm),
         // G3b: the shape module loads here only, so the storefront never carries
         // it. A failed load sends undefined, and the publish still proceeds.
         stateCodes: await publishableStateCodes(trip),
@@ -683,12 +681,11 @@ function isShareTabId(key: string): key is ShareTabId {
   return (SHARE_TAB_IDS as readonly string[]).includes(key)
 }
 
-export function ShareTab({ trip, me, onNavigate, legCorrections }: {
+export function ShareTab({ trip, me, onNavigate }: {
   trip: Trip
   me: { id: string; email: string }
   editable: boolean
   onNavigate: (route: string) => void
-  legCorrections?: Record<string, LegEstimate>
 }) {
   const db = useDb()
   // Short invite code link (#/join/GOA-K7QF): minted lazily on first share —
@@ -818,7 +815,7 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
   // trip's simulation is never paid on render, and an empty trip prints no
   // zero facts. The role decides what the message may promise (#1012).
   function inviteText(now: number): string {
-    const totals = computeTotals(trip, legCorrections)
+    const totals = computeTotals(trip)
     return tripInviteMessage({
       title: trip.name?.trim() || null,
       days: trip.days.length,
@@ -1206,7 +1203,7 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
               when the publication changes (#704). The hidden card sits inside the
               form, just above Publish. Until then it shows on its own. */}
           {mount.mounted ? (
-            <PublicationForm key={formKey} legCorrections={legCorrections} trip={trip} pub={pub} draft={draft} live={pubLive} unpublishing={unpublishing} isOwner={isOwner} creatorId={me.id} isCreator={currentUser(db)?.profile.isCreator === true}
+            <PublicationForm key={formKey} trip={trip} pub={pub} draft={draft} live={pubLive} unpublishing={unpublishing} isOwner={isOwner} creatorId={me.id} isCreator={currentUser(db)?.profile.isCreator === true}
               hiddenCard={hiddenCard}
               publishRead={publishRead}
               onDone={wasPublished => {
@@ -1236,7 +1233,6 @@ export function ShareTab({ trip, me, onNavigate, legCorrections }: {
           trip={trip}
           me={me}
           onNavigate={onNavigate}
-          legCorrections={legCorrections}
           publication={pub ? { ...pub } as unknown as Record<string, unknown> : undefined}
           postcard={isOwner && <RoutePostcardExport
             key={JSON.stringify([trip.id, me.id, pub?.id, pub?.title, pub?.refreshedAt, pub?.freeDayIndexes, pub?.premiumPriceInr, pubLive, publishRead])}

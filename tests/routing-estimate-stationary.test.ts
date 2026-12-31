@@ -57,14 +57,14 @@ describe('a stay at one pin while road measurement is off', () => {
 })
 
 describe('the Overview estimate marker', () => {
-  const leg = (source: 'google' | 'estimate') => ({ source, distanceKm: 1, durationMinutes: 1, geometry: [] as [number, number][] })
+  const leg = (source: 'ola' | 'estimate') => ({ source, distanceKm: 1, durationMinutes: 1, geometry: [] as [number, number][] })
 
   it('counts a road as measured only with a provider leg', () => {
     expect(roadViewMeasured({ status: 'ok', legs: null })).toBe(false)
     expect(roadViewMeasured({ status: 'ok', legs: [] })).toBe(false)
     expect(roadViewMeasured({ status: 'ok', legs: [leg('estimate')] })).toBe(false)
-    expect(roadViewMeasured({ status: 'pending', legs: [leg('google')] })).toBe(false)
-    expect(roadViewMeasured({ status: 'ok', legs: [leg('estimate'), leg('google')] })).toBe(true)
+    expect(roadViewMeasured({ status: 'pending', legs: [leg('ola')] })).toBe(false)
+    expect(roadViewMeasured({ status: 'ok', legs: [leg('estimate'), leg('ola')] })).toBe(true)
   })
 
   it('is what the Overview ribbon reads', () => {
@@ -80,6 +80,12 @@ describe('flight arcs on the estimate-only map', () => {
   it('does not put the flight journey into the measured road geometry', () => {
     expect(map).not.toMatch(/tripJourneyGeometry/)
     expect(map).toMatch(/allowedAppRoadResult\(measuredGeom\) \?\? NO_ROAD_GEOM/)
+  })
+
+  it('keeps all-days flight paint independent of the road switch', () => {
+    const paint = map.slice(map.indexOf('const flightPaint ='), map.indexOf('const allRouteGrade ='))
+    expect(paint).toContain('flightRoutePaint(dayRoutePoints, dayFilter)')
+    expect(paint).not.toContain('appRoadMeasurementEnabled')
   })
 
   it('draws air sectors as arcs and ground legs in the dashed estimate paint', () => {

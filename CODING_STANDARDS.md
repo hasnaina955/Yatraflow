@@ -1,5 +1,9 @@
 # CODING_STANDARDS.md — YatraFlow
 
+- A scroll lock on `body` does not reach the viewport when `html` is not `visible` on both axes.
+  `html { overflow-x: clip; }` stops `body` overflow from reaching the viewport.
+  Lock `document.documentElement` through `lockPageScroll` in `src/lib/scrollLock.ts`. (#1401)
+
 Locked day titles can name paid places. Public summaries and renderers must show a day number.
 Never select artwork from a locked title. Free and purchased days keep their creator titles.
 Trip kit views must check the wire lock before simulation. Locked cards must show no time bar or road facts.

@@ -18,6 +18,7 @@ import { CREATE_PATH, signupThenCreatePath } from '../lib/routes'
 import { useDb, currentUser } from '../store/store'
 import { useTheme } from '../lib/theme'
 import { computeBenchBill as calculate } from '../lib/planBench'
+import { lockPageScroll } from '../lib/scrollLock'
 
 function useSound() {
   const audio = useRef<AudioContext | null>(null)
@@ -72,6 +73,26 @@ export default function TravelLanding({ onNavigate }: { onNavigate: (path: strin
   const [showBench, setShowBench] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const join = useRef<HTMLDialogElement>(null)
+  const releaseJoinLock = useRef<(() => void) | null>(null)
+  const unlockJoin = useCallback(() => {
+    const release = releaseJoinLock.current
+    releaseJoinLock.current = null
+    release?.()
+  }, [])
+  const openJoin = () => {
+    const dialog = join.current
+    if (!dialog) return
+    if (!dialog.open) dialog.showModal()
+    if (!releaseJoinLock.current) {
+      releaseJoinLock.current = lockPageScroll()
+    }
+  }
+  const closeJoin = () => {
+    const dialog = join.current
+    if (dialog?.open) dialog.close()
+    unlockJoin()
+  }
+  useEffect(() => unlockJoin, [unlockJoin])
   const { play, toggle, enabled } = useSound()
   const [options, setOptions] = useState(defaults)
   const [preset, setPreset] = useState('Kerala')
@@ -118,7 +139,7 @@ export default function TravelLanding({ onNavigate }: { onNavigate: (path: strin
           toggleSound={toggle}
         />
         <div className="embedlinks">
-          <button onClick={() => join.current?.showModal()}>Join with a code</button>
+          <button onClick={openJoin}>Join with a code</button>
           <a {...appLink('/explore')}>Explore itineraries</a>
           <a {...appLink('/how-it-works')}>How it works</a>
         </div>
@@ -140,10 +161,17 @@ export default function TravelLanding({ onNavigate }: { onNavigate: (path: strin
       <div className={style}>
         <Suitcase play={play} href={href} />
         <Postcard play={play} />
-        <dialog id="join" ref={join} aria-labelledby="joinTitle">
+        <dialog
+          id="join"
+          ref={join}
+          aria-labelledby="joinTitle"
+          onClose={(event) => {
+            if (!event.currentTarget.open) unlockJoin()
+          }}
+        >
           <div className="row">
             <h2 id="joinTitle">Join a trip</h2>
-            <button className="close" aria-label="Close" onClick={() => join.current?.close()}>
+            <button className="close" aria-label="Close" onClick={closeJoin}>
               ×
             </button>
           </div>
@@ -153,6 +181,7 @@ export default function TravelLanding({ onNavigate }: { onNavigate: (path: strin
               const code = String(new FormData(event.currentTarget).get('invite') || '').trim()
               if (!code || /^\.{1,2}$/.test(code)) return
               const path = '/join/' + encodeURIComponent(code)
+              closeJoin()
               onNavigate(path)
             }}
           >

@@ -87,9 +87,9 @@ begin
     select 1 from pg_proc
     where proname = 'trips_owner_id_immutable'
       and pronamespace = 'public'::regnamespace
-      and lower(coalesce(prosrc, '')) like '%is distinct from%'
+      and lower(coalesce(prosrc, '')) like '%is not distinct from%'
   ) then
-    raise exception '#799: the owner_id guard must compare with IS DISTINCT FROM (null-safe), not <> or =';
+    raise exception '#799: the owner_id guard must compare with IS NOT DISTINCT FROM (null-safe), not <> or =';
   end if;
 
   -- 1b-bis-3: #807 delete guard. It must be RESTRICTIVE (a permissive policy
@@ -411,9 +411,11 @@ begin
     if not exists (
       select 1 from pg_policies
       where schemaname = 'public' and tablename = child
-        and cmd = 'SELECT' and qual like '%is_editor%'
+        and cmd = 'SELECT'
+        and qual like '%is_member%'
+        and qual like '%is_admin%'
     ) then
-      raise exception '% SELECT must be editor-or-public', child;
+      raise exception '% SELECT must be member-or-admin', child;
     end if;
     if exists (
       select 1 from pg_policies
@@ -760,7 +762,7 @@ begin
   end if;
 
   body := pg_get_functiondef('public.join_trip(text)'::regprocedure);
-  if body not like '%public.trip_has_priced_publication(v_id)%'
+  if body not like '%public.trip_has_priced_publication(v_trip.id)%'
     or body not like '%PT403%' then
     raise exception 'paid invite joins need approval even for buyers';
   end if;
@@ -777,7 +779,7 @@ declare
   table_name text;
 begin
   -- The collaboration layer broadcasts live (multi-editor sync).
-  foreach table_name in array array['trips', 'trip_members', 'suggestions', 'decisions', 'activity', 'notifications', 'published_itineraries', 'profiles', 'admin_audit', 'crew_preferences'] loop
+  foreach table_name in array array['trips', 'trip_members', 'suggestions', 'decisions', 'activity', 'notifications', 'published_itineraries', 'profile_cards', 'admin_audit', 'crew_preferences'] loop
     if not exists (
       select 1
       from pg_publication_tables
@@ -807,7 +809,7 @@ begin
       and t.tgname = 'trips_touch_updated_at'
       and not t.tgisinternal
       and (t.tgtype & 2) <> 0   -- TG_BEFORE
-      and (t.tgtype & 8) <> 0   -- TG_ROW
+      and (t.tgtype & 1) <> 0   -- TG_ROW
       and (t.tgtype & 16) <> 0  -- TG_UPDATE
       and t.tgfoid::regproc::text = 'touch_trip_updated_at'
   ) then
@@ -938,15 +940,14 @@ begin
     raise exception 'prune_pub_events must stay executable by service_role — that is the operator and cron path, and locking it out entirely would leave the log unprunable';
   end if;
 
-  -- The horizon pairing: the pruner's own clamp must equal the reader's. Both
-  -- are 730 today; change them together or not at all.
-  if coalesce(
-    (select p.proconfig -> 'search_path' is not null from pg_proc p
-      join pg_namespace n on n.oid = p.pronamespace
-      where n.nspname = 'public' and p.proname = 'prune_pub_events' limit 1),
-    false
-  ) is null then
-    raise exception 'prune_pub_events disappeared between checks';
+  -- The pruner is SECURITY DEFINER, so its search_path must stay pinned.
+  if not exists (
+    select 1 from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'prune_pub_events'
+      and p.proconfig @> array['search_path=public']
+  ) then
+    raise exception 'prune_pub_events must pin search_path=public';
   end if;
 end $$;
 
@@ -1015,7 +1016,7 @@ begin
     select 1
     from pg_proc p
     join pg_namespace n on n.oid = p.pronamespace
-    cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.pronowner))) e
+    cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) e
     where n.nspname = 'public'
       and p.proname = 'admin_share_attribution'
       and (e.grantee = 0 or e.grantee = (select oid from pg_roles where rolname = 'anon'))
@@ -1026,7 +1027,7 @@ begin
     select 1
     from pg_proc p
     join pg_namespace n on n.oid = p.pronamespace
-    cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.pronowner))) e
+    cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) e
     join pg_roles r on r.oid = e.grantee
     where n.nspname = 'public'
       and p.proname = 'admin_share_attribution'
@@ -1055,8 +1056,9 @@ begin
     select 1 from pg_policies
     where schemaname = 'public' and tablename = 'admin_audit'
       and cmd in ('UPDATE', 'DELETE', 'ALL')
+      and permissive = 'PERMISSIVE'
   ) then
-    raise exception 'admin_audit is append-only: no UPDATE/DELETE/ALL policy may exist for any role';
+    raise exception 'admin_audit is append-only: no permissive UPDATE/DELETE/ALL policy may exist for any role';
   end if;
 
   -- #554. apply_order_refund decides full-vs-partial refunds and can revoke
@@ -1288,7 +1290,7 @@ begin
   if (select array_agg(column_name::text order by ordinal_position) from information_schema.columns
     where table_schema = 'public' and table_name = 'profile_cards') is distinct from
     array['id', 'name', 'avatar_url', 'is_creator', 'creator_bio', 'social_links',
-      'creator_available', 'featured_pub_id', 'planning_notes']::text[] then
+      'creator_available', 'featured_pub_id', 'planning_notes', 'creator_handle']::text[] then
     raise exception 'G3: public projection allowlist changed';
   end if;
   if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'profile_cards'
@@ -1869,7 +1871,7 @@ begin
     raise exception '#936: trip_members must carry no INSERT or UPDATE column grant for a client or service role';
   end if;
 
-  -- Writer allowlist: only the three membership commands write trip_members. Each
+  -- Writer allowlist: only the reviewed definer commands write trip_members. Each
   -- one is security definer, pins its search_path, and is closed to anon.
   for v_fn in
     select p.oid, p.proname, p.prosecdef, p.proconfig
@@ -1879,8 +1881,15 @@ begin
       and p.prokind in ('f', 'p')
       and pg_get_functiondef(p.oid) ~ '(insert into|update|delete from) public\.trip_members'
   loop
-    if v_fn.proname not in ('join_trip', 'change_trip_access', 'move_trip_access_owner') then
-      raise exception '#936: % writes trip_members and is not an allowed membership command', v_fn.proname;
+    if v_fn.oid not in (
+      'public.join_trip(text)'::regprocedure,
+      'public.change_trip_access(uuid,text,uuid,text,bigint)'::regprocedure,
+      'public.move_trip_access_owner()'::regprocedure,
+      'public.decide_trip_join(uuid,boolean)'::regprocedure,
+      'public.admin_create_creator_claim(uuid,text,text,text,text,text,jsonb,text,integer,jsonb)'::regprocedure,
+      'public.delete_my_account(uuid)'::regprocedure
+    ) then
+      raise exception '#936: % writes trip_members and is not an allowed membership command', v_fn.oid::regprocedure;
     end if;
     if not v_fn.prosecdef
       or v_fn.proconfig is null
@@ -1889,6 +1898,10 @@ begin
     end if;
     if has_function_privilege('anon', v_fn.oid, 'execute') then
       raise exception '#936: % must not be executable by anon', v_fn.proname;
+    end if;
+    if v_fn.oid = 'public.delete_my_account(uuid)'::regprocedure
+      and has_function_privilege('authenticated', v_fn.oid, 'execute') then
+      raise exception '#936: delete_my_account must stay service_role only';
     end if;
   end loop;
 

@@ -121,7 +121,11 @@ export default async function handler(req, res) {
   try {
     event = JSON.parse(raw)
   } catch {
-    return json(res, 400, { error: 'invalid JSON' })
+    // #1359, #1421 — Razorpay retries every non-2xx for 24 hours, then disables
+    // the webhook. Bad signatures already returned 400 above.
+    // Return 200 and log no body text.
+    console.error('[yatraflow] webhook: invalid JSON on signed delivery — manual reconciliation needed')
+    return json(res, 200, { ok: true, outcome: 'invalid-json' })
   }
   // Captured payments grant; refunds revoke (M2 — the entitlement must not
   // outlive the money). Every other event is 200-acknowledged so Razorpay
@@ -163,31 +167,49 @@ export default async function handler(req, res) {
     return json(res, 200, { ok: true, outcome: 'refund-pending' })
   }
 
-  const payment = event.payload?.payment?.entity
-  const orderId = payment?.order_id
-  const paymentId = payment?.id
-  if (typeof orderId !== 'string' || !orderId || typeof paymentId !== 'string' || !paymentId) {
-    return json(res, 400, { error: 'event payload missing order/payment id' })
+  const payment = event?.payload?.payment?.entity
+  const orderId = typeof payment?.order_id === 'string' ? payment.order_id.trim() : ''
+  const paymentId = typeof payment?.id === 'string' ? payment.id.trim() : ''
+  if (!orderId || !paymentId) {
+    // #1421 — Razorpay retries every non-2xx for 24 hours, then disables the webhook.
+    // Return 200 without calling an RPC, and log for manual reconciliation.
+    const loggedPaymentId = paymentId || 'unknown'
+    console.error(`[yatraflow] webhook: missing order/payment id: event ${event.event} payment ${loggedPaymentId} — manual reconciliation needed`)
+    return json(res, 200, { ok: true, outcome: 'missing-ids' })
   }
 
   const signal = AbortSignal.timeout(8000)
   if (isRefundEvent) {
-  // #554 — a Razorpay refund event carries a CUMULATIVE refunded figure as well
-  // as a full/partial flag; the amounts decide which, so an event without them
-  // is malformed rather than "probably full": 400 acks it for good (Razorpay
-  // stops retrying) instead of guessing a revocation either way.
-  //
-  // #593 — `amount_refunded` is the payment entity's CUMULATIVE total (the
-    // running figure across every refund on that payment), which is why it
-    // rather than `refund.entity.amount`: summing events loses money whenever a
-    // delivery is missed. A dispute-lost payload carries the dispute, not a
-    // refund, and may omit the cumulative figure — the payment's own `amount`
-    // is then the whole amount, and it is fully returned.
-    const capturedPaise = Number(payment?.amount)
-    const cumulative = Number(payment?.amount_refunded)
-    const refundedPaise = Number.isFinite(cumulative) && cumulative > 0 ? cumulative : capturedPaise
-    if (!Number.isFinite(refundedPaise) || refundedPaise < 0 || !Number.isFinite(capturedPaise) || capturedPaise < 0) {
-      return json(res, 400, { error: 'refund event missing amount_refunded/amount' })
+    // #554 — `amount_refunded` is the payment entity's cumulative total in paise.
+    // We use it instead of `refund.entity.amount` because webhook deliveries
+    // can be missed.
+    //
+    // #1359 — Only `payment.dispute.lost` may fall back to `payment.amount`,
+    // and only when `amount_refunded` is absent (undefined or null) or 0.
+    // Razorpay omits or zeroes `amount_refunded` on dispute-lost payloads,
+    // because a lost chargeback deducts the payment through the dispute entity.
+    // Razorpay retries every non-2xx for 24 hours, then disables the webhook.
+    // A retry carries the same payload, so return 200 to stop retries.
+    // Do not call the RPC; log the event and payment id for manual reconciliation.
+    const parsePositivePaise = (value) => (
+      typeof value === 'number' && Number.isSafeInteger(value) && value > 0
+        ? value
+        : NaN
+    )
+    const capturedPaise = parsePositivePaise(payment?.amount)
+    const rawRefunded = payment?.amount_refunded
+    const parsedRefunded = parsePositivePaise(rawRefunded)
+    const isDisputeLost = event.event === 'payment.dispute.lost'
+    const canUseDisputeFallback = isDisputeLost
+      && (rawRefunded === undefined || rawRefunded === null || rawRefunded === 0)
+    const refundedPaise = Number.isFinite(parsedRefunded)
+      ? parsedRefunded
+      : canUseDisputeFallback
+        ? capturedPaise
+        : NaN
+    if (!Number.isFinite(refundedPaise) || !Number.isFinite(capturedPaise)) {
+      console.error(`[yatraflow] webhook: invalid refund amount: event ${event.event} payment ${paymentId} — manual reconciliation needed`)
+      return json(res, 200, { ok: true, outcome: 'invalid-amount' })
     }
     try {
       const outcome = await applyRefund(supabaseUrl, serviceKey, orderId, refundedPaise, capturedPaise, signal)

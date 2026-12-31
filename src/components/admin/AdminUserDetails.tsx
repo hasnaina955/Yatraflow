@@ -9,6 +9,7 @@ import { appLink } from '../../lib/appLink'
 import { formatInrShort } from '../../lib/engine'
 import { buildSalesLedger } from '../../lib/earnings'
 import { motionExitTiming, prefersReducedMotion } from '../../lib/motion'
+import { lockPageScroll } from '../../lib/scrollLock'
 import { rowsView, sliceState, type ReadState } from '../../lib/readState'
 import { useAdminRevenue } from '../../lib/useAdminRevenue'
 import {
@@ -201,18 +202,17 @@ export function AdminUserDetails({
     }
   }, [])
 
-  // Focus trap, Escape close, body scroll lock, and return focus on unmount.
+  // Focus trap, Escape close, viewport scroll lock, and focus return on unmount.
   useLayoutEffect(() => {
     const previouslyFocused = document.activeElement
-    const prevOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    const releaseScrollLock = lockPageScroll()
 
     const firstBtn = drawerRef.current?.querySelector<HTMLElement>('.adm-drawer-close')
       ?? drawerRef.current?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)
     firstBtn?.focus({ preventScroll: true })
 
     return () => {
-      document.body.style.overflow = prevOverflow
+      releaseScrollLock()
       if (previouslyFocused instanceof HTMLElement && previouslyFocused.isConnected) {
         previouslyFocused.focus({ preventScroll: true })
       }

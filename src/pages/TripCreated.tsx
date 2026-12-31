@@ -748,7 +748,7 @@ export function TripCreatedPage({ tripId, onNavigate }: { tripId: string; onNavi
               <span className="bench-receipt-kicker">YatraFlow</span>
               <span className="bench-receipt-date">{trip.name}</span>
             </div>
-            <div className="bench-meta-row"><span>{trip.days.length} days \u00b7 {trip.travellers} travellers</span></div>
+            <div className="bench-meta-row"><span>{trip.days.length} days · {trip.travellers} travellers</span></div>
             <div className="bench-total">
               <div className="bench-total-label">Per head</div>
               <div className="bench-total-main bench-total-perhead">
@@ -757,7 +757,7 @@ export function TripCreatedPage({ tripId, onNavigate }: { tripId: string; onNavi
               </div>
               <span className="bench-total-sub">
                 {billTotal(bill, trip.travellers) != null ? `\u20b9${billTotal(bill, trip.travellers)!.toLocaleString('en-IN')} total` : ''}
-                {bill.roadKm != null ? ` \u00b7 ${Math.round(bill.roadKm)} km` : ''} \u00b7 {trip.days.length} days
+                {bill.roadKm != null ? ` \u00b7 ${Math.round(bill.roadKm)} km` : ''} · {trip.days.length} days
               </span>
             </div>
             <div className="bench-receipt-lines">
@@ -774,7 +774,7 @@ export function TripCreatedPage({ tripId, onNavigate }: { tripId: string; onNavi
                 <span className="bench-line-formula">{bill.mealFormula}</span>
               </div>
             </div>
-            <p className="bench-line-formula">Every number shows its math \u00b7 YatraFlow</p>
+            <p className="bench-line-formula">Every number shows its math · YatraFlow</p>
           </div>
         </div>
       )}

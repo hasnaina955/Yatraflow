@@ -57,14 +57,14 @@ describe('a stay at one pin while road measurement is off', () => {
 })
 
 describe('the Overview estimate marker', () => {
-  const leg = (source: 'google' | 'estimate') => ({ source, distanceKm: 1, durationMinutes: 1, geometry: [] as [number, number][] })
+  const leg = (source: 'ola' | 'estimate') => ({ source, distanceKm: 1, durationMinutes: 1, geometry: [] as [number, number][] })
 
   it('counts a road as measured only with a provider leg', () => {
     expect(roadViewMeasured({ status: 'ok', legs: null })).toBe(false)
     expect(roadViewMeasured({ status: 'ok', legs: [] })).toBe(false)
     expect(roadViewMeasured({ status: 'ok', legs: [leg('estimate')] })).toBe(false)
-    expect(roadViewMeasured({ status: 'pending', legs: [leg('google')] })).toBe(false)
-    expect(roadViewMeasured({ status: 'ok', legs: [leg('estimate'), leg('google')] })).toBe(true)
+    expect(roadViewMeasured({ status: 'pending', legs: [leg('ola')] })).toBe(false)
+    expect(roadViewMeasured({ status: 'ok', legs: [leg('estimate'), leg('ola')] })).toBe(true)
   })
 
   it('is what the Overview ribbon reads', () => {

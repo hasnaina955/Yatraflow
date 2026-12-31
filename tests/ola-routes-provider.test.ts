@@ -61,7 +61,7 @@ describe('VITE_OLA_ROUTES switch and Ola client provider', () => {
 
     const legs = await routePath([A, B, C], asm)
     expect(fetch).toHaveBeenCalledTimes(1)
-    expect(fetch.mock.calls[0][0]).toBe('/api/ola-routes')
+    expect(fetch).toHaveBeenCalledWith('/api/ola-routes', expect.objectContaining({ method: 'POST' }))
     expect(legs).toHaveLength(2)
     expect(legs.every(l => l.source === 'ola')).toBe(true)
     expect(legs[0].distanceKm).toBeCloseTo(36.58, 2)

@@ -546,7 +546,7 @@ describe('round trip destination tail (#1006)', () => {
       a.lng + ((b.lng - a.lng) * i) / n,
       a.lat + ((b.lat - a.lat) * i) / n,
     ])
-    return { distanceKm: dist, durationMinutes: dist * 1.5, source: 'google', geometry }
+    return { distanceKm: dist, durationMinutes: dist * 1.5, source: 'ola', geometry }
   }
   const legsOf = (chain: { points: { lat: number; lng: number }[] }) =>
     chain.points.slice(1).map((p, i) => roadLeg(chain.points[i], p))
